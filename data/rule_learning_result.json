@@ -1,0 +1,12 @@
+{
+  "ts": 1791652936319,
+  "n_train": 50000,
+  "n_test": 10000,
+  "epochs": 30,
+  "base_ctr": 0.4591,
+  "bayes_auc": 0.7734,
+  "auc_before": 0.5204,
+  "auc_after": 0.7645,
+  "achieve_pct": 96.7,
+  "verdict": "✅ 具备预测能力：模型学到了这条规则，逼近理论上限。"
+}

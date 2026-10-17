@@ -98,7 +98,48 @@ async function pick(cid, format) {
   return ecpm.thompsonPick(scored, { weightKey: 'weight' });
 }
 
-// 给该曝光所服务的创意自增统计（异步、不阻塞竞价热路径）
+// 根据表现自动暂停素材：将指定计划中所有CTR低于(均值 * ratio)的素材状态设为paused
+// 这是一个管理端操作，非竞价热路径
+async function autoPauseUnderperforming(campaign_id, ratio = 0.5) {
+  if (!campaign_id || !pool) return 0;
+  try {
+    // 1. 获取素材及其基础统计
+    const sql = `SELECT id, impressions, clicks, conversions FROM creatives WHERE campaign_id=? AND creative_status IN ('approved', 'pending')`;
+    const [rows] = await pool.query(sql, [campaign_id]);
+    if (!rows.length) return 0;
+
+    // 2. 计算计划平均CTR
+    let totalImps = 0, totalClicks = 0;
+    for (const r of rows) {
+      totalImps += Number(r.impressions) || 0;
+      totalClicks += Number(r.clicks) || 0;
+    }
+    const meanCtr = totalImps > 0 ? totalClicks / totalImps : 0;
+    if (meanCtr === 0) return 0; // 无点击，无法判断
+
+    // 3. 识别表现不佳的素材（CTR < meanCtr * ratio）
+    const underperforming = rows.filter(r => {
+      const imps = Number(r.impressions) || 0;
+      const clicks = Number(r.clicks) || 0;
+      const ctr = imps > 0 ? clicks / imps : 0;
+      return imps >= 20 && ctr < meanCtr * ratio; // 至少20次曝光才考虑暂停
+    });
+
+    if (!underperforming.length) return 0;
+
+    // 4. 批量更新状态
+    const ids = underperforming.map(r => r.id);
+    const placeholders = ids.map(() => '?').join(',');
+    await pool.query(
+      `UPDATE creatives SET creative_status='paused', review_note=CONCAT(review_note, ' | Auto-paused due to low CTR at ', NOW()) WHERE id IN (${placeholders})`,
+      ids
+    );
+    return underperforming.length;
+  } catch (e) {
+    console.error('[creative_ab] autoPauseUnderperforming error:', e);
+    return 0;
+  }
+}
 async function bump(impid, field) {
   const col = FIELDS[field];
   if (!impid || !col || !pool) return;
@@ -135,4 +176,4 @@ function allocationOf(list) {
   }));
 }
 
-module.exports = { attachPool, pick, bump, credit, bust, variants, computeFatigue, computeAllocation, allocationOf, FIELDS };
+module.exports = { attachPool, pick, bump, credit, bust, variants, computeFatigue, computeAllocation, allocationOf, FIELDS, autoPauseUnderperforming };

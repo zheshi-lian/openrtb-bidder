@@ -1,0 +1,9 @@
+{
+  "ts": 1791786768616,
+  "file": "data/reallog_v6_noad.csv",
+  "holdout": 6000,
+  "base_ctr": 0.4505,
+  "bayes_auc_ctr": 0.7641,
+  "bayes_auc_cvr": 0.6354,
+  "n_clicked": 2703
+}

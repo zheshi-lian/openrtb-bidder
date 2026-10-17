@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>家庭作业本 · 班级群作业自动变家庭日历（MCP × 钉钉）</title>
+<style>
+  :root{ --bg:#0F172A; --panel:#16233D; --panel2:#1B2A47; --line:#243352; --pri:#3B82F6; --amber:#F59E0B;
+         --green:#22C55E; --purple:#8B5CF6; --gray:#94A3B8; --txt:#E6EDF7; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:13px;
+       font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 20px 60px}
+  h1{font-size:20px;margin:0 0 4px}
+  h3{margin:0 0 10px;font-size:14px}
+  .sub{color:var(--gray);line-height:1.75;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:340px 1fr 320px;gap:16px}
+  @media(max-width:1180px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px}
+  .card+.card{margin-top:14px}
+  label{display:block;font-size:12px;color:var(--gray);margin:10px 0 4px}
+  textarea,input[type=text],select{width:100%;background:#0B1324;border:1px solid var(--line);color:var(--txt);
+       border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;outline:none}
+  textarea{min-height:120px;resize:vertical;line-height:1.7}
+  button{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--gray)}
+  button.ok{background:var(--green)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .roles{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .role{padding:5px 12px;border-radius:999px;border:1px solid var(--line);color:var(--gray);cursor:pointer;font-size:12px}
+  .role.on{background:var(--pri);border-color:var(--pri);color:#fff}
+  /* 日历 */
+  .calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow{text-align:center;color:var(--gray);font-size:11px;padding:4px 0}
+  .day{background:#0B1324;border:1px solid var(--line);border-radius:8px;min-height:76px;padding:6px;position:relative}
+  .day.out{opacity:.35}
+  .day.today{border-color:var(--amber)}
+  .day .n{font-size:11px;color:var(--gray)}
+  .ev{font-size:11px;border-radius:5px;padding:3px 5px;margin-top:4px;line-height:1.4;cursor:default}
+  .ev .subj{opacity:.75;font-size:10px}
+  .c-home{background:rgba(59,130,246,.16);border-left:2px solid var(--pri)}
+  .c-dad{background:rgba(139,92,246,.16);border-left:2px solid var(--purple)}
+  .c-mom{background:rgba(245,158,11,.16);border-left:2px solid var(--amber)}
+  .c-kid{background:rgba(34,197,94,.16);border-left:2px solid var(--green)}
+  /* 任务 */
+  .task{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:8px;margin-top:8px;background:#0B1324}
+  .task .who{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--gray);white-space:nowrap}
+  .task .txt{flex:1;line-height:1.6}
+  .task.done .txt{text-decoration:line-through;opacity:.55}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px dashed #22304d}
+  .kv:last-child{border-bottom:0}
+  .adbox{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0B1324}
+  .adbox .tag{font-size:11px;color:var(--gray);padding:7px 11px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+  .adbox .body{padding:8px 10px;min-height:70px}
+  pre{background:#0B1324;border:1px solid var(--line);border-radius:8px;padding:11px;overflow:auto;font-size:11.5px;line-height:1.65;margin:8px 0 0}
+  code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:11.5px}
+  .tip{font-size:12px;color:var(--gray);line-height:1.75;margin-top:8px}
+  .warn{color:var(--amber)}
+  .ok{color:var(--green)}
+  .empty{color:var(--gray);padding:14px;font-size:12px}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--gray)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>家庭作业本</h1>
+  <div class="sub">
+    把钉钉班级群里老师布置的作业，自动变成<b>家庭日历</b>；再按<b>家庭成员角色</b>拆成各自的任务。
+    数据入口是 MCP（对接钉钉开放平台），本页是产品原型 + 接入演示：可粘贴群消息直接解析，也可接入真实 MCP 数据源。
+  </div>
+
+  <div class="grid">
+    <!-- 左：数据接入 -->
+    <div>
+      <div class="card">
+        <h3>① 班级群数据接入（MCP）</h3>
+        <label>粘贴班级群消息（或 MCP 拉取到的文本）</label>
+        <textarea id="raw">【王老师】10月20日 数学：练习册P32-33，家长签字
+【王老师】明天 语文：背诵《古诗三首》并默写
+【李老师】周五 英语：听读Unit4 三遍，群里打卡
+【王老师】本周内 科学：观察绿豆发芽，记录5天
+【通知】下周一 交秋季研学回执，带保温水壶</textarea>
+        <div class="row">
+          <button id="parse">解析为作业条目</button>
+          <button class="ghost" id="mock">模拟 MCP 拉取</button>
+        </div>
+        <div class="tip">
+          解析只抽取<b>结构化的时间、科目、内容、对象</b>，不保存聊天上下文与其他家长信息。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>③ 家庭任务拆分</h3>
+        <label>输入一件家庭任务，自动拆成角色任务</label>
+        <input type="text" id="ft" placeholder="例：周末家庭大扫除 / 准备孩子生日会 / 秋游装备采购">
+        <div class="row">
+          <button id="split">拆分</button>
+          <span class="pill" id="splitHint">按角色默认模板拆分，可再手工改</span>
+        </div>
+        <div id="splitOut"></div>
+      </div>
+    </div>
+
+    <!-- 中：日历 + 角色 -->
+    <div>
+      <div class="card">
+        <div class="calhead">
+          <h3 style="margin:0">② 家庭日历</h3>
+          <div class="row" style="margin:0">
+            <button class="ghost" id="prev">上月</button>
+            <b id="ym">—</b>
+            <button class="ghost" id="next">下月</button>
+          </div>
+        </div>
+        <div class="roles" id="roleBar"></div>
+        <div class="cal" id="cal"></div>
+        <div class="tip">点日历里的条目可标记完成；完成后会请求一次「奖励位」广告（真实竞价，见右下角）。</div>
+      </div>
+
+      <div class="card">
+        <h3>④ 我的任务（当前角色视图）</h3>
+        <div id="myTasks"></div>
+      </div>
+    </div>
+
+    <!-- 右：广告与诊断 -->
+    <div>
+      <div class="card">
+        <h3>广告位（AI 原生形态）</h3>
+        <div class="adbox">
+          <div class="tag"><span id="adTag">尚未请求</span><span id="adFmt">—</span></div>
+          <div class="body" id="adBody"><div class="empty">浏览日历 / 完成任务时会各请求一次</div></div>
+        </div>
+        <div class="kv"><span>阶段 moment</span><b id="r_moment">—</b></div>
+        <div class="kv"><span>打断成本</span><b id="r_int">—</b></div>
+        <div class="kv"><span>意图强度</span><b id="r_its">—</b></div>
+        <div class="kv"><span>成交价（元 / 千次）</span><b id="r_price">—</b></div>
+        <div class="kv"><span>单次曝光金额（元）</span><b id="r_perimp">—</b></div>
+        <div class="kv"><span>本次开发者收入（元）</span><b id="r_earn" class="ok">—</b></div>
+        <div class="tip">
+          <code>bid.price</code> 单位是 <b>CPM micros</b>（1 元 = 1e6 micros）：
+          ¥8.00/千次 = 单次 ¥0.008 = 开发者收 ¥0.0056（分成 0.70）。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>本次请求</h3>
+        <pre id="log">—</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>MCP × 钉钉：接入状态</h3>
+    <div class="kv"><span>MCP Server</span><b><code>mcp-dingtalk/index.js</code>（已创建，stdio + JSON-RPC 2.0）</b></div>
+    <div class="kv"><span>App ID</span><b>2027a856-2171-4481-99ef-ad4b924f7c13</b></div>
+    <div class="kv"><span>AgentId</span><b>4227995546</b></div>
+    <div class="kv"><span>Client ID（AppKey）</span><b>dingyklxfrnxfjfgeqac</b></div>
+    <div class="kv"><span>Client Secret</span><b class="warn">已配置但被掩码（I8iX3LAaDV****PxbblSrr27，缺 4 位）→ 当前走演示模式</b></div>
+    <div class="kv"><span>班级群</span><b>UTNR5893、XFJD6053</b></div>
+    <div class="kv"><span>工具</span><b>dingtalk.whoami / group.messages / homework.parse / homework.toFamilyCalendar / homework.assign / dingtalk.calendar.upsert</b></div>
+    <div class="tip">
+      已实测：initialize、tools/list、6 个工具全部返回正确（作业解析能把"明天/周五/下周一"算成具体日期，家长配合自动拆一条给家长）。
+      <br><b class="warn">还差一步</b>：把完整 Client Secret 填进 <code>mcp-dingtalk/.env</code> 的 <code>DINGTALK_APPSECRET</code>，并把 <code>DEMO_MODE</code> 改成 <code>0</code>，即可从演示模式切到真实拉取。含 <code>*</code> 的密钥会被判定无效，服务端不会拿它去调钉钉（避免必然失败的请求）。
+      <br>另需在钉钉开放平台给该应用开通：群会话消息读取、机器人发送消息、日历读写；并确认 <code>UTNR5893</code> 对应的 <code>openConversationId</code>（群短号与 openConversationId 不是一回事）。
+    </div>
+  </div>
+
+  <!-- MCP 对接说明 -->
+  <div class="card" style="margin-top:16px">
+    <h3>MCP × 钉钉：怎么接（生产路径）</h3>
+    <ol style="line-height:1.9;padding-left:20px">
+      <li>钉钉开放平台创建<b>企业内部应用</b>（或第三方应用），拿到 <code>appKey / appSecret</code>。</li>
+      <li>开通权限：<b>群会话消息读取</b>、<b>机器人发送消息</b>、<b>日历/日程读写</b>；配置事件订阅与回调地址。</li>
+      <li>起一个 MCP Server 暴露工具（下面是一份可直接抄的配置与工具签名）。</li>
+      <li>Server 侧只输出<b>结构化作业条目</b>（时间/科目/内容/对象），原始聊天文本<b>不出服务端</b>。</li>
+      <li>本页消费 MCP 结果 → 写入家庭日历 → 按角色拆分 → 各自视图。</li>
+    </ol>
+    <pre id="mcp"></pre>
+    <div class="tip">
+      <span class="warn">隐私边界：</span>群里消息只在你的 MCP Server 内处理；
+      传给广告平台的<b>只有数值与枚举特征</b>（如"今天有 3 条作业、完成了 2 条"），
+      <b>绝不传</b>孩子姓名、班级、作业原文、家长信息 —— 这类字段平台会直接拒收。
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var DOMAIN = 'familyhw.demo.app';
+  var ROLES = [{ k: 'all', n: '全家' }, { k: 'dad', n: '爸爸' }, { k: 'mom', n: '妈妈' }, { k: 'kid', n: '孩子' }];
+  var curRole = 'all';
+  var Y = new Date().getFullYear(), M = new Date().getMonth();
+  var EVENTS = [];      // {id,date,subject,text,role,type:'homework'|'family',done}
+  var seq = 1;
+
+  /* ---------- 解析：群消息 → 作业条目 ---------- */
+  var SUBJ = ['语文', '数学', '英语', '科学', '体育', '美术', '音乐', '信息'];
+  function parseRaw(text) {
+    var out = [], lines = String(text || '').split('\n');
+    var base = new Date();
+    lines.forEach(function (ln) {
+      ln = ln.replace(/^【[^】]*】/, '').trim();
+      if (!ln) return;
+      var d = null;
+      if (/今天/.test(ln)) d = new Date(base);
+      else if (/明天/.test(ln)) d = new Date(base.getTime() + 86400000);
+      else if (/后天/.test(ln)) d = new Date(base.getTime() + 2 * 86400000);
+      else if (/本周内/.test(ln)) d = new Date(base.getTime() + 2 * 86400000);
+      else if (/周一|周二|周三|周四|周五|周六|周日/.test(ln)) {
+        var map = { '周一': 1, '周二': 2, '周三': 3, '周四': 4, '周五': 5, '周六': 6, '周日': 0 };
+        var m = ln.match(/周[一二三四五六日]/), want = map[m[0]];
+        d = new Date(base); var delta = (want - d.getDay() + 7) % 7 || 7; d = new Date(base.getTime() + delta * 86400000);
+      } else {
+        var md = ln.match(/(\d{1,2})月(\d{1,2})日/);
+        if (md) d = new Date(base.getFullYear(), Number(md[1]) - 1, Number(md[2]));
+      }
+      if (!d) return;
+      var subj = '其它';
+      for (var i = 0; i < SUBJ.length; i++) { if (ln.indexOf(SUBJ[i]) >= 0) { subj = SUBJ[i]; break; } }
+      var body = ln.replace(/^\s*(今天|明天|后天|本周内|下?周[一二三四五六日]|\d{1,2}月\d{1,2}日)\s*/, '').trim();
+      if (!body) return;
+      // 作业默认落在"孩子"身上；需要家长配合的（签字/回执/带东西）自动拆给家长
+      var role = /签字|回执|家长|带|准备/.test(body) ? 'mom' : 'kid';
+      out.push({ id: seq++, date: ymd(d), subject: subj, text: body, role: role, type: 'homework', done: false });
+      if (/签字|回执|带|准备/.test(body)) {
+        out.push({ id: seq++, date: ymd(d), subject: '家长配合', text: '（配合）' + body, role: 'mom', type: 'family', done: false });
+      }
+    });
+    return out;
+  }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* ---------- 家庭任务拆分 ---------- */
+  var SPLIT = {
+    '大扫除|打扫|清洁': [['dad', '擦窗、阳台与灯具'], ['mom', '厨房与卫生间深度清洁'], ['kid', '整理自己房间 + 倒垃圾']],
+    '生日|聚会|派对': [['mom', '确定人数、订蛋糕与食材'], ['dad', '布置场地、拍照'], ['kid', '做贺卡 + 收拾玩具']],
+    '采购|购买|买': [['mom', '列清单并比价'], ['dad', '线下采购与搬运'], ['kid', '选自己的一份 + 帮忙装袋']],
+    '秋游|研学|出游': [['mom', '准备餐食与常用药'], ['dad', '检查交通与装备'], ['kid', '自己收拾书包']],
+  };
+  function splitTask(t) {
+    for (var k in SPLIT) { if (new RegExp(k).test(t)) return SPLIT[k]; }
+    return [['dad', t + '：对外协调部分'], ['mom', t + '：采购与安排部分'], ['kid', t + '：力所能及的部分']];
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderRoles() {
+    $('roleBar').innerHTML = '';
+    ROLES.forEach(function (r) {
+      var el = document.createElement('div');
+      el.className = 'role' + (r.k === curRole ? ' on' : '');
+      el.textContent = r.n;
+      el.onclick = function () { curRole = r.k; renderRoles(); renderCal(); renderMy(); };
+      $('roleBar').appendChild(el);
+    });
+  }
+  function vis(e) { return curRole === 'all' || e.role === curRole; }
+  function renderCal() {
+    $('ym').textContent = Y + ' 年 ' + (M + 1) + ' 月';
+    var first = new Date(Y, M, 1), start = (first.getDay() + 6) % 7;   // 周一为首列
+    var days = new Date(Y, M + 1, 0).getDate();
+    var today = ymd(new Date());
+    var html = ['一', '二', '三', '四', '五', '六', '日'].map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
+    for (var i = 0; i < start; i++) html += '<div class="day out"></div>';
+    for (var d = 1; d <= days; d++) {
+      var key = Y + '-' + pad(M + 1) + '-' + pad(d);
+      var evs = EVENTS.filter(function (e) { return e.date === key && vis(e); });
+      html += '<div class="day' + (key === today ? ' today' : '') + '"><div class="n">' + d + '</div>';
+      evs.slice(0, 3).forEach(function (e) {
+        html += '<div class="ev c-' + e.role + '" data-id="' + e.id + '" title="点击标记完成">' +
+          '<span class="subj">' + esc(e.subject) + '</span><br>' + esc(e.text) + (e.done ? ' ✓' : '') + '</div>';
+      });
+      if (evs.length > 3) html += '<div class="ev" style="background:none;border:0;color:#94A3B8">+' + (evs.length - 3) + ' 条</div>';
+      html += '</div>';
+    }
+    $('cal').innerHTML = html;
+    Array.prototype.forEach.call($('cal').querySelectorAll('.ev[data-id]'), function (el) {
+      el.onclick = function () {
+        var id = Number(el.getAttribute('data-id'));
+        var e = EVENTS.filter(function (x) { return x.id === id; })[0];
+        if (!e || e.done) return;
+        e.done = true; renderCal(); renderMy();
+        // 任务完成 = 意图最强、打断成本最低的时刻 → 请求「奖励位」（自愿看广告换奖励）
+        requestAd('ai_reward', { session_turn_count: 6, task_completion_depth: 0.95, content_generation_engagement: 0.7, session_duration_sec: 600, generated_units_bucket: 2, edit_ratio: 0.1, modality: 'text' });
+      };
+    });
+  }
+  function renderMy() {
+    var list = EVENTS.filter(vis).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (!list.length) { $('myTasks').innerHTML = '<div class="empty">这个角色当前没有任务</div>'; return; }
+    $('myTasks').innerHTML = list.map(function (e) {
+      var rn = (ROLES.filter(function (r) { return r.k === e.role; })[0] || {}).n || e.role;
+      return '<div class="task' + (e.done ? ' done' : '') + '"><span class="who">' + rn + '</span>' +
+        '<span class="txt"><b>' + esc(e.date) + '</b> · ' + esc(e.subject) + '：' + esc(e.text) + '</span></div>';
+    }).join('');
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---------- 真实竞价（与平台同一套：带端侧特征，平台判定形态） ---------- */
+  function requestAd(adType, sig) {
+    var impId = 'hw_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    var body = {
+      id: 'hwreq_' + Date.now(),
+      site: { domain: DOMAIN, page: location.origin + location.pathname, keywords: '家庭教育,作业,日历' },
+      imp: [{ id: impId, bidfloor: 2, ext: { cat: 'productivity', ad_type: adType, ai_signals: Object.assign({ retry_count: 0, tool_invocation_count: 2, modality: 'text' }, sig) } }],
+      device: { ua: navigator.userAgent, os: /iPhone|iPad|Android/i.test(navigator.userAgent) ? 'iOS' : 'desktop', w: window.innerWidth, h: window.innerHeight, geo: { country: 'CN' } }
+    };
+    return fetch('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var sb = (j.seatbid || [])[0], b = sb && sb.bid && sb.bid[0];
+        $('adFmt').textContent = adType;
+        $('adTag').textContent = adType === 'ai_reward' ? '完成任务 → 奖励位' : '浏览日历 → 结果卡';
+        if (!b) {
+          $('adBody').innerHTML = '<div class="empty">本次无胜出（no-bid）：底价之上没有合格需求。</div>';
+          $('r_price').textContent = '—'; $('r_perimp').textContent = '—'; $('r_earn').textContent = '—';
+          $('log').textContent = JSON.stringify(j, null, 1).slice(0, 900); return;
+        }
+        // 单位：bid.price = CPM micros。1 元 = 1e6 micros；单次曝光 = CPM / 1000
+        var priceMicros = Number(b.price) || 0;
+        var cpm = priceMicros / 1e6, perImp = priceMicros / 1000 / 1e6, earn = perImp * 0.70;
+        $('r_price').textContent = cpm.toFixed(2);
+        $('r_perimp').textContent = perImp.toFixed(6);
+        $('r_earn').textContent = earn.toFixed(6);
+        $('adBody').innerHTML = b.adm || '<div class="empty">（无素材）</div>';
+        var ext = b.ext || {}, ai = ext.ai_interaction || {};
+        $('r_moment').textContent = ai.moment || ext.moment || '—';
+        $('r_int').textContent = fmt(ai.interruption_cost != null ? ai.interruption_cost : ext.interruption_cost);
+        $('r_its').textContent = fmt(ai.intent_strength != null ? ai.intent_strength : ext.intent_strength);
+        $('log').textContent = JSON.stringify({ imp_id: impId, seat: sb.seat, price_cpm_micros: priceMicros, price_cpm_yuan: +cpm.toFixed(4), per_impression_yuan: +perImp.toFixed(6), dev_earning_yuan: +earn.toFixed(6), moment: ai.moment || ext.moment }, null, 1);
+      })
+      .catch(function (e) { $('log').textContent = '请求失败：' + e.message; });
+  }
+  function fmt(v) { return v == null ? '—' : Number(v).toFixed(3); }
+
+  /* ---------- 事件绑定 ---------- */
+  $('parse').onclick = function () {
+    var got = parseRaw($('raw').value);
+    if (!got.length) { alert('没解析出条目：请确保每行包含日期信息（今天/明天/周五/10月20日）'); return; }
+    EVENTS = EVENTS.concat(got); renderCal(); renderMy();
+    // 浏览日历 = 冷启动/查看阶段：平台会按打断成本决定是否下发结果卡
+    requestAd('ai_result', { session_turn_count: 2, task_completion_depth: 0.2, content_generation_engagement: 0.15, session_duration_sec: 60, generated_units_bucket: 0, edit_ratio: 0 });
+  };
+  $('mock').onclick = function () {
+    $('raw').value = '【王老师】明天 数学：口算卡第8页，家长签字\n【李老师】周五 英语：跟读Unit5 两遍\n【王老师】下周一 交运动会报名表';
+    alert('已填入模拟的班级群消息（真实场景由 MCP 从钉钉拉取）');
+  };
+  $('split').onclick = function () {
+    var t = $('ft').value.trim();
+    if (!t) { alert('先输入一件家庭任务'); return; }
+    var parts = splitTask(t);
+    $('splitOut').innerHTML = parts.map(function (p) {
+      return '<div class="task"><span class="who">' + ((ROLES.filter(function (r) { return r.k === p[0]; })[0] || {}).n) + '</span><span class="txt">' + esc(p[1]) + '</span></div>';
+    }).join('');
+    $('splitHint').textContent = '已拆成 ' + parts.length + ' 条角色任务';
+    // 拆分完成也是一次"任务完成"信号：可请求奖励位
+    requestAd('ai_reward', { session_turn_count: 4, task_completion_depth: 0.9, content_generation_engagement: 0.6, session_duration_sec: 300, generated_units_bucket: 3, edit_ratio: 0.2, modality: 'text' });
+  };
+  $('prev').onclick = function () { M--; if (M < 0) { M = 11; Y--; } renderCal(); };
+  $('next').onclick = function () { M++; if (M > 11) { M = 0; Y++; } renderCal(); };
+
+  $('mcp').textContent =
+    '// ~/.codebuddy/mcp.json（或你使用的 MCP 客户端配置）\n' +
+    '{\n' +
+    '  "mcpServers": {\n' +
+    '    "dingtalk-homework": {\n' +
+    '      "command": "node",\n' +
+    '      "args": ["server/index.js"],\n' +
+    '      "env": { "DINGTALK_APPKEY": "...", "DINGTALK_APPSECRET": "...", "GROUP_ID": "班级群 openConversationId" }\n' +
+    '    }\n' +
+    '  }\n' +
+    '}\n\n' +
+    '// 暴露的工具（只返回结构化字段，不返回聊天原文）\n' +
+    'tools:\n' +
+    '  dingtalk.group.messages({ groupId, since })      -> [{ msgId, sentAt, text }]\n' +
+    '  homework.parse({ text })                         -> [{ date, subject, content, needsParent }]\n' +
+    '  homework.toFamilyCalendar({ items, members })    -> [{ date, subject, text, role }]\n' +
+    '  homework.assign({ familyTask, members })         -> [{ role, text }]\n' +
+    '  dingtalk.calendar.upsert({ events })             -> { created: n, updated: n }\n\n' +
+    '// 角色映射规则（可在设置里改）\n' +
+    '  needsParent=true  -> 家长（默认妈妈）追加一条「配合」任务\n' +
+    '  其余               -> 孩子\n' +
+    '  家庭任务           -> 按模板拆给 爸爸/妈妈/孩子';
+
+  renderRoles(); renderCal(); renderMy();
+})();
+</script>
+</body>
+</html>

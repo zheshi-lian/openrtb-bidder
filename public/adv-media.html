@@ -30,7 +30,8 @@
   pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#9fb3d1;max-height:260px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
   iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:100%;height:360px;margin-top:8px}
   #banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <header><b>素材库 Media Library</b><span class="hint">素材资产（上传/复用/素材级报表）+ 创意自动化（可玩/视频/DCO/多语言）已合并到一处</span></header>
@@ -48,7 +49,7 @@
         <div><label>关联计划 campaign_id</label><select id="campaign_id"></select></div>
         <div><label>广告主</label><input id="advertiser" value="GameCo"></div>
         <div><label>形态 format</label><select id="format">
-          <option>banner</option><option>rewarded</option><option>interstitial</option><option>splash</option><option>native</option><option>icon</option><option>push</option><option>any</option></select></div>
+          <option>banner</option><option>mrec</option><option>rewarded</option><option>interstitial</option><option>splash</option><option>app_open</option><option>native</option><option>icon</option><option>push</option><option>float</option><option>interactive</option><option value="playable">playable（试玩广告）</option><option>view</option><option>any</option></select></div>
         <div><label>类型 type</label><select id="type">
           <option value="html">html</option><option value="vast">vast(VAST XML)</option><option value="native">native(JSON)</option><option value="image">image(图片URL)</option><option value="push">push(JSON)</option></select></div>
       </div>
@@ -75,7 +76,7 @@
           <div><label>SKAN Source ID（1-16）</label><input id="skan_source_id" type="number" min="1" max="16" placeholder="SKAN 归因必需"></div>
           <div><label>素材状态</label><select id="creative_status"><option value="draft">draft 草稿</option><option value="pending" selected>pending 待审</option><option value="approved">approved 通过</option><option value="rejected">rejected 驳回</option><option value="paused">paused 暂停</option><option value="expired">expired 过期</option></select></div>
         </div>
-        <div class="hint" style="margin-top:6px">分 format 文件大小上限：banner ≤150KB · interstitial ≤200KB · splash ≤300KB · rewarded 视频 ≤30MB · playable HTML ≤10MB</div>
+        <div class="hint" style="margin-top:6px">分 format 文件大小上限（后端强制校验）：banner/native/mrec/float/view ≤500KB · icon/push ≤100KB · splash/app_open ≤3MB · interstitial/rewarded ≤8MB · <b>playable 试玩广告 ≤2MB（且 content 必须是完整 HTML 文档）</b></div>
       </div>
       <button id="saveBtn" onclick="save()">保存创意</button>
       <button class="ghost" onclick="seedSamples()">一键填充 6 形态示例素材（campaign 1，让演示页亮起来）</button>
@@ -194,6 +195,26 @@
     </div>
 
     <div class="panel">
+      <h3>⓪ AI 创意建议（文案方向 + 建议玩法；未配置 LLM 时自动回落模板，永不空白）</h3>
+      <div class="row3">
+        <div><label>产品 / 计划名</label><input id="ai_product" value="消消乐"></div>
+        <div><label>品类 app_category</label><input id="ai_cat" value="game"></div>
+        <div><label>转化目标 goal</label><select id="ai_goal">
+          <option value="install">install 激活</option><option value="purchase">purchase 付费</option>
+          <option value="registration">registration 注册</option><option value="lead">lead 留资</option><option value="roe">roe 次留</option></select></div>
+      </div>
+      <div class="row3">
+        <div><label>受众关键词（逗号）</label><input id="ai_kw" value="puzzle,casual"></div>
+        <div><label>投放地域</label><input id="ai_geo" value="CN"></div>
+        <div><label>条数 n（1-5）</label><input id="ai_n" type="number" min="1" max="5" value="3"></div>
+      </div>
+      <button onclick="runAiSuggest()">生成创意建议</button>
+      <button class="ghost" onclick="applyFirstIdea()" id="ai_apply_btn" style="display:none">把第一条填进「② 可玩广告」</button>
+      <span class="hint" id="ai_msg"></span>
+      <pre id="ai_out">输出：标题 / 副标题 / CTA / 关键词 / 建议玩法 / 理由</pre>
+    </div>
+
+    <div class="panel">
       <h3>① 一键生成（图 + 文案 → 可玩 / 视频 / 多语言）</h3>
       <label>图片 URL（逗号分隔，可留空改用「文生图底图 prompt」）</label><input id="g_images" value="https://x/a.png,https://x/b.png">
       <label>或用文生图产出底图（填 prompt 且上方留空时生效）</label><input id="g_gen" placeholder="一只赛博朋克风格的猫，游戏宣传图">
@@ -224,8 +245,19 @@
         <div><label>CTA</label><input id="p_cta" value="开始游戏"></div>
       </div>
       <label>落地页</label><input id="p_land" value="https://example.com">
-      <label>icon URL（可选）</label><input id="p_icon" value="https://x/a.png">
+      <div class="row3">
+        <div><label>icon URL（可选）</label><input id="p_icon" value="https://x/a.png"></div>
+        <div><label>玩法 mode</label><select id="p_mode">
+          <option value="tap_target">tap_target 打靶</option>
+          <option value="three_card">three_card 三选一</option>
+          <option value="spin">spin 转盘</option>
+          <option value="swipe_gallery">swipe_gallery 滑动浏览</option></select></div>
+        <div><label>存入素材库形态</label><select id="p_save_fmt">
+          <option value="playable">playable（试玩广告）</option><option value="interactive">interactive（互动浮层）</option><option value="interstitial">interstitial（插屏）</option></select></div>
+      </div>
       <button onclick="runPlayable()">生成可玩广告</button>
+      <button class="ghost" onclick="savePlayableLib()" id="p_libbtn" style="display:none">存入素材库（playable）</button>
+      <span class="hint" id="p_msg"></span>
       <iframe id="p_iframe"></iframe>
       <pre id="p_out">可玩广告 HTML + 估算体积</pre>
     </div>
@@ -296,7 +328,7 @@
       <h3>⑧ 一键存入素材库（把上方最后一次生成结果入库，绑定计划后即可被 bidder 下发）</h3>
       <div class="row3">
         <div><label>存入形态 format</label><select id="save_fmt">
-          <option>interstitial</option><option>banner</option><option>splash</option><option>native</option><option>icon</option><option>push</option><option>rewarded</option></select></div>
+          <option>interstitial</option><option>banner</option><option>splash</option><option>native</option><option>icon</option><option>push</option><option>rewarded</option><option>mrec</option><option>app_open</option><option>float</option><option>interactive</option><option value="playable">playable（试玩广告）</option><option>view</option></select></div>
         <div><label>存入类型 type</label><select id="save_type"><option>html</option><option>native</option><option>push</option><option>vast</option><option>image</option></select></div>
         <div><label>创意标题</label><input id="save_title" value="自动生成创意"></div>
       </div>
@@ -317,6 +349,12 @@
 <script>window.AUTH_TITLE='广告主后台';</script>
 <script src="/admin.js"></script>
 <script src="/ui.js"></script>
+<script>
+/* $(id) 兜底：本页多处用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页并未引入它。
+   $ 未定义时 $(...) 抛 ReferenceError；detectLlm 的 try 与 catch 里各调一次，
+   两次都抛 → 兜底提示根本写不进去，界面永远停在「检测中…」，生成类按钮点了也没反应。 */
+if (typeof window.$ !== 'function') { window.$ = function (id) { return document.getElementById(id); }; }
+</script>
 <script>
 const $ = id => document.getElementById(id);
 function switchTab(t){
@@ -615,6 +653,153 @@ async function loadLibPerf(){
 async function api(path, body) { const r = await admApi(path, body); const j = await r.json(); window.lastCreative = j; return j; }
 function showIframe(el, html) { try { el.srcdoc = html || ''; } catch (e) {} }
 function J(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
+
+// ── AI 一键生成素材与自动 A/B 实验 ──
+async function runAiGenAb() {
+  const out = $('ai_gen_out');
+  out.textContent = '请求中…';
+  const msg = $('ai_gen_msg');
+  msg.textContent = '正在生成…';
+  
+  try {
+    const payload = {
+      product_desc: $('ai_gen_prompt').value,
+      formats: $('ai_gen_formats').value.split(',').map(s=>s.trim()).filter(Boolean),
+      ab_count: parseInt($('ai_ab_count').value) || 3,
+      campaign_id: parseInt($('ai_gen_campaign_id').value) || 0
+    };
+    
+    const r = await admApi('/api/creative-auto/gen-ab', payload);
+    const d = await r.json();
+    
+    if (!d || !d.creatives || d.creatives.length === 0) {
+      out.textContent = '（未生成素材，请检查输入或后端配置）';
+      msg.textContent = '生成失败：无素材输出';
+      UI.toast('AI 生成失败：无素材输出', 'warn');
+      return;
+    }
+    
+    window.lastAiGenAb = d;
+    out.textContent = JSON.stringify(d, null, 2);
+    msg.textContent = `已生成 ${d.creatives.length} 条素材，组成 ${d.groups?.length || 0} 个 A/B 组`;
+    UI.toast('AI 一键生成 A/B 素材完成', 'ok');
+    
+  } catch (e) {
+    out.textContent = 'ERR ' + e.message;
+    msg.textContent = '生成异常';
+    UI.toast('AI 生成异常：' + e.message, 'err');
+  }
+}
+
+// 监控实验表现并自动暂停表现不佳的素材
+async function autoPauseTail() {
+  if (!confirm('确定要自动暂停表现不佳的素材吗？此操作将根据CTR均值进行评估。')) return;
+  
+  const msg = $('ai_gen_msg');
+  msg.textContent = '正在分析实验表现…';
+  UI.toast('开始分析 A/B 实验表现…', 'info');
+  
+  try {
+    // 获取当前活跃的素材进行分析
+    const r = await admApi('/api/creative-auto/analyze-ab');
+    const d = await r.json();
+    
+    if (d.analysis && d.analysis.length > 0) {
+      // 显示分析结果
+      const analysisOut = $('ai_gen_out');
+      analysisOut.textContent = JSON.stringify(d.analysis, null, 2);
+      
+      // 自动暂停表现不佳的素材
+      const pauseR = await admApi('/api/creative-auto/auto-pause', {
+        campaign_id: parseInt($('campaign_id').value) || 0,
+        ratio: 0.5
+      });
+      const pauseD = await pauseR.json();
+      
+      msg.textContent = `分析完成：${d.analysis.length} 个A/B组，已暂停 ${pauseD.pausedCount} 个表现不佳素材`;
+      UI.toast(`自动优化完成：暂停了 ${pauseD.pausedCount} 个低表现素材`, 'ok');
+      
+      // 刷新素材列表以显示更新
+      loadOpt();
+    } else {
+      msg.textContent = '暂无足够数据进行A/B分析';
+      UI.toast('数据不足，无法进行A/B分析', 'warn');
+    }
+  } catch (e) {
+    msg.textContent = '分析异常';
+    UI.toast('A/B 分析异常：' + e.message, 'err');
+    console.error('Auto-pause error:', e);
+  }
+}
+
+// 分析A/B实验表现（后台任务用）
+async function analyzeAbPerformance() {
+  try {
+    const r = await admApi('/api/creative-auto/analyze-ab');
+    return await r.json();
+  } catch (e) {
+    console.error('[analyzeAbPerformance] Error:', e);
+    return { analysis: [] };
+  }
+}
+
+// 后台任务：每小时自动检查并优化A/B实验
+let autoOptimizeTimer = null;
+function startAutoOptimize() {
+  // 清除现有定时器
+  if (autoOptimizeTimer) clearInterval(autoOptimizeTimer);
+  
+  // 每小时运行一次自动优化
+  autoOptimizeTimer = setInterval(async () => {
+    console.log('[Auto-Optimize] Running scheduled A/B analysis...');
+    try {
+      await analyzeAbPerformance();
+      // 实际暂停操作由后端处理
+      const r = await fetch('/api/creative-auto/auto-pause', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campaign_id: parseInt($('campaign_id').value) || 0,
+          ratio: 0.5
+        })
+      });
+      const result = await r.json();
+      if (result.pausedCount && result.pausedCount > 0) {
+        console.log(`[Auto-Optimize] Auto-paused ${result.pausedCount} underperforming creatives`);
+        // 可选：通过WebSocket通知前端更新
+      }
+    } catch (e) {
+      console.error('[Auto-Optimize] Error:', e);
+    }
+  }, 60 * 60 * 1000); // 1小时
+  
+  // 立即运行一次
+  autoOptimizeTimer && autoOptimizeTimer();
+}
+
+function stopAutoOptimize() {
+  if (autoOptimizeTimer) {
+    clearInterval(autoOptimizeTimer);
+    autoOptimizeTimer = null;
+  }
+}
+
+// 页面加载时启动自动优化（仅在管理页面）
+if (window.location.pathname.includes('adv-media.html')) {
+  // 页面可见时启动
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      startAutoOptimize();
+    } else {
+      stopAutoOptimize();
+    }
+  });
+  
+  // 初始启动
+  startAutoOptimize();
+}
+
+// ──────────────────────────────────────────────
 async function loadGenCfg() {
   try { const d = await (await admApi('/api/creative-auto/gen-config')).json();
     gc_provider.value=d.provider||'openai'; gc_base.value=d.base_url||''; gc_key.value=d.api_key||''; gc_model.value=d.model||''; gc_video.value=d.video_endpoint||'';
@@ -691,13 +876,76 @@ async function runI18n() {
     out.textContent = JSON.stringify(j, null, 2);
   } catch (e) { out.textContent = 'ERR ' + e.message; }
 }
+// ── AI 创意建议（LLM 优先，回落模板）──
+let lastIdeas = [];
+async function runAiSuggest() {
+  const out = $('ai_out'); out.textContent = '请求中…';
+  try {
+    const r = await admApi('/api/creative-auto/suggest', {
+      product: $('ai_product').value, app_category: $('ai_cat').value, goal: $('ai_goal').value,
+      geo: $('ai_geo').value, interest: $('ai_kw').value, n: +$('ai_n').value || 3,
+    });
+    const j = await r.json();
+    lastIdeas = (j && j.ideas) || [];
+    out.textContent = JSON.stringify(j, null, 2);
+    const m = $('ai_msg');
+    if (m) m.textContent = (j && j.source === 'llm' ? '🤖 由 LLM 生成' : '🧩 模板生成（未配置 LLM Key，自动回落）') + ' · ' + lastIdeas.length + ' 条';
+    const b = $('ai_apply_btn'); if (b) b.style.display = lastIdeas.length ? 'inline-block' : 'none';
+  } catch (e) { out.textContent = 'ERR ' + e.message; }
+}
+function applyFirstIdea() {
+  const x = lastIdeas[0]; if (!x) return;
+  if ($('p_title')) $('p_title').value = x.title || '';
+  if ($('p_sub')) $('p_sub').value = x.subtitle || '';
+  if ($('p_cta')) $('p_cta').value = x.cta || '立即下载';
+  if ($('p_mode') && x.playable_mode) $('p_mode').value = x.playable_mode;
+  if ($('g_title')) $('g_title').value = x.title || '';
+  if ($('g_sub')) $('g_sub').value = x.subtitle || '';
+  if ($('g_cta')) $('g_cta').value = x.cta || '立即下载';
+  UI.toast('已填入「② 可玩广告」表单，点生成即可预览', 'ok');
+}
 async function runPlayable() {
   const out = $('p_out'); out.textContent = '请求中…';
   try {
-    const j = await api('/api/creative-auto/playable', { title:p_title.value, subtitle:p_sub.value, cta:p_cta.value, landingUrl:p_land.value, iconUrl:p_icon.value });
+    const j = await api('/api/creative-auto/playable', { mode:($('p_mode')&&$('p_mode').value)||'tap_target', title:p_title.value, subtitle:p_sub.value, cta:p_cta.value, landingUrl:p_land.value, iconUrl:p_icon.value });
     out.textContent = JSON.stringify(j, null, 2);
-    if (j && j.html) showIframe($('p_iframe'), j.html);
+    if (j && j.html) {
+      showIframe($('p_iframe'), j.html);
+      window.lastPlayableHtml = j.html;
+      // 让 ⑧「一键存入素材库」也能拿到这份可玩 HTML（lastContent 优先取 .playable）
+      window.lastCreative = { playable: j.html };
+      const btn = $('p_libbtn'); if (btn) btn.style.display = 'inline-block';
+      const m = $('p_msg');
+      if (m) m.textContent = '已生成：' + ((j.bytes||0)/1024).toFixed(1) + ' KB（playable 上限 2MB）· 可预览或直接存入素材库';
+    }
   } catch (e) { out.textContent = 'ERR ' + e.message; }
+}
+// 试玩广告直接入库：形态固定 playable，带真实体积供后端规格校验
+async function savePlayableLib() {
+  const msg = $('p_msg');
+  const cid = +$('lib_cid').value;
+  if (!cid) { if(msg) msg.textContent = '请先创建或填写 campaign_id（下方「绑定计划」）'; UI.toast('请先填写 campaign_id','warn'); return; }
+  const html = window.lastPlayableHtml;
+  if (!html) { if(msg) msg.textContent = '请先点「生成可玩广告」'; UI.toast('请先生成可玩广告','warn'); return; }
+  if(msg) msg.textContent = '存入中…';
+  try {
+    const d = await (await admApi('/api/creatives', {
+      campaign_id: cid, advertiser: $('lib_adv').value,
+      format: ($('p_save_fmt') && $('p_save_fmt').value) || 'playable',
+      type: 'html', title: (p_title.value || '试玩广告').slice(0, 40),
+      content: html, landing_url: p_land.value,
+      file_size_kb: Math.max(1, Math.ceil(html.length / 1024)),
+    })).json();
+    if (d.ok) {
+      if(msg) msg.textContent = '已存入素材库 id=' + d.id + '（形态 ' + ((($('p_save_fmt')||{}).value)||'playable') + '）';
+      UI.toast('已存入素材库 id=' + d.id, 'ok');
+      if (window.UI && UI.invalidateCreativeCache) UI.invalidateCreativeCache();
+      if (typeof load === 'function') load();
+    } else {
+      if(msg) msg.textContent = '失败：' + (d.error || JSON.stringify(d));
+      UI.toast('存入失败：' + (d.error||''), 'err');
+    }
+  } catch(e){ if(msg) msg.textContent = 'ERR '+e.message; UI.toast('ERR '+e.message,'err'); }
 }
 let lastImgUrl='';
 async function runT2I() {
@@ -728,10 +976,10 @@ function lastContent() {
 async function createDemoCampaign() {
   const msg = $('lib_msg'); msg.textContent = '创建中…';
   try {
-    const r = await admApi('/api/campaign', { method:'POST', body: { name: '创意自动化Demo', advertiser: 'AutoGen', budget_cny: 5000, country: 'CN', app_category: 'game', creative_html: '<div>占位创意</div>', landing_url: $('lib_land').value, target_cpm_cny: 25, intent_tags: 'game' } });
+    const r = await admApi('/api/campaign', { name: '创意自动化Demo', advertiser: 'AutoGen', budget_cny: 5000, country: 'CN', app_category: 'game', creative_html: '<div>占位创意</div>', landing_url: $('lib_land').value, target_cpm_cny: 25, intent_tags: 'game' });
     const d = await r.json();
     if (!d.ok) { msg.textContent = '创建失败: ' + JSON.stringify(d); return; }
-    await admApi('/api/campaign/' + d.id + '/approve', { method:'PUT' });
+    await admApi('/api/campaign/' + d.id + '/approve', undefined, 'PUT');
     $('lib_cid').value = d.id;
     msg.textContent = '已创建并审核通过 campaign #' + d.id + '（CPM 25，高于默认 109 将优先胜出）；现在去生成创意并「存入素材库」。';
   } catch (e) { msg.textContent = 'ERR ' + e.message; }
@@ -751,18 +999,25 @@ async function saveFromLast() {
   } catch (e) { msg.textContent = 'ERR ' + e.message; UI.toast('ERR ' + e.message, 'err'); }
 }
 (async function detectLlm(){
-  try { const d = await (await admApi('/api/creative-auto/gen-config')).json();
-    const ready = d && d.ok && d.hasKey;
+  let ready = false;
+  try {
+    const r = await admApi('/api/creative-auto/gen-config');
+    const d = r && r.json ? await r.json().catch(()=>null) : null;
+    ready = !!(d && d.ok && d.hasKey);
     const hint = $('llmHint');
     if (hint) hint.innerHTML = ready
       ? 'LLM 已配置：文生图 / 图生视频可用（真实 API）。'
       : '<b>未配置 LLM（可选增强）</b>：文生图、静图转视频需先配置。<b>可玩广告 / DCO / 多语言 / 多版式派生均为确定性能力，无需 LLM 即可直接使用。</b>';
-    const llmBtns = document.querySelectorAll('button[onclick="runT2I()"], button[onclick="runVideoWithGen()"]');
-    [].slice.call(llmBtns).forEach(function(b){
-      if(!ready){ b.disabled = true; b.title = '需要配置 LLM（生成模型配置）后可用'; b.style.opacity = '.5'; }
-      else { b.disabled = false; b.style.opacity = ''; }
-    });
-  }catch(e){}
+  } catch (e) {
+    // 接口不可用（未登录 / 网络异常 / 端点缺失）时给出明确状态，绝不长期停在「检测中…」
+    const hint = $('llmHint');
+    if (hint) hint.innerHTML = '<b>能力检测失败</b>（接口暂不可用，请刷新或确认已登录）。<b>可玩广告 / DCO / 多语言 / 多版式派生等确定性能力仍可正常使用。</b>';
+  }
+  const llmBtns = document.querySelectorAll('button[onclick="runT2I()"], button[onclick="runVideoWithGen()"]');
+  [].slice.call(llmBtns).forEach(function(b){
+    if(!ready){ b.disabled = true; b.title = '需要配置 LLM（生成模型配置）后可用'; b.style.opacity = '.5'; }
+    else { b.disabled = false; b.style.opacity = ''; }
+  });
 })();
 
 // 初始化
@@ -771,4 +1026,41 @@ const _q = new URLSearchParams(location.search); if (_q.get('tab') === 'auto') s
 </script>
 
 <script src="/console_top.js"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f890aa8479b6',t:'MTc5MTEyNTEzMg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f890aa8479b6',t:'MTc5MTEyNTEzMg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();  // ── 创意工坊（从运营后台搬来：做素材的是广告主）──
+  // ⚠ 修了一个静默 bug：原实现里输入框和表格 body 共用 id="cwBody"，getElementById 只会取到
+  // 输入框，渲染结果写进 input.innerHTML 根本看不见 —— 点完按钮像"没反应"。改为 cwInput / cwOut。
+  function loadWorkshop() {
+    var body = { title: document.getElementById('cwTitle').value, body: document.getElementById('cwInput').value,
+      problem: document.getElementById('cwProblem').value, count: 12 };
+    fetch(BASE + '/api/advertiser/creative-workshop', { method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }).then(function (x) {
+        document.getElementById('cwSummary').innerHTML = '共 ' + (x.total || 0) + ' 个变体，其中 <b style="color:#f87171">' +
+          (x.blocked || 0) + '</b> 个被合规预审拦下（夸大/绝对化用语、效果数字需可证实、未标注广告属性）';
+        document.getElementById('cwOut').innerHTML = (x.variants || []).map(function (v) {
+          var iss = (v.compliance && v.compliance.issues) || [];
+          return '<tr><td>' + v.id + '</td><td>' + esc(v.title) + '</td><td>' + esc(v.cta) + '</td>' +
+            '<td>' + (v.compliance.passed ? '<span class="tag">通过</span>'
+              : '<span class="tag off">' + esc(iss.map(function (i) { return i.rule; }).join('/')) + '</span>') + '</td></tr>';
+        }).join('') || '<tr><td colspan="4" class="muted">请先填标题</td></tr>';
+      }).catch(function (e) { document.getElementById('cwSummary').textContent = '失败：' + e.message; });
+  }
+</script>
+<div class="box">
+  <h3>创意工坊（批量变体 + 合规预审）</h3>
+  <div style="font-size:12px;color:#94a3b8;margin-bottom:8px">
+    输入标题/痛点，自动生成多个文案变体并跑合规预审。<b>LLM 生成只在离线进行</b>——竞价 tmax 仅 100ms，
+    放热路径必然超时。这里是批量备料，不是实时出创意。
+  </div>
+  <div class="filter">
+    <input id="cwTitle" class="w" placeholder="标题">
+    <input id="cwInput" class="w" placeholder="正文">
+    <input id="cwProblem" placeholder="用户痛点（可选）" style="width:150px">
+    <button onclick="loadWorkshop()">生成 12 个变体并预审</button>
+  </div>
+  <div id="cwSummary" class="muted" style="font-size:12px"></div>
+  <div class="tablewrap" style="margin-top:8px">
+    <table><thead><tr><th>变体</th><th>标题</th><th>CTA</th><th>合规</th></tr></thead><tbody id="cwOut"></tbody></table>
+  </div>
+</div>
+</body></html>

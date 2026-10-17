@@ -22,7 +22,8 @@
  .st{font-size:12px;padding:6px 10px;border:1px solid #26355c;border-radius:999px;color:#93a3c4;background:#0d1730;white-space:nowrap}
  .st.on{color:#86efac;border-color:#234a35;background:#16321f;font-weight:700}
  .st a{color:inherit;text-decoration:none}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
@@ -32,12 +33,12 @@
   <div class="card">
     <h3>当前接入进度（完整 6 步接入清单见 <a href="/publisher_report.html" style="color:#7fd1ff">媒体对账看板 · 上手引导</a>）</h3>
     <div class="steps">
-      <span class="st"><a href="/publisher.html">① 入驻信息 / 密钥</a></span>
+      <a class="st" href="/publisher.html">① 入驻信息 / 密钥</a>
       <span class="st on">② 添加应用（本页）</span>
       <span class="st on">③ 创建广告单元（本页）</span>
-      <span class="st"><a href="/sdk-guide.html">④ 埋 SDK</a></span>
-      <span class="st"><a href="/integrity.html">⑤ 集成自检</a></span>
-      <span class="st"><a href="/publisher_report.html">⑥ 看收益</a></span>
+      <a class="st" href="/sdk-guide.html">④ 埋 SDK</a>
+      <a class="st" href="/integrity.html">⑤ 集成自检</a>
+      <a class="st" href="/pub-account.html">⑥ 收款与结算</a>
     </div>
     <div class="hint">顺序即心智：先有应用、再为应用建广告单元、埋码后自检、最后看收益。本卡片只作「当前进度」提示，完整接入清单以媒体对账看板的上手引导为准，避免两处重复维护。</div>
   </div>
@@ -58,9 +59,23 @@
     <h3>② 新建广告单元（先选 / 建应用，再建广告位拿 ID）</h3>
     <div class="row">
       <div><label>名称</label><input id="au-name" placeholder="如 首页-激励视频"></div>
+      <!-- 默认空值与"format 必须是 13 种形态之一"的校验自相矛盾：不改就提交必失败。
+           改为默认选中 banner，空选项只作提示。 -->
       <div><label>广告格式 format</label><select id="au-format">
-        <option>banner</option><option>rewarded</option><option>interstitial</option>
-        <option>splash</option><option>native</option><option>icon</option><option>push</option>
+        <option value="">（请选择形态）</option>
+        <option selected>banner</option>
+        <option>mrec</option>
+        <option>interstitial</option>
+        <option>splash</option>
+        <option>app_open</option>
+        <option>rewarded</option>
+        <option>native</option>
+        <option>icon</option>
+        <option>push</option>
+        <option>float</option>
+        <option>interactive</option>
+        <option>playable</option>
+        <option>view</option>
       </select></div>
       <div><label>底价 floor（元 / 千次）</label><input id="au-floor" type="number" value="1" min="0" step="0.5"></div>
       <div><label>归属应用</label><select id="au-app"><option value="0">（不绑定）</option></select></div>
@@ -82,9 +97,17 @@
       <div><label>⭐ 国家定向 geo（ISO 2 位，逗号分隔，空=不限）</label><input id="au-geo" placeholder="如 CN,US,JP 或留空"></div>
       <div><label>⭐ Waterfall 优先级（1-N，越小越先）</label><input id="au-wp" type="number" value="1" min="1"></div>
     </div>
+    <div class="hint" style="margin-top:8px">
+      <b>配置校验（保存即校验，不合规直接拒绝）</b>——规则与服务端 <code>validateAdUnit()</code> 完全一致：
+      ① format 必须是平台形态表 13 个之一：<code>banner mrec rewarded interstitial splash app_open native icon push float interactive playable view</code>，其他值没有 DSP 接、直接拒保；
+      ② size 必须是 <code>宽x高</code> 纯数字、每段 2–5 位（如 <code>320x50</code>、<code>300x250</code>）；
+      ③ 底价 <code>0–1000</code> 元 CPM，负数拒保；
+      ④ 投放策略仅 <code>bidding / header_bidding / waterfall</code>。
+      不通过时会把具体原因显示在下方，不会写入脏数据（免得媒体埋好码才发现 0 填充）。
+    </div>
     <button id="au-create" onclick="createUnit()">创建并生成埋点代码</button>
     <pre id="au-snippet" style="display:none"></pre>
-    <div class="hint" id="au-msg"></div>
+    <div id="au-msg"></div>
     <div class="hint">需要埋码或调试？ <a href="/sdk-guide.html">原生 SDK 接入文档</a> · <a href="/integrity.html">集成自检（工具）</a></div>
   </div>
 
@@ -96,7 +119,8 @@
   </div>
 
   <div class="card">
-    <h3>④ 集成自检（运营区内工具，    <div class="row">
+    <h3>④ 集成自检（也可直接到「集成自检」页打开）</h3>
+    <div class="row">
       <div><label>广告单元（可选，留空查全部）</label><select id="ck-au"><option value="">（全部）</option></select></div>
       <div><button onclick="runCheck()">运行自检</button></div>
     </div>
@@ -108,6 +132,7 @@
   <script src="/admin.js"></script>
   <script>
     var appNames = {};
+    function esc(x){ return String(x == null ? '' : x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
     function whoami(){
       var me = (window.Auth && Auth.get()) || null;
       var w = document.getElementById('who');
@@ -188,11 +213,11 @@
             bid_strategy: document.getElementById('au-strat').value,
             waterfall_priority: Number(document.getElementById('au-wp').value) || 1 }) });
         var d = await r.json().catch(function(){ return {}; });
-        if (!r.ok || !d.ok) { m.textContent = '创建失败：' + (d.error || JSON.stringify(d)); return; }
+        if (!r.ok || !d.ok) { m.innerHTML = '<span style="color:#f87171">✗ 创建失败：' + esc(d.error || JSON.stringify(d)) + '（详见上方校验规则）</span>'; return; }
         sn.style.display = 'block'; sn.textContent = d.snippet;
-        m.textContent = '已创建 ' + d.ad_unit_id + ' ✓ 复制上方代码贴到页面即可（SDK 会自动带上 data-ad-unit）';
+        m.innerHTML = '<span style="color:#34d399">✓ 已创建 ' + esc(d.ad_unit_id) + ' · 复制上方代码贴到页面即可（SDK 会自动带上 data-ad-unit）</span>';
         load();
-      } catch (e) { m.textContent = 'ERR ' + e.message; }
+      } catch (e) { m.innerHTML = '<span style="color:#f87171">ERR ' + esc(e.message) + '</span>'; }
     }
     async function load(){
       if (!whoami()) return;
@@ -236,4 +261,4 @@
 
 <script src="/console_top.js"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45525692a142805',t:'MTc5MTEyNjk2OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45525692a142805',t:'MTc5MTEyNjk2OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script src="/domainnav.js"></script></body></html>

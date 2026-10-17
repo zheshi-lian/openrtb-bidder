@@ -36,6 +36,7 @@
   .stat span{color:var(--mut);font-size:12px}
   a{color:var(--acc2);text-decoration:none}
 </style>
+<link rel="stylesheet" href="/design.css">
 </head>
 <body>
 <div class="wrap">
@@ -48,10 +49,11 @@
 
   <div id="main" class="hide">
     <div class="tabs">
-      <button data-t="audit" class="on">审计日志</button>
-      <button data-t="invite">管理员邀请码</button>
-      <button data-t="trust">SLA 与合规</button>
-      <button data-t="bs">品牌安全</button>
+      <button data-t="audit" class="tab on">审计日志</button>
+      <button data-t="invite" class="tab">管理员邀请码</button>
+      <button data-t="trust" class="tab">SLA 与合规</button>
+      <button data-t="bs" class="tab">品牌安全</button>
+      <button data-t="recharge" class="tab">充值核验</button>
     </div>
 
     <!-- 审计日志 -->
@@ -136,6 +138,19 @@
         <thead><tr><th>时间</th><th>对象</th><th>动作</th><th>操作人</th><th>原因</th></tr></thead><tbody></tbody>
       </table></div>
     </div>
+    <!-- 充值核验 -->
+    <div id="t-recharge" class="card hide">
+      <p class="sub" style="margin:0 0 12px">广告主提交充值申请后，运营在此核验实际到账（线下汇款 / 支付凭证）并批准入账。批准后余额才真正增加——与真实账务一致。</p>
+      <div class="row">
+        <select id="rcStatus"><option value="pending">待核验</option><option value="">全部</option><option value="approved">已入账</option><option value="rejected">已驳回</option></select>
+        <button class="go" onclick="loadRecharge()">查询</button>
+      </div>
+      <div class="msg" id="rcMsg"></div>
+      <div style="overflow:auto"><table id="rcTable">
+        <thead><tr><th>ID</th><th>广告主</th><th>金额(元)</th><th>状态</th><th>备注</th><th>提交时间</th><th>操作</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
   </div>
 </div>
 <script>
@@ -150,12 +165,12 @@ async function boot(){
     const r=await fetch('/api/admin/audit?limit=1',{headers:H()});
     if(r.status===401||r.status===403){ $('gateMsg').textContent='当前令牌无管理员权限，无法打开运营控制台。'; return; }
     $('gate').classList.add('hide'); $('main').classList.remove('hide');
-    loadAudit(); loadInvites(); loadBS();
+    loadAudit(); loadInvites(); loadBS(); loadRecharge();
   }catch(e){ $('gateMsg').textContent='校验失败：'+e.message; }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['audit','invite','trust','bs'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  ['audit','invite','trust','bs','recharge'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
 });
 
 async function loadAudit(){
@@ -213,6 +228,32 @@ async function classifyBS(){
     const cls = tier===0?'bad':(tier<=2?'ok':'warn');
     $('bsOut').innerHTML='<div class="codebox" style="border-color:var(--acc2);color:var(--fg)">GARM Tier: <span class="pill '+cls+'">'+esc(tier)+'</span> &nbsp;·&nbsp; IAB: '+esc((j.iab||[]).join(', '))+' &nbsp;·&nbsp; '+(j.floorHit?('Floor 命中: '+esc(j.floorHit)):esc(j.label||''))+(j.unknown?'（未分类，保守按 Tier3）':'')+'</div>';
     m.className='msg ok'; m.textContent='分类完成';
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+async function loadRecharge(){
+  const st=$('rcStatus').value;
+  const m=$('rcMsg'); m.className='msg info'; m.textContent='加载中…';
+  try{ const r=await fetch('/api/advertiser/recharge-requests',{headers:H()}); const j=await r.json();
+    const rows=Array.isArray(j)?j:[];
+    const tb=$('rcTable').querySelector('tbody'); tb.innerHTML='';
+    const ST={pending:'<span class="pill warn">待核验</span>',approved:'<span class="pill ok">已入账</span>',rejected:'<span class="pill bad">已驳回</span>'};
+    const vis=rows.filter(x=>!st||x.status===st);
+    vis.forEach(x=>{ const tr=document.createElement('tr');
+      tr.innerHTML='<td class="mono">'+esc(x.id)+'</td><td>'+esc(x.advertiser)+'</td><td>'+esc(x.amount_cny)+'</td><td>'+(ST[x.status]||x.status)+'</td><td>'+esc(x.note||'')+'</td><td class="mono">'+esc(x.created_at)+'</td><td>'+(x.status==='pending'?('<button class="go" onclick="handleRecharge('+x.id+', \'approve\', '+(+x.amount_cny||0)+', \''+esc(x.advertiser)+'\')">批准入账</button> <button class="ghost" onclick="handleRecharge('+x.id+', \'reject\')">驳回</button>'):'-')+'</td>';
+      tb.appendChild(tr); });
+    m.className='msg ok'; m.textContent='共 '+vis.length+' 条';
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+async function handleRecharge(id, action, amount, advertiser){
+  // 资金类动作必须二次确认：批准入账会立刻给该广告主加余额、可真实扣费，点错一次就是真金白银。
+  if(action==='approve'){
+    if(!confirm('确认批准入账？\n\n#「'+id+'」 '+(advertiser||'')+'  ¥'+(amount||0)+'\n\n批准后余额立即增加并可用于投放，此操作不可撤销。')) return;
+  }
+  let note=''; if(action==='reject'){ note=prompt('驳回原因（必填）：'); if(!note) return; }
+  const m=$('rcMsg'); m.className='msg info'; m.textContent='处理中…';
+  try{ const r=await fetch('/api/admin/recharge-requests/'+id+'/handle',{method:'POST',headers:H(),body:JSON.stringify({action,note})}); const j=await r.json();
+    if(r.ok&&j.ok){ m.className='msg ok'; m.textContent='已'+(action==='approve'?'批准入账':'驳回')+' #'+id; loadRecharge(); }
+    else { m.className='msg err'; m.textContent=j.error||'失败'; }
   }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
 }
 boot();

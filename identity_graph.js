@@ -29,7 +29,12 @@ const SIGNAL_WEIGHT = {
   install_id: 1.0, device_fp: 0.55, ip_subnet: 0.25, ua: 0.2,
   lang_tz: 0.15, screen: 0.15, bundle_group: 0.2,
 };
-const LINK_THRESHOLD = Number(process.env.ID_LINK_THRESHOLD || 0.72);
+// 阈值提高：0.72 时"ip_subnet(0.25)+ua(0.2)+lang_tz(0.15)+screen(0.15)=0.75"就能过线，
+// 即仅凭共享出口 IP + 同机型就会被判成同一台设备。
+// 同时要求必须命中强信号（install_id / device_fp）才允许概率连边。
+const LINK_THRESHOLD = Number(process.env.ID_LINK_THRESHOLD || 0.8);
+// 是否要求概率连边必须命中强信号（1=要求，默认）。关掉会退回"仅凭 IP+UA 就并设备"的高误合并行为。
+const LINK_REQUIRE_STRONG_SIGNAL = String(process.env.ID_LINK_REQUIRE_STRONG || '1') === '1';
 
 let pool = null;
 const parent = new Map();      // idHash -> root（并查集，内存）
@@ -151,9 +156,14 @@ function resolve(ids = {}, signals = {}, opts = {}) {
 
   if (!present.length) return { canonicalId: '', nodes: 0, linked: false, reason: 'NO_ID' };
 
-  // 同一请求里的多个 ID 必然同设备：直接连边（这是最高质量的边）
+  // 同一请求里的多个【确定性 ID】必然同设备：直接连边（这是最高质量的边）。
+  // ⚠ device_fp(0.45) / ip_ua(0.25) 是"环境信号"不是设备标识，绝不能参与这条连边：
+  //   它们会被大量请求共享（同一 NAT 出口 IP + 同 UA 就是同一个 ip_ua 节点），
+  //   一旦连进来就成了"公共枢纽"，把所有共享出口 IP 的真实用户串成一台设备
+  //   → 反作弊按设备频控（30 次/分钟）会整段误杀。弱信号只走下面的概率关联路径。
   const strong = present.filter(p => p.weight >= 0.6);
-  for (let i = 1; i < present.length; i++) union(present[0].hash, present[i].hash);
+  for (let i = 1; i < strong.length; i++) union(strong[0].hash, strong[i].hash);
+  const weak = present.filter(p => p.weight < 0.6).sort((a, b) => b.weight - a.weight);
 
   // 概率连边：与"已知同环境"的其他设备 ID 相连（如同一 IP 子网 + 同 UA + 同指纹）
   const sig = {
@@ -161,17 +171,24 @@ function resolve(ids = {}, signals = {}, opts = {}) {
     device_fp: signals.device_fp || ids.device_fp || '',
     ip_subnet: ipSubnet(signals.ip || ''),
     ua: signals.ua || '',
-    lang_tz: (signals.lang || '') + '/' + (signals.tz || ''),
+    // 原写法 (lang||'')+'/'+(tz||'') 在两个都为空时得到字符串 '/'，恒为真 → 白送 0.15 分。
+    // 必须两个都为空时得到空串，否则"语言时区相同"会变成一条永不失配的弱信号。
+    lang_tz: [signals.lang, signals.tz].filter(Boolean).join('/'),
     screen: signals.screen || '',
     bundle_group: signals.bundle || '',
   };
   const { score, signals: hit } = linkScore(sig);
-  const anchor = (strong[0] || present[0]).hash;
+  const anchor = (strong[0] || weak[0] || present[0]).hash;
   let linked = false;
-  const candidates = nearestBySignals(sig);
+  // 【CGNAT 误伤修复】请求自带强 ID（IDFA/GAID/OAID/login_id/邮箱/手机…）时已能唯一确定设备，
+  // 此时再按 IP 子网 / UA / 屏幕 做概率连边，会把共享出口 IP 的大量真实用户并成"一台设备"
+  // → 反作弊 deviceReqsMax1m=30 直接把整段 NAT 流量拦掉（填充率被打到 5~40%）。
+  // 概率关联只对"没有任何强 ID"的流量启用（无 ID 流量本来也只能靠环境信号归并）。
+  const allowProbabilistic = strong.length === 0;
+  const candidates = allowProbabilistic ? nearestBySignals(sig, anchor) : [];
   if (candidates.length && score >= LINK_THRESHOLD) {
     for (const c of candidates.slice(0, 5)) {
-      if (find(c) === find(anchor)) continue;
+      if (!c || find(c) === find(anchor)) continue;
       union(anchor, c);
       recordEdge(anchor, c, score, hit.join(','));
       linked = true;
@@ -188,23 +205,30 @@ function resolve(ids = {}, signals = {}, opts = {}) {
 // 找"信号最相近"的已有节点：生产应换成 LSH/倒排索引，这里是 O(n) 上限扫描（可控内存窗口）
 const recent = [];   // {hash, sig}
 const RECENT_MAX = 5000;
-function nearestBySignals(sig) {
+function nearestBySignals(sig, selfHash) {
   const out = [];
   const now = Date.now();
   for (let i = recent.length - 1; i >= 0 && out.length < 8; i--) {
     const r = recent[i];
+    // 历史实现 push 的 hash 恒为 ''：空字符串成了一个"公共枢纽节点"，
+    // 每次请求都 union(anchor, '') → 全站设备被链式并成同一台（CGNAT/机房出口 IP 直接被反作弊整体拦掉）。
+    if (!r.hash) continue;
     if (now - r.ts > 10 * 60 * 1000) continue;
     let s = 0;
-    if (sig.install_id && sig.install_id === r.sig.install_id) s += SIGNAL_WEIGHT.install_id;
-    if (sig.device_fp && sig.device_fp === r.sig.device_fp) s += SIGNAL_WEIGHT.device_fp;
+    // 强信号命中：仅凭 ip_subnet+ua+screen 这类"共享出口 IP 就会撞"的弱信号不再允许连边
+    let strongHit = false;
+    if (sig.install_id && sig.install_id === r.sig.install_id) { s += SIGNAL_WEIGHT.install_id; strongHit = true; }
+    if (sig.device_fp && sig.device_fp === r.sig.device_fp) { s += SIGNAL_WEIGHT.device_fp; strongHit = true; }
     if (sig.ip_subnet && sig.ip_subnet === r.sig.ip_subnet) s += SIGNAL_WEIGHT.ip_subnet;
     if (sig.ua && sig.ua === r.sig.ua) s += SIGNAL_WEIGHT.ua;
     if (sig.lang_tz && sig.lang_tz === r.sig.lang_tz) s += SIGNAL_WEIGHT.lang_tz;
     if (sig.screen && sig.screen === r.sig.screen) s += SIGNAL_WEIGHT.screen;
-    if (s >= LINK_THRESHOLD) out.push(r.hash);
+    if (s >= LINK_THRESHOLD && (!LINK_REQUIRE_STRONG_SIGNAL || strongHit)) out.push(r.hash);
   }
-  recent.push({ hash: '', sig, ts: now });
-  if (recent.length > RECENT_MAX) recent.splice(0, recent.length - RECENT_MAX);
+  if (selfHash) {
+    recent.push({ hash: selfHash, sig, ts: now });
+    if (recent.length > RECENT_MAX) recent.splice(0, recent.length - RECENT_MAX);
+  }
   return out;
 }
 function recordEdge(a, b, score, signals) {
@@ -241,17 +265,28 @@ function stats() {
   for (const h of parent.keys()) roots.add(find(h));
   return { nodes: parent.size, clusters: roots.size, edges: edges.size, appClusters: appSeen.size, threshold: LINK_THRESHOLD };
 }
+// 弱信号节点（环境信号，不是设备标识）：绝不能作为连通分量里的枢纽
+function isWeakHash(h) {
+  return String(h || '').startsWith('ip_ua_') || String(h || '').startsWith('device_fp_');
+}
 async function load() {
   if (!pool) return;
   try {
     const [rows] = await pool.query('SELECT id_hash,id_type,weight,canonical_id FROM identity_node ORDER BY last_seen DESC LIMIT 200000');
     rows.forEach(r => {
       nodeMeta.set(r.id_hash, { type: r.id_type, weight: Number(r.weight) || 0.5, count: 0 });
-      parent.set(r.id_hash, r.canonical_id || r.id_hash);
-      if (r.canonical_id) parent.set(r.canonical_id, r.canonical_id);
+      // 弱信号节点一律自根：历史 bug 曾把它们挂到某个共享 root 上，重启加载会把全站设备重新并成一台
+      parent.set(r.id_hash, isWeakHash(r.id_hash) ? r.id_hash : (r.canonical_id || r.id_hash));
+      if (r.canonical_id && !isWeakHash(r.canonical_id)) parent.set(r.canonical_id, r.canonical_id);
     });
     const [es] = await pool.query('SELECT a,b,score FROM identity_edge LIMIT 200000');
-    es.forEach(e => { edges.set(`${e.a}|${e.b}`, Number(e.score)); union(e.a, e.b); });
+    let skipped = 0;
+    es.forEach(e => {
+      // 丢弃历史脏边：空端点（旧实现 push 的 hash 恒为 ''，成了公共枢纽）与弱信号边
+      if (!e.a || !e.b || isWeakHash(e.a) || isWeakHash(e.b)) { skipped++; return; }
+      edges.set(`${e.a}|${e.b}`, Number(e.score)); union(e.a, e.b);
+    });
+    if (skipped) console.log(`[identity] 已跳过 ${skipped} 条历史脏边（空端点 / 弱信号边）`);
     console.log(`[identity] 已加载 ${rows.length} 节点 / ${es.length} 条边 → ${stats().clusters} 个设备簇`);
   } catch (e) {}
 }

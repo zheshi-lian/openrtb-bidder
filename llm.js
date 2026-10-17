@@ -1,4 +1,4 @@
-// llm.js —— 意图 Agent 真实 LLM 接入层（OpenAI 兼容协议）
+﻿// llm.js —— 意图 Agent 真实 LLM 接入层（OpenAI 兼容协议）
 // 支持 通义千问(DashScope) / OpenAI / DeepSeek / 商汤 Sensenova，通过环境变量切换；
 // 未配置 API Key 时自动回落到本地启发式，保证原型在没有 Key 时也能跑。
 // 不依赖 dotenv：自带极简 .env 解析，免去额外安装。
@@ -149,26 +149,136 @@ function stripHtml(s) {
   return String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
-// 从广告主 campaign 抽取意图画像（真实 LLM）
-async function extractDemandIntent(campaign) {
-  const sys = '你是程序化广告平台的意图理解专家，只输出 JSON，不要任何解释文字。';
-  const user = `分析以下广告主投放信息，抽取其真实购买意图画像，必须返回 JSON：
-{"tags":["意图标签/关键词"],"category":"APP品类或商品类目(英文slug)","audience":"目标人群一句话","geo":["国家代码如US,CN"],"summary":"一句话意图概括","keywords":["扩展关键词"]}
-Campaign:
-名称: ${campaign.name}
-广告主: ${campaign.advertiser || ''}
-素材: ${stripHtml(campaign.creative_html)}
-落地页: ${campaign.landing_url || ''}
-品类: ${campaign.app_category || ''}
-地区: ${campaign.country || ''}`;
-  const r = await chat(sys, user, true);
-  if (!r) return null;
-  const tags = [...new Set([...(r.tags || []), ...(r.keywords || [])].map(String))].filter(Boolean);
+// ── 意图画像 + 本地化（AI 创意自动化的上游）──────────────────────────────
+// 为什么要有这一层：素材生成（gen-ab / A/B 变体）必须先知道「卖什么、给谁、要什么」，
+// 否则生成的只是漂亮但不相干的文案。这里一次性输出：
+//   category(行业细分) / goal(转化目标) / tags(精准标签) / audience(受众画像) / usp(核心卖点)
+//   并按广告主地区自动判定语种，产出【当地语种】的 CTA 与标题变体，直接喂 A/B 素材生成。
+// 鲁棒性：LLM 未配置 / 熔断 / 解析失败 → 全部走启发式回落，绝不返回 null，
+//         保证下游（建计划、素材生成）不因"缺 Key"而阻塞或报错。
+const GEO_LANG = {
+  CN: 'zh-CN', HK: 'zh-HK', TW: 'zh-TW', US: 'en-US', GB: 'en-GB', IN: 'en-IN',
+  JP: 'ja-JP', KR: 'ko-KR', BR: 'pt-BR', MX: 'es-MX', ES: 'es-ES', DE: 'de-DE',
+  FR: 'fr-FR', RU: 'ru-RU', ID: 'id-ID', TH: 'th-TH', VN: 'vi-VN', TR: 'tr-TR', SA: 'ar-SA',
+};
+const CTA_BY_LANG = {
+  'zh-CN': ['立即下载', '免费试用', '马上体验', '查看详情'],
+  'zh-TW': ['立即下載', '免費試用', '馬上體驗', '查看詳情'],
+  'en-US': ['Download now', 'Try it free', 'Get started', 'Learn more'],
+  'en-GB': ['Download now', 'Try it free', 'Get started', 'Find out more'],
+  'en-IN': ['Download now', 'Try free', 'Get started', 'Know more'],
+  'ja-JP': ['今すぐダウンロード', '無料で試す', '今すぐ体験', '詳細を見る'],
+  'ko-KR': ['지금 다운로드', '무료 체험', '바로 시작', '자세히 보기'],
+  'pt-BR': ['Baixar agora', 'Teste grátis', 'Comece agora', 'Saiba mais'],
+  'es-MX': ['Descargar ahora', 'Prueba gratis', 'Comenzar', 'Ver más'],
+  'es-ES': ['Descargar ahora', 'Prueba gratis', 'Empezar', 'Ver más'],
+  'de-DE': ['Jetzt herunterladen', 'Kostenlos testen', 'Jetzt starten', 'Mehr erfahren'],
+  'fr-FR': ['Télécharger', 'Essai gratuit', 'Commencer', 'En savoir plus'],
+  'ru-RU': ['Скачать', 'Попробовать бесплатно', 'Начать', 'Подробнее'],
+  'id-ID': ['Unduh sekarang', 'Coba gratis', 'Mulai sekarang', 'Pelajari lagi'],
+  'th-TH': ['ดาวน์โหลดเลย', 'ทดลองฟรี', 'เริ่มต้นใช้งาน', 'ดูเพิ่มเติม'],
+  'vi-VN': ['Tải ngay', 'Dùng thử miễn phí', 'Bắt đầu', 'Xem thêm'],
+  'tr-TR': ['Şimdi indir', 'Ücretsiz dene', 'Hemen başla', 'Daha fazla'],
+  'ar-SA': ['حمّل الآن', 'جرّب مجانًا', 'ابدأ الآن', 'اعرف المزيد'],
+};
+const TITLE_BY_GOAL = {
+  install:   ['{product}：{usp}', '下载 {product}，{usp}', '{usp} —— {product}'],
+  activate:  ['{product}：{usp}，新人立享', '用 {product} {usp}', '{product} 帮你 {usp}'],
+  subscribe: ['{product} 会员：{usp}', '升级 {product}，{usp}', '{product} · {usp}'],
+  purchase:  ['{product} 特惠：{usp}', '{product}｜{usp}', '入手 {product}，{usp}'],
+  retention: ['{product} 回来了：{usp}', '继续用 {product}，{usp}', '{product} · {usp}'],
+};
+const GOAL_BY_CATEGORY = {
+  game: 'install', casual: 'install', puzzle: 'install',
+  tools: 'activate', utility: 'activate', productivity: 'activate',
+  ai_assistant: 'activate', ai_writing: 'subscribe', ai_image: 'subscribe', ai_coding: 'subscribe',
+  education: 'subscribe', finance: 'activate', ecommerce: 'purchase', social: 'activate',
+};
+
+function langOf(geo) {
+  const g = String(geo || '').toUpperCase().trim();
+  return GEO_LANG[g] || (process.env.DEFAULT_LOCALE || 'zh-CN');
+}
+function fillTpl(tpl, v) {
+  return String(tpl || '').replace(/\{product\}/g, v.product || '')
+    .replace(/\{usp\}/g, v.usp || '').replace(/\s+/g, ' ').trim();
+}
+// 启发式画像：没有 LLM 时的兜底（保证 category/goal/tags 至少有值，不为空）
+function heuristicIntent(c) {
+  const cat = String(c.app_category || '').trim();
+  const geoArr = String(c.country || c.geo || '').toUpperCase().split(/[,\s]+/)
+    .filter(s => /^[A-Z]{2}$/.test(s));
+  const goal = GOAL_BY_CATEGORY[cat] || 'install';
+  const product = String(c.name || c.product || '').trim();
+  const tags = [cat, ...String(c.intent_tags || '').split(',').map(s => s.trim())].filter(Boolean);
   return {
-    profile: { tags, category: r.category || '', audience: r.audience || '', geo: r.geo || [], summary: r.summary || '' },
-    tags,
+    category: cat, goal, tags: [...new Set(tags)],
+    audience: '', usp: product, geo: geoArr.length ? geoArr : [],
+    keywords: [], summary: '', source: 'heuristic',
   };
 }
+
+// 从广告主 campaign 抽取意图画像（LLM 优先，回落启发式）
+async function extractDemandIntent(campaign) {
+  const c = campaign || {};
+  const base = heuristicIntent(c);
+  let r = null;
+  if (ENABLED) {
+    try {
+      const sys = '你是程序化广告平台的意图理解专家，只输出 JSON，不要任何解释文字。';
+      const user = `分析以下广告主投放信息，抽取真实购买意图画像，必须返回 JSON：
+{"category":"行业细分(英文slug)","goal":"install|activate|subscribe|purchase|retention","tags":["意图标签/关键词"],"audience":"目标人群一句话","usp":"核心卖点一句话(20字内)","geo":["国家代码如US,CN"],"keywords":["扩展关键词"],"summary":"一句话意图概括"}
+Campaign:
+名称: ${c.name || ''}
+广告主: ${c.advertiser || ''}
+素材: ${stripHtml(c.creative_html)}
+落地页: ${c.landing_url || ''}
+品类: ${c.app_category || ''}
+地区: ${c.country || ''}
+目标: ${c.goal || ''}
+兴趣: ${c.interest || ''}`;
+      r = await chat(sys, user, true);
+    } catch (e) { r = null; }
+  }
+  const m = Object.assign({}, base, r || {});
+  const tags = [...new Set([...(m.tags || []), ...(m.keywords || [])].map(String))].filter(Boolean);
+  const geo = Array.isArray(m.geo) && m.geo.length ? m.geo : base.geo;
+  const goal = ['install', 'activate', 'subscribe', 'purchase', 'retention'].includes(String(m.goal || '')) ? m.goal : base.goal;
+  const profile = {
+    tags, product: String(c.name || c.product || '').trim(),
+    category: m.category || base.category, goal,
+    audience: m.audience || '', usp: m.usp || base.usp,
+    geo, locale: langOf(geo[0]), summary: m.summary || '',
+    source: r ? 'llm' : 'heuristic',
+  };
+  return { profile, tags };
+}
+
+// 本地化变体：按语种产出 CTA / 标题（LLM 优先，回落模板，永不为空）
+async function localizedVariants(profile, n = 3) {
+  const p = profile || {};
+  const locale = p.locale || langOf((p.geo || [])[0]);
+  const cnt = Math.max(1, Math.min(8, Number(n) || 3));
+  if (ENABLED) {
+    try {
+      const sys = '你是广告文案本地化专家，只输出 JSON，不要解释。';
+      const user = `为下面的产品生成 ${cnt} 条【${locale}】广告标题与 ${cnt} 条 CTA，必须使用当地习惯用语，不要直译：
+{"titles":["..."],"ctas":["..."]}
+产品: ${p.product || ''}｜品类: ${p.category || ''}｜卖点: ${p.usp || ''}｜目标: ${p.goal || 'install'}｜人群: ${p.audience || ''}`;
+      const r = await chat(sys, user, true);
+      const t = Array.isArray(r && r.titles) ? r.titles.filter(Boolean).slice(0, cnt) : [];
+      const ct = Array.isArray(r && r.ctas) ? r.ctas.filter(Boolean).slice(0, cnt) : [];
+      if (t.length) {
+        return { locale, source: 'llm', titles: t, ctas: ct.length ? ct : (CTA_BY_LANG[locale] || CTA_BY_LANG['zh-CN']).slice(0, cnt) };
+      }
+    } catch (e) { /* 熔断/解析失败 → 回落模板 */ }
+  }
+  const tpls = TITLE_BY_GOAL[p.goal] || TITLE_BY_GOAL.install;
+  const titles = [];
+  for (let i = 0; i < cnt; i++) titles.push(fillTpl(tpls[i % tpls.length], { product: p.product, usp: p.usp || p.category }));
+  return { locale, source: 'heuristic', titles, ctas: (CTA_BY_LANG[locale] || CTA_BY_LANG['zh-CN']).slice(0, cnt) };
+}
+
 
 // 从媒体方落地页文本抽取供给画像（合规 supply crawler：仅抓对方声明的 site_url）
 async function extractSupplyTags(text) {
@@ -262,4 +372,78 @@ function status() {
     broken: breakerBroken || !!probeBroken, healthy: !!(lastProbe.at && lastProbe.ok === true), egressIp, lastProbe };
 }
 
-module.exports = { ENABLED, LIVE_MATCH, PROVIDER, MODEL, extractDemandIntent, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, embed, cosine, startProbe, status };
+module.exports = { ENABLED, LIVE_MATCH, PROVIDER, MODEL, extractDemandIntent, localizedVariants, heuristicIntent, langOf, GEO_LANG, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, embed, cosine, startProbe, status, generateAbVariants };
+// ── AI 创意生成变体（用于 A/B 测试，生成多组差异化方案）──
+async function generateAbVariants(productDesc, formats, count, ctx = {}) {
+  if (!ENABLED) return heuristicAbVariants(productDesc, formats, count);
+
+  // A. 多样性控制：定义不同的说服策略，确保生成的创意不仅随机，而是围绕不同心理触点
+  const strategies = [
+    { name: 'Pain Point', promptAddon: '聚焦用户当前的痛点和困扰，强调问题的紧迫性和解决的必要性。' },
+    { name: 'Gain', promptAddon: '聚焦用户获得的收益和美好未来，强调使用后的积极改变和价值提升。' },
+    { name: 'FOMO', promptAddon: '聚焦错失恐惧（Fear Of Missing Out），强调限时、稀有或独家机会，制造紧迫感。' }
+  ];
+
+  const sys = '你是一个顶级的广告创意专家。请根据产品描述生成多组差异化的广告文案变体，用于 A/B 测试。';
+  const userBase = `产品描述: ${productDesc}\n所需形态: ${formats.join(',')}\n生成组数: ${count}\n上下文: ${JSON.stringify(ctx)}\n\n请为每一组生成一个包含以下字段的 JSON 对象数组：\n- title: 吸引人的标题\n- subtitle: 核心价值主张/描述\n- cta: 引导行动词 (如:立即下载,免费试玩)\n- landing_url: 建议的落地页路径 (如 /signup, /download)\n\n输出格式必须是一个纯 JSON 数组，例如: [{"title":"...","subtitle":"...","cta":"...","landing_url":"..."}]`;
+
+  // 循环生成，为每批次分配不同的策略以增加多样性
+  const resultsPerStrategy = Math.ceil(count * formats.length / strategies.length);
+  let allVariants = [];
+
+  for (let sIdx = 0; sIdx < strategies.length; sIdx++) {
+    const strategy = strategies[sIdx];
+    const variantsForThisStrategy = Math.min(resultsPerStrategy, count * formats.length - allVariants.length);
+    if (variantsForThisStrategy <= 0) break;
+
+    const user = userBase + `\n\n本轮创作策略：${strategy.name}。${strategy.promptAddon}`;
+
+    try {
+      const r = await chat(sys, user, true);
+      if (r && Array.isArray(r)) {
+        allVariants = allVariants.concat(r.slice(0, variantsForThisStrategy));
+      } else if (r && typeof r === 'object' && r.variants) {
+        allVariants = allVariants.concat(r.variants.slice(0, variantsForThisStrategy));
+      } else if (r && typeof r === 'string') {
+        const parsed = JSON.parse(r);
+        allVariants = allVariants.concat(parsed.slice(0, variantsForThisStrategy));
+      }
+    } catch (e) {
+      console.error(`[llm] generateAbVariants (strategy: ${strategy.name}) err:`, e.message);
+      // 如果某一策略LLM失败，则回落到启发式为该策略生成剩余部分
+      const heuristicVariants = heuristicAbVariants(productDesc, formats, variantsForThisStrategy);
+      allVariants = allVariants.concat(heuristicVariants);
+    }
+  }
+
+  // 如果因某种原因生成不足，用启发式方法填满
+  if (allVariants.length < count * formats.length) {
+    const remainingNeeded = count * formats.length - allVariants.length;
+    const fillVariants = heuristicAbVariants(productDesc, formats, remainingNeeded);
+    allVariants = allVariants.concat(fillVariants);
+  }
+
+  return allVariants.slice(0, count * formats.length);
+}
+
+function heuristicAbVariants(productDesc, formats, count) {
+  const out = [];
+  const templates = [
+    { t: '发现 {p} 吧', s: '效率提升 10 倍，现在就开始体验', c: '立即下载' },
+    { t: '为什么选择 {p}?', s: '千万用户的共同选择，专业高效', c: '免费试用' },
+    { t: '【限时】{p} 免费领', s: '仅限前 100 名，快速抢占先机', c: '马上领取' },
+    { t: '{p}：定义新标准', s: '更智能，更简单，更懂你', c: '立即体验' },
+  ];
+  for (let i = 0; i < count * formats.length; i++) {
+    const tpl = templates[i % templates.length];
+    out.push({
+      title: tpl.t.replace('{p}', productDesc),
+      subtitle: tpl.s,
+      cta: tpl.c,
+      landing_url: '/download'
+    });
+  }
+  return out;
+}
+
+

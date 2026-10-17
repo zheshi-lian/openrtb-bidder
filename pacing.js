@@ -26,6 +26,9 @@ async function initTables() {
     freq_cap TEXT,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   )`).catch(() => {});
+  // 投放时段时区（IANA，如 Asia/Shanghai；空 = 服务端本地时区）。
+  // 没有它，"只投工作日 19-23 点"在 UTC 容器上会整体错位 8 小时——广告主的时段定向等于失效。
+  await pool.query("ALTER TABLE campaign_delivery ADD COLUMN timezone VARCHAR(64) DEFAULT ''").catch(() => {});
 }
 
 // ───────── 流量曲线：默认按"移动端活跃度"经验分布，可用真实请求量在线更新 ─────────
@@ -52,7 +55,10 @@ function expectedFraction(date = new Date()) {
   return Math.min(1, acc / hourWSum);
 }
 
-// ───────── daypart：168 位掩码（bit = day*24 + hour，0=周日）─────────
+// ───────── daypart：168 位掩码（bit = day*24 + hour，day: 0=周一 … 6=周日）─────────
+// 【周几约定统一】此前 inDaypart 用 date.getDay()（JS 原生 0=周日），而 UI 与
+// daypartMaskFromDaysHours 用 ISO 约定（1=周一 → 内部 0=周一）→ 两者错位一天，
+// "只投工作日"实际投的是周二到周六。现在全链路统一为 0=周一（ISO-8601）。
 function defaultMask() { return 'f'.repeat(42); } // 42 个 hex f = 168 位全 1
 function parseMask(hex) {
   const s = String(hex || defaultMask());
@@ -80,47 +86,92 @@ function daypartNormalize(dp) {
   }
   return hex;
 }
-function inDaypart(maskHex, date = new Date()) {
+// ───────── 时区：daypart 判定必须按"广告主所在时区"的当地时钟 ─────────
+// 服务端进程多半跑在 UTC，直接用 getDay()/getHours() 会让广告主的 19-23 点黄金档
+// 落到北京的凌晨 3-7 点。这里按 IANA 时区取当地星期/小时，回落 = 服务端本地时钟。
+const TZ_DOW = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+function tzDayHour(date = new Date(), tz) {
+  const local = { dow: (date.getDay() + 6) % 7, hour: date.getHours() }; // 0=周一
+  const t = String(tz || '').trim();
+  if (!t) return local;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: t, hour12: false, weekday: 'short', hour: '2-digit' }).formatToParts(date);
+    let dow = null, hour = null;
+    for (const p of parts) {
+      if (p.type === 'weekday' && TZ_DOW[p.value] != null) dow = TZ_DOW[p.value];
+      if (p.type === 'hour') hour = (parseInt(p.value, 10) || 0) % 24;
+    }
+    if (dow == null || hour == null) return local;
+    return { dow, hour };
+  } catch (e) { return local; }   // 非法时区名 → 回落本地时钟，绝不阻塞投放
+}
+function inDaypart(maskHex, date = new Date(), tz) {
   const bits = parseMask(maskHex);
-  return bits[date.getDay() * 24 + date.getHours()] === '1';
+  const { dow, hour } = tzDayHour(date, tz);
+  return bits[dow * 24 + hour] === '1';
 }
 
 // ───────── 配置加载 ─────────
 const cfgCache = new Map(); // cid -> {ts, cfg}
 const CFG_TTL = 30 * 1000;
+const BUST_KEY = 'pacing:bust:';   // Redis 变更水位：跨 worker 让本地缓存立即失效
 async function delivery(cid) {
   const now = Date.now();
   const c = cfgCache.get(cid);
-  if (c && now - c.ts < CFG_TTL) return c.cfg;
-  let cfg = { mode: 'SMOOTH', daypart: defaultMask(), freqCap: null };
+  if (c && now - c.ts < CFG_TTL) {
+    // 跨实例一致性：cluster 下有多个 worker，A 进程改了配置只会 bust 自己的内存缓存，
+    // B 进程仍会用旧配置最多 30s（广告主"保存成功但不生效"的经典来源）。
+    // 用 Redis 记一个变更水位：本地缓存早于变更时间就回源重读。Redis 不可用时 get 返回 null → 走原逻辑。
+    const bump = Number(await cache.get(BUST_KEY + cid).catch(() => 0)) || 0;
+    if (bump <= c.ts) return c.cfg;
+  }
+  let cfg = { mode: 'SMOOTH', daypart: defaultMask(), freqCap: null, timezone: '' };
   if (pool) {
     try {
-      const [[r]] = await pool.query('SELECT mode,daypart,freq_cap FROM campaign_delivery WHERE campaign_id=?', [cid]);
+      const [[r]] = await pool.query('SELECT mode,daypart,freq_cap,timezone FROM campaign_delivery WHERE campaign_id=?', [cid]);
       if (r) {
         cfg = {
           mode: r.mode || 'SMOOTH',
           daypart: daypartNormalize(safeJson(r.daypart)),
           freqCap: safeJson(r.freq_cap),
+          timezone: String(r.timezone || '').trim(),
         };
       }
-    } catch (e) {}
+    } catch (e) {
+      // 兼容尚未执行 ALTER 的老库：退化为不带 timezone 的查询
+      try {
+        const [[r2]] = await pool.query('SELECT mode,daypart,freq_cap FROM campaign_delivery WHERE campaign_id=?', [cid]);
+        if (r2) cfg = { mode: r2.mode || 'SMOOTH', daypart: daypartNormalize(safeJson(r2.daypart)), freqCap: safeJson(r2.freq_cap), timezone: '' };
+      } catch (e2) {}
+    }
   }
   cfgCache.set(cid, { ts: now, cfg });
   return cfg;
 }
-function bust(cid) { cfgCache.delete(cid); }
+function bust(cid) {
+  cfgCache.delete(cid);
+  cache.set(BUST_KEY + cid, Date.now(), 60000).catch(() => {});  // 通知其它 worker 回源
+}
 async function save(cid, patch = {}) {
   const cur = await delivery(cid);
   const next = {
     mode: patch.mode || cur.mode,
     daypart: daypartNormalize(patch.daypart || cur.daypart),
     freqCap: patch.freqCap === undefined ? cur.freqCap : patch.freqCap,
+    timezone: patch.timezone === undefined ? cur.timezone : String(patch.timezone || '').trim(),
   };
   if (!pool) return next;
-  await pool.query(
-    `INSERT INTO campaign_delivery (campaign_id,mode,daypart,freq_cap) VALUES (?,?,?,?)
-     ON DUPLICATE KEY UPDATE mode=VALUES(mode), daypart=VALUES(daypart), freq_cap=VALUES(freq_cap)`,
-    [cid, next.mode, next.daypart, next.freqCap ? JSON.stringify(next.freqCap) : null]);
+  try {
+    await pool.query(
+      `INSERT INTO campaign_delivery (campaign_id,mode,daypart,freq_cap,timezone) VALUES (?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE mode=VALUES(mode), daypart=VALUES(daypart), freq_cap=VALUES(freq_cap), timezone=VALUES(timezone)`,
+      [cid, next.mode, next.daypart, next.freqCap ? JSON.stringify(next.freqCap) : null, next.timezone || '']);
+  } catch (e) {
+    await pool.query(
+      `INSERT INTO campaign_delivery (campaign_id,mode,daypart,freq_cap) VALUES (?,?,?,?)
+       ON DUPLICATE KEY UPDATE mode=VALUES(mode), daypart=VALUES(daypart), freq_cap=VALUES(freq_cap)`,
+      [cid, next.mode, next.daypart, next.freqCap ? JSON.stringify(next.freqCap) : null]);
+  }
   bust(cid);
   return next;
 }
@@ -146,9 +197,51 @@ async function freqHit(key, ttlMs) {
   }
   return n;
 }
+// 按会话频控：freqCap = { count, windowSec, scope, perSession }
+//   perSession=N 表示"每 N 次会话展示 1 次"，用于 AI 应用这类一天开关几十次的场景。
+//   为什么不能只用时间窗：AI 应用一天可能开 20+ 次会话，按"1 小时 1 次"会把重度用户全限死，
+//   而按会话更贴近真实体验——用户开一次 App 看到一次广告，是可接受的。
+// 会话 id 由请求方带（imp.ext.session_id / app.ext.session_id），服务端只计数不生成。
+const sessionMem = new Map();   // `${cid}:${sessionId}` -> {n, exp}
+function sessionHit(cid, sessionId, ttlMs) {
+  const now = Date.now();
+  const key = `${cid}:${sessionId}`;
+  const m = sessionMem.get(key);
+  const n = (m && m.exp > now ? m.n : 0) + 1;
+  sessionMem.set(key, { n, exp: now + ttlMs });
+  if (sessionMem.size > 200000) {
+    for (const [k, v] of sessionMem) if (v.exp <= now) sessionMem.delete(k);
+  }
+  return n;
+}
+function normalizeFreqCap(fc) {
+  if (!fc || typeof fc !== 'object') return null;
+  const perSession = Number(fc.perSession) || 0;
+  const count = Number(fc.count) || 0;
+  // perSession 模式：不需要时间窗，靠会话内计数
+  if (perSession > 0) {
+    if (perSession > 1000) return null;               // 防呆：大于 1000 等于永不展示，视为配置错误
+    return { perSession, count: 0, windowSec: 0, scope: 'device', mode: 'session' };
+  }
+  if (count <= 0) return null;
+  let windowSec = Number(fc.windowSec) || 0;
+  if (!windowSec && Number(fc.windowHours)) windowSec = Number(fc.windowHours) * 3600;
+  if (windowSec <= 0) windowSec = 86400;   // 默认按天
+  const scope = ['device', 'user', 'campaign', 'creative'].indexOf(String(fc.scope)) >= 0 ? String(fc.scope) : 'device';
+  return { count, windowSec, scope, perSession: 0, mode: 'time' };
+}
+
 async function freqAllow(cid, cfg, ids = {}) {
-  const fc = cfg && cfg.freqCap;
-  if (!fc || !fc.count || !fc.windowSec) return { ok: true };
+  const fc = normalizeFreqCap(cfg && cfg.freqCap);
+  if (!fc) return { ok: true };
+  // 按会话模式：每 N 次会话 1 次。会话 id 必须由请求方提供，拿不到就不限（宁可多投不可错杀）
+  if (fc.mode === 'session') {
+    const sid = String(ids.sessionId || '').trim();
+    if (!sid) return { ok: true, reason: 'NO_SESSION_ID' };
+    const n = sessionHit(cid, sid, Number(process.env.SESSION_FREQ_TTL_MS || 7200000));   // 2 小时
+    if (n > fc.perSession) return { ok: false, reason: 'FREQ_CAP_SESSION', seen: n, cap: fc.perSession, mode: 'session' };
+    return { ok: true, seen: n, cap: fc.perSession, mode: 'session' };
+  }
   const scope = fc.scope || 'device';
   const dim = scope === 'user' ? (ids.userId || ids.deviceId || '') :
     scope === 'creative' ? (ids.creativeId || '') :
@@ -194,7 +287,7 @@ function paceEval(campaign, spentMicros, opts = {}) {
 // 竞价热路径一次性判定：时段 → 频控 → 预算节奏
 async function gate(campaign, spentMicros, ids = {}, opts = {}) {
   const cfg = (opts && opts.delivery) || (await delivery(campaign.id));
-  if (!inDaypart(cfg.daypart, opts.now || new Date())) return { ok: false, reason: 'OUT_OF_DAYPART', skip: true };
+  if (!inDaypart(cfg.daypart, (opts && opts.now) || new Date(), cfg.timezone)) return { ok: false, reason: 'OUT_OF_DAYPART', skip: true };
   const f = await freqAllow(campaign.id, cfg, ids);
   if (!f.ok) return { ok: false, reason: f.reason, skip: true, seen: f.seen };
   const p = paceEval(campaign, spentMicros, { mode: cfg.mode, ...opts });
@@ -204,7 +297,8 @@ async function gate(campaign, spentMicros, ids = {}, opts = {}) {
 
 module.exports = {
   attachPool, initTables, delivery, save, bust,
-  inDaypart, daypartNormalize, parseMask, defaultMask,
+  inDaypart, daypartNormalize, parseMask, defaultMask, tzDayHour,
   expectedFraction, setHourlyCurve, hourW: () => hourW.slice(),
   freqAllow, freqHit, paceEval, gate,
+  normalizeFreqCap, sessionHit,
 };

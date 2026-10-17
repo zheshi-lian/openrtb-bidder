@@ -1,0 +1,118 @@
+{
+  "clients": [
+    {
+      "label": "AI 写作助手",
+      "advScope": "DemoAI 写作助手（B 类示例客户）",
+      "pubDomain": "aiwriter.demo.app",
+      "recharge": {
+        "skipped": true,
+        "balance_cny": 399.976
+      },
+      "creatives": [
+        {
+          "id": 721,
+          "format": "ai_result",
+          "title": "AI 写作助手 · 一键成稿"
+        },
+        {
+          "id": 722,
+          "format": "ai_inline",
+          "title": "写作卡住了？"
+        }
+      ],
+      "campaign_id": 99414,
+      "delivery": {
+        "winner": "",
+        "balance_delta_micros": 0,
+        "publisher_earning_micros": 0
+      }
+    },
+    {
+      "label": "家庭日历 · vs83k6ex",
+      "advScope": "vs83k6ex.qwenwork.host",
+      "pubDomain": "vs83k6ex.qwenwork.host",
+      "recharge": {
+        "status": 200,
+        "balance_cny": 100.009199,
+        "ledger_id": 304
+      },
+      "creatives": [
+        {
+          "id": 723,
+          "format": "ai_result",
+          "title": "家庭日历 · 班级群作业自动汇总"
+        },
+        {
+          "id": 724,
+          "format": "ai_inline",
+          "title": "还在手动记作业？"
+        }
+      ],
+      "campaign_id": 99418,
+      "delivery": {
+        "winner": "vs83k6ex.qwenwork.host",
+        "format": "ai_result",
+        "price_micros": 8000000,
+        "charge_micros": 8000,
+        "balance_delta_micros": 8000,
+        "publisher_earning_micros": 5600,
+        "impid": "aimp_1792218274612"
+      }
+    },
+    {
+      "label": "家庭日历 · 8tqmc7ak",
+      "advScope": "8tqmc7ak.qwenwork.host",
+      "pubDomain": "8tqmc7ak.qwenwork.host",
+      "recharge": {
+        "status": 200,
+        "balance_cny": 100.005836,
+        "ledger_id": 305
+      },
+      "creatives": [
+        {
+          "id": 725,
+          "format": "ai_result",
+          "title": "家庭日历 · 全家任务一目了然"
+        },
+        {
+          "id": 726,
+          "format": "ai_inline",
+          "title": "孩子作业总忘？"
+        }
+      ],
+      "campaign_id": 99419,
+      "delivery": {
+        "winner": "8tqmc7ak.qwenwork.host",
+        "format": "ai_result",
+        "price_micros": 8000000,
+        "charge_micros": 8000,
+        "balance_delta_micros": 8000,
+        "publisher_earning_micros": 5600,
+        "impid": "aimp_1792218283730"
+      }
+    }
+  ],
+  "cross": [
+    {
+      "site": "aiwriter.demo.app",
+      "winner": "vs83k6ex.qwenwork.host",
+      "expect": "vs83k6ex.qwenwork.host",
+      "ok": true,
+      "price_micros": 8000000
+    },
+    {
+      "site": "vs83k6ex.qwenwork.host",
+      "winner": "8tqmc7ak.qwenwork.host",
+      "expect": "8tqmc7ak.qwenwork.host",
+      "ok": true,
+      "price_micros": 8000000
+    },
+    {
+      "site": "8tqmc7ak.qwenwork.host",
+      "winner": "",
+      "expect": "DemoAI 写作助手（B 类示例客户）",
+      "ok": false
+    }
+  ],
+  "cross_ok": false
+}

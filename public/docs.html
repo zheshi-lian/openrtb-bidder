@@ -24,8 +24,10 @@
   a{color:var(--acc2)}
   .fn{color:var(--mut);font-size:13px}
 </style>
+<link rel="stylesheet" href="/design.css">
 </head>
 <body>
+<div id="applink-nav" style="min-height:56px"></div>
 <div class="wrap">
   <h1>OpenRTB 接入文档</h1>
   <p class="sub">本文档对应线上 <code>https://dellai.xyz</code> 的真实接口。所有示例可直接 <code>curl</code> 运行，返回结构与线上完全一致。</p>
@@ -83,7 +85,7 @@
 # GET https://dellai.xyz/sellers.json   （信任分层：sellers.json 校验后该 DSP 可获更高质量流量）</pre>
 
   <h2 id="ecpm">⑥ eCPM' 公式</h2>
-  <p class="fn">eCPM' = 效果预测 × LTV × 折算出价 × 服务承诺。效果预测 = α·评测分 + (1−α)·行为数据，α = N0/(N0+n)，N0=20（冷启动先验随归因样本衰减）。统一折算到"每千次曝光"口径排序，避免"出价高但效果差"抢量。</p>
+  <p class="fn">eCPM' = 质量度 × 折算出价。质量度(无量纲) = 效果预测 × 价值预测 × 服务可信度：① 效果预测 = α·评测分 + (1−α)·行为数据，α = N0/(N0+n)，N0=20（冷启动先验随归因样本衰减）；② 价值预测按出价目标与行业取值——品牌曝光(CPM)价值=1，效果类游戏看 LTV/ROAS、电商看即时 GMV，LTV/GMV 只取一次；③ 服务可信度（品牌安全 / 频控 / 素材疲劳度 / SLA 履约，0.9~1.1）只降不升。折算出价把 CPM/CPC/CPA 统一到"每千次曝光"口径排序，避免"出价高但效果差"抢量。</p>
 <pre>CPM：unified = bid / 1000
 CPC：unified = bid × CTR
 CPA：unified = bid × CTR × 商机率

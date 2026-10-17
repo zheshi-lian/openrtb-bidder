@@ -1,0 +1,34 @@
+'use strict';
+/* AI 写作助手（B 类客户）原始状态：账户 / 余额 / 素材 / 计划 / 投放 / 账务 / 网络流水 */
+const mysql = require('mysql2/promise');
+const ADV = 'DemoAI 写作助手（B 类示例客户）', PUB = 'aiwriter.demo.app';
+(async () => {
+  const p = await mysql.createPool({ host: '127.0.0.1', port: 3306, user: 'test', password: 'test@fftime', database: 'zhuque', connectionLimit: 2 });
+  console.log('══════════ ① 账户（双角色，同一套凭据）══════════');
+  console.table(await p.query("SELECT id,type,username,scope,account_class,producing_mode,status,created_at FROM accounts WHERE username LIKE 'client-aiwriter%' ORDER BY type").then(r => r[0]));
+  console.log('══════════ ② 钱包 / 余额 ══════════');
+  const [[bal]] = await p.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [ADV]);
+  const [[pub]] = await p.query('SELECT domain,name,payout_rate FROM publishers WHERE domain=?', [PUB]);
+  console.log('  广告主投放余额 adv_balance: ¥' + (Number(bal && bal.balance_micros) / 1e6).toFixed(6));
+  console.log('  媒体主体: ' + JSON.stringify(pub) + '（payout_rate=' + (pub && pub.payout_rate) + '）');
+  console.log('══════════ ③ 素材库 ══════════');
+  console.table(await p.query("SELECT id,format,title,creative_status,impressions,clicks,spend_micros,landing_url FROM creatives WHERE advertiser=? ORDER BY id", [ADV]).then(r => r[0]));
+  console.log('══════════ ④ 投放计划 ══════════');
+  console.table(await p.query('SELECT id,name,status,review_status,is_test,bid_value,budget_micros,creative_id,target_cpm_micros,app_category FROM adv_campaign WHERE advertiser=? ORDER BY id', [ADV]).then(r => r[0]));
+  console.log('══════════ ⑤ 媒体侧真实计费胜出（近 20 笔）══════════');
+  console.table(await p.query('SELECT id,imp_id,campaign_id,price_micros,billable,is_test,created_at FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0 ORDER BY id DESC LIMIT 20', [PUB]).then(r => r[0]));
+  console.log('══════════ ⑥ 广告主侧扣费账本（近 20 笔）══════════');
+  console.table(await p.query('SELECT id,campaign_id,imp_id,charge_micros,billable,insufficient,created_at FROM adv_ledger WHERE campaign_id IN (SELECT id FROM adv_campaign WHERE advertiser=?) ORDER BY id DESC LIMIT 20', [ADV]).then(r => r[0]));
+  console.log('══════════ ⑦ 充值 / 兑换流水 ══════════');
+  console.table(await p.query('SELECT id,amount_micros,operator,note,created_at FROM adv_recharge WHERE advertiser=? ORDER BY id DESC LIMIT 10', [ADV]).then(r => r[0]));
+  console.table(await p.query("SELECT id,type,party,amount_micros,ref,note,created_at FROM network_ledger WHERE party IN (?,?) ORDER BY id DESC LIMIT 10", [ADV, PUB]).then(r => r[0]));
+  console.log('══════════ ⑧ 汇总 ══════════');
+  const [[w]] = await p.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0', [PUB]);
+  const [[sp]] = await p.query('SELECT COUNT(*) n, COALESCE(SUM(charge_micros),0) s FROM adv_ledger WHERE campaign_id IN (SELECT id FROM adv_campaign WHERE advertiser=?)', [ADV]);
+  const [[er]] = await p.query("SELECT COALESCE(SUM(amount_micros),0) s FROM billing_txn WHERE party_type='publisher' AND party=?", [PUB]);
+  const [[cr]] = await p.query("SELECT COUNT(*) n, COALESCE(SUM(clicks),0) c, COALESCE(SUM(impressions),0) i FROM creatives WHERE advertiser=?", [ADV]);
+  console.log('  媒体侧（' + PUB + '）：真实计费胜出 ' + w.n + ' 次，成交 ¥' + (w.s / 1e6).toFixed(6) + '，媒体分成入账 ¥' + (er.s / 1e6).toFixed(6));
+  console.log('  广告主侧（' + ADV + '）：扣费 ' + sp.n + ' 笔 / ¥' + (sp.s / 1e6).toFixed(6) + '，当前余额 ¥' + (Number(bal && bal.balance_micros) / 1e6).toFixed(6));
+  console.log('  素材：' + cr.n + ' 支，累计曝光 ' + cr.i + ' / 点击 ' + cr.c);
+  await p.end();
+})().catch(e => { console.error(e.message); process.exit(1); });

@@ -15,7 +15,8 @@
  th{background:#0d1730;color:#93a3c4}
  .tag{font-size:11px;padding:1px 6px;border-radius:5px;background:#16203a;color:#7fd1ff;border:1px solid #26355c}
  .tag.ok{background:#16321f;color:#34d399;border-color:#234a35} .tag.no{background:#3a1d24;color:#f87171;border-color:#4a2630}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
@@ -31,11 +32,16 @@
       <div><label>广告单元（可空）</label><input id="w-unit" placeholder="au_xxx"></div>
       <div><label>国家（* = 全部）</label><input id="w-country" value="*" placeholder="CN / US / *"></div>
       <div><label>需求源</label><input id="w-src" placeholder="如 zhuque-dsp"></div>
-      <div><label>排序 position</label><input id="w-pos" type="number" value="0"></div>
-      <div><label>底价 floor_cny</label><input id="w-floor" type="number" value="0" step="0.5"></div>
+      <div><label>排序 position（层级，越小越先）</label><input id="w-pos" type="number" value="0"></div>
+      <div><label>层底价 floor_cny</label><input id="w-floor" type="number" value="0" step="0.5"></div>
+      <div><label>层模式 mode</label><select id="w-mode">
+        <option value="parallel">parallel · 层内并发</option>
+        <option value="sequential">sequential · 逐层询价（上层无填充才问下层）</option></select></div>
+      <div><label>层超时 timeout_ms（0=跟随全局）</label><input id="w-timeout" type="number" value="0" min="0" step="10"></div>
     </div>
+    <div class="hint">多级 Waterfall：同一 <code>position</code> 的多个需求源算同一层；<code>sequential</code> 时按层逐级询价（延迟换更优价格），全部层级无填充会自动回落到全量并发，不会空返。</div>
     <button onclick="addWf()">新增规则</button>
-    <table id="wtbl"><thead><tr><th>id</th><th>scope</th><th>广告单元</th><th>国家</th><th>需求源</th><th>序</th><th>底价</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <table id="wtbl"><thead><tr><th>id</th><th>scope</th><th>广告单元</th><th>国家</th><th>需求源</th><th>层级</th><th>层底价</th><th>模式</th><th>超时ms</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table>
   </div>
 
   <!-- ③ A/B -->
@@ -82,7 +88,9 @@
           country:document.getElementById('w-country').value.trim()||'*',
           demand_source:document.getElementById('w-src').value.trim(),
           position:+document.getElementById('w-pos').value||0,
-          floor_cny:+document.getElementById('w-floor').value||0})});
+          floor_cny:+document.getElementById('w-floor').value||0,
+          mode:document.getElementById('w-mode').value,
+          timeout_ms:+document.getElementById('w-timeout').value||0})});
       const d=await r.json().catch(()=>({})); if(!r.ok) alert('失败：'+(d.error||'')); loadAll();
     }
     async function loadWf(){
@@ -91,6 +99,7 @@
       (rows||[]).forEach(w=>{ const tr=document.createElement('tr');
         tr.innerHTML='<td>'+w.id+'</td><td>'+esc(w.scope)+'</td><td>'+esc(w.ad_unit_id||'-')+'</td><td>'+esc(w.country)+'</td>'+
           '<td><span class="tag">'+esc(w.demand_source)+'</span></td><td>'+w.position+'</td><td>'+w.floor_cny+'</td>'+
+          '<td><span class="tag">'+esc(w.mode||'parallel')+'</span></td><td>'+(w.timeout_ms||0)+'</td>'+
           '<td><span class="tag '+(Number(w.enabled)?'ok':'no')+'">'+(Number(w.enabled)?'启用':'停用')+'</span></td>'+
           '<td><button class="ghost" onclick="tglWf('+w.id+','+(Number(w.enabled)?0:1)+')">'+(Number(w.enabled)?'停用':'启用')+'</button> <button class="bad" onclick="delWf('+w.id+')">删</button></td>';
         tb.appendChild(tr); });

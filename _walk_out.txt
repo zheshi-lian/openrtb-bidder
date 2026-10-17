@@ -1,0 +1,90 @@
+==================================================
+  OpenRTB Full-Chain Walkthrough
+  2026-10-08T06:18:33.627Z
+==================================================
+
+========== Scenario 1: Advertiser ==========
+
+  PASS 1.Register adv -- exists (该 广告主 账号已存在（如需另一角色，可用同一邮箱注册其它角色）)
+  PASS 2.Login -- type=advertiser
+  PASS 3.Account info -- scope=星辰好物商城
+  PASS 4.Grant production -- id=728 mode=true
+  PASS 5.Recharge 10k -- bal=80000
+  PASS 5b.Adv recharge req -- id=63
+  PASS 6.Create campaign -- id=99078
+  PASS 7.Upload creative -- id=446
+  PASS 8.List campaigns -- 8 found
+  PASS 9.Settlement -- keys=advertiser,total_spent_cny,total_gmv,campaigns,note
+  PASS 10.Performance -- keys=advertiser,dim,dims,dim_label,days,tz,campaign_id,total,items,frequency
+  PASS 11.Attribution -- OK
+  PASS 12.Balance -- bal=80000
+  PASS 13.Audience -- OK
+  PASS 14.Cohort -- OK
+  PASS 15.Retarget -- pool=0
+  PASS 16.Analytics -- OK
+  PASS 17.API key
+  PASS 18.Campaign report -- rows=8
+  PASS 19.Profile -- OK
+  PASS 20.Compliance -- OK
+  PASS 21.Settings -- OK
+  PASS 22.Payment -- bal=80000
+  PASS 23.SKAN view -- campaign=99078 windows=2/7/35
+
+  Advertiser: 24 steps
+
+========== Scenario 2: Publisher ==========
+
+  PASS 1.Register pub -- exists (该 开发者 账号已存在（如需另一角色，可用同一邮箱注册其它角色）)
+  PASS 2.Login -- type=publisher
+  PASS 3.Account info -- scope=myapp.dev
+  PASS 4.Register site (admin) -- api_key=pub_38cfa932… idempotent=true
+  PASS 5.API key -- ok
+  PASS 6.Overview -- review=pending payee=inactive
+  PASS 7.Payment info -- domain=myapp.dev currency=CNY
+  PASS 8.Payout bal -- avail=3.047418 payee_ready=false
+  PASS 9.Payout req -- 400 (可提余额不足（当前可提 3.05 元）)
+  PASS 10.Creatives -- n=28
+  PASS 11.Pub report -- wins=2 gross=4.353454
+  PASS 12.Attribution rep -- OK
+  PASS 13.Alerts -- n=4
+  PASS 14.Integrity -- OK
+  PASS 15.Identity -- OK
+  PASS 16.Analytics -- OK
+  PASS 17.Ad revenue -- items=0 rate=0.7
+
+  Publisher: 41 steps
+
+========== Scenario 3: Bidding ==========
+
+  PASS 1.DSP bid (openrtb2) -- seats=1 price=5800000 winner=oceanengine-dsp
+  PASS 2.SSP bid -- price=2176727 nurl=yes
+  PASS 3.Impression (nurl) -- sent
+  PASS 4.Attribution (GET latest) -- imp=1 campaign=N/A
+  PASS 5.SKAN (99075) -- windows=2/7/35
+
+  Bidding: 46 steps
+
+========== Scenario 4: Admin ==========
+
+  PASS 1.Overview -- gross=538617321 imps=63015 clicks=1196
+  PASS 2.Campaign review -- n=8
+  PASS 3.SLO -- p99=492ms status=breached
+  PASS 4.Platform mode -- test
+  PASS 5.Environment -- prod=false
+  PASS 6.Reconciliation -- exp=N/A srv=N/A
+  PASS 7.Settlement -- OK
+  PASS 8.Adv report -- n=8
+  PASS 9.Accounts -- n=112
+  PASS 10.Publishers -- n=72
+  PASS 11.Alerts -- n=4
+  PASS 12.Demand -- OK
+  PASS 13.A/B report -- OK
+  PASS 14.Creative report -- OK
+  PASS 15.Pub report (admin) -- wins=3
+  PASS 16.SKAN (99075) -- windows=2/7/35
+
+  Admin: 62 steps
+
+==================================================
+  Result: 62 PASS / 0 FAIL / 62 TOTAL
+==================================================

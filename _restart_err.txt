@@ -1,0 +1,16 @@
+[SEED] 演示账号已启用（demobrand / demomedia，口令对齐 DEMO_PASSWORD）
+[llm] 服务出口 IP = 2409:8a2b:a18:6400:35a6:9e82:3060:deff（若 LLM 端点被 Cloudflare 拦截，请将其加入该端点 Cloudflare 白名单，或设置 LLM_PROXY / 切换 LLM_BASE_URL）
+[llm] 所有供应商均不可用, last= This operation was aborted (OPENAI_API_KEY)
+[llm] 端点探活失败（保持熔断/启发式降级）: empty
+[llm] 所有供应商均不可用, last= This operation was aborted (OPENAI_API_KEY)
+[llm] 端点探活失败（保持熔断/启发式降级）: empty
+[llm] 所有供应商均不可用, last= This operation was aborted (OPENAI_API_KEY)
+[llm] 端点探活失败（保持熔断/启发式降级）: empty
+[llm] 所有供应商均不可用, last= LLM 403 (LLM_API_KEY)
+[llm] 端点探活失败（保持熔断/启发式降级）: empty
+[llm] 所有供应商均不可用, last= LLM 403 (LLM_API_KEY)
+[llm] 端点探活失败（保持熔断/启发式降级）: empty
+[llm] 所有供应商均不可用, last= This operation was aborted (OPENAI_API_KEY)
+[llm] 端点探活失败（保持熔断/启发式降级）: empty
+[llm] 所有供应商均不可用, last= LLM 403 (LLM_API_KEY)
+[llm] 端点探活失败（保持熔断/启发式降级）: empty

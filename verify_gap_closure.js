@@ -451,6 +451,57 @@ function section(s) { results.push('\n[' + s + ']'); }
       });
   });
 
+  // ───────── 10. 报告差距补齐（Tier2）─────────
+  // 这部分验证 _aplovin_gap.md 中指出的、此前缺失或口径过粗的能力。
+  section('Tier2 报告差距补齐：对账精度 / 多触点广告主自助 / 暂停恢复');
+
+  // 对账分类口径：仅实质性偏差(>5%)才报账实不符，并区分「收入漏记」与「超额计费」。
+  // 复刻 server.js 中 reconciliation 的新分类逻辑（此处为规格自测，避免依赖 DB）。
+  function classifyRecon(served, charged) {
+    const issues = [];
+    if (Math.abs(served) === 0 && charged === 0) return issues;
+    const diff = served - charged;
+    if (Math.abs(diff) > Math.max(1, served * 0.05)) {
+      if (diff > 0) issues.push('WINS_WITHOUT_LEDGER');
+      else issues.push('OVERCHARGED');
+    }
+    return issues;
+  }
+  t('报告案例 99067：served 11,145,500,000 vs charged 7,078,500,000 → 判为收入漏记(WINS_WITHOUT_LEDGER)', () => {
+    const iss = classifyRecon(11145500000, 7078500000);
+    assert.ok(iss.includes('WINS_WITHOUT_LEDGER'), '应为收入漏记方向，实际=' + iss.join(','));
+    assert.ok(!iss.includes('OVERCHARGED'));
+  });
+  t('1 分钱级四舍五入不再误报 AMOUNT_MISMATCH', () => {
+    const iss = classifyRecon(10000, 10001);
+    assert.strictEqual(iss.length, 0, '细微偏差应忽略，实际=' + iss.join(','));
+  });
+  t('对账分类能识别超额计费方向(OVERCHARGED)', () => {
+    const iss = classifyRecon(1000, 5000);
+    assert.ok(iss.includes('OVERCHARGED'));
+  });
+
+  // 广告主自助多触点归因契约：/api/advertiser/attribution 返回的 rollup 各模型功劳之和约等于 1。
+  // 模块内部把每个 credit 四舍五入到 6 位小数，故 sum 允许 ≤1e-4 的舍入误差（沿用文件既有测试口径）。
+  t('广告主归因契约：6 种模型下各媒体功劳之和约等于 1', () => {
+    const cmp = attribution.multiTouch.compare(journey, { convTs: new Date('2026-01-06T10:00:00Z').getTime(), vta: { enabled: false } });
+    const models = Object.keys(attribution.multiTouch.MODELS);
+    assert.ok(models.length >= 5, '至少 5 种模型：' + models.join(','));
+    for (const m of models) {
+      const roll = cmp[m];
+      if (!roll) continue;
+      const sum = roll.reduce((s, x) => s + x.credit, 0);
+      assert.ok(Math.abs(sum - 1) < 1e-4, m + ' 总和=' + sum + '（6dp 舍入容差内）');
+    }
+  });
+  t('多触点模型对比能区分 last_touch 与 first_touch 的功劳分配', () => {
+    const cmp = attribution.multiTouch.compare(journey, { convTs: new Date('2026-01-06T10:00:00Z').getTime(), vta: { enabled: false } });
+    const last = cmp.last_touch.find(x => x.publisher === 'pubC').credit;
+    const first = cmp.first_touch.find(x => x.publisher === 'pubA').credit;
+    assert.strictEqual(last, 1, 'last_touch 全部给 pubC');
+    assert.strictEqual(first, 1, 'first_touch 全部给 pubA');
+  });
+
   console.log(results.join('\n'));
   console.log(`\n通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);

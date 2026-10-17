@@ -9,11 +9,27 @@
     "agent": "node intent_agent.js",
     "agent:llm": "node intent_agent_llm.js",
     "verify": "node verify_gap_closure.js",
-    "smoke": "node smoke_test.js"
+    "smoke": "node smoke_test.js",
+    "eval": "node eval_harness.js --model models/production.esmm.json --file data/reallog_v6.csv --offset 54000 --limit 6000 --calibrate --calib-out models/production_calibration.json",
+    "eval:gate": "node eval_harness.js --model models/production.esmm.json --file data/reallog_v6.csv --offset 54000 --limit 6000 --calibrate --calib-out models/production_calibration.json --gate-auc 0.65 --gate-cvr 0.55 --gate-ece 0.03",
+    "finetune": "node ../ml-pipeline/finetune.js --pretrained ../ml-pipeline/models/reallog_merged.esmm.json --data reallog --file ../ml-pipeline/sample/reallog_sample.csv --limit 20000 --epochs 4 --batch 256 --lr 0.01 --real --out ../ml-pipeline/models/reallog_finetuned.esmm.json",
+    "calib:apply": "node apply_calibration.js",
+    "bench:e2e": "node e2e_pmf_v2.js",
+    "bench:unit": "node e2e_unit_check.js",
+    "bench:identity": "node verify_identity_merge.js",
+    "shadow": "node shadow_traffic.js --replay data/reallog_v6.csv --offset 54000 --limit 6000 --gate-auc 0.65",
+    "shadow:synth": "node shadow_traffic.js --n 200",
+    "export:reallog": "node export_reallog.js --out data/reallog_v6.csv --imp-prefix rl5",
+    "accumulate:rule": "node gen_reallog_rule.js 30000 250 --prefix rl4",
+    "tag:creatives": "node tag_creatives.js",
+    "finetune:real": "node tag_creatives.js && node export_reallog.js --out data/reallog_v4.csv --imp-prefix rl4 --min-rows 3000 && node ../ml-pipeline/finetune.js --data reallog --file data/reallog_v4.csv --holdout 6000 --epochs 8 --batch 128 --lr 0.01 --real --out models/production.esmm.json"
   },
   "dependencies": {
     "express": "^4.19.2",
     "ioredis": "^6.0.0",
-    "mysql2": "^3.11.0"
+    "mysql2": "^3.11.0",
+    "nodemailer": "^6.9.13",
+    "pdf-parse": "^2.4.5",
+    "pptxgenjs": "^4.0.1"
   }
 }

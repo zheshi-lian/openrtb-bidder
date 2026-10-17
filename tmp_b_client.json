@@ -1,0 +1,42 @@
+{
+  "client": {
+    "company": "DemoAI 写作助手（B 类示例客户）",
+    "domain": "aiwriter.demo.app",
+    "bundle": "com.demo.aiwriter",
+    "appName": "AI 写作助手",
+    "pubMail": "client-aiwriter-pub@demo.dev",
+    "advMail": "client-aiwriter-adv@demo.dev",
+    "pwd": "Client@ChangeMe2026"
+  },
+  "recharge_cny": 200,
+  "bid": {
+    "price": 8000000,
+    "impid": "bimp_996561",
+    "adm": "<style>\n.al-ad{box-sizing:border-box;font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;\n  background:"
+  },
+  "win": {
+    "campaign_id": 99414,
+    "price_micros": 8000,
+    "billable": 1,
+    "is_test": 0
+  },
+  "charge_cny": 0.008,
+  "balance_before_cny": 399.992,
+  "balance_after_cny": 399.984,
+  "ai_feature": {
+    "moment": "task_completed",
+    "session_turn_count": 14,
+    "interruption_cost": "0.0835",
+    "intent_strength": "0.9200"
+  },
+  "publisher_earning_cny": 0.0056,
+  "publisher_earning_total_cny": 0.0336,
+  "mmp": {
+    "ok": true,
+    "provider": "appsflyer",
+    "event": "subscribe",
+    "amount_cny": 30,
+    "signed": true,
+    "unsigned": false
+  }
+}

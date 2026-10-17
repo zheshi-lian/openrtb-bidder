@@ -49,6 +49,7 @@
   summary::-webkit-details-marker{display:none}
   a{color:var(--acc2);text-decoration:none}
 </style>
+<link rel="stylesheet" href="/design.css">
 </head>
 <body>
 <div class="card" id="login-box">
@@ -454,7 +455,7 @@ async function regPub(){
     var d=await r.json();
     if(d.api_key){
       var k=document.getElementById('p-key'); k.style.display='block';
-      k.textContent='api_key: '+d.api_key+'   ·   分成率 '+(d.payout_rate!=null?d.payout_rate:'70%');
+      k.textContent='api_key: '+d.api_key+'   ·   分成比例 '+(d.payout_rate!=null?((Number(d.payout_rate)*100).toFixed(0)+'%'):'70%');
       var acc=document.getElementById('p-account');
       if(d.account && d.account.password){
         acc.style.display='block';

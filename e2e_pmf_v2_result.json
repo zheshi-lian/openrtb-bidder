@@ -1,0 +1,240 @@
+{
+  "ts": 1791653599729,
+  "ts_iso": "2026-10-10T17:33:19.729Z",
+  "config": {
+    "N": 300,
+    "QN": 80
+  },
+  "metrics_corrected": {
+    "请求数": 300,
+    "成交数": 300,
+    "填充率": "100%",
+    "eCPM": 8.49,
+    "广告主消耗": 2.5458,
+    "媒体RPM": 5.94,
+    "媒体分成": 1.7821,
+    "平台毛利率": 0.29999984287896025,
+    "CTR": "1.33%",
+    "CVR": "50%",
+    "CPC": 0.636,
+    "CPA": 1.273,
+    "延迟p50": 136.9,
+    "延迟p95": 210.9,
+    "延迟p99": 416.5
+  },
+  "advertiser": {
+    "email": "bench_adv_1791653599729@bench.test",
+    "scope": "BenchBrand1791653599729",
+    "balance_before": 300,
+    "balance_after": 297.790915
+  },
+  "publisher": {
+    "domain": "bench-pub-1791653599729.cn",
+    "api_key": "pub_31c871b9d0…",
+    "payout_rate": 0.7
+  },
+  "campaigns": [
+    {
+      "id": 99289,
+      "name": "BENCH-game-高",
+      "cat": "game",
+      "cpm": 14,
+      "wins": 220
+    },
+    {
+      "id": 99290,
+      "name": "BENCH-game-中",
+      "cat": "game",
+      "cpm": 9,
+      "wins": 0
+    },
+    {
+      "id": 99291,
+      "name": "BENCH-game-低",
+      "cat": "game",
+      "cpm": 5,
+      "wins": 0
+    },
+    {
+      "id": 99292,
+      "name": "BENCH-puzzle-高",
+      "cat": "puzzle",
+      "cpm": 11,
+      "wins": 46
+    },
+    {
+      "id": 99293,
+      "name": "BENCH-puzzle-低",
+      "cat": "puzzle",
+      "cpm": 6,
+      "wins": 0
+    }
+  ],
+  "quote": {
+    "n": 80,
+    "filled": 80,
+    "noBid": 0,
+    "secOk": 80,
+    "modelField": 80,
+    "seatsMax": 5,
+    "lat_p50": 5,
+    "lat_p95": 6.3,
+    "lat_p99": 8.9,
+    "sample": {
+      "cid": 99289,
+      "price_cny": 14,
+      "second_cny": 5.8,
+      "seats": 5,
+      "pcvr": 0.3957,
+      "pctr": 0.8075577216580634,
+      "intent": 0.9875
+    },
+    "byCid": {
+      "99289": 80
+    }
+  },
+  "deal": {
+    "n": 300,
+    "filled": 300,
+    "blocked": 0,
+    "nbr": {},
+    "byCid": {
+      "0": 19,
+      "99120": 15,
+      "99289": 220,
+      "99292": 46
+    },
+    "byCat": {
+      "puzzle": 60,
+      "game": 240
+    },
+    "byFmt": {
+      "banner": 100,
+      "interstitial": 100,
+      "rewarded": 100
+    },
+    "lat_p50": 136.9,
+    "lat_p95": 210.9,
+    "lat_p99": 416.5
+  },
+  "metrics": {
+    "请求数": 300,
+    "成交数": 300,
+    "填充率": "100%",
+    "广告主消耗": 2.55,
+    "eCPM": 8.49,
+    "媒体分成": 1.78,
+    "媒体RPM": 5.94,
+    "平台毛利": 0.76,
+    "平台毛利率": 0.29999984287896025,
+    "曝光": 300,
+    "点击": 4,
+    "转化": 2,
+    "CTR": "1.33%",
+    "CVR": "50%",
+    "CPC": 0.64,
+    "CPA": 1.27,
+    "GMV": 60,
+    "ROAS": 23.57,
+    "延迟p50": 136.9,
+    "延迟p95": 210.9,
+    "延迟p99": 416.5,
+    "余额变化": 2.21
+  },
+  "safety": {
+    "idempotent": true,
+    "orphanBlocked": true
+  },
+  "reports": {
+    "advertiserOverview": {
+      "advertiser": "BenchBrand1791653599729",
+      "days": 7,
+      "impressions": 266,
+      "gross_cny": 2.21,
+      "spend_cny": 2.21,
+      "clicks": 6,
+      "conversions": 2,
+      "campaigns_total": 5,
+      "campaigns_live": 5,
+      "ctr": 2.256,
+      "cpa_cny": 1.1045,
+      "roas": 1
+    },
+    "publisherReport": {
+      "publisher": {
+        "domain": "bench-pub-1791653599729.cn",
+        "name": "BenchMedia",
+        "payout_rate": 0.7,
+        "review_status": "pending",
+        "review_note": ""
+      },
+      "wins": 300,
+      "gross_cny": 2.545808,
+      "payout_cny": 1.782066,
+      "ssp_margin_cny": 0.763742,
+      "rewarded_granted": 0,
+      "rewarded_total": 0,
+      "clicks": 4,
+      "conversions": 2,
+      "gmv": 60,
+      "receipts": {
+        "granted": 0,
+        "pending": 0,
+        "rejected": 0,
+        "byStatus": {}
+      },
+      "s2s_enforce": true,
+      "withdrawable_cny": 1.782072,
+      "ad_units": [
+        {
+          "ad_unit_id": "au_mv2oam2bx98ol8",
+          "name": "Bench-rewarded",
+          "format": "rewarded",
+          "status": "active",
+          "wins": 100,
+          "gross_cny": 1.176598,
+          "payout_cny": 0.823619
+        },
+        {
+          "ad_unit_id": "au_mv2oam2876b3qf",
+          "name": "Bench-interstitial",
+          "format": "interstitial",
+          "status": "active",
+          "wins": 100,
+          "gross_cny": 0.78821,
+          "payout_cny": 0.551747
+        },
+        {
+          "ad_unit_id": "au_mv2oam24docr5l",
+          "name": "Bench-banner",
+          "format": "banner",
+          "status": "active",
+          "wins": 100,
+          "gross_cny": 0.581,
+          "payout_cny": 0.4067
+        }
+      ]
+    },
+    "sspReport": {
+      "wins": 300,
+      "gross_cny": 2.545808,
+      "payout_cny": 1.782066,
+      "ssp_margin_cny": 0.763742,
+      "margin_rate": 0.29999984287896025
+    },
+    "reconciliation": {
+      "charged_micros": 22660529,
+      "served_micros": 22660529,
+      "diff_micros": 0,
+      "orphan_micros": 0,
+      "unpayable_micros": 0
+    },
+    "perf": {
+      "impressions": 266,
+      "spend_cny": 2.2091,
+      "clicks": 4,
+      "conversions": 2,
+      "gmv_cny": 0
+    }
+  }
+}

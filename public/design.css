@@ -1,0 +1,265 @@
+/* design.css —— AppLink 全站统一极简设计系统
+ * 原则：极简、克制、统一；以 CSS 变量为唯一令牌源，所有页面内联 <style> 在它之前，
+ *       故本文件对同优先级选择器拥有最终决定权（无需 !important）。
+ * 加载方式：每个页面 </head> 前 <link rel="stylesheet" href="/design.css">。
+ */
+:root{
+  --bg:#0a0e1a;
+  --bg-soft:#0e1424;
+  --card:#111a2e;
+  --card-soft:#0e1626;
+  --line:#233048;
+  --line-soft:#1b2740;
+  --accent:#3b82f6;
+  --accent-2:#22d3ee;
+  --accent-grad:linear-gradient(135deg,#3b82f6,#22d3ee);
+  --ok:#34d399;
+  --warn:#fbbf24;
+  --bad:#f87171;
+  --txt:#e7ecf6;
+  --muted:#8a96b4;
+  --muted-2:#6a779a;
+  --radius:14px;
+  --radius-sm:10px;
+  --shadow:0 14px 38px -16px rgba(0,0,0,.65);
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg)!important;
+  color:var(--txt)!important;
+  font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  margin:0;
+  -webkit-font-smoothing:antialiased;
+  transition:background .25s var(--ease);
+}
+::selection{background:rgba(59,130,246,.32);color:#fff}
+a{color:var(--accent-2);text-decoration:none;transition:color .16s var(--ease)}
+a:hover{color:#7dd3fc}
+h1,h2,h3,h4,h5,h6{color:#f1f5fc;font-weight:700;line-height:1.35;margin:0 0 10px}
+h1{font-size:24px;letter-spacing:.2px}
+h2{font-size:19px}
+h3{font-size:15px;color:#d7e0f2}
+h4{font-size:13.5px;color:#c4cee6}
+p{margin:0 0 10px}
+.hint,.subtitle{color:var(--muted);font-size:12.5px;line-height:1.6}
+
+/* —— 容器 —— */
+.panel,.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  padding:16px 18px;
+  margin-bottom:16px;
+  transition:border-color .2s var(--ease),box-shadow .2s var(--ease),transform .2s var(--ease);
+}
+.card-title{font-size:16px;font-weight:600;margin:0 0 14px;color:#cfe0ff}
+.container,.wrap{max-width:960px;margin:0 auto;padding:22px}
+
+/* —— 表格 —— */
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;margin-top:8px;overflow:hidden;border-radius:var(--radius-sm)}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:middle}
+th{background:var(--card-soft);color:var(--muted);font-weight:600;position:sticky;top:0}
+tbody tr{transition:background .15s var(--ease)}
+tbody tr:hover{background:rgba(59,130,246,.06)}
+td{border-top:1px solid var(--line-soft)}
+
+/* —— 表单 —— */
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
+input,select,textarea{
+  width:100%;background:var(--card-soft);border:1px solid var(--line);color:var(--txt);
+  border-radius:var(--radius-sm);padding:9px 11px;font-size:13px;font-family:inherit;
+  transition:border-color .18s var(--ease),box-shadow .18s var(--ease),background .18s var(--ease);
+}
+input:focus,select:focus,textarea:focus{
+  outline:0;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(59,130,246,.18);
+  background:#0c1322;
+}
+input::placeholder,textarea::placeholder{color:var(--muted-2)}
+select{appearance:none;cursor:pointer}
+
+/* —— 按钮 —— */
+button{
+  background:var(--accent);color:#fff;border:0;border-radius:var(--radius-sm);
+  padding:9px 16px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;
+  transition:transform .14s var(--ease),box-shadow .18s var(--ease),filter .18s var(--ease),background .18s var(--ease);
+}
+button:hover{transform:translateY(-1px);box-shadow:0 8px 20px -8px rgba(59,130,246,.7)}
+button:active{transform:translateY(0)}
+button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn,.btn-primary{background:var(--accent);color:#fff}
+.btn-secondary{background:var(--card-soft);color:var(--txt);border:1px solid var(--line)}
+.btn-secondary:hover{border-color:var(--accent)}
+
+/* —— 标签 / 徽标 —— */
+.tag,.badge{
+  display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;
+  background:var(--card-soft);color:var(--accent-2);border:1px solid var(--line);
+  font-weight:600;line-height:1.6;
+}
+.tag.ok,.badge.ok{background:rgba(52,211,153,.15);color:var(--ok);border-color:rgba(52,211,153,.3)}
+.tag.no,.badge.bad{background:rgba(248,113,113,.15);color:var(--bad);border-color:rgba(248,113,113,.3)}
+.tag.warn,.badge.warn{background:rgba(251,191,36,.15);color:var(--warn);border-color:rgba(251,191,36,.3)}
+.tag.no{color:var(--bad)}
+
+/* —— 统计卡 —— */
+.stat,.stat-card{
+  background:var(--card-soft);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:14px;text-align:center;transition:border-color .2s var(--ease),transform .2s var(--ease)}
+.stat:hover,.stat-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.stat .val,.stat-card .val{font-size:22px;font-weight:800;color:#7dd3fc}
+.stat .lbl,.stat-card .lbl{font-size:11px;color:var(--muted);margin-top:4px}
+.grid3,.grid4{display:grid;gap:12px}
+.grid3{grid-template-columns:repeat(3,1fr)}
+.grid4{grid-template-columns:repeat(4,1fr)}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>div{flex:1;min-width:0}
+
+/* —— 全站顶栏（nav.js 在文档末尾注入）占位 —— 
+   先预留 56px，导航注入后页面不会再向下跳一次。 */
+#applink-nav{min-height:56px}
+
+/* 空态：表格还没数据时给一句提示，避免整张表看起来像"加载坏了"。
+   数据回来后 tbody 不再为空，提示自动消失，无需每个页面各自写占位。 */
+tbody:empty::after{content:'暂无数据';display:table-cell;padding:12px 10px;color:var(--muted-2);font-size:12.5px}
+
+/* —— 统一目录（domainnav.js 渲染） —— */
+.dirnav{display:flex;flex-direction:column;gap:9px}
+.dir-list{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;align-items:center}
+.dir-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:7px 14px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card-soft);
+  color:var(--muted);font-size:13px;font-family:inherit;font-weight:500;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+  transition:color .16s var(--ease),border-color .16s var(--ease),background .16s var(--ease),transform .14s var(--ease)}
+.dir-pill:hover{color:var(--txt);border-color:var(--accent);transform:translateY(-1px)}
+.dir-pill.on{background:var(--accent-grad);color:#04122a;border-color:transparent;font-weight:700}
+.dir-pill.on .dir-badge{background:rgba(4,18,42,.18);color:#04122a}
+.dir-badge{font-size:10.5px;padding:1px 7px;border-radius:999px;font-weight:700;letter-spacing:.2px}
+.dir-badge.lv-req{background:rgba(248,113,113,.16);color:#f87171}
+.dir-badge.lv-rec{background:rgba(251,191,36,.16);color:#fbbf24}
+.dir-badge.lv-opt{background:rgba(138,151,179,.18);color:#9aa6c2}
+.dir-tip{font-size:12px;color:var(--muted-2);line-height:1.6}
+
+/* ══ 全站统一 pill ══
+   三级目录 / 接入步骤条 / tab 切换 / 锚点目录 / 筛选芯片 —— 全部共用同一套视觉。
+   原则：① 只统一外观，不改动任何条目内容与链接；
+        ② 强制单行（overflow-x 横滑），不再各行其是地换行；
+        ③ 零动画负担：只过渡 color/border/background，去掉位移/缩放，保证点击响应快。
+   ───────────────────────────────────────────── */
+/* align-items 用 stretch（不是 center）：同一行内 pill 高度强制拉齐，
+   否则含角标/徽章的条目会比纯文字条目高一点，视觉上"高低没对齐"。 */
+.dir-list,.steps,.tabs,.ct-subtabs,.toc,.toc ul,.flow,.chips{
+  display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;align-items:stretch}
+/* 三级目录行：与上一级之间加一道细分隔线，体现层级（不再与二级混排） */
+.dir-sub{margin-top:2px;padding-top:8px;border-top:1px dashed var(--line)}
+.toc ul{list-style:none;margin:0;padding:0}
+.toc li{list-style:none;margin:0}
+/* ⚠️ 不要在这里挂 .step —— home.html 的 .step 是「优势/STEP 内容大卡片」（含标题+段落），
+   一旦套上 inline-flex + nowrap 的 pill，卡片里的文字会被压成一行并裁掉（即"文字被吃掉"）。
+   步骤条统一用 .st（publisher.html 已从 .step 迁到 .st）。 */
+.dir-pill,.st,.tab,.ct-subtab,.toc a,.flow a,.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  /* 小圆角（8px）：避免全站被撑成大胶囊，观感更克制 */
+  padding:6px 12px;border-radius:8px;
+  border:1px solid var(--line);background:var(--card-soft);
+  color:#aebbd6;font-size:13px;font-family:inherit;font-weight:500;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+  transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
+.dir-pill:hover,.st:hover,.tab:hover,.ct-subtab:hover,.toc a:hover,.flow a:hover,.chip:hover{
+  color:var(--txt);border-color:var(--accent);background:#152036}
+.dir-pill.on,.st.on,.tab.on,.ct-subtab.on,.toc a.on,.chip.on{
+  background:var(--accent-grad);color:#04122a;border-color:transparent;font-weight:700}
+/* 当前页/不可点条目：保持同款 pill，只是不响应 hover（避免出现"点了没反应"的错觉） */
+.st.on{cursor:default}
+
+/* —— 滚动条 —— */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#1e2a44;border-radius:8px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:#2a3a5c}
+::-webkit-scrollbar-track{background:transparent}
+
+/* —— 顶栏令牌对齐（供 console_top.js / nav.js 注入样式引用） —— */
+.ctop,#applink-nav{--ct-bg:var(--bg-soft)}
+@media (max-width:900px){.grid4{grid-template-columns:repeat(2,1fr)}.grid3{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.grid4,.grid3{grid-template-columns:1fr}.container,.wrap{padding:16px}}
+
+/* ══════════════════════════════════════════════════════════════════════
+   全站视觉升级 v2（追加式增强：只新增类与补充态，不改动上面任何既有规则）
+   所有引用 design.css 的页面（48 个）自动获得：更好的表格、卡片、按钮与工具类。
+   原则：
+     ① 只加不覆盖 —— 既有选择器一律不动，避免"改一个样式崩一堆页面"；
+     ② 表格以类驱动（.tbl-num/.tbl-sm/.tablewrap），不用内联 style（内联优先级最高、无法被统一）；
+     ③ 零 JS、零依赖，动效只跑 transform/opacity，不触发重排。
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* —— 表格：小屏可横滑、数字列右对齐、紧凑模式 —— */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px}
+.tablewrap>table{min-width:520px}
+/* 数字列：金额/比率/计数统一右对齐 + 等宽数字，避免"小数点对不齐"的廉价感 */
+.tbl-num,.num{text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+table .num,table .tbl-num{text-align:right}
+.nowrap{white-space:nowrap}
+/* 紧凑表格（KPI/对照表）：行高收紧，用于数据量大的演示表 */
+.tbl-sm th,.tbl-sm td{padding:5px 8px;font-size:11.5px}
+/* 斑马纹：只在显式声明时启用（长表格用，短表格保持干净） */
+.tbl-zebra tbody tr:nth-child(even){background:rgba(255,255,255,.018)}
+/* 空态：表格无数据时不要用"一片空白"，给一句明确说明 */
+.empty{padding:14px;text-align:center;color:var(--muted-2);font-size:12.5px;
+  border:1px dashed var(--line);border-radius:var(--radius-sm);background:rgba(255,255,255,.014)}
+
+/* —— 卡片/面板：hover 微光 + 顶部高光条，让页面有层次 —— */
+.panel:hover,.card:hover{border-color:var(--line-soft);box-shadow:var(--shadow)}
+.card-accent{position:relative;overflow:hidden}
+.card-accent::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;
+  background:var(--accent-grad);opacity:.85}
+/* KPI 数字块 */
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi>div{background:var(--card-soft);border:1px solid var(--line);border-radius:var(--radius-sm);padding:13px 14px}
+.kpi b{display:block;font-size:22px;line-height:1.25;color:var(--accent-2);
+  font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.kpi span{font-size:11.5px;color:var(--muted)}
+@media (max-width:900px){.kpi{grid-template-columns:repeat(2,1fr)}}
+
+/* —— 状态 pill / 标签：全站同一套语义色 —— */
+.pill{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px;
+  background:var(--card-soft);border:1px solid var(--line);color:var(--muted);white-space:nowrap;vertical-align:middle}
+.pill.ok{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.32);color:var(--ok)}
+.pill.warn{background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.32);color:var(--warn)}
+.pill.bad{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.32);color:var(--bad)}
+.pill.info{background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.32);color:#93c5fd}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:8px;
+  background:var(--card-soft);border:1px solid var(--line);color:#a8b6d4;margin:0 4px 2px 0}
+/* 渐变文字：用于页面主标题强调，克制使用 */
+.grad-text{background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.muted{color:var(--muted)}
+.sep{height:1px;background:var(--line);margin:14px 0;border:0}
+
+/* —— 按钮：补充语义按钮（很多页面在用的 .btn2/.ghost/.btnx 此前无全站定义）—— */
+button.btn2,button.ghost,button.btnx,.btn2,.ghost,.btnx{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:8px 16px;border:0;border-radius:var(--radius-sm);font-size:13px;font-weight:600;
+  cursor:pointer;transition:transform .14s var(--ease),box-shadow .18s var(--ease),filter .18s var(--ease)}
+button.btn2,.btn2{background:#2563eb;color:#fff}
+button.ghost,.ghost{background:#2a3550;color:var(--txt)}
+button.btnx,.btnx{background:#c0392b;color:#fff}
+button:hover,.btn2:hover,.ghost:hover,.btnx:hover{transform:translateY(-1px);filter:brightness(1.08)}
+button:active,.btn2:active,.ghost:active,.btnx:active{transform:translateY(0)}
+button:disabled,.btn2:disabled,.ghost:disabled,.btnx:disabled{opacity:.5;cursor:not-allowed;transform:none;filter:none}
+.btn-sm{padding:4px 10px;font-size:11.5px;border-radius:8px}
+
+/* —— 栅格补充 —— */
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+@media (max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* —— 细节：焦点可见性（无障碍）、细滚动条、淡入 —— */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.fade-up{animation:fadeUp .38s var(--ease) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

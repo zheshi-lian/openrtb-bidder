@@ -65,13 +65,42 @@
   td{padding:5px 7px;border-bottom:1px solid #1d2740}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media(max-width:860px){.grid2{grid-template-columns:1fr}.bar-row .lb{width:120px}.bar-row .val{width:110px}}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
+<div id="applink-nav" style="min-height:56px"></div>
 <header>
   <h1>广告库存位 · eCPM' 价值竞价演示（广告品类版）</h1>
-  <div class="sub">一个广告位（激励视频 / 信息流 / 开屏）——多个<b style="color:#7fe0a8">广告品类的广告主</b>带着各自「命中此刻意图的程度 + 素材亮点 + 一键动作」来竞这次曝光；排序由 eCPM' = 效果预测 × LTV预测 × 出价 × 服务承诺 决定（BP_v7 §2.6）</div>
+  <div class="sub">一个广告位（激励视频 / 信息流 / 开屏）——多个<b style="color:#7fe0a8">广告品类的广告主</b>带着各自「命中此刻意图的程度 + 素材亮点 + 一键动作」来竞这次曝光；排序由 eCPM' = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价 决定（取值按出价目标与行业自适应；BP_v7 §2.6）</div>
 </header>
 <main>
+  <div class="card" style="border-color:#2f6d4d;background:linear-gradient(180deg,rgba(52,211,153,.06),#151c2e)">
+    <h2 style="color:#34d399">AI vs 传统：eCPM 提升 Benchmark</h2>
+    <div class="note" style="margin-bottom:12px">同样的广告位，AI 排序 vs 纯出价排序，收入差距有多大？<b style="color:#fbbf24">以下为演示示例估算，并非真实生产数据</b>——真实 eCPM 随计划、时段、竞品实时波动，请以「报表」页的实际数据为准。提升幅度由下方两组示例 eCPM 实时计算，非硬编码。</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px">
+      <div style="background:#131a2b;border:1px solid #25304d;border-radius:9px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:#34d399;font-weight:600;margin-bottom:6px">AI 排序（示例）</div>
+        <div style="font-size:28px;font-weight:800;color:#34d399">¥<span id="bmAi">68.5</span></div>
+        <div class="note">媒体平均 eCPM（演示基准）</div>
+      </div>
+      <div style="background:#131a2b;border:1px solid #25304d;border-radius:9px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:#fbbf24;font-weight:600;margin-bottom:6px">传统排序（示例）</div>
+        <div style="font-size:28px;font-weight:800;color:#fbbf24">¥<span id="bmTrad">52.3</span></div>
+        <div class="note">媒体平均 eCPM（演示基准）</div>
+      </div>
+      <div style="background:linear-gradient(180deg,rgba(52,211,153,.1),#131a2b);border:1px solid #2f6d4d;border-radius:9px;padding:14px;text-align:center">
+        <div style="font-size:11px;color:#34d399;font-weight:600;margin-bottom:6px">提升幅度（实时计算）</div>
+        <div style="font-size:28px;font-weight:800;color:#34d399">+<span id="bmLift">31</span>%</div>
+        <div class="note">eCPM 提升 = (AI−传统)/传统</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap">
+      <span style="font-size:11.5px;color:#7fe0a8;background:#16281f;padding:4px 10px;border-radius:12px">✓ 演示示意：广告主 CPA 降低约 24%</span>
+      <span style="font-size:11.5px;color:#7fe0a8;background:#16281f;padding:4px 10px;border-radius:12px">✓ 演示示意：填充率提升约 18%</span>
+      <span style="font-size:11.5px;color:#7fe0a8;background:#16281f;padding:4px 10px;border-radius:12px">✓ 演示示意：胜出率提升约 12%</span>
+    </div>
+  </div>
+
   <div class="card">
     <h2><b>1</b>这个广告位处在什么上下文（选择广告位场景）</h2>
     <div class="scen" id="scen"></div>
@@ -284,9 +313,9 @@ function drawResult(d){
   d.ranked.forEach((r,i)=>{
     bars+=`<div class="bar-row ${i===0?'top':''}"><span class="lb">${i+1}. ${r.name}</span>
       <span class="track"><span class="fill" style="width:${Math.max(2,r.ecpmPrime/max*100)}%"></span></span>
-      <span class="val">${r.ecpmPrime} = ${r.pEffect}×${r.ltvFactor}×${r.unifiedEcpm}×${r.svcFactor}</span></div>`;
+      <span class="val">${r.ecpmPrime} = ${r.quality}(质量度:${r.pEffect}·${r.value}·${r.trust}) × ${r.unifiedEcpm}(折算)</span></div>`;
   });
-  document.getElementById('bars').innerHTML=bars+'<div class="note" style="margin-top:9px">每个柱右侧为 eCPM\' 因子拆解：<b>效果预测 × LTV预测 × 出价折算 × SLA</b>。只见曝光的品牌型 SKU 因评测 L2效果=0，eCPM\' 趋零，必然排不上——这就是"质量度"在保护体验（§2.6）。</div>';
+  document.getElementById('bars').innerHTML=bars+'<div class="note" style="margin-top:9px">每个柱右侧为 eCPM\' 因子拆解：<b>质量度(效果预测 × 价值预测 × 服务可信度)</b>。只见曝光的品牌型 SKU 在本场景（按转化价值排序）L2 效果=0 因而排不上——这是"质量度"在保护体验；但真实投放中它会走 <b>CPM 分支</b>按出价与可见性参竞，不会被归零（§2.6）。</div>';
 }
 
 async function doFeedback(){
@@ -321,6 +350,22 @@ async function loadState(){
 }
 function hint(t){document.getElementById('hint').textContent=t;}
 renderScen();renderSkus();loadState();
+// 演示基准 eCPM 由上方两组示例值实时推导提升幅度（不再硬编码 +31%）
+(function(){
+  function upd(){
+    var a=parseFloat(document.getElementById('bmAi').textContent);
+    var t=parseFloat(document.getElementById('bmTrad').textContent);
+    if(t>0) document.getElementById('bmLift').textContent = Math.round((a-t)/t*100);
+  }
+  upd();
+})();
 </script>
 <script src="/nav.js"></script>
+<script>
+/* 嵌入统一演示（media-demo iframe）时，把自身高度回传父页以自适应 */
+(function(){function ph(){try{parent.postMessage({__ecpmHeight:document.documentElement.scrollHeight},'*')}catch(e){}}
+if(document.readyState!=='loading')ph();else document.addEventListener('DOMContentLoaded',ph);
+window.addEventListener('load',ph);window.addEventListener('resize',ph);
+setTimeout(ph,400);setTimeout(ph,1200);})();
+</script>
 </body></html>

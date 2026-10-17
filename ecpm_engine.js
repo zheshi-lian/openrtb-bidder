@@ -1,10 +1,14 @@
-// ecpm_engine.js —— eCPM' 竞价排序引擎骨架（对齐 BP_v7《给钉钉商业化总裁》§2.6）
+// ecpm_engine.js —— eCPM' 竞价排序引擎（对齐 BP_v7 §2.6，重审修订版）
 //
-// 核心公式（§2.6）：
-//   eCPM' = 效果预测 × LTV预测 × 出价 × 服务承诺系数
+// 核心结构（与 Google Ad Rank 同源：Ad Rank = 出价 × 质量度）：
+//   eCPM' = 质量度(自适应) × 折算出价
+//   折算出价：CPM / CPC / CPA 统一折算到「每千次曝光期望收入」（§2.10）
+//   质量度  = 效果预测 × 价值预测 × 服务可信度；权重按 出价目标 与 行业 自适应
 //
-// 与 Google Ad Rank 同源：Ad Rank = 出价 × 质量度；本方案 eCPM' = 出价 × 质量度(三因子)。
-// 质量度由"效果预测"承载，保证"效果差的服务商出价再高也排不上"（§2.6 枢纽）。
+// 修订说明（重审后修正旧公式「eCPM' = 效果×LTV×出价×服务承诺」的三个结构性错误）：
+//   ① LTV 被算了两遍（效果预测本身已含价值信号）——改为「价值预测」只取一次、按行业选信号；
+//   ② 旧式量纲变成"元的三次方"，不再是 eCPM——新结构质量度无量纲，×折算出价后单位正确（元/千次）；
+//   ③ 旧式无法表达不同行业——品牌曝光没有转化，必须走独立分支（价值=1），否则会被算成 0 丢掉品牌预算。
 //
 // 关键设计点（均来自 BP_v7）：
 //   · 供给单位 = 可交付服务包 SKU（L-B 层），不是公司（§2.2）
@@ -56,12 +60,41 @@ function unifiedEcpm(sku, slot) {
   return sku.bid * ctr * cvr; // CPA：出价×CTR×商机率 = 每曝光期望收入
 }
 
-// ── eCPM' 主排序分 ─────────────────────────────────────────────────
+// ── 价值预测：按出价目标 / 行业选信号，LTV 只取一次，不作万能乘数 ──
+// 品牌曝光没有转化 → 价值=1（曝光本身即目标），否则会被算成 0 丢掉品牌预算；
+// 效果类 → 按行业取 LTV（游戏 / ROAS 长周期）或 GMV（电商 / 即时转化），权重自适应。
+function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+function valueFactor(sku) {
+  const bidType = String(sku.bidType || '').toUpperCase();
+  const objective = String(sku.objective || (bidType === 'CPM' ? 'brand' : 'performance')).toLowerCase();
+  const isBrand = /brand|awareness|reach|impression/.test(objective)
+    || (bidType === 'CPM' && !/performance|conversion|roas|cpi|cpa|ocpm/i.test(objective));
+  if (isBrand) return 1.0; // 品牌曝光：价值=1，不再乘 LTV
+  const ltv = clamp(typeof sku.ltvFactor === 'number' ? sku.ltvFactor : 1.0, 0.5, 2.0);
+  const gmv = clamp(typeof sku.gmvFactor === 'number' ? sku.gmvFactor : 1.0, 0.5, 2.0);
+  const ind = String(sku.industry || '').toLowerCase();
+  if (/game|gaming|游戏/.test(ind)) return ltv;              // 游戏：看 LTV / ROAS
+  if (/ecom|retail|电商|零售/.test(ind)) return gmv;         // 电商：看即时 GMV
+  return clamp(0.6 * ltv + 0.4 * gmv, 0.5, 2.0);             // 默认：效果类行业混合
+}
+
+// ── 服务可信度：仅作微调（0.9~1.1），不进入货币量纲核心 ──
+function trustFactor(sku) {
+  const svc = typeof sku.svcFactor === 'number' ? sku.svcFactor : 1.0;
+  return clamp(svc, 0.9, 1.1);
+}
+
+// ── 自适应质量度（无量纲）──────────────────────────────────────────
+function qualityScore(sku, slot) {
+  const effect = predictEffect(sku);   // 效果预测（贝叶斯融合：评测先验 + 行为回流）
+  const value = valueFactor(sku);      // 价值预测（按目标 / 行业，只取一次）
+  const trust = trustFactor(sku);      // 服务可信度（微调，不扭曲量纲）
+  return effect * value * trust;
+}
+
+// ── eCPM' 主排序分（元 / 千次曝光）────────────────────────────────────
 function ecpmPrime(sku, slot) {
-  const pEffect = predictEffect(sku);              // 质量度（效果预测）
-  const ltv = typeof sku.ltvFactor === 'number' ? sku.ltvFactor : 1.0;   // LTV预测（行业均值先验=1.0）
-  const svc = typeof sku.svcFactor === 'number' ? sku.svcFactor : 1.0;   // 服务承诺系数（SLA/赔付）
-  return pEffect * ltv * unifiedEcpm(sku, slot) * svc;
+  return qualityScore(sku, slot) * unifiedEcpm(sku, slot);
 }
 
 // ── 完整排序：返回带 pEffect / 折算 / eCPM' 的候选列表 ───────────────
@@ -69,6 +102,9 @@ function rankCandidates(demand, candidates, slot, opts = {}) {
   const ranked = candidates.map((sku) => ({
     ...sku,
     pEffect: +predictEffect(sku).toFixed(4),
+    quality: +qualityScore(sku, slot).toFixed(4),
+    value: +valueFactor(sku).toFixed(4),
+    trust: +trustFactor(sku).toFixed(4),
     unifiedEcpm: +unifiedEcpm(sku, slot).toFixed(4),
     ecpmPrime: +ecpmPrime(sku, slot).toFixed(4),
     cold: (sku.nSamples || 0) < N0, // 冷启动标记
@@ -117,7 +153,8 @@ function selectWinner(demand, candidates, slot, opts = {}) {
 }
 
 module.exports = {
-  N0, EVAL_WEIGHTS, composeEvalScore, evalScoreOf, alpha,
-  predictEffect, unifiedEcpm, ecpmPrime, rankCandidates,
+  N0, EVAL_WEIGHTS, composeEvalScore, evalScoreOf, alpha, clamp,
+  predictEffect, unifiedEcpm, ecpmPrime,
+  valueFactor, trustFactor, qualityScore, rankCandidates,
   selectWinner, sampleBeta, thompsonPick,
 };

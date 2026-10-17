@@ -28,7 +28,8 @@
   a{color:#7fd1ff}
   .key-box{display:none;margin-top:12px;padding:11px 13px;background:#0a0f1d;border:1px solid var(--bd);border-radius:8px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#7fd1ff;word-break:break-all}
   .hide{display:none!important}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
@@ -118,6 +119,11 @@
 <script src="/admin.js"></script>
 <script src="/ui.js"></script>
 <script>
+/* $(id) 兜底：本页用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页未引入它。
+   未定义时 $(...) 抛 ReferenceError，会让开户/入驻相关交互静默失效（点了没反应）。 */
+if (typeof window.$ !== 'function') { window.$ = function (id) { return document.getElementById(id); }; }
+</script>
+<script>
 function $(id){ return document.getElementById(id); }
 var role = 'advertiser';
 var SUB = {
@@ -166,7 +172,67 @@ function loginAs(token,type,scope,user){
   saveSession('auth_scope',scope,true);saveSession('auth_user',user,true);
   try{ localStorage.setItem('applink_admin', JSON.stringify({token:token,type:type,scope:scope,username:user})); }catch(e){}
   fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})}).catch(function(){});
-  location.href = (type==='advertiser') ? '/campaigns.html' : (type==='publisher' ? '/publisher_report.html' : '/console.html');
+  // 新媒体入驻后该做的是「建应用 → 建广告单元 → 埋 SDK」，不是去看一张全为 0 的收益报表。
+  location.href = (type==='advertiser') ? '/campaigns.html' : (type==='publisher' ? '/publisher.html' : '/console.html');
+}
+
+// ===== 邮箱验证（此前链路断头：服务端注册时已生成验证码并写在响应里，
+//      但全站没有任何输入入口，用户永远无法完成验证）=====
+function verifyHost(type){
+  var id = (type==='publisher') ? 'p-verify' : 'a-verify';
+  var host = document.getElementById(id);
+  if (host) return host;
+  var m = document.getElementById((type==='publisher') ? 'p-msg' : 'a-msg');
+  if (!m) return null;
+  host = document.createElement('div'); host.id = id;
+  host.style.cssText = 'margin:12px 0;padding:12px 14px;border:1px solid #26355c;border-radius:10px;background:#0d1730;font-size:13px;line-height:1.8;color:#b8c6e2';
+  m.parentNode.insertBefore(host, m.nextSibling);
+  return host;
+}
+function renderVerify(email, type, ev, nextHref, nextLabel){
+  var host = verifyHost(type); if (!host) return;
+  var code = (ev && ev.code) ? String(ev.code) : '';
+  host.innerHTML =
+    '<div style="font-weight:700;color:#e8eefc;margin-bottom:4px">📧 验证邮箱（1 步）</div>' +
+    '<div>未验证时仍可登录与建计划，但<b>充值 / 敏感操作</b>会被拦截。' +
+      (code ? '演示环境验证码（SMTP 未配置时明文给出）：<b style="color:#7fd1ff">' + code + '</b>（15 分钟有效）'
+            : '验证码已发送至 <b>' + String(email) + '</b>，15 分钟内有效。') + '</div>' +
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+      '<input id="' + (type==='publisher'?'p-vcode':'a-vcode') + '" placeholder="6 位验证码" maxlength="6" style="width:130px;padding:6px 9px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb">' +
+      '<button onclick="submitVerify(\'' + type + '\',\'' + String(email).replace(/'/g,'') + '\')" style="padding:6px 14px">验证</button>' +
+      '<button onclick="resendVerify(\'' + type + '\',\'' + String(email).replace(/'/g,'') + '\')" style="padding:6px 14px;background:#374151;color:#e5e7eb">重新发送</button>' +
+    '</div>' +
+    '<div id="' + (type==='publisher'?'p-vmsg':'a-vmsg') + '" style="margin-top:6px;font-size:12px"></div>' +
+    (nextHref ? '<div style="margin-top:8px"><a href="' + nextHref + '" style="color:#7fd1ff">不想现在验证，先' + nextLabel + ' →</a></div>' : '');
+}
+async function submitVerify(type, email){
+  var vmsg = document.getElementById((type==='publisher') ? 'p-vmsg' : 'a-vmsg');
+  var inp = document.getElementById((type==='publisher') ? 'p-vcode' : 'a-vcode');
+  if (!inp) return;
+  var code = (inp.value || '').trim();
+  if (!/^\d{6}$/.test(code)) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent='请输入 6 位数字验证码'; } return; }
+  if (vmsg) { vmsg.style.color='#94a3b8'; vmsg.textContent='验证中…'; }
+  try {
+    var r = await fetch('/api/signup/verify-email', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ username: email, code: code, type: type }) });
+    var d = await r.json().catch(function(){ return {}; });
+    if (!r.ok || !d.ok) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent=(d.error || ('验证失败 HTTP '+r.status)); } return; }
+    if (vmsg) { vmsg.style.color='#34d399'; vmsg.textContent='✓ 邮箱已验证，充值与敏感操作已解锁。'; }
+  } catch (e) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent='请求失败：'+e.message; } }
+}
+async function resendVerify(type, email){
+  var vmsg = document.getElementById((type==='publisher') ? 'p-vmsg' : 'a-vmsg');
+  if (vmsg) { vmsg.style.color='#94a3b8'; vmsg.textContent='发送中…'; }
+  try {
+    var r = await fetch('/api/signup/resend-verify', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ username: email, type: type }) });
+    var d = await r.json().catch(function(){ return {}; });
+    if (!r.ok || !d.ok) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent=(d.error || ('发送失败 HTTP '+r.status)); } return; }
+    var box = verifyHost(type);
+    renderVerify(email, type, d, '');   // 重发后用新返回的 code 重绘
+    var m2 = document.getElementById((type==='publisher') ? 'p-vmsg' : 'a-vmsg');
+    if (m2) { m2.style.color='#34d399'; m2.textContent='✓ 已重新发送（60 秒内只能发一次）；' + (d.note || ''); }
+  } catch (e) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent='请求失败：'+e.message; } }
 }
 function isEmail(v){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v||'').trim()); }
 
@@ -184,12 +250,20 @@ async function regAdv(){
     var d=await r.json().catch(function(){ return {}; });
     if(d.ok){
       m.className='msg ok';
-      m.innerHTML='广告主账号已开通 ✓  作用域：'+d.scope+'<br>已下发一套示例素材，正在进入「广告系列」…';
+      m.innerHTML='广告主账号已开通 ✓  作用域：'+d.scope+'<br>已下发一套示例素材。';
       if(d.account && d.account.password){
         var acc=$('a-account'); acc.style.display='block';
         acc.textContent='登录账号：'+d.account.username+'  ·  密码 '+d.account.password+'（请立刻保存，之后不再显示）';
       }
-      setTimeout(function(){ loginAs(d.token,'advertiser',d.scope,email); }, 3000);
+      // 邮箱验证入口（此前验证码生成了却没有地方填，链路断头）
+      renderVerify(email,'advertiser',d.email_verification,'','');
+      var host=verifyHost('advertiser');
+      if(host){
+        var go=document.createElement('div'); go.style.marginTop='8px';
+        go.innerHTML='<button onclick="loginAs(\''+d.token+'\',\'advertiser\',\''+String(d.scope).replace(/'/g,'')+'\',\''+email.replace(/'/g,'')+'\')" style="padding:7px 16px">进入广告系列 →</button>'+
+          ' <span style="font-size:12px;color:#94a3b8">（建议先验证邮箱：未验证时充值会被拦截）</span>';
+        host.appendChild(go);
+      }
     } else { m.className='msg err'; m.textContent=(d.error||('注册失败 HTTP '+r.status)); $('a-btn').disabled=false; }
   }catch(e){ m.className='msg err'; m.textContent='请求失败：'+e.message; $('a-btn').disabled=false; }
 }
@@ -209,17 +283,32 @@ async function regPub(){
     var d=await r.json().catch(function(){ return {}; });
     if(d.api_key || d.ok){
       m.className='msg ok'; m.textContent='媒体入驻成功 ✓  正在进入开发者变现台…';
-      var k=$('p-key'); k.style.display='block'; k.textContent='api_key: '+d.api_key+'   ·   分成率 '+((d.payout_rate!=null?d.payout_rate:0.7));
+      // 分成率用百分比展示：此前直接打印 0.7，裸小数极易被读成"0.7% 分成"
+      var k=$('p-key'); k.style.display='block'; k.textContent='api_key: '+d.api_key+'   ·   分成比例 '+(((d.payout_rate!=null?d.payout_rate:0.7)*100).toFixed(0)+'%');
       if(d.account && d.account.password){
         var acc=$('p-account'); acc.style.display='block';
         acc.textContent='登录账号：'+d.account.username+'  ·  密码 '+d.account.password+'（请立刻保存）';
       }
+      // 邮箱验证入口：媒体账号同样需要，未验证时敏感操作会被拦截
+      renderVerify(email,'publisher',d.email_verification,'','');
       try{
         var lr=await fetch('/api/account/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:email,password:pwd})});
         var lj=await lr.json().catch(function(){ return {}; });
-        if(lr.ok && lj.token){ setTimeout(function(){ loginAs(lj.token,'publisher',domain,email); }, 3000); return; }
+        if(lr.ok && lj.token){
+          var host=verifyHost('publisher');
+          if(host){
+            var go=document.createElement('div'); go.style.marginTop='8px';
+            // 新媒体下一步是接入（建应用 / 广告单元 / 埋 SDK），不是去看全为 0 的收益报表
+            go.innerHTML='<button onclick="loginAs(\''+lj.token+'\',\'publisher\',\''+String(domain).replace(/'/g,'')+'\',\''+email.replace(/'/g,'')+'\')" style="padding:7px 16px">去接入（建应用 / 广告单元） →</button>'+
+              ' <span style="font-size:12px;color:#94a3b8">（建议先验证邮箱）</span>';
+            host.appendChild(go);
+          }
+          return;
+        }
       }catch(e){}
-      setTimeout(function(){ location.href='/login.html'; }, 3000);
+      var h2=verifyHost('publisher');
+      if(h2){ var t=document.createElement('div'); t.style.marginTop='8px';
+        t.innerHTML='<a href="/login.html" style="color:#7fd1ff">去登录 →</a>'; h2.appendChild(t); }
     } else { m.className='msg err'; m.textContent=(d.error||('入驻失败 HTTP '+r.status)); $('p-btn').disabled=false; }
   }catch(e){ m.className='msg err'; m.textContent='请求失败：'+e.message; $('p-btn').disabled=false; }
 }

@@ -29,38 +29,46 @@
   var ADV_ROLES = ['advertiser', 'admin', 'guest'];
   var PUB_ROLES = ['publisher', 'admin', 'guest'];
   var GROUPS = [
-    // 与控制台顶栏「取并集」：这里列出的 = 该角色进去后实际能看到的全部模块，避免"外面4个、进去6个"
-    { label: 'Advertiser · 广告主投放', flow: '广告主投放', desc: '开户 → 充值 → 建计划 → 传素材 → 创意自动化 → 审核 → 归因 → 投放看数（对标 AppLovin ADVERTISE）', items: [
-      { href: '/register.html', label: '自助开户', roles: ['advertiser', 'guest'] },
-      { href: '/campaigns.html',     label: '广告系列 Campaigns', roles: ADV_ROLES },
-      { href: '/adv-media.html',      label: '素材库 Media Library', roles: ADV_ROLES },
-      { href: '/analytics.html',      label: '报表 Analytics', roles: ADV_ROLES },
-      { href: '/adv-account.html',    label: '账户 Account', roles: ADV_ROLES },
+    // 1️⃣ 广告主投放（买量）：平铺结构（三级项在页面内以 tab 呈现，不在导航显示）
+    { label: 'Advertiser · 广告主投放', flow: '广告主投放', items: [
+      { href: '/register.html', label: '自助开户 Onboarding', roles: ['advertiser', 'guest'] },
+      { href: '/campaigns.html', label: '广告系列 Campaigns', roles: ADV_ROLES },
+      { href: '/adv-attribution.html', label: '归因 & 追踪 Attribution', roles: ADV_ROLES },
+      { href: '/adv-media.html', label: '素材库 Creative', roles: ADV_ROLES },
+      { href: '/analytics.html', label: '报表 Reporting', roles: ADV_ROLES },
+      { href: '/adv-account.html', label: '账户与账单 Billing', roles: ADV_ROLES },
     ]},
-    { label: 'Publisher · 开发者变现', flow: '开发者变现', desc: '入驻链路：注册开发者 → 创建应用 → 集成 SDK → 添加广告单元 → 集成自检 → 审核/品牌安全 → 看收益与结算（对标 AppLovin MAX Onboarding / Mintegral Monetization）', items: [
-      // 未入驻给公共入驻入口；已登录即已入驻，给只读的接入引导向导（条件显示，避免重复引导）
-      mePub ? { href: '/publisher.html', label: '接入引导向导', roles: PUB_ROLES }
-            : { href: '/register.html#publisher', label: '开发者入驻', roles: ['publisher', 'guest'] },
-      { href: '/publisher_report.html', label: '概览/报表', roles: PUB_ROLES },
-      { href: '/ad_units.html',         label: '应用与版位（运营区）', roles: PUB_ROLES },
-      { href: '/pub-review.html',       label: '审核/品牌安全', roles: PUB_ROLES },
-      { href: '/pub-account.html',      label: '账户与结算', roles: PUB_ROLES },
+    // 2️⃣ 开发者变现（流量）：保持原有平铺结构
+    { label: 'Publisher · 开发者变现', flow: '开发者变现', items: [
+      mePub ? { href: '/publisher.html', label: '接入引导 Mediation', roles: PUB_ROLES }
+            : { href: '/register.html#publisher', label: '自助入驻 Onboarding', roles: ['publisher', 'guest'] },
+      { href: '/publisher_report.html', label: '报表 Reporting', roles: PUB_ROLES },
+      { href: '/ad_units.html', label: '应用与版位 Ad Units', roles: PUB_ROLES },
+      { href: '/pub-review.html', label: '品牌安全 Brand Safety', roles: PUB_ROLES },
+      { href: '/pub-account.html', label: '结算 Payments', roles: PUB_ROLES },
     ]},
-    // 平台运营【不进公共导航】：对标 AppLovin / 汇量——官网导航只放「角色入口（广告主/开发者）+ 文档/定价/登录」，
-    // 内部运营模块（控制台 / 大盘 / 结算 / 审核台）只在登录后的控制台顶栏出现。
-    // 否则它既与右上角「进入广告主投放 / 开发者变现」语义重叠，又把内部运营入口暴露在官网导航上。
-    { label: '演示与示例', items: [
-      { href: '/media-demo.html', label: '平台演示' },
-      { href: '/index.html',      label: 'Prebid 演示' },
-      { href: '/ecpm_demo.html',  label: 'eCPM 演示' },
+    // 3️⃣ 产品：定价 / 说明书 / 工具
+    { label: 'Product · 产品', items: [
+      { href: '/pricing.html', label: '定价 Pricing' },
+      { href: '/product-spec.html', label: '产品说明书' },
+      { href: '/tool/ecpm-score.html', label: '免费 eCPM 工具' },
     ]},
-    { label: '开户·文档', items: [
-      { href: '/register.html',    label: '自助开户' },
-      { href: '/pricing.html',         label: '定价' },
-      { href: '/docs.html',            label: '接入文档' },
-      { href: '/sdk-guide.html',       label: '原生 SDK 接入（iOS/Android）' },
-      { href: '/dsp.html',             label: '外部 DSP 接入（需求方）' },
-      { href: '/tool/ecpm-score.html', label: '免费eCPM工具' },
+    // 4️⃣ 文档：接入 / SDK / DSP / 合规
+    { label: 'Docs · 文档', items: [
+      { href: '/docs.html', label: '接入文档' },
+      { href: '/sdk-guide.html', label: '原生 SDK 接入（iOS/Android）' },
+      { href: '/dsp.html', label: '外部 DSP 接入（需求方）' },
+      { href: '/compliance.html', label: '合规与测试说明（SOC2 / Test ID）' },
+    ]},
+    // 演示与示例（非角色主链路，不占一级目录）
+    // 一级入口 = 平台实景总览（价值链 + 两个真实客户 App 的实景体验），
+    // 广告主 / 媒体 / 激励广告 / 回归控制台作为它的次级入口，不再各自为战散成独立演示页。
+    { label: 'Demo · 演示与示例', home: '/ai-app-demo.html', items: [
+      { href: '/ai-app-demo.html', label: '平台实景 · 价值链' },
+      { href: '/advertiser-demo.html', label: '广告主演示平台' },
+      { href: '/media-demo.html', label: '媒体演示平台' },
+      { href: '/reward-demo.html', label: '激励广告 · 积分闭环' },
+      { href: '/demo-console.html', label: '回归控制台（深一层）' },
     ]},
   ];
   function lockTip(flow) {
@@ -113,24 +121,30 @@
     'background:linear-gradient(180deg,rgba(14,20,40,.97),rgba(9,13,28,.92));' +
     'backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);' +
     'border-bottom:1px solid rgba(255,255,255,.07);' +
-    'box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 12px 32px -20px rgba(0,0,0,.75)}' +
-    '#applink-nav .brand{color:#fff;font-weight:800;margin-right:18px;letter-spacing:.3px;text-decoration:none;font-size:15.5px}' +
+    'box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 40px -18px rgba(0,0,0,.8)}' +
+    '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(56,189,248,.55),rgba(34,211,238,.55),transparent)}' +
+    '#applink-nav .brand{color:#fff;font-weight:800;margin-right:18px;letter-spacing:.3px;text-decoration:none;font-size:15.5px;text-shadow:0 0 22px rgba(56,189,248,.4);transition:text-shadow .2s ease,transform .2s ease}' +
+    '#applink-nav .brand:hover{text-shadow:0 0 30px rgba(56,189,248,.75);transform:translateY(-.5px)}' +
     '#applink-nav .grp{position:relative}' +
     '#applink-nav .glabel{display:inline-flex;align-items:center;color:#a3aec8;padding:8px 13px;border-radius:9px;cursor:pointer;' +
     'user-select:none;font-weight:500;transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .grp:hover .glabel,#applink-nav .glabel:hover{background:rgba(255,255,255,.07);color:#fff}' +
+    '#applink-nav .grp:hover .glabel,#applink-nav .glabel:hover{background:rgba(56,189,248,.12);color:#fff}' +
     '#applink-nav .grp.on .glabel{color:#fff;font-weight:600;background:rgba(56,189,248,.13)}' +
-    '#applink-nav .menu{display:none;position:absolute;top:calc(100% + 9px);left:0;min-width:196px;' +
+    '#applink-nav .menu{display:none;position:absolute;top:100%;left:0;min-width:196px;padding-top:12px;' +
     'background:rgba(19,26,48,.97);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);' +
     'border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:6px;' +
     'box-shadow:0 22px 48px -16px rgba(0,0,0,.7),0 2px 10px rgba(0,0,0,.32)}' +
     '#applink-nav .grp:hover .menu,#applink-nav .grp.open .menu{display:block}' +
-    '#applink-nav .menu a{display:block;color:#b6c1da;text-decoration:none;padding:8px 12px;border-radius:9px;white-space:nowrap;' +
-    'transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .menu a:hover{background:rgba(255,255,255,.07);color:#fff}' +
+    '#applink-nav .menu a{position:relative;display:block;color:#b6c1da;text-decoration:none;padding:8px 12px 8px 14px;border-radius:9px;white-space:nowrap;' +
+    'transition:color .16s ease,background .16s ease,padding .16s ease}' +
+    '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#38bdf8,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .menu a:hover{background:rgba(56,189,248,.12);color:#fff;padding-left:16px}' +
+    '#applink-nav .menu a:hover::before{width:3px}' +
     '#applink-nav .menu a.on{background:linear-gradient(92deg,rgba(56,189,248,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
     '#applink-nav .gdesc{font-size:11px;color:#77839d;padding:6px 12px 8px;line-height:1.5;' +
     'border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:4px}' +
+    /* 标题与菜单之间的 12px 视觉间隙用透明桥接，鼠标下移穿过时仍保持 .grp:hover，菜单不消失 */
+    '#applink-nav .grp::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;z-index:1}' +
     /* 跨链路项：置灰但可见。参考 AppLovin/汇量——另一条链路的入口仍展示（说明平台有这条能力），
        只是明确"当前账号不能进"，并给下一步。不做"直接消失"，否则用户会以为什么功能都没有。 */
     '#applink-nav .menu .dis{display:block;color:#5c6680;text-decoration:none;padding:8px 12px;border-radius:9px;' +
@@ -138,6 +152,37 @@
     '#applink-nav .menu .dis:hover{background:rgba(255,255,255,.045);color:#7c88a5;opacity:1}' +
     '#applink-nav .grp.locked .glabel{color:#66708a}' +
     '#applink-nav .grp.locked .glabel:hover{background:rgba(255,255,255,.05);color:#8994b0}' +
+    /* 三级菜单（子菜单）样式 - 对标 AppLovin/Mintegral 的导航结构 */
+    '#applink-nav .sub{position:relative}' +
+    '#applink-nav .sub > a{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 8px 14px;border-radius:9px;' +
+    'color:#b6c1da;text-decoration:none;font-size:13px;transition:color .16s ease,background .16s ease;cursor:pointer}' +
+    '#applink-nav .sub > a:hover{background:rgba(56,189,248,.12);color:#fff}' +
+    '#applink-nav .sub .caret{font-size:10px;opacity:.6;transition:transform .2s ease}' +
+    '#applink-nav .sub:hover .caret,#applink-nav .sub.open .caret{transform:rotate(90deg)}' +
+    '#applink-nav .sub-menu{display:none;position:absolute;left:100%;top:0;min-width:180px;padding:6px 0 6px 4px;' +
+    'background:rgba(19,26,48,.98);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);' +
+    'border:1px solid rgba(255,255,255,.1);border-radius:13px;box-shadow:0 22px 48px -16px rgba(0,0,0,.7),0 2px 10px rgba(0,0,0,.32);' +
+    'z-index:100}' +
+    '#applink-nav .sub:hover .sub-menu,#applink-nav .sub.open .sub-menu{display:block}' +
+    '#applink-nav .sub-menu a{display:block;color:#b6c1da;text-decoration:none;padding:8px 14px;border-radius:9px;font-size:13px;' +
+    'white-space:nowrap;transition:color .16s ease,background .16s ease,padding .16s ease}' +
+    '#applink-nav .sub-menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#38bdf8,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .sub-menu a:hover{background:rgba(56,189,248,.12);color:#fff;padding-left:16px}' +
+    '#applink-nav .sub-menu a:hover::before{width:3px}' +
+    '#applink-nav .sub-menu a.on{background:linear-gradient(92deg,rgba(56,189,248,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
+    /* 二级菜单项（有子菜单的） */
+    '#applink-nav .menu .sub-item{position:relative;margin:0 6px 4px 10px}' +
+    '#applink-nav .menu .sub-item-label{padding:8px 14px;border-radius:9px;color:#b6c1da;font-size:13px;' +
+    'cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:color .16s ease,background .16s ease}' +
+    '#applink-nav .menu .sub-item-label:hover{background:rgba(56,189,248,.12);color:#fff}' +
+    '#applink-nav .menu .sub-item-label .arrow{font-size:10px;opacity:.6;transition:transform .2s ease}' +
+    '#applink-nav .menu .sub-item.open .arrow{transform:rotate(180deg)}' +
+    '#applink-nav .menu .sub-item-children{display:none;padding:4px 0 4px 16px;border-left:1px solid rgba(56,189,248,.2);margin-left:18px}' +
+    '#applink-nav .menu .sub-item.open .sub-item-children{display:block}' +
+    '#applink-nav .menu .sub-item-children a{display:block;color:#93a3c4;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12.5px;' +
+    'white-space:nowrap;transition:color .16s ease,background .16s ease,padding .16s ease}' +
+    '#applink-nav .menu .sub-item-children a:hover{background:rgba(56,189,248,.1);color:#fff;padding-left:14px}' +
+    '#applink-nav .menu .sub-item-children a.on{background:linear-gradient(92deg,rgba(56,189,248,.85),rgba(34,211,238,.8));color:#04122a;font-weight:600}' +
     /* 右上角账号菜单（切换账号 / 登出）：登录后必须能退出，否则用户被困在当前账号里 */
     '#applink-nav .navm{position:relative}' +
     '#applink-nav .navm-btn{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:9px;' +
@@ -145,11 +190,12 @@
     'box-shadow:0 6px 18px -6px rgba(34,211,238,.55);transition:transform .16s ease,box-shadow .16s ease}' +
     '#applink-nav .navm-btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px -6px rgba(34,211,238,.7)}' +
     '#applink-nav .navm-caret{font-size:10px;opacity:.75}' +
-    '#applink-nav .navm-menu{display:none;position:absolute;right:0;top:calc(100% + 8px);min-width:216px;' +
+    '#applink-nav .navm-menu{display:none;position:absolute;right:0;top:100%;min-width:216px;padding-top:10px;' +
     'background:rgba(19,26,48,.98);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);' +
     'border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:6px;' +
     'box-shadow:0 22px 48px -16px rgba(0,0,0,.7);z-index:100000}' +
     '#applink-nav .navm-menu.open{display:block}' +
+    '#applink-nav .navm::after{content:"";position:absolute;right:0;top:100%;width:170px;height:10px}' +
     '#applink-nav .navm-hd{padding:8px 10px 6px;font-weight:700;font-size:12.5px;color:#fff}' +
     '#applink-nav .navm-it{display:block;width:100%;text-align:left;padding:8px 10px;border:0;background:transparent;' +
     'color:#b6c1da;text-decoration:none;font-size:12.5px;border-radius:9px;cursor:pointer;font-family:inherit;' +
@@ -161,6 +207,14 @@
   document.head.appendChild(style);
 
   var html = '<a class="brand" href="/home.html">AppLink</a>';
+  // 【P1 全局测试模式标记】：是否显示 TEST MODE 徽标由后端真源（/api/env）决定。
+  // 这里【初始隐藏】而不是先显示再隐藏：先渲染再改就是用户看到的"闪现一下 TEST MODE"，
+  // 首屏即终态（含 sessionStorage 缓存的上一结论），异步请求只做校准。
+  html += '<span id="test-mode-badge" style="display:none;margin-right:14px;padding:3px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;' +
+    'color:#fcd34d;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.35);border-radius:99px;white-space:nowrap;' +
+    'cursor:pointer" title="演示/测试环境：所有账号默认测试身份，供给与需求均为测试数据；外部 DSP 为本地 sim 演示">' +
+    '⚠️ TEST MODE' +
+    '</span>';
   for (var g = 0; g < GROUPS.length; g++) {
     var grp = GROUPS[g];
     var grpOn = false, locked = 0;
@@ -170,13 +224,38 @@
     }
     // 整组都被当前角色锁住 → 组标签也降亮度并给出原因；部分锁住则只锁对应项。
     var grpLocked = locked > 0 && locked === grp.items.length;
-    html += '<div class="grp' + (grpOn ? ' on' : '') + (grpLocked ? ' locked' : '') + '">' +
-      '<span class="glabel"' + (grpLocked ? ' title="' + lockTip(grp.flow || grp.label) + '"' : '') + '>' +
-      grp.label + '</span>' +
+    var glabel = grp.home
+      ? '<a class="glabel" href="' + grp.home + '">' + grp.label + '</a>'
+      : '<span class="glabel"' + (grpLocked ? ' title="' + lockTip(grp.flow || grp.label) + '"' : '') + '>' + grp.label + '</span>';
+    html += '<div class="grp' + (grpOn ? ' on' : '') + (grpLocked ? ' locked' : '') + '">' + glabel +
       '<div class="menu"><div class="gdesc">' + (grp.desc || '') + '</div>';
     for (var i = 0; i < grp.items.length; i++) {
       var it = grp.items[i];
       var on = path === it.href || (it.href === '/media-demo.html' && path === '/');
+      // 检查是否有子菜单（三级目录）
+      if (it.children) {
+        // 渲染二级菜单项（有子菜单的）
+        var hasOnChild = false;
+        for (var c = 0; c < it.children.length; c++) {
+          if (path === it.children[c].href) { hasOnChild = true; break; }
+        }
+        html += '<div class="sub-item' + (hasOnChild ? ' open' : '') + '">';
+        html += '<div class="sub-item-label">' + it.label + '<span class="arrow">▸</span></div>';
+        html += '<div class="sub-item-children">';
+        for (var c = 0; c < it.children.length; c++) {
+          var child = it.children[c];
+          var childOn = path === child.href;
+          if (!allowed(child)) {
+            html += '<span class="dis" data-flow="' + (grp.flow || grp.label) + '" data-item="' + child.label + '" title="点击了解原因与下一步">' +
+              child.label + '</span>';
+            continue;
+          }
+          html += '<a href="' + child.href + '"' + (childOn ? ' class="on"' : '') + '>' + child.label + '</a>';
+        }
+        html += '</div></div>';
+        continue;
+      }
+      // 普通链接项
       if (!allowed(it)) {
         html += '<span class="dis" data-flow="' + (grp.flow || grp.label) + '" data-item="' + it.label + '" title="点击了解原因与下一步">' +
           it.label + '</span>';
@@ -198,12 +277,89 @@
       '<a id="平台-login" href="/login.html" style="color:#7fd1ff;text-decoration:none;padding:4px 11px;border:1px solid #3a4358;border-radius:5px;white-space:nowrap">登录</a>' +
     '</span>';
   if (!existing) document.body.insertBefore(nav, document.body.firstChild);
+  // 【P1 动态测试模式状态】：徽标是否显示 = 后端真源 /api/env，且以【平台运行模式】为准。
+  // 之前只看 is_prod（NODE_ENV），与管理员在控制台切换的 platform_mode 是两套开关：
+  // 管理员切到生产模式（system_config.platform_mode=production）后，
+  // /api/env.test_mode 已变 false，但 is_prod 仍是 false → 首页继续挂着 TEST MODE（文案与后端脱节）。
+  // 现在：test_mode=true 才显示；platform_mode=production 一律隐藏。
+  var ENV_CACHE_KEY = 'applink_env_cache';
+  var ENV_CACHE_TTL = 5 * 60 * 1000;
+  function readEnvCache() {
+    try {
+      var raw = sessionStorage.getItem(ENV_CACHE_KEY); if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.ts || (Date.now() - o.ts) > ENV_CACHE_TTL) return null;
+      return o.env;
+    } catch (e) { return null; }
+  }
+  function writeEnvCache(env) {
+    try { sessionStorage.setItem(ENV_CACHE_KEY, JSON.stringify({ ts: Date.now(), env: env })); } catch (e) {}
+  }
+  var applyEnv = function (env) {
+      if (!env) return;
+      var badge = document.getElementById('test-mode-badge');
+      if (!badge) return;
+      // 兼容旧后端（无 test_mode 字段）时退回 is_prod 判定
+      var isTest = (env.test_mode === undefined || env.test_mode === null) ? (env.is_prod !== true) : (env.test_mode === true);
+      if (!isTest) {
+        badge.style.display = 'none';   // 平台已切生产模式：不再显示 TEST MODE 徽标
+      } else {
+        badge.style.display = 'inline-block';
+        // 演示/测试环境：保持徽标，点击跳合规说明
+        badge.setAttribute('onclick', "location.href='/compliance.html'");
+        // 动态更新 title 以反映最新外部 DSP / SOC2 状态
+        var parts = [];
+        if (env.external_dsp_simulated) parts.push('外部 DSP 为本地 sim 演示');
+        if (env.all_accounts_test) parts.push('所有账号默认测试身份');
+        if (env.soc2_status && env.soc2_status !== 'certified') parts.push('SOC2 ' + env.soc2_status);
+        if (parts.length) badge.title = '演示/测试环境 · ' + parts.join(' · ');
+      }
+      // 若页面已有 #test-mode-banner（如首页顶部横幅），同步其文案（只同步一次，避免重复追加链接）
+      var banner = document.getElementById('test-mode-banner');
+      if (banner && env.test_mode_banner && banner.getAttribute('data-env-synced') !== '1') {
+        banner.setAttribute('data-env-synced', '1');
+        banner.textContent = env.test_mode_banner;
+        // 保留末尾链接
+        var link = document.createElement('a');
+        link.href = '/compliance.html';
+        link.style.cssText = 'color:#fcd34d;text-decoration:underline';
+        link.textContent = ' SOC2 合规说明 →';
+        banner.appendChild(document.createTextNode(' '));
+        banner.appendChild(link);
+      }
+  };
+  var syncEnv = function () {
+    return fetch('/api/env', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (env) {
+      if (!env) return;
+      writeEnvCache(env);
+      applyEnv(env);
+    }).catch(function () { /* /api/env 不可用不影响导航 */ });
+  };
+  // ① 先用上一次的结论同步渲染（首屏即终态，不闪）→ ② 再异步校准（管理员切了模式也能跟上）
+  applyEnv(readEnvCache());
+  syncEnv();
+  // 管理员常在另一个标签页（控制台）切换模式后切回本站：页面没重载就不会重新拉取，
+  // 徽标会停在旧状态 → 回前台时重新取一次真源。
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) syncEnv(); });
+  // 品牌链接：已在首页时点击不再整页重载（避免"点一下闪一下"的体验），改为平滑回到顶部
+  var brand = nav.querySelector('.brand');
+  if (brand) brand.addEventListener('click', function (e) {
+    if (location.pathname === '/home.html' || location.pathname === '/' || location.pathname === '') {
+      e.preventDefault(); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { window.scrollTo(0, 0); }
+    }
+  });
   // 点击切换（兼容不响应 hover 的环境）；点击其它区域收起
   nav.addEventListener('click', function (e) {
     var grp = e.target.closest ? e.target.closest('.grp') : null;
     var open = nav.querySelectorAll('.grp.open');
     for (var k = 0; k < open.length; k++) if (open[k] !== grp) open[k].classList.remove('open');
     if (grp && e.target.classList && e.target.classList.contains('glabel')) grp.classList.toggle('open');
+    // 三级菜单：点击二级标签展开/收起子菜单
+    var subItem = e.target.closest ? e.target.closest('.sub-item') : null;
+    if (subItem && e.target.classList && e.target.classList.contains('sub-item-label')) {
+      e.stopPropagation();
+      subItem.classList.toggle('open');
+    }
   });
   document.addEventListener('click', function (e) {
     if (!nav.contains(e.target)) {

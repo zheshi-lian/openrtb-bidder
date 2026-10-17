@@ -13,7 +13,8 @@
  button.b{background:#4F8EF7}
  code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  .kpi{display:flex;gap:16px;flex-wrap:wrap} .kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px} .kpi b{font-size:18px;color:#7fd1ff}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
@@ -68,6 +69,43 @@
     <div id="settle">点击"刷新结算"</div>
     <button class="b" onclick="loadSettle()">刷新结算</button>
     <p class="hint">完整收益 / 对账 / 回执裁决明细见 <a href="/publisher_report.html" style="color:#7fd1ff">概览/报表</a>。</p>
+  </div>
+
+  <div class="card">
+    <h3>自助出款（提现）</h3>
+    <div class="hint">可提余额 = 已计提应付 − 在途申请。提交后由平台审批并出款，全流程留痕可查。</div>
+    <div id="po-bal" class="kpi" style="margin:8px 0">加载中…</div>
+    <div class="grid">
+      <div><label>申请金额（元）</label><input id="po-amt" type="number" min="1" step="0.01" placeholder="例如 500"></div>
+      <div><label>备注（可选）</label><input id="po-note" placeholder="如：10 月结算"></div>
+    </div>
+    <button onclick="submitPayout()">提交出款申请</button>
+    <div class="hint" id="po-msg"></div>
+    <div style="margin-top:10px"><b style="font-size:13px">我的出款单</b>
+      <div id="po-list" class="hint">—</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>胜出通知与成交对账（标准宏 nurl / burl / lurl）</h3>
+    <div class="hint">每次竞胜，平台在竞价响应里给三个可替换宏的回调地址（对齐 AppLovin MAX / Prebid 的 OpenRTB 2.6 惯例）：<b>nurl</b> 中标价通知、<b>burl</b> 中标计费通知、<b>lurl</b> 曝光通知。宏 <code>${AUCTION_ID} ${AUCTION_BID_ID} ${AUCTION_IMP_ID} ${AUCTION_SEAT_ID} ${AUCTION_AD_ID} ${AUCTION_PRICE} ${AUCTION_CURRENCY} ${AUCTION_TIME}</code> 由你的 SDK 在真实曝光时替换后回打，平台据此做<b>他证对账</b>——不再只信你自己上报的数字。</div>
+    <div id="wn-list">加载中…</div>
+    <div id="rev-out" style="margin-top:14px"><span class="hint">点击「刷新收入明细」按曝光粒度回传</span></div>
+    <button class="b" onclick="loadRevenue()">刷新收入明细（impression-level 回传）</button>
+    <p class="hint">排查顺序：先确认 SDK 真的替换了宏再回打 → 上表出现记录 = 平台已收到 → 再对照「结算概览」的计提金额是否对齐。三方（你的上报 / 平台通知 / 平台计提）任一断链都能被这套对账发现。</p>
+  </div>
+
+  <div class="card">
+    <h3>告警规则（我的）</h3>
+    <div class="hint">填充率 / eCPM / 无填充 三类阈值，触发后推送到你的机器人（留空则走平台飞书/企微通道），并在实时看板弹出。</div>
+    <div class="grid">
+      <div><label>类型</label><select id="al-kind"><option value="fill_rate">填充率低于</option><option value="ecpm">eCPM 低于(元)</option><option value="no_fill">窗口内胜出数低于</option></select></div>
+      <div><label>阈值</label><input id="al-th" type="number" step="0.01" value="0.3"></div>
+      <div><label>窗口(分钟)</label><input id="al-win" type="number" min="5" max="1440" value="30"></div>
+      <div><label>机器人 Webhook(可选)</label><input id="al-hook" placeholder="https://open.feishu.cn/..."></div>
+    </div>
+    <button onclick="addRule()">添加规则</button>
+    <div id="al-list" style="margin-top:8px">—</div>
   </div>
 
   <div class="card">
@@ -141,12 +179,126 @@
         '<div>媒体分成 <b>' + (Number(d.payout_cny || 0)).toFixed(4) + '</b> 元</div>' +
         '<div>胜出 <b>' + (d.wins || 0) + '</b></div>' +
         '<div>SSP 毛利 <b>' + (Number(d.ssp_margin_cny || 0)).toFixed(4) + '</b> 元</div>' +
-        '<div>已发奖 <b>' + (d.rewarded_granted || 0) + '/' + (d.rewarded_total || 0) + '</b></div></div>' +
-        '<div class="hint" style="margin-top:8px">回执 / 结算裁决状态见「概览/报表」。</div>';
+        '<div>已发奖 <b>' + (d.rewarded_granted || 0) + '/' + (d.rewarded_total || 0) + '</b></div>' +
+        '<div>可提余额 <b>' + (Number(d.withdrawable_cny || 0)).toFixed(2) + '</b> 元</div></div>' +
+        '<div class="hint" style="margin-top:8px">回执 / 结算裁决状态见「概览/报表」。</div>' +
+        (d.publisher ? '<div class="hint" style="margin-top:6px">准入审核：<b>' + revLabel(d.publisher.review_status) + '</b>' +
+          (d.publisher.review_note ? (' · 平台备注：' + esc(d.publisher.review_note)) : '') + '</div>' : '');
     }
-    whoami(); loadKey(); loadPay(); loadSettle();
+    function revLabel(s){
+      if (s === 'approved') return '<span style="color:#34d399">已通过</span>';
+      if (s === 'rejected') return '<span style="color:#f87171">已驳回（停止售卖）</span>';
+      return '<span style="color:#fbbf24">待审核（可正常投放）</span>';
+    }
+    // ── 自助出款 ──
+    async function loadPayout(){
+      if (!whoami()) return;
+      var bal = await (await fetch('/api/publisher/payout/balance')).json().catch(function(){ return {}; });
+      var el = document.getElementById('po-bal');
+      if (bal && bal.error) { el.textContent = bal.error; return; }
+      el.innerHTML = '<div>已计提 <b>' + (Number(bal.accrued_cny||0)).toFixed(2) + '</b> 元</div>' +
+        '<div>在途 <b>' + (Number(bal.pending_cny||0)).toFixed(2) + '</b> 元</div>' +
+        '<div>可提 <b style="color:#34d399">' + (Number(bal.available_cny||0)).toFixed(2) + '</b> 元</div>' +
+        '<div>收款账户 <b>' + (bal.payee_ready ? '已完善' : '<span style="color:#fbbf24">待完善</span>') + '</b></div>';
+      var rs = await (await fetch('/api/publisher/payout-requests')).json().catch(function(){ return { items: [] }; });
+      var list = document.getElementById('po-list');
+      var items = rs.items || [];
+      if (!items.length) { list.textContent = '暂无出款单'; return; }
+      list.innerHTML = '<table style="width:100%;font-size:12px"><tr><th>#</th><th>金额</th><th>状态</th><th>时间</th><th>平台备注</th></tr>' +
+        items.map(function(x){ return '<tr><td>' + x.id + '</td><td>' + (Number(x.amount_cny||0)).toFixed(2) + ' 元</td><td>' +
+          esc(x.status) + '</td><td>' + esc(String(x.created_at||'').slice(0,19)) + '</td><td>' + esc(x.admin_note||'') + '</td></tr>'; }).join('') + '</table>';
+    }
+    async function submitPayout(){
+      var m = document.getElementById('po-msg');
+      if (!whoami()) { m.textContent = '请先登录开发者账号'; return; }
+      var amt = Number(document.getElementById('po-amt').value);
+      if (!(amt > 0)) { m.textContent = '请填写出款金额'; return; }
+      var r = await fetch('/api/publisher/payout-request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount_cny: amt, note: document.getElementById('po-note').value.trim() }) });
+      var d = await r.json().catch(function(){ return {}; });
+      m.textContent = r.ok ? ('已提交出款申请 #' + d.id + '，等待平台审批') : ('失败：' + (d.error || JSON.stringify(d)));
+      if (r.ok) { document.getElementById('po-amt').value = ''; loadPayout(); }
+    }
+    // ── 告警规则（我的）──
+    var AL_LABEL = { fill_rate: '填充率低于', ecpm: 'eCPM 低于', no_fill: '胜出数低于' };
+    async function loadAlerts(){
+      if (!whoami()) return;
+      var d = await (await fetch('/api/publisher/alerts')).json().catch(function(){ return { rules: [], history: [] }; });
+      window._rules = d.rules || [];
+      var el = document.getElementById('al-list');
+      var rows = (d.rules || []).map(function(r, i){
+        return '<div style="padding:6px 0;border-bottom:1px solid #1d2b4d;display:flex;justify-content:space-between;align-items:center">' +
+          '<span>' + (AL_LABEL[r.kind] || r.kind) + ' <b>' + r.threshold + '</b> · 窗口 ' + r.window_minutes + ' 分钟 · ' +
+          (r.webhook ? '自定义机器人' : '平台通道') + ' · ' + (Number(r.enabled) ? '<span style="color:#34d399">启用</span>' : '停用') + '</span>' +
+          '<button class="ghost" onclick="delRule(' + i + ')">删除</button></div>';
+      }).join('');
+      var hist = (d.history || []).slice(0, 8).map(function(h){
+        return '<div class="hint">· ' + esc(String(h.created_at||'').slice(0,19)) + ' [' + esc(h.kind) + '] ' + esc(h.msg) + '</div>';
+      }).join('');
+      el.innerHTML = (rows || '<div class="hint">暂无规则</div>') + '<div style="margin-top:8px"><b style="font-size:13px">最近告警</b>' + (hist || '<div class="hint">无</div>') + '</div>';
+    }
+    async function saveRules(){
+      await fetch('/api/publisher/alerts', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules: window._rules || [] }) });
+      loadAlerts();
+    }
+    async function addRule(){
+      if (!whoami()) return;
+      window._rules = window._rules || [];
+      window._rules.push({
+        kind: document.getElementById('al-kind').value,
+        op: '<', threshold: Number(document.getElementById('al-th').value) || 0,
+        window_minutes: Number(document.getElementById('al-win').value) || 30,
+        webhook: document.getElementById('al-hook').value.trim(), enabled: true,
+      });
+      await saveRules();
+    }
+    async function delRule(i){
+      window._rules.splice(i, 1);
+      await saveRules();
+    }
+    // ── 胜出通知（nurl/burl/lurl 回打记录）+ 收入明细（impression-level 回传）──
+    async function loadWinNotices(){
+      if (!whoami()) { document.getElementById('wn-list').innerHTML = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看胜出通知</span>'; return; }
+      var d = await (await fetch('/api/publisher/win-notices')).json().catch(function(){ return {}; });
+      var el = document.getElementById('wn-list');
+      if (d.error) { el.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
+      window._wn = d.items || [];
+      var K = { n: '中标价 nurl', b: '计费 burl', l: '曝光 lurl' };
+      var rows = (d.items || []).map(function (x) {
+        return '<tr><td>' + esc(x.imp_id) + '</td><td>' + esc(x.seat) + '</td><td><span style="color:#7fd1ff">' +
+          esc(K[x.kind] || x.kind) + '</span></td><td>' + (Number(x.price_micros) / 1e6).toFixed(4) + '</td><td>' +
+          esc(String(x.created_at || '').slice(0, 19)) + '</td></tr>';
+      }).join('');
+      el.innerHTML = rows
+        ? '<table><thead><tr><th>曝光ID</th><th>参拍方</th><th>通知类型</th><th>清盘价(元)</th><th>平台收到时间</th></tr></thead><tbody>' + rows + '</tbody></table>'
+        : '<span class="hint">还没有 nurl/burl/lurl 回打记录。埋 SDK 跑通一次曝光就会出现（可走「集成自检」快速触发）。</span>';
+    }
+    async function loadRevenue(){
+      if (!whoami()) { document.getElementById('rev-out').innerHTML = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看收入明细</span>'; return; }
+      var impIds = (window._wn || []).map(function (x) { return x.imp_id; });
+      var el = document.getElementById('rev-out');
+      if (!impIds.length) {
+        el.innerHTML = '<span class="hint">先刷新上面的「胜出通知」拿到曝光ID，再按曝光粒度回传收入明细。</span>';
+        loadWinNotices(); return;
+      }
+      var d = await (await fetch('/api/publisher/ad-revenue', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imp_ids: impIds.slice(0, 500) }) })).json().catch(function(){ return {}; });
+      if (d.error) { el.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
+      var rows = (d.items || []).map(function (x) {
+        return '<tr><td>' + esc(x.imp_id) + '</td><td>#' + esc(String(x.campaign_id || '—')) + '</td><td>' +
+          (Number(x.gross_micros) / 1e6).toFixed(4) + '</td><td>' + (Number(d.payout_rate || 0) * 100).toFixed(1) + '%</td>' +
+          '<td><b>' + Number(x.revenue_cny).toFixed(4) + '</b></td></tr>';
+      }).join('');
+      el.innerHTML = rows
+        ? '<table><thead><tr><th>曝光ID</th><th>计划</th><th>毛收入(元)</th><th>分成比例</th><th>你实收(元)</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+          '<div class="hint" style="margin-top:8px">共 ' + (d.items || []).length + ' 条 · 货币 ' + esc(d.currency || 'CNY') +
+          ' · 与「结算概览」的应付现金口径一致，可用于逐条比对</div>'
+        : '<span class="hint">这些曝光尚未落到 bid_win_log（还没计胜），收入明细为空。</span>';
+    }
+    whoami(); loadKey(); loadPay(); loadSettle(); loadPayout(); loadWinNotices(); loadAlerts();
   </script>
 
 <script src="/console_top.js"></script>
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a455258d1a672805',t:'MTc5MTEyNjk3NQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
-</body></html>
+<script src="/domainnav.js"></script></body></html>

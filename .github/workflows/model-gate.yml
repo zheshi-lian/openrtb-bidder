@@ -1,0 +1,52 @@
+name: model-gate
+
+# 模型准入门槛：任何改动了模型/特征/微调流程的 PR，必须通过离线评测才能合入。
+# 判定由 eval_harness.js 给出（AUC / LogLoss / ECE / NDCG / Lift + provenance），失败即 exit 1。
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    paths:
+      - 'ml/**'
+      - 'ml-pipeline/**'
+      - 'eval_harness.js'
+      - 'server.js'
+  workflow_dispatch:
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run offline eval harness
+        id: eval
+        run: |
+          # 基准 = 平台自有真实回流留出集（data/reallog_v6.csv 末 6000 行，最新样本，总量 60000 行）
+# 特征空间：7 稀疏 + 9 稠密（DMP 人群 / 素材标签 / 历史表现 / 供给侧广告网络密度）
+          # 特征空间：7 稀疏 + 8 稠密（含 DMP 人群/素材标签/历史表现）
+          # 门槛取自该分布的实测 Bayes 上限：真值人群 0.7462 / 观测人群 0.7418 → 取 0.65；CVR → 0.55
+          node eval_harness.js \
+            --model models/production.esmm.json \
+            --file data/reallog_v6.csv --offset 54000 --limit 6000 --calibrate \
+            --gate-auc 0.65 --gate-cvr 0.55 --gate-ece 0.03 \
+            --json eval_harness_result.json
+        continue-on-error: true
+
+      - name: Upload eval result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-result
+          path: eval_harness_result.json
+
+      - name: Gate
+        if: steps.eval.outcome == 'failure'
+        run: |
+          echo "❌ 模型未达准入门槛（AUC≥0.65 / ECE≤0.02），禁止合入。明细见 eval-result 产物。"
+          exit 1

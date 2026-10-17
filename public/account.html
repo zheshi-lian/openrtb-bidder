@@ -21,7 +21,8 @@
  .ops{white-space:nowrap}
  .ops button{padding:4px 9px;margin:2px 3px 0 0;font-size:12px}
  .ops select{width:auto;padding:3px 6px;font-size:12px}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
@@ -47,7 +48,7 @@
   <div class="card">
     <h3>② 账号清单（服务端真实数据）</h3>
     <div class="msg" id="list-msg"></div>
-    <table id="tbl"><thead><tr><th>id</th><th>唯一码</th><th>角色</th><th>登录账号</th><th>作用域</th><th>显示名</th><th>状态</th><th>创建者</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <table id="tbl"><thead><tr><th>id</th><th>唯一码</th><th>角色</th><th>登录账号</th><th>作用域</th><th>显示名</th><th>状态</th><th>生产授权</th><th>创建者</th><th>操作</th></tr></thead><tbody></tbody></table>
   </div>
 
   <div class="card">
@@ -96,13 +97,14 @@
         say('list-msg', (r.status===401||r.status===403)
           ? '无权查看账号清单：请用「平台运营」管理员身份登录（当前身份权限不足）。'
           : '加载失败（HTTP '+r.status+'）：' + (r.data.error||JSON.stringify(r.data)), false);
-        tb.innerHTML='<tr><td colspan="8">加载失败，见上方提示</td></tr>'; return;
+        tb.innerHTML='<tr><td colspan="9">加载失败，见上方提示</td></tr>'; return;
       }
       var rows = r.data || [];
       say('list-msg','共 ' + rows.length + ' 个账号（服务端 accounts 表）', true);
       tb.innerHTML='';
       rows.forEach(function(a){
         var on = Number(a.status)===1;
+        var producing = Number(a.producing_mode)===1;
         var tr = document.createElement('tr');
         tr.innerHTML = '<td>'+a.id+'</td>' +
           '<td><code>'+ (a.account_code||'-') +'</code></td>' +
@@ -111,6 +113,7 @@
           '<td>'+ (a.scope||'') +'</td>' +
           '<td>'+ (a.display||'') +'</td>' +
           '<td><span class="tag '+(on?'on':'off')+'">'+(on?'启用':'已停用')+'</span></td>' +
+          '<td><span class="tag '+(producing?'on':'off')+'">'+(producing?'🚀 生产':'🧪 测试')+'</span></td>' +
           '<td>'+ (a.created_by||'-') +'</td>' +
           '<td class="ops">' +
             '<select onchange="changeRole('+a.id+',this.value)">' +
@@ -118,6 +121,7 @@
                 return '<option value="'+t+'"'+(a.type===t?' selected':'')+'>'+(ROLE[t]||t)+'</option>'; }).join('') +
             '</select>' +
             '<button class="'+(on?'ghost':'')+'" onclick="setStatus('+a.id+','+(on?0:1)+')">'+(on?'停用':'启用')+'</button>' +
+            '<button class="ghost" onclick="toggleProducing('+a.id+', '+(producing?0:1)+')">'+(producing?'撤销生产授权':'授权生产扣费')+'</button>' +
             '<button class="ghost" onclick="resetPassword('+a.id+')">重置密码</button>' +
             '<button class="bad" onclick="delAccount('+a.id+')">删除</button>' +
           '</td>';
@@ -129,6 +133,18 @@
       try {
         var r = await api('/api/accounts/'+id, { method:'PUT', body: JSON.stringify({ status: st }) });
         if (r.ok){ say('list-msg','已'+(st?'启用':'停用')+'账号 #'+id, true); load(); }
+        else say('list-msg','操作失败（HTTP '+r.status+'）：'+(r.data.error||JSON.stringify(r.data)), false);
+      } catch(e){ say('list-msg','网络错误：'+e.message, false); }
+    }
+    async function toggleProducing(id, producing){
+      var label = producing ? '授权生产扣费' : '撤销生产授权';
+      var msg = producing
+        ? '授权生产扣费：该账号可创建真实投放计划、真实扣费。请确认该账号已完成充值和审核。'
+        : '撤销生产授权：该账号新计划将默认沙箱、不扣真实预算/余额。';
+      if (!confirm(msg)) return;
+      try {
+        var r = await api('/api/account/producing/'+id, { method:'POST', body: JSON.stringify({ producing: producing }) });
+        if (r.ok){ say('list-msg','已'+(producing?'授权':'撤销')+'账号 #'+id+' 生产扣费权限', true); load(); }
         else say('list-msg','操作失败（HTTP '+r.status+'）：'+(r.data.error||JSON.stringify(r.data)), false);
       } catch(e){ say('list-msg','网络错误：'+e.message, false); }
     }

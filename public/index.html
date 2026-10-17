@@ -4,20 +4,25 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prebid.js 端到端竞价演示 · AppLink 作为 Bidder 接入（多 DSP 聚合抬价）</title>
-<script src="/vendor/prebid.js" onerror="window.__prebidLocalFailed=true"></script>
+<!-- prebid.js 是全量构建 3.4MB：改为 async 非阻塞加载，首屏不再等它（此前在 <head> 里同步阻塞，
+     跨洋回源实测 7~28s 白屏）。?v= 版本串与服务端 /vendor 长缓存策略配套，升级 Prebid 时改这里即可失效旧缓存。 -->
 <script>
-  (function () {
-    if (window.__prebidLocalFailed && !window.pbjs) {
-      var s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/prebid.js@11.38.0/dist/not-for-prod/prebid.js';
-      s.onerror = function () { window.__prebidFailed = true; };
-      document.head.appendChild(s);
-      window.__prebidSrc = 'CDN(回退)';
-    } else {
-      window.__prebidSrc = window.__prebidLocalFailed ? '未加载' : '自托管 /vendor/prebid.js';
-    }
-  })();
+  window.__prebidSrc = '加载中…';
+  window.__prebidFallback = function () {
+    if (window.pbjs && window.pbjs.requestBids) { window.__prebidSrc = '自托管 /vendor/prebid.js'; return; }
+    if (window.__prebidCdnTried) { window.__prebidFailed = true; window.__prebidSrc = '未加载'; return; }
+    window.__prebidCdnTried = true;
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://cdn.jsdelivr.net/npm/prebid.js@11.38.0/dist/not-for-prod/prebid.js';
+    s.onload = function () { window.__prebidSrc = 'CDN(回退)'; };
+    s.onerror = function () { window.__prebidFailed = true; window.__prebidSrc = '未加载'; };
+    document.head.appendChild(s);
+  };
 </script>
+<script src="/vendor/prebid.js?v=11.38.0" async
+        onload="window.__prebidSrc='自托管 /vendor/prebid.js'"
+        onerror="window.__prebidFallback()"></script>
 <style>
   :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
   *{box-sizing:border-box}
@@ -48,19 +53,21 @@
   .note{font-size:12.5px;color:var(--mut);margin-top:16px;border-left:3px solid #2b3c66;padding:4px 0 4px 12px}
   a{color:var(--acc2);text-decoration:none}
 </style>
+<link rel="stylesheet" href="/design.css">
 </head>
 <body>
+<div id="applink-nav" style="min-height:56px"></div>
 <div class="wrap">
   <span class="tag">Prebid.js × AppLink Bidder · 浏览器端 Header Bidding 真实接入</span>
-  <h1>这不是"又一个广告位"。<br>这是<b>多家 DSP 同场竞价</b>帮你抬高 eCPM。</h1>
-  <p class="sub">下面这块 300×250 广告位，由浏览器里的 <b>Prebid.js</b> 实时发起 Header Bidding，把竞价请求发给 <b>AppLink 自定义 Bidder</b>。AppLink 背后把请求同时交给 <b>多家 DSP 需求方</b> 做二价拍卖（second-price），赢家按"次高出价"结算——你看到的 CPM 通常高于只接单一来源。点一下，当场看结果。</p>
+  <h1>开发者 5 分钟接入。<br>这是<b>Prebid.js 端到端</b>的完整链路。</h1>
+  <p class="sub">下面这块 300×250 广告位，由浏览器里的 <b>Prebid.js</b> 实时发起 Header Bidding，把竞价请求发给 <b>AppLink 自定义 Bidder</b>。Prebid.js → 自定义 Bidder → AppLink SSP → 多 DSP 竞价 → 渲染胜出创意——完整链路当场可验证。</p>
 
   <div class="grid">
     <div class="card">
       <h3>① 广告位实时竞价</h3>
       <div class="d">Prebid.js 注册 AppLink adapter → 调 <code>/openrtb2/bid</code> → 渲染胜出创意。仅演示渲染，不触发真实扣费。</div>
       <div id="slot" class="slot">加载中…</div>
-      <button onclick="requestAd()">重新竞价</button>
+      <button onclick="requestAd(1500)">重新竞价</button>
     </div>
     <div class="card">
       <h3>② 本次竞价结果</h3>
@@ -74,13 +81,13 @@
   </div>
 
   <div class="val">
-    <div class="vcell"><div class="n">价值 01 · 多 DSP 聚合抬价</div><p>一家媒体自己只接一个 DSP，eCPM 被单一买方压着。AppLink 把流量同时给到多家买方竞争，二价清算下媒体拿到的是"次高出价"，eCPM 系统性抬升。</p></div>
-    <div class="vcell"><div class="n">价值 02 · 二价拍卖（second-price）</div><p>你"赢"了，但只按第二高的出价付费——比一价（first-price）更公平、波动更小，媒体长期收益更稳。</p></div>
+    <div class="vcell"><div class="n">价值 01 · 5 分钟接入</div><p>Prebid.js 注册自定义 Bidder → 调 <code>/openrtb2/bid</code> → 渲染胜出创意。完整链路当场可验证，不需要数据科学团队。</p></div>
+    <div class="vcell"><div class="n">价值 02 · 二价清算（second-price）</div><p>赢家按"次高出价"结算，不是自己的出价。广告主成本可预期，媒体收益稳定。</p></div>
     <div class="vcell"><div class="n">价值 03 · 服务端结算 + S2S 防刷</div><p>媒体服务端签收回执（HMAC）才是结算权威，客户端不可伪造；广告主/媒体双端账本可审计对账。</p></div>
-    <div class="vcell"><div class="n">价值 04 · 品牌安全 + 透明</div><p>IAB/GARM 品牌安全分层 + OMID 可见性度量，品牌方与媒体都能验证流量质量与可见性。</p></div>
+    <div class="vcell"><div class="n">价值 04 · 品牌安全 + 可见性</div><p>IAB/GARM 品牌安全分层 + OMID 可见性度量，品牌方与媒体都能验证流量质量与可见性。</p></div>
   </div>
 
-  <div class="note">想看"效果 × LTV × 出价 × 服务承诺"的价值排序？→ <a href="/ecpm_demo.html">eCPM' 演示</a> ｜ 看 6 种广告形态与渲染 → <a href="/media-demo.html">平台演示</a> ｜ 开发者 5 分钟接入 → <a href="/register.html#publisher">入驻</a></div>
+  <div class="note">想看平台完整价值主张与广告主/开发者收益对比？→ <a href="/home.html">首页</a> ｜ 看"质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价"的可解释排序？→ <a href="/ecpm_demo.html">eCPM' 演示</a> ｜ 看 16 种广告形态与渲染（含 AI 原生与意图识别）→ <a href="/media-demo.html">平台演示</a> ｜ 开发者 5 分钟接入 → <a href="/register.html#publisher">入驻</a></div>
 </div>
 
 <script>
@@ -150,7 +157,8 @@
     meta.innerHTML =
       (via === 'prebid'
         ? ('✅ Prebid.js 竞价 + 渲染成功（Prebid 来源：' + (window.__prebidSrc || '未知') + '）')
-        : ('✅ 直连回退：OpenRTB 竞价 + 渲染成功（Prebid ' + (window.__prebidFailed ? '本地与 CDN 均未加载' : '未启用') + '）')) + '\n' +
+        : ('✅ 直连回退：OpenRTB 竞价 + 渲染成功（Prebid ' +
+           (window.__prebidFailed ? '本地与 CDN 均未加载' : (window.pbjs && window.pbjs.requestBids ? '已就绪，可切 Prebid.js 竞价' : '仍在后台加载，不阻塞首屏')) + '）')) + '\n' +
       '赢家 bidder：<b>' + winner + '</b>' + (winner !== 'zhuque-dsp' ? '（外部 DSP 参拍抬价）' : '（自有 DSP）') + '\n' +
       'CPM：<b>' + cpm.toFixed(4) + ' 元</b> (CNY) · 二价清算（按次高出价付费）\n' +
       'creativeId：' + bid.creativeId + '   campaignId：' + bid.campaignId + '\n' +
@@ -196,24 +204,47 @@
       .catch(function (e) { document.getElementById('slot').textContent = '请求失败: ' + e.message; });
   }
 
-  function requestAd() {
+  // Prebid.js 3.4MB 异步加载，不能阻塞首屏：先直连 /openrtb2/bid 秒出广告，
+  // Prebid 就绪后再补跑一次真实 Header Bidding 覆盖结果，两条路径都仍可验证。
+  function prebidReady(timeoutMs) {
+    return new Promise(function (resolve) {
+      if (window.__prebidFailed) return resolve(null);
+      if (window.pbjs && window.pbjs.requestBids) return resolve(window.pbjs);
+      var settled = false, t = null;
+      var done = function (v) { if (settled) return; settled = true; if (t) clearTimeout(t); resolve(v); };
+      t = setTimeout(function () { done(null); }, timeoutMs || 0);
+      (function tick() {
+        if (settled) return;
+        if (window.pbjs && window.pbjs.requestBids) return done(window.pbjs);
+        if (window.__prebidFailed) return done(null);
+        setTimeout(tick, 120);
+      })();
+    });
+  }
+
+  function requestAdPrebid(pbjs) {
+    pbjs.que.push(function () {
+      pbjs.requestBids({
+        adUnits: [{ code: 'div-1', mediaTypes: { banner: { sizes: [[300, 250]] } }, bids: [{ bidder: PREBID_BIDDER, params: {} }] }],
+        bidsBackHandler: function () {
+          var resp = window.pbjs.getBidResponses()['div-1'];
+          var bids = resp && resp.bids;
+          if (bids && bids.length) {
+            var b = bids[0];
+            renderAndWin({ ad: b.ad, cpm: b.cpm, creativeId: b.creativeId, campaignId: b.campaignId, bidId: b.bidId, requestId: b.requestId, priceMicros: b.priceMicros, seat: b.bidderCode }, 'prebid');
+          }
+        }
+      });
+    });
+  }
+
+  function requestAd(waitMs) {
     document.getElementById('slot').className = 'slot';
     document.getElementById('slot').textContent = '竞价中…';
-    if (window.pbjs && window.pbjs.que && !window.__prebidFailed) {
-      window.pbjs.que.push(function () {
-        window.pbjs.requestBids({
-          adUnits: [{ code: 'div-1', mediaTypes: { banner: { sizes: [[300, 250]] } }, bids: [{ bidder: PREBID_BIDDER, params: {} }] }],
-          bidsBackHandler: function () {
-            var resp = window.pbjs.getBidResponses()['div-1'];
-            var bids = resp && resp.bids;
-            if (bids && bids.length) {
-              var b = bids[0];
-              renderAndWin({ ad: b.ad, cpm: b.cpm, creativeId: b.creativeId, campaignId: b.campaignId, bidId: b.bidId, requestId: b.requestId, priceMicros: b.priceMicros, seat: b.bidderCode }, 'prebid');
-            } else { directBid(); }
-          }
-        });
-      });
-    } else { directBid(); }
+    directBid();                                   // 立即出广告，不等 prebid
+    prebidReady(waitMs || 0).then(function (pbjs) { // waitMs=0 表示只在已就绪时补跑
+      if (pbjs) requestAdPrebid(pbjs);
+    });
   }
 
   // 列出本次背后实际参拍的需求方（只读公开接口）
@@ -229,7 +260,7 @@
     } catch (e) { document.getElementById('dsps').innerHTML = '<span class="chip">加载失败</span>'; }
   })();
 
-  requestAd();
+  requestAd(25000);   // 首屏：直连秒出；Prebid 后台加载完（最多等 25s）自动升级为 Prebid.js 竞价
 </script>
 <script src="/nav.js"></script>
 </body>

@@ -1,0 +1,28 @@
+{
+  "ts": 1791653514823,
+  "file": "data/reallog_real.csv",
+  "holdout": 1000,
+  "base_ctr": 0.453,
+  "curve": [
+    {
+      "n": 0,
+      "auc_ctr": 0.5051,
+      "auc_cvr": null
+    },
+    {
+      "n": 500,
+      "auc_ctr": 0.6092,
+      "auc_cvr": 0.5069
+    },
+    {
+      "n": 1500,
+      "auc_ctr": 0.6428,
+      "auc_cvr": 0.5221
+    },
+    {
+      "n": 2500,
+      "auc_ctr": 0.6316,
+      "auc_cvr": 0.4932
+    }
+  ]
+}

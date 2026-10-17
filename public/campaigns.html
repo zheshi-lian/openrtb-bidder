@@ -10,7 +10,11 @@
  #profile-banner{display:none;background:#1e3a1e;border:1px solid #234a35;color:#34d399;padding:10px 16px;border-radius:8px;margin:10px 0;font-size:13px}
  #profile-banner a{color:#34d399;text-decoration:underline;font-weight:600}
  .camp-new{background:#1a2744!important}
-</style></head>
+ .modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(3,8,20,.62);padding:20px}
+ .modal-content{background:#16203a;border:1px solid #2f4170;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);width:100%;max-height:88vh;overflow:auto}
+ .modal-content h2{margin-top:0}
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
   <h2>广告系列 Campaigns（建计划 / 预算出价 / 定向 / 创意组）</h2>
@@ -53,20 +57,38 @@
       <option value="ROE">ROE / 次日留存</option>
       <option value="LTV7">LTV-7D</option>
     </select></div>
+    <!-- 归因合作方枚举全站统一（此前建计划只有 3 家、账户页少了 Kochava/Tenjin，
+         在一个页面配了 Kochava，另一个页面不认 → 值被静默丢弃） -->
     <div><label>⭐ 归因合作方（Attribution Partner）</label><select id="attribution_partner">
       <option value="">未配置</option>
       <option value="appsflyer">AppsFlyer</option>
       <option value="adjust">Adjust</option>
       <option value="singular">Singular</option>
-      <option value="skan">SKAN 4.0</option>
+      <option value="kochava">Kochava</option>
+      <option value="tenjin">Tenjin</option>
+      <option value="branch">Branch</option>
+      <option value="skan">Apple SKAN 4.0</option>
       <option value="none">无第三方</option>
     </select></div>
   </div>
   <div class="row">
-    <div><label>营销目标</label><select id="goal" onchange="onGoalChange()">
+    <div><label>⭐ 广告类型（Ad Type）</label><select id="ad_type" onchange="onAdTypeChange()">
+      <option value="standard">标准广告（图片/视频）</option>
+      <option value="playable">试玩广告（Playable）</option>
+      <option value="interactive">互动广告（Interactive）</option>
+      <option value="rewarded">激励视频（Rewarded）</option>
+      <option value="interstitial">插屏（Interstitial）</option>
+      <option value="native">原生（Native）</option>
+    </select></div>
+    <div><label>⭐ 营销目标</label><select id="goal" onchange="onGoalChange()">
       <option value="CPM">曝光 CPM</option><option value="CPA">转化 CPA</option><option value="OCPI">安装 oCPI（目标单次安装成本）</option><option value="ROAS">回收 ROAS（Target ROAS）</option>
     </select></div>
-    <div><label id="bidlabel">目标 CPM(元)</label><input id="bidvalue" type="number" value="7"></div>
+    <!-- 与账户设置页的 target_cpm_cny 默认值一致（均为 6）：此前建计划默认 7、账户默认 6，
+         用户会以为账户里设的目标 CPM 会被回填，实际不会。 -->
+    <div><label id="bidlabel">目标 CPM(元)</label><input id="bidvalue" type="number" value="6"></div>
+  </div>
+  <div id="playableHint" class="hint" style="display:none;padding:10px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;margin-bottom:12px">
+    💡 <b>试玩广告说明</b>：用户上传 HTML5 试玩素材（ZIP 包），用户在广告位内直接试玩游戏片段。建议文件大小 ≤ 3MB，首屏加载 ≤ 3 秒。适合游戏、电商、工具类 App 提升转化率 30-50%。
   </div>
   <div class="row">
     <div><label>国家(留空=不限)</label><input id="country" value=""></div>
@@ -77,6 +99,18 @@
   <div class="row">
     <div><label>投放时段（预设）</label><select id="sched">
       <option value="">全天</option><option value="工作日 9-22">工作日 9-22</option><option value="白天 8-22">白天 8-22</option><option value="周末 10-22">周末 10-22</option>
+    </select></div>
+    <div><label>⭐ 投放时区（时段定向按此时区判定）</label><select id="tz">
+      <option value="Asia/Shanghai" selected>中国 UTC+8 · Asia/Shanghai</option>
+      <option value="Asia/Tokyo">日本 UTC+9 · Asia/Tokyo</option>
+      <option value="Asia/Seoul">韩国 UTC+9 · Asia/Seoul</option>
+      <option value="Asia/Singapore">新加坡 UTC+8 · Asia/Singapore</option>
+      <option value="Asia/Kolkata">印度 UTC+5:30 · Asia/Kolkata</option>
+      <option value="Asia/Dubai">阿联酋 UTC+4 · Asia/Dubai</option>
+      <option value="Europe/London">英国 · Europe/London</option>
+      <option value="America/New_York">美东 · America/New_York</option>
+      <option value="America/Los_Angeles">美西 · America/Los_Angeles</option>
+      <option value="UTC">UTC ±0</option>
     </select></div>
     <div><label>出价底价(元/千次, 0=不限)</label><input id="bidfloor" type="number" min="0" step="0.1" placeholder="低于此价不参拍"></div>
   </div>
@@ -155,18 +189,45 @@
   </div>
   <label>素材库创意（推荐：先在「素材库」上传/生成并存入素材库）</label>
   <select id="creative_id"><option value="0">— 未选（将回退到下方兜底 HTML）—</option></select>
-  <label>意图标签(逗号分隔, 用于意图Agent匹配提升eCPM)</label>
-  <input id="tags" value="tools,utility,app,install">
+  <div class="row">
+    <div style="flex:2"><label>意图标签(逗号分隔, 用于意图Agent匹配提升eCPM)</label>
+      <input id="tags" value="tools,utility,app,install"></div>
+    <div style="flex:1"><label>AI 创意助手</label>
+      <button type="button" onclick="aiSuggest()" style="width:100%">✨ 生成创意建议</button>
+      <div class="hint" id="aihint">按「品类 + 转化目标」产出标题/CTA/关键词，选一条即可回填</div></div>
+  </div>
   <label>落地页</label><input id="url" value="https://example.com">
   <label>创意HTML（兜底，可选）</label><textarea id="creative" rows="3">&lt;div style="padding:10px;background:#9b59b6;color:#fff;border-radius:6px"&gt;下载即领福利&lt;/div&gt;</textarea>
-  <div class="hint" style="margin:-4px 0 10px">bidder 只从素材库取创意：选了「素材库创意」则优先下发并绑定到本计划；未选则回退上方兜底 HTML。</div>
+  <div class="hint" style="margin:-4px 0 10px">bidder 只从素材库取创意：选了「素材库创意」则优先下发并绑定到本计划；未选则回退上方兜底 HTML。
+    <br>🎮 <b>试玩广告（playable）</b>：到 <a href="/adv-media.html" style="color:#7fd1ff">素材库 → 创意自动化 → 可玩广告</a> 生成并「存入素材库」（形态选 playable），回到本页在上方绑定即可随竞价真实下发。</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:12px;margin:8px 0">
+    <div><label style="display:block;margin-bottom:3px">⭐ 自测沙箱（测试链路不扣费）</label>
+      <select id="sandbox" style="width:100%">
+        <!-- 默认「真实投放」：平台处于测试模式时服务端本就会强制置为沙箱（以 /api/platform/mode 为准），
+             前端再默认沙箱，会让生产环境下的新广告主建完计划零曝光却毫无提示。 -->
+        <option value="0" selected>否 · 真实投放</option>
+        <option value="1">是 · 仅测试链路</option>
+      </select>
+      <div class="hint" style="margin-top:3px">沙箱计划仅参与测试链路（<code>ext.test</code> / Test AdUnit ID），<code>/notify</code> 零金额记账、不扣真实预算与余额。<b>若平台当前是测试模式，服务端会强制置为沙箱</b>（以控制台「平台运行模式」为准）。</div>
+    </div>
+    <div><label style="display:block;margin-bottom:3px">Test AdUnit ID（SDK 联调用）</label>
+      <select id="test_ad_unit" style="width:100%">
+        <option value="au_test_banner_001">au_test_banner_001</option>
+        <option value="au_test_rewarded_001" selected>au_test_rewarded_001</option>
+        <option value="au_test_interstitial_001">au_test_interstitial_001</option>
+        <option value="au_test_splash_001">au_test_splash_001</option>
+        <option value="au_test_native_001">au_test_native_001</option>
+      </select>
+      <div class="hint" style="margin-top:3px">媒体 SDK 用此 ID 联调即自动进入测试链路（无需改请求体）。详见 <a href="/compliance.html#test-ad-unit-ids">合规说明</a>。</div>
+    </div>
+  </div>
   <button onclick="createCampaign()">创建 Campaign</button>
   <div class="hint" id="msg"></div>
 
   <div class="hint" id="llmhint"></div>
 
   <h2 style="margin-top:24px">已有 Campaign</h2>
-  <table id="tbl"><thead><tr><th>ID</th><th>名称</th><th>广告主</th><th>剩余预算(元)</th><th>目标CPM</th><th>国家</th><th>品类</th><th>意图标签</th><th>目标</th><th>定向</th><th>投放配置</th><th>素材</th><th>LLM意图画像</th><th>审核状态</th><th>操作</th></tr></thead><tbody></tbody></table>
+  <table id="tbl"><thead><tr><th>ID</th><th>名称</th><th>广告主</th><th>剩余预算(元)</th><th>目标CPM</th><th>国家</th><th>品类</th><th>意图标签</th><th>目标</th><th>定向</th><th>投放配置</th><th>素材</th><th>LLM意图画像</th><th>审核状态</th><th>沙箱</th><th>操作</th></tr></thead><tbody></tbody></table>
 <!-- Inline 编辑 modal -->
 <div id="editModal" class="modal" style="display:none">
   <div class="modal-content" style="max-width:820px;max-height:88vh;overflow:auto">
@@ -180,7 +241,8 @@
       <div><label style="display:block;margin-bottom:3px">广告主</label><input id="e_adv" disabled style="width:100%"></div>
       <div><label style="display:block;margin-bottom:3px">总预算(元)</label><input id="e_budget" type="number" step="0.01" min="0" style="width:100%"></div>
       <div><label style="display:block;margin-bottom:3px">日预算(元)</label><input id="e_dcap" type="number" step="0.01" min="0" style="width:100%"></div>
-      <div><label style="display:block;margin-bottom:3px">投放目标</label><select id="e_goal" style="width:100%"><option value="CPM">CPM</option><option value="CPA">CPA</option><option value="OCPV">OCPV</option><option value="ROAS">ROAS</option></select></div>
+      <!-- 与创建表单统一为 OCPI：此前这里是 OCPV，编辑一个 oCPI 计划时值不在选项里 → 下拉静默回落成 CPM → 保存后出价目标被改掉 -->
+      <div><label style="display:block;margin-bottom:3px">投放目标</label><select id="e_goal" style="width:100%"><option value="CPM">CPM</option><option value="CPA">CPA</option><option value="OCPI">oCPI（目标单次安装成本）</option><option value="ROAS">ROAS</option></select></div>
       <div><label style="display:block;margin-bottom:3px" id="e_bvl">目标 CPM(元)</label><input id="e_bv" type="number" step="0.1" min="0" style="width:100%"></div>
       <div><label style="display:block;margin-bottom:3px">底价(元)</label><input id="e_bf" type="number" step="0.01" min="0" style="width:100%"></div>
       <div><label style="display:block;margin-bottom:3px">竞价策略</label><select id="e_bs" style="width:100%"><option value="MAX">最大化消耗</option><option value="TARGET_CPM">目标 CPM</option><option value="TARGET_CPA">目标 CPA</option><option value="AUTO">自动</option></select></div>
@@ -198,10 +260,26 @@
       <div><label style="display:block;margin-bottom:3px">再营销</label><select id="e_retarget" style="width:100%"><option value="0">关闭</option><option value="1">启用</option></select></div>
       <div><label style="display:block;margin-bottom:3px">Lookalike</label><select id="e_look" style="width:100%"><option value="0">关闭</option><option value="1">启用</option></select></div>
       <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">兴趣定向</label><input id="e_interest" placeholder="如 game,edtech" style="width:100%"></div>
-      <div><label style="display:block;margin-bottom:3px">MMP Partner</label><select id="e_mmp" style="width:100%"><option value="">—</option><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="skan">SKAN</option><option value="singular">Singular</option><option value="branch">Branch</option></select></div>
+      <div><label style="display:block;margin-bottom:3px">MMP Partner</label><select id="e_mmp" style="width:100%"><option value="">—</option><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="singular">Singular</option><option value="kochava">Kochava</option><option value="tenjin">Tenjin</option><option value="branch">Branch</option><option value="skan">Apple SKAN 4.0</option><option value="none">无第三方</option></select></div>
       <div><label style="display:block;margin-bottom:3px">转化事件</label><input id="e_conv_event" placeholder="install / purchase" style="width:100%"></div>
       <div><label style="display:block;margin-bottom:3px">Pacing 节奏</label><select id="e_pacing" style="width:100%"><option value="SMOOTH">匀速</option><option value="ASAP">尽快</option><option value="EVEN">均速</option></select></div>
-      <div><label style="display:block;margin-bottom:3px">频控（次/窗口小时）</label><div style="display:flex;gap:6px"><input id="e_fc_count" type="number" min="0" placeholder="0=关闭" style="width:80px"><span>次 /</span><input id="e_fc_hours" type="number" min="1" placeholder="24" style="width:80px"><span>小时</span></div></div>
+      <div><label style="display:block;margin-bottom:3px">⭐ 投放时区（时段定向按此判定）</label><select id="e_tz" style="width:100%">
+        <option value="">服务端本地时区</option>
+        <option value="Asia/Shanghai">中国 UTC+8 · Asia/Shanghai</option>
+        <option value="Asia/Tokyo">日本 UTC+9</option><option value="Asia/Seoul">韩国 UTC+9</option>
+        <option value="Asia/Singapore">新加坡 UTC+8</option><option value="Asia/Kolkata">印度 UTC+5:30</option>
+        <option value="Asia/Dubai">阿联酋 UTC+4</option><option value="Europe/London">英国</option>
+        <option value="America/New_York">美东</option><option value="America/Los_Angeles">美西</option>
+        <option value="UTC">UTC ±0</option></select></div>
+      <div><label style="display:block;margin-bottom:3px">频控（次/窗口小时）</label><div style="display:flex;gap:6px"><input id="e_fc_count" type="number" min="0" placeholder="0=关闭" style="width:70px"><span>次 /</span><input id="e_fc_hours" type="number" min="1" placeholder="24" style="width:70px"><span>小时</span></div></div>
+      <div><label style="display:block;margin-bottom:3px">⭐ 频控维度</label><select id="e_fc_scope" style="width:100%">
+        <option value="device">按设备（同设备限次）</option>
+        <option value="user">按用户（登录 ID）</option>
+        <option value="creative">按创意（同素材限次）</option>
+        <option value="campaign">全 campaign（全局限次）</option></select></div>
+      <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">落地页 landing_url</label><input id="e_landing" placeholder="https://example.com" style="width:100%"></div>
+      <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">兜底创意 HTML（未绑定素材库创意时下发）</label><textarea id="e_creative_html" rows="3" style="width:100%"></textarea></div>
+      <div><label style="display:block;margin-bottom:3px">自测沙箱（测试链路不扣费）</label><select id="e_is_test" style="width:100%"><option value="0">否 · 真实投放</option><option value="1">是 · 仅测试链路</option></select></div>
     </div>
     <div style="margin-top:14px;border-top:1px solid #eee;padding-top:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -226,7 +304,133 @@
   <script src="/admin.js"></script>
 <script src="/ui.js"></script>
 <script>
+/* $(id) 兜底：本页 editCampaign / submitEdit 用 $(id) 取表单元素，但本页只定义了 $el，
+   并未定义 $（$ 仅存在于 delivery.js，本页未引入）。$ 未定义 → 打开弹窗前就抛错（点编辑没反应），
+   保存时 submitEdit 首行 $('e_goal') 抛错（保存无效）。 */
+if (typeof window.$ !== 'function') { window.$ = function (id) { return document.getElementById(id); }; }
+</script>
+<script>
   var lastCreatedId = 0;
+  // ══════════════════════════════════════════════════════════════════════
+  //  Mock API 层：无后端时用 localStorage 模拟真实广告主业务流
+  // ══════════════════════════════════════════════════════════════════════
+  const MOCK_KEY = 'applink_campaigns_mock';
+  const MOCK_ID_KEY = 'applink_campaigns_mock_id';
+  
+  // 初始化 mock 数据：包含一个转盘互动广告示例
+  function initMockData(){
+    if(!localStorage.getItem(MOCK_KEY)){
+      const demoCampaigns = [
+        {
+          id: 1, name: '转盘互动-新客礼包', advertiser: 'GameHub', budget_cny: 5000,
+          daily_cap_cny: 1000, goal_type: 'CPA', bid_strategy: 'TARGET_CPA',
+          target_cpa_cny: 2.5, target_cpm_cny: 8, bid_floor_cny: 1, bid_value: 2.5,
+          country: 'CN', geo_country: 'CN', app_category: 'game', app_id: 'com.gamehub.wheel',
+          creative_id: 0, has_creative: false, creative_html: '<!-- 转盘互动广告 --><div style="text-align:center;padding:20px"><h3>🎡 转盘抽奖赢大奖</h3><p>新用户注册即得1次机会</p><button onclick="alert(\'抽奖成功！获得新人礼包\')">立即参与</button></div>',
+          landing_url: 'https://gamehub.example.com/wheel', intent_tags: '抽奖,互动,转盘,新人',
+          intent_summary: '高互动性转盘广告，适合游戏类App新客获取', intent_source: 'manual',
+          start_date: new Date().toISOString(), end_date: '',
+          device_type: '1', os: 'ios,android', retarget: 0, retarget_window_days: 30,
+          lookalike: 0, interest_target: 'game,gambling', attribution_partner: 'appsflyer',
+          conversion_event: 'install', exclude_audience: 'none',
+          review_status: 'approved', review_note: '',
+          pacing_mode: 'SMOOTH', freq_cap: {count: 3, windowSec: 86400, scope: 'device'},
+          daypart: new Array(168).fill(1), created_at: Date.now(), updated_at: Date.now()
+        }
+      ];
+      localStorage.setItem(MOCK_KEY, JSON.stringify(demoCampaigns));
+      localStorage.setItem(MOCK_ID_KEY, '2');
+    }
+  }
+  
+  function getMockCampaigns(){
+    try { return JSON.parse(localStorage.getItem(MOCK_KEY) || '[]'); }
+    catch(e){ return []; }
+  }
+  
+  function saveMockCampaigns(list){
+    localStorage.setItem(MOCK_KEY, JSON.stringify(list));
+  }
+  
+  function getNextMockId(){
+    let id = parseInt(localStorage.getItem(MOCK_ID_KEY) || '1', 10);
+    localStorage.setItem(MOCK_ID_KEY, String(id + 1));
+    return id;
+  }
+  
+  // ═══ 演示数据层：只在【未登录】时启用，且必须在页面上说清楚 ═══
+  // 此前这里是"透明 mock"：把 window.fetch 整体换掉，真实接口一失败（典型是没带 token 的 401）
+  // 就静默换成假数据并返回 ok:true → 页面弹「计划创建成功！已提交审核」，
+  // 实际只写进浏览器 localStorage：运营审核台永远看不到，计划永远不会投放。
+  // 现在：① 已登录 → 只走真实接口，失败就如实报错，绝不掺假；
+  //      ② 未登录 → 用演示数据渲染，页面顶部明示，且创建只提示、不伪造成功。
+  const _origFetchForMock = window.fetch;   // 保存原始 fetch，避免递归
+  function isLoggedIn(){
+    try { return !!(window.Auth && Auth.get && Auth.get() && Auth.get().token); } catch(e){ return false; }
+  }
+  function apiFetch(url, opts){
+    return _origFetchForMock(url, Object.assign({ credentials: 'include' }, opts || {}));
+  }
+  async function admApi(path, body){
+    if (!isLoggedIn()) return { __demo: true, ok: false, json: async () => ({ ok:false, error:'未登录：演示模式不会真正创建计划' }) };
+    const opts = body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : undefined;
+    // 带上账号令牌，否则服务端 401 —— 这正是此前"假成功"的根因
+    const tk = (window.Auth && Auth.token) ? (Auth.token() || '') : '';
+    if (opts) opts.headers = Object.assign(tk ? { Authorization: 'Bearer ' + tk } : {}, opts.headers);
+    return apiFetch(path, opts);   // 不再 try/catch 吞错：失败要让调用方看见
+  }
+  async function mockFetch(path){
+    if (isLoggedIn()) return null;   // 已登录：绝不掺假
+    if(path === '/api/campaigns'){
+      return {json: async () => getMockCampaigns()};
+    }
+    if(path === '/api/intent-match'){
+      return {json: async () => ({llm_enabled:false, message:'[Mock] LLM 未配置'})};
+    }
+    if(path === '/api/creatives'){
+      return {json: async () => ([
+        {id:1, title:'转盘互动素材', format:'interactive'},
+        {id:2, title:'游戏买量素材A', format:'video'},
+        {id:3, title:'游戏买量素材B', format:'image'}
+      ])};
+    }
+    if(path.startsWith('/api/pacing/')){
+      const cid = path.split('/').pop();
+      return {json: async () => ({mode:'SMOOTH', freqCap:{count:3, windowSec:86400}, daypart:new Array(168).fill(1)})};
+    }
+    return null;
+  }
+  
+  // GET 请求：已登录走真实接口（带 cookie 凭据），未登录才用演示数据
+  window.fetch = async function(url, opts){
+    if(typeof url === 'string' && url.startsWith('/api/')){
+      const mock = await mockFetch(url);
+      if(mock) return mock;
+    }
+    return apiFetch(url, opts);
+  };
+
+  // 未登录 = 演示数据。必须在页面顶部说清楚，否则用户会以为"计划已创建成功"。
+  function renderDemoBanner(){
+    if (isLoggedIn()) return;
+    var el = document.createElement('div');
+    el.id = 'demo-banner';
+    el.style.cssText = 'margin:10px 0 14px;padding:10px 14px;border-radius:10px;font-size:12.5px;line-height:1.75;' +
+      'border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.08);color:#fbbf24';
+    el.innerHTML = '⚠ <b>演示数据</b>：当前未登录，列表里的是示例计划，<b>新建的计划只会存在你自己的浏览器里</b>，' +
+      '不会提交到平台、不会进入审核、也不会投放。要真正投放请先 <a href="/login.html" style="color:#7fd1ff">登录广告主账号</a>' +
+      '（还没有账号？<a href="/register.html" style="color:#7fd1ff">免费开户</a>）。';
+    var anchor = document.getElementById('ctop');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
+    else document.body.insertBefore(el, document.body.firstChild);
+  }
+
+  initMockData();
+  renderDemoBanner();
+  
+  // ══════════════════════════════════════════════════════════════════════
+  //  原有业务逻辑
+  // ══════════════════════════════════════════════════════════════════════
   // ── 修复原工作台隐性 bug：device_type/os/retarget/freq_cap/interest/lookalike 原引用未定义全局变量
   //    → 改为直接从表单取值计算，保证建计划真正生效。
   function getDeviceType(){ return Array.from(document.querySelectorAll('#dt1,#dt2')).filter(c=>c.checked).map(c=>c.value).join(','); }
@@ -265,6 +469,12 @@
     // 底价始终显示，仅按 CPM 目标生效
     if(bidfloor) bidfloor.style.display = (g === 'CPM') ? '' : 'none';
   }
+  // 广告类型联动：选试玩/互动广告时显示提示
+  function onAdTypeChange(){
+    const adType = document.getElementById('ad_type').value;
+    const hint = document.getElementById('playableHint');
+    if(hint) hint.style.display = (adType === 'playable' || adType === 'interactive') ? 'block' : 'none';
+  }
   function bidValueObj(){
     const g = document.getElementById('goal').value;
     const v = Number(document.getElementById('bidvalue').value)||0;
@@ -292,6 +502,7 @@
         name, advertiser: document.getElementById('adv').value,
         budget_cny: Number(document.getElementById('budget').value)||1000, country: document.getElementById('country').value,
         app_category: document.getElementById('cat').value,
+        ad_type: document.getElementById('ad_type').value,  // ⭐ 新增：广告类型
         creative_html: document.getElementById('creative').value.trim(),
         landing_url: document.getElementById('url').value,
         target_cpm_cny: bid.target_cpm_cny, intent_tags: document.getElementById('tags').value,
@@ -316,16 +527,25 @@
           exclude_converted_window_days: Number(document.getElementById('excl_conv_win').value)||30
         },
         pacing_mode: document.getElementById('pacing_mode').value,
+        timezone: (document.getElementById('tz') && document.getElementById('tz').value) || '',
+        // ⭐ P1 新增：自测沙箱（测试链路）+ Test AdUnit ID
+        // 后端 /api/campaign 已支持 sandbox / is_test / isTest / sandbox_mode / sandboxMode 5 种写法，
+        // 非生产环境（IS_PROD=false）强制 is_test=1（所有新计划默认沙箱）。
+        is_test: Number(document.getElementById('sandbox').value) ? 1 : 0,
+        sandbox: Number(document.getElementById('sandbox').value) ? 1 : 0,
+        test_ad_unit: document.getElementById('test_ad_unit').value,
         daypart: {
           days: parseCsvInts(document.getElementById('daypart_days').value),
           hours: parseCsvInts(document.getElementById('daypart_hours').value)
         }
       });
-      const d = await r.json();
+      const d = await r.json().catch(()=>({}));
       if (btn) btn.textContent = "创建 Campaign";
+      // 未登录的演示模式：明确告知"没有提交"，绝不伪造成功
+      if (r.__demo) { UI.toast("演示模式（未登录）：计划未提交到平台。请登录广告主账号后再创建。","warn"); return; }
+      if (!r.ok || (!d.ok && !d.duplicate)) { UI.toast("创建失败: "+(d.error||("HTTP "+r.status)),"err"); return; }
       if (d.duplicate) { UI.toast("重复请求已拦截，已存在计划 #"+d.id,"info"); }
-      else if (d.ok) { lastCreatedId = d.id; UI.toast("计划创建成功！已提交审核（计划 #"+d.id+"）","ok"); }
-      else { UI.toast("创建失败: "+(d.error||"未知错误"),"err"); }
+      else { lastCreatedId = d.id; UI.toast("计划创建成功！已提交审核（计划 #"+d.id+"）","ok"); }
       load(); loadCreatives();
     } catch (e) {
       UI.toast(e.message||"创建请求失败","err");
@@ -417,11 +637,17 @@
       $('e_interest').value = c.interest_target || '';
       $('e_mmp').value = c.attribution_partner || '';
       $('e_conv_event').value = c.conversion_event || '';
+      // 落地页 / 兜底创意 / 自测开关：此前编辑弹窗没有，导致"改了也保存不进去"
+      $('e_landing').value = c.landing_url || '';
+      $('e_creative_html').value = c.creative_html || '';
+      $('e_is_test').value = Number(c.is_test) ? '1' : '0';
       const p = await fetch('/api/pacing/'+cid).then(r => r.json().catch(()=>null)).catch(()=>null);
       $('e_pacing').value = (p && p.mode) || 'SMOOTH';
+      $('e_tz').value = (p && p.timezone) || '';
       const fc = p && p.freqCap;
       $('e_fc_count').value = fc ? (fc.count || 0) : '';
       $('e_fc_hours').value = fc ? Math.max(1, Math.round((fc.windowSec||0)/3600)) : '';
+      $('e_fc_scope').value = (fc && fc.scope) || 'device';
       daypartFromMask(p && p.daypart);
       renderDaypart();
       const m = $('editModal'); if(m) m.style.display = 'flex';
@@ -458,11 +684,17 @@
         conversion_event: $('e_conv_event').value.trim().toLowerCase(),
         exclusion: { exclude_installed: Number($('e_excl_inst').value), exclude_converted: Number($('e_excl_conv').value) },
         pacing_mode: $('e_pacing').value,
+        // 落地页 / 兜底创意 / 自测开关（后端 PUT 已补齐对应白名单字段）
+        landing_url: $('e_landing').value.trim(),
+        creative_html: $('e_creative_html').value,
+        is_test: Number($('e_is_test').value) ? 1 : 0,
+        timezone: $('e_tz').value || '',
+        // 频控：0 次 = 显式关闭（后端按"字段是否出现"判定，可真正清除旧配置）
         freq_cap: (() => {
           const count = Number($('e_fc_count').value);
           const hours = Number($('e_fc_hours').value);
           if(!count || !hours) return null;
-          return { count, windowSec: hours * 3600, scope: 'device' };
+          return { count, windowSec: hours * 3600, scope: $('e_fc_scope').value || 'device' };
         })(),
       };
       const bv = Number($('e_bv').value) || 0;
@@ -531,7 +763,15 @@
         const r=await fetch('/api/campaign/'+cid+'/creatives',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({creative_ids:ids})});
         const j=await r.json().catch(()=>({}));
         close();
-        UI.toast(r.ok?('已保存绑定：'+(j.creatives? j.creatives.length: ids.length)+' 个素材'):('失败：'+(j.error||('HTTP '+r.status))), r.ok?'ok':'err');
+        // 后端返回字段是 attached（不是 creatives）——此前字段名写错，永远回退到 ids.length，
+        // 导致"压根没勾中"和"绑定被服务端过滤掉"都显示成"已保存绑定：0 个素材"，无法分辨也无从排查。
+        const n = Array.isArray(j.attached) ? j.attached.length : ids.length;
+        const msg = r.ok
+          ? (n > 0 ? ('已保存绑定：' + n + ' 个素材')
+                   : (ids.length ? '绑定未生效：所选素材不属于本计划所属广告主（服务端已过滤）'
+                                 : '未勾选任何素材（= 解绑全部）'))
+          : ('失败：' + (j.error || ('HTTP ' + r.status)));
+        UI.toast(msg, (r.ok && n > 0) ? 'ok' : 'err');
         load();
       }catch(e){ UI.toast(e.message,'err'); }
     };
@@ -545,6 +785,72 @@
       UI.toast(r.ok? '已重新提交审核（pending）':('重提失败：'+(j.error||('HTTP '+r.status))), r.ok?'ok':'err');
       load();
     }catch(e){ UI.toast(e.message,'err'); }
+  }
+  // ── AI 创意建议：按「品类 + 转化目标」产出标题/CTA/关键词，选中即回填表单 ──
+  async function aiSuggest(){
+    const hint = document.getElementById('aihint');
+    const btn = document.querySelector('button[onclick="aiSuggest()"]');
+    if(btn){ btn.disabled = true; btn.textContent = '生成中…'; }
+    if(hint) hint.textContent = '正在生成创意建议…';
+    try{
+      const body = {
+        product: (document.getElementById('name').value||'').trim(),
+        app_category: (document.getElementById('cat').value||'').trim(),
+        goal: (document.getElementById('event_type').value || String(document.getElementById('goal').value||'').toLowerCase() || 'install'),
+        geo: (document.getElementById('geo').value||document.getElementById('country').value||'').trim(),
+        interest: (document.getElementById('interest').value||'').trim(),
+        n: 3,
+      };
+      const r = await fetch('/api/creative-auto/suggest', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok || !d.ok){ if(hint) hint.textContent = '生成失败：' + (d.error || ('HTTP '+r.status));
+        if(btn){ btn.disabled=false; btn.textContent='✨ 生成创意建议'; } return; }
+      const ideas = d.ideas || [];
+      if(!ideas.length){ if(hint) hint.textContent = '暂无建议';
+        if(btn){ btn.disabled=false; btn.textContent='✨ 生成创意建议'; } return; }
+      if(hint) hint.textContent = (d.source === 'llm' ? '🤖 由 LLM 生成' : '🧩 由模板生成（未配置 LLM Key 时回落）') + ' · 选一条回填';
+      showIdeas(ideas);
+    }catch(e){
+      if(hint) hint.textContent = '生成失败：' + e.message;
+    }
+    if(btn){ btn.disabled=false; btn.textContent='✨ 生成创意建议'; }
+  }
+  function showIdeas(ideas){
+    const overlay=document.createElement('div');
+    overlay.style.cssText='position:fixed;inset:0;background:rgba(3,8,20,.6);z-index:9999999;display:flex;align-items:center;justify-content:center';
+    const box=document.createElement('div');
+    box.style.cssText='background:#16203a;border:1px solid #26355c;border-radius:12px;padding:18px;width:620px;max-width:92vw;max-height:86vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.5)';
+    const rows = ideas.map((x,i)=>
+      '<div style="padding:10px 0;border-bottom:1px solid #1d2b4d">'+
+        '<div style="font-size:14px;color:#e8eefc;font-weight:700">'+(i+1)+'. '+escAi(x.title)+'</div>'+
+        '<div style="font-size:12px;color:#93a3c4;margin-top:3px">'+escAi(x.subtitle)+' · CTA：'+escAi(x.cta)+' · 可玩玩法：'+escAi(x.playable_mode)+'</div>'+
+        '<div style="font-size:11px;color:#7f8c8d;margin-top:3px">关键词：'+escAi((x.keywords||[]).join(', '))+(x.rationale?(' ｜ '+escAi(x.rationale)):'')+'</div>'+
+        '<button class="ai-use" data-i="'+i+'" style="margin-top:8px;background:#34d399;color:#04122a;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font:inherit;font-weight:700">采用这条</button>'+
+      '</div>').join('');
+    box.innerHTML='<div style="font-size:15px;font-weight:700;color:#e8eefc;margin-bottom:6px">AI 创意建议</div>'+
+      '<div class="hint" style="margin-bottom:8px">「采用」= 回填活动名称 + 意图标签；兜底创意 HTML 会按标题/CTA 重建（素材库创意优先）。</div>'+rows+
+      '<div style="display:flex;justify-content:flex-end;margin-top:12px"><button id="ai-close" style="background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit">关闭</button></div>';
+    overlay.appendChild(box); document.body.appendChild(overlay);
+    const close=()=>{ if(overlay.parentNode) overlay.parentNode.removeChild(overlay); };
+    box.querySelector('#ai-close').onclick=close;
+    overlay.onclick=e=>{ if(e.target===overlay) close(); };
+    box.querySelectorAll('.ai-use').forEach(b=>{ b.onclick=()=>{ applyIdea(ideas[+b.getAttribute('data-i')]); close(); }; });
+  }
+  function escAi(s){ return String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function applyIdea(x){
+    if(!x) return;
+    const nameEl=document.getElementById('name');
+    if(nameEl && x.title) nameEl.value = x.title;
+    const tagEl=document.getElementById('tags');
+    if(tagEl && (x.keywords||[]).length) tagEl.value = x.keywords.join(',');
+    const crEl=document.getElementById('creative');
+    if(crEl && x.title){
+      const sub=x.subtitle?('<div style="margin-top:8px;font-size:13px;opacity:.95">'+escAi(x.subtitle)+'</div>'):'';
+      crEl.value='<div style="padding:14px;background:linear-gradient(135deg,#1e3a8a,#0ea5e9);color:#fff;border-radius:10px;text-align:center">'+
+        '<div style="font-size:17px;font-weight:700">'+escAi(x.title)+'</div>'+sub+
+        '<a href="'+(document.getElementById('url').value||'#')+'" style="display:inline-block;margin-top:12px;padding:10px 26px;background:#fff;color:#1e3a8a;border-radius:999px;font-weight:700;text-decoration:none">'+escAi(x.cta||'立即下载')+'</a></div>';
+    }
+    UI.toast('已回填：'+x.title, 'ok');
   }
   // 拉取本广告主素材库，填充「素材库创意」下拉
   async function loadCreatives(){
@@ -579,9 +885,31 @@
             if (c.conversion_event) cfgBits.push("转化:" + c.conversion_event);
             if (c.attribution_partner) cfgBits.push("归因:" + c.attribution_partner);
             const cfgCell = cfgBits.length ? cfgBits.join(" · ") : '<span style="color:#7f8c8d">默认（匀速/不限）</span>';
-            tr.innerHTML=`<td>${c.id}</td><td>${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${c.creative_id?("#"+c.creative_id):(bound?'已绑多素材':'<span style="color:#e67e22">⚠ 未绑定素材</span>')}</td><td>${prof}</td><td>${rvCell}</td><td><a href="/analytics.html?dim=campaign&days=30" style="color:#7fd1ff;text-decoration:none" title="看该计划的报表">📊报表</a> <button onclick="reExtract(${c.id},this)">LLM重抽</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="manageCreatives(${c.id})">素材</button>${rv==='rejected'?' <button onclick="resubmitCampaign('+c.id+')">重提审核</button>':''}</td>`; tr.className = hl ? "camp-new" : "";
+            tr.innerHTML=`<td>${c.id}</td><td>${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${c.creative_id?("#"+c.creative_id):(bound?'已绑多素材':'<span style="color:#e67e22">⚠ 未绑定素材</span>')}</td><td>${prof}</td><td>${rvCell}</td><td>${c.is_test?'<span style="color:#f5a623">🧪 沙箱</span>':'<span style="color:#27ae60">🚀 生产</span>'}</td><td><a href="/analytics.html?dim=campaign&days=30&cid=${c.id}" style="color:#7fd1ff;text-decoration:none" title="只看该计划的报表">📊报表</a> <button onclick="reExtract(${c.id},this)">LLM重抽</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="manageCreatives(${c.id})">素材</button>${rv==='rejected'?' <button onclick="resubmitCampaign('+c.id+')">重提审核</button>':''} ${deliveryBtn(c)}</td>`; tr.className = hl ? "camp-new" : "";
       tb.appendChild(tr); });
     lastCreatedId = 0; // 高亮一次后重置
+  }
+  // 自助启停投放：对标 AppLovin 广告主实时管理自己的计划，无需管理员代操作
+  function deliveryBtn(c){
+    const active = Number(c.status) === 1;
+    const cls = active ? 'background:#1f2942;color:#e8eefc' : 'background:#34d399;color:#04122a';
+    const label = active ? '⏸ 暂停' : '▶ 启用';
+    const tag = active ? '<span style="color:#27ae60">投放中</span>' : '<span style="color:#7f8c8d">已暂停</span>';
+    return tag + ' <button onclick="toggleDelivery('+c.id+',this)" style="border:0;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit;'+cls+'">'+label+'</button>';
+  }
+  async function toggleDelivery(cid, btn){
+    if (!cid) return;
+    const willPause = btn && btn.textContent.indexOf('暂停') >= 0;
+    const action = willPause ? 'pause' : 'resume';
+    if (btn){ btn.disabled = true; btn.textContent = '处理中…'; }
+    try {
+      const r = await fetch('/api/campaign/'+cid+'/'+action, { method:'POST', headers:{'Content-Type':'application/json'} });
+      const j = await r.json().catch(()=>({}));
+      if (r.ok) { UI.toast(willPause ? '已暂停投放' : '已恢复投放', 'ok'); load(); }
+      else if (j.error === 'REJECTED') { UI.toast('计划已被驳回，请先编辑重新提交审核', 'err'); load(); }
+      else UI.toast('操作失败：' + (j.error || ('HTTP ' + r.status)), 'err');
+    } catch(e){ UI.toast(e.message, 'err'); }
+    finally { if (btn) btn.disabled = false; }
   }
   // 开户资料补全：把广告主账户资料回填到建计划表单（不重复录入）
   function applyAdvertiserAccount(){

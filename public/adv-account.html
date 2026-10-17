@@ -25,12 +25,12 @@
   .stat .lbl{font-size:11px;color:var(--muted);margin-top:4px}
   .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 </style>
+<link rel="stylesheet" href="/design.css">
 </head>
 <body>
 <div id="ctop"></div>
-  <div id="acct-tabs" class="panel" style="padding:10px 14px">
-    <div style="font-size:12.5px;color:#93a3c4;margin-bottom:7px">账户设置分区（<b>非流程</b>，按需填写；角标标注必填 / 建议 / 可选。投放流程见首页「上手引导」）</div>
-    <!-- 分区标签条由 adv-account-tabs.js 动态生成（一次仅显示一个分区），避免与下方内容重复 -->
+  <div id="dirnav" class="panel dirnav" style="padding:10px 14px">
+    <!-- 账户域统一目录由 domainnav.js 渲染：7 个分区（页内切换）+ 3 个域链接，完整呈现 -->
   </div>
 
 <header><b>账户 Account</b><span class="hint">广告主自助设置 · 区别于运营「账号与权限」</span></header>
@@ -58,7 +58,7 @@
     <div><input id="pm_last4" placeholder="卡号尾号后4位"></div>
     <div><button onclick="addPaymentMethod()">添加</button></div>
   </div>
-  <button onclick="requestRecharge()" style="margin-top:8px;background:#34d399">申请充值</button></div>
+  <button onclick="requestRecharge()" style="margin-top:8px;background:#34d399">申请充值（待运营核验）</button></div>
   <div style="margin-top:14px"><h3 style="font-size:13px">我的充值申请</h3>
   <div id="pay_requests" class="hint">加载中…</div></div>
   </div>
@@ -89,7 +89,8 @@
   <button onclick="saveNotif()" style="margin-top:10px">保存通知偏好</button><span class="hint" id="n_msg"></span>
   </div>
 
-  <!-- ⑥ 归因 & 事件（复用 /api/mmp/config，  <div class="panel" style="border-color:#4a3f1a;background:#20283d">
+  <!-- ⑥ 归因 & 事件（复用 /api/mmp/config） -->
+  <div class="panel" style="border-color:#4a3f1a;background:#20283d">
   <h3 id="sec-attribution" style="scroll-margin-top:76px">⑥ 归因 & 事件 Attribution & Events <span class="hint"></span></h3>
   <p class="hint">配置第三方归因合作方，实现 SKAN 匿名归因、Conversion Sync、事件回传。未配置时 ROAS/CPA 目标将回退到平台内部统计。</p>
   <div class="row">
@@ -98,6 +99,8 @@
       <option value="appsflyer">AppsFlyer</option>
       <option value="adjust">Adjust</option>
       <option value="singular">Singular</option>
+      <option value="kochava">Kochava</option>
+      <option value="tenjin">Tenjin</option>
       <option value="branch">Branch</option>
       <option value="skan">Apple SKAN 4.0</option>
       <option value="none">无第三方</option>
@@ -207,7 +210,8 @@ async function delPayment(type,last4){
 }
 async function requestRecharge(){const amt=await UI.prompt("请输入充值金额（元）","1000");if(amt===null||amt===undefined||!amt||isNaN(amt)||Number(amt)<=0)return;
 try{const r=await Auth.api("/api/advertiser/recharge-request",{amount_cny:Number(amt)});const d=await r.json();
-UI.toast(d.ok?"充值申请已提交，等待核验":"申请失败: "+(d.error||""),d.ok?"ok":"err");if(d.ok)loadSettings();}catch(e){UI.toast(e.message,"err");}}
+if(r.ok&&d.ok){UI.toast("充值申请已提交 ¥"+amt+"，等待运营核验到账后入账","ok");loadRechargeRequests();}
+else UI.toast("提交失败: "+(d.error||"未知错误"),"err");}catch(e){UI.toast(e.message,"err");}}
 async function loadKeys(){try{const r=await Auth.api("/api/advertiser/key");const d=await r.json();
 const tb=document.querySelector("#key_tbl tbody");
 tb.innerHTML=d.api_key?"<tr><td>API Key</td><td style=\"word-break:break-all;font-family:monospace\">"+d.api_key+"</td><td><button onclick=\"rotateKey()\">重新生成</button></td></tr>":"<tr><td colspan=\"3\" class=\"hint\">未配置 API 密钥</td></tr>";}catch(e){}}
@@ -322,5 +326,5 @@ async function loadCompliance(){
 loadProfile();loadSettings();loadKeys();loadRechargeRequests();loadMmp();loadCompliance();
 </script>
 <script src="/console_top.js"></script>
-<script src="/adv-account-tabs.js"></script>
+<script src="/domainnav.js"></script>
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f8a70b91d7dd',t:'MTc5MTEyNTEzNg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>

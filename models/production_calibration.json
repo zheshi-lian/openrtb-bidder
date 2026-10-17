@@ -1,0 +1,7 @@
+{
+  "model_id": "neural:ctr",
+  "type": "logit_platt",
+  "A": 1.038062,
+  "B": -0.118596,
+  "fitted_at": 1791786898391
+}

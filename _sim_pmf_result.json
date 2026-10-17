@@ -1,0 +1,276 @@
+{
+  "ts": 1791520760985,
+  "pass": 35,
+  "fail": 1,
+  "advertiser": {
+    "email": "sim_adv_1791520760985@sim.test",
+    "scope": "SimBrand1791520760985",
+    "balance_before": 200,
+    "balance_after": 194.19
+  },
+  "publisher": {
+    "domain": "sim-pub-1791520760985.cn",
+    "api_key": "pub_77d21cf4…"
+  },
+  "campaigns": [
+    {
+      "cid": 99184,
+      "name": "SIM-A 高出价",
+      "target_cpm": 12,
+      "wins": 0
+    },
+    {
+      "cid": 99185,
+      "name": "SIM-B 中出价",
+      "target_cpm": 8,
+      "wins": 0
+    },
+    {
+      "cid": 99186,
+      "name": "SIM-C 低出价",
+      "target_cpm": 5,
+      "wins": 0
+    }
+  ],
+  "puzzleCids": [
+    99187,
+    99188
+  ],
+  "quote": {
+    "noBid": 0,
+    "secOk": 12,
+    "extOk": 12,
+    "byCid": {
+      "99114": 12
+    },
+    "samples": [
+      {
+        "cid": 99114,
+        "price_cny": 12,
+        "second_cny": 5.8,
+        "seats": 5,
+        "pcvr": 0.05,
+        "pctr": 0.01,
+        "intent": 0.9902
+      },
+      {
+        "cid": 99114,
+        "price_cny": 12,
+        "second_cny": 5.8,
+        "seats": 5,
+        "pcvr": 0.05,
+        "pctr": 0.01,
+        "intent": 0.9902
+      }
+    ],
+    "seatsMax": 5
+  },
+  "deal": {
+    "n": 4,
+    "filled": 4,
+    "blocked": 0,
+    "byCid": {
+      "99114": 4
+    }
+  },
+  "advertiserStats": {
+    "impressions": 1,
+    "spent_cny": 5.81,
+    "gmv": 25,
+    "clicks": 0,
+    "conversions": 1,
+    "ctr": 0,
+    "cpa_cny": 5.81,
+    "roas": 4.3029
+  },
+  "publisherReport": {
+    "publisher": {
+      "domain": "sim-pub-1791520760985.cn",
+      "name": "模拟媒体",
+      "payout_rate": 0.7,
+      "review_status": "pending",
+      "review_note": ""
+    },
+    "wins": 11,
+    "gross_cny": 63.91,
+    "payout_cny": 44.737,
+    "ssp_margin_cny": 19.173,
+    "rewarded_granted": 0,
+    "rewarded_total": 0,
+    "clicks": 0,
+    "conversions": 4,
+    "gmv": 105,
+    "receipts": {
+      "granted": 0,
+      "pending": 0,
+      "rejected": 0,
+      "byStatus": {}
+    },
+    "s2s_enforce": true,
+    "withdrawable_cny": 44.737,
+    "ad_units": [
+      {
+        "ad_unit_id": "au_mv0h7fb2zwa8x8",
+        "name": "模拟Banner位",
+        "format": "banner",
+        "status": "active",
+        "wins": 11,
+        "gross_cny": 63.91,
+        "payout_cny": 44.737
+      }
+    ]
+  },
+  "reconciliation": {
+    "charged_micros": 599371500,
+    "served_micros": 1705280541,
+    "diff_micros": -1105909041,
+    "orphan_micros": 0,
+    "unpayable_micros": 0
+  },
+  "results": [
+    {
+      "ok": true,
+      "name": "媒体入驻成功（api_key 已发放）"
+    },
+    {
+      "ok": true,
+      "name": "广告主开户成功"
+    },
+    {
+      "ok": true,
+      "name": "广告主邮箱验证通过"
+    },
+    {
+      "ok": true,
+      "name": "广告主 / 媒体 均登录成功"
+    },
+    {
+      "ok": true,
+      "name": "平台已切到生产模式"
+    },
+    {
+      "ok": true,
+      "name": "广告主账号已授权真实扣费"
+    },
+    {
+      "ok": true,
+      "name": "广告主提交充值申请 ¥200"
+    },
+    {
+      "ok": true,
+      "name": "运营批准并入账"
+    },
+    {
+      "ok": true,
+      "name": "账户余额到账 ¥200"
+    },
+    {
+      "ok": true,
+      "name": "创建计划 SIM-A 高出价（目标 CPM ¥12）"
+    },
+    {
+      "ok": true,
+      "name": "创建计划 SIM-B 中出价（目标 CPM ¥8）"
+    },
+    {
+      "ok": true,
+      "name": "创建计划 SIM-C 低出价（目标 CPM ¥5）"
+    },
+    {
+      "ok": true,
+      "name": "计划 #99184 审核通过"
+    },
+    {
+      "ok": true,
+      "name": "计划 #99185 审核通过"
+    },
+    {
+      "ok": true,
+      "name": "计划 #99186 审核通过"
+    },
+    {
+      "ok": true,
+      "name": "应用创建成功"
+    },
+    {
+      "ok": true,
+      "name": "广告单元创建成功（已绑定应用）"
+    },
+    {
+      "ok": true,
+      "name": "报价 12 次，无出价 0 次"
+    },
+    {
+      "ok": true,
+      "name": "二价清算：成交价 ≤ 最高出价（12 次校验通过）"
+    },
+    {
+      "ok": true,
+      "name": "响应带模型字段 pCTR/pCVR/意图分（12/12）"
+    },
+    {
+      "ok": true,
+      "name": "本次参拍方数量 5 家（含外部模拟需求方）"
+    },
+    {
+      "ok": true,
+      "name": "成交 4/4 次（未填充 0）"
+    },
+    {
+      "ok": true,
+      "name": "重复通知不重复扣费（幂等）"
+    },
+    {
+      "ok": true,
+      "name": "伪造成交被拦截（无胜出行 → 不产生孤儿账本）"
+    },
+    {
+      "ok": true,
+      "name": "创建并审核 SIM-D puzzle高价（¥10）"
+    },
+    {
+      "ok": true,
+      "name": "创建并审核 SIM-E puzzle低价（¥6）"
+    },
+    {
+      "ok": true,
+      "name": "puzzle 品类成交 7/10 次（新广告主能拿到量）"
+    },
+    {
+      "ok": true,
+      "name": "广告主：曝光 1 · 花费 ¥5.81 · 点击 0 · 转化 1"
+    },
+    {
+      "ok": true,
+      "name": "账户余额 ¥200 → ¥194.19"
+    },
+    {
+      "ok": true,
+      "name": "分计划报表有数据（1 行）"
+    },
+    {
+      "ok": true,
+      "name": "媒体侧收益报表"
+    },
+    {
+      "ok": false,
+      "name": "对账差异 ¥-1105.91（阈值 ¥20）"
+    },
+    {
+      "ok": true,
+      "name": "运营看板可读"
+    },
+    {
+      "ok": true,
+      "name": "puzzle 场景胜出方：SIM-D puzzle高价（¥10，1 次）"
+    },
+    {
+      "ok": true,
+      "name": "同品类内高价计划胜出不少于低价（1 vs 0）"
+    },
+    {
+      "ok": true,
+      "name": "finance 品类请求未错配到 game/puzzle 计划（0 次错配）"
+    }
+  ]
+}

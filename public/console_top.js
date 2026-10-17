@@ -19,17 +19,24 @@ window.ConsoleTop = (function () {
       // 审核台与素材管理分开（对标汇量：创意素材=广告主侧，素材审核标准=平台侧）
       // 外部需求方接入(dsp.html)属「演示/高级接入」，不是运营日常链路环节 → 不占 tab
       flow: [['/console.html', '控制台'], ['/dashboard.html', '实时大盘'],
-             ['/reports.html', '结算报表'], ['/review.html', '审核台'], ['/strategy.html', '策略配置'], ['/advanced.html', '高级能力']],
+             ['/reports.html', '结算报表'], ['/review.html', '审核台'], ['/strategy.html', '策略配置'], ['/advanced.html', '高级能力'],
+             // A/B/C/D 四模块的平台侧视图（这里看的是引擎与合规，不是投放操作，故单列而非并入控制台）
+             ['/delivery-engine.html', '交付引擎'], ['/intent-privacy.html', '意图与隐私'],
+             // SMB 数据闭环（同业基准净室 + 公开源区域情报）平台侧视图
+             ['/smb-growth.html', 'SMB 增长工作台']],
       acct: [['/account.html', '账号与权限'], ['/security.html', '账号安全']]
     },
     advertiser: {
       label: '广告主', tone: '#3b82f6', home: '/campaigns.html',
-      // 投放链路（对标 AppLovin ADVERTISE）：广告系列 / 报表 / 素材库(含创意自动化) / 账户
-      // 归因/追踪【不占一级导航、也不做账户子 tab】：
-      // 对标 AppLovin —— 归因合作方是「账户」页内的一个 section（Integrated Partners），顶栏不重复挂子入口。
-      // 本平台账户页已平铺 ①–⑦ 个 section（含 ⑥ 归因 & 事件），顶栏只保留 4 个一级模块。
-      flow: [['/campaigns.html', '广告系列'], ['/analytics.html', '报表'],
-             ['/adv-media.html', '素材库'], ['/adv-account.html', '账户']],
+      // 投放链路（对标 AppLovin ADVERTISE）：广告系列 / 归因 / 报表 / 素材库 / 账户
+      // A（出海验证场）与 C（交付引擎）此前占了两个二级 tab，但它们都不是"投放主链路上的一环"：
+      //   出海验证场 = 出海前的市场/素材验证工具；交付引擎 = 投放的交付保障与赔付口径。
+      //   二者本质都是「投放分析与交付监控」，故下沉为「报表」域的三级入口（与竞价监控 / 竞品对标同排）。
+      flow: [['/campaigns.html', '广告系列'],
+             ['/adv-attribution.html', '归因 & 追踪'],
+             ['/analytics.html', '报表', [['/bid-monitor.html', '竞价监控'], ['/competitor-benchmark.html', '竞品对标'], ['/launchpad.html', '出海验证场'], ['/delivery-engine.html', '交付引擎']], {nosubbar:true}],
+             ['/adv-media.html', '素材库'],
+             ['/adv-account.html', '账户', [['/dispute.html', '争议申诉'], ['/csm.html', 'CSM 客户成功'], ['/anti-fraud.html', '反作弊']], {nosubbar:true}]],
       acct: [['/security.html', '账号安全']]
     },
     publisher: {
@@ -41,9 +48,33 @@ window.ConsoleTop = (function () {
       //   账户与结算 ← 新增（密钥/收款/结算，对标两家 Account 域）
       // ①开发者入驻下沉为「引导向导」，不做一级导航（接入是一次性动作，属 onboarding）
       flow: [
-        ['/publisher_report.html', '概览/报表'],
-        ['/ad_units.html', '应用与版位'],
-        ['/pub-review.html', '审核/品牌安全'],
+        // B 互推网络：本质是「变现之后的流量互换 / 收益放大」，不是一条独立的变现链路环节，
+        //   下沉为「概览/报表」域三级入口（看数与交易同一屏，符合"变现收益 → 互推投放"的实际动作顺序）。
+        ['/publisher_report.html', '概览/报表', [
+          ['/publisher_report.html', '收益报表'],
+          ['/growth-network.html', '互推网络']
+        ], {nosubbar:true}],
+        // Waterfall 降为三级：它属于「应用与版位」下的广告单元级串并配置，
+        // 对标 AppLovin MAX 的 App → Ad Unit → Waterfall 层级，不应与"概览/报表"等并列成二级。
+        // nosubbar：该域三级目录已下沉到页内，由 /domainnav.js 统一渲染成 pill
+        // （与账户域、报表域同款同排）。此前小 tab 挤在二级 tab 右侧，与二级目录贴得太近、层级看不出来。
+        ['/ad_units.html', '应用与版位', [
+          ['/ad_units.html', '应用 / 广告单元'],
+          // ⚠ 这个页此前全站 0 入口：为媒体开发者量身做的「申报产品线 + SDK 情报」页面，
+          // 开发者根本进不去（等于白做）。补进导航，且排在 SDK 接入之前——
+          // 入驻第一步就是告诉平台你有哪些 App，否则后面所有变现配置都无从谈起。
+          ['/sdk-intel.html', 'App 情报申报'],
+          ['/sdk-guide.html', 'SDK 接入'],
+          ['/integrity.html', '集成自检'],
+          ['/waterfall.html', 'Waterfall 配置']
+        ], {nosubbar:true}],
+        // D 意图与隐私（授权式 OneID + 端侧合规标签）属「合规与品牌安全」同域，
+        //   下沉为「审核/品牌安全」域三级入口；一级变现链路不再被工具型页面稀释。
+        ['/pub-review.html', '审核/品牌安全', [
+          ['/pub-review.html', '素材/广告审核'],
+          ['/intent-privacy.html', '意图与隐私']
+        ], {nosubbar:true}],
+        // SMB 增长工作台：平台运营侧视图（已在「运营管理后台」），不在开发者变现链路里重复出现
         ['/pub-account.html', '账户与结算']
       ],
       acct: [['/security.html', '账号安全']]
@@ -71,9 +102,15 @@ window.ConsoleTop = (function () {
   // ④ 导航按「当前页面所在业务链路」决定，而不是按登录角色：
   //   广告主漏斗页 → 投放链路 tab；开发者漏斗页 → 变现链路 tab；
   //   运营/平台/账号类页面才按角色（默认平台运营）。
-  var ADV_PAGES = ['/campaigns.html', '/analytics.html', '/adv-media.html', '/adv-attribution.html', '/adv-account.html'];
+  // 账户域子页（争议申诉 / CSM / 反作弊）与报表域子页（竞价监控 / 竞品对标）均属广告主链路，
+  // 列入后域内顶栏统一为「广告系列 / 归因 / 报表 / 素材库 / 账户」，消除进入子页后的顶栏跳变。
+  // A/B/C/D 新模块的链路归属（三级页仍属各自链路，只是不再占二级 tab）：
+  //   广告主链路下沉三级：出海验证场、交付引擎 → 报表域
+  //   开发者链路下沉三级：互推网络 → 概览/报表域；意图与隐私 → 审核/品牌安全域
+  //   SMB 增长工作台是平台运营视图，归属 admin.flow，不进任何业务链路
+  var ADV_PAGES = ['/campaigns.html', '/adv-attribution.html', '/analytics.html', '/adv-media.html', '/adv-account.html', '/bid-monitor.html', '/competitor-benchmark.html', '/dispute.html', '/csm.html', '/anti-fraud.html', '/launchpad.html', '/delivery-engine.html'];
   // apps.html 已被 ad_units.html（应用与版位）取代，从路由表移除
-  var PUB_PAGES = ['/publisher.html', '/publisher_report.html', '/ad_units.html', '/integrity.html', '/sdk-guide.html', '/pub-review.html', '/pub-account.html'];
+  var PUB_PAGES = ['/publisher.html', '/publisher_report.html', '/ad_units.html', '/integrity.html', '/sdk-guide.html', '/pub-review.html', '/pub-account.html', '/sdk-intel.html', '/growth-network.html', '/intent-privacy.html'];
   function pickMeta(me) {
     var p = location.pathname;
     if (ADV_PAGES.indexOf(p) >= 0) return META.advertiser;
@@ -111,7 +148,9 @@ window.ConsoleTop = (function () {
     // ④ 域内子导航：当前页落在某域的子入口时，渲染次级 tab 行（如 应用与版位 → 应用/广告单元/SDK接入/集成自检）
     var subRow = '';
     (m.flow || []).forEach(function (t) {
-      var href = t[0], sub = t[2] || [];
+      var href = t[0], sub = t[2] || [], opt = t[3] || {};
+      // nosubbar: 该域的二级入口已下沉到对应页内（见 adv-account / analytics），顶栏不再渲染次级 tab
+      if (!sub.length || opt.nosubbar) return;
       if (sub.length && (here === href || sub.some(function (s) { return s[0] === here; }))) {
         subRow = '<span class="ct-subtabs">' + sub.map(function (s) {
           return '<a href="' + s[0] + '" class="ct-subtab' + (here === s[0] ? ' on' : '') + '">' + s[1] + '</a>';
@@ -188,6 +227,7 @@ window.ConsoleTop = (function () {
     '/adv-account.html': 'advertiser', '/adv-attribution.html': 'advertiser',
     '/publisher.html': 'publisher', '/publisher_report.html': 'publisher', '/ad_units.html': 'publisher',
     '/integrity.html': 'publisher', '/sdk-guide.html': 'publisher', '/pub-review.html': 'publisher', '/pub-account.html': 'publisher',
+    '/sdk-intel.html': 'publisher',
     '/console.html': 'admin', '/dashboard.html': 'admin', '/reports.html': 'admin', '/review.html': 'admin',
     '/strategy.html': 'admin', '/advanced.html': 'admin', '/account.html': 'admin'
   };

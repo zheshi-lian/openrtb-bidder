@@ -16,12 +16,13 @@
  .note{font-size:12px;color:#fbbf24;background:#1f2a1a;border:1px solid #3a4a2a;padding:9px 12px;border-radius:6px;margin:10px 0}
  ul{font-size:13px;line-height:1.8;padding-left:20px;color:#e8eefc}
  code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
   <h2>原生 App SDK 接入（iOS / Android）</h2>
-  <div class="hint">    的流量上竞价售卖激励视频、插屏、开屏、原生等广告。SDK 遵循<b>客户端不可信原则</b>——只负责拉取、
+  <div class="hint">用原生 SDK 在你<b>自己的 App</b> 的流量上竞价售卖激励视频、插屏、开屏、原生等广告。SDK 遵循<b>客户端不可信原则</b>——只负责拉取、
     播放、上报，是否发奖由你的服务端 S2S 回调平台裁决。</div>
 
   <div class="card">
@@ -42,6 +43,18 @@
       <div>
         <p class="hint">Web / 落地页 接入</p>
         <a class="dl alt2" href="/pub_sdk.js" download>⬇ pub_sdk.js</a>
+      </div>
+      <div>
+        <p class="hint">Unity（C#，全形态 + S2S 发奖证据上报）</p>
+        <a class="dl" href="/sdk-files/unity/AppLinkAds.cs" download>⬇ AppLinkAds.cs</a>
+      </div>
+      <div>
+        <p class="hint">Flutter（Dart，仅依赖 http）</p>
+        <a class="dl" href="/sdk-files/flutter/applink_adsdk.dart" download>⬇ applink_adsdk.dart</a>
+      </div>
+      <div>
+        <p class="hint">React Native（JS，零依赖）</p>
+        <a class="dl" href="/sdk-files/react-native/index.js" download>⬇ index.js</a>
       </div>
     </div>
     <div class="note">推荐新接入的媒体方使用 <b>AdView.kt</b>（单文件、无外部依赖、支持 banner/interstitial/splash/icon/rewarded/native/push 全形态，激励视频走 S2S 发奖）；已有激励视频接入的媒体方可继续使用 RewardedAdSdk.kt。</div>
@@ -90,7 +103,7 @@ RewardedAdSdk.shared.load(cfg: cfg, keywords: "休闲游戏,激励视频") { res
     <div id="and" style="display:none">
       <p class="hint">1) 将 <code>AdView.kt</code> 加入工程（包名 <code>com.zhuque.adsdk</code>）；2) 在布局中放一个 AdView；3) 调用三个 load 方法：</p>
 <pre>val adView = AdView(this)
-adView.adUnitId = "首页-banner"
+adView.adUnitId = "au_xxxxxxxx"   // 复制自「应用与版位 → 广告单元」的真实 ID，不是名称
 adView.siteDomain = "你的媒体域名"
 adView.adxBase = "https://你的平台域名"
 adView.appServerRewardUrl = "https://你的服务端/reward"  // S2S 发奖回调（仅 rewarded 需要）
@@ -145,6 +158,45 @@ RewardedAdSdk.load(cfg, "休闲游戏,激励视频", object : RewardedAdSdk.Load
     <p class="hint">植入 SDK 后，回到「<a href="/integrity.html">集成自检</a>」查看填充率、是否有胜出、设备频控是否命中；
       需要更细的排查可到「<a href="/ad_units.html">广告单元</a>」设置频控上限与时段。</p>
   </div>
+  <div class="card">
+    <h3>第三方 Network 接入模板（把 AdMob / Meta / Unity / IronSource 的中介端点当作 DSP 灌进来）</h3>
+    <div class="hint">平台把「第三方广告网络」当作一类可插拔的 DSP 模板：填好端点 / 网络 ID / App ID 就能接入，每个模板自带<b>默认分成比例</b>（平台据此计提媒体实收）。模板列表来自 <code>/api/dsp/templates</code>，对齐 AppLovin MAX / AdMob 把各家中介端点作为可配置 bidder 的习惯。</div>
+    <div id="net-out"><span class="hint">加载中…</span></div>
+    <p class="hint">接入步骤：在「广告单元 → 需求源 network」里挑上面对应的模板 → 填端点/网络ID/App ID → 保存后跑「集成自检」确认填充。分成比例在「账户与结算 → 结算概览」可见。</p>
+  </div>
+
+<script>
+  function _td(s){ return 'style="text-align:left;padding:6px 8px;border:1px solid #26355c;vertical-align:top' + s + '"'; }
+  async function loadTemplates(){
+    try {
+      var tk = '';
+      try { tk = (window.Auth && Auth.get() && (Auth.get().token || Auth.get().access_token)) || ''; } catch (e) {}
+      var d = await (await fetch('/api/dsp/templates', { headers: tk ? { Authorization: 'Bearer ' + tk } : {} })).json().catch(function(){ return {}; });
+      var items = d.items || [];
+      if (!items.length) {
+        document.getElementById('net-out').innerHTML = '<span class="hint">未加载到模板。模板接口需要登录态，请在控制台登录后刷新本页。</span>';
+        return;
+      }
+      var th = _td(';background:#0d1730;color:#93a3c4');
+      var h = '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' +
+        '<th ' + th + '>模板</th><th ' + th + '>类型</th><th ' + th + '>默认分成</th><th ' + th + '>参数</th><th ' + th + '>说明</tr></thead><tbody>';
+      items.forEach(function (t) {
+        var p = t.params || {};
+        var pstr = Object.keys(p).map(function (k) { return k + '=' + (p[k] || ''); }).join(', ');
+        h += '<tr><td ' + _td('') + '><b>' + t.kind + '</b><br><span style="color:#93a3c4">' + (t.label || '') + '</span></td>' +
+          '<td ' + _td('') + '>' + (t.type || '-') + '</td>' +
+          '<td ' + _td('') + '><b style="color:#34d399">' + ((Number(t.payout_rate) * 100).toFixed(0) + '%') + '</b></td>' +
+          '<td ' + _td(';max-width:340px;word-break:break-all') + '><code style="font-size:11px">' + pstr + '</code></td>' +
+          '<td ' + _td(';max-width:340px;color:#93a3c4') + '>' + (t.note || '') + '</td></tr>';
+      });
+      h += '</tbody></table>';
+      document.getElementById('net-out').innerHTML = h;
+    } catch (e) {
+      document.getElementById('net-out').innerHTML = '<span class="hint">模板加载失败：' + e.message + '</span>';
+    }
+  }
+  loadTemplates();
+</script>
 </div>
 
 <script>window.AUTH_TITLE='开发者后台';</script>
@@ -155,3 +207,6 @@ RewardedAdSdk.load(cfg, "休闲游戏,激励视频", object : RewardedAdSdk.Load
 </script>
 
 <script src="/console_top.js"></script>
+
+
+<script src="/domainnav.js"></script>

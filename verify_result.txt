@@ -1,0 +1,37 @@
+PASS  PASS │ A0 前置资金（真实充值入口给在投广告主 +200 元、计划预算 +500 元） │ {"funded":["软考高项=5209.07","ruankao=810.73","?????=1200.00","软考教育=2200.00","GameCo=1177.99","星辉互娱科技有限公司=1200.00","星链广告科技有限公司=1200.00","软考高项培训机构=1200.00","启航教育科技（北京）有限公司=1200.00","E2EBrand=1454.61","CNB
+PASS  PASS │ A1 真实入驻（写 publishers + 下发密钥） │ {"domain":"p1p3-4293217.com","key":"pub_4d0d…"}
+PASS  PASS │ A2 邮箱登录（拿开发者作用域令牌） │ 
+PASS  PASS │ P1-1 非法 format → 400 │ format 不合法：not_a_format；可选：banner / mrec / rewarded / interstitial / splash / app_open / native / icon / push / float / interactive / playable / view
+PASS  PASS │ P1-2 非法 size → 400 │ size 不合法（需形如 320x50 / 300x250），当前：99999x1
+PASS  PASS │ P1-3 底价超上限 → 400 │ floor_cny 过大（上限 1000 元/千次），当前：99999
+PASS  PASS │ P1-4 合法版位创建成功 │ {"ad_unit_id":"au_muxq3ez9ixc8r1"}
+PASS  PASS │ P1-4b /ssp/bid 真实成交（前置资金生效） │ {"price_cpm_cny":"5.8100"}
+PASS  PASS │ P1-5 响应含标准宏 nurl / burl / lurl │ {"nurl":"https://dellai.xyz/win?k=n&impid=imp-win-1791354293217-0&reqid=req-win-1791354293217-0&bidid=b-3e3b5","burl":true,"lurl":true}
+PASS  PASS │ P1-6 竞价延迟 p50<180ms（走查前 261ms） │ {"p50":144,"p90":241,"max":448}
+PASS  PASS │ P1-7 宏替换后回调 /win → 204 │ {"status":204}
+PASS  PASS │ P1-8 媒体可自查成交通知（与他证对账） │ {"count":1,"kinds":"n","sample":{"imp_id":"imp-win-1791354293217-0","req_id":"req-win-1791354293217-0","seat":"zhuque-dsp","cid":18,"crid":18,"ad_unit_id":"au_muxq3ez9ixc8r1","price_micros":0,"kind":"
+PASS  PASS │ P1-9 媒体可查自己域名的供给链收录 │ {"in_sellers_json":true,"ads_txt":"unknown","authorized":false}
+PASS  PASS │ P1-10 查他人域名被拒（403） │ 403
+PASS  PASS │ P2-1 驳回未填原因被拒（400） │ 驳回必须填写原因（note），媒体需要据此整改
+PASS  PASS │ P2-2 管理员驳回成功（pending → rejected） │ {"ok":true,"domain":"p1p3-4293217.com","review_status":"rejected"}
+PASS  PASS │ P2-3 驳回后停止售卖（nbr=3 且不返回广告） │ {"status":200,"nbr":3,"note":"该媒体未通过平台准入审核，已停止售卖其库存"}
+PASS  PASS │ P2-4 管理员审核通过（rejected → approved） │ {"ok":true,"domain":"p1p3-4293217.com","review_status":"approved"}
+PASS  PASS │ P2-5 审核通过后恢复售卖 │ {"seatbid":1}
+PASS  PASS │ P2-6 已计提 / 在途 / 可提余额可查 │ {"accrued":61.005,"available":61.005,"payee_ready":false}
+PASS  PASS │ P2-7 超额申请被拒（400） │ 可提余额不足（当前可提 61.01 元）
+PASS  PASS │ P2-8b 收款信息可完善 │ {"ok":true}
+PASS  PASS │ P2-8 合规出款申请受理（当前可提 61.01 元） │ {"ok":true,"id":9,"amount_cny":1,"status":"pending"}
+PASS  PASS │ P2-9 我的出款单可查 │ {"n":1}
+PASS  PASS │ P2-10 管理员可列出全部出款单 │ {"n":9}
+PASS  PASS │ P2-11 管理员出款（冲减媒体应付） │ {"ok":true,"id":9,"status":"paid"}
+PASS  PASS │ P2-11b 出款后可提余额已扣减 │ {"accrued":60.005,"available":60.005}
+PASS  PASS │ P2-12 impression-level 收入回传（含实收与分成率） │ {"payout_rate":0.75,"n":1,"sample":{"imp_id":"imp-win-1791354293217-0","req_id":"req-win-1791354293217-0","campaign_id":18,"ad_unit_id":"au_muxq3ez9ixc8r1","gross_micros":5810000,"revenue_micros":4357
+PASS  PASS │ P2-13 第三方 Network 接入模板可查 │ ["admob","meta","unity","ironsource","generic"]
+PASS  PASS │ P3-1 媒体可配告警规则 │ {"ok":true,"count":1}
+PASS  PASS │ P3-2 规则与告警历史可读 │ {"rules":1,"history":0}
+PASS  PASS │ P3-3 SSE 实时推送可用（服务端主动推送，非前端轮询） │ {"bytes":387,"head":"retry: 5000⏎⏎event: snapshot⏎data: {\"ts\":179135429"}
+PASS  PASS │ P3-4 跨设备身份图谱（媒体可见，无 PII） │ {"devices":14,"imps":14,"freq":1}
+PASS  PASS │ P3-5 SDK 可下载（Unity） │ 200
+PASS  PASS │ P3-5 SDK 可下载（Flutter） │ 200
+PASS  PASS │ P3-5 SDK 可下载（RN） │ 200
+==== PASS 36 / WARN 0 / FAIL 0 / TOTAL 36 ====

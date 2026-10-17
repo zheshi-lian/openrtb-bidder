@@ -21,8 +21,27 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         PORT: 8080,
+        // 三档环境（详见 deploy/env_profiles.js）：PM2 默认跑生产档 —— sim 座席一律不参拍。
+        ENABLE_EXTERNAL_DSP: '1',
+        ENABLE_EXTERNAL_DSP_SIM: '0',
+        ENABLE_DEMO_ACCOUNTS: '0',
+        ALLOW_SELF_RECHARGE: '0',
+        ECPM_PRIME_RANK: '0',
+        ECPM_FACTOR_LOG: '1',
         // 生产必须显式设置：ADMIN_TOKEN / RW_SECRET / DB_PASSWORD / REDIS_URL
         // 缺失时 security.js 会直接拒绝启动。
+      },
+      // pm2 start deploy/ecosystem.config.js --env staging
+      // 预发档：与生产唯一区别是允许自助充值（自己给自己入账、跑真实闭环）
+      env_staging: {
+        NODE_ENV: 'production',
+        PORT: 8080,
+        ENABLE_EXTERNAL_DSP: '1',
+        ENABLE_EXTERNAL_DSP_SIM: '0',
+        ENABLE_DEMO_ACCOUNTS: '0',
+        ALLOW_SELF_RECHARGE: '1',
+        ECPM_PRIME_RANK: '0',
+        ECPM_FACTOR_LOG: '1',
       },
       error_file: path.join(__dirname, '..', 'logs', 'adx-error.log'),
       out_file: path.join(__dirname, '..', 'logs', 'adx-out.log'),

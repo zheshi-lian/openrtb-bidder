@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>结算争议申诉</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,"Microsoft YaHei",sans-serif;background:#0b1020;color:#e8eefc;padding:20px}
+.container{max-width:900px;margin:0 auto}
+h1{font-size:24px;color:#7fd1ff;margin-bottom:8px}
+.subtitle{color:#93a3c4;font-size:14px;margin-bottom:24px}
+.card{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:20px;margin-bottom:20px}
+.card-title{font-size:16px;font-weight:600;margin-bottom:16px;color:#7fd1ff}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;color:#93a3c4;margin-bottom:6px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px;background:#0d1730;border:1px solid #2f4170;color:#e8eefc;border-radius:6px;font-size:14px}
+.form-group textarea{resize:vertical;min-height:80px}
+.btn{padding:12px 24px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600}
+.btn-primary{background:#3b82f6;color:#fff}
+.btn-secondary{background:#1a2744;color:#e8eefc;border:1px solid #2f4170}
+.alert{padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:13px;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);color:#93c5fd}
+.dispute-item{background:#0d1730;border:1px solid #26355c;border-radius:8px;padding:16px;margin-bottom:12px}
+.dispute-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dispute-id{font-size:14px;font-weight:600;color:#7fd1ff}
+.dispute-status{display:inline-block;padding:4px 8px;border-radius:4px;font-size:11px;font-weight:600;background:rgba(251,191,36,.15);color:#fbbf24}
+.dispute-amount{font-size:18px;font-weight:700;color:#fbbf24;margin:8px 0}
+.dispute-desc{font-size:13px;color:#93a3c4;line-height:1.6}
+.empty-state{text-align:center;padding:40px;color:#93a3c4}
+</style>
+<link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div class="container">
+<div id="dirnav" class="panel" style="padding:10px 14px"></div>
+<h1>🎫 结算争议申诉</h1>
+<p class="subtitle">对结算数据有疑问？提交申诉，附上竞价日志与 HMAC 签名证据</p>
+<!-- 诚实标注：本页目前是前端原型，申诉只存在本地浏览器，运营收不到。
+     此前文案承诺"系统自动收集竞价日志/HMAC 签名"并弹「申诉已提交」，用户会以为已受理。 -->
+<div class="alert" style="background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.45);color:#fbbf24">⚠ <b>原型说明：</b>本页当前是<b>前端原型</b>——提交的申诉只保存在你这台浏览器里，<b>不会送达运营</b>，证据条目也是占位描述。真实申诉请走 <a href="/csm.html" style="color:#7fd1ff">CSM 客户成功</a> 或直接联系运营，我们会按对账报表逐笔核。</div>
+<div class="card">
+<div class="card-title">📝 新建申诉</div>
+<div class="form-group"><label>争议类型</label><select id="disputeType"><option value="amount">结算金额争议</option><option value="fill">填充率争议</option><option value="quality">流量质量争议</option><option value="duplicate">重复计费</option><option value="other">其他</option></select></div>
+<div class="form-group"><label>相关 Campaign ID</label><input type="text" id="campaignId" placeholder="例如: 99039"></div>
+<div class="form-group"><label>争议日期范围</label><div style="display:flex;gap:10px"><input type="date" id="startDate" style="flex:1"><span style="color:#93a3c4;align-self:center">至</span><input type="date" id="endDate" style="flex:1"></div></div>
+<div class="form-group"><label>争议金额（元，可选）</label><input type="number" id="disputeAmount" placeholder="0.00" step="0.01"></div>
+<div class="form-group"><label>问题描述</label><textarea id="disputeDesc" placeholder="请详细描述您发现的结算问题..."></textarea></div>
+<div style="display:flex;gap:10px"><button class="btn btn-primary" onclick="submitDispute()">📤 提交申诉</button><button class="btn btn-secondary" onclick="clearForm()">🔄 重置</button></div>
+</div>
+<div class="card"><div class="card-title">📋 申诉历史</div><div id="disputeList"><div class="empty-state">暂无申诉记录</div></div></div>
+</div>
+<script>
+let disputes=[];try{disputes=JSON.parse(localStorage.getItem('disputes')||'[]');}catch(e){}
+function submitDispute(){
+const type=document.getElementById('disputeType').value;
+const campaignId=document.getElementById('campaignId').value.trim();
+const startDate=document.getElementById('startDate').value;
+const endDate=document.getElementById('endDate').value;
+const amount=parseFloat(document.getElementById('disputeAmount').value)||0;
+const desc=document.getElementById('disputeDesc').value.trim();
+if(!campaignId){alert('请填写 Campaign ID');return;}
+if(!desc){alert('请填写问题描述');return;}
+// 证据不再用随机数伪装成"已收集 N 条"：本页是原型，采集与签名都没有真正发生。
+const dispute={id:'DSP-'+Date.now().toString(36).toUpperCase(),type:type,campaignId:campaignId,startDate:startDate,endDate:endDate,amount:amount,desc:desc,status:'local_draft',createdAt:new Date().toISOString(),evidence:{bidLogs:'（原型）未真实采集',hmacSignatures:'（原型）未真实生成',fillRecords:'（原型）未真实采集',timestamp:new Date().toISOString()}};
+disputes.unshift(dispute);localStorage.setItem('disputes',JSON.stringify(disputes));
+alert('已保存到本机（前端原型）\n\n申诉 ID: '+dispute.id+'\n状态: 未送达运营\n\n⚠ 运营看不到这条申诉。真实申诉请走「CSM 客户成功」或直接联系运营。');
+clearForm();renderDisputes();
+}
+function clearForm(){document.getElementById('campaignId').value='';document.getElementById('startDate').value='';document.getElementById('endDate').value='';document.getElementById('disputeAmount').value='';document.getElementById('disputeDesc').value='';}
+function renderDisputes(){
+const list=document.getElementById('disputeList');
+if(disputes.length===0){list.innerHTML='<div class="empty-state">暂无申诉记录</div>';return;}
+list.innerHTML=disputes.map(d=>'<div class="dispute-item"><div class="dispute-header"><span class="dispute-id">#'+d.id+'</span><span class="dispute-status">待审核</span></div><div class="dispute-amount">¥'+d.amount.toFixed(2)+'</div><div class="dispute-desc"><b>类型:</b> '+d.type+'<br><b>Campaign:</b> '+d.campaignId+'<br><b>日期:</b> '+(d.startDate||'未指定')+' 至 '+(d.endDate||'未指定')+'<br><b>描述:</b> '+d.desc+'<br><b>提交时间:</b> '+new Date(d.createdAt).toLocaleString()+'<br><b>证据:</b> '+d.evidence.bidLogs+' | '+d.evidence.fillRecords+'</div></div>').join('');
+}
+renderDisputes();
+</script>
+<script src="/admin.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+</body>
+</html>

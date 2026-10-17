@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>出海 MVP 验证场（Launchpad）· AppLink</title>
+<style>
+  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
+  .wrap{max-width:1120px;margin:0 auto;padding:18px 22px 70px}
+  h2{font-size:20px;margin:8px 0 2px}
+  h3{margin:16px 0 8px;font-size:14px;color:#cdd8f2}
+  .hint{font-size:12.5px;color:#93a3c4;line-height:1.65}
+  .card{background:#16203a;padding:16px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .row>div{flex:1;min-width:190px}
+  label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
+  input,select,textarea{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
+  button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
+  button.btn2{background:#3b82f6} button.btnx{background:#c0392b} button.ghost{background:#5b6b82}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+  td,th{border:1px solid #26355c;padding:6px 8px;text-align:left}
+  th{background:#132043;color:#93a3c4}
+  pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5;margin:6px 0}
+  code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#132038;color:#7fd1ff;border:1px solid #26355c;margin:2px 4px 2px 0}
+  .pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:12px;background:#162847;color:#9fb3d1}
+  .pill.ok{background:#0f3d2e;color:#34d399} .pill.warn{background:#41330d;color:#fbbf24} .pill.bad{background:#4a1720;color:#f87171}
+  .step{display:flex;gap:8px;align-items:center;font-size:12px;color:#93a3c4;margin-bottom:10px}
+  .step i{width:20px;height:20px;border-radius:50%;background:#1d2b4d;color:#7fd1ff;font-style:normal;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}}
+</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div class="wrap">
+  <h2>AI 应用出海 MVP 验证场 · Launchpad</h2>
+  <div class="hint">填一个 App 链接，7 天、¥299（含投放额度）验证「哪个国家、哪类用户、什么卖点」。<br>
+    流程：① 认识你的 App → ② AI 推荐 3–5 个测试市场与出价、生成多语言素材（banner / 原生 / 激励视频脚本）→ ③ 购买开跑 → ④ 出验证报告（CTR / CPI / 次留 / 付费转化 / 卖点 A/B）→ ⑤ 三选一结论：<b>继续投 / 换市场 / 改产品</b>。</div>
+
+  <div class="card">
+    <h3>① 一键建计划：填你的 App 链接</h3>
+    <div class="row">
+      <div style="flex:3"><label>App 链接 / 包名</label>
+        <input id="appUrl" placeholder="https://apps.apple.com/cn/app/xxxx/id1234567890 或 play.google.com/store/apps/details?id=com.xxx"></div>
+      <div style="flex:1"><label>App 名称（可选，辅助识别）</label><input id="appName" placeholder="My AI Writer"></div>
+      <div style="flex:0 0 auto"><button id="btnPlan" onclick="plan()">生成验证方案</button></div>
+    </div>
+    <div class="hint" id="planMsg" style="margin-top:8px">💡 方案生成会调用 AI + 官方商店公开元数据（App Store / Play），通常需要几秒。</div>
+  </div>
+
+  <div class="card" id="cardApp" style="display:none">
+    <h3>② App 识别结果</h3>
+    <div id="appMeta" class="hint">—</div>
+  </div>
+
+  <div class="card" id="cardMarkets" style="display:none">
+    <h3>③ 推荐测试市场与出价</h3>
+    <table><thead><tr><th>市场</th><th>语言</th><th>基准 CPI</th><th>建议出价</th><th>预算</th><th>预计安装</th><th>理由</th></tr></thead>
+      <tbody id="mktBody"></tbody></table>
+    <div class="hint" id="planSrc" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card" id="cardUnits" style="display:none">
+    <h3>④ AI 生成的多语言素材（预览）</h3>
+    <div class="hint">banner / native / rewarded 三种形态 × 多语言 × 多卖点自动切换；以下为渲染预览（rewarded 给出 15 秒脚本）。</div>
+    <div id="unitBox"></div>
+  </div>
+
+  <div class="card" id="cardBuy" style="display:none">
+    <h3>⑤ 小额试投：标准验证包</h3>
+    <div id="pkgBox" class="hint"></div>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:0 0 auto"><button id="btnBuy" onclick="buy()">购买并投放（¥299 / 49 USD，7 天）</button></div>
+      <div style="flex:0 0 auto"><button class="ghost" onclick="runs()">刷新我的验证单</button></div>
+    </div>
+    <div class="hint" id="buyMsg" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h3>⑥ 我的验证单</h3>
+    <table><thead><tr><th>#</th><th>App</th><th>状态</th><th>预算</th><th>开始</th><th>到期</th><th>操作</th></tr></thead>
+      <tbody id="runBody"></tbody></table>
+  </div>
+
+  <div class="card" id="cardReport" style="display:none">
+    <h3>⑦ 验证报告</h3>
+    <div id="repHead"></div>
+    <table><thead><tr><th>市场</th><th>曝光</th><th>点击</th><th>CTR</th><th>安装</th><th>CPI</th><th>次留</th><th>付费率</th><th>结论</th></tr></thead>
+      <tbody id="repBody"></tbody></table>
+    <h3 style="margin-top:14px">卖点 A/B</h3>
+    <table><thead><tr><th>卖点</th><th>标题</th><th>曝光</th><th>点击</th><th>CTR</th><th>CVR</th></tr></thead>
+      <tbody id="abBody"></tbody></table>
+    <div id="decision"></div>
+    <h3 style="margin-top:14px">归因接入（自研轻量 SDK + AppsFlyer / Adjust + SKAN）</h3>
+    <pre id="attrBox">—</pre>
+  </div>
+</div>
+
+<script>
+var TOKEN = (function(){ try{ return (JSON.parse(localStorage.getItem('applink_admin')||'{}')||{}).token || ''; }catch(e){ return ''; } })();
+function api(path, method, body){
+  var opt = { method: method||'GET', headers: { 'Authorization': 'Bearer '+TOKEN } };
+  if (body) { opt.headers['Content-Type']='application/json'; opt.body = JSON.stringify(body); }
+  return fetch(path, opt).then(function(r){
+    if (r.status === 401 || r.status === 403) { window.location.href='/login.html'; throw new Error('未登录'); }
+    return r.json().catch(function(){ return {}; });
+  });
+}
+var STORE = { appMeta:null, plan:null, creatives:null, runId:null };
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function plan(){
+  var b = document.getElementById('btnPlan'); b.disabled=true;
+  document.getElementById('planMsg').textContent = '正在抓取商店元数据 + AI 推理中…（约 3–8 秒）';
+  api('/api/launchpad/plan','POST',{ app_url: document.getElementById('appUrl').value, name: document.getElementById('appName').value, budget_cny: 299, markets: 4 })
+    .then(function(j){
+      STORE.appMeta = j.appMeta; STORE.plan = j.plan; STORE.creatives = j.creatives;
+      renderApp(j.appMeta); renderMarkets(j.plan); renderUnits(j.creatives);
+      document.getElementById('planMsg').textContent = '方案已生成，确认后即可购买投放。';
+      document.getElementById('cardBuy').style.display = '';
+      document.getElementById('pkgBox').innerHTML = '标准验证包：<b>¥299 / 49 USD</b>，全部转为投放额度，平均分配到上述市场，7 天跑完并出报告。';
+      b.disabled=false;
+    })
+    .catch(function(e){ document.getElementById('planMsg').textContent = '生成失败：'+e.message; b.disabled=false; });
+}
+function renderApp(m){
+  if(!m){ return; }
+  document.getElementById('cardApp').style.display='';
+  var found = m.found ? '<span class="pill ok">商店已命中</span>' : '<span class="pill warn">商店未命中（用你填的信息继续）</span>';
+  document.getElementById('appMeta').innerHTML =
+    '<b>'+esc(m.app_name||'(未识别)')+'</b> '+found+'<br>' +
+    '包名 / ID：<code>'+esc(m.bundle||'-')+'</code>　品类：<span class="tag">'+esc(m.app_category||'all')+'</span>' +
+    '　开发商：<span class="tag">'+esc(m.developer||'-')+'</span><br>' +
+    '安装量：'+ (m.installs||'-') +'　评分：'+ (m.rating||'-') +'　商店页：<a href="'+esc(m.store_url)+'" target="_blank" style="color:#7fd1ff">'+esc(m.store_url||'')+'</a>';
+}
+function renderMarkets(p){
+  if(!p || !p.markets) return;
+  document.getElementById('cardMarkets').style.display='';
+  document.getElementById('mktBody').innerHTML = (p.markets||[]).map(function(m){
+    return '<tr><td><b>'+esc(m.country)+'</b></td><td>'+esc(m.locale)+'</td><td>¥'+esc(m.bench_cpi_cny)+'</td><td>¥'+esc(m.bid_cny)+
+      '</td><td>¥'+esc(m.budget_cny)+'</td><td>'+esc(m.installs_est)+'</td><td class="hint">'+esc(m.why||m.angle||'')+'</td></tr>';
+  }).join('');
+  document.getElementById('planSrc').innerHTML = '计划来源：<span class="pill">'+esc(p.plan_source==='llm'?'AI 推荐':'历史基准启发式')+'</span>　最大风险：'+esc(p.risk||'');
+}
+function renderUnits(c){
+  if(!c || !c.units) return;
+  document.getElementById('cardUnits').style.display='';
+  var html='';
+  (c.units||[]).slice(0,24).forEach(function(u){
+    if (u.format==='rewarded'){
+      html += '<div style="border-top:1px solid #26355c;padding:8px 0"><span class="pill">rewarded script · '+esc(u.locale)+' · '+esc(u.angle)+'</span>'+
+        '<pre style="margin-top:4px">'+esc(u.script)+'</pre></div>';
+    } else {
+      html += '<div style="border-top:1px solid #26355c;padding:8px 0"><span class="pill">'+esc(u.format)+' · '+esc(u.locale)+' · '+esc(u.angle)+'</span>'+
+        (u.compliance?'<span class="pill ok">合规通过</span>':'<span class="pill bad">待复核：'+esc((u.issues||[]).join(','))+'</span>')+
+        '<div style="max-width:520px;margin-top:6px">'+u.html+'</div></div>';
+    }
+  });
+  document.getElementById('unitBox').innerHTML = html;
+}
+function buy(){
+  var b=document.getElementById('btnBuy'); b.disabled=true;
+  document.getElementById('buyMsg').textContent='正在创建计划…';
+  api('/api/launchpad/create','POST',{ appMeta: STORE.appMeta, plan: STORE.plan, creatives: STORE.creatives, pkg_code:'VALIDATE_STD' })
+    .then(function(j){
+      if(!j.ok && j.error) throw new Error(j.error);
+      STORE.runId = j.runId;
+      document.getElementById('buyMsg').textContent = '草稿单 #'+j.runId+' 已创建，正在开跑…';
+      return api('/api/launchpad/purchase','POST',{ runId: j.runId });
+    })
+    .then(function(j){
+      document.getElementById('buyMsg').innerHTML = j.ok
+        ? '已开跑 ✅ 共创建 '+j.campaigns.length+' 个市场计划，到期时间：'+esc(j.ends_at)+(j.is_test?'（测试链路：只记账不扣费）':'（真实投放）')
+        : '开跑失败：'+esc(j.reason||j.error||'');
+      b.disabled=false; runs();
+    })
+    .catch(function(e){ document.getElementById('buyMsg').textContent='失败：'+e.message; b.disabled=false; });
+}
+function runs(){
+  api('/api/launchpad/runs').then(function(rows){
+    document.getElementById('runBody').innerHTML = (rows||[]).map(function(r){
+      var st = r.status==='running' ? '<span class="pill ok">进行中</span>' : '<span class="pill">'+esc(r.status)+'</span>';
+      return '<tr><td>'+r.id+'</td><td>'+esc(r.app_name||r.app_url)+'</td><td>'+st+'</td><td>¥'+esc(r.budget_cny)+'</td>'+
+        '<td>'+esc(String(r.started_at||'-'))+'</td><td>'+esc(String(r.ends_at||'-'))+'</td>'+
+        '<td><button class="btn2" style="padding:4px 10px" onclick="report('+r.id+')">查看报告</button></td></tr>';
+    }).join('') || '<tr><td colspan="7" class="hint">暂无验证单</td></tr>';
+  }).catch(function(e){ document.getElementById('runBody').innerHTML='<tr><td colspan="7">'+e.message+'</td></tr>'; });
+}
+function report(id){
+  document.getElementById('cardReport').style.display='';
+  document.getElementById('repBody').innerHTML='<tr><td colspan="9">加载中…</td></tr>';
+  Promise.all([api('/api/launchpad/report/'+id), api('/api/launchpad/attribution/setup/'+id)]).then(function(a){
+    var r=a[0], setup=a[1];
+    if(r.error) throw new Error(r.error);
+    document.getElementById('repHead').innerHTML = '<div class="hint">验证单 #'+r.run.id+'　App：<b>'+esc(r.run.app_name)+'</b>　品类：'+esc(r.run.app_category)+
+      '　总消耗 ¥'+esc(r.totals.spend.toFixed(2))+'　总安装 '+r.totals.installs+'　综合 CPI '+(r.totals.cpi_cny==null?'-':'¥'+r.totals.cpi_cny)+'</div>';
+    document.getElementById('repBody').innerHTML = (r.markets||[]).map(function(m){
+      var cls = m.verdict==='continue'?'ok':(m.verdict==='insufficient'?'':'bad');
+      return '<tr><td><b>'+esc(m.country)+'</b></td><td>'+m.impressions+'</td><td>'+m.clicks+'</td><td>'+(m.ctr*100).toFixed(2)+'%</td>'+
+        '<td>'+m.installs+'</td><td>'+(m.cpi_cny==null?'-':'¥'+m.cpi_cny)+'</td><td>'+(m.d1_retention==null?'-':(m.d1_retention*100).toFixed(1)+'%')+'</td>'+
+        '<td>'+(m.pay_rate==null?'-':(m.pay_rate*100).toFixed(1)+'%')+'</td><td><span class="pill '+cls+'">'+esc(m.verdict)+'</span> '+
+        '<span class="hint">'+esc(m.note||'')+'</span></td></tr>';
+    }).join('') || '<tr><td colspan="9" class="hint">暂无数据</td></tr>';
+    document.getElementById('abBody').innerHTML = (r.ab_result||[]).map(function(x){
+      return '<tr><td>'+esc(x.angle)+'</td><td>'+esc(x.headline)+'</td><td>'+x.impressions+'</td><td>'+x.clicks+'</td><td>'+(x.ctr*100).toFixed(2)+'%</td><td>'+(x.cvr*100).toFixed(2)+'%</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="hint">尚无 A/B 数据</td></tr>';
+    document.getElementById('decision').innerHTML = r.decision ?
+      '<div class="card" style="background:#0f1c38"><b>结论：'+esc(r.decision.headline)+'</b><div class="hint" style="margin-top:4px">'+esc(r.decision.detail)+'</div></div>' : '';
+    if (setup && setup.self_sdk){
+      document.getElementById('attrBox').textContent =
+        '【自研轻量 SDK】\n' + setup.self_sdk.snippet + '\n调用示例：' + setup.self_sdk.usage + '\n\n' +
+        '【AppsFlyer 回传 URL】\n' + setup.appsflyer.postback_url + '\n' + setup.appsflyer.note + '\n\n' +
+        '【Adjust 回传 URL】\n' + setup.adjust.postback_url + '\n' + setup.adjust.note + '\n\n' +
+        '【SKAN】\n' + setup.skan.note;
+    }
+  }).catch(function(e){ document.getElementById('repBody').innerHTML='<tr><td colspan="9">'+e.message+'</td></tr>'; });
+}
+runs();
+</script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script></body>
+</html>

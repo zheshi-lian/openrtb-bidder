@@ -36,6 +36,10 @@ async function initTables() {
     tag_id VARCHAR(64) DEFAULT '',
     raw TEXT, checked_at BIGINT DEFAULT 0, note VARCHAR(255) DEFAULT ''
   )`).catch(() => {});
+  // 【修复】sellersJson() 会 SELECT name，而这张表的 CREATE 从未定义 name 列 →
+  // 查询抛 "Unknown column 'name'" 被 catch 静默吞掉，sellers.json 永远只剩交易所自己一条，
+  // 已入驻媒体在买方 supply chain 校验里一律判「未授权库存」（直接折损 eCPM）。
+  await pool.query("ALTER TABLE supply_trust ADD COLUMN name VARCHAR(160) DEFAULT ''").catch(() => {});
   // 媒体声明的"授权卖方"记录（我们爬到对方 ads.txt 后落库，供交叉校验）
   await pool.query(`CREATE TABLE IF NOT EXISTS supply_auth_line (
     id BIGINT AUTO_INCREMENT PRIMARY KEY, domain VARCHAR(160), file VARCHAR(16),

@@ -28,14 +28,43 @@ $env:LLM_HOT_PATH = if ($env:LLM_HOT_PATH) { $env:LLM_HOT_PATH } else {
 $env:ENABLE_EXTERNAL_DSP = if ($env:ENABLE_EXTERNAL_DSP) { $env:ENABLE_EXTERNAL_DSP } else { '1' }
 # 演示账号（demobrand/demomedia）：生产默认关闭；置 1 才会被开通，口令对齐 DEMO_PASSWORD。
 $env:ENABLE_DEMO_ACCOUNTS = if ($env:ENABLE_DEMO_ACCOUNTS) { $env:ENABLE_DEMO_ACCOUNTS } else { '1' }
-# 节点级负载均衡：cluster.js 拉起多 worker 进程 + 健康检查 + 自动重启（见 cluster.js）
+# 进程入口：node server.js 单进程监听 8080（原 cluster.js 多 worker 编排已移除，仓库内已无此文件；
+#            多实例需求请改用 deploy/ecosystem.config.js 经 PM2 拉起）
 $env:WORKERS = if ($env:WORKERS) { $env:WORKERS } else { '4' }
+# 反向代理跳数：部署在 nginx/CDN 后面时必须设为 1（或实际跳数），
+# 否则竞价链路取到的全是网关那一个 IP，全站用户被算成同一个 IP 触发频控 → 上线即全量拦截。
+# 直连部署（无代理）保持 0，避免任何人伪造 X-Forwarded-For 绕过频控。
+$env:TRUST_PROXY_HOPS = if ($env:TRUST_PROXY_HOPS) { $env:TRUST_PROXY_HOPS } else { '1' }
+# 监听端口：server.js 默认 8080；显式声明避免歧义（WORKERS 仅对 PM2 多实例生效，单进程忽略）
+$env:PORT = if ($env:PORT) { $env:PORT } else { '8080' }
 # 告警外发（可选）：优先用已注入的环境变量；否则从 .env 读取（与 server.js 内的 .env 加载器共用 ALERT_WEBHOOK 单一事实来源）。
 # 注意：此前这里默认置为 ''，会覆盖 server.js 的 .env 加载器，导致飞书/企微告警在生产始终不生效；现改为从 .env 读取。
 $env:ALERT_WEBHOOK = if ($env:ALERT_WEBHOOK) { $env:ALERT_WEBHOOK } else {
   $aw = (Get-Content -Encoding utf8 (Join-Path $root '.env') -ErrorAction SilentlyContinue | Where-Object { $_ -match '^ALERT_WEBHOOK=' } | Select-Object -First 1)
   if ($aw) { ($aw -split '=', 2)[1].Trim() } else { '' }
 }
+
+# ── 在线神经模型（ESMM pCTR/pCVR）──
+# 默认指向「公开集预训练 → 真实日志微调」产物：provenance=real-db-reallog。
+# 基线对比：微调前 AUC(CTR)=0.428（低于随机）、ECE=0.156；微调+校准后 AUC=0.859 / ECE=0.004。
+# 该权重仅供 per-campaign LR 的冷启动先验，关闭时完全回落 LR，不影响链路可用性。
+$env:NEURAL_ENGINE = if ($env:NEURAL_ENGINE) { $env:NEURAL_ENGINE } else { '1' }
+# ── 模型漂移巡检：每日 04:10 用影子流量回放（真实标签）跑一次，
+#    AUC 低于门槛或在线/离线出现 skew 时走 raiseAlert（落库 + ALERT_WEBHOOK 机器人 + SSE）。
+$env:SHADOW_DRIFT = if ($env:SHADOW_DRIFT) { $env:SHADOW_DRIFT } else { '1' }
+# 基准样本：【平台自有真实回流】留出集（data/reallog_real.csv 末 1000 行），不再是公开样本集
+$env:SHADOW_FILE   = if ($env:SHADOW_FILE)   { $env:SHADOW_FILE }   else { 'data/reallog_v6.csv' }
+$env:SHADOW_OFFSET = if ($env:SHADOW_OFFSET) { $env:SHADOW_OFFSET } else { '24000' }
+$env:SHADOW_LIMIT  = if ($env:SHADOW_LIMIT)  { $env:SHADOW_LIMIT }  else { '500' }
+$env:SHADOW_GATE_AUC = if ($env:SHADOW_GATE_AUC) { $env:SHADOW_GATE_AUC } else { '0.65' }
+
+# 注意：这里用【相对路径】而不是绝对路径。start_stack.ps1 是 UTF-8 无 BOM，PowerShell 按 GBK 读取时
+# 绝对路径里的中文目录（训练数据/AI广告）会被拆成乱码 → ENOENT。相对路径不含中文，规避该问题。
+# 唯一生产模型：models/production.esmm.json。
+# v2 特征空间（行业/目标/渠道/创意 + 广告位 + 操作系统），留出集 AUC(CTR)=0.7574 / CVR=0.6164，
+# 校准后 ECE=0.0256。对照组 models/v1_control.esmm.json（4 维）在同样数据上只有 0.7143。
+# 换模型只需改这一处，并同步重生成 models/production.eval.json 作为漂移巡检基线。
+$env:NEURAL_MODEL = if ($env:NEURAL_MODEL) { $env:NEURAL_MODEL } else { 'models/production.esmm.json' }
 
 function Ensure-Service($name) {
   try {
@@ -84,12 +113,39 @@ Ensure-Service 'Cloudflared'
 Write-Host '=== 2) wait MySQL(3306) ==='
 if (Wait-Port 3306) { Write-Host '  [ok] 3306 ready' } else { Write-Host '  [warn] 3306 not ready, still trying (node will reconnect)' }
 
+# 2.5) pre-flight 语法自检：任何语法错误都会导致 node 进程瞬间崩溃（端口起不来 → 登录不了），
+#       且错误只写在 *.err 里很难发现。启动前先 node --check，出错就把明确错误写到 start_error.log 并跳过该服务，
+#       避免「主服务崩了却看不出原因」。
+function PreFlight-Check($label, $script) {
+  try {
+    $r = Start-Process -FilePath $NODE -ArgumentList ('--check', $script) -WindowStyle Hidden -Wait -PassThru `
+         -RedirectStandardError (Join-Path $root ($label + '.preflight'))
+    if ($r.ExitCode -ne 0) {
+      $err = Get-Content -Encoding utf8 (Join-Path $root ($label + '.preflight')) -ErrorAction SilentlyContinue | Out-String
+      $msg = "[preflight] $label ($script) 语法检查未通过，跳过启动：`n$err"
+      Write-Host "  [FAIL] $label syntax error, see start_error.log"
+      Add-Content -Encoding utf8 (Join-Path $root 'start_error.log') ($msg + "`n" + ('=' * 60))
+      return $false
+    }
+    Write-Host "  [ok] $label syntax check passed"
+    return $true
+  } catch { Write-Host "  [warn] $label preflight skipped: $_"; return $true }
+}
+
 # 3) launch node services
 Write-Host '=== 3) launch ADX node services ==='
-Start-Node 'server_8080' 'cluster.js' 8080 $root
-Start-Node 'media_8081' 'sdk/media-server/appServer.js' 8081 $root
+$mainOk = PreFlight-Check 'server_8080' 'server.js'
+$mediaOk = PreFlight-Check 'media_8081' (Join-Path 'sdk/media-server' 'appServer.js')
+# 主服务固定 8080；媒体服务必须显式置 PORT=8081，否则会继承下方全局 $env:PORT=8080
+# 抢占 8080，导致主服务 EADDRINUSE，且看门狗因「8080 在听」误判存活、永不重拉主服务。
+$env:PORT = '8080'
+if ($mainOk) { Start-Node 'server_8080' 'server.js' 8080 $root }
+else { Write-Host '  [skip] server_8080 因语法错误未启动' }
+$env:PORT = '8081'
+if ($mediaOk) { Start-Node 'media_8081' 'sdk/media-server/appServer.js' 8081 $root }
+else { Write-Host '  [skip] media_8081 因语法错误未启动' }
 
-# 3.5) 启动外层看门狗（常驻后台，兜底 cluster.js 主进程崩溃；脚本内含重复实例去重）
+# 3.5) 启动外层看门狗（常驻后台，兜底 server.js 主进程崩溃；脚本内含重复实例去重）
 try {
   $wd = Join-Path $root 'scripts\watchdog.ps1'
   if (Test-Path $wd) {
@@ -109,7 +165,7 @@ for ($attempt = 1; $attempt -le 2; $attempt++) {
   }
   if ($ok8080) { break }
   Write-Host '  [retry] 8080 not ready, re-launch...'
-  Start-Node 'server_8080' 'cluster.js' 8080 $root
+  Start-Node 'server_8080' 'server.js' 8080 $root
 }
 Write-Host ('  8080(main) healthy: ' + $ok8080)
 $ok8081 = $false

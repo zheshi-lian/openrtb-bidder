@@ -1,0 +1,79 @@
+{
+  "stamp": "886105",
+  "bid": {
+    "price": 8000000,
+    "impid": "imp_886105",
+    "sim": false,
+    "crid": "99412"
+  },
+  "win": {
+    "campaign_id": 99412,
+    "price_micros": 8000,
+    "billable": 1,
+    "is_test": 0
+  },
+  "balance_cny": 2999.992,
+  "ledger": {
+    "n": 1,
+    "s": "8000"
+  },
+  "ai_feature": 1,
+  "accounts": [
+    {
+      "id": 1031,
+      "type": "advertiser",
+      "username": "internal-adv@dellai.xyz",
+      "scope": "AppLink 自营投放",
+      "account_class": "A_internal",
+      "customer_note": "平台自有账户：验证账务与数据闭环",
+      "producing_mode": 1,
+      "balance_micros": 2999992000,
+      "real_campaigns": 2,
+      "real_wins": 3,
+      "balance_cny": 2999.992,
+      "closed_loop": true
+    },
+    {
+      "id": 1032,
+      "type": "publisher",
+      "username": "internal-pub@dellai.xyz",
+      "scope": "dellai.xyz",
+      "account_class": "A_internal",
+      "customer_note": "平台自有账户：验证账务与数据闭环",
+      "producing_mode": 1,
+      "balance_micros": 4000000000,
+      "real_campaigns": 0,
+      "real_wins": 0,
+      "balance_cny": 4000,
+      "closed_loop": false
+    },
+    {
+      "id": 1033,
+      "type": "advertiser",
+      "username": "client-aiwriting@demo.dev",
+      "scope": "AI 写作工具（示例客户）",
+      "account_class": "B_external",
+      "customer_note": "B 类占位：等真实客户替换",
+      "producing_mode": 0,
+      "balance_micros": 0,
+      "real_campaigns": 0,
+      "real_wins": 0,
+      "balance_cny": 0,
+      "closed_loop": false
+    },
+    {
+      "id": 1034,
+      "type": "advertiser",
+      "username": "client-ainote@demo.dev",
+      "scope": "AI 笔记工具（示例客户）",
+      "account_class": "B_external",
+      "customer_note": "B 类占位：等真实客户替换",
+      "producing_mode": 0,
+      "balance_micros": 0,
+      "real_campaigns": 0,
+      "real_wins": 0,
+      "balance_cny": 0,
+      "closed_loop": false
+    }
+  ]
+}

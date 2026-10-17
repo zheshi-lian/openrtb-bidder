@@ -16,7 +16,8 @@
  pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:auto;background:#0f172a;color:#9ae6b4;padding:6px;border-radius:5px;font-size:11px}
  #ktbl tbody tr{cursor:pointer}
  #ktbl tbody tr:hover{background:#1b2848}
-</style></head>
+</style><link rel="stylesheet" href="/design.css">
+</head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
@@ -135,7 +136,12 @@
       if(!filtered.length) tb.innerHTML='<tr><td colspan="11">暂无素材</td></tr>';
     }
     function markSel(){ document.querySelectorAll('#ktbl tbody tr').forEach(tr=>{ tr.style.outline = (Number(tr.dataset.id)===selId)?'2px solid #3b82f6':''; }); }
-    async function approveCr(id){ const r=await fetch('/api/creative/'+id+'/approve',{method:'PUT'}); const d=await r.json().catch(()=>({})); if(!r.ok) UI.toast('失败：'+(d.error||''),'err'); loadCr(); }
+    // 通过也要有反馈：此前只有失败才提示，成功时没有任何反馈（运营无法确认是否真的通过了）
+    async function approveCr(id){
+      const r=await fetch('/api/creative/'+id+'/approve',{method:'PUT'}); const d=await r.json().catch(()=>({}));
+      if(!r.ok) UI.toast('失败：'+(d.error||''),'err'); else UI.toast('已通过 #'+id+' ✓','ok');
+      loadCr();
+    }
     async function rejectCr(id){
       const note = await UI.prompt('填写驳回原因（广告主会看到，请写清如何修改）：');
       if(!note||!note.trim()) return;
@@ -148,7 +154,18 @@
 
     function getSel(){ return Array.from(document.querySelectorAll('#ktbl .ck:checked')).map(c=>+c.value); }
     function selAll(b){ document.querySelectorAll('#ktbl .ck').forEach(c=>c.checked=b.checked); }
-    async function batchApprove(){ const ids=getSel(); if(!ids.length) return UI.toast('请先勾选','err'); for(const id of ids) await fetch('/api/creative/'+id+'/approve',{method:'PUT'}).catch(()=>{}); loadCr(); }
+    // 批量通过是"一次性放行 N 条素材"的高风险动作：先确认影响面，再逐条执行并汇总成败
+    async function batchApprove(){
+      const ids=getSel(); if(!ids.length) return UI.toast('请先勾选','err');
+      if(!confirm('确认批量通过选中的 '+ids.length+' 条素材？\n\n通过后广告主立即可投，此操作不可撤销。')) return;
+      let ok=0, bad=0;
+      for(const id of ids){
+        const r=await fetch('/api/creative/'+id+'/approve',{method:'PUT'}).catch(()=>null);
+        if(r && r.ok) ok++; else bad++;
+      }
+      UI.toast('批量通过完成：成功 '+ok+' 条'+(bad?('，失败 '+bad+' 条'):''), bad?'err':'ok');
+      loadCr();
+    }
     async function batchReject(){
       const ids=getSel(); if(!ids.length) return UI.toast('请先勾选','err');
       const note=await UI.prompt('批量驳回原因（广告主会看到）：'); if(!note||!note.trim()) return;
@@ -158,8 +175,9 @@
     document.addEventListener('keydown', e=>{
       if(!selId) return;
       if(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-      if(e.key==='a'||e.key==='A'){ approveCr(selId); }
-      else if(e.key==='r'||e.key==='R'){ rejectCr(selId); }
+      // 单键误触就是一次真实的通过/驳回（生产事故源）→ 快捷键也要二次确认
+      if(e.key==='a'||e.key==='A'){ if(!confirm('通过素材 #'+selId+'？（快捷键 A 触发）')) return; approveCr(selId); }
+      else if(e.key==='r'||e.key==='R'){ if(!confirm('驳回素材 #'+selId+'？（快捷键 R 触发）')) return; rejectCr(selId); }
       else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
         e.preventDefault();
         const rows=Array.from(document.querySelectorAll('#ktbl tbody tr'));

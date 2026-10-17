@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>广告主实时数据台 · Dashboard</title>
+<style>
+  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
+  .wrap{max-width:1100px;margin:0 auto;padding:18px 22px 60px}
+  h2{font-size:20px;margin:8px 0 2px}
+  .hint{font-size:12.5px;color:#93a3c4;line-height:1.6}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0}
+  .stat{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:16px}
+  .stat .v{font-size:26px;font-weight:700;color:#7fd1ff}
+  .stat .l{font-size:12px;color:#93a3c4;margin-top:6px}
+  .card{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:16px;margin:16px 0}
+  .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+  .row>div{flex:1;min-width:150px}
+  label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
+  select,input{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
+  button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
+  .btn2{background:#3b82f6}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px}
+  td,th{border:1px solid #26355c;padding:6px 8px;text-align:left}
+  th{background:#132043;color:#93a3c4}
+  a{color:#7fd1ff;text-decoration:none}
+</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div class="wrap">
+  <h2>广告主实时数据台 Dashboard</h2>
+  <div class="hint">对标 AppLovin 实时仪表盘：打开后台即可看到自己计划的实时曝光 / 点击 / 转化 / 消耗 / 在投计划数，无需等待管理员导出报表。所有数据按广告主作用域隔离。</div>
+
+  <div class="card">
+    <div class="row">
+      <div><label>回看天数</label><input id="ovDays" type="number" value="7" min="1" max="90"></div>
+      <div style="flex:0 0 auto"><button class="btn2" onclick="loadOverview()">刷新概览</button></div>
+    </div>
+    <div class="grid" id="ovGrid">
+      <div class="stat"><div class="v" id="ov_imp">—</div><div class="l">曝光</div></div>
+      <div class="stat"><div class="v" id="ov_clk">—</div><div class="l">点击</div></div>
+      <div class="stat"><div class="v" id="ov_conv">—</div><div class="l">转化</div></div>
+      <div class="stat"><div class="v" id="ov_spend">—</div><div class="l">消耗(CNY)</div></div>
+      <div class="stat"><div class="v" id="ov_ctr">—</div><div class="l">CTR(%)</div></div>
+      <div class="stat"><div class="v" id="ov_cpa">—</div><div class="l">CPA(CNY)</div></div>
+      <div class="stat"><div class="v" id="ov_roas">—</div><div class="l">ROAS</div></div>
+      <div class="stat"><div class="v" id="ov_live">—</div><div class="l">在投计划 / 总计划</div></div>
+    </div>
+    <div class="hint" id="ovAt"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:14px;color:#cdd8f2">多触点归因速览</h3>
+    <div class="hint">同一转化在不同归因模型下各媒体的功劳分配。完整分析见 <a href="/adv-attribution.html">归因 / 追踪对接 → ⑤ 多触点归因</a>。</div>
+    <div class="row" style="margin-top:8px">
+      <div><label>归因模型</label><select id="mtModel">
+        <option value="last_touch">末次 last_touch</option><option value="time_decay" selected>时间衰减 time_decay</option>
+        <option value="linear">线性 linear</option><option value="position_based">位置加权 position_based</option>
+        <option value="data_driven">数据驱动 data_driven</option>
+      </select></div>
+      <div style="flex:0 0 auto"><button class="btn2" onclick="loadAttr()">分析最近转化</button></div>
+    </div>
+    <div id="mtResult" class="hint">点击「分析最近转化」后展示该广告主最近一次转化的多触点功劳分配。</div>
+  </div>
+</div>
+
+<script>window.AUTH_TITLE='广告主后台';</script>
+<script src="/admin.js"></script>
+<script src="/ui.js"></script>
+<script>
+function api(path, body, method){
+  method = method || (body ? 'POST' : 'GET');
+  const t = (window.Auth && Auth.get && Auth.get()) || {};
+  return fetch(path, { method, headers:{'Content-Type':'application/json', Authorization:'Bearer '+(t.token||'')},
+    body: body ? JSON.stringify(body) : undefined }).then(r=>r.json().catch(()=>({error:'bad json'})));
+}
+async function loadOverview(){
+  const days=document.getElementById('ovDays').value||7;
+  const d=await api('/api/advertiser/overview?days='+encodeURIComponent(days));
+  if(d.error){ UI.toast(d.error,'err'); return; }
+  const set=(id,v)=>{ document.getElementById(id).textContent=v; };
+  set('ov_imp', d.impressions);
+  set('ov_clk', d.clicks);
+  set('ov_conv', d.conversions);
+  set('ov_spend', '¥'+d.spend_cny);
+  set('ov_ctr', d.ctr);
+  set('ov_cpa', d.cpa_cny);
+  set('ov_roas', d.roas);
+  set('ov_live', d.campaigns_live+' / '+d.campaigns_total);
+  document.getElementById('ovAt').textContent='数据范围：近 '+d.days+' 天 · 广告主 '+d.advertiser+(d.gross_cny?' · 毛收入 ¥'+d.gross_cny:'');
+}
+async function loadAttr(){
+  const model=document.getElementById('mtModel').value;
+  const box=document.getElementById('mtResult');
+  box.innerHTML='分析中…';
+  try{
+    const d=await api('/api/advertiser/attribution?model='+encodeURIComponent(model)+'&days=30');
+    if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+    if(!d.rollup || !d.rollup.length){ box.innerHTML='<div class="hint">近 30 天暂无带转化的触点链，请先产生转化。</div>'; return; }
+    let h='<p class="hint">模型：<b>'+model+'</b> · 触点数：'+d.journey_len+' · VTA 折权：'+d.vta_factor+'</p><table><thead><tr><th>媒体(publisher)</th><th>功劳</th><th>占比</th></tr></thead><tbody>';
+    d.rollup.forEach(r=>{ h+='<tr><td>'+r.publisher+'</td><td>'+r.credit.toFixed(4)+'</td><td>'+(r.credit*100).toFixed(1)+'%</td></tr>'; });
+    h+='</tbody></table>';
+    box.innerHTML=h;
+  }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
+}
+window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); });
+</script>
+<script src="/console_top.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f8c8a2e8a33b',t:'MTc5MTEyNTEzOQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

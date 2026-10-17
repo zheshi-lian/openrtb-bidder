@@ -231,40 +231,36 @@ async function check(ctx) {
   }
   if (blocked) return { ok: false, reasons, detail: 'bot signals >= ' + botBlockCount };
 
-  // 3. IP 频率检测
-  if (ip) {
-    const ipReqs1m = await countHit('ip1m:' + ip, 60 * 1000);
-    const ipReqsMax1m = await cfgNum('ipReqsMax1m', 120);
-    if (ipReqs1m > ipReqsMax1m) {
-      reasons.push({ code: 'IP_FREQ_1M', severity: 'block', detail: 'ip 1m reqs=' + ipReqs1m + ' > ' + ipReqsMax1m });
-      blocked = true;
-    }
-    const ipReqs24h = await countHit('ip24h:' + ip, 24 * 3600 * 1000);
-    const ipReqsMax24h = await cfgNum('ipReqsMax24h', 5000);
-    if (ipReqs24h > ipReqsMax24h) {
-      reasons.push({ code: 'IP_FREQ_24H', severity: 'block', detail: 'ip 24h reqs=' + ipReqs24h + ' > ' + ipReqsMax24h });
-      blocked = true;
-    }
+  // 3~5. IP 频率 / Device 频率 / 设备 24h 曝光上限
+  // 【P1 延迟优化】原先这四项各 await 一次（Redis 串行往返），加上 cfgNum 共 7 次串行 await。
+  // 实测成交端 /ssp/bid 端到端 p50≈250ms，其中 flushLog(37ms)+notify(31ms) 只占 68ms，
+  // 其余 ~180ms 就耗在这类串行 I/O 上。这些读取彼此独立 → 一次性并发取回再判定，
+  // 阈值与判定语义完全不变（只是把串行改并行）。
+  const [ipReqs1m, ipReqsMax1m, ipReqs24h, ipReqsMax24h, devReqs1m, devReqsMax1m, devImpr24h, devImprMax24h] = await Promise.all([
+    ip ? countHit('ip1m:' + ip, 60 * 1000) : Promise.resolve(0),
+    cfgNum('ipReqsMax1m', 120),
+    ip ? countHit('ip24h:' + ip, 24 * 3600 * 1000) : Promise.resolve(0),
+    cfgNum('ipReqsMax24h', 5000),
+    devId ? countHit('dev1m:' + devId, 60 * 1000) : Promise.resolve(0),
+    cfgNum('deviceReqsMax1m', 30),
+    devId ? countGet('impr24h:' + devId) : Promise.resolve(0),
+    cfgNum('deviceImprMax24h', 500),
+  ]);
+  if (ip && ipReqs1m > ipReqsMax1m) {
+    reasons.push({ code: 'IP_FREQ_1M', severity: 'block', detail: 'ip 1m reqs=' + ipReqs1m + ' > ' + ipReqsMax1m });
+    blocked = true;
   }
-
-  // 4. Device 频率检测
-  if (devId) {
-    const devReqs1m = await countHit('dev1m:' + devId, 60 * 1000);
-    const devReqsMax1m = await cfgNum('deviceReqsMax1m', 30);
-    if (devReqs1m > devReqsMax1m) {
-      reasons.push({ code: 'DEVICE_FREQ_1M', severity: 'block', detail: 'device 1m reqs=' + devReqs1m + ' > ' + devReqsMax1m });
-      blocked = true;
-    }
+  if (ip && ipReqs24h > ipReqsMax24h) {
+    reasons.push({ code: 'IP_FREQ_24H', severity: 'block', detail: 'ip 24h reqs=' + ipReqs24h + ' > ' + ipReqsMax24h });
+    blocked = true;
   }
-
-  // 5. 设备 24h 曝光上限
-  if (devId) {
-    const devImpr24h = await countGet('impr24h:' + devId);
-    const devImprMax24h = await cfgNum('deviceImprMax24h', 500);
-    if (devImpr24h >= devImprMax24h) {
-      reasons.push({ code: 'DEVICE_IMPR_MAX', severity: 'block', detail: 'device 24h imps=' + devImpr24h + ' >= ' + devImprMax24h });
-      blocked = true;
-    }
+  if (devId && devReqs1m > devReqsMax1m) {
+    reasons.push({ code: 'DEVICE_FREQ_1M', severity: 'block', detail: 'device 1m reqs=' + devReqs1m + ' > ' + devReqsMax1m });
+    blocked = true;
+  }
+  if (devId && devImpr24h >= devImprMax24h) {
+    reasons.push({ code: 'DEVICE_IMPR_MAX', severity: 'block', detail: 'device 24h imps=' + devImpr24h + ' >= ' + devImprMax24h });
+    blocked = true;
   }
 
   if (blocked) return { ok: false, reasons, detail: 'anticheat blocked' };

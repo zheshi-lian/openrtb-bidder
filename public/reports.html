@@ -25,8 +25,16 @@
 <body>
 <div id="ctop"></div>
 <div class="wrap">
-  <h1>结算报表</h1>
+  <h1>结算报表（平台对账口径）</h1>
   <p class="sub">平台赚的是广告主 eCPM 与给媒体 payout 之间的差价（spread）；所有账本 S2S 记录 + HMAC 防伪造。</p>
+  <!-- 职责边界（此前与 publisher_report.html 都叫"报表"，两边职责重叠、叫法不一）：
+       本页 = 平台/财务口径（广告主消费 → 媒体分成 → 平台毛利），需管理员权限；
+       媒体看自己的收益与回执请去 publisher_report.html。 -->
+  <div class="card" style="border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.06);font-size:12.5px;line-height:1.8;margin-bottom:14px">
+    <b>这张表看什么：</b>按媒体维度汇总的广告主消费 / 媒体分成 / 平台毛利，用于财务对账（需要管理员权限）。
+    如果你是<b>媒体</b>，想看自己能收多少钱与回执状态，请去 <a href="/publisher_report.html" style="color:#7fd1ff">媒体对账看板</a>；
+    如果你是<b>广告主</b>，看自己的消耗与效果请去 <a href="/analytics.html" style="color:#7fd1ff">报表 Analytics</a>。
+  </div>
 
   <div class="card">
     <h3>实时结算汇总（按媒体维度）</h3>

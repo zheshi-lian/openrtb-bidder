@@ -1,0 +1,242 @@
+'use strict';
+// 把平台真实回流（bid_win_log + conv_log + adv_campaign）导出成 reallog 训练样本
+// ──────────────────────────────────────────────────────────────────────────
+// 这是"增量微调"唯一可信的数据来源：provenance = real-db-reallog。
+// 公开数据集（Criteo/Avazu/Taobao）只能当跨域先验（real-public），模拟数据 provenance=synthetic
+// 会被神经引擎守卫拒载 —— 二者都不能替代本站真实回流（理由见 README 与下文 --help）。
+//
+// 字段映射（→ reallog schema: industry,goal,channel,creative,bid,hour,crowd,clicked,converted）
+//   industry ← adv_campaign.app_category
+//   goal     ← adv_campaign.goal_type
+//   channel  ← bid_win_log.publisher（媒体即渠道；与训练集的中文渠道名同为"投放位置"语义）
+//   creative ← ad_format 映射 A/B/C/D（banner=A, interstitial=B, rewarded=C, 其它=D）
+//   bid      ← 该次成交的 CPM（元），按训练分布裁剪到 [0.5, 5.5]
+//   hour     ← HOUR(created_at)
+//   crowd    ← 设备 id 稳定哈希 % 5（0~4）
+//             ⚠ 这是"派生"字段不是真实 DMP 人群包：真实流量目前没有人群维度，
+//               此处仅为保持特征空间完整而做的一致性分桶，接入 DMP 后应替换为真实人群标签。
+//   clicked  ← 该 imp_id 是否存在 conv_log(type='click')
+//   converted← 该 imp_id 是否存在 conv_log(type='conversion')
+//
+// 用法：
+//   node export_reallog.js --dry                 预演（打印行数与正负样本比，不写文件）
+//   node export_reallog.js --out data/reallog_real.csv
+//   node export_reallog.js --days 30 --min-rows 2000
+'use strict';
+const fs = require('fs'), path = require('path');
+const mysql = require('mysql2/promise');
+
+const ep = path.join(__dirname, '.env');
+if (fs.existsSync(ep)) {
+  for (const line of fs.readFileSync(ep, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m || line.trim().startsWith('#') || line.trim() === '') continue;
+    const k = m[1], v = m[2].replace(/^["']|["']$/g, '');
+    if (process.env[k] === undefined) process.env[k] = v;
+  }
+}
+const A = {};
+for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) A[process.argv[i].slice(2)] = process.argv[i + 1];
+const DRY = 'dry' in A || process.argv.includes('--dry');
+const OUT = A.out || path.join(__dirname, 'data', 'reallog_real.csv');
+const DAYS = Number(A.days || 90);
+const MIN_ROWS = Number(A['min-rows'] || 1000);
+// 只导出指定批次的样本（imp_id 前缀）。v1 与 v2 的标签由两套不同的世界规律产生，
+// 混在一起训练会让 Bayes 上限失去定义，A/B 对比也没有意义。不传则导出全部。
+const PFX = A['imp-prefix'] || process.env.REALLOG_PREFIX || '';
+const BID_MIN = 0.5, BID_MAX = 5.5;   // 训练分布支持区间（见 ml-pipeline/preprocess.js normDense）
+const FMT2CRE = { banner: 'A', interstitial: 'B', rewarded: 'C', rewarded_video: 'C', native: 'D', splash: 'B', icon: 'D', push: 'D', playable: 'C' };
+// 若 ad_format 本身已经是 A~D（影子流量/采集链路就是按 A~D 上报的），必须原样透传。
+// 否则 'A'/'B'/'C' 会被当成未知格式一律落到 'D'，创意维度（规律里权重最大的项之一）在导出时被整个抹平，
+// 模型能学到的上限被人为压低（实测只能到 0.66）。
+function creativeOf(fmt) {
+  // bid_win_log.ad_format 存的是小写（写入时做了 toLowerCase），必须先归一再判断
+  const raw = String(fmt || '').trim();
+  const up = raw.toUpperCase();
+  if (/^[A-D]$/.test(up)) return up;
+  return FMT2CRE[raw.toLowerCase()] || 'D';
+}
+
+// 人群标签改由【自建 DMP】给出：按 device_id 的历史曝光/点击做贝叶斯平滑 + 四分位分档。
+// 旧实现 crowdOf()=hash%5 与用户行为无关，而且回流的标签正是按同一个 hash%5 生成的
+// ——等于把真值当成特征喂给模型（oracle feature），实出来的 AUC 有一部分是虚的。
+// 注意导出必须按时间【升序】逐行滚动统计，否则会用到"未来"的点击 → 数据泄漏。
+const dmp = require('./ml/dmp');
+
+(async () => {
+  const pool = await mysql.createPool({
+    host: process.env.DB_HOST || '127.0.0.1', port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER || 'test', password: process.env.DB_PASSWORD || 'test@fftime',
+    database: process.env.DB_NAME || 'zhuque', waitForConnections: true, connectionLimit: 4,
+  });
+
+  // 只取"真实计费、非测试、有有效计划"的胜出行
+  const [wins] = await pool.query(
+    `SELECT w.imp_id, w.campaign_id, w.publisher, w.ad_format, w.device_id, w.price_micros, w.created_at,
+            w.ad_unit_id, w.os,
+            a.moment AS ai_moment, a.interruption_cost AS ai_interrupt, a.intent_strength AS ai_intent,
+            a.session_turn_count AS ai_turn, a.task_completion_depth AS ai_depth,
+            a.content_generation_engagement AS ai_cge, a.session_duration_sec AS ai_dur,
+            a.retry_count AS ai_retry, a.tool_invocation_count AS ai_tool,
+            a.generated_units_bucket AS ai_units, a.edit_ratio AS ai_edit, a.modality AS ai_modality
+     FROM bid_win_log w
+     LEFT JOIN bid_win_ai_feature a ON a.imp_id = w.imp_id
+     WHERE w.billable=1 AND w.is_test=0 AND w.campaign_id > 0
+       ${PFX ? "AND w.imp_id LIKE ?" : ''}
+       AND w.created_at >= NOW() - INTERVAL ? DAY
+     ORDER BY w.created_at ASC LIMIT 500000`, PFX ? [PFX + '%', DAYS] : [DAYS]);   // 升序：点时间统计的前提
+  if (!wins.length) {
+    console.log('没有可用的真实回流（bid_win_log 中 billable=1 且 is_test=0 的行为 0）。');
+    console.log('请先按正常链路投放积累数据：/ssp/bid 成交 → /ssp/imp 曝光 → /ssp/click 点击 → /api/track/conversion 转化。');
+    await pool.end(); process.exit(1);
+  }
+
+  const impIds = wins.map(w => w.imp_id);
+  // ⚠ 原来这里写死 slice(0, 20000)：样本量一超过 2 万，后面的 imp_id 根本没进 IN 列表，
+  // 点击/转化标签被静默丢弃（3 万行时导出 CTR 0.3003，而实际是 0.4496）。
+  // 标签丢失不是随机缺失，而是按时间截断 → 直接把 DMP 人群与所有指标一起带偏。
+  // 改为分批查询，样本量不再有上限。
+  async function idsByType(type) {
+    const out = new Set();
+    for (let i = 0; i < impIds.length; i += 5000) {
+      const part = impIds.slice(i, i + 5000);
+      if (!part.length) continue;
+      const [rows] = await pool.query(
+        `SELECT DISTINCT imp_id FROM conv_log WHERE type=? AND imp_id IN (${part.map(() => '?').join(',')})`,
+        [type].concat(part));
+      for (const r of rows) out.add(r.imp_id);
+    }
+    return out;
+  }
+  const clickSet = await idsByType('click');
+  const convSet = await idsByType('conversion');
+
+  // ── DMP 人群：先算全局基准与四分位切点，再按时间升序逐行滚动打标（点时间正确）──
+  const devImp = new Map(), devClk = new Map();
+  let ti = 0, tc = 0;
+  for (const w of wins) {
+    const d = String(w.device_id || '');
+    devImp.set(d, (devImp.get(d) || 0) + 1); ti++;
+    if (clickSet.has(w.imp_id)) { devClk.set(d, (devClk.get(d) || 0) + 1); tc++; }
+  }
+  const baseCtr = ti ? tc / ti : 0.02;
+  const eligible = [];
+  for (const [d, n] of devImp) if (n >= dmp.MIN_IMPS) eligible.push(dmp.smooth(devClk.get(d) || 0, n, baseCtr));
+  const cuts = dmp.cutsFrom(eligible);
+  const runImp = new Map(), runClk = new Map(), crowdOf = new Map();
+  for (const w of wins) {
+    const d = String(w.device_id || '');
+    const ni = runImp.get(d) || 0, nc = runClk.get(d) || 0;
+    crowdOf.set(w.imp_id, dmp.segOf(ni, nc, baseCtr, cuts));   // 只用「本次之前」的历史
+    runImp.set(d, ni + 1);
+    if (clickSet.has(w.imp_id)) runClk.set(d, nc + 1);
+  }
+
+  const cids = [...new Set(wins.map(w => w.campaign_id))];
+  const [camps] = await pool.query(
+    `SELECT id, app_category, goal_type FROM adv_campaign WHERE id IN (${cids.map(() => '?').join(',')})`, cids);
+  const campMap = new Map(camps.map(c => [c.id, c]));
+  // 素材内容标签：来自 tag_creatives.js 打的 creative_tags（第 7 个稀疏特征）
+  let tagMap = new Map();
+  try {
+    const [tags] = await pool.query('SELECT campaign_id, tag_key FROM creative_tags');
+    for (const t of tags) tagMap.set(Number(t.campaign_id), String(t.tag_key || 'unknown'));
+  } catch (e) { console.log('  ⚠ creative_tags 不可用，ctag 将恒为 unknown（先跑 node tag_creatives.js）'); }
+  console.log('  素材标签覆盖 = ' + tagMap.size + ' / ' + camps.length + ' 个计划');
+
+  // adunit/os 为 v2 新增的稀疏特征；必须小写归一，与在线 buildRow 的输出完全一致
+  // （sparse 走的是 hashId(字符串)，大小写不同 = 两个不同的桶，模型等于没见过这个取值）。
+  // ── 历史表现特征（campaign / creative / publisher 三个粒度 + 设备频次）──
+// 与 ml/hist_stats.js 同一套实现，点时间正确：只用"本次之前"的累计值。
+const hs = require('./ml/hist_stats');
+const runC = new Map(), runR = new Map(), runP = new Map(), dmpRun = new Map();
+function bump(m, k, clk) { const o = m.get(k) || { imps: 0, clicks: 0 }; o.imps++; if (clk) o.clicks++; m.set(k, o); }
+const histOf = new Map();
+for (const w of wins) {
+  const ck = Number(w.campaign_id) || 0, rk = Number(w.creative_id) || 0, pk = String(w.publisher || '');
+  const c = runC.get(ck) || { imps: 0, clicks: 0 };
+  const r = runR.get(rk) || { imps: 0, clicks: 0 };
+  const p = runP.get(pk) || { imps: 0, clicks: 0 };
+  const dev = String(w.device_id || '');
+  const di = (dmpRun.get(dev) || 0);
+  histOf.set(w.imp_id, {
+    freq: hs.normFreq(di),
+    camp_ctr: hs.normRate(hs.smoothRate(c.clicks, c.imps, baseCtr)),
+    cre_ctr: hs.normRate(hs.smoothRate(r.clicks, r.imps, baseCtr)),
+    pub_ctr: hs.normRate(hs.smoothRate(p.clicks, p.imps, baseCtr)),
+    dow: (new Date(w.created_at).getDay()) / 7,
+  });
+  bump(runC, ck, clickSet.has(w.imp_id));
+  bump(runR, rk, clickSet.has(w.imp_id));
+  bump(runP, pk, clickSet.has(w.imp_id));
+  dmpRun.set(dev, di + 1);
+}
+  // （模型若看到它等于直接拿到标签的生成变量，AUC 会虚高且线上根本取不到）。
+  // truecrowd = 设备的潜在人群（真值），【仅供 bayes_ceiling.js 算理论上限】，禁止入模
+  // pub_adnet = 该媒体旗下 App 的平均广告 SDK 数（供给侧竞争度，来自 app_sdk_intel）
+  let adnetByPub = new Map();
+  try {
+    const [ai] = await pool.query(
+      `SELECT publisher, COUNT(*) apps, AVG(ad_sdk_count) avg_ad FROM app_sdk_intel WHERE publisher<>'' GROUP BY publisher`);
+    for (const r of ai) adnetByPub.set(String(r.publisher), Number(r.avg_ad) || 0);
+    console.log('  广告网络密度覆盖 = ' + adnetByPub.size + ' 个媒体');
+  } catch (e) { console.log('  ⚠ app_sdk_intel 不可用，pub_adnet 恒为 0'); }
+  // v3 新增 12 个 AI 交互特征列（来自 bid_win_ai_feature，LEFT JOIN 缺失时给中性值）：
+  //   ai_moment（稀疏：交互阶段） / ai_modality（稀疏：模态）
+  //   ai_turn/ai_depth/ai_cge/ai_dur/ai_retry/ai_tool/ai_units/ai_edit/ai_interrupt/ai_intent（稠密）
+  // 缺失不是错误：只有接入了 ai_signals 的媒体才会带这些特征；没带的曝光对模型来说就是"未知交互态"，
+  // 用中性值 + 独立 moment='none' 桶表达，避免用 0 冒充"刚开场"造成语义污染。
+  const lines = ['industry,goal,channel,creative,bid,hour,crowd,adunit,os,ctag,freq,camp_ctr,cre_ctr,pub_ctr,dow,pub_adnet,truecrowd,' +
+    'ai_moment,ai_modality,ai_turn,ai_depth,ai_cge,ai_dur,ai_retry,ai_tool,ai_units,ai_edit,ai_interrupt,ai_intent,clicked,converted'];
+  // 输出按时间【升序】：这样"末尾 N 行"= 最新样本，留出集才是"用过去预测未来"。
+  // 之前的倒序让留出集落在最早的样本上——那里的设备几乎没有历史，DMP 全是冷启动档位，
+  // 等于拿一个退化的特征去评估，而且方向上是"用未来预测过去"。
+  for (const w of wins) {
+    const c = campMap.get(w.campaign_id) || {};
+    const industry = String(c.app_category || 'unknown');
+    const goal = String(c.goal_type || 'CPM').toLowerCase();
+    const channel = String(w.publisher || 'unknown');
+    const creative = creativeOf(w.ad_format);
+    const cpmCny = (Number(w.price_micros) || 0) / 1e6 * 1000;   // price_micros 是单次曝光金额 → ×1000 得 CPM
+    const bid = Math.max(BID_MIN, Math.min(BID_MAX, cpmCny));
+    const hour = new Date(w.created_at).getHours();
+    const clicked = clickSet.has(w.imp_id) ? 1 : 0;
+    const converted = convSet.has(w.imp_id) ? 1 : 0;
+    const adunit = String(w.ad_unit_id || 'unknown').trim().toLowerCase();
+    const os = String(w.os || 'unknown').trim().toLowerCase();
+    const h = histOf.get(w.imp_id) || { freq: 0, camp_ctr: 0.5, cre_ctr: 0.5, pub_ctr: 0.5, dow: 0 };
+    const adnet = adnetByPub.get(String(w.publisher || ''));
+    // AI 交互特征：缺失一律给中性值，moment 用 'none' 单列一桶（不冒充 cold_start）
+    const aiMoment = String(w.ai_moment || 'none').trim().toLowerCase() || 'none';
+    const aiMod = String(w.ai_modality || 'unknown').trim().toLowerCase() || 'unknown';
+    const f4 = (v) => (Number(v) || 0).toFixed(4);
+    lines.push([industry, goal, channel, creative, bid.toFixed(2), hour, crowdOf.get(w.imp_id) || 0,
+      adunit, os, tagMap.get(w.campaign_id) || 'unknown',
+      h.freq.toFixed(4), h.camp_ctr.toFixed(4), h.cre_ctr.toFixed(4), h.pub_ctr.toFixed(4), h.dow.toFixed(4),
+      (adnet == null ? 0 : adnet).toFixed(2),
+      dmp.hash5(w.device_id),
+      aiMoment, aiMod,
+      Math.round(Number(w.ai_turn) || 0), f4(w.ai_depth), f4(w.ai_cge), Math.round(Number(w.ai_dur) || 0),
+      Math.round(Number(w.ai_retry) || 0), Math.round(Number(w.ai_tool) || 0), Math.round(Number(w.ai_units) || 0),
+      f4(w.ai_edit), f4(w.ai_interrupt), f4(w.ai_intent),
+      clicked, converted].join(','));
+  }
+
+  const pos = lines.slice(1).filter(l => l.endsWith(',1,0') || l.endsWith(',1,1') || /,1(,0|,1)$/.test(l)).length;
+  console.log('真实回流导出' + (DRY ? '（预演）' : ''));
+  console.log('  胜出行(真实计费) = ' + wins.length + '  近 ' + DAYS + ' 天');
+  console.log('  点击样本         = ' + clickSet.size + '   转化样本 = ' + convSet.size);
+  console.log('  导出样本         = ' + (lines.length - 1) + '   点击率 ≈ ' + ((lines.length - 1) ? (pos / (lines.length - 1)).toFixed(4) : 0));
+  console.log('  输出             = ' + OUT);
+
+  if (lines.length - 1 < MIN_ROWS) {
+    console.log('\n⚠ 样本量不足 ' + MIN_ROWS + ' 行：真实回流太少，微调会过拟合。');
+    console.log('  建议：先积累到 ≥' + MIN_ROWS + ' 行再微调；或用 --min-rows 调低（不推荐）。');
+  }
+  if (!DRY) {
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, lines.join('\n') + '\n');
+    console.log('\n已写入 ' + OUT + '（provenance 供 finetune --real 使用 → real-db-reallog）');
+  }
+  await pool.end();
+})().catch(e => { console.error('FATAL', e.message); process.exit(2); });

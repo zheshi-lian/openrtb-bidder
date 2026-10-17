@@ -1,0 +1,3 @@
+date,campaign_id,win_n,ledger_n,served_micros,charged_micros,diff_micros,served_cny,charged_cny,diff_cny
+2026-10-14,99120,16,16,99770,0,-99770,0.10,0.00,-0.10
+2026-10-14,0,2,0,14332,0,-14332,0.01,0.00,-0.01

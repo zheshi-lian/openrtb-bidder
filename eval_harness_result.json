@@ -1,0 +1,75 @@
+{
+  "ts": 1791652727830,
+  "model": "models/reallog_real.esmm.json",
+  "provenance": "real-db-reallog",
+  "file": "data/reallog_real.csv",
+  "limit": 600,
+  "offset": 900,
+  "metrics": {
+    "samples": 600,
+    "clicks": 277,
+    "base_ctr": 0.4617,
+    "auc_ctr": 0.6781,
+    "auc_cvr": 0.5788,
+    "logloss_ctr": 0.6453,
+    "logloss_baseline": 0.6902,
+    "ece_ctr": 0.0349,
+    "ndcg_ctr": 0.6228,
+    "lift_top10pct": 1.48,
+    "ece_ctr_calibrated": 0.0409,
+    "ece_ctr_raw_on_test": 0.0377,
+    "ece_cvr_calibrated": 0.1804
+  },
+  "calibration": {
+    "ctr": {
+      "model_id": "neural:ctr",
+      "type": "logit_platt",
+      "knots": 0,
+      "ece_before": 0.0377,
+      "ece_after": 0.0409,
+      "n_cal": 240,
+      "n_test": 360,
+      "auc_before": 0.6844,
+      "auc_after": 0.6844
+    },
+    "cvr": {
+      "model_id": "neural:cvr",
+      "type": "logit_platt",
+      "knots": 0,
+      "ece_before": 0.1194,
+      "ece_after": 0.1804,
+      "n_cal": 110,
+      "n_test": 167,
+      "auc_before": 0.4973,
+      "auc_after": 0.4973
+    }
+  },
+  "gates": [
+    {
+      "name": "AUC(CTR) ≥ 0.65",
+      "ok": true,
+      "got": 0.6781
+    },
+    {
+      "name": "AUC(CVR) ≥ 0.65",
+      "ok": false,
+      "got": 0.5788
+    },
+    {
+      "name": "ECE(CTR) ≤ 0.03",
+      "ok": false,
+      "got": "0.0409（校准后）"
+    },
+    {
+      "name": "LogLoss 优于全量均值基线",
+      "ok": true,
+      "got": "0.6453 vs 0.6902"
+    },
+    {
+      "name": "provenance 非 synthetic",
+      "ok": true,
+      "got": "real-db-reallog"
+    }
+  ],
+  "pass": false
+}

@@ -529,6 +529,13 @@
         if (ri > 0 && isRefreshable(slot)) setTimeout(function () { fill(slot); }, ri * 1000);
         var vast = null;
         var adm = String(bid.adm || '');
+        // 文案层按交互阶段主动不下发（deep_work / frustrated）：服务端已选出赢家但 adm 为空。
+        // 此时必须折叠广告位，而不是往页面里塞一个空盒子 —— 空盒子会被开发者当成渲染 bug 上报。
+        // push 形态本来就带空 adm（载荷在 ext.push 里），不能按空处理。
+        if (!adm && !((bid.ext && bid.ext.adm_type) === 'push' && bid.ext.push)) {
+          collapse(slot, (bid.ext && bid.ext.moment_blocked) || 'empty_adm');
+          return;
+        }
         // 服务端返回 VAST XML（视频）或 HTML/native JSON
         if (adm.indexOf('<VAST') === 0 || adm.indexOf('<?xml') === 0) vast = parseVast(adm);
         if (vast && vast.media) renderVideo(slot, bid, br, vast);

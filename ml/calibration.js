@@ -45,6 +45,39 @@ function platt(model, s) {
   return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
 }
 
+// ───────── Logit 空间温度缩放（Platt on logits）─────────
+// 为什么需要它：ESMM 微调后常"过置信"，p 全部挤在 0.99999 附近。
+//   概率空间做仿射（fitPlatt）时 A*s+B 对 s≈1 的样本几乎无差别 → 校准后仍是一坨常数，
+//   保序回归（isotonic）虽能把 ECE 压到 0.004，却会把最高分桶压成常数 1.0，顶端排序分辨率全丢
+//   ——而在线要拿 pCTR 排序，顶端恰好是最值钱的那部分流量。
+//   先在 logit(p) 上做仿射再 sigmoid：logit 会把 0.99999 与 0.9999 的微小差距放大，
+//   既保序（严格单调）又能把概率铺开，ECE 与排序两头都要。
+function fitLogitPlatt(pairs, { lr = 0.05, iters = 800, l2 = 1e-6 } = {}) {
+  let A = 1, B = 0;
+  const n = pairs.length || 1;
+  const lg = pairs.map(p => {
+    const s = Math.max(1e-6, Math.min(1 - 1e-6, Number(p.score) || 0));
+    return Math.log(s / (1 - s));
+  });
+  for (let it = 0; it < iters; it++) {
+    let gA = 0, gB = 0;
+    for (let i = 0; i < pairs.length; i++) {
+      const z = A * lg[i] + B;
+      const pr = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+      const err = pr - (pairs[i].label ? 1 : 0);
+      gA += err * lg[i]; gB += err;
+    }
+    A -= lr * (gA / n + l2 * A);
+    B -= lr * (gB / n);
+  }
+  return { type: 'logit_platt', A: +A.toFixed(6), B: +B.toFixed(6) };
+}
+function logitPlatt(model, s) {
+  const x = Math.max(1e-6, Math.min(1 - 1e-6, Number(s) || 0));
+  const z = model.A * Math.log(x / (1 - x)) + model.B;
+  return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+}
+
 // ───────── Isotonic regression（PAVA 保序回归）─────────
 function fitIsotonic(pairs) {
   const pts = pairs.slice().sort((a, b) => a.score - b.score);
@@ -101,7 +134,10 @@ const models = new Map();
 function apply(modelId, score) {
   const m = models.get(modelId);
   if (!m) return score;
-  const v = m.type === 'isotonic' ? isotonic(m, score) : platt(m, score);
+  let v;
+  if (m.type === 'isotonic') v = isotonic(m, score);
+  else if (m.type === 'logit_platt') v = logitPlatt(m, score);
+  else v = platt(m, score);
   return Math.max(0, Math.min(1, v));
 }
 async function fit(modelId, pairs) {
@@ -135,6 +171,6 @@ function snapshot() {
 }
 
 module.exports = {
-  attachPool, initTables, fitPlatt, platt, fitIsotonic, isotonic,
+  attachPool, initTables, fitPlatt, platt, fitLogitPlatt, logitPlatt, fitIsotonic, isotonic,
   ece, logLoss, apply, fit, load, snapshot, _models: models,
 };
