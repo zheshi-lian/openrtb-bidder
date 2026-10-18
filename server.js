@@ -10764,6 +10764,7 @@ const insights = new InsightEngine(pool, llm);
 const autoBid = new AutoBid(pool);
 const growthTemplate = new GrowthTemplate(pool);
 require('./routes_growth')({ app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate });
+require('./routes_network')({ app, pool, security, growthNetwork }); // B 模块：互推网络 / 收益转投放额度（1:1.2）
 app.post('/api/smb-event/acceptance', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
   try { res.json(await smbEvent.acceptance(req.body || {})); }
   catch (e) { res.status(500).json({ error: e.message }); }
