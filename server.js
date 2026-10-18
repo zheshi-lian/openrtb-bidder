@@ -10799,6 +10799,7 @@ require('./routes_launchpad')({ app, pool, security, launchpad }); // A 模块�
 require('./routes_delivery')({ app, pool, security, deliveryEngine }); // C 模块：eCPM′ 交付引擎打分/排序/因子/承诺
 require('./routes_intent')({ app, pool, security, intentPrivacy, aiInteraction }); // D 模块：实时意图+OneID；E 模块：AI 交互特征
 require('./routes_smb_osint')({ app, pool, security, smbBenchmark, osintRadar }); // F 模块：SMB 同业基准 + 区域商业情报 OSINT
+require('./routes_smb_event')({ app, pool, security, smbEvent }); // K 模块：SMB 龙虾主机事件库（packs/types/ingest/events/daily/resolve，此前从未挂载 → K 段回归全 404）
 app.post('/api/smb-event/acceptance', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
   try { res.json(await smbEvent.acceptance(req.body || {})); }
   catch (e) { res.status(500).json({ error: e.message }); }

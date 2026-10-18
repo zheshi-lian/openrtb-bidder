@@ -48,8 +48,17 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // 交付承诺赔付（oCPI/oCPA 实际成本超目标 1.2 倍时，差额自动退回广告主余额）。
+  // 契约：evaluateGuarantee 会先做门禁（≥MIN_CONVERSIONS 转化才 eligible），
+  //       未达标返回 { ok:false, reason:'NEED_MORE_CONVERSIONS', need_conversions } —— 不静默吞掉。
+  app.post('/api/delivery/guarantee/claim/:campaignId', AUTH, async (req, res) => {
+    try { res.json(await DE.claimGuarantee(Number(req.params.campaignId))); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   return {
     routes: ['/api/delivery/status', '/api/delivery/score', '/api/delivery/rank',
-      '/api/delivery/factors/:campaignId', '/api/delivery/guarantees'],
+      '/api/delivery/factors/:campaignId', '/api/delivery/guarantees',
+      '/api/delivery/guarantee/claim/:campaignId'],
   };
 };

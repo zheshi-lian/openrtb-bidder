@@ -47,6 +47,20 @@ module.exports = function register(ctx) {
     app.get('/api/osint/opportunities', AUTH, wrap(async (req) => await OS.opportunities({ city: req.query.city, industry: req.query.industry, urgency: req.query.urgency, includeDemo: req.query.demo === '1', limit: Number(req.query.limit) || 50 })));
     // 真实抓取（tier0 公开源无需 key；禁止源代码层硬拒绝；频率闸门限流）
     app.post('/api/osint/fetch', AUTH, wrap(async (req) => { const b = req.body || {}; return await OS.fetchReal(b.source_id, { limit: b.limit, preview: b.preview, url: b.url }); }));
+    // 抓取溯源日志（URL / HTTP 状态 / robots 判定 / 丢弃数）。
+    // 此前 OS.fetchLog 已导出但从未挂路由 → 回归 H 段调 /api/osint/fetch-log 全 404，
+    // 脚本把 404 的 HTML 当数组 .slice() 而抛错，导致后面所有用例都跑不到。契约：返回数组。
+    app.get('/api/osint/fetch-log', AUTH, wrap(async (req) => await OS.fetchLog(Number(req.query.limit) || 50)));
+  }
+
+  // ───────── 模块 F：行业指数（可订阅情报：环比 + 城市排行）─────────
+  // industryIndex 在 smb_benchmark.js 已实现并导出，但全库搜不到对应路由 → 回归 J 段 404。
+  // 这里按模块接口补齐：period 为路径/查询参数，metric 走 opts。
+  if (SB) {
+    app.get('/api/smb/industry-index', AUTH, wrap(async (req) => await SB.industryIndex(
+      req.query.period || undefined,
+      { metric: req.query.metric, city: req.query.city, industry: req.query.industry }
+    )));
   }
 
   return {

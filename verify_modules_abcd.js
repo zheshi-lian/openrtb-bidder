@@ -515,18 +515,37 @@ async function post(p, body) {
   section('竞价链路接入自检');
   // 用"平台真实存在的计划"构造请求，否则自有 DSP 无候选、赢家是外部 sim 席位，
   // ext 里自然不会有 eCPM′ 明细（那不是缺陷，是这笔请求本来就没自有候选）。
-  const probeCat = campaigns.length ? 'all' : ((camps[0] && camps[0].app_category) || 'productivity');
-  const probeGeo = campaigns.length ? campaigns[0].country : ((camps[0] && camps[0].country) || 'JP');
+  // ⚠ 'all' 是【计划侧】的宽泛品类（计划标 all 表示不限品类），不是请求侧可用的品类值。
+  //    请求侧传 cat:['all'] 时，与具体品类计划（productivity/game/...）的交集恒为空
+  //    → 自有 DSP 取不到候选 → no-bid(nbr=2)。自检必须用平台在投计划的真实品类构造请求。
+  const liveCamps = (Array.isArray(camps) ? camps : []).filter((c) => Number(c.status) === 1);
+  const refC = (Array.isArray(campaigns) && campaigns[0]) || liveCamps[0] || {};
+  const probeCat = (refC.app_category && String(refC.app_category).toLowerCase() !== 'all')
+    ? refC.app_category : ((liveCamps[0] && liveCamps[0].app_category) || 'productivity');
+  const probeGeo = refC.country || (liveCamps[0] && liveCamps[0].country) || 'JP';
   if (campaigns.length) await new Promise(r => setTimeout(r, 4000));   // 等 campaign 快照刷新（默认 3s）
+  // ⚠ 此前写死 ad_unit_id:'au_verify'，而平台上并不存在这个广告位 ID：
+  //    自有 DSP 因此取不到候选 → 返回 no-bid(nbr=2)。表现像"引擎坏了"，
+  //    实则是自检请求自己造了个不存在的广告位。改为动态取一个真实广告位。
+  let probeUnit = 'au_result_default';
+  try {
+    const us = await get('/api/ad-units');
+    const list = Array.isArray(us) ? us : ((us && (us.items || us.ad_units)) || []);
+    if (list.length) probeUnit = String(list[0].ad_unit_id || list[0].id || probeUnit);
+  } catch (e) { /* 取不到就用默认值 */ }
   const bid = await post('/openrtb2/bid', {
     id: 'verify-abcd-1', at: 2, tmax: 200,
     app: { bundle: 'com.example.app', cat: [probeCat] },
-    imp: [{ id: 'imp-1', bidfloor: 1, ext: { ad_unit_id: 'au_verify', intent_token: (inf.token || ''),
+    imp: [{ id: 'imp-1', bidfloor: 1, ext: { ad_unit_id: probeUnit, intent_token: (inf.token || ''),
       ai_signals: { session_turn_count: 14, task_completion_depth: 0.78, content_generation_engagement: 0.85 } } }],
     device: { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)', ip: '203.0.113.9', geo: { country: probeGeo } },
     site: { domain: 'dellai.xyz' },
   });
   const b0 = bid && bid.seatbid && bid.seatbid[0] && bid.seatbid[0].bid && bid.seatbid[0].bid[0];
+  if (!b0 && process.env.NAV_DIAG) {
+    console.log('  [diag] probeCat=%s probeGeo=%s probeUnit=%s', probeCat, probeGeo, probeUnit);
+    console.log('  [diag] resp=' + JSON.stringify(bid).slice(0, 600));
+  }
   ok('竞价正常返回', !!b0, bid.nbr || (bid && bid.error) || '');
   if (b0) {
     const own = (bid.seatbid[0].seat === 'zhuque' || bid.seatbid[0].seat === 'zhuque_dsp') || Number(b0.ext && b0.ext.cid) > 0;
