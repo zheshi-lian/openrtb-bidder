@@ -277,7 +277,7 @@ function sourcePanel() {
 module.exports = {
   attachPool, initTables, init, snapshot,
   SOURCES, SIGNAL_MAP, ingestSignal, seedDemo, zoneBrief, opportunities,
-  mapSignal, sourcePanel, currentPeriod,
+  mapSignal, sourcePanel, currentPeriod, fetchReal,
   findSource, ALL_SOURCES, fetchReal, fetchLog,
   REAL_SOURCES: osintSources.SOURCES, osintSources,
 };
