@@ -147,7 +147,11 @@ window.ConsoleTop = (function () {
           homeItem +
           acctItems +
           '<a class="ct-menu-it" href="/home.html">返回官网首页</a>' +
-          '<a class="ct-menu-it" href="/login.html">切换 / 登录其他账号</a>' +
+          // 账号安全（两步验证）：三角色通用的【账户设置】，放右上角账户菜单最合适。
+      // 它调 /api/account/2fa/*、需登录，且不是"平台安全白皮书"——
+      // 若放进对外一级组，未登录访客点了只会跳登录页。
+      '<a class="ct-menu-it" href="/security.html">账号安全 · 两步验证</a>' +
+      '<a class="ct-menu-it" href="/login.html">切换 / 登录其他账号</a>' +
           '<button class="ct-menu-it ct-menu-out" onclick="ConsoleTop.logout()">登出</button>' +
         '</div>' +
       '</div>';

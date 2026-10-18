@@ -64,11 +64,16 @@
     { label: 'Advertiser · 广告主投放', flow: '广告主投放', items: advItems },
     // 2️⃣ 开发者变现（流量）：同上
     { label: 'Publisher · 开发者变现', flow: '开发者变现', items: pubItems },
-    // 3️⃣ 产品：定价 / 说明书 / 工具
+    // 3️⃣ 产品：定价 / 说明书（免费工具已归入 Resources 组，不再混在产品里）
     { label: 'Product · 产品', items: [
       { href: '/pricing.html', label: '定价 Pricing' },
       { href: '/product-spec.html', label: '产品说明书' },
-      { href: '/tool/ecpm-score.html', label: '免费 eCPM 工具' },
+    ]},
+    // 4️⃣ 免费工具：无需开户即可用，是官网获客与 SEO 的主入口，故独立成组（对标行业惯例）。
+    //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
+    { label: 'Resources · 免费工具', items: [
+      { href: '/tool/ecpm-score.html', label: "免费 eCPM′ 打分器" },
+      { href: '/app-report.html', label: 'App 技术栈情报 · 免费查询' },
     ]},
     // 4️⃣ 文档：接入 / SDK / DSP / 合规
     { label: 'Docs · 文档', items: [
@@ -79,6 +84,15 @@
       // 这里给一个明确的官网入口；而「竞品对标」看板是广告主投放决策工具，
       // 归广告主链路 · 增长看板（报表）域三级，由 domainnav.js 渲染。
       { href: '/product-spec.html#competitors', label: '竞品分析 · 行业经验' },
+    ]},
+    // 5️⃣ 合规与信任：提为一级组。理由——这是尽调、客户准入、投资人必看的页面，
+    //    埋在 Docs 里会被当成"开发文档的一部分"而错过。
+    //    ⚠ 注意 security.html 不在这里：它标题虽叫「账号安全」，实际是【个人 2FA 设置页】
+    //    （调 /api/account/2fa/*），需登录且与"平台安全白皮书"无关，
+    //    放对外一级组会造成"未登录点了就跳登录页"。已改挂控制台右上角账户菜单。
+    // 只放真实存在的页面，不为"看起来不单薄"而拼凑锚点——
+    // product-spec.html 里并没有 #fair-auction，硬加会成为点了没反应的死链。
+    { label: 'Trust · 合规与信任', items: [
       { href: '/compliance.html', label: '合规与测试说明（SOC2 / Test ID）' },
     ]},
     // 演示与示例（非角色主链路，不占一级目录）
@@ -100,7 +114,7 @@
       // ── 以下为演示类孤儿页（有明确用途，仅缺入口）──
       { href: '/ai-native-demo.html', label: 'AI 原生广告演示台' },
       { href: '/family-homework.html', label: '家庭作业本（示例 App）' },
-      { href: '/app-report.html', label: 'App 情报报告' },
+      // App 情报查询是【可对外使用的免费工具】，已归入 Resources 组，此处不重复
       { href: '/ecpm_demo.html', label: 'eCPM 估算演示' },
       { href: '/applink-activity.html', label: '互推活动' },
       // ── 以下为待判定归属（原无入口，收进来供逐个检查）──
