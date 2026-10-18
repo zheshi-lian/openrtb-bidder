@@ -96,8 +96,10 @@
       if (!d.oneline) host.appendChild(row);
     }
 
-    // oneline 域在父页：分区 pill 是纯锚点链接，按 hash 高亮，否则点了没有任何反馈
-    if (d.oneline && isParent) {
+    // 父页：锚点 pill 按 hash 高亮，否则点了没有任何反馈。
+    // ⚠ 原来限定 d.oneline 才高亮 —— 改为非 oneline 域（如增长看板，卡片锚点 + 子页分两行）后
+    //   这一整段不会执行，用户点了锚点看不出当前在哪张卡片。这里去掉 oneline 限制。
+    if (isParent) {
       var anchors = [];
       d.sections.forEach(function (s, i) {
         var el = list.children[i];

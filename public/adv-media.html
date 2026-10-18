@@ -34,12 +34,12 @@
 </head>
 <body>
 <div id="ctop"></div>
-<header><b>AI Creative Studio · 素材库</b><span class="hint">素材资产（上传/复用/素材级报表）+ 创意自动化（可玩/视频/DCO/多语言）已合并到一处</span></header>
+<!-- ⚠ 页内 tab 已移除：三级目录（domainnav）里已有「素材库 / 创意自动化」两个入口，
+     两者此前同时存在、显示同一组入口，属于重复导航。现在统一由三级目录承载，
+     切换靠 URL：/adv-media.html         → 素材库
+                /adv-media.html?tab=auto → 创意自动化 -->
+<header><b>AI Creative Studio</b><span class="hint">素材资产（上传/复用/素材级报表）与创意自动化（可玩/视频/DCO/多语言）已合并到一处，<b>用上方三级目录切换</b></span></header>
 <div class="wrap">
-  <div class="tabs">
-    <span class="tab on" id="tablib" onclick="switchTab('lib')">素材库</span>
-    <span class="tab" id="tabauto" onclick="switchTab('auto')">创意自动化</span>
-  </div>
 
   <!-- ============ 素材库 ============ -->
   <div id="tab-lib">
@@ -360,8 +360,12 @@ const $ = id => document.getElementById(id);
 function switchTab(t){
   document.getElementById('tab-lib').style.display  = t==='lib' ? 'block' : 'none';
   document.getElementById('tab-auto').style.display = t==='auto' ? 'block' : 'none';
-  document.getElementById('tablib').className  = t==='lib'  ? 'tab on' : 'tab';
-  document.getElementById('tabauto').className  = t==='auto' ? 'tab on' : 'tab';
+  // 页内 tab 已移除（改由三级目录承载），这里做空值保护：
+  // 少了这两行判空，删掉 tab 后 getElementById 返回 null、赋值 className 会直接抛错，
+  // 连带 ?tab=auto 直达链接与页内「→ 去创意自动化」链接全部失效。
+  var bl = document.getElementById('tablib'), ba = document.getElementById('tabauto');
+  if (bl) bl.className = t==='lib'  ? 'tab on' : 'tab';
+  if (ba) ba.className = t==='auto' ? 'tab on' : 'tab';
 }
 
 // ── 素材库（来自 creative.html）──

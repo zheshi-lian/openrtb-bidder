@@ -84,12 +84,31 @@
     // 演示与示例（非角色主链路，不占一级目录）
     // 一级入口 = 平台实景总览（价值链 + 两个真实客户 App 的实景体验），
     // 广告主 / 媒体 / 激励广告 / 回归控制台作为它的次级入口，不再各自为战散成独立演示页。
-    { label: 'Demo · 演示与示例', home: '/ai-app-demo.html', items: [
+    // 演示与示例（非角色主链路，不占一级目录）
+    // 一级入口 = 平台实景总览（价值链 + 两个真实客户 App 的实景体验）。
+    // ★ 下方「待判定」一部分是线上存在但此前【没有任何导航入口】的页面（孤儿页）。
+    //   按用户要求全部收进来以便逐个检查归属，不删除、不隐藏 —— 判定后再决定
+    //   是归位到业务链路、还是正式归档。用 (待定) 标注，避免误当成已完成的正式页面。
+    { label: 'Demo · 演示与示例', home: '/ai-app-demo.html',
+      desc: '前 5 项为正式演示；标 (待定) 的是线上存在但无导航入口的页面，收在此处待确认归属。',
+      items: [
       { href: '/ai-app-demo.html', label: '平台实景 · 价值链' },
       { href: '/advertiser-demo.html', label: '广告主演示平台' },
       { href: '/media-demo.html', label: '媒体演示平台' },
       { href: '/reward-demo.html', label: '激励广告 · 积分闭环' },
       { href: '/demo-console.html', label: '回归控制台（深一层）' },
+      // ── 以下为演示类孤儿页（有明确用途，仅缺入口）──
+      { href: '/ai-native-demo.html', label: 'AI 原生广告演示台' },
+      { href: '/family-homework.html', label: '家庭作业本（示例 App）' },
+      { href: '/app-report.html', label: 'App 情报报告' },
+      { href: '/ecpm_demo.html', label: 'eCPM 估算演示' },
+      { href: '/applink-activity.html', label: '互推活动' },
+      // ── 以下为待判定归属（原无入口，收进来供逐个检查）──
+      { href: '/tickets.html', label: '工单 Tickets（待定）' },
+      { href: '/contracts.html', label: '合同 Contracts（待定）' },
+      { href: '/ops_console.html', label: '运营控制台 Ops（待定）' },
+      { href: '/activity_admin.html', label: '活动管理后台（待定）' },
+      { href: '/advertiser-dashboard.html', label: '广告主看板（待定）' },
     ]},
   ];
   function lockTip(flow) {
@@ -151,15 +170,20 @@
     'user-select:none;font-weight:500;transition:color .16s ease,background .16s ease}' +
     '#applink-nav .grp:hover .glabel,#applink-nav .glabel:hover{background:rgba(56,189,248,.12);color:#fff}' +
     '#applink-nav .grp.on .glabel{color:#fff;font-weight:600;background:rgba(56,189,248,.13)}' +
-    '#applink-nav .menu{display:none;position:absolute;top:100%;left:0;min-width:196px;padding-top:12px;' +
+    // ⚠ 菜单与标题之间的间隙原本用 padding-top:12px，但下一行 padding:6px 是【简写属性】，
+    //    会把 padding-top 一起覆盖掉 —— 菜单直接贴到标题上，视觉上就是"没对齐"。
+    //    改用 margin-top（padding 与 margin 互不覆盖），背景也不会延伸进间隙里。
+    '#applink-nav .menu{display:none;position:absolute;top:100%;left:0;min-width:196px;margin-top:10px;' +
     'background:rgba(19,26,48,.97);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);' +
     'border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:6px;' +
     'box-shadow:0 22px 48px -16px rgba(0,0,0,.7),0 2px 10px rgba(0,0,0,.32)}' +
     '#applink-nav .grp:hover .menu,#applink-nav .grp.open .menu{display:block}' +
     '#applink-nav .menu a{position:relative;display:block;color:#b6c1da;text-decoration:none;padding:8px 12px 8px 14px;border-radius:9px;white-space:nowrap;' +
-    'transition:color .16s ease,background .16s ease,padding .16s ease}' +
+    'transition:color .16s ease,background .16s ease}' +
     '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#38bdf8,#22d3ee);transition:width .16s ease}' +
-    '#applink-nav .menu a:hover{background:rgba(56,189,248,.12);color:#fff;padding-left:16px}' +
+    // ⚠ 原本 hover 时 padding-left 从 14px 变 16px，文字会【横向抖动 2px】——
+    //    这是"下拉菜单没对齐"最直观的来源。hover 反馈交给左侧 ::before 光条即可，不动文字位置。
+    '#applink-nav .menu a:hover{background:rgba(56,189,248,.12);color:#fff}' +
     '#applink-nav .menu a:hover::before{width:3px}' +
     '#applink-nav .menu a.on{background:linear-gradient(92deg,rgba(56,189,248,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
     '#applink-nav .gdesc{font-size:11px;color:#77839d;padding:6px 12px 8px;line-height:1.5;' +
@@ -168,7 +192,9 @@
     '#applink-nav .grp::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;z-index:1}' +
     /* 跨链路项：置灰但可见。参考 AppLovin/汇量——另一条链路的入口仍展示（说明平台有这条能力），
        只是明确"当前账号不能进"，并给下一步。不做"直接消失"，否则用户会以为什么功能都没有。 */
-    '#applink-nav .menu .dis{display:block;color:#5c6680;text-decoration:none;padding:8px 12px;border-radius:9px;' +
+    // ⚠ .dis（跨链路置灰项）原本 padding 是 8px 12px，而可点击项 a 是 8px 12px 8px 14px，
+    //    左内边距差 2px → 置灰项与可点击项的文字【左边缘对不齐】。这里统一成同一套内边距。
+    '#applink-nav .menu .dis{display:block;color:#5c6680;text-decoration:none;padding:8px 12px 8px 14px;border-radius:9px;' +
     'white-space:nowrap;cursor:help;font-size:13px;opacity:.85;transition:color .16s ease,background .16s ease,opacity .16s ease}' +
     '#applink-nav .menu .dis:hover{background:rgba(255,255,255,.045);color:#7c88a5;opacity:1}' +
     '#applink-nav .grp.locked .glabel{color:#66708a}' +

@@ -188,7 +188,12 @@ window.ConsoleTop = (function () {
     Object.keys(EXTRA_PAGE_ROLE).forEach(function (p) { m[p] = EXTRA_PAGE_ROLE[p]; });
     SITE.DOMAINS.forEach(function (d) {
       m[SITE.pathOf(d.parent)] = d.role;
-      d.links.forEach(function (l) { m[SITE.pathOf(l.href)] = d.role; });
+      d.links.forEach(function (l) {
+        // 公开文档页（如 SDK 接入 / 接入引导）不设门禁：
+        // "在某个域的目录里" ≠ "必须登录"，两者混同会把访客堵在登录页外面。
+        if (l.public) return;
+        m[SITE.pathOf(l.href)] = d.role;
+      });
     });
     return m;
   })();
@@ -228,7 +233,12 @@ window.ConsoleTop = (function () {
     var req = PAGE_ROLE[location.pathname];
     if (!req) return true; // 未列入门禁的页面（官网/登录/注册/文档等）对所有角色开放
     var me = (window.Auth && Auth.get()) || null;
-    if (!me || !me.token) { location.replace('/login.html'); return false; }
+    // 带上来路：登录后回到原页面（login.html 的 safeNext() 已做同源校验，无 open redirect 风险）。
+    // 不带 next 的话用户会被踢到登录页、登录后又被丢回默认首页，来回两趟还不知道发生了什么。
+    if (!me || !me.token) {
+      location.replace('/login.html?next=' + encodeURIComponent(location.pathname + (location.search || '')));
+      return false;
+    }
     if (req !== 'admin' && me.type !== req && me.type !== 'admin') {
       blockCross(me, req);
       return false;
