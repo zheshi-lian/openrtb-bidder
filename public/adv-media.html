@@ -161,9 +161,9 @@
       <div class="next">下一步：去 <a href="#" onclick="switchTab('auto');return false;">创意自动化</a> 组装可玩/视频，或去 <a href="/media-demo.html" target="_blank">平台演示</a> 看真实下发。</div>
     </div>
 
-    <!-- ============ ③ 效果优选闭环 ============ -->
+    <!-- ============ ⑥ 效果优选闭环 ============ -->
     <div class="panel" style="border-color:#4a3f1a;background:#2a2410">
-      <h3>③ 效果优选闭环（按 CTR/CVR 排序，自动暂停尾部素材 · 复用 creativeAb.computeFatigue）</h3>
+      <h3>⑥ 效果优选闭环（按 CTR/CVR 排序，自动暂停尾部素材 · 复用 creativeAb.computeFatigue）</h3>
       <div class="sub">下方拉取该计划已审核素材的实时 CTR/CVR/疲劳度，按效果排序后一键暂停表现最差的尾部素材（保留头部），把预算集中到高效素材。</div>
       <div class="row3" style="margin-bottom:8px">
         <div><label>目标 campaign_id</label><select id="opt_cid"></select></div>
@@ -569,7 +569,7 @@ async function convertAndBind(){
     UI.toast('生成并绑定成功','ok'); load(); loadCampaignOptions();
   } catch(e){ bm.textContent='ERR '+e.message; UI.toast('ERR '+e.message,'err'); }
 }
-// ── ③ 效果优选闭环：按 CTR/CVR 排序，自动暂停尾部素材 ──
+// ── ⑥ 效果优选闭环：按 CTR/CVR 排序，自动暂停尾部素材 ──
 async function loadOpt(){
   const cid = +$('opt_cid').value || 0;
   const tb = $('optTbl').querySelector('tbody');

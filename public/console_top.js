@@ -20,10 +20,13 @@ window.ConsoleTop = (function () {
       // 外部需求方接入(dsp.html)属「演示/高级接入」，不是运营日常链路环节 → 不占 tab
       flow: [['/console.html', '控制台'], ['/dashboard.html', '实时大盘'],
              ['/reports.html', '结算报表'], ['/review.html', '审核台'], ['/strategy.html', '策略配置'], ['/advanced.html', '高级能力'],
-             // A/B/C/D 四模块的平台侧视图（这里看的是引擎与合规，不是投放操作，故单列而非并入控制台）
-             ['/delivery-engine.html', '交付引擎'], ['/intent-privacy.html', '意图与隐私'],
              // SMB 数据闭环（同业基准净室 + 公开源区域情报）平台侧视图
              ['/smb-growth.html', 'SMB 增长工作台']],
+      // C 交付引擎 / D 意图与隐私 不再占运营 tab：它们的主战场在业务链路——
+      //   交付引擎 = 广告主的「交付保障 / 赔付口径」（广告主链路 · 报表域）；
+      //   意图与隐私 = 开发者的「OneID / 合规接入」（开发者链路 · 审核/品牌安全域）。
+      // 各归其位、避免同一页面在运营与业务链路重复出现；运营的引擎/合规 oversight 由
+      //   策略配置(strategy) / 高级能力(advanced) / 审核台(review) 承担，URL 仍可直接访问（requireAuth 不拦 admin）。
       acct: [['/account.html', '账号与权限'], ['/security.html', '账号安全']]
     },
     advertiser: {

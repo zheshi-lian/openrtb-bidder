@@ -87,19 +87,6 @@
   </div>
 
   <div class="card">
-    <h3>⑥ 垂直增长模板（一键建立广告位组合）</h3>
-    <div class="hint">回答"我是哪类 App"，平台按任务阶段把广告位组合一次性建好：
-      生成中只给赞助提示、深度工作与受阻阶段<b>明确不下发</b>、任务完成才给可转化位。</div>
-    <div class="row" style="margin-top:8px">
-      <div style="flex:2"><label>我的媒体域名</label><input id="gtPub" placeholder="myapp.demo.app"></div>
-      <div style="flex:2"><label>模板</label><select id="gtKey"><option value="">加载中…</option></select></div>
-      <div style="flex:0 0 auto"><button class="btn2" onclick="applyTpl()">一键应用</button></div>
-    </div>
-    <table><thead><tr><th>阶段</th><th>形态</th><th>底价(¥)</th><th>频控</th><th>说明</th></tr></thead><tbody id="gtBody"></tbody></table>
-    <div class="hint" id="gtMsg" style="margin-top:8px"></div>
-  </div>
-
-  <div class="card">
     <h3>⑤ 网络大盘</h3>
     <div class="hint" id="sumBox">加载中…</div>
   </div>
@@ -214,45 +201,7 @@ function summary(){
       '累计兑换收益本金 ¥'+yuan(s.exchanged_micros)+'，平台累计补贴 ¥'+yuan(s.subsidy_micros)+'（兑换比率 '+esc(s.exchange_ratio)+'）—— 补贴即资金留在网络内的那部分。';
   }).catch(function(e){ document.getElementById('sumBox').textContent = e.message; });
 }
-// ── ⑥ 垂直增长模板：GET /api/growth-templates · POST /api/growth-templates/apply ──
-function loadTpls(){
-  var sel = document.getElementById('gtKey'); if(!sel) return;
-  api('/api/growth-templates').then(function(j){
-    var list = j.templates || [];
-    sel.innerHTML = list.map(function(t){
-      return '<option value="'+esc(t.key)+'">'+esc(t.name)+'（'+esc(t.applies_to||'')+'）</option>';
-    }).join('') || '<option value="">暂无模板</option>';
-    if (list.length) renderTpl(list[0].key);
-    sel.onchange = function(){ renderTpl(sel.value); };
-  }).catch(function(e){ var m=document.getElementById('gtMsg'); if(m) m.textContent = e.message; });
-}
-function renderTpl(key){
-  var tb = document.getElementById('gtBody'); if(!tb || !key) return;
-  api('/api/growth-templates/'+encodeURIComponent(key)).then(function(j){
-    var t = j.template; if(!t) { tb.innerHTML='<tr><td colspan="5" class="hint">未找到模板</td></tr>'; return; }
-    tb.innerHTML = (t.stages||[]).map(function(s){
-      var fmt = s.format === 'none'
-        ? '<span style="color:#f87171">不下发</span>'
-        : '<code>'+esc(s.format)+'</code>' + (s.alt ? ' / <span class="hint">'+esc(s.alt)+'</span>' : '');
-      return '<tr><td>'+esc(s.stage)+'</td><td>'+fmt+'</td><td>'+esc(s.floor_cny||0)+'</td><td>'+esc(s.freq_cap||'-')+'</td>'+
-        '<td class="hint">'+esc(s.note||'')+'</td></tr>';
-    }).join('') || '<tr><td colspan="5" class="hint">该模板无阶段配置</td></tr>';
-    var m = document.getElementById('gtMsg');
-    if (m && t.acceptance) m.textContent = '验收口径：' + t.acceptance;
-  }).catch(function(e){ tb.innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>'; });
-}
-function applyTpl(){
-  var pub = (document.getElementById('gtPub').value||'').trim();
-  var key = (document.getElementById('gtKey').value||'').trim();
-  var m = document.getElementById('gtMsg');
-  if(!pub){ if(m) m.textContent='请填写媒体域名'; return; }
-  api('/api/growth-templates/apply','POST',{ publisher: pub, template_key: key }).then(function(j){
-    if(m) m.innerHTML = j.ok
-      ? '已应用：新建 '+esc(j.created)+' 个广告位，已存在跳过 '+esc(j.skipped)+' 个（幂等，重复应用不会重复建）'
-      : '失败：'+esc(j.error||'');
-  }).catch(function(e){ if(m) m.textContent = e.message; });
-}
-wallet(); swaps(); summary(); loadTpls();
+wallet(); swaps(); summary();
 </script>
 <script src="/console_top.js"></script>
 <script src="/domainnav.js"></script></body>

@@ -79,15 +79,34 @@ module.exports = function register(ctx) {
              FROM bid_bid_log GROUP BY partner ORDER BY avg_cpm_cny DESC`);
         rows = r || [];
       }
+      // 填充率 / 延迟：来自 net_bid_request 埋点（发过几次询价、平均响应耗时）。
+      // 埋点表未建/为空 → 置 null（不编造）：没有询价埋点就诚实说"暂无"，与 0% 区分开。
+      const reqBy = {};
+      try {
+        const [nr] = await pool.query(
+          `SELECT partner, COUNT(*) AS requests, COALESCE(SUM(got_bid),0) AS fills, ROUND(AVG(latency_ms),0) AS avg_latency_ms
+             FROM net_bid_request
+            WHERE created_at >= NOW() - INTERVAL ? DAY
+            GROUP BY partner`, [days]);
+        (nr || []).forEach(x => { reqBy[String(x.partner)] = { requests: Number(x.requests) || 0, fills: Number(x.fills) || 0, avg_latency_ms: x.avg_latency_ms == null ? null : Number(x.avg_latency_ms) }; });
+      } catch (e) { /* 埋点表未建 → requests 全为 null */ }
       const total = rows.reduce((s, x) => s + Number(x.bids || 0), 0);
-      const data = rows.map(x => Object.assign({}, x, {
-        win_rate: Number(x.bids) ? +((Number(x.wins) / Number(x.bids)) * 100).toFixed(2) : 0,
-        bid_share: total ? +((Number(x.bids) / total) * 100).toFixed(2) : 0,
-      }));
+      const data = rows.map(x => {
+        const rq = reqBy[String(x.partner)] || null;
+        const requests = rq ? rq.requests : null;
+        return Object.assign({}, x, {
+          win_rate: Number(x.bids) ? +((Number(x.wins) / Number(x.bids)) * 100).toFixed(2) : 0,
+          bid_share: total ? +((Number(x.bids) / total) * 100).toFixed(2) : 0,
+          requests,
+          // 填充率/延迟只用埋点表自身口径（fills/requests），恒 ≤100%；埋点未覆盖的周期显示 null，不拿 bid 历史凑数
+          fill_rate: (rq && requests > 0) ? +((rq.fills / requests) * 100).toFixed(2) : null,
+          avg_latency_ms: rq ? rq.avg_latency_ms : null,
+        });
+      });
       res.json({
         ok: true, days, rows: data,
         note: data.length ? '' : '暂无多 Network 报价数据（bid_bid_log 为空）：接入外部 Network 或开启并行竞价后这里才有数',
-        readme: 'avg_cpm_cny = 该需求方平均报价(元/千次)；win_rate = 胜出率；bid_share = 参拍占比。用于判断"谁在给高价"',
+        readme: 'avg_cpm_cny=平均报价(元/千次)；win_rate=胜出率；bid_share=参拍占比；fill_rate=填充率(埋点 got_bid/询价)；avg_latency_ms=平均响应耗时(ms)。询价次数/填充率/延迟仅覆盖"询价埋点上线至今"的周期（net_bid_request），与 bid_bid_log 的历史报价不完全同窗；用于判断"谁在给高价 / 谁常填充 / 谁响应慢"',
       });
     } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
   });

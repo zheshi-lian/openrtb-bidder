@@ -103,14 +103,15 @@ tr:hover{background:#1a2744}
   </div>
   <table>
     <thead><tr>
-      <th>Network / 需求方</th><th>询价次数</th><th>胜出</th><th>胜率</th>
-      <th>平均 eCPM(¥)</th><th>最高 eCPM(¥)</th><th>消耗(¥)</th><th>报价占比</th>
+      <th>Network / 需求方</th><th>询价次数</th><th>报价数</th><th>填充率</th>
+      <th>胜出</th><th>胜率</th><th>平均 eCPM(¥)</th><th>最高 eCPM(¥)</th><th>平均延迟(ms)</th><th>报价占比</th>
     </tr></thead>
-    <tbody id="cmpBody"><tr><td colspan="8" class="empty">加载中…</td></tr></tbody>
+    <tbody id="cmpBody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
   </table>
   <p class="hint" style="margin-top:10px">
     · <b>平均 eCPM</b> 高但<b>胜率</b>低的 Network：出价激进但多数被二价清掉，适合放在并行竞价里当价格锚。<br>
     · <b>胜率</b> 100% 而平均 eCPM 明显低于别人的：说明它拿的是别人不接的剩余流量，未必是真优势。<br>
+    · <b>询价次数 / 填充率 / 平均延迟</b>来自询价埋点（net_bid_request）：没有埋点数据显示为「—」，不拿 0 冒充。<br>
     · 本表是<b>已发生</b>的报价事实，不含任何预测；没有数据就是没有询价，不填占位数字。
   </p>
 </div>
@@ -180,21 +181,26 @@ async function loadCompare(){
   let d = null;
   try {
     const r = await fetch('/api/network/ecpm-compare?days=' + days, { headers: { 'Accept': 'application/json' } });
-    if (r.status === 401) { tb.innerHTML = '<tr><td colspan="8" class="empty">需要管理员登录（401）。</td></tr>'; return; }
+    if (r.status === 401) { tb.innerHTML = '<tr><td colspan="10" class="empty">需要管理员登录（401）。</td></tr>'; return; }
     d = await r.json();
-  } catch(e) { tb.innerHTML = '<tr><td colspan="8" class="empty">加载失败：' + esc(e.message) + '</td></tr>'; return; }
+  } catch(e) { tb.innerHTML = '<tr><td colspan="10" class="empty">加载失败：' + esc(e.message) + '</td></tr>'; return; }
   const rows = (d && d.rows) || [];
   if (!rows.length) {
-    tb.innerHTML = '<tr><td colspan="8" class="empty">近 ' + days + ' 天没有多 Network 询价记录。' +
+    tb.innerHTML = '<tr><td colspan="10" class="empty">近 ' + days + ' 天没有多 Network 询价记录。' +
       esc((d && d.note) || '') + '</td></tr>';
     if (msg) msg.textContent = '无数据（不填占位数字）';
     return;
   }
-  tb.innerHTML = rows.map(w =>
-    '<tr><td><span class="tag info">' + esc(w.partner) + '</span></td>' +
-    '<td>' + w.bids + '</td><td>' + w.wins + '</td><td>' + w.win_rate + '%</td>' +
-    '<td>¥' + Number(w.avg_cpm_cny).toFixed(2) + '</td><td>¥' + Number(w.max_cpm_cny).toFixed(2) + '</td>' +
-    '<td>¥' + Number(w.spend_cny).toFixed(2) + '</td><td>' + w.bid_share + '%</td></tr>').join('');
+  tb.innerHTML = rows.map(w => {
+    const req = (w.requests == null) ? '—' : w.requests;
+    const fill = (w.fill_rate == null) ? '—' : (w.fill_rate + '%');
+    const lat = (w.avg_latency_ms == null) ? '—' : w.avg_latency_ms;
+    return '<tr><td><span class="tag info">' + esc(w.partner) + '</span></td>' +
+      '<td>' + req + '</td><td>' + w.bids + '</td><td>' + fill + '</td>' +
+      '<td>' + w.wins + '</td><td>' + w.win_rate + '%</td>' +
+      '<td>¥' + Number(w.avg_cpm_cny).toFixed(2) + '</td><td>¥' + Number(w.max_cpm_cny).toFixed(2) + '</td>' +
+      '<td>' + lat + '</td><td>' + w.bid_share + '%</td></tr>';
+  }).join('');
   if (msg) msg.textContent = '共 ' + rows.length + ' 个需求方 · 窗口 ' + days + ' 天';
 }
 loadWf();

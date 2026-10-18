@@ -2159,6 +2159,14 @@ async function init() {
       price_micros BIGINT DEFAULT 0, won TINYINT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       INDEX(partner), INDEX(created_at))`).catch(() => {});
+    // ②-b 多 Network 询价埋点：每一次向需求方发起的询价都记一条（请求数 + 延迟 + 是否填充）。
+    //   bid_bid_log 只记"有报价的"，算不出填充率的分母（发过几次询价）；本表补上分母与延迟，
+    //   两者合并才能回答"谁在给高价 / 谁常填充 / 谁响应慢"。只记 partner 名与耗时，不记请求/响应内容。
+    await pool.query(`CREATE TABLE IF NOT EXISTS net_bid_request (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY, req_id VARCHAR(64) DEFAULT '',
+      partner VARCHAR(64) DEFAULT '', latency_ms INT DEFAULT 0, got_bid TINYINT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX(partner), INDEX(created_at))`).catch(() => {});
     // ② 广告主账户余额 + 充值流水（对标 Mintegral「获取账户余额」）
     await pool.query(`CREATE TABLE IF NOT EXISTS adv_balance (
       advertiser VARCHAR(128) PRIMARY KEY, balance_micros BIGINT DEFAULT 0,
@@ -4200,11 +4208,33 @@ app.post('/ssp/bid', async (req, res) => {
   // 把 P99 直接压在"最慢可容忍需求方"之内，而非被任一慢 DSP 拖垮（对标 AppLovin <10ms 目标）。
   // 各层若自带 waterfall_rules.timeout_ms 则优先用层配置，否则用此全局兜底。
   const BID_HARD_DEADLINE_MS = Number(process.env.BID_HARD_DEADLINE_MS || 120);
+  // 多 Network 询价埋点（P2）：包一层计时 + 填充标记，火势不完（.catch 吞掉，绝不因埋点失败影响竞价）。
+  // 语义：latency_ms = 该需求方本次真实响应耗时；got_bid = 是否回了报价（与 deadline 无关——
+  //   回了但超时也算"填充过、只是没被采用"，这样填充率才是"这个网络到底给不给量"的真实口径）。
+  const _netReqLog = (rid, name, ms, got) => {
+    try {
+      pool.query('INSERT INTO net_bid_request (req_id,partner,latency_ms,got_bid) VALUES (?,?,?,?)',
+        [String(rid || '').slice(0, 64), String(name || '').slice(0, 64), Math.max(0, Number(ms) || 0), got ? 1 : 0]).catch(() => {});
+    } catch (e) { /* 埋点永不影响主流程 */ }
+  };
+  const callPartnerTimed = (p, body) => {
+    const t0 = Date.now();
+    const rid = br.id;
+    return Promise.resolve(callPartner(p, body)).then(
+      (r) => {
+        let got = 0;
+        try { got = (r && r.seatbid && r.seatbid[0] && r.seatbid[0].bid && r.seatbid[0].bid.length) ? 1 : 0; } catch (e) {}
+        _netReqLog(rid, p.name, Date.now() - t0, got);
+        return r;
+      },
+      () => { _netReqLog(rid, p.name, Date.now() - t0, 0); return null; }
+    );
+  };
   const runTier = async (list, floorCny, timeoutMs) => {
     if (!list.length) return [];
     const body = withFloor(floorCny);
     const cap = Number(timeoutMs) > 0 ? Number(timeoutMs) : BID_HARD_DEADLINE_MS;
-    const responses = await bidEng.deadlineAll(list.map(p => callPartner(p, body)), cap);
+    const responses = await bidEng.deadlineAll(list.map(p => callPartnerTimed(p, body)), cap);
     return collect(list, responses);
   };
   // 多级瀑布流执行：sequential = 逐层询价（上一层无填充才问下一层，胜出层级价格更优）

@@ -76,6 +76,18 @@
     </table>
     <div class="hint" id="pwMsg"></div>
   </div>
+
+  <div class="card">
+    <h3>垂直增长模板（一键配好广告位 + 阶段映射 + 参数）</h3>
+    <div class="hint">回答"我是哪类 App"，平台按任务阶段把广告位组合一次性建好：生成中只给赞助提示、深度工作与受阻阶段<b>明确不下发</b>、任务完成才给可转化位。留空媒体域名则用你当前登录的域名。</div>
+    <div class="row" style="margin-top:8px">
+      <div style="flex:2"><label>媒体域名（留空=当前登录域名）</label><input id="gtPub" placeholder="myapp.demo.app"></div>
+      <div style="flex:2"><label>模板</label><select id="gtKey"><option value="">加载中…</option></select></div>
+      <div style="flex:0 0 auto"><button class="btn2" onclick="gtApply()">一键应用</button></div>
+    </div>
+    <table><thead><tr><th>阶段</th><th>形态</th><th>底价(¥)</th><th>频控</th><th>说明</th></tr></thead><tbody id="gtBody"></tbody></table>
+    <div class="hint" id="gtMsg" style="margin-top:8px"></div>
+  </div>
 </div>
 
   <script>window.AUTH_TITLE='开发者后台';</script>
@@ -128,7 +140,42 @@
       el.innerHTML = esc('<div class="ad-slot" data-ad-unit="' + id + '" data-format="' + (u.format || 'banner') + '" data-floor="1.0"></div>') +
         '\n' + esc('<script src="' + location.origin + '/pub_sdk.js"></' + 'script>');
     }
-    whoami(); loadInfo(); loadUnits(); pwLoad();
+    whoami(); loadInfo(); loadUnits(); pwLoad(); gtLoad();
+
+    // ── 垂直增长模板：按任务阶段一键建广告位组合（Growth Template，属开发者侧"配广告位"，不在互推网络里）──
+    async function gtLoad(){
+      var sel=document.getElementById('gtKey'); if(!sel) return;
+      try{
+        var r=await fetch('/api/growth-templates',{headers:{'Accept':'application/json'}});
+        if(r.status===401){ sel.innerHTML='<option value="">需登录</option>'; return; }
+        var j=await r.json(); var list=j.templates||[];
+        sel.innerHTML=list.map(function(t){return '<option value="'+esc(t.key)+'">'+esc(t.name)+'（'+esc(t.applies_to||'')+'）</option>';}).join('')||'<option value="">暂无模板</option>';
+        if(list.length) gtRender(list[0].key);
+        sel.onchange=function(){ gtRender(sel.value); };
+      }catch(e){ var m=document.getElementById('gtMsg'); if(m) m.textContent=e.message; }
+    }
+    async function gtRender(key){
+      var tb=document.getElementById('gtBody'); if(!tb||!key) return;
+      try{
+        var j=await (await fetch('/api/growth-templates/'+encodeURIComponent(key),{headers:{'Accept':'application/json'}})).json();
+        var t=j.template; if(!t){ tb.innerHTML='<tr><td colspan="5" class="hint">未找到模板</td></tr>'; return; }
+        tb.innerHTML=(t.stages||[]).map(function(s){
+          var fmt=s.format==='none'?'<span style="color:#f87171">不下发</span>':'<code>'+esc(s.format)+'</code>'+(s.alt?' / <span class="hint">'+esc(s.alt)+'</span>':'');
+          return '<tr><td>'+esc(s.stage)+'</td><td>'+fmt+'</td><td>'+esc(s.floor_cny||0)+'</td><td>'+esc(s.freq_cap||'-')+'</td><td class="hint">'+esc(s.note||'')+'</td></tr>';
+        }).join('')||'<tr><td colspan="5" class="hint">该模板无阶段配置</td></tr>';
+        var m=document.getElementById('gtMsg'); if(m&&t.acceptance) m.textContent='验收口径：'+t.acceptance;
+      }catch(e){ tb.innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>'; }
+    }
+    async function gtApply(){
+      var pub=(document.getElementById('gtPub').value||'').trim()||whoami();
+      var key=(document.getElementById('gtKey').value||'').trim();
+      var m=document.getElementById('gtMsg');
+      if(!pub){ if(m) m.textContent='请填写媒体域名'; return; }
+      try{
+        var j=await (await fetch('/api/growth-templates/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({publisher:pub,template_key:key})})).json();
+        if(m) m.innerHTML=j.ok?'已应用：新建 '+esc(j.created)+' 个广告位，已存在跳过 '+esc(j.skipped)+' 个（幂等，重复应用不会重复建）':'失败：'+esc(j.error||'');
+      }catch(e){ if(m) m.textContent=e.message; }
+    }
 
     // ── 媒体侧 Waterfall / Bidding 自助配置：GET/POST/PUT/DELETE /api/publisher/waterfall ──
     // scope 由服务端按登录账号的域名强制写入，前端只传业务字段，拿不到别人的配置也改不了。
