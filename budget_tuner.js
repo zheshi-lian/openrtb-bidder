@@ -19,9 +19,12 @@
  */
 
 const MIN_SPEND_CNY = 5;          // 决策所需最小消耗（低于此不判断，避免噪声）
-const UP_STEP = 1.10;             // 达标扩量：+10%
-const DOWN_STEP = 0.80;           // 不达标止损：-20%
-const MAX_STEP_CHANGE = 0.30;     // 单次调整幅度上限（±30%）
+// B. 预算阶梯式平滑（工业级）：扩/止损不再固定 ±10/20%，而是按「达标幅度」选阶梯档位，
+//    并用日粒度 ROAS 的变异系数(CV=std/mean)衡量稳定性——不稳定时只走最小档，避免短期震荡误判。
+const LADDER_UP = [1.10, 1.25, 1.50];    // 扩量阶梯：+10% / +25% / +50%
+const LADDER_DOWN = [0.90, 0.80, 0.70];  // 止损阶梯：-10% / -20% / -30%
+const MAX_STEP_CHANGE = 0.50;     // 单次调整硬上限（±50%）：允许阶梯最大档，又防极端样本打飞
+const STABILITY_CV = 0.5;         // 日 ROAS 变异系数阈值：> 0.5 视为不稳定（收紧到最小档）
 const BUDGET_MIN_CNY = 10;        // 预算下限
 const BUDGET_MAX_CNY = 100000;    // 预算硬上限（护栏，防止极端样本打飞）
 const HISTORY_DAYS = 7;           // 回看窗口（天）
@@ -30,7 +33,7 @@ class BudgetAutoTuner {
   constructor(pool, opts) {
     this.pool = pool;
     this.opts = opts || {};
-    this.attributionWindowHours = Number(this.opts.attributionWindowHours || 2);
+    this.attributionWindowHours = Number(this.opts.attributionWindowHours || 24);  // C. 归因时延补偿：只看 24h 之前的数据（窗口内转化还没回来）
     this.dryRun = !!this.opts.dryRun;
   }
 
@@ -62,6 +65,29 @@ class BudgetAutoTuner {
     const raw = currentCny * factor;
     const capped = currentCny * (1 + Math.max(-MAX_STEP_CHANGE, Math.min(MAX_STEP_CHANGE, factor - 1)));
     return this.clampBudget(Math.abs(raw - currentCny) > Math.abs(capped - currentCny) ? capped : raw);
+  }
+
+  // B. 日粒度 ROAS 稳定性：变异系数 CV = std/mean。样本 < 3 天视为「不稳定」（不放大短期波动）。
+  //    与归因窗口同一口径（只用 attributionWindowHours 之前的数据），避免把还没回来的转化当噪声。
+  async dailyRoas(campaignId) {
+    const win = HISTORY_DAYS, lat = this.attributionWindowHours;
+    const [sp] = await this.pool.query(
+      'SELECT DATE(created_at) d, COALESCE(SUM(price_micros),0)/1e6 v FROM bid_win_log ' +
+      'WHERE campaign_id=? AND created_at >= NOW() - INTERVAL ? DAY AND created_at < NOW() - INTERVAL ? HOUR GROUP BY d',
+      [campaignId, win, lat]);
+    const [rv] = await this.pool.query(
+      "SELECT DATE(created_at) d, COALESCE(SUM(amount),0) v FROM conv_log " +
+      "WHERE campaign_id=? AND type='conversion' AND created_at >= NOW() - INTERVAL ? DAY AND created_at < NOW() - INTERVAL ? HOUR GROUP BY d",
+      [campaignId, win, lat]);
+    const spendBy = {}, revBy = {};
+    (sp || []).forEach(r => { spendBy[String(r.d).slice(0, 10)] = Number(r.v) || 0; });
+    (rv || []).forEach(r => { revBy[String(r.d).slice(0, 10)] = Number(r.v) || 0; });
+    const series = Object.keys(spendBy).filter(d => spendBy[d] > 0).map(d => (revBy[d] || 0) / spendBy[d]);
+    if (series.length < 3) return { days: series.length, cv: null, stable: false };
+    const mean = series.reduce((a, b) => a + b, 0) / series.length;
+    const std = Math.sqrt(series.reduce((a, b) => a + (b - mean) * (b - mean), 0) / series.length);
+    const cv = mean > 0 ? std / mean : null;
+    return { days: series.length, mean, std, cv, stable: cv != null && cv <= STABILITY_CV };
   }
 
   async run(opts) {
@@ -97,16 +123,26 @@ class BudgetAutoTuner {
           continue;
         }
         const roas = spend > 0 ? revenue / spend : 0;
+        const stab = await this.dailyRoas(c.id);   // B. 日粒度稳定性（CV）
+        const margin = targetRoas > 0 ? roas / targetRoas : 0;   // 达标倍数
 
         let action = 'HOLD', factor = 1, reason = '';
         if (roas > targetRoas * 1.2) {
-          action = 'SCALE_UP'; factor = UP_STEP;
-          reason = 'ROAS ' + roas.toFixed(2) + ' > 目标 ' + targetRoas + ' × 1.2 → 扩量';
+          action = 'SCALE_UP';
+          // 阶梯：超标越多档位越高；不稳定时压到最小档（+10%），不把噪声当趋势放大
+          const rung = margin >= 2 ? 2 : (margin >= 1.5 ? 1 : 0);
+          factor = stab.stable ? LADDER_UP[rung] : LADDER_UP[0];
+          reason = `ROAS ${roas.toFixed(2)} = 目标×${margin.toFixed(2)} → 扩量 ${(factor).toFixed(2)}×` +
+            (stab.stable ? `（稳定 CV=${stab.cv.toFixed(2)}）` : `（不稳定 CV=${stab.cv == null ? '样本<3天' : stab.cv.toFixed(2)}，仅最小档）`);
         } else if (roas < targetRoas * 0.7) {
-          action = 'SCALE_DOWN'; factor = DOWN_STEP;
-          reason = 'ROAS ' + roas.toFixed(2) + ' < 目标 ' + targetRoas + ' × 0.7 → 止损';
+          action = 'SCALE_DOWN';
+          const deficit = roas > 0 ? targetRoas / roas : 99;   // 差多少倍
+          const rung = deficit >= 2 ? 2 : (deficit >= 1.5 ? 1 : 0);
+          factor = stab.stable ? LADDER_DOWN[rung] : LADDER_DOWN[0];   // 不稳定时也只小砍，防误杀潜伏期
+          reason = `ROAS ${roas.toFixed(2)} < 目标×0.7 → 止损 ${(factor).toFixed(2)}×` +
+            (stab.stable ? `（稳定 CV=${stab.cv.toFixed(2)}）` : `（不稳定 CV=${stab.cv == null ? '样本<3天' : stab.cv.toFixed(2)}，仅最小档，避免误杀）`);
         } else {
-          reason = 'ROAS ' + roas.toFixed(2) + ' 在目标区间内 → 不动';
+          reason = `ROAS ${roas.toFixed(2)} 在目标区间内 → 不动`;
         }
 
         const nextCny = action === 'HOLD' ? currentCny : this.stepTo(currentCny, factor);
@@ -116,7 +152,7 @@ class BudgetAutoTuner {
               [Math.round(nextCny * 1e6), c.id]);
             out.changed++;
           }
-          out.changes.push({ campaign_id: c.id, advertiser: c.advertiser, action, from: currentCny, to: nextCny, roas: +roas.toFixed(3), target_roas: targetRoas, spend_cny: +spend.toFixed(2), revenue_cny: +revenue.toFixed(2), reason });
+          out.changes.push({ campaign_id: c.id, advertiser: c.advertiser, action, from: currentCny, to: nextCny, roas: +roas.toFixed(3), target_roas: targetRoas, spend_cny: +spend.toFixed(2), revenue_cny: +revenue.toFixed(2), factor: +factor.toFixed(3), cv: stab.cv == null ? null : +stab.cv.toFixed(3), stable: stab.stable, reason });
         }
 
         // 审计：每一次判断都落库（HOLD 也记，便于事后证明"看过但没动"）

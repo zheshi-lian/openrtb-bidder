@@ -42,6 +42,7 @@ async function variants(cid, format) {
 // 绝对 CTR 不做跨计划比较（不同行业基线不同），只用同计划横向对比，避免误伤小样本新素材。
 const FATIGUE_MIN_IMPS = 100;      // 低于此曝光量不判疲劳（样本不足）
 const FATIGUE_RATIO = 0.6;         // CTR 低于计划均值的 60% 才计入疲劳
+const PAUSE_MIN_AGE_HOURS = 24;    // C. 自动暂停的素材最小上线时长：不满 24h 不暂停（归因/点击潜伏期保护）
 function computeFatigue(list) {
   let ti = 0, tc = 0;
   for (const v of list) { ti += Number(v.impressions) || 0; tc += Number(v.clicks) || 0; }
@@ -99,13 +100,15 @@ async function pick(cid, format) {
 }
 
 // 根据表现自动暂停素材：将指定计划中所有CTR低于(均值 * ratio)的素材状态设为paused
-// 这是一个管理端操作，非竞价热路径
-async function autoPauseUnderperforming(campaign_id, ratio = 0.5) {
+// 这是一个管理端操作，非竞价热路径。
+// C. 归因时延补偿：只对「上线满 minAgeHours」的素材做暂停决策——刚上线、还处在转化/点击潜伏期的
+//    素材不纳入本轮判定，避免误杀潜力素材（与 budget_tuner 的归因窗口同一纪律）。
+async function autoPauseUnderperforming(campaign_id, ratio = 0.5, minAgeHours = PAUSE_MIN_AGE_HOURS) {
   if (!campaign_id || !pool) return 0;
   try {
-    // 1. 获取素材及其基础统计
-    const sql = `SELECT id, impressions, clicks, conversions FROM creatives WHERE campaign_id=? AND creative_status IN ('approved', 'pending')`;
-    const [rows] = await pool.query(sql, [campaign_id]);
+    // 1. 获取素材及其基础统计（只取上线满 minAgeHours 的，见上方 C 说明）
+    const sql = `SELECT id, impressions, clicks, conversions FROM creatives WHERE campaign_id=? AND creative_status IN ('approved', 'pending') AND created_at < NOW() - INTERVAL ? HOUR`;
+    const [rows] = await pool.query(sql, [campaign_id, Number(minAgeHours) || 0]);
     if (!rows.length) return 0;
 
     // 2. 计算计划平均CTR

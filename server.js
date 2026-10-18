@@ -10765,6 +10765,8 @@ const autoBid = new AutoBid(pool);
 const growthTemplate = new GrowthTemplate(pool);
 require('./routes_growth')({ app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate });
 require('./routes_network')({ app, pool, security, growthNetwork }); // B 模块：互推网络 / 收益转投放额度（1:1.2）
+require('./routes_launchpad')({ app, pool, security, launchpad }); // A 模块：Launchpad 一键加速器（首投<24h）
+require('./routes_delivery')({ app, pool, security, deliveryEngine }); // C 模块：eCPM′ 交付引擎打分/排序/因子/承诺
 app.post('/api/smb-event/acceptance', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
   try { res.json(await smbEvent.acceptance(req.body || {})); }
   catch (e) { res.status(500).json({ error: e.message }); }
