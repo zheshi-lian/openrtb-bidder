@@ -9,80 +9,47 @@
  *        acct = 账号与权限、账号安全——是"账号维度"的东西，不属于任何业务链路，
  *              放在右上角账号菜单里，不混进链路 tab，否则会让人以为"变现链路里有一环叫账号权限"。
  *
+ * 依赖：/sitemap.js（必须先于本文件引入）
  * 用法：<body> 后放 <div id="ctop"></div>，</body> 前引入本脚本（需先引入 /admin.js）
  */
 window.ConsoleTop = (function () {
-  var META = {
-    admin: {
-      label: '平台运营', tone: '#f59e0b', home: '/console.html',
-      // 运营不是业务链路，是"审核 + 看数 + 结算 + 接入管控"：
-      // 审核台与素材管理分开（对标汇量：创意素材=广告主侧，素材审核标准=平台侧）
-      // 外部需求方接入(dsp.html)属「演示/高级接入」，不是运营日常链路环节 → 不占 tab
-      flow: [['/console.html', '控制台'], ['/dashboard.html', '实时大盘'],
-             ['/reports.html', '结算报表'], ['/review.html', '审核台'], ['/strategy.html', '策略配置'], ['/advanced.html', '高级能力'],
-             // SMB 数据闭环（同业基准净室 + 公开源区域情报）平台侧视图
-             ['/smb-growth.html', 'SMB 增长工作台']],
-      // C 交付引擎 / D 意图与隐私 不再占运营 tab：它们的主战场在业务链路——
-      //   交付引擎 = 广告主的「交付保障 / 赔付口径」（广告主链路 · 报表域）；
-      //   意图与隐私 = 开发者的「OneID / 合规接入」（开发者链路 · 审核/品牌安全域）。
-      // 各归其位、避免同一页面在运营与业务链路重复出现；运营的引擎/合规 oversight 由
-      //   策略配置(strategy) / 高级能力(advanced) / 审核台(review) 承担，URL 仍可直接访问（requireAuth 不拦 admin）。
-      acct: [['/account.html', '账号与权限'], ['/security.html', '账号安全']]
-    },
-    advertiser: {
-      label: '广告主', tone: '#3b82f6', home: '/campaigns.html',
-      // 投放链路（对标 AppLovin ADVERTISE）：广告系列 / 归因 / AI 增长看板 / AI Creative Studio / 账户
-      // A（出海验证场）与 C（交付引擎）此前占了两个二级 tab，但它们都不是"投放主链路上的一环"：
-      //   出海验证场 = 出海前的市场/素材验证工具；交付引擎 = 投放的交付保障与赔付口径。
-      //   二者本质都是「投放分析与交付监控」，故下沉为「报表」域的三级入口（与竞价监控 / 竞品对标同排）。
-      flow: [['/campaigns.html', '广告系列 Campaigns'],
-             ['/adv-attribution.html', '归因 & 追踪 Attribution'],
-             ['/analytics.html', '增长看板 Growth', [['/bid-monitor.html', '竞价监控'], ['/competitor-benchmark.html', '竞品对标'], ['/launchpad.html', '出海验证场'], ['/delivery-engine.html', '交付引擎']], {nosubbar:true}],
-             ['/adv-media.html', '素材库 Creative'],
-             ['/adv-account.html', '账户与账单 Billing', [['/dispute.html', '争议申诉'], ['/csm.html', 'CSM 客户成功'], ['/anti-fraud.html', '反作弊']], {nosubbar:true}]],
-      acct: [['/security.html', '账号安全']]
-    },
-    publisher: {
-      label: '开发者', tone: '#22c55e', home: '/publisher_report.html',
-      // 变现四域（对标 AppLovin MAX / 汇量 Mintegral，统一为 4 个一级导航）：
-      //   概览/报表 ← ⑥收益报表
-      //   应用与版位 ← ②应用 + ③广告单元 + ④SDK接入 + ⑤集成自检（后两者降为域内子入口）
-      //   审核/品牌安全 ← 新增（对标 AppLovin Ad Review）
-      //   账户与结算 ← 新增（密钥/收款/结算，对标两家 Account 域）
-      // ①开发者入驻下沉为「引导向导」，不做一级导航（接入是一次性动作，属 onboarding）
-      flow: [
-        // B 互推网络：本质是「变现之后的流量互换 / 收益放大」，不是一条独立的变现链路环节，
-        //   下沉为「概览/报表」域三级入口（看数与交易同一屏，符合"变现收益 → 互推投放"的实际动作顺序）。
-        ['/publisher_report.html', '概览/报表', [
-          ['/publisher_report.html', '收益报表'],
-          ['/growth-network.html', '互推网络']
-        ], {nosubbar:true}],
-        // Waterfall 降为三级：它属于「应用与版位」下的广告单元级串并配置，
-        // 对标 AppLovin MAX 的 App → Ad Unit → Waterfall 层级，不应与"概览/报表"等并列成二级。
-        // nosubbar：该域三级目录已下沉到页内，由 /domainnav.js 统一渲染成 pill
-        // （与账户域、报表域同款同排）。此前小 tab 挤在二级 tab 右侧，与二级目录贴得太近、层级看不出来。
-        ['/ad_units.html', '应用与版位', [
-          ['/ad_units.html', '应用 / 广告单元'],
-          // ⚠ 这个页此前全站 0 入口：为媒体开发者量身做的「申报产品线 + SDK 情报」页面，
-          // 开发者根本进不去（等于白做）。补进导航，且排在 SDK 接入之前——
-          // 入驻第一步就是告诉平台你有哪些 App，否则后面所有变现配置都无从谈起。
-          ['/sdk-intel.html', 'App 情报申报'],
-          ['/sdk-guide.html', 'SDK 接入'],
-          ['/integrity.html', '集成自检'],
-          ['/waterfall.html', 'Waterfall 配置']
-        ], {nosubbar:true}],
-        // D 意图与隐私（授权式 OneID + 端侧合规标签）属「合规与品牌安全」同域，
-        //   下沉为「审核/品牌安全」域三级入口；一级变现链路不再被工具型页面稀释。
-        ['/pub-review.html', '审核/品牌安全', [
-          ['/pub-review.html', '素材/广告审核'],
-          ['/intent-privacy.html', '意图与隐私']
-        ], {nosubbar:true}],
-        // SMB 增长工作台：平台运营侧视图（已在「运营管理后台」），不在开发者变现链路里重复出现
-        ['/pub-account.html', '账户与结算']
-      ],
-      acct: [['/security.html', '账号安全']]
-    }
+  var SITE = window.AppLinkSite;
+  if (!SITE) {
+    // 真源缺失时不静默失败：否则后台顶栏会整条消失且没有任何线索。
+    console.error('[console_top] 缺少 /sitemap.js —— 控制台顶栏未渲染。请在引入 console_top.js 之前引入 sitemap.js。');
+    return { render: function () {}, logout: function () {}, toggle: function () {}, gate: function () { return true; }, META: {} };
+  }
+  // 账号维度入口：不属于任何业务链路，只进右上账号菜单（不占 tab）
+  var ACCT = {
+    admin:      [['/account.html', '账号与权限'], ['/security.html', '账号安全']],
+    advertiser: [['/security.html', '账号安全']],
+    publisher:  [['/security.html', '账号安全']]
   };
+
+  // ★ META 不再自带条目清单：由 sitemap.js 按角色派生。
+  //   flow 只留 [href, label] 两段（一级/二级），三级入口全部交给 domainnav.js。
+  //
+  //   为什么必须删掉原来的第三段 sub[]（三级）+ 第四段 {nosubbar:true}：
+  //     {nosubbar:true} 的语义是"顶栏不渲染这段次级 tab" —— 也就是说 sub[] 从来
+  //     没有被渲染过，是【死数据】。真正的三级渲染在 domainnav.js 的 DOMAIN 里。
+  //     两处重复定义同一个"三级集合"，且只有一处生效，于是前面几轮出现了典型事故：
+  //       ① 改了 sub[] 以为改了导航 → 毫无变化；
+  //       ② 改了 domainnav 而 console_top 没同步 → 两边条目数不一致；
+  //       ③ console_top 写了「App 情报申报 /sdk-intel.html」而 domainnav 没有
+  //          → 该三级入口从 ad_units.html 进去就看不到（目录被吞）。
+  //   现在两个渲染器取同一份数据，此类漂移在结构上不可能再发生。
+  var META = (function () {
+    var M = {};
+    Object.keys(SITE.ROLES).forEach(function (role) {
+      var r = SITE.ROLES[role];
+      M[role] = {
+        label: r.label, tone: r.tone, home: r.home, flow: r.flow || '',
+        nav: SITE.domainsOfRole(role).map(function (d) { return [d.parent, d.label]; }),
+        acct: ACCT[role] || []
+      };
+    });
+    return M;
+  })();
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -111,13 +78,9 @@ window.ConsoleTop = (function () {
   //   广告主链路下沉三级：出海验证场、交付引擎 → 报表域
   //   开发者链路下沉三级：互推网络 → 概览/报表域；意图与隐私 → 审核/品牌安全域
   //   SMB 增长工作台是平台运营视图，归属 admin.flow，不进任何业务链路
-  var ADV_PAGES = ['/campaigns.html', '/adv-attribution.html', '/analytics.html', '/adv-media.html', '/adv-account.html', '/bid-monitor.html', '/competitor-benchmark.html', '/dispute.html', '/csm.html', '/anti-fraud.html', '/launchpad.html', '/delivery-engine.html'];
-  // apps.html 已被 ad_units.html（应用与版位）取代，从路由表移除
-  var PUB_PAGES = ['/publisher.html', '/publisher_report.html', '/ad_units.html', '/integrity.html', '/sdk-guide.html', '/pub-review.html', '/pub-account.html', '/sdk-intel.html', '/growth-network.html', '/intent-privacy.html'];
   function pickMeta(me) {
-    var p = location.pathname;
-    if (ADV_PAGES.indexOf(p) >= 0) return META.advertiser;
-    if (PUB_PAGES.indexOf(p) >= 0) return META.publisher;
+    var role = SITE.roleOfPath(location.pathname);
+    if (role && META[role]) return META[role];
     return (me && me.type && META[me.type]) || META.admin;
   }
   function render() {
@@ -140,26 +103,14 @@ window.ConsoleTop = (function () {
       return;
     }
 
-    var m = pickMeta(me) || { label: me.type, tone: '#8aa0c8', home: '/console.html', flow: [], acct: [] };
-    // ④ 业务链路 tab（支持 [href,label,sub[]] 的三段式：第三段为域内子入口，降权为次级导航）
-    var tabs = (m.flow || []).map(function (t) {
-      var href = t[0], label = t[1], sub = t[2] || [];
-      var active = here === href;
-      if (sub.length && sub.some(function (s) { return s[0] === here; })) active = true;
-      return '<a href="' + href + '" class="ct-tab' + (active ? ' on' : '') + '">' + label + '</a>';
+    var m = pickMeta(me) || { label: me.type, tone: '#8aa0c8', home: '/console.html', nav: [], acct: [] };
+    // ④ 业务链路 tab：只渲染【二级/域】入口，三级一律交给 domainnav.js 的 pill。
+    //   高亮由"当前页所属域"反推 → 进入三级子页后，其所属二级 tab 仍正确高亮（消除顶栏跳变）。
+    var curDomain = SITE.domainOf(here);
+    var tabs = (m.nav || []).map(function (t) {
+      var active = !!(curDomain && SITE.pathOf(curDomain.parent) === SITE.pathOf(t[0]));
+      return '<a href="' + t[0] + '" class="ct-tab' + (active ? ' on' : '') + '">' + t[1] + '</a>';
     }).join('');
-    // ④ 域内子导航：当前页落在某域的子入口时，渲染次级 tab 行（如 应用与版位 → 应用/广告单元/SDK接入/集成自检）
-    var subRow = '';
-    (m.flow || []).forEach(function (t) {
-      var href = t[0], sub = t[2] || [], opt = t[3] || {};
-      // nosubbar: 该域的二级入口已下沉到对应页内（见 adv-account / analytics），顶栏不再渲染次级 tab
-      if (!sub.length || opt.nosubbar) return;
-      if (sub.length && (here === href || sub.some(function (s) { return s[0] === here; }))) {
-        subRow = '<span class="ct-subtabs">' + sub.map(function (s) {
-          return '<a href="' + s[0] + '" class="ct-subtab' + (here === s[0] ? ' on' : '') + '">' + s[1] + '</a>';
-        }).join('') + '</span>';
-      }
-    });
     // ④ 账号维度入口（不进链路 tab，进右上账号菜单）
     var acctItems = (m.acct || []).map(function (a) {
       return '<a class="ct-menu-it" href="' + a[0] + '">' + a[1] + '</a>';
@@ -180,7 +131,7 @@ window.ConsoleTop = (function () {
     h.innerHTML =
       '<div class="ct-in">' +
         '<a class="ct-brand" href="/home.html" title="回到官网首页">◀ AppLink</a>' +
-        '<span class="ct-tabs">' + tabs + (subRow ? ' ' + subRow : '') + '</span>' +
+        '<span class="ct-tabs">' + tabs + '</span>' +
         '<span class="ct-sp"></span>' +
         '<a class="ct-home" href="/home.html" title="回到官网首页">官网首页</a>' +
         '<button class="ct-acc-btn" title="账号与权限">' +
@@ -225,15 +176,22 @@ window.ConsoleTop = (function () {
   }
   // 页面级角色门禁：三角色链路隔离。当前页面要求某角色时，登录角色不匹配（且非 admin）即重定向回本职后台。
   // 注意：这只是前端 UX 闸门；真正的经营数据隔离仍由 server.js 的 requireAuth(...) 在接口层强制。
-  var PAGE_ROLE = {
-    '/campaigns.html': 'advertiser', '/analytics.html': 'advertiser', '/adv-media.html': 'advertiser',
-    '/adv-account.html': 'advertiser', '/adv-attribution.html': 'advertiser',
-    '/publisher.html': 'publisher', '/publisher_report.html': 'publisher', '/ad_units.html': 'publisher',
-    '/integrity.html': 'publisher', '/sdk-guide.html': 'publisher', '/pub-review.html': 'publisher', '/pub-account.html': 'publisher',
-    '/sdk-intel.html': 'publisher',
-    '/console.html': 'admin', '/dashboard.html': 'admin', '/reports.html': 'admin', '/review.html': 'admin',
-    '/strategy.html': 'admin', '/advanced.html': 'admin', '/account.html': 'admin'
+  // ★ 页面角色门禁表不再手写：由 sitemap.js 自动派生（页面归属域 → 域归属角色）。
+  //   此前这里是一份硬编码路径表，与 flow / sub / domainnav 三处并列 —— 新增一个页面要改四处，
+  //   漏改任意一处就表现为「页面能进但目录不对」或「目录在但门禁不对」。现在只认 sitemap.js 一份。
+  var EXTRA_PAGE_ROLE = {
+    '/account.html': 'admin'   // 账号与权限：运营面右上角菜单入口，不在链路 tab 里，故单独登记
+    // 注：/security.html 三角色共用，不设门禁（与原行为一致）
   };
+  var PAGE_ROLE = (function () {
+    var m = {};
+    Object.keys(EXTRA_PAGE_ROLE).forEach(function (p) { m[p] = EXTRA_PAGE_ROLE[p]; });
+    SITE.DOMAINS.forEach(function (d) {
+      m[SITE.pathOf(d.parent)] = d.role;
+      d.links.forEach(function (l) { m[SITE.pathOf(l.href)] = d.role; });
+    });
+    return m;
+  })();
   // 跨链路拦截（不当 Asshole Sysadmin 式"静默弹回"）：
   // 旧实现 location.replace(home) 会让目标页先渲染出来、再被一脚踢回本职后台 —— 用户看到的就是"闪一下又跳回来"，
   // 既不知道发生了什么，也以为系统坏了。现在改为原地盖一层说明层：讲清楚链路归属 + 给下一步按钮，且不再发生导航。

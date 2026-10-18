@@ -7,7 +7,16 @@
 <style>
   :root{--bg:#0b1220;--card:#131f38;--card2:#0d1730;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--danger:#f87171}
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;padding:16px}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1200px 600px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+  /* 静态简约顶栏：登录页此前全站无导航入口，进来只能靠浏览器后退。
+     这里不引入 nav.js —— 登录页是 flex 居中布局，注入的 sticky 顶栏会成为 flex item 挤压居中。 */
+  .topbar{display:flex;align-items:center;gap:16px;padding:11px 20px;border-bottom:1px solid #26355c;background:rgba(11,18,32,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .tb-brand{flex:none;font-weight:800;color:#fff;text-decoration:none;letter-spacing:.3px;font-size:15px}
+  .tb-brand:hover{color:#7fd1ff}
+  .tb-sp{flex:1}
+  .topbar a.lnk{color:var(--mut);text-decoration:none;font-size:12.5px;white-space:nowrap}
+  .topbar a.lnk:hover{color:var(--fg)}
+  .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:16px}
   .card{width:100%;max-width:420px;background:var(--card);border:1px solid #26355c;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:26px}
   .brand{display:flex;align-items:center;gap:11px}
   .logo{flex:none;width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-weight:800;color:#04122a;font-size:17px}
@@ -52,6 +61,14 @@
 <link rel="stylesheet" href="/design.css">
 </head>
 <body>
+<div class="topbar">
+  <a class="tb-brand" href="/home.html" title="回到官网首页">◀ AppLink</a>
+  <span class="tb-sp"></span>
+  <a class="lnk" href="/register.html#advertiser">广告主开户</a>
+  <a class="lnk" href="/register.html#publisher">媒体入驻</a>
+  <a class="lnk" href="/home.html">官网首页</a>
+</div>
+<div class="stage">
 <div class="card" id="login-box">
   <div class="brand">
     <div class="logo">A</div>
@@ -225,6 +242,7 @@
 
   <div class="back"><a href="#login" id="to-login">已有账号？去登录</a></div>
 </div>
+</div><!-- /.stage -->
 <script>
 const $=id=>document.getElementById(id);
 const DEMOS={admin:'admin',advertiser:'demobrand',publisher:'demomedia'};

@@ -1025,6 +1025,7 @@ load(); loadCampaignOptions(); loadGenCfg();
 const _q = new URLSearchParams(location.search); if (_q.get('tab') === 'auto') switchTab('auto');
 </script>
 
+<script src="/sitemap.js"></script>
 <script src="/console_top.js"></script>
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f890aa8479b6',t:'MTc5MTEyNTEzMg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();  // ── 创意工坊（从运营后台搬来：做素材的是广告主）──
   // ⚠ 修了一个静默 bug：原实现里输入框和表格 body 共用 id="cwBody"，getElementById 只会取到
@@ -1063,4 +1064,5 @@ const _q = new URLSearchParams(location.search); if (_q.get('tab') === 'auto') s
     <table><thead><tr><th>变体</th><th>标题</th><th>CTA</th><th>合规</th></tr></thead><tbody id="cwOut"></tbody></table>
   </div>
 </div>
+<script src="/domainnav.js"></script>
 </body></html>

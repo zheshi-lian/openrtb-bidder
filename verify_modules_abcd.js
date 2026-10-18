@@ -328,7 +328,9 @@ async function post(p, body) {
   const fLog = await get('/api/osint/fetch-log?limit=10');
   ok('每次抓取都写溯源日志（URL/HTTP/robots/丢弃数）',
     Array.isArray(fLog) && fLog.some(l => l.source_id === 'ccgp_dfgg' || l.source_id === 'ccgp_zygg'),
-    (fLog || []).slice(0, 3).map(l => l.source_id + '/' + l.http_status + '/' + l.reason));
+    // 端点异常时会返回 {ok:false,error} 对象，直接 .slice() 会让整个回归脚本崩掉，
+    // 后面所有用例都跑不到。这里统一兜底成数组，保证单点失败不影响回归完整性。
+    (Array.isArray(fLog) ? fLog : []).slice(0, 3).map(l => l.source_id + '/' + l.http_status + '/' + l.reason));
 
   section('I · 授权式 VOC 净室（Shulex 类爬评论的替代方案）');
   const vocSt = await get('/api/voc/status');

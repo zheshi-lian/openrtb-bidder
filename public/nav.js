@@ -3,6 +3,12 @@
  * 架构：广告主 · 投放（买量） / 开发者 · 变现（流量） / 平台运营 / 演示与示例
  */
 (function () {
+  var SITE = window.AppLinkSite;
+  if (!SITE) {
+    // 真源缺失时不静默失败：否则官网顶栏会整条消失且没有任何线索。
+    console.error('[nav] 缺少 /sitemap.js —— 官网顶栏未渲染。请在引入 nav.js 之前引入 sitemap.js。');
+    return;
+  }
   // 已登录开发者 vs 未入驻访客：开发者链路的首个入口不同。
   // 对标竞品（AppLovin / 汇量）：入驻是一次性动作，入驻完成后不再展示"去入驻"，只给入驻与接入信息。
   // 角色链路（竞品口径：AppLovin ADVERTISE / MAX、汇量 Mintegral 都是「买量」与「变现」两套独立账号体系）。
@@ -28,25 +34,36 @@
   }
   var ADV_ROLES = ['advertiser', 'admin', 'guest'];
   var PUB_ROLES = ['publisher', 'admin', 'guest'];
+
+  // ★ 角色面下的二级/三级条目【只来自 sitemap.js】，与控制台顶栏、三级 pill 同源。
+  //   此前官网这里另写一份平铺清单：改了控制台忘改官网（或反之），
+  //   两边条数与层级就对不上 —— 这正是"为什么需要营销 1/2 级"被质疑的根因。
+  //   现在两者是同一份数据的两种呈现：官网全量展示（跨角色项置灰说明），控制台按角色过滤。
+  function itemsOfRole(role, roles) {
+    return SITE.domainsOfRole(role).map(function (d) {
+      var it = { href: d.parent, label: d.label, roles: roles };
+      // 有三级子页的域，在官网顶栏展开为子菜单（与控制台三级 pill 同一份 links）
+      if (d.links && d.links.length) {
+        it.children = d.links.map(function (l) {
+          return { href: l.href, label: l.label, roles: roles };
+        });
+      }
+      return it;
+    });
+  }
+
+  var advItems = [{ href: '/register.html', label: '自助开户 Onboarding', roles: ['advertiser', 'guest'] }]
+    .concat(itemsOfRole('advertiser', ADV_ROLES));
+
+  // 对标竞品（AppLovin / 汇量）：入驻是一次性动作，入驻完成后不再展示"去入驻"。
+  var pubItems = (mePub ? [] : [{ href: '/register.html#publisher', label: '自助入驻 Onboarding', roles: ['publisher', 'guest'] }])
+    .concat(itemsOfRole('publisher', PUB_ROLES));
+
   var GROUPS = [
-    // 1️⃣ 广告主投放（买量）：平铺结构（三级项在页面内以 tab 呈现，不在导航显示）
-    { label: 'Advertiser · 广告主投放', flow: '广告主投放', items: [
-      { href: '/register.html', label: '自助开户 Onboarding', roles: ['advertiser', 'guest'] },
-      { href: '/campaigns.html', label: '广告系列 Campaigns', roles: ADV_ROLES },
-      { href: '/adv-attribution.html', label: '归因 & 追踪 Attribution', roles: ADV_ROLES },
-      { href: '/adv-media.html', label: '素材库 Creative', roles: ADV_ROLES },
-      { href: '/analytics.html', label: '增长看板 Growth', roles: ADV_ROLES },
-      { href: '/adv-account.html', label: '账户与账单 Billing', roles: ADV_ROLES },
-    ]},
-    // 2️⃣ 开发者变现（流量）：保持原有平铺结构
-    { label: 'Publisher · 开发者变现', flow: '开发者变现', items: [
-      mePub ? { href: '/publisher.html', label: '接入引导 Mediation', roles: PUB_ROLES }
-            : { href: '/register.html#publisher', label: '自助入驻 Onboarding', roles: ['publisher', 'guest'] },
-      { href: '/publisher_report.html', label: '报表 Reporting', roles: PUB_ROLES },
-      { href: '/ad_units.html', label: '应用与版位 Ad Units', roles: PUB_ROLES },
-      { href: '/pub-review.html', label: '品牌安全 Brand Safety', roles: PUB_ROLES },
-      { href: '/pub-account.html', label: '结算 Payments', roles: PUB_ROLES },
-    ]},
+    // 1️⃣ 广告主投放（买量）：二级 = 域，三级 = 域内子页（与控制台同源）
+    { label: 'Advertiser · 广告主投放', flow: '广告主投放', items: advItems },
+    // 2️⃣ 开发者变现（流量）：同上
+    { label: 'Publisher · 开发者变现', flow: '开发者变现', items: pubItems },
     // 3️⃣ 产品：定价 / 说明书 / 工具
     { label: 'Product · 产品', items: [
       { href: '/pricing.html', label: '定价 Pricing' },
@@ -58,6 +75,10 @@
       { href: '/docs.html', label: '接入文档' },
       { href: '/sdk-guide.html', label: '原生 SDK 接入（iOS/Android）' },
       { href: '/dsp.html', label: '外部 DSP 接入（需求方）' },
+      // 「竞争对手」内容此前只有 product-spec.html 里的一个锚点，全站无入口 → 找不到。
+      // 这里给一个明确的官网入口；而「竞品对标」看板是广告主投放决策工具，
+      // 归广告主链路 · 增长看板（报表）域三级，由 domainnav.js 渲染。
+      { href: '/product-spec.html#competitors', label: '竞品分析 · 行业经验' },
       { href: '/compliance.html', label: '合规与测试说明（SOC2 / Test ID）' },
     ]},
     // 演示与示例（非角色主链路，不占一级目录）
