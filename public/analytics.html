@@ -111,6 +111,27 @@
     <div id="insSug"></div>
   </div>
 
+  <!-- ①-e AI 任务完成深度 → 转化率 相关性（BP §6.9.2① 模块3）：帮开发者优化产品路径。
+       样本不足（曝光<100 或 转化<20）时只说"样本不足"，不编造趋势。 -->
+  <div class="panel" data-card="correlation" id="card-correlation">
+    <h3>AI 任务完成深度 → 广告转化率 相关性</h3>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <label style="margin:0;font-size:12px;color:var(--muted)">周期</label>
+      <select id="corrDays">
+        <option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option>
+      </select>
+      <button onclick="loadCorrelation()">刷新</button>
+      <span class="hint" id="corrHint"></span>
+    </div>
+    <div id="corrConclusion" class="hint">加载中…</div>
+    <div id="corrMeta" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>
+    <table>
+      <thead><tr><th>任务完成深度</th><th>曝光</th><th>转化</th><th>转化率 CVR</th></tr></thead>
+      <tbody id="corrBody"><tr><td colspan="4" class="hint">加载中…</td></tr></tbody>
+    </table>
+    <p class="hint" style="margin-top:8px">深度来自 <code>imp.ext.ai_signals.task_completion_depth</code>（0=刚进入，1=任务完成）；只统计有 AI 特征的胜出曝光。用于回答"用户把产品用得多深时，广告更容易转化"。</p>
+  </div>
+
   <!-- ② 分维度效果看板（维度芯片多选交叉，接口已支持 dims=a,b,c）-->
   <div class="panel" data-card="perf" id="card-perf">
     <h3>分维度效果看板（维度多选交叉 · 最多 3 个）</h3>
@@ -332,6 +353,7 @@ const $ = id => document.getElementById(id);
 const DASH_CARDS = [
   { id:'overview', name:'我的概览' }, { id:'cohort', name:'LTV / 留存 Cohort' },
   { id:'insights', name:'AI 增长洞察' },
+  { id:'correlation', name:'任务深度↔转化' },
   { id:'perf', name:'分维度效果看板' }, { id:'monitor', name:'投放监控' },
   { id:'checklist', name:'投放检查清单' }, { id:'camps', name:'计划投放详情' }
 ];
@@ -413,6 +435,37 @@ function renderCohortCurve(matrix){
 }
 // ── AI 增长洞察：GET /api/advertiser/insights ──
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+// ── AI 任务完成深度 → 转化率 相关性：GET /api/advertiser/correlation ──
+async function loadCorrelation(){
+  var box = document.getElementById('corrConclusion'); if(!box) return;
+  var days = (document.getElementById('corrDays') && document.getElementById('corrDays').value) || '30';
+  var hint = document.getElementById('corrHint');
+  var d = null;
+  try { d = await (await fetch('/api/advertiser/correlation?days=' + days)).json(); }
+  catch(e){ box.textContent = '加载失败：' + (e && e.message || e); return; }
+  if(!d || d.ok === false){ box.textContent = '加载失败：' + ((d && d.error) || '未知错误'); return; }
+  if (hint) hint.textContent = d.insufficient ? '样本不足，不下结论' : ('口径：' + days + ' 天 · 来源=规则');
+  box.innerHTML = '<b style="color:#cdd8f2">结论：</b>' + esc(d.conclusion || '');
+  var meta = document.getElementById('corrMeta');
+  if (meta) {
+    var c = d.correlation || {};
+    var rc = (c.r == null) ? '—' : c.r;
+    meta.innerHTML =
+      chip('有AI特征曝光', d.total_impressions) + chip('转化', d.total_conversions) +
+      chip('Pearson r', rc) +
+      '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:120px">' +
+      '<div style="font-size:11px;color:#93a3c4">门槛</div><div style="font-size:13px;color:#e8eefc">曝光≥' + d.min_impressions + ' 且 转化≥' + d.min_conversions + '</div></div>';
+    function chip(n,v){ return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:110px">' +
+      '<div style="font-size:11px;color:#93a3c4">'+n+'</div><div style="font-size:16px;color:#e8eefc">'+v+'</div></div>'; }
+  }
+  var tb = document.getElementById('corrBody');
+  if (tb) {
+    tb.innerHTML = (d.buckets || []).map(function(b){
+      return '<tr><td>'+esc(b.range)+'</td><td>'+b.impressions+'</td><td>'+b.conversions+'</td><td>'+b.cvr+'%</td></tr>';
+    }).join('') || '<tr><td colspan="4" class="hint">无数据</td></tr>';
+  }
+}
 // 展示顺序固定为「一句结论 → KPI 环比 → 异常与归因 → 建议」，
 // 因为看板的使用者要的第一件事是"发生了什么"，第二件才是"我该做什么"。
 async function loadInsights(){
@@ -481,12 +534,12 @@ function boot(){
     const u = new URLSearchParams(location.search);
     const days = u.get('days'); if (days) document.getElementById('perfDays').value = days;
   } catch(e) {}
-  if (Auth.ready()) { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); }
-  else { Auth.onAuth(function () { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); }); }
+  if (Auth.ready()) { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); loadCorrelation(); }
+  else { Auth.onAuth(function () { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); loadCorrelation(); }); }
 }
 boot();
 // 每 60 秒自动刷新监控部分
-setInterval(function(){ if (Auth.ready()) { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); } }, 60000);
+setInterval(function(){ if (Auth.ready()) { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); loadCorrelation(); } }, 60000);
 </script>
 
 <script src="/console_top.js"></script>

@@ -132,11 +132,19 @@ module.exports = function register(ctx) {
       res.json(Object.assign({ ok: true, note: '规则版近似，非 LTV 塔；仅作可学习分段维度，不参与计费/赔付/结算' }, t));
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+  // ── AI 任务完成深度 → 广告转化率 相关性（BP §6.9.2① 模块3）──
+  app.get('/api/advertiser/correlation', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      res.json(await insights.correlation(adv, req.query.days));
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
 
   return {
     routes: ['/api/advertiser/insights', '/api/growth-templates', '/api/growth-templates/:key',
       '/api/growth-templates/apply', '/api/network/ecpm-compare',
       '/api/auto-bid/config', '/api/auto-bid/learn', '/api/auto-bid/preview', '/api/auto-bid/value-tier',
-      '/api/publisher/waterfall'],
+      '/api/publisher/waterfall', '/api/advertiser/correlation'],
   };
 };

@@ -157,10 +157,13 @@ app.post('/api/creative-auto/gen-ab', async (req, res) => {
       const ph = creatives.map(() => '(?,?,?,?,?,?,?,?,?,?,?)').join(',');
       const vals = creatives.flatMap(c => [
         c.campaign_id, c.advertiser, c.format, c.type, c.title, c.content,
-        c.media_url, c.landing_url, c.width, c.height
+        c.media_url, c.landing_url, c.width, c.height, c.creative_status
       ]);
-      await pool.query('INSERT INTO creatives (campaign_id,advertiser,format,type,title,content,media_url,landing_url,width,height,creative_status) VALUES ' + ph, vals);
-      const [{ insertId }] = await pool.query('SELECT LAST_INSERT_ID()');
+      // 用 INSERT 结果自带的 insertId（mysql2 对多行插入返回首行自增 id，后续行依次 +1）；
+      // 原先用 SELECT LAST_INSERT_ID() 有两个坑：列名是表达式未别名 → 解构出 undefined；
+      // 且连接池可能换一条连接去查 → LAST_INSERT_ID() 取到 0，导致返回给前端的素材 id 全错。
+      const [ins] = await pool.query('INSERT INTO creatives (campaign_id,advertiser,format,type,title,content,media_url,landing_url,width,height,creative_status) VALUES ' + ph, vals);
+      const insertId = Number(ins && ins.insertId) || 0;
       inserted = [];
       for (let j = 0; j < creatives.length; j++) {
         inserted.push({ id: insertId + j, ...creatives[j] });

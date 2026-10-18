@@ -32,11 +32,11 @@ window.ConsoleTop = (function () {
       // A（出海验证场）与 C（交付引擎）此前占了两个二级 tab，但它们都不是"投放主链路上的一环"：
       //   出海验证场 = 出海前的市场/素材验证工具；交付引擎 = 投放的交付保障与赔付口径。
       //   二者本质都是「投放分析与交付监控」，故下沉为「报表」域的三级入口（与竞价监控 / 竞品对标同排）。
-      flow: [['/campaigns.html', '广告系列'],
-             ['/adv-attribution.html', '归因 & 追踪'],
-             ['/analytics.html', 'AI 增长看板', [['/bid-monitor.html', '竞价监控'], ['/competitor-benchmark.html', '竞品对标'], ['/launchpad.html', '出海验证场'], ['/delivery-engine.html', '交付引擎']], {nosubbar:true}],
-             ['/adv-media.html', 'AI Creative Studio'],
-             ['/adv-account.html', '账户', [['/dispute.html', '争议申诉'], ['/csm.html', 'CSM 客户成功'], ['/anti-fraud.html', '反作弊']], {nosubbar:true}]],
+      flow: [['/campaigns.html', '广告系列 Campaigns'],
+             ['/adv-attribution.html', '归因 & 追踪 Attribution'],
+             ['/analytics.html', '增长看板 Growth', [['/bid-monitor.html', '竞价监控'], ['/competitor-benchmark.html', '竞品对标'], ['/launchpad.html', '出海验证场'], ['/delivery-engine.html', '交付引擎']], {nosubbar:true}],
+             ['/adv-media.html', '素材库 Creative'],
+             ['/adv-account.html', '账户与账单 Billing', [['/dispute.html', '争议申诉'], ['/csm.html', 'CSM 客户成功'], ['/anti-fraud.html', '反作弊']], {nosubbar:true}]],
       acct: [['/security.html', '账号安全']]
     },
     publisher: {

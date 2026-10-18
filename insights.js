@@ -14,6 +14,7 @@
  */
 
 const MIN_IMPR = 100;            // 下结论所需最小曝光
+const MIN_CONV = 20;             // 下结论所需最小转化（与 §4.4 赔付门槛同一把尺子）
 const ANOMALY_PCT = 15;          // 环比跌幅超过 15% 才算异常
 const DIMS = { country: 'w.country', ad_format: 'w.ad_format', hour: 'HOUR(w.created_at)' };
 
@@ -200,6 +201,67 @@ class InsightEngine {
       ok: true, advertiser, days, campaign_id: cid || null, insufficient: false,
       kpis: cur, prev_kpis: prev, deltas, anomalies, attribution, suggestions,
       conclusion, rule_conclusion: ruleLine, source,
+    };
+  }
+
+  /**
+   * AI 任务完成深度 → 广告转化率 相关性（BP §6.9.2① 模块3 的核心：帮开发者优化产品路径）
+   * 口径：只统计"有 AI 交互特征"的胜出曝光，按 task_completion_depth 分桶算 CVR，
+   *   并算 depth 与"是否转化"的 Pearson 相关 r。
+   * 纪律：样本不足（曝光 < MIN_IMPR 或转化 < MIN_CONV）时 insufficient，绝不拿 20 个样本讲趋势。
+   */
+  async correlation(advertiser, days) {
+    const adv = String(advertiser || '').trim();
+    const d = Math.max(1, Math.min(90, Number(days || 30)));
+    if (!adv) return { ok: false, error: 'advertiser required' };
+    let rows = [];
+    try {
+      [rows] = await this.pool.query(
+        `SELECT a.task_completion_depth AS depth, (c.imp_id IS NOT NULL) AS converted
+           FROM bid_win_log w
+           JOIN adv_campaign ca ON ca.id = w.campaign_id
+           JOIN bid_win_ai_feature a ON a.imp_id = w.imp_id
+           LEFT JOIN (SELECT DISTINCT imp_id FROM conv_log WHERE type='conversion') c ON c.imp_id = w.imp_id
+          WHERE ca.advertiser = ? AND w.billable = 1 AND a.task_completion_depth IS NOT NULL
+            AND w.created_at >= NOW() - INTERVAL ? DAY`, [adv, d]);
+    } catch (e) { return { ok: false, error: e.message }; }
+    const pts = (rows || []).map(r => ({ depth: Number(r.depth) || 0, conv: Number(r.converted) ? 1 : 0 }));
+    const totalImp = pts.length;
+    const totalConv = pts.reduce((s, p) => s + p.conv, 0);
+    const B = 5, buckets = [];
+    for (let i = 0; i < B; i++) {
+      const lo = i / B, hi = (i + 1) / B;
+      const inb = pts.filter(p => p.depth >= lo && (i === B - 1 ? p.depth <= hi + 1e-9 : p.depth < hi));
+      const cv = inb.reduce((s, p) => s + p.conv, 0);
+      buckets.push({ range: lo.toFixed(1) + '–' + hi.toFixed(1), mid: +((lo + hi) / 2).toFixed(2), impressions: inb.length, conversions: cv, cvr: inb.length ? +((cv / inb.length) * 100).toFixed(2) : 0 });
+    }
+    let r = null;
+    if (totalImp >= 2) {
+      const mx = pts.reduce((s, p) => s + p.depth, 0) / totalImp;
+      const my = totalConv / totalImp;
+      let num = 0, dx = 0, dy = 0;
+      for (const p of pts) { const a = p.depth - mx, b = p.conv - my; num += a * b; dx += a * a; dy += b * b; }
+      const den = Math.sqrt(dx * dy);
+      r = den > 0 ? +(num / den).toFixed(3) : 0;
+    }
+    const insufficient = totalImp < MIN_IMPR || totalConv < MIN_CONV;
+    let conclusion;
+    if (insufficient) {
+      conclusion = `有 AI 交互特征的胜出曝光仅 ${totalImp} 次、转化 ${totalConv} 次，未达相关性门槛（曝光≥${MIN_IMPR} 且转化≥${MIN_CONV}），暂不下结论。`;
+    } else {
+      const dir = r > 0.15 ? '正相关' : (r < -0.15 ? '负相关' : '无明显相关');
+      conclusion = `AI 任务完成深度与广告转化率呈${dir}（Pearson r=${r}）：` +
+        (r > 0.15 ? '任务做得越深的用户越容易转化，建议把广告位放在任务中后段、先引导用户用起来再曝光。'
+          : r < -0.15 ? '任务越深转化反而越低，需检查深进度场景的广告是否打扰了核心任务（可下调该阶段频次或换位）。'
+            : '深度与转化无稳定关系，优先看国家 / 形态维度的差异。');
+    }
+    return {
+      ok: true, advertiser, days: d, insufficient,
+      total_impressions: totalImp, total_conversions: totalConv,
+      min_impressions: MIN_IMPR, min_conversions: MIN_CONV,
+      buckets, correlation: { r, method: 'pearson', variables: ['task_completion_depth', 'converted'] },
+      conclusion, source: 'rule',
+      readme: 'task_completion_depth 来自 imp.ext.ai_signals（0=刚进入，1=任务完成）；converted=该曝光是否产生 conversion。仅统计有 AI 特征的胜出曝光；样本不足不下结论。',
     };
   }
 }
