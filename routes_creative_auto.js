@@ -17,6 +17,26 @@ module.exports = function register(ctx) {
   const { app, pool, security, creativeAuto, creativeAb, path, fs, crypto } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_creative_auto] missing ctx: app/pool/security');
   const llm = require('./llm');
+  const launchpad = require('./launchpad');   // 复用其 analyzeApp → store_intel 合规抓店，做 URL→产品信息提取
+
+  // URL → 产品信息自动提取（模块 A「根据 URL 或产品描述」的 URL 分支）。
+  // 复用 launchpad.analyzeApp（内部走 store_intel 的 iTunes/Play 合规取数）。
+  // 纪律：抓不到就回落手填的 product_desc，绝不因为抓取失败让整个生成 500；来源标 via 便于前端提示。
+  async function productFromUrl(url, fallback) {
+    const u = String(url || '').trim();
+    const fb = String(fallback || '').trim();
+    if (!u) return { desc: fb, category: '', via: 'manual' };
+    try {
+      const a = await launchpad.analyzeApp({ appUrl: u });
+      if (a && a.found) {
+        const bits = [a.app_name, a.raw_category ? ('类别：' + a.raw_category) : '', a.developer ? ('开发者：' + a.developer) : ''].filter(Boolean);
+        return { desc: bits.join('；'), category: a.category || '', app_name: a.app_name || '', via: 'store:' + ((a.parsed && a.parsed.store) || 'url'), store_url: a.store_url || u };
+      }
+      return { desc: fb || u.replace(/^https?:\/\//, '').slice(0, 80), category: '', via: 'url_fallback', note: (a && a.error) || '商店未命中' };
+    } catch (e) {
+      return { desc: fb, category: '', via: 'error', note: e.message };
+    }
+  }
 
 // ===== 创意自动化：可玩广告 / 视频 / DCO / 本地化 =====
 // 创意自动化 = 广告主投放链路的一环（对标 AppLovin 创意自动化）：管理员或广告主本人可调用。
@@ -121,16 +141,17 @@ app.post('/api/creatives/upload', security.requireAuth('admin', 'advertiser'), a
   // ===== gen-ab：LLM 批量生成 A/B 素材变体（未配置 Key / 熔断时回落启发式模板）=====
 app.post('/api/creative-auto/gen-ab', async (req, res) => {
   const b = req.body || {};
-  const productDesc = String(b.product_desc || b.product || b.title || '').trim();
+  const enr = await productFromUrl(b.url, b.product_desc || b.product || b.title);
+  const productDesc = String(b.product_desc || b.product || b.title || '').trim() || enr.desc;
 // 验收：日报 + 有效事件 + 整改闭环，不达标就明确提示回退成 AI NVR 功能
   const formats = Array.isArray(b.formats) ? b.formats : String(b.formats || 'banner,native').split(',').map(s=>s.trim()).filter(Boolean);
   const abCount = Math.min(10, Math.max(1, Number(b.ab_count || b.n || 3)));
   const campaignId = Number(b.campaign_id) || 0;
-  if (!productDesc) return res.status(400).json({ error: 'product_desc required' });
+  if (!productDesc) return res.status(400).json({ error: 'product_desc 或 url 至少填一个' });
   try {
     // 调用 LLM 生成多组文案变体（未配置 Key 或熔断时自动回落启发式模板）
     const ideas = await llm.generateAbVariants(productDesc, formats, abCount, {
-      app_category: b.app_category, goal: b.goal, keywords: b.keywords
+      app_category: b.app_category || enr.category, goal: b.goal, keywords: b.keywords
     });
     // 批量创建素材
     const creatives = [];
@@ -169,10 +190,11 @@ app.post('/api/creative-auto/gen-ab', async (req, res) => {
         inserted.push({ id: insertId + j, ...creatives[j] });
       }
     }
-    res.json({ 
-      ok: true, 
-      creatives: inserted, 
-      groups: Math.ceil(inserted.length / formats.length) 
+    res.json({
+      ok: true,
+      creatives: inserted,
+      groups: Math.ceil(inserted.length / formats.length),
+      product_source: enr.via, product_resolved: productDesc,
     });
   } catch (err) {
     console.error('[/api/creative-auto/gen-ab] Error:', err);
@@ -319,15 +341,16 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
     const b = req.body || {};
     const n = Math.max(1, Math.min(8, Number(b.n || 3)));
     try {
+      const enr = await productFromUrl(b.url, b.product || b.title);
       const campaign = {
-        name: String(b.product || b.title || '').trim(),
-        app_category: String(b.app_category || '').trim(),
+        name: String(b.product || b.title || '').trim() || enr.desc,
+        app_category: String(b.app_category || '').trim() || enr.category,
         country: String(b.geo || '').trim(),
         goal: String(b.goal || '').trim(),
         interest: String(b.interest || '').trim(),
         advertiser: (req.account && req.account.scope) || '',
       };
-      if (!campaign.name) return res.status(400).json({ error: 'product required' });
+      if (!campaign.name) return res.status(400).json({ error: 'product 或 url 至少填一个' });
       const ex = await llm.extractDemandIntent(campaign);
       const v = await llm.localizedVariants(ex.profile, n);
       const ideas = v.titles.map((t, i) => ({
@@ -337,8 +360,8 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
       }));
       res.json({
         ok: true, source: v.source === 'llm' ? 'llm' : 'template',
-        locale: v.locale, ideas, intent: ex.profile,
-        note: v.source === 'llm' ? '' : '未配置 LLM Key 或已熔断，使用本地化模板回落',
+        locale: v.locale, ideas, intent: ex.profile, product_source: enr.via,
+        note: (v.source === 'llm' ? '' : '未配置 LLM Key 或已熔断，使用本地化模板回落；') + (enr.via !== 'manual' ? ('产品信息来自 URL（' + enr.via + '）') : ''),
       });
     } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
   });
