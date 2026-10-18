@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>素材库 Media Library · 广告主投放</title>
+<title>AI Creative Studio · 素材库</title>
 <style>
   :root{--bg:#0b1020;--card:#16203a;--line:#26355c;--accent:#3b82f6;--ok:#27ae60;--bad:#c0392b;--txt:#e8eefc;--muted:#93a3c4}
   *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 'Microsoft YaHei',system-ui,sans-serif}
@@ -34,7 +34,7 @@
 </head>
 <body>
 <div id="ctop"></div>
-<header><b>素材库 Media Library</b><span class="hint">素材资产（上传/复用/素材级报表）+ 创意自动化（可玩/视频/DCO/多语言）已合并到一处</span></header>
+<header><b>AI Creative Studio · 素材库</b><span class="hint">素材资产（上传/复用/素材级报表）+ 创意自动化（可玩/视频/DCO/多语言）已合并到一处</span></header>
 <div class="wrap">
   <div class="tabs">
     <span class="tab on" id="tablib" onclick="switchTab('lib')">素材库</span>
@@ -634,7 +634,7 @@ async function loadCampaignOptions(){
     fill('campaign_id'); fill('up_cid'); fill('conv_cid'); fill('conv_bind_cid'); fill('opt_cid');
   }catch(e){}
 }
-// 素材级报表（资产健康卡视角，分析下钻在「报表 Analytics」）
+// 素材级报表（资产健康卡视角，分析下钻在「AI 增长看板」）
 async function loadLibPerf(){
   const dim = $('libPerfDim').value;
   try {

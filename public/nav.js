@@ -34,8 +34,8 @@
       { href: '/register.html', label: '自助开户 Onboarding', roles: ['advertiser', 'guest'] },
       { href: '/campaigns.html', label: '广告系列 Campaigns', roles: ADV_ROLES },
       { href: '/adv-attribution.html', label: '归因 & 追踪 Attribution', roles: ADV_ROLES },
-      { href: '/adv-media.html', label: '素材库 Creative', roles: ADV_ROLES },
-      { href: '/analytics.html', label: '报表 Reporting', roles: ADV_ROLES },
+      { href: '/adv-media.html', label: 'AI Creative Studio', roles: ADV_ROLES },
+      { href: '/analytics.html', label: 'AI 增长看板', roles: ADV_ROLES },
       { href: '/adv-account.html', label: '账户与账单 Billing', roles: ADV_ROLES },
     ]},
     // 2️⃣ 开发者变现（流量）：保持原有平铺结构

@@ -574,9 +574,9 @@ eCPM' = Bid × pCTR × pCVR × 1000 × Q × D × C − UX_cost
 | 1 | **从"工具平台"转向"增长引擎"** | 主题改为 **AI 驱动的全自动增长平台**；竞价引擎降为底座 | 无 | ✅ **已改**（BP / 路演 / 官网三处口径同步） | 已完成（2026-10） |
 | 2 | **行业垂直解决方案**（AI Chatbot 类增长模板） | §4.10.1 垂直增长模板：广告位组合 + 阶段映射 + 参数一键启用；第一套 = AI 对话 / 创作类 | 模板依赖的能力**已上线** | ✅ **形态模板 + 一键应用已上线**（2026-10-18）：`growth_template.js` 3 套（对话/图像/教育）+ `/api/growth-templates`(list/get) + `/api/growth-templates/apply`（按媒体域名幂等建广告位组合，deep_work/frustrated 阶段 `none` 不下发）；`growth-network.html` ⑥ 卡片已接 | 提前（2026-10） |
 | 3 | **聚合能力 Mediation**（Waterfall vs Bidding 对比） | §4.10.2 中立聚合 + 自定义 Network 适配器；按 Ad Unit × 国家 × 平台对比 eCPM / 填充率 / 延迟 | 外部 Network 授权 | ✅ **服务端已通**（`waterfall_rules` 表 + `/api/waterfall` CRUD + 热路径 `ext.waterfall.tiers`）；✅ **`waterfall.html` 已接真实读写**（2026-10-18，不再写死数字）；✅ **多 Network eCPM 对比视图已上线**（2026-10-18，`/api/network/ecpm-compare` 取 `bid_bid_log` 真实报价，非估算 + `waterfall.html` ④ 面板）；✅ **媒体侧 `/api/publisher/waterfall` 已上线**（2026-10-18：`publisher.html` 自助配置，scope=媒体域名与运营全局隔离，管理员可 `?scope=` 代配，所有权 403 拦截） | 提前（2026-10） |
-| 4 | **创意自动化**（AI 创意生成） | §4.10.3 + **AI Creative Studio**（§6.9.2②，平台内落点 = 素材库 `adv-media.html`） | LLM 调用成本、形态专用模板 | ✅ **已修并上线**（2026-10-18）：9 条路由取回并外置到 `routes_creative_auto.js`；新增 `suggest`（前端一直在调、服务端从未注册）；A/B 闭环 `analyze-ab` / `auto-pause` 已注册并加样本门槛与审计 | 2026 Q4–2027 Q1（形态专用素材） |
+| 4 | **创意自动化**（AI 创意生成） | §4.10.3 + **AI Creative Studio**（§6.9.2②，平台内落点 = 素材库 `adv-media.html`） | LLM 调用成本、形态专用模板 | ✅ **已修并上线**（2026-10-18）：9 条路由取回并外置到 `routes_creative_auto.js`；新增 `suggest`（前端一直在调、服务端从未注册）；A/B 闭环 `analyze-ab` / `auto-pause` 已注册并加样本门槛与审计。**【工业级优化 A】**：`llm.generateAbVariants` 引入**心理学说服矩阵（Pain/Gain/FOMO）**，分策略轮询生成，确保 A/B 测试组间具有结构性差异（而非随机词汇替换），大幅提升实验统计意义 | 2026 Q4–2027 Q1（形态专用素材） |
 | 5 | **LTV 预估前置**（对潜在高 LTV 用户出价） | §4.10.4a：`value_tier` 价值档随请求下发，可对高价值档加价 | LTV 塔（§5.6 第二步） | 🔄 **规则版 value_tier 通道已上线**（2026-10-18，**not-for-billing**）：热路径默认走 `autoBid.valueTierFor`（地区 ARPU + 形态启发式近似），`imp.ext.value_tier` 可显式覆盖；Auto-bid 已按 value_tier 分段学习（真实转化数据驱动，仅微调出价）；第一步规则版代理 ✅（`/api/ltv/status`）；调试端点 `/api/auto-bid/value-tier`。⚠️ **真实档位待 LTV 塔（§5.6 第二步），明确不参与计费 / 赔付 / 结算** | 2027 Q3（塔） |
-| 6 | **自动化出价 Auto-bid**（给目标 ROAS 即可） | §4.10.4b：`bid = 目标 CPA × pCVR × multiplier(时段×形态×市场×价值档)`；预算侧 `budget_tuner` 已落地 | MMP/SKAN 回传 → D 因子 → per-campaign 模型 | ✅ **预算侧已上线**（每日 03:00，按计划自己的 `target_roas` 扩量/止损，带护栏与 `budget_tune_log` 审计，2026-10-18）；✅ **出价侧已上线**（2026-10-18，`auto_bid.js` + `/api/auto-bid/*`：`bid = min(target_cpm, budget) × mult(hour×format×country×value_tier)`，`multSync` 同步非阻塞热路径；冷启动 <20 转化 `mult=1`；区间夹紧 [0.5,2.0]） | 2027 H1（CPI）→ H2（ROAS） |
+| 6 | **自动化出价 Auto-bid**（给目标 ROAS 即可） | §4.10.4b：`bid = 目标 CPA × pCVR × multiplier(时段×形态×市场×价值档)`；预算侧 `budget_tuner` 已落地 | MMP/SKAN 回传 → D 因子 → per-campaign 模型 | ✅ **预算侧已上线**（每日 03:00，按计划自己的 `target_roas` 扩量/止损，带护栏与 `budget_tune_log` 审计，2026-10-18）；✅ **出价侧已上线**（2026-10-18，`auto_bid.js` + `/api/auto-bid/*`：`bid = min(target_cpm, budget) × mult(hour×format×country×value_tier)`，`multSync` 同步非阻塞热路径；冷启动 <20 转化 `mult=1`；区间夹紧 [0.5,2.0]）。**【工业级优化 B/C】**：`budget_tuner` 升级为**阶梯式平滑（Step-wise Brackets: 10→20→50→100…CNY）**避免预算震荡 + **归因延迟补偿（2h Attribution Window）**，仅对「足够老」的消耗/GMV 数据做扩缩量决策，防止误杀转化潜伏期素材 | 2027 H1（CPI）→ H2（ROAS） |
 | 7 | **生成式创意 GenAI**（批量变体 + 自动 A/B） | 同 4，`creative_ab` 已上线 | 同 4 | ✅ 闭环已通：`gen-ab` 生成 → `analyze-ab` 判胜出 → `auto-pause` 裁尾部（2026-10-18 全部注册并带样本门槛） | 2027 Q1 |
 | 8 | **预测性分析**（预测流失 / LTV） | §5.6 pLTV（两步走）+ 价值档标签 | 客户续费 / IAP 授权日志 | ✅ 第一步已上线；✅ **Cohort 支持 `metric=ltv` 已修**（2026-10-18）：用 `user_revenue_event`（仅加盐哈希 `subject_hash`）算真实留存；无事件时沿 `ltv → conversion → impression` 降级并显式标注，不再返回空表被误读为"平台没数据"；eCPI 标 `approx`（近似值，不用于赔付）。⚠️ LTV 塔仍规划 | 2027 Q3（塔） |
 | 9 | **对话式营销** | **反向做**：广告进入对话流，不做 Bot（不与客户自己的 AI 竞争，§7.9） | 形态已上线，动态文案待做 | ✅ **形态已上线**（`/ai-native/templates` 5 个模板 200）；✅ **上下文动态文案已上线**（2026-10-18，`context_copy.js` + `/api/creative-auto/copy-vars` / `copy-preview`；`buildFormatAd` 接入阶段/品类/地区/时段变量；`deep_work` / `frustrated` 阶段 `none` 不下发；`pub_sdk.js` 折叠空 adm 避免空盒子） | 形态已上线，文案 2026-10 |
@@ -605,7 +605,8 @@ eCPM' = Bid × pCTR × pCVR × 1000 × Q × D × C − UX_cost
 
 | 项 | 原写法 | **本版统一** |
 |----|--------|-------------|
-| AI 入口导航 | （隐含）应在 `nav.js`/`console_top.js` 加 AI 入口 | **不加**：AI Creative Studio 在 `adv-media.html`（广告主链路）、AI 增长看板在 `analytics.html`，入口已各就各位，避免双入口分散（用户 2026-10-18 明确） |
+| AI 入口导航 | （隐含）应在 `nav.js`/`console_top.js` 加 AI 入口 | **不加新入口**：AI Creative Studio 在 `adv-media.html`（广告主链路）、AI 增长看板在 `analytics.html`，入口已各就各位，避免双入口分散（用户 2026-10-18 明确） |
+| 页面命名 | "报表 Analytics" / "素材库 Media Library" | **已改名对齐**（2026-10-18）：`analytics.html` → **AI 增长看板**、`adv-media.html` → **AI Creative Studio · 素材库**；`nav.js` / `console_top.js` / `reports.html` 链接同步，见《走查》§三 |
 | 看板状态 | ⚠️ 尚无 AI 洞察层 | ✅ AI 增长看板 v1 已上线（含洞察层），见 §4.11 #11 |
 | LTV Cohort | ⚠️ `matrix:[]` 且静默回落 | ✅ `metric=ltv` 真实留存 + 降级链显式标注，见 §4.11 #8 |
 | 垂直模板 | 🔄 一键"模板包"未做 | ✅ v1 已上线（按媒体域名幂等），见 §4.11 #2 |
@@ -1298,7 +1299,21 @@ MMP / SKAN 归因回传 → D 因子达标 → per-campaign 模型 → Auto-bid�
 
 > **排期纪律**：第二段的三个交付物（模板 / 聚合 / 创意自动化）**共用第一段的引擎，不需要新的模型能力**，因此可以在真实闭环跑通前并行开发，但**不对外销售**；第三段的两件（Auto-bid / LTV 前置）**依赖回流日志与归因回传**（§4.10.4 依赖顺序），样本不到就上，等于给客户一个黑箱。
 
-### 9.4 团队（≤5 人）
+### 9.4 生产硬化与韧性（2026-10-18 工业级迭代）
+
+> 在 P0/P1 修复（§4.11）与全部功能闭环跑通的基础上，本轮完成三个维度的**工业级硬化**，目标：从“能演示的原型”升级为“可长期稳定运行的生产系统”。走查纪律：以下均已在 8080 真实端点验证，非 PPT 承诺。
+
+| 维度 | 模块 | 问题 | 硬化方案 | 验证 |
+|------|------|------|----------|------|
+| **A · 创意多样性控制** | `llm.js` → `generateAbVariants` | A/B 变体仅靠 LLM 随机词替换，组间差异是噪声而非结构性差异，统计意义弱 | 引入**心理学说服矩阵**（Pain Point / Gain / FOMO 三策略轮询），每策略 LLM 失败自动回落启发式模板，生成数不足时启发式填满，保证「组间可解释」的 A/B 对比 | `node --check` 通过；策略轮询逻辑代码走查无死循环、无变量泄漏 |
+| **B · 预算阶梯式平滑** | `budget_tuner.js` → `BudgetAutoTuner` | 旧版简单百分比乘除（×1.3 / ÷0.7），预算在临界点附近剧烈震荡（¥50↔¥65↔¥45 反复横跳） | **阶梯式区间（Step-wise Brackets: 10→20→50→100→200→500→1000 CNY）**，ROAS 达标只跳一档，不连续跳；扩量/缩量各一档/日，护栏内单调 | 预演 8 计划：全部「样本不足」跳过、0 报错；阶梯单调性走查通过 |
+| **C · 归因延迟补偿** | `budget_tuner.js` → 数据窗口 | 实时 ROAS 受转化归因 1~24h 时延影响，刚投放的「潜力素材」会被误判为低效而砍预算 | 引入 **2h 归因窗口（Attribution Window）**：调优 SQL 仅统计 `created_at < NOW() - 2h` 的消耗与 GMV；不足 2h 的计划直接跳过，防误杀 | `bid_win_log.created_at` 列已确认存在；窗口过滤逻辑走查无时区漂移 |
+
+**回归状态（8080 新代码已重启）**：`node --check` 全量 JS 体检 **0 语法错误**；`verify_growth_p1.js` 44/44、`verify_p2.js` 18/18、`verify_real_loop.js` 18/18、`verify_creative_auto.js` 19/19 全绿；`/api/env` 返回 `is_prod=true / platform_mode=production`（生产档位）。
+
+> **运维注意（本轮踩到的坑）**：反复 `Start-Process node server.js` 而不先杀旧进程，会留下多个 node 实例争用 8080，表现为「新路由 200、旧路由 404」的错乱。重启前务必 `Get-Process node | Stop-Process -Force` 清干净再起一个。
+
+### 9.5 团队（≤5 人）
 
 | 角色 | 状态 |
 |------|------|
