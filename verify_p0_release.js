@@ -2,7 +2,7 @@
  * P0/P1 交付验收回归（2026-10-19）
  * ---------------------------------------------------------------
  * 覆盖本轮交付：
- *   ① eCPM′ 排序开闸            GET  /api/delivery/status（rank:true / mode=active）
+ *   ① eCPM′ 排序开关            GET  /api/delivery/status（rank 与 .env 一致；默认 shadow 只算不选）
  *   ② 填充率实时监控            GET  /api/reports/fillrate（admin 全站 / 媒体 api_key 自域 / 未授权 401）
  *   ③ 建计划前置合规预检        POST /api/campaign（违规 400 COMPLIANCE_BLOCKED / 干净放行 / 管理员 override）
  *   ④ Bid Landscape             GET  /api/advertiser/bid-landscape
@@ -29,10 +29,13 @@ const WRITE = process.argv.includes('--write');
 let ADMIN_TOKEN = '';
 try { ADMIN_TOKEN = (JSON.parse(fs.readFileSync(path.join(__dirname, '.rtb_secret'), 'utf8')) || {}).ADMIN_TOKEN || ''; } catch (e) {}
 let PUB_API_KEY = '';
+let PRIME_RANK_ON = false;
 try {
   const env = fs.readFileSync(path.join(__dirname, '.env'), 'utf8');
   const m = env.match(/^PUB_API_KEY=(.+)$/m);
   PUB_API_KEY = m ? m[1].trim() : '';
+  const pr = env.match(/^ECPM_PRIME_RANK\s*=\s*(\d+)\s*$/m);
+  PRIME_RANK_ON = !!(pr && pr[1] === '1');
 } catch (e) {}
 
 let pass = 0, fail = 0; const fails = [];
@@ -67,14 +70,15 @@ async function call(method, p, body, headers) {
   } catch (e) { ok('管理员登录', false, e.message); }
   const AUTH = { Authorization: 'Bearer ' + BEARER };
 
-  // ① eCPM′ 排序开闸
-  console.log('\n[1] eCPM′ 排序开闸（P0-1）');
+  // ① eCPM′ 排序开关（默认 shadow：只算不选，避免污染价格发现/训练数据）
+  console.log('\n[1] eCPM′ 排序开关（P0-1）');
   {
     const r = await call('GET', '/api/delivery/status', null, AUTH);
     const j = r.json || {};
     ok('/api/delivery/status 可用', r.status === 200, 'status=' + r.status);
-    ok('rank 已开闸（on.rank=true）', j.on && j.on.rank === true, JSON.stringify(j.on));
-    ok('mode 为 active', /active/.test(String(j.mode || '')), String(j.mode || ''));
+    ok('rank 与 .env 开关一致（默认 0=shadow 只算不选）', !!(j.on && j.on.rank === PRIME_RANK_ON), JSON.stringify(j.on));
+    ok('mode 与 rank 一致（' + (PRIME_RANK_ON ? 'active' : 'shadow') + '）',
+      PRIME_RANK_ON ? /active/.test(String(j.mode || '')) : /shadow/.test(String(j.mode || '')), String(j.mode || ''));
   }
 
   // ② 填充率监控
