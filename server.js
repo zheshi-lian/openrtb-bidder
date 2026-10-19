@@ -1259,6 +1259,7 @@ const partnerBreaker = new Map();
 // 自有 DSP（local）熔断：进程内调用也会卡死（死锁/死循环），必须有超时 + 熔断，否则拖累整条竞价链路。
 const localBreaker = new Map();
 const LOCAL_DSP_TIMEOUT_MS = Number(process.env.LOCAL_DSP_TIMEOUT_MS || 200);
+let _nobidWarnAt = 0;   // /ssp/bid 空拍告警限频（10s 一条），异常期不刷爆日志
 
 // SSP 持久账本已改为从 bid_win_log 实时聚合（见 /api/console/overview），不再用内存对象当真相源。
 // 仅保留 pubFloor（媒体方近期清盘价 EMA，热路径动态底价用，重启后由 DB 重建）。
@@ -4244,7 +4245,18 @@ app.post('/ssp/bid', async (req, res) => {
     if (!list.length) return [];
     const body = withFloor(floorCny);
     const cap = Number(timeoutMs) > 0 ? Number(timeoutMs) : BID_HARD_DEADLINE_MS;
-    const responses = await bidEng.deadlineAll(list.map(p => callPartnerTimed(p, body)), cap);
+    // 自有 DSP（type='local'）不适用「外部慢询价」的 120ms 硬截止：它是进程内计算，
+    // 内部自带 OPENRTB_DEADLINE_MS（默认 300ms）候选循环 deadline，外层预算必须与之匹配
+    //（+100ms 收尾余量；可用 LOCAL_DSP_DEADLINE_MS 显式覆盖，设 120 即回退旧行为）。
+    // 修复背景：120ms < 300ms 错配导致负载抖动时自有出价（net_bid_request 实测 161~368ms）
+    // 被 deadlineAll 到点丢弃 → allBids 为空 → /ssp/bid 全空响应（vloop 回归偶发红灯根因）。
+    const localCap = Number(timeoutMs) > 0 ? cap
+      : Math.max(cap, Number(process.env.LOCAL_DSP_DEADLINE_MS || (Number(process.env.OPENRTB_DEADLINE_MS || 300) + 100)));
+    const jobs = list.map(p => {
+      const budget = p.type === 'local' ? localCap : cap;
+      return bidEng.deadlineAll([callPartnerTimed(p, body)], budget).then(r => r[0]);
+    });
+    const responses = await Promise.all(jobs);
     return collect(list, responses);
   };
   // 多级瀑布流执行：sequential = 逐层询价（上一层无填充才问下一层，胜出层级价格更优）
@@ -4293,7 +4305,15 @@ app.post('/ssp/bid', async (req, res) => {
       });
     } catch (e) {}
   }
-  if (!allBids.length) return res.json({ id: br.id, seatbid: [] });
+  if (!allBids.length) {
+    // 空拍可观测：计数器 + 限频告警（10s 一条）。排查"为什么没出价"时按 req id 反查 net_bid_request 埋点。
+    cache.incr('ssp_no_bid');
+    if (Date.now() - _nobidWarnAt > 10000) {
+      _nobidWarnAt = Date.now();
+      console.warn('[nobid] req=' + String(br.id || '') + ' partners=' + partners.length + ' wfTiers=' + wfTiers.length + ' test=' + (testMode ? 1 : 0));
+    }
+    return res.json({ id: br.id, seatbid: [] });
+  }
   allBids.sort((a, b) => b.micros - a.micros);
   const best = allBids[0];
   // ① 各需求方出价留痕（胜率的分母=参与次数）：只记 seat 名与价格，不记素材内容

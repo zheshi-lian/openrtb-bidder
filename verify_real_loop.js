@@ -66,6 +66,7 @@ async function call(p, method, body, token) {
   const sb = (bidR.json || {}).seatbid || [];
   const bid = sb[0] && sb[0].bid && sb[0].bid[0];
   ok('有胜出且非 sim 座席', !!bid && !(bid.ext && bid.ext.sim), 'seat=' + (sb[0] && sb[0].seat));
+  if (!bid) console.log('  ③ 原始响应 | status=' + bidR.status + ' body=' + JSON.stringify(bidR.json || {}).slice(0, 400));
 
   console.log('=== ④ 真扣费：余额减少 + 账本有金额 ===');
   await new Promise(r => setTimeout(r, 1500));

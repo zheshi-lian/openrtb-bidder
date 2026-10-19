@@ -421,6 +421,23 @@ async function post(p, body) {
     stg.saving_ratio > 100 && stg.event_gb_month * 100 < stg.video_gb_per_store_month,
     { event_gb: stg.event_gb_month, video_gb: stg.video_gb_per_store_month, ratio: stg.saving_ratio });
 
+  // 测试隔离：本节的闭环率断言要求"全新数据"。此前每轮都会给同一客户叠加 42 条事件，
+  // 而 visitor_flow（valid=1/severity=0）天然不进入整改清单、超出 200 条查询窗口的历史事件
+  // 也无法再被闭环——多轮累积后闭环率被历史数据从 80% 逐轮拖到阈值以下
+  //（acceptance <60% / 渠道闭环 <50%），造成回归假红。先清掉本套件两个测试客户的历史记录，
+  // 保证可重复跑且数值稳定。
+  {
+    const crypto = require('crypto');
+    const mysql = require('mysql2/promise');
+    const refOf = (s) => 'c_' + crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
+    const refs = [refOf('verify-lobster-001'), refOf('verify-lobster-nolocal')];
+    const db = await mysql.createConnection({ host: '127.0.0.1', port: 3306, user: 'test', password: 'test@fftime', database: 'zhuque' });
+    try {
+      await db.query('DELETE FROM smb_event WHERE customer_ref IN (?)', [refs]);
+      await db.query('DELETE FROM smb_daily_report WHERE customer_ref IN (?)', [refs]);
+      await db.query('DELETE FROM smb_acceptance WHERE customer_ref IN (?)', [refs]);
+    } finally { await db.end(); }
+  }
   const EC = 'verify-lobster-001';
   for (let d = 6; d >= 0; d--) {
     const day = new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
