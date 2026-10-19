@@ -332,6 +332,103 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
 });
 
 
+  // ===== 创意闭环升级（P1，2026-10-19）：胜出组 → 下一代素材再生成 =====
+  // 口径：只有「样本足够（≥min_impr）且胜出优势 ≥ gate（默认 5%）」才再生成；
+  //       新一代以胜出组为种子（标题+副标题），生成 [AB-G{n+1}] 组，pending 走人工审核。
+  //       闭环从「暂停弱的」升级为「复制并进化强的」（对齐 AppLovin 的 creative iteration）。
+  app.post('/api/creative-auto/regen-winners', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    const b = req.body || {};
+    const cid = Number(b.campaign_id);
+    if (!cid) return res.status(400).json({ error: 'campaign_id required' });
+    const MIN_IMPR = Number(b.min_impr || 200);
+    const GATE = Math.min(1, Math.max(0, Number(b.gate == null ? 0.05 : b.gate)));
+    const sortBy = String(b.sort_by || 'ecpm');
+    const count = Math.min(10, Math.max(1, Number(b.count || 3)));
+    const dryRun = b.dry_run === 1 || b.dry_run === true;
+    try {
+      if (req.account && req.account.t === 'advertiser') {
+        const [[own]] = await pool.query('SELECT advertiser FROM adv_campaign WHERE id=?', [cid]).catch(() => [[null]]);
+        if (own && own.advertiser && own.advertiser !== req.account.s) return res.status(403).json({ error: '越权：该计划不属于当前广告主' });
+      }
+      const [rows] = await pool.query(
+        "SELECT c.id, c.title, c.content, c.format, c.creative_status, c.advertiser, COALESCE(c.impressions,0) impressions, " +
+        "COALESCE(c.clicks,0) clicks, COALESCE(c.conversions,0) conversions, COALESCE(c.spend_micros,0) spend_micros " +
+        "FROM creatives c WHERE c.campaign_id = ? AND c.title LIKE '[AB-G%' AND c.creative_status IN ('approved','pending','paused') ORDER BY c.id", [cid]);
+      if (!rows.length) return res.json({ ok: true, regenerated: 0, message: '该计划下没有 A/B 素材（先跑 gen-ab 生成第一批）' });
+      const g = {};
+      for (const c of rows) {
+        const m = /^\[AB-G(\d+)\]/.exec(c.title || '');
+        const k = m ? ('AB-G' + m[1]) : 'OTHER';
+        g[k] = g[k] || { group: k, impressions: 0, clicks: 0, conversions: 0, spend_micros: 0, formats: new Set(), seed: null };
+        const x = g[k];
+        x.impressions += Number(c.impressions) || 0;
+        x.clicks += Number(c.clicks) || 0;
+        x.conversions += Number(c.conversions) || 0;
+        x.spend_micros += Number(c.spend_micros) || 0;
+        x.formats.add(c.format || 'banner');
+        if (!x.seed) x.seed = { id: c.id, title: String(c.title || '').replace(/^\[AB-G\d+\]\s*/, ''), content: String(c.content || ''), advertiser: c.advertiser || '' };
+      }
+      const groups = Object.values(g).map(x => {
+        const ctr = x.impressions > 0 ? x.clicks / x.impressions : 0;
+        const ecpm = x.impressions > 0 ? (x.spend_micros / 1e6) / x.impressions * 1000 : 0;
+        const cvr = x.clicks > 0 ? x.conversions / x.clicks : 0;
+        return { group: x.group, ecpm: +ecpm.toFixed(4), ctr: +(ctr * 100).toFixed(3), cvr: +(cvr * 100).toFixed(3),
+          impressions: x.impressions, sufficient: x.impressions >= MIN_IMPR, formats: [...x.formats], seed: x.seed };
+      });
+      const eligible = groups.filter(x => x.sufficient).sort((a, b2) => Number(b2[sortBy]) - Number(a[sortBy]));
+      if (!eligible.length) return res.status(400).json({ error: 'NO_WINNER_YET', note: '各组曝光均不足 ' + MIN_IMPR + '，先继续积累样本再做再生成' });
+      const winner = eligible[0];
+      const runnerUp = eligible[1] || null;
+      if (runnerUp && Number(runnerUp[sortBy]) > 0 && (Number(winner[sortBy]) / Number(runnerUp[sortBy]) - 1) < GATE) {
+        return res.json({ ok: true, regenerated: 0,
+          winner: { group: winner.group, [sortBy]: winner[sortBy] }, runner_up: { group: runnerUp.group, [sortBy]: runnerUp[sortBy] },
+          message: '胜出优势 < ' + (GATE * 100) + '%，样本还不够硬，暂不再生成（先继续积累或 auto-pause 裁尾）' });
+      }
+      let maxG = 0;
+      for (const k of Object.keys(g)) { const m = /^AB-G(\d+)$/.exec(k); if (m) maxG = Math.max(maxG, Number(m[1])); }
+      const nextG = maxG + 1;
+      const seedDesc = [winner.seed.title, winner.seed.content].filter(Boolean).join(' ').slice(0, 300) || ('campaign ' + cid);
+      if (dryRun) return res.json({ ok: true, dry_run: true, winner: { group: winner.group, [sortBy]: winner[sortBy] },
+        next_group: 'AB-G' + nextG, seed: seedDesc, would_generate: count });
+      const formats = winner.formats.length ? winner.formats : ['banner'];
+      const ideas = await llm.generateAbVariants(seedDesc, formats, count, { goal: b.goal, source: 'regen-winners' });
+      const advertiser = winner.seed.advertiser || '';
+      const creatives = [];
+      for (let i = 0; i < ideas.length; i++) {
+        const idea = ideas[i] || {};
+        const format = formats[i % formats.length];
+        creatives.push({
+          campaign_id: cid, advertiser, format,
+          type: format === 'video_outstream' || format === 'rewarded' ? 'vast' : 'image',
+          title: '[AB-G' + nextG + '] ' + String(idea.title || (seedDesc.slice(0, 24) + ' · 变体' + (i + 1))).slice(0, 180),
+          content: (idea.subtitle || '') + ' | CTA: ' + (idea.cta || ''), media_url: '',
+          landing_url: idea.landing_url || '', width: format === 'banner' ? 300 : 320, height: format === 'banner' ? 250 : 50,
+          creative_status: 'pending',
+        });
+      }
+      let inserted = [];
+      if (creatives.length) {
+        const ph = creatives.map(() => '(?,?,?,?,?,?,?,?,?,?,?)').join(',');
+        const vals = creatives.flatMap(c => [c.campaign_id, c.advertiser, c.format, c.type, c.title, c.content, c.media_url, c.landing_url, c.width, c.height, c.creative_status]);
+        const [ins] = await pool.query('INSERT INTO creatives (campaign_id,advertiser,format,type,title,content,media_url,landing_url,width,height,creative_status) VALUES ' + ph, vals);
+        const insertId = Number(ins && ins.insertId) || 0;
+        inserted = creatives.map((c, j) => ({ id: insertId + j, title: c.title, format: c.format }));
+      }
+      try {
+        await pool.query("INSERT INTO creative_ab_audit (campaign_id, action, ratio, paused_ids, reason, created_at) VALUES (?,?,?,?,?,NOW())",
+          [cid, 'REGEN_WINNERS', 0, JSON.stringify(inserted.map(x => x.id)), '以胜出组 ' + winner.group + ' 为种子生成下一代 AB-G' + nextG + '（' + sortBy + '=' + winner[sortBy] + '）']);
+      } catch (e) { /* 审计表未建不影响主流程 */ }
+      res.json({ ok: true, regenerated: inserted.length, from_group: winner.group, to_group: 'AB-G' + nextG,
+        winner: { group: winner.group, [sortBy]: winner[sortBy], impressions: winner.impressions },
+        runner_up: runnerUp ? { group: runnerUp.group, [sortBy]: runnerUp[sortBy] } : null,
+        seed: seedDesc, creatives: inserted,
+        note: '新素材状态为 pending（需人工审核后才会投放）；胜出组保留作为对照基线。' });
+    } catch (err) {
+      console.error('[/api/creative-auto/regen-winners]', err && err.message);
+      res.status(500).json({ error: 'Internal server error', message: err && err.message });
+    }
+  });
+
   // ===== suggest：AI 创意建议（素材库「⓪ AI 智能建议」调用）=====
   // 链路：意图画像（llm.extractDemandIntent：品类/目标/标签/人群/卖点 + 地区→语种）
   //      → 本地化变体（llm.localizedVariants：当地语种标题与 CTA）
@@ -392,6 +489,7 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
       '/api/creative-auto/dco', '/api/creative-auto/i18n', '/api/creative-auto/capabilities',
       '/api/creative-auto/gen-config', '/api/creative-auto/generate-image', '/api/creative-auto/generate-video',
       '/api/creative-auto/gen-ab', '/api/creative-auto/analyze-ab', '/api/creative-auto/auto-pause',
+      '/api/creative-auto/regen-winners',
       '/api/creatives/upload',
     ],
   };

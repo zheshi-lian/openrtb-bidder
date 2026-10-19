@@ -14,7 +14,7 @@
  *   ④ Auto-bid 出价侧     GET/PUT /api/auto-bid/config | POST /learn | GET /preview
  */
 module.exports = function register(ctx) {
-  const { app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate } = ctx || {};
+  const { app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate, breakerState } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_growth] missing ctx: app/pool/security');
 
   const ADV = security.requireAuth('admin', 'advertiser');
@@ -91,10 +91,22 @@ module.exports = function register(ctx) {
         (nr || []).forEach(x => { reqBy[String(x.partner)] = { requests: Number(x.requests) || 0, fills: Number(x.fills) || 0, avg_latency_ms: x.avg_latency_ms == null ? null : Number(x.avg_latency_ms) }; });
       } catch (e) { /* 埋点表未建 → requests 全为 null */ }
       const total = rows.reduce((s, x) => s + Number(x.bids || 0), 0);
+      // 熔断可视（P1，2026-10-19）：该 partner 的进程内熔断器当前是否跳闸（跳闸 = 60s 内不再向它询价）
+      const bs = (typeof breakerState === 'function') ? (breakerState() || {}) : null;
+      const breakerOf = (name) => {
+        if (!bs) return null;
+        const hit = (m) => (m && typeof m.get === 'function') ? (m.get(String(name)) || null) : null;
+        const st = hit(bs.partner) || hit(bs.local);
+        if (!st) return { open: false, until_ms: 0, fails: 0 };
+        return { open: !!(st.until && st.until > Date.now()), until_ms: Number(st.until) || 0, fails: Number(st.fails) || 0 };
+      };
       const data = rows.map(x => {
         const rq = reqBy[String(x.partner)] || null;
         const requests = rq ? rq.requests : null;
+        const brk = breakerOf(x.partner);
         return Object.assign({}, x, {
+          breaker: brk ? brk.open : null,
+          breaker_until_ms: brk ? brk.until_ms : null,
           win_rate: Number(x.bids) ? +((Number(x.wins) / Number(x.bids)) * 100).toFixed(2) : 0,
           bid_share: total ? +((Number(x.bids) / total) * 100).toFixed(2) : 0,
           requests,
@@ -106,7 +118,7 @@ module.exports = function register(ctx) {
       res.json({
         ok: true, days, rows: data,
         note: data.length ? '' : '暂无多 Network 报价数据（bid_bid_log 为空）：接入外部 Network 或开启并行竞价后这里才有数',
-        readme: 'avg_cpm_cny=平均报价(元/千次)；win_rate=胜出率；bid_share=参拍占比；fill_rate=填充率(埋点 got_bid/询价)；avg_latency_ms=平均响应耗时(ms)。询价次数/填充率/延迟仅覆盖"询价埋点上线至今"的周期（net_bid_request），与 bid_bid_log 的历史报价不完全同窗；用于判断"谁在给高价 / 谁常填充 / 谁响应慢"',
+        readme: 'avg_cpm_cny=平均报价(元/千次)；win_rate=胜出率；bid_share=参拍占比；fill_rate=填充率(埋点 got_bid/询价)；avg_latency_ms=平均响应耗时(ms)；breaker=该需求方进程内熔断器是否跳闸（true=60s 内不再询价，持续跳闸说明对方不稳定或超时）。询价次数/填充率/延迟仅覆盖"询价埋点上线至今"的周期（net_bid_request），与 bid_bid_log 的历史报价不完全同窗；用于判断"谁在给高价 / 谁常填充 / 谁响应慢 / 谁被熔断"',
       });
     } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
   });

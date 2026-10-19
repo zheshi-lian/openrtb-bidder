@@ -110,7 +110,7 @@ function snapshot() {
 //   attrib   归因回传完整度：没有可靠归因就无法"按效果交付"，只能按曝光收费
 function deliveryFactor(ctx = {}) {
   const v = verticalParams(ctx.vertical);
-  const parts = { pacing: 1, costHit: 0.75, attrib: 0.7 };
+  const parts = { pacing: 1, costHit: 0.75, costHit_mode: 'default', attrib: 0.7 };
   try {
     const budget = num(ctx.budgetMicros, 0);
     const spent = num(ctx.spentMicros, 0);
@@ -126,11 +126,21 @@ function deliveryFactor(ctx = {}) {
     }
     const target = num(ctx.targetCpaMicros, 0);
     const actual = num(ctx.actualCpaMicros, 0);
-    if (target > 0 && actual > 0) {
+    // tROAS 目标（对齐 AppLovin/Mintegral 的 ROAS 出价目标）：与 CPA 分支同构的 logistic。
+    //   ratio = target/actual：=1 → 0.5（持平）；0.70（actual=1.43×target，超额完成）→ 0.72；
+    //   1.43（actual=0.70×target，明显不达标）→ 0.20。目标与实际都 >0 才启用，避免误伤 CPM/CPA 计划。
+    const tRoas = num(ctx.targetRoas, 0);
+    const aRoas = num(ctx.actualRoas, 0);
+    if (tRoas > 0 && aRoas > 0) {
+      parts.costHit = clamp(1 / (1 + Math.exp((tRoas / aRoas - 1) * 3.2)), 0.05, 0.98);
+      parts.costHit_mode = 'roas';
+    } else if (target > 0 && actual > 0) {
       // logistic：actual=target → 0.5；actual=0.7×target → 0.65；actual=1.5×target → 0.31
       parts.costHit = clamp(1 / (1 + Math.exp((actual / target - 1) * 3.2)), 0.05, 0.98);
+      parts.costHit_mode = 'cpa';
     } else if (num(ctx.conversions, 0) === 0 && num(ctx.impressions, 0) > 0) {
       parts.costHit = 0.6;                               // 有量无转化 = 交付未验证
+      parts.costHit_mode = 'unverified';
     }
     const imps = num(ctx.impressions, 0);
     if (ctx.hasMmp) parts.attrib = clamp(num(ctx.attribRate, 0.6), 0.3, 1);
@@ -140,7 +150,7 @@ function deliveryFactor(ctx = {}) {
   // 三项权重按垂类取（游戏更看成本达标、工具类更看消耗进度、内容更看归因完整度）
   const d = clamp(parts.pacing * v.dw.pacing + parts.costHit * v.dw.cost + parts.attrib * v.dw.attrib, v.dFloor, v.dCeil);
   return { d: +d.toFixed(4), vertical: v.key,
-    parts: { pacing: +parts.pacing.toFixed(4), costHit: +parts.costHit.toFixed(4), attrib: +parts.attrib.toFixed(4) } };
+    parts: { pacing: +parts.pacing.toFixed(4), costHit: +parts.costHit.toFixed(4), costHit_mode: parts.costHit_mode, attrib: +parts.attrib.toFixed(4) } };
 }
 
 // ── ② C 合规系数 ────────────────────────────────────────────────────────
@@ -291,10 +301,18 @@ async function explain(campaignId) {
   const now = Date.now();
   const elapsedFrac = (start && end && end > start && now > start) ? clamp((now - start) / (end - start), 0.02, 1) : 0.5;
   const [mmp] = await pool.query('SELECT provider FROM mmp_configs WHERE advertiser=? AND enabled=1 LIMIT 1', [c.advertiser]).catch(() => [[]]);
+  const _spentMicros = Math.max(Number(d.spent) || 0, Number(perf.spend) || 0);
+  // ROAS 目标：实际 ROAS = 转化回传金额 / 消耗（与 campaign_store.goalMultiplier 同口径，供 D 因子成本分支与解释展示）
+  const _isRoas = String(c.goal_type || '').toUpperCase() === 'ROAS';
+  const [[crv]] = _isRoas
+    ? await pool.query("SELECT COALESCE(SUM(amount),0) v FROM conv_log WHERE campaign_id=? AND type='conversion'", [Number(campaignId)]).catch(() => [[{ v: 0 }]])
+    : [[{ v: 0 }]];
   const ctx = {
-    budgetMicros: Number(c.budget_micros) || 0, spentMicros: Math.max(Number(d.spent) || 0, Number(perf.spend) || 0),
+    budgetMicros: Number(c.budget_micros) || 0, spentMicros: _spentMicros,
     elapsedFrac, targetCpaMicros: Number(c.target_cpa_micros) || 0,
     actualCpaMicros: (Number(cv.n) || 0) ? (Number(perf.spend) || 0) / Number(cv.n) : 0,
+    targetRoas: _isRoas ? (Number(c.target_roas) || 0) : 0,
+    actualRoas: (_isRoas && Number(crv.v) > 0 && _spentMicros > 0) ? +(Number(crv.v) / _spentMicros).toFixed(6) : 0,
     impressions: Number(perf.imps) || 0, conversions: Number(cv.n) || 0,
     hasMmp: !!(mmp && mmp.length), attribRate: 0.8,
     garmTier: 4, authStatus: 'authorized', format: 'banner',
@@ -312,7 +330,7 @@ async function explain(campaignId) {
 function explainHint(df, cf, ux) {
   const tips = [];
   if (df.parts.pacing < 0.7) tips.push('预算消耗明显落后于时间进度：放宽定向/提高出价或检查 pacing 模式（SMOOTH 会主动放缓）');
-  if (df.parts.costHit < 0.5) tips.push('实测 CPA 高于目标较多：建议先降目标或优化转化路径，D 系数会随达标率回升');
+  if (df.parts.costHit < 0.5) tips.push((df.parts.costHit_mode === 'roas' ? '实测 ROAS 低于目标' : '实测 CPA 高于目标较多') + '：建议先降目标或优化转化路径，D 系数会随达标率回升');
   if (df.parts.attrib < 0.6) tips.push('归因回传不完整：接入 MMP（AppsFlyer/Adjust）或 SKAN 后 D 系数可提升');
   if (cf.c < 0.9) tips.push('合规系数偏低：检查品牌内容分级与 ads.txt/sellers.json 授权状态');
   if (ux.ratio > 0.25) tips.push('体验成本偏高：降低频次或改用原生/激励视频形态');

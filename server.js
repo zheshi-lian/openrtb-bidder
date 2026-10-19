@@ -38,6 +38,7 @@ const brandSafety = require('./brand_safety'); // IAB 分类 + GARM 分级 + pre
 const campaignStore = require('./campaign_store'); // 竞价热路径内存快照 + 倒排索引（去 DB/redis）
 const identity = require('./identity_graph'); // 身份解析图谱（post-ATT 设备图）
 const sdkIntel = require('./sdk_intel');      // App SDK 指纹情报（namespace 识别 + app-ads.txt）
+const compliancePreflight = require('./compliance_preflight'); // 模块 A：素材合规预检（建计划前置，fail-closed 规则引擎）
 const storeIntel = require('./store_intel');  // L1 商店元数据（iTunes 免费 + Play 手动）
 const marketIntel = require('./market_intel'); // ② 广告主获客情报
 const crossLink = require('./cross_link');     // ③ 跨端身份关联（内部，只做推荐不披露）
@@ -124,7 +125,9 @@ const ADMIN_PREFIXES = [
 // 注意：app.use(p, fn) 内部 req.path 是"去掉挂载前缀后"的路径。
 const ADMIN_PREFIX_SKIP = {
   // /publisher：媒体自己的收益总览；/supply-quality：媒体自己的版位填充率（路由内已按 publisher 作用域隔离）
-  '/api/reports': ['/publisher', '/supply-quality'],
+  // /fillrate：填充率实时监控（P0-2，2026-10-19）——媒体看自己域名（publisherOrApiKey 内强制作用域），
+  // 与 /supply-quality 同类：若不加例外，媒体 api_key 会被前缀 requireAdmin 先拦成 401。
+  '/api/reports': ['/publisher', '/supply-quality', '/fillrate'],
   // 广告主报表（/api/console/report/campaigns）路由自身已用 requireAuth('admin','advertiser') 做角色 + 作用域隔离，
   // 若被 /api/console 前缀的 requireAdmin 先拦截，广告主访问必 401（与 /api/creatives、/api/reports/publisher 同类问题）。
   // /report/attribution：媒体看自己按日归因，路由内强制作用域（不传 publisher 时按登录域收敛）。
@@ -3473,11 +3476,18 @@ async function scoreOwnDemand(brArg, opts = {}) {
       const _dayBudget = Number(c.daily_cap_micros) > 0 ? Number(c.daily_cap_micros) : Number(c.budget_micros) || 0;
       const _gm = Number(campaignStore.goalMultOf(c.id)) || 1;
       const _tgtCpa = Number(c.target_cpa_micros) || 0;
+      const _goalUp = String(c.goal_type || '').toUpperCase();
+      const _tgtRoas = Number(c.target_roas) || 0;
       const _perf = Number(campaignStore.perfOf(c.id)) || 1;
       const _primeInput = deliveryEngine.primeScoreOf({ c, bidMicros, score, pctr: pred.pctr, pcvr: pred.pcvr }, {
         budgetMicros: _dayBudget, spentMicros: spent, elapsedFrac: dayElapsedFrac(),
         targetCpaMicros: _tgtCpa,
         actualCpaMicros: (_tgtCpa > 0 && _gm > 0) ? Math.round(_tgtCpa / _gm) : 0,
+        // tROAS（P1）：ROAS 计划的「实际 ROAS」= goalMultiplier × 目标。goalMultiplier 在 campaign_store
+        // 内用「近 3 天转化回传金额 / 消耗」对目标做过 clamp(0.3~1.3)；gm=1 视为无有效信号 → 传 0
+        // 回落中性 0.75，避免把冷启动 ROAS 计划误判成"刚好达标"(0.5) 而系统性降权。
+        targetRoas: (_goalUp === 'ROAS' && _tgtRoas > 0) ? _tgtRoas : 0,
+        actualRoas: (_goalUp === 'ROAS' && _tgtRoas > 0 && _gm !== 1) ? +(_gm * _tgtRoas).toFixed(4) : 0,
         hasMmp: !!c.attribution_partner, attribRate: c.attribution_partner ? 0.8 : 0.6,
         format: (imp.ext && imp.ext.ad_type) || 'banner',
         garmTier: (bpol && bpol.garmMaxTier) || 4, authStatus: 'unknown', bsBlocked: false,
@@ -6109,6 +6119,31 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   }
   const lockCreative = cids.length === 1 ? cids[0] : (cids.length ? 0 : cid);
   if (!hasCreative) return res.status(400).json({ error: '请在素材库选择创意，或填写兜底创意HTML；也可先到「素材库」上传一支素材' });
+  // ── A 模块 · 素材合规预检（P0）：此前预检代码被塞在 marketing-agent 目录且从未接入任何路由 ──
+  // 现在 pre-bid 之前先把关：命中违禁词/恶意脚本 → 直接 400，不进入审核队列与拍卖。
+  // 纪律：规则引擎是确定性的（同一素材同分）；预检自身异常 → 放行但如实标注 degraded，绝不因预检故障瘫痪建计划。
+  let compliance = null;
+  try {
+    let _scanText = String(creativeHtml || '');
+    const _scanIds = (cids.length ? cids : (cid > 0 ? [cid] : [])).slice(0, 20);
+    if (_scanIds.length) {
+      const [cc] = await pool.query('SELECT title,content FROM creatives WHERE id IN (?)', [_scanIds]).catch(() => [[]]);
+      _scanText += '\n' + (cc || []).map(x => String(x.title || '') + ' ' + String(x.content || '')).join('\n');
+    }
+    compliance = compliancePreflight.preflight({ title: name, html: _scanText, landing_url: landing_url, app_category });
+    const _override = (req.body && req.body.compliance_override === true) && req.account && req.account.t === 'admin';
+    if (!compliance.ok && !_override) {
+      cache.incr('compliance_blocked');
+      return res.status(400).json({
+        error: '素材未通过合规预检（得分 ' + compliance.score + '，低于拦截线 ' + compliance.threshold + '）',
+        code: 'COMPLIANCE_BLOCKED', compliance,
+        hint: '请修改创意文案 / 落地页后重试；确认为误判时管理员可传 compliance_override=true 放行',
+      });
+    }
+    if (!compliance.ok && _override) compliance.overridden = true;
+  } catch (e) {
+    compliance = { ok: true, degraded: true, engine: 'rules-v1', score: null, error: e.message };
+  }
   // 统一出价策略（对齐 AppLovin / Mintegral）：bid_strategy + bid_value 映射到引擎的 goal_type / target_*
   //   CPM  = 目标千次曝光成本（元）      CPA  = 目标单次转化成本（元）
   //   oCPI = 目标单次安装成本 CPI（元）  ROAS = 目标广告支出回报率（倍数，如 1.5）
@@ -6164,6 +6199,11 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   if (_isTestVal === 1) {
     try { await pool.query('UPDATE adv_campaign SET is_test=1 WHERE id=?', [r.insertId]); } catch (e) {}
   }
+  // 合规预检得分落库（幂等 ALTER；老库缺列不影响建计划），供审核台/审计使用
+  if (compliance && compliance.score != null) {
+    try { await pool.query('ALTER TABLE adv_campaign ADD COLUMN compliance_score INT DEFAULT NULL'); } catch (e) {}
+    await pool.query('UPDATE adv_campaign SET compliance_score=? WHERE id=?', [Math.round(compliance.score), r.insertId]).catch(() => {});
+  }
   // 计划↔素材库 强关联：把所选创意绑定到本计划（campaign_id），bidder 只取素材库
   const bindIds = cids.length ? cids : (cid > 0 ? [cid] : []);
   for (const one of bindIds) await pool.query('UPDATE creatives SET campaign_id=? WHERE id=? AND advertiser=?', [r.insertId, one, advertiser]).catch(() => {});
@@ -6197,7 +6237,7 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   }
   enrichCampaign(r.insertId).catch(e => console.error('[enrich]', e.message)); // 异步 LLM 抽意图
   _setDedup(advertiser, name, r.insertId); // 记录幂等键
-  res.json({ ok: true, id: r.insertId, llm_enrich: llm.ENABLED, review_status: 'pending' });
+  res.json({ ok: true, id: r.insertId, llm_enrich: llm.ENABLED, review_status: 'pending', compliance });
 });
 app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req, res) => {
   const acc = req.account;
@@ -8838,6 +8878,8 @@ async function pushAlertWebhook(payload, webhookUrl) {
   } catch (e) {}
 }
 // 业务告警巡检：每分钟聚合关键指标，超阈值写 alerts 表（只读，异常不阻塞主流程）
+let _lastDeadlineCount = null;   // OpenRTB deadline 截断计数的上次基线（用增量算速率，避免累计值误报）
+let _lastLlmAlertAt = 0;         // LLM 不可用告警节流（每小时最多一次）
 async function checkAlerts() {
   try {
     const [fr] = await pool.query('SELECT COUNT(*) c FROM bid_req_log WHERE created_at > NOW()-INTERVAL 1 MINUTE');
@@ -8883,6 +8925,34 @@ async function checkAlerts() {
         pushAlertWebhook({ level: 'warn', kind: 'fake_impression', msg, metric });
       }
     }
+    // OpenRTB 竞价 deadline 截断（P2，2026-10-19）：候选循环撞硬 deadline 的次数突增 = 热路径时间预算被打满
+    // （宁可少算候选也不超时丢标）。截断本身是保护，但持续高发意味着候选计算量/配置（OPENRTB_DEADLINE_MS）需要调优。
+    try {
+      const ms = cache.snapshot();
+      const dl = Number((ms.counters && ms.counters.openrtb_deadline) || 0);
+      if (_lastDeadlineCount == null) _lastDeadlineCount = dl;   // 首次只记基线，不告警（避免重启/清零后误报）
+      const dlt = dl - _lastDeadlineCount;
+      _lastDeadlineCount = dl;
+      if (dlt > 20) {
+        const msg = '竞价 deadline 截断 ' + dlt + ' 次/分钟：候选计算量超出 OPENRTB_DEADLINE_MS 预算，部分候选被跳过';
+        const metric = { deadline_hits_1m: dlt, threshold: 20 };
+        await pool.query("INSERT INTO alerts (level,kind,msg,metric) VALUES ('warn','openrtb_deadline',?,?)", [msg, JSON.stringify(metric)]).catch(() => {});
+        pushAlertWebhook({ level: 'warn', kind: 'openrtb_deadline', msg, metric });
+      }
+    } catch (e) {}
+    // LLM 配置了 Key 但全渠道不可用（如 402 余额不足）：每小时最多告警一次，提示 AI 生成/增强已降级为启发式回落
+    try {
+      if (llm.ENABLED && typeof llm.status === 'function' && (Date.now() - _lastLlmAlertAt > 3600 * 1000)) {
+        const st = llm.status();
+        if (st && st.broken) {
+          _lastLlmAlertAt = Date.now();
+          const msg = 'LLM 全渠道不可用（' + (st.provider || 'provider') + (st.model ? ('/' + st.model) : '') + '）：AI 生成/素材增强已降级为本地启发式，请检查 Key 配额/余额';
+          const metric = { provider: st.provider, healthy: st.healthy, last_probe_ok: !!(st.lastProbe && st.lastProbe.ok === true) };
+          await pool.query("INSERT INTO alerts (level,kind,msg,metric) VALUES ('warn','llm_down',?,?)", [msg, JSON.stringify(metric)]).catch(() => {});
+          pushAlertWebhook({ level: 'warn', kind: 'llm_down', msg, metric });
+        }
+      }
+    } catch (e) {}
     // 媒体自定义规则（P3）：平台基线盯平台，媒体自己的填充率/eCPM 阈值由媒体自己定
     await evalPublisherRules();
   } catch (e) {}
@@ -10793,13 +10863,14 @@ require('./routes_ltv')({ app, pool, security, ltvModel });
 const insights = new InsightEngine(pool, llm);
 const autoBid = new AutoBid(pool);
 const growthTemplate = new GrowthTemplate(pool);
-require('./routes_growth')({ app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate });
+require('./routes_growth')({ app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate, breakerState: () => ({ local: localBreaker, partner: partnerBreaker }) });
 require('./routes_network')({ app, pool, security, growthNetwork }); // B 模块：互推网络 / 收益转投放额度（1:1.2）
 require('./routes_launchpad')({ app, pool, security, launchpad }); // A 模块：Launchpad 一键加速器（首投<24h）
 require('./routes_delivery')({ app, pool, security, deliveryEngine }); // C 模块：eCPM′ 交付引擎打分/排序/因子/承诺
 require('./routes_intent')({ app, pool, security, intentPrivacy, aiInteraction }); // D 模块：实时意图+OneID；E 模块：AI 交互特征
 require('./routes_smb_osint')({ app, pool, security, smbBenchmark, osintRadar }); // F 模块：SMB 同业基准 + 区域商业情报 OSINT
 require('./routes_smb_event')({ app, pool, security, smbEvent }); // K 模块：SMB 龙虾主机事件库（packs/types/ingest/events/daily/resolve，此前从未挂载 → K 段回归全 404）
+require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor }); // P0/P1：填充率监控 / Bid Landscape / 动态底价建议（2026-10-19）
 app.post('/api/smb-event/acceptance', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
   try { res.json(await smbEvent.acceptance(req.body || {})); }
   catch (e) { res.status(500).json({ error: e.message }); }

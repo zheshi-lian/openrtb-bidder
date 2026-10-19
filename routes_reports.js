@@ -1,0 +1,215 @@
+/**
+ * 报表与观测路由（P0/P1 补齐，2026-10-19）
+ * ---------------------------------------------------------------
+ * 背景：官网/BP 曾宣称「填充率实时监控（/ssp/bid → Redis → /api/reports/fillrate → analytics.html）」，
+ * 但走查实测该端点从未存在（带令牌 404，git 全历史零记录），填充率只能靠 /api/publisher/integrity
+ * 的单点数字。这里把缺口补上——数据底座本来就够（bid_req_log=分母、bid_win_log=分子）。
+ *
+ * 覆盖：
+ *   ① 填充率时序  GET /api/reports/fillrate        （媒体实时监控 / 运营总览；管理员可看全站或按域名）
+ *   ② Bid Landscape GET /api/advertiser/bid-landscape（同品类成交清盘价分布 → 不同出价的估算胜率）
+ *   ③ 动态底价建议 GET /api/publisher/floor-suggest（只读展示热路径正在应用的 EMA 建议底价）
+ *
+ * 挂载（server.js）：
+ *   require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor });
+ *
+ * 口径纪律：
+ *   - 填充率 = 胜出次数 / 竞价请求次数（同一时间窗、同一过滤条件；is_test=0 的真实胜出参与分子）。
+ *   - Bid Landscape 是基于「同品类历史成交清盘价」的近似估算（API 响应里显式标注，不参与计费/赔付）。
+ *   - 底价建议只读，不写任何配置；热路径的自动底价逻辑保持不变（媒体显式底价永远优先）。
+ */
+module.exports = function register(ctx) {
+  const { app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor } = ctx || {};
+  if (!app || !pool || !security || !publisherOrApiKey) throw new Error('[routes_reports] missing ctx: app/pool/security/publisherOrApiKey');
+
+  const clampInt = (v, lo, hi, d) => {
+    const n = Number(v); if (!Number.isFinite(n)) return d;
+    return Math.min(hi, Math.max(lo, Math.round(n)));
+  };
+  const fillRate = (wins, reqs) => (reqs > 0 ? +(wins / reqs).toFixed(4) : null);
+  const localLabel = (epochSec) => {
+    const d = new Date(epochSec * 1000);
+    const p = (x) => String(x).padStart(2, '0');
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  };
+
+  // ── ① 填充率时序 ────────────────────────────────────────────────────
+  app.get('/api/reports/fillrate', publisherOrApiKey, async (req, res) => {
+    try {
+      const hours = clampInt(req.query.hours, 1, 168, 24);
+      // 桶粒度自适应：≤2h 用 5 分钟、≤24h 用 60 分钟、>24h 用 6 小时，避免前端画 168 个点
+      const bucketMin = clampInt(req.query.bucket_min, 1, 360, hours <= 2 ? 5 : (hours <= 24 ? 60 : 360));
+      const bucketSec = bucketMin * 60;
+      // 媒体账号强制只看自己域名；管理员可指定域名，不指定=全站
+      let domain = '';
+      if (req.account && req.account.t === 'publisher') domain = String(req.account.s || '').trim();
+      else domain = String(req.query.domain || '').trim();
+      const auid = String(req.query.ad_unit_id || '').trim();
+
+      const filters = [];
+      const args = [];
+      if (domain) { filters.push('publisher=?'); args.push(domain); }
+      if (auid) { filters.push('ad_unit_id=?'); args.push(auid); }
+      const where = filters.length ? (' AND ' + filters.join(' AND ')) : '';
+
+      const [rq] = await pool.query(
+        `SELECT FLOOR(UNIX_TIMESTAMP(created_at)/(?))*(?) AS b, COUNT(*) n
+           FROM bid_req_log WHERE created_at >= NOW() - INTERVAL ? HOUR${where}
+          GROUP BY b ORDER BY b`, [bucketSec, bucketSec, hours, ...args]);
+      const [wn] = await pool.query(
+        `SELECT FLOOR(UNIX_TIMESTAMP(created_at)/(?))*(?) AS b, COUNT(*) n
+           FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND is_test=0${where}
+          GROUP BY b ORDER BY b`, [bucketSec, bucketSec, hours, ...args]);
+
+      const reqMap = new Map((rq || []).map(x => [Number(x.b), Number(x.n) || 0]));
+      const winMap = new Map((wn || []).map(x => [Number(x.b), Number(x.n) || 0]));
+      const nowSec = Math.floor(Date.now() / 1000);
+      const endBucket = Math.floor(nowSec / bucketSec) * bucketSec;
+      const startBucket = endBucket - (Math.ceil(hours * 3600 / bucketSec) - 1) * bucketSec;
+      const buckets = [];
+      let totReq = 0, totWin = 0;
+      for (let b = startBucket; b <= endBucket; b += bucketSec) {
+        const r = reqMap.get(b) || 0, w = winMap.get(b) || 0;
+        totReq += r; totWin += w;
+        buckets.push({ ts: b, t: localLabel(b), requests: r, wins: w, fill_rate: fillRate(w, r) });
+      }
+      // 近 5 分钟快照 + 告警口径（与 checkAlerts 的「req>20 且 fill<5%」基线保持一致）
+      const [[r5]] = await pool.query(`SELECT COUNT(*) n FROM bid_req_log WHERE created_at > NOW() - INTERVAL 5 MINUTE${where}`, args);
+      const [[w5]] = await pool.query(`SELECT COUNT(*) n FROM bid_win_log WHERE created_at > NOW() - INTERVAL 5 MINUTE AND is_test=0${where}`, args);
+      const req5 = Number(r5.n) || 0, win5 = Number(w5.n) || 0;
+      const fill5 = fillRate(win5, req5);
+      const alert = (req5 >= 20 && fill5 != null && fill5 < 0.05)
+        ? { level: 'warn', reason: '近 5 分钟填充率 ' + (fill5 * 100).toFixed(1) + '%（阈值 5%，请求 ' + req5 + ' 次）' }
+        : { level: 'ok', reason: '' };
+
+      // 广告位明细（媒体自查哪个位没量）
+      const [au] = await pool.query(
+        `SELECT ad_unit_id,
+                (SELECT COUNT(*) FROM bid_req_log r WHERE r.ad_unit_id = w.ad_unit_id AND r.created_at >= NOW() - INTERVAL ? HOUR${domain ? ' AND r.publisher=?' : ''}) AS requests2,
+                COUNT(*) AS wins
+           FROM bid_win_log w
+          WHERE created_at >= NOW() - INTERVAL ? HOUR AND is_test=0${where}
+          GROUP BY ad_unit_id ORDER BY wins DESC LIMIT 20`, [hours, ...(domain ? [domain] : []), hours, ...args]);
+      const byAdUnit = (au || []).map(x => ({
+        ad_unit_id: x.ad_unit_id || '(未标注)',
+        requests: Number(x.requests2) || 0,
+        wins: Number(x.wins) || 0,
+        fill_rate: fillRate(Number(x.wins) || 0, Number(x.requests2) || 0),
+      }));
+
+      const out = {
+        ok: true, generated_at: new Date().toISOString(),
+        window: { hours, bucket_min: bucketMin, from: localLabel(startBucket), to: localLabel(endBucket) },
+        scope: { domain: domain || '(全站)', ad_unit_id: auid || '' },
+        summary: {
+          requests: totReq, wins: totWin, fill_rate: fillRate(totWin, totReq),
+          requests_last_5m: req5, wins_last_5m: win5, fill_rate_5m: fill5, alert,
+        },
+        buckets, by_ad_unit: byAdUnit,
+        note: '填充率 = 胜出次数(bid_win_log,is_test=0) / 竞价请求次数(bid_req_log)，同窗口同过滤；空桶补 0。告警口径与平台巡检一致：近5分钟请求≥20 且填充率<5%',
+      };
+      // 管理员不带域名时附全站 top 媒体（媒体账号永远拿不到别家数据）
+      if (!domain) {
+        const [bd] = await pool.query(
+          `SELECT publisher, COUNT(*) n FROM bid_req_log WHERE created_at >= NOW() - INTERVAL ? HOUR GROUP BY publisher ORDER BY n DESC LIMIT 10`, [hours]);
+        const [bw] = await pool.query(
+          `SELECT publisher, COUNT(*) n FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND is_test=0 GROUP BY publisher`, [hours]);
+        const wmap = new Map((bw || []).map(x => [String(x.publisher), Number(x.n) || 0]));
+        out.by_domain = (bd || []).map(x => {
+          const r = Number(x.n) || 0, w = wmap.get(String(x.publisher)) || 0;
+          return { publisher: x.publisher, requests: r, wins: w, fill_rate: fillRate(w, r) };
+        });
+      }
+      res.json(out);
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  // ── ② Bid Landscape：不同出价 → 估算胜率（基于同品类成交清盘价分布）────
+  app.get('/api/advertiser/bid-landscape', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    try {
+      const days = clampInt(req.query.days, 1, 90, 7);
+      const cid = Number(req.query.campaign_id) || 0;
+      let cat = String(req.query.app_category || '').trim();
+      let ownRow = null;
+      if (cid) {
+        const [[row]] = await pool.query('SELECT id,advertiser,name,app_category,target_cpm_micros FROM adv_campaign WHERE id=?', [cid]);
+        if (!row) return res.status(404).json({ error: 'campaign not found' });
+        if (req.account && req.account.t === 'advertiser' && row.advertiser !== req.account.s) {
+          return res.status(403).json({ error: '越权：该计划不属于当前广告主' });
+        }
+        ownRow = row;
+        if (!cat) cat = String(row.app_category || '').trim();
+      } else if (req.account && req.account.t === 'advertiser' && !cat && resolveAdvScope) {
+        // 广告主没给品类：用其最近计划兜底（至少给一个真实上下文，而不是全站混样）
+        try {
+          const [mine] = await pool.query("SELECT app_category FROM adv_campaign WHERE advertiser=? AND app_category<>'' ORDER BY id DESC LIMIT 1", [req.account.s]);
+          if (mine && mine[0]) cat = String(mine[0].app_category).trim();
+        } catch (e) {}
+      }
+      const args = [days];
+      let catWhere = '';
+      if (cat) { catWhere = ' AND c.app_category=?'; args.push(cat); }
+      const [rows] = await pool.query(
+        `SELECT w.price_micros FROM bid_win_log w JOIN adv_campaign c ON c.id = w.campaign_id
+          WHERE w.billable=1 AND w.is_test=0 AND w.created_at > NOW() - INTERVAL ? DAY${catWhere}`, args);
+      const vals = (rows || []).map(x => Number(x.price_micros) || 0).filter(x => x > 0).sort((a, b) => a - b);
+      const n = vals.length;
+      const quantile = (p) => (n ? +(vals[Math.min(n - 1, Math.floor(p * n))] / 1e6).toFixed(4) : null);
+      const probes = [0.5, 1, 1.5, 2, 3, 5, 8, 12, 20, 30];
+      const curve = probes.map(p => {
+        const micros = p * 1e6;
+        let lo = 0, hi = n;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (vals[m] <= micros) lo = m + 1; else hi = m; }
+        return { bid_cny: p, est_win_rate: n ? +(lo / n).toFixed(4) : null };
+      });
+      let own = null;
+      if (cid) {
+        const [[o]] = await pool.query('SELECT COUNT(*) w, COALESCE(AVG(price_micros),0) avgp FROM bid_win_log WHERE campaign_id=? AND billable=1 AND is_test=0', [cid]);
+        own = { wins: Number(o.w) || 0, avg_clear_cny: +(Number(o.avgp) / 1e6).toFixed(4) };
+      }
+      res.json({
+        ok: true, days, campaign_id: cid, category: cat || '(不限，全站混样)',
+        sample_size: n, insufficient: n < 20,
+        percentiles: { p25: quantile(0.25), p50: quantile(0.50), p75: quantile(0.75), p90: quantile(0.90) },
+        curve,
+        suggested: { win_rate_50_bid_cny: quantile(0.50), win_rate_70_bid_cny: quantile(0.70), win_rate_90_bid_cny: quantile(0.90) },
+        own, target_cpm_cny: ownRow ? +(Number(ownRow.target_cpm_micros) / 1e6).toFixed(4) : null,
+        note: '估算口径：出价 X 时胜率 ≈ 同品类近 ' + days + ' 天历史成交清盘价 ≤ X 的比例（二价近似）。样本 <20 时仅供参考；不参与计费/赔付/结算。',
+      });
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  // ── ③ 动态底价建议（只读）────────────────────────────────────────────
+  app.get('/api/publisher/floor-suggest', publisherOrApiKey, async (req, res) => {
+    try {
+      const dom = (req.account && req.account.t === 'publisher') ? String(req.account.s || '').trim()
+        : String(req.query.domain || '').trim();
+      if (!dom) return res.status(400).json({ error: 'domain required' });
+      const emaMicros = (pubFloor && typeof pubFloor.get === 'function') ? (Number(pubFloor.get(dom)) || 0) : 0;
+      const [rows] = await pool.query(
+        `SELECT price_micros FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0
+           AND created_at > NOW() - INTERVAL 7 DAY ORDER BY id DESC LIMIT 500`, [dom]);
+      const vals = (rows || []).map(x => Number(x.price_micros) || 0).filter(x => x > 0).sort((a, b) => a - b);
+      const avg = vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : 0;
+      const median = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
+      const emaFloorCny = emaMicros > 0 ? Math.max(0.5, +(emaMicros * 0.9 / 1e6).toFixed(4)) : 0;
+      const fallbackCny = median > 0 ? +(Math.max(0.5, median * 0.9 / 1e6)).toFixed(4) : 0;
+      res.json({
+        ok: true, domain: dom,
+        suggested_floor_cny: emaFloorCny > 0 ? emaFloorCny : fallbackCny,
+        source: emaFloorCny > 0 ? 'ema_clearing_price' : (fallbackCny > 0 ? 'win7d_median' : 'none'),
+        comparator: {
+          ema_cny: emaMicros > 0 ? +(emaMicros / 1e6).toFixed(4) : null,
+          win7d_avg_cny: vals.length ? +(avg / 1e6).toFixed(4) : null,
+          win7d_median_cny: vals.length ? +(median / 1e6).toFixed(4) : null,
+          sample_size: vals.length,
+        },
+        applied_note: '当广告位未显式设置底价时，竞价入口会自动应用「EMA 建议底价 ×0.9（下限 ¥0.5）」作为该媒体流量的 imp.bidfloor；媒体在广告位配置的显式底价永远优先。本端点只读展示，不写入任何配置。',
+      });
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  return {
+    routes: ['/api/reports/fillrate', '/api/advertiser/bid-landscape', '/api/publisher/floor-suggest'],
+  };
+};
