@@ -151,7 +151,7 @@
       { href: '/astro/', label: 'AI 星座运势 · 12 星座站', en: '12 Sign Site' },
       { href: '/tool/astrology.html', label: 'AI 星座运势 · 互动版', en: 'Interactive' },
       { href: '/tool/ziwei.html', label: 'AI 紫微斗数', en: 'Zi Wei Dou Shu' },
-      { href: '/tool/image-tool.html', label: 'AI 美图工具', en: 'AI Image' },
+      { href: '/tool/image-tool.html', label: 'AI 文生视频', en: 'Text to Video' },
       { href: '/tool/homework.html', label: '家庭作业本 · 家庭日历', en: 'Family Calendar' },
       { href: '/tool/writing-assistant.html', label: 'AI 写作助手', en: 'AI Writing' },
       { href: '/app-report.html', label: 'App 情报查询', en: 'App Intel' },

@@ -4897,6 +4897,35 @@ app.post('/ssp/bid', async (req, res) => {
   const winFormat = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
   const _ua = parseUA(br.device && br.device.ua);
   const winDeviceId = idResS && idResS.canonicalId ? idResS.canonicalId : '';
+  // ── 空 adm 预检（2026-10-24 账务完整性：计费无展示）────────────────────
+  // 真实事故：计划 #18 的胜出引用素材 #18，但素材库里该行已被删（素材删除不自动解绑计划），
+  // campaign.creative_html 也是空 → adm='' 照样写胜出行 + 扣广告主 + 计提媒体分成，
+  // SDK 端 empty_adm 收起槽位：页面无广告、钱照扣。对账层表现为"消耗与分成都在涨、展示恒为 0"。
+  // 在写胜出行/扣费【之前】拦下：无任何可渲染素材（关联表/legacy 绑定/fallback 全空）→ no-bid 不入账。
+  // push 形态 adm 本就为空（内容在 ext.push）、rewarded 有平台兜底视频，均不在此列。
+  if (!testMode && winFormat !== 'push' && winFormat !== 'rewarded') {
+    const [[preCr]] = await pool.query(
+      `SELECT 1 x FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id
+        WHERE cc.campaign_id=? AND c.creative_status='approved' AND (c.format=? OR c.format='any') LIMIT 1`,
+      [Number(bestCid) || 0, winFormat]).catch(() => [[]]);
+    const hasLinked = !!(preCr && preCr.x);
+    if (!hasLinked) {
+      const [[preLegacy]] = await pool.query(
+        `SELECT 1 x FROM creatives
+          WHERE campaign_id=? AND creative_status='approved' AND (format=? OR format='any') AND IFNULL(content,'')<>'' LIMIT 1`,
+        [Number(bestCid) || 0, winFormat]).catch(() => [[]]);
+      const [[preCamp]] = await pool.query('SELECT IFNULL(creative_html,\'\') h FROM adv_campaign WHERE id=?',
+        [Number(bestCid) || 0]).catch(() => [[]]);
+      const hasHtml = !!(preCamp && String(preCamp.h || '').trim().length > 30);
+      if (!(preLegacy && preLegacy.x) && !hasHtml) {
+        cache.incr('win_empty_adm_nobid');
+        return res.json({ id: br.id, seatbid: [], nbr: 2,
+          ext: { no_bid_reasons: { empty_adm: { campaigns: [Number(bestCid) || 0],
+            reason: '胜出计划无可渲染素材（素材被删未解绑且无 fallback），拒绝成交不计费' } } },
+          note: '胜出计划缺素材：请到计划页重新绑定素材——素材库删除不会自动从计划解绑' });
+      }
+    }
+  }
   if (!testMode) {
     // bid_win_log.price_micros = 单次曝光应付（钱口径），与 adv_ledger.charge_micros 同单位，对账才能对得上
     enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, 0]); // 末位 is_test=0（此处已被 !testMode 守卫）
@@ -12237,6 +12266,9 @@ app.use('/api/creative-auto', security.requireAuth('admin', 'advertiser'));
 // 把后面的顶层代码（含 express.static 与 app.listen）吞进 handler 体内，造成“重启即整站 404”。
 // 收敛成一行挂载，避免再次踩同一个坑。前缀鉴权在上面一行（admin + advertiser）。
 require('./routes_creative_auto')({ app, pool, security, creativeAuto, creativeAb, path, fs, crypto });
+// 2C 文生视频（/tool/image-tool.html → /api/t2v/*）：免注册匿名额度 + wan3 任务制 + 激励广告发奖中继。
+// 刻意不挂鉴权（消费级产品）；额度与发奖均为服务端权威，见 routes_t2v.js 文件头。
+require('./routes_t2v')({ app, pool, normalizeDomain, s2sSign, PORT });
 // 批量创意生产流水线（任务容器）：垂类模板 × 角度 × 钩子 → 批量配图 → 一键入库 → 一键建计划。
 // 有状态写库职责，独立成 routes_creative_batch.js，避免继续膨胀 server.js。
 require('./routes_creative_batch')({ app, pool, security, aiGrowth, creativeAuto });

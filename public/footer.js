@@ -44,7 +44,7 @@
       ['/free-tools.html', '全部免费产品'],
       ['/astro/', 'AI 星座运势'],
       ['/tool/ziwei.html', 'AI 紫微斗数'],
-      ['/tool/image-tool.html', 'AI 美图'],
+      ['/tool/image-tool.html', 'AI 文生视频'],
       ['/tool/homework.html', '家庭作业本'],
       ['/tool/writing-assistant.html', 'AI 写作'],
       ['/app-report.html', 'App 情报查询'],

@@ -121,8 +121,16 @@ function applyRuntimeConfig(cfg) {
   if (cfg.base_url) process.env.LLM_BASE_URL = cfg.base_url;
   if (cfg.api_key) process.env[PROVIDERS[cfg.provider || process.env.LLM_PROVIDER || 'dashscope'].keyEnv] = cfg.api_key;
   if (cfg.hot_path != null) {
-    process.env.LLM_HOT_PATH = cfg.hot_path ? '1' : '0';
-    process.env.LLM_LIVE_MATCH = cfg.hot_path ? '1' : '0';
+    // 【2026-10-24 禁用运行时开启出价热路径】竞价响应预算 <100ms（SSP 超时即丢标），
+    // 同步 LLM 评分即使在 race 预算内也会吃掉多候选的评分时间（实测候选≥4 即全场 no-bid）。
+    // 运行时配置只允许【关闭】，不允许开启；要开只能改启动 env 并做最坏情况延迟评估。
+    if (cfg.hot_path) {
+      console.warn('[llm] 拒绝运行时开启 LLM 出价热路径（竞价 <100ms 预算，同步 LLM 已于 2026-10-24 移出热路径）');
+      process.env.LLM_HOT_PATH = '0';
+    } else {
+      process.env.LLM_HOT_PATH = '0';
+      process.env.LLM_LIVE_MATCH = '0';
+    }
   }
   const list = availableProviders();
   module.exports.ENABLED = list.length > 0;
