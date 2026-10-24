@@ -28,6 +28,13 @@ const genericDSP = require('./sdk/generic-dsp/adapter'); // 通用 OpenRTB 需�
 const mintegralDSP = require('./sdk/mintegral-dsp/adapter'); // Mintegral 外部 Bidding 网络（简化版 Waterfall）
 const adcolonyDSP = require('./sdk/adcolony-dsp/adapter');   // AdColony 外部 Bidding 网络（简化版 Waterfall）
 const security = require('./security'); // 生产化安全基线：密钥/鉴权/审计/CORS
+// ── 低耦合独立模块（2026-10-24 拆出；工厂挂载于原位置，Express 注册顺序不变）──
+// 演示 / 免费工具 / 示例素材与平台主链路低耦合（为验证数据闭环而生的工具），独立成文件便于单独演进；
+// astro 中继是自营演示站 /astro/ 的服务端支撑，同样独立。
+const demoMod = require('./routes_demo');
+const freeToolsMod = require('./routes_free_tools');
+const sampleCreativesMod = require('./routes_sample_creatives');
+const astroRelayMod = require('./routes_astro_relay');
 
 // ===== 补齐 AppLovin 差距的新增能力层（Tier 0 生产化 + Tier 1 技术竞争力）=====
 const trust = require('./trust');            // ads.txt / app-ads.txt / sellers.json 信任层
@@ -632,81 +639,7 @@ app.post('/api/account/register-admin', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ===== Fix-01 演示账号：服务端开通，前端按真实凭据渲染（杜绝"按钮写着 demo123 却登不上"）=====
-// 背景：login.html 曾硬编码 demobrand/demomedia + demo123，而服务端早已删除演示账号 → 按钮点了必然 401，
-// 走查报告把它列为"用户按页面引导操作会卡死"的头号问题。
-// 现在：演示账号由服务端按开关显式开通并把口令对齐到 DEMO_PASSWORD；
-// 前端改为从 /api/demo/accounts 拉真实凭据后再渲染按钮，开关关闭时按钮不出现 —— 页面上不会再有登不上的演示账号。
-const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'demo123';
-function demoAccountsEnabled() {
-  if (process.env.DISABLE_DEMO_ACCOUNTS === '1' || process.env.ENABLE_DEMO_ACCOUNTS === '0') return false;
-  // 生产默认关闭；演示环境（非生产）默认开启
-  return !security.IS_PROD || process.env.ENABLE_DEMO_ACCOUNTS === '1';
-}
-const DEMO_DEFS = [
-  { username: 'demobrand', type: 'advertiser', scope: 'DemoBrand', display: '演示广告主', label: '广告主演示账号' },
-  { username: 'demomedia', type: 'publisher', scope: 'demo.dellai.xyz', display: '演示媒体', label: '媒体演示账号' },
-];
-// 幂等开通；已存在则把口令/作用域/启用状态强制对齐（演示账号专用，不影响任何真实账号）
-async function ensureDemoAccounts() {
-  if (!demoAccountsEnabled()) return [];
-  const out = [];
-  for (const d of DEMO_DEFS) {
-    try {
-      const [[row]] = await pool.query('SELECT id,account_code FROM accounts WHERE type=? AND username=?', [d.type, d.username]);
-      if (row && row.id) {
-        await pool.query('UPDATE accounts SET pass_hash=?, scope=?, display=?, status=1 WHERE id=?',
-          [security.hashPwd(DEMO_PASSWORD), d.scope, d.display, row.id]);
-        out.push(Object.assign({}, d, { account_code: row.account_code }));
-      } else {
-        const code = genAccountCode(d.type);
-        await pool.query('INSERT INTO accounts (type,username,pass_hash,scope,display,account_code,created_by) VALUES (?,?,?,?,?,?,?)',
-          [d.type, d.username, security.hashPwd(DEMO_PASSWORD), d.scope, d.display, code, 'demo-seed']);
-        out.push(Object.assign({}, d, { account_code: code }));
-      }
-      // 演示账号必须"跑得通"：广告主要有余额账户（否则建完计划也参不了竞），
-      // 媒体要有 publishers 记录（否则收益报表/集成自检报 invalid api_key or domain）。
-      if (d.type === 'advertiser') {
-        await pool.query('INSERT IGNORE INTO adv_balance (advertiser,balance_micros) VALUES (?,?)', [d.scope, 50000000]).catch(() => {});
-        // 演示账号的开户赠送也要留流水：否则审计时这笔钱"凭空出现"（数值对，来源查不到）。
-        // 只在该主体【完全没有任何流水】时记一次，避免重复执行 ensureDemoAccounts 造成重复计数。
-        const [[hasRec]] = await pool.query('SELECT id FROM adv_recharge WHERE advertiser=? LIMIT 1', [d.scope]).catch(() => [[]]);
-        if (!hasRec) {
-          await pool.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note,source) VALUES (?,?,?,?,?)',
-            [d.scope, 50000000, 'system', '演示账号开户赠送额度', 'demo_grant']).catch(() => {});
-        }
-      } else {
-        const [[p]] = await pool.query('SELECT domain FROM publishers WHERE domain=?', [d.scope]).catch(() => [[]]);
-        if (!p) {
-          await pool.query('INSERT INTO publishers (domain,name,contact,payout_rate) VALUES (?,?,?,?)', [d.scope, d.display, 'demo@dellai.xyz', 0.70]).catch(() => {});
-        }
-      }
-    } catch (e) { console.warn('[demo] 演示账号 ' + d.username + ' 开通失败：' + e.message); }
-  }
-  return out;
-}
-app.get('/api/demo/accounts', async (req, res) => {
-  if (!demoAccountsEnabled()) {
-    return res.json({ enabled: false, items: [], note: '演示账号未启用（生产默认关闭；需演示请设 ENABLE_DEMO_ACCOUNTS=1 与强 DEMO_PASSWORD）' });
-  }
-  try {
-    const items = (await ensureDemoAccounts()).map((i) => ({
-      username: i.username, password: DEMO_PASSWORD, type: i.type, label: i.label,
-      account_code: i.account_code, scope: i.scope,
-    }));
-    // 超级管理员登录按钮只在「口令真的能对上」时才返回 —— 先拿候选口令去 verifyPwd 校验，
-    // 校验不过就不出现在页面上（宁可不显示，也不给一个点了必然 401 的按钮）。
-    const adminUser = process.env.ADMIN_USER || 'admin';
-    const adminPwd = process.env.DEMO_ADMIN_PASSWORD || 'admin123';
-    if (!security.IS_PROD) {
-      const [[a]] = await pool.query("SELECT account_code,pass_hash FROM accounts WHERE type='admin' AND username=?", [adminUser]).catch(() => [[]]);
-      if (a && a.pass_hash && security.verifyPwd(adminPwd, a.pass_hash)) {
-        items.unshift({ username: adminUser, password: adminPwd, type: 'admin', label: '超级管理员演示账号', account_code: a.account_code, scope: '*' });
-      }
-    }
-    res.json({ enabled: items.length > 0, items, note: '演示环境账号，仅供体验；生产环境自动关闭' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ===== Fix-01 演示账号——已拆至 routes_demo.js（mountAccounts，挂载于演示控制台位置）=====
 
 // 广告主自助开户（公开，对标 AppLovin 自助投放平台）：注册独立账号 + 作用域
 // 与媒体入驻同理——注册即开通独立账号，登录后仅看自己作用域
@@ -2849,10 +2782,10 @@ async function init() {
       // 原实现无条件 DELETE demobrand/demomedia，而 login.html 又硬编码这两个账号 + demo123
       // → 按钮点了必然 401（走查报告 N-P0-1）。现在由 ensureDemoAccounts() 统一决定：
       // 开关关闭时才清理（避免"账号管理"里出现登不上的假账号），开启时把口令对齐到 DEMO_PASSWORD。
-      if (!demoAccountsEnabled()) {
+      if (!demoMod.demoAccountsEnabled()) {
         await pool.query("DELETE FROM accounts WHERE username IN ('demobrand','demomedia')").catch(() => {});
       } else {
-        await ensureDemoAccounts();
+        await demoMod.ensureDemoAccounts();
       }
       // 初始管理员仅在"不存在"时创建（INSERT IGNORE）。
       // 原实现用 ON DUPLICATE KEY UPDATE pass_hash=... + status=1：每次启动都会把 admin 密码
@@ -2870,7 +2803,7 @@ async function init() {
         console.warn('[SECURITY] 初始管理员口令 = ' + _adminPass);
       }
       // Fix-01：演示账号的开关已改为 demoAccountsEnabled()（不再与 ENABLE_DEMO_ACCOUNTS 绑定），日志同步修正，避免误报"已停用"
-      console.warn(demoAccountsEnabled()
+      console.warn(demoMod.demoAccountsEnabled()
         ? '[SEED] 演示账号已启用（demobrand / demomedia，口令对齐 DEMO_PASSWORD）'
         : '[SEED] 演示账号已停用（生产默认关闭；需演示请设 ENABLE_DEMO_ACCOUNTS=1）');
     } catch (e) { console.warn('[WARN] 演示账号 upsert 失败（可忽略）:', e.message); }
@@ -3107,21 +3040,11 @@ async function relevanceFor(c, ctx) {
   const base = { score: h, source: 'heuristic', ts: Date.now() };
   cache.set(key, base, REL_TTL_MS).catch(() => {});
   if (llm.ENABLED && c.intent_embed) setImmediate(() => refreshEmbeddingRel(c, ctx, key).catch(() => {}));
-  // LLM 热路径：开启(env LLM_HOT_PATH=1)且有真实意图画像时，同步用 LLM 评分（带 ~900ms 预算，超时/失败回落启发式）。
-  // 此前 LLM 只异步回填 embedding、且 llmRel 仅用于演示接口；这里把"算法/LLM 相关性"真正接入出价热路径。
-  if (process.env.LLM_HOT_PATH === '1' && llm.ENABLED && c.intent_profile) {
-    try {
-      const fast = await Promise.race([
-        llm.scoreRelevance(JSON.parse(c.intent_profile), ctx),
-        new Promise((res) => setTimeout(() => res(null), Number(process.env.LLM_SCORE_BUDGET_MS || 250))),
-      ]);
-      if (fast && typeof fast.score === 'number') {
-        const out = { score: fast.score, source: 'llm', reason: fast.reason || 'LLM匹配', ts: Date.now() };
-        cache.set(key, out, REL_TTL_MS).catch(() => {});
-        return out;
-      }
-    } catch (e) {}
-  }
+  // 【2026-10-24 移除 LLM 出价热路径】竞价响应预算 <100ms（SSP 超时即丢标），任何同步 LLM 调用
+  // （哪怕 250ms 的 race 预算）都会吃掉多个候选的评分时间，候选一多就全场 no-bid。
+  // LLM 相关性评分只允许在【离线/异步】层使用：embedding 由上面 setImmediate 异步回填缓存，
+  // 热路径永远读缓存/启发式；意图画像的 LLM 富化也只发生在建计划时（llm_enrich）。
+  // 如需重新启用，先证明它在 100ms 总预算内的最坏情况耗时（排队 + 网络 + 解析）。
   return base;
 }
 async function refreshEmbeddingRel(c, ctx, key) {
@@ -3994,8 +3917,12 @@ async function scoreOwnDemand(brArg, opts = {}) {
     // 现在：① SSP 路径扣费确认后入池（见 /ssp/bid 胜出处理）；② /ssp/click 点击入池。
     // /openrtb2/bid（无计费演示端点）不再入池 —— 未成交曝光不进受众池。
     // B1：裸 <a>（无 href / href="#"）在此补成标准 lurl，保证点击一定跳得走。
+    // 2026-10-24 修复：这里此前直接引用了【路由作用域】的 publisher 变量，
+    // scoreOwnDemand 内并不存在 → 候选活到胜者拼装阶段即 ReferenceError，
+    // 被 catch 吞成无出价（表现为"有库存有预算但全场 no-bid"）。就地取请求侧域名。
     const _rwAdm = ensureClickableAdm(adm, {
-      impid: String(imp.id || ''), cid: Number(best.c.id) || 0, publisher,
+      impid: String(imp.id || ''), cid: Number(best.c.id) || 0,
+      publisher: String((br.site && br.site.domain) || (br.app && br.app.bundle) || ''),
       adUnitId: imp.ext && imp.ext.ad_unit_id ? String(imp.ext.ad_unit_id) : '',
       landingUrl: String(landing || ''),
     });
@@ -4037,7 +3964,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
         }]
       }]
     };
-  } catch (e) { return { _error: e.message }; }
+  } catch (e) { console.error('[own-dsp] score error:', (e && e.stack) || e); return { _error: e.message }; }
 }
 
 // 汇总外部需求方（非自有 DSP）出价：供 /openrtb2/bid 与 SSP 复用，体现简化版 Waterfall 的 eCPM 提升。
@@ -5601,44 +5528,8 @@ app.post('/s2s/reward', async (req, res) => {
   res.json({ ok: true, granted: true, counted, ratio: Number(ratio.toFixed(3)), settlement: 'server-authoritative', deviceFp: fp, deviceFpCount: fpr.count });
 });
 
-// ===== 媒体自营站点发奖中继（/astro/ 用）=====
-// 背景：以前 /astro/app.js 里直接放 api_key 做 rewardDemo，等于把服务端密钥交给全网。
-// 现在浏览器只调用本端点；密钥从 publishers 表读取，签名与 /s2s/reward 完全同一套。
-// 只允许「本站域名 + 真实存在的 imp_id」：避免被别站拿来当免费签名机。
-app.post('/api/astro/reward', async (req, res) => {
-  try {
-    const b = req.body || {};
-    const host = normalizeDomain(req.headers['x-forwarded-host'] || req.headers.host || '');
-    const pub = normalizeDomain(b.publisher || host);
-    const impid = String(b.impid || '').trim();
-    if (!pub || !impid) return res.status(400).json({ ok: false, granted: false, reason: 'MISSING_FIELDS' });
-    // 跨站调用必须显式声明本站域名，且该域名必须已入驻；不允许替任意 publisher 签名
-    if (host && pub !== host) return res.status(403).json({ ok: false, granted: false, reason: 'DOMAIN_MISMATCH' });
-    const [[p]] = await pool.query('SELECT api_key FROM publishers WHERE domain=?', [pub]);
-    if (!p || !p.api_key) return res.status(404).json({ ok: false, granted: false, reason: 'UNKNOWN_PUBLISHER' });
-    const [[win]] = await pool.query('SELECT campaign_id FROM bid_win_log WHERE imp_id=? AND publisher=? LIMIT 1', [impid, pub]).catch(() => [[]]);
-    if (!win) return res.status(403).json({ ok: false, granted: false, reason: 'NO_IMPRESSION' });
-    const cid = Number(b.cid || win.campaign_id || 0);
-    const watchedMs = Math.max(0, Math.floor(Number(b.watchedMs) || 0));
-    const durationMs = Math.max(0, Math.floor(Number(b.durationMs) || 0));
-    const ts = Date.now();
-    const sig = s2sSign(p.api_key, impid, cid, watchedMs, durationMs, ts);
-    const base = process.env.INTERNAL_BASE || ('http://127.0.0.1:' + PORT);
-    const r = await fetch(base + '/s2s/reward', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ impid, cid, publisher: pub, watchedMs, durationMs, ts, sig,
-        device_fp: String(b.device_fp || '') }),
-    });
-    const d = await r.json().catch(() => ({}));
-    return res.status(r.status).json({
-      ok: !!d.granted, granted: !!d.granted,
-      reason: d.why || d.reason || (d.granted ? 'GRANTED' : 'S2S_REJECTED'),
-      ratio: d.ratio, settlement: 'server-authoritative',
-    });
-  } catch (e) {
-    return res.status(500).json({ ok: false, granted: false, reason: 'RELAY_ERROR', detail: e.message });
-  }
-});
+// ===== 媒体自营站点发奖中继（/astro/ 用）——已拆至 routes_astro_relay.js =====
+astroRelayMod.mountReward({ app, pool, normalizeDomain, s2sSign, PORT });
 
 // ══════════ 激励广告积分闭环：看完广告得积分 → 积分换大模型使用额度 ══════════
 // 为什么平台要管积分：积分是"开发者给用户的承诺"，必须由【服务端权威事件】驱动，
@@ -5775,118 +5666,11 @@ app.get('/api/reward/config', (_, res) => res.json({
   credits_per_view: RW_CREDITS_PER_VIEW / 1e6, credits_per_cny: CREDITS_PER_CNY,
   note: '看完一次激励广告得积分，积分按比例兑换大模型使用额度；发放以服务端完播记录为准',
 }));
-// ══════════ 演示控制台：一键跑真实回归（把"能跑通"变成"当场看得见"）══════════
-// 白名单 + admin 鉴权 + 90s 超时 + 输出截断；只读执行 verify_*.js，不接受任意命令。
-const DEMO_VERIFY_SCRIPTS = {
-  reward: { file: 'verify_reward_loop.js', title: '激励广告 → 积分 → 换额度（13 项）' },
-  category: { file: 'scripts/verify_category_fallback.js', title: '品类知识图谱降级投放（5 项）' },
-  loop: { file: 'verify_real_loop.js', title: '真实数据闭环总回归（18 项）' },
-  v3: { file: '../ml-pipeline/verify_v3_features.js', title: 'AI 交互特征 train/serve 同构（16 项）' },
-  spend: { file: 'scripts/verify_reward_spend.js', title: '激励→积分→换额度→消耗额度（12 项）' },
-  // 2026-10-18 新增：端点是否存在只能靠回归发现（曾出现 9 条路由被删、线上却因旧进程"看起来正常"）
-  creative: { file: 'verify_creative_auto.js', title: 'AI 创意自动化 / A/B 闭环 / pLTV / 预算调优（19 项）' },
-  // 2026-10-20 新增：需求 v5 五条链路（导入解析/提升区间/MMP 接入/创意闭环/SDK 采集）静态+单测
-  v5growth: { file: 'verify_v5_growth.js', title: 'v5 五链路：CSV 导入 / 增长留资 / MMP 向导 / 创意自动迭代 / SDK 采集' },
-  // 2026-10-24 新增：创意闭环单独一套端到端。v5growth 里它是五分之一且活体段需 BASE，
-  // 演示控制台起子进程不带 BASE → 那六个端点从未在控制台被断言过；本脚本默认跑活体。
-  cloop: { file: 'verify_creative_loop.js', title: '创意自动迭代闭环：行为契约 + 六个端点（46 项）' },
-};
-app.get('/api/demo/verify/:name', security.requireAuth('admin'), async (req, res) => {
-  const name = String(req.params.name || '');
-  const item = DEMO_VERIFY_SCRIPTS[name];
-  if (!item) return res.status(404).json({ error: 'unknown verify', available: Object.keys(DEMO_VERIFY_SCRIPTS) });
-  const { spawn } = require('child_process');
-  const path = require('path');
-  const file = path.join(__dirname, item.file);
-  if (!require('fs').existsSync(file)) return res.status(500).json({ error: 'script missing: ' + item.file });
-  const child = spawn(process.execPath, [file], { cwd: path.dirname(file), env: process.env });
-  let out = '', killed = false;
-  const timer = setTimeout(() => { killed = true; try { child.kill('SIGKILL'); } catch (e) {} }, 90000);
-  child.stdout.on('data', (d) => { out += d.toString(); if (out.length > 24000) out = out.slice(-24000); });
-  child.stderr.on('data', (d) => { out += d.toString(); if (out.length > 24000) out = out.slice(-24000); });
-  child.on('close', (code) => { clearTimeout(timer); res.json({ ok: !killed && code === 0, code, killed, title: item.title, output: out }); });
-  child.on('error', (e) => { clearTimeout(timer); res.status(500).json({ error: e.message }); });
-});
-// 演示控制台用的实时数据源：把散在各处的真实状态一次拿全（广告主侧 + 开发者侧 + 数据闭环）
-app.get('/api/demo/state', security.requireAuth('admin'), async (req, res) => {
-  try {
-    const [env] = await pool.query("SELECT v FROM system_config WHERE k='platform_mode'").catch(() => [[]]);
-    const [accounts] = await pool.query(
-      "SELECT type,scope,account_class,producing_mode FROM accounts WHERE account_class IN ('A_internal','B_external') ORDER BY scope,type");
-    const [balances] = await pool.query('SELECT advertiser,balance_micros FROM adv_balance WHERE balance_micros>0 ORDER BY balance_micros DESC LIMIT 12');
-    const [campaigns] = await pool.query(
-      "SELECT id,advertiser,name,app_category,status,review_status,is_test,bid_value,creative_id,budget_micros FROM adv_campaign WHERE status=1 ORDER BY id DESC LIMIT 12");
-    const [creatives] = await pool.query('SELECT advertiser,format,title,creative_status,impressions,clicks,spend_micros FROM creatives ORDER BY id DESC LIMIT 12');
-    const [pubs] = await pool.query('SELECT domain,name,payout_rate,api_key FROM publishers ORDER BY domain DESC LIMIT 8');
-    const [units] = await pool.query('SELECT ad_unit_id,publisher,name,format,floor_cny,status FROM ad_units ORDER BY id DESC LIMIT 16');
-    const [[wins]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE billable=1 AND is_test=0');
-    const [[charged]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(charge_micros),0) s FROM adv_ledger WHERE billable=1 AND insufficient=0');
-    const [[aiFeat]] = await pool.query('SELECT COUNT(*) n, COUNT(DISTINCT moment) moments FROM bid_win_ai_feature');
-    // 转化数单独取（用 try/catch 兜底，避免单条查询失败把整个控制台数据源打挂）
-    let conv = { n: 0, s: 0 };
-    try { const c = await demoConvCount(); if (c && c[0]) conv = c[0]; } catch (e) { console.error('[demo/state] conv 查询失败: ' + e.message); }
-    const [[credits]] = await pool.query("SELECT COUNT(*) n, COALESCE(SUM(credits_micros),0) s FROM app_credits");
-    const [netLedger] = await pool.query("SELECT type, COUNT(*) n, COALESCE(SUM(amount_micros),0) s FROM network_ledger GROUP BY type");
-    const [recharge] = await pool.query('SELECT id,advertiser,amount_micros,note,created_at FROM adv_recharge ORDER BY id DESC LIMIT 6');
-    res.json({
-      platform_mode: (env[0] && env[0].v) || 'test',
-      accounts, balances, campaigns, creatives, publishers: pubs.map(p => ({ ...p, api_key: p.api_key ? String(p.api_key).slice(0, 12) + '…' : '' })),
-      ad_units: units,
-      totals: {
-        wins: Number(wins.n) || 0, wins_cny: Number(wins.s) / 1e6,
-        charged_n: Number(charged.n) || 0, charged_cny: Number(charged.s) / 1e6,
-        ai_feature_rows: Number(aiFeat.n) || 0, ai_moments: Number(aiFeat.moments) || 0,
-        conversions: Number(conv.n) || 0,
-        credit_accounts: Number(credits.n) || 0, credits: Number(credits.s) / 1e6,
-      },
-      network_ledger: netLedger.map(r => ({ type: r.type, n: Number(r.n), cny: Number(r.s) / 1e6 })),
-      recharges: recharge.map(r => ({ ...r, cny: Number(r.amount_micros) / 1e6 })),
-    });
-  } catch (e) { console.error('[demo/state] ' + (e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e)); res.status(500).json({ error: e.message }); }
-});
-// 演示控制台数据源：转化数（单独抽成函数，避免与主查询耦合）
-async function demoConvCount() {
-  const [[r]] = await pool.query("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM conv_log WHERE type='conversion'");
-  return [r];
-}
-// 【演示专用】代签完播回调：生产上 /ssp/reward 必须由【媒体自己的服务端】用 api_key 签名后调用
-// （客户端不可信——用户自己伪造"看完了"就能刷积分，激励广告的转化数据也会失真）。
-// 这里为演示平台提供一个"平台代签"入口：仍走完整校验链（签名/完播比例/设备指纹/防重放），
-// 只是签名这一步由平台替媒体做，省去演示者自建服务端。明确标注，避免误用到生产。
-app.post('/api/reward/demo-complete', publisherOrApiKey, async (req, res) => {
-  const b = req.body || {};
-  const dom = (req.account && req.account.t === 'publisher') ? req.account.s : String(b.publisher || '').trim();
-  const impid = String(b.imp_id || '').trim();
-  if (!dom || !impid) return res.status(400).json({ error: 'publisher / imp_id 必填' });
-  try {
-    const [[pu]] = await pool.query('SELECT api_key FROM publishers WHERE domain=?', [dom]).catch(() => [[]]);
-    if (!pu || !pu.api_key) return res.status(403).json({ error: 'UNKNOWN_PUBLISHER' });
-    const watchedMs = Number(b.watched_ms) || 0, durationMs = Number(b.duration_ms) || 0;
-    const ts = Date.now();
-    // 两步结算（S2S_ENFORCE=1 下的正确链路）：
-    //   ① POST /ssp/reward 带 rw 令牌 —— 客户端"声称看完"，只登记信号，不结算
-    //   ② POST /s2s/reward 带媒体 api_key 的 HMAC 签名 —— 媒体服务端回执，才是发放唯一权威
-    // 演示里"媒体服务端"由平台代签，所以两步都走，第二步用 api_key 现签。
-    const port = Number(process.env.PORT || 8080);
-    const clientBody = { impid, cid: b.cid ? Number(b.cid) : 0, publisher: dom, rw: b.rw || null, watchedMs, durationMs, ts, device_fp: String(b.device_fp || '') };
-    const r1 = await fetch('http://127.0.0.1:' + port + '/ssp/reward', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(clientBody),
-    });
-    const j1 = await r1.json().catch(() => ({}));
-    if (!j1.ok) { res.status(r1.status).json(Object.assign({ demo_signed: true, stage: 'client_signal' }, j1)); return; }
-    const s2sBody = { impid, cid: b.cid ? Number(b.cid) : 0, publisher: dom, watchedMs, durationMs, ts, device_fp: String(b.device_fp || '') };
-    s2sBody.sig = s2sSign(pu.api_key, impid, s2sBody.cid, watchedMs, durationMs, ts);
-    const r2 = await fetch('http://127.0.0.1:' + port + '/s2s/reward', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s2sBody),
-    });
-    const j2 = await r2.json().catch(() => ({}));
-    res.status(r2.status).json(Object.assign({ demo_signed: true, stage: 's2s_settled', client_signal: j1 }, j2));
-  } catch (e) {
-    // 已发过响应就不能再发（ERR_HTTP_HEADERS_SENT 会直接把进程打崩）
-    if (!res.headersSent) res.status(500).json({ error: e.message });
-    else console.error('[reward/demo-complete] 响应后异常: ' + e.message);
-  }
-});
+// ══ 演示控制台 + 演示账号——已拆至 routes_demo.js ══
+// 注：演示账号挂载点从原 635 区块移到此位置——pool 在其后才创建，原位置传入会 TDZ；
+//     /api/demo/accounts 路径唯一且免鉴权，注册顺序变化无行为影响。
+demoMod.mountAccounts({ app, pool, security, genAccountCode });
+demoMod.mountConsole({ app, pool, security, publisherOrApiKey, s2sSign });
 // VAST 视频事件上报：曝光/播放进度/完播由播放器按 XML 中的 tracking URL 回调（行业标准度量）
 app.get('/vast/track', async (req, res) => {
   const qy = req.query || {};
@@ -7799,7 +7583,7 @@ app.post('/api/advertiser/auto-starter', security.requireAuth('advertiser'), asy
     if (!auto) return res.json({ ok: true, skipped: true, reason: 'auto_creative_off', message: '已关闭自动生成（可在账户设置里开启）' });
     const [[cnt]] = await pool.query('SELECT COUNT(*) c FROM creatives WHERE advertiser=?', [adv]).catch(() => [[{ c: 0 }]]);
     if (Number(cnt && cnt.c) > 0) return res.json({ ok: true, already: true, count: Number(cnt.c) });
-    const r = await issueSampleCreatives(adv);
+    const r = await sampleCreativesMod.issueSampleCreatives(adv);
     await security.logAudit(req, 'advertiser:auto_starter', adv, 'count=' + r.count).catch(() => {});
     res.json({ ok: true, count: r.count, already: r.already,
       message: r.already ? '你已有素材' : ('已自动生成 ' + r.count + ' 支启动创意（横幅 / 激励视频 / 原生），可直接绑定投放；可到素材库查看样式') });
@@ -8569,81 +8353,11 @@ app.get('/ssp/report', publisherOrApiKey, async (req, res) => {
 
 // ===== 公共（免登录）接口：营销漏斗 / 免费工具 / 演示可信度 =====
 // eCPM' 免费打分器（工具钩子）：复用与平台同款的 ecpm_engine，纯计算、不读敏感数据、无鉴权
-app.get('/api/public/ecpm-score', async (req, res) => {
-  const q = req.query || {};
-  const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
-  const sku = {
-    skuId: 'tool-' + Date.now(),
-    bidType: String(q.bidType || 'CPM').toUpperCase(),
-    objective: String(q.objective || (String(q.bidType || 'CPM').toUpperCase() === 'CPM' ? 'brand' : 'performance')),
-    industry: String(q.industry || ''),
-    bid: num(q.bid, 1000),              // CPM=元/千次 · CPC=元/次 · CPA=元/商机
-    ltvFactor: num(q.ltv, 1.0),         // 价值预测：LTV 信号（游戏/ROAS）
-    gmvFactor: num(q.gmv, 1.0),         // 价值预测：GMV 信号（电商/即时转化）
-    svcFactor: num(q.svc, 1.0),         // 服务可信度（SLA/赔付，仅微调 0.9~1.1）
-    nSamples: num(q.nSamples, 0),       // 已回流归因样本数（T+30）
-    successes: num(q.successes, 0),
-    failures: num(q.failures, 0),
-    l1: num(q.l1, 0.5), l2: num(q.l2, 0.5), l3: num(q.l3, 0.5), // 三层评测分
-  };
-  if (q.evalScore !== undefined && q.evalScore !== '') sku.evalScore = Number(q.evalScore); // 直接给合成评测分则优先
-  const slot = { ctr: num(q.ctr, 0.12), leadRate: num(q.leadRate, 0.10) };
-  const ranked = ecpm.rankCandidates({ cat: q.cat || '' }, [sku], slot, { deterministic: true });
-  const r = ranked[0] || {};
-  // 【单位修复】ecpm_engine 内部按「每次曝光」计算（bid/1000），但本工具与页面口径是
-  // 「元 / 千次曝光」。之前直接透传，导致 CPM 12 元被显示成 0.012 元/千次（差 1000 倍）。
-  const unified = (Number(r.unifiedEcpm) || 0) * 1000;
-  const prime = (Number(r.ecpmPrime) || 0) * 1000;
-  res.json({
-    ok: true,
-    ecpmPrime: +prime.toFixed(4),         // 排序分 = 质量度(自适应) × 折算出价（元/千次）
-    pEffect: r.pEffect,                   // 效果预测（贝叶斯融合，冷启动先验+行为数据）
-    quality: r.quality,                   // 自适应质量度（效果×价值×可信度，无量纲）
-    value: r.value,                       // 价值预测（按目标/行业，品牌=1）
-    trust: r.trust,                       // 服务可信度（微调 0.9~1.1）
-    unifiedEcpm: +unified.toFixed(4),     // 折算到"每千次曝光"的期望收入
-    alpha: +ecpm.alpha(sku.nSamples).toFixed(3), // 先验权重：样本越多，真实效果越接管
-    coldStart: !!r.cold,
-    estRange: [+(unified * 0.8).toFixed(3), +(unified * 1.25).toFixed(3)],
-    note: "eCPM' = 质量度(效果预测×价值预测×服务可信度) × 折算出价；质量度按出价目标与行业自适应（与平台同款引擎，纯预估，非收益承诺）。",
-  });
-});
+// eCPM' 免费打分器（工具钩子）——已拆至 routes_free_tools.js
+freeToolsMod.mount({ app });
 
-// Prebid 演示页专用的公共只读报表（/report 需 admin；此接口形状对齐 index.html 期望，避免匿名访问 401/undefined）
-app.get('/api/demo/report', async (_, res) => {
-  try {
-    const [[c]] = await pool.query('SELECT * FROM adv_campaign WHERE status=1 ORDER BY id DESC LIMIT 1');
-    // 【P0 修复：报表口径】原实现把「全表 bid_win_log」的 wins/spent 套在一个具体计划上（无 WHERE），
-    // 造成"平台级合计被标注成某计划"的误读（走查发现：计划 GMV=0 却平台级 ¥5.4万，漏斗 481%）。
-    // 现按计划作用域 + 排除测试/不可计费行；无对应胜出行时如实返回 0，绝不拿全局合计冒充单计划。
-    let wins = 0, spentMicros = 0;
-    if (c && Number(c.id) > 0) {
-      const [[agg]] = await pool.query(
-        "SELECT COUNT(*) wins, COALESCE(SUM(price_micros),0) spent FROM bid_win_log WHERE campaign_id=? AND billable=1 AND is_test=0",
-        [Number(c.id)]);
-      wins = agg ? Number(agg.wins) : 0;
-      spentMicros = agg ? Number(agg.spent) : 0;
-    }
-    res.json({
-      campaign: c ? { id: c.id, name: c.name, budget: c.budget_micros, app_category: c.app_category || '' } : { id: 0, name: 'demo', budget: 0, app_category: '' },
-      wins, spent_cny: spentMicros / 1e6,
-      note: '按该计划作用域统计（已排除测试链路与非计费行）；平台级合计请用 /api/reports/settlement。'
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-  });
-
-  // 演示保底填充：官方演示页（index.html 等）在无真实需求时也写一条 win 到 bid_win_log，
-  // 让「分媒体方明细（SSP 全局）」与 /api/demo/report（两者都读 bid_win_log）口径一致，避免空表。
-  app.post('/api/demo/win', async (req, res) => {
-  try {
-  const b = req.body || {};
-  enqueueLog('win', [Number(b.cid) || 1, Number(b.crid) || 1, String(b.impid || ('demo-' + Date.now())),
-    String(b.reqid || ('req-' + Date.now())), impressionMicros(b.price_micros || 1000000), 'dellai.xyz',
-    String(b.consent || ''), String(b.feat || ''), String(b.ad_unit_id || ''), String(b.device_type || ''),
-    String(b.country || ''), String(b.ad_format || 'banner'), String(b.os || ''), String(b.device_model || ''), String(b.device_id || ''), 1]); // demo 保底填充：显式 is_test=1，不计入真实收入/曝光报表
-  res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-  });
+// Prebid 演示页数据源 + 保底填充——已拆至 routes_demo.js（mountDemoPages）
+demoMod.mountDemoPages({ app, pool, enqueueLog, impressionMicros });
 
   // 需求侧开户已统一到 /api/signup/advertiser（唯一实现）。
 // 原 /api/public/advertiser-open 是第二套开户实现：账号作用域取「邮箱」而非「广告主名称」，
@@ -10705,159 +10419,8 @@ app.put('/api/admin/recharge-info', security.requireAuth('admin'), async (req, r
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ── 广告主「一键获取示例素材」（2026-10-20 从注册环节迁移至此）──
-// 2026-10-22 升级：抓取落地页 og（标题/描述/主图）做成「带真实素材感的可用示例」，
-// 不再是纯 CSS 渐变空模板；支持 replace=1 重新生成 / 替换旧示例。
-// ── 落地页 og/meta 抓取（安全：仅 http(s)、禁内网、5s 超时、限体 400KB）──
-function _landingHostBlocked(host) {
-  const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
-  if (!h) return true;
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
-  if (h.includes(':')) return true; // IPv6 一律拒绝
-  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
-  if (m) {
-    const a = +m[1], b = +m[2];
-    if (a === 10 || a === 127 || a === 0 || a >= 224) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-  }
-  return false;
-}
-async function crawlLandingMeta(rawUrl) {
-  const u = String(rawUrl || '').trim();
-  if (!/^https?:\/\//i.test(u)) return { ok: false, error: 'URL 需以 http(s):// 开头' };
-  let parsed; try { parsed = new URL(u); } catch (e) { return { ok: false, error: 'URL 不合法' }; }
-  if (_landingHostBlocked(parsed.hostname)) return { ok: false, error: '不允许抓取内网/本机地址' };
-  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const timer = ctl ? setTimeout(function () { ctl.abort(); }, 5000) : null;
-  try {
-    const resp = await fetch(u, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppLinkBot/1.0)' }, signal: ctl ? ctl.signal : undefined });
-    if (timer) clearTimeout(timer);
-    if (!resp.ok) return { ok: false, error: 'HTTP ' + resp.status };
-    let html = await resp.text();
-    if (html.length > 400000) html = html.slice(0, 400000);
-    const dec = function (s) { return String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); };
-    const metaOf = function (prop) {
-      const p = prop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const m1 = new RegExp('<meta[^>]+(?:property|name)=["\']' + p + '["\'][^>]*content=["\']([^"\']*)["\']', 'i').exec(html);
-      if (m1) return m1[1].trim();
-      const m2 = new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + p + '["\']', 'i').exec(html);
-      return m2 ? m2[1].trim() : '';
-    };
-    const title = metaOf('og:title') || (function () { const m = /<title[^>]*>([^<]*)<\/title>/i.exec(html); return m ? m[1].trim() : ''; })();
-    const description = metaOf('og:description') || metaOf('description') || '';
-    let image = metaOf('og:image') || metaOf('twitter:image') || '';
-    if (image && !/^https?:\/\//i.test(image)) { try { image = new URL(image, u).href; } catch (e) {} }
-    const site = metaOf('og:site_name') || '';
-    return { ok: true, url: u, title: dec(title).slice(0, 120), description: dec(description).slice(0, 200), image: image, site: dec(site).slice(0, 60) };
-  } catch (e) {
-    if (timer) clearTimeout(timer);
-    return { ok: false, error: (e && e.name === 'AbortError') ? '抓取超时' : String((e && e.message) || e) };
-  }
-}
-// 下载 og 主图到本地 /uploads（内容寻址），让示例素材引用稳定的本地图片而非外链。
-async function fetchImageToUploads(imageUrl) {
-  const u = String(imageUrl || '').trim();
-  if (!/^https?:\/\//i.test(u)) return '';
-  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const timer = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : null;
-  try {
-    const resp = await fetch(u, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppLinkBot/1.0)' }, signal: ctl ? ctl.signal : undefined });
-    if (timer) clearTimeout(timer);
-    if (!resp.ok) return '';
-    const ct = String(resp.headers.get('content-type') || '');
-    if (!/^image\//i.test(ct)) return '';
-    const buf = Buffer.from(await resp.arrayBuffer());
-    if (!buf.length || buf.length > 8 * 1024 * 1024) return '';
-    const ext = (ct.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
-    const dir = path.join(__dirname, 'public', 'uploads');
-    fs.mkdirSync(dir, { recursive: true });
-    const hash = crypto.createHash('md5').update(buf).digest('hex');
-    const fname = 'og_' + hash.slice(0, 16) + '.' + ext;
-    fs.writeFileSync(path.join(dir, fname), buf);
-    return '/uploads/' + fname;
-  } catch (e) { if (timer) clearTimeout(timer); return ''; }
-}
-async function issueSampleCreatives(advertiser, opts) {
-  opts = opts || {};
-  const replace = !!opts.replace;
-  // 幂等：已有素材则不再重复下发（replace=1 时改为"替换旧示例"）
-  const [[cnt]] = await pool.query('SELECT COUNT(*) c FROM creatives WHERE advertiser=?', [advertiser]).catch(() => [[{ c: 0 }]]);
-  if (Number(cnt && cnt.c) > 0 && !replace) return { ok: true, already: true, count: 0 };
-  if (replace) {
-    // 只替换"示例素材"（标题前缀），不动广告主自己上传/生成的素材
-    await pool.query("DELETE FROM creatives WHERE advertiser=? AND title LIKE '启动模板·%'", [advertiser]).catch(() => {});
-    await pool.query("DELETE FROM creatives WHERE advertiser=? AND title LIKE '示例素材·%'", [advertiser]).catch(() => {});
-  }
-  let brand = '你的产品', landing = '';
-  try {
-    const [[p]] = await pool.query('SELECT company, landing_url FROM advertiser_profile WHERE advertiser=?', [advertiser]).catch(() => [[null]]);
-    if (p) {
-      landing = String(p.landing_url || '').trim();
-      let c = String(p.company || '').trim();
-      if (!c) { const m = /@([^@.]+)\./.exec(String(advertiser)); c = m ? m[1] : String(advertiser).split('@')[0]; }
-      if (c) brand = c;
-    }
-  } catch (e) {}
-  if (opts.url) landing = String(opts.url).trim();
-  const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); };
-  const b = esc(brand);
-  // 抓落地页 og：有真实标题/描述/主图，示例素材就从"空模板"变成"可用素材"
-  let meta = null;
-  if (landing) { try { const m = await crawlLandingMeta(landing); if (m && m.ok) meta = m; } catch (e) {} }
-  const ogLocal = (meta && meta.image) ? await fetchImageToUploads(meta.image) : '';
-  const head = (meta && meta.title) ? meta.title : brand;
-  const desc = (meta && meta.description) ? meta.description : '限时福利 · 马上体验';
-  const rows = [];
-  if (ogLocal) {
-    rows.push({ title: '示例素材·横幅 ' + brand, format: 'banner', type: 'image',
-      content: '<img src="' + ogLocal + '" style="max-width:100%;border-radius:8px">', media: ogLocal, w: 1200, h: 628 });
-    rows.push({ title: '示例素材·原生 ' + String(head).slice(0, 20), format: 'native', type: 'html',
-      content: '<div style="display:flex;gap:10px;padding:12px;background:#0f172a;border:1px solid #23304d;border-radius:10px;font-family:system-ui">' +
-        '<img src="' + ogLocal + '" style="flex:0 0 64px;width:64px;height:64px;object-fit:cover;border-radius:10px">' +
-        '<div style="flex:1"><div style="font-size:14px;font-weight:700;color:#e8eefc">' + esc(head) + '</div>' +
-        '<div style="font-size:12px;color:#9fb3d9;margin-top:3px">' + esc(desc) + '</div>' +
-        '<div style="font-size:12px;color:#7fd1ff;margin-top:5px;font-weight:600">了解更多 →</div></div></div>', media: ogLocal, w: 1200, h: 628 });
-  }
-  rows.push({ title: '示例素材·激励视频 ' + brand, format: 'rewarded', type: 'html',
-    content: '<div style="padding:18px;background:linear-gradient(160deg,#7c3aed,#4f46e5);color:#fff;border-radius:12px;text-align:center;font-family:system-ui">' +
-      '<div style="font-size:18px;font-weight:800">' + esc(head) + '</div>' +
-      '<div style="font-size:13px;opacity:.9;margin-top:6px">' + esc(desc) + '</div>' +
-      '<div style="margin-top:12px;background:#fbbf24;color:#3b2f0b;font-size:13px;font-weight:700;padding:8px 16px;border-radius:999px;display:inline-block">▶ 立即体验</div></div>', media: '', w: 320, h: 480 });
-  if (!ogLocal) {
-    // 抓不到 og 主图 → 回落品牌化纯模板，保证仍是 3 支
-    rows.unshift({ title: '启动模板·横幅 ' + brand, format: 'banner', type: 'html',
-      content: '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(90deg,#3b82f6,#6366f1);color:#fff;border-radius:10px;font-family:system-ui"><div style="flex:1"><div style="font-size:15px;font-weight:700">' + b + '</div><div style="font-size:12px;opacity:.9;margin-top:2px">限时福利 · 马上体验</div></div><div style="background:#fff;color:#3b82f6;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;white-space:nowrap">立即获取</div></div>', media: '', w: 320, h: 50 });
-    rows.unshift({ title: '启动模板·原生 ' + brand, format: 'native', type: 'html',
-      content: '<div style="display:flex;gap:10px;padding:12px;background:#0f172a;border:1px solid #23304d;border-radius:10px;font-family:system-ui"><div style="flex:0 0 56px;height:56px;background:linear-gradient(135deg,#0ea5e9,#22d3ee);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">✨</div><div style="flex:1"><div style="font-size:14px;font-weight:700;color:#e8eefc">' + b + '</div><div style="font-size:12px;color:#9fb3d9;margin-top:3px">免费体验 · 无需注册 · 立即访问</div><div style="font-size:12px;color:#7fd1ff;margin-top:5px;font-weight:600">了解更多 →</div></div></div>', media: '', w: 320, h: 180 });
-  }
-  await Promise.all(rows.map(function (s) {
-    return pool.query("INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,media_url,landing_url,width,height,creative_status) VALUES (?,0,?,?,?,?,?,?,?,?,'approved')",
-      [advertiser, s.format, s.type, s.title, s.content, s.media, landing, s.w, s.h]).catch(() => {});
-  }));
-  const [[cnt2]] = await pool.query('SELECT COUNT(*) c FROM creatives WHERE advertiser=?', [advertiser]).catch(() => [[{ c: rows.length }]]);
-  return { ok: true, already: false, count: Number(cnt2 && cnt2.c), made: rows.length, source: ogLocal ? 'og' : 'template', landing: landing };
-}
-app.post('/api/advertiser/sample-creatives', security.requireAuth('advertiser'), async (req, res) => {
-  try {
-    const adv = req.account.s;
-    const body = req.body || {};
-    const r = await issueSampleCreatives(adv, { replace: !!body.replace, url: body.url });
-    await security.logAudit(req, 'advertiser:sample_creatives', adv, 'count=' + r.count + ' replace=' + (!!body.replace) + ' source=' + (r.source || '')).catch(() => {});
-    res.json({ ok: true, count: r.count, already: r.already, made: r.made, source: r.source,
-      message: r.already ? '你已有素材，无需重复获取（可点「重新生成/替换」覆盖旧示例）'
-        : ('已下发 ' + (r.made || r.count) + ' 支示例素材' + (r.source === 'og' ? '（已按落地页真实标题/主图生成）' : '') + '，可直接绑定计划参拍') });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 落地页 meta 预取（供素材库"先看会抓到什么"）：只读、禁内网、5s 超时。
-app.get('/api/advertiser/landing-meta', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const url = String(req.query.url || '').trim();
-    if (!url) return res.status(400).json({ error: 'url required' });
-    res.json(await crawlLandingMeta(url));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ── 广告主「一键获取示例素材」——已拆至 routes_sample_creatives.js ──
+sampleCreativesMod.mount({ app, pool, security });
 
 // ── 广告主自助充值（对标 AppLovin / Mintegral「自助加款」：广告主自己在后台充值，立即入账）──
 // 区别于 /api/advertiser/recharge（管理员代充，需线下凭证）与 /api/advertiser/recharge-request（提交后等运营审批）。
@@ -11182,33 +10745,8 @@ app.get('/api/publisher/key', publisherOrApiKey, requireSecretKey, async (req, r
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ===== P0：媒体公开启动配置（给 /astro/ 这类自有站点用）=====
-// 只返回“本来就会出现在页面里”的公开信息：publishable_key、审核状态、启用中的广告单元。
-// 绝不返回 api_key / 收款信息；页面不再需要把密钥硬编码进 app.js。
-app.get('/api/publisher/boot', async (req, res) => {
-  try {
-    const dom = normalizeDomain(req.query.domain || req.headers['x-forwarded-host'] || req.headers.host || '');
-    if (!dom) return res.status(400).json({ error: 'domain required' });
-    const [[p]] = await pool.query('SELECT domain,name,publishable_key,review_status,review_note FROM publishers WHERE domain=?', [dom]);
-    if (!p) return res.status(404).json({ error: 'publisher not found', domain: dom, hint: '先到 /register.html#publisher 入驻' });
-    const [units] = await pool.query("SELECT ad_unit_id,name,format,floor_cny,size,app_id,review_status FROM ad_units WHERE publisher=? AND status=1 AND visible=1 AND review_status<>'rejected' ORDER BY id DESC", [dom]);
-    // 每种格式取“最新创建”的一个：页面只关心 native/rewarded/banner 各用哪个 ID，避免再硬编码
-    const byFormat = {};
-    for (const u of units) { if (!byFormat[u.format]) byFormat[u.format] = u; }
-    res.set('Cache-Control', 'public, max-age=30');
-    res.json({
-      ok: true, domain: p.domain, name: p.name || p.domain,
-      publishable_key: p.publishable_key || '',
-      review_status: p.review_status || 'approved',
-      review_note: (p.review_status === 'rejected') ? (p.review_note || '') : '',
-      sdk: { version: '2.1.2', min_version: '2.1.2', url: '/pub_sdk.js?v=2.1.2' },
-      units: units.map(u => ({ ad_unit_id: u.ad_unit_id, name: u.name, format: u.format,
-        floor_cny: Number(u.floor_cny) || 0, size: u.size || '', app_id: u.app_id || 0,
-        review_status: String(u.review_status || 'approved') })),
-      by_format: byFormat,
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ===== P0：媒体公开启动配置（给 /astro/ 这类自有站点用）——已拆至 routes_astro_relay.js =====
+astroRelayMod.mountBoot({ app, pool, normalizeDomain });
 
 // 媒体自服务：品牌安全创意池（平台已审核通过的创意才可投到你的库存；只读子集，对标 AppLovin Ad Review）
 app.get('/api/publisher/creatives', publisherOrApiKey, requireSecretKey, async (req, res) => {
