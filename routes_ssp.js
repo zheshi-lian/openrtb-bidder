@@ -1,0 +1,1033 @@
+/* routes_ssp.js —— SSP 竞价引擎（/ssp/bid 多 DSP 并发拍卖 + 胜出通知 + 令牌），2026-10-25 从 server.js 拆出
+ *
+ * 这是平台热路径：二价拍卖 / 品类匹配 / 反作弊 / 频控 / 素材渲染 / 胜出落库扣费 / rw 令牌签发。
+ * 行为不变：块体逐字节搬运；Express 注册顺序由 server.js 原位置 mount 保持。
+ * 依赖经工厂注入（server.js 里的共享状态如 pubFloor/_aiMomentBuf 按【引用】共享，
+ * Map/数组的内容变更互相可见）。唯 DEMAND_PARTNERS 是 let 重赋值型：server.js 侧
+ * 任何重赋值后必须调 sspMod.syncDemand(DEMAND_PARTNERS) 同步（目前仅删除 DSP 一处）。
+ */
+'use strict';
+// 与 server.js 同一批模块（Node 模块缓存保证同实例）
+const crypto = require('crypto');
+const cache = require('./cache');
+const creativeAb = require('./creative_ab');
+const oeDSP = require('./sdk/oceanengine-dsp/adapter');
+const genericDSP = require('./sdk/generic-dsp/adapter');
+const mintegralDSP = require('./sdk/mintegral-dsp/adapter');
+const adcolonyDSP = require('./sdk/adcolony-dsp/adapter');
+const security = require('./security');
+const retarget = require('./retarget');
+const billing = require('./billing');
+const brandSafety = require('./brand_safety');
+const identity = require('./identity_graph');
+const ml = require('./ml');
+const bidEng = require('./bid');
+const metrics = require('./metrics');
+const anticheat = require('./anticheat');
+const sdkVersion = require('./sdk_version');   // 需求 v1 · F2：SDK 版本号唯一真源
+
+// mount 时注入
+let app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DEMAND_PARTNERS, resolveTestMode;
+let partnerBreaker, localBreaker, LOCAL_DSP_TIMEOUT_MS, _nobidWarnAt, pubFloor, FALLBACK_PCTR, contextualEstimate, impressionMicros;
+let recordSsp, enqueueLog, _aiMomentBuf, aiMomentOf, flushLog, rateHit, RW_TTL_MS, RW_MIN_RATIO;
+let buildNative, wrapViewAd, safeJson, pickCreative, ensureClickableAdm, buildFormatAd, creativeFits, RW_MEDIA;
+let RW_DURATION, buildVast, rwIssue, bidFpRisk, parseUA, reqDeviceType, anticheatHint, reqDeviceId;
+let reqOs, ingestSdkIntel, winNoticeId, winNoticeUrls, notifyInternal, rate;
+
+// ===== 供给方：SSP（OpenRTB 端点，多 DSP 并发拍卖）=====
+const pubMetaCache = new Map(); // domain -> {rate,cat,geo,keywords}（内存快取；底层由 cache 持久化到 Redis）
+// 竞价热路径配置内存快照：bs_blacklist / waterfall_rules / ab_experiments 变更频率低(秒级)，
+// 但原实现每请求同步查库(单次~130ms)，直接决定 p99。改为内存缓存+过期回源，命中即返回。
+const _cfgMemo = new Map();
+async function memoQuery(key, ttlMs, sql, params) {
+  const hit = _cfgMemo.get(key);
+  if (hit) {
+    if (Date.now() - hit.ts < ttlMs) return hit.val;            // 新鲜：直接返回
+    setImmediate(() => {                                        // 过期：后台刷新，本次仍返回旧值(不阻塞)
+      pool.query(sql, params || []).then(([rows]) => _cfgMemo.set(key, { ts: Date.now(), val: rows || [] })).catch(() => {});
+    });
+    return hit.val;
+  }
+  try {                                                          // 首次：同步加载
+    const [rows] = await pool.query(sql, params || []);
+    _cfgMemo.set(key, { ts: Date.now(), val: rows || [] });
+    return rows || [];
+  } catch (e) { return []; }
+}
+// P2 准入审核状态专用读取（不复用 memoQuery，原因很具体）：
+// memoQuery 的 _cfgMemo 是「每个 worker 各自持有」的内存 Map，而且是 stale-while-revalidate
+// ——过期那一刻的请求仍返回旧值、只把刷新丢到后台。在 4 worker 集群下这意味着：
+//   运营驳回一家媒体 → 只有接住审核请求的那个 worker 会失效 → 其余 worker 最多还能按
+//   「pending/approved」继续售卖 10s，且第一次过期请求永远拿到旧值。
+// 驳回是「立刻停止售卖」的合规动作，任何 worker 都不该有窗口期。这里改读 Redis：
+//   cache.js 在设 REDIS_URL 时是跨 worker 共享的，和上面热路径里的 cache.incr 走同一条链路
+//   （本地一次 GET 约 0.5ms，相对 memoQuery 兜底的 ~130ms DB 往返可忽略）。
+// 审核接口写库后同步写一次 Redis，四个 worker 立刻一致；TTL 到期回源 DB 读到的也是最新值，
+// 不存在「缓存过期后退回旧状态」的路径。
+async function pubReviewStatus(domain) {
+  const k = 'pubrev:' + domain;
+  try {
+    const v = await cache.get(k);
+    if (v != null && v !== '') return String(v);
+  } catch (e) {}
+  try {
+    const [[p]] = await pool.query('SELECT review_status FROM publishers WHERE domain=?', [domain]);
+    const st = (p && p.review_status) ? String(p.review_status) : 'approved';
+    cache.set(k, st, 10000).catch(() => {});
+    return st;
+  } catch (e) { return 'approved'; }   // 查询失败 fail-open：不阻断售卖
+}
+async function getPub(domain) {
+  if (pubMetaCache.has(domain)) return pubMetaCache.get(domain);
+  const cm = await cache.get('pub:' + domain).catch(() => null); // Redis 命中 → 重启也不丢
+  if (cm) { pubMetaCache.set(domain, cm); return cm; }
+  try {
+    const [[p]] = await pool.query('SELECT payout_rate,cat,geo,keywords FROM publishers WHERE domain=?', [domain]);
+    const meta = p ? {
+      rate: Number(p.payout_rate) || 0.70,
+      cat: p.cat || '', geo: p.geo || '', keywords: (p.keywords || '').split(',').filter(Boolean),
+    } : { rate: 0.70, cat: '', geo: '', keywords: [] };
+    pubMetaCache.set(domain, meta);
+    cache.set('pub:' + domain, meta, 5 * 60 * 1000).catch(() => {});
+    return meta;
+  } catch (e) { return { rate: 0.70, cat: '', geo: '', keywords: [] }; }
+}
+// /ssp/bid 分段耗时统计（SSP_TIMING=1 时开启，每 50 次打一行）：
+// 用于定位成交端延迟构成（报价端只有 3ms，成交端却 150ms+，差距只能来自落库与扣费事务）。
+const _sspT = { n: 0, total: 0, flush: 0, notify: 0, ac: 0, pre: 0 };
+
+function mount(c) {
+  app = c.app, pool = c.pool, clientIp = c.clientIp, normalizeDeviceHints = c.normalizeDeviceHints;
+  versionLt = c.versionLt, AUCTION = c.AUCTION, DEMAND_PARTNERS = c.DEMAND_PARTNERS, resolveTestMode = c.resolveTestMode;
+  partnerBreaker = c.partnerBreaker, localBreaker = c.localBreaker, LOCAL_DSP_TIMEOUT_MS = c.LOCAL_DSP_TIMEOUT_MS, _nobidWarnAt = c._nobidWarnAt;
+  pubFloor = c.pubFloor, FALLBACK_PCTR = c.FALLBACK_PCTR, contextualEstimate = c.contextualEstimate, impressionMicros = c.impressionMicros;
+  recordSsp = c.recordSsp, enqueueLog = c.enqueueLog, _aiMomentBuf = c._aiMomentBuf, aiMomentOf = c.aiMomentOf;
+  flushLog = c.flushLog, rateHit = c.rateHit, RW_TTL_MS = c.RW_TTL_MS, RW_MIN_RATIO = c.RW_MIN_RATIO;
+  buildNative = c.buildNative, wrapViewAd = c.wrapViewAd, safeJson = c.safeJson, pickCreative = c.pickCreative;
+  ensureClickableAdm = c.ensureClickableAdm, buildFormatAd = c.buildFormatAd, creativeFits = c.creativeFits, RW_MEDIA = c.RW_MEDIA;
+  RW_DURATION = c.RW_DURATION, buildVast = c.buildVast, rwIssue = c.rwIssue, bidFpRisk = c.bidFpRisk;
+  parseUA = c.parseUA, reqDeviceType = c.reqDeviceType, anticheatHint = c.anticheatHint, reqDeviceId = c.reqDeviceId;
+  reqOs = c.reqOs, ingestSdkIntel = c.ingestSdkIntel, winNoticeId = c.winNoticeId, winNoticeUrls = c.winNoticeUrls;
+  notifyInternal = c.notifyInternal, rate = c.rate;
+app.post('/ssp/bid', async (req, res) => {
+  const _t0 = process.env.SSP_TIMING === '1' ? performance.now() : 0;
+  const _tEnd = () => {
+    if (!_t0) return;
+    _sspT.n++; _sspT.total += performance.now() - _t0;
+    if (_sspT.n % 20 === 0) {
+      const avg = (x) => +(x / _sspT.n).toFixed(2);
+      console.log(`[ssp-timing] n=${_sspT.n} total=${avg(_sspT.total)}ms = anticheat ${avg(_sspT.ac)} + flushLog(落库) ${avg(_sspT.flush)} + notify(扣费) ${avg(_sspT.notify)} + 其余 ${avg(_sspT.total - _sspT.ac - _sspT.flush - _sspT.notify)}`);
+      _sspT.n = 0; _sspT.total = 0; _sspT.flush = 0; _sspT.notify = 0; _sspT.ac = 0; _sspT.pre = 0;
+    }
+    if (process.env.SSP_TIMING === '2') {
+      console.log(`[ssp-timing-each] total=${(performance.now() - _t0).toFixed(1)}ms`);
+    }
+  };
+  const ip = clientIp(req);
+  ingestSdkIntel(req.body);   // SDK 指纹采集：与 /openrtb2/bid 同一入口语义，放最前面避免漏采
+  if (rateHit(ip)) return res.status(429).json({ error: 'rate limited' }); // 反作弊：单 IP 频率限制
+  // 容量节流：QPS 超限或 p99 恶化时主动降载，宁可少接也不能把全站拖成超时雪崩
+  const th = bidEng.shouldProcess({ key: 'ssp', priority: 'normal' });
+  if (!th.ok) { metrics.incr('throttled'); return res.status(503).json({ id: (req.body || {}).id, seatbid: [], nbr: 8, retry_after_ms: th.retryAfterMs }); }
+  const t0 = Date.now(); cache.incr('bid_requests'); metrics.incr('bid_requests');
+  // 竞价端到端延迟观测（SLO: p99<10ms）：包裹 res.json，任何返回路径都计入，供 /metrics 与 /api/console/slo 断言
+  const _respJson = res.json.bind(res);
+  res.json = (body) => { try { metrics.observe('bid', Date.now() - t0); } catch (e) {} return _respJson(body); };
+  const br = req.body || {};
+  if (!br.id) return res.status(400).json({ error: 'missing id' });
+  normalizeDeviceHints(br);   // P0-3：缺 os/w/h 先按 UA 补全，再进反作弊
+  const publisher = (br.site && br.site.domain) || 'unknown';
+  // P0-4：广告单元归属校验 —— 有单元的媒体，填错/抄错 ID 时返回明确 nbr:9，而不是“静默 0 填充”
+  const _imp0 = (br.imp && br.imp[0]) || {};
+  const _impExt0 = _imp0.ext || {};
+  // 广告位标识三选一：平台扩展 ad_unit_id → OpenRTB 标准 imp[].tagid → 空。
+  // 标准接入方通常只发 tagid；此前不认 tagid，这类曝光会静默归到"空版位"，
+  // 本次实测中未归因曝光一度占到媒体报表收入的 34%。
+  const _auIdReq = String(_impExt0.ad_unit_id || _impExt0.adUnitId || _imp0.tagid || '').trim();
+  if (_auIdReq && /^au_/i.test(_auIdReq) && !/^au_test_/i.test(_auIdReq)) {
+    try {
+      const [[_owner]] = await pool.query('SELECT publisher,review_status,review_note FROM ad_units WHERE ad_unit_id=? LIMIT 1', [_auIdReq]);
+      const [[_ownCnt]] = await pool.query('SELECT COUNT(*) n FROM ad_units WHERE publisher=?', [publisher]);
+      if (_owner && String(_owner.publisher) !== String(publisher)) {
+        return res.json({ id: br.id, seatbid: [], nbr: 9,
+          ext: { code: 'AD_UNIT_MISMATCH', ad_unit_id: _auIdReq,
+            hint: '这个 ad_unit_id 属于另一个媒体域名。请到 /ad_units.html 复制本域名下的单元 ID（广告单元 ID 不是密钥，但不能跨域名混用）。' },
+          note: '广告单元不属于当前媒体：' + _auIdReq });
+      }
+      if (!_owner && Number((_ownCnt || {}).n) > 0) {
+        return res.json({ id: br.id, seatbid: [], nbr: 9,
+          ext: { code: 'AD_UNIT_UNKNOWN', ad_unit_id: _auIdReq,
+            hint: '平台没有这个 ad_unit_id。请到 /ad_units.html 核对（ID 形如 au_xxxxxxxxxxxx），或先用测试 ID au_test_native_001 验证链路。' },
+          note: '广告单元不存在：' + _auIdReq });
+      }
+      // 单元级审核：pending 仍可投放（宽进严管）；rejected 立即停售，并返回可诊断的 nbr=3。
+      if (_owner && String(_owner.review_status || 'approved') === 'rejected') {
+        cache.incr('blocked_ad_unit_review');
+        return res.json({ id: br.id, seatbid: [], nbr: 3,
+          ext: { code: 'AD_UNIT_REJECTED', ad_unit_id: _auIdReq,
+            hint: '该广告单元已被平台驳回：' + (_owner.review_note || '请到「应用与版位」查看原因并修改后重新提交审核。') },
+          note: '广告单元未通过审核：' + _auIdReq });
+      }
+    } catch (e) { /* 校验失败不阻塞竞价（fail-open） */ }
+  }
+  // SDK 版本握手：老版本只提示不拦截，响应 ext 里告诉集成方该升级了
+  const _sdkVer = String((br.ext && br.ext.sdk && br.ext.sdk.version) || '').trim();
+  // 需求 v1 · F2：最新版本不再硬编码，改从 sdk_version（读 public/pub_sdk.js 的 VERSION）取。
+  // 此前 '2.1.2' 写死在 3 处，升级漏改一处就会出现"响应说最新是 x、snippet 还指向 y"。
+  const _sdkOutdated = !!(_sdkVer && versionLt(_sdkVer, sdkVersion.VERSION));
+  let acWarnings = [];
+  const pub = await getPub(publisher);                 // 媒体方画像(含 supply crawler 回填的 cat/geo)
+  // P2 准入审核：仅「已驳回」的媒体停止售卖（pending 仍可投放 = 宽进严管），避免把新接入的
+  // 媒体直接打成 0 填充。走 Redis（跨 worker 共享 + 审核接口写库后同步失效）而非单 worker
+  // 内存 memo，合规结论在任何 worker 都即时生效（详见上方 pubReviewStatus 的注释）。
+  try {
+    const rev = await pubReviewStatus(publisher);
+    if (rev === 'rejected') {
+      cache.incr('blocked_publisher_review');
+      return res.json({ id: br.id, seatbid: [], nbr: 3, note: '该媒体未通过平台准入审核，已停止售卖其库存' });
+    }
+  } catch (e) {}
+  // ① 竞价请求留痕（填充率的分母）：无论最终有无填充，请求都要计数，否则算不出填充率。
+  // 测试请求也落库（媒体自检要看「确实发到了 /ssp/bid」），但带 is_test=1，生产报表/填充率分母会排除。
+  const _reqIsTest = (resolveTestMode(br) || req.headers['x-test-mode'] === '1' || req.headers['x-sandbox-mode'] === '1') ? 1 : 0;
+  enqueueLog('req', [String(br.id || ''), String(publisher), _auIdReq.slice(0, 32), _reqIsTest]);
+  // ⑤ 品牌安全黑名单：命中即不参拍（pre-bid 屏蔽），而不是"先曝光再下架"
+  // （媒体屏蔽广告主名单已在 scoreOwnDemand 内读取并过滤，两个竞价入口共用同一处逻辑）
+  try {
+    const [bl] = await memoQuery('bs:' + publisher, 15000, "SELECT kind,value FROM bs_blacklist WHERE enabled=1 AND scope IN ('*',?)", [publisher]);
+    const kw = String((br.site && br.site.keywords) || '');
+    const hit = (bl || []).find(function (x) {
+      if (x.kind === 'domain') return String(publisher).toLowerCase().indexOf(String(x.value).toLowerCase()) >= 0;
+      if (x.kind === 'keyword') return kw.toLowerCase().indexOf(String(x.value).toLowerCase()) >= 0;
+      return false;
+    });
+    if (hit) { cache.incr('bs_blacklist_blocked'); return res.json({ id: br.id, seatbid: [], nbr: 3 }); }
+  } catch (e) {}
+  // P1 隐私同意(GDPR/CCPA)透传：从 OpenRTB regs / user.consent 取，落库用于合规审计
+  const consent = (br.user && br.user.consent) || '';
+  const regs = br.regs ? JSON.stringify(br.regs) : '';
+  // P2 竞价侧设备频次风控：单设备窗口内竞价超阈值 → 设备农场嫌疑
+  const devFp = (br.device && br.device.ext && br.device.ext.fp) || (br.imp && br.imp[0] && br.imp[0].ext && br.imp[0].ext.device_fp) || '';
+  const fr = bidFpRisk(devFp, ip);
+  if (!fr.ok) return res.status(429).json({ error: 'device risk', why: fr.reason });
+  // P1 底价优化：媒体方未设底价时，用该媒体方近期清盘价 EMA 作为建议底价（动态底价）
+  const imp0 = (br.imp && br.imp[0]) || {};
+  if (!imp0.bidfloor || Number(imp0.bidfloor) <= 0) {
+    const sf = pubFloor[publisher];
+    if (sf) imp0.bidfloor = Math.max(0.5, +(sf * 0.9 / 1e6).toFixed(4));
+  }
+  // 供给上下文补全：媒体方 SDK 未带 cat/geo 时，用已爬取的画像补全 → 提升意图匹配 eCPM
+  const imp = (br.imp && br.imp[0]) || {};
+  br.imp = br.imp || [imp];
+  if (!imp.ext) imp.ext = {};
+  if (!imp.ext.cat && pub.cat) imp.ext.cat = pub.cat;
+  if (!(br.device && br.device.geo && br.device.geo.country) && pub.geo) {
+    br.device = br.device || {}; br.device.geo = br.device.geo || {}; br.device.geo.country = pub.geo;
+  }
+  const kw = ((br.site && br.site.keywords) || '').split(',').filter(Boolean);
+  if (pub.keywords.length && !kw.length) { br.site = br.site || {}; br.site.keywords = pub.keywords.join(','); }
+  // 身份解析（供给侧同样需要：频控、跨 App 识别、设备级反作弊都依赖 canonical 设备标识）
+  const idReqS = identity.fromOpenRTB(br);
+  const idResS = identity.resolve(idReqS.ids, idReqS.signals, { consented: idReqS.consented, bundle: idReqS.signals.bundle });
+  // 品牌安全：供给侧命中 GARM Floor（色情/暴力/仇恨等零容忍内容）→ 直接不卖，保护所有广告主
+  const bsSup = brandSafety.classify({
+    publisher, domain: publisher, bundle: (br.app && br.app.bundle) || '',
+    app_category: imp.ext.cat || '', keywords: kw, title: (br.site && br.site.name) || '',
+  });
+  if (bsSup.garmTier === 0) {
+    metrics.incr('brand_safety_blocked');
+    brandSafety.logEvent(0, publisher, { code: 'GARM_FLOOR', detail: bsSup.floorHit }).catch(() => {});
+    return res.json({ id: br.id, seatbid: [], nbr: 3 });   // nbr=3 无效请求（未通过审核/政策）
+  }
+  // 反作弊门禁：黑名单 → bot 信号 → 频率异常 → 曝光上限（平台级流量质量管控）
+  const _tAC = process.env.SSP_TIMING === '1' ? performance.now() : 0;
+  try {
+    const acResult = await anticheat.check({
+      deviceId: (idResS.canonicalId || ''),
+      ip: ip,
+      publisher: publisher,
+      device: br.device || {},
+      user: br.user || {},
+      ua: (br.device && br.device.ua) || '',
+    });
+    if (!acResult.ok) {
+      cache.incr('anticheat_blocked');
+      anticheat.recordBlock(idResS.canonicalId || '', ip).catch(() => {});
+      for (const r of acResult.reasons) {
+        anticheat.logEvent({
+          device_id: idResS.canonicalId || '',
+          ip: ip,
+          publisher: publisher,
+          reason: r.code,
+          action: r.severity === 'warn' ? 'warn' : 'block',
+          detail: r.detail || '',
+        }).catch(() => {});
+      }
+      // ⚠ 只回一个 nbr:3 对集成中的开发者是黑盒：他不知道自己被反作弊拦了，
+      // 只会看到"没广告"，然后反复重试 —— 反而把 IP/设备频控打得更死。
+      // 所以这里必须给出「人话原因 + 怎么解决」，并提供调试端点让媒体自检。
+      return res.json({
+        id: br.id, seatbid: [], nbr: 3,
+        ext: {
+          anticheat: acResult.detail,
+          blocked: true,
+          reasons: (acResult.reasons || []).map(r => ({ code: r.code, detail: r.detail, severity: r.severity })),
+          hint: anticheatHint((acResult.reasons || []).map(r => r.code)),
+          debug_url: '/api/anticheat/debug',
+        },
+        note: '请求被反作弊拦截：' + anticheatHint((acResult.reasons || []).map(r => r.code)),
+      });
+    }
+    for (const r of acResult.reasons) {
+      if (r.severity === 'warn') {
+        cache.incr('anticheat_warn');
+        anticheat.logEvent({
+          device_id: idResS.canonicalId || '',
+          ip: ip,
+          publisher: publisher,
+          reason: r.code,
+          action: 'warn',
+          detail: r.detail || '',
+        }).catch(() => {});
+      }
+    }
+    acWarnings = (acResult.warnings || []).map(r => ({ code: r.code, detail: r.detail }));
+  } catch (e) { /* 反作弊检查失败不阻塞竞价（fail-open） */ }
+  if (_tAC) _sspT.ac += performance.now() - _tAC;
+  // 竞价总 deadline：到点即返回已到达的出价，p99 不再被最慢的 partner 决定
+  // 库存范围开关：公开落地页广告位带 ownOnly 时，只让「自有」需求方参与，
+  // 外部/Kuaishou 演示创意不进公开页面；管理台/演示页走完整多需求方竞价（竞价引擎逻辑不变）。
+  // 测试链路开关（P1 强化）：识别四种写法，任一命中即进入「自测沙箱」——
+  //   ① br.ext.test / imp.ext.test（OpenRTB 直接开关）
+  //   ② br.ext.prebid.test（Prebid.js 标准写法）
+  //   ③ Test AdUnit ID（au_test_*）—— 行业惯例，媒体无需改请求体，只换单元 ID 即可
+  //   ④ X-Test-Mode / X-Sandbox-Mode 请求头（脚本 / curl 友好）
+  // 进入测试链路后：仅自有 DSP 参拍、仅 is_test=1 的自测计划可胜出、
+  // 胜出按 test 计费（不扣真实预算/余额、不计媒体分成/平台收入）。
+  const testMode = resolveTestMode(br) || req.headers['x-test-mode'] === '1' || req.headers['x-sandbox-mode'] === '1';
+  if (testMode) {
+    br.ext = br.ext || {}; br.ext.test = true;  // 透传给自有 DSP 评分内核，使其只取 is_test=1 候选
+  }
+  let partners = (imp.ext && imp.ext.ownOnly) ? DEMAND_PARTNERS.filter(p => p.isOwn) : DEMAND_PARTNERS.slice();
+  if (testMode) partners = partners.filter(p => p.isOwn); // 测试链路不引入外部真实/模拟需求方，保持沙箱纯净
+  // ② 多级 Waterfall：按 (scope, ad_unit, country) 的规则把需求源分成 N 个层级（tier）
+  //   · position = 层级序号（越小越先），同一 position 的多个需求源属于同一层
+  //   · floor_cny = 该层底价（元），转发给该层需求方时写进 imp.bidfloor，低于此价不出价
+  //   · mode = parallel（层内并发，默认）/ sequential（逐层询价，上一层无填充才问下一层）
+  //   · timeout_ms = 该层等待上限（0 = 用全局 deadline）
+  // 无规则时保持原有行为：全部需求方一次并发拍卖。
+  let wfTiers = [];
+  try {
+    const auidW = String(_impExt0.ad_unit_id || _impExt0.adUnitId || _imp0.tagid || '');
+    const [wr] = await memoQuery('wf:' + publisher + ':' + auidW, 15000,
+      'SELECT demand_source,position,floor_cny,mode,timeout_ms FROM waterfall_rules WHERE enabled=1 AND scope IN (?,?) AND (ad_unit_id=? OR ad_unit_id="") ORDER BY position ASC, id ASC',
+      [publisher, '*', auidW]).catch(async () =>
+        await memoQuery('wf2:' + publisher + ':' + auidW, 15000,
+          'SELECT demand_source,position,floor_cny FROM waterfall_rules WHERE enabled=1 AND scope IN (?,?) AND (ad_unit_id=? OR ad_unit_id="") ORDER BY position ASC, id ASC',
+          [publisher, '*', auidW]));
+    if (wr && wr.length) {
+      const tierMap = new Map();
+      wr.forEach(function (r) {
+        const pos = Number(r.position) || 0;
+        let t = tierMap.get(pos);
+        if (!t) {
+          t = { position: pos, floorCny: Number(r.floor_cny) || 0, mode: String(r.mode || 'parallel').toLowerCase(), timeoutMs: Number(r.timeout_ms) || 0, sources: [] };
+          tierMap.set(pos, t);
+        }
+        if (t.sources.indexOf(r.demand_source) < 0) t.sources.push(r.demand_source);
+        if (Number(r.floor_cny) > t.floorCny) t.floorCny = Number(r.floor_cny);
+        if (String(r.mode || '').toLowerCase() === 'sequential') t.mode = 'sequential';
+        if (Number(r.timeout_ms) > t.timeoutMs) t.timeoutMs = Number(r.timeout_ms) || 0;
+      });
+      wfTiers = Array.from(tierMap.values()).sort((a, b) => a.position - b.position);
+      // 排序兜底：即便走并发模式，也保证响应里的需求方顺序与层级一致
+      const pos = {};
+      wr.forEach(function (r) { if (pos[r.demand_source] == null) pos[r.demand_source] = Number(r.position); });
+      partners = partners.slice().sort(function (a, b) {
+        const pa = pos[a.name] != null ? pos[a.name] : 999, pb = pos[b.name] != null ? pos[b.name] : 999;
+        return pa - pb;
+      });
+    }
+  } catch (e) {}
+  // ③ A/B：按请求 id 稳定分桶，demand_source 组直接裁剪参与方；bid_floor / ecpm_weight 由变体参数生效
+  let abExp = null, abVariant = null;
+  try {
+    const [exps] = await memoQuery('abexp', 30000, 'SELECT * FROM ab_experiments WHERE status=1 ORDER BY id DESC LIMIT 1');
+    if (exps && exps[0]) {
+      abExp = exps[0];
+      const cfg = safeJson(abExp.config) || {};
+      const variants = cfg.variants || [];
+      if (variants.length) {
+        const h = crypto.createHash('sha1').update(String(br.id || '') + String(abExp.id)).digest('hex');
+        abVariant = variants[parseInt(h.slice(0, 8), 16) % variants.length];
+        if (abVariant && abExp.kind === 'demand_source' && Array.isArray(abVariant.demand_sources)) {
+          const allow = abVariant.demand_sources;
+          partners = partners.filter(function (p) { return allow.indexOf(p.name) >= 0; });
+        }
+        // bid_floor 组：把变体倍率写进转发请求的 bidfloor，让自有 DSP 真正按新底价过滤
+        // （此前只记录曝光、不改变行为，属于"假实验"）
+        if (abVariant && abExp.kind === 'bid_floor' && Number(abVariant.floor_mul) > 0) {
+          const mul = Number(abVariant.floor_mul);
+          (br.imp || []).forEach(function (x) {
+            if (!x) return;
+            const base = Number(x.bidfloor) > 0 ? Number(x.bidfloor) : 1.0;
+            x.bidfloor = Number((base * mul).toFixed(4));
+          });
+        }
+      }
+    }
+  } catch (e) {}
+  // 单个需求方询价（抽成函数：多级瀑布流要按层重复调用，且每层可带自己的底价）
+  const callPartner = async (p, body) => {
+    if (p.type === 'mock') {
+      const imp = (body.imp && body.imp[0]) || {};
+      return { seatbid: [{ seat: p.name, bid: [{ id: 'b-mock', impid: imp.id, price: p.priceMicros, adm: p.adm, crid: p.crid, cid: 0, ext: { cid: 0 } }] }] };
+    }
+    if (p.type === 'oceanengine') {
+      try { return await oeDSP.bid(body); }   // 巨量引擎买量：sim 模拟出价；real 走开放平台
+      catch (e) { console.error('oceanengine dsp err', e.message); return null; }
+    }
+    if (p.type === 'generic') {
+      try { return await genericDSP.bid(body); }   // 通用 OpenRTB 需求方：基于估值模型实时出价
+      catch (e) { console.error('generic dsp err', e.message); return null; }
+    }
+    if (p.type === 'mintegral') {
+      try { cache.incr('demand_mintegral'); return await mintegralDSP.bid(body); } // Mintegral 外部 Bidding 网络
+      catch (e) { console.error('mintegral dsp err', e.message); return null; }
+    }
+    if (p.type === 'adcolony') {
+      try { cache.incr('demand_adcolony'); return await adcolonyDSP.bid(body); }   // AdColony 外部 Bidding 网络
+      catch (e) { console.error('adcolony dsp err', e.message); return null; }
+    }
+    if (p.type === 'local' && typeof p.bid === 'function') {
+      // 进程内自有 DSP：去自回环 HTTP，省一次往返 + 并发翻倍。
+      // 也挂熔断：自有 DSP 若死循环/死锁会直接拖死整条竞价链路（此前无任何超时保护）。
+      const lb = localBreaker.get(p.name);
+      if (lb && lb.until > Date.now()) { cache.incr('local_breaker_skip'); return null; }
+      const lc = new AbortController();
+      const lto = setTimeout(() => lc.abort(), LOCAL_DSP_TIMEOUT_MS);
+      try {
+        const r = await p.bid(body, { internal: true, signal: lc.signal });
+        clearTimeout(lto); localBreaker.delete(p.name);
+        return r;
+      } catch (e) {
+        clearTimeout(lto);
+        // 【可观测性】自有 DSP 是竞价的主供给，它的异常必须留痕。
+        // 此前这里静默 return null：异常被吞 → 表现为"全站 no-bid"却查不到任何原因，
+        // 且熔断器还会把失败累加到 3 次后 60s 不再调用（雪球效应，排障时看到的现象会自愈又复发）。
+        console.error('[local] 自有 DSP 异常：' + (e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
+        const cur = localBreaker.get(p.name) || { fails: 0, until: 0 };
+        cur.fails++;
+        if (cur.fails >= 3) { cur.until = Date.now() + 60000; cur.fails = 0; cache.incr('local_breaker_open'); console.error('[local] DSP 熔断(60s)', p.name); }
+        return null;
+      }
+    }
+    // 外部 HTTP 需求方：熔断 + 短超时（deadlineAll 只等 100ms，10s 超时毫无意义且堆积资源）
+    const pbl = partnerBreaker.get(p.name);
+    if (pbl && pbl.until > Date.now()) { cache.incr('demand_breaker_skip'); return null; }
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), Number(process.env.DSP_HTTP_TIMEOUT_MS || 250));
+    try {
+      const r = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+      clearTimeout(to);
+      partnerBreaker.delete(p.name);
+      return await r.json();
+    } catch (e) {
+      clearTimeout(to);
+      const cur = partnerBreaker.get(p.name) || { fails: 0, until: 0 };
+      cur.fails++;
+      if (cur.fails >= 3) { cur.until = Date.now() + 60000; cur.fails = 0; cache.incr('demand_breaker_open'); console.error('[demand] partner 熔断(60s)', p.name, p.url); }
+      return null;
+    }
+  };
+  // 把该层底价（元）写进转发请求的 imp.bidfloor，让需求方真的按层底价过滤
+  const withFloor = (floorCny) => {
+    if (!(Number(floorCny) > 0)) return br;
+    const floorMicros = Math.round(Number(floorCny) * 1e6);
+    return Object.assign({}, br, { imp: (br.imp || []).map(x => (x ? Object.assign({}, x, { bidfloor: floorMicros }) : x)) });
+  };
+  const respByName = new Map();
+  const collect = (list, responses) => {
+    const out = [];
+    responses.forEach((resp, idx) => {
+      if (!resp) return;
+      const partner = list[idx];
+      respByName.set(partner.name, resp);
+      (resp.seatbid || []).forEach(seat => (seat.bid || []).forEach(bid => out.push({ partner, seat, bid, micros: bid.price || 0 })));
+    });
+    return out;
+  };
+  // 全局硬截止：任何一层外部询价都不允许拖过 BID_HARD_DEADLINE_MS（默认 120ms），
+  // 把 P99 直接压在"最慢可容忍需求方"之内，而非被任一慢 DSP 拖垮（对标 AppLovin <10ms 目标）。
+  // 各层若自带 waterfall_rules.timeout_ms 则优先用层配置，否则用此全局兜底。
+  const BID_HARD_DEADLINE_MS = Number(process.env.BID_HARD_DEADLINE_MS || 120);
+  // 多 Network 询价埋点（P2）：包一层计时 + 填充标记，火势不完（.catch 吞掉，绝不因埋点失败影响竞价）。
+  // 语义：latency_ms = 该需求方本次真实响应耗时；got_bid = 是否回了报价（与 deadline 无关——
+  //   回了但超时也算"填充过、只是没被采用"，这样填充率才是"这个网络到底给不给量"的真实口径）。
+  const _netReqLog = (rid, name, ms, got) => {
+    try {
+      pool.query('INSERT INTO net_bid_request (req_id,partner,latency_ms,got_bid) VALUES (?,?,?,?)',
+        [String(rid || '').slice(0, 64), String(name || '').slice(0, 64), Math.max(0, Number(ms) || 0), got ? 1 : 0]).catch(() => {});
+    } catch (e) { /* 埋点永不影响主流程 */ }
+  };
+  const callPartnerTimed = (p, body) => {
+    const t0 = Date.now();
+    const rid = br.id;
+    return Promise.resolve(callPartner(p, body)).then(
+      (r) => {
+        let got = 0;
+        try { got = (r && r.seatbid && r.seatbid[0] && r.seatbid[0].bid && r.seatbid[0].bid.length) ? 1 : 0; } catch (e) {}
+        _netReqLog(rid, p.name, Date.now() - t0, got);
+        return r;
+      },
+      () => { _netReqLog(rid, p.name, Date.now() - t0, 0); return null; }
+    );
+  };
+  const runTier = async (list, floorCny, timeoutMs) => {
+    if (!list.length) return [];
+    const body = withFloor(floorCny);
+    const cap = Number(timeoutMs) > 0 ? Number(timeoutMs) : BID_HARD_DEADLINE_MS;
+    // 自有 DSP（type='local'）不适用「外部慢询价」的 120ms 硬截止：它是进程内计算，
+    // 内部自带 OPENRTB_DEADLINE_MS（默认 300ms）候选循环 deadline，外层预算必须与之匹配
+    //（+100ms 收尾余量；可用 LOCAL_DSP_DEADLINE_MS 显式覆盖，设 120 即回退旧行为）。
+    // 修复背景：120ms < 300ms 错配导致负载抖动时自有出价（net_bid_request 实测 161~368ms）
+    // 被 deadlineAll 到点丢弃 → allBids 为空 → /ssp/bid 全空响应（vloop 回归偶发红灯根因）。
+    const localCap = Number(timeoutMs) > 0 ? cap
+      : Math.max(cap, Number(process.env.LOCAL_DSP_DEADLINE_MS || (Number(process.env.OPENRTB_DEADLINE_MS || 300) + 100)));
+    const jobs = list.map(p => {
+      const budget = p.type === 'local' ? localCap : cap;
+      return bidEng.deadlineAll([callPartnerTimed(p, body)], budget).then(r => r[0]);
+    });
+    const responses = await Promise.all(jobs);
+    return collect(list, responses);
+  };
+  // 多级瀑布流执行：sequential = 逐层询价（上一层无填充才问下一层，胜出层级价格更优）
+  // parallel = 各层同时询价但各自带层底价；无规则 = 原行为（全量并发一次拍卖）
+  const wfTrace = [];
+  let allBids = [];
+  if (wfTiers.length && wfTiers.some(t => t.mode === 'sequential')) {
+    for (const t of wfTiers) {
+      const sub = partners.filter(p => t.sources.indexOf(p.name) >= 0);
+      if (!sub.length) continue;
+      const got = await runTier(sub, t.floorCny, t.timeoutMs);
+      wfTrace.push({ tier: t.position, mode: 'sequential', sources: t.sources, floor_cny: t.floorCny, bids: got.length });
+      if (got.length) { allBids = got; break; }
+    }
+    // 兜底：所有层级都没填充时回到全量并发，绝不因为配了顺序瀑布流就空返
+    if (!allBids.length) {
+      const got = await runTier(partners, 0, 0);
+      wfTrace.push({ tier: 'fallback', mode: 'parallel', sources: partners.map(p => p.name), floor_cny: 0, bids: got.length });
+      allBids = got;
+    }
+  } else if (wfTiers.length) {
+    const groups = wfTiers.map(t => ({ t, list: partners.filter(p => t.sources.indexOf(p.name) >= 0) }));
+    const rest = partners.filter(p => !wfTiers.some(t => t.sources.indexOf(p.name) >= 0));
+    const runs = await Promise.all(groups.map(g => runTier(g.list, g.t.floorCny, g.t.timeoutMs)));
+    groups.forEach((g, i) => wfTrace.push({ tier: g.t.position, mode: 'parallel', sources: g.t.sources, floor_cny: g.t.floorCny, bids: runs[i].length }));
+    if (rest.length) runs.push(await runTier(rest, 0, 0));
+    allBids = runs.reduce((a, b) => a.concat(b), []);
+  } else {
+    allBids = await runTier(partners, 0, 0);
+  }
+  // P1 统一竞价增强：聚合外部 SSP（类 AppLovin MAX 的"中介聚合多供给"）；SUPPLY_PARTNERS 默认空则不生效
+  const supplyPartners = safeJson(process.env.SUPPLY_PARTNERS) || [];
+  let sres = [];
+  if (!testMode && Array.isArray(supplyPartners) && supplyPartners.length) {
+    try {
+      sres = await Promise.all(supplyPartners.map(async (sp) => {
+        try {
+          const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 10000);
+          const r = await fetch(sp.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(br), signal: ctrl.signal });
+          clearTimeout(to); return { sp, json: await r.json() };
+        } catch (e) { console.error('supply err', sp.name, e.message); return null; }
+      }));
+      sres.forEach((s) => {
+        if (!s || !s.json) return;
+        (s.json.seatbid || []).forEach(seat => (seat.bid || []).forEach(bid => allBids.push({ partner: { name: s.sp.name, isOwn: false }, seat, bid, micros: bid.price || 0 })));
+      });
+    } catch (e) {}
+  }
+  if (!allBids.length) {
+    // 空拍可观测：计数器 + 限频告警（10s 一条）。排查"为什么没出价"时按 req id 反查 net_bid_request 埋点。
+    cache.incr('ssp_no_bid');
+    if (Date.now() - _nobidWarnAt > 10000) {
+      _nobidWarnAt = Date.now();
+      console.warn('[nobid] req=' + String(br.id || '') + ' partners=' + partners.length + ' wfTiers=' + wfTiers.length + ' test=' + (testMode ? 1 : 0));
+    }
+    // 空拍透出原因（2026-10-23）：把自有 DSP 的候选级 skip 计数回传给调用方。
+    // 此前只回一句"检查底价/品类/地域与预算"——媒体与广告主看到这句话仍然不知道该改什么，
+    // 只能来问平台。现在 ext.no_bid_reasons 直接给出"每个候选被哪条规则挡下"的计数。
+    let _ownReasons = null;
+    try {
+      for (const [, resp] of respByName) { if (resp && resp.ext && resp.ext.no_bid_reasons) { _ownReasons = resp.ext.no_bid_reasons; break; } }
+    } catch (e) {}
+    // A1 池级诊断（需求 v1）：candidates=0 时所有规则计数器都是 0，调用方仍然不知道
+    // "是整库里没有计划，还是计划都被审核/余额挡下"。只在空拍分支做一次轻量聚合
+    // （不进热路径），把"池子里到底有什么"直接回传，把玄学变成清单。
+    if (_ownReasons && Number(_ownReasons.candidates) === 0) {
+      try {
+        const [[pl]] = await pool.query(
+          "SELECT COUNT(*) total, SUM(status=1) on_status, SUM(review_status='pending') pending, " +
+          "SUM(review_status='rejected') rejected, SUM(is_test=1) sandbox FROM adv_campaign WHERE 1");
+        const [byCat] = await pool.query('SELECT app_category, COUNT(*) n FROM adv_campaign WHERE status=1 GROUP BY app_category ORDER BY n DESC LIMIT 10');
+        const [bal] = await pool.query('SELECT COUNT(*) n FROM adv_balance WHERE balance_micros <= 0');
+        _ownReasons.pool = {
+          campaigns_total: Number(pl.total) || 0,
+          campaigns_on: Number(pl.on_status) || 0,
+          review_pending: Number(pl.pending) || 0,
+          review_rejected: Number(pl.rejected) || 0,
+          sandbox_only: Number(pl.sandbox) || 0,
+          by_category: (byCat || []).map(r => ({ app_category: r.app_category || '(空)', n: Number(r.n) || 0 })),
+          advertisers_zero_balance: Number((bal[0] || {}).n) || 0,
+        };
+        _ownReasons.pool_hint = _ownReasons.pool.campaigns_on === 0
+          ? '没有任何 status=1 的计划 —— 这是广告主/运营侧的配置问题，不是竞价链路问题'
+          : (_ownReasons.pool.review_pending > 0
+            ? '有 ' + _ownReasons.pool.review_pending + ' 条计划卡在审核（review_status=pending）'
+            : '池子里有在投计划，但都被请求侧条件挡下 → 看 by_campaign 与各计数器');
+      } catch (e) { /* 诊断失败绝不影响竞价响应 */ }
+    }
+    const _extOut = Object.assign({},
+      acWarnings.length ? { warnings: acWarnings } : {},
+      _sdkOutdated ? { sdk: { version: _sdkVer, latest: sdkVersion.VERSION, outdated: true, upgrade: sdkVersion.STABLE_URL } } : {},
+      _ownReasons ? { no_bid_reasons: _ownReasons } : {},
+      // 排障三件套：本次到底问了谁、谁回了话、走了几层瀑布、是不是测试链路。
+      // "没有匹配的广告"有太多种成因，少了这三样只能靠猜。
+      { bid_trace: {
+          partners: partners.map(p => ({ name: p.name, type: p.type, isOwn: !!p.isOwn })),
+          responded: [...respByName.keys()],
+          wf_trace: wfTrace,
+          test_mode: !!testMode,
+        } });
+    return res.json({ id: br.id, seatbid: [], nbr: 2,
+      ...(Object.keys(_extOut).length ? { ext: _extOut } : {}),
+      note: '本次无需求方出价（no bid）：链路是通的，检查底价 / 品类 / 地域与预算' + (_ownReasons ? '（详见 ext.no_bid_reasons）' : '') });
+  }
+  allBids.sort((a, b) => b.micros - a.micros);
+  const best = allBids[0];
+  // ① 各需求方出价留痕（胜率的分母=参与次数）：只记 seat 名与价格，不记素材内容
+  (function () {
+    const rid = String(br.id || '');
+    for (let bi = 0; bi < allBids.length; bi++) {
+      const it = allBids[bi];
+      pool.query('INSERT INTO bid_bid_log (req_id,imp_id,partner,price_micros,won) VALUES (?,?,?,?,?)',
+        [rid, String((it.bid && it.bid.impid) || ''), String((it.partner && it.partner.name) || 'unknown'),
+         Number(it.micros) || 0, bi === 0 ? 1 : 0]).catch(() => {});
+    }
+  })();
+  const second = allBids.length > 1 ? allBids[1].micros : best.micros;
+  const winMicros = AUCTION.secondPrice ? Math.min(best.micros, second + 10000) : best.micros; // 清盘价（CPM micros，报价口径）
+  const grossMicros = impressionMicros(winMicros);            // SSP 向需求方实收 = 单次曝光金额（钱口径）
+  const payoutMicros = Math.round(grossMicros * pub.rate);    // 给媒体分成(媒体方独立费率)
+  // ── 胜出行必须先于扣费落库（P0 账务修正）──
+  // notifyCore 在扣费前会校验 (imp_id, req_id) 是否已存在于 bid_win_log（无胜出行 → 判为孤儿、
+  // 仅把账本行标 billable=0 而不扣费）。而原先 enqueueLog('win') 排在扣费**之后**，
+  // 于是自有 DSP 每次胜出都被自己的孤儿防护拦下：广告照常返回、广告主从未扣费、
+  // 媒体分成却照常计提（billing.accruePublisher 在扣费之后无条件执行）
+  // —— 这正是"平台账实不符"与"应收虚增/虚减"的系统性根因。
+  // 现在：先把胜出行写出并等待落库，再走扣费事务。
+  const winBid = { ...best.bid, price: winMicros };
+  const bestCid = best.bid.cid || (best.bid.ext && best.bid.ext.cid);
+  const winFeat = (best.bid.ext && Array.isArray(best.bid.ext.feat)) ? JSON.stringify(best.bid.ext.feat) : null;
+  var winImp = null;
+  for (var wi = 0; wi < (br.imp || []).length; wi++) {
+    if (String((br.imp[wi] || {}).id) === String(best.bid.impid)) { winImp = br.imp[wi]; break; }
+  }
+  // 与入口处同一套取值顺序：平台扩展 → 标准 tagid。否则请求侧认下了 tagid，
+  // 落库却写空，媒体在分版位报表里依旧看不到这部分收入。
+  const adUnitId = String(((winImp && winImp.ext) ? (winImp.ext.ad_unit_id || winImp.ext.adUnitId) : '') || (winImp && winImp.tagid) || '').slice(0, 32);
+  const winDevice = reqDeviceType(br) || String((br.device && br.device.devicetype) || 0);
+  const winCountry = String((br.device && br.device.geo && br.device.geo.country) || '').toUpperCase();
+  const winFormat = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
+  const _ua = parseUA(br.device && br.device.ua);
+  const winDeviceId = idResS && idResS.canonicalId ? idResS.canonicalId : '';
+  // ── 空 adm 预检（2026-10-24 账务完整性：计费无展示）────────────────────
+  // 真实事故：计划 #18 的胜出引用素材 #18，但素材库里该行已被删（素材删除不自动解绑计划），
+  // campaign.creative_html 也是空 → adm='' 照样写胜出行 + 扣广告主 + 计提媒体分成，
+  // SDK 端 empty_adm 收起槽位：页面无广告、钱照扣。对账层表现为"消耗与分成都在涨、展示恒为 0"。
+  // 在写胜出行/扣费【之前】拦下：无任何可渲染素材（关联表/legacy 绑定/fallback 全空）→ no-bid 不入账。
+  // push 形态 adm 本就为空（内容在 ext.push）、rewarded 有平台兜底视频，均不在此列。
+  if (!testMode && winFormat !== 'push' && winFormat !== 'rewarded') {
+    const [[preCr]] = await pool.query(
+      `SELECT 1 x FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id
+        WHERE cc.campaign_id=? AND c.creative_status='approved' AND (c.format=? OR c.format='any') LIMIT 1`,
+      [Number(bestCid) || 0, winFormat]).catch(() => [[]]);
+    const hasLinked = !!(preCr && preCr.x);
+    if (!hasLinked) {
+      const [[preLegacy]] = await pool.query(
+        `SELECT 1 x FROM creatives
+          WHERE campaign_id=? AND creative_status='approved' AND (format=? OR format='any') AND IFNULL(content,'')<>'' LIMIT 1`,
+        [Number(bestCid) || 0, winFormat]).catch(() => [[]]);
+      const [[preCamp]] = await pool.query('SELECT IFNULL(creative_html,\'\') h FROM adv_campaign WHERE id=?',
+        [Number(bestCid) || 0]).catch(() => [[]]);
+      const hasHtml = !!(preCamp && String(preCamp.h || '').trim().length > 30);
+      if (!(preLegacy && preLegacy.x) && !hasHtml) {
+        cache.incr('win_empty_adm_nobid');
+        return res.json({ id: br.id, seatbid: [], nbr: 2,
+          ext: { no_bid_reasons: { empty_adm: { campaigns: [Number(bestCid) || 0],
+            reason: '胜出计划无可渲染素材（素材被删未解绑且无 fallback），拒绝成交不计费' } } },
+          note: '胜出计划缺素材：请到计划页重新绑定素材——素材库删除不会自动从计划解绑' });
+      }
+    }
+  }
+  if (!testMode) {
+    // bid_win_log.price_micros = 单次曝光应付（钱口径），与 adv_ledger.charge_micros 同单位，对账才能对得上
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, 0]); // 末位 is_test=0（此处已被 !testMode 守卫）
+    const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
+    await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
+    if (_tF) _sspT.flush += performance.now() - _tF;
+  }
+  if (best.partner.isOwn) { // 自有 DSP：广告主按「二价清盘价」付费（不是自己的出价），避免虚高
+    try {
+      const notifyBody = {
+        cid: best.bid.cid || (best.bid.ext && best.bid.ext.cid), crid: best.bid.crid,
+        impid: best.bid.impid, reqid: String(br.id || ''), price: winMicros, win: true,
+        test: testMode ? 1 : 0 // 显式声明本次胜出所属链路，/notify 据此零金额记账（双保险，与 is_test 计划互补）
+      };
+      notifyBody.sig = security.notifySignature(notifyBody);
+      // 【P1 延迟优化】原先这里自环 fetch http://127.0.0.1:PORT/notify —— 同机回环仍是一次完整
+      // HTTP 往返（建连 + 序列化 + 集群 LB 转发），实测占 /ssp/bid 端到端 p50 的大头。
+      // 改为进程内直调同一套扣费事务（HMAC 校验与幂等完全一致），省掉整段网络开销。
+      const _tN = process.env.SSP_TIMING === '1' ? performance.now() : 0;
+      const notifyResult = await notifyInternal(notifyBody);
+      if (_tN) _sspT.notify += performance.now() - _tN;
+      if (notifyResult._status >= 400 || !notifyResult.counted || notifyResult.insufficient) {
+        return res.json({ id: br.id, seatbid: [], nbr: 3, note: '账户余额或计划预算不足，未返回广告' });
+      }
+    } catch (e) {
+      return res.status(503).json({ id: br.id, seatbid: [], nbr: 8, note: '计费服务不可用，已停止返回广告' });
+    }
+  }
+  // 再营销池入池（2026-10-24 闭环补断）：必须在【扣费确认之后】——只有成交的曝光才进受众池，
+  // 未成交（余额不足被拒 nbr:3）的竞价不再污染池子与 lookalike 种子。
+  // 只对自有 DSP 胜出入池（外部需求方的受众由对方自行管理）；测试链路不入池。
+  if (best.partner.isOwn && winDeviceId && !testMode) {
+    try { retarget.observeExposure((best.bid.ext && best.bid.ext.advertiser) || '', Number(bestCid) || 0, winDeviceId, { os: _ua.os, country: winCountry }); } catch (e) {}
+  }
+  if (!testMode) recordSsp(grossMicros, payoutMicros, publisher); // 真实链路才计入平台收入/指标
+  // 胜率模型：只用已确认计费的结果拟合市场分布。
+  // 注意这里传的是「报价口径」的 CPM micros（winMicros / best.micros）——模型拟合的是市场价格水平，
+  // 与扣费用的是两个单位，不能混用。
+  if (!testMode) bidEng.onAuctionEnd({
+    publisher, format: String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase(),
+    country: (br.device && br.device.geo && br.device.geo.country) || '',
+  }, winMicros, true, best.micros); // 测试链路不污染胜率/市场分布模型
+  // 媒体应付累计：仅在广告主扣费确认后计提。
+  if (!testMode) billing.accruePublisher(publisher, payoutMicros, 'WIN:' + String(br.id || '')).catch(() => {}); // 测试链路不计提媒体分成
+  // 外部 DSP 真实扣账：非自有需求方胜出时，按其清盘价记下「应收」（对方按此向我们结算），
+  // 不再"暂不开放"。同一 (imp_id, req_id) 复合唯一键保证幂等，重复回放不会重复计应收。
+  if (!testMode && !best.partner.isOwn) {
+    pool.query(
+      'INSERT INTO dsp_settlement (partner,imp_id,req_id,gross_micros,payable_micros,platform_fee_micros,status) VALUES (?,?,?,?,?,?,?) ' +
+      'ON DUPLICATE KEY UPDATE gross_micros=VALUES(gross_micros)',
+      [String(best.partner.name || 'unknown'), String(best.bid.impid), String(br.id || ''),
+       grossMicros, payoutMicros, grossMicros - payoutMicros, 'PENDING']).catch(() => {});
+  }
+  // （winBid / bestCid / winFeat / adUnitId 等已在上方「胜出行必须先于扣费落库」处计算并落库）
+  // ④ 频控 / 刷新 / 尺寸：按广告单元下发给 SDK 本地执行（服务端替客户端计数不可靠，只能下发策略）
+  // ③ A/B 曝光留痕：把本次曝光与结果记到所属变体，供 /api/ab/results 汇总
+  if (abExp && abVariant) {
+    pool.query('INSERT INTO ab_exposure (exp_id,variant_key,imp_id,won,price_micros) VALUES (?,?,?,?,?)',
+      [abExp.id, String(abVariant.key || 'A'), String(best.bid.impid), 1, grossMicros]).catch(() => {});
+  }
+  // 赢价日志已在上方「胜出行必须先于扣费落库」处写并即刻落库（解决自有 DSP 胜出不扣费的 P0 账务漏洞），
+  // 这里不再重复 enqueue，避免与上面的 const 声明冲突（重复声明会导致整个文件 SyntaxError、进程起不来）。
+  anticheat.observeImpression(winDeviceId).catch(() => {}); // 反作弊：更新设备 24h 曝光计数
+  creativeAb.bump(String(best.bid.impid), 'impressions').catch(() => {}); // A/B：本次曝光计入所服务创意版本
+  // 素材自动轮换：按创意 id 直接记账曝光+花费，驱动"预算/曝光在多素材间自动分配"（fairness 权重）
+  creativeAb.credit(Number(best.bid.crid) || 0, { impressions: 1, spendMicros: testMode ? 0 : grossMicros }).catch(() => {}); // 测试链路只计曝光、不计花费，避免 A/B 分配被假花费带偏
+  // 特征落库（离线训练样本源）：写入即与在线同一套 compute()，天然无 training-serving skew。
+  // 采样写入，避免高 QPS 下把特征日志表打爆（采样率随负载自适应）
+  if (!testMode && Math.random() < bidEng.throttle.sampleRate('feature_log', Number(process.env.FEATURE_LOG_RATE || 0.2))) {
+    ml.onImpression(String(best.bid.impid), Number(bestCid) || 0, {
+      campaign: { app_category: imp.ext && imp.ext.cat, target_cpm_micros: 0 },
+      ctxCat: (imp.ext && imp.ext.cat) || '', format: String((imp.ext && imp.ext.ad_type) || 'banner'),
+      geo: (br.device && br.device.geo && br.device.geo.country) || '',
+      publisher, floorMicros: Math.round((imp0.bidfloor || 0) * 1e6),
+      deviceType: (br.device && br.device.devicetype) || 0,
+      noPersonalization: !!(br.ext && br.ext.no_personalization),
+    }).catch(() => {});
+  }
+  // 激励视频：服务端签发一次性签名令牌，前端 SDK 只能上报、无法自证完播
+  const fmt = String((imp.ext && imp.ext.ad_type) || ((imp.ext && imp.ext.reward) ? 'rewarded' : '') || 'banner');
+  // 设备指纹：SDK/客户端随竞价上报，写入令牌实现"设备绑定"，跨设备重放将被拒
+  const rwFp = (imp.ext && imp.ext.device_fp) || (br.device && br.device.ext && br.device.ext.fp) || '';
+  // 上下文动态文案的请求侧上下文：阶段取 ai_interaction 的实时判定（peek，不清缓冲 ——
+  // 响应构造处还要用它回传"平台为什么此刻给/不给广告"），品类/关键词/地区来自本次请求。
+  const _fmtCtx = {
+    moment: ((aiMomentOf(best.bid.impid) || {}).moment) || '',
+    category: (imp.ext && imp.ext.cat) || '',
+    keyword: kw.join(','),
+    country: (br.device && br.device.geo && br.device.geo.country) || '',
+    hour: new Date().getHours(),
+  };
+  if (fmt === 'rewarded') {
+    const rw = rwIssue(best.bid.impid, bestCid, publisher, rwFp);
+    // 行业标准：视频广告返回 VAST 4.0 XML；imp.ext.protocol='html' 时可退回 HTML 创意
+    const useVast = imp.ext.protocol !== 'html';
+    // 优先用广告主素材库里的真实视频（此前永远硬编码 RW_MEDIA，广告主上传的素材根本不生效）
+    let rwMedia = RW_MEDIA, rwDur = RW_DURATION, rwTitle = bestCid ? ('AppLink-' + bestCid + ' 激励视频') : 'rewarded-ad';
+    let ownVast = '';
+    try {
+      const rwCr = await pickCreative(bestCid, 'rewarded', { publisher, keyword: kw.join(','), moment: _fmtCtx.moment, category: _fmtCtx.category, country: _fmtCtx.country });
+      if (rwCr) {
+        // type='vast' 不代表 content 真是 VAST：素材库里存在"标了 vast、实际是 HTML"的素材
+        // （旧模板 / 自动建素材写入的）。直接采用会让激励位下发一段 HTML —— 用户点了「看视频」
+        // 只看到一张卡片、永远播不了，且现象极像"平台坏了"。必须校验后再用。
+        const _c = String(rwCr.content || '');
+        const _isVast = /<VAST[\s>]/i.test(_c) || /<InLine[\s>]/i.test(_c);
+        if (rwCr.type === 'vast' && _isVast) ownVast = _c;   // 真 VAST 才直接采用
+        // media_url 同理：海报 svg / 图片被当成视频源会让播放器直接报错
+        if (rwCr.mediaUrl && /\.(mp4|m3u8|webm|mov)(\?|$)/i.test(String(rwCr.mediaUrl))) rwMedia = rwCr.mediaUrl;
+        if (rwCr.title) rwTitle = rwCr.title;
+        if (rwCr.id) winBid.crid = String(rwCr.id);
+      }
+    } catch (e) {}
+    // 外部 DSP 的 sim 模式只回 `<!-- placeholder -->` 这类空壳 adm（演示里就是一个空白视频位）。
+    // 胜出方没给出带 <MediaFile> 的可用 VAST 时，用广告主素材 / 平台兜底素材重建，绝不下发空壳。
+    const curAdm = String(winBid.adm || '');
+    const externalVastOk = curAdm.indexOf('<MediaFile') >= 0;
+    if (useVast && (ownVast || !externalVastOk)) {
+      let vast = ownVast || buildVast({
+        impid: rw.impid, cid: rw.cid,
+        title: rwTitle, mediaUrl: rwMedia, duration: rwDur
+      });
+      // 第三方可见性验证（IAS / DoubleVerify / Moat / OMID）注入 VAST <AdVerifications>
+      const bpol = await brandSafety.policy(bestCid).catch(() => brandSafety.DEFAULT_POLICY);
+      const vscripts = brandSafety.verificationScripts(bpol, rw.impid);
+      if (vscripts.length) vast = brandSafety.injectVerifications(vast, vscripts, { impid: rw.impid, cid: rw.cid, pub: publisher });
+      winBid.adm = vast;
+      // 可观测：这次播的是广告主素材还是平台兜底样片 —— 排查"视频不是我投的"时的第一手依据。
+      // 兜底样片是设计行为（没有可用视频素材时的占位），但必须能在响应里被看出来，不能靠猜。
+      try {
+        winBid.ext = Object.assign(winBid.ext || {}, {
+          rw_media: rwMedia,
+          rw_media_source: ownVast ? 'advertiser_vast' : (rwMedia !== RW_MEDIA ? 'advertiser_media' : 'platform_fallback'),
+        });
+      } catch (e) {}
+    }
+    winBid.ext = Object.assign({}, best.bid.ext, {
+      rw, rw_min_ratio: RW_MIN_RATIO, rw_ttl_ms: RW_TTL_MS,
+      ad_type: 'rewarded', ad_format: 'rewarded', adm_type: useVast ? 'vast4' : 'html'
+    });
+    await pool.query('INSERT IGNORE INTO rw_token (imp_id,campaign_id,publisher,device_fp) VALUES (?,?,?,?)', [rw.impid, rw.cid, publisher, rw.fp || '']).catch(() => {});
+  } else if (fmt !== 'banner') {
+    // 其它形态：插屏 / 开屏 / 原生 / icon / push（优先用素材库真实创意，否则合成占位）
+    const [[ccRow]] = await pool.query('SELECT creative_id FROM adv_campaign WHERE id=?', [bestCid]).catch(() => [[]]);
+    const cr = await pickCreative(bestCid, fmt, { publisher, keyword: kw.join(','), moment: _fmtCtx.moment, category: _fmtCtx.category, country: _fmtCtx.country }, ccRow && ccRow.creative_id);
+    // 应用内 View 需要的坐标容器：真实创意与合成模板共用同一份几何信息
+    const viewGeo = {
+      activity: (imp.ext && (imp.ext.activity || imp.ext.activity_name || imp.ext.activityName)) || 'com.example.MainActivity',
+      x: (imp.ext && (imp.ext.x || imp.ext.px)) || 40,
+      y: (imp.ext && (imp.ext.y || imp.ext.py)) || 120,
+      w: (imp.ext && (imp.ext.w || imp.ext.width)) || 300,
+      h: (imp.ext && (imp.ext.h || imp.ext.height)) || 140,
+    };
+    if (creativeFits(cr, fmt)) {
+      winBid.crid = String(cr.id); // A/B 归因到具体创意（而非仅 campaign）
+      if (cr.type === 'vast') {
+        winBid.adm = cr.content;
+        winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: 'vast4' });
+      } else if (cr.type === 'native') {
+        const nat = Object.assign(buildNative({ cid: bestCid, publisher, title: cr.title || '原生广告' }), cr.content ? safeJson(cr.content) : {});
+        winBid.adm = JSON.stringify(nat);
+        winBid.ext = Object.assign({}, best.bid.ext, { ad_format: 'native', adm_type: 'native_json' });
+      } else if (cr.type === 'push') {
+        winBid.adm = '';
+        winBid.ext = Object.assign({}, best.bid.ext, { ad_format: 'push', adm_type: 'push', push: cr.content ? safeJson(cr.content) : null });
+      } else {
+        // HTML 类创意：若 content 是完整 HTML 则直接用；若是占位符（短字符串/无标签）则用 buildFormatAd 模板重新生成
+        // view 形态此前被强制排除（丢掉广告主设计稿，只能看占位图）；现在改为「真实创意 + 坐标容器包裹」，
+        // 既保留 SDK addView 需要的 activity/像素坐标，又能用上广告主上传的设计稿。
+        const isHtml = cr.content && cr.content.indexOf('<') !== -1 && cr.content.length > 30;
+        if (isHtml) {
+          winBid.adm = (fmt === 'view') ? wrapViewAd(cr.content, viewGeo) : cr.content;
+          // 点击链路补齐（2026-10-24）：pub_sdk 的点击优先级是「创意自带 <a> > ext.landing」，
+          // 都要过媒体 landingAllow 白名单。HTML 素材裸发时 ext 里没有 landing → 广告主 div 无 <a>
+          // 时点击只打点（/ssp/click 有数）不跳转，CTR 有数但落地页 0 到达、归因断链。
+          // 这里把创意落地页随 ext 下发，点击桥就能统一开落地页（仍受白名单约束）。
+          winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: 'html', landing: String(cr.landingUrl || '') });
+        } else {
+          // 用创意元数据喂给格式模板，生成完整可渲染的 HTML
+          const fa = buildFormatAd(fmt, {
+            impid: best.bid.impid, cid: bestCid, publisher,
+            title: cr.title || ('AppLink-' + bestCid),
+            body: (cr.content && cr.content.length > 5 && cr.content.length < 200) ? cr.content : ('由 ADX 下发的 ' + fmt + ' 广告'),
+            mediaUrl: cr.mediaUrl || RW_MEDIA, duration: RW_DURATION,
+            // 上下文动态文案（阶段/品类/关键词/地区/时段）
+            moment: _fmtCtx.moment, category: _fmtCtx.category, keyword: _fmtCtx.keyword,
+            country: _fmtCtx.country, hour: _fmtCtx.hour,
+            // 应用内 View：把请求侧 Activity + 像素坐标传给模板（SDK 里 addView 时按坐标嵌视图树）
+            activity: (imp.ext && (imp.ext.activity || imp.ext.activity_name || imp.ext.activityName)) || 'com.example.MainActivity',
+            x: (imp.ext && (imp.ext.x || imp.ext.px)) || 40,
+            y: (imp.ext && (imp.ext.y || imp.ext.py)) || 120,
+            w: (imp.ext && (imp.ext.w || imp.ext.width)) || 300,
+            h: (imp.ext && (imp.ext.h || imp.ext.height)) || 140,
+          });
+          if (fa) {
+            winBid.adm = fa.adm;
+            winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: fa.admType, push: fa.push || null, landing: String(cr.landingUrl || ''),
+              // 文案层改动回传（可解释：广告主/开发者能看到这句文案为什么变了）
+              copy: fa.copy || undefined, moment_blocked: fa.moment_blocked || undefined });
+          } else {
+            winBid.adm = cr.content || '';
+            winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: 'html' });
+          }
+        }
+      }
+    } else {
+      const fa = buildFormatAd(fmt, {
+        impid: best.bid.impid, cid: bestCid, publisher,
+        title: bestCid ? ('AppLink-' + bestCid) : 'ad',
+        body: '由 ADX 下发的 ' + fmt + ' 广告',
+        mediaUrl: RW_MEDIA, duration: RW_DURATION,
+        // 上下文动态文案（阶段/品类/关键词/地区/时段）
+        moment: _fmtCtx.moment, category: _fmtCtx.category, keyword: _fmtCtx.keyword,
+        country: _fmtCtx.country, hour: _fmtCtx.hour,
+        // 应用内 View：请求侧 Activity + 像素坐标
+        activity: (imp.ext && (imp.ext.activity || imp.ext.activity_name || imp.ext.activityName)) || 'com.example.MainActivity',
+        x: (imp.ext && (imp.ext.x || imp.ext.px)) || 40,
+        y: (imp.ext && (imp.ext.y || imp.ext.py)) || 120,
+        w: (imp.ext && (imp.ext.w || imp.ext.width)) || 300,
+        h: (imp.ext && (imp.ext.h || imp.ext.height)) || 140,
+      });
+      if (fa) {
+        winBid.adm = fa.adm;
+        winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: fa.admType, push: fa.push || null,
+          copy: fa.copy || undefined, moment_blocked: fa.moment_blocked || undefined });
+      }
+    }
+  }
+  cache.observe('bid_latency', Date.now() - t0); cache.incr('wins'); metrics.incr('bid_win');
+  // 调试透出：?trace=1 时附上各参与方真实调用结果，证明外部 DSP/SSP 真的被调用（不影响正常响应）
+  let participants = null;
+  if (req.query.trace === '1') {
+    // 【修复】此前用 DEMAND_PARTNERS 的下标去取 responses，而 responses 是按 waterfall 排序/裁剪后的
+    // partners 结果 → 顺序一旦变化，trace 里每个座席的出价与状态全部张冠李戴。改为按座席名取。
+    participants = DEMAND_PARTNERS.map((p) => {
+      const resp = respByName.get(p.name);
+      let st = resp === undefined ? 'skipped' : 'timeout', top = 0;
+      if (resp && resp.seatbid) {
+        st = 'bid';
+        resp.seatbid.forEach(s => (s.bid || []).forEach(b => { if ((b.price || 0) > top) top = b.price; }));
+      } else if (resp === null) st = 'error';
+      return { seat: p.name, type: p.type, status: st, topBidMicros: top, won: !!(best && best.partner.name === p.name) };
+    });
+
+    sres.forEach((s) => {
+      if (!s || !s.json) return;
+      let top = 0; (s.json.seatbid || []).forEach(seat => (seat.bid || []).forEach(b => { if ((b.price || 0) > top) top = b.price; }));
+      participants.push({ seat: s.sp.name, type: 'supply', status: 'bid', topBidMicros: top, won: false });
+    });
+  }
+  // ④ 频控 / 刷新 / 尺寸下发：必须放在「形态处理」之后——
+  // 形态处理会用 best.bid.ext 重建 winBid.ext，放在它之前会被整段覆盖（已踩坑）。
+  try {
+    const [[au2]] = await pool.query('SELECT freq_cap,freq_window_hours,refresh_interval,size FROM ad_units WHERE ad_unit_id=? AND publisher=?', [adUnitId, publisher]);
+    if (au2) {
+      winBid.ext = Object.assign({}, winBid.ext, {
+        freq_cap: Number(au2.freq_cap) || 0,
+        freq_window_hours: Number(au2.freq_window_hours) || 24,
+        refresh_interval: Number(au2.refresh_interval) || 0,
+        size: au2.size || ''
+      });
+    }
+  } catch (e) {}
+  // AI 交互判定回传：让 AI 应用开发者能在响应里看到"平台为什么此刻给/不给广告"，
+  // 而不是一个黑盒 —— 阶段、打断成本、意图强度三项都是本次请求实时算出来的，可直接展示给客户自查。
+  {
+    const am = aiMomentOf(best.bid.impid);
+    if (am) {
+      winBid.ext = Object.assign({}, winBid.ext, {
+        moment: am.moment, interruption_cost: am.interruption_cost, intent_strength: am.intent_strength, ai_native: true,
+      });
+      _aiMomentBuf.delete(String(best.bid.impid));   // 取用即清，避免缓冲长期驻留
+    }
+  }
+  // eCPM' 可解释字段：自有 DSP 用逐计划算出的预估；非自有需求方不再给"品类常量"，
+  // 改为按本次请求上下文（品类/形态/时段/底价）实时预估，取不到才回落常量。
+  {
+    const e0 = (best && best.bid && best.bid.ext) || {};
+    const hasOwn = (winBid.ext && winBid.ext.pctr != null) || (e0.pctr != null);
+    const ce = hasOwn ? null : contextualEstimate(imp.ext, new Date().getHours(), imp.bidfloor, reqOs(br), reqDeviceId(br));
+    const px = (winBid.ext && winBid.ext.intent_score != null) ? winBid.ext.intent_score : (e0.intent_score != null ? e0.intent_score : 0.65);
+    const pcv = (winBid.ext && winBid.ext.pcvr != null) ? winBid.ext.pcvr : (e0.pcvr != null ? e0.pcvr : (ce ? ce.pcvr : FALLBACK_PCVR));
+    const pct = (winBid.ext && winBid.ext.pctr != null) ? winBid.ext.pctr : (e0.pctr != null ? e0.pctr : (ce ? ce.pctr : FALLBACK_PCTR));
+    const plv = (winBid.ext && winBid.ext.pltv_micros != null) ? winBid.ext.pltv_micros : (e0.pltv_micros != null ? e0.pltv_micros : Math.round((winBid.price || 1000000) * 0.85));
+    winBid.ext = Object.assign(winBid.ext, { intent_score: px, pcvr: pcv, pctr: pct, pltv_micros: plv,
+      neural: hasOwn ? !!(e0.neural) : !!ce,
+      pctr_source: hasOwn ? 'campaign_model' : (ce ? 'context_model' : 'constant_fallback') });
+  }
+  // 【P1 胜出通知标准化】OpenRTB 2.6 标准宏：媒体/SDK 拿到广告后按约定回调 nurl，
+  // 平台侧即可独立确认成交（此前只有服务端自环通知，媒体自己无法对账）。
+  // 宏替换在 SDK 侧完成：${AUCTION_PRICE} 是清盘价（ micros 之外的元，按 OpenRTB 惯例用「每千次」价）。
+  if (!testMode) {
+    const notice = winNoticeUrls({
+      impid: String(best.bid.impid || ''), reqid: String(br.id || ''), seat: String(best.partner.name || ''),
+      bidid: winNoticeId(best), priceMicros: winMicros, cid: Number(bestCid) || 0, crid: Number(best.bid.crid) || 0,
+      publisher, adUnitId,
+    });
+    winBid.nurl = notice.nurl;
+    winBid.burl = notice.burl;
+    winBid.lurl = notice.lurl;
+  }
+  // ── B1：裸 CTA 自动重写（需求 v1）──
+  // 广告主素材的 CTA 若写成 <button>/<div> 或 href="#"，点了不会跳转：点击有数、
+  // 落地页 0 到达、归因断链。这里在下发前把裸 <a> 补成 OpenRTB 标准 lurl（/win?k=l），
+  // 由 /win 统一 302 到落地页并留痕 —— 广告主不必改素材，但改写行为随
+  // ext.cta_rewrite 回传，不悄悄动手（悄悄改素材 = 下次排查时没人知道是谁改的）。
+  try {
+    const _clp = String((winBid.ext && winBid.ext.landing) || (best.c && best.c.landing_url) || '').trim();
+    const _rw = ensureClickableAdm(winBid.adm, {
+      impid: String(best.bid.impid || ''), cid: Number(bestCid) || 0, publisher, adUnitId, landingUrl: _clp,
+    });
+    if (_rw.rewritten > 0) {
+      winBid.adm = _rw.adm;
+      winBid.ext = Object.assign({}, winBid.ext, { cta_rewrite: { count: _rw.rewritten, to: '/win?k=l' } });
+      cache.incr('cta_rewrite_total').catch(() => {});
+    }
+  } catch (e) {}
+  // ── C4 结算价口径透出 + A2 空 adm 必带 reason（需求 v1）──
+  // ① 此前媒体只拿到 winning price，看不到次高价与清盘方式 → 报表永远复算不出 gross，
+  //    也没法回答"是不是按一价在收我钱"。三个字段随 ext 下发，逐笔可复算。
+  // ② 空 adm 时平台照样记账，SDK 只能 collapse('empty_adm') 且没有原因 —— 这正是
+  //    "账在动、用户什么都没看到"的根源。统一给 reason 码，SDK 直接展示，不靠猜。
+  try {
+    winBid.ext = Object.assign({}, winBid.ext, {
+      settlement_price_micros: winMicros,
+      second_price_micros: allBids.length > 1 ? allBids[1].micros : 0,
+      auction_type: AUCTION.secondPrice ? 'second_price' : 'first_price',
+    });
+    if (!String(winBid.adm || '').trim()) {
+      winBid.ext.reason = (winBid.ext && winBid.ext.moment_blocked) ? 'MOMENT_BLOCKED' : 'CREATIVE_EMPTY';
+      winBid.ext.moment_blocked = !!winBid.ext.moment_blocked;
+      winBid.ext.reason_hint = winBid.ext.reason === 'MOMENT_BLOCKED'
+        ? '文案层按交互阶段主动不下发（设计行为），本次不应记为用户可见曝光'
+        : '赢家创意体为空：本应在候选阶段就被过滤，请检查计划绑定的素材内容';
+    }
+  } catch (e) {}
+  _tEnd();
+  res.json({ id: br.id, cur: 'CNY', seatbid: [{ seat: best.partner.name, bid: [winBid] }],
+    ...(participants ? { participants } : {}),
+    // 非拦截类诊断：soft 反作弊提醒 + SDK 版本握手（只提示，不影响本次填充）
+    ...((acWarnings.length || _sdkOutdated) ? { ext: Object.assign({},
+      acWarnings.length ? { warnings: acWarnings,
+        warning_hint: '这些不是拦截：缺 os/尺寸/本机 IP 只做提醒；反复出现请升级 SDK 或检查 WebView 是否透传 device 字段。' } : {},
+      _sdkOutdated ? { sdk: { version: _sdkVer, latest: sdkVersion.VERSION, outdated: true, upgrade: sdkVersion.STABLE_URL } } : {}
+    ) } : {}),
+    // 多级瀑布流执行轨迹（有规则才带）：每层需求源 / 层底价 / 该层出价数，便于对账与调优
+    ...(wfTrace.length ? { waterfall: { tiers: wfTrace, mode: wfTiers.some(t => t.mode === 'sequential') ? 'sequential' : 'parallel' } } : {}) });
+});
+
+// 动态注册外部 DSP（合作方案落地：Appluck 类供给/需求接入）
+app.post('/ssp/demand', (req, res) => {
+  const { name, url, payoutRate = 0.6 } = req.body || {};
+  if (!name || !url) return res.status(400).json({ error: 'name,url required' });
+  DEMAND_PARTNERS.push({ name, type: 'http', url, payoutRate, isOwn: false });
+  res.json({ ok: true, partners: DEMAND_PARTNERS.map(p => p.name) });
+});
+
+}
+
+function syncDemand(list) { DEMAND_PARTNERS = list; }  // server.js 侧重赋值 DEMAND_PARTNERS 后调用
+module.exports = { mount, syncDemand, pubMetaCache, _cfgMemo, memoQuery, getPub, pubReviewStatus, _sspT };

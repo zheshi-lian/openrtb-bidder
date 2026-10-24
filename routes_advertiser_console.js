@@ -1,0 +1,795 @@
+/* routes_advertiser_console.js —— 广告主控制台 API（计划 CRUD / 出价 / 日程 / 合规预检 / 洞察），
+ * 2026-10-25 从 server.js 拆出。行为不变：块体逐字节搬运，原位置 mount。
+ * resolveAdvScope 留在 server.js（块外 14 处引用，上移到本区块之前）。
+ */
+'use strict';
+// 与 server.js 同一批模块（Node 模块缓存保证同实例）
+const cache = require('./cache');
+const compliancePreflight = require('./compliance_preflight');
+const creativeAb = require('./creative_ab');
+const llm = require('./llm');
+const pacing = require('./pacing');
+const retarget = require('./retarget');
+const security = require('./security');
+
+// mount 时注入
+let app, pool, getPlatformMode, getAccountProducingMode, scheduleToMask, daypartMaskFromDaysHours, detectCreativeClickIssues;
+let ctaBlockResponse, llmRel, enrichCampaign, normalizeFreqCap, normTimezone, rate, resolveAdvScope;
+
+function mount(c) {
+  app = c.app, pool = c.pool, getPlatformMode = c.getPlatformMode, getAccountProducingMode = c.getAccountProducingMode;
+  scheduleToMask = c.scheduleToMask, daypartMaskFromDaysHours = c.daypartMaskFromDaysHours, detectCreativeClickIssues = c.detectCreativeClickIssues, ctaBlockResponse = c.ctaBlockResponse;
+  llmRel = c.llmRel, enrichCampaign = c.enrichCampaign, normalizeFreqCap = c.normalizeFreqCap, normTimezone = c.normTimezone;
+  rate = c.rate, resolveAdvScope = c.resolveAdvScope;
+// ===== 广告主控制台 API =====
+
+// 幂等去重缓存：advertiser:name → { id, ts }，5 秒窗口内相同请求直接返回已创建计划
+// 第一性原理：同一次意图只能落一次库，friction 不该由"用户不敢点"来承担
+var _campaignDedup = new Map();
+function _dedupKey(advertiser, name) {
+  var bucket = Math.floor(Date.now() / 5000); // 5 秒时间桶
+  return advertiser + ':' + name + ':' + bucket;
+}
+function _checkDedup(advertiser, name) {
+  var key = _dedupKey(advertiser, name);
+  var entry = _campaignDedup.get(key);
+  if (entry) return entry;
+  return null;
+}
+function _setDedup(advertiser, name, id) {
+  var key = _dedupKey(advertiser, name);
+  _campaignDedup.set(key, { id: id, ts: Date.now() });
+  // 定期清理过期条目
+  if (_campaignDedup.size > 200) {
+    var now = Date.now();
+    for (var k of _campaignDedup.keys()) {
+      var v = _campaignDedup.get(k);
+      if (now - v.ts > 30000) _campaignDedup.delete(k);
+    }
+  }
+}
+
+// ── 推广对象字段（Web / iOS / Android）────────────────────────────────
+// 兼容旧的单一 app_id：新调用可以只传拆分字段，服务端自动汇总为 app_id；
+// 老调用不传 promotion_type 时仍按 App 计划处理，不改变既有语义。
+let _advPromoColsReady = null;
+function ensureAdvCampaignPromoColumns() {
+  if (_advPromoColsReady) return _advPromoColsReady;
+  _advPromoColsReady = (async () => {
+    const cols = [
+      "ALTER TABLE adv_campaign ADD COLUMN promotion_type VARCHAR(8) DEFAULT ''",
+      "ALTER TABLE adv_campaign ADD COLUMN platform VARCHAR(16) DEFAULT ''",
+      "ALTER TABLE adv_campaign ADD COLUMN ios_app_store_id VARCHAR(32) DEFAULT ''",
+      "ALTER TABLE adv_campaign ADD COLUMN ios_bundle_id VARCHAR(128) DEFAULT ''",
+      "ALTER TABLE adv_campaign ADD COLUMN android_package_name VARCHAR(128) DEFAULT ''",
+      // 只改默认值，不动旧数据：老行留空，由前端/接口按 app_id 推断 Web/App。
+      "ALTER TABLE adv_campaign MODIFY COLUMN promotion_type VARCHAR(8) DEFAULT ''",
+    ];
+    for (const sql of cols) await pool.query(sql).catch(() => {});
+  })().catch(() => {});
+  return _advPromoColsReady;
+}
+function _promoTxt(v) { return String(v == null ? '' : v).trim(); }
+function normalizePromotionFields(b) {
+  b = b || {};
+  let promotion_type = _promoTxt(b.promotion_type).toLowerCase();
+  let platform = _promoTxt(b.platform).toLowerCase();
+  const ios_app_store_id = _promoTxt(b.ios_app_store_id);
+  const ios_bundle_id = _promoTxt(b.ios_bundle_id);
+  const android_package_name = _promoTxt(b.android_package_name);
+  const rawAppId = _promoTxt(b.app_id);
+  if (platform === 'web' && promotion_type !== 'app') promotion_type = 'web';
+  if (promotion_type !== 'web' && promotion_type !== 'app') {
+    // 【默认值必须是"能投出去"的那个】此前这里的三元两个分支都返回 'app'，
+    // 于是"不显式指定推广对象"的调用（脚本 / 第三方对接 / 早期前端）一律建出 App 计划，
+    // 而平台当前供给以网页库存为主 → 竞价侧 promo_app_vs_web 把候选全部跳过，
+    // 表现为"计划已审核、有预算、有素材，却 0 曝光且看不出原因"。
+    // 判据：没有任何 App 标识（app_id / App Store ID / iOS Bundle / Android 包名），
+    // 且填了 http(s) 落地页或平台标了 web → 按 Web 推广（与前端默认选中 Web 一致）。
+    // 反之（带 App 标识）才是 App 推广，语义不变，老计划不受影响。
+    const hasAppId = !!(rawAppId || ios_app_store_id || ios_bundle_id || android_package_name);
+    const _ld = _promoTxt(b.landing_url);
+    const hasLanding = /^https?:\/\//i.test(_ld);
+    promotion_type = (!hasAppId && (hasLanding || platform === 'web')) ? 'web' : 'app';
+  }
+  if (promotion_type === 'web') {
+    platform = 'web';
+  } else if (platform !== 'ios' && platform !== 'android') {
+    // 老数据/老调用：从 app_id 或拆分字段推断平台，推断不出则留空（不强行改语义）。
+    if (/^\d{6,12}$/.test(rawAppId)) platform = 'ios';
+    else if (/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(rawAppId)) platform = 'android';
+    else if (ios_app_store_id || ios_bundle_id) platform = 'ios';
+    else if (android_package_name) platform = 'android';
+    else platform = '';
+  }
+  // 兼容只传 app_id 的老调用/老数据：根据平台把 app_id 回填到拆分字段，编辑弹窗才不会丢值。
+  const _iosStore = ios_app_store_id || (platform === 'ios' && /^\d{6,12}$/.test(rawAppId) ? rawAppId : '');
+  const _iosBundle = ios_bundle_id || (platform === 'ios' && rawAppId && !/^\d{6,12}$/.test(rawAppId) ? rawAppId : '');
+  const _androidPkg = android_package_name || (platform === 'android' ? rawAppId : '');
+  const app_id = promotion_type === 'web' ? '' : (
+    rawAppId || (platform === 'ios'
+      ? (_iosStore || _iosBundle)
+      : platform === 'android'
+        ? _androidPkg
+        : (_iosStore || _iosBundle || _androidPkg))
+  );
+  return { promotion_type, platform, app_id, ios_app_store_id: _iosStore, ios_bundle_id: _iosBundle, android_package_name: _androidPkg };
+}
+function promotionExplicit(b) {
+  b = b || {};
+  return b.promotion_type != null || b.platform != null || b.ios_app_store_id != null ||
+    b.ios_bundle_id != null || b.android_package_name != null;
+}
+function validatePromotionFields(n, b) {
+  b = b || {};
+  if (n.promotion_type === 'web') {
+    const url = _promoTxt(b.landing_url);
+    if (!url || !/^https?:\/\//i.test(url)) return 'Web 推广必须填写 http(s) 落地页';
+    if (_promoTxt(b.attribution_partner).toLowerCase() === 'skan') return 'Web 推广不使用 SKAN，请把归因方式改为「无第三方」或 Web MMP';
+    return null;
+  }
+  if (n.platform !== 'ios' && n.platform !== 'android') return 'App 推广请选择 iOS 或 Android 平台';
+  if (n.platform === 'ios') {
+    if (!n.ios_app_store_id && !n.ios_bundle_id) return 'iOS 推广至少填写 App Store ID（数字）或 Bundle ID';
+    if (n.ios_app_store_id && !/^\d{6,12}$/.test(n.ios_app_store_id)) return 'App Store ID 应为 6-12 位数字';
+    if (n.ios_bundle_id && !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(n.ios_bundle_id)) return 'Bundle ID 只能包含字母、数字、点、连字符';
+    if (_promoTxt(b.attribution_partner).toLowerCase() === 'skan' && !/^\d{6,12}$/.test(n.ios_app_store_id)) {
+      return 'SKAN 归因必须填写数字 App Store ID（不能只填 Bundle ID）';
+    }
+  } else {
+    if (!n.android_package_name) return 'Android 推广必须填写包名（如 com.example.app）';
+    if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(n.android_package_name)) {
+      return 'Android 包名格式不正确（示例：com.example.app）';
+    }
+  }
+  if (!n.app_id) return '无法生成 App ID，请检查平台标识';
+  return null;
+}
+
+app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req, res) => {
+  const { name, advertiser: advBody, budget_cny, country, app_category, creative_html, landing_url, target_cpm_cny, intent_tags,
+          goal_type, target_cpa_cny, target_roas, daily_cap_cny, geo_country, schedule, creative_id, device_type, os, bid_floor_cny,
+          retarget, retarget_window_days, freq_cap, creative_ids, interest_target, lookalike,
+          app_id, conversion_event, attribution_partner, attribution_key, start_date, end_date, bid_strategy, bid_value, exclude_audience, exclusion,
+          pacing_mode, daypart, timezone, fallback_html, sandbox, is_test, isTest, sandbox_mode, sandboxMode,
+          promotion_type, platform, ios_app_store_id, ios_bundle_id, android_package_name,
+          // 需求 v1 · B1：CTA 不可点的处理策略。'block'（默认）直接拒绝建计划，
+          // 'warn' 只记录。放行必须显式声明，避免"点了保存就当没事"。
+          cta_policy } = req.body || {};
+  const advertiser = (req.account && req.account.t === 'advertiser') ? req.account.s : (advBody || '');
+  if (!name) return res.status(400).json({ error: 'name required' });
+  if (String(name).trim().length > 190) return res.status(400).json({ error: '计划名过长（最多 190 字符）' });
+  if (budget_cny != null && (!Number.isFinite(Number(budget_cny)) || Number(budget_cny) <= 0)) {
+    return res.status(400).json({ error: '总预算需大于 0' });
+  }
+  if (daily_cap_cny != null && (!Number.isFinite(Number(daily_cap_cny)) || Number(daily_cap_cny) < 0)) {
+    return res.status(400).json({ error: '日预算不能为负数' });
+  }
+  // 推广对象：仅在调用方显式传了新字段时校验，老调用保持原行为（避免破坏已有集成）。
+  const _promo = normalizePromotionFields(req.body || {});
+  const _promoErr = promotionExplicit(req.body || {}) ? validatePromotionFields(_promo, req.body || {}) : null;
+  if (_promoErr) return res.status(400).json({ error: _promoErr, code: 'PROMOTION_INVALID' });
+  await ensureAdvCampaignPromoColumns();
+  // ── MMP 双轨打通 ──────────────────────────────────────────────────────
+  // 此前存在两套互不相干的归因配置：账户级 mmp_configs（广告主在账户页配的 AppsFlyer/Adjust…）
+  // 与计划级 adv_campaign.attribution_partner（建计划时手填）。两者不互通的后果是：
+  // 广告主明明在账户里配好了 MMP，建出来的计划 attribution_partner 仍是空 →
+  // delivery_engine 判定 hasMmp=false → D 因子的归因回传完整度被打到 0.6（配了也白配）。
+  // 现在：建计划未显式指定时自动带出账户级配置；显式指定则以计划为准。
+  let _attrPartner = String(attribution_partner || '').trim().toLowerCase();
+  let _attrKey = String(attribution_key || '').trim();
+  if (!_attrPartner && advertiser) {
+    try {
+      const [[mc]] = await pool.query('SELECT provider, api_key FROM mmp_configs WHERE advertiser=? AND enabled=1 ORDER BY id DESC LIMIT 1', [advertiser]).catch(() => [[]]);
+      if (mc && mc.provider) {
+        _attrPartner = String(mc.provider).trim().toLowerCase();
+        if (!_attrKey && mc.api_key) _attrKey = String(mc.api_key).trim();
+      }
+    } catch (e) {}
+  }
+  // 兜底创意：前端/接口文档可能用 creative_html 或 fallback_html，两种命名都接受（统一口径）
+  const creativeHtml = (creative_html != null && String(creative_html).trim()) ? creative_html : (fallback_html || '');
+
+  // ── 幂等校验：5 秒内同 advertiser + 同 name 的重复请求直接返回已创建计划 ──
+  const dup = _checkDedup(advertiser, name);
+  if (dup) {
+    return res.json({ ok: true, id: dup.id, duplicate: true, note: '已在 5 秒内创建，返回已有计划 #' + dup.id });
+  }
+
+  // 多素材 A/B：creative_ids 传多个 → 全部绑定到本计划、creative_id 置 0（走 Thompson 自动优选）
+  // 单素材仍按原逻辑锁定 creative_id（保底行为不变）
+  const cids = Array.isArray(creative_ids) ? creative_ids.map(Number).filter(x => x > 0) : [];
+  let cid = Number(creative_id) || 0;
+  let hasCreative = cids.length > 0 || cid > 0 || (creativeHtml && String(creativeHtml).trim());
+  // 开户即送示例素材：未显式选创意时，自动绑定该广告主首个已审创意（对标 AppLovin 首次登录即送模板，降低冷启动门槛）
+  if (!hasCreative) {
+    try {
+      const [[fc]] = await pool.query("SELECT id FROM creatives WHERE advertiser=? AND creative_status='approved' ORDER BY id ASC LIMIT 1", [advertiser]);
+      if (fc && fc.id) { cid = fc.id; hasCreative = true; }
+    } catch (e) {}
+  }
+  const lockCreative = cids.length === 1 ? cids[0] : (cids.length ? 0 : cid);
+  if (!hasCreative) return res.status(400).json({ error: '请在素材库选择创意，或填写兜底创意HTML；也可先到「素材库」上传一支素材' });
+  // ── A 模块 · 素材合规预检（P0）：此前预检代码被塞在 marketing-agent 目录且从未接入任何路由 ──
+  // 现在 pre-bid 之前先把关：命中违禁词/恶意脚本 → 直接 400，不进入审核队列与拍卖。
+  // 纪律：规则引擎是确定性的（同一素材同分）；预检自身异常 → 放行但如实标注 degraded，绝不因预检故障瘫痪建计划。
+  let compliance = null;
+  try {
+    let _scanText = String(creativeHtml || '');
+    const _scanIds = (cids.length ? cids : (cid > 0 ? [cid] : [])).slice(0, 20);
+    if (_scanIds.length) {
+      const [cc] = await pool.query('SELECT title,content FROM creatives WHERE id IN (?)', [_scanIds]).catch(() => [[]]);
+      _scanText += '\n' + (cc || []).map(x => String(x.title || '') + ' ' + String(x.content || '')).join('\n');
+    }
+    compliance = compliancePreflight.preflight({ title: name, html: _scanText, landing_url: landing_url, app_category });
+    const _override = (req.body && req.body.compliance_override === true) && req.account && req.account.t === 'admin';
+    if (!compliance.ok && !_override) {
+      cache.incr('compliance_blocked');
+      return res.status(400).json({
+        error: '素材未通过合规预检（得分 ' + compliance.score + '，低于拦截线 ' + compliance.threshold + '）',
+        code: 'COMPLIANCE_BLOCKED', compliance,
+        hint: '请修改创意文案 / 落地页后重试；确认为误判时管理员可传 compliance_override=true 放行',
+      });
+    }
+    if (!compliance.ok && _override) compliance.overridden = true;
+  } catch (e) {
+    compliance = { ok: true, degraded: true, engine: 'rules-v1', score: null, error: e.message };
+  }
+  // 统一出价策略（对齐 AppLovin / Mintegral）：bid_strategy + bid_value 映射到引擎的 goal_type / target_*
+  //   CPM  = 目标千次曝光成本（元）      CPA  = 目标单次转化成本（元）
+  //   oCPI = 目标单次安装成本 CPI（元）  ROAS = 目标广告支出回报率（倍数，如 1.5）
+  // 未传 bid_strategy 时回退到旧字段 goal_type，保证老调用兼容。
+  const strategy = (String(bid_strategy || '').toUpperCase() || String(goal_type || 'CPM').toUpperCase());
+  const bv = Number(bid_value) || 0;
+  let _cpmCny = Number(target_cpm_cny) || 5;
+  let _cpaCny = Number(target_cpa_cny) || 0;
+  let _roas = Number(target_roas) || 1;
+  if (strategy === 'CPM' && bv > 0) _cpmCny = bv;
+  else if ((strategy === 'CPA' || strategy === 'OCPI' || strategy === 'CPI') && bv > 0) _cpaCny = bv;
+  else if (strategy === 'ROAS' && bv > 0) _roas = bv;
+  const budget_micros = Math.round((budget_cny || 1000) * 1e6);
+  const target_cpm_micros = Math.round(_cpmCny * 1e6);
+  const daily_cap_micros = Math.round((daily_cap_cny || 0) * 1e6);
+  const target_cpa_micros = Math.round(_cpaCny * 1e6);
+  const roas = _roas;
+  const goal = (strategy === 'OCPI' || strategy === 'CPI') ? 'CPI' : (strategy === 'ROAS' ? 'ROAS' : (strategy === 'CPA' ? 'CPA' : 'CPM'));
+  const bid_floor_micros = Math.round((Number(bid_floor_cny) || 0) * 1e6);
+  // ① 日期兼容：前端 <input type="date"> 传 "YYYY-MM-DD"（直接 Number() 会得到 NaN → 日期丢失），也可能传 epoch ms
+  const _toMs = (v) => { if (!v) return 0; const n = Number(v); if (Number.isFinite(n) && n > 1e12) return n; const t = Date.parse(String(v)); return Number.isFinite(t) ? t : 0; };
+  const startMs = _toMs(start_date);
+  const endMs = _toMs(end_date);
+  if (startMs && endMs && endMs < startMs) return res.status(400).json({ error: '结束日期不能早于开始日期' });
+  // 【品类口径统一】'*' 曾被当作"不限"写进过库（编辑弹窗的旧写法），但竞价侧只有 'all' 是显式通配：
+  // '*' 既不算严格匹配、在知识图谱里也没有边 → 整条计划被跳过，表现为"计划一直在投但 0 曝光"。
+  // 这里做兜底归一化，历史数据与前端任何写法都不会再掉进这个洞。
+  // 注意：空品类保持空（= 只匹配同样无品类的流量），不擅自升级成通配 —— 那是刻意收紧的口径。
+  const _catRaw = String(app_category || '').trim().toLowerCase();
+  const _cat = (_catRaw === '*') ? 'all' : _catRaw;
+  if (_cat.length > 32) return res.status(400).json({ error: '品类过长（最多 32 字符）' });
+  const _landing = String(landing_url || '').trim();
+  if (_landing && _promo.promotion_type !== 'app' && !/^https?:\/\//i.test(_landing)) return res.status(400).json({ error: 'Web 落地页需为 http(s) 完整 URL' });
+  // ② 排除受众兼容：前端传 exclusion 对象，也可直接传 exclude_audience 枚举（none/installed/converted/both）
+  let exclAud = String(exclude_audience || '').trim().toLowerCase();
+  if (!exclAud && exclusion && typeof exclusion === 'object') {
+    const ei = Number(exclusion.exclude_installed) ? 1 : 0;
+    const ec = Number(exclusion.exclude_converted) ? 1 : 0;
+    exclAud = (ei && ec) ? 'both' : (ei ? 'installed' : (ec ? 'converted' : 'none'));
+  }
+  if (!exclAud) exclAud = 'none';
+  // 【P1 修复】sandbox / is_test 字段：此前 campaigns.html 编辑弹窗有 is_test 但建计划表单没有，
+  // 且后端建计划根本不落 is_test 列，导致"沙箱开关形同虚设"（走查报告发现）。
+  // 现支持 sandbox / is_test / isTest / sandbox_mode / sandboxMode 5 种写法，全部落 is_test 列。
+  // 【方案 A】三粒度判定：
+  //   平台模式 = test → 强制 is_test=1（所有新计划默认沙箱）
+  //   平台模式 = production + 账号未授权 → 强制 is_test=1（账号级兜底）
+  //   平台模式 = production + 账号已授权 → 尊重前端传入的 sandbox 参数
+  let _isTestVal = 0;
+  const _sbRaw = (sandbox != null ? sandbox : (sandbox_mode != null ? sandbox_mode : (isTest != null ? isTest : is_test)));
+  if (_sbRaw === true || _sbRaw === 1 || _sbRaw === '1' || _sbRaw === 'true') _isTestVal = 1;
+  // 三粒度覆盖：平台测试 → 强制沙箱；生产但账号未授权 → 强制沙箱
+  const _platformMode = await getPlatformMode();
+  const _producing = await getAccountProducingMode(advertiser || '');
+  if (_platformMode === 'test' || (_platformMode === 'production' && _producing === 0)) {
+    _isTestVal = 1;
+  }
+  const _convEvent = String(conversion_event || (_promo.promotion_type === 'web' ? 'page_view' : 'install')).trim().toLowerCase();
+  const [r] = await pool.query('INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,review_status,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,is_test,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [name, advertiser || '', budget_micros, country || '', _cat, creativeHtml || '', landing_url || '', target_cpm_micros, intent_tags || '', 'pending', goal, target_cpa_micros, roas, daily_cap_micros, geo_country || '', lockCreative, String(device_type || '').trim(), String(os || '').trim().toLowerCase(), bid_floor_micros, Number(retarget) ? 1 : 0, Math.max(1, Number(retarget_window_days) || 7), String(interest_target || '').trim().toLowerCase(), Number(lookalike) ? 1 : 0,
+     _promo.app_id, _convEvent, _attrPartner, _attrKey, startMs, endMs, strategy, bv, exclAud, _isTestVal,
+     _promo.promotion_type, _promo.platform, _promo.ios_app_store_id, _promo.ios_bundle_id, _promo.android_package_name]);
+  // 确保 is_test 列存在（兼容尚未执行 ALTER 的老库；幂等）
+  try { await pool.query('ALTER TABLE adv_campaign ADD COLUMN is_test TINYINT DEFAULT 0'); } catch (e) {}
+  if (_isTestVal === 1) {
+    try { await pool.query('UPDATE adv_campaign SET is_test=1 WHERE id=?', [r.insertId]); } catch (e) {}
+  }
+  // 合规预检得分落库（幂等 ALTER；老库缺列不影响建计划），供审核台/审计使用
+  if (compliance && compliance.score != null) {
+    try { await pool.query('ALTER TABLE adv_campaign ADD COLUMN compliance_score INT DEFAULT NULL'); } catch (e) {}
+    await pool.query('UPDATE adv_campaign SET compliance_score=? WHERE id=?', [Math.round(compliance.score), r.insertId]).catch(() => {});
+  }
+  // 计划↔素材库 强关联：把所选创意绑定到本计划（campaign_id），bidder 只取素材库
+  const bindIds = cids.length ? cids : (cid > 0 ? [cid] : []);
+  for (const one of bindIds) await pool.query('UPDATE creatives SET campaign_id=? WHERE id=? AND advertiser=?', [r.insertId, one, advertiser]).catch(() => {});
+  // 投放时段(daypart) + 频控(freq_cap)：写入 campaign_delivery（空/全天=默认）
+  const fcNorm = normalizeFreqCap(freq_cap);
+  // 优先级：① daypart obj（{days, hours}）→ 生成 hex mask；② schedule 字符串预设 → scheduleToMask()；③ 都不填 = null（全天）
+  let daypartMask = null;
+  if (daypart && (daypart.days || daypart.hours)) {
+    const days = Array.isArray(daypart.days) ? daypart.days.map(Number).filter(x => x >= 1 && x <= 7) : [];
+    const hours = Array.isArray(daypart.hours) ? daypart.hours.map(Number).filter(x => x >= 0 && x <= 23) : [];
+    daypartMask = daypartMaskFromDaysHours(days, hours);
+  } else if (schedule && String(schedule).trim()) {
+    daypartMask = scheduleToMask(schedule);
+  }
+  const pm = String(pacing_mode || '').trim().toUpperCase();
+  const mode = (pm === 'SMOOTH' || pm === 'ASAP' || pm === 'EVEN') ? pm : 'SMOOTH';
+  const tz = normTimezone(timezone);
+  if (daypartMask || fcNorm || tz) {
+    try {
+      await pool.query(`INSERT INTO campaign_delivery (campaign_id,mode,daypart,freq_cap,timezone) VALUES (?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE mode=VALUES(mode), daypart=COALESCE(VALUES(daypart), daypart),
+        freq_cap=COALESCE(VALUES(freq_cap), freq_cap), timezone=COALESCE(NULLIF(VALUES(timezone),''), timezone)`,
+        [r.insertId, mode, daypartMask, fcNorm ? JSON.stringify(fcNorm) : null, tz]);
+    } catch (e) {
+      // 兼容尚未执行 ALTER 的老库
+      await pool.query(`INSERT INTO campaign_delivery (campaign_id,mode,daypart,freq_cap) VALUES (?,?,?,?)
+        ON DUPLICATE KEY UPDATE mode=VALUES(mode), daypart=COALESCE(VALUES(daypart), daypart), freq_cap=COALESCE(VALUES(freq_cap), freq_cap)`,
+        [r.insertId, mode, daypartMask, fcNorm ? JSON.stringify(fcNorm) : null]).catch(() => {});
+      console.error('[pacing]', e.message);
+    }
+  }
+  // 点击 / 落地页提醒（不阻塞创建，只把"投出去了却没效果"的静默原因显式说出来）：
+  // 广告按 CPM 计费，但 CTR、点击与归因全部依赖"点击后有去处"。没有落地页或素材 CTA 不可点
+  // → 用户点了不跳转、点击数据为 0，优化没有输入。这是最容易静默发生的失败，必须在建计划时提示。
+  const _clickWarn = await detectCreativeClickIssues(advertiser, bindIds, landing_url).catch(() => []);
+  // ── B1：CTA 不可点【阻断】──
+  // 警告不产生任何改变：广告主点"保存"就走人，广告照投、点击恒为 0，一个月后
+  // 得出结论"这个平台没量"。要么让它可点，要么不让这条计划建起来 —— 默认阻断，
+  // 需要放行的（存量迁移、纯曝光品牌单）用 body {cta_policy:'warn'} 显式声明。
+  const _blk = ctaBlockResponse(_clickWarn, cta_policy);
+  if (_blk) return res.status(_blk.status).json(_blk.body);
+  enrichCampaign(r.insertId).catch(e => console.error('[enrich]', e.message)); // 异步 LLM 抽意图
+  _setDedup(advertiser, name, r.insertId); // 记录幂等键
+  res.json({ ok: true, id: r.insertId, llm_enrich: llm.ENABLED, review_status: 'pending', compliance, click_warnings: _clickWarn });
+});
+app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req, res) => {
+  await ensureAdvCampaignPromoColumns();
+  const acc = req.account;
+  const sql = acc.t === 'advertiser'
+    // 【编辑字段对齐】creative_html / landing_url 此前不在返回列里：编辑弹窗回填补不进去，
+    // 广告主一保存就把"兜底创意 / 落地页"清空（页面看着保存成功，实际投放素材没了）。
+    ? 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative FROM adv_campaign c WHERE advertiser=?'
+    : 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative FROM adv_campaign c';
+  const [rows] = await pool.query(sql, acc.t === 'advertiser' ? [acc.s] : []);
+  res.json(rows.map(c => ({
+    ...c, budget_cny: c.budget_micros / 1e6, target_cpm_cny: c.target_cpm_micros / 1e6, bid_floor_cny: (c.bid_floor_micros || 0) / 1e6,
+    intent_summary: (c.intent_profile && JSON.parse(c.intent_profile).summary) || null,
+    intent_source: c.intent_profile ? 'llm' : 'manual',
+  })));
+});
+
+// 广告主「竞品对标」。
+// 之前该页直接打 /api/console/overview（admin-only），广告主一进去就 403，整页退化成
+// "数据接口暂时不可用"。但也不能简单放开那个接口——它返回平台总 GMV、分媒体账本等
+// 全平台数据，给单个广告主看是越权。所以单独出一个只含「我自己 + 大盘均值」的作用域版本。
+app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const acc = req.account;
+  const mine = acc.t === 'advertiser' ? acc.s : null;
+  try {
+    // 我自己的计划维度指标
+    const [rows] = await pool.query(`
+      SELECT c.id, c.name, c.app_category, c.status, c.budget_micros,
+             COALESCE(t.impressions,0) impressions, COALESCE(t.spend_micros,0) spend_micros,
+             COALESCE(k.clicks,0) clicks, COALESCE(v.conversions,0) conversions
+      FROM adv_campaign c
+      LEFT JOIN (SELECT campaign_id, COUNT(*) impressions, SUM(price_micros) spend_micros FROM bid_win_log GROUP BY campaign_id) t ON t.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, COUNT(*) clicks FROM conv_log WHERE type='click' GROUP BY campaign_id) k ON k.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, COUNT(*) conversions FROM conv_log WHERE type='conversion' GROUP BY campaign_id) v ON v.campaign_id=c.id
+      ${mine ? 'WHERE c.advertiser=?' : ''}
+      ORDER BY c.id DESC LIMIT 100`, mine ? [mine] : []);
+    // 大盘均值（只暴露比率类聚合，不暴露别家广告主的绝对消耗）
+    const [[mk]] = await pool.query(`
+      SELECT COUNT(*) imps, COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='conversion'),0) convs,
+             COALESCE(SUM(price_micros),0) gross_micros
+      FROM bid_win_log w LEFT JOIN conv_log c ON c.imp_id=w.imp_id
+      WHERE w.is_test=0 AND w.billable=1`);
+    const agg = rows.reduce((a, r) => ({
+      impressions: a.impressions + Number(r.impressions || 0), spend: a.spend + Number(r.spend_micros || 0),
+      clicks: a.clicks + Number(r.clicks || 0), conversions: a.conversions + Number(r.conversions || 0),
+    }), { impressions: 0, spend: 0, clicks: 0, conversions: 0 });
+    // 补齐竞品对标页顶部卡所需的三个字段（active_ad_units / impressions_today）。
+    // 少了这两个，页面 safeGet 取到 0 会被误读成"平台没有版位/没有量"。
+    const [[au]] = await pool.query("SELECT COUNT(*) n FROM ad_units WHERE status=1");
+    const [[td]] = await pool.query("SELECT COUNT(*) n FROM bid_win_log WHERE DATE(created_at)=CURDATE()");
+    const rate = (n, d) => (d > 0 ? n / d : null);
+    const market = {
+      impressions: Number(mk.imps) || 0,
+      ctr: rate(Number(mk.clicks), Number(mk.imps)),
+      cvr: rate(Number(mk.convs), Number(mk.clicks)),
+      ecpm_cny: Number(mk.imps) ? (Number(mk.gross_micros) / 1e6) / (Number(mk.imps) / 1000) : null,
+    };
+    res.json({
+      ok: true,
+      scope: mine || 'platform',
+      active_campaigns: rows.filter(r => Number(r.status) === 1).length,
+      active_ad_units: Number(au.n) || 0,
+      impressions_today: Number(td.n) || 0,
+      total_campaigns: rows.length,
+      mine: {
+        impressions: agg.impressions, clicks: agg.clicks, conversions: agg.conversions,
+        spend_cny: agg.spend / 1e6,
+        ctr: rate(agg.clicks, agg.impressions), cvr: rate(agg.conversions, agg.clicks),
+        ecpm_cny: agg.impressions ? (agg.spend / 1e6) / (agg.impressions / 1000) : null,
+      },
+      market,
+      campaigns: rows.map(r => ({ id: r.id, name: r.name, category: r.app_category, status: r.status,
+        impressions: Number(r.impressions), clicks: Number(r.clicks), conversions: Number(r.conversions),
+        spend_cny: Number(r.spend_micros) / 1e6,
+        ctr: rate(Number(r.clicks), Number(r.impressions)), cvr: rate(Number(r.conversions), Number(r.clicks)) })),
+    });
+  } catch (e) { res.status(500).json({ ok: false, error: String(e && e.message || e) }); }
+});
+
+// 编辑已有 Campaign（inline edit 支持：预算/日预算/出价/目标/日期/受众/排除/意图标签 等）
+// 对标 AppLovin：广告主能直接改计划，不需重建。变更 pacing/daypart/freqCap 时同步写 campaign_delivery。
+app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const id = Number(req.params.id);
+  const b = req.body || {};
+  try {
+    await ensureAdvCampaignPromoColumns();
+    const [[c]] = await pool.query('SELECT * FROM adv_campaign WHERE id=?', [id]);
+    if (!c) return res.status(404).json({ error: 'not found' });
+    if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return res.status(403).json({ error: '无权修改他人计划' });
+    // 编辑时把"当前值 + 本次修改"合并后再校验，避免只改一个字段时丢失另一侧信息。
+    const _merged = Object.assign({}, c, b);
+    const _nextPromo = normalizePromotionFields(_merged);
+    const _promoExplicit = promotionExplicit(b) || b.app_id != null;
+    const _promoErr = (_promoExplicit || _nextPromo.promotion_type === 'web')
+      ? validatePromotionFields(_nextPromo, _merged) : null;
+    if (_promoErr) return res.status(400).json({ error: _promoErr, code: 'PROMOTION_INVALID' });
+    if (b.budget_cny != null && (!Number.isFinite(Number(b.budget_cny)) || Number(b.budget_cny) <= 0)) {
+      return res.status(400).json({ error: '总预算需大于 0' });
+    }
+    if (b.daily_cap_cny != null && (!Number.isFinite(Number(b.daily_cap_cny)) || Number(b.daily_cap_cny) < 0)) {
+      return res.status(400).json({ error: '日预算不能为负数' });
+    }
+    const set = [], val = [];
+    const p = (col, v) => { if (v !== undefined && v !== null) { set.push(col + '=?'); val.push(v); } };
+    // 基础字段
+    p('name', b.name != null ? String(b.name).trim() : null);
+    p('is_test', b.is_test != null ? (Number(b.is_test) ? 1 : 0) : null); // 自测开关：运营/广告主把计划切到"自测沙箱"（测试链路不扣费、不进真实拍卖）
+    p('budget_micros', b.budget_cny != null ? Math.round(Number(b.budget_cny) * 1e6) : null);
+    p('daily_cap_micros', b.daily_cap_cny != null ? Math.round(Number(b.daily_cap_cny) * 1e6) : null);
+    p('country', b.country != null ? String(b.country).trim() : null);
+    p('geo_country', b.geo_country != null ? String(b.geo_country).trim() : null);
+    // 与建计划同源的品类口径归一化：'*' → 'all'（只有 all 是竞价侧认的通配，'*' 会被整条跳过）
+    p('app_category', b.app_category != null ? (function (v) { const s = String(v).trim().toLowerCase(); return s === '*' ? 'all' : s; })(b.app_category) : null);
+    // ── 出价策略一致性（bid_strategy / bid_value / target_* 必须同源）──
+    // 竞品口径（AppLovin / 汇量）：广告主只面对一个"出价目标"，策略与数值一起生效。
+    // 此前编辑时这几个字段各写各的：把策略从 CM 改成 CPA 并填 bid_value=20 时，
+    // target_cpa_micros 不会被重算 → 引擎仍按老 CPM 目标出价（"改了没生效"类投诉）；
+    // 反过来只传 target_cpm_cny 时 bid_value 还留着旧值，UI 上两个数对不上。
+    // 现在任一相关字段变化，就按「当前值 + 本次修改」整体归一后再落库。
+    if (b.bid_strategy != null || b.bid_value != null || b.target_cpm_cny != null
+      || b.target_cpa_cny != null || b.target_roas != null || b.goal_type != null) {
+      const _s = String(b.bid_strategy || c.bid_strategy || b.goal_type || c.goal_type || 'CPM').toUpperCase();
+      const _bv = Number(b.bid_value != null ? b.bid_value : c.bid_value) || 0;
+      let _cpm = b.target_cpm_cny != null ? Number(b.target_cpm_cny) : (Number(c.target_cpm_micros) || 0) / 1e6;
+      let _cpa = b.target_cpa_cny != null ? Number(b.target_cpa_cny) : (Number(c.target_cpa_micros) || 0) / 1e6;
+      let _roas = b.target_roas != null ? Number(b.target_roas) : (Number(c.target_roas) || 1);
+      if (_bv > 0) {
+        if (_s === 'CPM') _cpm = _bv;
+        else if (_s === 'CPA' || _s === 'CPI' || _s === 'OCPI') _cpa = _bv;
+        else if (_s === 'ROAS') _roas = _bv;
+      }
+      const _goal = (_s === 'ROAS') ? 'ROAS'
+        : ((_s === 'CPA' || _s === 'CPI' || _s === 'OCPI') ? ((_s === 'CPI' || _s === 'OCPI') ? 'CPI' : 'CPA') : 'CPM');
+      p('bid_strategy', _s);
+      p('bid_value', _bv);
+      p('goal_type', _goal);
+      p('target_cpm_micros', Math.round((Number(_cpm) || 0) * 1e6));
+      p('target_cpa_micros', Math.round((Number(_cpa) || 0) * 1e6));
+      p('target_roas', Number(_roas) || 0);
+      // 出价为 0 的计划会被竞价侧 below_floor_precheck 静默跳过，表现为"一直在投但 0 曝光"。
+      // 与其让它在库里烂掉，不如当场拒绝并说清原因。
+      if (_goal === 'CPM' && !(Number(_cpm) > 0)) {
+        return res.status(400).json({ error: '目标 CPM 需大于 0（出价为 0 的计划无法参拍）' });
+      }
+    }
+    p('bid_floor_micros', b.bid_floor_cny != null ? Math.round(Number(b.bid_floor_cny) * 1e6) : null);
+    p('intent_tags', b.intent_tags != null ? String(b.intent_tags).trim() : null);
+    if (_promoExplicit) {
+      p('promotion_type', _nextPromo.promotion_type);
+      p('platform', _nextPromo.platform);
+      p('ios_app_store_id', _nextPromo.ios_app_store_id);
+      p('ios_bundle_id', _nextPromo.ios_bundle_id);
+      p('android_package_name', _nextPromo.android_package_name);
+      p('app_id', _nextPromo.app_id);
+    } else if (b.app_id != null) {
+      p('app_id', String(b.app_id).trim());
+    }
+    p('conversion_event', b.conversion_event != null ? String(b.conversion_event).trim().toLowerCase() : null);
+    p('attribution_partner', b.attribution_partner != null ? String(b.attribution_partner).trim().toLowerCase() : null);
+    p('attribution_key', b.attribution_key != null ? String(b.attribution_key).trim() : null);
+    // bid_strategy / bid_value 已在上面「出价策略一致性」块里与 target_* 一起归一，这里不重复写
+    p('device_type', b.device_type != null ? String(b.device_type).trim() : null);
+    p('os', b.os != null ? String(b.os).trim().toLowerCase() : null);
+    p('retarget', b.retarget != null ? (Number(b.retarget) ? 1 : 0) : null);
+    p('retarget_window_days', b.retarget_window_days != null ? Math.max(1, Number(b.retarget_window_days) || 7) : null);
+    p('interest_target', b.interest_target != null ? String(b.interest_target).trim().toLowerCase() : null);
+    p('lookalike', b.lookalike != null ? (Number(b.lookalike) ? 1 : 0) : null);
+    // 【编辑字段对齐】这几个字段建计划时能写、编辑时此前被静默丢弃 →
+    // 广告主在编辑弹窗里改了落地页/兜底创意却"保存成功但不生效"，是最容易被投诉的一类问题。
+    p('landing_url', b.landing_url != null ? String(b.landing_url).trim() : null);
+    p('creative_html', b.creative_html != null ? String(b.creative_html) : null);
+    p('creative_id', b.creative_id != null ? (Number(b.creative_id) || 0) : null);
+    // 排除受众：兼容 exclusion obj 和 exclude_audience 枚举
+    let exclAud = b.exclude_audience != null ? String(b.exclude_audience).trim().toLowerCase() : null;
+    if (!exclAud && b.exclusion && typeof b.exclusion === 'object') {
+      const ei = Number(b.exclusion.exclude_installed) ? 1 : 0;
+      const ec = Number(b.exclusion.exclude_converted) ? 1 : 0;
+      exclAud = (ei && ec) ? 'both' : (ei ? 'installed' : (ec ? 'converted' : 'none'));
+    }
+    if (exclAud) p('exclude_audience', exclAud);
+    // 日期：兼容 YYYY-MM-DD / epoch ms
+    const _toMs = (v) => { if (!v) return 0; const n = Number(v); if (Number.isFinite(n) && n > 1e12) return n; const t = Date.parse(String(v)); return Number.isFinite(t) ? t : 0; };
+    const _sMs = _toMs(b.start_date), _eMs = _toMs(b.end_date);
+    if (_sMs && _eMs && _eMs < _sMs) return res.status(400).json({ error: '结束日期不能早于开始日期' });
+    if (b.start_date !== undefined) p('start_date', _toMs(b.start_date));
+    if (b.end_date !== undefined) p('end_date', _toMs(b.end_date));
+    // 状态：允许广告主启停（不改审核状态）
+    if (b.status !== undefined) p('status', Number(b.status) ? 1 : 0);
+    // 只改投放配置（频控/时段/时区/Pacing）时 adv_campaign 无列可更新 —— 这不是错误，
+    // 此前一律返回 400「无可更新字段」，导致"关掉频控"这类纯配置操作根本保存不了。
+    const hasDeliveryPatch = b.freq_cap !== undefined || b.timezone !== undefined ||
+      b.pacing_mode != null || b.daypart !== undefined || Array.isArray(b.creative_ids);
+    if (!set.length && !hasDeliveryPatch) return res.status(400).json({ error: '无可更新字段' });
+    // 需求 v1 · B1：编辑时同样阻断 CTA 不可点。只在「本次动了素材或落地页」时判定 ——
+    // 否则改个预算也被卡住，阻断就没了可执行性：当事人的动作必须和他看到的提示对得上。
+    let _editClickWarn = [];
+    if (Array.isArray(b.creative_ids) || b.landing_url != null) {
+      const _eids = Array.isArray(b.creative_ids)
+        ? b.creative_ids.map(Number).filter(x => x > 0)
+        : [Number(c.creative_id) || 0].filter(x => x > 0);
+      const _elp = b.landing_url != null ? b.landing_url : c.landing_url;
+      _editClickWarn = await detectCreativeClickIssues(c.advertiser, _eids, _elp).catch(() => []);
+      const _eblk = ctaBlockResponse(_editClickWarn, b.cta_policy);
+      if (_eblk) return res.status(_eblk.status).json(_eblk.body);
+    }
+    if (set.length) {
+      val.push(id);
+      await pool.query('UPDATE adv_campaign SET ' + set.join(',') + ' WHERE id=?', val);
+    }
+    // 多素材 A/B 绑定：编辑弹窗也允许改绑（>1 个自动进 Thompson 优选；0 个 = 解绑并回落到兜底 HTML）
+    if (Array.isArray(b.creative_ids)) {
+      const ids = b.creative_ids.map(Number).filter(x => x > 0);
+      const own = (req.account.t === 'advertiser') ? c.advertiser : null;
+      try {
+        await pool.query('UPDATE creatives SET campaign_id=0 WHERE campaign_id=?', [id]);
+        for (const one of ids) {
+          await pool.query('UPDATE creatives SET campaign_id=? WHERE id=?' + (own ? ' AND advertiser=?' : ''),
+            own ? [id, one, own] : [id, one]).catch(() => {});
+        }
+        if (ids.length === 1) await pool.query('UPDATE adv_campaign SET creative_id=? WHERE id=?', [ids[0], id]);
+        else if (ids.length !== 1) await pool.query('UPDATE adv_campaign SET creative_id=0 WHERE id=?', [id]);
+        creativeAb.bust(id);
+      } catch (e) { console.error('[creative bind]', e.message); }
+    }
+    // 同步 pacing/daypart/freqCap/timezone 到 campaign_delivery
+    // 【可清除】此前只有"传了值才写"，导致广告主把频控改成 0（不限）或时段改成全天时
+    // 旧配置永远删不掉。现在用「字段是否出现」判断是否更新，null/全开 = 显式清除。
+    const pm = String(b.pacing_mode || '').trim().toUpperCase();
+    const daypartObj = b.daypart && (b.daypart.days || b.daypart.hours);
+    const daypartClear = b.daypart === null || b.daypart_clear === true || b.daypart_clear === 1 || b.daypart_clear === '1';
+    const fcSent = b.freq_cap !== undefined;
+    const fcNorm = fcSent ? normalizeFreqCap(b.freq_cap) : null;   // null = 关闭频控
+    const tz = normTimezone(b.timezone);
+    const tzSent = b.timezone !== undefined;
+    let daypartMask = null;
+    if (daypartObj) {
+      const days = Array.isArray(b.daypart.days) ? b.daypart.days.map(Number).filter(x => x >= 1 && x <= 7) : [];
+      const hours = Array.isArray(b.daypart.hours) ? b.daypart.hours.map(Number).filter(x => x >= 0 && x <= 23) : [];
+      daypartMask = daypartMaskFromDaysHours(days, hours);
+    } else if (daypartClear) {
+      daypartMask = pacing.defaultMask();   // 回到 7×24 全开
+    }
+    if (pm || daypartMask || fcSent || tzSent) {
+      const mode = (pm === 'SMOOTH' || pm === 'ASAP' || pm === 'EVEN') ? pm : null;
+      try {
+        await pacing.save(id, {
+          mode: mode || undefined,
+          daypart: daypartMask || undefined,
+          freqCap: fcSent ? fcNorm : undefined,
+          timezone: tzSent ? tz : undefined,
+        });
+      } catch (e) { console.error('[pacing]', e.message); }
+    }
+    // 编辑即视为修改了配置，如果原本是 rejected，自动重提审核
+    const [[c2]] = await pool.query('SELECT review_status FROM adv_campaign WHERE id=?', [id]);
+    if (c2 && c2.review_status === 'rejected') {
+      await pool.query("UPDATE adv_campaign SET review_status='pending', review_note='' WHERE id=?", [id]);
+    }
+    enrichCampaign(id).catch(e => console.error('[enrich]', e.message));
+    res.json({ ok: true, id, review_status: c2 && c2.review_status === 'rejected' ? 'pending' : (c2 ? c2.review_status : null),
+      click_warnings: _editClickWarn });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// 对标 AppLovin：广告主自助启停计划（无需管理员代操作）。
+// 仅计划归属者（advertiser 作用域）或管理员可操作；resume 被驳回(rejected)的计划会被拦截（需先重提审核）。
+async function setCampaignDelivery(id, nextStatus, req, res) {
+  try {
+    const cid = Number(id);
+    const [[c]] = await pool.query('SELECT id,advertiser,review_status,status FROM adv_campaign WHERE id=?', [cid]);
+    if (!c) return res.status(404).json({ error: 'not found' });
+    if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return res.status(403).json({ error: '无权操作他人计划' });
+    if (nextStatus === 1 && String(c.review_status) === 'rejected') {
+      return res.status(409).json({ error: 'REJECTED', message: '计划已被驳回，请编辑后重新提交审核再启用' });
+    }
+    await pool.query('UPDATE adv_campaign SET status=? WHERE id=?', [nextStatus ? 1 : 0, cid]);
+    enrichCampaign(cid).catch(() => {});
+    await security.logAudit(req, nextStatus ? 'campaign:resume' : 'campaign:pause', 'adv_campaign', String(cid));
+    return res.json({ ok: true, id: cid, status: nextStatus ? 1 : 0, review_status: c.review_status });
+  } catch (e) { return res.status(500).json({ error: e.message }); }
+}
+app.post('/api/campaign/:id/pause', security.requireAuth('admin', 'advertiser'), (req, res) => setCampaignDelivery(req.params.id, 0, req, res));
+app.post('/api/campaign/:id/resume', security.requireAuth('admin', 'advertiser'), (req, res) => setCampaignDelivery(req.params.id, 1, req, res));
+
+app.post('/api/intent-match', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const ctx = req.body || {};
+  // 数据隔离：广告主只看自己名下的计划。
+  // 【安全修复】此前本接口完全匿名且 SELECT 全量在投计划（名称/预算/目标CPM/意图画像），
+  // 任何人一次请求即可枚举所有广告主的商业数据。
+  const isAdv = req.account.t === 'advertiser';
+  const [rows] = await pool.query(
+    isAdv ? 'SELECT * FROM adv_campaign WHERE status=1 AND advertiser=?' : 'SELECT * FROM adv_campaign WHERE status=1',
+    isAdv ? [req.account.s] : []);
+  const matches = [];
+  for (const c of rows) {
+    const rel = await llmRel(c, ctx);
+    matches.push({
+      id: c.id, name: c.name,
+      intent_score: rel.score, source: rel.llm ? 'llm' : 'heuristic', reason: rel.reason,
+      est_cpm_cny: Math.round(Math.min(c.target_cpm_micros, c.budget_micros) * (1 + 0.5 * rel.score) / 1e4) / 100,
+    });
+  }
+  matches.sort((a, b) => b.intent_score - a.intent_score);
+  res.json({ ctx, llm_enabled: llm.ENABLED, llm_hot_path: process.env.LLM_HOT_PATH === '1', matches,
+    hint: matches.length ? undefined : (isAdv ? ('当前账户下没有「在投(status=1)」计划；建计划并审核通过后即可看到意图匹配结果（' + (llm.ENABLED ? 'LLM 已配置，热路径开启后自动激活' : 'LLM 未配置，走 LR 启发式') + '）') : '暂无在投计划') });
+});
+
+// LLM 抽取意图：单个 campaign 重抽（创建时也会自动抽）
+app.post('/api/intent-extract/:id', security.requireAuth('admin','advertiser'), async (req, res) => {
+  try {
+    const id = +req.params.id;
+    if (req.account.t === 'advertiser') {
+      const [[c]] = await pool.query('SELECT id FROM adv_campaign WHERE id=? AND advertiser=?', [id, req.account.s]);
+      if (!c) return res.status(403).json({ error: '无权操作他人计划' });
+    }
+    await enrichCampaign(id);
+    const [[c]] = await pool.query('SELECT id,name,intent_tags,intent_profile FROM adv_campaign WHERE id=?', [id]);
+    res.json({ ok: true, id: c.id, name: c.name, intent_tags: c.intent_tags, intent_profile: c.intent_profile ? JSON.parse(c.intent_profile) : null, llm_enabled: llm.ENABLED });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// LLM 抽取意图：批量重抽所有在投 campaign
+app.post('/api/intent-extract', security.requireAdmin('enrich'), async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT id FROM adv_campaign WHERE status=1');
+    await Promise.all(rows.map(r => enrichCampaign(r.id)));
+    res.json({ ok: true, enriched: rows.length, llm_enabled: llm.ENABLED });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 并单：更新 campaign 意图标签（意图 Agent 自动撮合时调用）
+// 广告主自助视图：只看自己作用域内的计划 + 聚合数据（对标 AppLovin 广告主后台）
+// ── 广告主作用域解析（消除运营走查时的 401 / 空数据）──
+// 广告主恒为自己；运营(admin)可用 ?advertiser= 指定任意广告主，
+// 缺省回退到「最近建过计划的广告主」，避免 admin 以 scope='*' 查询（advertiser='*' 匹配不到任何行）
+// 导致前端显示「加载失败 / 加载中…」。
+app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = await resolveAdvScope(req);
+  try {
+    await ensureAdvCampaignPromoColumns();
+    const [rows] = await pool.query('SELECT id,name,advertiser,budget_micros,status,review_status,country,app_category,target_cpm_micros,app_id,promotion_type,platform,landing_url,conversion_event,attribution_partner,creative_id,is_test, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=adv_campaign.id LIMIT 1),0) AS has_creative FROM adv_campaign WHERE advertiser=?', [adv]);
+    // 概览聚合：对标 AppLovin 首屏 Performance 概览，补齐 clicks/conversions/CTR/ROAS（原先只有曝光/消耗/GMV）。
+    // 用子聚合 conv 避免 join 扇出把 bid_win_log 的 price 重复累加。
+    const [[agg]] = await pool.query(`
+      SELECT COUNT(DISTINCT b.imp_id) impressions,
+             COALESCE(SUM(b.price_micros),0)/1e6 spent_cny,
+             COALESCE(SUM(c.amount),0) gmv,
+             COALESCE(SUM(c.clicks),0) clicks,
+             COALESCE(SUM(c.conversions),0) conversions
+      FROM adv_campaign a
+      LEFT JOIN bid_win_log b ON b.campaign_id=a.id
+      LEFT JOIN (
+        SELECT campaign_id,
+               SUM(type='click') AS clicks,
+               SUM(type='conversion') AS conversions,
+               SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) AS amount
+        FROM conv_log GROUP BY campaign_id
+      ) c ON c.campaign_id = a.id
+      WHERE a.advertiser LIKE ?`, [adv]);
+    const [[prof]] = await pool.query('SELECT company,tax_id,app_category,target_cpm_cny,landing_url FROM advertiser_profile WHERE advertiser=?', [adv]).catch(() => [[]]);
+    const imp = Number(agg.impressions) || 0, spend = Number(agg.spent_cny) || 0, gmv = Number(agg.gmv) || 0;
+    const clicks = Number(agg.clicks) || 0, conv = Number(agg.conversions) || 0;
+    res.json({ advertiser: adv, profile: prof || null, campaigns: rows.map(c => ({ ...c, budget_cny: c.budget_micros / 1e6 })),
+      stats: { impressions: imp, spent_cny: spend, gmv, clicks, conversions: conv,
+        ctr: imp ? +(clicks / imp * 100).toFixed(3) : 0,
+        cpa_cny: conv ? +(spend / conv).toFixed(4) : 0,
+        roas: spend ? +(gmv / spend).toFixed(4) : 0 } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// 广告主自助结算/对账：按 campaign 拆分自己的消耗/GMV/转化（对标 AppLovin 广告主看报表，无需管理员令牌）
+// 路由前缀 /api/advertiser/* 不在 ADMIN_PREFIXES 的 /api/reports 下，不会被管理员网关拦截 → 广告主可自助查询
+app.get('/api/advertiser/settlement', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = req.account.t === 'advertiser' ? req.account.s : String(req.query.advertiser || '').trim();
+  if (!adv) return res.status(400).json({ error: 'advertiser required' });
+  try {
+    const [rows] = await pool.query(`SELECT c.id,c.name,c.status,c.budget_micros,c.target_cpm_micros,
+      COALESCE(SUM(b.price_micros),0)/1e6 spent_cny,
+      COALESCE(SUM(cv.amount),0) gmv,
+      COUNT(DISTINCT b.imp_id) impressions,
+      COALESCE(SUM(cv.clicks),0) clicks,
+      COALESCE(SUM(cv.conversions),0) conversions
+      FROM adv_campaign c
+      LEFT JOIN bid_win_log b ON b.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, SUM(type='click') clicks, SUM(type='conversion') conversions, SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) amount FROM conv_log GROUP BY campaign_id) cv ON cv.campaign_id=c.id
+      WHERE c.advertiser=? GROUP BY c.id ORDER BY c.id DESC`, [adv]);
+    let totalSpent = 0, totalGmv = 0;
+    const list = rows.map(function (c) {
+      const s = Number(c.spent_cny) || 0, g = Number(c.gmv) || 0; totalSpent += s; totalGmv += g;
+      const conv = Number(c.conversions) || 0;
+      return { id: c.id, name: c.name, status: c.status, budget_cny: Number(c.budget_micros) / 1e6, target_cpm_cny: Number(c.target_cpm_micros) / 1e6,
+        impressions: Number(c.impressions) || 0, spent_cny: s, gmv: g, clicks: Number(c.clicks) || 0, conversions: conv,
+        cpa_cny: conv ? +(s / conv).toFixed(4) : 0, roas: s ? +(g / s).toFixed(4) : 0 };
+    });
+    res.json({ advertiser: adv, total_spent_cny: totalSpent, total_gmv: totalGmv, campaigns: list,
+      note: '广告主自助对账：以上为你的计划消耗/GMV，与媒体侧结算相互独立；争议以服务端账本为准。' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── 广告主资料补全（对标 AppLovin/Mintegral：开户后在 Settings 页按需补全，不阻塞建计划）──
+// GET /api/advertiser/profile → 返回当前广告主资料
+app.get('/api/advertiser/profile', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = req.account.s;
+  try {
+    const [[prof]] = await pool.query('SELECT * FROM advertiser_profile WHERE advertiser=?', [adv]);
+    res.json(prof || { advertiser: adv, company: '', tax_id: '', app_category: '', target_cpm_cny: 6, landing_url: '',
+      goal: '', privacy_policy_url: '', dpa_url: '', alert_over_budget: 1, alert_anomaly: 1, alert_email: '' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// PUT /api/advertiser/profile → 更新广告主资料（公司名、税号、品类、目标CPM、落地页、网站、联系方式）
+app.put('/api/advertiser/profile', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = await resolveAdvScope(req);
+  const b = req.body || {};
+  try {
+    // 只更新"本次传了"的字段：未传的合规字段保持原值，避免被默认值覆盖
+    const put2 = [], v2 = [];
+    const setF = function (col, val) { if (val !== undefined && val !== null) { put2.push(col + '=?'); v2.push(val); } };
+    setF('company', b.company != null ? String(b.company) : null);
+    setF('tax_id', b.tax_id != null ? String(b.tax_id) : null);
+    setF('app_category', b.app_category != null ? String(b.app_category) : null);
+    setF('target_cpm_cny', b.target_cpm_cny != null ? (Number(b.target_cpm_cny) || 6) : null);
+    setF('landing_url', b.landing_url != null ? String(b.landing_url) : null);
+    // 开户目标（投放目标 install/purchase/retention/brand）属账户资料；
+    // 合规字段（privacy_policy_url / dpa_url / terms_url / coppa_mode / alert_*）已统一收敛到
+    // /api/advertiser/compliance 单一入口，此处不再重复接收，避免"同一字段两条写入路径"。
+    setF('goal', b.goal != null ? String(b.goal) : null);
+    if (put2.length) {
+      const cols = put2.map(function (s) { return s.split('=')[0]; });
+      const insCols = ['advertiser'].concat(cols).concat(['updated_at']);
+      const insVals = [adv].concat(v2).concat([Date.now()]);
+      // ON DUPLICATE KEY UPDATE 必须用 VALUES(col) 而不是 '?'：
+      // 用 '?' 会额外需要一组绑定值（此处只提供了 INSERT 的值）→ 报 SQL 绑定错误。
+      const upd = cols.map(function (c) { return c + '=VALUES(' + c + ')'; }).concat(['updated_at=VALUES(updated_at)']);
+      await pool.query('INSERT INTO advertiser_profile (' + insCols.join(',') + ') VALUES (' +
+        insCols.map(function () { return '?'; }).join(',') + ') ON DUPLICATE KEY UPDATE ' + upd.join(','), insVals);
+    }
+    res.json({ ok: true, message: '资料已更新' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+}
+
+module.exports = { mount };
