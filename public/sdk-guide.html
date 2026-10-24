@@ -1,29 +1,27 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>原生 App SDK 接入 · 开发者变现</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1040px;margin:0 auto;padding:18px 22px}
- h2{font-size:19px;margin:0 0 4px;color:#e8eefc} h3{margin:18px 0 8px;font-size:15px;color:#e8eefc}
- .hint{font-size:12.5px;color:#93a3c4;margin:6px 0 0;line-height:1.6}
- .card{background:#16203a;padding:16px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
- .tab{padding:7px 14px;border:1px solid #26355c;border-radius:20px;cursor:pointer;font-size:13px;background:#0d1730;color:#93a3c4}
- .tab.on{background:#27ae60;color:#fff;border-color:#27ae60}
- pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
- .dl{display:inline-block;padding:8px 16px;background:#2563eb;color:#fff;border-radius:6px;cursor:pointer;text-decoration:none;font-size:13px;margin:4px 6px 4px 0}
- .dl.alt{background:#7c3aed} .dl.alt2{background:#0891b2}
- .grid{display:flex;gap:14px;flex-wrap:wrap}.grid>div{flex:1;min-width:260px}
- .note{font-size:12px;color:#fbbf24;background:#1f2a1a;border:1px solid #3a4a2a;padding:9px 12px;border-radius:6px;margin:10px 0}
- ul{font-size:13px;line-height:1.8;padding-left:20px;color:#e8eefc}
- code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><title>原生 App SDK 接入 · 开发者变现</title>
+<style>pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
+.dl{display:inline-block;padding:8px 16px;background:#2563eb;color:#fff;border-radius:6px;cursor:pointer;text-decoration:none;font-size:13px;margin:4px 6px 4px 0}
+.dl.alt{background:#7c3aed}
+.dl.alt2{background:#0891b2}
+.grid{display:flex;gap:14px;flex-wrap:wrap}
+.grid>div{flex:1;min-width:260px}
+.note{font-size:12px;color:#fbbf24;background:#1f2a1a;border:1px solid #3a4a2a;padding:9px 12px;border-radius:6px;margin:10px 0}
+ul{font-size:13px;line-height:1.8;padding-left:20px;color:#e8eefc}
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>SDK 接入</b><span class="hint">用原生 SDK 在你<b>自己的 App</b> 的流量上竞价售卖激励视频、插屏、开屏、原生等广告。SDK 遵循<b>客户端不可信原则</b>——只负责拉取、
+    播放、上报，是否发奖由你的服务端 S2S 回调平台裁决。</span></header>
 <div class="wrap">
-  <h2>原生 App SDK 接入（iOS / Android）</h2>
-  <div class="hint">用原生 SDK 在你<b>自己的 App</b> 的流量上竞价售卖激励视频、插屏、开屏、原生等广告。SDK 遵循<b>客户端不可信原则</b>——只负责拉取、
-    播放、上报，是否发奖由你的服务端 S2S 回调平台裁决。</div>
+  
 
   <div class="card">
     <h3>① 下载 SDK 源码</h3>
@@ -42,7 +40,7 @@
       </div>
       <div>
         <p class="hint">Web / 落地页 接入</p>
-        <a class="dl alt2" href="/pub_sdk.js" download>⬇ pub_sdk.js</a>
+        <a class="dl alt2" href="/pub_sdk.js?v=1ef5eaa26a" download>⬇ pub_sdk.js</a>
       </div>
       <div>
         <p class="hint">Unity（C#，全形态 + S2S 发奖证据上报）</p>
@@ -55,6 +53,15 @@
       <div>
         <p class="hint">React Native（JS，零依赖）</p>
         <a class="dl" href="/sdk-files/react-native/index.js" download>⬇ index.js</a>
+      </div>
+      <div>
+        <p class="hint">iOS 行为事件采集（可选，哈希指纹 + 批量上报）</p>
+        <a class="dl alt" href="/sdk-files/ios/AppLinkAnalytics.swift" download>⬇ AppLinkAnalytics.swift</a>
+      </div>
+      <div>
+        <p class="hint">Android 行为事件采集（可选，与 AdSdk / mediaApiKey 配套）</p>
+        <a class="dl alt2" href="/sdk-files/android/src/main/java/com/zhuque/adsdk/EventTracker.kt" download>⬇ EventTracker.kt</a>
+        <a class="dl alt2" href="/sdk-files/android/src/main/java/com/zhuque/adsdk/Fingerprint.kt" download>⬇ Fingerprint.kt</a>
       </div>
     </div>
     <div class="note">推荐新接入的媒体方使用 <b>AdView.kt</b>（单文件、无外部依赖、支持 banner/interstitial/splash/icon/rewarded/native/push 全形态，激励视频走 S2S 发奖）；已有激励视频接入的媒体方可继续使用 RewardedAdSdk.kt。</div>
@@ -158,6 +165,57 @@ RewardedAdSdk.load(cfg, "休闲游戏,激励视频", object : RewardedAdSdk.Load
     <p class="hint">植入 SDK 后，回到「<a href="/integrity.html">集成自检</a>」查看填充率、是否有胜出、设备频控是否命中；
       需要更细的排查可到「<a href="/ad_units.html">广告单元</a>」设置频控上限与时段。</p>
   </div>
+
+  <div class="card">
+    <h3>⑤ 行为事件采集（可选 · 对标 MAX 的用户旅程回流）</h3>
+    <p class="hint">除广告曝光/点击外，把 App 内的<b>注册、登录、通关、加购、付费</b>等业务事件批量回流到
+      <code>POST /api/sdk/collect</code>，用于 pLTV 预测、意图模型与反作弊。默认关闭，配置 <code>publishable_key（pk_）</code> 后启用：
+      <b>满 50 条或每 30 秒</b>整批上送，失败自动重发；30 分钟空档自动切会话并补发 <code>session_start</code>。
+      无同意（GDPR/CCPA opt-out）时 props 在本地剥空后才入队。采集内容仅限：<b>哈希化设备指纹</b>（不读 IMEI / MAC / 序列号 / 广告 ID）、
+      会话、事件，以及本机已集成广告/归因 SDK 的布尔探测（Android <code>Class.forName</code> / iOS <code>NSClassFromString</code>，26 项清单，对标 MAX 的 SDK 情报）。</p>
+    <div class="grid">
+      <div><b style="font-size:13px">Android（Kotlin）</b>
+<pre>AdSdk.init(this, AdSdk.Config(
+    appKey = "媒体AppKey",
+    mediaApiKey = "媒体后台 publishable_key (pk_)",   // 事件采集鉴权（可公开；缺省回退 appKey）
+    serverUrl = "https://dellai.xyz"))
+
+AdSdk.track("level_up", JSONObject().put("level", 12))
+AdSdk.track("add_to_cart", JSONObject().put("sku", "gem_pack_1"))
+AdSdk.flushEvents { ok -&gt; Log.i("Ad", "flushed=$ok") }</pre></div>
+      <div><b style="font-size:13px">iOS（Swift）</b>
+<pre>AppLinkAnalytics.shared.configure(
+    base: "https://dellai.xyz",
+    siteDomain: "你的媒体域名",
+    apiKey: "媒体后台 publishable_key (pk_)")
+
+AppLinkAnalytics.shared.track("level_up", ["level": 12])
+AppLinkAnalytics.shared.trackPurchase(value: 6, sku: "gem_pack_1")
+AppLinkAnalytics.shared.flush()</pre></div>
+      <div><b style="font-size:13px">Flutter（Dart）</b>
+<pre>final an = AppLinkAnalytics(
+  apiKey: '媒体后台 publishable_key (pk_)',
+  publisher: '你的媒体域名');
+
+an.track('level_up', {'level': 12});
+an.trackPurchase(6, sku: 'gem_pack_1');
+await an.flush();</pre></div>
+      <div><b style="font-size:13px">React Native / Web</b>
+<pre>// RN
+const an = new AppLinkAnalytics({ apiKey: 'pk_xxx', bundle: 'com.example.app' });
+an.track('level_up', { level: 12 });
+
+// Web（pub_sdk.js，publishable_key 也可写在脚本标签上）
+&lt;script async src="https://dellai.xyz/pub_sdk.js?api_key=pk_xxx"&gt;&lt;/script&gt;
+平台.track('level_up', { level: 12 });
+平台.flushEvents(true);</pre></div>
+    </div>
+    <div class="note"><b>密钥安全</b>：客户端 SDK 只用 <code>publishable_key（pk_）</code>，它本来就会出现在页面/安装包里，泄露不等于泄露收入。
+      <code>api_key（pub_）</code> 是服务端密钥（报表、收款、发奖 HMAC），<b>绝不要打进客户端</b>；
+      需要更高安全等级时，由你的 App 服务端代理转发 <code>/api/sdk/collect</code>（SDK 只发自有服务端，密钥不出服务端）。
+      上报是否生效可在 <code>GET /api/sdk/collect/stats</code>（同 <code>X-Api-Key</code>，可用 pk_）查看设备数 / 事件数 / 事件 Top 榜。</div>
+  </div>
+
   <div class="card">
     <h3>第三方 Network 接入模板（把 AdMob / Meta / Unity / IronSource 的中介端点当作 DSP 灌进来）</h3>
     <div class="hint">平台把「第三方广告网络」当作一类可插拔的 DSP 模板：填好端点 / 网络 ID / App ID 就能接入，每个模板自带<b>默认分成比例</b>（平台据此计提媒体实收）。模板列表来自 <code>/api/dsp/templates</code>，对齐 AppLovin MAX / AdMob 把各家中介端点作为可配置 bidder 的习惯。</div>
@@ -178,7 +236,7 @@ RewardedAdSdk.load(cfg, "休闲游戏,激励视频", object : RewardedAdSdk.Load
         return;
       }
       var th = _td(';background:#0d1730;color:#93a3c4');
-      var h = '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' +
+      var h = '<div class="tablewrap"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' +
         '<th ' + th + '>模板</th><th ' + th + '>类型</th><th ' + th + '>默认分成</th><th ' + th + '>参数</th><th ' + th + '>说明</tr></thead><tbody>';
       items.forEach(function (t) {
         var p = t.params || {};
@@ -189,7 +247,7 @@ RewardedAdSdk.load(cfg, "休闲游戏,激励视频", object : RewardedAdSdk.Load
           '<td ' + _td(';max-width:340px;word-break:break-all') + '><code style="font-size:11px">' + pstr + '</code></td>' +
           '<td ' + _td(';max-width:340px;color:#93a3c4') + '>' + (t.note || '') + '</td></tr>';
       });
-      h += '</tbody></table>';
+      h += '</tbody></table></div>';
       document.getElementById('net-out').innerHTML = h;
     } catch (e) {
       document.getElementById('net-out').innerHTML = '<span class="hint">模板加载失败：' + e.message + '</span>';
@@ -200,18 +258,19 @@ RewardedAdSdk.load(cfg, "休闲游戏,激励视频", object : RewardedAdSdk.Load
 </div>
 
 <script>window.AUTH_TITLE='开发者后台';</script>
-<script src="/admin.js"></script>
 <script>
   function sw(el, id){ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on')); el.classList.add('on');
     ['ios','and','s2s'].forEach(x=>document.getElementById(x).style.display = (x===id?'block':'none')); }
 </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
 
 
-<script src="/domainnav.js"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

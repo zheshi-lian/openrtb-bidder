@@ -1,24 +1,20 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>审核 / 品牌安全 · 开发者后台</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1100px;margin:0 auto;padding:18px 22px}
- h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
- .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
- .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px} td,th{border:1px solid #26355c;padding:6px 8px;text-align:left;vertical-align:top;color:#e8eefc}
- th{background:#0d1730;color:#93a3c4}
- .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:#16321f;color:#34d399;border:1px solid #234a35}
- .tag.off{background:#3a1d24;color:#f87171;border-color:#4a2630}
- textarea{width:100%;min-height:54px;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;background:#0d1730;color:#e8eefc}
- button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;margin-top:10px}
- code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><title>素材/广告审核 · 开发者后台</title>
+<style>.tag.off{background:#3a1d24;color:#f87171;border-color:#4a2630}
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
-<div class="wrap">
-  <h2>审核 / 品牌安全</h2>
+<header><b>素材/广告审核</b><span class="hint">素材 / 广告审核与品牌安全口径；意图与隐私（端侧标签 + 授权式 OneID）同属本域</span></header>
+<!-- sec-review = sitemap.js「审核 / 品牌安全」域登记的页内锚点（三级目录 pill 跳这里）。
+     没有它 domainnav 只能降级成普通链接，点了不滚动。 -->
+<div class="wrap" id="sec-review">
   <div class="hint" id="who">—</div>
 
   <div class="card">
@@ -65,20 +61,19 @@
 </div>
 
   <script>window.AUTH_TITLE='开发者后台';</script>
-  <script src="/admin.js"></script>
   <script>
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
     function whoami(){
       var me = (window.Auth && Auth.get()) || null;
       var w = document.getElementById('who');
       if (me && me.type === 'publisher') { w.textContent = '当前开发者：' + me.scope + '（登录账号 ' + me.username + '）'; return me.scope; }
-      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去入驻</a>';
+      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去注册</a>';
       return null;
     }
     // 未登录 / 加载失败都必须落到明确终态。
     // 此前 whoami() 为空时直接 return、"加载中…"永远不会消失（看着像页面坏了）；
     // 接口报错（401 无权限等）又被当成空数组，显示成"暂无广告位"，把错误伪装成"没有数据"。
-    var LOGIN_TIP = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看本卡片（还没有账号？<a href="/register.html#publisher">去入驻</a>）。</span>';
+    var LOGIN_TIP = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看本卡片（还没有账号？<a href="/register.html#publisher">去注册</a>）。</span>';
     function errHtml(resp, rows){
       var why = (rows && rows.error) ? (rows.error + (rows.hint ? '（' + rows.hint + '）' : '')) : ('HTTP ' + (resp ? resp.status : '网络错误'));
       return '<span style="color:#f87171">加载失败：' + esc(why) + '</span>';
@@ -90,12 +85,18 @@
       var rows = resp ? await resp.json().catch(function(){ return null; }) : null;
       if (!resp || !resp.ok || !Array.isArray(rows)) { el.innerHTML = errHtml(resp, rows); return; }
       if (!rows.length) { el.innerHTML = '<span class="hint">暂无广告位，请到「应用与版位 → 广告单元」创建。</span>'; return; }
-      var h = '<table><thead><tr><th>广告单元</th><th>名称</th><th>形态</th><th>底价(元)</th><th>状态</th></tr></thead><tbody>';
+      var h = '<div class="tablewrap"><table><thead><tr><th>广告单元</th><th>名称</th><th>形态</th><th>底价(元)</th><th>审核</th><th>状态</th></tr></thead><tbody>';
       rows.forEach(function(u){
-        h += '<tr><td>' + esc(u.ad_unit_id) + '</td><td>' + esc(u.name || '') + '</td><td>' + esc(u.format || 'banner') +
-          '</td><td>' + (Number(u.floor_cny || 0)).toFixed(2) + '</td><td>' + (u.status ? '<span class="tag">启用</span>' : '<span class="tag off">停用</span>') + '</td></tr>';
+        var rv = String(u.review_status || 'approved');
+        var rvHtml = rv === 'approved'
+          ? '<span class="tag" style="color:#34d399;border-color:#234a35">已通过</span>'
+          : (rv === 'rejected'
+            ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d" title="' + esc(u.review_note || '') + '">已驳回</span>'
+            : '<span class="tag" style="color:#fbbf24;border-color:#7c5a12">待审核</span>');
+        h += '<tr><td>' + esc(u.ad_unit_id) + '</td><td>' + esc(u.name || '') + '</td><td>' + esc(u.format || 'rewarded') +
+          '</td><td>' + (Number(u.floor_cny || 0)).toFixed(2) + '</td><td>' + rvHtml + '</td><td>' + (u.status ? '<span class="tag">启用</span>' : '<span class="tag off">停用</span>') + '</td></tr>';
       });
-      el.innerHTML = h + '</tbody></table>';
+      el.innerHTML = h + '</tbody></table></div>';
     }
     async function loadPool(){
       var el = document.getElementById('pool');
@@ -104,13 +105,13 @@
       var rows = resp ? await resp.json().catch(function(){ return null; }) : null;
       if (!resp || !resp.ok || !Array.isArray(rows)) { el.innerHTML = errHtml(resp, rows); return; }
       if (!rows.length) { el.innerHTML = '<span class="hint">当前没有已审核通过的创意（创意需先在运营审核台通过，才会出现在这里）。</span>'; return; }
-      var h = '<table><thead><tr><th>创意ID</th><th>广告主</th><th>形态</th><th>标题</th><th>落地页</th><th>审核</th></tr></thead><tbody>';
+      var h = '<div class="tablewrap"><table><thead><tr><th>创意ID</th><th>广告主</th><th>形态</th><th>标题</th><th>落地页</th><th>审核</th></tr></thead><tbody>';
       rows.forEach(function(k){
         h += '<tr><td>' + k.id + '</td><td>' + esc(k.advertiser) + '</td><td>' + esc(k.format || '') + '</td><td>' +
           esc(String(k.title || '').slice(0, 40)) + '</td><td style="max-width:220px;word-break:break-all">' + esc(k.landing_url || '') +
           '</td><td><span class="tag">已通过</span></td></tr>';
       });
-      el.innerHTML = h + '</tbody></table>';
+      el.innerHTML = h + '</tbody></table></div>';
     }
     function saveBlock(){
       var v = document.getElementById('block').value.trim();
@@ -158,11 +159,11 @@
         var color = v === 'authorized' ? '#34d399' : (v === 'unknown' ? '#fbbf24' : '#f87171');
         return '<span style="color:' + color + '">' + esc(map[v] || v) + '</span>';
       };
-      var h = '<table><thead><tr><th>供给方域名</th><th>已在 sellers.json</th><th>ads.txt</th><th>app-ads.txt</th><th>授权链完整</th></tr></thead><tbody><tr>' +
+      var h = '<div class="tablewrap"><table><thead><tr><th>供给方域名</th><th>已在 sellers.json</th><th>ads.txt</th><th>app-ads.txt</th><th>授权链完整</th></tr></thead><tbody><tr>' +
         '<td>' + esc(d.domain) + '</td>' +
         '<td>' + (d.in_sellers_json ? '<span style="color:#34d399">✓</span>' : '<span style="color:#f87171">✗</span>') + '</td>' +
         '<td>' + cell(d.ads_txt) + '</td><td>' + cell(d.app_ads_txt) + '</td>' +
-        '<td>' + (d.authorized ? '<span style="color:#34d399;font-weight:700">✓ 可采买</span>' : '<span style="color:#f87171;font-weight:700">✗ 会被中介过滤</span>') + '</td></tr></tbody></table>';
+        '<td>' + (d.authorized ? '<span style="color:#34d399;font-weight:700">✓ 可采买</span>' : '<span style="color:#f87171;font-weight:700">✗ 会被中介过滤</span>') + '</td></tr></tbody></table></div>';
       h += (d.gaps && d.gaps.length) ? '<div class="hint" style="margin-top:8px;color:#fbbf24">缺口：' + d.gaps.map(function (g) { return G[g] || g; }).join('；') + '</div>' : '<div class="hint" style="margin-top:8px;color:#34d399">四项全部通过，中介可正常采买。</div>';
       el.innerHTML = h;
     }
@@ -177,7 +178,9 @@
     try { var sv = localStorage.getItem('pub_block_' + (Auth.get() && Auth.get().scope || 'x')); if (sv) document.getElementById('block').value = sv; } catch (e) {}
   </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a4552585ee432805',t:'MTc5MTEyNjk3NA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
-<script src="/domainnav.js"></script></body></html>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

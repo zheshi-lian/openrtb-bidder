@@ -2,6 +2,8 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prebid.js 端到端竞价演示 · AppLink 作为 Bidder 接入（多 DSP 聚合抬价）</title>
 <!-- prebid.js 是全量构建 3.4MB：改为 async 非阻塞加载，首屏不再等它（此前在 <head> 里同步阻塞，
@@ -23,37 +25,24 @@
 <script src="/vendor/prebid.js?v=11.38.0" async
         onload="window.__prebidSrc='自托管 /vendor/prebid.js'"
         onerror="window.__prebidFallback()"></script>
-<style>
-  :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
-  *{box-sizing:border-box}
-  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:radial-gradient(1100px 520px at 75% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);line-height:1.7}
-  .wrap{max-width:1080px;margin:0 auto;padding:34px 20px 70px}
-  h1{font-size:30px;margin:0 0 10px;letter-spacing:-.02em}
-  h1 b{background:linear-gradient(92deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:var(--mut);font-size:15px;max-width:820px;margin:0 0 26px}
-  .tag{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--acc2);border:1px solid #2b3c66;background:#132043;padding:5px 13px;border-radius:99px;margin-bottom:18px}
-  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
-  @media(max-width:820px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--card);border:1px solid #26355c;border-radius:14px;padding:20px;box-shadow:0 18px 50px #0006}
-  .card h3{margin:0 0 6px;font-size:16px}
-  .card .d{font-size:12.5px;color:var(--mut);margin-bottom:14px}
-  .slot{width:300px;height:250px;border:2px dashed #2f4170;display:flex;align-items:center;justify-content:center;color:var(--mut);background:#101a33;border-radius:10px;overflow:hidden;margin:0 auto}
-  .meta{font-size:12.5px;color:var(--mut);margin-top:14px;white-space:pre-wrap;line-height:1.65;background:#101a33;border:1px solid #24345c;border-radius:10px;padding:12px}
-  .meta b{color:var(--fg)}
-  button{cursor:pointer;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;border:0;font-weight:700;padding:11px 20px;border-radius:9px;font-size:14px;margin-top:6px}
-  button:hover{filter:brightness(1.08)}
-  .val{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
-  @media(max-width:820px){.val{grid-template-columns:1fr}}
-  .vcell{background:#101a33;border:1px solid #24345c;border-radius:11px;padding:14px}
-  .vcell .n{font-size:11px;color:var(--acc2);font-weight:700;letter-spacing:.1em}
-  .vcell p{margin:6px 0 0;color:var(--mut);font-size:13px}
-  .dsp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .chip{background:#132043;border:1px solid #2b3c66;color:#cdd8f5;font-size:12px;padding:4px 10px;border-radius:99px}
-  .chip b{color:var(--acc2)}
-  .note{font-size:12.5px;color:var(--mut);margin-top:16px;border-left:3px solid #2b3c66;padding:4px 0 4px 12px}
-  a{color:var(--acc2);text-decoration:none}
-</style>
-<link rel="stylesheet" href="/design.css">
+<style>h1 b{background:linear-gradient(92deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);font-size:15px;max-width:820px;margin:0 0 26px}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card h3{margin:0 0 6px;font-size:16px}
+.card .d{font-size:12.5px;color:var(--mut);margin-bottom:14px}
+.slot{width:300px;height:250px;border:2px dashed #2f4170;display:flex;align-items:center;justify-content:center;color:var(--mut);background:#101a33;border-radius:10px;overflow:hidden;margin:0 auto}
+.meta{font-size:12.5px;color:var(--mut);margin-top:14px;white-space:pre-wrap;line-height:1.65;background:#101a33;border:1px solid #24345c;border-radius:10px;padding:12px}
+.meta b{color:var(--fg)}
+.val{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+@media(max-width:820px){.val{grid-template-columns:1fr}}
+.vcell{background:#101a33;border:1px solid #24345c;border-radius:11px;padding:14px}
+.vcell .n{font-size:11px;color:var(--acc2);font-weight:700;letter-spacing:.1em}
+.vcell p{margin:6px 0 0;color:var(--mut);font-size:13px}
+.dsp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip b{color:var(--acc2)}
+.note{font-size:12.5px;color:var(--mut);margin-top:16px;border-left:3px solid #2b3c66;padding:4px 0 4px 12px}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
@@ -87,7 +76,7 @@
     <div class="vcell"><div class="n">价值 04 · 品牌安全 + 可见性</div><p>IAB/GARM 品牌安全分层 + OMID 可见性度量，品牌方与媒体都能验证流量质量与可见性。</p></div>
   </div>
 
-  <div class="note">想看平台完整价值主张与广告主/开发者收益对比？→ <a href="/home.html">首页</a> ｜ 看"质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价"的可解释排序？→ <a href="/ecpm_demo.html">eCPM' 演示</a> ｜ 看 16 种广告形态与渲染（含 AI 原生与意图识别）→ <a href="/media-demo.html">平台演示</a> ｜ 开发者 5 分钟接入 → <a href="/register.html#publisher">入驻</a></div>
+  <div class="note">想看平台完整价值主张与广告主/开发者收益对比？→ <a href="/home.html">首页</a> ｜ 看“质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价”的可解释排序？→ <a href="/ecpm_demo.html">eCPM′ 演示</a> ｜ 看 16 种广告形态与渲染（含 AI 原生与意图识别）→ <a href="/media-demo.html">开发者演示</a> ｜ 开发者 5 分钟接入 → <a href="/register.html#publisher">注册</a> ｜ 全部演示的路线与索引 → <a href="/demo.html">演示中心</a></div>
 </div>
 
 <script>
@@ -262,7 +251,10 @@
 
   requestAd(25000);   // 首屏：直连秒出；Prebid 后台加载完（最多等 25s）自动升级为 Prebid.js 竞价
 </script>
-<script src="/sitemap.js"></script>
-<script src="/nav.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/nav.js?v=6bf467e8b4"></script>
+<script src="/demo-map.js?v=c1d33d083c"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

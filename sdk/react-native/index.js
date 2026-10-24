@@ -125,6 +125,99 @@ export default class AppLinkAds {
   }
 }
 
+/**
+ * AppLinkAnalytics —— RN 端行为事件采集（→ /api/sdk/collect）。
+ * 与 Android EventTracker / iOS AppLinkAnalytics / Flutter AppLinkAnalytics 同语义：
+ * 批量聚合、30 分钟会话切分、失败重发、consent=false 时剥 props。
+ *
+ * ⚠ X-Api-Key 用媒体后台 api_key；若该 key 有敏感能力（收款等），请让自有服务端代理上报。
+ *
+ * 用法：
+ *   import { AppLinkAnalytics } from './applink-ads';
+ *   const an = new AppLinkAnalytics({ apiKey: 'pub_xxx', bundle: 'com.example.app' });
+ *   an.track('level_up', { level: 12 });
+ */
+export class AppLinkAnalytics {
+  constructor({ apiKey, bundle, endpoint = 'https://dellai.xyz/api/sdk/collect', personalize = true, publisher = '' } = {}) {
+    if (!apiKey) throw new Error('apiKey 必填（媒体后台 api_key）');
+    this.apiKey = apiKey;
+    this.bundle = bundle || publisher || '';
+    this.endpoint = endpoint;
+    this.personalize = personalize;
+    this._queue = [];
+    this._sid = AppLinkAnalytics._sid();
+    this._last = Date.now();
+    this._put('session_start', { session: this._sid });
+    this._timer = setInterval(() => this.flush(), 30000);
+    if (this._timer.unref) this._timer.unref();
+  }
+
+  static _sid() { return (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); }
+
+  /** 显式切新会话；不调也会按 30 分钟空档自动切 */
+  newSession() {
+    this._sid = AppLinkAnalytics._sid();
+    this._last = Date.now();
+    this._put('session_start', { session: this._sid });
+    return this._sid;
+  }
+
+  track(event, props = {}) {
+    const name = String(event || '').toLowerCase().trim();
+    if (!/^[a-z][a-z0-9_\-.:]{1,63}$/.test(name)) return;
+    if (Date.now() - this._last > 30 * 60 * 1000) this.newSession();
+    this._last = Date.now();
+    this._put(name, this.personalize ? props : {});
+    if (this._queue.length >= 50) this.flush();
+  }
+
+  trackImpression(impId, cid = '') { this.track('ad_impression', cid ? { imp_id: impId, cid } : { imp_id: impId }); }
+  trackPurchase(value, currency = 'CNY', sku = null) { this.track('purchase', sku ? { value, currency, sku } : { value, currency }); }
+
+  /** 立即上报；返回是否成功（失败整批放回队首，下周期重试） */
+  async flush() {
+    if (!this._queue.length || !this.apiKey) return true;
+    const batch = this._queue.slice();
+    this._queue.length = 0;
+    const payload = {
+      bundle: this.bundle,
+      fp: this._fp(),
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      attrs: {
+        os: Platform.OS === 'ios' ? 'iOS' : 'Android',
+        osv: String(Platform.Version),
+      },
+      session_id: this._sid,
+      events: batch,
+      consent: this.personalize,
+      source: 'react-native-sdk/1.1.0',
+    };
+    try {
+      const r = await fetch(this.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': this.apiKey },
+        body: JSON.stringify(payload),
+      });
+      if (r.ok) return true;
+    } catch (e) {}
+    this._queue.unshift(...batch);
+    while (this._queue.length > 500) this._queue.shift();
+    return false;
+  }
+
+  dispose() { if (this._timer) clearInterval(this._timer); this._timer = null; }
+
+  _put(name, props) {
+    this._queue.push({ event: name, props, ts: Date.now() });
+    while (this._queue.length > 500) this._queue.shift();
+  }
+
+  _fp() {
+    // 稳定哈希：不传 IDFA/GAID 原始值；接入方可注入 device_info 特征增强
+    return 'rn' + Math.abs(hashCode(`${Platform.OS}|${Platform.Version}|${this.bundle}`)).toString(36);
+  }
+}
+
 function hashCode(s) {
   let h = 0;
   for (let i = 0; i < s.length; i++) { h = (h << 5) - h + s.charCodeAt(i); h |= 0; }

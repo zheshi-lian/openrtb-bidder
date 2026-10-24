@@ -21,6 +21,9 @@ import org.json.JSONObject
  */
 object AdSdk {
 
+    /** SDK 版本（事件上报 source 字段 / 排查用） */
+    const val SDK_VERSION = "1.1.0"
+
     data class Config(
         val appKey: String,                   // ADX 分配的媒体 AppKey（参与竞价鉴权与发奖 HMAC 签名）
         val serverUrl: String,                // SSP 竞价服务基址，如 https://ssp.your-adx.com
@@ -28,7 +31,10 @@ object AdSdk {
         val siteDomain: String = "",          // 在 ADX 注册的媒体域名（投放定向 / 归因）
         val appId: String = "",              // 应用ID（归因用，留空取包名）
         val geoCountry: String = "CN",        // 国家码（GDPR 区域判定 / 投放定向）
-        val testMode: Boolean = false         // 测试模式：不下发真实计费广告
+        val testMode: Boolean = false,        // 测试模式：不下发真实计费广告
+        // 行为事件采集（/api/sdk/collect）的鉴权 key：媒体后台 api_key。
+        // 留空回落 appKey（便于演示）；生产建议让 App 服务端代理上报（见 EventTracker 头注释）。
+        val mediaApiKey: String = ""
     )
 
     /** 隐私合规：GDPR / CCPA / COPPA（对标商业 SDK 的 Consent / Mediation 合规开关） */
@@ -53,9 +59,19 @@ object AdSdk {
     fun init(context: Context, config: Config) {
         _context = context.applicationContext
         _config = config
+        EventTracker.init(context.applicationContext)   // 行为事件采集随 SDK 一起上岗（可用即开）
     }
 
     fun setConsent(consent: Consent) { _consent = consent }
+
+    /**
+     * 上报一条行为事件（level_up / purchase / login …），批量聚合后回 /api/sdk/collect。
+     * 这是"更深层行为数据"的入口：pLTV 与意图模型的燃料。
+     */
+    fun track(event: String, props: org.json.JSONObject? = null) = EventTracker.track(event, props)
+
+    /** 立即把事件队列送出去（集成自检 / App 退后台前调用） */
+    fun flushEvents(cb: ((Boolean) -> Unit)? = null) = EventTracker.flush(cb)
 
     /** SSP 基址（去尾部斜杠） */
     fun serverBase(): String = config.serverUrl.removeSuffix("/")
@@ -87,6 +103,14 @@ object AdSdk {
                     put("id", c.appKey)
                     if (siteDomain.isNotBlank()) put("domain", siteDomain)
                 })
+                // SDK namespace 情报（Appluck 式）：本 App 装了哪些广告/归因 SDK。
+                // 只做 Class.forName 布尔探测，不读任何数据；服务端 sdk_intel 归一化落库。
+                if (allowPersonalization() && !c.testMode) {
+                    try {
+                        val ns = Fingerprint.sdkNamespaces()
+                        if (ns.length() > 0) put("ext", JSONObject().put("sdk_fingerprint", ns))
+                    } catch (e: Exception) { }
+                }
             })
             put("device", JSONObject().apply {
                 put("ua", System.getProperty("http.agent") ?: "")
@@ -94,6 +118,11 @@ object AdSdk {
                 put("w", dm.widthPixels); put("h", dm.heightPixels)
                 put("make", Build.MANUFACTURER); put("model", Build.MODEL)
                 put("geo", JSONObject().put("country", c.geoCountry))
+                // 设备指纹（客户端已哈希，40 hex）：服务端用于设备级频控/风控/跨会话识别。
+                // 个性化关闭时降级为 coarse（不含 ANDROID_ID），COPPA 场景同样降级。
+                try {
+                    put("ext", JSONObject().put("fp", Fingerprint.rawId(ctx, allowPersonalization())))
+                } catch (e: Exception) { }
             })
             put("user", JSONObject().put("consent", consent.consentString))
             put("regs", JSONObject().apply {

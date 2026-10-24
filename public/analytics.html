@@ -1,548 +1,70 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI 增长看板 AI Growth · 广告主投放</title>
-<style>
-  :root{--bg:#0b1020;--card:#16203a;--line:#26355c;--accent:#3b82f6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--txt:#e8eefc;--muted:#93a3c4}
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 'Microsoft YaHei',system-ui,sans-serif}
-  #ctop{display:block}
-  header{padding:14px 22px;border-bottom:1px solid var(--line);background:#101830;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  header b{font-size:15px}
-  .wrap{padding:18px 22px;max-width:1200px;margin:0 auto}
-  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
-  [id^="card-"]{scroll-margin-top:90px}
-  .acct-pill{display:inline-block;padding:6px 12px;border-radius:16px;border:1px solid var(--line);background:#0d1730;color:var(--muted);font-size:12.5px;text-decoration:none;cursor:pointer;font-family:inherit}
-  .acct-pill.on{background:#1d3a5c;color:#e8eefc;border-color:var(--accent)}
-  .acct-pill:hover{color:#e8eefc}
-  h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
-  .hint{font-size:12px;color:var(--muted)}
-  label{font-size:12px;color:var(--muted);display:block;margin:6px 0 2px}
-  select,button{background:#0d1730;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 9px;font-size:13px}
-  button{background:var(--accent);color:#fff;border:0;cursor:pointer}
-  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px} th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
-  th{background:#132043;color:var(--muted)}
-  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  .stat{background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
-  .stat .val{font-size:22px;font-weight:700;color:#7fd1ff}
-  .stat .lbl{font-size:11px;color:var(--muted);margin-top:4px}
-  .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:#15203a;color:#7fd1ff;border:1px solid var(--line)}
-  .tag.ok{background:#16321f;color:#34d399;border-color:#234a35}
-  .tag.no{background:#3a1d24;color:#f87171;border-color:#4a2630}
-  .tag.warn{background:#2a2410;color:#fbbf24;border-color:#4a3f1a}
-  .checklist{list-style:none;padding:0;margin:8px 0}
-  .checklist li{padding:6px 10px;margin:4px 0;border-radius:6px;display:flex;align-items:center;gap:8px;font-size:13px}
-  .checklist li.ok{background:#16321f;color:#34d399;border:1px solid #234a35}
-  .checklist li.no{background:#3a1d24;color:#f87171;border:1px solid #4a2630}
-  .dashbar{display:flex;gap:12px;align-items:center;margin-bottom:14px}
-  .dashbar button{background:#1f2942;color:#e8eefc;border:1px solid var(--line);cursor:pointer;border-radius:8px;padding:6px 12px;font-size:13px}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
-  .chip{font-size:12px;padding:5px 12px;border-radius:18px;background:#0d1730;border:1px solid var(--line);color:#cdd8f2;cursor:pointer;user-select:none}
-  .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-  .chip .x{opacity:.6;margin-left:4px}
-  .modal-mask{position:fixed;inset:0;background:rgba(4,8,18,.66);display:flex;align-items:center;justify-content:center;z-index:50}
-  .modal{background:#16203a;border:1px solid var(--line);border-radius:12px;padding:18px;width:400px;max-height:82vh;overflow:auto}
-  .modal h3{margin:0 0 12px}
-  .dashrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0;background:#0d1730}
-  .dashrow .name{flex:1;font-size:13px}
-  .dashrow .arrows{display:flex;gap:4px}
-  .dashrow button{margin:0;padding:2px 9px;font-size:12px;background:#1f2942;color:#e8eefc;border:1px solid var(--line);border-radius:6px;cursor:pointer}
-  .cohort-curve{display:flex;align-items:flex-end;gap:10px;margin-top:10px;height:90px}
-  .cc-bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#93a3c4}
-  .cc-bar .fill{width:100%;background:linear-gradient(180deg,#3b82f6,#1d4ed8);border-radius:4px 4px 0 0}
-  .cc-bar .lab{color:#cdd8f2}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>今日结论 · 增长优化 Growth</title>
+<style>#ctop{display:block}
+.concl{font-size:15px;line-height:1.8;color:#e8eefc;background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+/* 入口索引：每项一张小卡，标题 + 一句话说明 + 跳转 */
+.idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:4px}
+.idx a{display:block;text-decoration:none;color:inherit;background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:12px 14px;transition:border-color .16s,transform .16s}
+.idx a:hover{border-color:var(--accent);transform:translateY(-1px)}
+.idx .t{font-size:13.5px;font-weight:700;color:#e8eefc}
+.idx .d{font-size:12px;color:#93a3c4;margin-top:5px;line-height:1.6}
+.idx .g{font-size:11px;color:#64748b;margin-top:8px}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
-<header>
-  <b>AI 增长看板</b>
-  <span style="flex:1"></span>
-  <button class="ghost" onclick="openDashSettings()">⚙ 看板设置</button>
-</header>
+<div id="dirnav" class="dirnav"></div>
+<header><b>今日结论</b><span class="hint">增长优化的第三级：一句话说清"今天怎么样"。明细 KPI 见「我的概览」，维度交叉 / 下钻 / 导出请去「报表 Reports」。</span></header>
 <div class="wrap">
-  <div id="dirnav" class="panel" style="padding:10px 14px"></div>
-  <div class="dashbar">
-    <span class="hint" id="dashHint">自定义看板：勾选卡片、拖动排序，配置自动保存本机</span>
-    <span style="flex:1"></span>
-    <button onclick="resetDash()">重置看板</button>
+
+  <div class="panel">
+    <h3>今天怎么样（一句话结论）</h3>
+    <div id="landingConclusion" class="concl">加载中…</div>
+    <div class="hint" id="landingConclusion-note" style="margin-top:8px"></div>
   </div>
 
-  <!-- ① 我的概览 -->
-  <div class="panel" data-card="overview" id="card-overview">
-    <h3>我的概览</h3>
-    <div id="overview" class="hint">加载中…</div>
-  </div>
-
-  <!-- ①-b LTV / 留存 Cohort（D1/D7/D28 + eCPI/LTV/ROAS，锚定口径可选首次转化日 / 首次曝光日） -->
-  <div class="panel" data-card="cohort" id="card-cohort">
-    <h3>LTV / 留存 Cohort（D1 / D7 / D28 · 含 eCPI / LTV / ROAS）</h3>
-    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-      <label style="margin:0;font-size:12px;color:var(--muted)">锚定口径</label>
-      <select id="cohortMetric">
-        <option value="conversion">首次转化日（D0=激活日）</option>
-        <option value="impression">首次曝光日（D0=获客日）</option>
-        <option value="ltv">首次付费日（LTV 视角 · 需接入 /api/ltv/revenue-event）</option>
-      </select>
-      <button onclick="loadCohort()">刷新</button>
-      <span class="hint" id="cohortHint"></span>
-    </div>
-    <table id="cohortTbl"><thead><tr><th>获客日(cohort)</th><th>规模</th><th>D1</th><th>D7</th><th>D28</th><th>eCPI(¥)</th><th>LTV(¥)</th><th>ROAS</th></tr></thead><tbody></tbody></table>
-    <div class="cohort-curve" id="cohortCurve"></div>
-  </div>
-
-  <!-- ①-d AI 增长洞察：异常 → 归因 → 建议 → 一句结论。
-       纪律：样本不足（<100 曝光）时不下结论，只说"还没到能下结论的量"。 -->
-  <div class="panel" data-card="insights" id="card-insights">
-    <h3>AI 增长洞察（异常归因 → 建议 → 一句结论）</h3>
-    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-      <label style="margin:0;font-size:12px;color:var(--muted)">周期</label>
-      <select id="insDays">
-        <option value="7">近 7 天（对比前 7 天）</option>
-        <option value="14">近 14 天</option>
-        <option value="30">近 30 天</option>
-      </select>
-      <button onclick="loadInsights()">刷新</button>
-      <span class="hint" id="insHint"></span>
-    </div>
-    <div id="insConclusion" class="hint">加载中…</div>
-    <div id="insKpis" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>
-    <div id="insAnomaly"></div>
-    <div id="insAttr"></div>
-    <div id="insSug"></div>
-  </div>
-
-  <!-- ①-e AI 任务完成深度 → 转化率 相关性（BP §6.9.2① 模块3）：帮开发者优化产品路径。
-       样本不足（曝光<100 或 转化<20）时只说"样本不足"，不编造趋势。 -->
-  <div class="panel" data-card="correlation" id="card-correlation">
-    <h3>AI 任务完成深度 → 广告转化率 相关性</h3>
-    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-      <label style="margin:0;font-size:12px;color:var(--muted)">周期</label>
-      <select id="corrDays">
-        <option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option>
-      </select>
-      <button onclick="loadCorrelation()">刷新</button>
-      <span class="hint" id="corrHint"></span>
-    </div>
-    <div id="corrConclusion" class="hint">加载中…</div>
-    <div id="corrMeta" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>
-    <table>
-      <thead><tr><th>任务完成深度</th><th>曝光</th><th>转化</th><th>转化率 CVR</th></tr></thead>
-      <tbody id="corrBody"><tr><td colspan="4" class="hint">加载中…</td></tr></tbody>
-    </table>
-    <p class="hint" style="margin-top:8px">深度来自 <code>imp.ext.ai_signals.task_completion_depth</code>（0=刚进入，1=任务完成）；只统计有 AI 特征的胜出曝光。用于回答"用户把产品用得多深时，广告更容易转化"。</p>
-  </div>
-
-  <!-- ② 分维度效果看板（维度芯片多选交叉，接口已支持 dims=a,b,c）-->
-  <div class="panel" data-card="perf" id="card-perf">
-    <h3>分维度效果看板（维度多选交叉 · 最多 3 个）</h3>
-    <div class="chips" id="dimChips"></div>
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-      <div><label>时间范围</label><select id="perfDays">
-        <option value="1">今天</option><option value="7" selected>近 7 天</option>
-        <option value="30">近 30 天</option><option value="90">近 90 天</option>
-      </select></div>
-      <div><label>时区（时段/日期维度按此切分）</label><select id="perfTz">
-        <option value="Asia/Shanghai" selected>中国 UTC+8</option>
-        <option value="Asia/Tokyo">日本 UTC+9</option><option value="Asia/Seoul">韩国 UTC+9</option>
-        <option value="Asia/Singapore">新加坡 UTC+8</option><option value="Asia/Kolkata">印度 UTC+5:30</option>
-        <option value="Europe/London">英国</option><option value="America/New_York">美东</option>
-        <option value="America/Los_Angeles">美西</option><option value="UTC">UTC ±0</option></select></div>
-      <div><label>&nbsp;</label><button onclick="loadPerf()">刷新</button></div>
-      <div><label>&nbsp;</label><button class="ghost" onclick="exportCsv()">导出 CSV</button></div>
-      <span class="hint" id="dimHint">默认按 素材 × 计划 交叉；最多叠加 3 个维度</span>
-    </div>
-    <div id="perfBox" class="hint" style="margin-top:10px">—</div>
-  </div>
-
-  <!-- ③ 投放监控（合并自 delivery.html） -->
-  <div class="panel" data-card="monitor" id="card-monitor">
-    <h3>投放监控 <span style="font-size:12px;color:var(--muted);font-weight:400">· 每 60 秒自动刷新</span> <span id="monTs" style="font-size:12px;color:var(--muted-2);font-weight:400"></span></h3>
-    <div class="grid4">
-      <div class="stat"><div class="val" id="totalImp">0</div><div class="lbl">总曝光</div></div>
-      <div class="stat"><div class="val" id="totalClick">0</div><div class="lbl">总点击</div></div>
-      <div class="stat"><div class="val" id="totalSpend">¥0</div><div class="lbl">总消耗</div></div>
-      <div class="stat"><div class="val" id="totalCvr">0</div><div class="lbl">总转化</div></div>
+  <div class="panel">
+    <h3>接下来看什么</h3>
+    <div class="hint" style="line-height:2">
+      · 看具体数字（计划 / 曝光 / 花费 / 转化 / ROAS） → <a href="/growth-overview.html">我的概览</a><br>
+      · 看"最近发生了什么、该做什么" → <a href="/growth-insights.html">AI 洞察</a><br>
+      · 看"哪个素材 / 地域 / 时段更好" → <a href="/adv-report.html">报表 Reports</a>（维度交叉，可导出 CSV）<br>
+      · 曝光为 0 时先看 <a href="/growth-checklist.html">投放检查</a>（计划审核 / 余额 / 素材审核）
     </div>
   </div>
 
-  <div class="panel" data-card="checklist" id="card-checklist">
-    <h3>投放检查清单（全部通过才算真正开投）</h3>
-    <ul class="checklist" id="checklist"><li class="no">加载中...</li></ul>
+  <!-- 本域入口索引：与顶部三级目录同一批入口，这里额外给出【每项看什么 + 数据来源接口】，
+       目录 pill 只放得下名字，说明放在这里，不因目录化而丢信息。 -->
+  <div class="panel">
+    <h3>增长优化全部入口（含数据来源）</h3>
+    <div class="idx">
+      <a href="/growth-overview.html"><div class="t">我的概览</div><div class="d">计划数 / 曝光 / 花费 / 转化 / GMV / ROAS，曝光为 0 时直接说明原因</div><div class="g">/api/advertiser/me</div></a>
+      <a href="/advertiser-dashboard.html"><div class="t">实时数据台</div><div class="d">打开后台即可看到的实时 KPI + 多触点归因速览</div><div class="g">/api/advertiser/overview</div></a>
+      <a href="/growth-cohort.html"><div class="t">LTV / 留存</div><div class="d">按获客日分组的 D1 / D7 / D28 留存与 eCPI / LTV / ROAS</div><div class="g">/api/advertiser/cohort</div></a>
+      <a href="/growth-insights.html"><div class="t">AI 洞察</div><div class="d">异常归因 → 建议动作 → 一句结论</div><div class="g">/api/advertiser/insights</div></a>
+      <a href="/growth-correlation.html"><div class="t">深度 → 转化</div><div class="d">AI 任务完成深度与广告转化率的相关性</div><div class="g">/api/advertiser/correlation</div></a>
+      <a href="/growth-monitor.html"><div class="t">投放监控</div><div class="d">总曝光 / 点击 / 消耗 / 转化，每 60 秒自动刷新</div><div class="g">/api/advertiser/me</div></a>
+      <a href="/growth-checklist.html"><div class="t">投放检查</div><div class="d">开投前的四项检查，全部通过才算真正开投</div><div class="g">/api/advertiser/me</div></a>
+      <a href="/adv-report.html"><div class="t">报表 Reports ↗</div><div class="d">分维度交叉、计划明细、竞价监控、竞品对标（另一个二级域）</div><div class="g">/api/advertiser/performance</div></a>
+    </div>
   </div>
 
-  <div class="panel" data-card="camps" id="card-camps">
-    <h3>计划投放详情</h3>
-    <table id="campTbl"><thead><tr><th>ID</th><th>名称</th><th>预算</th><th>状态</th><th>审核</th></tr></thead><tbody></tbody></table>
-  </div>
+  <p class="hint">口径（对标 AppLovin Dashboard / 汇量「首页数据总览」）：看板 = 已聚合的洞察，回答"整体怎么样"；报表 = 维度交叉、下钻、导出，回答"明细为什么"。两者分开，避免 12 项内容挤在一张卡片流里不知道该先去哪。</p>
 </div>
 
-<script src="/admin.js"></script>
-<script src="/ui.js"></script>
-<script>
-// ── ① 我的概览 ──
-async function loadOverview(){
-  var roleNow = (Auth.role ? Auth.role() : '') || '';
-  var ov = document.getElementById('overview');
-  if (roleNow === 'publisher') {
-    ov.textContent = '「我的概览」是广告主视角：当前是开发者身份，你的收益数据请到 收益报表 /publisher_report.html 查看。';
-    return;
-  } else if (roleNow === 'admin') {
-    ov.textContent = '「我的概览」按广告主作用域统计：当前是管理员身份，平台全局数据请到 运营控制台 /console.html；要看某个广告主的概览，请用该广告主账号登录。';
-    return;
-  } else if (!roleNow) {
-    ov.textContent = '「我的概览」按广告主作用域统计：请先用广告主账号登录（当前未登录）。';
-    return;
-  }
-  fetch('/api/advertiser/me').then(r=>r.json()).then(d=>{
-    if (d && d.stats) {
-      const pend = (d.campaigns || []).filter(c => c.review_status === 'pending').length;
-      const why = (!d.stats.impressions)
-        ? ('　※ 曝光为 0 的原因：' + (pend ? (pend + ' 个计划「待审核」（审核在运营审核台 /review.html）') : '计划已可投') +
-           '；账户余额为 0 时整户不参拍（先到「账户」页充值）')
-        : '';
-      ov.textContent = `我的概览 → 计划数 ${d.campaigns.length}｜曝光 ${d.stats.impressions}｜花费 ¥${d.stats.spent_cny.toFixed(2)}｜点击 ${d.stats.clicks||0}｜转化 ${d.stats.conversions||0}｜GMV ¥${d.stats.gmv.toFixed(2)}｜ROAS ${(d.stats.spent_cny?d.stats.roas:0).toFixed(2)}${why}`;
-      loadPerf();
-    }
-  }).catch(function(e){ document.getElementById('overview').textContent = '我的概览加载失败：' + e.message; });
-}
-
-// ── ② 分维度效果看板（维度芯片多选交叉，接口已支持 dims=a,b,c）──
-// 【修复】const 声明曾被误注释，导致整段 <script> 语法错误、本页所有看板与清单全部失效。
-const DIMS = [
-  { k:'creative', t:'素材' }, { k:'campaign', t:'计划' }, { k:'geo', t:'地域' },
-  { k:'os', t:'系统' }, { k:'device', t:'设备' }, { k:'model', t:'机型' },
-  { k:'format', t:'形态' }, { k:'unit', t:'广告单元' }, { k:'publisher', t:'媒体' },
-  { k:'hour', t:'时段' }, { k:'day', t:'日期' }
-];
-const MAX_DIMS = 3;
-function getSelectedDims(){
-  try {
-    const s = localStorage.getItem('adv_dims_' + (Auth.scope()||''));
-    if (s) { const a = JSON.parse(s); if (Array.isArray(a) && a.length) return a; }
-  } catch(e){}
-  return ['creative','campaign'];
-}
-function renderDimChips(){
-  const box = document.getElementById('dimChips'); if(!box) return;
-  box.innerHTML = '';
-  const cur = getSelectedDims();
-  DIMS.forEach(d => {
-    const el = document.createElement('span');
-    el.className = 'chip' + (cur.includes(d.k) ? ' on' : '');
-    el.textContent = d.t;
-    el.onclick = () => toggleDim(d.k);
-    box.appendChild(el);
-  });
-}
-function toggleDim(k){
-  let cur = getSelectedDims();
-  if (cur.includes(k)) cur = cur.filter(x => x !== k);
-  else { if (cur.length >= MAX_DIMS) { if (window.UI && UI.toast) UI.toast('最多交叉 ' + MAX_DIMS + ' 个维度，已移除最早一个','warn'); cur.shift(); } cur.push(k); }
-  try { localStorage.setItem('adv_dims_' + (Auth.scope()||''), JSON.stringify(cur)); } catch(e){}
-  renderDimChips(); loadPerf();
-}
-// 计划级下钻：从 /campaigns.html 的「报表」链接带 ?cid=N 进来时只看该计划
-function qs(k){ try { return new URLSearchParams(location.search).get(k) || ''; } catch(e){ return ''; } }
-function perfQuery(){
-  const dims = getSelectedDims();
-  const days = (document.getElementById('perfDays') && document.getElementById('perfDays').value) || '7';
-  const tz = (document.getElementById('perfTz') && document.getElementById('perfTz').value) || '';
-  const cid = qs('cid');
-  return 'dims=' + encodeURIComponent(dims.join(',')) + '&days=' + days +
-    (tz ? ('&tz=' + encodeURIComponent(tz)) : '') + (cid ? ('&campaign_id=' + encodeURIComponent(cid)) : '');
-}
-async function loadPerf(){
-  const box = document.getElementById('perfBox'); if(!box) return;
-  const dims = getSelectedDims();
-  box.innerHTML = '加载中…';
-  try{
-    const r = await fetch('/api/advertiser/performance?'+perfQuery());
-    const d = await r.json().catch(()=>({}));
-    if(!r.ok || d.error){ box.textContent = '加载失败：' + (d.error || ('HTTP '+r.status)); return; }
-    const t = d.total || {};
-    const head = `合计 → 曝光 ${t.impressions}｜花费 ¥${(+(t.spend_cny||0)).toFixed(2)}｜点击 ${t.clicks}｜转化 ${t.conversions}｜GMV ¥${(+(t.gmv_cny||0)).toFixed(2)}｜ROAS ${(t.spend_cny?(+(t.gmv_cny/t.spend_cny)).toFixed(2):'0.00')}`;
-    const rows = (d.items||[]).map(x=>`<tr>
-      <td>${x.key}${x.creative_title?(' <span style="color:#7f8c8d">'+x.creative_title+'</span>'):''}${x.fatigue!=null?(' <span style="color:'+(x.fatigue>0.5?'#e74c3c':'#f0ad4e')+'">疲劳'+((+x.fatigue*100).toFixed(0))+'%</span>'):''}</td><td>${x.impressions}</td><td>${x.clicks}</td>
-      <td>${x.conversions}</td><td>¥${x.spend_cny.toFixed(2)}</td>
-      <td>${x.ctr}%</td><td>${x.cvr}%</td>
-      <td>¥${x.cpc_cny.toFixed(2)}</td><td>¥${x.cpa_cny.toFixed(2)}</td>
-      <td>¥${x.cpm_cny.toFixed(2)}</td>
-      <td><b>${(+x.roas).toFixed(2)}</b></td></tr>`).join('');
-    const freq = (d.frequency||[]).length
-      ? ('<div class="hint" style="margin-top:8px">频次分布（曝光次数 → 用户数）：' +
-         d.frequency.map(f=>f.freq+'次:'+f.users).join(' · ') + '</div>')
-      : '';
-    const cidNote = qs('cid') ? ('<span style="color:#7fd1ff"> · 已按计划 #'+qs('cid')+' 过滤</span>') : '';
-    const tzNote = (d.tz ? ('<span style="color:#93a3c4"> · 时区 '+d.tz+'</span>') : '');
-    box.innerHTML = '<div class="hint">'+head+cidNote+tzNote+'</div>' +
-      '<table style="margin-top:8px"><thead><tr><th>按'+(d.dim_label||dims.join('×'))+'</th><th>曝光</th><th>点击</th><th>转化</th>' +
-      '<th>花费</th><th>CTR</th><th>CVR</th><th>CPC</th><th>CPA</th><th>CPM</th><th>ROAS</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="11" class="hint">暂无数据（需要有已通过审核的计划 + 账户余额，才会参拍产生曝光）</td></tr>') +
-      '</tbody></table>' + freq;
-  }catch(e){ box.textContent = '加载失败：'+e.message; }
-}
-function exportCsv(){
-  const url = '/api/advertiser/performance?format=csv&'+perfQuery();
-  const a=document.createElement('a'); a.href=url; a.download=''; document.body.appendChild(a); a.click(); a.remove();
-}
-
-// ── ③ 投放监控（合并自 delivery.js；链接改为新页面）──
-async function loadDelivery(){
-  try {
-    let d;
-    try {
-      const r = await fetch('/api/advertiser/me');
-      d = await r.json();
-    } catch(e) {
-      // 后端不可用，使用 mock 数据
-      d = {
-        stats: { impressions: 0, spent_cny: 0, conversions: 0, clicks: 0, gmv: 0, roas: 0 },
-        campaigns: [{ id: 1, name: '转盘互动-新客礼包', budget_cny: 5000, review_status: 'approved', status: 1 }],
-        profile: { balance_cny: 10000 }
-      };
-      $('checklist').innerHTML = '<li class="no">⚠ 后端未连接（本地模拟模式）</li>';
-    }
-    if (!d || !d.stats) return;
-    var mts = document.getElementById('monTs');
-    if (mts) mts.textContent = '最后更新 ' + new Date().toLocaleTimeString();
-    $('totalImp').textContent = (d.stats.impressions || 0).toLocaleString();
-    $('totalSpend').textContent = '¥' + (d.stats.spent_cny || 0).toFixed(2);
-    $('totalCvr').textContent = (d.stats.conversions || 0).toLocaleString();
-    const checklist = $('checklist');
-    if (!d._isMock) checklist.innerHTML = '';  // 非 mock 模式才清空
-    const checks = [];
-    const camps = d.campaigns || [];
-    if (camps.length > 0) checks.push({ok: true, text: '✓ 已创建投放计划 (' + camps.length + ' 个)'});
-    else checks.push({ok: false, text: '✗ 未创建投放计划 → <a href="/campaigns.html" style="color:#7fd1ff">去创建</a>'});
-    const approvedCamp = camps.filter(c => c.review_status === 'approved');
-    if (approvedCamp.length > 0) checks.push({ok: true, text: '✓ 计划已审核通过 (' + approvedCamp.length + ' 个)'});
-    else if (camps.length > 0) checks.push({ok: false, text: '⏳ 计划待审核 → 联系平台运营审核'});
-    const bal = Number(d.profile && d.profile.balance_cny) || 0;
-    if (bal > 0) checks.push({ok: true, text: '✓ 账户余额充足 (¥' + bal.toFixed(2) + ')'});
-    else checks.push({ok: false, text: '⚠ 账户余额不足 → <a href="/adv-account.html" style="color:#7fd1ff">去充值</a>'});
-    const imp = d.stats.impressions || 0;
-    if (imp > 0) checks.push({ok: true, text: '✓ 广告正在投放中 (已曝光 ' + imp.toLocaleString() + ' 次)'});
-    else checks.push({ok: false, text: '⚠ 暂无曝光 → 确认素材已审核通过且落地页可访问'});
-    checks.forEach(c => {
-      const li = document.createElement('li');
-      li.className = c.ok ? 'ok' : 'no';
-      li.innerHTML = c.text;
-      checklist.appendChild(li);
-    });
-    const campTbl = document.querySelector('#campTbl tbody');
-    campTbl.innerHTML = '';
-    camps.forEach(c => {
-      const tr = document.createElement('tr');
-      const rs = c.review_status || 'pending';
-      const rsTag = rs === 'approved' ? '<span class="tag ok">已通过</span>' :
-                     rs === 'rejected' ? '<span class="tag no">已驳回</span>' :
-                     '<span class="tag warn">待审核</span>';
-      const statusTag = c.status === 1 ? '<span class="tag ok">启用</span>' : '<span class="tag no">停用</span>';
-      tr.innerHTML = '<td>' + c.id + '</td><td>' + c.name + '</td><td>¥' + (Number(c.budget_cny) || 0).toFixed(0) + '</td><td>' + statusTag + '</td><td>' + rsTag + '</td>';
-      campTbl.appendChild(tr);
-    });
-    if (!camps.length) campTbl.innerHTML = '<tr><td colspan="5">暂无计划</td></tr>';
-  } catch(e) {
-    console.error('loadDelivery failed:', e);
-    $('checklist').innerHTML = '<li class="no">⚠ 加载失败：' + e.message + '</li>';
-  }
-}
-const $ = id => document.getElementById(id);
-
-// ── 自定义看板（卡片显隐 / 排序，localStorage 持久化，按广告主作用域隔离）──
-const DASH_CARDS = [
-  { id:'overview', name:'我的概览' }, { id:'cohort', name:'LTV / 留存 Cohort' },
-  { id:'insights', name:'AI 增长洞察' },
-  { id:'correlation', name:'任务深度↔转化' },
-  { id:'perf', name:'分维度效果看板' }, { id:'monitor', name:'投放监控' },
-  { id:'checklist', name:'投放检查清单' }, { id:'camps', name:'计划投放详情' }
-];
-function dashKey(){ return 'adv_dash_' + (Auth.scope() || ''); }
-function getDash(){
-  try { const s = localStorage.getItem(dashKey()); if (s) { const o = JSON.parse(s); if (o && Array.isArray(o.order)) return o; } } catch(e){}
-  return { order: DASH_CARDS.map(c=>c.id), hidden: [] };
-}
-function persistDash(cfg){ try { localStorage.setItem(dashKey(), JSON.stringify(cfg)); } catch(e){} }
-function applyDash(){
-  const cfg = getDash();
-  const wrap = document.querySelector('.wrap'); if(!wrap) return;
-  DASH_CARDS.forEach(c => { const el = document.getElementById('card-'+c.id); if (el) el.style.display = cfg.hidden.includes(c.id) ? 'none' : ''; });
-  cfg.order.forEach(id => { const el = document.getElementById('card-'+id); if (el && el.parentNode === wrap) wrap.appendChild(el); });
-}
-function openDashSettings(){
-  const cfg = getDash();
-  const mask = document.createElement('div'); mask.className = 'modal-mask';
-  const rows = cfg.order.map((id) => {
-    const meta = DASH_CARDS.find(c=>c.id===id) || { id, name:id };
-    const hidden = cfg.hidden.includes(id);
-    return `<div class="dashrow" data-id="${id}">
-      <input type="checkbox" ${hidden?'':'checked'} onchange="toggleDashCard('${id}', this.checked)">
-      <span class="name">${meta.name}</span>
-      <span class="arrows">
-        <button onclick="moveDash('${id}',-1)">↑</button>
-        <button onclick="moveDash('${id}',1)">↓</button>
-      </span></div>`;
-  }).join('');
-  mask.innerHTML = `<div class="modal"><h3>看板设置</h3>
-    <div class="hint" style="margin-bottom:8px">勾选显示卡片，用 ↑/↓ 调整顺序，自动保存本机</div>
-    ${rows}
-    <div style="display:flex;gap:10px;margin-top:14px"><button onclick="saveDash()">完成</button>
-    <button class="ghost" onclick="resetDash()">重置</button>
-    <button class="ghost" onclick="this.closest('.modal-mask').remove()">取消</button></div></div>`;
-  document.body.appendChild(mask);
-}
-function toggleDashCard(id, on){ const cfg = getDash(); cfg.hidden = on ? cfg.hidden.filter(x=>x!==id) : (cfg.hidden.includes(id)?cfg.hidden:[...cfg.hidden,id]); persistDash(cfg); applyDash(); }
-function moveDash(id, dir){ const cfg = getDash(); const i = cfg.order.indexOf(id); const j = i+dir; if (i<0||j<0||j>=cfg.order.length) return; const t=cfg.order[i]; cfg.order[i]=cfg.order[j]; cfg.order[j]=t; persistDash(cfg); openDashSettingsRefresh(); }
-function openDashSettingsRefresh(){ document.querySelectorAll('.modal-mask').forEach(m=>m.remove()); openDashSettings(); }
-function saveDash(){ document.querySelectorAll('.modal-mask').forEach(m=>m.remove()); if(window.UI && UI.toast) UI.toast('看板已保存','ok'); }
-function resetDash(){ try { localStorage.removeItem(dashKey()); localStorage.removeItem('adv_dims_' + (Auth.scope()||'')); } catch(e){} renderDimChips(); applyDash(); if(window.UI && UI.toast) UI.toast('看板已重置','ok'); }
-
-// 留存 Cohort（D1/D7/D28 + eCPI/LTV/ROAS）：device 级留存队列
-async function loadCohort(){
-  const tb = document.querySelector('#cohortTbl tbody'); if(!tb) return;
-  const metric = (document.getElementById('cohortMetric') && document.getElementById('cohortMetric').value) || 'conversion';
-  try{
-    const d = await (await fetch('/api/advertiser/cohort?metric=' + metric)).json();
-    if(!d.matrix || !d.matrix.length){
-      // 空表必须说清原因：是"客户没接事件"还是"真的没有数据"，否则会被当成平台故障
-      const why = (d.note ? esc(d.note) : '暂无转化/曝光数据，无法构建 Cohort');
-      tb.innerHTML='<tr><td colspan="8">'+why+'</td></tr>';
-      if (document.getElementById('cohortHint')) document.getElementById('cohortHint').textContent =
-        d.ltv_fallback ? ('已降级：' + (d.fallback_chain||[]).join(' → ') + ' → ' + d.metric) : '';
-      const cv=document.getElementById('cohortCurve'); if(cv) cv.innerHTML=''; return;
-    }
-    tb.innerHTML = d.matrix.map(r => '<tr><td>'+r.cohort_day+'</td><td>'+r.size+'</td>'+
-      '<td>'+r.d0+'%</td><td>'+r.d1+'%</td><td>'+r.d2+'%</td>'+
-      '<td>¥'+(+r.eCPI_cny).toFixed(3)+'</td><td>¥'+(+r.ltv_cny).toFixed(3)+'</td><td>'+r.roas+'</td></tr>').join('');
-    if (document.getElementById('cohortHint')) document.getElementById('cohortHint').textContent =
-      'metric=' + (d.metric || metric) + '（D1=激活后第1日仍活跃占比；eCPI=获客成本/用户，LTV=该批用户贡献GMV/用户，ROAS=LTV÷eCPI）'
-      + (d.note ? ' ｜ ' + d.note : '');
-    renderCohortCurve(d.matrix);
-  }catch(e){ tb.innerHTML='<tr><td colspan="8">加载失败：'+(e&&e.message||e)+'</td></tr>'; }
-}
-// 留存曲线：每个 cohort 画 D1/D7/D28 分组柱
-function renderCohortCurve(matrix){
-  const box = document.getElementById('cohortCurve'); if(!box) return;
-  box.innerHTML = matrix.map(r => {
-    const bars = [['D1', r.d0],['D7', r.d1],['D28', r.d2]].map(([lab,v])=>{
-      const h = Math.max(2, Math.min(100, Number(v)||0) / 100 * 70);
-      return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
-        <div style="height:${h}px;width:70%;background:linear-gradient(180deg,#3b82f6,#1d4ed8);border-radius:3px 3px 0 0"></div>
-        <span>${lab} ${v}%</span></div>`;
-    }).join('');
-    return `<div style="flex:1;min-width:120px"><div style="font-size:11px;color:#cdd8f2;margin-bottom:4px">${r.cohort_day}（n=${r.size}）</div><div style="display:flex;gap:4px;height:80px;align-items:flex-end">${bars}</div></div>`;
-  }).join('');
-}
-// ── AI 增长洞察：GET /api/advertiser/insights ──
-function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-
-// ── AI 任务完成深度 → 转化率 相关性：GET /api/advertiser/correlation ──
-async function loadCorrelation(){
-  var box = document.getElementById('corrConclusion'); if(!box) return;
-  var days = (document.getElementById('corrDays') && document.getElementById('corrDays').value) || '30';
-  var hint = document.getElementById('corrHint');
-  var d = null;
-  try { d = await (await fetch('/api/advertiser/correlation?days=' + days)).json(); }
-  catch(e){ box.textContent = '加载失败：' + (e && e.message || e); return; }
-  if(!d || d.ok === false){ box.textContent = '加载失败：' + ((d && d.error) || '未知错误'); return; }
-  if (hint) hint.textContent = d.insufficient ? '样本不足，不下结论' : ('口径：' + days + ' 天 · 来源=规则');
-  box.innerHTML = '<b style="color:#cdd8f2">结论：</b>' + esc(d.conclusion || '');
-  var meta = document.getElementById('corrMeta');
-  if (meta) {
-    var c = d.correlation || {};
-    var rc = (c.r == null) ? '—' : c.r;
-    meta.innerHTML =
-      chip('有AI特征曝光', d.total_impressions) + chip('转化', d.total_conversions) +
-      chip('Pearson r', rc) +
-      '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:120px">' +
-      '<div style="font-size:11px;color:#93a3c4">门槛</div><div style="font-size:13px;color:#e8eefc">曝光≥' + d.min_impressions + ' 且 转化≥' + d.min_conversions + '</div></div>';
-    function chip(n,v){ return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:110px">' +
-      '<div style="font-size:11px;color:#93a3c4">'+n+'</div><div style="font-size:16px;color:#e8eefc">'+v+'</div></div>'; }
-  }
-  var tb = document.getElementById('corrBody');
-  if (tb) {
-    tb.innerHTML = (d.buckets || []).map(function(b){
-      return '<tr><td>'+esc(b.range)+'</td><td>'+b.impressions+'</td><td>'+b.conversions+'</td><td>'+b.cvr+'%</td></tr>';
-    }).join('') || '<tr><td colspan="4" class="hint">无数据</td></tr>';
-  }
-}
-// 展示顺序固定为「一句结论 → KPI 环比 → 异常与归因 → 建议」，
-// 因为看板的使用者要的第一件事是"发生了什么"，第二件才是"我该做什么"。
-async function loadInsights(){
-  const box = document.getElementById('insConclusion'); if(!box) return;
-  const days = (document.getElementById('insDays') && document.getElementById('insDays').value) || '7';
-  let d = null;
-  try { d = await (await fetch('/api/advertiser/insights?days=' + days)).json(); }
-  catch(e){ box.textContent = '加载失败：' + (e && e.message || e); return; }
-  if(!d || d.ok === false){ box.textContent = '加载失败：' + ((d && d.error) || '未知错误'); return; }
-  const hint = document.getElementById('insHint');
-  if (hint) hint.textContent = '口径：环比前 ' + days + ' 天 · 结论来源=' + (d.source === 'llm' ? 'LLM' : '规则') + (d.insufficient ? ' · 样本不足' : '');
-  box.innerHTML = '<b style="color:#cdd8f2">结论：</b>' + esc(d.conclusion || d.rule_conclusion || '');
-
-  const k = d.kpis || {}; const p = d.prev_kpis || {}; const dl = d.deltas || {};
-  const kpiBox = document.getElementById('insKpis');
-  if (kpiBox) {
-    const items = [['曝光', 'impressions', k.impressions], ['点击', 'clicks', k.clicks], ['CTR', 'ctr', (k.ctr || 0) + '%'],
-      ['转化', 'conversions', k.conversions], ['CVR', 'cvr', (k.cvr || 0) + '%'], ['消耗', 'spend_cny', '¥' + (k.spend_cny || 0)],
-      ['eCPM', 'cpm', '¥' + (k.cpm || 0)], ['ROAS', 'roas', k.roas || 0]];
-    kpiBox.innerHTML = items.map(([n, key, v]) => {
-      const dp = (dl[key] == null) ? null : Number(dl[key]);
-      const arrow = (dp == null || !isFinite(dp)) ? '' :
-        (' <span style="color:' + (dp >= 0 ? '#34d399' : '#f87171') + '">' + (dp >= 0 ? '↑' : '↓') + Math.abs(dp).toFixed(1) + '%</span>');
-      return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:110px">' +
-        '<div style="font-size:11px;color:#93a3c4">' + n + '</div>' +
-        '<div style="font-size:16px;color:#e8eefc">' + v + arrow + '</div></div>';
-    }).join('');
-  }
-  const an = document.getElementById('insAnomaly');
-  if (an) {
-    const list = d.anomalies || [];
-    an.innerHTML = list.length
-      ? '<div style="margin:6px 0;font-size:12px;color:#cdd8f2">异常指标：' +
-        list.map(a => '<span style="display:inline-block;margin-right:8px;padding:2px 8px;border-radius:10px;background:rgba(248,113,113,.13);color:#f87171">' +
-          esc(a.metric) + ' ' + a.delta_pct + '%</span>').join('') + '</div>'
-      : '';
-  }
-  const at = document.getElementById('insAttr');
-  if (at) {
-    const keys = Object.keys(d.attribution || {});
-    at.innerHTML = keys.map(m => {
-      const rows = (d.attribution[m] || []).map(x =>
-        '<div style="font-size:12px;color:#93a3c4;line-height:1.7">· ' + esc(x.dim || '') + '=' + esc(x.value || '') +
-        '，贡献 ' + x.contribution_pct + '%（' + esc(x.evidence || '') + '）</div>').join('');
-      return rows ? '<div style="margin:8px 0"><div style="font-size:12px;color:#cdd8f2">' + esc(m) + ' 下跌归因（Top3）</div>' + rows + '</div>' : '';
-    }).join('');
-  }
-  const sg = document.getElementById('insSug');
-  if (sg) {
-    const list = d.suggestions || [];
-    const color = { P0: '#f87171', P1: '#fbbf24', P2: '#7fd1ff' };
-    sg.innerHTML = '<div style="font-size:12px;color:#cdd8f2;margin-top:8px">建议动作</div>' +
-      list.map(s => '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#0d1730">' +
-        '<div><span style="color:' + (color[s.priority] || '#7fd1ff') + ';font-weight:600">' + esc(s.priority || '') + '</span> ' +
-        '<b style="color:#e8eefc">' + esc(s.title || '') + '</b></div>' +
-        '<div style="font-size:12px;color:#cdd8f2;margin-top:4px">动作：' + esc(s.action || '') + '</div>' +
-        '<div style="font-size:12px;color:#93a3c4">理由：' + esc(s.reason || '') + '</div>' +
-        (s.evidence ? '<div style="font-size:11px;color:#64748b">证据：' + esc(s.evidence) + '</div>' : '') + '</div>').join('');
-  }
-}
-// 初始化
-function boot(){
-  try { renderDimChips(); } catch(e){}
-  applyDash();
-  try {
-    const u = new URLSearchParams(location.search);
-    const days = u.get('days'); if (days) document.getElementById('perfDays').value = days;
-  } catch(e) {}
-  if (Auth.ready()) { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); loadCorrelation(); }
-  else { Auth.onAuth(function () { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); loadCorrelation(); }); }
-}
-boot();
-// 每 60 秒自动刷新监控部分
-setInterval(function(){ if (Auth.ready()) { loadOverview(); loadDelivery(); loadPerf(); loadCohort(); loadInsights(); loadCorrelation(); } }, 60000);
-</script>
-
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script src="/domainnav.js"></script>
+<script src="/ui.js?v=1935f027ae"></script>
+<script src="/conclusion.js?v=2e030b3829"></script>
+<!-- 与 /growth-overview.html 顶部是同一份逻辑（/conclusion.js 唯一实现），这里只换标题与挂载点 -->
+<script>Conclusion.mount('landingConclusion');</script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

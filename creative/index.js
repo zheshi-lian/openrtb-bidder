@@ -68,12 +68,15 @@ function snapshot() {
 
 // ── 真实生成式模型（需配置 gen_config）──
 function generateImage(prompt, opts) { return genClient.generateImage(prompt, opts); }
-function imageToVideo(images, prompt) { return genClient.imageToVideo(images, prompt); }
+function imageToVideo(images, prompt, opts) { return genClient.imageToVideo(images, prompt, opts); }
+// 文生视频（阿里云 wan3.0-video，aimohub 代理；参数对齐官方文档）：submitVideoTask + 轮询 + 落本地
+function generateVideo(opts) { return genClient.generateVideo(opts); }
+function getVideoTask(taskId) { return genClient.getVideoTask(taskId); }
 function getGenConfig() { return genClient.getConfig(); }
 function setGenConfig(c) { return genClient.setConfig(c); }
 
 module.exports = {
   attachPool, init, generate, snapshot,
-  generateImage, imageToVideo, getGenConfig, setGenConfig,
+  generateImage, imageToVideo, generateVideo, getVideoTask, getGenConfig, setGenConfig,
   playable, dco, videogen, i18n,
 };

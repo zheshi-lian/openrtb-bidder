@@ -274,7 +274,8 @@ const ALLOWED = (process.env.ALLOWED_ORIGINS || 'https://dellai.xyz,http://local
 // 这些路径保持 CORS * 以保证 SDK 可用；它们不返回经营数据，配合签名/指纹做防刷。
 // /api/public/ 覆盖：ruankao-lead（落地页跨域回传联系方式）、advertiser-open（自助开户）等。
 // '/api/notify' 是 /notify 的等价别名（Fix-09），同样需要被第三方站点/浏览器 SDK 跨域调用
-const OPEN_CORS = ['/ssp/', '/vast/', '/notify', '/api/notify', '/api/track/', '/openrtb2/', '/ms/', '/api/public/'];
+// '/api/sdk/' 覆盖：轻量 SDK 的设备指纹/行为事件采集（App/Web 跨域打点；鉴权靠媒体 api_key）
+const OPEN_CORS = ['/ssp/', '/vast/', '/notify', '/api/notify', '/api/track/', '/openrtb2/', '/ms/', '/api/public/', '/api/sdk/'];
 
 function secureCors(req, res, next) {
   res.removeHeader('X-Powered-By');

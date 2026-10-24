@@ -19,20 +19,22 @@
   --txt:#e7ecf6;
   --muted:#8a96b4;
   --muted-2:#6a779a;
-  --radius:14px;
-  --radius-sm:10px;
+  --radius:12px;
+  --radius-sm:9px;
   --shadow:0 14px 38px -16px rgba(0,0,0,.65);
   --ease:cubic-bezier(.4,0,.2,1);
+  /* 全站采用【左对齐、通栏】布局：所有页面从同一个 16px 左内边距起排，
+     不再按 1280px 栅格居中。宽屏下居中会在左侧留下几百像素空白，
+     页头 / 二级 tab / 三级目录 / 正文还会各自错位。 */
+  --pad:16px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
 body{
   background:var(--bg)!important;
   color:var(--txt)!important;
   font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   margin:0;
   -webkit-font-smoothing:antialiased;
-  transition:background .25s var(--ease);
 }
 ::selection{background:rgba(59,130,246,.32);color:#fff}
 a{color:var(--accent-2);text-decoration:none;transition:color .16s var(--ease)}
@@ -52,18 +54,30 @@ p{margin:0 0 10px}
   border-radius:var(--radius);
   padding:16px 18px;
   margin-bottom:16px;
-  transition:border-color .2s var(--ease),box-shadow .2s var(--ease),transform .2s var(--ease);
+  transition:border-color .12s var(--ease);
 }
 .card-title{font-size:16px;font-weight:600;margin:0 0 14px;color:#cfe0ff}
-.container,.wrap{max-width:960px;margin:0 auto;padding:22px}
+.container,.wrap{width:100%;max-width:none;margin:0;padding:18px var(--pad)}
 
-/* —— 表格 —— */
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;margin-top:8px;overflow:hidden;border-radius:var(--radius-sm)}
-th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:middle}
-th{background:var(--card-soft);color:var(--muted);font-weight:600;position:sticky;top:0}
-tbody tr{transition:background .15s var(--ease)}
+/* —— 表格 ——
+   两条硬规则（2026-10-22 走查修复）：
+     ① 表格自身【不再 overflow:hidden】—— 宽表（如账号清单 10 列）超出容器时
+        末列会被表格自己的边框裁掉，表现为"内容被隐藏"。
+     ② 表格【不再 position:sticky】—— 页内没有滚动容器时，表头会粘在视口顶部
+        盖住正文（用户报的"被遮挡"），且与顶栏 z-index 打架。
+   横向滚动交由外层 .tablewrap 负责（全站表格已由脚本统一包裹）。 */
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;margin-top:8px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:middle;
+  /* 单元格宽度上限：防止单个超长值（URL / 长文本）把整张表撑到几千像素 */
+  max-width:340px;overflow-wrap:anywhere}
+th{background:var(--card-soft);color:var(--muted);font-weight:600;white-space:nowrap}
 tbody tr:hover{background:rgba(59,130,246,.06)}
 td{border-top:1px solid var(--line-soft)}
+/* 圆角：不再靠 table 的 overflow:hidden 裁，改给四角单元格 */
+thead tr:first-child th:first-child{border-top-left-radius:var(--radius-sm)}
+thead tr:first-child th:last-child{border-top-right-radius:var(--radius-sm)}
+tbody tr:last-child td:first-child{border-bottom-left-radius:var(--radius-sm)}
+tbody tr:last-child td:last-child{border-bottom-right-radius:var(--radius-sm)}
 
 /* —— 表单 —— */
 label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
@@ -80,15 +94,16 @@ input:focus,select:focus,textarea:focus{
 input::placeholder,textarea::placeholder{color:var(--muted-2)}
 select{appearance:none;cursor:pointer}
 
-/* —— 按钮 —— */
+/* —— 按钮 ——
+   只过渡颜色/亮度：位移与 box-shadow 会在 hover 时触发重排重绘，
+   列表页鼠标划过几十个按钮时明显拖慢，且"极简"不需要浮动感。 */
 button{
   background:var(--accent);color:#fff;border:0;border-radius:var(--radius-sm);
   padding:9px 16px;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;
-  transition:transform .14s var(--ease),box-shadow .18s var(--ease),filter .18s var(--ease),background .18s var(--ease);
+  transition:filter .12s var(--ease),background .12s var(--ease);
 }
-button:hover{transform:translateY(-1px);box-shadow:0 8px 20px -8px rgba(59,130,246,.7)}
-button:active{transform:translateY(0)}
-button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:not-allowed}
 .btn,.btn-primary{background:var(--accent);color:#fff}
 .btn-secondary{background:var(--card-soft);color:var(--txt);border:1px solid var(--line)}
 .btn-secondary:hover{border-color:var(--accent)}
@@ -107,8 +122,8 @@ button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
 /* —— 统计卡 —— */
 .stat,.stat-card{
   background:var(--card-soft);border:1px solid var(--line);border-radius:var(--radius-sm);
-  padding:14px;text-align:center;transition:border-color .2s var(--ease),transform .2s var(--ease)}
-.stat:hover,.stat-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  padding:14px;text-align:center}
+.stat:hover,.stat-card:hover{border-color:var(--accent)}
 .stat .val,.stat-card .val{font-size:22px;font-weight:800;color:#7dd3fc}
 .stat .lbl,.stat-card .lbl{font-size:11px;color:var(--muted);margin-top:4px}
 .grid3,.grid4{display:grid;gap:12px}
@@ -125,24 +140,57 @@ button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
    数据回来后 tbody 不再为空，提示自动消失，无需每个页面各自写占位。 */
 tbody:empty::after{content:'暂无数据';display:table-cell;padding:12px 10px;color:var(--muted-2);font-size:12.5px}
 
-/* —— 统一目录（domainnav.js 渲染） —— */
-.dirnav{display:flex;flex-direction:column;gap:9px}
-.dir-list{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;align-items:center}
+/* —— 页头统一（2026-10-19）——
+   控制台各页的页头此前【五种写法并存】：<header><b>+.hint（报表/账号/增长看板）、
+   h1+p.subtitle（争议申诉/CSM/反作弊/Waterfall）、h1+p.sub（运营与信任控制台）、
+   h2+.hint（应用与版位/媒体对账/工单/互推网络/审核）、header>div>h1+.sub（SDK 情报/运营控制台）。
+   点三级目录进不同页面时标题忽大忽小、副标题忽灰忽白 —— 这就是"格式不一样"。
+   现在本文件是【唯一实现处】：页头一律 <header><b>标题</b><span class="hint">说明</span></header>，
+   页面自带的 header / h1 / h2 规则一律不再各自为政。 */
+/* 页头是通栏背景条，文字与下方 .wrap 内容【左边缘对齐】：
+   全站统一从 --pad（16px）起排，不再按 1280px 栅格居中。 */
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  padding:12px var(--pad);
+  border-bottom:1px solid var(--line);background:#101830}
+header b,header h1,header h2{font-size:15px;font-weight:700;margin:0;color:var(--txt)}
+header .hint,header .subtitle,header .sub,header p{font-size:12px;color:var(--muted-2);line-height:1.6;margin:0}
+/* 内容区标题不受页头规则影响（页面自己的 h2 / h3 仍照原样） */
+header b{white-space:nowrap}
+
+/* —— 统一目录（domainnav.js 渲染）——
+   与页头、正文同一起排线：左侧固定 --pad，不再居中。 */
+.dirnav{display:flex;flex-direction:column;gap:9px;
+  padding:10px var(--pad) 0}
+.dir-list{display:flex;gap:8px;flex-wrap:wrap;overflow:visible;align-items:stretch}
 .dir-pill{
   display:inline-flex;align-items:center;gap:6px;
   padding:7px 14px;border-radius:999px;
   border:1px solid var(--line);background:var(--card-soft);
   color:var(--muted);font-size:13px;font-family:inherit;font-weight:500;
   text-decoration:none;cursor:pointer;white-space:nowrap;
-  transition:color .16s var(--ease),border-color .16s var(--ease),background .16s var(--ease),transform .14s var(--ease)}
-.dir-pill:hover{color:var(--txt);border-color:var(--accent);transform:translateY(-1px)}
+  /* ★ 高度必须【写死】：同一排里既有 <button>（页内分区切换）又有 <a>（三级子页链接），
+     button 的 UA line-height 是 normal、a 继承正文的 1.5 —— 两者内容盒高度不同，
+     光靠 align-items:stretch 只能拉齐外框，文字基线仍然一高一低（用户报的
+     "adv-account.html 的 10 个三级目录高低不一样"）。固定 32px + 内容垂直居中，两类元素完全对齐。 */
+  box-sizing:border-box;height:32px;line-height:1.35;
+  transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
+.dir-pill:hover{color:var(--txt);border-color:var(--accent)}
 .dir-pill.on{background:var(--accent-grad);color:#04122a;border-color:transparent;font-weight:700}
 .dir-pill.on .dir-badge{background:rgba(4,18,42,.18);color:#04122a}
-.dir-badge{font-size:10.5px;padding:1px 7px;border-radius:999px;font-weight:700;letter-spacing:.2px}
+/* 角标（必填/建议/可选）不得把 pill 撑高：行高与 pill 对齐，高度由 padding 控制 */
+.dir-badge{font-size:10.5px;line-height:1.35;padding:1px 7px;border-radius:999px;font-weight:700;letter-spacing:.2px}
 .dir-badge.lv-req{background:rgba(248,113,113,.16);color:#f87171}
 .dir-badge.lv-rec{background:rgba(251,191,36,.16);color:#fbbf24}
 .dir-badge.lv-opt{background:rgba(138,151,179,.18);color:#9aa6c2}
 .dir-tip{font-size:12px;color:var(--muted-2);line-height:1.6}
+/* 三级目录跳转进度条：点 pill 到新页面渲染出来之间是白屏（公网 0.5~2s），
+   由 domainnav.js 在点击的同一帧插入，给"点了有反应"的即时反馈。
+   宽度只走到 92% 就停 —— 剩下那段等新页面自己接管，避免假装加载完了。 */
+.dir-progress{height:2px;border-radius:2px;margin-top:8px;transform-origin:left;
+  background:linear-gradient(92deg,#3b82f6,#22d3ee);
+  animation:dir-prog 1.1s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes dir-prog{from{width:6%}to{width:92%}}
+@media (prefers-reduced-motion:reduce){.dir-progress{animation:none;width:92%}}
 
 /* ══ 全站统一 pill ══
    三级目录 / 接入步骤条 / tab 切换 / 锚点目录 / 筛选芯片 —— 全部共用同一套视觉。
@@ -152,10 +200,11 @@ tbody:empty::after{content:'暂无数据';display:table-cell;padding:12px 10px;c
    ───────────────────────────────────────────── */
 /* align-items 用 stretch（不是 center）：同一行内 pill 高度强制拉齐，
    否则含角标/徽章的条目会比纯文字条目高一点，视觉上"高低没对齐"。 */
-.dir-list,.steps,.tabs,.ct-subtabs,.toc,.toc ul,.flow,.chips{
+.tabs,.ct-subtabs,.flow,.chips{
   display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;align-items:stretch}
-/* 三级目录行：与上一级之间加一道细分隔线，体现层级（不再与二级混排） */
-.dir-sub{margin-top:2px;padding-top:8px;border-top:1px dashed var(--line)}
+/* .dir-sub（三级目录第二排，带虚线分隔）2026-10-19 已废弃：
+   三级目录统一为【一横排】（分区 + 子页 + 父页入口同排），domainnav.js 不再生成该结构。
+   保留这条规则仅为兼容尚未刷新的缓存，任何新代码都不要再使用 .dir-sub。 */
 .toc ul{list-style:none;margin:0;padding:0}
 .toc li{list-style:none;margin:0}
 /* ⚠️ 不要在这里挂 .step —— home.html 的 .step 是「优势/STEP 内容大卡片」（含标题+段落），
@@ -198,7 +247,11 @@ tbody:empty::after{content:'暂无数据';display:table-cell;padding:12px 10px;c
 
 /* —— 表格：小屏可横滑、数字列右对齐、紧凑模式 —— */
 .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px}
-.tablewrap>table{min-width:520px}
+/* min-width:max-content = 表格按内容自然宽度布局，宽度不够时由 .tablewrap 横滚，
+   而不是把 10 列压进 960px 里互相挤掉（宽度够时 width:100% 仍然铺满容器）。 */
+.tablewrap>table{margin:0;width:100%;min-width:max-content}
+/* 末列留出右侧内边距，避免按钮贴死滚动边缘/边框 */
+.tablewrap>table th:last-child,.tablewrap>table td:last-child{padding-right:18px}
 /* 数字列：金额/比率/计数统一右对齐 + 等宽数字，避免"小数点对不齐"的廉价感 */
 .tbl-num,.num{text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
 table .num,table .tbl-num{text-align:right}
@@ -212,7 +265,7 @@ table .num,table .tbl-num{text-align:right}
   border:1px dashed var(--line);border-radius:var(--radius-sm);background:rgba(255,255,255,.014)}
 
 /* —— 卡片/面板：hover 微光 + 顶部高光条，让页面有层次 —— */
-.panel:hover,.card:hover{border-color:var(--line-soft);box-shadow:var(--shadow)}
+.panel:hover,.card:hover{border-color:var(--line-soft)}
 .card-accent{position:relative;overflow:hidden}
 .card-accent::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;
   background:var(--accent-grad);opacity:.85}
@@ -243,13 +296,12 @@ table .num,table .tbl-num{text-align:right}
 button.btn2,button.ghost,button.btnx,.btn2,.ghost,.btnx{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   padding:8px 16px;border:0;border-radius:var(--radius-sm);font-size:13px;font-weight:600;
-  cursor:pointer;transition:transform .14s var(--ease),box-shadow .18s var(--ease),filter .18s var(--ease)}
+  cursor:pointer;transition:filter .12s var(--ease)}
 button.btn2,.btn2{background:#2563eb;color:#fff}
 button.ghost,.ghost{background:#2a3550;color:var(--txt)}
 button.btnx,.btnx{background:#c0392b;color:#fff}
-button:hover,.btn2:hover,.ghost:hover,.btnx:hover{transform:translateY(-1px);filter:brightness(1.08)}
-button:active,.btn2:active,.ghost:active,.btnx:active{transform:translateY(0)}
-button:disabled,.btn2:disabled,.ghost:disabled,.btnx:disabled{opacity:.5;cursor:not-allowed;transform:none;filter:none}
+button:hover,.btn2:hover,.ghost:hover,.btnx:hover{filter:brightness(1.1)}
+button:disabled,.btn2:disabled,.ghost:disabled,.btnx:disabled{opacity:.5;cursor:not-allowed;filter:none}
 .btn-sm{padding:4px 10px;font-size:11.5px;border-radius:8px}
 
 /* —— 栅格补充 —— */
@@ -263,3 +315,109 @@ button:disabled,.btn2:disabled,.ghost:disabled,.btnx:disabled{opacity:.5;cursor:
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .fade-up{animation:fadeUp .38s var(--ease) both}
 @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ══════════════════════════════════════════════════════════════════════
+   全站视觉与响应速度 v3（2026-10-22）
+   目标：① 页头 / 三级目录 / 内容区三者的左边缘严格对齐；
+        ② 同一类页面（目录条、KPI、步骤卡、锚点目录）只保留一种排版；
+        ③ 去掉会引发布局跳动与重绘的样式，点击到新页的过程更"跟手"。
+   说明：本段全部写在文件末尾，靠"后声明"覆盖前面的同名规则，
+        不改动页面内联 <style>（内联优先级仍最高，页面特例不受影响）。
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* —— 底色与滚动条：首屏前就铺好深色底，避免白闪 —— */
+html{background:var(--bg);color-scheme:dark;scrollbar-gutter:stable;-webkit-text-size-adjust:100%}
+body{min-height:100vh}
+
+/* —— 内容容器：通栏左对齐，统一 16px 左内边距 ——
+   用 body> 提一级特异性：部分页面自己写了 header/.wrap 的 max-width 与 padding
+   （如 creative-batch 的 1180px + 16px），页面 <style> 又在本文件之后，
+   同优先级会把全站栅格顶掉。这里只统一"外层容器"，页面内部的局部布局不受影响。 */
+.wrap,.container{padding:20px var(--pad) 44px}
+body>header{max-width:none;margin:0;padding:12px var(--pad)}
+body>.wrap,body>.container{max-width:none;margin:0;padding:20px var(--pad) 44px}
+
+/* —— 三级目录条 ——
+   旧写法 <div id="dirnav" class="dirnav panel" style="padding:10px 14px"> 有两个问题：
+   ① .panel 的卡片底色 + 14px 内边距，让 pill 行左边缘与页头（22px）错位；
+   ② 宽屏下二级导航（#ctop）按 1280 居中，三级目录却贴屏幕左边，落差可达 80px。
+   现在三级目录是【一条独立的横带】：左右内边距与页头 / 内容区同为 --pad，
+   上下留 10px 呼吸 + 细边框把它与正文分开，既有层级感，也不会像正文一样"挤"在一起。 */
+.dirnav,.dirnav.panel{
+  display:flex;flex-direction:column;gap:8px;
+  background:var(--bg-soft);
+  border:0;border-bottom:1px solid var(--line);
+  border-radius:0;box-shadow:none;margin:0;
+  padding:10px var(--pad)}
+.dir-list{display:flex;flex-wrap:wrap;overflow:visible;align-items:center;gap:8px;padding:0}
+/* pill 仍固定 30px 高（button 与 a 的基线才完全一致），只允许换行，不再横向裁切 */
+.dir-pill{height:30px;flex:0 0 auto}
+#dirnav .dir-pill{font-size:12.5px;padding:0 13px}
+@media (max-width:720px){
+  .dirnav,.dirnav.panel{padding:8px var(--pad)}
+}
+@media (max-width:640px){
+  .dir-pill{height:34px;padding:6px 12px;font-size:12.5px}
+}
+
+/* —— 步骤 / 能力卡：.steps 里放的是 .step 大卡片，必须换行成网格 ——
+   旧规则把 .steps 当成"一排 pill"强制 nowrap + overflow-x，
+   结果 product-spec / ad_units / creative-batch 等页的卡片被压成一条横线、文字被裁掉。 */
+.steps:has(>.step){display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:14px;overflow:visible;align-items:stretch}
+.steps:has(>.step)>.step{min-width:0}
+@media (max-width:560px){.steps:has(>.step){grid-template-columns:1fr}}
+
+/* —— 锚点目录（product-spec / docs）：从"一条横滑条"改为"带边框的索引卡" —— */
+.toc{display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;margin:0 0 18px}
+.toc h3{display:inline-block;margin:0 12px 8px 0;font-size:13px;color:var(--muted);vertical-align:middle}
+.toc ul{display:flex;flex-wrap:wrap;gap:7px;list-style:none;margin:0;padding:0;overflow:visible}
+.toc a{border-radius:999px;font-size:12.5px;padding:5px 11px}
+
+/* —— KPI：同一套令牌，兼容三种历史写法 ——
+   ① 容器：<div class="kpi"><div><b>值</b><span>说明</span></div>…</div>（growth-network 等）
+   ② 卡片：<div class="kpi"><div class="lab">…</div><div class="val">…</div></div>（console / ops-*）
+   ③ 卡片：<div class="kpi"><b>值</b><span>说明</span></div>（status / demo-console）
+   旧规则把 ②③ 也当成 4 列容器，标签和数值被拆到不同列、中间空出巨大间隙。
+   用 :has() 只对真正的卡片形态改布局，容器形态保持 4 列网格。 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:stretch}
+.kpis>.kpi,.kpis>.stat{min-width:0}
+
+.kpi:has(>.lab),.kpi:has(>.t),.kpi:has(>b){
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+  background:var(--card-soft);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:12px 14px;min-width:0;text-align:left}
+.kpi:has(>.lab)>div,.kpi:has(>.t)>div{background:none;border:0;border-radius:0;padding:0}
+.kpi .lab,.kpi .t{font-size:11.5px;color:var(--muted);line-height:1.45}
+.kpi .val,.kpi .v{font-size:22px;font-weight:800;line-height:1.25;margin-top:2px;color:var(--accent-2);
+  font-variant-numeric:tabular-nums}
+.kpi .s{font-size:11px;color:var(--muted-2);margin-top:2px}
+/* 直接 <b> 子节点的卡片：标签文本与数值同块，上下排列 */
+.kpi:has(>b)>b{display:block}
+.kpi:has(>b)>span{font-size:11.5px;color:var(--muted)}
+
+/* —— 响应式：表单单行在窄屏改为纵向，栅格统一单列 —— */
+@media (max-width:900px){
+  .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:720px){
+  .row{flex-direction:column;align-items:stretch;gap:10px}
+  .row>div,.row>label{width:100%;flex:1 1 auto}
+  header{gap:8px 12px;padding-top:10px;padding-bottom:10px}
+  header .hint{flex:1 1 100%;font-size:11.5px}
+  .wrap,.container{padding:16px var(--pad) 36px}
+  .dirnav.panel{padding-top:10px}
+}
+@media (max-width:560px){
+  .grid2,.grid3,.grid4{grid-template-columns:1fr}
+  .kpi{grid-template-columns:1fr}
+}
+
+/* —— 点击即时反馈：顶部 2px 进度条（perf.js 注入） —— */
+#nav-progress{position:fixed;left:0;top:0;height:2px;width:100%;z-index:99999;
+  transform:scaleX(0);transform-origin:0 50%;pointer-events:none;
+  background:linear-gradient(92deg,#3b82f6,#22d3ee);opacity:0;
+  transition:transform .18s var(--ease),opacity .12s linear}
+#nav-progress.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#nav-progress{transition:none}}

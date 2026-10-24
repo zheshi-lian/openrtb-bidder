@@ -28,19 +28,27 @@
   var GROUPS = [
     ['产品', [
       ['/home.html', '首页'],
+      ['/demo.html', '演示中心'],
       ['/product-spec.html', '产品说明书'],
       ['/pricing.html', '定价'],
-      ['/media-demo.html', '平台演示']
+      ['/media-demo.html', '开发者演示平台']
     ]],
     ['接入', [
-      ['/register.html', '自助开户'],
+      ['/register.html', '广告主注册'],
+      ['/register.html#publisher', '开发者入驻'],
       ['/docs.html', '接入文档'],
       ['/sdk-guide.html', 'SDK 接入'],
       ['/dsp.html', 'DSP 接入']
     ]],
-    ['免费工具', [
-      ['/tool/ecpm-score.html', 'eCPM′ 打分器'],
-      ['/app-report.html', 'App 情报查询']
+    ['免费产品', [
+      ['/free-tools.html', '全部免费产品'],
+      ['/astro/', 'AI 星座运势'],
+      ['/tool/ziwei.html', 'AI 紫微斗数'],
+      ['/tool/image-tool.html', 'AI 美图'],
+      ['/tool/homework.html', '家庭作业本'],
+      ['/tool/writing-assistant.html', 'AI 写作'],
+      ['/app-report.html', 'App 情报查询'],
+      ['/tool/ecpm-score.html', 'eCPM′ 打分器']
     ]],
     ['信任', [
       ['/compliance.html', '合规与测试说明'],
@@ -51,7 +59,7 @@
   ];
 
   var html = '<div class="fin">' +
-    '<div>AppLink · AI 驱动的全自动增长平台（AI 增长工作台 · AI Creative Studio · 实时竞价引擎）</div>' +
+    '<div>AppLink · AI 驱动的全自动增长平台（广告主增长 · 开发者变现 · 实时竞价引擎）</div>' +
     '<div class="fnav">';
 
   GROUPS.forEach(function (g) {
@@ -62,6 +70,7 @@
 
   html += '</div>' +
     '<div class="note">报价响应、成交扣费与归因效果是不同环节；实际账务以平台服务器记录和双方对账为准。</div>' +
+    '<div class="note">联系邮箱：<a href="mailto:14363238@qq.com">14363238@qq.com</a> · 注册与合作咨询均可直接来邮。</div>' +
     '<div class="note">© 2026 AppLink · dellai.xyz · 为广告主和开发者构建可衡量的回报闭环</div>' +
     '</div>';
 

@@ -32,8 +32,17 @@ async function initTables() {
 const mem = new Map();
 // Lookalike 种子画像：advertiser -> {os:{}, country:{}}（由 observeExposure 自动采集）
 const seed = new Map();
+// ── 排除受众集合（2026-10-24 闭环补断）────────────────────────────────────
+// campaigns.html 的「排除受众」（exclude_installed / exclude_converted / both）此前只落库、
+// 竞价侧完全不读 —— UI 可配但不生效。这里补上设备级集合，由转化回传链路实时维护：
+//   · observeConverted(adv, dev, 'install'|'conversion') 在转化入账时调用；
+//   · isExcluded(adv, dev, mode) 在竞价热路径判定（mem 快路径 + Redis 跨 worker 回落）。
+// 合规：只存 canonical_id（identity_graph 已加盐哈希），不存原始 IDFA/邮箱/手机号。
+const convMem = new Map();           // advertiser -> Map(canonicalId -> {install:ts, conv:ts})
+const EXCL_TTL = { install: 180 * 86400000, conv: 90 * 86400000 };   // 安装 180 天 / 转化 90 天
 
 function keyOf(adv, cid) { return 'rt:' + adv + ':' + cid; }
+function xKeyOf(adv, cid, kind) { return 'rt:x:' + kind + ':' + adv + ':' + cid; }
 
 // 记录一次命中（曝光）到该广告主的再营销池：内存 + 共享 cache(Redis)
 function observeExposure(advertiser, campaignId, canonicalId, traits) {
@@ -73,6 +82,46 @@ function lookalikeMatch(advertiser, os, country) {
   return true;
 }
 
+// ── Lookalike 种子跨 worker 共享（2026-10-24 闭环补断）──────────────────────
+// 断点：seed 原是纯进程内 Map，而竞价是 4 worker cluster —— "记录曝光那个 worker"才有种子，
+// 其余 3 个 worker 上 lookalike 永远不命中（表现为"开了 lookalike 后流量时有时无"）。
+// 修法：flush() 把种子快照写 Redis（rt:seed:<adv>，TTL 7 天）；本函数 mem 未命中时读 Redis，
+// 并带 60s 进程内负/正缓存，保证热路径不会每请求打 Redis。
+const seedCache = new Map();          // adv -> { ts, seed|null }
+const SEED_CACHE_TTL = 60 * 1000;
+function seedKeyOf(adv) { return 'rt:seed:' + adv; }
+
+function matchSeed(s, os, country) {
+  if (!s || !s.os) return false;
+  const osKeys = Object.keys(s.os);
+  if (!osKeys.length) return false;
+  const myOs = String(os || '').trim().toLowerCase();
+  if (myOs && !s.os[myOs]) return false;
+  const coKeys = s.country ? Object.keys(s.country) : [];
+  if (coKeys.length) {
+    const myCo = String(country || '').trim().toUpperCase();
+    if (myCo && !s.country[myCo]) return false;
+  }
+  return true;
+}
+
+async function lookalikeMatchShared(advertiser, os, country) {
+  const adv = String(advertiser || '').trim();
+  if (!adv) return false;
+  const local = seed.get(adv);
+  if (local && Object.keys(local.os || {}).length) return matchSeed(local, os, country);
+  const now = Date.now();
+  const hit = seedCache.get(adv);
+  if (hit && now - hit.ts < SEED_CACHE_TTL) return matchSeed(hit.seed, os, country);
+  try {
+    const raw = await cache.get(seedKeyOf(adv));
+    let s = null;
+    try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
+    seedCache.set(adv, { ts: now, seed: s });
+    return matchSeed(s, os, country);
+  } catch (e) { return false; }
+}
+
 // 本设备是否在该广告主的再营销池内（windowDays 内见过其广告）。
 // 内存快路径优先；未命中回落共享 cache(Redis)，实现跨 worker 命中。
 async function inPool(advertiser, canonicalId, windowDays) {
@@ -88,6 +137,51 @@ async function inPool(advertiser, canonicalId, windowDays) {
       let mm = mem.get(adv); if (!mm) { mm = new Map(); mem.set(adv, mm); }
       mm.set(cid, Number(v));
       return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+// ── 排除受众：记录一次转化/安装（mem + Redis，跨 worker）────────────────────
+// kind: 'install'（已安装该广告主的 App）| 'conversion'（已转化）。
+// 由转化入账链路调用：/api/track/conversion、/api/track/mmp-postback、/api/public/conv。
+function observeConverted(advertiser, canonicalId, kind, ts) {
+  const adv = String(advertiser || '').trim();
+  const cid = String(canonicalId || '').trim();
+  const k = (kind === 'install') ? 'install' : 'conversion';
+  if (!adv || !cid) return;
+  const now = Number(ts) || Date.now();
+  let m = convMem.get(adv);
+  if (!m) { m = new Map(); convMem.set(adv, m); }
+  const prev = m.get(cid) || {};
+  prev[k] = Math.max(now, Number(prev[k]) || 0);
+  m.set(cid, prev);
+  cache.set(xKeyOf(adv, cid, k), String(now), EXCL_TTL[k]).catch(() => {});
+}
+
+// 本设备是否应被排除（mode: installed / converted / both）。热路径可 await（与 inPool 同模式）。
+async function isExcluded(advertiser, canonicalId, mode) {
+  const adv = String(advertiser || '').trim();
+  const cid = String(canonicalId || '').trim();
+  const md = String(mode || '').toLowerCase();
+  if (!adv || !cid || (md !== 'installed' && md !== 'converted' && md !== 'both')) return false;
+  const needInstall = (md === 'installed' || md === 'both');
+  const needConv = (md === 'converted' || md === 'both');
+  const hit = (rec, k) => rec && Number(rec[k]) && (Date.now() - Number(rec[k])) <= EXCL_TTL[k];
+  const m = convMem.get(adv);
+  if (m) {
+    const rec = m.get(cid);
+    if ((needInstall && hit(rec, 'install')) || (needConv && hit(rec, 'conv'))) return true;
+  }
+  // Redis 回落（跨 worker）：安装与转化分别一个 key
+  try {
+    if (needInstall) {
+      const v = await cache.get(xKeyOf(adv, cid, 'install'));
+      if (v && (Date.now() - Number(v)) <= EXCL_TTL.install) return true;
+    }
+    if (needConv) {
+      const v = await cache.get(xKeyOf(adv, cid, 'conversion'));
+      if (v && (Date.now() - Number(v)) <= EXCL_TTL.conv) return true;
     }
   } catch (e) {}
   return false;
@@ -114,6 +208,11 @@ async function flush() {
       ).catch(() => {});
     }
   }
+  // Lookalike 种子快照写 Redis：让其余 worker 也能读到种子（跨 worker 共享，见 lookalikeMatchShared）
+  for (const [adv, s] of seed.entries()) {
+    if (!s || !Object.keys(s.os || {}).length) continue;
+    cache.set(seedKeyOf(adv), JSON.stringify(s), 7 * 86400000).catch(() => {});
+  }
 }
 
 let _timer = null;
@@ -131,4 +230,4 @@ async function poolStats(advertiser) {
   return { advertiser: adv, in_memory: memSize, persisted: dbSize };
 }
 
-module.exports = { attachPool, initTables, observeExposure, inPool, lookalikeMatch, poolSize, flush, startFlush, poolStats };
+module.exports = { attachPool, initTables, observeExposure, observeConverted, inPool, isExcluded, lookalikeMatch, lookalikeMatchShared, poolSize, flush, startFlush, poolStats };

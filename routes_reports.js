@@ -54,11 +54,11 @@ module.exports = function register(ctx) {
 
       const [rq] = await pool.query(
         `SELECT FLOOR(UNIX_TIMESTAMP(created_at)/(?))*(?) AS b, COUNT(*) n
-           FROM bid_req_log WHERE created_at >= NOW() - INTERVAL ? HOUR${where}
+           FROM bid_req_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL)${where}
           GROUP BY b ORDER BY b`, [bucketSec, bucketSec, hours, ...args]);
       const [wn] = await pool.query(
         `SELECT FLOOR(UNIX_TIMESTAMP(created_at)/(?))*(?) AS b, COUNT(*) n
-           FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND is_test=0${where}
+           FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL)${where}
           GROUP BY b ORDER BY b`, [bucketSec, bucketSec, hours, ...args]);
 
       const reqMap = new Map((rq || []).map(x => [Number(x.b), Number(x.n) || 0]));
@@ -74,8 +74,8 @@ module.exports = function register(ctx) {
         buckets.push({ ts: b, t: localLabel(b), requests: r, wins: w, fill_rate: fillRate(w, r) });
       }
       // 近 5 分钟快照 + 告警口径（与 checkAlerts 的「req>20 且 fill<5%」基线保持一致）
-      const [[r5]] = await pool.query(`SELECT COUNT(*) n FROM bid_req_log WHERE created_at > NOW() - INTERVAL 5 MINUTE${where}`, args);
-      const [[w5]] = await pool.query(`SELECT COUNT(*) n FROM bid_win_log WHERE created_at > NOW() - INTERVAL 5 MINUTE AND is_test=0${where}`, args);
+      const [[r5]] = await pool.query(`SELECT COUNT(*) n FROM bid_req_log WHERE created_at > NOW() - INTERVAL 5 MINUTE AND (is_test=0 OR is_test IS NULL)${where}`, args);
+      const [[w5]] = await pool.query(`SELECT COUNT(*) n FROM bid_win_log WHERE created_at > NOW() - INTERVAL 5 MINUTE AND (is_test=0 OR is_test IS NULL)${where}`, args);
       const req5 = Number(r5.n) || 0, win5 = Number(w5.n) || 0;
       const fill5 = fillRate(win5, req5);
       const alert = (req5 >= 20 && fill5 != null && fill5 < 0.05)
@@ -85,10 +85,10 @@ module.exports = function register(ctx) {
       // 广告位明细（媒体自查哪个位没量）
       const [au] = await pool.query(
         `SELECT ad_unit_id,
-                (SELECT COUNT(*) FROM bid_req_log r WHERE r.ad_unit_id = w.ad_unit_id AND r.created_at >= NOW() - INTERVAL ? HOUR${domain ? ' AND r.publisher=?' : ''}) AS requests2,
+                (SELECT COUNT(*) FROM bid_req_log r WHERE r.ad_unit_id = w.ad_unit_id AND r.created_at >= NOW() - INTERVAL ? HOUR AND (r.is_test=0 OR r.is_test IS NULL)${domain ? ' AND r.publisher=?' : ''}) AS requests2,
                 COUNT(*) AS wins
            FROM bid_win_log w
-          WHERE created_at >= NOW() - INTERVAL ? HOUR AND is_test=0${where}
+          WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL)${where}
           GROUP BY ad_unit_id ORDER BY wins DESC LIMIT 20`, [hours, ...(domain ? [domain] : []), hours, ...args]);
       const byAdUnit = (au || []).map(x => ({
         ad_unit_id: x.ad_unit_id || '(未标注)',
@@ -106,14 +106,14 @@ module.exports = function register(ctx) {
           requests_last_5m: req5, wins_last_5m: win5, fill_rate_5m: fill5, alert,
         },
         buckets, by_ad_unit: byAdUnit,
-        note: '填充率 = 胜出次数(bid_win_log,is_test=0) / 竞价请求次数(bid_req_log)，同窗口同过滤；空桶补 0。告警口径与平台巡检一致：近5分钟请求≥20 且填充率<5%',
+        note: '填充率 = 胜出次数(bid_win_log,is_test=0) / 竞价请求次数(bid_req_log,is_test=0)，测试请求与测试胜出不进生产分母/分子；同窗口同过滤，空桶补 0。告警口径与平台巡检一致：近5分钟请求≥20 且填充率<5%',
       };
       // 管理员不带域名时附全站 top 媒体（媒体账号永远拿不到别家数据）
       if (!domain) {
         const [bd] = await pool.query(
-          `SELECT publisher, COUNT(*) n FROM bid_req_log WHERE created_at >= NOW() - INTERVAL ? HOUR GROUP BY publisher ORDER BY n DESC LIMIT 10`, [hours]);
+          `SELECT publisher, COUNT(*) n FROM bid_req_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL) GROUP BY publisher ORDER BY n DESC LIMIT 10`, [hours]);
         const [bw] = await pool.query(
-          `SELECT publisher, COUNT(*) n FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND is_test=0 GROUP BY publisher`, [hours]);
+          `SELECT publisher, COUNT(*) n FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL) GROUP BY publisher`, [hours]);
         const wmap = new Map((bw || []).map(x => [String(x.publisher), Number(x.n) || 0]));
         out.by_domain = (bd || []).map(x => {
           const r = Number(x.n) || 0, w = wmap.get(String(x.publisher)) || 0;

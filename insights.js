@@ -126,24 +126,58 @@ class InsightEngine {
     return { deltas: d, anomalies };
   }
 
-  buildSuggestions(cur, prev, anomalies, attribution) {
+  // 建议 → 可执行入口（2026-10-24 闭环补断）：洞察层以前只给"动作文字"，
+  // 广告主读完还得自己去找那个页面 —— "洞察出不来"的最后一公里。
+  // 现在每条建议带 link/link_text 深链到控制台对应工作台（campaign_id 已知时带 ?edit= 直达计划）。
+  // 纪律：只做深链与预填，不代替广告主自动改任何投放配置（改配置必须本人确认）。
+  linkOf(metric, cid) {
+    const edit = cid ? ('?edit=' + cid) : '';
+    const L = {
+      impressions: ['/campaigns.html' + edit, '去调整计划（出价/定向/预算）→'],
+      clicks: ['/campaigns.html' + edit, '去调整计划 →'],
+      ctr: ['/creative-experiments.html', '去创意实验台换素材 →'],
+      cvr: ['/adv-attribution.html', '去检查归因回传 →'],
+      conversions: ['/campaigns.html' + edit, '去调整计划 →'],
+      spend_cny: ['/campaigns.html' + edit, '去调整计划 →'],
+      roas: ['/campaigns.html' + edit, '去调整预算/出价 →'],
+      scale: ['/campaigns.html' + edit, '去提高预算 →'],
+      sample: ['/growth-checklist.html', '去完成开投准备 →'],
+      tracking: ['/adv-attribution.html', '去接通转化回传 →'],
+    };
+    return L[metric] || ['/growth-insights.html', '查看增长洞察 →'];
+  }
+
+  buildSuggestions(cur, prev, anomalies, attribution, cid) {
     const s = [];
-    const add = (priority, title, action, reason, evidence) => s.push({ priority, title, action, reason, evidence });
+    // apply_action（2026-10-24 写回路）：建议带 apply_action=budget_tune 时，前端可出
+    // "预览执行"按钮走 POST /api/advertiser/insights/apply（默认 dry_run + 审计）。
+    // 只有"调预算能解决"的指标才标记；ctr/cvr/sample/tracking 属于素材/回传问题，
+    // 自动调预算帮不上忙，保持纯深链，不硬造按钮。
+    const BUDGETABLE = new Set(['roas', 'spend_cny', 'scale', 'impressions', 'conversions']);
+    const add = (priority, title, action, reason, evidence, linkKey) => {
+      const it = { priority, title, action, reason, evidence };
+      if (linkKey) {
+        const [link, link_text] = this.linkOf(linkKey, cid);
+        it.link = link; it.link_text = link_text;
+        if (BUDGETABLE.has(linkKey)) it.apply_action = 'budget_tune';
+      }
+      s.push(it);
+    };
     for (const a of anomalies) {
       const attr = (attribution[a.metric] || [])[0];
       const where = attr ? `（主要集中在 ${attr.dim}=${attr.value}，贡献 ${attr.contribution_pct}%）` : '';
-      add('P0', a.why, a.fix, `${a.metric} 环比 ${a.delta_pct}%${where}`, `本期 ${cur[a.metric]} vs 上期 ${prev[a.metric]}`);
+      add('P0', a.why, a.fix, `${a.metric} 环比 ${a.delta_pct}%${where}`, `本期 ${cur[a.metric]} vs 上期 ${prev[a.metric]}`, a.metric);
     }
     // 无异常时给"机会"而非"问题"
     if (!anomalies.length) {
       if (cur.roas >= 1 && cur.impressions > 0) {
-        add('P1', '表现稳定，可以放量', '提高预算或开启自动出价（Auto-bid）', `ROAS ${cur.roas}，单位经济为正`, `近 ${cur.impressions} 次曝光，ROAS ${cur.roas}`);
+        add('P1', '表现稳定，可以放量', '提高预算或开启自动出价（Auto-bid）', `ROAS ${cur.roas}，单位经济为正`, `近 ${cur.impressions} 次曝光，ROAS ${cur.roas}`, 'scale');
       } else {
-        add('P1', '样本或转化不足', '先积累转化样本（≥20 转化）再谈优化', '样本未达判定门槛，任何调整都可能是噪声', `转化 ${cur.conversions} 次`);
+        add('P1', '样本或转化不足', '先积累转化样本（≥20 转化）再谈优化', '样本未达判定门槛，任何调整都可能是噪声', `转化 ${cur.conversions} 次`, 'sample');
       }
     }
     if (cur.cvr === 0 && cur.clicks > 50) {
-      add('P0', '有点击没转化', '检查转化回传是否接通（MMP / S2S）', '点击 > 50 但转化为 0，通常是回传断点而不是投放问题', `点击 ${cur.clicks}，转化 ${cur.conversions}`);
+      add('P0', '有点击没转化', '检查转化回传是否接通（MMP / S2S）', '点击 > 50 但转化为 0，通常是回传断点而不是投放问题', `点击 ${cur.clicks}，转化 ${cur.conversions}`, 'tracking');
     }
     return s;
   }
@@ -158,6 +192,7 @@ class InsightEngine {
     const prev = await this.agg(advertiser, days, days * 2, cid);
 
     if (cur.impressions < MIN_IMPR) {
+      const [insLink, insLinkText] = this.linkOf('sample', cid);
       return {
         ok: true, advertiser, days, insufficient: true, kpis: cur, deltas: {},
         anomalies: [], attribution: {}, suggestions: [{
@@ -165,6 +200,7 @@ class InsightEngine {
           action: `累计曝光达到 ${MIN_IMPR} 后再看洞察`,
           reason: '样本太小时任何环比都是噪声，看了反而会误导决策',
           evidence: `本期曝光 ${cur.impressions} < ${MIN_IMPR}`,
+          link: insLink, link_text: insLinkText,
         }],
         conclusion: `近 ${days} 天曝光 ${cur.impressions} 次，未达洞察门槛（${MIN_IMPR}），暂不给出结论。`,
         source: 'rule',
@@ -181,7 +217,7 @@ class InsightEngine {
       for (const d of dims) acc.push(...(await this.attribute(advertiser, d, metric, 0, days)));
       attribution[a.metric] = acc.sort((x, y) => y.contribution_pct - x.contribution_pct).slice(0, 3);
     }
-    const suggestions = this.buildSuggestions(cur, prev, anomalies, attribution);
+    const suggestions = this.buildSuggestions(cur, prev, anomalies, attribution, cid);
 
     let conclusion = '', source = 'rule';
     const ruleLine = anomalies.length

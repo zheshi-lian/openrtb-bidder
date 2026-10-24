@@ -113,6 +113,9 @@ const put = async (p, b, tok) => {
   for (const a of advs) {
     const s = a.advertiser; if (!s) continue;
     await pool.query('INSERT INTO adv_balance (advertiser,balance_micros) VALUES (?,?) ON DUPLICATE KEY UPDATE balance_micros=?', [s, FUND, FUND]);
+    // 演示充值也留流水（source=close_loop）：金额要能回答来源，否则审计时对不上
+    await pool.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note,source) VALUES (?,?,?,?,?)',
+      [s, FUND, 'admin_close_loop', '运营闭环演示充值', 'close_loop']).catch(() => {});
   }
   console.log(`\n⑥ 演示充值：${advs.length} 个广告主各 ¥20000`);
 

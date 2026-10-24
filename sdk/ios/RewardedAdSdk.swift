@@ -61,7 +61,8 @@ public final class RewardedAdSdk {
             "id": impid,
             "site": ["domain": cfg.siteDomain, "keywords": keywords],
             "imp": [["id": impid, "bidfloor": 2.0, "ext": ["cat": "gaming", "ad_type": "rewarded"]]],
-            "device": ["geo": ["country": "CN"]]
+            // device.ext.fp：设备指纹（AppLinkAnalytics 客户端已哈希），服务端设备级风控/频控用
+            "device": ["geo": ["country": "CN"], "ext": AppLinkAnalytics.shared.deviceExt()]
         ]
         guard let url = URL(string: base + "/ssp/bid"),
               let data = try? JSONSerialization.data(withJSONObject: body) else {

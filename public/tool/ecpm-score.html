@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>免费 eCPM' 打分器 · AppLink</title>
-<meta name="description" content="免费在线测算 eCPM'：质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价。与 AppLink 生产竞价同款引擎，无需注册。">
+<title>免费 eCPM′ 打分器 · AppLink</title>
+<meta name="description" content="免费在线测算 eCPM′：质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价。与 AppLink 生产竞价同款引擎，无需注册。">
 <style>
   :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
   *{box-sizing:border-box}
@@ -35,10 +35,10 @@
   a{color:var(--acc2)}
 </style>
 </head>
-<body>
+<body data-consumer="1">
 <div id="applink-nav" style="min-height:56px"></div>
 <div class="wrap">
-  <h1>免费 eCPM' 打分器</h1>
+  <h1>免费 eCPM′ 打分器</h1>
   <p class="sub">用 AppLink 生产竞价同款引擎，算出你的素材在这个广告位的"价值排序分"。无需注册、不收费。同一套引擎跑在 <code>/openrtb2/bid</code> 里。</p>
 
   <div class="card">
@@ -83,7 +83,7 @@
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>② 效果、价值与可信度（eCPM' 的因子）</h2>
+    <h2>② 效果、价值与可信度（eCPM′ 的因子）</h2>
     <div class="grid">
       <div>
         <label>出价目标（决定价值预测口径）</label>
@@ -107,13 +107,15 @@
       <div><label>L3 交付口碑（0–1）</label><input id="l3" type="number" step="0.05" min="0" max="1" value="0.65"></div>
       <div><label>已回流归因样本数（T+30）</label><input id="nSamples" type="number" step="1" min="0" value="8"></div>
     </div>
-    <button class="btn" onclick="score()">算出 eCPM'</button>
-    <div class="small" style="margin-top:10px">留邮箱解锁完整拆解报告：<input id="email" placeholder="you@company.com" style="margin-left:8px;width:auto;flex:1"></div>
+    <button class="btn" onclick="score()">算出 eCPM′</button>
+    <div class="small" style="margin-top:10px">留邮箱获取完整拆解 + 同品类分位（会真实提交给运营跟进）：<input id="email" placeholder="you@company.com" style="margin-left:8px;width:auto;flex:1">
+      <button class="btn" style="margin-left:8px" onclick="submitEmail()">发送报告</button>
+      <span id="emailOut"></span></div>
   </div>
 
   <div class="card" style="margin-top:14px">
     <h2>③ 结果</h2>
-    <div id="result">填好上面的参数点"算出 eCPM'"。</div>
+    <div id="result">填好上面的参数点"算出 eCPM′"。</div>
   </div>
 
   <div class="card" id="detailCard" style="margin-top:14px">
@@ -126,7 +128,7 @@
     <p class="small">下面就是你刚点的那次请求。任何人都能 curl 到同样的结果——引擎是真实的，没有黑箱。</p>
     <pre id="curl">GET /api/public/ecpm-score?…</pre>
     <div class="small" style="margin-top:10px">
-      下一步：<a href="/register.html">申请开户</a> · <a href="/docs.html">OpenRTB 接入文档</a> · <a href="/pricing.html">定价</a> · <a href="/index.html">看真实竞价演示</a>
+      下一步：<a href="/register.html">免费注册</a> · <a href="/docs.html">OpenRTB 接入文档</a> · <a href="/pricing.html">定价</a> · <a href="/index.html">看真实竞价演示</a>
     </div>
   </div>
 </div>
@@ -141,9 +143,12 @@
     document.getElementById('curl').textContent='curl -s "https://dellai.xyz/api/public/ecpm-score?'+qs+'"';
     var r=document.getElementById('result');
     r.innerHTML='计算中…';
+    var t0=Date.now();
+    if(window.alTrack) alTrack('generate_start',{tool:'ecpm-score'});
     try{
       var resp=await fetch('/api/public/ecpm-score?'+qs), d=await resp.json();
       if(!d.ok){ r.innerHTML='计算失败：'+(d.error||'未知错误'); return; }
+      if(window.alTrack) alTrack('generate_success',{tool:'ecpm-score',ms:Date.now()-t0});
       var bar=Math.min(100, Math.max(4, d.pEffect*100));
       r.innerHTML='<div class="rows">'
         + '<div class="kv"><div class="k">eCPM&#39;（排序分）</div><div class="v">' + fmtMoney(d.ecpmPrime) + '</div>'
@@ -157,7 +162,7 @@
         + '</div>'
         + '<div class="note">'+d.note+'</div>';
       renderDetail(d, p);
-    }catch(e){ r.innerHTML='请求失败：'+e.message; }
+    }catch(e){ r.innerHTML='请求失败：'+e.message; if(window.alTrack) alTrack('generate_fail',{tool:'ecpm-score',ms:Date.now()-t0}); }
   }
   function renderDetail(d, p){
     var un=Number(d.unifiedEcpm)||0, pe=Number(d.pEffect)||0;
@@ -173,22 +178,43 @@
       + ' = ' + fmtMoney(d.ecpmPrime) + '</pre>'
       + '<p class="small">解读：pEffect 是决定成败的主因子。'
       + (d.coldStart ? '你现在处于冷启动期，先靠三层评测分（L1/L2/L3）拿量，归因样本攒到 20 条以上，真实效果会接管排序。'
-        : '样本已足够，排序由真实效果接管——把出价往 eCPM' + ' 上抬 5–10% 即可扩大胜出率。') + '</p>'
+        : '样本已足够，排序由真实效果接管——把出价往 eCPM′ 上抬 5–10% 即可扩大胜出率。') + '</p>'
       + '<p class="small">要放大胜出率：① 抬质量度（补 L2 效果评测、攒归因样本）；② 抬价值预测（提供复购/留存或 GMV 数据，让 oCPI / ROAS 目标更可兑现）；③ 别让服务可信度拖后腿（品牌安全、频控与素材疲劳度、SLA 履约 —— 只降不升）。'
       + '出价只是其中一项——<b>效果差的服务商出价再高也排不上</b>。</p>'
-      + '<div class="note">完整对比报告（同品类分位、出价建议、预估胜出率）已加入你的邮箱：<b>' + (email.value||'未填') + '</b>。'
-      + '需要实际参拍请 <a href="/register.html">申请开户</a>。</div>';
+      + '<div class="note">填邮箱并点「发送报告」，运营会把完整对比（同品类分位、出价建议、预估胜出率）发给你；'
+      + '需要实际参拍可直接 <a href="/register.html">免费注册</a>。</div>';
     var el=document.getElementById('detail');
-    if(email.value){ el.innerHTML=html; el.classList.remove('lock'); }
-    else { el.innerHTML=html; el.classList.add('lock'); }
+    el.innerHTML=html;
+    el.classList.remove('lock'); // 拆解本身不锁：锁住公式只会降低可信度，留邮箱换的是人工报告
+  }
+  var LAST=null;
+  async function submitEmail(){
+    var em=(document.getElementById('email').value||'').trim();
+    var out=document.getElementById('emailOut');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ out.textContent=' 请填写有效邮箱'; out.style.color='#f87171'; return; }
+    out.textContent=' 提交中…'; out.style.color='#93a3c4';
+    try{
+      var r=await fetch('/api/public/growth/lead',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({contact:em,source:'ecpm-score',note:'eCPM′ 打分器留资',bundle:'ecpm-score-tool'})});
+      var b=await r.json();
+      if(!r.ok||!b.ok){ out.textContent=' 提交失败：'+(b.error||'请稍后重试'); out.style.color='#f87171'; return; }
+      out.textContent=' 已记录（#'+b.id+'），运营会按邮箱跟进'; out.style.color='#34d399';
+    }catch(e){ out.textContent=' 网络错误：'+e.message; out.style.color='#f87171'; }
   }
   format.addEventListener('change', function(){ ctr.value=FMT[format.value]||0.05; });
   function syncObj(){ objective.value=(bidType.value==='CPM')?'brand':'performance'; }
   bidType.addEventListener('change', syncObj); syncObj();
 </script>
+<script src="/sitemap.js"></script>
 <script src="/nav.js"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js"></script>
+
+<!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因 -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/track.js" data-app="site" defer></script>
 </body>
 </html>
 

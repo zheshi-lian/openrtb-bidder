@@ -1,40 +1,25 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
-<title>App SDK 情报 · 自助申报</title>
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script>
+<title>App 情报申报</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/design.css">
-<style>
-  *{box-sizing:border-box}
-  body{margin:0;font-family:'Microsoft YaHei',system-ui,sans-serif;background:#0b1220;color:#e5e7eb}
-  header{padding:16px 22px;border-bottom:1px solid #1f2937}
-  h1{font-size:18px;margin:0}
-  .sub{color:#94a3b8;font-size:12px;margin-top:4px}
-  .box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 22px 18px;padding:14px}
-  .box h3{margin:0 0 10px;font-size:14px}
-  .filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-  button{background:#f59e0b;color:#111827;border:0;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
-  button.gh{background:#374151;color:#e5e7eb}
-  input{padding:6px 8px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb;width:240px;font-size:12px}
-  table{width:100%;border-collapse:collapse;font-size:12.5px}
-  th,td{padding:8px 10px;border-bottom:1px solid #1f2937;text-align:left;white-space:nowrap}
-  th{color:#94a3b8;font-weight:600}
-  .tablewrap{overflow-x:auto}
-  .tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#065f46;color:#d1fae5;display:inline-block;margin:1px 3px 1px 0}
-  .tag.off{background:#7f1d1d;color:#fee2e2}
-  .muted{color:#64748b}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;max-height:300px;overflow:auto;padding:8px;border:1px solid #1f2937;border-radius:8px}
-  label.ck{display:flex;gap:6px;align-items:center;font-size:12px;color:#cbd5e1;cursor:pointer}
-  .err{color:#fca5a5;font-size:12px;margin-top:6px}
-</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<style>.sub{color:#94a3b8;font-size:12px;margin-top:4px}
+.box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 0 18px;padding:14px}
+.box h3{margin:0 0 10px;font-size:14px}
+.filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+button.gh{background:#374151;color:#e5e7eb}
+.tag.off{background:#7f1d1d;color:#fee2e2}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;max-height:300px;overflow:auto;padding:8px;border:1px solid #1f2937;border-radius:8px}
+label.ck{display:flex;gap:6px;align-items:center;font-size:12px;color:#cbd5e1;cursor:pointer}
+.err{color:#fca5a5;font-size:12px;margin-top:6px}</style>
 </head>
-<body><div id="ctop" class="ctop bar"></div>
-<header>
-  <div>
-    <h1>App SDK 情报 · 自助申报</h1>
-    <div class="sub">勾选你这个 App 已经接入的广告网络 / 归因 / 分析 SDK —— 用于给你更准的 eCPM 预估与竞价策略，不用于任何对外披露</div>
-  </div>
-</header>
+<body><div id="ctop" class="ctop ct-bar"></div>
+<header><b>App 情报申报</b><span class="hint">勾选你这个 App 已经接入的广告网络 / 归因 / 分析 SDK —— 用于给你更准的 eCPM 预估与竞价策略，不用于任何对外披露</span></header>
+<div class="wrap">
 
 <div class="box">
   <h3>① 申报我的 App</h3>
@@ -104,7 +89,9 @@
   </div>
 </div>
 
-<script src="/sitemap.js"></script>
+
+</div>
+<script src="/sitemap.js?v=94358a5638"></script>
 <script>
 var BASE = location.origin, KNOWN = [], MINE = [];
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -206,6 +193,8 @@ function loadMine() {
 }
 loadMine();
 </script>
-<script src="/console_top.js"></script>
-<script src="/domainnav.js"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

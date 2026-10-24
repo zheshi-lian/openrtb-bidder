@@ -1,24 +1,20 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>账号安全 · 两步验证</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:760px;margin:0 auto;padding:18px 22px}
- h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#e8eefc}
- .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
- .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
- input{width:100%;padding:9px;border:1px solid #26355c;border-radius:6px;box-sizing:border-box;font-size:14px;background:#0d1730;color:#e8eefc}
- button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;margin-top:10px}
- button.ghost{background:#5b6b82} button.bad{background:#c0392b}
- .secret{font-family:ui-monospace,Consolas,monospace;background:#0d1730;border:1px solid #f1c40f;padding:10px;border-radius:6px;margin-top:10px;word-break:break-all;font-size:13px;color:#fde68a}
- code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><title>账号安全 · 两步验证</title>
+<style>button.bad{background:#c0392b}
+.secret{font-family:ui-monospace,Consolas,monospace;background:#0d1730;border:1px solid #f1c40f;padding:10px;border-radius:6px;margin-top:10px;word-break:break-all;font-size:13px;color:#fde68a}
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>账号安全</b><span class="hint">两步验证（TOTP）：开启后登录需「密码 + 认证器 6 位动态码」，请用 Google Authenticator / 微信「二次验证」等任意 TOTP 认证器扫码。</span></header>
 <div class="wrap">
-  <h2>账号安全</h2>
-  <div class="hint">两步验证（TOTP）：开启后登录需「密码 + 认证器 6 位动态码」，请用 Google Authenticator / 微信「二次验证」等任意 TOTP 认证器扫码。</div>
+  
 
   <div class="card">
     <h3>① 生成密钥（重置会覆盖旧密钥，需重新扫码）</h3>
@@ -36,7 +32,6 @@
 </div>
 
   <script>window.AUTH_TITLE='账号安全';</script>
-  <script src="/admin.js"></script>
   <script>
     var M = function (t) { document.getElementById('msg').textContent = t; };
     async function setup(){
@@ -61,6 +56,9 @@
     }
   </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

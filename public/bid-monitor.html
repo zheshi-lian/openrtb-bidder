@@ -2,43 +2,45 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>eCPM' 实时竞价监控</title>
-<style>
-body{margin:0;background:#080c1a;color:#eef3ff;font:14px/1.6 system-ui,sans-serif}
-header{padding:20px;border-bottom:1px solid rgba(255,255,255,.09)}
-h1{margin:0;font-size:20px}.sub{color:#9aa7c7;font-size:12px;margin-top:6px}
-.wrap{padding:20px;max-width:1200px;margin:0 auto}
-.panel{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:16px;margin-bottom:16px}
+<title>竞价监控 · 报表 · AppLink</title>
+<style>/* ★ 视觉与同域三级页（分维度报表 / 计划明细 / 交付引擎 / 竞品对标）完全一致：
+     此前本页自成一套（#080c1a 底色 + rgba 半透明描边 + h1 大标题），
+     点三级目录进来看起来像另一个站 —— 现在统一到 design.css 的同一套变量。 */
+/* 基础框架（变量 / body / header / .wrap / .panel / h3 / .hint / table / .tag / button / a）
+     统一走 /growth.css，本页只保留自己特有的组件规则。 */
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.fcard{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:14px}
-.fcard h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
-.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:#9aa7c7}
-.badge.ok{background:rgba(52,211,153,.14);color:#34d399}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:700}
-input,select{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.16);color:#eef3ff;border-radius:8px;padding:8px 10px;font-size:12px;width:100%}
-label{font-size:12px;color:#9aa7c7}
-.metric{font-size:24px;font-weight:800;color:#38bdf8;margin:4px 0}
-.small{font-size:11px;color:#9aa7c7}
-.log{background:#060a14;border:1px solid rgba(255,255,255,.09);border-radius:12px;height:200px;overflow:auto;padding:12px;font:12px/1.5 monospace;color:#9fb3d1}
-.log .t{color:#5b6b86}.log .g{color:#34d399}.log .r{color:#fb7185}.log .y{color:#fbbf24}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{border:1px solid rgba(255,255,255,.09);padding:7px;text-align:left}
-th{background:rgba(255,255,255,.04);color:#9aa7c7}
-.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:7px;background:rgba(56,189,248,.13);color:#7fd1ff;margin-left:8px}
-.formula{font-family:monospace;font-size:13px;background:rgba(0,0,0,.2);padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,.09);line-height:1.8}
-.formula .var{color:#38bdf8}.formula .val{color:#34d399;font-weight:700}.formula .op{color:#9aa7c7}
-@media(max-width:800px){.grid{grid-template-columns:1fr}}
-</style>
-<link rel="stylesheet" href="/design.css">
+.fcard{background:#101a33;border:1px solid var(--line);border-radius:10px;padding:14px}
+.fcard h3{margin:0;font-size:13px;display:flex;justify-content:space-between;color:var(--muted)}
+.metric{font-size:22px;font-weight:700;color:#7fd1ff;margin:6px 0 0}
+.small{font-size:12px;color:var(--muted);line-height:1.7}
+.log{background:#0a0f1d;border:1px solid var(--line);border-radius:10px;height:200px;overflow:auto;padding:12px;font:12px/1.5 monospace;color:#9fb3d1}
+.log .t{color:#5b6b86}
+.log .g{color:var(--ok)}
+.log .r{color:var(--bad)}
+.log .y{color:var(--warn)}
+.formula{background:#0a0f1d;border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13px;line-height:1.9}
+.formula .var{color:#7fd1ff}
+.formula .val{color:var(--ok);font-weight:700}
+.formula .op{color:var(--muted)}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}</style>
+<!-- ⚠ 顺序决定最终视觉：页面内联 <style> → 全站基线 design.css 必须最后加载。
+     这里曾经把 design.css 引了两遍，是历史复制粘贴留下的，现已删除重复项。 -->
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707">
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
-<div id="dirnav" class="panel" style="padding:10px 14px"></div>
+<div id="dirnav" class="dirnav"></div>
 <header>
-  <h1>eCPM' 实时竞价监控 <span class="tag" style="background:rgba(124,58,237,.13);color:#c4b5fd">差异化优势</span></h1>
-  <div class="sub">eCPM' = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价；取值按出价目标（CPM / oCPI / ROAS）与行业自适应。公式公开，每个 bid 可解释、可审计。与 <a href="/advertiser-demo.html" style="color:#38bdf8">广告主演示</a> 互补。</div>
+  <b>竞价监控<span class="tag" style="margin-left:8px">差异化优势</span></b>
+  <!-- 页头只放【标题 + 说明】，不放链接也不放按钮：
+       顶栏二级 tab 与三级 pill 已经回答了"我在哪、能去哪"，
+       页头再挂一个链接/按钮，它就变成第三条导航条（用户反馈："点进去 3 个目录高亮"）。 -->
+  <span class="hint">eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价；取值按出价目标（CPM / oCPI / ROAS）与行业自适应。公式公开，每个 bid 可解释、可审计，与广告主演示互补。</span>
 </header>
 <div class="wrap">
   <div class="panel">
@@ -55,7 +57,7 @@ th{background:rgba(255,255,255,.04);color:#9aa7c7}
     <div class="grid">
       <div class="fcard"><h3>总竞价 <span class="badge">实时</span></h3><div class="metric" id="totalCount">0</div></div>
       <div class="fcard"><h3>填充率 <span class="badge" id="fillBadge">—</span></h3><div class="metric" id="fillRate">0%</div></div>
-      <div class="fcard"><h3>平均 eCPM' <span class="badge" id="ecpmBadge">—</span></h3><div class="metric" id="avgEcpm">¥0.00</div></div>
+      <div class="fcard"><h3>平均 eCPM′ <span class="badge" id="ecpmBadge">—</span></h3><div class="metric" id="avgEcpm">¥0.00</div></div>
       <div class="fcard"><h3>自有 DSP <span class="badge ok" id="ownBadge">—</span></h3><div class="metric" id="ownWin" style="color:#34d399">0</div></div>
       <div class="fcard"><h3>外部 DSP <span class="badge" id="extBadge">—</span></h3><div class="metric" id="extWin" style="color:#fbbf24">0</div></div>
       <div class="fcard"><h3>平均延迟 <span class="badge" id="latBadge">—</span></h3><div class="metric" id="avgLatency">0ms</div></div>
@@ -66,17 +68,17 @@ th{background:rgba(255,255,255,.04);color:#9aa7c7}
     <div class="log" id="log">— 点击「测试一次」或「启动监控」—</div>
   </div>
   <div class="panel">
-    <h3 style="margin:0 0 8px">④ eCPM' 计算过程</h3>
+    <h3 style="margin:0 0 8px">④ eCPM′ 计算过程</h3>
     <div id="ecpmDetail"><div class="small">等待竞价数据…</div></div>
   </div>
   <div class="panel">
     <h3 style="margin:0 0 8px">⑤ 参拍方明细</h3>
-    <table id="ptable"><thead><tr><th>DSP</th><th>类型</th><th>出价</th><th>状态</th><th>Campaign</th></tr></thead><tbody><tr><td colspan="5" style="text-align:center;padding:20px;color:#9aa7c7">等待数据…</td></tr></tbody></table>
+    <div class="tablewrap"><table id="ptable"><thead><tr><th>DSP</th><th>类型</th><th>出价</th><th>状态</th><th>Campaign</th></tr></thead><tbody><tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted)">等待数据…</td></tr></tbody></table></div>
   </div>
   <div class="panel">
-    <h3 style="margin:0 0 8px">⑥ eCPM' 公式说明</h3>
+    <h3 style="margin:0 0 8px">⑥ eCPM′ 公式说明</h3>
     <div class="formula">
-      <div><span class="var">eCPM'</span> <span class="op">=</span> <span class="var">质量度</span> <span class="op">×</span> <span class="var">折算出价</span></div>
+      <div><span class="var">eCPM′</span> <span class="op">=</span> <span class="var">质量度</span> <span class="op">×</span> <span class="var">折算出价</span></div>
       <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.09)">
         <div><span class="var">质量度</span> <span class="op">=</span> <span class="var">效果预测</span> <span class="op">×</span> <span class="var">价值预测</span> <span class="op">×</span> <span class="var">服务可信度</span></div>
         <div><span class="var">效果预测</span> <span class="op">=</span> <span class="val">pCTR</span> <span class="op">·</span> <span class="val">pCVR</span> <span class="op">·</span> <span class="val">intent_match</span> <span class="op">·</span> <span class="val">ad_quality_score</span><span style="color:#fbbf24">（贝叶斯融合：评测先验 + 行为回流）</span></div>
@@ -85,14 +87,13 @@ th{background:rgba(255,255,255,.04);color:#9aa7c7}
         <div><span class="var">折算出价</span> <span class="op">=</span> <span class="val">CPM→bid</span> <span class="op">|</span> <span class="val">CPC→bid×pCTR</span> <span class="op">|</span> <span class="val">CPA→bid×pCTR×pCVR</span><span style="color:#fbbf24">（统一到元/千次）</span></div>
       </div>
     </div>
-    <div class="small" style="margin-top:12px;padding:10px;background:rgba(52,211,153,.08);border-radius:8px;border:1px solid rgba(52,211,153,.2)">  
-      <b style="color:#34d399">为什么 eCPM' 更好？</b> 纯出价排序忽略广告质量与转化效果；黑盒 AI 排序不可解释。eCPM' 用「质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价」统一衡量：质量度无量纲，乘折算出价后单位才是"元/千次"；出价高但效果差排不上去，效果好自然拿到更低成本。<b>取值按出价目标（CPM / oCPI / ROAS）与行业自适应</b>——品牌曝光走 CPM 分支不会归零，游戏看 LTV/ROAS，电商看即时 GMV；每个 bid 可解释、可审计。
+    <div class="small" style="margin-top:12px;padding:10px;background:#101a33;border-radius:8px;border:1px solid var(--line)">
+      <b style="color:#34d399">为什么 eCPM′ 更好？</b> 纯出价排序忽略广告质量与转化效果；黑盒 AI 排序不可解释。eCPM′ 用「质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价」统一衡量：质量度无量纲，乘折算出价后单位才是"元/千次"；出价高但效果差排不上去，效果好自然拿到更低成本。<b>取值按出价目标（CPM / oCPI / ROAS）与行业自适应</b>——品牌曝光走 CPM 分支不会归零，游戏看 LTV/ROAS，电商看即时 GMV；每个 bid 可解释、可审计。
     </div>
   </div>
 </div>
-<script src="/admin.js"></script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
 <script>
 function log(msg,cls){const d=document.querySelector('#log');const t=new Date().toLocaleTimeString();const el=document.createElement('div');el.innerHTML=`<span class="t">[${t}]</span> <span class="${cls||''}">${msg}</span>`;d.appendChild(el);d.scrollTop=d.scrollHeight;}
 let stats={total:0,win:0,ownWin:0,extWin:0,totalEcpm:0,bidCount:0,latencies:[]};
@@ -128,9 +129,11 @@ function updateTable(parts,winner,price,cid){const tb=document.querySelector('#p
 document.querySelector('#startBtn').onclick=async function(){if(isMonitor)return;isMonitor=true;this.disabled=true;document.querySelector('#stopBtn').disabled=false;document.querySelector('#status').innerHTML='<span style="color:#34d399">监控运行中…</span>';log('监控已启动','g');await execBid();const freq=parseInt(document.querySelector('#freq').value)||2000;timer=setInterval(async()=>{if(!isMonitor){clearInterval(timer);return;}await execBid();},freq);};
 document.querySelector('#stopBtn').onclick=function(){isMonitor=false;if(timer){clearInterval(timer);timer=null;}this.disabled=true;document.querySelector('#startBtn').disabled=false;document.querySelector('#status').innerHTML='<span style="color:#fbbf24">已停止</span>';log('监控已停止','y');};
 document.querySelector('#testBtn').onclick=async function(){await execBid();};
-log("eCPM' 实时竞价监控就绪",'g');
+log("eCPM′ 实时竞价监控就绪",'g');
 </script>
-<script src="/domainnav.js"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>
 

@@ -274,8 +274,8 @@ async function claimGuarantee(campaignId) {
       g.conversions, g.spend_micros, g.actual_cpa_micros, g.overage_cpa_micros, g.compensation_micros]);
   await pool.query('INSERT INTO adv_balance (advertiser,balance_micros) VALUES (?,?) ON DUPLICATE KEY UPDATE balance_micros=balance_micros+?',
     [g.advertiser, g.compensation_micros, g.compensation_micros]).catch(() => {});
-  await pool.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note) VALUES (?,?,?,?)',
-    [g.advertiser, g.compensation_micros, 'delivery:guarantee', '交付承诺赔付 #' + campaignId]).catch(() => {});
+  await pool.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note,source) VALUES (?,?,?,?,?)',
+    [g.advertiser, g.compensation_micros, 'delivery:guarantee', '交付承诺赔付 #' + campaignId, 'compensation']).catch(() => {});
   return { ok: true, claimed_micros: g.compensation_micros, evaluation: g };
 }
 

@@ -17,7 +17,46 @@ module.exports = function register(ctx) {
   const { app, pool, security, creativeAuto, creativeAb, path, fs, crypto } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_creative_auto] missing ctx: app/pool/security');
   const llm = require('./llm');
+  const aiGrowth = require('./ai_growth');   // 多语言字典兜底 + 垂类文案能力（避免 i18n 无 translator 时直接空返回）
   const launchpad = require('./launchpad');   // 复用其 analyzeApp → store_intel 合规抓店，做 URL→产品信息提取
+  // 创意生成记账与配额（防"碎钞机"）：平台持密钥、承担成本；文生视频为累计总量额度，超额 402。
+  const quota = require('./creative_quota')(pool);
+  quota.initTables().catch(function () {});
+
+  // ffmpeg 可用性（静图转视频导出 mp4 的唯一硬依赖）。只探测一次并缓存：
+  // 启动时 3s 超时，探不到就当没有，绝不让创意页因为外部二进制缺失而卡住。
+  let _ffmpegReady = null;
+  function ffmpegReady() {
+    if (_ffmpegReady !== null) return _ffmpegReady;
+    try {
+      const r = require('child_process').spawnSync('ffmpeg', ['-version'], { timeout: 3000, windowsHide: true });
+      _ffmpegReady = !!(r && r.status === 0);
+    } catch (e) { _ffmpegReady = false; }
+    return _ffmpegReady;
+  }
+
+  // i18n 机器翻译：优先走平台 LLM（llm.js）；不可用时返回 null，由路由层回落常用 CTA 字典。
+  // 注意：广告文案要短、要保留语气，所以 system 明确"只回译文"。
+  async function llmTranslate(text, from, to) {
+    const src = String(text == null ? '' : text).trim();
+    if (!src) return '';
+    try {
+      const out = await llm.chat(
+        'You are an advertising localization engine. Translate the user text from ' + from + ' to ' + to +
+        '. Keep it concise, natural and ad-appropriate. Return ONLY the translated text, no quotes, no explanations.',
+        src, false, { maxTokens: 200, temperature: 0.2, timeoutMs: 8000 }
+      );
+      if (!out) return null;
+      return String(out).trim().replace(/^["'“”]|["'“”]$/g, '').slice(0, 400);
+    } catch (e) { return null; }
+  }
+
+  // 广告主上下文：仅对广告主做配额校验与记账（管理员/媒体不占租户额度）
+  function advCtx(req) {
+    const acc = (req && req.account) || {};
+    const isAdv = String(acc.t || acc.type || '') === 'advertiser';
+    return { isAdv: isAdv, adv: isAdv ? String(acc.s || '') : '' };
+  }
 
   // URL → 产品信息自动提取（模块 A「根据 URL 或产品描述」的 URL 分支）。
   // 复用 launchpad.analyzeApp（内部走 store_intel 的 iTunes/Play 合规取数）。
@@ -70,8 +109,27 @@ app.post('/api/creative-auto/i18n', async (req, res) => {
   const b = req.body || {};
   try {
     if (b.action === 'translate') {
-      const r = await creativeAuto.i18n.autoTranslate(b.copy || {}, b.locales || [], null);
-      return res.json(r);
+      const locales = Array.isArray(b.locales) ? b.locales.map(String) : [];
+      const copy = b.copy || {};
+      const from = String(b.from || 'zh-CN');
+      if (!locales.length) return res.status(400).json({ ok: false, reason: 'NO_LOCALES', error: '请选择目标语言' });
+      if (!Object.keys(copy).length) return res.status(400).json({ ok: false, reason: 'NO_COPY', error: '没有可翻译的文案' });
+      const translated = {};
+      let engine = 'dictionary';
+      for (const loc of locales) {
+        translated[loc] = {};
+        if (loc === from) { Object.assign(translated[loc], copy); continue; }
+        for (const k of Object.keys(copy)) {
+          const t = await llmTranslate(copy[k], from, loc);
+          if (t) { translated[loc][k] = t; engine = 'llm'; }
+        }
+        // 字典兜底：LLM 不可用 / 个别字段失败时，已知 CTA 仍能被本地化，绝不留空
+        const dict = (aiGrowth.localizeCopy(copy, [loc]) || {})[loc] || {};
+        for (const k of Object.keys(copy)) {
+          if (!translated[loc][k]) translated[loc][k] = dict[k] != null ? dict[k] : String(copy[k] == null ? '' : copy[k]);
+        }
+      }
+      return res.json({ ok: true, translated, engine, from });
     }
     await creativeAuto.i18n.setText(b.scope || {}, b.locale, b.field, b.text, b.source || 'human');
     res.json({ ok: true });
@@ -81,49 +139,95 @@ app.post('/api/creative-auto/i18n', async (req, res) => {
 // 前端据此提示"未配置 LLM"，避免用户点了才发现 401/失败。确定性能力（版式派生/可玩/DCO/i18n）无需 LLM。
 app.get('/api/creative-auto/capabilities', async (_, res) => {
   const snap = creativeAuto.snapshot();
-  let llmReady = false;
+  let imageReady = false, videoReady = false, textReady = false;
   try {
     const cfg = await creativeAuto.getGenConfig();
-    llmReady = !!(cfg && (cfg.api_key || cfg.apiKey));
+    videoReady = !!(cfg && cfg.hasKey);                                            // 文生视频（wan3.0）
+    imageReady = !!(cfg && cfg.image && cfg.image.configured && cfg.image.hasKey);  // 文生图（独立配置）
   } catch (e) {}
-  res.json(Object.assign({}, snap, { llm_ready: llmReady, deterministic: ['playable', 'videogen', 'dco', 'i18n', 'format_convert'] }));
+  try { textReady = !!(llm.status && llm.status().enabled); } catch (e) {}          // 文案/A·B/多语言（llm.js；未配则回落模板，不算阻塞）
+  res.json(Object.assign({}, snap, {
+    llm_ready: textReady, text_ready: textReady, image_ready: imageReady, video_ready: videoReady,
+    ffmpeg_ready: ffmpegReady(),
+    deterministic: ['playable', 'videogen', 'dco', 'i18n', 'format_convert', 'poster'],
+    degrade_hints: {
+      image: imageReady ? '' : '未配置文生图模型：可用「模板海报」生成确定性 SVG 主图，仍可入库投放。',
+      video: ffmpegReady() ? '' : '未检测到 ffmpeg：静图转视频可导出 HTML5 预览并直接入库，暂不能导出 mp4。',
+      i18n: textReady ? '' : '未配置 LLM：多语言使用常用 CTA 字典兜底，建议人工复核。',
+    },
+    config_hint: '模型由平台在「运营控制台 → 平台 AI 能力」统一配置；广告主无需配置密钥。'
+  }));
 });
 
 // ===== 真实生成式模型接入：配置 / 文生图 / 图生视频（落在 /api/creative-auto 管理员前缀下）=====
 // 生成模型配置是【平台级】配置（含 api_key、模型端点等密钥），只允许管理员读写。
 // 【安全修复】此前整段只受 requireAuth('admin','advertiser') 保护 → 任一广告主租户都能读写
 // 平台全局生成配置、拿到 api_key。这里再加一层 admin 收口（生成能力本身仍对广告主开放）。
-// 生成模型配置为【平台级】基础设施配置（含 api_key、模型端点等），仍限管理员读写。
-// 【第一性原理修复】广告主调此接口时，后端返回 403 + 明确错误码（而非裸 401），
-// 前端据此区分「会话过期(401)」与「权限不足(403)」，分别给出可读提示。
-app.get('/api/creative-auto/gen-config', security.requireAuth('admin'), async (_, res) => {
-  try { res.json(await creativeAuto.getGenConfig()); } catch (e) { res.status(500).json({ error: e.message }); }
+// 生成模型配置为【平台级】基础设施配置（含 api_key、模型端点等）。
+// GET：管理员看全量；广告主只看「是否已配置」的脱敏状态（不再裸 401，前端能给出准确提示）。
+// POST：仅管理员可写。
+app.get('/api/creative-auto/gen-config', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  try {
+    const cfg = await creativeAuto.getGenConfig();
+    if (req.account && req.account.t === 'advertiser') {
+      return res.json({
+        ok: true, admin_only: true,
+        provider: cfg.provider || '', model: cfg.model || '', image_model: cfg.image_model || '',
+        hasKey: !!cfg.hasKey, image_has_key: !!cfg.image_has_key,
+      });
+    }
+    res.json(cfg);
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.post('/api/creative-auto/gen-config', security.requireAuth('admin'), async (req, res) => {
   try { res.json(await creativeAuto.setGenConfig(req.body || {})); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-// 广告主调用 gen-config 时返回 403 + 明确提示（而非裸 401）
-// 此路由在 requireAuth('admin') 之前注册，专门处理广告主误调用
-app.all('/api/creative-auto/gen-config', security.requireAuth('admin', 'advertiser'), async (req, res, next) => {
-  // 此路由实际不会到达，因为 requireAuth('admin') 已先匹配
-  // 留作 fallback：若广告主到达此，返回 403 明确提示
-  if (req.account && req.account.t === 'advertiser') {
-    return res.status(403).json({ error: '生成模型配置为管理员专用，请联系平台管理员配置', code: 'FORBIDDEN_ADMIN_ONLY' });
-  }
-  next();
-});
 app.post('/api/creative-auto/generate-image', async (req, res) => {
   try {
+    const ctxA = advCtx(req);
+    if (ctxA.isAdv && ctxA.adv) {
+      const chk = await quota.checkQuota(ctxA.adv, 'image', 1);
+      if (!chk.allowed) return res.status(402).json({ ok: false, code: chk.reason, reason: chk.reason, error: chk.message, quota: chk });
+    }
     const r = await creativeAuto.generateImage(req.body.prompt || '', req.body || {});
     if (!r.ok) return res.status(400).json(r);
+    if (ctxA.isAdv && ctxA.adv) await quota.recordUsage(ctxA.adv, 'image', 1, 'platform').catch(function () {});
     res.json(r);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// 文生视频（阿里云 wan3.0-video，经 aimohub.com 代理；请求/响应参数对齐官方文档）：
+//   body {prompt, resolution, ratio, duration, wait}
+//   wait=false → 只提交，返回 task_id/task_status（官方文档任务制），前端再轮询 video-task
+//   wait=true（默认）→ 服务端轮询到 SUCCEEDED，视频落本地 /uploads 返回可播链接
 app.post('/api/creative-auto/generate-video', async (req, res) => {
-  try { res.json(await creativeAuto.imageToVideo(req.body.images || [], req.body.prompt || '')); }
-  catch (e) { res.status(500).json({ error: e.message }); }
+  const b = req.body || {};
+  try {
+    const ctxA = advCtx(req);
+    if (ctxA.isAdv && ctxA.adv) {
+      const chk = await quota.checkQuota(ctxA.adv, 'video', 1);
+      if (!chk.allowed) return res.status(402).json({ ok: false, code: chk.reason, reason: chk.reason, error: chk.message, quota: chk });
+    }
+    const r = await creativeAuto.generateVideo({
+      prompt: b.prompt || '', images: b.images || [],
+      resolution: b.resolution, ratio: b.ratio, duration: b.duration,
+      wait: b.wait !== false, poll_interval_ms: b.poll_interval_ms, timeout_ms: b.timeout_ms,
+    });
+    // 配置类失败（未配 base_url / 未填 ApiKey / 未填 prompt）回 400 + 明确 reason，前端直接可读
+    if (!r.ok && ['NO_GEN_CONFIG', 'NO_API_KEY', 'NO_PROMPT'].includes(r.reason)) return res.status(400).json(r);
+    if (r.ok && ctxA.isAdv && ctxA.adv) await quota.recordUsage(ctxA.adv, 'video', 1, 'platform').catch(function () {});
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 任务查询（官方文档 GET {base}/tasks/{task_id}）：出片状态 / video_url / usage
+app.get('/api/creative-auto/video-task/:task_id', async (req, res) => {
+  try {
+    const r = await creativeAuto.getVideoTask(req.params.task_id);
+    if (!r.ok && r.reason === 'NO_GEN_CONFIG') return res.status(400).json(r);
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 // 真实素材文件上传（base64 → public/uploads → 可入库下发）
+// 内容寻址：文件名 = md5(内容)，同一份文件重复上传落同一 URL → 前端据此判"已在素材库"，天然去重。
 app.post('/api/creatives/upload', security.requireAuth('admin', 'advertiser'), async (req, res) => {
   try {
     let { data, name, mime } = req.body || {};
@@ -132,9 +236,14 @@ app.post('/api/creatives/upload', security.requireAuth('admin', 'advertiser'), a
     const dir = path.join(__dirname, 'public', 'uploads');
     fs.mkdirSync(dir, { recursive: true });
     const ext = (mime && mime.split('/')[1]) || (name && name.split('.').pop()) || 'bin';
-    const fname = 'upl_' + crypto.randomBytes(6).toString('hex') + '.' + String(ext).replace(/[^a-z0-9]/gi, '');
-    fs.writeFileSync(path.join(dir, fname), Buffer.from(data, 'base64'));
-    res.json({ ok: true, url: '/uploads/' + fname, filename: fname });
+    const buf = Buffer.from(data, 'base64');
+    if (buf.length > 20 * 1024 * 1024) return res.status(413).json({ error: '文件超过 20MB 上限' });
+    const hash = crypto.createHash('md5').update(buf).digest('hex');
+    const fname = 'upl_' + hash.slice(0, 20) + '.' + String(ext).replace(/[^a-z0-9]/gi, '');
+    const abs = path.join(dir, fname);
+    const existed = fs.existsSync(abs);
+    if (!existed) fs.writeFileSync(abs, buf);
+    res.json({ ok: true, url: '/uploads/' + fname, filename: fname, hash: hash, size: buf.length, existed: existed });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -148,6 +257,11 @@ app.post('/api/creative-auto/gen-ab', async (req, res) => {
   const abCount = Math.min(10, Math.max(1, Number(b.ab_count || b.n || 3)));
   const campaignId = Number(b.campaign_id) || 0;
   if (!productDesc) return res.status(400).json({ error: 'product_desc 或 url 至少填一个' });
+  const ctxA = advCtx(req);
+  if (ctxA.isAdv && ctxA.adv) {
+    const chk = await quota.checkQuota(ctxA.adv, 'text', abCount);
+    if (!chk.allowed) return res.status(402).json({ ok: false, code: chk.reason, error: chk.message, quota: chk });
+  }
   try {
     // 调用 LLM 生成多组文案变体（未配置 Key 或熔断时自动回落启发式模板）
     const ideas = await llm.generateAbVariants(productDesc, formats, abCount, {
@@ -190,6 +304,7 @@ app.post('/api/creative-auto/gen-ab', async (req, res) => {
         inserted.push({ id: insertId + j, ...creatives[j] });
       }
     }
+    if (ctxA.isAdv && ctxA.adv && inserted.length) await quota.recordUsage(ctxA.adv, 'text', inserted.length, 'platform').catch(function () {});
     res.json({
       ok: true,
       creatives: inserted,
@@ -203,6 +318,78 @@ app.post('/api/creative-auto/gen-ab', async (req, res) => {
 });
 
 
+
+// ===== AI 能力与用量（广告主三级控制台）：记账查询 + 管理员调额 =====
+// 广告主：只能看自己的用量与额度（模型由平台提供，不暴露任何密钥）。
+app.get('/api/advertiser/ai-usage', security.requireAuth('advertiser'), async (req, res) => {
+  try {
+    const adv = (req.account && req.account.s) || '';
+    if (!adv) return res.status(400).json({ error: 'no scope' });
+    res.json(await quota.getSummary(adv));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 管理员：按广告主查用量（平台侧控成本、对账）
+app.get('/api/admin/ai-usage', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const adv = String(req.query.advertiser || '');
+    if (!adv) return res.status(400).json({ error: 'advertiser required' });
+    res.json(await quota.getSummary(adv));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 管理员：调整某广告主额度（video=累计总量；image/text=按月）
+app.put('/api/admin/ai-quota', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const adv = String((req.body && req.body.advertiser) || '');
+    if (!adv) return res.status(400).json({ error: 'advertiser required' });
+    const v = await quota.setQuota(adv, req.body || {});
+    res.json({ ok: true, advertiser: adv, quota: v });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ===== 额度申请 → 管理员下发（超额后的唯一出口，留痕可审计）=====
+// 广告主提交申请（kind=video/text；文生图不限制，无需申请）
+app.post('/api/advertiser/ai-quota-request', security.requireAuth('advertiser'), async (req, res) => {
+  try {
+    const adv = (req.account && req.account.s) || '';
+    if (!adv) return res.status(400).json({ error: 'no scope' });
+    const b = req.body || {};
+    const r = await quota.createRequest(adv, b.kind || 'video', b.count || 10, b.reason || '');
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/advertiser/ai-quota-request', security.requireAuth('advertiser'), async (req, res) => {
+  try {
+    const adv = (req.account && req.account.s) || '';
+    if (!adv) return res.status(400).json({ error: 'no scope' });
+    res.json(await quota.listRequests({ advertiser: adv }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 管理员：待办列表（默认全部，?status=pending 只看待处理）
+app.get('/api/admin/ai-quota-requests', security.requireAuth('admin'), async (req, res) => {
+  try {
+    res.json(await quota.listRequests({ status: String(req.query.status || '') || null }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 管理员：通过并下发（count 缺省=按申请量；video 叠加到累计总量，text 叠加到本月）
+app.post('/api/admin/ai-quota-request/approve', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const id = Number((req.body && req.body.id) || 0);
+    if (!id) return res.status(400).json({ error: 'id required' });
+    const r = await quota.approveRequest(id, (req.account && req.account.u) || 'admin', (req.body && req.body.count) || 0, (req.body && req.body.note) || '');
+    if (!r.ok) return res.status(400).json(r);
+    // 留痕在 creative_quota_request 行内（handled_by / granted_count / handled_at），不另建审计表
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/admin/ai-quota-request/reject', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const id = Number((req.body && req.body.id) || 0);
+    if (!id) return res.status(400).json({ error: 'id required' });
+    const r = await quota.rejectRequest(id, (req.account && req.account.u) || 'admin', (req.body && req.body.note) || '');
+    if (!r.ok) return res.status(400).json(r);
+    res.json(r);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 // ===== A/B 实验闭环：聚合分析 → 判定胜出组 → 一键暂停低效素材 =====
 // 与素材库「③ 效果优选闭环」面板、前端 autoPauseTail（每小时巡检）配套。
@@ -488,6 +675,7 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
       '/api/creative-auto/generate', '/api/creative-auto/playable', '/api/creative-auto/video',
       '/api/creative-auto/dco', '/api/creative-auto/i18n', '/api/creative-auto/capabilities',
       '/api/creative-auto/gen-config', '/api/creative-auto/generate-image', '/api/creative-auto/generate-video',
+      '/api/creative-auto/video-task/:task_id',
       '/api/creative-auto/gen-ab', '/api/creative-auto/analyze-ab', '/api/creative-auto/auto-pause',
       '/api/creative-auto/regen-winners',
       '/api/creatives/upload',

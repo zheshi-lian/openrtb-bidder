@@ -35,6 +35,9 @@ class BudgetAutoTuner {
     this.opts = opts || {};
     this.attributionWindowHours = Number(this.opts.attributionWindowHours || 24);  // C. 归因时延补偿：只看 24h 之前的数据（窗口内转化还没回来）
     this.dryRun = !!this.opts.dryRun;
+    // pLTV 代理（可选，BP §5.6 第一步）：只用于【信息展示与口径提示】，不参与调优决策
+    // （规则版代理 not_for_billing；决策必须等真实金额回传或 LTV 塔）。见 run() 里 pltv 字段。
+    this.ltvModel = this.opts.ltvModel || null;
   }
 
   async initTables() {
@@ -92,34 +95,56 @@ class BudgetAutoTuner {
 
   async run(opts) {
     const dryRun = opts && opts.dryRun != null ? !!opts.dryRun : this.dryRun;
+    const onlyAdv = (opts && opts.advertiser) ? String(opts.advertiser) : '';   // 广告主自助：只能调自己的计划
     const out = { ran_at: new Date().toISOString(), dry_run: dryRun, checked: 0, changed: 0, skipped: [], changes: [] };
-    console.log('[BudgetTuner] run start (dry_run=' + dryRun + ')');
+    if (onlyAdv) out.advertiser = onlyAdv;
+    console.log('[BudgetTuner] run start (dry_run=' + dryRun + (onlyAdv ? ', advertiser=' + onlyAdv : '') + ')');
     try {
-      const [campaigns] = await this.pool.query(
-        'SELECT id, advertiser, budget_micros, target_roas, goal_type FROM adv_campaign WHERE status = 1');
+      const [campaigns] = await this.pool.query(onlyAdv
+        ? 'SELECT id, advertiser, budget_micros, target_roas, goal_type, app_category FROM adv_campaign WHERE status = 1 AND advertiser = ?'
+        : 'SELECT id, advertiser, budget_micros, target_roas, goal_type, app_category FROM adv_campaign WHERE status = 1', onlyAdv ? [onlyAdv] : []);
 
       for (const c of campaigns) {
         out.checked++;
         const currentCny = Number(c.budget_micros || 0) / 1e6;
         const targetRoas = Number(c.target_roas) > 0 ? Number(c.target_roas) : 2.0;
 
-        // 消耗：bid_win_log（成交价，micros）；营收：conv_log 的转化金额（元）
+        // 消耗：bid_win_log（成交价，micros）；营收：conv_log 的转化金额（元）+ 转化数（口径判定用）
         const [spendRows] = await this.pool.query(
           'SELECT COALESCE(SUM(price_micros),0)/1e6 AS spent_cny FROM bid_win_log ' +
           'WHERE campaign_id = ? AND created_at >= NOW() - INTERVAL ? DAY ' +
           'AND created_at < NOW() - INTERVAL ? HOUR',
           [c.id, HISTORY_DAYS, this.attributionWindowHours]);
         const [revRows] = await this.pool.query(
-          "SELECT COALESCE(SUM(amount),0) AS revenue_cny FROM conv_log " +
+          "SELECT COALESCE(SUM(amount),0) AS revenue_cny, COUNT(*) AS conv_n FROM conv_log " +
           "WHERE campaign_id = ? AND type = 'conversion' AND created_at >= NOW() - INTERVAL ? DAY " +
           'AND created_at < NOW() - INTERVAL ? HOUR',
           [c.id, HISTORY_DAYS, this.attributionWindowHours]);
 
         const spend = Number(spendRows[0] && spendRows[0].spent_cny || 0);
         const revenue = Number(revRows[0] && revRows[0].revenue_cny || 0);
+        const convN = Number(revRows[0] && revRows[0].conv_n || 0);
+
+        // pLTV 代理信息（2026-10-24）：有留存/品类信号时给出量级参考，confidence=low 明确标注。
+        // 纪律：只展示、不参与决策（规则版代理 not_for_billing；赔付与自动调优决策须等真实金额或 LTV 塔）。
+        let pltvInfo = null;
+        if (this.ltvModel && typeof this.ltvModel.estimate === 'function') {
+          try {
+            const est = this.ltvModel.estimate({ industry: String(c.app_category || '').toLowerCase(), iap_ltv_cny: 0 });
+            pltvInfo = est ? { ltv_cny: est.ltv_cny != null ? est.ltv_cny : (est.ltv || null), method: est.method, confidence: est.confidence, not_for_billing: true } : null;
+          } catch (e) {}
+        }
 
         if (spend < MIN_SPEND_CNY) {
-          out.skipped.push({ campaign_id: c.id, reason: '样本不足（消耗 ¥' + spend.toFixed(2) + ' < ¥' + MIN_SPEND_CNY + '）' });
+          out.skipped.push({ campaign_id: c.id, reason: '样本不足（消耗 ¥' + spend.toFixed(2) + ' < ¥' + MIN_SPEND_CNY + '）', pltv: pltvInfo });
+          continue;
+        }
+        // 【2026-10-24 口径保护】有转化但无金额回传 → ROAS 口径不成立，不据此调预算。
+        // 典型场景：激励视频完播转化的 amount 恒 0（没有商品金额），若不拦，ROAS=0 会触发
+        // SCALE_DOWN 把跑得好的激励计划砍掉 —— "越投越准"反过来变成"越投越少"。
+        // 修复路径：接入 /api/ltv/revenue-event 或让回传带 amount，届时自动恢复决策。
+        if (convN > 0 && revenue <= 0) {
+          out.skipped.push({ campaign_id: c.id, reason: '有转化但无金额回传（ROAS 口径不成立），不据此调预算；接入 /api/ltv/revenue-event 或回传 amount 后恢复', pltv: pltvInfo });
           continue;
         }
         const roas = spend > 0 ? revenue / spend : 0;
@@ -152,7 +177,7 @@ class BudgetAutoTuner {
               [Math.round(nextCny * 1e6), c.id]);
             out.changed++;
           }
-          out.changes.push({ campaign_id: c.id, advertiser: c.advertiser, action, from: currentCny, to: nextCny, roas: +roas.toFixed(3), target_roas: targetRoas, spend_cny: +spend.toFixed(2), revenue_cny: +revenue.toFixed(2), factor: +factor.toFixed(3), cv: stab.cv == null ? null : +stab.cv.toFixed(3), stable: stab.stable, reason });
+          out.changes.push({ campaign_id: c.id, advertiser: c.advertiser, action, from: currentCny, to: nextCny, roas: +roas.toFixed(3), target_roas: targetRoas, spend_cny: +spend.toFixed(2), revenue_cny: +revenue.toFixed(2), factor: +factor.toFixed(3), cv: stab.cv == null ? null : +stab.cv.toFixed(3), stable: stab.stable, reason, pltv: pltvInfo });
         }
 
         // 审计：每一次判断都落库（HOLD 也记，便于事后证明"看过但没动"）

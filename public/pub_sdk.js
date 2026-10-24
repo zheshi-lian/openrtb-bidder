@@ -17,23 +17,47 @@
  *   · OMID：自动注入 omid-session.js，≥50% 像素持续 ≥1s 才算可见曝光，回传 /vast/omid
  *   · MRAID 3 最小桥：getState/expand/close/useCustomClose/open/supports 等，可玩广告可用
  *   · 反作弊：设备指纹、可见性、真实播放时长一并上报，服务端才有可信结算依据
+ *   · 行为事件采集：业务事件（登录/通关/加购…）与广告曝光/点击批量回流 /api/sdk/collect，
+ *     喂养 pLTV / 意图模型；配 ?api_key= 或 configure({apiKey})（值用 publishable_key）即启用，30s 或满 20 条一送
  *
  * 用法（异步，推荐）：
  *   <script async src="https://dellai.xyz/pub_sdk.js"></script>
  *   <div class="ad-slot" data-floor="1.0" data-cat="puzzle" data-geo="CN" data-kw="game"></div>
  *
+ * 用法（行为事件采集，可选）：
+ *   <script async src="https://dellai.xyz/pub_sdk.js?api_key=pk_xxx"></script>
+ *   平台.track('login', { level: 3 });         // 自定义业务事件
+ *   平台.trackImpression({ impid: 'imp-1' });  // 手动补曝光（曝光/点击默认自动埋点）
+ *   平台.flushEvents(true);                    // 立即发送（sync=true 走 beacon，适合离场）
+ *   平台.newSession();                         // 手动切分会话
+ *
  * 用法（显式）：
  *   window.平台 = window.平台 || { cmd: [] };
  *   平台.cmd.push(function () {
  *     平台.configure({ endpoint: 'https://dellai.xyz', landingAllow: ['example.com'], timeoutMs: 3000 });
- *     平台.defineSlot('slot-1', { format: 'rewarded', floor: 5 });
+ *     平台.defineSlot('slot-1', { format: 'rewarded', floor: 0 });   // 新接入先 0 拿量
  *     平台.refresh('slot-1');
  *   });
+ *
+ * 用法（指令式 · 激励视频解锁，对标 AppLovin MAX 的 load/show 分离）：
+ *   // 适合"点按钮 → 弹视频 → 看完解锁"的产品逻辑；声明式 div 留给不想写 JS 的接入方
+ *   var ad = 平台.createRewardedAd({ adUnit: 'au_xxx', floor: 0, placement: 'unlock_deep_parse' });   // 底价按单元配置，0=不设
+ *   ad.load().then(function (ready) { if (ready) btn.disabled = false; });  // 提前预载，点击即播
+ *   btn.onclick = function () {
+ *     ad.show().then(function (r) {
+ *       if (r.granted) unlockDeepParse();        // 发奖由【媒体服务端】裁决，SDK 只透传结果
+ *       else console.log('未发奖：', r.reason);  // no_fill / ABANDONED / INCOMPLETE_WATCH / …
+ *     });
+ *   };
+ *   // 一步式（不预载）：平台.showRewarded({ adUnit: 'au_xxx' }).then(...)
+ *   // 生产必须 configure({ rewardUrl: 'https://你的服务端/reward' })：由你的服务端持 api_key
+ *   做 HMAC 回调平台 /s2s/reward —— 浏览器里的一切都可伪造，SDK 绝不自行判定发奖。
+ *   联调期可 configure({ rewardUrl: '/api/astro/reward' }) 走同源中继（api_key 只在服务端）。
  */
 (function (global) {
   'use strict';
 
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.2';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -48,6 +72,15 @@
     att: null,               // 由 App 原生注入：0未决定/1受限/2拒绝/3授权
     ifa: '',                 // 由 App 原生注入（ATT=3 才有）
     deviceFp: '',
+    apiKey: '',              // 媒体后台 publishable_key（pk_；行为事件采集鉴权；也支持 script src 上带 ?api_key=）
+    trackAds: true,          // 是否自动把广告曝光/点击计入行为事件流（默认开）
+    // 激励视频发奖中继 = 媒体【自己的服务端】地址。SDK 完播后把观看证据 POST 到这里，
+    // 由媒体服务端用 api_key 做 HMAC-SHA256 回调平台 /s2s/reward（唯一发奖权威）。
+    // 不配置 = SDK 只登记客户端信号，返回 granted:false + REWARD_URL_MISSING（绝不假装发奖）。
+    rewardUrl: '',
+    // 演示/联调专用：平台代签（内部走 /ssp/reward + /s2s/reward 两步）。
+    // apiKey 会暴露在浏览器里，仅限联调；生产必须改 rewardUrl 自有服务端。
+    rewardDemo: null,        // 历史联调开关（不推荐）；生产请用 rewardUrl 指向服务端中继
   };
 
   function log() { if (cfg.debug && global.console) { try { console.log.apply(console, ['[平台]'].concat([].slice.call(arguments))); } catch (e) {} } }
@@ -64,6 +97,26 @@
   }
   var BASE = scriptOrigin();
 
+  // 脚本标签参数：把 publishable_key 写在 ?api_key= 上（参数名历史原因仍叫 api_key）
+  //   <script async src="https://dellai.xyz/pub_sdk.js?api_key=pk_xxx"></script>
+  //   <script async src="https://dellai.xyz/pub_sdk.js" data-api-key="xxxx"></script>
+  function scriptParam(name) {
+    try {
+      if (cfg[name]) return cfg[name];
+      var tags = doc.querySelectorAll('script[src]');
+      for (var i = 0; i < tags.length; i++) {
+        var s = tags[i];
+        if ((s.src || '').indexOf('pub_sdk') === -1) continue;
+        var v = '';
+        try { v = new URL(s.src).searchParams.get(name) || ''; } catch (e) {}
+        if (!v) v = s.getAttribute('data-' + name.replace(/_/g, '-')) || '';
+        if (!v) v = s.getAttribute('data-' + name) || '';
+        if (v) return v;
+      }
+    } catch (e) {}
+    return '';
+  }
+
   // ───────── 工具 ─────────
   function rid(prefix) {
     return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -75,6 +128,76 @@
     } catch (e) {}
   }
   function beaconAll(urls) { (urls || []).forEach(function (u) { beacon(u); }); }
+
+  // ───────── 行为事件采集（→ /api/sdk/collect）─────────
+  // 对标 MAX 的 user journey：曝光/点击/自定义业务事件（登录、通关、加购……）批量回流，
+  // 成为 pLTV / 意图模型的燃料。纪律与原生 SDK 一致：
+  //   · 只报"发生了什么"的键值，不报页面内容；无同意（purposes[3]=false）时本地剥 props；
+  //   · 批量聚合（20 条或 30s 一次）+ pagehide 兜底（beacon），失败整批退回重试；
+  //   · 会话 30 分钟空档自动切分（sessionStorage 持久一个 tab 会话）。
+  var tq = { queue: [], sid: '', last: 0, purposes: null, started: false, sending: false };
+  var TRACK_MAX = 200;
+  function tSid() {
+    try {
+      var s = global.sessionStorage && sessionStorage.getItem('lk_sid');
+      if (!s) { s = rid('s'); global.sessionStorage && sessionStorage.setItem('lk_sid', s); }
+      return s;
+    } catch (e) { return rid('s'); }
+  }
+  function tPersonalize() { return !(tq.purposes && tq.purposes[3] === false); }
+  function trackEnqueue(name, props) {
+    if (!/^[a-z][a-z0-9_\-.:]{1,63}$/.test(name)) return;
+    if (!tq.started) { tq.started = true; tq.sid = tSid(); tq.last = Date.now();
+      tq.queue.push({ event: 'session_start', props: { session: tq.sid }, ts: Date.now() }); }
+    if (Date.now() - tq.last > 30 * 60 * 1000) { tq.sid = rid('s'); tq.queue.push({ event: 'session_start', props: { session: tq.sid }, ts: Date.now() }); }
+    tq.last = Date.now();
+    tq.queue.push({ event: name, props: tPersonalize() ? (props || {}) : {}, ts: Date.now() });
+    while (tq.queue.length > TRACK_MAX) tq.queue.shift();
+    if (tq.queue.length >= 20) flushEvents(false);
+  }
+  function trackAd(ev, bid, br) {
+    if (cfg.trackAds === false || !cfg.apiKey) return;
+    try {
+      var p = { imp_id: (bid && bid.impid) || '' };
+      var cid = (bid && ((bid.ext && bid.ext.cid) || bid.cid)) || ''; if (cid) p.cid = cid;
+      var pub = (br && br.site && br.site.domain) || ''; if (pub) p.pub = pub;
+      trackEnqueue(ev, p);
+    } catch (e) {}
+  }
+  function flushEvents(sync) {
+    if (!cfg.apiKey || !tq.queue.length || tq.sending) return Promise.resolve(false);
+    var batch = tq.queue.splice(0, tq.queue.length);
+    var payload = {
+      bundle: location.hostname || '',
+      fp: fingerprint(tPersonalize()),
+      platform: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'webview' : 'web',
+      attrs: { os: navigator.platform || '', osv: '', locale: navigator.language, tz: String(new Date().getTimezoneOffset()) },
+      session_id: tq.sid, events: batch, consent: tPersonalize(),
+      source: 'pub-sdk/' + VERSION, site: location.host,
+    };
+    var body = JSON.stringify(payload);
+    var url = BASE + '/api/sdk/collect';
+    if (sync && navigator.sendBeacon) {
+      // beacon 不能带自定义头 → key 放 query（服务端两种都收）；失败退回队列
+      try {
+        var ok = navigator.sendBeacon(url + '?api_key=' + encodeURIComponent(cfg.apiKey), new Blob([body], { type: 'application/json' }));
+        if (ok) return Promise.resolve(true);
+      } catch (e) {}
+      tq.queue = batch.concat(tq.queue); return Promise.resolve(false);
+    }
+    tq.sending = true;
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Api-Key': cfg.apiKey }, body: body, keepalive: true, credentials: 'omit' })
+      .then(function (r) { return !!r.ok; })
+      .catch(function () { return false; })
+      .then(function (ok) { tq.sending = false; if (!ok) tq.queue = batch.concat(tq.queue); return ok; });
+  }
+  // 页面离开时兜底发送（keepalive/beacon 是唯一可靠的离场通道）
+  function trackFlushOnExit() {
+    try {
+      global.addEventListener('pagehide', function () { flushEvents(true); });
+      doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') flushEvents(true); });
+    } catch (e) {}
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -203,8 +326,12 @@
   };
 
   // 设备指纹：只用于反作弊与频控，不做跨站追踪；无同意时降级为粗粒度
+  // 两种粒度分开缓存：否则"先采集事件（coarse）"会把后续竞价请求的指纹也降级，
+  // 反之"先竞价（full）"会让 opt-out 后的事件带着完整指纹。同一次访问两种都稳定。
   function fingerprint(personalizeAllowed) {
     if (cfg.deviceFp) return cfg.deviceFp;
+    var cacheKey = personalizeAllowed ? '_fpFull' : '_fpCoarse';
+    if (cfg[cacheKey]) return cfg[cacheKey];
     try {
       var c = doc.createElement('canvas');
       var g = c.getContext('2d');
@@ -215,9 +342,33 @@
       var s = parts.join('|');
       var h = 0;
       for (var i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
-      cfg.deviceFp = 'fp' + (h >>> 0).toString(36);
-      return cfg.deviceFp;
+      cfg[cacheKey] = 'fp' + (h >>> 0).toString(36);
+      return cfg[cacheKey];
     } catch (e) { return ''; }
+  }
+
+  // 操作系统名：反作弊门禁只认 device.os（不从 UA 反推），缺失即判 bot 直接 no-bid。
+  // 优先 UA Client Hints 的 platform，再回落 UA 串解析；取不到返回 ''（让服务端给明确 hint）。
+  function osName() {
+    try {
+      if (navigator.userAgentData && navigator.userAgentData.platform) return String(navigator.userAgentData.platform);
+    } catch (e) {}
+    var ua = navigator.userAgent || '';
+    if (/Windows NT 10|Windows NT 6\.4/i.test(ua)) return 'Windows';
+    if (/Windows/i.test(ua)) return 'Windows';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+    if (/Mac OS X|Macintosh/i.test(ua)) return 'macOS';
+    if (/Android/i.test(ua)) return 'Android';
+    if (/CrOS/i.test(ua)) return 'ChromeOS';
+    if (/Linux/i.test(ua)) return 'Linux';
+    return '';
+  }
+  function screenSize() {
+    try {
+      var w = Math.max(screen.width || 0, window.innerWidth || 0) || 0;
+      var h = Math.max(screen.height || 0, window.innerHeight || 0) || 0;
+      return { w: w, h: h };
+    } catch (e) { return { w: 0, h: 0 }; }
   }
 
   // ───────── OpenRTB 2.6 请求构造 ─────────
@@ -229,6 +380,10 @@
       secure: location.protocol === 'https:' ? 1 : 0,
       ext: { ad_type: st.format || 'banner', device_fp: fingerprint(c.purposes && c.purposes[3]) },
     };
+    // 指令式调用的埋点位置（如 unlock_deep_parse）与端侧 AI 交互信号（可选）：
+    // 服务端据此做时刻判定（generating 不下发等）与相关性排序。只传数值/枚举，不传页面内容。
+    if (st.placement) imp.ext.placement = String(st.placement).slice(0, 48);
+    if (st.aiSignals && typeof st.aiSignals === 'object') imp.ext.ai_signals = st.aiSignals;
     // 广告单元归因：带上 data-ad-unit，服务端据此把曝光/收益归到具体广告单元
     if (st.adUnit) imp.ext.ad_unit_id = String(st.adUnit).slice(0, 32);
     if (st.format === 'rewarded' || st.format === 'interstitial' || st.format === 'splash') {
@@ -244,8 +399,11 @@
     }
     if (st.cat) imp.ext.cat = st.cat;
     var att = attStatus();
+    var scr = screenSize();
     var device = {
       ua: navigator.userAgent, ip: '',
+      os: osName(),                      // 反作弊必需（detectBotSignals 只认 device.os）
+      w: scr.w, h: scr.h,                // 屏幕尺寸（不是 banner 尺寸）；缺失同样判 bot
       language: navigator.language,
       js: 1, devicetype: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 1 : 2,
       geo: st.geo ? { country: st.geo } : {},
@@ -378,11 +536,23 @@
     var landing = safeUrl((ext.landing || ''), cfg.landingAllow);
     var clickUrl = BASE + '/ssp/click?cid=' + encodeURIComponent(ext.cid || bid.cid || 0) +
       '&imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent(br.site.domain);
+    // 重渲染时先摘掉上一轮的点击桥，否则同一个 slot 会挂 N 个监听 → 一次点击记 N 次
+    if (slot._clickMsg) { try { global.removeEventListener('message', slot._clickMsg); } catch (e) {} slot._clickMsg = null; }
     // 沙箱 iframe：广告主 JS 无法访问媒体主页面（防 cookie 窃取 / DOM 篡改）
     var inner = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<style>html,body{margin:0;padding:0}*{box-sizing:border-box}</style></head><body>' +
       '<div id="平台-root">' + (bid.adm || '') + '</div>' +
       '<script>' +
+      // 点击桥（关键）：创意被装进 sandbox iframe 后，iframe 内的点击【不会冒泡到父文档】，
+      // 父页面挂再多监听也收不到 → 广告点了没反应、/ssp/click 不打、CTR 恒为 0。
+      // 这里在创意文档内捕获阶段拦截一切点击：阻止 iframe 内自行跳转（无 allow-top-navigation
+      // 时导航会被浏览器拦或把广告位跳走），改为 postMessage 交给父页面统一计数 + 开落地页。
+      '(function(){function hit(href){try{parent.postMessage({__lkClick:1,href:href||""},"*");}catch(e){}}' +
+      'document.addEventListener("click",function(e){var a=e.target||document;' +
+      'while(a&&a!==document&&String(a.tagName||"").toUpperCase()!=="A"){a=a.parentNode;}' +
+      'var href=(a&&a.getAttribute&&String(a.tagName||"").toUpperCase()==="A")?(a.getAttribute("href")||""):"";' +
+      'if(href&&href.charAt(0)!=="#"){e.preventDefault();}' +
+      'hit(href);},true);})();' +
       // 可玩/富媒体若引用 mraid.js，这里给出最小桥，避免创意直接报错白屏
       (cfg.mraid ? 'window.mraid={_q:[]};' +
         '["getState","getPlacementType","getVersion","supports","expand","close","open","useCustomClose",' +
@@ -401,75 +571,133 @@
     f.srcdoc = inner;
     el.innerHTML = ''; el.appendChild(f);
 
-    // 点击：走 平台 点击域（可统计/可风控），再跳转落地页（白名单校验）
+    // 点击：走 平台 点击域（可统计/可风控），再跳转落地页（白名单校验）。
+    // 两条入口共用这一个出口：①iframe 内点击 → postMessage（__lkClick）；②容器自身点击（无 iframe 场景）。
+    // 优先级：创意自带 href（如 <a href>）> 出价响应里的 ext.landing；两者都要过 landingAllow 白名单。
     var clickHandler = function (e) {
-      if (e.target && e.target.tagName === 'A' && landing) return; // 创意自带链接 → 由创意 href 处理
+      var href = (e && e.__href) || '';
+      var target = href ? safeUrl(href, cfg.landingAllow) : landing;
       beacon(clickUrl);
-      if (landing) global.open(trk(landing, bid, br), '_blank', 'noopener');
+      trackAd('ad_click', bid, br);
+      var l = target || landing;
+      if (l) global.open(trk(l, bid, br), '_blank', 'noopener');
     };
     slot.clickHandler = clickHandler;
+    var onMsg = function (ev) {
+      var d = ev && ev.data;
+      if (!d || d.__lkClick !== 1) return;
+      try { if (ev.source && f.contentWindow && ev.source !== f.contentWindow) return; } catch (e) {}
+      clickHandler({ __href: String(d.href || '') });
+    };
+    global.addEventListener('message', onMsg);
+    slot._clickMsg = onMsg;
 
     if (cfg.mraid) slot.mraid = mraidBridge(f, slot, { bid: bid, br: br });
     f.addEventListener('load', function () {
       // 曝光：渲染完成再发（v1 也是这里发，但 v2 额外要求可见性才算"可结算曝光"）
       beacon(BASE + '/ssp/imp?imp=' + encodeURIComponent(bid.impid) + '&price=' + encodeURIComponent(bid.price) + '&pub=' + encodeURIComponent(br.site.domain));
+      trackAd('ad_impression', bid, br);
       if (cfg.omid) startOmid(slot, f, bid, 'banner');
     });
   }
 
+  // 视频渲染分发：插屏/开屏 = 自动播放；激励视频（声明式）= 先出"点击观看"海报。
+  // 页面加载就自动播完整视频是用户体验灾难，也是各平台无效流量政策明令禁止的行为；
+  // 激励视频必须等用户主动点击（该点击同时构成自动播放所需的用户手势）。
   function renderVideo(slot, bid, br, vast) {
-    var el = slot.el;
-    var ext = bid.ext || {};
-    el.innerHTML = '';
-    var v = doc.createElement('video');
-    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-    v.muted = true; v.autoplay = true;
-    v.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;background:#000';
-    v.src = vast.media ? vast.media.url : '';
-    el.appendChild(v);
+    if (String((slot.spec && slot.spec.format) || '') === 'rewarded') { renderRewardedPoster(slot, bid, br, vast); return; }
+    playVideoTracked(bid, br, vast, slot.el, { fit: 'cover' });
+  }
 
-    var durationMs = durToMs(vast.duration) || 0;
-    var fired = {};
-    function fire(ev) {
-      if (fired[ev]) return; fired[ev] = 1;
-      beaconAll(vast.tracking[ev] || []);
-    }
-    beaconAll(vast.impressions);
-    v.addEventListener('loadedmetadata', function () { if (v.duration) durationMs = v.duration * 1000; });
-    v.addEventListener('timeupdate', function () {
-      if (!durationMs) return;
-      var r = v.currentTime / (durationMs / 1000);
-      if (r >= 0.25) fire('firstQuartile');
-      if (r >= 0.5) fire('midpoint');
-      if (r >= 0.75) fire('thirdQuartile');
-    });
-    v.addEventListener('play', function () { fire('start'); });
-    v.addEventListener('ended', function () {
-      fire('complete');
-      // 激励视频：真实播放时长 + 一次性令牌 → 由服务端裁决发奖（客户端不可信）
-      if (ext.ad_type === 'rewarded' && ext.rw) {
-        var body = {
-          impid: ext.rw.impid, cid: ext.rw.cid, pub: ext.rw.pub,
-          token: ext.rw.token, ts: ext.rw.ts,
-          watchedMs: Math.round(durationMs), durationMs: Math.round(durationMs),
-          device_fp: ext.rw.fp || cfg.deviceFp,
-        };
-        try {
-          fetch(BASE + '/s2s/reward', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-            .then(function (r) { return r.json(); })
-            .then(function (j) { if (j && j.granted && global.平台 && 平台.onReward) 平台.onReward(j); });
-        } catch (e) {}
-      }
-    });
-    // 点击 / 关闭
-    if (vast.clickThrough) {
-      var l = safeUrl(vast.clickThrough, cfg.landingAllow);
-      v.addEventListener('click', function () {
-        beaconAll(vast.clickTracking);
-        if (l) global.open(trk(l, bid, br), '_blank', 'noopener');
+  // 声明式激励位海报：点击 → 播放 → 完播结算。结算结果经 onReward 回调交还媒体
+  // （声明式接入没有产品代码接管发奖；要自己接管请用指令式 showRewarded/createRewardedAd）。
+  function renderRewardedPoster(slot, bid, br, vast) {
+    var el = slot.el;
+    el.innerHTML = '';
+    var box = doc.createElement('div');
+    box.style.cssText = 'position:relative;width:100%;min-height:120px;background:#0f172a;border-radius:10px;overflow:hidden;' +
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;box-sizing:border-box;' +
+      'color:#e2e8f0;font-family:inherit;text-align:center';
+    var tip = doc.createElement('div');
+    tip.innerHTML = '<div style="font-size:13px;font-weight:600">看一段视频，领取奖励</div>' +
+      '<div style="font-size:11px;color:#94a3b8;margin-top:4px">看完由服务端校验后才发奖（防刷量）</div>';
+    var btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '▶ 观看激励视频';
+    btn.style.cssText = 'border:0;border-radius:8px;padding:9px 18px;background:#2563eb;color:#fff;font-size:13px;cursor:pointer';
+    box.appendChild(tip); box.appendChild(btn);
+    el.appendChild(box);
+    var started = false;
+    function start() {
+      if (started) return; started = true;
+      btn.disabled = true; btn.textContent = '播放中…';
+      playVideoTracked(bid, br, vast, el, { fit: 'cover' }).then(function (w) {
+        return settleReward(slot, bid, br, w);
+      }).then(function (out) {
+        btn.style.display = 'none';
+        tip.innerHTML = (out && out.granted)
+          ? '<div style="font-size:13px;font-weight:600;color:#34d399">奖励已发放</div>'
+          : '<div style="font-size:12px;color:#fbbf24">未发放奖励：' + esc((out && out.reason) || 'UNKNOWN') + '</div>' +
+            '<div style="font-size:11px;color:#94a3b8;margin-top:4px">声明式接入需 configure({ rewardUrl }) 才会发奖（推荐服务端中继）</div>';
       });
     }
-    if (cfg.omid) startOmid(slot, v, bid, 'video');
+    btn.addEventListener('click', start);
+    slot.clickHandler = function (e) { e.preventDefault(); start(); };
+  }
+
+  // ───────── 视频播放（VAST 4.0 tracking + 观看证据）─────────
+  // mount：声明式 = slot.el；指令式 = 全屏 overlay 舞台。
+  // 返回观看证据 { completed, watchedMs, durationMs, rewardResult }，由调用方决定是否结算。
+  function playVideoTracked(bid, br, vast, mount, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var durationMs = durToMs(vast.duration) || 0;
+      var fired = {};
+      function fire(ev) { if (fired[ev]) return; fired[ev] = 1; beaconAll(vast.tracking[ev] || []); }
+      function done(w) {
+        try { v.pause(); } catch (e) {}
+        if (opts.onDone) { try { opts.onDone(); } catch (e) {} }
+        resolve(w);
+      }
+      mount.innerHTML = '';
+      var v = doc.createElement('video');
+      v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+      v.muted = true; v.autoplay = true;
+      v.style.cssText = 'width:100%;height:100%;object-fit:' + (opts.fit || 'contain') + ';display:block;background:#000';
+      v.src = vast.media ? vast.media.url : '';
+      mount.appendChild(v);
+
+      beaconAll(vast.impressions);
+      trackAd('ad_impression', bid, br);
+      v.addEventListener('loadedmetadata', function () { if (v.duration) durationMs = v.duration * 1000; });
+      v.addEventListener('timeupdate', function () {
+        if (!durationMs) return;
+        var r = v.currentTime / (durationMs / 1000);
+        if (r >= 0.25) fire('firstQuartile');
+        if (r >= 0.5) fire('midpoint');
+        if (r >= 0.75) fire('thirdQuartile');
+        if (opts.onProgress) { try { opts.onProgress(Math.min(1, r)); } catch (e) {} }
+      });
+      v.addEventListener('play', function () { fire('start'); });
+      v.addEventListener('ended', function () {
+        fire('complete');
+        done({ completed: true, watchedMs: Math.round(durationMs), durationMs: Math.round(durationMs), rewardResult: 'completed' });
+      });
+      v.addEventListener('error', function () {
+        done({ completed: false, watchedMs: 0, durationMs: Math.round(durationMs), rewardResult: 'media_error' });
+      });
+      // 点击 → 落地页（与 renderBanner 同一套白名单 + 追踪透传）
+      if (vast.clickThrough) {
+        var l = safeUrl(vast.clickThrough, cfg.landingAllow);
+        v.addEventListener('click', function () {
+          beaconAll(vast.clickTracking);
+          trackAd('ad_click', bid, br);
+          if (l) global.open(trk(l, bid, br), '_blank', 'noopener');
+        });
+      }
+      if (cfg.omid) startOmid(null, v, bid, 'video');
+      v.play().catch(function () { /* 自动播放被浏览器策略拦截：等用户点播放条 */ });
+    });
   }
 
   // OMID：可见曝光是"买方信不信你的数"的分水岭——渲染即计数没有意义
@@ -487,6 +715,95 @@
     } catch (e) {}
   }
 
+  // ───────── 激励结算：客户端只上报证据，发奖由服务端裁决 ─────────
+  // 两步（与原生 SDK 及 S2S_ENFORCE=1 口径一致）：
+  //   ① POST /ssp/reward 带 rw 一次性令牌 + 真实观看时长 —— 客户端"声称看完"，只登记信号
+  //   ② 媒体自己的服务端（configure({ rewardUrl })）持 api_key 做 HMAC-SHA256，
+  //      回调平台 /s2s/reward —— 唯一发奖权威；SDK 只把裁决结果透传给产品代码
+  // 纪律：浏览器里的一切都可伪造，SDK【绝不】自行判定 granted；
+  //       未配置 rewardUrl 时返回 granted:false + REWARD_URL_MISSING，不会假装成功。
+  async function settleReward(slot, bid, br, watch) {
+    var ext = bid.ext || {};
+    var rw = ext.rw || null;
+    var fp = (rw && rw.fp) || cfg.deviceFp || '';
+    var cid = (ext.cid || bid.cid || 0);
+    var out = {
+      ok: false, granted: false,
+      impid: bid.impid || '', cid: cid,
+      rewardResult: (watch && watch.rewardResult) || '',
+    };
+    if (!watch || !watch.completed) { out.reason = 'ABANDONED'; return finishReward(out); }
+    var evidence = {
+      impid: bid.impid, cid: cid, publisher: br.site.domain,
+      watchedMs: watch.watchedMs, durationMs: watch.durationMs,
+      device_fp: fp, ts: Date.now(),
+    };
+    // ① 客户端信号（带令牌；登记不结算。S2S_ENFORCE=1 时服务端返回 pending:'await_s2s'）
+    var j1 = null;
+    try {
+      j1 = await (await fetch(BASE + '/ssp/reward', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          impid: evidence.impid, cid: evidence.cid, publisher: evidence.publisher, rw: rw,
+          watchedMs: evidence.watchedMs, durationMs: evidence.durationMs, device_fp: evidence.device_fp,
+        }),
+      })).json();
+    } catch (e) { j1 = { ok: false, why: 'CLIENT_SIGNAL_UNREACHABLE' }; }
+    out.clientSignal = j1;
+    if (!j1 || !j1.ok) { out.reason = (j1 && j1.why) || 'CLIENT_SIGNAL_FAILED'; return finishReward(out); }
+
+    // ②a 演示/联调：平台代签（内部把两步都走完）。apiKey 暴露在浏览器，仅限联调
+    if (cfg.rewardDemo && cfg.rewardDemo.apiKey) {
+      try {
+        var rd = await (await fetch(BASE + '/api/reward/demo-complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': cfg.rewardDemo.apiKey },
+          body: JSON.stringify({
+            publisher: evidence.publisher, imp_id: evidence.impid, cid: evidence.cid, rw: rw,
+            watched_ms: evidence.watchedMs, duration_ms: evidence.durationMs, device_fp: evidence.device_fp,
+          }),
+        })).json();
+        out.serverVerdict = rd;
+        out.granted = !!(rd && (rd.granted === true || rd.ok === true));
+        if (!out.granted) out.reason = (rd && (rd.why || rd.error)) || 'DEMO_SETTLE_REJECTED';
+        // 平台积分闭环（可选）：配了 subjectHash 就把"看完得积分"一并发了
+        if (out.granted && cfg.rewardDemo.subjectHash) {
+          try {
+            out.credits = await (await fetch(BASE + '/api/reward/grant', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Api-Key': cfg.rewardDemo.apiKey },
+              body: JSON.stringify({ publisher: evidence.publisher, subject_hash: cfg.rewardDemo.subjectHash, imp_id: evidence.impid }),
+            })).json();
+          } catch (e) {}
+        }
+      } catch (e) { out.reason = 'DEMO_SETTLE_FAILED'; }
+      return finishReward(out);
+    }
+
+    // ②b 生产：媒体服务端 S2S 中继（唯一权威）
+    if (!cfg.rewardUrl) { out.reason = 'REWARD_URL_MISSING'; return finishReward(out); }
+    try {
+      var r = await fetch(cfg.rewardUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          impid: evidence.impid, cid: evidence.cid, publisher: evidence.publisher, rw: rw,
+          watchedMs: evidence.watchedMs, durationMs: evidence.durationMs,
+          device_fp: evidence.device_fp, ts: evidence.ts,
+        }),
+      });
+      var j = await r.json().catch(function () { return null; });
+      out.serverVerdict = j;
+      out.granted = !!(j && (j.granted === true || j.ok === true));
+      if (!out.granted) out.reason = (j && (j.reason || j.why)) || ('HTTP_' + r.status);
+    } catch (e) { out.reason = 'REWARD_URL_UNREACHABLE'; }
+    return finishReward(out);
+  }
+  function finishReward(out) {
+    out.ok = !!out.granted;
+    try { if (typeof 平台.onReward === 'function') 平台.onReward(out); } catch (e) {}
+    return out;
+  }
+
   function collapse(slot, reason) {
     var el = slot.el;
     if (slot.spec && slot.spec.collapse !== false) el.style.display = 'none';
@@ -495,11 +812,9 @@
     log('collapse', slot.id, reason);
   }
 
-  // ───────── 单次填充（含重试） ─────────
-  async function fill(slot) {
-    var c = await consent();
-    var br = buildRequest(slot, c);
-    slot.lastRequest = br;
+  // 单次竞价（含重试）：声明式 fill 与指令式 showRewarded 共用同一出口。
+  // 返回 bid 或 null；null 时 slot.lastError 已置（no_fill / network_error）。
+  async function fetchBid(br, slot) {
     for (var attempt = 0; attempt <= cfg.retries; attempt++) {
       try {
         var r = await fetchWithTimeout(BASE + '/ssp/bid', {
@@ -512,45 +827,82 @@
         var resp = await r.json();
         var seat = resp.seatbid && resp.seatbid[0];
         var bid = seat && seat.bid && seat.bid[0];
-        if (!bid) { collapse(slot, 'no_fill'); return; }
-        // 频控：命中上限则本次不投放（collapse 而非报错），并停止该位的后续请求
-        var ex = bid.ext || {};
-        var cap = Number(ex.freq_cap || 0) || (slot.spec && slot.spec.freqCap) || 0;
-        var winH = Number(ex.freq_window_hours || 0) || 24;
-        if (freqHit(slot, cap, winH)) { collapse(slot, 'freq_capped'); return; }
-        slot.lastBid = bid;
-        slot.impid = bid.impid || '';
-        slot.cid = (bid.ext && bid.ext.cid) || bid.cid || '';
-        // 暴露当前 impid 给宿主页：落地页既展示广告又回传自己的转化时，用 平台.getImps() 取 impid 归因
-        try { if (typeof 平台.onImpression === 'function') 平台.onImpression(slot.impid, slot.id); } catch (e) {}
-        freqBump(slot, winH);
-        // 自动刷新：仅 banner / MREC，间隔由服务端下发（0=不刷新）
-        var ri = Number(ex.refresh_interval || 0) || (slot.spec && slot.spec.refreshInterval) || 0;
-        if (ri > 0 && isRefreshable(slot)) setTimeout(function () { fill(slot); }, ri * 1000);
-        var vast = null;
-        var adm = String(bid.adm || '');
-        // 文案层按交互阶段主动不下发（deep_work / frustrated）：服务端已选出赢家但 adm 为空。
-        // 此时必须折叠广告位，而不是往页面里塞一个空盒子 —— 空盒子会被开发者当成渲染 bug 上报。
-        // push 形态本来就带空 adm（载荷在 ext.push 里），不能按空处理。
-        if (!adm && !((bid.ext && bid.ext.adm_type) === 'push' && bid.ext.push)) {
-          collapse(slot, (bid.ext && bid.ext.moment_blocked) || 'empty_adm');
-          return;
+        if (!bid) {
+          if (slot) {
+            slot.lastError = 'no_fill';
+            slot.lastNbr = resp && resp.nbr;
+            slot.lastExt = (resp && resp.ext) || null;
+          }
+          // 空拍不是错误，但对集成方是“黑盒”：把 nbr / 平台原因码写进事件流，自检页可直接看到
+          try {
+            trackEnqueue('sdk_no_fill', {
+              ad_unit: (slot && slot.spec && slot.spec.adUnit) || '',
+              nbr: (resp && resp.nbr) || 0,
+              code: (resp && resp.ext && resp.ext.code) || '',
+              note: (resp && (resp.note || (resp.ext && resp.ext.hint))) || '',
+            });
+          } catch (e) {}
+          return null;
         }
-        // 服务端返回 VAST XML（视频）或 HTML/native JSON
-        if (adm.indexOf('<VAST') === 0 || adm.indexOf('<?xml') === 0) vast = parseVast(adm);
-        if (vast && vast.media) renderVideo(slot, bid, br, vast);
-        else if ((bid.ext && bid.ext.adm_type) === 'native_json') renderNative(slot, bid, br);
-        else renderBanner(slot, bid, br);
-        return;
+        return bid;
       } catch (e) {
-        slot.attempt = attempt;
+        if (slot) slot.attempt = attempt;
         log('bid attempt ' + attempt + ' failed', e.message);
         if (attempt < cfg.retries) await new Promise(function (res) { setTimeout(res, backoff(attempt)); });
       }
     }
-    // 全部重试失败：塌陷 + 上报（失败率是可观测性的一部分，不能静默）
-    collapse(slot, 'network_error');
-    try { beacon(BASE + '/sdk/error?slot=' + encodeURIComponent(slot.id) + '&pub=' + encodeURIComponent(location.host)); } catch (e) {}
+    if (slot) slot.lastError = 'network_error';
+    return null;
+  }
+
+  // ───────── 单次填充（含重试） ─────────
+  async function fill(slot) {
+    var c = await consent();
+    try { tq.purposes = (c && c.purposes) || {}; } catch (e) {}   // 事件采集与竞价共用同一份同意结论
+    var br = buildRequest(slot, c);
+    slot.lastRequest = br;
+    var bid = await fetchBid(br, slot);
+    if (!bid) {
+      collapse(slot, slot.lastError || 'no_fill');
+      // 全部重试失败才上报（失败率是可观测性的一部分，不能静默）；no_fill 不是错误，不上报
+      if (slot.lastError === 'network_error') {
+        try { beacon(BASE + '/sdk/error?slot=' + encodeURIComponent(slot.id) + '&pub=' + encodeURIComponent(location.host)); } catch (e) {}
+      }
+      return;
+    }
+    // 频控：命中上限则本次不投放（collapse 而非报错），并停止该位的后续请求
+    var ex = bid.ext || {};
+    var cap = Number(ex.freq_cap || 0) || (slot.spec && slot.spec.freqCap) || 0;
+    var winH = Number(ex.freq_window_hours || 0) || 24;
+    if (freqHit(slot, cap, winH)) { collapse(slot, 'freq_capped'); return; }
+    slot.lastBid = bid;
+    slot.impid = bid.impid || '';
+    slot.cid = (bid.ext && bid.ext.cid) || bid.cid || '';
+    // 暴露当前 impid 给宿主页：落地页既展示广告又回传自己的转化时，用 平台.getImps() 取 impid 归因
+    try { if (typeof 平台.onImpression === 'function') 平台.onImpression(slot.impid, slot.id); } catch (e) {}
+    freqBump(slot, winH);
+    // 自动刷新：仅 banner / MREC，间隔由服务端下发（0=不刷新）
+    var ri = Number(ex.refresh_interval || 0) || (slot.spec && slot.spec.refreshInterval) || 0;
+    if (ri > 0 && isRefreshable(slot)) setTimeout(function () { fill(slot); }, ri * 1000);
+    var vast = null;
+    var adm = String(bid.adm || '');
+    // 文案层按交互阶段主动不下发（deep_work / frustrated）：服务端已选出赢家但 adm 为空。
+    // 此时必须折叠广告位，而不是往页面里塞一个空盒子 —— 空盒子会被开发者当成渲染 bug 上报。
+    // push 形态本来就带空 adm（载荷在 ext.push 里），不能按空处理。
+    if (!adm && !((bid.ext && bid.ext.adm_type) === 'push' && bid.ext.push)) {
+      collapse(slot, (bid.ext && bid.ext.moment_blocked) || 'empty_adm');
+      return;
+    }
+    // 服务端返回 VAST XML（视频）或 HTML/native JSON
+    if (adm.indexOf('<VAST') === 0 || adm.indexOf('<?xml') === 0) vast = parseVast(adm);
+    try {
+      if (vast && vast.media) renderVideo(slot, bid, br, vast);
+      else if ((bid.ext && bid.ext.adm_type) === 'native_json') renderNative(slot, bid, br);
+      else renderBanner(slot, bid, br);
+    } catch (e) {
+      log('render failed', e.message);
+      collapse(slot, 'render_error');
+    }
   }
 
   function renderNative(slot, bid, br) {
@@ -573,6 +925,7 @@
     cta.href = 'javascript:void(0)';
     cta.onclick = function (e) {
       e.preventDefault(); beacon(clickUrl);
+      trackAd('ad_click', bid, br);
       var l = safeUrl(n.clickUrl || n.landingUrl || '', cfg.landingAllow);
       if (l) global.open(trk(l, bid, br), '_blank', 'noopener');
     };
@@ -580,6 +933,7 @@
     el.appendChild(wrap);
     beaconAll(n.impTrackers || []);
     beacon(BASE + '/ssp/imp?imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent(br.site.domain));
+    trackAd('ad_impression', bid, br);
   }
 
   // ───────── Slot 管理 ─────────
@@ -617,7 +971,11 @@
   }
   function refresh(ids) {
     var list = ids ? [].concat(ids) : Object.keys(slots);
-    list.forEach(function (id) { var s = slots[id]; if (s) fill(s); });
+    list.forEach(function (id) {
+      var s = slots[id];
+      // 指令式临时位（不在 DOM 里、只服务一次 show）不参与全量刷新
+      if (s && !(s.spec && s.spec.imperative)) fill(s);
+    });
   }
   function destroy(id) {
     var s = slots[id];
@@ -632,7 +990,9 @@
       if (!el.id) el.id = rid('slot');
       var d = el.dataset || {};
       defineSlot(el, {
-        floor: parseFloat(d.floor || '1.0') || 0,
+        // 底价默认 0：让新接入先看到填充，再按品类逐步提价（P1-4）。
+        // 以前默认 1.0 元/千次，新站点没有匹配需求 → 直接 0 填充，媒体以为“接错了”。
+        floor: parseFloat(d.floor || '0') || 0,
         cat: d.cat || '', geo: d.geo || '',
         kw: (d.kw || '').split(',').filter(Boolean),
         format: d.format || d.adType || 'banner',
@@ -648,12 +1008,141 @@
     refresh();
   }
 
+  // ───────── 指令式激励广告（Imperative Rewarded，对标 AppLovin MAX）─────────
+  // createRewardedAd（建广告对象）→ load（预载竞价）→ show（用户点击后弹全屏视频）
+  // → 完播 → 服务端裁决 → Promise 透传 { granted, reason, impid, ... }。
+  // 声明式 div 保留给"不想写 JS"的接入方；产品级接入（看完解锁）请用这一组。
+  function rewardedSpec(spec) {
+    spec = spec || {};
+    return {
+      format: 'rewarded',
+      floor: Number(spec.floor || 0) || 0,
+      cat: spec.cat || '', geo: spec.geo || '',
+      kw: spec.kw || [],
+      adUnit: spec.adUnit || '',
+      w: 0, h: 0,
+      freqCap: 0, refreshInterval: 0,
+      placement: spec.placement || '',      // 产品侧埋点位置，随竞价上报（如 unlock_deep_parse）
+      aiSignals: spec.aiSignals || null,    // 端侧 AI 交互信号（数值/枚举，服务端做时刻判定）
+      collapse: false,                      // 指令式不占 DOM 位，不塌陷
+      keepContent: true,
+      imperative: true,                     // 标记：refresh() 全量刷新时跳过
+    };
+  }
+  function detachEl() {
+    var el = doc.createElement('div');
+    el.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden';
+    return el;
+  }
+
+  // 全屏激励视频 overlay：用户已点击（有手势），muted 自动播放合规；
+  // 关闭按钮 = 主动放弃（rewardResult:'abandoned'，服务端同样不会发奖）。
+  function playRewardedOverlay(slot, bid, br, vast) {
+    return new Promise(function (resolve) {
+      var root = doc.createElement('div');
+      root.setAttribute('data-lk-rw', '1');
+      root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,17,.94);display:flex;' +
+        'flex-direction:column;align-items:center;justify-content:center;font-family:inherit;padding:16px;box-sizing:border-box';
+      var bar = doc.createElement('div');
+      bar.style.cssText = 'position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;' +
+        'padding:10px 14px;color:#94a3b8;font-size:12px';
+      var tag = doc.createElement('span');
+      tag.textContent = '广告 · 看完即可获得奖励';
+      var closeBtn = doc.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = '✕';
+      closeBtn.setAttribute('aria-label', '关闭');
+      closeBtn.style.cssText = 'border:0;background:rgba(148,163,184,.16);color:#e2e8f0;border-radius:8px;width:32px;height:32px;font-size:14px;cursor:pointer';
+      bar.appendChild(tag); bar.appendChild(closeBtn);
+      var stage = doc.createElement('div');
+      stage.style.cssText = 'width:100%;max-width:720px;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;position:relative';
+      var hint = doc.createElement('div');
+      hint.style.cssText = 'margin-top:10px;color:#94a3b8;font-size:12px;text-align:center';
+      hint.textContent = '播放完成后由服务端校验发奖；中途关闭不会发放';
+      root.appendChild(bar); root.appendChild(stage); root.appendChild(hint);
+      doc.body.appendChild(root);
+      var closed = false;
+      function finish(w) {
+        if (closed) return; closed = true;
+        try { doc.body.removeChild(root); } catch (e) {}
+        resolve(w);
+      }
+      closeBtn.addEventListener('click', function () {
+        finish({ completed: false, watchedMs: 0, durationMs: 0, rewardResult: 'abandoned' });
+      });
+      playVideoTracked(bid, br, vast, stage, {
+        fit: 'contain',
+        onProgress: function (r) { hint.textContent = '已观看 ' + Math.round(r * 100) + '%'; },
+      }).then(finish);
+    });
+  }
+
+  function createRewardedAd(spec) {
+    var s = rewardedSpec(spec);
+    var h = { _slot: null, _bid: null, _br: null, _freq: null, _load: null, _shown: false };
+    h.load = function () {
+      if (h._load) return h._load;
+      h._load = (async function () {
+        var slot = defineSlot(detachEl(), s);
+        var c = await consent();
+        try { tq.purposes = (c && c.purposes) || {}; } catch (e) {}
+        var br = buildRequest(slot, c);
+        var bid = await fetchBid(br, slot);
+        if (!bid) { h._load = null; return false; }
+        var ex = bid.ext || {};
+        var cap = Number(ex.freq_cap || 0) || 0;
+        var winH = Number(ex.freq_window_hours || 0) || 24;
+        if (freqHit(slot, cap, winH)) { slot.lastError = 'freq_capped'; h._load = null; return false; }
+        h._slot = slot; h._bid = bid; h._br = br; h._freq = { cap: cap, winH: winH };
+        h._load = null;
+        return true;
+      })().catch(function (e) { h._load = null; log('createRewardedAd load failed', e && e.message); return false; });
+      return h._load;
+    };
+    h.isReady = function () { return !!h._bid; };
+    h.show = async function () {
+      if (h._shown) return { ok: false, granted: false, reason: 'ALREADY_SHOWN', impid: (h._bid && h._bid.impid) || '' };
+      if (!h._bid) {
+        var ready = await h.load();
+        if (!ready) { h.destroy(); return { ok: false, granted: false, reason: (h._slot && h._slot.lastError) || 'no_fill', impid: '' }; }
+      }
+      h._shown = true;
+      if (h._freq && h._freq.cap > 0) freqBump(h._slot, h._freq.winH);
+      var adm = String((h._bid && h._bid.adm) || '');
+      var vast = (adm.indexOf('<VAST') === 0 || adm.indexOf('<?xml') === 0) ? parseVast(adm) : null;
+      if (!vast || !vast.media) {
+        var cid0 = (h._bid.ext && h._bid.ext.cid) || h._bid.cid || 0;
+        var imp0 = h._bid.impid || '';
+        h.destroy();
+        return { ok: false, granted: false, reason: 'NO_VAST_MEDIA', impid: imp0, cid: cid0 };
+      }
+      var watch = await playRewardedOverlay(h._slot, h._bid, h._br, vast);
+      var out = await settleReward(h._slot, h._bid, h._br, watch);
+      h.destroy();
+      return out;
+    };
+    h.destroy = function () {
+      try { if (h._slot) destroy(h._slot.id); } catch (e) {}
+      h._bid = null; h._br = null;
+    };
+    return h;
+  }
+
+  // 一步式：不预载，点击即竞价即播（适合低频入口；高频入口建议 createRewardedAd 预载）
+  function showRewarded(spec) {
+    return createRewardedAd(spec).show();
+  }
+
   var 平台 = {
     version: VERSION,
     configure: function (o) { Object.assign(cfg, o || {}); if (cfg.endpoint) BASE = cfg.endpoint.replace(/\/+$/, ''); return 平台; },
     defineSlot: defineSlot,
     refresh: refresh,
     destroy: destroy,
+    // ── 指令式激励广告（对标 AppLovin MAX 的 load/show 分离）──
+    createRewardedAd: createRewardedAd,
+    showRewarded: showRewarded,
+    settleReward: settleReward,   // 自建播放器的媒体：自己播 VAST，结算仍走平台链路
     onReward: null,
     onImpression: null,
     getImps: function () {
@@ -664,6 +1153,18 @@
     skan: skan,
     consent: consent,
     attStatus: attStatus,
+    // ── 行为事件采集（对标 MAX user journey → /api/sdk/collect）──
+    // 需 configure({ apiKey: 'pk_xxx' }) 或脚本标签 ?api_key=pk_xxx / data-api-key；无 key 时全部为安全空操作。
+    track: function (name, props) { trackEnqueue(name, props); return 平台; },
+    trackImpression: function (bid, br) { trackAd('ad_impression', bid, br); return 平台; },
+    flushEvents: function (sync) { return flushEvents(!!sync); },
+    newSession: function () {
+      tq.started = true; tq.sid = rid('s'); tq.last = Date.now();
+      tq.queue.push({ event: 'session_start', props: { session: tq.sid }, ts: Date.now() });
+      if (tq.queue.length >= 20) flushEvents(false);
+      return tq.sid;
+    },
+    eventQueueSize: function () { return tq.queue.length; },
     _slots: slots,
     _cfg: cfg,
   };
@@ -676,7 +1177,13 @@
   for (var qi = 0; qi < queue.length; qi++) { try { queue[qi](平台); } catch (e) { log('queued cmd error', e.message); } }
 
   // 无显式配置时自动扫描已有广告位（v1 行为兼容）
-  var boot = function () { if (!Object.keys(slots).length) autoScan(); };
+  var boot = function () {
+    // 行为事件采集：publishable_key 可从脚本标签自动读；离场兜底 + 30s 周期冲刷（未满 20 条的零头）
+    if (!cfg.apiKey) { var k = scriptParam('api_key'); if (k) cfg.apiKey = k; }
+    trackFlushOnExit();
+    try { global.setInterval(function () { flushEvents(false); }, 30000); } catch (e) {}
+    if (!Object.keys(slots).length) autoScan();
+  };
   if (doc.readyState !== 'loading') boot();
   else doc.addEventListener('DOMContentLoaded', boot);
 })(window);

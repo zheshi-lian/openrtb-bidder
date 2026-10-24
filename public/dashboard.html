@@ -2,50 +2,74 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>运营看板</title>
-<style>
-  body{font-family:-apple-system,'Microsoft YaHei',sans-serif;margin:0;background:#0b1020;color:#e8eefc}
-  header{background:#0f172a;color:#fff;padding:14px 20px;font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
-  .wrap{max-width:1100px;margin:18px auto;padding:0 16px}
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
-  .card{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
-  .card .k{font-size:12px;color:#93a3c4}.card .v{font-size:24px;font-weight:800;margin-top:4px;color:#e8eefc}
-  h3{margin:18px 0 8px;font-size:15px;color:#e8eefc}
-  table{width:100%;border-collapse:collapse;background:#16203a;border:1px solid #26355c;border-radius:12px;overflow:hidden;font-size:13px}
-  th,td{padding:8px 10px;border-bottom:1px solid #26355c;text-align:left;color:#e8eefc}
-  th{background:#0d1730;color:#93a3c4}
-  .bar{height:8px;background:#2563eb;border-radius:4px;display:inline-block;vertical-align:middle}
-  pre{background:#0f172a;color:#a5f3fc;padding:12px;border-radius:10px;overflow:auto;font-size:12px}
-  .refresh{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
-  .muted{color:#93a3c4;font-size:12px}
-</style>
-<link rel="stylesheet" href="/design.css">
+<title>实时大盘 · 平台运营</title>
+<style>.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.card .k{font-size:12px;color:#93a3c4}
+.card .v{font-size:24px;font-weight:800;margin-top:4px;color:#e8eefc}
+/* ⚠ 不要再往这里加裸 .bar / .chip 规则：console_top.js 的 setTheme 会给 #ctop
+   整体覆写 className，页面同名类会命中顶栏把它压塌（2026-10-24 已实发一次：
+   本页 .bar{height:8px;display:inline-block} 让顶栏只剩 8px 高、盖住三级目录）。
+   顶栏主题类现已命名空间化为 ct-bar/ct-chip；页面级小条形图请用 .minibar 之类独有类名。 */
+pre{background:#0f172a;color:#a5f3fc;padding:12px;border-radius:10px;overflow:auto;font-size:12px}
+.refresh{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
-<header><span>运营看板 / Dashboard</span><button class="refresh" onclick="load()">刷新</button></header>
+<div id="dirnav" class="dirnav"></div>
+<!-- 刷新按钮【不能放在页头里】：页头是全站统一的"标题 + 说明"，
+     塞进按钮后它就变成了第三条导航条（顶栏 / 三级 pill / 页头）。按钮属于内容区。 -->
+<header><b>实时大盘</b><span class="hint">平台侧实时指标（广告主 / 媒体 / 竞价），与「总览」同源，只是更实时。</span></header>
 <div class="wrap">
+<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="refresh" onclick="load()">刷新</button></div>
   <div class="grid" id="kpis"></div>
   <h3>实时指标 <span class="muted" id="be"></span></h3>
   <pre id="metrics"></pre>
   <h3>广告主 / 投放</h3>
-  <table id="adv"><thead><tr><th>ID</th><th>名称</th><th>品类</th><th>余额(元)</th><th>花费(元)</th><th>曝光</th><th>点击</th><th>转化</th></tr></thead><tbody></tbody></table>
+  <div class="tablewrap"><table id="adv"><thead><tr><th>ID</th><th>名称</th><th>品类</th><th>余额(元)</th><th>花费(元)</th><th>曝光</th><th>点击</th><th>转化</th></tr></thead><tbody></tbody></table></div>
   <h3>SSP 媒体方结算</h3>
-  <table id="ssp"><thead><tr><th>媒体方</th><th>胜出</th><th>总流水(元)</th><th>分成(元)</th><th>SSP毛利(元)</th></tr></thead><tbody></tbody></table>
+  <div class="tablewrap"><table id="ssp"><thead><tr><th>媒体方</th><th>胜出</th><th>总流水(元)</th><th>分成(元)</th><th>SSP毛利(元)</th></tr></thead><tbody></tbody></table></div>
   <h3>激励视频发放</h3>
-  <table id="rw"><thead><tr><th>状态</th><th>次数</th></tr></thead><tbody></tbody></table>
+  <div class="tablewrap"><table id="rw"><thead><tr><th>状态</th><th>次数</th></tr></thead><tbody></tbody></table></div>
 </div>
-<script src="/admin.js"></script>
 <script>
 function renderMetrics(ms){
   if(!ms || typeof ms!=='object'){ return '无数据'; }
   const lines = [];
+  const fmtH = h => (h && typeof h==='object') ? ('n=' + h.n + ' p50=' + h.p50 + 'ms p95=' + h.p95 + 'ms p99=' + (h.p99!=null?h.p99:'-') + 'ms') : h;
   if (ms.counters) for (const k in ms.counters) lines.push('• ' + k + ' = ' + ms.counters[k]);
+  if (ms.qps) for (const k in ms.qps) lines.push('• ' + k + ' = ' + ms.qps[k] + ' /s（近 10s）');
   if (ms.gauges) for (const k in ms.gauges) lines.push('• ' + k + ' = ' + ms.gauges[k]);
-  if (ms.hist) for (const k in ms.hist){ const h=ms.hist[k]; const s=(h&&typeof h==='object')?('n='+h.n+' p50='+h.p50+' p95='+h.p95):h; lines.push('• ' + k + ' = ' + s); }
+  if (ms.hist) for (const k in ms.hist) lines.push('• ' + k + ' = ' + fmtH(ms.hist[k]));
   if (ms.queues) for (const k in ms.queues) lines.push('• ' + k + ' = ' + ms.queues[k]);
   return lines.join('\n') || '(暂无实时指标)';
+}
+// 实时指标单独加载：它只是本页的辅助信息，失败不许再把 KPI / 三张表一起拖没
+// （此前 /metrics 返回 Prometheus 文本，页面 .json() 抛异常 → 整页只剩一句"加载失败"）。
+async function loadMetrics(){
+  const el = document.getElementById('metrics');
+  const be = document.getElementById('be');
+  try{
+    const msR = await fetch('/api/metrics', { credentials: 'include' });
+    if (!msR.ok) {
+      const d = await msR.json().catch(() => ({}));
+      el.textContent = (msR.status === 401 || msR.status === 403)
+        ? '实时指标需要管理员权限（HTTP ' + msR.status + '）：' + (d.hint || d.error || '请用管理员账号登录')
+        : '实时指标加载失败（HTTP ' + msR.status + '）：' + (d.error || '未知错误') + '（不影响下方经营数据）';
+      if (be) be.textContent = '';
+      return;
+    }
+    const ms = await msR.json();
+    if (be) be.textContent = ms.backend ? ('backend: ' + ms.backend) : '';
+    el.textContent = renderMetrics(ms);
+  }catch(e){
+    el.textContent = '实时指标加载失败：' + e.message + '（不影响下方经营数据）';
+    if (be) be.textContent = '';
+  }
 }
 async function load(){
   try{
@@ -57,9 +81,6 @@ async function load(){
       return;
     }
     const ov = await ovR.json();
-    const msR = await fetch('/metrics', { credentials: 'include' });
-    const ms = msR.ok ? await msR.json() : {};
-    document.getElementById('be').textContent = 'backend: ' + (ms.backend||'-');
     const p = ov.platform||{};
     const kpis = [
       ['总流水(元)', ((p.grossMicros||0)/1e6).toFixed(2)],
@@ -68,20 +89,25 @@ async function load(){
       ['激励发放', (ov.reward||{}).granted||0]
     ];
     document.getElementById('kpis').innerHTML = kpis.map(k=>`<div class="card"><div class="k">${k[0]}</div><div class="v">${k[1]}</div></div>`).join('');
-    document.getElementById('metrics').textContent = renderMetrics(ms);
-    document.querySelector('#adv tbody').innerHTML = (ov.advertisers||[]).map(a=>`<tr><td>${a.id}</td><td>${a.name}</td><td>${a.app_category||'-'}</td><td>${((a.budget_micros||0)/1e6).toFixed(2)}</td><td>${(a.spend_micros/1e6).toFixed(2)}</td><td>${a.impressions||0}</td><td>${a.clicks||0}</td><td>${a.conversions||0}</td></tr>`).join('');
-    const repR = await fetch('/ssp/report');
+    document.querySelector('#adv tbody').innerHTML = (ov.advertisers||[]).map(a=>`<tr><td>${a.id}</td><td>${a.name}</td><td>${a.app_category||'-'}</td><td>${((a.budget_micros||0)/1e6).toFixed(2)}</td><td>${((a.spend_micros||0)/1e6).toFixed(2)}</td><td>${a.impressions||0}</td><td>${a.clicks||0}</td><td>${a.conversions||0}</td></tr>`).join('');
+    const repR = await fetch('/ssp/report', { credentials: 'include' });
     const rep = repR.ok ? await repR.json() : {};
-    document.querySelector('#ssp tbody').innerHTML = (rep.publishers||[]).map(r=>`<tr><td>${r.publisher}</td><td>${r.wins}</td><td>${r.gross_cny.toFixed(2)}</td><td>${r.payout_cny.toFixed(2)}</td><td>${r.ssp_margin_cny.toFixed(2)}</td></tr>`).join('');
+    document.querySelector('#ssp tbody').innerHTML = (rep.publishers||[]).map(r=>`<tr><td>${r.publisher}</td><td>${r.wins}</td><td>${(r.gross_cny||0).toFixed(2)}</td><td>${(r.payout_cny||0).toFixed(2)}</td><td>${(r.ssp_margin_cny||0).toFixed(2)}</td></tr>`).join('');
     const rw = ov.reward||{};
     document.querySelector('#rw tbody').innerHTML = [['发放',rw.granted||0],['拒绝',rw.rejected||0],['总计',rw.total||0]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
-  }catch(e){ document.getElementById('metrics').textContent = '加载失败: '+e.message; }
+  }catch(e){
+    document.getElementById('metrics').textContent = '经营数据加载失败: '+e.message;
+  }
+  loadMetrics();
 }
 load();
 setInterval(load, 10000);
 </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

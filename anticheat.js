@@ -181,15 +181,18 @@ function detectBotSignals(ctx) {
   const ip = String(ctx.ip || '').trim();
   const devId = String(ctx.deviceId || '').trim().toLowerCase();
 
-  if (!d.ua && !ua) reasons.push({ code: 'BOT_SIG_NO_UA', detail: 'no user-agent' });
-  if (!d.os) reasons.push({ code: 'BOT_SIG_NO_OS', detail: 'no os' });
-  if (!d.w || Number(d.w) === 0) reasons.push({ code: 'BOT_SIG_NO_SIZE', detail: 'no device size' });
+  // 「缺字段」类信号只做软提醒：WebView/隐私浏览器/本机联调经常拿不到 os/size/IP，
+  // 过去 NO_OS + NO_SIZE 两条就把真实流量拦成 nbr:3（媒体只看到“没广告”）。
+  // 明确 UA 命中 bot / 可疑设备 ID 仍是硬信号。
+  if (!d.ua && !ua) reasons.push({ code: 'BOT_SIG_NO_UA', detail: 'no user-agent', soft: true });
+  if (!d.os) reasons.push({ code: 'BOT_SIG_NO_OS', detail: 'no os', soft: true });
+  if (!d.w || Number(d.w) === 0) reasons.push({ code: 'BOT_SIG_NO_SIZE', detail: 'no device size', soft: true });
 
   const botHits = BOT_UA_PATTERNS.filter(k => ua.includes(k));
   if (botHits.length) reasons.push({ code: 'BOT_SIG_UA', detail: 'ua matched: ' + botHits.slice(0, 3).join(',') });
 
   if (!ip || ip === 'unknown' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip === '127.0.0.1') {
-    reasons.push({ code: 'BOT_SIG_INVALID_IP', detail: 'ip=' + ip });
+    reasons.push({ code: 'BOT_SIG_INVALID_IP', detail: 'ip=' + ip, soft: true });
   }
 
   if (SUSPICIOUS_DEVICE_IDS.includes(devId)) {
@@ -221,10 +224,18 @@ async function check(ctx) {
   if (blocked) return { ok: false, reasons, detail: 'blacklisted' };
 
   // 2. Bot 信号检测
+  // 【P0 防误杀】把信号分成 hard / soft：
+  //   hard = UA 明确命中爬虫/自动化、可疑设备 ID、完全无 UA
+  //   soft = 缺 os / 缺屏幕尺寸 / 本机或非法 IP（WebView、隐私浏览器、联调环境很常见）
+  // 只有 hard 信号参与拦截；soft 只回传 warnings，媒体在自检里能看见但不会因此没广告。
   const botReasons = detectBotSignals(ctx);
+  const hardSignals = botReasons.filter(r => !r.soft);
+  const softSignals = botReasons.filter(r => r.soft);
   const botBlockCount = await cfgNum('botSignalBlockCount', 2);
-  if (botReasons.length >= botBlockCount) {
-    reasons.push(...botReasons.map(r => ({ ...r, severity: 'block' })));
+  const forceHardBlock = hardSignals.some(r => r.code === 'BOT_SIG_UA');   // 明确 bot UA 直接拦
+  if (forceHardBlock || hardSignals.length >= botBlockCount) {
+    reasons.push(...hardSignals.map(r => ({ ...r, severity: 'block' })));
+    reasons.push(...softSignals.map(r => ({ ...r, severity: 'warn' })));
     blocked = true;
   } else if (botReasons.length > 0) {
     reasons.push(...botReasons.map(r => ({ ...r, severity: 'warn' })));
@@ -264,7 +275,8 @@ async function check(ctx) {
   }
 
   if (blocked) return { ok: false, reasons, detail: 'anticheat blocked' };
-  return { ok: true, reasons };
+  // warnings：soft 信号（缺 os/size/本机 IP）只提示，不拦截；响应 ext 会把它透传给 SDK/自检页
+  return { ok: true, reasons, warnings: reasons.filter(r => r.severity === 'warn') };
 }
 
 // ───────── 曝光观察 ─────────

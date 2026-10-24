@@ -11,7 +11,7 @@
 |---|---|
 | 入驻域名 | `devwalk02314977.com` |
 | 登录账号 | `devwalk02314977@example.com`（账号唯一码 `PUB-3QCCPC`） |
-| 服务端密钥 | `pub_b88bca54824f5f87a16e99f3ef8c4857`（S2S 签名用） |
+| 服务端密钥 | `pub_••••`（仅服务端；报告不保留明文，已轮换） |
 | 分成比例 | `payout_rate = 0.72` |
 | 应用 / 广告位 | `#116` / `au_muwv5cv6htlmzw`（banner 320x50） |
 | 抽样竞价 | 30 次请求，填充 30 次（fill_rate 1.000） |
@@ -25,7 +25,7 @@
 | 步骤 | 操作 | 预期 | 实际 | 结论 |
 |------|------|------|------|------|
 | 1 | `POST /api/publisher`（域名+邮箱+分成+站点+商店链接） | 建媒体档案 + 下发 api_key | 返回 `ok`，`keyIssued=true`，`payout_rate=0.72` | ✅ |
-| 2 | 自动生成登录账号 | 邮箱登录 + 唯一码 + 初始口令 | `PUB-3QCCPC`，初始口令 `pub_xxxxxx` | ✅ |
+| 2 | 自动生成登录账号 | 邮箱登录 + 唯一码 + 初始口令 | `PUB-3QCCPC`，初始口令已改为用户自设 | ✅ |
 | 3 | `POST /api/account/login`（type=publisher） | 拿到作用域令牌 | `scope=devwalk02314977.com` | ✅ |
 | 4 | `GET /api/account/me` | 自省出角色与作用域 | `type=publisher / scope=域名` | ✅ |
 | 5 | `GET /api/publisher/key` | 媒体自取密钥 | 与入驻时下发的 `api_key` 一致 | ✅ |

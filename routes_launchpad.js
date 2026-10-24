@@ -7,7 +7,9 @@
  *
  * 挂载（server.js）：require('./routes_launchpad')({ app, pool, security, launchpad });
  *
- * 权限：套餐/解析/方案/建单/购买/报告 = admin + advertiser（广告主自助）；
+ * 权限：套餐/方案/建单/购买/报告 = admin + advertiser（广告主自助）；
+ *       解析 /analyze = admin + advertiser + publisher（开发者自助申报时用它识别自己 App 的品类与地区，
+ *       只读、抓的是商店公开元数据，对 publisher 开放不引入越权）；
  *       归因回传 = 免令牌（外部合作伙伴 POST，凭据=事实源校验，同 mmp-postback/skan 口径）。
  */
 module.exports = function register(ctx) {
@@ -15,6 +17,8 @@ module.exports = function register(ctx) {
   if (!app || !pool || !security || !launchpad) throw new Error('[routes_launchpad] missing ctx: app/pool/security/launchpad');
   const LP = launchpad;
   const AUTH = security.requireAuth('admin', 'advertiser');
+  // 开发者（媒体）自助申报应用时也要解析商店链接：解析结果用来自动补站点品类/地域（影响匹配与 eCPM）。
+  const AUTH_ANALYZE = security.requireAuth('admin', 'advertiser', 'publisher');
   const scopeOf = (req) => String((req.account && (req.account.s || req.account.scope)) || '').trim();
   const whoOf = (req) => String((req.account && (req.account.u || req.account.username)) || '').trim();
 
@@ -22,7 +26,7 @@ module.exports = function register(ctx) {
     res.json({ ok: true, packages: LP.listPackages() });
   });
   // ① 认识 App：URL → 商店元数据（复用 store_intel 合规取数）
-  app.post('/api/launchpad/analyze', AUTH, async (req, res) => {
+  app.post('/api/launchpad/analyze', AUTH_ANALYZE, async (req, res) => {
     try {
       const b = req.body || {};
       res.json(await LP.analyzeApp({ appUrl: b.app_url || b.url, name: b.name, bundle: b.bundle }));

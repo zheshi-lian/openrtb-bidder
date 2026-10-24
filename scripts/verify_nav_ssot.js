@@ -89,33 +89,56 @@ function loadSitemap() {
   assert(!dupLink, '域内 links 无重复 href' + (dupLink ? ' —— 重复: ' + dupLink : ''));
 
   // ── B. 三级页挂载与顺序 ────────────────────────────────────
-  const NAV_RE = /<script(?![^>]*\bdefer\b)[^>]*\bsrc="(?:[^"]*\/)?(nav\.js|console_top\.js|domainnav\.js)"[^>]*>/gi;
+  // 2026-10-22：容忍缓存击穿参数（src="/console_top.js?v=xxx"），否则部署一次击穿 → 46 页 order=false 集体误报
+  const NAV_RE = /<script(?![^>]*\bdefer\b)[^>]*\bsrc="(?:[^"]*\/)?(nav\.js|console_top\.js|domainnav\.js)(?:\?[^"]*)?"[^>]*>/gi;
   const threeLevel = new Set();
+  const publicPages = new Set();
   SITE.DOMAINS.forEach((d) => {
     if (!d.links.length) return;
     threeLevel.add(SITE.pathOf(d.parent).replace(/^\//, ''));
-    d.links.forEach((l) => threeLevel.add(SITE.pathOf(l.href).replace(/^\//, '')));
+    d.links.forEach((l) => {
+      threeLevel.add(SITE.pathOf(l.href).replace(/^\//, ''));
+      // public:true = 不需要登录的文档/C 端页（如 SDK 接入、运营活动领奖）。
+      // 它们出现在目录里供人跳转，但【本身不是控制台页】，不该挂 console_top/domainnav，
+      // 也不该被本项检查要求挂载（与 console_top.js 的 PAGE_ROLE 跳过 public 是同一口径）。
+      if (l.public) publicPages.add(SITE.pathOf(l.href).replace(/^\//, ''));
+    });
   });
 
-  console.log('\n[B] 三级页挂载与加载顺序（共 %d 页）', threeLevel.size);
+  console.log('\n[B] 三级页挂载与加载顺序（共 %d 页，public 页不要求挂载）', threeLevel.size - publicPages.size);
   for (const page of Array.from(threeLevel).sort()) {
     const file = path.join(PUB, page);
     if (!fs.existsSync(file)) { bad(page + ' 文件不存在'); continue; }
     const html = fs.readFileSync(file, 'utf8');
 
-    const hasSitemap = /src="(?:[^"]*\/)?sitemap\.js"/.test(html);
-    const hasDomainNav = /src="(?:[^"]*\/)?domainnav\.js"/.test(html);
+    // 2026-10-21：导航三件套（sitemap → console_top → domainnav）可合并成 nav-bundle.js
+    // 一个请求。合并包内部的顺序由 scripts/build_nav_bundle.js 保证，
+    // 所以引了合并包就视为满足"三件套都在 + 顺序正确"，不再逐个检查。
+    // 但要禁止"引了合并包又单独引其中一个"——那会让那段脚本执行两遍。
+    // 2026-10-22：页面上的 script 标签可能带缓存击穿参数（src="/sitemap.js?v=15ca3f940d"），
+    // 正则必须容忍 ?query，否则部署一次缓存击穿就会让 46 页集体误报"没挂导航"。
+    const hasBundle = /src="(?:[^"]*\/)?nav-bundle\.js(?:\?[^"]*)?"/.test(html);
+    const smSolo = /src="(?:[^"]*\/)?sitemap\.js(?:\?[^"]*)?"/.test(html);
+    const dnSolo = /src="(?:[^"]*\/)?domainnav\.js(?:\?[^"]*)?"/.test(html);
+    if (hasBundle && (smSolo || dnSolo)) {
+      bad(page + ' 已引 nav-bundle.js 又单独引了其中一个（会重复执行）');
+      continue;
+    }
+    const hasSitemap = hasBundle || smSolo;
+    const hasDomainNav = hasBundle || dnSolo;
 
     // 第一个导航脚本标签出现的位置 vs sitemap.js 的位置
     NAV_RE.lastIndex = 0;
     const firstNav = NAV_RE.exec(html);
     const navIdx = firstNav ? firstNav.index : -1;
-    const smIdx = hasSitemap ? html.search(/src="(?:[^"]*\/)?sitemap\.js"/) : -1;
-    const orderOk = hasSitemap && navIdx >= 0 && smIdx >= 0 && smIdx < navIdx;
+    const smIdx = smSolo ? html.search(/src="(?:[^"]*\/)?sitemap\.js(?:\?[^"]*)?"/) : -1;
+    const orderOk = hasBundle ? true : (hasSitemap && navIdx >= 0 && smIdx >= 0 && smIdx < navIdx);
 
     const res = await get(BASE + '/' + page);
+    // public 页只需能打开（200），不要求挂导航三件套
     const allGood = res.status === 200 && hasSitemap && hasDomainNav && orderOk;
     if (allGood) ok(page);
+    else if (publicPages.has(page) && res.status === 200) ok(page + '（public：仅验证可打开，不要求挂导航）');
     else bad(page + '  status=' + res.status + ' sitemap=' + hasSitemap + ' domainnav=' + hasDomainNav + ' order=' + orderOk);
   }
 
@@ -128,6 +151,51 @@ function loadSitemap() {
     if (/src="(?:[^"]*\/)?nav\.js"/.test(html) && /console_top\.js/.test(html)) dual.push(fn);
   }
   assert(dual.length === 0, '无页面同时引入 nav.js 与 console_top.js' + (dual.length ? ' —— ' + dual.join(', ') : ''));
+
+  // ── E. 三级目录「一排」格式（2026-10-19 统一口径）────────────
+  //   用户报的三类现象，全部在这一段被钉死：
+  //     ① analytics.html 与 growth-overview.html 目录形态不一致；
+  //     ② adv-report.html 的 5 个三级目录被拆成 2 排（分区一排 / 子页一排）；
+  //     ③ adv-account.html 的 10 个三级目录同样被拆成 7 + 3 两排。
+  //   口径：分区 + 三级子页 + 父页入口【同一排】；不再单独挂一排「← 返回上级」；
+  //         且【二级 tab 的落地页 = 目录第一颗 pill】，进来就是第一个 tab，不需要再切。
+  console.log('\n[E] 三级目录一排格式');
+  const dnSrc = fs.readFileSync(path.join(PUB, 'domainnav.js'), 'utf8');
+  assert(!/\.dir-sub\b/.test(dnSrc), 'domainnav 不再渲染第二排（.dir-sub）');
+  assert(!/dir-back/.test(dnSrc), 'domainnav 不再渲染单独一排返回按钮（.dir-back）');
+  assert(/host\.appendChild\(list\)/.test(dnSrc) && !/dir-list dir-sub/.test(dnSrc), '分区与子页挂在同一个 .dir-list 里');
+
+  let notFirst = [];
+  SITE.DOMAINS.forEach((d) => {
+    if (!d.sections.length && !d.links.length) return; // 0 三级域不渲染目录，跳过
+    const parentPath = SITE.pathOf(d.parent);
+    // 有 sections → 第一颗 pill 就是父页的分区（父页 = 第一个 tab）；
+    // 无 sections → 父页必须要么在 links 首项、要么被 domainnav 补到行首。
+    if (d.sections.length) return;
+    const inLinks = d.links.some((l) => SITE.pathOf(l.href) === parentPath);
+    if (inLinks && SITE.pathOf(d.links[0].href) !== parentPath) {
+      notFirst.push(d.key + '（父页 ' + parentPath + ' 不是首项）');
+    }
+  });
+  assert(notFirst.length === 0, '二级 tab 落地页 = 三级目录第一颗 pill' + (notFirst.length ? ' —— ' + notFirst.join('; ') : ''));
+
+  // ── F. 控制台页必须归属某个域（否则它没有三级目录）──────────
+  //   挂了 console_top.js 却不在 sitemap 任何域里的页面 = 顶栏有、三级目录没有，
+  //   进这类页面时目录会整条消失（与"进三级页看不到目录"是同一类事故）。
+  //   白名单里的 4 个是刻意不归属任何域的：登录/注册本身无链路；
+  //   账号安全（security.html）三角色共用、只进右上账户菜单；ai-native-demo 是演示台。
+  //   ⚠ account.html 已于 2026-10-20 从白名单移出：它现在是「客户与服务」二级的父页
+  //     （后台运营要在这里开通账号、管角色与作用域），藏在账号菜单里等于没有入口。
+  console.log('\n[F] 控制台页归属（不归属任何域 = 没有三级目录）');
+  const ALLOW_NO_DOMAIN = ['security.html', 'login.html', 'register.html', 'ai-native-demo.html'];
+  const orphans = [];
+  for (const fn of fs.readdirSync(PUB)) {
+    if (!fn.endsWith('.html') || fn.includes('备份')) continue;
+    const html = fs.readFileSync(path.join(PUB, fn), 'utf8');
+    if (!/console_top\.js/.test(html)) continue;
+    if (!SITE.domainOf('/' + fn) && ALLOW_NO_DOMAIN.indexOf(fn) < 0) orphans.push(fn);
+  }
+  assert(orphans.length === 0, '无"有顶栏但无域"的孤儿控制台页' + (orphans.length ? ' —— ' + orphans.join(', ') : ''));
 
   // ── D. 控制台与官网一级对齐 ────────────────────────────────
   console.log('\n[D] 一级目录（角色面）覆盖');

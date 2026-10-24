@@ -2,37 +2,52 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8" />
-<script src="/admin.js"></script><title>集成自检 · 开发者变现</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1000px;margin:0 auto;padding:18px 22px}
- h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#e8eefc}
- .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
- .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>div{flex:1;min-width:180px}
- label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
- select,input{width:100%;padding:7px 9px;border:1px solid #26355c;border-radius:6px;box-sizing:border-box;background:#0d1730;color:#e8eefc}
- button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
- table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px} td,th{border:1px solid #26355c;padding:7px 9px;text-align:left;color:#e8eefc}
- th{background:#0d1730;color:#93a3c4}
- .ok{color:#34d399;font-weight:700} .bad{color:#f87171;font-weight:700}
- code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
-</style><link rel="stylesheet" href="/design.css">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><script src="/pub-kit.js?v=141e8d5171"></script>
+<title>集成自检 · 开发者变现</title>
+<style>.ok{color:#34d399;font-weight:700}
+.bad{color:#f87171;font-weight:700}
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
+pre.raw{max-height:260px;overflow:auto;background:#0a0f1d;border:1px solid #22304f;border-radius:6px;padding:10px;font-size:11.5px;line-height:1.6;color:#a9c1e0}
+.slotbox{min-height:250px;display:flex;align-items:center;justify-content:center;border:1px dashed #2f4170;border-radius:8px;background:#0d1730;margin-top:10px;overflow:hidden}
+</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>集成自检</b><span class="hint">回答「为什么我的广告位没有广告」——逐项检查入驻、收款、广告单元、SDK 是否真的发出请求，以及平台为什么没给广告（nbr）。</span></header>
 <div class="wrap">
-  <h2>集成自检</h2>
-  <div class="hint">回答「为什么我的广告位没有广告」——逐项检查入驻、收款、广告单元、SDK 是否真的收到请求、是否真的有胜出。</div>
+
+  <div class="card">
+    <div id="pubSteps"></div>
+    <div id="pubReview"></div>
+  </div>
+
   <div class="card">
     <div class="row">
       <div><label>广告单元 ad_unit_id</label><select id="au"><option value="">（不指定，按媒体整体检查）</option></select></div>
       <div><label>媒体域名</label><input id="dom" readonly></div>
       <div><button onclick="run()">开始自检</button></div>
-      <div><button onclick="loadTestAd()">加载一支测试广告</button></div>
+      <div><button onclick="triggerBid(this)">发一次真实竞价</button></div>
+      <div><button onclick="renderSdkTest(this)">用真实 SDK 渲染测试位</button></div>
     </div>
-    <div id="out"></div>
-    <div id="test-ad" style="margin-top:12px"></div>
+    <div class="hint" style="margin-top:8px">「发一次真实竞价」只增加请求证据，<b>不会伪造胜出</b>；胜出必须来自真实竞价（报表与结算读同一张 <code>bid_win_log</code>，且排除 is_test）。</div>
+    <div id="bidOut"></div>
+    <div id="test-ad"></div>
+    <div id="out" style="margin-top:10px"></div>
   </div>
+
+  <div class="card">
+    <h3>平台为什么没给广告？（nbr 人话版）</h3>
+    <div id="nbrGuide" class="hint"></div>
+  </div>
+
+  <div class="card">
+    <h3>SDK 事件采集（近 24h / 7d）</h3>
+    <div id="sdkStats" class="hint">检查中…</div>
+  </div>
+
   <div class="card">
     <h3>填充率</h3>
     <div id="fr" class="hint">自检后显示（填充率 = 胜出次数 / 竞价请求次数）</div>
@@ -43,21 +58,58 @@
   <script>window.AUTH_TITLE='开发者后台';</script>
   <script>
     function me(){ return (window.Auth && Auth.get()) || null; }
+    function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    var _units = [];
+    var _boot = null;
+
+    function nbrGuide(){
+      var rows = [
+        ['2', '无出价（链路通）', '底价过高 / 品类暂无预算。新单元先把底价设为 0。'],
+        ['3', '无效请求', '反作弊拦截、品牌安全、账户余额/预算不足。看响应 ext.reasons。'],
+        ['9', '广告单元无效', 'ad_unit_id 不存在或不属于当前域名；到「应用 / 广告单元」复制本域名的 ID。'],
+        ['—', 'soft warnings', '缺 device.os / 尺寸 / 本机 IP 只是提醒，不拦截；明确 bot UA 才拦。'],
+      ];
+      document.getElementById('nbrGuide').innerHTML = '<div class="tablewrap"><table><thead><tr><th>nbr / 原因</th><th>含义</th><th>怎么处理</th></tr></thead><tbody>' +
+        rows.map(function(r){ return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') +
+        '</tbody></table></div>';
+    }
+
     async function init(){
       var m = me();
-      if (!m || m.type !== 'publisher') { document.getElementById('out').innerHTML = '<div class="hint">请先以开发者账号登录。</div>'; return; }
+      if (!m || m.type !== 'publisher') {
+        document.getElementById('out').innerHTML = '<div class="hint">请先以开发者账号登录。</div>';
+        return;
+      }
       document.getElementById('dom').value = m.scope;
+      if (window.PubKit) {
+        PubKit.currentStep('pubSteps', 'check');
+        PubKit.reviewBanner('pubReview');
+        PubKit.boot(m.scope).then(function(d){ _boot = d; });
+      }
       var rows = await (await fetch('/api/ad-units')).json().catch(function(){ return []; });
+      _units = Array.isArray(rows) ? rows : [];
       var sel = document.getElementById('au');
-      (rows || []).forEach(function (u) {
+      _units.forEach(function (u) {
         var o = document.createElement('option');
-        o.value = u.ad_unit_id; o.textContent = u.ad_unit_id + ' · ' + (u.name || '') + '（' + u.format + '）';
+        o.value = u.ad_unit_id;
+        var rv = String(u.review_status || 'approved');
+        o.textContent = u.ad_unit_id + ' · ' + (u.name || '') + '（' + u.format + '）' +
+          (rv === 'rejected' ? ' · 已驳回' : (rv === 'pending' ? ' · 待审核' : ''));
         sel.appendChild(o);
       });
-      if (!(rows || []).length) document.getElementById('out').innerHTML = '<div class="hint">你还没有广告单元，请先到「广告单元」创建。</div>';
-      sel.addEventListener('change', loadTrend);
+      if (!_units.length) document.getElementById('out').innerHTML = '<div class="hint">你还没有广告单元，请先到 <a href="/ad_units.html#create" style="color:#7fd1ff">应用 / 广告单元</a> 创建。</div>';
+      sel.addEventListener('change', function(){ loadTrend(); loadSdkStats(); });
+      nbrGuide();
       loadTrend();
+      loadSdkStats();
+      run();   // 登录后立即给出自检结果，不用再点一次
     }
+
+    function selectedUnit(){
+      var id = document.getElementById('au').value;
+      return _units.filter(function(u){ return u.ad_unit_id === id; })[0] || null;
+    }
+
     // 24h 填充率实时趋势（/api/reports/fillrate）：柱子=竞价请求，绿线=填充率；纯内联 SVG，不依赖任何外部 CDN
     function loadTrend(){
       var auid = document.getElementById('au').value;
@@ -91,42 +143,181 @@
           bars + line + '</svg>';
       }).catch(function(){ document.getElementById('frc').innerHTML = '<div class="hint">趋势加载失败（网络/权限），不影响上方自检</div>'; });
     }
+
     async function run(){
       var m = me(); if (!m) return;
       var auid = document.getElementById('au').value;
       var url = '/api/publisher/integrity' + (auid ? ('?ad_unit_id=' + encodeURIComponent(auid)) : '');
       var d = await (await fetch(url)).json().catch(function(){ return {}; });
-      if (d.error) { document.getElementById('out').innerHTML = '<div class="bad">' + d.error + '</div>'; return; }
-      var h = '<table><thead><tr><th style="width:38px">结果</th><th>检查项</th><th>说明 / 处理建议</th></tr></thead><tbody>';
+      if (d.error) { document.getElementById('out').innerHTML = '<div class="bad">' + esc(d.error) + '</div>'; return; }
+      var h = '';
+      if (d.review_status === 'pending') h += '<div class="hint" style="color:#fbbf24;margin-bottom:6px">账号待审核：不影响投放与自检，审核通过后结算更顺。</div>';
+      if (d.review_status === 'rejected') h += '<div class="hint" style="color:#fca5a5;margin-bottom:6px">账号已驳回：' + esc(d.review_note || '') + '</div>';
+      h += '<div class="tablewrap"><table><thead><tr><th style="width:38px">结果</th><th>检查项</th><th>说明 / 处理建议</th></tr></thead><tbody>';
       (d.checks || []).forEach(function (c) {
-        h += '<tr><td class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✓' : '✗') + '</td><td>' + c.item + '</td><td>' + (c.hint || '') + '</td></tr>';
+        h += '<tr><td class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✓' : '✗') + '</td><td>' + esc(c.item) + '</td><td>' + esc(c.hint || '') + '</td></tr>';
       });
-      h += '</tbody></table>';
+      h += '</tbody></table></div>';
       document.getElementById('out').innerHTML = h;
-      document.getElementById('fr').innerHTML = '竞价请求 <b>' + d.requests + '</b> 次 · 胜出 <b>' + d.wins + '</b> 次 · 填充率 <b>' + (d.fill_rate === null ? '—（暂无请求）' : (d.fill_rate * 100).toFixed(1) + '%') + '</b>';
+      document.getElementById('fr').innerHTML = '真实请求 <b>' + d.requests + '</b> 次 · 测试请求 <b>' + (d.test_requests || 0) + '</b> 次 · 胜出 <b>' + d.wins + '</b> 次 · 填充率 <b>' +
+        (d.fill_rate === null ? '—（暂无真实请求）' : (d.fill_rate * 100).toFixed(1) + '%') + '</b>';
       loadTrend();
+      loadSdkStats();
     }
-    // 主动触发：发一次竞价请求 + 写一条测试胜出，把「收到请求 / 有胜出」从被动等待变成可主动触发；
-    // 胜出写入 bid_win_log，与报表/结算口径统一（都读 bid_win_log）。
-    async function loadTestAd(){
+
+    function makeImp(auid, fmt){
+      var imp = { id: 'imp1', bidfloor: 0, ext: { ad_unit_id: auid, ad_type: fmt } };
+      if (fmt === 'native') {
+        imp.native = { ver: '1.2', request: JSON.stringify({ native: { ver: '1.2', assets: [
+          { id: 1, required: true, title: { len: 25 } },
+          { id: 2, required: true, img: { type: 3, w: 300, h: 250 } },
+          { id: 3, data: { type: 2, len: 90 } }
+        ] } }) };
+      } else if (fmt === 'rewarded') {
+        imp.video = { w: 640, h: 480, mimes: ['video/mp4'], protocols: [2, 3, 5, 6], linearity: 1 };
+      } else {
+        imp.banner = { w: 300, h: 250 };
+      }
+      return imp;
+    }
+
+    async function triggerBid(btn){
       var m = me(); if (!m) return;
-      var auid = document.getElementById('au').value;
-      var dom = m.scope;
+      var u = selectedUnit();
+      var auid = u ? u.ad_unit_id : 'au_test_banner_001';   // 没建单元时用平台测试 ID 验证链路
+      var fmt = u ? String(u.format || 'banner').toLowerCase() : 'banner';
+      var out = document.getElementById('bidOut');
+      if (btn) { btn.disabled = true; btn.textContent = '发送中…'; }
+      out.innerHTML = '<div class="hint">正在向 /ssp/bid 发送真实竞价请求…</div>';
       try {
-        await fetch('/openrtb2/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: 'test-' + Date.now(), imp: [{ id: 'imp1', banner: { w: 300, h: 250 }, bidfloor: 1.0, ext: { ad_unit_id: auid } }],
-            site: { domain: dom }, device: { ua: navigator.userAgent, ip: '127.0.0.1' }, at: 2, tmax: 200 }) }).catch(function(){});
-      } catch (e) {}
-      try { await fetch('/api/publisher/test-win', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ad_unit_id: auid }) }); } catch (e) {}
-      document.getElementById('test-ad').innerHTML = '<div style="width:300px;height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#1e3a8a,#0ea5e9);color:#fff;border-radius:6px;font-family:system-ui">' +
-        '<div style="font-size:12px;opacity:.9">测试广告（示例填充）</div>' +
-        '<div style="font-size:15px;font-weight:700;margin-top:4px">Demo Ad · ' + (auid || dom) + '</div>' +
-        '<div style="font-size:11px;opacity:.8;margin-top:4px">已触发「收到请求 / 有胜出」，刷新自检即可见 ✓</div></div>';
-      run();
+        var t0 = Date.now();
+        var r = await fetch('/ssp/bid', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: 'selfcheck-' + t0,
+            imp: [makeImp(auid, fmt)],
+            site: { domain: m.scope, page: location.href, name: document.title },
+            device: { ua: navigator.userAgent, os: 'web', w: 390, h: 844, ip: '127.0.0.1', language: navigator.language },
+            at: 2, tmax: 800, ext: { test: true }
+          })
+        });
+        var ms = Date.now() - t0;
+        var j = await r.json().catch(function(){ return {}; });
+        var hasBid = !!(j && j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0]);
+        var info = (window.PubKit) ? PubKit.nbr(j.nbr || (hasBid ? 0 : 2), j.ext) : { title: '', hint: '' };
+        var warnings = (j.ext && j.ext.warnings) || [];
+        var h = '<div class="card" style="margin-top:10px;background:#0d1730">';
+        h += '<div><b>HTTP ' + r.status + '</b> · ' + ms + 'ms · ' + (hasBid ? '<span class="ok">有广告（fill）</span>' : '<span class="bad">无广告（no fill）</span>') + '</div>';
+        h += '<div style="margin-top:6px">nbr <b>' + esc(j.nbr == null ? '—' : j.nbr) + '</b> · ' + esc(info.title) + '<br><span class="hint">' + esc(info.hint) + '</span></div>';
+        if (j.ext && j.ext.code) h += '<div class="hint" style="margin-top:6px">原因码 <code>' + esc(j.ext.code) + '</code>：' + esc((window.PubKit ? PubKit.nbr(j.nbr, j.ext).hint : '')) + '</div>';
+        if (warnings.length) h += '<div class="hint" style="margin-top:6px;color:#fbbf24">soft warnings（不拦截）：' + warnings.map(function(w){ return esc(w.code); }).join('、') + '</div>';
+        if (j.ext && j.ext.sdk && j.ext.sdk.outdated) h += '<div class="hint" style="margin-top:6px;color:#fbbf24">SDK 版本 ' + esc(j.ext.sdk.version || '') + ' 偏旧，建议升级到 ' + esc(j.ext.sdk.latest || '') + '（' + esc(j.ext.sdk.upgrade || '') + '）。</div>';
+        if (u && u.floor_cny > 0 && !hasBid) h += '<div class="hint" style="margin-top:6px">当前单元底价 ' + esc(u.floor_cny) + ' 元/千次；新接入建议先改成 <b>0</b> 验证填充，再逐步提价。</div>';
+        h += '<div style="margin-top:8px"><b>原始响应</b></div><pre class="raw">' + esc(JSON.stringify(j, null, 2)) + '</pre>';
+        h += '</div>';
+        out.innerHTML = h;
+      } catch (e) {
+        out.innerHTML = '<div class="bad">请求失败：' + esc(e.message) + '</div>';
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '发一次真实竞价'; }
+        setTimeout(run, 300);
+      }
     }
+
+    // 真·SDK 测试位：不是画一个假广告，而是让 pub_sdk.js 真正发 /ssp/bid 并渲染
+    function loadSdkOnce(cb){
+      if (window.平台 && window.平台.defineSlot && window.平台.version) { cb(); return; }
+      window.平台 = window.平台 || { cmd: [] };
+      if (window.__pkSdkLoading) { window.平台.cmd.push(cb); return; }
+      window.__pkSdkLoading = true;
+      window.平台.cmd.push(cb);
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = '/pub_sdk.js?v=2.1.2';
+      s.onload = function(){ setTimeout(function(){ try { if (window.平台 && 平台.refresh) 平台.refresh(); } catch (e) {} }, 50); };
+      document.body.appendChild(s);
+    }
+
+    function renderSdkTest(btn){
+      var m = me(); if (!m) return;
+      var u = selectedUnit();
+      var auid = u ? u.ad_unit_id : 'au_test_banner_001';
+      var fmt = u ? String(u.format || 'banner').toLowerCase() : 'banner';
+      var pk = (_boot && _boot.publishable_key) || '';
+      var box = document.getElementById('test-ad');
+      box.innerHTML = '<div class="slotbox" id="sdkSlot"></div><div class="hint" id="sdkMsg" style="margin-top:8px">SDK 测试位已创建：打开浏览器 Network，筛选 <code>/ssp/bid</code> 看真实请求与响应。</div>';
+      // 本地/预览域名与媒体域名不一致时，SDK 会按当前页面域名提交，真实单元会被归属校验拦成 nbr:9；提前说清楚，避免误判
+      if (u && m.scope && location.hostname && location.hostname !== m.scope && location.hostname !== ('www.' + m.scope)) {
+        var domWarn = document.createElement('div');
+        domWarn.className = 'hint';
+        domWarn.style.cssText = 'margin-top:8px;color:#fbbf24';
+        domWarn.textContent = '注意：当前页面域名 ' + location.hostname + ' 与媒体域名 ' + m.scope + ' 不同。SDK 会用当前页面域名发请求，选真实广告单元时可能被判 nbr:9（归属不符）；用平台测试 ID 不受影响。';
+        box.appendChild(domWarn);
+      }
+      if (fmt === 'rewarded') {
+        var el = document.getElementById('sdkSlot');
+        el.innerHTML = '<div style="text-align:center"><div class="hint" style="margin-bottom:8px">激励视频是<b>指令式</b>：点按钮才会弹全屏视频，不会自动播放。</div><button id="rwTestBtn" class="b" disabled>预载测试激励视频</button><div id="rwResult" class="hint" style="margin-top:8px"></div></div>';
+        var rbtn = document.getElementById('rwTestBtn');
+        loadSdkOnce(function(){
+          try {
+            平台.configure({ apiKey: pk });
+            var ad = 平台.createRewardedAd({ adUnit: auid, floor: 0, placement: 'selfcheck' });
+            ad.load().then(function(ready){
+              rbtn.disabled = !ready;
+              rbtn.textContent = ready ? '播放测试激励视频' : '暂无填充（看上方自检）';
+            }).catch(function(e){ rbtn.textContent = '预载失败'; document.getElementById('rwResult').textContent = e && e.message || ''; });
+            rbtn.onclick = function(){
+              ad.show().then(function(res){
+                document.getElementById('rwResult').innerHTML = '结算结果：<b>' + esc(res.reason || (res.granted ? 'GRANTED' : 'NO_REWARD')) + '</b>' +
+                  (res.granted ? ' · 已发奖' : ' · 未发奖') +
+                  '<br><span class="hint">没配 rewardUrl 时 SDK 只返回 granted:false，这是正确行为；生产请按 <a href="/publisher.html#platform" style="color:#7fd1ff">服务端发奖中继</a> 接入。</span>';
+              });
+            };
+          } catch (e) {
+            document.getElementById('rwResult').textContent = 'SDK 初始化失败：' + e.message;
+          }
+        });
+      } else {
+        var slot = document.getElementById('sdkSlot');
+        var adEl = document.createElement('div');
+        adEl.className = 'ad-slot';
+        adEl.setAttribute('data-ad-unit', auid);
+        adEl.setAttribute('data-format', fmt);
+        adEl.setAttribute('data-floor', '0');
+        adEl.style.width = '300px';
+        adEl.style.height = '250px';
+        slot.appendChild(adEl);
+        loadSdkOnce(function(){
+          try {
+            平台.configure({ apiKey: pk });
+            // SDK 已加载时 autoScan 不会重跑，手动注册 + refresh 触发真实竞价
+            if (平台.defineSlot) 平台.defineSlot(adEl, { adUnit: auid, format: fmt, floor: 0, w: 300, h: 250 });
+            if (平台.refresh) 平台.refresh();
+          } catch (e) {}
+        });
+      }
+      setTimeout(run, 2000);
+    }
+
+    async function loadSdkStats(){
+      var el = document.getElementById('sdkStats');
+      if (!el) return;
+      var d = await (await fetch('/api/sdk/collect/stats')).json().catch(function(){ return {}; });
+      if (d.error) { el.innerHTML = '<span class="bad">' + esc(d.error) + '</span>'; return; }
+      var top = (d.top_events || []).map(function(x){ return esc(x.event) + ' ×' + x.n; }).join(' · ');
+      el.innerHTML =
+        '<div>近 24h 事件 <b>' + (d.events_24h || 0) + '</b> · 近 7d <b>' + (d.events_7d || 0) + '</b> · 设备 <b>' + (d.devices_24h || 0) + '</b>' +
+        (d.collecting ? ' <span class="ok">● 正在采集</span>' : ' <span class="bad">● 暂无事件</span>') + '</div>' +
+        (top ? '<div style="margin-top:4px">Top 事件：' + top + '</div>' : '') +
+        '<div style="margin-top:6px">' + esc(d.hint || '') + '</div>' +
+        '<div class="hint" style="margin-top:6px">空拍/错误会记录为 <code>sdk_no_fill</code> / <code>sdk_error</code>；Web 端需要在页面 SDK 上配置 publishable_key（pk_）才会上报行为事件。</div>';
+    }
+
     init();
   </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script src="/domainnav.js"></script></body></html>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

@@ -1,29 +1,21 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>高级能力台 · 平台运营</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1080px;margin:0 auto;padding:18px 22px}
- h2{font-size:19px;margin:0 0 4px;color:#e8eefc} h3{margin:16px 0 8px;font-size:14px;color:#cdd8f2}
- .hint{font-size:12.5px;color:#93a3c4;line-height:1.6}
- .card{background:#16203a;padding:16px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
- .tab{padding:7px 13px;border:1px solid #2f4170;border-radius:20px;cursor:pointer;font-size:13px;background:#101a33;color:#93a3c4}
- .tab.on{background:#3b82f6;color:#fff;border-color:#3b82f6}
- .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>div{flex:1;min-width:160px}
- label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
- input,select,textarea{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
- button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
- pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5;max-height:320px}
- .ok{color:#34d399;font-weight:700}.bad{color:#c0392b;font-weight:700}
- table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px} td,th{border:1px solid #26355c;padding:6px 8px;text-align:left} th{background:#132043;color:#93a3c4}
- .seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><title>引擎能力 · 平台运营</title>
+<style>pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5;max-height:320px}
+.ok{color:#34d399;font-weight:700}
+.bad{color:#c0392b;font-weight:700}
+.seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>引擎能力</b><span class="hint">引擎自带能力的清单与联调入口：品牌安全、投放节奏、身份图谱、MMP 归因、增量实验、模型平台、竞价工程。</span></header>
 <div class="wrap">
-  <h2>高级能力台</h2>
-  <div class="hint">底层能力已就绪，此处统一演示与联调。</div>
+  
 
   <div class="tabs">
     <div class="tab on" onclick="sw(this,'bs')">品牌安全</div>
@@ -146,7 +138,6 @@
 </div>
 
 <script>window.AUTH_TITLE='平台运营';</script>
-<script src="/admin.js"></script>
 <script>
 function api(p, body){ return fetch(p, { method: body?'POST':'GET', credentials:'same-origin',
   headers:{'Content-Type':'application/json'}, body: body?JSON.stringify(body):undefined }).then(r=>r.json().catch(()=>({error:'bad json'}))); }
@@ -180,9 +171,9 @@ async function mmpList(){
   const adv=document.getElementById('madv').value.trim();
   const rows = adv? await api('/api/mmp/config?advertiser='+encodeURIComponent(adv)) : [];
   if(!Array.isArray(rows)){ show('mmpout', rows); return; }
-  let h='<table><thead><tr><th>id</th><th>广告主</th><th>平台</th><th>回传地址</th><th>启用</th></tr></thead><tbody>';
+  let h='<div class="tablewrap"><table><thead><tr><th>id</th><th>广告主</th><th>平台</th><th>回传地址</th><th>启用</th></tr></thead><tbody>';
   rows.forEach(r=> h+='<tr><td>'+r.id+'</td><td>'+r.advertiser+'</td><td><span class="seg">'+r.provider+'</span></td><td>'+r.postback_url+'</td><td>'+(r.enabled?'✓':'✗')+'</td></tr>');
-  h+='</tbody></table>'; document.getElementById('mmplist').innerHTML=h;
+  h+='</tbody></table></div>'; document.getElementById('mmplist').innerHTML=h;
 }
 async function attrGet(){
   // 可指定 impid；留空由后端回退到最近一次曝光（此前无参调用恒 400）。
@@ -220,5 +211,10 @@ window.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

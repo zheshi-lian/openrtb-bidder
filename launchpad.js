@@ -414,6 +414,9 @@ async function purchase({ runId, isTest }) {
   const creditsMicros = Math.round((Number(run.budget_cny) || 0) * 1e6);
   await pool.query('INSERT INTO adv_balance (advertiser,balance_micros) VALUES (?,?) ON DUPLICATE KEY UPDATE balance_micros=balance_micros+?',
     [run.account, creditsMicros, creditsMicros]).catch(() => {});
+  // 流水也要落（source=launchpad）：否则审计时这笔套餐额度"凭空出现"，分不清是客户充值还是套餐赠送
+  await pool.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note,source) VALUES (?,?,?,?,?)',
+    [run.account, creditsMicros, 'launchpad', 'Launchpad 套餐投放额度 #' + runId, 'launchpad']).catch(() => {});
   const [[balanceRow]] = await pool.query('SELECT balance_micros bal FROM adv_balance WHERE advertiser=?', [run.account]).catch(() => [[{ bal: 0 }]]);
   const perMarket = +((Number(run.budget_cny) * 0.9) / Math.max(1, plan.markets.length)).toFixed(2);
   const created = [];

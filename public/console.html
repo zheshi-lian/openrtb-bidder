@@ -1,47 +1,38 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
-<title>运营控制台 · 广告主 / 媒体看板</title>
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script>
+<title>总览 Overview · 平台运营</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-  *{box-sizing:border-box}
-  body{margin:0;font-family:'Microsoft YaHei',system-ui,sans-serif;background:#0b1220;color:#e5e7eb}
-  header{padding:16px 22px;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;align-items:center}
-  h1{font-size:18px;margin:0}
-  header .sub{color:#94a3b8;font-size:12px;margin-top:4px}
-  .kpis{display:flex;gap:12px;padding:16px 22px 0;flex-wrap:wrap}
-  .kpi{flex:1;min-width:150px;background:#111827;border:1px solid #1f2937;border-radius:10px;padding:12px}
-  .kpi .lab{font-size:12px;color:#94a3b8}
-  .kpi .val{font-size:20px;font-weight:700;margin-top:6px;color:#fbbf24}
-  table{width:100%;border-collapse:collapse;font-size:12.5px}
-  th,td{padding:8px 10px;border-bottom:1px solid #1f2937;text-align:left;white-space:nowrap}
-  th{color:#94a3b8;font-weight:600}
-  /* 宽表横向滚动：16 列的计划表不再把整页撑爆 */
-  .tablewrap{overflow-x:auto}
-  .box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 22px 18px;padding:14px}
-  .box h3{margin:0 0 10px;font-size:14px}
-  .filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-  button{background:#f59e0b;color:#111827;border:0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
-  input{padding:5px 8px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb;width:80px;font-size:12px}
-  input.w{width:220px}
-  .tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#065f46;color:#d1fae5}
-  .tag.off{background:#7f1d1d;color:#fee2e2}
-  .muted{color:#64748b}
-  .sec{padding:0}
-  .sec-hide{display:none}
-</style>
-<link rel="stylesheet" href="/design.css">
+<style>.kpis{display:flex;gap:12px;padding:16px 0 0;flex-wrap:wrap}
+.kpi .lab{font-size:12px;color:#94a3b8}
+.kpi .val{font-size:20px;font-weight:700;margin-top:6px;color:#fbbf24}
+/* 宽表横向滚动：16 列的计划表不再把整页撑爆 */
+.box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 0 18px;padding:14px}
+.box h3{margin:0 0 10px;font-size:14px}
+.filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+input.w{width:220px}
+.tag.off{background:#7f1d1d;color:#fee2e2}
+/* 分区容器：全站三级目录（domainnav）通过 .closest('.panel') 识别页内分区，
+     所以这里必须带 .panel；但分区里已经有 .box 自带卡片外观，
+     于是用 .panel.secpanel（特异性 2 类 > design.css 的 .panel）把卡片外观整体去掉，只当容器。 */
+.panel.secpanel{background:transparent;border:0;padding:0;box-shadow:none}
+.panel.secpanel:hover{border-color:transparent;box-shadow:none}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
-<body><div id="ctop" class="ctop bar"></div>
+<body>
+<div id="ctop" class="ctop ct-bar"></div>
+<div id="dirnav" class="dirnav"></div>
 <header>
-  <div>
-    <h1>运营控制台</h1>
-    <div class="sub" id="ts">加载中…（可见时每 5 秒自动刷新）</div>
-  </div>
-  <div class="sub" id="live">—</div>
+  <b>总览 Overview</b>
+  <span class="hint">平台经营对象：KPI、广告主与计划、媒体方、激励审计。账号管理在「客户与服务」，情报与实验在「研究台」。</span><span class="hint" id="ts">载入中…（可见时每 5 秒自动刷新）</span>
+  <span class="hint" id="live">—</span>
 </header>
+<div class="wrap">
 
-<div id="mode-card" class="box" style="margin:14px 22px 0;border-color:#3b82f6;background:#0f172a">
+<div id="mode-card" class="box" style="margin:14px 0 0;border-color:#3b82f6;background:#0f172a">
   <h3 style="display:flex;justify-content:space-between;align-items:center">
     <span>🎯 平台运行模式</span>
     <span id="mode-status" style="font-size:12px;font-weight:600;color:#94a3b8">加载中…</span>
@@ -57,229 +48,25 @@
 
 <!-- 对账告警：单个容器，只有一个 id（此前这里重复了一个开标签且外层未闭合，
      把后面所有数据面板都包进了 display:none 的容器里 —— 表现就是"数据页面都没了"） -->
-<div id="recon-alert" style="display:none;margin:12px 22px 0;background:#7f1d1d;border:1px solid #b91c1c;color:#fee2e2;border-radius:10px;padding:10px 14px;font-size:13px">
+<div id="recon-alert" style="display:none;margin:12px 0 0;background:#7f1d1d;border:1px solid #b91c1c;color:#fee2e2;border-radius:10px;padding:10px 14px;font-size:13px">
   ⚠ 对账告警：<b id="recon-cnt">0</b> 条广告计划账实不符，金额差异 <b id="recon-diff">0</b> 元（另有 <b id="recon-orphan">0</b> 条无胜出记录的扣费）
   → <a href="/reports.html" style="color:#fecaca;text-decoration:underline">查看对账详情</a>
 </div>
 
-<!-- 分区导航：把"几张大表一铺到底"切成可管理的分区（与全站三级目录同款 pill） -->
-<div style="padding:12px 22px 0">
-  <div class="dir-list" id="console-tabs">
-    <button type="button" class="dir-pill on" data-sec="sec-overview">概览</button>
-    <button type="button" class="dir-pill" data-sec="sec-adv">广告主 / 计划</button>
-    <button type="button" class="dir-pill" data-sec="sec-pub">媒体方</button>
-    <button type="button" class="dir-pill" data-sec="sec-rw">激励审计</button>
-    <button type="button" class="dir-pill" data-sec="sec-acc">账号管理</button>
-    <button type="button" class="dir-pill" data-sec="sec-sdk">App SDK 情报</button>
-    <button type="button" class="dir-pill" data-sec="sec-l1">商店元数据 L1</button>
-    <button type="button" class="dir-pill" data-sec="sec-mkt">广告主选量 ②</button>
-    <button type="button" class="dir-pill" data-sec="sec-xlink">跨端关联 ③</button>
-    <button type="button" class="dir-pill" data-sec="sec-assets">数据资产盘点</button>
-    <button type="button" class="dir-pill" data-sec="sec-mon">变现效率 P1</button>
-    <button type="button" class="dir-pill" data-sec="sec-ai23">意图/创意 P2 · 沙箱 P3</button>
-  </div>
-</div>
-
-<!-- P1：变现效率基准 + 混合变现看板 -->
-<div id="sec-mon" class="sec sec-hide">
-  <div class="box">
-    <h3>变现效率基准 <span class="muted" id="monCnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <select id="monDays" style="padding:5px;border-radius:6px;background:#0b1220;color:#e5e7eb;border:1px solid #374151">
-        <option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option>
-      </select>
-      <button onclick="loadBenchmark()">查询</button>
-      <span class="muted" style="font-size:12px">填充率 / 成交均价 / 转化数 —— 只有 SSP 掌握的真实供给侧数据</span>
-    </div>
-    <div class="tablewrap">
-      <table><thead><tr><th>媒体</th><th>请求</th><th>胜出</th><th>填充率</th><th>均价(CPM)</th><th>最低</th><th>最高</th><th>转化</th><th>广告形态数</th><th>可靠性</th></tr></thead><tbody id="monBody"></tbody></table>
-    </div>
-  </div>
-  
-</div>
-
-<!-- P2 + P3 -->
-<div id="sec-ai23" class="sec sec-hide">
-  <div class="box">
-    <h3>P2-8 意图匹配推荐</h3>
-    <div class="filter">
-      <input id="irIntent" class="w" placeholder="用户此刻的意图，如 写文案 / 记账">
-      <input id="irCat" placeholder="品类（可选）" style="width:130px">
-      <button onclick="loadIntent()">查询</button>
-      <span class="muted" style="font-size:12px">AI 应用直接知道用户在解决什么问题 —— 这是天然定向信号</span>
-    </div>
-    <div class="tablewrap">
-      <table><thead><tr><th>计划</th><th>广告主</th><th>类目</th><th>目标</th><th>建议出价(CPM)</th><th>匹配强度</th></tr></thead><tbody id="irBody"></tbody></table>
-    </div>
-  </div>
-  <p class="muted" style="font-size:12px">已搬到广告主后台素材库（/adv-media.html）——做素材的是广告主，不是运营。运营如需代客操作，请用同一账号登录后进入该页。</p>
-  <div class="box">
-    <h3>P3-10 MVP 验证沙箱</h3>
-    <div class="filter">
-      <input id="sbIdea" class="w" placeholder="你的 AI 应用想法">
-      <input id="sbCat" placeholder="品类" style="width:130px">
-      <button onclick="loadSandbox()">验证</button>
-    </div>
-    <div id="sbBox" class="muted">覆盖度不足时明确返回不可用，不给空壳结论。</div>
-  </div>
-  <div class="box">
-    <h3>P3-11 数据合作社 <span class="muted" style="font-size:12px">（默认关闭）</span></h3>
-    <div id="dcBox" class="muted"></div>
-  </div>
-</div>
-
-<!-- 数据资产盘点：广告业务作为数据源的产出量化 -->
-<div id="sec-assets" class="sec sec-hide">
-  <div class="kpis" id="asKpis"></div>
-  <div class="box">
-    <h3>对外售卖数据服务的三道闸门</h3>
-    <div class="tablewrap">
-      <table><thead><tr><th>闸门</th><th>当前</th><th>需要</th><th>状态</th></tr></thead><tbody id="asGates"></tbody></table>
-    </div>
-    <p class="muted" style="font-size:12px">
-      广告业务是数据服务的生产成本。三道闸门全过，才具备对外售卖数据服务的资格。
-    </p>
-  </div>
-  <div class="box">
-    <h3>资产明细</h3>
-    <div class="tablewrap">
-      <table><thead><tr><th>资产</th><th>数量</th><th>说明</th></tr></thead><tbody id="asDetail"></tbody></table>
-    </div>
-  </div>
-</div>
-
-<!-- L1 商店元数据：免费渠道（iTunes 官方 + Play 手动），不做常驻爬虫 -->
-<div id="sec-l1" class="sec sec-hide">
-  <div class="box">
-    <h3>商店元数据（L1 免费版） <span class="muted" id="l1Cnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <select id="l1Country" style="padding:5px;border-radius:6px;background:#0b1220;color:#e5e7eb;border:1px solid #374151">
-        <option value="cn">中国区</option><option value="us">美国区</option><option value="jp">日本区</option>
-      </select>
-      <button onclick="backfillStore()">批量补全 20 个（iTunes，免费）</button>
-      <span class="muted" style="font-size:12px">只补 7 天前抓过的，带 1.2s 间隔；不做全量日更</span>
-    </div>
-    <p class="muted" style="font-size:12px">
-      <b>渠道</b>：iTunes Search API 免费、官方；Google Play 无免费官方接口，只能手动单条触发。<br>
-      <b>只补 7 天内没抓过的</b>，带 1.2s 间隔，避免把接口打挂。
-    </p>
-    <div class="tablewrap">
-      <table><thead><tr><th>包名</th><th>App</th><th>商店品类</th><th>映射行业</th><th>评分</th><th>安装量</th><th>来源</th><th>抓取时间</th><th>操作</th></tr></thead><tbody id="l1Body"></tbody></table>
-    </div>
-  </div>
-</div>
-
-<!-- ② 广告主获客情报：内部版 -->
-<div id="sec-mkt" class="sec sec-hide">
-  <div class="box">
-    <h3>广告主选量情报（② · 内部） <span class="muted" id="mktCnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <select id="mktIndustry" style="padding:5px;border-radius:6px;background:#0b1220;color:#e5e7eb;border:1px solid #374151"></select>
-      <button onclick="loadMarket()">查询</button>
-      <span id="mktSufficient" class="muted" style="font-size:12px"></span>
-    </div>
-    <div id="mktBox" class="muted">选择品类后点查询。</div>
-  </div>
-</div>
-
-<!-- ③ 跨端身份关联：内部，只做推荐不披露 -->
-<div id="sec-xlink" class="sec sec-hide">
-  <div class="box" style="border-color:#b91c1c;background:#1c1317">
-    <h3 style="color:#fca5a5">🔒 跨端身份关联（③ · 内部）</h3>
-    <div style="font-size:12.5px;color:#fecaca;line-height:1.9">
-      识别同一主体同时注册媒体与广告主，用于<b>双向推荐</b>。<b>只做推荐、不披露</b> —— 不向任一方展示对方数据。
-    </div>
-  </div>
-  <div class="box">
-    <h3>疑似同一主体 <span class="muted" id="xlCnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <button onclick="scanCross()">重新扫描</button>
-      <span class="muted" style="font-size:12px">信号：企业邮箱同域 / 落地页域名 / 名称词根；单个强标识即可判定</span>
-    </div>
-    <div class="kpis" id="xlKpis" style="padding:0;margin-bottom:10px"></div>
-    <div class="tablewrap">
-      <table><thead><tr><th>置信度</th><th>媒体方</th><th>广告主</th><th>命中信号</th><th>状态</th><th>操作</th></tr></thead><tbody id="xlBody"></tbody></table>
-    </div>
-  </div>
-</div>
-
-<!-- App SDK 情报：Appluck 式 namespace 指纹。数据来自我们 SDK 的客户端扫描上报 + 媒体自助申报 + app-ads.txt 抓取 -->
-<div id="sec-sdk" class="sec sec-hide">
-  <div class="kpis" id="sdkKpis"></div>
-  <div class="box">
-    <h3>App SDK 指纹情报 <span class="muted" id="sdkCnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <input id="sdkFilter" class="w" placeholder="筛选：包名 / App 名 / SDK 名" oninput="renderSdk()">
-      <button class="gh" onclick="crawlAllPubs()">为所有已注册媒体抓 app-ads.txt</button>
-      <span class="muted" style="font-size:12px">数据来源：① 我方 SDK 扫描上报 ② 媒体自助申报 ③ app-ads.txt 抓取</span>
-    </div>
-    <div class="tablewrap">
-      <table id="sdkTable"><thead><tr><th>包名</th><th>App</th><th>广告网络 SDK</th><th>其他 SDK</th><th>app-ads 授权平台</th><th>来源</th><th>媒体</th><th>上报次数</th><th>末次发现</th><th>操作</th></tr></thead><tbody></tbody></table>
-    </div>
-    <p class="muted" style="font-size:12px">
-      <b>怎么用</b>：<b>接了 ≥1 家广告网络但没有我们</b> → 明确的 BD 线索；<b>一家都没接</b> → 蓝海库存，可给冷启动溢价；
-      <b>多家共存</b> → 该 App 在做 Header Bidding，库存竞争充分、eCPM 有支撑。<br>
-      <b>边界</b>：namespace 指纹只回答"集成了哪些 SDK"，不回答"用得怎么样"——后者要看竞价与填充数据。
-    </p>
-  </div>
-  <div class="box" style="border-color:#b91c1c;background:#1c1317">
-    <h3 style="color:#fca5a5">🔒 内部 BD 线索 · 不对外开放</h3>
-    <div style="font-size:12.5px;color:#fecaca;line-height:1.9">
-      授权了竞品广告平台但没授权我方的 App，按线索分排序。<b>线索分高 = 变现成熟、值得优先联系。</b>
-    </div>
-  </div>
-  <div class="box">
-    <h3>BD 线索（授权了竞品但没授权我方 <span class="muted" id="bdDomain"></span>） <span class="muted" id="bdCnt" style="font-size:12px"></span></h3>
-    <div class="kpis" id="bdKpis" style="padding:0;margin-bottom:10px"></div>
-    <div id="bdTrustBar" style="border:1px solid #b91c1c;background:#1c1317;color:#fecaca;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-bottom:10px"></div>
-    <div class="filter">
-      <input id="bdFilter" class="w" placeholder="筛选：包名 / App / 媒体" oninput="renderBd()">
-      <button class="gh" onclick="recomputeTrust()">重算可信度</button>
-      <button class="gh" onclick="loadBd(false, true)">含测试数据</button>
-      <button id="bdViewBd" class="gh" onclick="switchBdView('bd')" style="background:#f59e0b;color:#111827">BD 线索视角</button>
-      <button id="bdViewPub" class="gh" onclick="switchBdView('pub')">发行视角</button>
-      <button class="gh" onclick="loadBd(true)">只看未授权我方</button>
-      <button class="gh" onclick="loadBd(false)">看全部</button>
-    </div>
-    <p class="muted" style="font-size:12px" id="bdHint">
-      <b>BD 视角</b>：让 App 授权我方变现，签约即走的轻合作。<b>发行视角</b>：我们出钱买量、深度分成甚至收购，要评估开发者规模与品类空间。两者同一份数据，目标不同。
-    </p>
-    <div class="tablewrap">
-      <table id="bdTable"><thead><tr><th>包名</th><th>App / 媒体</th><th>已授权竞品平台</th><th>广告 SDK</th><th>安装量</th><th>评分</th><th>分数</th><th>依据</th><th>判定理由</th><th>跟进状态</th><th>操作</th></tr></thead><tbody></tbody></table>
-    </div>
-    <p class="muted" style="font-size:12px">
-      线索分 = 已授权竞品数 × 2 + 未授权我方 + 3；没有 app-ads.txt 数据的行只用 SDK 指纹估一个保守分（依据列会写明）。
-    </p>
-  </div>
-  <div class="box">
-    <h3>四层情报体系（成本 / 收益对照）</h3>
-    <div class="tablewrap">
-      <table><thead><tr><th>层</th><th>资源</th><th>能拿到什么</th><th>成本</th><th>本平台现状</th></tr></thead>
-      <tbody>
-        <tr><td>L1</td><td>商店元数据爬虫</td><td>包名 / 品类 / 评分 / installs / 榜单</td><td>外部采购约 $450/月（10 万 App 日更）</td><td><span class="tag off">未建</span> 建议先用免费渠道，不急着采购</td></tr>
-        <tr><td>L2</td><td>app-ads.txt 抓取</td><td>该 App 授权了哪几家变现平台</td><td>自建，几乎为零</td><td><span class="tag">已实现</span> 点表格右侧「抓 app-ads.txt」</td></tr>
-        <tr><td>L3</td><td>SDK 指纹识别</td><td>该 App 集成了哪些 SDK</td><td>自建（我方 SDK 扫描）</td><td><span class="tag">已实现</span> 竞价请求带 app.ext.sdk_fingerprint 即入库</td></tr>
-        <tr><td>L4</td><td>运行时网络行为</td><td>SDK 实际请求了哪些域名</td><td>抓包 + 设备农场，最贵</td><td><span class="tag off">不建议</span> 合规与成本都高，L2/L3 已覆盖主要决策</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="muted" style="font-size:12px">L1 的品类/评分主要用于 BD 排序，不参与竞价；若后续要做，优先用各商店免费开放接口，再评估采购。</p>
-  </div>
-</div>
-
-<div id="sec-overview" class="sec">
+<div id="sec-overview" class="panel secpanel">
   <div class="kpis" id="kpis"></div>
   <div class="box">
     <h3>怎么用这张台子</h3>
     <div class="muted" style="font-size:12.5px;line-height:1.8">
       ① <b>模式</b>：只有「平台运行模式」卡片能改投放是否真实扣费；切到生产会校验账本可信度（对账告警 > 0 会被拒绝）。<br>
-      ② <b>看数</b>：概览只留 KPI；明细按上方分区切换，计划/媒体/账号都支持关键词筛选，不再一屏铺满。<br>
-      ③ <b>改数</b>：充值、开通账号、启停账号都在各自分区里；删除类操作都有二次确认。
+      ② <b>看数</b>：概览只留 KPI；广告主 / 媒体方的明细用上面的分区切，都支持关键词筛选，不再一屏铺满。<br>
+      ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#7fd1ff">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#7fd1ff">账号与权限</a>。<br>
+      ④ <b>不在本页的</b>：情报类（App SDK 指纹 / 商店元数据 / 选量 / 跨端关联 / 数据资产）→ <a href="/ops-intel.html" style="color:#7fd1ff">研究台 › 情报台</a>；验证类（变现效率基准 / 意图推荐 / MVP 沙箱）→ <a href="/ops-lab.html" style="color:#7fd1ff">研究台 › 实验台</a>。
     </div>
   </div>
 </div>
 
-<div id="sec-adv" class="sec sec-hide">
+<div id="sec-adv" class="panel secpanel" style="display:none">
   <div class="box">
     <h3>广告主 / 广告计划 <span class="muted" id="advCnt" style="font-size:12px"></span></h3>
     <div class="filter">
@@ -287,12 +74,12 @@
       <span class="muted" style="font-size:12px">输入即时过滤，只看当前结果</span>
     </div>
     <div class="tablewrap">
-      <table id="advTable"><thead><tr><th>ID</th><th>计划</th><th>广告主</th><th>类目</th><th>状态</th><th>计划预算(元)</th><th>已消耗(元)</th><th>曝光</th><th>点击</th><th>转化</th><th>充值</th></tr></thead><tbody></tbody></table>
+      <table id="advTable"><thead><tr><th>ID</th><th>计划</th><th>广告主</th><th>类目</th><th>状态</th><th>计划预算(元)</th><th>已消耗(元)</th><th>曝光</th><th>点击</th><th>转化</th></tr></thead><tbody></tbody></table>
     </div>
   </div>
 </div>
 
-<div id="sec-pub" class="sec sec-hide">
+<div id="sec-pub" class="panel secpanel" style="display:none">
   <div class="box">
     <h3>媒体方（供给） <span class="muted" id="pubCnt" style="font-size:12px"></span></h3>
     <div class="filter">
@@ -305,488 +92,27 @@
   </div>
 </div>
 
-<div id="sec-rw" class="sec sec-hide">
+<div id="sec-rw" class="panel secpanel" style="display:none">
   <div class="box">
     <h3>激励视频奖励审计</h3>
     <div id="rwBox" class="muted">加载中…</div>
   </div>
 </div>
 
-<div id="sec-acc" class="sec sec-hide">
-  <div class="box">
-    <h3>账号管理（租户开通 · 给客户/演示用） <span class="muted" id="accCnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <select id="accType" style="padding:5px;border-radius:6px;background:#0b1220;color:#e5e7eb;border:1px solid #374151">
-        <option value="advertiser">广告主</option>
-        <option value="publisher">媒体</option>
-        <option value="admin">子管理员</option>
-      </select>
-      <input id="accUser" class="w" placeholder="登录账号(广告主/媒体填邮箱)">
-      <input id="accPass" placeholder="密码(≥6位)" style="width:140px">
-      <input id="accScope" placeholder="作用域：广告主填名称/媒体填域名" style="width:210px">
-      <button onclick="registerAccount()">开通账号</button>
-    </div>
-    <div class="filter">
-      <input id="accFilter" class="w" placeholder="筛选：账号 / 作用域 / 角色" oninput="renderAcc()">
-    </div>
-    <p class="muted" style="font-size:12px"><b>标识规范</b>：登录账号＝<b>邮箱</b>（广告主/媒体必填，唯一便于找回）；作用域＝业务口径（媒体是<b>域名</b>、广告主是<b>名称</b>，<b>不是登录名</b>）；<b>唯一码</b>（ADV-/PUB-/ADM- 自动生成、不可变）用于后台识别、API 对接与对账。登录可用邮箱或唯一码。忘记密码→用「重置密码」直接设新密码；完整管理见 <a href="/account.html" style="color:#7fd1ff">账号与权限页</a>。</p>
-    <div class="tablewrap">
-      <table id="accTable"><thead><tr><th>ID</th><th>唯一码</th><th>角色</th><th>登录账号</th><th>作用域</th><th>显示名</th><th>状态</th><th>创建者</th><th>操作</th></tr></thead><tbody></tbody></table>
-    </div>
-  </div>
-</div>
-
-<script src="/admin.js"></script>
 <script>
 var BASE = location.origin;
   function yuan(micros) { return (Number(micros || 0) / 1e6).toFixed(2); }
   function kpi(lab, val) { return '<div class="kpi"><div class="lab">' + lab + '</div><div class="val">' + val + '</div></div>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  // ===== 分区切换：默认只看概览，明细按需展开（不再一屏铺满 4 张大表）=====
-  (function () {
-    var bar = document.getElementById('console-tabs');
-    if (!bar) return;
-    bar.addEventListener('click', function (e) {
-      var btn = e.target.closest ? e.target.closest('.dir-pill') : null;
-      if (!btn) return;
-      var id = btn.getAttribute('data-sec');
-      Array.prototype.forEach.call(bar.querySelectorAll('.dir-pill'), function (b) {
-        b.classList.toggle('on', b === btn);
-      });
-      ['sec-overview', 'sec-adv', 'sec-pub', 'sec-rw', 'sec-acc', 'sec-sdk', 'sec-l1', 'sec-mkt', 'sec-xlink', 'sec-assets', 'sec-mon', 'sec-ai23'].forEach(function (s) {
-        var el = document.getElementById(s);
-        if (el) el.classList.toggle('sec-hide', s !== id);
-      });
-      // 用 replaceState 而不是 location.hash：写 hash 会让浏览器滚动到该元素（又是一次"跳一下"）
-      try { history.replaceState(null, '', '#' + id); } catch (err) {}
-    });
-    var h = (location.hash || '').replace('#', '');
-    if (h && document.getElementById(h)) {
-      var target = bar.querySelector('[data-sec="' + h + '"]');
-      if (target) target.click();
-    }
-  })();
-
   // 明细数据先落内存，筛选只做本地重渲染 —— 不必每敲一个字就打后端
-  var advRows = [], pubRows = [], accRows = [], sdkRows = [], sdkStat = null;
-
-  function sdkChips(list, kind) {
-    return (list || []).filter(function (s) { return s.kind === kind; })
-      .map(function (s) { return '<span class="tag" style="margin:1px 3px 1px 0;display:inline-block">' + esc(s.name) + '</span>'; }).join('') || '<span class="muted">—</span>';
-  }
-  function rowSdk(r) {
-    var aa = r.app_ads_systems;
-    return '<tr><td>' + esc(r.app_bundle) + '</td><td>' + esc(r.app_name || '-') + '</td>' +
-      '<td>' + sdkChips(r.sdks, 'ad') + '</td><td>' + sdkChips(r.sdks, 'analytics') + sdkChips(r.sdks, 'attribution') + sdkChips(r.sdks, 'other') + '</td>' +
-      '<td>' + (Array.isArray(aa) ? aa.length + ' 家' : '<span class="muted">未抓取</span>') + '</td>' +
-      '<td>' + esc(r.source === 'self_declared' ? '媒体申报' : 'SDK 扫描') + '</td>' +
-      '<td>' + esc(r.publisher || '-') + '</td><td>' + (r.seen_count || 1) + '</td>' +
-      '<td class="muted">' + String(r.last_seen || '').slice(0, 19) + '</td>' +
-      '<td><button onclick="crawlAds(\'' + esc(r.app_bundle) + '\')">抓 app-ads.txt</button> ' +
-      '<button onclick="fetchStoreOne(\'' + esc(r.app_bundle) + '\', \'' + esc(r.app_name || '') + '\')">补商店数据</button></td></tr>';
-  }
-  function renderSdk() {
-    var kw = ((document.getElementById('sdkFilter') || {}).value || '').trim().toLowerCase();
-    var list = sdkRows.filter(function (r) {
-      return !kw || (String(r.app_bundle) + ' ' + String(r.app_name) + ' ' + JSON.stringify(r.sdks || [])).toLowerCase().indexOf(kw) >= 0;
-    });
-    var cnt = document.getElementById('sdkCnt');
-    if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + sdkRows.length + '）';
-    var tb = document.querySelector('#sdkTable tbody');
-    if (!tb) return;
-    tb.innerHTML = list.length ? list.map(rowSdk).join('') : '<tr><td colspan="10" class="muted">暂无数据 —— 等 SDK 上报或媒体申报后这里会出现</td></tr>';
-  }
-  function loadSdk() {
-    return Promise.all([
-      fetch(BASE + '/api/admin/app-sdk-intel?limit=300', { credentials: 'include' }).then(function (r) { return r.json(); }),
-      fetch(BASE + '/api/admin/app-sdk-intel/stats', { credentials: 'include' }).then(function (r) { return r.json(); }),
-    ]).then(function (rs) {
-      sdkRows = (rs[0] && rs[0].rows) || [];
-      sdkStat = rs[1] || {};
-      document.getElementById('sdkKpis').innerHTML =
-        kpi('已识别 App', sdkStat.apps || 0) + kpi('SDK 命中', sdkStat.sdk_hits || 0) +
-        kpi('多广告网络 App', sdkStat.multi_ad_sdk || 0) + kpi('无广告网络 App(蓝海)', sdkStat.no_ad_sdk || 0);
-      renderSdk();
-    }).catch(function (e) {
-      var tb = document.querySelector('#sdkTable tbody');
-      if (tb) tb.innerHTML = '<tr><td colspan="10" class="muted">加载失败：' + esc(e.message) + '（需要管理员身份）</td></tr>';
-    });
-  }
-  // ===== BD 线索（内部工具）=====
-  var bdRows = [], bdAll = [];
-  var BD_STATUS = { new: '新线索', contacted: '已联系', qualified: '已确认意向', won: '已成交', lost: '未成交', ignored: '暂不跟进' };
-  var bdView = 'bd';   // bd=BD线索视角  pub=发行视角（同一份数据，目标不同）
-  function rowBd(r) {
-    var st = BD_STATUS[r.bd_status] || r.bd_status;
-    var pub = r.publishing_score || { score: 0, reasons: [] };
-    var scoreCell = bdView === 'bd'
-      ? '<b style="color:' + (r.lead_score >= 8 ? '#f87171' : r.lead_score >= 4 ? '#fbbf24' : '#94a3b8') + '">' + r.lead_score + '</b>'
-      : '<b style="color:' + (pub.score >= 8 ? '#f87171' : pub.score >= 4 ? '#fbbf24' : '#94a3b8') + '">' + pub.score + '</b>';
-    var reasonCell = bdView === 'bd' ? r.reasons : pub.reasons;
-    return '<tr><td>' + esc(r.bundle) + '</td><td>' + esc(r.name || '-') + '<br><span class="muted">' + esc(r.publisher || '-') + '</span></td>' +
-      '<td>' + (r.competitor_platforms && r.competitor_platforms.length
-        ? r.competitor_platforms.map(function (p) { return '<span class="tag off" style="margin:1px 3px 1px 0;display:inline-block">' + esc(p) + '</span>'; }).join('')
-        : '<span class="muted">未抓到</span>') + '</td>' +
-      '<td>' + (r.sdk_names && r.sdk_names.length ? r.sdk_names.map(function (n) { return '<span class="tag" style="margin:1px 3px 1px 0;display:inline-block">' + esc(n) + '</span>'; }).join('') : '<span class="muted">无</span>') + '</td>' +
-      '<td>' + (r.store_installs ? fmtInstalls(r.store_installs) : '<span class="muted">—</span>') + '</td>' +
-      '<td>' + (r.store_rating != null ? Number(r.store_rating).toFixed(1) : '<span class="muted">—</span>') + '</td>' +
-      '<td>' + scoreCell + '</td>' +
-      '<td class="muted">' + esc(r.basis) + '</td><td style="white-space:normal;font-size:11.5px;color:#cbd5e1">' +
-      reasonCell.map(function (x) { return '· ' + esc(x); }).join('<br>') + '</td>' +
-      '<td><span class="tag' + (r.authorizes_us ? '' : ' off') + '">' + esc(st) + '</span></td>' +
-      '<td><button onclick="bdMark(\'' + esc(r.bundle) + '\')">标记跟进</button></td></tr>';
-  }
-  function switchBdView(v) {
-    bdView = v;
-    var hot = bdRows.filter(function (r) {
-      var s = v === 'bd' ? r.lead_score : (r.publishing_score || {}).score || 0;
-      return !r.authorizes_us && s >= 8;
-    }).length;
-    var mid = bdRows.filter(function (r) {
-      var s = v === 'bd' ? r.lead_score : (r.publishing_score || {}).score || 0;
-      return !r.authorizes_us && s >= 4 && s < 8;
-    }).length;
-    document.getElementById('bdKpis').innerHTML =
-      kpi('跟踪 App 总数', bdRows.length) + kpi('有 app-ads 数据', bdRows.filter(function (r) { return r.app_ads_total; }).length) +
-      kpi(v === 'bd' ? '高优先级线索' : '高优先级发行对象', hot) +
-      kpi(v === 'bd' ? '中优先级线索' : '中优先级发行对象', mid) +
-      kpi('已授权我方(存量)', bdRows.filter(function (r) { return r.authorizes_us; }).length);
-    renderBd();
-  }
-  function renderBd() {
-    var kw = ((document.getElementById('bdFilter') || {}).value || '').trim().toLowerCase();
-    var list = bdRows.filter(function (r) {
-      return !kw || (String(r.bundle) + ' ' + String(r.name) + ' ' + String(r.publisher)).toLowerCase().indexOf(kw) >= 0;
-    });
-    var cnt = document.getElementById('bdCnt');
-    if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + bdRows.length + '）';
-    var tb = document.querySelector('#bdTable tbody');
-    if (!tb) return;
-    tb.innerHTML = list.length ? list.map(rowBd).join('') : '<tr><td colspan="9" class="muted">暂无线索 —— 先去上面给 App 抓 app-ads.txt，或等我方 SDK 装机量上来</td></tr>';
-  }
-  function recomputeTrust() {
-    fetch(BASE + '/api/admin/app-sdk-intel/trust', { method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(function (r) { return r.json(); }).then(function (d) {
-        alert('重算完成：可信 ' + (d.verified || 0) + ' / 压测假数据 ' + (d.test || 0) + ' / 未验证 ' + (d.unverified || 0));
-        loadBd(false); loadAssets(); loadSdk();
-      }).catch(function (e) { alert('失败：' + e.message); });
-  }
-  function loadBd(onlyNew, includeTest) {
-    fetch(BASE + '/api/admin/app-sdk-intel/leads?limit=300' + (onlyNew ? '&only_new=1' : '') + (includeTest ? '&include_test=1' : ''), { credentials: 'include' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.ok) { document.querySelector('#bdTable tbody').innerHTML = '<tr><td colspan="9" class="muted">加载失败（需管理员身份）</td></tr>'; return; }
-        bdAll = d.leads || []; bdRows = bdAll;
-        var dom = document.getElementById('bdDomain');
-        if (dom) dom.textContent = d.our_domain || '';
-        var t = d.trust || {};
-        var bar = document.getElementById('bdTrustBar');
-        if (bar) {
-          var realTotal = (t.verified || 0) + (t.unverified || 0);
-          bar.innerHTML = '<b>数据可信度</b>：可联系的真实 App <b style="color:#86efac">' + realTotal + '</b> 个' +
-            (t.test ? '；<b style="color:#f87171">压测假数据 ' + t.test + ' 个（已自动排除，不出现在下方列表）</b>' : '') + '<br>' +
-            (realTotal === 0
-              ? '<span style="color:#fca5a5">⚠ 当前没有可联系的真实 App —— 下方列表为空是正常的。真实 App 只能来自「媒体申报产品线」或「我方 SDK 装机上报」，' +
-                '没有第三条路（爬商店我们评估过不做）。</span>'
-              : '<span class="muted" style="color:#a1a1aa">判定依据：媒体域名必须在 publishers 表注册过、且账号邮箱非测试邮箱，否则一律标为压测数据。</span>');
-        }
-        switchBdView(bdView);
-      }).catch(function (e) {
-        document.querySelector('#bdTable tbody').innerHTML = '<tr><td colspan="9" class="muted">加载失败：' + esc(e.message) + '</td></tr>';
-      });
-  }
-  function bdMark(bundle) {
-    var cur = (bdAll.filter(function (r) { return r.bundle === bundle; })[0] || {}).bd_status || 'new';
-    var opts = Object.keys(BD_STATUS).map(function (k) { return k + '=' + BD_STATUS[k] + (k === cur ? '(当前)' : ''); }).join(', ');
-    var s = prompt('包名：' + bundle + '\n可选状态：' + opts, cur);
-    if (!s) return;
-    var note = prompt('备注（可选）：', '') || '';
-    fetch(BASE + '/api/admin/app-sdk-intel/bd-status', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bundle: bundle, status: s, note: note })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok) loadBd(false); else alert('更新失败：' + (d.error || ''));
-    }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
-  // ===== L1 商店元数据 =====
-  function fmtInstalls(n) {
-    n = Number(n) || 0;
-    if (!n) return '<span class="muted">—</span>';
-    if (n >= 1e8) return (n / 1e8).toFixed(1) + ' 亿';
-    if (n >= 1e4) return (n / 1e4).toFixed(0) + ' 万';
-    return String(n);
-  }
-  function loadL1() {
-    fetch(BASE + '/api/admin/app-sdk-intel?limit=300', { credentials: 'include' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var rows = (d.rows || []).map(function (r) {
-          return { b: r.app_bundle, n: r.app_name, cat: r.store_category, ind: r.store_industry,
-            rating: r.store_rating, rc: r.store_rating_count, inst: r.store_installs,
-            src: r.store_source, at: r.store_fetched_at };
-        });
-        document.getElementById('l1Cnt').textContent = '（已补 ' + rows.filter(function (x) { return x.at; }).length + ' / ' + rows.length + '）';
-        document.getElementById('l1Body').innerHTML = rows.length ? rows.map(function (x) {
-          return '<tr><td>' + esc(x.b) + '</td><td>' + esc(x.n || '-') + '</td>' +
-            '<td>' + esc(x.cat || '<span class="muted">未抓</span>') + '</td>' +
-            '<td>' + (x.ind ? '<span class="tag">' + esc(x.ind) + '</span>' : '<span class="muted">—</span>') + '</td>' +
-            '<td>' + (x.rating != null ? Number(x.rating).toFixed(1) + (x.rc ? ' <span class="muted">(' + x.rc + ')</span>' : '') : '<span class="muted">—</span>') + '</td>' +
-            '<td>' + fmtInstalls(x.inst) + '</td><td class="muted">' + esc(x.src || '-') + '</td>' +
-            '<td class="muted">' + String(x.at || '').slice(0, 19) + '</td>' +
-            '<td><button onclick="fetchStoreOne(\'' + esc(x.b) + '\', \'' + esc(x.n || '') + '\')">补一条</button></td></tr>';
-        }).join('') : '<tr><td colspan="9" class="muted">暂无 App</td></tr>';
-      }).catch(function (e) {
-        document.getElementById('l1Body').innerHTML = '<tr><td colspan="9" class="muted">加载失败：' + esc(e.message) + '</td></tr>';
-      });
-  }
-  function fetchStoreOne(bundle, name) {
-    var allowPlay = confirm('包名：' + bundle + '\n\n用 iTunes 免费接口抓（推荐）按「确定」；\n点「取消」改用 Google Play 页面解析（违反 ToS，仅手动触发）。');
-    fetch(BASE + '/api/admin/app-sdk-intel/store', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bundle: bundle, name: name, country: document.getElementById('l1Country').value, allow_play: !allowPlay })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.ok) { alert('抓取失败：' + (d.error || '') + (d.itunes_error ? '\niTunes: ' + d.itunes_error : '')); return; }
-      alert('已抓取 ✓\n品类：' + (d.meta.category || '-') + '\n映射行业：' + (d.meta.industry || '未映射') +
-        '\n评分：' + (d.meta.rating != null ? d.meta.rating : '-') + '\n安装量：' + fmtInstalls(d.meta.installs));
-      loadL1(); loadSdk(); loadBd(false);
-    }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
-  function backfillStore() {
-    if (!confirm('批量补全 20 个 App 的商店数据（iTunes 免费接口，带 1.2s 间隔）？')) return;
-    fetch(BASE + '/api/admin/app-sdk-intel/store-backfill', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: 20 })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      alert('补全完成：成功 ' + (d.ok || 0) + ' / 失败 ' + (d.fail || 0) + (d.error ? '\n' + d.error : ''));
-      loadL1(); loadSdk(); loadBd(false);
-    }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
-
-  // ===== ② 广告主选量情报 =====
-  function loadMarket() {
-    var ind = document.getElementById('mktIndustry').value;
-    document.getElementById('mktBox').innerHTML = '查询中…';
-    fetch(BASE + '/api/admin/market-intel?industry=' + encodeURIComponent(ind), { credentials: 'include' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.ok) { document.getElementById('mktBox').innerHTML = '<span class="muted">加载失败</span>'; return; }
-        var cov = d.category_coverage;
-        var covHtml = '';
-        if (cov && cov.status === 'none') {
-          covHtml = '<div style="border:1px solid #b91c1c;background:#1c1317;color:#fecaca;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-bottom:10px">' +
-            '<b>该品类无法用商店元数据选量</b><br>' + esc(cov.note) + '<br>' +
-            '这类行业的流量要靠我方 SDK 的实际曝光统计，冷启动阶段建议走人工白名单。</div>';
-        } else if (cov && cov.status === 'thin') {
-          covHtml = '<div style="border:1px solid #a16207;background:#1c1917;color:#fde68a;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:10px">' +
-            '<b>该品类商店覆盖偏薄</b>（仅 ' + cov.store_genres + ' 个品类）—— ' + esc(cov.note) + '，选量结果可能不全。</div>';
-        }
-        document.getElementById('mktSufficient').innerHTML = d.data_sufficient
-          ? '<span class="tag">数据量足以辅助决策</span>'
-          : '<span class="tag off">数据量不足（' + d.apps_with_store_meta + '/' + d.apps_total + ' 有商店元数据），仅作参考</span>';
-        var h = covHtml + '<div style="font-size:12.5px;line-height:1.9;margin-bottom:10px">' +
-          '品类 <b>' + esc(d.industry) + '</b> 共 <b>' + d.apps_total + '</b> 个 App，其中有商店元数据的 <b>' + d.apps_with_store_meta + '</b> 个' +
-          (d.apps_missing_store_meta ? '，<b>' + d.apps_missing_store_meta + '</b> 个还没补 L1 数据' : '') + '。</div>';
-        h += '<div class="tablewrap"><table><thead><tr><th>App</th><th>媒体</th><th>商店品类</th><th>评分</th><th>安装量</th><th>广告 SDK</th><th>授权平台</th><th>竞争密度</th></tr></thead><tbody>';
-        h += d.apps.length ? d.apps.slice(0, 60).map(function (a) {
-          var kwTag = a.matched_by === 'keyword' ? ' <span class="tag off" style="margin-left:4px">关键词命中</span>' : '';
-          return '<tr><td>' + esc(a.name || a.bundle) + kwTag + '<br><span class="muted" style="font-size:11px">' + esc(a.bundle) + '</span></td>' +
-            '<td>' + esc(a.publisher || '-') + '</td><td>' + esc(a.store_category || '<span class="muted">未抓</span>') + '</td>' +
-            '<td>' + (a.store_rating != null ? Number(a.store_rating).toFixed(1) : '<span class="muted">—</span>') + '</td>' +
-            '<td>' + fmtInstalls(a.store_installs) + '</td>' +
-            '<td>' + a.ad_sdk_count + '</td><td>' + a.authorized_platforms + '</td>' +
-            '<td><b style="color:' + (a.competition >= 8 ? '#f87171' : a.competition >= 4 ? '#fbbf24' : '#94a3b8') + '">' + a.competition + '</b></td></tr>';
-        }).join('') : '<tr><td colspan="8" class="muted">该品类下还没有 App —— 先去「商店元数据 L1」补数据</td></tr>';
-        h += '</tbody></table></div>';
-        h += '<h3 style="margin-top:14px">建议出价区间（本站历史成交价分位，CPM 元）</h3>';
-        h += '<div class="tablewrap"><table><thead><tr><th>广告形态</th><th>样本数</th><th>P25</th><th>P50</th><th>P75</th><th>P90</th><th>可用性</th></tr></thead><tbody>';
-        h += d.bid_ranges.length ? d.bid_ranges.map(function (b) {
-          return '<tr><td>' + esc(b.format) + '</td><td>' + b.samples + '</td><td>' + b.p25_cpm + '</td><td>' + b.p50_cpm +
-            '</td><td>' + b.p75_cpm + '</td><td>' + b.p90_cpm + '</td>' +
-            '<td>' + (b.reliable ? '<span class="tag">可用于决策</span>' : '<span class="tag off">样本不足 100，勿用于预算</span>') + '</td></tr>';
-        }).join('') : '<tr><td colspan="7" class="muted">暂无成交数据</td></tr>';
-        h += '</tbody></table></div>';
-        h += '<p class="muted" style="font-size:12px">' + esc(d.note) + '</p>';
-        document.getElementById('mktBox').innerHTML = h;
-        document.getElementById('mktCnt').textContent = '（' + d.apps_total + ' 个 App）';
-      }).catch(function (e) { document.getElementById('mktBox').innerHTML = '<span class="muted">加载失败：' + esc(e.message) + '</span>'; });
-  }
-
-  // ===== ③ 跨端身份关联 =====
-  function loadCross() {
-    fetch(BASE + '/api/admin/cross-link?limit=200', { credentials: 'include' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.ok) { document.getElementById('xlBody').innerHTML = '<tr><td colspan="6" class="muted">加载失败</td></tr>'; return; }
-        document.getElementById('xlThreshold').textContent = d.threshold;
-        var rows = d.rows || [];
-        document.getElementById('xlCnt').textContent = '（' + rows.length + ' 对）';
-        document.getElementById('xlKpis').innerHTML =
-          kpi('疑似关联', rows.filter(function (r) { return r.status === 'suspected'; }).length) +
-          kpi('已确认', rows.filter(function (r) { return r.status === 'confirmed'; }).length) +
-          kpi('已排除', rows.filter(function (r) { return r.status === 'rejected'; }).length) +
-          kpi('已退出', rows.filter(function (r) { return r.status === 'opted_out'; }).length);
-        document.getElementById('xlBody').innerHTML = rows.length ? rows.map(function (r) {
-          var sig = (r.signals || []).map(function (s) { return '<span class="tag" style="margin:1px 3px 1px 0;display:inline-block">' + esc(s.k) + ' ' + esc(s.v) + '</span>'; }).join('');
-          return '<tr><td><b style="color:' + (r.confidence >= 6 ? '#f87171' : r.confidence >= 4 ? '#fbbf24' : '#94a3b8') + '">' + r.confidence + '</b></td>' +
-            '<td>' + esc(r.publisher.name || r.publisher.domain) + '<br><span class="muted" style="font-size:11px">' + esc(r.publisher.domain) + '</span></td>' +
-            '<td>' + esc(r.advertiser.name || r.advertiser.scope) + '<br><span class="muted" style="font-size:11px">' + esc(r.advertiser.scope) + '</span></td>' +
-            '<td style="white-space:normal">' + (sig || '<span class="muted">—</span>') + '</td>' +
-            '<td><span class="tag' + (r.status === 'confirmed' ? '' : ' off') + '">' + esc(r.status) + '</span></td>' +
-            '<td><button onclick="xlStatus(' + r.id + ')">改状态</button></td></tr>';
-        }).join('') : '<tr><td colspan="6" class="muted">暂无关联 —— 点「重新扫描」（阈值 ' + d.threshold + '）</td></tr>';
-      }).catch(function (e) {
-        document.getElementById('xlBody').innerHTML = '<tr><td colspan="6" class="muted">加载失败：' + esc(e.message) + '</td></tr>';
-      });
-  }
-  function scanCross() {
-    fetch(BASE + '/api/admin/cross-link/scan', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(function (r) { return r.json(); }).then(function (d) {
-        alert('扫描完成：比对 ' + (d.pairs || 0) + ' 对，命中 ' + (d.linked || 0) + ' 对（阈值 ' + 4 + '）');
-        loadCross();
-      }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
-  function xlStatus(id) {
-    var s = prompt('状态：suspected=疑似 / confirmed=已确认 / rejected=已排除 / opted_out=已退出情报', 'confirmed');
-    if (!s) return;
-    fetch(BASE + '/api/admin/cross-link/status', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: id, status: s })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok) loadCross(); else alert('失败：' + (d.error || ''));
-    }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
-  // ===== P1 变现效率 =====
-  function loadBenchmark() {
-    var d = document.getElementById('monDays').value;
-    fetch(BASE + '/api/admin/monetization/benchmark?days=' + d, { credentials: 'include' })
-      .then(function (r) { return r.json(); }).then(function (x) {
-        var rows = x.rows || [];
-        document.getElementById('monCnt').textContent = '（' + rows.length + ' 个媒体）';
-        document.getElementById('monBody').innerHTML = rows.length ? rows.map(function (r) {
-          return '<tr><td>' + esc(r.publisher) + '</td><td>' + r.requests + '</td><td>' + r.wins +
-            '</td><td><b>' + r.fill_rate + '%</b></td><td>' + r.avg_cpm_cny + '</td><td>' + r.min_cpm_cny +
-            '</td><td>' + r.max_cpm_cny + '</td><td>' + r.conversions + '</td><td>' + r.ad_formats +
-            '</td><td>' + (r.reliable ? '<span class="tag">可用</span>' : '<span class="tag off">样本<100</span>') + '</td></tr>';
-        }).join('') : '<tr><td colspan="10" class="muted">暂无数据</td></tr>';
-      }).catch(function (e) { document.getElementById('monBody').innerHTML = '<tr><td colspan="10" class="muted">加载失败：' + esc(e.message) + '</td></tr>'; });
-  }
-  function loadMixed() {
-    fetch(BASE + '/api/admin/monetization/mixed', { credentials: 'include' })
-      .then(function (r) { return r.json(); }).then(function (x) {
-        var a = x.ad_funnel || {};
-        document.getElementById('mixedBody').innerHTML =
-          '<tr><td><b>广告漏斗</b>（真实账本）</td><td>' + a.impressions + '</td><td>' + a.clicks + '</td><td>' + a.conversions +
-          '</td><td>' + a.ctr + '%</td><td>' + a.cvr + '%</td>' + (a.reliable ? '<td><span class="tag">可用</span></td>' : '<td><span class="tag off">样本不足</span></td>') + '</tr>' +
-          '<tr><td><b>订阅漏斗</b></td><td colspan="6" class="muted">' + esc((x.subscription_funnel || {}).reason || '-') + '</td></tr>' +
-          '<tr><td><b>蚕食分析</b></td><td colspan="6" class="muted">' + esc((x.cannibalization || {}).reason || '-') + '</td></tr>';
-      }).catch(function () {});
-  }
-
-  // ===== P2 / P3 =====
-  function loadIntent() {
-    var i = document.getElementById('irIntent').value, c = document.getElementById('irCat').value;
-    if (!i && !c) return alert('填意图或品类');
-    fetch(BASE + '/api/admin/intent-recommend?intent=' + encodeURIComponent(i) + '&category=' + encodeURIComponent(c), { credentials: 'include' })
-      .then(function (r) { return r.json(); }).then(function (x) {
-        var rows = x.rows || [];
-        document.getElementById('irBody').innerHTML = rows.length ? rows.map(function (r) {
-          return '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.advertiser || '-') + '</td><td>' + esc(r.category || '-') +
-            '</td><td>' + esc(r.goal || '-') + '</td><td>' + r.suggested_bid_cny + '</td>' +
-            '<td>' + (r.match === 'strong' ? '<span class="tag">强</span>' : '<span class="tag off">弱</span>') + '</td></tr>';
-        }).join('') : '<tr><td colspan="6" class="muted">无命中（计划未标注 intent_tags 时按品类兜底）</td></tr>';
-      }).catch(function (e) { document.getElementById('irBody').innerHTML = '<tr><td colspan="6" class="muted">' + esc(e.message) + '</td></tr>'; });
-  }
-  function loadSandbox() {
-    var i = document.getElementById('sbIdea').value, c = document.getElementById('sbCat').value;
-    fetch(BASE + '/api/admin/mvp-sandbox?idea=' + encodeURIComponent(i) + '&category=' + encodeURIComponent(c), { credentials: 'include' })
-      .then(function (r) { return r.json(); }).then(function (x) {
-        var el = document.getElementById('sbBox');
-        if (x.status !== 'ok') {
-          el.innerHTML = '<div style="color:#fecaca">⚠ ' + esc(x.reason || x.error || '不可用') + '</div>' +
-            ((x.gates || []).map(function (g) { return '<div class="muted" style="margin-top:4px">[' + (g.ok ? 'OK' : 'X') + '] ' + esc(g.name) + '：' + g.now + '/' + g.need + '</div>'; }).join('')) +
-            '<div class="muted" style="margin-top:6px">' + esc(x.suggestion || '') + '</div>';
-          return;
-        }
-        var m = x.market || {};
-        el.innerHTML = '<div><b>结论</b>：' + esc(x.verdict) + '</div>' +
-          '<div class="muted" style="margin-top:6px">跟踪 App ' + m.apps_tracked + ' · 平均竞争度 ' + m.avg_competition +
-          ' · 建议入场价 ' + (m.suggested_entry_bid_cpm_cny || '-') + ' 元 CPM' + (m.bid_reliable ? '' : '（样本不足，仅供参考）') + '</div>' +
-          '<div class="muted" style="margin-top:4px">' + esc(x.caveat) + '</div>';
-      }).catch(function (e) { document.getElementById('sbBox').textContent = '失败：' + e.message; });
-  }
-  function loadCoop() {
-    fetch(BASE + '/api/admin/data-coop', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (x) {
-      var c = x.config || {};
-      document.getElementById('dcBox').innerHTML = '启用状态：<b>' + (c.enabled ? '已启用' : '关闭（默认）') + '</b>' +
-        ' ｜ k-anonymity 阈值 ' + c.min_bucket + ' ｜ 参与方 ' + (x.members || []).length + '<br>' +
-        '<span class="muted">' + esc(c.requirement) + '</span>';
-    }).catch(function () {});
-  }
-
-  // ===== 数据资产盘点 =====
-  function loadAssets() {
-    fetch(BASE + '/api/admin/market-intel/assets', { credentials: 'include' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.ok) { document.getElementById('asKpis').innerHTML = '<div class="kpi"><div class="lab">加载失败</div></div>'; return; }
-        document.getElementById('asKpis').innerHTML =
-          kpi('跟踪 App', d.apps) + kpi('有 SDK 指纹', d.with_fingerprint) + kpi('有 app-ads', d.with_app_ads) +
-          kpi('有商店元数据', d.with_store_meta) + kpi('竞价样本', d.bid_samples) +
-          kpi('可对外售卖', d.ready_to_sell_data ? '是' : '否');
-        document.getElementById('asGates').innerHTML = (d.gates || []).map(function (g) {
-          return '<tr><td>' + esc(g.name) + '</td><td>' + g.now + '</td><td>≥ ' + g.need + '</td>' +
-            '<td><span class="tag' + (g.ok ? '' : ' off') + '">' + (g.ok ? '已达标' : '未达标') + '</span></td></tr>';
-        }).join('');
-        document.getElementById('asDetail').innerHTML = [
-          ['跟踪 App 总数', d.apps, '情报覆盖的 App 基数'],
-          ['有 SDK 指纹', d.with_fingerprint, '我方 SDK 扫到或媒体申报过的'],
-          ['有 app-ads.txt', d.with_app_ads, '抓到授权平台关系的'],
-          ['有商店元数据', d.with_store_meta, 'L1 补全成功的'],
-          ['有安装量', d.with_installs, '仅 Google Play 有，iTunes 不提供'],
-          ['关联媒体数', d.publishers, '上报过 SDK 指纹的媒体'],
-          ['竞价样本', d.bid_samples, 'billable=1 且非测试的胜出行'],
-          ['点击样本', d.click_samples, 'conv_log 里的 click'],
-          ['转化样本', d.conv_samples, 'conv_log 里的 conversion'],
-          ['跨端关联', d.cross_links, '同一主体双边注册的疑似配对'],
-        ].map(function (r) {
-          return '<tr><td>' + esc(r[0]) + '</td><td><b>' + r[1] + '</b></td><td class="muted">' + esc(r[2]) + '</td></tr>';
-        }).join('');
-      }).catch(function (e) {
-        document.getElementById('asKpis').innerHTML = '<div class="kpi"><div class="lab">加载失败：' + esc(e.message) + '</div></div>';
-      });
-  }
-  // 为所有已注册媒体抓 app-ads.txt：域名级，一次覆盖该开发者全部 App，
-  // 是"不依赖 SDK 装机量"的覆盖度来源
-  function crawlAllPubs() {
-    if (!confirm('为所有已注册媒体的域名抓取 app-ads.txt（带间隔，最多 50 个域名）？')) return;
-    fetch(BASE + '/api/admin/app-sdk-intel/crawl-all', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: 50 })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      alert('抓取完成：处理 ' + (d.done || 0) + ' 个域名，成功 ' + (d.ok || 0) + '，失败 ' + (d.fail || 0) +
-        (d.error ? '\n' + d.error : '') + '\n\n已抓到的授权关系会自动挂到该媒体名下所有 App。');
-      loadSdk(); loadBd(false); loadAssets();
-    }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
-  function crawlAds(bundle) {
-    var dom = prompt('要抓取哪个域名的 app-ads.txt？\n（填 App 的官网/落地页域名，例如 www.duolingo.com）\n包名：' + bundle);
-    if (!dom) return;
-    fetch(BASE + '/api/admin/app-sdk-intel/crawl', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domain: dom, bundle: bundle })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.ok) { alert('抓取失败：' + (d.error || 'unknown')); return; }
-      alert('抓到 ' + d.count + ' 家授权平台' + (d.systems && d.systems.length ? '\n前 3 家：\n' + d.systems.slice(0, 3).map(function (s) { return ' · ' + s.domain + ' (' + s.relation + ')'; }).join('\n') : ''));
-      loadSdk();
-    }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
+  var advRows = [], pubRows = [];
 
   function rowAdv(c) {
     return '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.advertiser) + '</td><td>' + esc(c.app_category || '-') +
       '</td><td><span class="tag' + (String(c.review_status) === 'approved' ? '' : ' off') + '">' + esc(c.review_status) + '</span></td>' +
       '<td>' + yuan(c.budget_micros) + '</td><td>' + yuan(c.spend_micros) + '</td><td>' + c.impressions + '</td><td>' + c.clicks +
-      '</td><td>' + c.conversions + '</td>' +
-      '<td><input id="amt' + c.id + '" value="100"><button onclick="topup(' + c.id + ')">充值</button></td></tr>';
+      '</td><td>' + c.conversions + '</td></tr>';
   }
   function renderAdv() {
     var kw = ((document.getElementById('advFilter') || {}).value || '').trim().toLowerCase();
@@ -811,25 +137,6 @@ var BASE = location.origin;
     var cnt = document.getElementById('pubCnt');
     if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + pubRows.length + '）';
     document.querySelector('#pubTable tbody').innerHTML = list.map(function (r) { return rowPub(r.u, r.L); }).join('');
-  }
-
-  function renderAcc() {
-    var kw = ((document.getElementById('accFilter') || {}).value || '').trim().toLowerCase();
-    var list = accRows.filter(function (a) {
-      return !kw || (String(a.username) + ' ' + String(a.scope || '') + ' ' + String(a.type) + ' ' + String(a.account_code || '')).toLowerCase().indexOf(kw) >= 0;
-    });
-    var cnt = document.getElementById('accCnt');
-    if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + accRows.length + '）';
-    var tb = document.querySelector('#accTable tbody');
-    if (!accRows.length) { tb.innerHTML = '<tr><td colspan="9" class="muted">加载中…</td></tr>'; return; }
-    tb.innerHTML = list.map(function (a) {
-      var on = Number(a.status) === 1;
-      return '<tr><td>' + a.id + '</td><td>' + esc(a.account_code || '-') + '</td><td>' + esc(a.type) + '</td><td>' + esc(a.username) + '</td><td>' + esc(a.scope || '*') +
-        '</td><td>' + esc(a.display || '-') + '</td><td><span class="tag' + (on ? '' : ' off') + '">' + (on ? '启用' : '停用') + '</span></td><td>' + esc(a.created_by || '-') + '</td>' +
-        '<td><button onclick="accStatus(' + a.id + ',' + (on ? 0 : 1) + ')">' + (on ? '停用' : '启用') + '</button> ' +
-        '<button onclick="accResetPwd(' + a.id + ')">重置密码</button> ' +
-        '<button onclick="accDel(' + a.id + ')">删除</button></td></tr>';
-    }).join('');
   }
 
   function load() {
@@ -859,63 +166,6 @@ var BASE = location.origin;
     });
   }
 
-  function topup(id) {
-    var v = Number(document.getElementById('amt' + id).value);
-    if (!v || v <= 0) return alert('请输入充值金额（元）');
-    fetch(BASE + '/api/campaign/' + id + '/topup', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount_cny: v, note: 'console' })
-    }).then(r => r.json()).then(function (d) {
-      if (d.ok) load(); else alert('充值失败：' + (d.error || 'unknown'));
-    });
-  }
-
-  function registerAccount() {
-    var type = document.getElementById('accType').value;
-    var username = document.getElementById('accUser').value.trim();
-    var password = document.getElementById('accPass').value;
-    var scope = document.getElementById('accScope').value.trim();
-    if (!username || !password) return alert('登录账号和密码必填（广告主/媒体登录账号用邮箱或手机号）');
-    fetch(BASE + '/api/account/register', {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: type, username: username, password: password, scope: scope })
-    }).then(r => r.json()).then(function (d) {
-      if (d.ok) { alert('已开通：' + username + '（' + type + '）\n唯一码：' + (d.account_code || '-') + '\n作用域：' + (scope || '*') + '\n请记录唯一码，用于 API 对接与对账'); loadAccounts(); }
-      else alert('开通失败：' + (d.error || 'unknown'));
-    }).catch(function (e) { alert('请求失败：' + e.message); });
-  }
-  function accCall(url, opt){
-    return fetch(url, Object.assign({ credentials:'include', headers:{'Content-Type':'application/json'} }, opt||{}))
-      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return { ok:r.ok, d:d }; }); });
-  }
-  function loadAccounts() {
-    var tb = document.querySelector('#accTable tbody');
-    accCall(BASE + '/api/accounts').then(function (res) {
-      var list = res.d;
-      if (!res.ok || (list && list.error)) {
-        accRows = [];
-        tb.innerHTML = '<tr><td colspan="9">' + esc((list && list.error) || ('HTTP ' + res.d)) +
-          ' — 请用「平台运营」管理员身份登录；完整管理见 <a href="/account.html" style="color:#7fd1ff">账号与权限页</a></td></tr>';
-        return;
-      }
-      accRows = Array.isArray(list) ? list : [];
-      renderAcc();
-    }).catch(function (e) { tb.innerHTML = '<tr><td colspan="9">加载失败：' + esc(e.message) + '</td></tr>'; });
-  }
-  function accStatus(id, st){
-    if (st === 0 && !confirm('停用后该账号立即失去访问能力。确认停用？')) return;
-    accCall(BASE + '/api/accounts/' + id, { method:'PUT', body: JSON.stringify({ status: st }) })
-      .then(function(x){ if (x.ok) { loadAccounts(); } else alert('操作失败：' + (x.d.error || '')); });
-  }
-  function accResetPwd(id){
-    var p = prompt('为账号 #' + id + ' 设置新密码（≥6 位）：');
-    if (p === null) return; if (!p || p.length < 6) { alert('密码至少 6 位'); return; }
-    accCall(BASE + '/api/accounts/' + id + '/password', { method:'POST', body: JSON.stringify({ password: p }) })
-      .then(function(x){ if (x.ok) alert('已重置账号 #' + id + ' 的密码 ✓'); else alert('重置失败：' + (x.d.error || '')); });
-  }
-  function accDel(id){
-    if (!confirm('确认删除账号 #' + id + '？不可恢复。')) return;
-    accCall(BASE + '/api/accounts/' + id, { method:'DELETE' })
-      .then(function(x){ if (x.ok) { loadAccounts(); } else alert('删除失败：' + (x.d.error || '')); });
-  }
 
   // Fix-03：把对账告警显式暴露给运营。
   // 此前 /api/reports/reconciliation 已经在返回 AMOUNT_MISMATCH（差 ¥1900），但后台页面上没有任何提示 ——
@@ -949,7 +199,7 @@ var BASE = location.origin;
       statusEl.textContent = isTest ? '🧪 测试模式' : '🚀 生产模式';
       statusEl.style.color = isTest ? '#f59e0b' : '#22c55e';
       descEl.innerHTML = isTest
-        ? '<b style="color:#f59e0b">测试模式</b>：新计划默认沙箱，不扣真实预算/余额。<br>适用于：新客户入驻 / 功能验证 / 财务对账期。'
+        ? '<b style="color:#f59e0b">测试模式</b>：新计划默认沙箱，不扣真实预算/余额。<br>适用于：新客户接入 / 功能验证 / 财务对账期。'
         : '<b style="color:#22c55e">生产模式</b>：新计划默认真实投放，真实扣费。<br>⚠️ 请确认：已充值广告主账户、已审核通过媒体、已启用真实外部 DSP、SOC2 审计已完成。';
       // 禁用当前模式的按钮
       document.getElementById('btn-mode-test').disabled = isTest;
@@ -986,18 +236,6 @@ var BASE = location.origin;
   }
 
   load();
-  loadAccounts();
-  loadSdk();          // 首屏也拉一次：分区默认隐藏，但切过去时已有数据，不必等
-  loadBd(false);
-  loadL1(); loadCross(); loadAssets();
-  loadBenchmark(); loadMixed(); loadCoop();
-  (function () {   // ② 的品类下拉
-    var sel = document.getElementById('mktIndustry');
-    if (!sel) return;
-    fetch(BASE + '/api/admin/market-intel?industry=', { credentials: 'include' }).then(function (r) { return r.json(); })
-      .then(function (d) { (d.industries || []).forEach(function (i) { var o = document.createElement('option'); o.value = i; o.textContent = i; sel.appendChild(o); }); })
-      .catch(function () {});
-  })();
   loadReconAlert();
   loadPlatformMode();
   // 轮询节流：页面在后台（切走标签页）时不打接口，回到前台立刻补一次。
@@ -1011,7 +249,12 @@ var BASE = location.origin;
   });
 </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
 
+</div>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

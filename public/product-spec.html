@@ -2,27 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>产品说明书 · AppLink</title>
-<style>
-:root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.75 system-ui,"Microsoft YaHei",sans-serif}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-.hero{padding:60px 0 36px;text-align:center}
-.tag{display:inline-block;font-size:12px;letter-spacing:.14em;color:var(--acc2);border:1px solid #2b3c66;background:#132043;padding:5px 14px;border-radius:99px;margin-bottom:22px}
-h1{font-size:36px;line-height:1.25;margin:0 0 16px;letter-spacing:-.02em}
+<style>.hero{padding:60px 0 36px;text-align:center}
 .sub{font-size:17px;color:var(--mut);max-width:760px;margin:0 auto 30px}
 section{padding:36px 0}
-h2{font-size:24px;margin:0 0 8px}
 .h2sub{color:var(--mut);margin:0 0 20px;font-size:14px}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #26355c}
-td,th{padding:10px 12px;border-bottom:1px solid #1e2b4c;font-size:13.5px;text-align:left;vertical-align:top}
-th{background:#132043;color:var(--mut);font-size:12px;letter-spacing:.05em}
 tr:last-child td{border-bottom:0}
 .ok{color:var(--ok);font-weight:700}
 .mid{color:var(--warn);font-weight:700}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .step{background:var(--card);border:1px solid #26355c;border-radius:12px;padding:16px}
 .step .n{font-size:11px;color:var(--acc2);font-weight:700;letter-spacing:.1em}
 .step h3{margin:8px 0 6px;font-size:15px}
@@ -40,16 +30,9 @@ tr:last-child td{border-bottom:0}
 .st-live{background:#0d3321;color:var(--ok)}
 .st-partial{background:#3d2c06;color:var(--warn)}
 .small{font-size:12px;color:var(--mut)}
-.toc{background:var(--card);border:1px solid #26355c;border-radius:12px;padding:20px;margin-bottom:20px}
 .toc h3{margin:0 0 10px;font-size:14px;color:var(--acc2)}
-.toc ul{margin:0;padding-left:20px}
-.toc li{margin:4px 0}
-.toc a{color:var(--acc2);text-decoration:none}
-.toc a:hover{text-decoration:underline}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:768px){.grid2{grid-template-columns:1fr}}
-</style>
-<link rel="stylesheet" href="/design.css">
+@media(max-width:768px){.grid2{grid-template-columns:1fr}}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
@@ -135,7 +118,7 @@ tr:last-child td{border-bottom:0}
 
     <h3 style="margin-top:28px;font-size:18px">二、数据模型（Feature Store）</h3>
     <p class="h2sub">特征定义收敛为唯一真源，在线与离线共用 <code>compute()</code>——天然无 training-serving skew。这是线上模型效果崩塌的头号原因，我们从架构上消除。</p>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>能力</th><th>实现</th><th>文件</th></tr></thead>
       <tbody>
         <tr><td><b>特征注册表</b></td><td>20+ 特征，每项 <code>{name, dim, fn(ctx)}</code>，版本控制（<code>FEATURE_VERSION='v3'</code>），改特征必须升版，旧模型拒绝加载</td><td><code>ml/feature_store.js</code></td></tr>
@@ -144,30 +127,30 @@ tr:last-child td{border-bottom:0}
         <tr><td><b>贝叶斯平滑</b></td><td><code>smoothRate(succ, total, prior, k)</code>——小样本向先验收缩，避免 1/2 曝光算出 50% CTR</td><td><code>ml/feature_store.js</code></td></tr>
         <tr><td><b>身份图谱</b></td><td>ID 归一（IDFA/GAID/OAID/AndroidID/Cookie → HMAC-SHA256 哈希）+ 概率设备图（IP+UA+语言/时区+分辨率 → 加权打分）+ 跨 App 识别</td><td><code>identity_graph.js</code></td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="small">特征清单（20+ 维）：类目匹配（cat_equal/absent/mismatch/hash）· 相关性（rel_score/kw_overlap）· 时间（hour_sin/cos, dow_sin, is_weekend）· 形态（is_video/is_native）· 设备/地域（device_mobile/geo_tier）· 价格（floor_norm/bid_to_market）· 历史表现（campaign_ctr/cvr, creative_ctr, publisher_cvr, campaign_age_log）· 频次（freq_norm）· 隐私（no_personalization）· 哈希嵌入（pub_hash/creative_hash）</p>
 
     <h3 style="margin-top:28px;font-size:18px">三、多目标预估（ESMM）</h3>
     <p class="h2sub">ESMM 架构：pCTR / pCVR / pLTV 三塔，在线 SGD，冷启动与全局模型融合。期望价值 = pCTR × pCVR × pLTV。</p>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>塔</th><th>公式</th><th>训练策略</th><th>冷启动</th></tr></thead>
       <tbody>
         <tr><td><b>pCTR</b></td><td><code>σ(w_ctr · x)</code></td><td>全量曝光，label=click</td><td>α=N₀/(N₀+n) 融合全局模型</td></tr>
         <tr><td><b>pCVR</b></td><td><code>σ(w_cvr · x)</code></td><td>全量曝光，label=conv</td><td>同上</td></tr>
         <tr><td><b>pLTV</b></td><td><code>max(0, w_val · x)</code></td><td>仅转化样本（回归）</td><td>同上</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="small">文件：<code>ml/multi_objective.js</code> · 各塔独立学习率（ctr=0.05, cvr=0.05, val=0.01），L2=1e-4，N₀=50</p>
 
     <h3 style="margin-top:28px;font-size:18px">四、概率校准（Calibration）</h3>
     <p class="h2sub">出价直接乘 pCVR。未校准的概率输出「相对序」可用但「绝对值」不可信——预测 0.2 实际 0.05 时，出价系统性高出 4 倍。校准是广告 ML 最常见的上线事故防线。</p>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>校准器</th><th>选择条件</th><th>原理</th><th>监控</th></tr></thead>
       <tbody>
         <tr><td><b>Platt scaling</b></td><td>n &lt; 2000</td><td><code>P = 1/(1+exp(A·s+B))</code>，梯度下降 1500 步</td><td>ECE + reliability table</td></tr>
         <tr><td><b>Isotonic regression</b></td><td>n ≥ 2000</td><td>PAVA 保序回归，能拟合任意形状</td><td>同上，以 ECE 更优者胜出</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="small">文件：<code>ml/calibration.js</code> · 每 30 分钟自动 refit · 与神经模型共用同一校准单例</p>
 
     <h3 style="margin-top:28px;font-size:18px">五、出价优化（Bid Shading + Winrate）</h3>
@@ -198,14 +181,14 @@ tr:last-child td{border-bottom:0}
 
     <h3 style="margin-top:28px;font-size:18px">六、神经模型接入（Neural Bridge）</h3>
     <p class="h2sub">把离线预训练的 ESMM 权重（含阿里妈妈 CVR 头）接入在线出价热路径，作为 per-campaign LR 的冷启动先验。安全闸门三重保护。</p>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>安全机制</th><th>实现</th></tr></thead>
       <tbody>
         <tr><td><b>Provenance 白名单</b></td><td>仅 <code>real-public</code> / <code>real-db-reallog</code> 可加载，synthetic 一律拒绝 → 绝不静默用错模型</td></tr>
         <tr><td><b>OOD 防护</b></td><td>bid 裁剪到训练分布 [0.5, 5.5] 元，标记 <code>ood_bid</code> 供排查；industry/creative OOD 饱和防护</td></tr>
         <tr><td><b>安全回落</b></td><td>模型不可用时自动回落 LR 先验，与 LR 共用同一 calibration 单例</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="small">文件：<code>ml/neural_bridge.js</code> · 启用条件：<code>NEURAL_ENGINE='1'</code> + 合法模型路径 · 默认关闭，完全回落 LR</p>
 
     <h3 style="margin-top:28px;font-size:18px">七、模型生命周期管理（Registry + Shadow）</h3>
@@ -245,7 +228,7 @@ tr:last-child td{border-bottom:0}
     </div>
 
     <h3 style="margin-top:28px;font-size:18px">九、品牌安全（Brand Safety）</h3>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>层级</th><th>能力</th><th>实现</th></tr></thead>
       <tbody>
         <tr><td><b>IAB Content Taxonomy 2.0</b></td><td>32 个顶层类目</td><td>内容分类，广告主 bcat 屏蔽对得上</td></tr>
@@ -254,7 +237,7 @@ tr:last-child td{border-bottom:0}
         <tr><td><b>Pre-bid 屏蔽</b></td><td>OpenRTB bcat/badv/bapp/bseat</td><td>自有黑名单 + 品牌安全策略</td></tr>
         <tr><td><b>第三方验证</b></td><td>IAS/DoubleVerify/Moat</td><td>OMID AdVerifications 注入（VAST）</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="small">文件：<code>brand_safety.js</code> · 当前分类为关键词启发式，生产应替换为 NLP 分类模型（接口可插拔）</p>
 
     <h3 style="margin-top:28px;font-size:18px">十、数据闭环完整链路</h3>
@@ -279,9 +262,9 @@ tr:last-child td{border-bottom:0}
         <div class="n" style="color:var(--ok)">当前阶段 · STAGE 02</div>
         <h3 style="font-size:15px">核心竞价链路已跑通，高级能力开发中</h3>
         <ul>
-          <li><b>✓ 已跑通</b> — 广告主开户 → 建计划 → OpenRTB 出价 → 媒体入驻 → SDK 集成 → 结算。5 分钟可跑完最短闭环。</li>
+          <li><b>✓ 已跑通</b> — 广告主注册 → 建计划 → OpenRTB 出价 → 开发者入驻 → SDK 集成 → 结算。5 分钟可跑完最短闭环。</li>
           <li><b>✓ 已跑通</b> — 竞价模型真在跑：p_win / pctcvr / garm_tier / canonical_id 反作弊指纹，非启发式。</li>
-          <li><b>✓ 已跑通</b> — 16 种广告形态（含 5 种 AI 原生）+ Prebid.js Header Bidding + eCPM' 演示，可当场验证。</li>
+          <li><b>✓ 已跑通</b> — 16 种广告形态（含 5 种 AI 原生）+ Prebid.js Header Bidding + eCPM′ 演示，可当场验证。</li>
           <li><b>△ 开发中</b> — MMP 外部对接配置面板、运营/服务端控制台对外入口、结算报表 UI、A/B 实验平台。（注：AI 创意自动化 UI 与归因报表 UI 已上线）</li>
         </ul>
       </div>
@@ -301,25 +284,25 @@ tr:last-child td{border-bottom:0}
   <section id="gap">
     <h2>与行业标准差距矩阵</h2>
     <p class="h2sub">以下对比基于公开信息与行业实践，差距标注为 AppLink 与行业标杆水平的距离。<span style="color:#065f46;background:#d1fae5;padding:2px 8px;border-radius:6px;font-weight:700;margin-left:8px">2026 Q3 更新</span></p>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>能力域</th><th>行业标杆水平</th><th>AppLink 当前</th><th>差距</th><th>补齐计划</th></tr></thead>
       <tbody>
         <tr><td><b>SSP（媒体变现）</b></td><td>waterfall + header bidding 混合，Bid Adapter SDK 管理</td><td>✓ 原生 SDK（iOS Swift / Android Kotlin / Web media-server）+ 二价清算 + 多 DSP 并发询价</td><td class="ok">小</td><td>Q4 2026 Bid Adapter SDK 管理器</td></tr>
         <tr><td><b>DSP（广告主投放）</b></td><td>跨平台 campaign 编辑器，SKAN 深度归因，LTV 建模</td><td>✓ Campaign 编辑器 + intent 匹配 + pacing（时段/日预算/频次）+ 重定向池 + 受众圈选 + 分层报表</td><td class="ok">小</td><td>Q4 2026 SKAN 深度归因 + LTV 建模 UI</td></tr>
-        <tr><td><b>AI 创意工坊</b></td><td>可玩广告、DCO、文生图/图生视频/多语言</td><td>✓ UI 已上线（adv-media「创意自动化」：文生图/图生视频/可玩/DCO/多语言，产出入素材库）</td><td class="ok">小</td><td>持续扩展文生视频</td></tr>
+        <tr><td><b>AI Creative Studio</b></td><td>可玩广告、DCO、文生图/图生视频/多语言</td><td>✓ UI 已上线（adv-media「创意自动化」：文生图/图生视频/可玩/DCO/多语言，产出入素材库）</td><td class="ok">小</td><td>持续扩展文生视频</td></tr>
         <tr><td><b>归因（MMP）</b></td><td>多触点 + SKAN + AppsFlyer/Adjust 全覆盖</td><td>✓ S2S postback + 多触点/SKAN/增量后端就绪 + 归因报表 UI 已上线 + MMP 配置面板已上线（AppsFlyer/Adjust/Singular/Kochava/Tenjin/Branch）</td><td class="ok">小</td><td>Q4 2026 SKAN 视图 UI</td></tr>
         <tr><td><b>运营控制台</b></td><td>全托管，客户成功 + 数据团队</td><td>✓ 广告主控制台 + 运营控制台（审计/邀请码/SLA/品牌安全）+ 审核台 + 工单系统</td><td class="ok">领先</td><td>持续完善</td></tr>
         <tr><td><b>对账/结算</b></td><td>月度对账 PDF、发票、税务、多币种</td><td>✓ 完整账单系统（账户/账期/发票/收款/账龄）+ 报表 UI + S2S HMAC 逐笔对账</td><td class="ok">小</td><td>Q4 2026 多币种 + 税务引擎</td></tr>
         <tr><td><b>风控/合规</b></td><td>GARM 完整、Fraud Shield、SOC2/ISO27001</td><td>✓ 反作弊系统 + 品牌安全 + GARM 分层 + post-ATT 设备身份图谱；✓ <b>邮箱验证</b>（6 位验证码 + SMTP 通道）；✓ <b>Test AdUnit ID 体系</b>；SOC2 Type I 审计排期中（<a href="/compliance.html">合规说明</a>）</td><td class="mid">中（无 SOC2 认证）</td><td>Q4 2026 SOC2 Type I 出报告，Q2 2027 Type II</td></tr>
         <tr><td><b>认证/权限</b></td><td>SSO、MFA、RBAC、审计日志</td><td>✓ RBAC（admin/advertiser/publisher）+ scope 权限 + 邀请系统 + 审计日志 + 密码管理</td><td class="ok">小</td><td>Q4 2026 SSO + MFA</td></tr>
-        <tr><td>免费工具获客</td><td>无</td><td>✓ eCPM' 打分器</td><td class="ok">领先</td><td>持续扩展</td></tr>
+        <tr><td>免费工具获客</td><td>无</td><td>✓ eCPM′ 打分器</td><td class="ok">领先</td><td>持续扩展</td></tr>
         <tr><td>最低充值门槛</td><td>有最低充值</td><td>✓ 不设最低充值</td><td class="ok">领先</td><td>—</td></tr>
-        <tr><td><b>端到端可跑通 demo</b></td><td>无（需商务对接）</td><td>✓ 3 个交互演示：首页实时出价 + 媒体侧形态演示 + 广告主侧 eCPM'/S2S 演示</td><td class="ok">领先</td><td>持续完善</td></tr>
+        <tr><td><b>端到端可跑通 demo</b></td><td>无（需商务对接）</td><td>✓ 3 个交互演示：首页实时出价 + 媒体侧形态演示 + 广告主侧 eCPM′/S2S 演示</td><td class="ok">领先</td><td>持续完善</td></tr>
         <tr><td><b>模型管理与数据飞轮</b></td><td>模型监控、校准、漂移检测（内部工具）</td><td>✓ ML 模型管理（快照/校准/漂移/健康检查/版本控制）+ 实时指标端点</td><td class="ok">领先</td><td>持续完善</td></tr>
         <tr><td><b>竞价引擎监控</b></td><td>win rate、throttle 监控（内部）</td><td>✓ 竞价胜率 + 流量节流 + bid shading 监控端点</td><td class="ok">领先</td><td>持续完善</td></tr>
       </tbody>
-    </table>
-    <p class="small" style="margin-top:14px"><b style="color:#065f46">2026 Q3 更新</b>：相比年初版本，以下能力已从"开发中"升级为"已实现"：① 原生 SDK（iOS/Android/Web）② Campaign 编辑器 + pacing ③ AI 创意工坊 UI ④ 归因报表 UI + 增量实验 + MMP 配置面板 ⑤ 广告主控制台 + 运营控制台 ⑥ 完整账单系统 + 报表 ⑦ 反作弊系统 + 品牌安全 ⑧ RBAC 权限体系 ⑨ ML 模型管理 ⑩ 广告主侧演示。当前剩余中等差距：SOC2 认证（Q2 2027）。核心差异化定位（无最低充值 + eCPM' 可解释排序 + 3 个端到端可跑通 demo）已全面落地。</p>
+    </table></div>
+    <p class="small" style="margin-top:14px"><b style="color:#065f46">2026 Q3 更新</b>：相比年初版本，以下能力已从"开发中"升级为"已实现"：① 原生 SDK（iOS/Android/Web）② Campaign 编辑器 + pacing ③ AI Creative Studio UI ④ 归因报表 UI + 增量实验 + MMP 配置面板 ⑤ 广告主控制台 + 运营控制台 ⑥ 完整账单系统 + 报表 ⑦ 反作弊系统 + 品牌安全 ⑧ RBAC 权限体系 ⑨ ML 模型管理 ⑩ 广告主侧演示。当前剩余中等差距：SOC2 认证（Q2 2027）。核心差异化定位（无最低充值 + eCPM′ 可解释排序 + 3 个端到端可跑通 demo）已全面落地。</p>
   </section>
 
   <section id="mvp-flow">
@@ -327,25 +310,25 @@ tr:last-child td{border-bottom:0}
     <p class="h2sub">以下是对广告主、媒体、运营三条主链路的逐项走查，标注每个环节是否跑通。<span style="color:#065f46;background:#d1fae5;padding:2px 8px;border-radius:6px;font-weight:700;margin-left:8px">2026 Q3 走查</span></p>
 
     <h3 style="margin-top:20px;font-size:16px">链路 1：广告主（Advertiser）</h3>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>步骤</th><th>页面/端点</th><th>状态</th><th>说明</th></tr></thead>
       <tbody>
-        <tr><td>① 注册开户</td><td><a href="/register.html#advertiser">register.html</a></td><td class="ok">✓ 跑通</td><td>5 分钟自助开户，无最低充值</td></tr>
+        <tr><td>① 注册</td><td><a href="/register.html#advertiser">register.html</a></td><td class="ok">✓ 跑通</td><td>5 分钟注册，无最低充值</td></tr>
         <tr><td>② 登录</td><td><a href="/login.html">login.html</a></td><td class="ok">✓ 跑通</td><td>支持 RBAC（admin/advertiser/publisher）</td></tr>
         <tr><td>③ 创建 Campaign</td><td><a href="/campaigns.html">campaigns.html</a></td><td class="ok">✓ 跑通</td><td>含 pacing（时段/日预算/频次）+ 受众圈选</td></tr>
         <tr><td>④ 上传/生成创意</td><td><a href="/adv-media.html">adv-media.html</a></td><td class="ok">✓ 跑通</td><td>文生图/图生视频/可玩/DCO/多语言，产出入素材库</td></tr>
         <tr><td>⑤ 配置归因/MMP</td><td><a href="/adv-attribution.html">adv-attribution.html</a></td><td class="ok">✓ 跑通</td><td>支持 AppsFlyer/Adjust/Singular/Kochava/Tenjin/Branch</td></tr>
-        <tr><td>⑥ 实时竞价</td><td><code>/openrtb2/bid</code></td><td class="ok">✓ 跑通</td><td>eCPM' 排序 + 二价清算 + 反作弊</td></tr>
-        <tr><td>⑦ 效果报表</td><td><a href="/analytics.html">analytics.html</a></td><td class="ok">✓ 跑通</td><td>消耗/曝光/点击/转化/ROI 实时看板</td></tr>
+        <tr><td>⑥ 实时竞价</td><td><code>/openrtb2/bid</code></td><td class="ok">✓ 跑通</td><td>eCPM′ 排序 + 二价清算 + 反作弊</td></tr>
+        <tr><td>⑦ 效果报表</td><td><a href="/growth-overview.html">growth-overview.html</a></td><td class="ok">✓ 跑通</td><td>消耗/曝光/点击/转化/ROI 实时看板</td></tr>
         <tr><td>⑧ 结算对账</td><td><a href="/reports.html">reports.html</a> · <code>/api/advertiser/settlement</code></td><td class="ok">✓ 跑通</td><td>S2S HMAC 逐笔对账 + 账单系统</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <h3 style="margin-top:20px;font-size:16px">链路 2：媒体/开发者（Publisher）</h3>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>步骤</th><th>页面/端点</th><th>状态</th><th>说明</th></tr></thead>
       <tbody>
-        <tr><td>① 注册入驻</td><td><a href="/register.html#publisher">register.html</a></td><td class="ok">✓ 跑通</td><td>提交域名 + 流量信息，审核后开通</td></tr>
+        <tr><td>① 开发者入驻</td><td><a href="/register.html#publisher">register.html</a></td><td class="ok">✓ 跑通</td><td>提交域名 + 流量信息，审核后开通</td></tr>
         <tr><td>② 创建广告单元</td><td><a href="/ad_units.html">ad_units.html</a></td><td class="ok">✓ 跑通</td><td>管理应用与广告位，获取 API Key</td></tr>
         <tr><td>③ SDK 集成</td><td><a href="/sdk-guide.html">sdk-guide.html</a></td><td class="ok">✓ 跑通</td><td>iOS Swift / Android Kotlin / Web media-server</td></tr>
         <tr><td>④ 形态演示</td><td><a href="/media-demo.html">media-demo.html</a></td><td class="ok">✓ 跑通</td><td>16 种广告形态实时渲染演示（含 5 种 AI 原生 + 意图识别演示）</td></tr>
@@ -354,10 +337,10 @@ tr:last-child td{border-bottom:0}
         <tr><td>⑦ 结算提现</td><td><a href="/pub-account.html">pub-account.html</a></td><td class="ok">✓ 跑通</td><td>账单系统 + 账龄管理</td></tr>
         <tr><td>⑧ 品牌安全审核</td><td><a href="/pub-review.html">pub-review.html</a></td><td class="ok">✓ 跑通</td><td>查看已审核创意池 + 屏蔽申请</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <h3 style="margin-top:20px;font-size:16px">链路 3：运营/管理（Admin）</h3>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>步骤</th><th>页面/端点</th><th>状态</th><th>说明</th></tr></thead>
       <tbody>
         <tr><td>① 管理员登录</td><td><a href="/login.html">login.html</a></td><td class="ok">✓ 跑通</td><td>支持邀请码注册 + 2FA</td></tr>
@@ -369,7 +352,7 @@ tr:last-child td{border-bottom:0}
         <tr><td>⑦ 工单系统</td><td><a href="/tickets.html">tickets.html</a></td><td class="ok">✓ 跑通</td><td>客户工单管理</td></tr>
         <tr><td>⑧ 合同管理</td><td><a href="/contracts.html">contracts.html</a></td><td class="ok">✓ 跑通</td><td>合同/协议管理</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <div class="step" style="margin-top:20px;border-color:#234a35;background:linear-gradient(135deg,rgba(34,197,94,.08),rgba(34,197,94,.02))">
       <div class="n" style="color:#34d399">走查结论</div>
@@ -381,11 +364,11 @@ tr:last-child td{border-bottom:0}
   <section id="architecture">
     <h2>技术架构概览</h2>
     <p class="h2sub">AppLink 采用模块化微服务架构，各模块可独立部署、独立扩展。</p>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>模块</th><th>技术栈</th><th>职责</th></tr></thead>
       <tbody>
         <tr><td>竞价引擎</td><td>Node.js + Redis + 内存快照</td><td>OpenRTB 2.6 实时竞价，进程内核零 HTTP 开销</td></tr>
-        <tr><td>需求侧 DSP</td><td>Node.js + 多目标预估模型</td><td>CTR/CVR/pLTV 预估，eCPM' 排序，bid shading</td></tr>
+        <tr><td>需求侧 DSP</td><td>Node.js + 多目标预估模型</td><td>CTR/CVR/pLTV 预估，eCPM′ 排序，bid shading</td></tr>
         <tr><td>供给侧 SSP</td><td>Node.js + OpenRTB 适配器</td><td>多需求方并发询价，二价清算，媒体分成</td></tr>
         <tr><td>素材库</td><td>S3 + CDN + 元数据库</td><td>多形态素材存储，DCO 元素组合，版本管理</td></tr>
         <tr><td>归因引擎</td><td>Node.js + 事件流</td><td>多触点归因，SKAN 视图，增量实验</td></tr>
@@ -393,7 +376,7 @@ tr:last-child td{border-bottom:0}
         <tr><td>结算账本</td><td>Node.js + HMAC 签名</td><td>S2S 回执验证，双端账本，逐笔对账</td></tr>
         <tr><td>管理后台</td><td>React + Node.js API</td><td>运营控制台，客户管理，审计日志</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p class="h2sub" style="margin-top:18px">关键设计决策：竞价热路径跑的是多特征 LR 实时打分（毫秒级响应），LLM 用于慢速冷启动画像，不进热路径以避免 p99 抖动。模型越准 → 广告主 ROI 越高 → 预算越多 → 数据越厚 → 模型越准，形成数据飞轮。</p>
   </section>
 
@@ -404,7 +387,7 @@ tr:last-child td{border-bottom:0}
       <div class="pcell"><div class="pn">域 01</div><h4>广告交易引擎</h4>
         <ul>
           <li>多 DSP 并发询价</li>
-          <li>二价清算 / eCPM' 排序</li>
+          <li>二价清算 / eCPM′ 排序</li>
           <li>16 种广告形态渲染（含 5 种 AI 原生形态）</li>
           <li>Prebid.js Header Bidding</li>
         </ul>
@@ -417,16 +400,16 @@ tr:last-child td{border-bottom:0}
           <li>频控 / 时段 / 受众排除</li>
           <li>效果报表 + 归因</li>
         </ul>
-        <a href="/campaigns.html">广告系列</a> · <a href="/adv-media.html">素材库</a> · <a href="/analytics.html">效果看板</a><span class="status st-live">✓ 已跑通</span>
+        <a href="/campaigns.html">广告系列</a> · <a href="/adv-media.html">素材库</a> · <a href="/growth-overview.html">效果看板</a><span class="status st-live">✓ 已跑通</span>
       </div>
       <div class="pcell"><div class="pn">域 03</div><h4>媒体/开发者变现</h4>
         <ul>
-          <li>入驻 + SDK 集成</li>
+          <li>注册 + SDK 集成</li>
           <li>应用与广告单元管理</li>
           <li>集成自检工具</li>
           <li>收益报表 + 结算</li>
         </ul>
-        <a href="/publisher.html">入驻向导</a> · <a href="/ad_units.html">应用与版位</a> · <a href="/pub-account.html">结算</a><span class="status st-live">✓ 已跑通</span>
+        <a href="/publisher.html">接入引导</a> · <a href="/ad_units.html">应用与版位</a> · <a href="/pub-account.html">结算</a><span class="status st-live">✓ 已跑通</span>
       </div>
       <div class="pcell"><div class="pn">域 04</div><h4>归因 &amp; 度量</h4>
         <ul>
@@ -473,17 +456,17 @@ tr:last-child td{border-bottom:0}
     <p class="h2sub">基于 AppLovin 和 Mintegral 的公开信息（官网、博客、产品页），分析竞品的价值主张、产品模块、战略趋势，以及 AppLink 的差异化定位。</p>
 
     <h3 style="margin-top:28px;font-size:18px">一、竞品价值主张对比</h3>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>维度</th><th>AppLovin</th><th>Mintegral</th><th>AppLink</th></tr></thead>
       <tbody>
         <tr><td>H1 标题</td><td>"Grow your business"</td><td>"Turn Engagement Into Growth With AI"</td><td>"广告平台的本质不是抽成"</td></tr>
         <tr><td>核心叙事</td><td>规模叙事：「十亿用户每天玩手游，AppLovin 让你触达他们」</td><td>AI 叙事：「用 AI 驱动营销方案获取、变现和增长」</td><td>价值叙事：「让每一分预算产生可衡量的回报」</td></tr>
         <tr><td>信任锚点</td><td>"Transforming businesses for over a decade"（10 年历史）</td><td>"SOC2 Type 1 认证，最早一批获得此认证的移动营销公司"</td><td>「30 秒看实时出价」+「不设最低充值」（可验证性）</td></tr>
         <tr><td>目标受众</td><td>消费者品牌 + 游戏 App + 代理商</td><td>游戏 App + 订阅 App + 电商</td><td>中长尾广告主 + 长尾 App 开发者</td></tr>
-        <tr><td>差异化 USP</td><td>"The whole screen. Every time."（全屏广告体验）</td><td>"AI-powered"（AI 驱动营销）</td><td>「eCPM' 排序 + 端到端可跑通 demo」（可验证效果）</td></tr>
+        <tr><td>差异化 USP</td><td>"The whole screen. Every time."（全屏广告体验）</td><td>"AI-powered"（AI 驱动营销）</td><td>「eCPM′ 排序 + 端到端可跑通 demo」（可验证效果）</td></tr>
         <tr><td>首页风格</td><td>极短 H1 + 规模数据 + 按场景分段 + 一句 USP</td><td>AI H1 + 产品 section 各一个结果承诺 + 客户案例数字</td><td>价值 H1 + 核心能力 + 实时 demo + 双栏价值</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <h3 style="margin-top:28px;font-size:18px">二、竞品产品模块拆解</h3>
     <div class="grid2">
@@ -545,48 +528,48 @@ tr:last-child td{border-bottom:0}
     </div>
 
     <h3 style="margin-top:28px;font-size:18px">四、AppLink 差异化定位</h3>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>差异化维度</th><th>竞品做法</th><th>AppLink 做法</th><th>优势</th></tr></thead>
       <tbody>
         <tr><td><b>价值主张</b></td><td>AppLovin 讲规模（十亿用户），Mintegral 讲 AI（AI-powered）</td><td>讲价值（每一分预算产生可衡量的回报）</td><td class="ok">差异化 ✓</td></tr>
-        <tr><td><b>可验证性</b></td><td>需商务对接才能看到效果，demo 不可交互</td><td>30 秒看实时出价响应，eCPM' 打分器免费用</td><td class="ok">领先 ✓</td></tr>
+        <tr><td><b>可验证性</b></td><td>需商务对接才能看到效果，demo 不可交互</td><td>30 秒看实时出价响应，eCPM′ 打分器免费用</td><td class="ok">领先 ✓</td></tr>
         <tr><td><b>目标市场</b></td><td>大品牌 / 头部游戏（高门槛）</td><td>中长尾广告主 + 长尾 App 开发者（无最低充值）</td><td class="ok">差异化 ✓</td></tr>
-        <tr><td><b>排序机制</b></td><td>纯出价排序 / 黑盒 AI 排序</td><td>eCPM' = <b>质量度（效果预测 × 价值预测 × 服务可信度）× 折算出价</b>，<b>取值按出价目标（CPM/oCPI/ROAS）与行业自适应</b>，可解释；品牌安全 / 频控 / 疲劳度 / SLA 只降不升作约束降权</td><td class="ok">领先 ✓</td></tr>
+        <tr><td><b>排序机制</b></td><td>纯出价排序 / 黑盒 AI 排序</td><td>eCPM′ = <b>质量度（效果预测 × 价值预测 × 服务可信度）× 折算出价</b>，<b>取值按出价目标（CPM/oCPI/ROAS）与行业自适应</b>，可解释；品牌安全 / 频控 / 疲劳度 / SLA 只降不升作约束降权</td><td class="ok">领先 ✓</td></tr>
         <tr><td><b>结算透明</b></td><td>对账 PDF，需商务介入</td><td>S2S HMAC 签名 + 双端账本逐笔对账（可审计）</td><td class="ok">领先 ✓</td></tr>
         <tr><td><b>归因能力</b></td><td>AppLovin 有 Adjust（MMP），Mintegral 对接外部 MMP</td><td>S2S postback + 多触点/SKAN/增量后端就绪 + 归因报表 UI 已上线；MMP 外部对接配置面板开发中</td><td class="ok">对齐中</td></tr>
         <tr><td><b>AI 创意</b></td><td>AppLovin 文生视频，Mintegral 可玩广告 + DCO</td><td>UI 已上线（adv-media「创意自动化」：文生图/图生视频/可玩/DCO/多语言）</td><td class="ok">对齐中</td></tr>
         <tr><td><b>合规认证</b></td><td>Mintegral SOC2 Type 1，AppLovin 上市公司级合规</td><td>Bearer token 单一，无认证</td><td class="mid">差距中</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <h3 style="margin-top:28px;font-size:18px">五、竞品客户痛点与 AppLink 满足度</h3>
     <p class="h2sub">基于竞品官网信息、行业公开信息、客户反馈整理的痛点分析。⚠️ 注意：部分"痛点"实为行业经验，不能盲目做成差异化。</p>
 
     <h4 style="margin-top:16px;font-size:15px">AppLovin 客户痛点</h4>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>痛点</th><th>本质</th><th>AppLink 能否满足</th><th>说明</th></tr></thead>
       <tbody>
         <tr><td>最低充值高（$100K-$1M+）</td><td>竞价深度保护（行业经验）</td><td class="ok">✅ 不设最低</td><td>架构不同：我们靠外部 DSP 接入保证深度，不靠门槛</td></tr>
-        <tr><td>黑盒出价</td><td>算法保护 + 防博弈（行业经验）</td><td class="ok">✅ eCPM' 公开</td><td>我们核心竞争力不是算法，是架构和透明度</td></tr>
+        <tr><td>黑盒出价</td><td>算法保护 + 防博弈（行业经验）</td><td class="ok">✅ eCPM′ 公开</td><td>我们核心竞争力不是算法，是架构和透明度</td></tr>
         <tr><td>对账需商务介入</td><td>风控 + 服务分层（行业经验）</td><td class="ok">✅ S2S 逐笔结算</td><td>风险控制在 S2S 层（HMAC + 设备指纹）</td></tr>
         <tr><td>创意工具仅限游戏</td><td>市场优先级（非行业经验）</td><td class="mid">△ UI 开发中</td><td>后端就绪，可借鉴全行业开放策略</td></tr>
         <tr><td>销售导向开户</td><td>风险控制 + 服务分层（行业经验）</td><td class="ok">✅ 5 分钟自助</td><td>配合轻量 KYC，不是完全无门槛</td></tr>
         <tr><td>归因能力晚到</td><td>战略失误（2021 年才收购 Adjust）</td><td class="ok">✅ S2S postback 就绪</td><td>我们自研归因，不依赖收购</td></tr>
         <tr><td>SDK 集成复杂</td><td>历史包袱（多个 SDK）</td><td class="ok">✅ 单 SDK 全形态</td><td>架构优势</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <h4 style="margin-top:16px;font-size:15px">Mintegral 客户痛点</h4>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>痛点</th><th>本质</th><th>AppLink 能否满足</th><th>说明</th></tr></thead>
       <tbody>
-        <tr><td>填充率不稳定</td><td>技术能力不足（非行业经验）</td><td class="ok">✅ 实时竞价 + eCPM' 排序</td><td>填充更稳定</td></tr>
+        <tr><td>填充率不稳定</td><td>技术能力不足（非行业经验）</td><td class="ok">✅ 实时竞价 + eCPM′ 排序</td><td>填充更稳定</td></tr>
         <tr><td>广告质量参差</td><td>技术能力不足（非行业经验）</td><td class="ok">✅ ad_quality_score 过滤</td><td>反作弊层过滤低质量广告</td></tr>
         <tr><td>结算复杂</td><td>产品设计问题（非行业经验）</td><td class="ok">✅ S2S 逐笔结算</td><td>收益明细实时可见</td></tr>
         <tr><td>最小流量门槛</td><td>竞价深度保护（行业经验）</td><td class="ok">✅ 不设最低</td><td>架构不同，同 AppLovin 分析</td></tr>
         <tr><td>客服响应慢</td><td>服务能力不足（非行业经验）</td><td class="ok">✅ 自助平台 + 实时 demo</td><td>无需等待客服</td></tr>
       </tbody>
-    </table>
+    </table></div>
     <h3 style="margin-top:28px;font-size:18px">六、行业经验警示：不能把行业经验当差异化</h3>
     <p class="h2sub">以下分析是关键战略判断。如果把行业经验盲目做成差异化，客户会认为平台太弱。</p>
 
@@ -603,7 +586,7 @@ tr:last-child td{border-bottom:0}
         <div class="n" style="color:#fb7185">⚠️ 警示 02</div>
         <h3 style="font-size:14px">黑盒出价 ≠ 隐瞒</h3>
         <p><b>行业经验</b>：出价算法是平台的核心竞争力。如果公开排序公式，竞争对手可以逆向工程，客户也可以操纵出价来最大化自己的排名，反而<b>降低平台整体效率</b>。</p>
-        <p><b>我们的架构</b>：核心竞争力不是算法，是<b>架构和透明度</b>。eCPM' 公式不需要保护，因为我们的护城河是 S2S 结算 + 数据回流 + 反作弊。</p>
+        <p><b>我们的架构</b>：核心竞争力不是算法，是<b>架构和透明度</b>。eCPM′ 公式不需要保护，因为我们的护城河是 S2S 结算 + 数据回流 + 反作弊。</p>
         <p class="small" style="color:#fb7185;margin-top:8px">❌ 错误说法："我们更透明，所以更好"</p>
         <p class="small" style="color:#34d399;margin-top:4px">✅ 正确说法："我们的透明维度不同——透明的是结算和数据回流，不是排序算法"</p>
       </div>
@@ -615,7 +598,7 @@ tr:last-child td{border-bottom:0}
         <h3 style="font-size:14px">销售导向开户 ≠ 不友好</h3>
         <p><b>行业经验</b>：大额广告主开户需要 KYC、合规审核、信用评估。销售导向开户是<b>风险控制的必要环节</b>。也是<b>服务分层</b>：大客户需要专属支持，小客户自助即可。</p>
         <p><b>我们的架构</b>：风险控制在 S2S 结算层（HMAC 签名 + 设备指纹 + 增量实验），不需要在开户层做重。</p>
-        <p class="small" style="color:#fb7185;margin-top:8px">❌ 错误说法："我们 5 分钟自助开户，所以更好"</p>
+        <p class="small" style="color:#fb7185;margin-top:8px">❌ 错误说法："我们 5 分钟开户，所以更好"</p>
         <p class="small" style="color:#34d399;margin-top:4px">✅ 正确说法："我们的风险控制在 S2S 层，开户层轻量化，适合中小客户"</p>
       </div>
       <div class="step">
@@ -629,19 +612,19 @@ tr:last-child td{border-bottom:0}
     </div>
 
     <h3 style="margin-top:28px;font-size:18px">七、正确差异化定位</h3>
-    <table>
+    <div class="tablewrap"><table>
       <thead><tr><th>错误定位</th><th>正确定位</th><th>原因</th></tr></thead>
       <tbody>
         <tr><td>不设最低充值</td><td>竞价深度来自外部 DSP 接入</td><td>架构不同，不是打破规则</td></tr>
-        <tr><td>eCPM' 公式公开</td><td>透明的是结算和数据回流</td><td>排序算法仍需保护，透明的是不同维度</td></tr>
-        <tr><td>5 分钟自助开户</td><td>风险控制在 S2S 层</td><td>分层服务，不是不风控</td></tr>
+        <tr><td>eCPM′ 公式公开</td><td>透明的是结算和数据回流</td><td>排序算法仍需保护，透明的是不同维度</td></tr>
+        <tr><td>5 分钟开户</td><td>风险控制在 S2S 层</td><td>分层服务，不是不风控</td></tr>
         <tr><td>S2S 逐笔对账</td><td>自动化了风控流程</td><td>不是更透明，是自动化了风控</td></tr>
       </tbody>
-    </table>
+    </table></div>
 
     <h3 style="margin-top:28px;font-size:18px">八、与主流平台逐项对比（含取舍）</h3>
   <p class="h2sub" style="margin-bottom:14px">此表面向内部团队打磨参考，不对外公开。每个差异都有取舍，不是"不同=更好"。</p>
-  <table>
+  <div class="tablewrap"><table>
     <thead><tr><th>维度</th><th>AppLink</th><th>Google AdMob / Unity Ads</th><th>取舍分析</th></tr></thead>
     <tbody>
       <tr>
@@ -652,7 +635,7 @@ tr:last-child td{border-bottom:0}
       </tr>
       <tr>
         <td>排序逻辑</td>
-        <td>eCPM' 排序，权重策略内部持续调优，以效果数据为准</td>
+        <td>eCPM′ 排序，权重策略内部持续调优，以效果数据为准</td>
         <td>黑盒 eCPM 排序</td>
         <td>完全公开公式 → 竞争对手可逆向打表套利。选择 bid 级别透明，权重策略保密。</td>
       </tr>
@@ -687,7 +670,7 @@ tr:last-child td{border-bottom:0}
         <td>无门槛适合中小客户试水，但低金额订单的获客成本可能高于贡献。需要监控 LTV:CAC 比。</td>
       </tr>
     </tbody>
-  </table>
+  </table></div>
   <div class="step" style="margin-top:14px;border-color:#3d2c06">
     <div class="n" style="color:#fbbf24">⚠️ 内部打磨重点</div>
     <h3 style="font-size:14px;margin-top:0">每个差异都需要回答的问题</h3>
@@ -725,22 +708,32 @@ tr:last-child td{border-bottom:0}
     </div>
   </section>
 
-  <footer style="padding:32px 0 60px;color:var(--mut);font-size:13px;text-align:center">
-    <div>AppLink · AI 驱动的程序化广告平台（DSP + SSP + 实时竞价引擎）</div>
-    <div style="margin-top:8px">
-      <a href="/home.html" style="color:var(--acc2);text-decoration:none">首页</a> ·
-      <a href="/media-demo.html" style="color:var(--acc2);text-decoration:none">平台演示</a> ·
-      <a href="/product-spec.html" style="color:var(--acc2);text-decoration:none">产品说明书</a> ·
-      <a href="/docs.html" style="color:var(--acc2);text-decoration:none">接入文档</a> ·
-      <a href="/register.html" style="color:var(--acc2);text-decoration:none">自助开户</a>
-    </div>
-    <div class="small" style="margin-top:10px">报价响应、成交扣费与归因效果是不同环节；实际账务以平台服务器记录和双方对账为准。</div>
-    <div class="small" style="margin-top:6px">© 2026 AppLink · dellai.xyz · 为广告主和开发者构建可衡量的回报闭环</div>
-  </footer>
+  <section id="due-diligence">
+    <h2>选择广告平台时，你应该验证什么</h2>
+    <p class="h2sub">不问"谁更大"，问"我的钱花到哪里去了"。以下每一项都可以在本站演示里当场验证——不依赖信任，只看数据。（原首页「尽调清单」，随首页精简迁入本页。）</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>验证维度</th><th>AppLink 实际表现</th><th>当场验证</th></tr></thead>
+      <tbody>
+        <tr><td>竞价是否真的在跑</td><td>演示台直接打 <code>/openrtb2/bid</code>，返回真实参拍方与出价</td><td><a href="/home.html#live">首页演示</a></td></tr>
+        <tr><td>eCPM′ 排序</td><td>质量度 × 折算出价，排序有依据；权重策略内部调优，以效果数据为准</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
+        <tr><td>清算规则</td><td>二价清算（second-price），响应回传 <code>second_price_micros</code></td><td><a href="/home.html#live">首页演示</a></td></tr>
+        <tr><td>广告形态覆盖</td><td>16 种：banner / 激励 / 插屏 / 开屏 / 原生 / 浮标 / 互动 / View / icon / push / 试玩 + 5 种 AI 原生</td><td><a href="/media-demo.html">形态演示</a></td></tr>
+        <tr><td>可见性度量</td><td>VAST 4.0 + OMID 几何可见性 ≥50% 连续 1s</td><td><a href="/media-demo.html">媒体侧渲染</a></td></tr>
+        <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + Redis 实时黑名单</td><td><a href="/media-demo.html">风控层</a></td></tr>
+        <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/reports.html">结算报表</a></td></tr>
+        <tr><td>需求方生态开放度</td><td>通用 OpenRTB 端点开箱参拍，自助注册</td><td><a href="/dsp.html">DSP 接入</a></td></tr>
+        <tr><td>开户与结算灵活性</td><td>不设最低充值门槛，按实际消耗结算</td><td><a href="/pricing.html">定价</a></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- 页脚已由 /footer.js 统一注入；此处原有手写页脚与共享页脚重复渲染成两条（2026-10-19 移除）。 -->
 </div>
-<script src="/sitemap.js"></script>
-<script src="/nav.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/nav.js?v=6bf467e8b4"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

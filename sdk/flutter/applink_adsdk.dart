@@ -8,8 +8,8 @@
 //   final bid = await ads.load('banner');
 //   if (bid != null) { /* 用 webview_flutter 渲染 bid.adm */ await ads.impression(); }
 
+import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:io' show Platform;
 import 'package:http/http.dart' as http;
 
@@ -56,11 +56,24 @@ class AppLinkAds {
   });
 
   AppLinkBid? _last;
+  String? _cachedFp;
 
   String _fp() {
-    // 稳定设备指纹：不要上传 IDFA/GAID 原始值，传哈希即可
-    final rnd = Random();
-    return DateTime.now().millisecondsSinceEpoch.toRadixString(36) + rnd.nextInt(1 << 20).toRadixString(36);
+    // 稳定设备指纹：不要上传 IDFA/GAID 原始值，传哈希即可。
+    // 注意：进程内缓存的指纹保持稳定（每次随机会让服务端频控/风控失效）；
+    // 接入方有 device_info_plus 等插件时，可把更稳定的设备特征拼进来再哈希。
+    _cachedFp ??= _hash('${Platform.operatingSystem}|${Platform.operatingSystemVersion}|'
+        '${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}');
+    return _cachedFp!;
+  }
+
+  static String _hash(String s) {
+    var h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (final c in s.codeUnits) {
+      h1 = ((h1 ^ c) * 0x01000193) & 0xFFFFFFFF;
+      h2 = ((h2 + c) * 0x85ebca6b) & 0xFFFFFFFF;
+    }
+    return 'fp' + h1.toRadixString(16).padLeft(8, '0') + h2.toRadixString(16).padLeft(8, '0');
   }
 
   /// 请求广告。返回 null 表示无填充（nbr=3 表示被品牌安全/反作弊/预算拦截）。
@@ -159,4 +172,115 @@ class AppLinkAds {
     final j = jsonDecode(resp.body) as Map<String, dynamic>;
     return j['granted'] == true;
   }
+}
+
+/// AppLinkAnalytics —— Flutter 端行为事件采集（→ /api/sdk/collect）。
+///
+/// 与 Android EventTracker / iOS AppLinkAnalytics 同语义：批量聚合、会话切分（30 分钟）、
+/// 失败重发、隐私闸门。事件是 pLTV / 意图模型的燃料 —— 只报"发生了什么"，
+/// 不报用户内容；consent=false 时本地就剥 props、服务端再兜底。
+///
+/// ⚠ X-Api-Key 用媒体后台 api_key；若该 key 有敏感能力（收款等），请让自有服务端代理上报。
+///
+/// 用法：
+///   final an = AppLinkAnalytics(apiKey: 'pub_xxx', publisher: 'your.domain.com');
+///   an.track('level_up', {'level': 12});
+///   await an.flush();   // 或交给 30s 定时批量
+class AppLinkAnalytics {
+  final String apiKey;
+  final String publisher;
+  final String endpoint; // 采集端点（可指向自有代理）
+  final bool personalize;
+
+  AppLinkAnalytics({
+    required this.apiKey,
+    required this.publisher,
+    this.endpoint = 'https://dellai.xyz/api/sdk/collect',
+    this.personalize = true,
+  }) {
+    _sid = _newSid();
+    _put('session_start', {'session': _sid});
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => flush());
+  }
+
+  static const int _maxQueue = 500;
+  static const int _maxBatch = 50;
+  final List<Map<String, dynamic>> _queue = [];
+  String _sid = '';
+  Timer? _timer;
+  DateTime _lastActivity = DateTime.now();
+
+  static String _newSid() => DateTime.now().microsecondsSinceEpoch.toRadixString(16) +
+      (DateTime.now().millisecondsSinceEpoch % 0xFFFF).toRadixString(16);
+
+  /// 显式切新会话（冷启动/前台恢复）；不调也会按 30 分钟空档自动切
+  String newSession() {
+    _sid = _newSid();
+    _lastActivity = DateTime.now();
+    _put('session_start', {'session': _sid});
+    return _sid;
+  }
+
+  /// 上报一条行为事件（事件名：字母开头，2~64 位 [a-z0-9_\-.:]）
+  void track(String event, [Map<String, dynamic> props = const {}]) {
+    final name = event.toLowerCase().trim();
+    if (!RegExp(r'^[a-z][a-z0-9_\-.:]{1,63}$').hasMatch(name)) return;
+    if (DateTime.now().difference(_lastActivity) > const Duration(minutes: 30)) newSession();
+    _lastActivity = DateTime.now();
+    _put(name, personalize ? props : const {});
+    if (_queue.length >= _maxBatch) flush();
+  }
+
+  void trackImpression(String impId, {String cid = ''}) =>
+      track('ad_impression', {'imp_id': impId, if (cid.isNotEmpty) 'cid': cid});
+  void trackPurchase(double value, {String currency = 'CNY', String? sku}) =>
+      track('purchase', {'value': value, 'currency': currency, if (sku != null) 'sku': sku});
+
+  /// 立即上报（不等待批量阈值）
+  Future<bool> flush() async {
+    if (_queue.isEmpty || apiKey.isEmpty) return true;
+    final batch = List<Map<String, dynamic>>.from(_queue);
+    _queue.clear();
+    final payload = {
+      'bundle': publisher,
+      'fp': _fp(),
+      'platform': Platform.isIOS ? 'ios' : 'android',
+      'attrs': {
+        'os': Platform.isIOS ? 'iOS' : 'Android',
+        'osv': Platform.operatingSystemVersion,
+        'locale': Platform.localeName,
+      },
+      'session_id': _sid,
+      'events': batch,
+      'consent': personalize,
+      'source': 'flutter-sdk/1.1.0',
+    };
+    try {
+      final r = await http
+          .post(Uri.parse(endpoint),
+              headers: {'Content-Type': 'application/json', 'X-Api-Key': apiKey},
+              body: jsonEncode(payload))
+          .timeout(const Duration(seconds: 8));
+      if (r.statusCode >= 200 && r.statusCode < 300) return true;
+    } catch (_) {}
+    _queue.insertAll(0, batch); // 失败整批放回队首，下周期重试
+    while (_queue.length > _maxQueue) {
+      _queue.removeAt(0);
+    }
+    return false;
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _put(String name, Map<String, dynamic> props) {
+    _queue.add({'event': name, 'props': props, 'ts': DateTime.now().millisecondsSinceEpoch});
+    while (_queue.length > _maxQueue) {
+      _queue.removeAt(0);
+    }
+  }
+
+  String _fp() => AppLinkAds._hash('${Platform.operatingSystem}|${Platform.operatingSystemVersion}|$publisher');
 }

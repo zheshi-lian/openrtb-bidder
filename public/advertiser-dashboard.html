@@ -1,34 +1,21 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>广告主实时数据台 · Dashboard</title>
-<style>
-  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
-  .wrap{max-width:1100px;margin:0 auto;padding:18px 22px 60px}
-  h2{font-size:20px;margin:8px 0 2px}
-  .hint{font-size:12.5px;color:#93a3c4;line-height:1.6}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0}
-  .stat{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:16px}
-  .stat .v{font-size:26px;font-weight:700;color:#7fd1ff}
-  .stat .l{font-size:12px;color:#93a3c4;margin-top:6px}
-  .card{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:16px;margin:16px 0}
-  .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
-  .row>div{flex:1;min-width:150px}
-  label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
-  select,input{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
-  button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
-  .btn2{background:#3b82f6}
-  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px}
-  td,th{border:1px solid #26355c;padding:6px 8px;text-align:left}
-  th{background:#132043;color:#93a3c4}
-  a{color:#7fd1ff;text-decoration:none}
-</style><link rel="stylesheet" href="/design.css">
+<style>.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0}
+.stat .v{font-size:26px;font-weight:700;color:#7fd1ff}
+.stat .l{font-size:12px;color:#93a3c4;margin-top:6px}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>实时数据台</b><span class="hint">对标 AppLovin 实时仪表盘：打开后台即可看到自己计划的实时曝光 / 点击 / 转化 / 消耗 / 在投计划数，无需等待管理员导出报表。所有数据按广告主作用域隔离。</span></header>
 <div class="wrap">
-  <h2>广告主实时数据台 Dashboard</h2>
-  <div class="hint">对标 AppLovin 实时仪表盘：打开后台即可看到自己计划的实时曝光 / 点击 / 转化 / 消耗 / 在投计划数，无需等待管理员导出报表。所有数据按广告主作用域隔离。</div>
+  
 
   <div class="card">
     <div class="row">
@@ -64,8 +51,7 @@
 </div>
 
 <script>window.AUTH_TITLE='广告主后台';</script>
-<script src="/admin.js"></script>
-<script src="/ui.js"></script>
+<script src="/ui.js?v=1935f027ae"></script>
 <script>
 function api(path, body, method){
   method = method || (body ? 'POST' : 'GET');
@@ -96,15 +82,18 @@ async function loadAttr(){
     const d=await api('/api/advertiser/attribution?model='+encodeURIComponent(model)+'&days=30');
     if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
     if(!d.rollup || !d.rollup.length){ box.innerHTML='<div class="hint">近 30 天暂无带转化的触点链，请先产生转化。</div>'; return; }
-    let h='<p class="hint">模型：<b>'+model+'</b> · 触点数：'+d.journey_len+' · VTA 折权：'+d.vta_factor+'</p><table><thead><tr><th>媒体(publisher)</th><th>功劳</th><th>占比</th></tr></thead><tbody>';
+    let h='<p class="hint">模型：<b>'+model+'</b> · 触点数：'+d.journey_len+' · VTA 折权：'+d.vta_factor+'</p><div class="tablewrap"><table><thead><tr><th>媒体(publisher)</th><th>功劳</th><th>占比</th></tr></thead><tbody>';
     d.rollup.forEach(r=>{ h+='<tr><td>'+r.publisher+'</td><td>'+r.credit.toFixed(4)+'</td><td>'+(r.credit*100).toFixed(1)+'%</td></tr>'; });
-    h+='</tbody></table>';
+    h+='</tbody></table></div>';
     box.innerHTML=h;
   }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
 }
 window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); });
 </script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f8c8a2e8a33b',t:'MTc5MTEyNTEzOQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
 </html>

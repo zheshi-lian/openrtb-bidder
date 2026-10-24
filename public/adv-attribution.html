@@ -1,35 +1,22 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>归因 / 追踪对接 · 广告主</title>
-<style>
-  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
-  .wrap{max-width:1080px;margin:0 auto;padding:18px 22px 60px}
-  h2{font-size:20px;margin:8px 0 2px}
-  h3{margin:18px 0 8px;font-size:14px;color:#cdd8f2}
-  .hint{font-size:12.5px;color:#93a3c4;line-height:1.6}
-  .card{background:#16203a;padding:16px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
-  .row>div{flex:1;min-width:180px}
-  label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
-  input,select,textarea{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
-  button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
-  .btn2{background:#3b82f6}
-  .btnx{background:#c0392b}
-  pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
-  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
-  td,th{border:1px solid #26355c;padding:6px 8px;text-align:left}
-  th{background:#132043;color:#93a3c4}
-  code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
-  .seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}
-  .mono{font-family:ui-monospace,Consolas,monospace}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>归因 / 追踪 Attribution · 广告主</title>
+<style>pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
+code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
+.seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
+
 <div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>归因 / 追踪 Attribution</b><span class="hint">本平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接：配置回传地址与归因窗口，并获取监测链接模板与 macro，对齐行业口径。转化回传入账端点：<code>POST/GET /api/track/mmp-postback?impid={impid}</code>。</span></header>
 <div class="wrap">
-  <h2>归因 / 追踪对接</h2>
-  <div class="hint">本平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接：配置回传地址与归因窗口，并获取监测链接模板与 macro，对齐行业口径。转化回传入账端点：<code>POST/GET /api/track/mmp-postback?impid={impid}</code>。</div>
+  
 
   <div class="card">
     <h3>① 已配置的 MMP / 归因平台</h3>
@@ -146,11 +133,81 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
     <label style="margin-top:8px"><input type="checkbox" id="mtCompare"> 同时对比 6 种模型</label>
     <div id="mtResult" class="hint">点击「分析」后展示该广告主最近一次转化的多触点功劳分配。</div>
   </div>
+
+  <div class="card" style="border:2px solid #3b82f6">
+    <h3>⑥ UTM 规范 + 投放链接生成器 <span class="seg" style="background:#3b82f6;color:#fff">新增</span></h3>
+    <p class="hint">为什么必须先做这一步：同一个计划如果被人写成 <code>source=Google / google / Google-Search</code>，报表就会裂成三行 —— 量越小碎得越狠，接了 MMP 也只是把垃圾搬过去。生成器强制必填三项、medium 走受控词表、UTM 里检测到手机号/邮箱直接拒绝。</p>
+    <div class="row">
+      <div style="flex:3"><label>落地页 URL</label><input id="uTarget" placeholder="https://your.app/landing"></div>
+      <div style="flex:1"><label>utm_source</label><input id="uSrc" placeholder="google"></div>
+      <div style="flex:1"><label>utm_medium</label><input id="uMed" list="medList" placeholder="cpc">
+        <datalist id="medList"><option value="cpc"><option value="cpm"><option value="paid_social"><option value="paid_search"><option value="display"><option value="native"><option value="rewarded"><option value="affiliate"><option value="email"><option value="partner"><option value="ai_placement"></datalist></div>
+      <div style="flex:1"><label>utm_campaign</label><input id="uCamp" placeholder="ai_writer_jp"></div>
+      <div style="flex:1"><label>utm_content（创意粒度·选填）</label><input id="uCont" placeholder="crt_001"></div>
+    </div>
+    <div class="row">
+      <div style="flex:1"><label>计划 ID（选填）</label><input id="uCid" class="mono"></div>
+      <div style="flex:1"><label>媒体域名（选填）</label><input id="uPub" class="mono"></div>
+      <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="utmBuild()">生成并校验</button></div>
+    </div>
+    <pre id="utmOut" style="display:none"></pre>
+    <h3 style="margin-top:14px">存量链接体检</h3>
+    <div class="row">
+      <div style="flex:5"><label>粘贴一条历史投放链接（查为什么会裂）</label><input id="uLint" placeholder="https://your.app/landing?utm_source=Google&utm_medium=cpc"></div>
+      <div style="flex:1"><label>&nbsp;</label><button onclick="utmLint()">体检</button></div>
+    </div>
+    <div id="lintOut" class="hint"></div>
+  </div>
+
+  <div class="card" style="border:2px solid #27ae60">
+    <h3>⑦ 事件字典 + 服务端埋点 <span class="seg" style="background:#27ae60;color:#fff">新增</span></h3>
+    <p class="hint">没有字典时 <code>purchase / pay / order_paid</code> 会并存，ROAS 口径天然不一致。字典把每个事件声明为「是否计转化数」和「是否计金额」两件事（install 计转化不计金额，purchase 两者都计），并给出各家 MMP 对应的事件名，去 MMP 后台配 postback 时照抄即可。</p>
+    <div id="dictBox" class="hint">加载中…</div>
+    <h3 style="margin-top:14px">应用与埋点密钥（服务端到服务端用）</h3>
+    <div class="row">
+      <div style="flex:2"><label>App ID / 包名</label><input id="apBundle" class="mono" placeholder="com.demo.aiwriter"></div>
+      <div style="flex:2"><label>名称</label><input id="apName" placeholder="AI 写作助手"></div>
+      <div style="flex:1"><label>平台</label><select id="apPlat"><option value="web">web</option><option value="ios">ios</option><option value="android">android</option></select></div>
+      <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="addApp()">注册 / 轮换密钥</button></div>
+    </div>
+    <pre id="appOut" style="display:none"></pre>
+    <h3 style="margin-top:14px">发一条测试事件（验证埋点链路）</h3>
+    <div class="row">
+      <div style="flex:1"><label>event</label><input id="evName" class="mono" value="purchase"></div>
+      <div style="flex:1"><label>click_id（由 /click 生成，选填）</label><input id="evClick" class="mono" placeholder="ck_..."></div>
+      <div style="flex:1"><label>value</label><input id="evVal" class="mono" value="9.9"></div>
+      <div style="flex:1"><label>currency</label><input id="evCur" class="mono" value="CNY"></div>
+      <div style="flex:1"><label>event_key（幂等键·选填）</label><input id="evKey" class="mono" placeholder="ord_1001"></div>
+      <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="sendEvent()">发送</button></div>
+    </div>
+    <pre id="evOut" style="display:none"></pre>
+  </div>
+
+  <div class="card" style="border:2px solid #f59e0b">
+    <h3>⑧ 双通道对账（站内 vs MMP） <span class="seg" style="background:#f59e0b;color:#111">新增</span></h3>
+    <p class="hint">接 MMP 之前先看这张表：两个通道按 <code>imp_id</code> 逐条比。<b>差异稳定低于 5% 才说明 MMP 数据可用</b>；&gt;20% 时买任何付费套餐都是在为不准确付费。</p>
+    <div class="row">
+      <div style="flex:1"><label>回看天数</label><input id="rcDays" type="number" value="7" min="1" max="90"></div>
+      <div style="flex:2"><label>provider（留空=全部）</label><input id="rcProv" class="mono" placeholder="appsflyer"></div>
+      <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="loadRecon()">对账</button></div>
+    </div>
+    <div id="rcOut" class="hint">点击「对账」开始。</div>
+  </div>
+
+  <div class="card" style="border:2px solid #94a3b8">
+    <h3>⑨ MMP 套餐用量：先跑免费档，超了再付费 <span class="seg">新增</span></h3>
+    <p class="hint">AppsFlyer Zero 有约 12,000 conversions/月的免费额度 —— 先用它。这里统计的是<b>本平台收到的回传条数</b>，用于看趋势与提前降频；<b>不是账单依据</b>（各家计量口径以官网/合同为准）。</p>
+    <div class="row">
+      <div style="flex:2"><label>provider</label><input id="plProv" class="mono" value="appsflyer"></div>
+      <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="loadPlan()">查看用量</button></div>
+    </div>
+    <div id="plOut" class="hint"></div>
+    <div id="funnelOut" class="hint" style="margin-top:10px"></div>
+  </div>
 </div>
 
 <script>window.AUTH_TITLE='广告主后台';</script>
-<script src="/admin.js"></script>
-<script src="/ui.js"></script>
+<script src="/ui.js?v=1935f027ae"></script>
 <script>
 function api(path, body, method){
   method = method || (body ? 'POST' : 'GET');
@@ -166,14 +223,14 @@ async function mmpLoad(){
   const rows = await api('/api/mmp/config'+(adv?('?advertiser='+encodeURIComponent(adv)):''));
   const box = document.getElementById('mmpList');
   if(!Array.isArray(rows)||!rows.length){ box.innerHTML='<span class="hint">尚未配置任何 MMP。在上方 ② 新增一个回传地址即可开始归因对接。</span>'; return; }
-  let h='<table><thead><tr><th>id</th><th>平台</th><th>回传地址</th><th>启用</th><th>操作</th></tr></thead><tbody>';
+  let h='<div class="tablewrap"><table><thead><tr><th>id</th><th>平台</th><th>回传地址</th><th>启用</th><th>操作</th></tr></thead><tbody>';
   rows.forEach(r=>{
     h+='<tr><td>'+r.id+'</td><td><span class="seg">'+r.provider+'</span></td><td class="mono" style="font-size:11.5px">'+r.postback_url+'</td>'+
        '<td>'+(r.enabled?'✓ 启用':'✗ 停用')+'</td>'+
        '<td><button class="btn2" onclick="mmpToggle('+r.id+','+(r.enabled?0:1)+')">'+(r.enabled?'停用':'启用')+'</button> '+
        '<button class="btnx" onclick="mmpDel('+r.id+')">删除</button></td></tr>';
   });
-  h+='</tbody></table>';
+  h+='</tbody></table></div>';
   box.innerHTML=h;
 }
 async function mmpAdd(){
@@ -211,7 +268,7 @@ function renderQR(v){
   if(!v){ box.textContent='保存后将在此生成可扫码的设备二维码（便于手机端联调）。'; return; }
   const u='https://api.qrserver.com/v1/create-qr-code/?size=160x160&data='+encodeURIComponent(v);
   box.innerHTML='<div class="mono" style="margin-bottom:6px">'+v+'</div>'+
-    '<img src="'+u+'" alt="qr" style="width:160px;height:160px;border-radius:8px;background:#fff;padding:6px" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'block\'">'+
+    '<img decoding="async" src="'+u+'" alt="qr" style="width:160px;height:160px;border-radius:8px;background:#fff;padding:6px" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'block\'">'+
     '<div style="display:none" class="hint">（离线环境无法渲染二维码，请直接复制上方设备 ID）</div>';
 }
 
@@ -357,19 +414,117 @@ async function runAttribution(){
       box.innerHTML='<div class="hint">该广告主近 '+days+' 天暂无带转化的触点链，无法归因。请先产生转化后再分析（或到「测试链接」卡片模拟一条事件流）。</div>'; return;
     }
     let h='<p class="hint">模型：<b>'+model+'</b> · 触点数：'+d.journey_len+' · 转化时间：'+d.conv_at+' · VTA 折权系数：'+d.vta_factor+'</p>';
-    h+='<table><thead><tr><th>媒体(publisher)</th><th>归因功劳 credit</th><th>占比</th></tr></thead><tbody>';
+    h+='<div class="tablewrap"><table><thead><tr><th>媒体(publisher)</th><th>归因功劳 credit</th><th>占比</th></tr></thead><tbody>';
     d.rollup.forEach(r=>{ h+='<tr><td>'+r.publisher+'</td><td>'+r.credit.toFixed(4)+'</td><td>'+(r.credit*100).toFixed(1)+'%</td></tr>'; });
-    h+='</tbody></table>';
+    h+='</tbody></table></div>';
     if(d.comparison && Object.keys(d.comparison).length){
-      h+='<h3 style="margin-top:14px">模型对比（同一转化不同口径）</h3><table><thead><tr><th>媒体</th>';
+      h+='<h3 style="margin-top:14px">模型对比（同一转化不同口径）</h3><div class="tablewrap"><table><thead><tr><th>媒体</th>';
       const models=Object.keys(d.comparison);
       models.forEach(m=>h+='<th>'+m+'</th>'); h+='</tr></thead><tbody>';
       const pubs=new Set(); models.forEach(m=>(d.comparison[m]||[]).forEach(x=>pubs.add(x.publisher)));
       [...pubs].forEach(p=>{ h+='<tr><td>'+p+'</td>'; models.forEach(m=>{ const r=(d.comparison[m]||[]).find(x=>x.publisher===p); h+='<td>'+(r?r.credit.toFixed(3):'-')+'</td>'; }); h+='</tr>'; });
-      h+='</tbody></table>';
+      h+='</tbody></table></div>';
     }
     box.innerHTML=h;
   }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
+}
+
+// ===== ⑥⑦ 归因基建：UTM / 事件字典 / 服务端埋点 / 对账 / 套餐 =====
+function $v(id){ const e=document.getElementById(id); return e? String(e.value||'').trim() : ''; }
+function $show(id, txt){ const e=document.getElementById(id); if(e){ e.textContent=txt; e.style.display='block'; } }
+
+async function utmBuild(){
+  const b={ target_url:$v('uTarget'), source:$v('uSrc'), medium:$v('uMed'), campaign:$v('uCamp'), content:$v('uCont') };
+  if($v('uCid')) b.campaign_id=Number($v('uCid'));
+  if($v('uPub')) b.publisher=$v('uPub');
+  const d=await api('/api/attrib/utm/build', b);
+  if(!d.ok){ $show('utmOut','生成失败：'+(d.error||JSON.stringify(d))); UI.toast('缺必填项或不合法','err'); return; }
+  let t='tracking_url（投出去的那条）：\n'+d.tracking_url+'\n\ntarget_url（落地页本体）：\n'+d.target_url+
+    '\n\nutm：'+JSON.stringify(d.utm)+'\n'+d.click_id_note+'\n'+d.sdk_note;
+  if(d.warnings&&d.warnings.length) t+='\n\n⚠ 提醒：\n'+d.warnings.map(w=>' - '+w.field+'：'+w.msg).join('\n');
+  $show('utmOut', t);
+  UI.toast('已生成（默认经 /click，带 click_id）','ok');
+}
+async function utmLint(){
+  if(!$v('uLint')){ UI.toast('先粘贴一条链接','err'); return; }
+  const d=await api('/api/attrib/utm/lint',{ url:$v('uLint') });
+  const box=document.getElementById('lintOut');
+  if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+  let h='<div>归一化后：'+JSON.stringify(d.normalized||{})+' </div>';
+  h+= d.ok ? '<div style="color:#27ae60">✓ 符合规范</div>' : '<div style="color:#f87171">✗ 有 '+(d.errors||[]).length+' 个问题</div>';
+  if((d.errors||[]).length) h+='<div class="tablewrap"><table><thead><tr><th>字段</th><th>问题</th></tr></thead><tbody>'+
+    d.errors.map(e=>'<tr><td>'+e.field+'</td><td>'+e.msg+'</td></tr>').join('')+'</tbody></table></div>';
+  if((d.warnings||[]).length) h+='<div class="hint">⚠ '+d.warnings.map(w=>w.field+'：'+w.msg).join('；')+'</div>';
+  box.innerHTML=h;
+}
+async function loadDict(){
+  const d=await api('/api/attrib/event-dict');
+  const box=document.getElementById('dictBox');
+  if(d.error||!d.events){ box.textContent='字典加载失败：'+(d.error||''); return; }
+  let h='<div class="tablewrap"><table><thead><tr><th>事件</th><th>含义</th><th>阶段</th><th>计转化数</th><th>计金额(ROAS)</th><th>MMP 事件名</th></tr></thead><tbody>';
+  Object.keys(d.events).forEach(k=>{ const e=d.events[k];
+    h+='<tr><td class="mono">'+k+'</td><td>'+e.label+'</td><td>'+e.stage+'</td><td>'+(e.conversion?'✓':'—')+'</td><td>'+(e.roas?'✓'+(e.negative?'（冲减）':''):'—')+'</td>'+
+       '<td class="mono" style="font-size:11.5px">'+JSON.stringify(e.mmp||{}) +'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  box.innerHTML=h;
+}
+async function addApp(){
+  const d=await api('/api/attrib/apps',{ bundle:$v('apBundle'), name:$v('apName'), platform:$v('apPlat'), rotate:1 });
+  if(!d.ok){ $show('appOut','失败：'+(d.error||'')); UI.toast('失败','err'); return; }
+  $show('appOut','app_id：'+(d.app_id||$v('apBundle'))+'\ntrack_key：'+d.track_key+'\n\n（明文仅返回这一次，请立即保存）\n\n'+d.sample_curl);
+  UI.toast('已生成 track_key','ok');
+}
+async function sendEvent(){
+  const b={ event:$v('evName')||'purchase', value:Number($v('evVal')||0), currency:$v('evCur')||'CNY' };
+  if($v('evClick')) b.click_id=$v('evClick');
+  if($v('evKey')) b.event_key=$v('evKey');
+  const d=await api('/api/attrib/event', b);
+  $show('evOut', JSON.stringify(d,null,2));
+  UI.toast(d.ok?('已接收：accounting='+d.accounting):('失败：'+(d.error||JSON.stringify(d.errors||{}))), d.ok?'ok':'err');
+}
+async function loadRecon(){
+  const q=new URLSearchParams({ days:$v('rcDays')||7 }); if($v('rcProv')) q.set('provider',$v('rcProv'));
+  const d=await api('/api/attrib/reconcile?'+q.toString());
+  const box=document.getElementById('rcOut');
+  if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+  const c=d.counts||{}, color={green:'#27ae60',amber:'#f59e0b',red:'#c0392b',no_data:'#93a3b8'}[d.verdict]||'#93a3b8';
+  let h='<div class="tablewrap"><table><thead><tr><th>站内 channel=site</th><th>MMP 回传</th><th>两边都有</th><th>仅站内</th><th>仅 MMP</th><th>匹配率</th><th>差异率</th></tr></thead><tbody>'+
+    '<tr><td>'+c.site+'</td><td>'+c.mmp+'</td><td>'+c.both+'</td><td>'+c.site_only+'</td><td>'+c.mmp_only+'</td>'+
+    '<td>'+(c.match_rate==null?'-':(c.match_rate*100).toFixed(1)+'%')+'</td><td>'+(c.mismatch_rate==null?'-':(c.mismatch_rate*100).toFixed(1)+'%')+'</td></tr></tbody></table></div>';
+  h+='<div style="margin-top:8px;color:'+color+'">结论：<b>'+d.verdict+'</b> —— '+d.verdict_note+'</div>';
+  if((d.causes||[]).length) h+='<div class="hint" style="margin-top:6px">可能原因：'+d.causes.map(x=>x.msg).join('；')+'</div>';
+  h+='<div class="hint" style="margin-top:6px">金额口径：站内 ¥'+d.revenue_cny.site+' / MMP ¥'+d.revenue_cny.mmp+'，金额不一致 '+d.revenue_cny.amount_mismatch_rows+' 条</div>';
+  box.innerHTML=h;
+}
+async function loadPlan(){
+  const d=await api('/api/attrib/plan-usage?provider='+encodeURIComponent($v('plProv')||'appsflyer'));
+  const box=document.getElementById('plOut');
+  if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+  const pct=d.usage_ratio==null?null:Math.min(100,+(d.usage_ratio*100).toFixed(1));
+  const color={none:'#27ae60',warn:'#f59e0b',critical:'#c0392b',over_limit:'#c0392b',unknown_plan:'#93a3b8'}[d.alert]||'#93a3b8';
+  box.innerHTML='<div>'+d.month+' · '+d.plan+' · 本月回传 <b>'+d.used_postbacks+'</b>'+
+    (d.monthly_included?(' / 免费额度 '+d.monthly_included+' '+d.unit+'（'+(pct||0)+'%，<span style="color:'+color+'">'+d.alert+'</span>）'):'')+'</div>'+
+    '<div class="hint" style="margin-top:4px">'+d.advice+'</div>'+
+    '<div class="hint" style="margin-top:4px;color:#93a3b8">口径提示：'+d.caution+'</div>'+
+    ((d.save_tactics||[]).length?('<div class="hint" style="margin-top:4px">省额度：'+d.save_tactics.join('；')+'</div>'):'');
+  loadFunnel();
+}
+async function loadFunnel(){
+  const q=new URLSearchParams({ days:$v('rcDays')||7, group_by:'utm_source' });
+  const d=await api('/api/attrib/funnel?'+q.toString());
+  const box=document.getElementById('funnelOut');
+  if(d.error||!d.steps){ box.textContent=''; return; }
+  let h='<h3 style="margin-top:12px">漏斗（近 '+d.days+' 天）</h3><div class="tablewrap"><table><thead><tr><th>曝光</th><th>点击</th><th>落地到达</th><th>站内事件</th><th>收入事件</th><th>CTR</th><th>落地→事件</th><th>收入金额</th></tr></thead><tbody>'+
+    '<tr><td>'+d.steps.impression+'</td><td>'+d.steps.click+'</td><td>'+d.steps.landing+'</td><td>'+d.steps.event+'</td><td>'+d.steps.revenue+'</td>'+
+    '<td>'+(d.rates.ctr==null?'-':(d.rates.ctr*100).toFixed(2)+'%')+'</td>'+
+    '<td>'+(d.rates.event_rate==null?'-':(d.rates.event_rate*100).toFixed(1)+'%')+'</td>'+
+    '<td>¥'+d.revenue.value_cny+'</td></tr></tbody></table></div>';
+  if((d.groups||[]).length){
+    h+='<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>utm_source</th><th>事件数</th><th>收入事件</th><th>金额</th></tr></thead><tbody>'+
+      d.groups.map(g=>'<tr><td>'+g.group+'</td><td>'+g.events+'</td><td>'+g.revenue_events+'</td><td>¥'+g.value_cny+'</td></tr>').join('')+'</tbody></table></div>';
+  }
+  box.innerHTML=h;
 }
 
 (function init(){
@@ -377,10 +532,16 @@ async function runAttribution(){
   document.getElementById('testDev').value=v;
   if(v) renderQR(v);
   mmpLoad();
+  loadDict();
+  loadRecon();
+  loadPlan();
 })();
 </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f8b9ac1345f7',t:'MTc5MTEyNTEzOQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
 </html>

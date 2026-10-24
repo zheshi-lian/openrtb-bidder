@@ -62,7 +62,8 @@ async function refresh() {
     const [rows] = await pool.query(
       "SELECT id,advertiser,budget_micros,status,country,app_category,creative_html,landing_url," +
       "target_cpm_micros,intent_tags,intent_profile,review_status,intent_embed,daily_cap_micros," +
-      "goal_type,target_cpa_micros,target_roas,is_test,creative_id,geo_country,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike FROM adv_campaign " +
+      "goal_type,target_cpa_micros,target_roas,is_test,creative_id,geo_country,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,exclude_audience," +
+      "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name FROM adv_campaign " +
       "WHERE status=1 AND (review_status IS NULL OR review_status='approved') " +
       "AND (advertiser='' OR advertiser IN (SELECT advertiser FROM adv_balance WHERE balance_micros>0))"
     );
@@ -138,9 +139,15 @@ function getCandidates(ctxCat, ctxCountry, test, opts) {
   (_snap.byCat.get('*') || []).forEach(id => catSet.add(id));
   if (!reqCats.length) (_snap.byCat.get('__none__') || []).forEach(id => catSet.add(id));
   for (const c of adjCats) (_snap.byCat.get(c) || []).forEach(id => catSet.add(id));
-  const geoSet = new Set([...(_snap.byGeo.get(geo) || []), ...(_snap.byGeo.get('*') || [])]);
+  // 【口径修复 2026-10-22】请求没带国家（device.geo.country 缺失）时不做地域预过滤。
+  // 必须与 server 侧定向判定 `geo && ctx.country && geo !== ctx.country`（请求无 country = 不限）同口径：
+  // 此前这里把"请求无 geo"当成"只匹配不限地域的计划"，导致限定国家的计划在
+  // 网页 SDK 流量（SDK 未传 geo 时）里永远进不了候选池 —— 表现为国内真实用户上 0 填充。
+  const geoSet = geo
+    ? new Set([...(_snap.byGeo.get(geo) || []), ...(_snap.byGeo.get('*') || [])])
+    : null;                                                     // null = 地域不过滤，交给 server 侧定向
   const out = [];
-  for (const id of catSet) if (geoSet.has(id)) {
+  for (const id of catSet) if (!geoSet || geoSet.has(id)) {
     const c = _snap.byId.get(id);
     if (!c) continue;
     if (test ? c.is_test !== 1 : c.is_test === 1) continue; // 链路隔离：测试只取测试、真实只取真实

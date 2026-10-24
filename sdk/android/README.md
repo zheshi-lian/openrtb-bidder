@@ -19,9 +19,11 @@
 ├── gradle/wrapper/                   # Gradle wrapper（本地构建用，无需另装 Gradle）
 ├── .github/workflows/build-aar.yml   # 自动出包（push → Actions 取 AAR；打 v* tag → Releases 发布）
 ├── src/main/java/com/zhuque/adsdk/  # SDK 源码
-│   ├── AdSdk.kt                      # 全局初始化 + 隐私合规单例
+│   ├── AdSdk.kt                      # 全局初始化 + 隐私合规单例 + 事件采集入口
 │   ├── AdView.kt                     # 多形态广告控件
 │   ├── RewardedAdSdk.kt              # 激励视频（VAST）
+│   ├── EventTracker.kt               # 行为事件采集（批量回流 /api/sdk/collect）
+│   ├── Fingerprint.kt                # 设备指纹（哈希化，合规采集）
 │   ├── AdError.kt                    # 标准化错误码
 │   └── AdCache.kt                    # LRU 预加载缓存
 ├── app/                              # 可运行 Demo 宿主工程
@@ -91,7 +93,16 @@ adView.loadFromCache("首页-banner", AdView.Listener { ... }, AdView.FailListen
 
 // ⑤ 隐私合规（GDPR / CCPA / COPPA）
 AdSdk.setConsent(AdSdk.Consent(gdprApplies = true, consentString = "CONSENT_STRING"))
+
+// ⑥ 行为事件采集（可选，对标 MAX 的用户旅程回流）：登录/通关/加购等事件批量上送
+AdSdk.track("level_up", org.json.JSONObject().put("level", 12))
+AdSdk.track("add_to_cart", org.json.JSONObject().put("sku", "gem_pack_1").put("value", 6.0))
+AdSdk.flushEvents { ok -> Log.i("Ad", "events flushed=$ok") }   // 也可等自动批量（50 条 / 30s）
 ```
+
+> 启用事件采集需在 `AdSdk.Config` 里带上 `mediaApiKey = "媒体后台的 api_key"`（与竞价同键）。
+> **安全提示**：`api_key` 若同时具备支付/结算类权限，请勿直接打进客户端；改为由你的 App 服务端
+> 代理转发 `/api/sdk/collect`（SDK 侧只发到自有服务端），避免密钥被反编译提取。
 
 ---
 
@@ -105,6 +116,36 @@ AdSdk.setConsent(AdSdk.Consent(gdprApplies = true, consentString = "CONSENT_STRI
 | rewarded | VAST 4.0 → VideoView | 激励视频，**发奖走 S2S** |
 | native | 结构化 JSON | 由 App 自渲染样式 |
 | push | 推送系统下发 | 不经 SDK 渲染 |
+
+---
+
+## 行为事件采集（用户旅程 → `POST /api/sdk/collect`）
+
+对标 AppLovin MAX 的 SDK 级数据能力：不只看广告曝光，而是把 App 内的**业务行为**（注册、登录、通关、加购、付费……）
+批量回流到 ADX，成为 pLTV / 意图模型 / 反作弊的燃料。**默认关闭**，配置 `mediaApiKey` 后启用。
+
+### 采集内容
+| 类别 | 说明 |
+|---|---|
+| 设备指纹 | `Fingerprint.rawId()`：sha256(ANDROID_ID(仅个性化开启时) + 厂商/机型/设备代号 + Android 版本 + 屏幕)，截 40 hex 上报；个性化关闭（CCPA opt-out）自动降级为不含 ANDROID_ID 的 coarse 指纹。**不采集 IMEI/MAC/序列号/广告 ID**；`attrs()` 提供机型/系统/语言/时区等粗粒度属性 |
+| 会话 | 30 分钟空档自动切新会话；首个事件前自动补发 `session_start` |
+| 广告事件 | 曝光 `ad_impression` / 点击 `ad_click`（含 `imp_id`、`cid`），与竞价链路同一 impid，可归因 |
+| 自定义事件 | `AdSdk.track(name, props)`；`EventTracker` 另带 `trackPurchase / trackLevelUp` 便捷方法 |
+| 环境探针 | `Fingerprint.sdkNamespaces()`：`Class.forName` 探测设备上已集成的其他广告/归因 SDK 入口类（26 项，仅布尔判断、不反射方法），用于媒体侧库存画像（对标 MAX 的 SDK 情报，非安装列表上传） |
+
+### 传输纪律
+- 批量聚合：**50 条或 30 秒**任一到即发送；内存队列上限 500，失败整批退回重试，绝不丢事件、绝不阻塞 UI 线程。
+- 鉴权：`X-Api-Key = Config.mediaApiKey`（缺省回退 `appKey`）。
+- 隐私：`AdSdk.setConsent` 的同意结论同步约束事件采集 —— 无同意时 `props` 在本地剥空后才入队（只保留事件名/时间戳），服务端另有 `consent` 标志二次校验。
+- 测试模式：`Config.testMode = true` 时不采集、不发送（联调不污染生产数据）。
+
+### 服务端接收
+```
+POST {ADX}/api/sdk/collect
+headers: X-Api-Key: {mediaApiKey}
+body: { bundle, fp, platform:"android", attrs, session_id, app_version, events:[{event,props,ts}], consent, source:"android-sdk/1.1.0" }
+```
+数据落 `sdk_device`（设备画像，按 bundle+fp 幂等 upsert，聚合 sessions/seen_count）与 `sdk_event`（行为事件流），并由 `GET /api/sdk/collect/stats`（同 `X-Api-Key`）提供接入自检统计，供模型与报表消费。
 
 ---
 

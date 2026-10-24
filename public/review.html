@@ -1,39 +1,45 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>审核台 · 平台运营</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1180px;margin:0 auto;padding:18px 22px}
- h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#e8eefc}
- .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
- .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- select,input{padding:6px 9px;border:1px solid #26355c;border-radius:6px;background:#0d1730;color:#e8eefc}
- button{padding:5px 12px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;font-size:12px}
- button.ghost{background:#5b6b82} button.bad{background:#c0392b}
- table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px} td,th{border:1px solid #26355c;padding:6px 8px;text-align:left;vertical-align:top;color:#e8eefc}
- th{background:#0d1730;color:#93a3c4}
- .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:#16203a;color:#7fd1ff;border:1px solid #26355c}
- .tag.ok{background:#16321f;color:#34d399;border-color:#234a35} .tag.no{background:#3a1d24;color:#f87171;border-color:#4a2630}
- pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:auto;background:#0f172a;color:#9ae6b4;padding:6px;border-radius:5px;font-size:11px}
- #ktbl tbody tr{cursor:pointer}
- #ktbl tbody tr:hover{background:#1b2848}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><title>审核台 · 平台运营</title>
+<style>button.bad{background:#c0392b}
+pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:auto;background:#0f172a;color:#9ae6b4;padding:6px;border-radius:5px;font-size:11px}
+#ktbl tbody tr{cursor:pointer}
+#ktbl tbody tr:hover{background:#1b2848}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>审核台</b><span class="hint">计划 / 广告单元 / 素材三级审核。驳回必须填原因——原因会显示在对应后台，是对方据此修改的依据。</span></header>
 <div class="wrap">
-  <h2>审核台</h2>
-  <div class="hint">计划审核与素材审核。驳回必须填原因——原因会显示在广告主后台，是他据此修改的依据。</div>
+  
 
   <div class="card">
     <h3>① 计划审核</h3>
     <select id="st" onchange="loadCamp()">
       <option value="pending">待审核</option><option value="rejected">已驳回</option><option value="approved">已通过</option>
     </select>
-    <table id="ctbl"><thead><tr><th>id</th><th>名称</th><th>广告主</th><th>品类</th><th>落地页</th><th>目标CPM</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="ctbl"><thead><tr><th>id</th><th>名称</th><th>广告主</th><th>品类</th><th>落地页</th><th>目标CPM</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
   </div>
 
   <div class="card">
-    <h3>② 素材审核</h3>
+    <h3>② 广告单元审核</h3>
+    <div class="hint">新单元默认 <b>pending（待审核）</b>，pending 仍可正常投放；<b>rejected 会立即在 /ssp/bid 停售</b>并返回 nbr=3 + AD_UNIT_REJECTED。驳回必须填原因，媒体在「应用与版位」和「审核 / 品牌安全」都能看到。</div>
+    <div style="display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap">
+      <select id="ust" onchange="loadUnitReview()">
+        <option value="pending">待审核</option><option value="rejected">已驳回</option><option value="approved">已通过</option><option value="all">全部</option>
+      </select>
+      <button onclick="loadUnitReview()" style="background:#3b82f6">刷新</button>
+      <span class="hint">来源 self_serve=媒体自建；admin=运营内部单元（默认不在媒体后台展示）</span>
+    </div>
+    <div class="tablewrap"><table id="utbl"><thead><tr><th>id</th><th>广告单元</th><th>名称</th><th>媒体</th><th>应用</th><th>形态</th><th>底价</th><th>来源</th><th>审核</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h3>③ 素材审核</h3>
     <div class="hint">素材审核通过后才参与投放。驳回必须填原因——广告主会看到原因并据此修改。支持：勾选多行批量操作；点击某行选中后可用快捷键 <b>A</b>=通过 / <b>R</b>=驳回 / <b>↑↓</b>=切换。</div>
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
       <select id="kst" onchange="loadCr()">
@@ -46,11 +52,11 @@
       <button onclick="batchApprove()">批量通过</button>
       <button class="bad" onclick="batchReject()">批量驳回</button>
     </div>
-    <table id="ktbl"><thead><tr><th></th><th>id</th><th>计划</th><th>广告主</th><th>形态</th><th>标题</th><th>内容</th><th>投放</th><th>审核</th><th>驳回原因</th><th>操作/留痕</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="ktbl"><thead><tr><th></th><th>id</th><th>计划</th><th>广告主</th><th>形态</th><th>标题</th><th>内容</th><th>投放</th><th>审核</th><th>驳回原因</th><th>操作/留痕</th></tr></thead><tbody></tbody></table></div>
   </div>
 
   <div class="card">
-    <h3>③ 审核规则引擎（关键词 / 敏感词 / 落地域名 / 图片MD5 + 人工兜底）</h3>
+    <h3>④ 审核规则引擎（关键词 / 敏感词 / 落地域名 / 图片MD5 + 人工兜底）</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
       <input id="r-name" placeholder="规则名" style="width:150px">
       <select id="r-type">
@@ -67,21 +73,20 @@
       </select>
       <button onclick="addRule()">添加</button>
     </div>
-    <table id="rtbl"><thead><tr><th>id</th><th>名称</th><th>类型</th><th>匹配</th><th>动作</th><th>启用</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="rtbl"><thead><tr><th>id</th><th>名称</th><th>类型</th><th>匹配</th><th>动作</th><th>启用</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     <div class="hint">图片MD5：填写创意图片的 MD5（已知违规素材），命中即按动作处理（MD5 在素材上报时自动计算）。无命中 → 保持人工审核。</div>
     <div style="margin-top:8px"><button onclick="autoAll()">对全部待审素材跑一次规则引擎</button></div>
   </div>
 
   <div class="card" id="audit-card" style="display:none">
-    <h3>④ 审核留痕 · <span id="audit-target"></span></h3>
-    <table id="atbl"><thead><tr><th>时间</th><th>对象</th><th>动作</th><th>操作人</th><th>说明</th></tr></thead><tbody></tbody></table>
+    <h3>⑤ 审核留痕 · <span id="audit-target"></span></h3>
+    <div class="tablewrap"><table id="atbl"><thead><tr><th>时间</th><th>对象</th><th>动作</th><th>操作人</th><th>说明</th></tr></thead><tbody></tbody></table></div>
     <button class="ghost" onclick="document.getElementById('audit-card').style.display='none'">关闭</button>
   </div>
 </div>
 
   <script>window.AUTH_TITLE='平台运营';</script>
-  <script src="/admin.js"></script>
-  <script src="/ui.js"></script>
+  <script src="/ui.js?v=1935f027ae"></script>
   <script>
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
     const RS = { draft:'草稿', pending:'待审核', approved:'已通过', rejected:'已驳回', paused:'已暂停', expired:'已过期' };
@@ -112,6 +117,45 @@
       if(!r.ok) UI.toast('失败：'+(d.error||''),'err');
       loadCamp();
     }
+    // 广告单元审核：与计划/素材审核同一套「驳回必须写原因」规则。
+    async function loadUnitReview(){
+      const st = document.getElementById('ust').value;
+      const rows = await (await fetch('/api/admin/ad-units?status=' + encodeURIComponent(st))).json().catch(()=>([]));
+      const tb = document.querySelector('#utbl tbody'); tb.innerHTML = '';
+      if (rows && rows.error) { tb.innerHTML = '<tr><td colspan="11">' + esc(rows.error) + '（需平台运营账号）</td></tr>'; return; }
+      (rows||[]).forEach(u=>{
+        const rv = u.review_status || 'pending';
+        const badge = rv === 'approved'
+          ? '<span class="tag" style="color:#34d399;border-color:#234a35">已通过</span>'
+          : (rv === 'rejected'
+            ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d">已驳回</span>'
+            : '<span class="tag" style="color:#fbbf24;border-color:#7c5a12">待审核</span>');
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>'+u.id+'</td><td><code>'+esc(u.ad_unit_id)+'</code></td><td>'+esc(u.name||'')+'</td>'+
+          '<td>'+esc(u.publisher||'')+'</td><td>'+esc(u.app_name||('#'+(u.app_id||0)))+'</td>'+
+          '<td>'+esc(u.format||'')+'</td><td>'+(Number(u.floor_cny||0)).toFixed(2)+'</td>'+
+          '<td>'+esc(u.source||'')+(Number(u.visible)===1?'':' · <span style="color:#fbbf24">隐藏</span>')+'</td>'+
+          '<td>'+badge+'</td><td style="max-width:220px;word-break:break-all">'+esc(u.review_note||'')+'</td>'+
+          '<td><button onclick="approveUnit('+u.id+')">通过</button> <button class="bad" onclick="rejectUnit('+u.id+')">驳回</button> '+
+          '<button class="ghost" onclick="showAudit(\'ad_unit\','+u.id+')">留痕</button></td>';
+        tb.appendChild(tr);
+      });
+      if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="11">暂无</td></tr>';
+    }
+    async function reviewUnit(id,status,note){
+      const r = await fetch('/api/admin/ad-units/'+id+'/review',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({review_status:status,review_note:note||''})});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) UI.toast('失败：'+(d.error||''),'err');
+      else UI.toast(status==='approved'?'已通过':'已驳回');
+      loadUnitReview();
+    }
+    async function approveUnit(id){ await reviewUnit(id,'approved',''); }
+    async function rejectUnit(id){
+      const note = await UI.prompt('填写驳回原因（媒体后台会看到，请写清如何修改）：');
+      if(!note||!note.trim()) return;
+      await reviewUnit(id,'rejected',note.trim());
+    }
+
     async function loadCr(){
       const st = document.getElementById('kst').value;
       const rows = await (await fetch('/api/creatives')).json().catch(()=>([]));
@@ -221,9 +265,12 @@
       if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="5">暂无留痕</td></tr>';
     }
 
-    loadCamp(); loadCr(); loadRules();
+    loadCamp(); loadUnitReview(); loadCr(); loadRules();
   </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

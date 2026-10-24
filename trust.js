@@ -16,8 +16,10 @@ const crypto = require('crypto');
 
 const OUR_DOMAIN = process.env.EXCHANGE_DOMAIN || 'dellai.xyz';
 const OUR_SELLER_ID = process.env.EXCHANGE_SELLER_ID || '1';
-const CONTACT_EMAIL = process.env.TRUST_CONTACT || 'adops@dellai.xyz';
-const CERT_AUTHORITY = process.env.TRUST_CERT_AUTHORITY || 'iabtechlab.com';
+const CONTACT_EMAIL = process.env.TRUST_CONTACT || '14363238@qq.com';
+// TAG-ID（证书颁发机构）必须是 16 位十六进制；没有就省略第 4 字段。
+// 之前默认 'iabtechlab.com' 不是合法 TAG-ID，会被买方判为格式错误。
+const CERT_AUTHORITY = process.env.TRUST_CERT_AUTHORITY || '';
 
 let pool = null;
 function attachPool(p) { pool = p; }
@@ -106,7 +108,7 @@ function adsTxtContent(extraRecords = []) {
     `# ads.txt — ${OUR_DOMAIN}`,
     `# 由 ADX 自动生成；更新时间 ${new Date().toISOString()}`,
     `contact=${CONTACT_EMAIL}`,
-    `${OUR_DOMAIN}, ${OUR_SELLER_ID}, DIRECT, ${CERT_AUTHORITY}`,
+    `${OUR_DOMAIN}, ${OUR_SELLER_ID}, DIRECT${CERT_AUTHORITY ? ', ' + CERT_AUTHORITY : ''}`,
   ];
   extraRecords.forEach(r => lines.push(`${r.domain}, ${r.accountId}, ${r.relationship}${r.tagId ? ', ' + r.tagId : ''}`));
   return lines.join('\n') + '\n';
@@ -122,47 +124,175 @@ function appAdsTxtContent(extraRecords = []) {
   return lines.join('\n') + '\n';
 }
 
-// sellers.json：宣告我们作为交易所代表哪些卖方在卖库存（买方据此校验 ads.txt）
+// 测试 / 演示媒体不应出现在公开 sellers.json：买方会把它当成“测试流量”，
+// 连带压低真实库存的信任分。默认过滤，只有显式 SELLERS_INCLUDE_DEMO=1 才保留。
+function isDemoIdentifier(name, domain) {
+  if (String(process.env.SELLERS_INCLUDE_DEMO || '') === '1') return false;
+  const d = String(domain || '').toLowerCase();
+  const n = String(name || '').toLowerCase();
+  return /(^|\.)demo\./.test(d) || /测试|演示|样例|test|demo/.test(n);
+}
+
+/**
+ * sellers.json —— 宣告我们作为交易所代表哪些卖方在卖库存（买方据此校验 ads.txt）
+ * ---------------------------------------------------------------
+ * ⚠ 此前这里是错的，而且错在最要命的地方：
+ *   ① 卖家数组写在 `identifiers` 字段下，而 IAB 规范要求的字段名是 **`sellers`**。
+ *      买方解析器读 `sellers` → 空数组 → 判定"全部库存未授权" → 不出价或只投低价值广告。
+ *      服务端不报错、不全报警，表面一切正常 —— 属于代价最高的一类 bug：eCPM 直接折损。
+ *   ② `version` 写成 "1"，规范要求 "1.0"（部分解析器严格校验）。
+ *   ③ `identifiers` 另有含义，是 [{"name":"TAG-ID","value":"..."}] 形态的组织标识，
+ *      没有就【省略】，不要塞别的东西，也不要瞎填。
+ *   ④ 同一 domain 曾同时以 INTERMEDIARY 与 PUBLISHER 出现两条，且与 ads.txt 里的 DIRECT 自相矛盾。
+ *
+ * 收录纪律（宁可少，不可假）：公开文件里的每一条都必须真实、可解析、可验证。
+ * 演示/测试媒体一旦混入，买方会把【整份】流量当测试流量看待（连带压真实库存的价），
+ * 所以默认严格剔除，运营要放行必须显式开 SELLERS_INCLUDE_DEMO=1 并对后果负责。
+ */
 async function sellersJson() {
-  const identifiers = [];
+  // ===== 收集候选 + 逐条落排除原因（审计用，不写进公开文件）=====
+  const cands = [];      // { domain, name, seller_id, seller_type, is_confidential, source, status }
+  const excluded = [];   // { domain, source, reason }
+  const push = (dom, name, sid, type, confidential, source, status) => {
+    const d = normDomain(dom);
+    if (!d) return;
+    cands.push({ domain: d, name: String(name || '').trim(), seller_id: String(sid || '').trim(),
+      seller_type: String(type || '').trim(), is_confidential: Number(confidential) ? 1 : 0, source, status });
+  };
+  const skip = (dom, source, reason) => { const d = normDomain(dom); if (d) excluded.push({ domain: d, source, reason }); };
+
   if (pool) {
     try {
       const [rows] = await pool.query(
-        "SELECT domain, name, seller_id, seller_type, is_confidential FROM supply_trust WHERE ads_txt_status IN ('authorized','unknown') OR seller_id<>''");
-      rows.forEach(r => identifiers.push({
-        'seller_id': r.seller_id || shortId(r.domain),
-        'seller_type': r.seller_type || 'PUBLISHER',
-        'is_confidential': Number(r.is_confidential) ? 1 : 0,
-        'name': r.name || r.domain,
-        'domain': r.domain,
-      }));
-      // 未在 supply_trust 登记但已入驻的媒体也要出现，否则买方校验会判"未授权"
-      const [pubs] = await pool.query('SELECT domain, name FROM publishers WHERE status=1');
-      const seen = new Set(identifiers.map(i => i.domain));
-      pubs.forEach(p => {
-        if (seen.has(p.domain)) return;
-        identifiers.push({
-          'seller_id': shortId(p.domain), 'seller_type': 'PUBLISHER', 'is_confidential': 0,
-          'name': p.name || p.domain, 'domain': p.domain,
-        });
+        "SELECT domain, name, seller_id, seller_type, is_confidential, ads_txt_status FROM supply_trust");
+      // 明确「未授权」的不进公开文件：媒体 ads.txt 里没有我们的域名，
+      // 出条授权=未通知对方自己单方 claim，买方一交叉校验就露馅，不如干净地不写。
+      rows.forEach(r => {
+        if (String(r.ads_txt_status || '') === 'unauthorized') return skip(r.domain, 'supply_trust', 'ADS_TXT_UNAUTHORIZED');
+        push(r.domain, r.name, r.seller_id, r.seller_type, r.is_confidential, 'supply_trust', String(r.ads_txt_status || 'unknown'));
       });
-    } catch (e) {}
+    } catch (e) { excluded.push({ domain: '(all)', source: 'supply_trust', reason: 'QUERY_FAIL: ' + e.message }); }
+    try {
+      const [pubs] = await pool.query('SELECT domain, name FROM publishers WHERE status=1');
+      pubs.forEach(p => push(p.domain, p.name, '', 'PUBLISHER', 0, 'publishers', 'status=1'));
+    } catch (e) { excluded.push({ domain: '(all)', source: 'publishers', reason: 'QUERY_FAIL: ' + e.message }); }
   }
-  if (!identifiers.length) {
-    identifiers.push({ 'seller_id': OUR_SELLER_ID, 'seller_type': 'PUBLISHER', 'is_confidential': 0, 'name': OUR_DOMAIN, 'domain': OUR_DOMAIN });
-  }
-  // 我们自己作为 INTERMEDIARY 也要登记：否则下游 DSP 无法沿供应链追溯
-  identifiers.unshift({
-    'seller_id': OUR_SELLER_ID, 'seller_type': 'INTERMEDIARY', 'is_confidential': 0,
-    'name': OUR_DOMAIN, 'domain': OUR_DOMAIN,
-    'ext': { 'supply_chain_object': true },
+
+  // ===== 自己必须【第一个】占位：它同时被 ads.txt 与 schain 引用，三处必须完全一致 =====
+  // 实测踩过：自身条目此前走 shortId(domain) 得到 S5ac7ee01f5，而 ads.txt 里写的是
+  // `dellai.xyz, 1, DIRECT`、schain 最后一跳 sid=1 → 买方拿 '1' 回来查 sellers.json 查不到
+  // → 连自家流量都被判未授权。自身必须固定用 OUR_SELLER_ID，且不能被别人抢号。
+  const our = normDomain(OUR_DOMAIN);
+  const ourType = String(process.env.EXCHANGE_SELLER_AS_INTERMEDIARY || '') === '1' ? 'INTERMEDIARY' : 'PUBLISHER';
+  // 类型取 PUBLISHER（我们是自有流量的拥有者，与 ads.txt 的 DIRECT 一致）；
+  // "我们同时是中介"由 schain 的最后一跳表达，不需要在同一 domain 下再插一条 INTERMEDIARY。
+  let ourName = String(process.env.TRUST_OUR_NAME || '').trim();
+  for (const c of cands) { if (c.domain === our && c.name) { ourName = ourName || c.name; break; } }
+  const byDomain = new Map();
+  const usedIds = new Set([OUR_SELLER_ID]);
+  byDomain.set(our, {
+    domain: our, name: ourName || our, seller_id: OUR_SELLER_ID, seller_type: ourType,
+    is_confidential: 0, source: 'self', status: 'own',
   });
-  return {
-    'version': '1',
+
+  // ===== 清洗：过滤 → 去重 → 校验 =====
+  for (const c of cands) {
+    if (c.domain === our) { continue; }   // 自身已占位，其来源只取 name，不产生第二条
+    if (isDemoIdentifier(c.name, c.domain)) { skip(c.domain, c.source, 'DEMO_OR_TEST'); continue; }
+    if (!isRegistrable(c.domain)) { skip(c.domain, c.source, 'NOT_REGISTRABLE_DOMAIN'); continue; }
+    if (['PUBLISHER', 'INTERMEDIARY', 'BOTH'].indexOf(c.seller_type) < 0) {
+      // 规范只认这三个值；脏数据不猜、不静默改成 PUBLISHER（那会把责任关系改错）
+      skip(c.domain, c.source, 'BAD_SELLER_TYPE: ' + (c.seller_type || '(empty)')); continue;
+    }
+    if (byDomain.has(c.domain)) { skip(c.domain, c.source, 'DUPLICATE_DOMAIN'); continue; }
+    c.seller_id = uniqueId(c.seller_id || shortId(c.domain), usedIds);
+    c.name = c.name || c.domain;
+    byDomain.set(c.domain, c);
+  }
+
+  const sellers = [...byDomain.values()].map(c => {
+    const o = {
+      'seller_id': c.seller_id,
+      'seller_type': c.seller_type,
+      'is_confidential': c.is_confidential,
+      'name': c.name,
+      'domain': c.domain,
+    };
+    if (process.env.SELLERS_WITH_EXT === '1') o['ext'] = { '_source': c.source, '_ads_txt_status': c.status };
+    return o;
+  });
+
+  const out = {
+    'version': '1.0',
     'contact_email': CONTACT_EMAIL,
-    'identifiers': identifiers,
-    'ext': { 'generated_at': Date.now(), 'exchange_domain': OUR_DOMAIN },
+    'sellers': sellers,
+    'ext': { 'generated_at': Date.now(), 'exchange_domain': OUR_DOMAIN, 'seller_count': sellers.length },
   };
+  // contact_address / identifiers 是可选字段：没有真信息就【省略】，绝不编造公司主体或 TAG-ID ——
+  // 这俩一旦填错比不填更糟（与 Whois / 认证信息对不上 = 明摆着的红旗）。
+  // 运营侧要补：把公司全称与注册地址写进 TRUST_CONTACT_ADDRESS，申请到 TAG-ID 后写进 TRUST_TAG_ID。
+  if (String(process.env.TRUST_CONTACT_ADDRESS || '').trim()) {
+    out['contact_address'] = String(process.env.TRUST_CONTACT_ADDRESS).trim();
+  }
+  const tagId = String(process.env.TRUST_TAG_ID || '').trim();
+  if (tagId) out['identifiers'] = [{ 'name': 'TAG-ID', 'value': tagId }];
+
+  sellersJson._lastAudit = { included: sellers.length, excluded, generated_at: out.ext.generated_at };
+  return out;
+}
+sellersJson._lastAudit = { included: 0, excluded: [], generated_at: 0 };
+
+/** 审计：为什么某个媒体没进 sellers.json（运营用；不对外公开） */
+function sellersAudit() {
+  return { ok: true, ...(sellersJson._lastAudit || {}), data_ok: !!pool };
+}
+
+/** 根域名规范化：去 scheme / www / 端口 / 路径 / 大小写（规范要求注册域名）*/
+function normDomain(d) {
+  let s = String(d || '').trim().toLowerCase();
+  if (!s) return '';
+  s = s.replace(/^https?:\/\//, '');
+  s = s.split('/')[0].split('?')[0];
+  s = s.replace(/:\d+$/, '');
+  s = s.replace(/^www\./, '');
+  return s;
+}
+
+/** 至少得是一个可解析形态的域名（含点、无空格、无内网/回环） */
+function isRegistrable(d) {
+  const s = String(d || '');
+  if (!s || s.indexOf('.') < 1) return false;
+  if (/\s/.test(s)) return false;
+  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(s)) return false;
+  if (/^[^.]+\.[^.]+$/.test(s)) return true;          // example.com
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s);
+}
+
+/**
+ * 构造 SupplyChain（schain）对象 —— 抽成纯函数是为了能回归：
+ * 不用真的配置一家外部 DSP 就能验证结构；同时保证 sid 与 sellers.json 用【同一套 shortId 算法】，
+ * 否则买方拿着 bid request 里的 sid 回 sellers.json 查不到 → 判未授权。
+ * @param {object} existing br.source.ext（上游已有 schain 时返回 null，意思是"别覆盖"）
+ * @param {string} rawDomain 本次曝光的站点/应用域名
+ */
+function buildSchain(existing, rawDomain) {
+  if (existing && existing.schain) return null;   // 尊重上游已带的链路，中间及下游不该改写它
+  const d = normDomain(rawDomain);
+  const nodes = [];
+  if (d && d.indexOf('.') > 0) nodes.push({ asi: d, sid: shortId(d), hp: 1 });
+  nodes.push({ asi: OUR_DOMAIN, sid: OUR_SELLER_ID, hp: 1 });  // 最后一跳：直接向买方售卖的实体（我们）
+  return { ver: '1.0', complete: nodes.length > 1 ? 1 : 0, nodes };
+}
+
+/** seller_id 全局唯一：重复时加后缀（重复会让买方对不上 schain 的 sid） */
+function uniqueId(id, used) {
+  let x = String(id || '').trim();
+  if (!used.has(x)) { used.add(x); return x; }
+  let i = 2;
+  while (used.has(x + '-' + i)) i++;
+  const y = x + '-' + i;
+  used.add(y);
+  return y;
 }
 
 function shortId(domain) {
@@ -226,7 +356,10 @@ async function persistLines(domain, kind, records) {
 // 交叉校验：对方授权我们 + 我们在 sellers.json 声明对方 → 该供给可被采买
 async function supplyChainStatus(domain) {
   const sj = await sellersJson();
-  const inSellers = sj.identifiers.some(i => i.domain === String(domain).toLowerCase());
+  // ⚠ 字段名必须跟着 sellers.json 的规范走：此前读的是旧的 sj.identifiers，
+  //    改结构后不跟着改 → 所有媒体的审核结果永远 NOT_IN_SELLERS_JSON（静态不变 false）。
+  const d0 = normDomain(domain);
+  const inSellers = (sj.sellers || []).some(i => i.domain === d0);
   let trust = null;
   if (pool) {
     try {
@@ -247,7 +380,7 @@ async function supplyChainStatus(domain) {
 module.exports = {
   attachPool, initTables,
   parseAdsTxt, parseAppAdsTxt, verifyRecords,
-  adsTxtContent, appAdsTxtContent, sellersJson,
-  crawl, supplyChainStatus, shortId,
+  adsTxtContent, appAdsTxtContent, sellersJson, sellersAudit, buildSchain,
+  crawl, supplyChainStatus, shortId, normDomain, uniqueId,
   OUR_DOMAIN, OUR_SELLER_ID,
 };

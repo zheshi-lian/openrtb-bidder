@@ -20,10 +20,15 @@ window.ConsoleTop = (function () {
     return { render: function () {}, logout: function () {}, toggle: function () {}, gate: function () { return true; }, META: {} };
   }
   // 账号维度入口：不属于任何业务链路，只进右上账号菜单（不占 tab）
+  // ⚠ 这里必须是菜单条目的【唯一真源】：曾经 153 行还硬编码了一条「账号安全 · 两步验证」，
+  //   与 advertiser/publisher 的 ACCT 条目指向同一个 /security.html → 菜单里出现两个"账号安全"。
+  // ⚠ 2026-10-20：admin 里的 /account.html【已移除】。它现在是「客户与服务」二级的落地页
+  //   （顶栏 tab 直接可点），再放进账号菜单就是同一目的地两个入口 —— 而账号菜单的收敛原则
+  //   第一条就是"不放顶栏已经能到的地方"。
   var ACCT = {
-    admin:      [['/account.html', '账号与权限'], ['/security.html', '账号安全']],
-    advertiser: [['/security.html', '账号安全']],
-    publisher:  [['/security.html', '账号安全']]
+    admin:      [['/security.html', '账号安全 · 两步验证']],
+    advertiser: [['/security.html', '账号安全 · 两步验证']],
+    publisher:  [['/security.html', '账号安全 · 两步验证']]
   };
 
   // ★ META 不再自带条目清单：由 sitemap.js 按角色派生。
@@ -62,7 +67,16 @@ window.ConsoleTop = (function () {
     return (0.299 * (+m[0]) + 0.587 * (+m[1]) + 0.114 * (+((m[2] != null) ? m[2] : 0))) < 140;
   }
   function setTheme(h, dark, chip) {
-    h.className = 'ctop ' + (chip ? 'chip' : 'bar');
+    // ★ 主题类必须带 ct- 前缀（ct-bar / ct-chip），不能用裸 bar / chip：
+    //   setTheme 会整体覆写 #ctop 的 className，而页面自带 <style> 里常见
+    //   `.bar{height:8px;display:inline-block}`（画小条形图）这类通用类 ——
+    //   2026-10-24 走查：dashboard.html 的 .bar 规则把 #ctop 压成 8px 高、
+    //   蓝底、inline-block，48px 的 .ct-in 溢出容器，把紧随其后的三级目录
+    //   （#dirnav）盖在顶栏内容区下面 —— 用户看到的就是"二级目录盖住三级目录"。
+    //   .ctop.ct-bar 不设置 display/height，页面 .bar 一旦同名就会乘虚而入。
+    //   命名空间化之后，页面规则永远不可能再命中顶栏（同类事故在 smb-growth
+    //   的 .bar 进度条、publisher 的 .chip 筛选器上同样存在，只是还没被报）。
+    h.className = 'ctop ' + (chip ? 'ct-chip' : 'ct-bar');
     h.style.setProperty('--ct-bg', dark ? '#0d1526' : '#ffffff');
     h.style.setProperty('--ct-bd', dark ? '#26355c' : '#e2e8f0');
     h.style.setProperty('--ct-fg', dark ? '#e8eefc' : '#0f172a');
@@ -73,7 +87,7 @@ window.ConsoleTop = (function () {
   //   广告主漏斗页 → 投放链路 tab；开发者漏斗页 → 变现链路 tab；
   //   运营/平台/账号类页面才按角色（默认平台运营）。
   // 账户域子页（争议申诉 / CSM / 反作弊）与报表域子页（竞价监控 / 竞品对标）均属广告主链路，
-  // 列入后域内顶栏统一为「广告系列 / 归因 / 报表 / 素材库 / 账户」，消除进入子页后的顶栏跳变。
+  // 列入后域内顶栏统一为「广告系列 / 归因 / 报表 / AI Creative Studio / 账户」，消除进入子页后的顶栏跳变。
   // A/B/C/D 新模块的链路归属（三级页仍属各自链路，只是不再占二级 tab）：
   //   广告主链路下沉三级：出海验证场、交付引擎 → 报表域
   //   开发者链路下沉三级：互推网络 → 概览/报表域；意图与隐私 → 审核/品牌安全域
@@ -82,6 +96,15 @@ window.ConsoleTop = (function () {
     var role = SITE.roleOfPath(location.pathname);
     if (role && META[role]) return META[role];
     return (me && me.type && META[me.type]) || META.admin;
+  }
+  // 二级 tab 的中英双语：宽屏保留英文对照，窄屏只留中文。
+  // 7 个 tab 的中英全称在 1280px 下会把第一条「开投准备」挤出可视区，
+  // 响应式隐藏英文后仍是一行完整可读，且不用横向滚动/裁切。
+  function splitTabLabel(label) {
+    var s = String(label || '');
+    var m = s.match(/^(.*[\u4e00-\u9fa5）)])\s+([A-Za-z][A-Za-z0-9 .&+'’()|/-]*)$/);
+    if (!m) return s;
+    return '<span class="ct-tab-cn">' + m[1] + '</span><span class="ct-tab-en">' + m[2] + '</span>';
   }
   function render() {
     var h = document.getElementById('ctop');
@@ -109,7 +132,7 @@ window.ConsoleTop = (function () {
     var curDomain = SITE.domainOf(here);
     var tabs = (m.nav || []).map(function (t) {
       var active = !!(curDomain && SITE.pathOf(curDomain.parent) === SITE.pathOf(t[0]));
-      return '<a href="' + t[0] + '" class="ct-tab' + (active ? ' on' : '') + '">' + t[1] + '</a>';
+      return '<a href="' + t[0] + '" class="ct-tab' + (active ? ' on' : '') + '">' + splitTabLabel(t[1]) + '</a>';
     }).join('');
     // ④ 账号维度入口（不进链路 tab，进右上账号菜单）
     var acctItems = (m.acct || []).map(function (a) {
@@ -119,14 +142,16 @@ window.ConsoleTop = (function () {
     // 【身份 ≠ 链路】身份永远取登录角色(me.type)；模块 tab 才按"当前页面所在业务链路"(m) 切换。
     //   此前 home 取 m.home → admin 浏览广告主页时，「我的运营台」却链到广告主的 campaigns.html。
     var ident = (me && me.type && META[me.type]) || META.admin;
-    var homeLabel = me.type === 'advertiser' ? '我的广告主投放台'
-      : (me.type === 'publisher' ? '我的开发者变现台' : '我的运营台');
-    var homeItem = (location.pathname === ident.home) ? ''
-      : ('<a class="ct-menu-it" href="' + ident.home + '">' + homeLabel + '</a>');
     // admin 跨角色查看他人链路时显式提示：身份不会因浏览页面而改变
     var viewingRow = (ident !== m)
       ? ('<div class="ct-menu-row ct-menu-dim">你以 <b>' + esc(ident.label) + '</b> 身份浏览 <b>' + esc(m.label) + '</b> 链路（身份不会改变）</div>')
       : '';
+    // 账号菜单收敛原则（2026-10-20 走查反馈，勿回退）：
+    //   ① 不放"我的XX台"跳转——顶栏的链路 tab / 页内目录 pill 已经能到，放这里等于同一目的地两个入口；
+    //   ② 不放"返回官网首页"——顶栏右侧常驻「官网首页」按钮；
+    //   ③ 不放"切换 / 登录其他账号"——与「登出」重复（登出即清会话并落到登录页，在那里登录任何账号）；
+    //   ④ 账号设置项只来自 ACCT（唯一真源），杜绝同一页面两个"账号安全"。
+    // 菜单只剩：身份头 + 数据作用域 + [跨链路提示] + 账号设置 + 登出。
 
     h.innerHTML =
       '<div class="ct-in">' +
@@ -142,19 +167,14 @@ window.ConsoleTop = (function () {
         '<div class="ct-menu" id="ct-menu">' +
           '<div class="ct-menu-hd">' + esc(ident.label) + ' · ' + esc(me.username) + '</div>' +
           '<div class="ct-menu-row">数据作用域：<b>' + esc(me.scope || '*') + '</b></div>' +
-          '<div class="ct-menu-row ct-menu-dim">只能看到该作用域内的数据</div>' +
           viewingRow +
-          homeItem +
           acctItems +
-          '<a class="ct-menu-it" href="/home.html">返回官网首页</a>' +
-          // 账号安全（两步验证）：三角色通用的【账户设置】，放右上角账户菜单最合适。
-      // 它调 /api/account/2fa/*、需登录，且不是"平台安全白皮书"——
-      // 若放进对外一级组，未登录访客点了只会跳登录页。
-      '<a class="ct-menu-it" href="/security.html">账号安全 · 两步验证</a>' +
-      '<a class="ct-menu-it" href="/login.html">切换 / 登录其他账号</a>' +
-          '<button class="ct-menu-it ct-menu-out" onclick="ConsoleTop.logout()">登出</button>' +
+          '<button class="ct-menu-it ct-menu-out" onclick="ConsoleTop.logout()">退出登录</button>' +
         '</div>' +
       '</div>';
+    // 不再自动横向滚动：tab 条改为换行后，整排始终完整可见。
+    // 之前 scrollIntoView 会把当前 tab 滚进视野，位于它前面的「开投准备」被推出容器，
+    // 正是用户看到的「第一个目录被裁切」。
     // 账号菜单开合改由 JS 绑定，并在菜单内部阻止冒泡：
     // 否则点菜单里的项会冒泡到下方 document 的关闭逻辑，菜单刚打开就被关掉（表现=点了没反应）。
     var accBtn = h.querySelector('.ct-acc-btn');
@@ -183,9 +203,10 @@ window.ConsoleTop = (function () {
   // ★ 页面角色门禁表不再手写：由 sitemap.js 自动派生（页面归属域 → 域归属角色）。
   //   此前这里是一份硬编码路径表，与 flow / sub / domainnav 三处并列 —— 新增一个页面要改四处，
   //   漏改任意一处就表现为「页面能进但目录不对」或「目录在但门禁不对」。现在只认 sitemap.js 一份。
+  // 2026-10-20：/account.html 已升为「客户与服务」二级的父页，门禁由下面的 DOMAINS 派生，
+  // 这里再登记一次就是同一页面两处定义（漂移源），故清空。
+  // 注：/security.html 三角色共用，不设门禁（与原行为一致）。
   var EXTRA_PAGE_ROLE = {
-    '/account.html': 'admin'   // 账号与权限：运营面右上角菜单入口，不在链路 tab 里，故单独登记
-    // 注：/security.html 三角色共用，不设门禁（与原行为一致）
   };
   var PAGE_ROLE = (function () {
     var m = {};
@@ -227,16 +248,36 @@ window.ConsoleTop = (function () {
           '<a href="/login.html" style="flex:1;min-width:160px;text-align:center;background:#1f2942;color:#e8eefc;border:1px solid #26355c;border-radius:9px;padding:10px 16px;text-decoration:none">切换 / 登录' + (want.label || '') + '账号</a>' +
         '</div>' +
         '<div style="margin-top:10px">' +
-          '<a href="/register.html#' + (req === 'publisher' ? 'publisher' : (req === 'advertiser' ? 'advertiser' : 'admin')) + '" style="display:block;text-align:center;background:#10182e;color:#9fb4dc;border:1px solid #26355c;border-radius:9px;padding:9px 16px;text-decoration:none">还没有该身份账号？去开通 / 入驻</a>' +
+          '<a href="/register.html#' + (req === 'publisher' ? 'publisher' : (req === 'advertiser' ? 'advertiser' : 'admin')) + '" style="display:block;text-align:center;background:#10182e;color:#9fb4dc;border:1px solid #26355c;border-radius:9px;padding:9px 16px;text-decoration:none">还没有该身份账号？去注册</a>' +
         '</div>' +
         '<div style="margin-top:14px;font-size:12px;color:#64748b">服务端接口层另有 requireAuth(...) 强制隔离，前端这道gate只是 UX 提示，不是安全边界。</div>' +
       '</div>';
     document.body.appendChild(ov);
   }
+  // 会话读取：优先用 admin.js 的 Auth（唯一真源），页面没引 admin.js 时自己读 applink_admin。
+  // ⚠ 曾经的线上故障：waterfall / launchpad / growth-network 等页面只引了 console_top.js 没引 admin.js，
+  //   window.Auth 为 undefined → 下面一律判定"未登录" → 已登录的运营点三级目录也被踢到
+  //   /login.html?next=/waterfall.html（用户报的"三级目录进去就跳登录页"）。
+  //   门禁是权限判断，绝不能因为"谁提供了会话"这种加载细节而误伤。
+  function session() {
+    if (window.Auth && typeof Auth.get === 'function') { var a = Auth.get(); if (a) return a; }
+    try {
+      var raw = localStorage.getItem('applink_admin') || sessionStorage.getItem('applink_admin');
+      if (raw) { var o = JSON.parse(raw); if (o && o.token) return o; }
+    } catch (e) {}
+    var tk = (localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token') || '');
+    if (!tk) return null;
+    return {
+      token: tk,
+      type: localStorage.getItem('auth_role') || sessionStorage.getItem('auth_role') || '',
+      scope: localStorage.getItem('auth_scope') || sessionStorage.getItem('auth_scope') || '',
+      username: localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || ''
+    };
+  }
   function gate() {
     var req = PAGE_ROLE[location.pathname];
     if (!req) return true; // 未列入门禁的页面（官网/登录/注册/文档等）对所有角色开放
-    var me = (window.Auth && Auth.get()) || null;
+    var me = session();
     // 带上来路：登录后回到原页面（login.html 的 safeNext() 已做同源校验，无 open redirect 风险）。
     // 不带 next 的话用户会被踢到登录页、登录后又被丢回默认首页，来回两趟还不知道发生了什么。
     if (!me || !me.token) {
@@ -264,26 +305,34 @@ window.ConsoleTop = (function () {
     st.setAttribute('data-ctop', 'authored');
     st.textContent =
       '.ctop{color:var(--ct-fg);font:12.5px/1.4 system-ui,"Microsoft YaHei",sans-serif;box-sizing:border-box}' +
-      '.ctop.bar{background:var(--ct-bg);border-bottom:1px solid var(--ct-bd);position:sticky;top:0;z-index:60}' +
-      '.ctop.chip{background:var(--ct-bg);border:1px solid var(--ct-bd);border-radius:10px;margin-bottom:14px}' +
-      '.ct-in{max-width:1500px;margin:0 auto;padding:7px 18px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}' +
-      '.ct-sp{flex:1}' +
+      '.ctop.ct-bar{background:var(--ct-bg);border-bottom:1px solid var(--ct-bd);position:sticky;top:0;z-index:60}' +
+      '.ctop.ct-chip{background:var(--ct-bg);border:1px solid var(--ct-bd);border-radius:10px;margin-bottom:14px}' +
+      '.ct-in{max-width:none;margin:0;padding:0 16px;min-height:48px;box-sizing:border-box;display:flex;align-items:center;gap:6px;flex-wrap:nowrap}' +
+      '.ct-sp{flex:1;min-width:4px}' +
       '.ct-brand{flex:none;font-weight:800;color:var(--ct-fg);text-decoration:none;letter-spacing:.3px;white-space:nowrap}' +
       '.ct-brand:hover{color:#7dd3fc}' +
-      '.ct-tabs{display:inline-flex;gap:2px;background:var(--ct-chip);border:1px solid var(--ct-bd);border-radius:8px;padding:3px}' +
-      '.ct-tab{padding:4px 10px;border-radius:6px;color:var(--ct-mut);text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap}' +
+      // 二级 tab 加中文前缀后（如「素材创意 AI Creative Studio」）总宽度会变长：
+      // 缩小内边距 + 允许横向收缩滚动，并让整行不换行——否则右侧账号名会被挤到第二行。
+      // tab 条允许换行：宁可顶栏高 30px，也不把第一个目录裁掉/挤成一条看不清的横条。
+      // 宽屏仍是一行；窄屏自动折成两行，所有目录始终完整可读。
+      '.ct-tabs{display:inline-flex;gap:2px;background:var(--ct-chip);border:1px solid var(--ct-bd);border-radius:8px;padding:2px;flex:1 1 auto;min-width:0;max-width:100%;overflow:visible;flex-wrap:wrap;align-content:center;scrollbar-width:none}' +
+      '.ct-tab{display:inline-flex;align-items:center;height:30px;padding:0 9px;border-radius:6px;color:var(--ct-mut);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap}' +
       '.ct-tab:hover{color:var(--ct-fg)}' +
       '.ct-tab.on{background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a}' +
-      '.ct-subtabs{display:inline-flex;gap:2px;background:var(--ct-chip);border:1px solid var(--ct-bd);border-radius:8px;padding:3px;margin-left:2px}' +
-      '.ct-subtab{padding:4px 9px;border-radius:6px;color:var(--ct-mut);text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap}' +
+      '.ct-tab-en{font-size:10.5px;font-weight:500;opacity:.72;margin-left:4px}' +
+      // 1280 及以下：中文目录已能完整表达；隐藏英文对照，7 个 tab 恢复单行，
+      // 不再出现 6+1 的折行，也不会把第一个目录挤出可视区。
+      '@media (max-width:1399px){.ct-tab-en{display:none}}' +
+      '.ct-subtabs{display:inline-flex;gap:1px;background:var(--ct-chip);border:1px solid var(--ct-bd);border-radius:8px;padding:2px;margin-left:2px}' +
+      '.ct-subtab{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:6px;color:var(--ct-mut);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap}' +
       '.ct-subtab:hover{color:var(--ct-fg)}' +
       '.ct-subtab.on{background:rgba(34,197,94,.20);color:#86efac}' +
-      '.ct-home{padding:5px 11px;border-radius:7px;border:1px solid var(--ct-bd);background:var(--ct-chip);color:var(--ct-fg);text-decoration:none;font-weight:700;font-size:12px;white-space:nowrap}' +
+      '.ct-home{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--ct-bd);background:var(--ct-chip);color:var(--ct-fg);text-decoration:none;font-weight:700;font-size:12px;white-space:nowrap;flex:none}' +
       '.ct-home:hover{border-color:#3b82f6;color:#7dd3fc}' +
-      '.ct-acc-btn{position:relative;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--ct-bd);background:var(--ct-chip);color:var(--ct-fg);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap}' +
+      '.ct-acc-btn{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:1px solid var(--ct-bd);background:var(--ct-chip);color:var(--ct-fg);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:120px;max-width:340px}' +
       '.ct-acc-btn:hover{border-color:#3b82f6}' +
       '.ct-dot{width:8px;height:8px;border-radius:50%;flex:none}' +
-      '.ct-accname{font-family:ui-monospace,Consolas,monospace}' +
+      '.ct-accname{font-family:ui-monospace,Consolas,monospace;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.ct-caret{color:var(--ct-mut);font-size:10px}' +
       '.ct-menu{display:none;position:absolute;right:18px;top:calc(100% + 4px);min-width:230px;background:var(--ct-bg);border:1px solid var(--ct-bd);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.28);padding:6px;z-index:70}' +
       '.ct-menu.open{display:block}' +
@@ -296,7 +345,10 @@ window.ConsoleTop = (function () {
       '.ct-menu-out{color:#f87171;margin-top:4px;border-top:1px solid var(--ct-bd);border-radius:0 0 7px 7px;padding-top:9px}' +
       '.ct-menu-out:hover{color:#f87171;background:rgba(248,113,113,.12)}' +
       '.ct-lnk{padding:5px 11px;border-radius:7px;background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a;text-decoration:none;font-weight:700;font-size:12px}' +
-      '@media (max-width:900px){.ct-tabs{display:none}.ct-brand{font-size:12px}}';
+      '@media (max-width:900px){.ct-tabs{display:none}.ct-brand{font-size:12px}}' +
+      /* 品牌「◀ AppLink」始终保留：它本身就是回官网的入口，用户明确要求保留。
+         右侧的「官网首页」按钮在桌面端隐藏，避免同一目的地出现两个入口、也把空间还给 tab。 */
+      '@media (min-width:901px){.ct-home{display:none}}';
     document.head.appendChild(st);
   }
   document.addEventListener('click', function () {

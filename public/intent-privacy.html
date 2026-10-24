@@ -1,40 +1,23 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>合规实时意图 + 授权式 OneID · AppLink</title>
-<style>
-  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
-  .wrap{max-width:1120px;margin:0 auto;padding:18px 22px 70px}
-  h2{font-size:20px;margin:8px 0 2px}
-  h3{margin:16px 0 8px;font-size:14px;color:#cdd8f2}
-  .hint{font-size:12.5px;color:#93a3c4;line-height:1.7}
-  .card{background:#16203a;padding:16px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
-  .row>div{flex:1;min-width:180px}
-  label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
-  input,select,textarea{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
-  button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
-  button.btn2{background:#3b82f6} button.ghost{background:#5b6b82} button.btnx{background:#c0392b}
-  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
-  td,th{border:1px solid #26355c;padding:6px 8px;text-align:left;vertical-align:top}
-  th{background:#132043;color:#93a3c4}
-  code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
-  pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.55;margin:6px 0}
-  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#132038;color:#7fd1ff;border:1px solid #26355c;margin:2px 4px 2px 0}
-  .pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:12px;background:#162847;color:#9fb3d1}
-  .pill.ok{background:#0f3d2e;color:#34d399} .pill.bad{background:#4a1720;color:#f87171}
-  .redline{display:flex;gap:10px;align-items:flex-start;border-top:1px solid #26355c;padding:8px 0}
-  .redline i{font-style:normal;color:#34d399;font-weight:700}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  @media(max-width:860px){.grid2{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>意图与隐私 · AppLink</title>
+<style>code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
+pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.55;margin:6px 0}
+.redline{display:flex;gap:10px;align-items:flex-start;border-top:1px solid #26355c;padding:8px 0}
+.redline i{font-style:normal;color:#34d399;font-weight:700}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>意图与隐私</b><span class="hint">原则：<b>只用当下的意图，不监听、不偷看、不留存。</b><br>
+    这不是"监听式精准广告"的变体，而是它的<b>合规替代</b>：广告主拿到接近"意图定向"的效果，媒体与用户拿到可出示、可审计的合规保障。</span></header>
 <div class="wrap">
-  <h2>合规实时意图计算 + 授权式 OneID</h2>
-  <div class="hint">原则：<b>只用当下的意图，不监听、不偷看、不留存。</b><br>
-    这不是"监听式精准广告"的变体，而是它的<b>合规替代</b>：广告主拿到接近"意图定向"的效果，媒体与用户拿到可出示、可审计的合规保障。</div>
+  
 
   <div class="card">
     <h3>① 明确红线（可对外出示）</h3>
@@ -94,8 +77,8 @@
       <div style="flex:0 0 auto"><button class="btn2" onclick="explain()">查询</button></div>
       <div style="flex:0 0 auto"><button class="ghost" onclick="audits()">我的最近审计流水</button></div>
     </div>
-    <table><thead><tr><th>时间</th><th>req_id</th><th>使用的信号</th><th>授权依据</th><th>意图标签</th><th>命中计划</th></tr></thead>
-      <tbody id="audBody"></tbody></table>
+    <div class="tablewrap"><table><thead><tr><th>时间</th><th>req_id</th><th>使用的信号</th><th>授权依据</th><th>意图标签</th><th>命中计划</th></tr></thead>
+      <tbody id="audBody"></tbody></table></div>
   </div>
 </div>
 
@@ -163,7 +146,9 @@ function audits(){
 }
 redlines(); audits();
 </script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script src="/domainnav.js"></script></body>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
 </html>

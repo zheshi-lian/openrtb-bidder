@@ -1,49 +1,31 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>SMB 增长工作台 · 同业基准 + 区域商业情报 · AppLink</title>
-<link rel="stylesheet" href="/design.css">
-<style>
-  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
-  .wrap{max-width:1180px;margin:0 auto;padding:18px 22px 70px}
-  h2{font-size:20px;margin:8px 0 2px}
-  h3{margin:16px 0 8px;font-size:14px;color:#cdd8f2}
-  .hint{font-size:12.5px;color:#93a3c4;line-height:1.7}
-  .card{background:#16203a;padding:16px;border-radius:10px;margin:14px 0;border:1px solid #26355c}
-  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
-  .row>div{flex:1;min-width:170px}
-  label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
-  input,select,textarea{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
-  button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
-  button.btn2{background:#3b82f6} button.ghost{background:#5b6b82} button.btnx{background:#c0392b}
-  button:disabled{opacity:.5;cursor:not-allowed}
-  code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff;font-size:12px}
-  .mono{font-family:ui-monospace,Consolas,monospace}
-  .pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#132038;color:#7fd1ff;border:1px solid #26355c;margin:2px 4px 2px 0;white-space:nowrap}
-  .pill.ok{background:#0f3d2e;color:#34d399} .pill.warn{background:#41330d;color:#fbbf24} .pill.bad{background:#4a1720;color:#f87171}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-  .kpi>div{background:#101a33;border:1px solid #26355c;border-radius:8px;padding:12px}
-  .kpi b{display:block;font-size:20px;color:#7fd1ff}
-  .kpi span{font-size:11.5px;color:#93a3c4}
-  .bar{height:7px;background:#0d1730;border-radius:5px;overflow:hidden;border:1px solid #26355c}
-  .bar i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#7fd1ff)}
-  .tabs{display:flex;gap:8px;margin:14px 0 0;border-bottom:1px solid #26355c}
-  .tabs button{background:transparent;color:#93a3c4;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 14px}
-  .tabs button.on{color:#7fd1ff;border-bottom-color:#7fd1ff}
-  .tabpane{display:none} .tabpane.on{display:block}
-  @media(max-width:900px){.grid2{grid-template-columns:1fr}.kpi{grid-template-columns:repeat(2,1fr)}}
-</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<style>code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff;font-size:12px}
+.bar{height:7px;background:#0d1730;border-radius:5px;overflow:hidden;border:1px solid #26355c}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#7fd1ff)}
+.tabs button{background:transparent;color:#93a3c4;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 14px}
+.tabs button.on{color:#7fd1ff;border-bottom-color:#7fd1ff}
+.tabpane{display:none}
+.tabpane.on{display:block}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}.kpi{grid-template-columns:repeat(2,1fr)}}</style>
 </head>
 <body>
 <div id="ctop"></div>
-<div class="wrap">
-  <h2>SMB 增长工作台</h2>
-  <div class="hint">
-    两个能力共用一套数据闭环：<b>同业基准</b>让客户为「经营结果」付费（而不是为云存储付费）；
+<!-- 隔离区声明：本页是做出来的【样例】，不是平台已上线能力，也不属于运营面的六个模块。
+     放在这里而不是藏在页脚，是为了让第一次点进来的人立刻知道"这是演示，不是台账"。 -->
+<header><b>示例 · SMB 增长工作台</b><span class="hint">本页是<b>示例 / 演示</b>：它展示"摄像机门店场景 + 事件库 + 同业基准 + 渠道分润"这条业务线长什么样，数据是种子数据，<b>不是平台日常运营要用的功能</b>，因此单独放在运营面六个模块之外，避免与真实的运营动作混在一起。</span></header>
+<header><b>SMB 增长工作台</b><span class="hint">两个能力共用一套数据闭环：<b>同业基准</b>让客户为「经营结果」付费（而不是为云存储付费）；
     <b>区域商业情报</b>让渠道商从"被动等报修"变成"知道辖区正在发生什么"。<br>
-    合规底线：同业基准走 k-匿名净室（样本不足不出基准、只出分位数）；商业情报只用公开来源（不碰任何平台内用户行为）。
-  </div>
+    合规底线：同业基准走 k-匿名净室（样本不足不出基准、只出分位数）；商业情报只用公开来源（不碰任何平台内用户行为）。</span></header>
+<div class="wrap">
+  
 
   <div class="tabs">
     <button id="tab6" class="on" onclick="showTab(6)">① 连锁总部 · 多店经营看板</button>
@@ -397,14 +379,14 @@ async function genReport(){
   var html = '<div class="pill ok">'+esc(r.period)+' · '+esc(r.city)+' · '+esc(r.industry)+'</div>'+
     '<div class="hint" style="margin:6px 0">'+esc(r.scope_note)+'（k≥'+esc(r.k_min)+'）</div>'+
     '<div style="background:#101a33;border:1px solid #26355c;border-radius:8px;padding:12px;margin:8px 0"><b>'+esc(r.headline)+'</b></div>';
-  html += '<table><thead><tr><th>指标</th><th>我的值</th><th>同业态 P25 / 中位 / P75</th><th>定位</th></tr></thead><tbody>';
+  html += '<div class="tablewrap"><table><thead><tr><th>指标</th><th>我的值</th><th>同业态 P25 / 中位 / P75</th><th>定位</th></tr></thead><tbody>';
   (r.items||[]).forEach(function(it){
     var cls = it.level==='good'?'ok':(it.level==='bad'?'bad':'');
     var txt = it.level==='good'?'优于 75% 同行':(it.level==='bad'?'劣于 75% 同行':'中位水平');
     html += '<tr><td>'+esc(it.name)+'</td><td class="mono">'+esc(it.value)+' '+esc(it.unit)+'</td>'+
       '<td class="mono">'+esc(it.p25)+' / '+esc(it.p50)+' / '+esc(it.p75)+'</td><td><span class="pill '+cls+'">'+txt+'</span></td></tr>';
   });
-  html += '</tbody></table>';
+  html += '</tbody></table></div>';
   if ((r.actions||[]).length){
     html += '<h3 style="margin-top:12px">建议动作</h3>';
     (r.actions||[]).forEach(function(a){ html += '<div class="pill warn">'+esc(a.urgency)+'</div> '+esc(a.action)+'<br>'; });
@@ -427,25 +409,25 @@ async function loadZone(){
     '<div><b>'+esc(r.hiring)+'</b><span>招聘信号（扩张/合规）</span></div>'+
     '<div><b>'+esc(r.procurement)+'</b><span>招标项目</span></div>'+
     '<div><b>'+esc((r.by_industry||[]).length)+'</b><span>涉及业态</span></div>';
-  var html = '<table><thead><tr><th>业态</th><th>新开业</th><th>招聘</th><th>招标</th><th>高优先级</th><th>建议动作</th></tr></thead><tbody>';
+  var html = '<div class="tablewrap"><table><thead><tr><th>业态</th><th>新开业</th><th>招聘</th><th>招标</th><th>高优先级</th><th>建议动作</th></tr></thead><tbody>';
   (r.by_industry||[]).forEach(function(x){
     var act = (r.top_actions||[]).filter(function(a){return a.industry===x.industry;})[0];
     html += '<tr><td>'+esc(x.industry)+'</td><td class="mono">'+esc(x.new_business)+'</td><td class="mono">'+esc(x.hiring)+
       '</td><td class="mono">'+esc(x.procurement)+'</td><td><span class="pill '+(x.high_urgency>0?'bad':'')+'">'+esc(x.high_urgency)+'</span></td>'+
       '<td class="hint">'+esc(act?act.action:'按标准行业包跟进')+'</td></tr>';
   });
-  document.getElementById('zBox').innerHTML = html + '</tbody></table><div class="hint" style="margin-top:6px">'+esc(r.note)+'</div>';
+  document.getElementById('zBox').innerHTML = html + '</tbody></table></div><div class="hint" style="margin-top:6px">'+esc(r.note)+'</div>';
 }
 async function loadOpps(){
   var r = await api('/api/osint/opportunities?city='+encodeURIComponent(document.getElementById('zCity').value)+'&limit=30');
-  var html = '<table><thead><tr><th>日期</th><th>城市/区域</th><th>业态</th><th>信号</th><th>商机</th><th>紧迫度</th><th>来源</th></tr></thead><tbody>';
+  var html = '<div class="tablewrap"><table><thead><tr><th>日期</th><th>城市/区域</th><th>业态</th><th>信号</th><th>商机</th><th>紧迫度</th><th>来源</th></tr></thead><tbody>';
   (r||[]).forEach(function(s){
     var d = String(s.published_at||'').slice(0,10);
     html += '<tr><td class="mono">'+esc(d)+'</td><td>'+esc(s.city)+'/'+esc(s.district)+'</td><td>'+esc(s.industry)+'</td>'+
       '<td>'+esc(s.title)+(s.demo?' <span class="pill warn">demo</span>':'')+'</td><td>'+esc(s.suggested_action||'-')+'</td>'+
       '<td><span class="pill '+(s.urgency==='high'?'bad':'')+'">'+esc(s.urgency||'-')+'</span></td><td class="hint">'+esc(s.source_id)+'</td></tr>';
   });
-  document.getElementById('zBox').innerHTML = html + '</tbody></table><div class="hint" style="margin-top:6px">默认只列真实信号；演示信号已标注。</div>';
+  document.getElementById('zBox').innerHTML = html + '</tbody></table></div><div class="hint" style="margin-top:6px">默认只列真实信号；演示信号已标注。</div>';
 }
 api('/api/osint/status').then(function(r){
   if (r.error) return;
@@ -476,15 +458,15 @@ async function loadDesk(){
     '<div><b>'+yuan(r.exposure_cny)+'</b><span>我服务门店的月敞口</span></div>'+
     '<div><b>'+esc(r.todo.open_work_orders)+'</b><span>待处理工单</span></div>';
 
-  var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>维度</th><th>得分</th><th>权重</th><th>贡献</th><th>说明</th></tr></thead><tbody>';
+  var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>维度</th><th>得分</th><th>权重</th><th>贡献</th><th>说明</th></tr></thead><tbody>';
   (r.score_breakdown||[]).forEach(function(b){
     h += '<tr><td><b>'+esc(b.name)+'</b></td><td class="num">'+esc(b.value)+'</td><td class="num">'+esc(b.weight)+'</td>'+
       '<td class="num"><b>'+esc(b.contribute)+'</b></td><td class="hint">'+esc(b.note||'')+'</td></tr>';
   });
-  sc.innerHTML = h + '</tbody></table>';
+  sc.innerHTML = h + '</tbody></table></div>';
 
   var v = r.revenue;
-  var ph = '<table class="tbl-zebra tbl-sm"><thead><tr><th>场景包</th><th>单价</th><th>门店</th><th>月订阅额</th><th>我的分润</th><th>验收通过</th><th>模型</th></tr></thead><tbody>';
+  var ph = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>场景包</th><th>单价</th><th>门店</th><th>月订阅额</th><th>我的分润</th><th>验收通过</th><th>模型</th></tr></thead><tbody>';
   (r.by_pack||[]).forEach(function(p){
     ph += '<tr><td><b>'+esc(p.pack_name)+'</b><br><span class="hint mono">'+esc(p.pack_code)+'</span></td>'+
       '<td class="num">¥'+esc(p.price_cny)+'</td><td class="num">'+esc(p.stores)+'</td>'+
@@ -493,7 +475,7 @@ async function loadDesk(){
       '<td class="hint">'+esc((p.models||[]).join('、'))+'</td></tr>';
   });
   if (!(r.by_pack||[]).length) ph += '<tr><td colspan="7" class="hint">该渠道的门店还没有订阅场景包信息（先在页签①灌入演示数据）</td></tr>';
-  ph += '</tbody></table>';
+  ph += '</tbody></table></div>';
   rev.innerHTML = '<b>我卖出去的场景包</b><div class="tablewrap" style="margin-top:6px">'+ph+'</div>'+
     '<div style="border-top:1px solid #26355c;padding:10px 0;margin-top:10px">'+
     '<b>分润怎么算出来的</b><div class="hint mono" style="margin-top:4px">'+esc(v.formula)+'</div>'+
@@ -501,14 +483,14 @@ async function loadDesk(){
     '服务分 '+esc(r.service_score)+' → 我兑现 <b>'+yuan(v.channel_share_cny)+'</b></div>'+
     '<div class="hint" style="margin-top:6px">为什么池子是 35%：'+esc(v.why_35)+'</div></div>';
 
-  var t = '<table class="tbl-zebra tbl-sm"><thead><tr><th>门店</th><th>问题</th><th>金额</th><th>优先级</th><th>建议动作</th></tr></thead><tbody>';
+  var t = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>门店</th><th>问题</th><th>金额</th><th>优先级</th><th>建议动作</th></tr></thead><tbody>';
   (r.todo.top_orders||[]).forEach(function(o){
     t += '<tr><td class="mono">'+esc(o.store)+'</td><td class="hint">'+esc(o.finding)+'</td>'+
       '<td class="num"><b>'+yuan(o.money_cny)+'</b></td>'+
       '<td><span class="pill '+(o.priority==='high'?'bad':(o.priority==='mid'?'warn':''))+'">'+esc(o.priority)+'</span></td>'+
       '<td class="hint">'+esc(o.action)+'</td></tr>';
   });
-  t += '</tbody></table>';
+  t += '</tbody></table></div>';
   if (r.todo.unresolved_events > 0)
     t += '<div class="hint" style="margin-top:6px"><span class="pill warn">'+esc(r.todo.unresolved_events)+' 条事件未闭环</span> '+esc(r.todo.hint)+'</div>';
   todo.innerHTML = t;
@@ -572,7 +554,7 @@ async function loadRank(){
     '<div><b>'+esc(r.stores)+'</b><span>门店数</span></div>'+
     '<div><b>'+esc(r.watch_count)+'</b><span>后 10% 重点观察</span></div>'+
     '<div><b>'+esc(r.offline_alert_count)+'</b><span>设备掉线预警（流失信号）</span></div>';
-  var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>排名</th><th>门店</th><th>月敞口</th><th>订阅/月</th><th>ROI</th><th>主要问题（点开看公式与证据）</th><th>状态</th></tr></thead><tbody>';
+  var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>排名</th><th>门店</th><th>月敞口</th><th>订阅/月</th><th>ROI</th><th>主要问题（点开看公式与证据）</th><th>状态</th></tr></thead><tbody>';
   (r.ranking||[]).forEach(function(s){
     var tags = '';
     if (s.watch) tags += ' <span class="pill bad">后10%</span>';
@@ -593,7 +575,7 @@ async function loadRank(){
       '<td>'+(iss||'<span class="hint">各项处于中位及以上</span>')+'</td>'+
       '<td>'+(tags||'<span class="pill ok">正常</span>')+'</td></tr>';
   });
-  box.innerHTML = h + '</tbody></table>'+
+  box.innerHTML = h + '</tbody></table></div>'+
     '<div class="hint" style="margin-top:6px">排序依据是<b>钱</b>不是倍数：总部第一眼看到的就是最贵、最该今天处理的门店。</div>';
 }
 async function createWO(){
@@ -607,14 +589,14 @@ async function createWO(){
 async function loadWO(){
   var r = await api('/api/smb/work-orders?tenant='+encodeURIComponent(document.getElementById('rTenant').value)+
     '&period='+encodeURIComponent(document.getElementById('rPeriod').value));
-  var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>门店</th><th>指标</th><th>结论</th><th>金额</th><th>优先级</th><th>状态</th><th>建议动作</th></tr></thead><tbody>';
+  var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>门店</th><th>指标</th><th>结论</th><th>金额</th><th>优先级</th><th>状态</th><th>建议动作</th></tr></thead><tbody>';
   (r||[]).forEach(function(w){
     h += '<tr><td class="mono">'+esc(String(w.customer_ref).slice(2,10))+'</td><td>'+esc(w.metric)+'</td>'+
       '<td class="hint">'+esc(w.finding)+'</td><td class="num"><b>'+yuan(w.money_cny)+'</b></td>'+
       '<td><span class="pill '+(w.priority==='high'?'bad':(w.priority==='mid'?'warn':''))+'">'+esc(w.priority)+'</span></td>'+
       '<td>'+esc(w.status)+'</td><td class="hint">'+esc(w.action)+'</td></tr>';
   });
-  document.getElementById('woBox').innerHTML = h + '</tbody></table>';
+  document.getElementById('woBox').innerHTML = h + '</tbody></table></div>';
 }
 
 /* ── ⑦ 龙虾主机 · 事件库与场景包验收 ── */
@@ -661,7 +643,7 @@ async function seedEvents(){
 }
 async function loadEvents(){
   var r = await api('/api/smb-event/events?customer='+encodeURIComponent(document.getElementById('eCust').value)+'&limit=60');
-  var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>事件</th><th>严重度</th><th>摄像头</th><th>置信度</th><th>有效</th><th>闭环</th><th>片段引用</th></tr></thead><tbody>';
+  var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>事件</th><th>严重度</th><th>摄像头</th><th>置信度</th><th>有效</th><th>闭环</th><th>片段引用</th></tr></thead><tbody>';
   (r||[]).forEach(function(e){
     h += '<tr><td class="mono">'+esc(String(e.occurred_at).slice(0,16))+'</td><td>'+esc(e.event_type)+'</td>'+
       '<td><span class="pill '+(Number(e.severity)>=2?'bad':'warn')+'">'+esc(e.severity)+'</span></td>'+
@@ -670,7 +652,7 @@ async function loadEvents(){
       '<td>'+(Number(e.resolved)?'<span class="pill ok">已闭环</span>':'<span class="pill warn">待处理</span>')+'</td>'+
       '<td class="hint mono">'+esc(e.evidence_ref)+'</td></tr>';
   });
-  document.getElementById('evBox').innerHTML = h + '</tbody></table>';
+  document.getElementById('evBox').innerHTML = h + '</tbody></table></div>';
 }
 async function runAcceptance(){
   var r = await api('/api/smb-event/acceptance','POST',{ customer: document.getElementById('eCust').value,
@@ -712,7 +694,7 @@ api('/api/smb-event/storage').then(function(s){
   document.getElementById('eNote').textContent = s.note;
 });
 api('/api/smb-event/packs').then(function(ps){
-  var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>场景包</th><th>硬件</th><th>模型</th><th>移动端</th><th>验收标准</th><th>报价</th></tr></thead><tbody>';
+  var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>场景包</th><th>硬件</th><th>模型</th><th>移动端</th><th>验收标准</th><th>报价</th></tr></thead><tbody>';
   (ps||[]).forEach(function(p){
     h += '<tr><td><b>'+esc(p.name)+'</b><br><span class="hint mono">'+esc(p.code)+'</span></td>'+
       '<td class="hint">'+esc(p.hardware)+'</td>'+
@@ -721,7 +703,7 @@ api('/api/smb-event/packs').then(function(ps){
       '<td class="hint">'+esc(p.sell)+'</td>'+
       '<td class="num"><b>¥'+esc(p.price_cny)+'</b>/月</td></tr>';
   });
-  document.getElementById('packBox').innerHTML = h + '</tbody></table>';
+  document.getElementById('packBox').innerHTML = h + '</tbody></table></div>';
 });
 
 /* ── ③ 真实抓取 ── */
@@ -744,14 +726,14 @@ async function fetchReal(){
     (r.dropped? '，丢弃 '+esc(r.dropped)+' 条（命中个人信息当场丢弃）':'')+
     ' · HTTP '+esc((r.meta||{}).http_status)+' · robots 判定 '+(r.meta&&r.meta.robots?esc(r.meta.robots.reason):'-');
   var items = r.items||[];
-  var html = '<table class="tbl-zebra tbl-sm"><thead><tr><th>发布日期</th><th>地域</th><th>业态</th><th>公告标题</th><th>商机</th><th>紧迫度</th><th>原文</th></tr></thead><tbody>';
+  var html = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>发布日期</th><th>地域</th><th>业态</th><th>公告标题</th><th>商机</th><th>紧迫度</th><th>原文</th></tr></thead><tbody>';
   items.forEach(function(s){
     html += '<tr><td class="mono">'+esc(s.published_at)+'</td><td>'+esc(s.city||'-')+'</td><td>'+esc(s.industry)+'</td>'+
       '<td>'+esc(s.title)+'</td><td class="hint">'+esc(s.suggested_action||'-')+'</td>'+
       '<td><span class="pill '+(s.urgency==='high'?'bad':(s.urgency==='mid'?'warn':''))+'">'+esc(s.urgency||'-')+'</span></td>'+
       '<td><a href="'+esc(s.url)+'" target="_blank" rel="noopener">公开原文</a></td></tr>';
   });
-  box.innerHTML = html + '</tbody></table>';
+  box.innerHTML = html + '</tbody></table></div>';
   loadZone();
 }
 
@@ -764,7 +746,7 @@ api('/api/osint/sources').then(function(r){
   });
   document.getElementById('tierBox').innerHTML = html;
 
-  var t = '<table class="tbl-zebra tbl-sm"><thead><tr><th>数据源</th><th>分层</th><th>状态</th><th>发布方</th><th>需要什么</th><th>合法性依据</th><th>说明</th></tr></thead><tbody>';
+  var t = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>数据源</th><th>分层</th><th>状态</th><th>发布方</th><th>需要什么</th><th>合法性依据</th><th>说明</th></tr></thead><tbody>';
   (r.real_sources||[]).forEach(function(s){
     t += '<tr><td><b>'+esc(s.name)+'</b><br><span class="hint mono">'+esc(s.id)+'</span></td>'+
       '<td><span class="pill '+(TIER_CLS[s.tier]||'')+'">'+esc(TIER_CN[s.tier]||s.tier)+'</span></td>'+
@@ -772,7 +754,7 @@ api('/api/osint/sources').then(function(r){
       '<td class="hint">'+esc(s.needs||'-')+'</td><td class="hint">'+esc(s.why_legal||'-')+'</td>'+
       '<td class="hint">'+esc(s.note||'-')+'</td></tr>';
   });
-  document.getElementById('srcBox2').innerHTML = t + '</tbody></table>';
+  document.getElementById('srcBox2').innerHTML = t + '</tbody></table></div>';
 
   var rl = r.rate_limits||{};
   document.getElementById('rateKpi').innerHTML =
@@ -786,19 +768,19 @@ api('/api/osint/sources').then(function(r){
 async function listenCheck(){
   var r = await api('/api/osint/listen-check','POST',{ url: document.getElementById('lcUrl').value });
   if (r.error){ document.getElementById('lcBox').innerHTML = '<span class="pill bad">'+esc(r.error)+'</span>'; return; }
-  var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>检查项</th><th>结果</th><th>说明</th></tr></thead><tbody>';
+  var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>检查项</th><th>结果</th><th>说明</th></tr></thead><tbody>';
   (r.steps||[]).forEach(function(s){
     h += '<tr><td>'+esc(s.step)+'</td><td><span class="pill '+(s.pass?'ok':'bad')+'">'+(s.pass?'通过':'不通过')+'</span></td>'+
       '<td class="hint">'+esc(s.detail)+'</td></tr>';
   });
-  h += '</tbody></table>';
+  h += '</tbody></table></div>';
   if (r.stop) h += '<div class="hint" style="margin-top:6px"><span class="pill bad">终止于 '+esc(r.stop)+'</span> '+esc(r.note||'')+'</div>';
   else h += '<div class="hint" style="margin-top:6px"><span class="pill ok">可发起一次低频抓取</span> '+esc(r.note||'')+'</div>';
   document.getElementById('lcBox').innerHTML = h;
 }
 async function loadFetchLog(){
   var r = await api('/api/osint/fetch-log?limit=50');
-  var html = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>数据源</th><th>分层</th><th>HTTP</th><th>robots 判定</th><th>字节</th><th>入库</th><th>丢弃</th><th>原因</th></tr></thead><tbody>';
+  var html = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>数据源</th><th>分层</th><th>HTTP</th><th>robots 判定</th><th>字节</th><th>入库</th><th>丢弃</th><th>原因</th></tr></thead><tbody>';
   (r||[]).forEach(function(l){
     html += '<tr><td class="mono">'+esc(String(l.fetched_at||'').slice(0,19))+'</td><td class="mono">'+esc(l.source_id)+'</td>'+
       '<td><span class="pill '+(TIER_CLS[l.tier]||'')+'">'+esc(TIER_CN[l.tier]||l.tier)+'</span></td>'+
@@ -806,7 +788,7 @@ async function loadFetchLog(){
       '<td class="mono">'+esc(l.bytes)+'</td><td class="mono">'+esc(l.accepted)+'</td><td class="mono">'+esc(l.dropped)+'</td>'+
       '<td class="hint">'+esc(l.reason||'-')+'</td></tr>';
   });
-  document.getElementById('logBox').innerHTML = html + '</tbody></table>'+
+  document.getElementById('logBox').innerHTML = html + '</tbody></table></div>'+
     '<div class="hint" style="margin-top:6px">这张表就是合规证据：每次抓了什么、被谁拦下、丢弃了多少，都可对外出示。</div>';
 }
 
@@ -818,13 +800,13 @@ api('/api/voc/status').then(function(r){
     '<div style="margin-top:8px"><b>Shulex 类产品立得住，靠的是三件事：</b>'+(r.shulex_style_three_keys||[]).map(function(x){return '<span class="pill info" style="margin-right:6px">'+esc(x)+'</span>';}).join('')+'</div>'+
     '<div style="margin-top:8px"><b>本平台净室纪律：</b>'+(r.cleanroom_rules||[]).map(function(x){return '<div class="hint">· '+esc(x)+'</div>';}).join('')+'</div>';
 
-  var t = '<table class="tbl-zebra tbl-sm"><thead><tr><th>通道</th><th>合法性</th><th>需要什么</th><th>说明</th></tr></thead><tbody>';
+  var t = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>通道</th><th>合法性</th><th>需要什么</th><th>说明</th></tr></thead><tbody>';
   Object.keys(r.our_channels||{}).forEach(function(k){
     var c = r.our_channels[k], bad = (k==='crawled_reviews');
     t += '<tr><td><span class="mono">'+esc(k)+'</span> <span class="pill '+(bad?'bad':'ok')+'">'+(bad?'拒绝':'可用')+'</span></td>'+
       '<td>'+esc(c.legal)+'</td><td class="hint">'+esc(c.needs)+'</td><td class="hint">'+esc(c.note)+'</td></tr>';
   });
-  document.getElementById('vocChan').innerHTML = t + '</tbody></table>';
+  document.getElementById('vocChan').innerHTML = t + '</tbody></table></div>';
 });
 async function vocRegister(){
   var r = await api('/api/voc/source','POST',{ tenant: document.getElementById('vTenant').value,
@@ -846,7 +828,7 @@ async function vocIngest(){
 }
 async function vocTopics(){
   var r = await api('/api/voc/topics?source_id='+encodeURIComponent(document.getElementById('vSid').value||''));
-  var html = '<table class="tbl-zebra tbl-sm"><thead><tr><th>主题</th><th>提及数</th><th>情感分</th><th>样本量</th><th>掩码样例</th><th>状态</th></tr></thead><tbody>';
+  var html = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>主题</th><th>提及数</th><th>情感分</th><th>样本量</th><th>掩码样例</th><th>状态</th></tr></thead><tbody>';
   (r||[]).forEach(function(t){
     html += '<tr><td><b>'+esc(t.topic_name)+'</b><br><span class="hint mono">'+esc(t.topic)+'</span></td>'+
       '<td class="mono">'+esc(t.mentions)+'</td>'+
@@ -855,11 +837,14 @@ async function vocTopics(){
       '<td class="hint">'+esc(t.sample_masked||'-')+'</td>'+
       '<td>'+(t.suppressed? '<span class="pill warn">'+esc(t.reason)+'</span>' : '<span class="pill ok">已输出</span>')+'</td></tr>';
   });
-  document.getElementById('vocBox').innerHTML = html + '</tbody></table>'+
+  document.getElementById('vocBox').innerHTML = html + '</tbody></table></div>'+
     '<div class="hint" style="margin-top:6px">样本量不足 k=50 的主题不输出（k-匿名纪律）——这就是"只卖洞察不卖原文"的技术实现。</div>';
 }
 </script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

@@ -1,40 +1,42 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script>
 <title>AI 应用原生广告位 · 预览</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/design.css">
-<style>
-  *{box-sizing:border-box}
-  body{margin:0;background:#0b1220;color:#e5e7eb;font-family:'Microsoft YaHei',system-ui,sans-serif}
-  header{padding:16px 22px;border-bottom:1px solid #1f2937}
-  h1{font-size:17px;margin:0}.sub{color:#94a3b8;font-size:12px;margin-top:4px}
-  .box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 22px;padding:14px}
-  .box h3{margin:0 0 10px;font-size:14px}
-  .phone{width:390px;max-width:100%;background:#0f172a;border:1px solid #334155;border-radius:22px;padding:10px;margin:0 auto}
-  .screen{background:#fff;border-radius:16px;overflow:hidden;min-height:420px;padding:12px}
-  .msg{font-size:13px;line-height:1.6;color:#1f2937;margin-bottom:8px}
-  .msg.me{background:#eff6ff;border-radius:12px;padding:8px 10px;margin-left:34px}
-  .msg.ai{background:#f8fafc;border-radius:12px;padding:8px 10px;margin-right:34px}
-  .avatar{width:22px;height:22px;border-radius:50%;background:#cbd5e1;display:inline-block;margin-right:6px;vertical-align:top}
-  .slot{margin:10px 0}
-  .slot-label{font-size:10.5px;color:#64748b;background:#f1f5f9;border-radius:4px;padding:2px 6px;display:inline-block;margin-bottom:4px}
-  .muted{color:#64748b}
-  button{background:#f59e0b;color:#111827;border:0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
-  button.gh{background:#374151;color:#e5e7eb}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-  .card{background:#0f172a;border:1px solid #1f2937;border-radius:8px;padding:10px;font-size:12px}
-  .card b{color:#e5e7eb}.card .m{color:#94a3b8;font-size:11px;margin-top:3px}
-  iframe{border:0;width:100%;display:block}
-</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<style>.sub{color:#94a3b8;font-size:12px;margin-top:4px}
+.box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 22px;padding:14px}
+.box h3{margin:0 0 10px;font-size:14px}
+.phone{width:390px;max-width:100%;background:#0f172a;border:1px solid #334155;border-radius:22px;padding:10px;margin:0 auto}
+.screen{background:#fff;border-radius:16px;overflow:hidden;min-height:420px;padding:12px}
+.msg{font-size:13px;line-height:1.6;color:#1f2937;margin-bottom:8px}
+.msg.me{background:#eff6ff;border-radius:12px;padding:8px 10px;margin-left:34px}
+.msg.ai{background:#f8fafc;border-radius:12px;padding:8px 10px;margin-right:34px}
+.avatar{width:22px;height:22px;border-radius:50%;background:#cbd5e1;display:inline-block;margin-right:6px;vertical-align:top}
+.slot{margin:10px 0}
+.slot-label{font-size:10.5px;color:#64748b;background:#f1f5f9;border-radius:4px;padding:2px 6px;display:inline-block;margin-bottom:4px}
+button.gh{background:#374151;color:#e5e7eb}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.card b{color:#e5e7eb}
+.card .m{color:#94a3b8;font-size:11px;margin-top:3px}
+iframe{border:0;width:100%;display:block}</style>
 </head>
-<body><div id="ctop" class="ctop bar"></div>
+<body><div id="ctop" class="ctop ct-bar"></div>
 <header>
-  <div>
-    <h1>AI 应用原生广告位 · 预览（5 个形态 × 6 个交互阶段）</h1>
-    <div class="sub">五个位都不遮挡答案、可关闭、明示广告，并由「AI 交互特征」决定此刻该出哪一个。用真实 bid 响应渲染，不是静态图片。</div>
-  </div>
-</header>
+    <!-- 全站页头唯一实现：<b> 主标题 + span.hint 说明。
+         原来这里用 <div><h1>…</h1><div class="sub">…<a>…</a></div></div> 自成一格：
+         ① <h1> 会盖掉 design.css 的页头字号；② 页头里挂 <a> 让它看着像第三条导航条。
+         那个链接没丢，只是下沉到内容区（见下方 .box 里的入口行）。 -->
+    <b>AI 应用原生广告位预览</b>
+    <span class="hint">五个位都不遮挡答案、可关闭、明示广告，并由「AI 交互特征」决定此刻该出哪一个。用真实 bid 响应渲染，不是静态图片。</span>
+  </header>
+
+<div class="box" style="padding:10px 14px">
+  <span class="hint">5 个形态 × 6 个交互阶段。形态说明 → <a href="/ai-native-ad.html" style="color:#7dd3ff">AI 原生广告位</a></span>
+</div>
 
 <div class="box">
   <div class="grid" id="tplList"></div>
@@ -97,7 +99,7 @@
   </p>
 </div>
 
-<script src="/sitemap.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
 <script>
 var BASE = location.origin;
 var SESSION = 'demo-' + Date.now().toString(36);
@@ -266,7 +268,11 @@ loadTemplates();
 loadCases();
 renderAll();
 </script>
-<script src="/console_top.js"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/demo-map.js?v=c1d33d083c"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

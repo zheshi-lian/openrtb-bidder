@@ -9,6 +9,8 @@
     "agent": "node intent_agent.js",
     "agent:llm": "node intent_agent_llm.js",
     "verify": "node verify_gap_closure.js",
+    "verify:v5": "node verify_v5_growth.js",
+    "verify:v5:live": "node verify_v5_growth.js --live",
     "smoke": "node smoke_test.js",
     "eval": "node eval_harness.js --model models/production.esmm.json --file data/reallog_v6.csv --offset 54000 --limit 6000 --calibrate --calib-out models/production_calibration.json",
     "eval:gate": "node eval_harness.js --model models/production.esmm.json --file data/reallog_v6.csv --offset 54000 --limit 6000 --calibrate --calib-out models/production_calibration.json --gate-auc 0.65 --gate-cvr 0.55 --gate-ece 0.03",

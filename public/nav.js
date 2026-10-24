@@ -9,8 +9,8 @@
     console.error('[nav] 缺少 /sitemap.js —— 官网顶栏未渲染。请在引入 nav.js 之前引入 sitemap.js。');
     return;
   }
-  // 已登录开发者 vs 未入驻访客：开发者链路的首个入口不同。
-  // 对标竞品（AppLovin / 汇量）：入驻是一次性动作，入驻完成后不再展示"去入驻"，只给入驻与接入信息。
+  // 已登录开发者 vs 未注册访客：开发者链路的首个入口不同。
+  // 对标竞品（AppLovin / 汇量）：注册是一次性动作，注册完成后不再展示"去注册"，只给接入信息。
   // 角色链路（竞品口径：AppLovin ADVERTISE / MAX、汇量 Mintegral 都是「买量」与「变现」两套独立账号体系）。
   // 已登录某角色后，另一条链路的工作台入口在导航里置灰并说明原因 ——
   // 而不是让人点进去、页面加载出来再被一脚踢回本职工作台（闪一下就跳走，像坏了）。
@@ -26,6 +26,8 @@
   // 登录者视觉标识：未登录不显示徽标，避免误导"我已经是XX角色"
   var myLabel = myType ? ROLE[myType].cn : '';
   var mePub = !!(_meTop && _meTop.type === 'publisher' && _meTop.token);
+  // 同一口径（2026-10-19「一致行动」）：登录对应角色后隐藏本链路注册入口 —— 广告主 / 开发者两侧对称。
+  var meAdv = !!(_meTop && _meTop.type === 'advertiser' && _meTop.token);
   // item.roles 未声明 = 全角色可用；'guest' 代表未登录也可见
   function allowed(item) {
     if (!item.roles) return true;
@@ -35,6 +37,34 @@
   var ADV_ROLES = ['advertiser', 'admin', 'guest'];
   var PUB_ROLES = ['publisher', 'admin', 'guest'];
 
+  // 下拉项双语：左侧中文、右侧英文。显式 en 优先；否则从 “开投准备 Onboarding”
+  // 这类既有标签里拆出尾部英文，避免为了排版再维护一份重复清单。
+  function splitBilingual(label) {
+    var s = String(label || '').trim();
+    var trailing = s.match(/^(.*[\u4e00-\u9fa5）)])\s*(?:\/|·|-|—)?\s*([A-Za-z][A-Za-z0-9 .&+’'()|/–-]*)$/);
+    if (trailing && trailing[1].trim() && trailing[2].trim()) {
+      return { cn: trailing[1].trim().replace(/[\/·\-—]\s*$/, ''), en: trailing[2].trim() };
+    }
+    var leading = s.match(/^([A-Za-z][A-Za-z0-9 .&+’'()|/–-]*?)\s*(?:\/|·|-|—)?\s*([\u4e00-\u9fa5].*)$/);
+    if (leading && leading[1].trim() && leading[2].trim()) {
+      return { cn: leading[2].trim(), en: leading[1].trim().replace(/[\/·\-—]\s*$/, '') };
+    }
+    return { cn: s, en: '' };
+  }
+  function labelHtml(label, en) {
+    var b = en ? { cn: String(label || ''), en: String(en) } : splitBilingual(label);
+    if (!b.en) return b.cn;
+    return '<span class="lbl"><span class="lbl-cn">' + b.cn + '</span><span class="lbl-en">' + b.en + '</span></span>';
+  }
+  // 一级分组名同样是"英文 · 中文"：宽屏保留双语，窄屏只留中文。
+  // 6 组全称在 1000px 笔记本上会挤成一条；隐藏英文后仍有完整语义，菜单之间也有呼吸感。
+  function groupLabelHtml(label) {
+    var s = String(label || '');
+    var m = s.match(/^([A-Za-z][A-Za-z0-9 .&+'’()|/-]*?)\s*·\s*([\u4e00-\u9fa5].*)$/);
+    if (!m) return s;
+    return '<span class="grp-en">' + m[1] + '</span><span class="grp-sep"> · </span><span class="grp-cn">' + m[2] + '</span>';
+  }
+
   // ★ 角色面下的二级/三级条目【只来自 sitemap.js】，与控制台顶栏、三级 pill 同源。
   //   此前官网这里另写一份平铺清单：改了控制台忘改官网（或反之），
   //   两边条数与层级就对不上 —— 这正是"为什么需要营销 1/2 级"被质疑的根因。
@@ -42,21 +72,46 @@
   function itemsOfRole(role, roles) {
     return SITE.domainsOfRole(role).map(function (d) {
       var it = { href: d.parent, label: d.label, roles: roles };
-      // 有三级子页的域，在官网顶栏展开为子菜单（与控制台三级 pill 同一份 links）
-      if (d.links && d.links.length) {
-        it.children = d.links.map(function (l) {
-          return { href: l.href, label: l.label, roles: roles };
-        });
-      }
+      // ★ 三级条目 = 页内分区(sections) + 子页(links)，与 domainnav.js 的页面目录【同一份数据、同一套规则】。
+      //   此前只映射 d.links，于是同一个域在顶栏和页面里的条数不一样：
+      //     「报表」       顶栏 2 项（竞价监控 / 竞品对标） vs 页面 4 项（分维度报表 / 计划明细 / 竞价监控 / 竞品对标）
+      //     「账号与服务」 顶栏 3 项（争议申诉 / CSM / 反作弊） vs 页面 10 项（7 个页内分区 + 3 个子页）
+      //   用户报的"这个页面显示 2 个三级目录，进页面看到其实有 4 个"就是这个漂移。
+      //   去重规则与 domainnav.js 保持一致：link 指向父页且 label 与某个 section 相同 → 该 section 跳过，
+      //   否则「概览/报表」「审核/品牌安全」会各长出两颗一模一样的 pill。
+      var dupSec = {};
+      (d.links || []).forEach(function (l) {
+        if (SITE.pathOf(l.href) === SITE.pathOf(d.parent)) dupSec[l.label] = true;
+      });
+      var kids = [];
+      (d.sections || []).forEach(function (s) {
+        if (dupSec[s.label]) return;
+        // 页内分区 = 父页锚点（href 带 #），点它落在父页对应卡片
+        kids.push({ href: d.parent + '#' + s.id, label: s.label, roles: roles });
+      });
+      (d.links || []).forEach(function (l) {
+        kids.push({ href: l.href, label: l.label, roles: roles });
+      });
+      if (kids.length) it.children = kids;
       return it;
     });
   }
 
-  var advItems = [{ href: '/register.html', label: '自助开户 Onboarding', roles: ['advertiser', 'guest'] }]
+  // ★ 注册项命名口径（2026-10-19 竞品调研；两个入口必须【成对】修改）：
+  //   汇量 Mintegral：右上角一个 Sign Up ▾，展开只有两项 —— as an Advertiser / as a Publisher，
+  //   注册站也分在 adv.mintegral.com / dev.mintegral.com 两个子域；
+  //   AppLovin：右上角 Get started 直接进广告主注册（ads.applovin.com/auth/signup），
+  //   业务菜单按结果动词命名（Advertise / Monetize）。
+  //   → 本站保留"链路内注册入口"的形态（用户确认：留在下拉里），命名与 register.html
+  //     的角色选项卡（广告主注册 / 开发者入驻）一致；页面名随用户反馈由「开户与入驻」
+  //     改为「注册」（跟竞品 Sign Up 口径）。入口一律叫「注册」；
+  //     开户审核 / 开户行 等流程内行业表述保持不变。
+  var advItems = (meAdv ? [] : [{ href: '/register.html', label: '广告主注册', roles: ['advertiser', 'guest'] }])
     .concat(itemsOfRole('advertiser', ADV_ROLES));
 
-  // 对标竞品（AppLovin / 汇量）：入驻是一次性动作，入驻完成后不再展示"去入驻"。
-  var pubItems = (mePub ? [] : [{ href: '/register.html#publisher', label: '自助入驻 Onboarding', roles: ['publisher', 'guest'] }])
+  // 对标竞品（AppLovin / 汇量）：注册是一次性动作，注册完成后不再展示"去注册"。
+  // 广告主侧同规则（见上方 meAdv）—— 2026-10-19 一致行动，两侧行为对称。
+  var pubItems = (mePub ? [] : [{ href: '/register.html#publisher', label: '开发者入驻', roles: ['publisher', 'guest'] }])
     .concat(itemsOfRole('publisher', PUB_ROLES));
 
   var GROUPS = [
@@ -64,65 +119,64 @@
     { label: 'Advertiser · 广告主投放', flow: '广告主投放', items: advItems },
     // 2️⃣ 开发者变现（流量）：同上
     { label: 'Publisher · 开发者变现', flow: '开发者变现', items: pubItems },
-    // 3️⃣ 产品：定价 / 说明书（免费工具已归入 Resources 组，不再混在产品里）
-    { label: 'Product · 产品', items: [
+    // 3️⃣ 产品与文档（2026-10-23 由原「Product · 产品」+「Docs · 文档」合并而来）：
+    //    合并前一级目录 6 组里最碎的两块就是它们——「产品」只有定价 / 说明书 2 项，
+    //    「文档」却有 10 项，并列成组逼用户先猜"该点哪个"；而对访客来说，
+    //    定价 / 说明书 / 接入文档 / 合规 / 服务条款本来就是同一趟「了解平台」的旅程，
+    //    合并后一级目录 = 5 组，产品与参考材料不再被人为拆开。
+    //    ⚠ security.html 仍不在这里：它标题虽叫「账号安全」，实际是【个人 2FA 设置页】
+    //    （调 /api/account/2fa/*），需登录且与"平台安全白皮书"无关，
+    //    放对外一级组会造成"未登录点了就跳登录页"。已改挂控制台右上角账户菜单。
+    //    只放真实存在的页面，不为"看起来不单薄"而拼凑锚点——
+    //    product-spec.html 里并没有 #fair-auction，硬加会成为点了没反应的死链。
+    { label: 'Product & Docs · 产品与文档', items: [
       { href: '/pricing.html', label: '定价 Pricing' },
       { href: '/product-spec.html', label: '产品说明书' },
-    ]},
-    // 4️⃣ 免费工具：无需开户即可用，是官网获客与 SEO 的主入口，故独立成组（对标行业惯例）。
-    //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
-    { label: 'Resources · 免费工具', items: [
-      { href: '/tool/ecpm-score.html', label: "免费 eCPM′ 打分器" },
-      { href: '/app-report.html', label: 'App 技术栈情报 · 免费查询' },
-    ]},
-    // 4️⃣ 文档：接入 / SDK / DSP / 合规
-    { label: 'Docs · 文档', items: [
       { href: '/docs.html', label: '接入文档' },
       { href: '/sdk-guide.html', label: '原生 SDK 接入（iOS/Android）' },
       { href: '/dsp.html', label: '外部 DSP 接入（需求方）' },
-      // 「竞争对手」内容此前只有 product-spec.html 里的一个锚点，全站无入口 → 找不到。
-      // 这里给一个明确的官网入口；而「竞品对标」看板是广告主投放决策工具，
-      // 归广告主链路 · 增长看板（报表）域三级，由 domainnav.js 渲染。
       { href: '/product-spec.html#competitors', label: '竞品分析 · 行业经验' },
-    ]},
-    // 5️⃣ 合规与信任：提为一级组。理由——这是尽调、客户准入、投资人必看的页面，
-    //    埋在 Docs 里会被当成"开发文档的一部分"而错过。
-    //    ⚠ 注意 security.html 不在这里：它标题虽叫「账号安全」，实际是【个人 2FA 设置页】
-    //    （调 /api/account/2fa/*），需登录且与"平台安全白皮书"无关，
-    //    放对外一级组会造成"未登录点了就跳登录页"。已改挂控制台右上角账户菜单。
-    // 只放真实存在的页面，不为"看起来不单薄"而拼凑锚点——
-    // product-spec.html 里并没有 #fair-auction，硬加会成为点了没反应的死链。
-    { label: 'Trust · 合规与信任', items: [
       { href: '/compliance.html', label: '合规与测试说明（SOC2 / Test ID）' },
+      // 支持与工程入口（2026-10-20 新增，均为真实可用的页面/接口，不是占位）：
+      { href: '/openapi.html', label: 'API 目录（自动生成）' },
+      { href: '/help.html', label: '帮助中心 · 工单' },
+      { href: '/status.html', label: '服务状态' },
+      { href: '/privacy.html', label: '隐私政策' },
+      { href: '/terms.html', label: '服务条款' },
     ]},
-    // 演示与示例（非角色主链路，不占一级目录）
-    // 一级入口 = 平台实景总览（价值链 + 两个真实客户 App 的实景体验），
-    // 广告主 / 媒体 / 激励广告 / 回归控制台作为它的次级入口，不再各自为战散成独立演示页。
-    // 演示与示例（非角色主链路，不占一级目录）
-    // 一级入口 = 平台实景总览（价值链 + 两个真实客户 App 的实景体验）。
-    // ★ 下方「待判定」一部分是线上存在但此前【没有任何导航入口】的页面（孤儿页）。
-    //   按用户要求全部收进来以便逐个检查归属，不删除、不隐藏 —— 判定后再决定
-    //   是归位到业务链路、还是正式归档。用 (待定) 标注，避免误当成已完成的正式页面。
-    { label: 'Demo · 演示与示例', home: '/ai-app-demo.html',
-      desc: '前 5 项为正式演示；标 (待定) 的是线上存在但无导航入口的页面，收在此处待确认归属。',
+    // 4️⃣ 免费工具：无需注册即可用，是官网获客与 SEO 的主入口，故独立成组（对标行业惯例）。
+    //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
+    { label: 'Resources · 免费产品', items: [
+      { href: '/free-tools.html', label: '免费产品目录（全部）', en: 'All Free Products' },
+      { href: '/astro/', label: 'AI 星座运势 · 12 星座站', en: '12 Sign Site' },
+      { href: '/tool/astrology.html', label: 'AI 星座运势 · 互动版', en: 'Interactive' },
+      { href: '/tool/ziwei.html', label: 'AI 紫微斗数', en: 'Zi Wei Dou Shu' },
+      { href: '/tool/image-tool.html', label: 'AI 美图工具', en: 'AI Image' },
+      { href: '/tool/homework.html', label: '家庭作业本 · 家庭日历', en: 'Family Calendar' },
+      { href: '/tool/writing-assistant.html', label: 'AI 写作助手', en: 'AI Writing' },
+      { href: '/app-report.html', label: 'App 情报查询', en: 'App Intel' },
+      { href: '/tool/ecpm-score.html', label: 'eCPM′ 打分器', en: 'eCPM Scorer' },
+      { href: '/tool/seo-check.html', label: 'AI 落地页体检', en: 'Landing Audit' },
+    ]},
+    // 5️⃣ 演示与示例（非角色主链路，不占一级目录）
+    // 一级入口 = 演示中心 /demo.html（推荐路线 + 专项演示的完整索引）；本组标题即链接。
+    // ★ 一级菜单只列 ①②③（平台 / 广告主 / 开发者三条演示路线）。
+    //   ④ 家庭作业本 = 用户视角的故事线，与其他三条「平台角色」不同类，只在演示地图与演示中心出现；
+    //   专项演示（激励闭环 / eCPM′ / AI 原生位 / Prebid / 回归控制台）同样只在那两处。
+    //   （2026-10-19 用户反馈：一级菜单只保留 123。）
+    // ⚠ 加演示页的同步口径：
+    //   一级菜单（本清单）= ①②③；演示地图（demo-map.js 的 PILLS）与演示中心（demo.html 的卡片）
+    //   = ①～④ + 专项（两处同步）。
+    //   归位到控制台三级目录的页面（tickets / contracts / ops_console / activity_admin /
+    //   advertiser-dashboard / applink-activity，均需登录）与免费工具（app-report）不在此重复。
+    { label: 'Demo · 演示与示例', home: '/demo.html',
+      desc: '演示中心：推荐路线 + 专项演示索引；全部免登录，数据来自真实接口。',
       items: [
-      { href: '/ai-app-demo.html', label: '平台实景 · 价值链' },
-      { href: '/advertiser-demo.html', label: '广告主演示平台' },
-      { href: '/media-demo.html', label: '媒体演示平台' },
-      { href: '/reward-demo.html', label: '激励广告 · 积分闭环' },
-      { href: '/demo-console.html', label: '回归控制台（深一层）' },
-      // ── 以下为演示类孤儿页（有明确用途，仅缺入口）──
-      { href: '/ai-native-demo.html', label: 'AI 原生广告演示台' },
-      { href: '/family-homework.html', label: '家庭作业本（示例 App）' },
-      // App 情报查询是【可对外使用的免费工具】，已归入 Resources 组，此处不重复
-      { href: '/ecpm_demo.html', label: 'eCPM 估算演示' },
-      { href: '/applink-activity.html', label: '互推活动' },
-      // ── 以下为待判定归属（原无入口，收进来供逐个检查）──
-      { href: '/tickets.html', label: '工单 Tickets（待定）' },
-      { href: '/contracts.html', label: '合同 Contracts（待定）' },
-      { href: '/ops_console.html', label: '运营控制台 Ops（待定）' },
-      { href: '/activity_admin.html', label: '活动管理后台（待定）' },
-      { href: '/advertiser-dashboard.html', label: '广告主看板（待定）' },
+      { href: '/ai-app-demo.html', label: '① 平台实景 · 价值链' },
+      { href: '/advertiser-demo.html', label: '② 广告主演示平台' },
+      { href: '/media-demo.html', label: '③ 开发者演示平台' },
+      // ④ 家庭作业本（用户视角）不进一级菜单：只在演示地图 / 演示中心出现。
+      // 归位记录（2026-10-19）：6 个需登录的后台页已移去控制台三级目录，见 sitemap.js 底部注释。
     ]},
   ];
   function lockTip(flow) {
@@ -152,7 +206,7 @@
             'color:#04122a;border:0;border-radius:8px;padding:9px 14px;font-weight:700;text-decoration:none">切换 / 登录' + wantCn + '账号</a>' +
           '<a href="/register.html#' + want + '" style="flex:1;min-width:150px;text-align:center;background:#1f2942;' +
             'color:#e8eefc;border:1px solid #26355c;border-radius:8px;padding:9px 14px;text-decoration:none">还没有？免费' +
-            (want === 'publisher' ? '入驻开发者' : '开广告主户') + '</a>' +
+            (want === 'publisher' ? '注册开发者账号' : '注册广告主账号') + '</a>' +
         '</div>' +
         '<div style="margin-top:12px;display:flex;gap:8px">' +
           '<a href="' + ROLE[myType].home + '" style="flex:1;text-align:center;background:#10182e;color:#9fb4dc;border:1px solid #26355c;' +
@@ -168,12 +222,14 @@
   }
 
   var path = location.pathname;
+  // 当前页的完整定位串（含 query 与 hash）：三级入口里存在 /adv-media.html?tab=auto、
+  // /adv-report.html#card-perf 这类"同路径、不同落点"的条目，只用 pathname 比对无法区分。
+  var CUR_FULL = location.pathname + (location.search || '') + (location.hash || '');
   var style = document.createElement('style');
   style.textContent =
     '#applink-nav{position:sticky;top:0;z-index:99999;display:flex;align-items:center;gap:2px;' +
     'padding:0 16px;height:56px;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;' +
     'background:linear-gradient(180deg,rgba(14,20,40,.97),rgba(9,13,28,.92));' +
-    'backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);' +
     'border-bottom:1px solid rgba(255,255,255,.07);' +
     'box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 40px -18px rgba(0,0,0,.8)}' +
     '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(56,189,248,.55),rgba(34,211,238,.55),transparent)}' +
@@ -187,7 +243,7 @@
     // ⚠ 菜单与标题之间的间隙原本用 padding-top:12px，但下一行 padding:6px 是【简写属性】，
     //    会把 padding-top 一起覆盖掉 —— 菜单直接贴到标题上，视觉上就是"没对齐"。
     //    改用 margin-top（padding 与 margin 互不覆盖），背景也不会延伸进间隙里。
-    '#applink-nav .menu{display:none;position:absolute;top:100%;left:0;min-width:196px;margin-top:10px;' +
+    '#applink-nav .menu{display:none;position:absolute;top:100%;left:0;min-width:228px;margin-top:10px;' +
     'background:rgba(19,26,48,.97);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);' +
     'border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:6px;' +
     'box-shadow:0 22px 48px -16px rgba(0,0,0,.7),0 2px 10px rgba(0,0,0,.32)}' +
@@ -200,6 +256,11 @@
     '#applink-nav .menu a:hover{background:rgba(56,189,248,.12);color:#fff}' +
     '#applink-nav .menu a:hover::before{width:3px}' +
     '#applink-nav .menu a.on{background:linear-gradient(92deg,rgba(56,189,248,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
+    /* 下拉项双语：中文在左、英文在右，便于和 AppLovin / Mintegral 的英文导航逐项对标 */
+    '#applink-nav .lbl{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;min-width:0}' +
+    '#applink-nav .lbl-cn{min-width:0;overflow:hidden;text-overflow:ellipsis}' +
+    '#applink-nav .lbl-en{font-size:10.5px;line-height:1.2;color:#6f7f9f;letter-spacing:.03em;white-space:nowrap;opacity:.92}' +
+    '#applink-nav .menu a.on .lbl-en,#applink-nav .sub-item-children a.on .lbl-en{color:rgba(4,18,42,.72)}' +
     '#applink-nav .gdesc{font-size:11px;color:#77839d;padding:6px 12px 8px;line-height:1.5;' +
     'border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:4px}' +
     /* 标题与菜单之间的 12px 视觉间隙用透明桥接，鼠标下移穿过时仍保持 .grp:hover，菜单不消失 */
@@ -220,7 +281,7 @@
     '#applink-nav .sub > a:hover{background:rgba(56,189,248,.12);color:#fff}' +
     '#applink-nav .sub .caret{font-size:10px;opacity:.6;transition:transform .2s ease}' +
     '#applink-nav .sub:hover .caret,#applink-nav .sub.open .caret{transform:rotate(90deg)}' +
-    '#applink-nav .sub-menu{display:none;position:absolute;left:100%;top:0;min-width:180px;padding:6px 0 6px 4px;' +
+    '#applink-nav .sub-menu{display:none;position:absolute;left:100%;top:0;min-width:210px;padding:6px 0 6px 4px;' +
     'background:rgba(19,26,48,.98);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);' +
     'border:1px solid rgba(255,255,255,.1);border-radius:13px;box-shadow:0 22px 48px -16px rgba(0,0,0,.7),0 2px 10px rgba(0,0,0,.32);' +
     'z-index:100}' +
@@ -231,19 +292,54 @@
     '#applink-nav .sub-menu a:hover{background:rgba(56,189,248,.12);color:#fff;padding-left:16px}' +
     '#applink-nav .sub-menu a:hover::before{width:3px}' +
     '#applink-nav .sub-menu a.on{background:linear-gradient(92deg,rgba(56,189,248,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
-    /* 二级菜单项（有子菜单的） */
-    '#applink-nav .menu .sub-item{position:relative;margin:0 6px 4px 10px}' +
-    '#applink-nav .menu .sub-item-label{padding:8px 14px;border-radius:9px;color:#b6c1da;font-size:13px;' +
+    /* 二级菜单项（有下级的域）—— 与普通项【同左缘、同内边距】。
+       ⚠ 此前 margin 是 0 6px 4px 10px：10px 左边距让「开投准备」等有下级的域比
+       「广告主注册 / 归因·追踪 / 广告系列」等普通项多缩进 10px，看起来就像前一项的下级
+       （用户反馈 #2）。现在所有二级行统一从 14px 起排，三角只在行尾表示"可展开"。 */
+    '#applink-nav .menu .sub-item{position:relative;margin:0}' +
+    '#applink-nav .menu .sub-item-label{position:relative;padding:8px 12px 8px 14px;border-radius:9px;color:#b6c1da;font-size:13px;' +
     'cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:color .16s ease,background .16s ease}' +
     '#applink-nav .menu .sub-item-label:hover{background:rgba(56,189,248,.12);color:#fff}' +
-    '#applink-nav .menu .sub-item-label .arrow{font-size:10px;opacity:.6;transition:transform .2s ease}' +
-    '#applink-nav .menu .sub-item.open .arrow{transform:rotate(180deg)}' +
-    '#applink-nav .menu .sub-item-children{display:none;padding:4px 0 4px 16px;border-left:1px solid rgba(56,189,248,.2);margin-left:18px}' +
+    /* 跨角色锁定的二级域：整条 label 一起置灰、不可导航，也不再显示可展开的箭头。
+       之前只把三级子项渲染成 .dis，二级域名仍是可点的 <a class="home"> ——
+       用户看到的就是"开发者目录没有全部置灰"。 */
+    '#applink-nav .menu .sub-item.locked .sub-item-label{color:#5c6680;cursor:help;opacity:.85;background:transparent}' +
+    '#applink-nav .menu .sub-item.locked .sub-item-label:hover{background:rgba(255,255,255,.045);color:#7c88a5;opacity:1}' +
+    '#applink-nav .menu .sub-item.locked .sub-item-label::before{display:none}' +
+    '#applink-nav .menu .sub-item.locked .sub-item-label .home{color:inherit;cursor:help}' +
+    /* hover 光条提到 label 层（普通项是 .menu a::before）：整行反馈一致；同时屏蔽
+       a.home 从 .menu a 继承的同位光条，避免两条相同的光条叠在一起 */
+    '#applink-nav .menu .sub-item-label::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#38bdf8,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .menu .sub-item-label:hover::before{width:3px}' +
+    '#applink-nav .menu .sub-item-label .home::before{display:none}' +
+    '#applink-nav .menu .sub-item-label .arrow{font-size:10px;opacity:.6;transition:transform .2s ease;cursor:pointer;padding:0 2px}' +
+    /* 展开后三角转向下：翻转 180° 会变成 ◂，会被读成"收起 / 指回父级" */
+    '#applink-nav .menu .sub-item.open .arrow{transform:rotate(90deg)}' +
+    /* ★ 二级域标签内的「回父页」链接：整条 label 里只有它是导航，箭头是展开开关。
+       ⚠ padding 必须归零：它会从 .menu a 继承 8px 12px 8px 14px，再叠上 label 自己的
+       14px 左内边距 → 域名的文字会比普通行（广告主注册 / 归因·追踪 / 广告系列）
+       右移 14px，"对齐"只对了盒子、没对到文字。 */
+    '#applink-nav .menu .sub-item-label .home{flex:1;min-width:0;padding:0;color:inherit;text-decoration:none;cursor:pointer;' +
+    'overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    /* hover 时 a.home 不再叠一层背景：整行背景由 label 统一给（否则文字区与箭头区深浅不一） */
+    '#applink-nav .menu .sub-item-label a.home:hover{color:#fff;background:transparent}' +
+    /* 当前所在域：让顶栏也能回答"我在哪条链路/哪个域"，而不是只有页内目录知道 */
+    '#applink-nav .menu .sub-item.on > .sub-item-label{color:#fff;background:rgba(56,189,248,.10)}' +
+    /* 子项缩进 18px+16px → 14px+14px：引导线对齐父项文字左缘 */
+    '#applink-nav .menu .sub-item-children{display:none;padding:4px 0 4px 14px;border-left:1px solid rgba(56,189,248,.2);margin-left:14px}' +
     '#applink-nav .menu .sub-item.open .sub-item-children{display:block}' +
     '#applink-nav .menu .sub-item-children a{display:block;color:#93a3c4;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12.5px;' +
-    'white-space:nowrap;transition:color .16s ease,background .16s ease,padding .16s ease}' +
-    '#applink-nav .menu .sub-item-children a:hover{background:rgba(56,189,248,.1);color:#fff;padding-left:14px}' +
+    'white-space:nowrap;transition:color .16s ease,background .16s ease}' +
+    /* hover 不再改 padding-left：文字横跳 2px 是"没对齐"的另一种来源 */
+    '#applink-nav .menu .sub-item-children a:hover{background:rgba(56,189,248,.1);color:#fff}' +
     '#applink-nav .menu .sub-item-children a.on{background:linear-gradient(92deg,rgba(56,189,248,.85),rgba(34,211,238,.8));color:#04122a;font-weight:600}' +
+    /* ★ 右上角「预约演示」：对标 AppLovin 的 "Book a call" / Pangle 的 "Contact us"。
+       用描边而不是实心渐变：实心主按钮的位置留给「登录」与登录后的账号芯片，
+       右上角同时出现两个抢注意力的实心按钮，反而两边都被弱化。 */
+    '#applink-nav .cta-demo{margin-right:10px;padding:6px 13px;border:1px solid rgba(56,189,248,.45);border-radius:9px;' +
+    'color:#a5e8fb;text-decoration:none;font-weight:600;white-space:nowrap;font-size:13px;' +
+    'transition:background .16s ease,color .16s ease,border-color .16s ease}' +
+    '#applink-nav .cta-demo:hover{background:rgba(56,189,248,.16);color:#fff;border-color:rgba(56,189,248,.75)}' +
     /* 右上角账号菜单（切换账号 / 登出）：登录后必须能退出，否则用户被困在当前账号里 */
     '#applink-nav .navm{position:relative}' +
     '#applink-nav .navm-btn{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:9px;' +
@@ -264,7 +360,14 @@
     '#applink-nav .navm-it:hover{background:rgba(255,255,255,.07);color:#fff}' +
     '#applink-nav .navm-out{color:#fb7185;margin-top:4px;border-top:1px solid rgba(255,255,255,.08);' +
     'border-radius:0 0 9px 9px;padding-top:10px}' +
-    '#applink-nav .navm-out:hover{color:#fb7185;background:rgba(251,113,133,.13)}';
+    '#applink-nav .navm-out:hover{color:#fb7185;background:rgba(251,113,133,.13)}' +
+    /* 恢复双语后顶栏变长。小屏只收紧字号与内边距，不退化成纯中文——对标入口保留英文。 */
+    '@media(max-width:1180px){#applink-nav{padding:0 16px}#applink-nav .brand{margin-right:10px;font-size:14.5px}' +
+    '#applink-nav .glabel{padding:8px 9px;font-size:12.5px}' +
+    /* 窄屏优先保证一级目录的呼吸感：隐藏英文前缀与「预约演示」，避免菜单挤成一条 */
+    '#applink-nav .grp-en,#applink-nav .grp-sep{display:none}' +
+    '#applink-nav .cta-demo{display:none}}' +
+    '@media(max-width:980px){#applink-nav .glabel{padding:8px 6px;font-size:11.5px}}';
   document.head.appendChild(style);
 
   var html = '<a class="brand" href="/home.html">AppLink</a>';
@@ -286,8 +389,8 @@
     // 整组都被当前角色锁住 → 组标签也降亮度并给出原因；部分锁住则只锁对应项。
     var grpLocked = locked > 0 && locked === grp.items.length;
     var glabel = grp.home
-      ? '<a class="glabel" href="' + grp.home + '">' + grp.label + '</a>'
-      : '<span class="glabel"' + (grpLocked ? ' title="' + lockTip(grp.flow || grp.label) + '"' : '') + '>' + grp.label + '</span>';
+      ? '<a class="glabel" href="' + grp.home + '">' + groupLabelHtml(grp.label) + '</a>'
+      : '<span class="glabel"' + (grpLocked ? ' title="' + lockTip(grp.flow || grp.label) + '"' : '') + '>' + groupLabelHtml(grp.label) + '</span>';
     html += '<div class="grp' + (grpOn ? ' on' : '') + (grpLocked ? ' locked' : '') + '">' + glabel +
       '<div class="menu"><div class="gdesc">' + (grp.desc || '') + '</div>';
     for (var i = 0; i < grp.items.length; i++) {
@@ -296,22 +399,54 @@
       // 检查是否有子菜单（三级目录）
       if (it.children) {
         // 渲染二级菜单项（有子菜单的）
-        var hasOnChild = false;
-        for (var c = 0; c < it.children.length; c++) {
-          if (path === it.children[c].href) { hasOnChild = true; break; }
+        // ★ "当前在哪" 的判定必须带 hash/query 感知：三级里既有 /adv-media.html?tab=auto，
+        //   也有 /adv-report.html#card-perf 这类页内分区锚点，只用 pathname 比对会全部落空。
+        var kids = it.children;
+        var hashKids = [];
+        for (var c0 = 0; c0 < kids.length; c0++) {
+          if (SITE.pathOf(kids[c0].href) === path && kids[c0].href.indexOf('#') >= 0) hashKids.push(kids[c0].href);
         }
-        html += '<div class="sub-item' + (hasOnChild ? ' open' : '') + '">';
-        html += '<div class="sub-item-label">' + it.label + '<span class="arrow">▸</span></div>';
+        function childIsOn(href) {
+          if (SITE.pathOf(href) !== path) return false;
+          if (href.indexOf('#') < 0 && href.indexOf('?') < 0) return !location.hash;
+          if (href === CUR_FULL) return true;
+          // ★ 无 hash 直接访问父页（/adv-report.html）时，把**第一个页内分区**视为当前 ——
+          //   否则同一个页面两种渲染：/adv-report.html#card-perf 有高亮（看得出在哪），
+          //   /adv-report.html 一片灰（看不出在哪），用户会认为"同一个页面两次打开不一样"。
+          //   口径：以后者为准（保留 /adv-report.html#card-perf 的渲染）。
+          if (!location.hash && href.indexOf('#') >= 0) return hashKids[0] === href;
+          return false;
+        }
+        var hasOnChild = false, inDomain = (path === SITE.pathOf(it.href));
+        for (var c = 0; c < kids.length; c++) {
+          if (childIsOn(kids[c].href)) { hasOnChild = true; inDomain = true; }
+        }
+        // ★ 跨角色：整个二级域一起置灰。二级域本身就是一条导航（回该域父页），
+        //   只锁三级子项会让跨角色目录"看起来还能点"，权限表达不完整。
+        if (!allowed(it)) {
+          html += '<div class="sub-item locked">' +
+            '<div class="sub-item-label dis" data-flow="' + (grp.flow || grp.label) + '" data-item="' + it.label + '" title="点击了解原因与下一步">' +
+              '<span class="home">' + labelHtml(it.label, it.en) + '</span>' +
+            '</div></div>';
+          continue;
+        }
+        html += '<div class="sub-item' + (hasOnChild ? ' open' : '') + (inDomain ? ' on' : '') + '">';
+        // ★ 二级域标签本身是【可点击的链接】（回到该域父页 = 该域默认 tab）；
+        //   只有右侧箭头负责展开/收起。此前整条 label 都是展开开关，
+        //   于是"想回到报表页，只能靠浏览器后退"——用户报的「需要返回报表可以直接点击目录」。
+        html += '<div class="sub-item-label">' +
+          '<a class="home" href="' + it.href + '" title="进入「' + it.label + '」">' + labelHtml(it.label, it.en) + '</a>' +
+          '<span class="arrow" title="展开 / 收起三级入口">▸</span></div>';
         html += '<div class="sub-item-children">';
-        for (var c = 0; c < it.children.length; c++) {
-          var child = it.children[c];
-          var childOn = path === child.href;
+        for (var c = 0; c < kids.length; c++) {
+          var child = kids[c];
+          var childOn = childIsOn(child.href);
           if (!allowed(child)) {
             html += '<span class="dis" data-flow="' + (grp.flow || grp.label) + '" data-item="' + child.label + '" title="点击了解原因与下一步">' +
-              child.label + '</span>';
+              labelHtml(child.label, child.en) + '</span>';
             continue;
           }
-          html += '<a href="' + child.href + '"' + (childOn ? ' class="on"' : '') + '>' + child.label + '</a>';
+          html += '<a href="' + child.href + '"' + (childOn ? ' class="on"' : '') + '>' + labelHtml(child.label, child.en) + '</a>';
         }
         html += '</div></div>';
         continue;
@@ -319,10 +454,10 @@
       // 普通链接项
       if (!allowed(it)) {
         html += '<span class="dis" data-flow="' + (grp.flow || grp.label) + '" data-item="' + it.label + '" title="点击了解原因与下一步">' +
-          it.label + '</span>';
+          labelHtml(it.label, it.en) + '</span>';
         continue;
       }
-      html += '<a href="' + it.href + '"' + (on ? ' class="on"' : '') + '>' + it.label + '</a>';
+      html += '<a href="' + it.href + '"' + (on ? ' class="on"' : '') + '>' + labelHtml(it.label, it.en) + '</a>';
     }
     html += '</div></div>';
   }
@@ -333,6 +468,12 @@
   nav.id = 'applink-nav';
   nav.innerHTML = html +
     '<span style="flex:1"></span>' +
+    // ★ 销售线索 CTA（对标 AppLovin "Book a call" / Pangle "Contact us"）：
+    //   放在登录态之【外】——未登录访客才是它的主要受众；登录后仍保留
+    //   （老客要加预算 / 换链路，走的是同一个入口和同一张表单）。
+    //   落点是首页页脚的留资表单（提交到 /api/public/ruankao-lead），不做成一封 mailto：
+    //   mailto 拿不到"链路诉求"这类结构化信息，也无法回传渠道来源。
+    '<a class="cta-demo" id="cta-demo" href="/home.html#demo-request">预约演示</a>' +
     '<span id="applink-auth">' +
       '<a href="/register.html" style="color:#9aa6c0;text-decoration:none;padding:4px 11px;white-space:nowrap">注册</a>' +
       '<a id="平台-login" href="/login.html" style="color:#7fd1ff;text-decoration:none;padding:4px 11px;border:1px solid #3a4358;border-radius:5px;white-space:nowrap">登录</a>' +
@@ -360,6 +501,13 @@
       if (!env) return;
       var badge = document.getElementById('test-mode-badge');
       if (!badge) return;
+      // 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标：
+      // 这些页面不参与竞价，徽标只会让普通用户/媒体审核误以为整站是测试站。
+      // 广告交易系统仍在内测这一事实，在 /free-tools.html 的“媒体合作”区块明确披露。
+      if (document.body && document.body.getAttribute('data-consumer') === '1') {
+        badge.style.display = 'none';
+        return;
+      }
       // 兼容旧后端（无 test_mode 字段）时退回 is_prod 判定
       var isTest = (env.test_mode === undefined || env.test_mode === null) ? (env.is_prod !== true) : (env.test_mode === true);
       if (!isTest) {
@@ -409,17 +557,32 @@
       e.preventDefault(); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { window.scrollTo(0, 0); }
     }
   });
+  // 「预约演示」CTA：已经站在首页时不要再整页重载，直接滚到页脚留资表单并聚焦第一个输入框
+  var ctaDemo = nav.querySelector('#cta-demo');
+  if (ctaDemo) ctaDemo.addEventListener('click', function (e) {
+    var onHome = location.pathname === '/home.html' || location.pathname === '/' || location.pathname === '';
+    var box = onHome ? document.getElementById('demo-request') : null;
+    if (!box) return;
+    e.preventDefault();
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { box.scrollIntoView(); }
+    try { history.replaceState(null, '', '#demo-request'); } catch (err) {}
+    var f = box.querySelector('input,select,textarea'); if (f) { try { f.focus({ preventScroll: true }); } catch (err2) { f.focus(); } }
+  });
   // 点击切换（兼容不响应 hover 的环境）；点击其它区域收起
   nav.addEventListener('click', function (e) {
     var grp = e.target.closest ? e.target.closest('.grp') : null;
     var open = nav.querySelectorAll('.grp.open');
     for (var k = 0; k < open.length; k++) if (open[k] !== grp) open[k].classList.remove('open');
     if (grp && e.target.classList && e.target.classList.contains('glabel')) grp.classList.toggle('open');
-    // 三级菜单：点击二级标签展开/收起子菜单
+    // 三级菜单：点【箭头】展开/收起子菜单；点域标签里的链接则是正常导航（回该域父页）。
     var subItem = e.target.closest ? e.target.closest('.sub-item') : null;
-    if (subItem && e.target.classList && e.target.classList.contains('sub-item-label')) {
-      e.stopPropagation();
-      subItem.classList.toggle('open');
+    if (subItem && e.target.classList) {
+      var isHomeLink = e.target.classList.contains('home');
+      var onToggle = e.target.classList.contains('sub-item-label') || e.target.classList.contains('arrow');
+      if (!isHomeLink && onToggle) {
+        e.stopPropagation();
+        subItem.classList.toggle('open');
+      }
     }
   });
   document.addEventListener('click', function (e) {

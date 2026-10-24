@@ -1,27 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>外部 DSP 接入 · AppLink</title>
-<style>
-  :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee}
-  *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
-  .wrap{max-width:860px;margin:0 auto;padding:60px 20px 80px}
-  h1{font-size:30px;margin:0 0 6px}
-  .sub{color:var(--mut);margin:0 0 30px}
-  .card{background:var(--card);border:1px solid #26355c;border-radius:12px;padding:20px;margin-bottom:16px}
-  code{background:#0d1730;border:1px solid #223358;padding:2px 7px;border-radius:5px;font-size:13px;color:var(--acc2)}
-  ol{margin:0;padding-left:20px;color:var(--mut)}
-  li{margin:6px 0}
-  a{color:var(--acc2)}
-  label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}
-  input{width:100%;background:#0d1730;border:1px solid #2a3a63;color:var(--fg);border-radius:8px;padding:9px 10px;font-size:14px}
-  .btn{margin-top:12px;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:14px;cursor:pointer}
-  .btn:hover{filter:brightness(1.1)}
-  .msg{margin-top:10px;font-size:13px;min-height:16px;color:var(--acc2)}
-</style>
-<link rel="stylesheet" href="/design.css">
+<style>.sub{color:var(--mut);margin:0 0 30px}
+code{background:#0d1730;border:1px solid #223358;padding:2px 7px;border-radius:5px;font-size:13px;color:var(--acc2)}
+ol{margin:0;padding-left:20px;color:var(--mut)}
+li{margin:6px 0}
+.btn:hover{filter:brightness(1.1)}
+.msg{margin-top:10px;font-size:13px;min-height:16px;color:var(--acc2)}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div><div class="wrap">
@@ -53,8 +43,8 @@
     <p style="color:var(--mut);margin-top:10px">所有接口均为真实实现，可用 <a href="/index.html">Prebid 端到端演示</a> 当场验证。</p>
   </div>
 </div>
-<script src="/sitemap.js"></script>
-<script src="/nav.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/nav.js?v=6bf467e8b4"></script>
 <script>
   function regDsp(){
     var name=document.getElementById('d-name').value.trim();
@@ -71,5 +61,7 @@
   }
 </script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

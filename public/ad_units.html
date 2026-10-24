@@ -1,102 +1,105 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>应用与版位 · 运营区 · 开发者变现</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1100px;margin:0 auto;padding:18px 22px}
- h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
- .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
- .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- .row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1;min-width:150px}
- label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
- input,select{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;background:#0d1730;color:#e8eefc}
- button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;margin-top:10px}
- button.ghost{background:#1f2942} button.bad{background:#c0392b}
- pre{background:#0a0f1d;color:#7ee787;padding:10px;border-radius:6px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:10px}
- table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px} td,th{border:1px solid #26355c;padding:6px 8px;text-align:left;vertical-align:top;color:#e8eefc}
- th{background:#132043;color:#93a3c4}
- .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:#15203a;color:#7fd1ff}
- .tag.ok{background:#16321f;color:#34d399;border-color:#234a35}
- .ok{color:#34d399;font-weight:700}.bad{color:#f87171;font-weight:700}
- code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
- .steps{display:flex;gap:8px;flex-wrap:wrap}
- .st{font-size:12px;padding:6px 10px;border:1px solid #26355c;border-radius:999px;color:#93a3c4;background:#0d1730;white-space:nowrap}
- .st.on{color:#86efac;border-color:#234a35;background:#16321f;font-weight:700}
- .st a{color:inherit;text-decoration:none}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><script src="/pub-kit.js?v=141e8d5171"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
+<style>button.bad{background:#c0392b}
+pre{background:#0a0f1d;color:#7ee787;padding:10px;border-radius:6px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:10px}
+.ok{color:#34d399;font-weight:700}
+.bad{color:#f87171;font-weight:700}
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
+.st a{color:inherit;text-decoration:none}
+.mini-copy{margin-left:6px;padding:2px 8px;font-size:11.5px;border:1px solid #26355c;border-radius:6px;background:transparent;color:#7fd1ff;cursor:pointer;font-family:inherit}
+.mini-copy:hover{border-color:#3b82f6}
+.mini-copy.done{border-color:#234a35;color:#34d399}
+.snipwrap{position:relative}
+.copy-btn{position:absolute;top:6px;right:6px;padding:3px 10px;font-size:11.5px;border:1px solid #26355c;border-radius:6px;background:#16203a;color:#7fd1ff;cursor:pointer;font-family:inherit}
+.copy-btn.done{border-color:#234a35;color:#86efac}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>应用 / 广告单元</b><span class="hint">开发者接入主链路只有 6 步：入驻与密钥 → 添加应用 → 创建广告单元 → 接入 SDK/埋点 → 集成自检 → 收款与结算</span></header>
 <div class="wrap">
-  <h2>应用与版位（运营区）</h2>
   <div class="hint" id="who">—</div>
 
   <div class="card">
-    <h3>当前接入进度（完整 6 步接入清单见 <a href="/publisher_report.html" style="color:#7fd1ff">媒体对账看板 · 上手引导</a>）</h3>
-    <div class="steps">
-      <a class="st" href="/publisher.html">① 入驻信息 / 密钥</a>
-      <span class="st on">② 添加应用（本页）</span>
-      <span class="st on">③ 创建广告单元（本页）</span>
-      <a class="st" href="/sdk-guide.html">④ 埋 SDK</a>
-      <a class="st" href="/integrity.html">⑤ 集成自检</a>
-      <a class="st" href="/pub-account.html">⑥ 收款与结算</a>
-    </div>
-    <div class="hint">顺序即心智：先有应用、再为应用建广告单元、埋码后自检、最后看收益。本卡片只作「当前进度」提示，完整接入清单以媒体对账看板的上手引导为准，避免两处重复维护。</div>
+    <h3>接入进度 · 当前步骤</h3>
+    <div id="pubSteps"></div>
+    <div id="pubReview"></div>
+    <div class="hint">完整 6 步清单只在 <a href="/publisher_report.html#onb" style="color:#7fd1ff">概览 · 上手引导</a> 维护；本页只显示当前步骤，不再重复渲染整套。Waterfall、品类模板属于可选优化，不是接入前置条件。</div>
   </div>
 
-  <div class="card">
+  <div class="card" id="app">
     <h3>① 应用（App / 站点）</h3>
     <div class="row">
       <div><label>平台</label><select id="ap-plat"><option>android</option><option>ios</option><option>web</option></select></div>
       <div><label>包名 / 站点标识 bundle</label><input id="ap-bundle" placeholder="如 com.example.app"></div>
       <div><label>应用名</label><input id="ap-name" placeholder="如 我的 App"></div>
     </div>
+    <div class="row" style="margin-top:6px">
+      <div style="flex:3"><label>应用商店链接（选填 · 填了自动识别品类与地区）</label>
+        <input id="ap-store" placeholder="https://apps.apple.com/cn/app/id... 或 https://play.google.com/store/apps/details?id=..."></div>
+      <div style="flex:0 0 auto"><button id="ap-detect" onclick="detectStore()">识别品类 / 地区</button></div>
+    </div>
+    <div class="hint" id="ap-store-msg" style="margin-top:4px">品类与地区直接进竞价匹配（同品类广告才能投进来），别空着——填一次，平台就不用猜。</div>
     <button onclick="createApp()">添加应用</button>
     <div class="hint" id="ap-msg"></div>
-    <table id="aptbl"><thead><tr><th>id</th><th>平台</th><th>bundle</th><th>名称</th><th>广告单元数</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="aptbl"><thead><tr><th>id</th><th>平台</th><th>bundle</th><th>名称</th><th>广告单元数</th><th>操作</th></tr></thead><tbody></tbody></table></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="create">
     <h3>② 新建广告单元（先选 / 建应用，再建广告位拿 ID）</h3>
-    <div class="row">
-      <div><label>名称</label><input id="au-name" placeholder="如 首页-激励视频"></div>
-      <!-- 默认空值与"format 必须是 13 种形态之一"的校验自相矛盾：不改就提交必失败。
-           改为默认选中 banner，空选项只作提示。 -->
-      <div><label>广告格式 format</label><select id="au-format">
-        <option value="">（请选择形态）</option>
-        <option selected>banner</option>
-        <option>mrec</option>
-        <option>interstitial</option>
-        <option>splash</option>
-        <option>app_open</option>
-        <option>rewarded</option>
-        <option>native</option>
-        <option>icon</option>
-        <option>push</option>
-        <option>float</option>
-        <option>interactive</option>
-        <option>playable</option>
-        <option>view</option>
-      </select></div>
-      <div><label>底价 floor（元 / 千次）</label><input id="au-floor" type="number" value="1" min="0" step="0.5"></div>
-      <div><label>归属应用</label><select id="au-app"><option value="0">（不绑定）</option></select></div>
-      <div><label>频控上限（次/窗口，0=不限）</label><input id="au-cap" type="number" value="0" min="0"></div>
-      <div><label>窗口（小时）</label><input id="au-win" type="number" value="24" min="1"></div>
-      <div><label>自动刷新（秒，0=不刷新，仅 banner/MREC）</label><input id="au-ri" type="number" value="0" min="0"></div>
-      <div><label>尺寸（MREC 填 300x250）</label><input id="au-size" placeholder="如 300x250"></div>
-      <div><label>⭐ 出价策略 bid_strategy</label><select id="au-strat">
-        <option value="bidding">bidding（实时竞价，推荐）</option>
-        <option value="header_bidding">header bidding（头部竞价）</option>
-        <option value="waterfall">waterfall（瀑布流）</option>
-      </select></div>
-      <div><label>⭐ 需求源 network</label><select id="au-net">
-        <option value="bidding">bidding（默认）</option>
-        <option value="waterfall">waterfall</option>
-        <option value="header_bidding">header_bidding</option>
-        <option value="all">all（全接）</option>
-      </select></div>
-      <div><label>⭐ 国家定向 geo（ISO 2 位，逗号分隔，空=不限）</label><input id="au-geo" placeholder="如 CN,US,JP 或留空"></div>
-      <div><label>⭐ Waterfall 优先级（1-N，越小越先）</label><input id="au-wp" type="number" value="1" min="1"></div>
+    <div class="hint" id="au-reco" style="margin-top:0">
+      <b>已按最优实践预填</b>：默认 <b>激励视频 rewarded</b>（转化率最高的形态）· 底价 <b>0</b>（先拿量）· <b>bidding</b> 实时竞价 · 频次不限 · 地区不限。
+      通常只需确认「归属应用」→ 点创建；需要精细控制再展开「高级设置」。
     </div>
+    <div class="row">
+      <div><label>名称（自动生成，可改）</label><input id="au-name" value="激励视频-主入口" placeholder="如 首页-激励视频"></div>
+      <div><label>广告格式 format</label><select id="au-format" onchange="onFormatChange()">
+        <option value="">（请选择形态）</option>
+        <option value="rewarded" selected>rewarded · 激励视频（推荐，转化率最高）</option>
+        <option value="banner">banner · 横幅</option>
+        <option value="mrec">mrec · 中矩形</option>
+        <option value="interstitial">interstitial · 插屏</option>
+        <option value="splash">splash · 开屏</option>
+        <option value="app_open">app_open · 应用打开</option>
+        <option value="native">native · 原生</option>
+        <option value="icon">icon · 图标</option>
+        <option value="push">push · 推送</option>
+        <option value="float">float · 悬浮</option>
+        <option value="interactive">interactive · 互动</option>
+        <option value="playable">playable · 试玩</option>
+        <option value="view">view · 应用内 View</option>
+      </select></div>
+      <div><label>归属应用</label><select id="au-app"><option value="0">（不绑定）</option></select></div>
+      <div><label>底价 floor（元 / 千次，0 = 不设底价）</label><input id="au-floor" type="number" value="0" min="0" step="0.5"></div>
+    </div>
+    <details id="au-adv" style="margin-top:8px">
+      <summary style="cursor:pointer;color:#9fb3d1">高级设置（已填推荐值，通常不用改）</summary>
+      <div class="row" style="margin-top:6px">
+        <div><label>频控上限（次/窗口，0=不限）</label><input id="au-cap" type="number" value="0" min="0"></div>
+        <div><label>窗口（小时）</label><input id="au-win" type="number" value="24" min="1"></div>
+        <div><label>自动刷新（秒，0=不刷新，仅 banner/MREC）</label><input id="au-ri" type="number" value="0" min="0"></div>
+        <div><label>尺寸（banner/MREC 用，激励视频无需填）</label><input id="au-size" placeholder="如 300x250"></div>
+        <div><label>⭐ 出价策略 bid_strategy</label><select id="au-strat">
+          <option value="bidding">bidding（实时竞价，推荐）</option>
+          <option value="header_bidding">header bidding（头部竞价）</option>
+          <option value="waterfall">waterfall（瀑布流）</option>
+        </select></div>
+        <div><label>⭐ 需求源 network</label><select id="au-net">
+          <option value="bidding">bidding（默认）</option>
+          <option value="waterfall">waterfall</option>
+          <option value="header_bidding">header_bidding</option>
+          <option value="all">all（全接）</option>
+        </select></div>
+        <div><label>⭐ 国家定向 geo（ISO 2 位，逗号分隔，空=不限）</label><input id="au-geo" placeholder="如 CN,US,JP 或留空"></div>
+        <div><label>⭐ Waterfall 优先级（1-N，越小越先）</label><input id="au-wp" type="number" value="1" min="1"></div>
+      </div>
+    </details>
+    <div class="hint" id="au-floor-tip" style="margin-top:6px">新接入建议先填 <b>0</b>（不设底价）验证填充；有稳定成交后再按建议值逐步提价。底价高于成交价会直接没量。</div>
     <div class="hint" style="margin-top:8px">
       <b>配置校验（保存即校验，不合规直接拒绝）</b>——规则与服务端 <code>validateAdUnit()</code> 完全一致：
       ① format 必须是平台形态表 13 个之一：<code>banner mrec rewarded interstitial splash app_open native icon push float interactive playable view</code>，其他值没有 DSP 接、直接拒保；
@@ -105,15 +108,18 @@
       ④ 投放策略仅 <code>bidding / header_bidding / waterfall</code>。
       不通过时会把具体原因显示在下方，不会写入脏数据（免得媒体埋好码才发现 0 填充）。
     </div>
-    <button id="au-create" onclick="createUnit()">创建并生成埋点代码</button>
-    <pre id="au-snippet" style="display:none"></pre>
+    <div style="margin-top:8px">
+      <button id="au-create" onclick="createUnit()">创建激励视频单元并生成代码</button>
+      <button type="button" class="ghost" onclick="resetRecommended()" title="把格式/底价/频控/策略等恢复为平台推荐值">恢复推荐配置</button>
+    </div>
+    <div class="snipwrap"><pre id="au-snippet" style="display:none"></pre><button class="copy-btn" id="au-snip-copy" type="button" style="display:none" onclick="copySnippet()">⧉ 复制</button></div>
     <div id="au-msg"></div>
-    <div class="hint">需要埋码或调试？ <a href="/sdk-guide.html">原生 SDK 接入文档</a> · <a href="/integrity.html">集成自检（工具）</a></div>
+    <div class="hint">Web 站点看 <a href="/publisher.html#platform">Web 接入引导</a> · 原生 App 看 <a href="/sdk-guide.html">iOS / Android / Unity SDK</a> · 调试用 <a href="/integrity.html">集成自检</a>。第 4 步会按你注册的应用平台自动选入口。</div>
   </div>
 
   <div class="card">
     <h3>③ 我的广告单元</h3>
-    <table id="tbl"><thead><tr><th>ad_unit_id</th><th>名称</th><th>格式</th><th>底价</th><th>应用</th><th>⭐ 策略/需求源</th><th>⭐ Geo</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="tbl"><thead><tr><th>ad_unit_id</th><th>名称</th><th>格式</th><th>底价</th><th>应用</th><th>⭐ 策略/需求源</th><th>⭐ Geo</th><th>审核</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     <div class="hint">把 <code>data-ad-unit</code> 埋进页面后，曝光与收益会归到对应单元；报表在「概览/报表」按单元拆解。<br>
     ⭐ 新字段：<code>bid_strategy</code>（bidding/header_bidding/waterfall）决定竞价机制；<code>network</code> 决定接哪些需求源；<code>geo</code> 国家定向（空=不限）；<code>waterfall_priority</code> 瀑布流优先级。</div>
   </div>
@@ -123,20 +129,112 @@
     <div class="row">
       <div><label>广告单元（可选，留空查全部）</label><select id="ck-au"><option value="">（全部）</option></select></div>
       <div><button onclick="runCheck()">运行自检</button></div>
+      <div><button onclick="triggerTestAd(this)" title="向 /ssp/bid 发一次真实竞价，并显示 HTTP 状态 / nbr / 原始响应；不伪造胜出">触发一次测试广告</button></div>
     </div>
-    <div id="ck-out" class="hint">点「运行自检」检查入驻 / 收款 / 单元 / 是否收到请求 / 是否有胜出；也可打开 <a href="/integrity.html">集成自检专页</a> 主动「加载一支测试广告」触发胜出。</div>
+    <div id="ck-out" class="hint">点「运行自检」检查注册 / 收款 / 单元 / 是否收到请求 / 是否有胜出；「触发一次测试广告」会真实发一次竞价并展示响应，胜出必须来自真实竞价。也可打开 <a href="/integrity.html">集成自检专页</a>。</div>
   </div>
 </div>
 
   <script>window.AUTH_TITLE='开发者后台';</script>
-  <script src="/admin.js"></script>
   <script>
     var appNames = {};
+    var unitMap = {};
     function esc(x){ return String(x == null ? '' : x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    // 默认即最优：激励视频（转化率最高）→ 底价 0 → bidding → 不限频次/地区。
+    // 用户只需要确认归属应用；高级字段展开即可改，不展开也已经是推荐值。
+    var FORMAT_LABEL = { rewarded: '激励视频', banner: '横幅', mrec: '中矩形', interstitial: '插屏', splash: '开屏', app_open: '应用打开', native: '原生', icon: '图标', push: '推送', float: '悬浮', interactive: '互动', playable: '试玩', view: '应用内 View' };
+    var NO_REFRESH_FORMATS = ['rewarded', 'interstitial', 'splash', 'app_open', 'native', 'icon', 'push', 'float', 'interactive', 'playable', 'view'];
+    function recommendedName(fmt) {
+      return (FORMAT_LABEL[fmt] || '广告') + '-主入口';
+    }
+    function applyFormatDefaults(fmt, force) {
+      fmt = fmt || 'rewarded';
+      var name = document.getElementById('au-name');
+      if (name && (force || !name.value.trim() || name.dataset.auto === '1')) {
+        name.value = recommendedName(fmt);
+        name.dataset.auto = '1';
+      }
+      var size = document.getElementById('au-size');
+      if (size) {
+        if (fmt === 'rewarded') {
+          size.value = ''; size.disabled = true;
+          size.placeholder = '激励视频全屏播放，无需填尺寸';
+        } else {
+          size.disabled = false;
+          size.placeholder = fmt === 'mrec' ? '如 300x250' : (fmt === 'banner' ? '如 320x50' : '如 300x250（选填）');
+          if (force || !size.value.trim()) size.value = fmt === 'mrec' ? '300x250' : (fmt === 'banner' ? '320x50' : '');
+        }
+      }
+      var ri = document.getElementById('au-ri');
+      if (ri) {
+        var noRefresh = NO_REFRESH_FORMATS.indexOf(fmt) >= 0;
+        ri.disabled = noRefresh;
+        ri.title = noRefresh ? '该形态不支持自动刷新（激励视频必须由用户主动触发）' : '仅 banner/MREC 支持自动刷新';
+        if (noRefresh) ri.value = 0;
+      }
+      var btn = document.getElementById('au-create');
+      if (btn) btn.textContent = '创建' + (FORMAT_LABEL[fmt] || '') + '单元并生成代码';
+    }
+    function onFormatChange() {
+      var el = document.getElementById('au-format');
+      applyFormatDefaults(el ? el.value : 'rewarded');
+    }
+    function resetRecommended() {
+      var f = document.getElementById('au-format'); if (f) f.value = 'rewarded';
+      var n = document.getElementById('au-name'); if (n) { n.value = recommendedName('rewarded'); n.dataset.auto = '1'; }
+      var vals = { 'au-floor': '0', 'au-cap': '0', 'au-win': '24', 'au-ri': '0', 'au-size': '', 'au-strat': 'bidding', 'au-net': 'bidding', 'au-geo': '', 'au-wp': '1' };
+      Object.keys(vals).forEach(function (id) { var el = document.getElementById(id); if (el) el.value = vals[id]; });
+      applyFormatDefaults('rewarded', true);
+      var m = document.getElementById('au-msg');
+      if (m) m.innerHTML = '<span style="color:#86efac">已恢复推荐配置：激励视频 · 底价 0 · bidding · 不限频次/地区。确认归属应用后直接创建即可。</span>';
+    }
+    (function bindRecommended(){
+      var n = document.getElementById('au-name');
+      if (n) n.addEventListener('input', function () { this.dataset.auto = '0'; });
+      applyFormatDefaults((document.getElementById('au-format') || {}).value || 'rewarded', true);
+    })();
+    // 复制：https 走 Clipboard API，否则回落 execCommand
+    async function copyText(text, btn){
+      var t = String(text || ''), okd = false;
+      try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); okd = true; } } catch (e) { okd = false; }
+      if (!okd) {
+        try {
+          var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+          document.body.appendChild(ta); ta.select(); okd = document.execCommand('copy'); document.body.removeChild(ta);
+        } catch (e2) { okd = false; }
+      }
+      if (btn) {
+        var old = btn.getAttribute('data-t') || btn.textContent;
+        btn.setAttribute('data-t', old);
+        btn.textContent = okd ? '已复制 ✓' : '复制失败';
+        btn.classList.toggle('done', okd);
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1600);
+      }
+      return okd;
+    }
+    function copyUnitId(id, btn){ copyText(id, btn); }
+    function copyUnitCode(id, fmt, floor, btn){
+      if (!window.PubKit) return copyText('', btn);
+      PubKit.copy(PubKit.snippet({ ad_unit_id: id, format: fmt, floor_cny: floor }), btn);
+    }
+    function copySnippet(){
+      var el = document.getElementById('au-snippet');
+      copyText(el ? (el.textContent || '') : '', document.getElementById('au-snip-copy'));
+    }
     function whoami(){
       var me = (window.Auth && Auth.get()) || null;
       var w = document.getElementById('who');
-      if (me && me.type === 'publisher') { w.textContent = '当前开发者：' + me.scope + '（登录账号 ' + me.username + '）'; return true; }
+      if (me && me.type === 'publisher') {
+        // 站点（作用域）是开发者所有配置的归属：显式展示 + 可复制，避免"我到底在配哪个站"。
+        w.innerHTML = '';
+        var b = document.createElement('b'); b.textContent = '当前站点：' + me.scope;
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'mini-copy'; c.textContent = '复制站点';
+        c.onclick = function(){ copyText(me.scope, c); };
+        var s = document.createElement('span'); s.className = 'hint';
+        s.textContent = '　登录账号 ' + me.username + '；一个开发者账号对应一个站点，新增站点请用新邮箱入驻或联系运营。';
+        w.appendChild(b); w.appendChild(c); w.appendChild(s);
+        return true;
+      }
       w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去入驻</a>';
       return false;
     }
@@ -147,6 +245,7 @@
       appNames = {};
       (apps || []).forEach(function (a) { appNames[a.id] = a.name || a.bundle; });
       var asel = document.getElementById('au-app');
+      var prevApp = asel.value;
       asel.innerHTML = '';
       if (!(apps || []).length) {
         asel.innerHTML = '<option value="0">请先添加应用</option>';
@@ -158,20 +257,24 @@
           o.textContent = (a.name || a.bundle) + '（' + a.platform + '）';
           asel.appendChild(o);
         });
+        if (prevApp && Array.prototype.some.call(asel.options, function (o) { return o.value === prevApp; })) asel.value = prevApp;
       }
       var ck = document.getElementById('ck-au'); if (ck) {
         ck.innerHTML = '<option value="">（全部）</option>';
         (units || []).forEach(function (u) {
+          unitMap[u.ad_unit_id] = u;
           var o = document.createElement('option'); o.value = u.ad_unit_id;
           o.textContent = u.ad_unit_id + ' · ' + (u.name || '') + '（' + u.format + '）';
           ck.appendChild(o);
         });
+        // 测试按钮必须有一个明确目标；有单元时默认选中第一个，点一下就能发真实竞价。
+        if (ck.options.length > 1 && !ck.value) ck.selectedIndex = 1;
       }
       var tb = document.querySelector('#aptbl tbody'); tb.innerHTML = '';
       (apps || []).forEach(function (a) {
         var n = (units || []).filter(function (u) { return Number(u.app_id) === Number(a.id); }).length;
         var tr = document.createElement('tr');
-        tr.innerHTML = '<td>' + a.id + '</td><td><span class="tag">' + a.platform + '</span></td><td><code>' + a.bundle + '</code></td><td>' + (a.name || '') + '</td><td>' + n + '</td><td><button class="bad" onclick="delApp(' + a.id + ')">删</button></td>';
+        tr.innerHTML = '<td>' + a.id + '</td><td><span class="tag">' + esc(a.platform) + '</span></td><td><code>' + esc(a.bundle) + '</code></td><td>' + esc(a.name || '') + '</td><td>' + n + '</td><td><button class="bad" onclick="delApp(' + a.id + ')">删</button></td>';
         tb.appendChild(tr);
       });
       if (!(apps || []).length) tb.innerHTML = '<tr><td colspan="6">还没有应用，请先添加</td></tr>';
@@ -198,16 +301,18 @@
       if (!whoami()) { m.textContent = '请先登录开发者账号'; return; }
       var appId = Number(document.getElementById('au-app').value);
       if (!appId) { m.textContent = '请先选择「归属应用」（广告单元必须绑定应用，避免孤儿单元）'; return; }
+      var fmt = document.getElementById('au-format').value || 'rewarded';
+      var name = document.getElementById('au-name').value.trim() || recommendedName(fmt);
       try {
         var r = await fetch('/api/ad-units', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: document.getElementById('au-name').value.trim(),
-            format: document.getElementById('au-format').value,
-            floor_cny: Number(document.getElementById('au-floor').value) || 1,
+          body: JSON.stringify({ name: name,
+            format: fmt,
+            floor_cny: Number(document.getElementById('au-floor').value) || 0,
             app_id: appId,
             freq_cap: Number(document.getElementById('au-cap').value) || 0,
             freq_window_hours: Number(document.getElementById('au-win').value) || 24,
             refresh_interval: Number(document.getElementById('au-ri').value) || 0,
-            size: document.getElementById('au-size').value.trim(),
+            size: fmt === 'rewarded' ? '' : document.getElementById('au-size').value.trim(),
             network: document.getElementById('au-net').value,
             geo: document.getElementById('au-geo').value.trim().toUpperCase(),
             bid_strategy: document.getElementById('au-strat').value,
@@ -215,7 +320,16 @@
         var d = await r.json().catch(function(){ return {}; });
         if (!r.ok || !d.ok) { m.innerHTML = '<span style="color:#f87171">✗ 创建失败：' + esc(d.error || JSON.stringify(d)) + '（详见上方校验规则）</span>'; return; }
         sn.style.display = 'block'; sn.textContent = d.snippet;
-        m.innerHTML = '<span style="color:#34d399">✓ 已创建 ' + esc(d.ad_unit_id) + ' · 复制上方代码贴到页面即可（SDK 会自动带上 data-ad-unit）</span>';
+        var cb = document.getElementById('au-snip-copy'); if (cb) cb.style.display = 'block';
+        m.innerHTML = '<span style="color:#34d399">✓ 已创建 ' + esc(d.ad_unit_id) + ' · ' +
+          (d.format === 'rewarded'
+            ? '已生成<b>指令式</b>埋点代码（用户点按钮 → 弹全屏视频 → 看完 → 服务端裁决 → 解锁）；贴到页面后把 <code>rewardUrl</code> 改成你的服务端地址'
+            : '点右上角「⧉ 复制」把代码贴到页面即可（SDK 会自动带上 data-ad-unit）') + '</span>' +
+          '<div class="hint" style="margin-top:4px">审核状态 <b>' + esc(d.review_status || 'pending') + '</b>（pending 仍可正常投放；运营通过后结算更顺）。约 3 秒内生效（竞价候选快照 TTL≈3s）；贴完到 <a href="/integrity.html">集成自检</a> 验证有没有真的收到请求。</div>';
+        // 新单元要立刻出现在「集成自检」的下拉里，否则用户点“触发一次测试广告”测到的还是旧单元。
+        unitMap[d.ad_unit_id] = { ad_unit_id: d.ad_unit_id, format: d.format, floor_cny: d.floor_cny, name: name };
+        await loadApps().catch(function(){});
+        var ck = document.getElementById('ck-au'); if (ck) ck.value = d.ad_unit_id;
         load();
       } catch (e) { m.innerHTML = '<span style="color:#f87171">ERR ' + esc(e.message) + '</span>'; }
     }
@@ -224,14 +338,26 @@
       var rows = await (await fetch('/api/ad-units')).json().catch(function(){ return []; });
       var tb = document.querySelector('#tbl tbody'); tb.innerHTML = '';
       (rows || []).forEach(function (u) {
+        unitMap[u.ad_unit_id] = u;
+        var rv = String(u.review_status || 'approved');
+        var rvCell = rv === 'approved'
+          ? '<span class="tag" style="color:#34d399;border-color:#234a35">已通过</span>'
+          : (rv === 'rejected'
+            ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d" title="' + esc(u.review_note || '') + '">已驳回</span>'
+            : '<span class="tag" style="color:#fbbf24;border-color:#7c5a12" title="pending 仍可投放；审核通过后结算更顺">待审核</span>');
         var tr = document.createElement('tr');
-        tr.innerHTML = '<td><code>' + u.ad_unit_id + '</code></td><td>' + (u.name || '') + '</td>' +
-          '<td><span class="tag">' + u.format + '</span></td><td>' + u.floor_cny + '</td>' +
-          '<td>' + (u.app_id ? (appNames[u.app_id] || ('#' + u.app_id)) : '—') + '</td>' +
-          '<td><span class="tag">' + (u.bid_strategy || 'bidding') + '</span> · ' + (u.network || 'bidding') + (u.waterfall_priority ? ' · P' + u.waterfall_priority : '') + '</td>' +
-          '<td>' + (u.geo ? (u.geo.length > 12 ? u.geo.slice(0,12)+'…' : u.geo) : '<span class="hint">不限</span>') + '</td>' +
+        tr.innerHTML = '<td><code>' + esc(u.ad_unit_id) + '</code></td><td>' + esc(u.name || '') + '</td>' +
+          '<td><span class="tag">' + esc(u.format) + '</span></td><td>' + esc(u.floor_cny) + '</td>' +
+          '<td>' + esc(u.app_id ? (appNames[u.app_id] || ('#' + u.app_id)) : '—') + '</td>' +
+          '<td><span class="tag">' + esc(u.bid_strategy || 'bidding') + '</span> · ' + esc(u.network || 'bidding') + (u.waterfall_priority ? ' · P' + esc(u.waterfall_priority) : '') + '</td>' +
+          '<td>' + (u.geo ? esc(u.geo.length > 12 ? u.geo.slice(0,12)+'…' : u.geo) : '<span class="hint">不限</span>') + '</td>' +
+          '<td>' + rvCell + '</td>' +
           '<td>' + (Number(u.status) === 1 ? '启用' : '暂停') + '</td>' +
-          '<td><button class="ghost" onclick="toggle(' + u.id + ',' + Number(u.status) + ')">' + (Number(u.status) === 1 ? '暂停' : '启用') + '</button> ' +
+          '<td><button class="ghost" onclick="copyUnitCode(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\',' + (Number(u.floor_cny) || 0) + ', this)">复制代码</button> ' +
+          '<button class="ghost" onclick="rowSelfTest(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\', this)">自检</button> ' +
+          '<a class="ghost" style="display:inline-block;padding:4px 8px;border:1px solid #26355c;border-radius:6px;color:#7fd1ff;text-decoration:none;font-size:11.5px" href="' + PubKit.previewUrl(u) + '" target="_blank" rel="noopener">预览</a> ' +
+          '<button class="ghost" onclick="copyUnitId(\'' + u.ad_unit_id + '\', this)">复制 ID</button> ' +
+          '<button class="ghost" onclick="toggle(' + u.id + ',' + Number(u.status) + ')">' + (Number(u.status) === 1 ? '暂停' : '启用') + '</button> ' +
           '<button class="bad" onclick="del(' + u.id + ')">删</button></td>';
         tb.appendChild(tr);
       });
@@ -245,21 +371,221 @@
       await fetch('/api/ad-units/' + id, { method: 'DELETE' });
       load();
     }
-    async function runCheck(){
+    async function runCheck(lead){
+      var el = document.getElementById('ck-out');
       var auid = document.getElementById('ck-au').value;
       var url = '/api/publisher/integrity' + (auid ? ('?ad_unit_id=' + encodeURIComponent(auid)) : '');
-      var d = await (await fetch(url)).json().catch(function(){ return {}; });
-      var el = document.getElementById('ck-out');
-      if (d.error) { el.innerHTML = '<span style="color:#f87171">' + d.error + '</span>'; return; }
-      var h = '<table style="margin-top:8px"><thead><tr><th>结果</th><th>检查项</th><th>说明</th></tr></thead><tbody>';
-      (d.checks || []).forEach(function (c) { h += '<tr><td class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✓' : '✗') + '</td><td>' + c.item + '</td><td>' + (c.hint || '') + '</td></tr>'; });
-      h += '</tbody></table><div class="hint" style="margin-top:8px">请求 <b>' + d.requests + '</b> · 胜出 <b>' + d.wins + '</b> · 填充率 <b>' + (d.fill_rate == null ? '—' : (d.fill_rate * 100).toFixed(1) + '%') + '</b></div>';
-      el.innerHTML = h;
+      if (!lead && el) el.innerHTML = '<div class="hint">正在运行自检（注册 / 收款 / 单元 / 请求 / 胜出）…</div>';
+      try {
+        var r = await fetch(url);
+        var d = await r.json().catch(function(){ return {}; });
+        if (!el) return;
+        if (!r.ok || d.error) {
+          el.innerHTML = (lead || '') + '<div style="color:#f87171;margin-top:8px">自检接口失败：' + esc(d.error || ('HTTP ' + r.status)) + '</div>';
+          return;
+        }
+        var h = '<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>结果</th><th>检查项</th><th>说明</th></tr></thead><tbody>';
+        (d.checks || []).forEach(function (c) { h += '<tr><td class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✓' : '✗') + '</td><td>' + c.item + '</td><td>' + (c.hint || '') + '</td></tr>'; });
+        h += '</tbody></table></div><div class="hint" style="margin-top:8px">真实请求 <b>' + d.requests + '</b> · 测试请求 <b>' + (d.test_requests || 0) + '</b> · 胜出 <b>' + d.wins + '</b> · 填充率 <b>' + (d.fill_rate == null ? '—' : (d.fill_rate * 100).toFixed(1) + '%') + '</b></div>';
+        el.innerHTML = (lead || '') + h;
+      } catch (e) {
+        if (el) el.innerHTML = (lead || '') + '<div style="color:#f87171;margin-top:8px">自检请求失败：' + esc(e.message) + '</div>';
+      }
     }
-    whoami(); loadApps(); load();
+    // ── 商店链接 → 自动识别品类 / 地区（对标 AdMob/MAX：申报 App 时就补全画像，别让媒体手填枚举）──
+    // 识别结果同时写回站点资料（PUT /api/publisher/self-profile），品类/地区直接进竞价匹配上下文。
+    async function detectStore(){
+      var url = (document.getElementById('ap-store').value || '').trim();
+      var m = document.getElementById('ap-store-msg'), btn = document.getElementById('ap-detect');
+      if (!url) { m.textContent = '请先填应用商店链接（Apple App Store / Google Play 均可）。'; return; }
+      if (btn) { btn.disabled = true; btn.textContent = '识别中…'; }
+      m.textContent = '识别中…（抓取商店公开元数据，通常 1–3 秒）';
+      try {
+        var r = await fetch('/api/launchpad/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ app_url: url, name: (document.getElementById('ap-name').value || '').trim() }) });
+        var j = await r.json().catch(function(){ return {}; });
+        if (!r.ok || j.error) { m.innerHTML = '<span style="color:#f87171">识别失败：' + esc(j.error || ('HTTP ' + r.status)) + '（链接要指向具体 App 页面）</span>'; return; }
+        var cat = String(j.category || '').trim();
+        var market = String((j.parsed && j.parsed.market) || '').trim().toUpperCase();
+        // 商店链接里的国家段（apps.apple.com/cn/…）比任何枚举都准，直接作为地区定向默认值
+        if (market && !document.getElementById('au-geo').value.trim()) document.getElementById('au-geo').value = market;
+        if (j.app_name && !document.getElementById('ap-name').value.trim()) document.getElementById('ap-name').value = j.app_name;
+        var html = '识别结果：<b>' + esc(j.app_name || '（未取到名称）') + '</b>' +
+          (cat ? ' · 品类 <b>' + esc(cat) + '</b>' : '') +
+          (j.raw_category ? '（商店原文：' + esc(j.raw_category) + '）' : '') +
+          (market ? ' · 地区 <b>' + esc(market) + '</b>' : '') +
+          (j.rating ? ' · 评分 ' + esc(j.rating) : '') +
+          (j.installs ? ' · 安装量 ' + esc(j.installs) : '');
+        // 写回站点资料（只写自己的域名；服务端按令牌作用域强制）
+        var saved = '';
+        if (cat || market) {
+          try {
+            var pr = await fetch('/api/publisher/self-profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cat: cat || undefined, geo: market || undefined, store_url: url }) });
+            var pj = await pr.json().catch(function(){ return {}; });
+            saved = pj.ok ? '<div style="margin-top:3px;color:#86efac">已写入站点资料（' + esc((pj.updated || []).join(' / ')) + '），下一次竞价即按新画像匹配。</div>'
+              : '<div style="margin-top:3px;color:#fbbf24">站点资料写入未成功：' + esc(pj.error || ('HTTP ' + pr.status)) + '</div>';
+          } catch (e2) { saved = '<div style="margin-top:3px;color:#fbbf24">站点资料写入失败：' + esc(e2.message) + '</div>'; }
+        }
+        m.innerHTML = html + saved + (j.found ? '' : '<div style="margin-top:3px" class="hint">商店未命中精确条目（不影响使用）：品类按链接与名称推断，可在「应用 / 广告单元」里手动改。</div>');
+      } catch (e) { m.textContent = 'ERR ' + e.message; }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '识别品类 / 地区'; } }
+    }
+    // ── 底价建议（GET /api/publisher/floor-suggest，只读）：别让媒体瞎填底价 ──
+    var _floorSuggest = 0;
+    async function loadFloorSuggest(){
+      var tip = document.getElementById('au-floor-tip'); if (!tip) return;
+      try {
+        var r = await fetch('/api/publisher/floor-suggest', { headers: { 'Accept': 'application/json' } });
+        var j = await r.json().catch(function(){ return {}; });
+        var s = Number(j.suggested_floor_cny || 0); _floorSuggest = s;
+        var c = j.comparator || {};
+        tip.innerHTML = s
+          ? ('建议底价 <b>¥' + s.toFixed(2) + '</b>（来源：' + (j.source === 'ema_clearing_price' ? '实时清盘价 EMA' : '近 7 日成交中位数 ×0.9') +
+             '，样本 ' + (c.sample_size || 0) + ' 条；你的近 7 日成交均价 ¥' + Number(c.win7d_avg_cny || 0).toFixed(4) + '）' +
+             ' <button class="mini-copy" type="button" onclick="useFloor()">用建议值</button>' +
+             '<div style="margin-top:3px">底价高于成交价会直接没量；拿不准就用 0（不设底价）。</div>')
+          : '建议底价：<b>暂无</b>（近 7 日还没有成交样本）。先用 0 跑起来拿量，有量后再回来调。';
+      } catch (e) { tip.textContent = '底价建议加载失败（不影响使用）：' + e.message; }
+    }
+    function useFloor(){
+      var el = document.getElementById('au-floor');
+      if (el) el.value = _floorSuggest ? _floorSuggest.toFixed(2) : '0';
+      var tip = document.getElementById('au-floor-tip');
+      if (tip) { var d = document.createElement('div'); d.style.color = '#86efac'; d.textContent = '已填入建议底价 ¥' + Number(_floorSuggest || 0).toFixed(2); tip.appendChild(d); }
+    }
+    // ── 主动发一次真实竞价：只增加「请求」证据，不伪造胜出（胜出必须来自真实竞价）──
+    var NBR_TEXT = { 1: '技术错误', 2: '本次没有合适出价（低于底价 / 无匹配需求）', 3: '媒体或广告单元未通过平台审核', 8: '平台限流', 9: '广告单元归属错误、不存在或已驳回' };
+    function buildTestImp(fmt, auid) {
+      fmt = String(fmt || 'rewarded').toLowerCase();
+      var ext = { ad_unit_id: auid, ad_type: fmt };
+      var base = { id: 'imp1', bidfloor: 0, secure: 1, ext: ext };
+      if (fmt === 'rewarded') {
+        ext.reward = 1;
+        base.video = { w: 640, h: 480, mimes: ['video/mp4', 'video/webm'], protocols: [2, 3, 5, 6], linearity: 1, minduration: 5, maxduration: 30, skip: 0 };
+        return base;
+      }
+      if (fmt === 'native') {
+        base.native = { request: JSON.stringify({ native: { ver: '1.2', assets: [
+          { id: 1, required: 1, title: { len: 80 } },
+          { id: 2, required: 1, img: { type: 3, w: 300, h: 250 } },
+          { id: 3, data: { type: 2, len: 120 } }
+        ], link: { url: 'https://example.com' }, imptrackers: [] } }) };
+        return base;
+      }
+      if (fmt === 'banner') { base.banner = { w: 320, h: 50, pos: 1 }; return base; }
+      if (fmt === 'mrec') { base.banner = { w: 300, h: 250, pos: 1 }; return base; }
+      if (fmt === 'icon') { base.banner = { w: 100, h: 100, pos: 1 }; return base; }
+      if (fmt === 'interstitial' || fmt === 'splash' || fmt === 'app_open') { base.banner = { w: 640, h: 480, pos: 1 }; return base; }
+      if (fmt === 'float') { base.banner = { w: 300, h: 250, pos: 1 }; return base; }
+      if (fmt === 'view') {
+        base.banner = { w: 300, h: 140, pos: 1 };
+        ext.activity = 'com.example.MainActivity'; ext.x = 40; ext.y = 120; ext.w = 300; ext.h = 140;
+        return base;
+      }
+      base.banner = { w: 300, h: 250, pos: 1 };
+      return base;
+    }
+    // 单次自检竞价的唯一实现：底部「集成自检」卡片与版位列表行内自检按钮共用，
+    // 避免同一能力在 unit-preview / integrity / 本页各写一份、彼此漂移。
+    // 纪律：只增加「请求」证据，不伪造胜出 —— /api/publisher/test-win 会写假胜出，这里绝不调用。
+    async function runBidRaw(auid, fmt) {
+      var m = (window.Auth && Auth.get()) || null;
+      var imp = buildTestImp(fmt, auid);
+      var r = await fetch('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 'test-' + Date.now(), imp: [imp],
+          site: { domain: (m && m.scope) || '', page: location.href },
+          device: { ua: navigator.userAgent, os: 'web', w: window.innerWidth || 390, h: window.innerHeight || 844, ip: '127.0.0.1' },
+          at: 2, tmax: 300, ext: { test: true } }) });
+      var raw = await r.text();
+      var j = null; try { j = JSON.parse(raw); } catch (e2) { j = null; }
+      var seatbid = (j && j.seatbid) || [];
+      var bid = (seatbid.length && seatbid[0] && seatbid[0].bid && seatbid[0].bid[0]) ? seatbid[0].bid[0] : null;
+      return { status: r.status, raw: raw, j: j, won: !!bid,
+        // price 是 CPM micros，/1e6 才是元。此前三个页面都只把它埋在折叠的原始 JSON 里，
+        // 媒体最关心的"这个位现在值多少钱"反而看不见。
+        priceCny: bid ? (Number(bid.price || 0) / 1e6) : 0,
+        nbr: (j && j.nbr != null) ? j.nbr : null,
+        code: (j && j.ext && j.ext.code) || '', hint: (j && j.ext && j.ext.hint) || '' };
+    }
+    async function triggerTestAd(btn){
+      var m = (window.Auth && Auth.get()) || null;
+      var out = document.getElementById('ck-out');
+      if (!m || m.type !== 'publisher') { if (out) out.textContent = '请先登录开发者账号。'; return; }
+      var sel = document.getElementById('ck-au');
+      var auid = sel ? sel.value : '';
+      if (!auid) {
+        if (out) out.innerHTML = '<div style="color:#fbbf24">请先在上面下拉框选择一个广告单元（留空「全部」无法发测试竞价）。<a href="#create">还没有单元？先创建</a></div>';
+        if (sel) sel.focus();
+        return;
+      }
+      var u = unitMap[auid] || {};
+      var fmt = String(u.format || 'rewarded').toLowerCase();
+      if (btn) { btn.disabled = true; btn.textContent = '发送中…'; }
+      if (out) out.innerHTML = '<div class="hint">正在向 <code>POST /ssp/bid</code> 发送一次真实竞价：单元 <code>' + esc(auid) + '</code> · 形态 <code>' + esc(fmt) + '</code> …</div>';
+      var lead = '';
+      try {
+        var res = await runBidRaw(auid, fmt);
+        lead = '<div class="hint" style="margin-top:8px;padding:8px;border:1px solid ' + (res.won ? '#234a35' : '#5a3a12') + ';border-radius:6px">' +
+          '<b>测试竞价结果</b>：HTTP <b>' + esc(res.status) + '</b> · 单元 <code>' + esc(auid) + '</code> · 形态 <code>' + esc(fmt) + '</code> · ' +
+          (res.won ? '<span class="ok">✓ 有广告返回</span> · 成交价 <b>¥' + res.priceCny.toFixed(2) + ' CPM</b>'
+                   : '<span class="bad">✗ 本次无填充</span>') + '</div>';
+        if (res.nbr != null) lead += '<div class="hint" style="color:#fbbf24">nbr ' + esc(res.nbr) + '：' + esc(NBR_TEXT[res.nbr] || '竞价未返回原因') + '</div>';
+        if (res.code || res.hint) lead += '<div class="hint" style="color:#f87171">' + (res.code ? esc(res.code) + '：' : '') + esc(res.hint) + '</div>';
+        if (!res.won) lead += '<div class="hint">真实竞价不会伪造胜出。若一直无填充：先把底价设为 0、确认单元归属当前站点、确认账号未被驳回，再试一次。</div>';
+        lead += '<div class="hint">想看真实广告渲染：到 <a href="/integrity.html">集成自检</a> 选择同一个单元，使用「SDK 测试位」。</div>';
+        if (res.raw) lead += '<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">查看原始响应</summary><pre>' + esc(res.raw.slice(0, 6000)) + '</pre></details>';
+      } catch (e) {
+        lead = '<div style="color:#f87171;margin-top:8px;padding:8px;border:1px solid #7f1d1d;border-radius:6px">测试竞价请求失败：' + esc(e.message) + '（检查本地服务是否在运行 / 是否被浏览器拦截）</div>';
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '触发一次测试广告'; }
+      }
+      // 请求落库是异步的，稍等再跑自检，避免刚发完仍显示旧计数。
+      await new Promise(function (resolve) { setTimeout(resolve, 350); });
+      await runCheck(lead);
+    }
+    // 版位列表行内自检：媒体最常问的是"我这个位到底通不通"，
+    // 此前只有「预览」链接（跳到 unit-preview 还要再选一次单元），接入后无法就地验证。
+    async function rowSelfTest(auid, fmt, btn){
+      var m = (window.Auth && Auth.get()) || null;
+      if (!m || m.type !== 'publisher') { if (window.UI && UI.toast) UI.toast('请先登录开发者账号', 'err'); return; }
+      var tr = btn && btn.closest ? btn.closest('tr') : null;
+      if (!tr) return;
+      var prev = tr.parentNode.querySelector('.st-row[data-au="' + auid + '"]');
+      if (prev) prev.parentNode.removeChild(prev);
+      var nr = document.createElement('tr');
+      nr.className = 'st-row'; nr.setAttribute('data-au', auid);
+      nr.innerHTML = '<td colspan="10"><div class="hint">正在自检 <code>' + esc(auid) + '</code>（形态 ' + esc(fmt) + '）…</div></td>';
+      tr.parentNode.insertBefore(nr, tr.nextSibling);
+      var oldText = btn.textContent;
+      btn.disabled = true; btn.textContent = '自检中…';
+      var res = null;
+      try { res = await runBidRaw(auid, fmt); }
+      catch (e) {
+        nr.innerHTML = '<td colspan="10"><div class="hint" style="color:#f87171">请求失败：' + esc(e.message) + '</div></td>';
+        btn.disabled = false; btn.textContent = oldText; return;
+      }
+      nr.innerHTML = '<td colspan="10"><div class="hint" style="padding:8px;border:1px solid ' + (res.won ? '#234a35' : '#5a3a12') + ';border-radius:6px">' +
+        '<b>自检结果</b> · HTTP ' + esc(res.status) + ' · ' +
+        (res.won ? '<span class="ok">✓ 有广告</span> · 成交价 <b>¥' + res.priceCny.toFixed(2) + ' CPM</b>'
+                 : '<span class="bad">✗ 本次无填充</span>') +
+        (res.nbr != null ? '<br>nbr ' + esc(res.nbr) + '：' + esc(NBR_TEXT[res.nbr] || '竞价未返回原因') : '') +
+        ((res.code || res.hint) ? '<br><span style="color:#f87171">' + (res.code ? esc(res.code) + '：' : '') + esc(res.hint) + '</span>' : '') +
+        '<br><span>自检只发一次真实竞价（测试链路，不计入生产填充率）。按步骤排查：' +
+        '<a href="/integrity.html">集成自检</a> · ' +
+        '<a href="' + PubKit.previewUrl({ ad_unit_id: auid, format: fmt }) + '" target="_blank" rel="noopener">SDK 渲染预览</a></span></div></td>';
+      btn.disabled = false; btn.textContent = oldText;
+    }
+    whoami(); loadApps(); load(); loadFloorSuggest();
+    if (window.PubKit) {
+      PubKit.currentStep('pubSteps', 'unit');
+      PubKit.reviewBanner('pubReview');
+    }
   </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45525692a142805',t:'MTc5MTEyNjk2OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script src="/domainnav.js"></script></body></html>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

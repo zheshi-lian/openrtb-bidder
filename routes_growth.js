@@ -13,11 +13,70 @@
  *   ③ 多 Network eCPM 对比 GET /api/network/ecpm-compare
  *   ④ Auto-bid 出价侧     GET/PUT /api/auto-bid/config | POST /learn | GET /preview
  */
+const crypto = require('crypto');
+
 module.exports = function register(ctx) {
-  const { app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate, breakerState } = ctx || {};
+  const { app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate, breakerState,
+    publisherOrApiKey, pubMetaCache, budgetTuner } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_growth] missing ctx: app/pool/security');
 
   const ADV = security.requireAuth('admin', 'advertiser');
+
+  // ── ⑤ 媒体自助完善站点资料（品类 / 地域 / 关键词 / 商店链接）─────────────────────
+  // 背景：publishers.cat / geo / keywords 直接进竞价上下文（品类匹配 + 地域定向），
+  // 但此前【只有运营能写】（POST /api/publisher/:domain/crawl 需 pubcrawl 权限），
+  // 开发者自己识别了品类却无处可填 → 匹配只能靠运营补，eCPM 上不去。
+  // 纪律：媒体【只能改自己的域名】（作用域来自令牌 / api_key，不接受 body 里的 domain），
+  // 且不改 payout_rate / api_key / review_status（那是结算与准入字段，必须运营改）。
+  app.put('/api/publisher/self-profile', publisherOrApiKey || security.requireAuth('publisher'), async (req, res) => {
+    const b = req.body || {};
+    const dom = (req.account && req.account.t === 'publisher')
+      ? String(req.account.s || req.account.scope || '').trim()
+      : String(req.query.domain || '').trim();
+    if (!dom) return res.status(400).json({ error: 'publisher scope required' });
+    if (req.account && req.account.t === 'publisher' && String(req.account.s || '') !== dom) {
+      return res.status(403).json({ error: '只能修改自己站点的资料' });
+    }
+    const set = [], val = [];
+    const put = (col, v) => { if (v != null) { set.push(col + '=?'); val.push(String(v).trim().slice(0, 512)); } };
+    put('cat', b.cat); put('geo', b.geo); put('keywords', b.keywords); put('store_url', b.store_url); put('site_url', b.site_url);
+    if (!set.length) return res.status(400).json({ error: '无可更新字段（cat / geo / keywords / store_url / site_url）' });
+    try {
+      val.push(dom);
+      await pool.query('UPDATE publishers SET ' + set.join(',') + ' WHERE domain=?', val);
+      // 内存快取必须与库同步，否则改完要等 TTL 过期才生效（热路径读 pubMetaCache）
+      if (pubMetaCache && typeof pubMetaCache.get === 'function') {
+        const prev = pubMetaCache.get(dom) || {};
+        pubMetaCache.set(dom, {
+          rate: prev.rate != null ? prev.rate : 0.70,
+          cat: b.cat != null ? String(b.cat).trim() : (prev.cat || ''),
+          geo: b.geo != null ? String(b.geo).trim() : (prev.geo || ''),
+          keywords: b.keywords != null ? String(b.keywords).split(',').map(s => s.trim()).filter(Boolean)
+            : (prev.keywords || []),
+        });
+      }
+      res.json({ ok: true, domain: dom, updated: set.map(s => s.replace('=?', '')) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // ── ⑥ 媒体接入密钥轮换（运营找回 / 泄露处置）─────────────────────────────
+  // 背景：此前只有 GET /api/publisher/:domain/key?rotate=1 —— 接口在，但全站【没有任何前端入口】，
+  //       媒体页和运营页都写着"联系运营在「账号与权限」操作"，运营进来却找不到地方点（走查反馈）。
+  // 为什么新增 POST 而不是复用 GET：security.requireAdmin 只对【非 GET】写审计日志，
+  //       轮换密钥会让旧 key 立即失效、属于生产事故级操作，必须有"谁在什么时候换了谁的 key"的留痕。
+  // 纪律：媒体自己不能轮换（只能读），避免误操作把自己站点打空。
+  app.post('/api/publisher/:domain/key/rotate', security.requireAdmin('pubkey'), async (req, res) => {
+    const d = String(req.params.domain || '').trim();
+    if (!d) return res.status(400).json({ error: 'domain required' });
+    try {
+      const [rows] = await pool.query('SELECT domain FROM publishers WHERE domain=?', [d]);
+      if (!rows || !rows.length) return res.status(404).json({ error: 'publisher not found: ' + d });
+      const k = 'pub_' + crypto.randomBytes(16).toString('hex');   // 与 server.js 生成口径一致
+      await pool.query('UPDATE publishers SET api_key=? WHERE domain=?', [k, d]);
+      res.json({ ok: true, domain: d, api_key: k, rotated: true,
+        note: '旧密钥已立即失效：该媒体的 SDK / 服务端配置必须同步更新，否则竞价请求会被拒。请把新 key 交给对方并确认改完。' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 
   // ── ① AI 增长看板 · 洞察层 ────────────────────────────────
   app.get('/api/advertiser/insights', ADV, async (req, res) => {
@@ -28,6 +87,107 @@ module.exports = function register(ctx) {
         advertiser: adv, days: req.query.days, campaign_id: req.query.campaign_id,
       });
       res.json(r);
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  // ── ①b 洞察 → 执行 写回路（2026-10-24 五刀·①）────────────────────────
+  // 断点：洞察建议此前只有深链（linkOf → campaigns.html?edit=），"一键执行"实为"一键跳转"，
+  //   广告主还得自己在表单里找字段。这里补最后一步：白名单动作 + 默认 dry_run + 全量审计。
+  // 纪律（与 insights.js linkOf 同款）：平台不代替广告主自动改投放配置——
+  //   ① 默认 dry_run 只预览；实跑必须前端二次确认后显式带 dry_run=false；
+  //   ② 动作白名单首版只有 3 个（budget_tune / auto_bid_enable / auto_bid_disable），宁少勿多，
+  //     也是后续 Copilot 写操作的唯一合法通道（护栏先于自动化）；
+  //   ③ 每次调用（含 dry_run）都写 insight_apply_log；budget_tune 实跑另落 budget_tune_log。
+  //   ④ 作用域：广告主令牌只能作用于【自己】的计划（resolveAdvScope + 归属校验），admin 全域。
+  const APPLY_ALLOWED = ['budget_tune', 'auto_bid_enable', 'auto_bid_disable'];
+  let _applyTableReady = false;
+  async function ensureApplyTable() {
+    if (_applyTableReady) return;
+    await pool.query(`CREATE TABLE IF NOT EXISTS insight_apply_log (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      advertiser VARCHAR(128) NOT NULL,
+      action VARCHAR(32) NOT NULL,
+      campaign_id INT DEFAULT 0,
+      dry_run TINYINT DEFAULT 1,
+      ok TINYINT DEFAULT 1,
+      account VARCHAR(128) DEFAULT '',
+      before_json TEXT, after_json TEXT, result_json TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);
+    _applyTableReady = true;
+  }
+  app.post('/api/advertiser/insights/apply', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      const b = req.body || {};
+      const action = String(b.action || '');
+      if (!APPLY_ALLOWED.includes(action)) {
+        return res.status(400).json({ error: 'unknown_action', allowed: APPLY_ALLOWED,
+          hint: '白名单外动作一律拒绝：写通路宁少勿多，防误改也防自动化越权' });
+      }
+      const dryRun = b.dry_run != null ? !!b.dry_run : true;   // 默认预览，安全
+      const account = (req.account && (req.account.u || req.account.s || req.account.username)) || '';
+      let result = null, before = null, after = null;
+
+      if (action === 'budget_tune') {
+        if (!budgetTuner) return res.status(503).json({ error: 'budget tuner unavailable' });
+        result = await budgetTuner.run({ dryRun, advertiser: adv });
+      } else {
+        // auto_bid_enable / auto_bid_disable：作用于单条计划，必须校验归属
+        const cid = Number(b.campaign_id || 0);
+        if (!cid) return res.status(400).json({ error: 'campaign_id required' });
+        const [[camp]] = await pool.query('SELECT advertiser FROM adv_campaign WHERE id=?', [cid]);
+        if (!camp) return res.status(404).json({ error: 'campaign not found: ' + cid });
+        if (req.account && req.account.t === 'advertiser' && String(camp.advertiser) !== String(req.account.s)) {
+          return res.status(403).json({ error: 'forbidden：只能操作本广告主的计划' });
+        }
+        const cfg = await autoBid.getConfig(cid);
+        before = cfg.config || null;
+        const targetEnabled = action === 'auto_bid_enable' ? 1 : 0;
+        if (dryRun) {
+          // dry_run 契约：绝不写库——只返回"将会发生什么"（现状 → 目标态）
+          result = { ok: true, campaign_id: cid, prospective: true,
+            enabled_before: before ? Number(before.enabled) : null,
+            enabled_after: targetEnabled,
+            changed: before ? (Number(before.enabled) !== targetEnabled ? 1 : 0) : 1 };
+        } else {
+          // 只翻 enabled，其余参数原样回写，避免把已有目标值清零
+          const keep = before || {};
+          result = await autoBid.setConfig(cid, {
+            campaign_id: cid,
+            enabled: targetEnabled,
+            mode: keep.mode || 'cpi',
+            target_cpa_cny: Number(keep.target_cpa_cny) || 0,
+            target_roas: Number(keep.target_roas) || 0,
+            base_mult: Number(keep.base_mult) || 1,
+            min_mult: Number(keep.min_mult) || undefined,
+            max_mult: Number(keep.max_mult) || undefined,
+          });
+          const c2 = await autoBid.getConfig(cid); after = c2.config || null;
+        }
+      }
+
+      await ensureApplyTable();
+      const [ins] = await pool.query(
+        'INSERT INTO insight_apply_log (advertiser, action, campaign_id, dry_run, ok, account, before_json, after_json, result_json) VALUES (?,?,?,?,1,?,?,?,?)',
+        [adv, action, Number(b.campaign_id || 0) || null, dryRun ? 1 : 0, String(account).slice(0, 120),
+          before ? JSON.stringify(before).slice(0, 4000) : null,
+          after ? JSON.stringify(after).slice(0, 4000) : null,
+          JSON.stringify(result).slice(0, 8000)]);
+      res.json({ ok: true, action, dry_run: dryRun, result, audit_id: Number(ins.insertId),
+        note: dryRun ? '预览模式：未做任何修改。确认后带 dry_run=false 再执行（每次都会留审计）。'
+          : '已执行：本次调整已写入 insight_apply_log 审计' + (action === 'budget_tune' ? '，预算变化明细见 budget_tune_log（工作台 C 区可回看）' : '') + '。' });
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+  app.get('/api/advertiser/insights/apply/log', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      await ensureApplyTable();
+      const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30)));
+      const [rows] = await pool.query(
+        'SELECT id, advertiser, action, campaign_id, dry_run, ok, account, created_at FROM insight_apply_log WHERE advertiser=? ORDER BY id DESC LIMIT ?', [adv, limit]);
+      res.json({ ok: true, advertiser: adv, rows: rows || [] });
     } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
   });
 
@@ -172,10 +332,44 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
   });
 
+  // ── ⑤ 广告主自助 · 预算自动调优（2026-10-24 闭环补断）────────────────────
+  // 断点：budget_tuner 此前只有 admin 路由（/api/admin/budget-tune/*）——"收益→预算"的
+  //   无人值守闭环对广告主不可见、不可触发：目标进得去（计划层），优化出不来（广告主侧）。
+  // 接法：开广告主自助入口，默认 dry_run 只预览；实跑写 budget_tune_log 审计，
+  //   且服务端按令牌作用域强制只调【自己】的计划（body 里传别人的 advertiser 无效）。
+  // 与洞察层的配合：growth-insights.html 的建议卡可直接调 dry_run 预览，
+  //   "看到建议 → 看到预览 → 确认执行"形成洞察→执行的写回路（执行仍需本人确认）。
+  if (budgetTuner) {
+    app.post('/api/advertiser/budget-tune/run', ADV, async (req, res) => {
+      try {
+        const adv = await resolveAdvScope(req);
+        if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+        const dryRun = (req.body && req.body.dry_run != null) ? !!req.body.dry_run : true;   // 默认预览，安全
+        const r = await budgetTuner.run({ dryRun, advertiser: adv });
+        res.json(Object.assign({}, r, {
+          note: dryRun ? '预览模式：未修改任何预算。确认后带 dry_run=false 再执行（每次调整都会留审计）。'
+            : '已执行：每次调整都记入 budget_tune_log（含 before/after/ROAS/依据），可在「投放监控」回看。',
+        }));
+      } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+    });
+    app.get('/api/advertiser/budget-tune/log', ADV, async (req, res) => {
+      try {
+        const adv = await resolveAdvScope(req);
+        if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30)));
+        const [rows] = await pool.query(
+          'SELECT * FROM budget_tune_log WHERE advertiser=? ORDER BY id DESC LIMIT ?', [adv, limit]);
+        res.json({ ok: true, advertiser: adv, rows: rows || [] });
+      } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+    });
+  }
+
   return {
-    routes: ['/api/advertiser/insights', '/api/growth-templates', '/api/growth-templates/:key',
+    routes: ['/api/advertiser/insights', '/api/advertiser/insights/apply', '/api/advertiser/insights/apply/log',
+      '/api/growth-templates', '/api/growth-templates/:key',
       '/api/growth-templates/apply', '/api/network/ecpm-compare',
       '/api/auto-bid/config', '/api/auto-bid/learn', '/api/auto-bid/preview', '/api/auto-bid/value-tier',
-      '/api/publisher/waterfall', '/api/advertiser/correlation'],
+      '/api/publisher/waterfall', '/api/publisher/self-profile', '/api/advertiser/correlation',
+      '/api/advertiser/budget-tune/run', '/api/advertiser/budget-tune/log'],
   };
 };

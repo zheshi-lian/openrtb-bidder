@@ -165,8 +165,8 @@ async function exchange({ party, amountMicros }) {
   // 关键：额度必须进真实投放余额表，否则 /notify 会因 adv_balance 不足判 insufficient（广告照投但不扣费）
   await pool.query('INSERT INTO adv_balance (advertiser,balance_micros) VALUES (?,?) ON DUPLICATE KEY UPDATE balance_micros=balance_micros+?',
     [adv, grant, grant]).catch(() => {});
-  await pool.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note) VALUES (?,?,?,?)',
-    [adv, grant, 'network:exchange', '变现收益兑换额度 ' + ref]).catch(() => {});
+  await pool.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note,source) VALUES (?,?,?,?,?)',
+    [adv, grant, 'network:exchange', '变现收益兑换额度 ' + ref, 'exchange']).catch(() => {});
   return { ok: true, ref, spent_micros: amt, grant_micros: grant, subsidy_micros: subsidy, available_after: w.available_micros - amt };
 }
 

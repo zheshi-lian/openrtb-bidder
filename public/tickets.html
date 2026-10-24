@@ -1,32 +1,27 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>运营工单 · 平台</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1080px;margin:0 auto;padding:18px 22px}
- h2{font-size:18px;margin:0 0 4px} h3{margin:0 0 10px;font-size:14px;color:#e8eefc}
- .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
- .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- input,select,textarea{padding:6px 9px;border:1px solid #26355c;border-radius:6px;background:#0d1730;color:#e8eefc;width:100%;box-sizing:border-box}
- textarea{height:64px;resize:vertical} button{padding:5px 12px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;font-size:12px}
- button.ghost{background:#5b6b82} button.bad{background:#c0392b}
- table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px} td,th{border:1px solid #26355c;padding:6px 8px;text-align:left;vertical-align:top;color:#e8eefc}
- th{background:#0d1730;color:#93a3c4}
- .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:#16203a;color:#7fd1ff;border:1px solid #26355c}
- .tag.open{background:#3a2a12;color:#fbbf24;border-color:#5a4416}
- .tag.pending{background:#16203a;color:#7fd1ff}
- .tag.resolved{background:#16321f;color:#34d399;border-color:#234a35}
- .tag.closed{background:#2a2f3a;color:#9aa7bd}
- .row{display:flex;gap:8px;flex-wrap:wrap}
- .msg{background:#0f172a;padding:8px 10px;border-radius:6px;margin:6px 0;font-size:12.5px}
- .msg b{color:#7fd1ff}
- #ctop{margin-bottom:10px}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><title>运营工单 · 平台</title>
+<style>button.bad{background:#c0392b}
+.tag.open{background:#3a2a12;color:#fbbf24;border-color:#5a4416}
+.tag.pending{background:#16203a;color:#7fd1ff}
+.tag.resolved{background:#16321f;color:#34d399;border-color:#234a35}
+.tag.closed{background:#2a2f3a;color:#9aa7bd}
+.msg{background:#0f172a;padding:8px 10px;border-radius:6px;margin:6px 0;font-size:12.5px}
+.msg b{color:#7fd1ff}
+#ctop{margin-bottom:10px}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
+
 <div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>运营工单</b><span class="hint">广告主 / 开发者提交问题，运营分类、流转、关闭。支持回复对话。</span></header>
 <div class="wrap">
-  <h2>运营工单</h2>
-  <div class="hint">广告主 / 开发者提交问题，运营分类、流转、关闭。支持回复对话。</div>
+  
 
   <div class="card">
     <h3>① 提交工单</h3>
@@ -41,7 +36,7 @@
 
   <div class="card">
     <h3>② 工单列表</h3>
-    <table id="ttbl"><thead><tr><th>id</th><th>范围</th><th>分类</th><th>优先级</th><th>主题</th><th>状态</th><th>处理人</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="ttbl"><thead><tr><th>id</th><th>范围</th><th>分类</th><th>优先级</th><th>主题</th><th>状态</th><th>处理人</th><th>操作</th></tr></thead><tbody></tbody></table></div>
   </div>
 
   <div class="card" id="tk-card" style="display:none">
@@ -60,8 +55,7 @@
 </div>
 
   <script>window.AUTH_TITLE='平台';</script>
-  <script src="/admin.js"></script>
-  <script src="/ui.js"></script>
+  <script src="/ui.js?v=1935f027ae"></script>
   <script>
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
     async function loadTickets(){
@@ -107,6 +101,9 @@
     }
     loadTickets();
   </script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

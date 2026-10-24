@@ -21,17 +21,83 @@ Content-Type: application/json
 
 返回 `api_key`（如 `pub_xxx`）。**它用于结算回调签名，务必保密，仅在你的服务端使用。**
 
-## 2. 网页端接入（一行代码）
+## 2. 网页端接入（两种方式）
 
-在你的页面放广告位标签，并引入 SDK：
+### 2.1 声明式（最简单：放个标签，自动渲染）
+
+适合 banner / 信息流这类「贴在页面上」的形态：
 
 ```html
-<div class="ad-slot" data-floor="1.0" data-cat="puzzle" data-geo="US"></div>
+<div class="ad-slot" data-ad-unit="au_xxxxxxxx" data-format="banner" data-floor="1.0" data-cat="puzzle" data-geo="US"></div>
 <script src="https://dellai.xyz/pub_sdk.js"></script>
 ```
 
-SDK 会自动向 `https://dellai.xyz/ssp/bid` 发起 OpenRTB 竞价，用沙箱 iframe 渲染创意并上报曝光/点击。
-参数：`data-floor` 底价(元)、`data-cat` APP 品类、`data-geo` 国家、`data-kw` 关键词（逗号分隔）。
+SDK 自动向 `https://dellai.xyz/ssp/bid` 发起 OpenRTB 竞价，用沙箱 iframe 渲染创意并上报曝光/点击。
+参数：`data-ad-unit` 广告单元 ID、`data-floor` 底价(元)、`data-format` 形态、`data-cat` APP 品类、`data-geo` 国家、`data-kw` 关键词（逗号分隔）。
+**激励视频（`data-format="rewarded"`）在声明式下不会自动播放**：SDK 先渲染「点击观看」海报，用户点击后才播放、完播后才结算——页面加载就弹完整视频是无效流量政策红线。
+
+### 2.2 指令式（产品用法：看完解锁，对标 AppLovin MAX）
+
+适合「用户点按钮 → 弹全屏视频 → 看完 → 执行解锁」的产品逻辑（激励视频的标准接法，与 AppLovin MAX 的 load/show 分离一致）。
+不需要放任何 `div`，整个站点引入一次 SDK：
+
+```html
+<script async src="https://dellai.xyz/pub_sdk.js"></script>
+<button id="unlock" disabled>看一段视频，解锁深度解析</button>
+<script>
+  // ① 预载：用户点击前就竞价好，点击即播（避免点完等 2 秒）
+  var rwAd = 平台.createRewardedAd({
+    adUnit: 'au_xxxxxxxx',             // 激励广告位 ID
+    floor: 5,                          // 底价（元）
+    placement: 'unlock_deep_parse',    // 埋点位置：随竞价上报，报表按此拆分
+    aiSignals: { turn: 9, depth: 0.9 } // 端侧 AI 交互信号（可选，只传数值/枚举）
+  });
+  平台.configure({ rewardUrl: 'https://你的服务端/reward' });  // ② 发奖中继
+  rwAd.load().then(function (ready) { if (ready) document.getElementById('unlock').disabled = false; });
+
+  // ③ 点击 → 弹全屏视频 → 完播 → 服务端裁决 → 解锁
+  document.getElementById('unlock').onclick = function () {
+    rwAd.show().then(function (r) {
+      if (r.granted) unlockDeepParse();          // 服务端说发，才发
+      else console.log('未发奖：', r.reason);    // no_fill / ABANDONED / INCOMPLETE_WATCH / REWARD_URL_MISSING…
+    });
+  };
+</script>
+```
+
+低频入口可一步式（不预载）：`平台.showRewarded({ adUnit: 'au_xxx' }).then(function (r) { ... })`。
+
+### 2.3 发奖中继（你的服务端，api_key 只留在这里）
+
+SDK 完播后把观看证据 POST 到 `rewardUrl`；由你的服务端校验自己的业务（登录态/资格/每日上限），
+用 `api_key` 做 HMAC 回调平台 `POST /s2s/reward`——**唯一发奖权威**：
+
+```js
+const crypto = require('crypto');
+const PUB_API_KEY = process.env.PUB_API_KEY;   // 入驻时签发的媒体 api_key，绝不下发浏览器
+
+app.post('/reward', express.json(), async (req, res) => {
+  const { impid, cid, publisher, watchedMs, durationMs, device_fp } = req.body || {};
+  if (!req.session.user) return res.status(401).json({ granted: false, reason: 'NO_SESSION' });
+  const ts = Date.now();
+  const sig = crypto.createHmac('sha256', PUB_API_KEY)
+    .update([impid, cid || 0, watchedMs, durationMs, ts].join('|')).digest('hex');
+  const r = await fetch('https://dellai.xyz/s2s/reward', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ impid, cid, publisher, watchedMs, durationMs, ts, sig, device_fp }),
+  });
+  const verdict = await r.json();
+  if (verdict.ok && verdict.granted) grantRewardToUser(req.session.user, impid);  // 平台说发才发
+  res.json({ granted: !!(verdict.ok && verdict.granted), reason: verdict.why || '' });
+});
+```
+
+平台校验：签名 → 完播比例 ≥95% → 设备指纹绑定 → 防重放（同一 impid 只能结算一次）。
+
+**纪律（客户端不可信）**：浏览器里的一切都可伪造，SDK 只上报观看证据、**绝不自行判定发奖**；
+未配置 `rewardUrl` 时返回 `granted:false` + `REWARD_URL_MISSING`，不会假装成功。
+联调期没有自有服务端，可临时 `平台.configure({ rewardDemo: { apiKey, subjectHash } })` 走平台代签
+（内部完成 /ssp/reward + /s2s/reward 两步；api_key 会暴露在浏览器里，仅限联调）。
 
 ## 3. 移动端接入（Android / iOS SDK）
 

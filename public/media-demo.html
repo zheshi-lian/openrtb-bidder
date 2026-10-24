@@ -2,93 +2,58 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>媒体演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM' 排序 · 收益可视化</title>
-<style>
-  :root{--bg:#080c1a;--card:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--line-hi:rgba(255,255,255,.16);
-    --accent:#38bdf8;--accent2:#22d3ee;--accent3:#7c3aed;--ok:#34d399;--bad:#fb7185;--warn:#fbbf24;--txt:#eef3ff;--muted:#9aa7c7;--dim:#74829f}
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;color:var(--txt);
-    font:400 14px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-    background:
-      radial-gradient(1000px 460px at 78% -8%,rgba(37,99,235,.22),transparent 60%),
-      radial-gradient(760px 420px at 6% 4%,rgba(34,211,238,.12),transparent 60%),
-      linear-gradient(180deg,#0a0f22,var(--bg) 46%);
-    background-attachment:fixed}
-  ::selection{background:rgba(56,189,248,.3);color:#fff}
-  a{color:var(--accent2);text-decoration:none;transition:color .16s ease}
-  header{padding:20px 24px;border-bottom:1px solid var(--line);
-    background:linear-gradient(90deg,rgba(16,24,48,.88),rgba(11,16,32,.72));backdrop-filter:blur(12px)}
-  h1{margin:0 0 6px;font-size:20px;font-weight:800;letter-spacing:-.022em}
-  .sub{color:var(--muted);font-size:12.5px;line-height:1.72}
-  .wrap{padding:20px 24px;max-width:1240px;margin:0 auto}
-  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:18px;
-    box-shadow:0 18px 40px -26px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.03);backdrop-filter:blur(12px)}
-  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  .fcard{position:relative;overflow:hidden;
+<title>开发者演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM′ 排序 · 收益可视化</title>
+<style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.fcard{position:relative;overflow:hidden;
     background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.028));
     border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:120px;
     box-shadow:0 16px 38px -26px rgba(0,0,0,.75);
     transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
-  .fcard::before{content:'';position:absolute;inset:0 0 auto 0;height:2px;
+.fcard::before{content:'';position:absolute;inset:0 0 auto 0;height:2px;
     background:linear-gradient(92deg,#38bdf8,#22d3ee 45%,#7c3aed 80%,transparent)}
-  .fcard:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.34);box-shadow:0 26px 52px -26px rgba(0,0,0,.85),0 0 0 1px rgba(56,189,248,.25),0 0 44px -8px rgba(56,189,248,.22)}
-  .fcard h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:center;letter-spacing:-.01em}
-  .badge{font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--muted);white-space:nowrap}
-  .badge.ok{background:rgba(52,211,153,.14);color:var(--ok)} .badge.bad{background:rgba(251,113,133,.14);color:var(--bad)}
-  .render{flex:1;background:#070b16;border:1px dashed var(--line-hi);border-radius:10px;padding:10px;overflow:auto;min-height:90px;font-size:12px;color:var(--muted)}
-  .render video{width:100%;border-radius:8px;background:#000}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  button{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:10px;padding:8px 13px;cursor:pointer;
-    font-size:13px;font-weight:700;font-family:inherit;box-shadow:0 8px 20px -12px rgba(34,211,238,.65);
-    transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
-  button:hover{transform:translateY(-1px);box-shadow:0 12px 26px -12px rgba(34,211,238,.8),0 0 0 1px rgba(56,189,248,.3)}
-  button.ghost{background:rgba(255,255,255,.05);color:var(--txt);border:1px solid var(--line-hi);box-shadow:none}
-  button.ghost:hover{background:rgba(255,255,255,.09);border-color:rgba(56,189,248,.4);box-shadow:none}
-  button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:none}
-  a.btn-link{display:inline-block;background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:10px;
+.fcard:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.34);box-shadow:0 26px 52px -26px rgba(0,0,0,.85),0 0 0 1px rgba(56,189,248,.25),0 0 44px -8px rgba(56,189,248,.22)}
+.fcard h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:center;letter-spacing:-.01em}
+.render{flex:1;background:#070b16;border:1px dashed var(--line-hi);border-radius:10px;padding:10px;overflow:auto;min-height:90px;font-size:12px;color:var(--muted)}
+.render video{width:100%;border-radius:8px;background:#000}
+button.ghost:hover{background:rgba(255,255,255,.09);border-color:rgba(56,189,248,.4);box-shadow:none}
+a.btn-link{display:inline-block;background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:10px;
     padding:9px 15px;cursor:pointer;font-size:13px;font-weight:700;text-decoration:none;
     box-shadow:0 8px 20px -12px rgba(34,211,238,.65);transition:transform .16s ease,box-shadow .16s ease}
-  a.btn-link:hover{transform:translateY(-1px);box-shadow:0 12px 26px -12px rgba(34,211,238,.8),0 0 0 1px rgba(56,189,248,.3);color:#04122a}
-  input{background:rgba(255,255,255,.04);border:1px solid var(--line-hi);color:var(--txt);border-radius:10px;padding:8px 10px;
-    font-size:12px;width:200px;font-family:inherit;transition:border-color .16s ease,box-shadow .16s ease}
-  input:focus{outline:0;border-color:rgba(56,189,248,.55);box-shadow:0 0 0 3px rgba(56,189,248,.16)}
-  label{font-size:12px;color:var(--muted)}
-  code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px 6px;border-radius:6px;color:#cbe6ff;font-size:12px;
+a.btn-link:hover{transform:translateY(-1px);box-shadow:0 12px 26px -12px rgba(34,211,238,.8),0 0 0 1px rgba(56,189,248,.3);color:#04122a}
+code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px 6px;border-radius:6px;color:#cbe6ff;font-size:12px;
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-  .log{background:#060a14;border:1px solid var(--line);border-radius:12px;height:200px;overflow:auto;padding:12px;
+.log{background:#060a14;border:1px solid var(--line);border-radius:12px;height:200px;overflow:auto;padding:12px;
     font:12px/1.5 ui-monospace,Consolas,monospace;color:#9fb3d1}
-  .log .t{color:#5b6b86} .log .g{color:var(--ok)} .log .r{color:var(--bad)} .log .y{color:var(--warn)}
-  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px}
-  .kv b{color:var(--muted);font-weight:600}
-  .push{position:fixed;right:18px;top:74px;width:290px;background:rgba(20,28,52,.97);backdrop-filter:blur(14px);
+.log .t{color:#5b6b86}
+.log .g{color:var(--ok)}
+.log .r{color:var(--bad)}
+.log .y{color:var(--warn)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px}
+.kv b{color:var(--muted);font-weight:600}
+.push{position:fixed;right:18px;top:74px;width:290px;background:rgba(20,28,52,.97);backdrop-filter:blur(14px);
     border:1px solid var(--line-hi);border-radius:16px;padding:13px;box-shadow:0 24px 50px -18px rgba(0,0,0,.75);display:none;z-index:99}
-  .push img{width:40px;height:40px;border-radius:10px;vertical-align:middle;margin-right:8px}
-  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:7px;background:rgba(56,189,248,.13);color:#7fd1ff;margin-right:4px}
-  .attrib{font-size:11px;color:var(--muted);margin-top:6px;padding:6px 8px;background:rgba(255,255,255,.03);
+.push img{width:40px;height:40px;border-radius:10px;vertical-align:middle;margin-right:8px}
+.attrib{font-size:11px;color:var(--muted);margin-top:6px;padding:6px 8px;background:rgba(255,255,255,.03);
     border-radius:8px;border:1px solid var(--line)}
-  table{width:100%;border-collapse:collapse;font-size:12px;border-radius:12px;overflow:hidden}
-  th,td{border:1px solid var(--line);padding:7px 9px;text-align:left}
-  th{background:rgba(255,255,255,.04);color:var(--muted);letter-spacing:.04em}
-  .pill{font-size:11px;padding:2px 7px;border-radius:999px}
-  @media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}}
-  @media(max-width:680px){.grid{grid-template-columns:1fr}.wrap{padding:16px}}
-  /* 广告形态演示：用户侧真实效果的舞台容器与动效（开屏/插屏/浮标/应用内View） */
-  .ad-stage{position:relative;overflow:hidden}
-  @keyframes fx-fade{from{opacity:0}to{opacity:1}}
-  @keyframes fx-pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
-  @keyframes fx-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
-  @keyframes fx-slide{from{transform:translateX(140%);opacity:0}to{transform:translateX(0);opacity:1}}
-</style>
-<link rel="stylesheet" href="/design.css">
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.wrap{padding:16px}}
+/* 广告形态演示：用户侧真实效果的舞台容器与动效（开屏/插屏/浮标/应用内View） */
+.ad-stage{position:relative;overflow:hidden}
+@keyframes fx-fade{from{opacity:0}to{opacity:1}}
+@keyframes fx-pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes fx-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes fx-slide{from{transform:translateX(140%);opacity:0}to{transform:translateX(0);opacity:1}}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
-  <h1>媒体演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM' 排序 · 收益可视化</h1>
-  <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM' 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
+  <h1>开发者演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM′ 排序 · 收益可视化</h1>
+  <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
 </header>
 
 <div class="wrap">
@@ -110,22 +75,22 @@
 
   <!-- 配置 -->
   <div class="panel" data-link="dev">
-    <h3 style="margin:0 0 6px">⓪ 接入与入驻 <span class="tag">开发者链路 · 第 1 步</span></h3>
+    <h3 style="margin:0 0 6px">⓪ 接入与注册 <span class="tag">开发者链路 · 第 1 步</span></h3>
     <div class="row" style="margin-bottom:10px">
       <label>平台地址</label><input id="platform" placeholder="默认=当前域名" value="">
       <label>媒体服务端</label><input id="ms" placeholder="默认=当前域名/ms" value="">
       <label>媒体域名(publisher)</label><input id="pub" value="zheshi-lian.github.io" style="width:160px">
-      <a class="btn-link" href="/register.html#publisher">① 媒体入驻（自助开户）</a>
+      <a class="btn-link" href="/register.html#publisher">① 开发者入驻</a>
       <button class="ghost" id="rejoin" title="仅演示用：重新获取沙箱密钥跑通本页形态演示">重取沙箱密钥</button>
       <button class="ghost" id="runall">▶ 一次性跑完 16 种形态</button>
       <label style="margin-left:8px"><input type="checkbox" id="sim"> 模拟完播(跳过看视频)</label>
     </div>
     <div class="kv" id="envbox">
-      <b>api_key</b><span id="apikey" class="muted">— 未入驻 —</span>
+      <b>api_key</b><span id="apikey" class="muted">— 未注册 —</span>
       <b>设备指纹</b><span id="fp" class="muted">— 计算中 —</span>
       <b>指纹置信度</b><span id="fpconf" class="muted">—</span>
     </div>
-    <div style="font-size:12px;color:var(--muted);margin-top:8px">上方「① 媒体入驻（自助开户）」会跳到 <a href="/register.html#publisher" style="color:#7fd1ff">统一登录 / 开户页</a> 开通<b>可登录的开发者账号</b>；本页展示用的「沙箱密钥」已自动获取（仅供形态演示，无法登录后台）。</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">上方「① 开发者入驻」会跳到 <a href="/register.html#publisher" style="color:#7fd1ff">统一登录 / 注册页</a> 开通<b>可登录的开发者账号</b>；本页展示用的「沙箱密钥」已自动获取（仅供形态演示，无法登录后台）。</div>
   </div>
 
   <!-- ① 你的收入怎么来的（媒体价值主线） -->
@@ -136,7 +101,7 @@
       <b>收入 = 展示次数 × 填充率 × eCPM ÷ 1000。</b>
       <br>本平台抬升你收入的两条路径：
       <b>① 让更多买方同场竞价</b>——Prebid 头部竞价 + 外部需求方接入，买方越多、出价越高（见「②」「⑤」）；
-      <b>② 让排序选出真正值钱的广告</b>——eCPM' 排序机制，把成交价抬上去（见「③」）。
+      <b>② 让排序选出真正值钱的广告</b>——eCPM′ 排序机制，把成交价抬上去（见「③」）。
       你能提供的库存越丰富（16 种广告形态，见「④」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见「⑥」）决定这些收入是否<b>稳定、可信、能到账</b>。
     </div>
   </div>
@@ -152,12 +117,12 @@
     <div id="hbOut"><div class="note">尚未运行。</div></div>
   </div>
 
-  <!-- ③ eCPM' 排序机制：决定谁赢得你的广告位 -->
+  <!-- ③ eCPM′ 排序机制：决定谁赢得你的广告位 -->
   <div class="panel" data-link="dev adv">
-    <h3 style="margin:0 0 8px">③ eCPM' 排序机制 <span class="tag">决定你的广告位卖给谁</span> <span class="tag">开发者链路 · 第 4 步（排序选谁）</span> <span class="tag">广告主链路 · 第 3 步（出价怎么算）</span></h3>
+    <h3 style="margin:0 0 8px">③ eCPM′ 排序机制 <span class="tag">决定你的广告位卖给谁</span> <span class="tag">开发者链路 · 第 4 步（排序选谁）</span> <span class="tag">广告主链路 · 第 3 步（出价怎么算）</span></h3>
     <div class="sub" style="font-size:12px">这一节回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。同一广告位，多个广告主带着「命中意图程度 + 素材亮点 + 一键动作」同场竞价，排序分数由 <b>效果预测（pCTR / pCVR）× 价值预测（LTV / 预测 GMV）× 出价</b> 共同决定，<b>权重按广告主的出价目标（CPM / oCPI / ROAS）与所在行业自适应</b>；再叠加品牌安全、频控、素材疲劳度等约束与降权项。<b>排序越靠前、成交价越高，你每一千次曝光拿到手的钱（eCPM）就越高</b>——这正是把流量卖出更高价格的机制本身。下方为完整演示（复用 <code>/api/ecpm/*</code> 真实引擎）。</div>
     <div class="kv" style="margin-top:10px">
-      <b>排序通式</b><span><b>eCPM' = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价</b>（单位：每一千次曝光能挣多少钱）</span>
+      <b>排序通式</b><span><b>eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价</b>（单位：每一千次曝光能挣多少钱）</span>
       <b>① 质量度 · 效果预测</b><span>pCTR / pCVR / 意图匹配度 / 素材体验分 —— 模型实时预估（贝叶斯融合评测先验 + 行为回流）</span>
       <b>② 价值预测</b><span>按广告主出价目标与行业取值：<b>CPM</b>=出价（品牌价值=1）；<b>oCPI / CPA</b>＝目标 CPA × pCVR；<b>ROAS</b>＝预测 GMV ÷ 目标 ROAS；游戏看 LTV、电商看即时 GMV</span>
       <b>③ 服务可信度（约束项，≤1 只降不升）</b><span>品牌安全、频控与素材疲劳度、投诉率、SLA 履约 —— 是<b>降权项</b>，不是可以买排名的加分项</span>
@@ -167,7 +132,7 @@
       ① 相乘式里 <b>LTV 被算了两遍</b>（效果本身已含 LTV），且量纲会变成"元的三次方"，不再是 eCPM；
       ② 固定四因子无法表达不同行业 —— 游戏看 <b>LTV / ROAS</b>，电商看 <b>即时 GMV</b>，<b>品牌曝光没有转化</b>必须走独立的 CPM 分支，否则会被算成 0，白白丢掉品牌预算这块收入；
       ③ 权重与分支<b>按出价目标与行业自适应</b>，后续加入频控、疲劳度、预算平滑时也不用推翻公式。
-      <br>完整交互式模拟器（含逐因子拆解）见 <a href="/ecpm_demo.html" style="color:#7fd1ff">eCPM' 演示</a>；本页只讲它与你收入的关系。
+      <br>完整交互式模拟器（含逐因子拆解）见 <a href="/ecpm_demo.html" style="color:#7fd1ff">eCPM′ 演示</a>；本页只讲它与你收入的关系。
     </div>
   </div>
 
@@ -227,8 +192,8 @@
           <a href="/family-homework.html" style="color:#7fd1ff">家庭作业本</a>；
           <b>广告主 × 开发者全链路实跑控制台（含一键回归）</b> →
           <a href="/demo-console.html" style="color:#7fd1ff">演示控制台</a>。<br>
-          <b>演示平台总入口：价值链 + 两个真实客户 App 的实景体验（接入前 / 接入后对照）</b> →
-          <a href="/ai-app-demo.html" style="color:#7fd1ff">平台实景 · 价值链</a>。
+          <b>全部演示的入口与推荐路线（先总览 → 按角色 → 用户视角）</b> →
+          <a href="/demo.html" style="color:#7fd1ff">演示中心</a>。
         </div>
         <div style="margin-top:10px;font-size:12px">
           <b>实测：同一出价（¥20 CPM）、同一素材，只因交互阶段不同 → 完整对照见下方整表</b>
@@ -263,7 +228,7 @@
     </div>
     <div class="panel" data-link="ops">
       <h3 style="margin:0 0 8px">📋 完整体验汇总 <span class="tag">运营链路 · 全链路留痕</span></h3>
-      <table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table>
+      <div class="tablewrap"><table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 
@@ -316,7 +281,7 @@
   </div>
 </div>
 
-<div class="push" id="push"><img id="pushimg" src=""><div><b id="pushtitle"></b><div id="pushbody" style="font-size:12px;color:var(--muted)"></div></div></div>
+<div class="push" id="push"><img decoding="async" id="pushimg" src=""><div><b id="pushtitle"></b><div id="pushbody" style="font-size:12px;color:var(--muted)"></div></div></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -456,10 +421,10 @@ function viewFallback(ext){
 }
 
 const FORMATS=[
-  {fmt:'rewarded',name:'激励视频',desc:'VAST4 + 完播结算 + OMID'},
-  {fmt:'interstitial',name:'插屏',desc:'全屏 HTML'},
-  {fmt:'splash',name:'开屏',desc:'启动页全屏（带跳过倒计时）'},
-  {fmt:'native',name:'原生',desc:'结构化 JSON 自渲染'},
+  {fmt:'rewarded',name:'激励视频',desc:'VAST4 + 完播结算 + OMID',seo:'/rewarded-video.html'},
+  {fmt:'interstitial',name:'插屏',desc:'全屏 HTML',seo:'/interstitial-ad.html'},
+  {fmt:'splash',name:'开屏',desc:'启动页全屏（带跳过倒计时）',seo:'/app-open-ad.html'},
+  {fmt:'native',name:'原生',desc:'结构化 JSON 自渲染',seo:'/native-ad.html'},
   {fmt:'float',name:'浮标广告',desc:'右下角悬浮小窗（浮动动效·可关闭）'},
   {fmt:'interactive',name:'互动广告',desc:'富媒体（转盘/抽奖/游戏化）'},
   {fmt:'view',name:'应用内 View',desc:'Activity + 像素坐标 → addView 到视图树'},
@@ -467,11 +432,11 @@ const FORMATS=[
   {fmt:'push',name:'推送',desc:'服务端下发'},
   {fmt:'playable',name:'试玩广告',desc:'可玩 HTML5（无素材时模板兜底生成）'},
   // ── AI 应用原生形态（由交互特征与实时意图决定何时出、出哪个）──
-  {fmt:'ai_result',name:'AI 结果页内嵌',desc:'AI 应用 · 答案下方 ≤96px'},
-  {fmt:'ai_inline',name:'AI 对话流内嵌',desc:'AI 应用 · 消息之间 ≤60px'},
-  {fmt:'ai_followup',name:'AI 追问建议位',desc:'AI 应用 · ≤44px'},
-  {fmt:'ai_hint',name:'AI 生成赞助提示位',desc:'AI 应用 · 内容旁 ≤40px（生成中）'},
-  {fmt:'ai_reward',name:'AI 任务完成激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）'}
+  {fmt:'ai_result',name:'AI 结果页内嵌',desc:'AI 应用 · 答案下方 ≤96px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_inline',name:'AI 对话流内嵌',desc:'AI 应用 · 消息之间 ≤60px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_followup',name:'AI 追问建议位',desc:'AI 应用 · ≤44px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_hint',name:'AI 生成赞助提示位',desc:'AI 应用 · 内容旁 ≤40px（生成中）',seo:'/ai-native-ad.html'},
+  {fmt:'ai_reward',name:'AI 任务完成激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）',seo:'/ai-native-ad.html'}
 ];
 
 function buildCards(){
@@ -493,7 +458,7 @@ function buildCards(){
       ${viewFields}
       <div class="render" style="${f.fmt==='view'?'position:relative;min-height:220px;background:linear-gradient(180deg,#0f172a 0%,#111a2e 100%);border:1px solid #1f2a44;box-sizing:border-box;overflow:hidden':''}">${f.fmt==='view'?'<div style="padding:8px;color:#64748b;font-size:12px">Activity 视图树预览 — 点击右侧按钮请求创意，广告 View 会按 x,y 坐标 addView 到此处</div>':'点击右侧按钮请求创意'}</div>
       <div class="attrib" data-attrib>— 尚未请求 —</div>
-      <div class="row"><button data-act="req">请求创意</button><span class="badge" data-st>待命</span></div>`;
+      <div class="row"><button data-act="req">请求创意</button><span class="badge" data-st>待命</span>${f.seo?'<a href="'+f.seo+'" target="_blank" style="margin-left:auto;font-size:11px;color:#38bdf8;text-decoration:none;align-self:center">独立说明页 →</a>':''}</div>`;
     el.querySelector('[data-act="req"]').onclick=()=>runOne(f.fmt,false);
     wrap.appendChild(el);
   });
@@ -529,7 +494,7 @@ async function runOne(fmt, simulate){
     try{ const n=JSON.parse(adm);
       fire(n.impTrackers&&n.impTrackers[0]||'');
       const d=document.createElement('div'); d.style.cssText='padding:6px';
-      d.innerHTML=`<img src="${n.icon}" width="48" height="48" style="border-radius:8px"><b>${n.title}</b><div style="color:#8a93a6;font-size:12px">${n.body}</div><a href="${n.clickUrl||'#'}" target="_blank" style="display:inline-block;margin-top:6px;background:#3b82f6;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none">${n.cta||'查看'}</a>`;
+      d.innerHTML=`<img decoding="async" src="${n.icon}" width="48" height="48" style="border-radius:8px"><b>${n.title}</b><div style="color:#8a93a6;font-size:12px">${n.body}</div><a href="${n.clickUrl||'#'}" target="_blank" style="display:inline-block;margin-top:6px;background:#3b82f6;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none">${n.cta||'查看'}</a>`;
       render.innerHTML=''; render.appendChild(d);
     }catch(e){
       renderHtmlAd(render, adm);
@@ -624,12 +589,12 @@ function addSummary(fmt,type,result){
   tr.innerHTML=`<td>${fmt}</td><td>${type}</td><td>${result}</td>`;
 }
 
-/* ===== 入驻 ===== */
+/* ===== 注册 ===== */
 async function join(){
   const r=await post(PLATFORM()+'/api/publisher',{domain:PUB(),name:'假想媒体',payout_rate:0.7,cat:'game',geo:'CN',keywords:'休闲游戏,激励视频'});
   const j=await r.json(); API_KEY=j.api_key||'';
   $('#apikey').textContent = API_KEY? (API_KEY.slice(0,16)+'…'):'(空)';
-  log('① 媒体入驻 '+PUB()+' → api_key='+(API_KEY?API_KEY.slice(0,16)+'…':'(空)'), API_KEY?'g':'r');
+  log('① 开发者入驻 '+PUB()+' → api_key='+(API_KEY?API_KEY.slice(0,16)+'…':'(空)'), API_KEY?'g':'r');
 }
 
 /* ===== 一次性跑完 ===== */
@@ -733,11 +698,11 @@ async function aiLoadTable(){
       '<td class="num">'+c.analysis.intent_strength+'</td>'+
       '<td class="num">'+(((c.ecpm_with_ai_micros||0)/1e6).toFixed(2))+' 元</td>'+
       '<td class="num">'+(c.drop_pct>0?('-'+c.drop_pct+'%'):'0%')+'</td></tr>').join('');
-    $('#aiTable').innerHTML='<table class="tbl-sm tbl-zebra"><thead><tr>'+
+    $('#aiTable').innerHTML='<div class="tablewrap"><table class="tbl-sm tbl-zebra"><thead><tr>'+
       '<th>场景</th><th>判定阶段</th><th>推荐形态</th>'+
       '<th class="num">打断成本</th><th class="num">意图强度</th>'+
       '<th class="num">eCPM′（元/千次）</th><th class="num">较不计交互特征</th>'+
-      '</tr></thead><tbody>'+rows+'</tbody></table>'+
+      '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
       '<div style="margin-top:6px">同为 ¥20 CPM 出价、同一素材、同一合规等级；<b>不计交互特征时 eCPM′ = 15.45 元</b>。'+
       '打断成本越高 → 排序分扣得越多（深度工作/卡顿时几乎不出）；任务完成则回到最高，这才是 AI 应用该等的窗口。</div>';
   }catch(e){ $('#aiTable').textContent='加载失败：'+e.message; }
@@ -751,7 +716,7 @@ aiLoadTable();
 
 join().then(()=>log('页面就绪：① 点单个「请求创意」或「一次性跑完 16 种形态」；② ④-B 区可演示 AI 意图识别与 5 种 AI 原生形态；③ 外部需求方(DSP)接入见 /dsp.html','g'));
 
-/* ===== ②' eCPM' 价值竞价（广告主侧）：iframe 自适应高度 ===== */
+/* ===== ②' eCPM′ 价值竞价（广告主侧）：iframe 自适应高度 ===== */
 window.addEventListener('message',e=>{ if(e.data&&e.data.__ecpmHeight){ const f=$('#ecpmFrame'); if(f) f.style.height=e.data.__ecpmHeight+'px'; } });
 
 /* ===== ③' Prebid.js 头部竞价（开发者侧）：本平台 ADX 作为 bidder 参与 ===== */
@@ -849,14 +814,14 @@ async function runHeaderBidding(){
   }
   const max=Math.max.apply(null, rows.map(r=>r.cpm||0));
   // 表格样式统一走 design.css（不再内联硬编码），只保留必要的对齐与等宽数字
-  let html='<table><thead><tr><th>买方（bidder）</th><th class="num">出价 (¥/CPM)</th><th style="text-align:center">结果</th></tr></thead><tbody>';
+  let html='<div class="tablewrap"><table><thead><tr><th>买方（bidder）</th><th class="num">出价 (¥/CPM)</th><th style="text-align:center">结果</th></tr></thead><tbody>';
   rows.forEach(r=>{
     const win = !r.noFill && r.cpm>0 && r.cpm>=max;
     html+='<tr><td>'+r.name+(r.note?' <span class="muted" style="font-size:11px">（'+r.note+'）</span>':'')+'</td>'+
       '<td class="num mono">'+(r.noFill?'NO_FILL':r.cpm.toFixed(2))+'</td>'+
       '<td style="text-align:center">'+(win?'<b style="color:var(--ok)">★ 胜出</b>':'—')+'</td></tr>';
   });
-  html+='</tbody></table>';
+  html+='</tbody></table></div>';
   html += '<div class="note" style="margin-top:8px">' +
     (wf
       ? ('本表为本次 <code>/openrtb2/bid</code> <b>真实回传</b>的参拍座席：共 ' + (wf.participant_count||rows.length) + ' 家，' +
@@ -873,7 +838,7 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
 /* ===== 链路导览：按「广告主 / 开发者 / 运营管理」三条链路过滤 ===== */
 const LINK_DESC = {
   all: '全部模块。第一次看建议按「开发者链路」从头走一遍：接入 → 广告位 → 多买方竞价 → 排序 → 展示计量 → 结算；再切到「广告主链路」看买方怎么出价，最后切「运营管理链路」看账怎么对平。',
-  dev: '<b>开发者链路（把流量卖钱）：</b>接 SDK → 用户触发广告位 → 一次请求多家买方同时竞价 → eCPM′ 最高者胜出 → 展示与可见性计量 → 月结分成 70–80% → 收益可 1:1.2 转为投放额度。<b>人话：</b>一次请求让所有买家抢，谁给得多谁上，月底分账。<b>本页对应：</b>⓪ 接入与入驻、① 收入公式、④/④-B 广告位与形态、② 头部竞价、③ 排序。',
+  dev: '<b>开发者链路（把流量卖钱）：</b>接 SDK → 用户触发广告位 → 一次请求多家买方同时竞价 → eCPM′ 最高者胜出 → 展示与可见性计量 → 月结分成 70–80% → 收益可 1:1.2 转为投放额度。<b>人话：</b>一次请求让所有买家抢，谁给得多谁上，月底分账。<b>本页对应：</b>⓪ 接入与注册、① 收入公式、④/④-B 广告位与形态、② 头部竞价、③ 排序。',
   adv: '<b>广告主链路（花钱买用户）：</b>充值 → 建计划定目标价 → 竞价（模型判断「这个人值不值」）→ eCPM′ 最高者胜出、只按第二名扣钱（二价）→ 归因回传 → 报表对账 → 越投越准。<b>人话：</b>你给预算和目标，我们帮你买到人，只按第二名扣钱，每一笔都能查。<b>本页对应：</b>③ 排序（出价怎么算）、⑤ 外部买方进场。',
   ops: '<b>运营管理链路（把账算平）：</b>准入与合规 → 反作弊 → 模型门禁 → 双端账本 → 增量证明 → 结算风控。<b>人话：</b>广告生意最容易扯皮的是「数对不上」——我们用两个账本 + 三种增量实验把数和钱都对平。<b>本页对应：</b>设备指纹、OMID 可见性、⑥ 风控与结算可信度、事件日志。'
 };
@@ -904,10 +869,13 @@ function setLinkFilter(k){
 })();
 </script>
 
-<script src="/sitemap.js"></script>
-<script src="/nav.js"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45cd5087efe53dd',t:'MTc5MTIwNzU2Mw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/nav.js?v=6bf467e8b4"></script>
+<script src="/demo-map.js?v=c1d33d083c"></script>
+
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

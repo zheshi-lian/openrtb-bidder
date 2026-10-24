@@ -383,9 +383,50 @@ async function audienceAggregate() {
   } catch (e) { return { devices: 0, os: [], model: [], interest: [], country: [] }; }
 }
 
+// ===== 设备级兴趣画像读取（热路径定向用，2026-10-24 补齐）=====
+// 此前 observeContext 只"采"不"用"：画像落了库，兴趣定向却只看当次请求的类目/关键词——
+// 设备明明攒出了稳定兴趣分布，定向侧却视而不见。这里补上读取侧：
+//   ① 内存累加器命中（本进程近 15s 内见过的上下文）→ 零 I/O 直接返回；
+//   ② 未命中 → 带 30s TTL 的有界小缓存读 audience_signal（跨重启/跨 worker 的持久画像）。
+// 纪律：只读不写（画像仍由 observeContext 单点采集）；缓存 FIFO 有界（512 设备），
+//       大流量下内存不无界增长；任何异常都静默回落空画像，绝不阻塞竞价。
+const _profCache = new Map();          // canonicalId -> { at, tags }
+const PROF_TTL_MS = 30000, PROF_MAX = 512;
+function _topTags(obj, topN) {
+  return Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, topN).map(e => String(e[0]).toLowerCase());
+}
+function interestProfileOfSync(canonicalId, topN = 8) {
+  const id = String(canonicalId || '').trim();
+  if (!id) return [];
+  const a = _aud.get(id);
+  if (a && a.interest && Object.keys(a.interest).length) return _topTags(a.interest, topN);
+  return null;   // null = 本进程内存未命中（调用方可带缓存读库），[] = 有画像但为空
+}
+async function interestProfileOf(canonicalId, topN = 8) {
+  const mem = interestProfileOfSync(canonicalId, topN);
+  if (mem) return mem;
+  const id = String(canonicalId || '').trim();
+  if (!id || !pool) return [];
+  const now = Date.now();
+  const c = _profCache.get(id);
+  if (c && now - c.at < PROF_TTL_MS) return c.tags;
+  let tags = [];
+  try {
+    const [[r]] = await pool.query('SELECT interest_json FROM audience_signal WHERE canonical_id=? LIMIT 1', [id]).catch(() => [[]]);
+    if (r && r.interest_json) {
+      let o; try { o = JSON.parse(r.interest_json); } catch (e) { o = {}; }
+      tags = _topTags(o, topN);
+    }
+  } catch (e) {}
+  if (_profCache.size >= PROF_MAX) _profCache.delete(_profCache.keys().next().value);
+  _profCache.set(id, { at: now, tags });
+  return tags;
+}
+
 module.exports = {
   attachPool, initTables, load, hashId, normalizeEmail, normalizePhone,
   resolve, apps, appsCount, stats, fromOpenRTB, find, union, linkScore,
   ID_WEIGHT, SIGNAL_WEIGHT, LINK_THRESHOLD,
   observeContext, flushSignals, startFlush, audienceAggregate,
+  interestProfileOf, interestProfileOfSync,
 };

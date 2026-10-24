@@ -1,7 +1,7 @@
 /* onboarding.js —— 上手引导清单（对标 AppLovin / 汇量 Mintegral 的 Onboarding Checklist）
  *
  * 设计要点：
- *   ① 明确分步：把"开户后该干什么"固化成一条可见链路，而不是让用户面对空白后台。
+ *   ① 明确分步：把"注册后该干什么"固化成一条可见链路，而不是让用户面对空白后台。
  *   ② 完成态自动判定：能查接口的一律查接口（充值余额 / 归因配置 / 素材 / 计划 / 审核），
  *      查不到的（SDK 接入、自检、收款）允许手动勾选，状态持久化到 localStorage。
  *   ③ 深链：每一步直达对应设置页，不做"只提示不给入口"。
@@ -22,7 +22,22 @@ window.Onboarding = (function () {
 
   var STEPS = {
     advertiser: [
-      { id: 'recharge', title: '账户充值', desc: '充值「账户余额（钱包）」后计划才会参拍；计划预算只是单条计划的花费上限',
+      { id: 'verify', title: '验证邮箱', desc: '验证后解锁充值与敏感操作；未验证也能浏览与建计划（对标 AppLovin：邮箱验证在准备阶段就近完成，不跳深层设置）',
+        check: function () {
+          return authJson('/api/account/me').then(function (d) {
+            var v = d && Number(d.email_verified) === 1;
+            return { done: v, hint: v ? '已验证 ✓' : '未验证' };
+          });
+        },
+        action: function (r) {
+          if (r && r.done) return '';
+          return '<div class="ob-inline">' +
+            '<input id="ob-verify-input" placeholder="邮箱验证码" maxlength="10">' +
+            '<button id="ob-verify-btn" type="button">验证</button>' +
+            '<button id="ob-resend-btn" type="button" class="ob-linkbtn">重发</button>' +
+            '<span id="ob-verify-msg" class="ob-inlinemsg"></span></div>';
+        } },
+      { id: 'recharge', title: '账户充值', desc: '充值「账户余额（钱包）」后计划才会参拍；计划预算只是单条计划的花费上限（需先验证邮箱）',
         link: '/adv-account.html#sec-billing', linkText: '去充值',
         check: function () {
           return authJson('/api/advertiser/settings').then(function (d) {
@@ -30,21 +45,25 @@ window.Onboarding = (function () {
             return { done: b > 0, hint: b > 0 ? ('余额 ¥' + Number(b).toFixed(2)) : '当前余额 ¥0.00' };
           });
         } },
-      { id: 'attrib', title: '像素 / 归因接入', desc: '配置 AppsFlyer / Adjust / SKAN 回传与追踪链接，ROAS 与 oCPI 才有真实转化口径',
+      { id: 'attrib', title: '像素 / 归因接入', desc: 'Web 可先用第一方回传；App 配 AppsFlyer / Adjust / SKAN 后，ROAS 与 oCPI 才有真实转化口径',
         link: '/adv-account.html#sec-attribution', linkText: '去配置',
         check: function () {
           return authJson('/api/mmp/config').then(function (d) {
-            var c = n(d);
-            return { done: c > 0, hint: c ? (c + ' 个归因平台已配置') : '未配置（将回退到平台内部统计）' };
+            var p = d && (d.partner || d.provider);
+            return { done: !!p, hint: p ? ('已配置 ' + p) : '未配置（Web 可先用第一方；App 建议接入 MMP）' };
           });
         } },
-      { id: 'creative', title: '上传 / 生成素材', desc: '开户已自动下发一套示例素材；也可在素材库上传或用 AI 生成',
-        link: '/adv-media.html', linkText: '去素材库',
+      { id: 'creative', title: '上传 / 生成素材', desc: '新账户素材库为空，可一键获取示例素材立即开始；也可后续上传或用 AI 生成',
+        link: function (r) { return (r && r.done) ? { href: '/adv-media.html', text: '查看素材库' } : null; },
         check: function () {
           return authJson('/api/creatives').then(function (d) {
             var all = n(d), ok = Array.isArray(d) ? d.filter(function (c) { return c.creative_status === 'approved'; }).length : 0;
-            return { done: all > 0, hint: all ? (all + ' 个素材，其中 ' + ok + ' 个已通过') : '暂无素材' };
+            return { done: all > 0, hint: all ? (all + ' 个素材，其中 ' + ok + ' 个已通过 · 点右侧到素材库查看样式 / 管理') : '暂无素材' };
           });
+        },
+        action: function (r) {
+          if (r && r.done) return '';
+          return '<div class="ob-inline"><button id="ob-sample-btn" type="button">一键获取示例素材</button><span id="ob-sample-msg" class="ob-inlinemsg"></span></div>';
         } },
       { id: 'campaign', title: '创建广告计划', desc: '设置出价策略（CPM / CPA / oCPI / Target ROAS）与定向、频控',
         link: '/campaigns.html', linkText: '去建计划',
@@ -65,28 +84,205 @@ window.Onboarding = (function () {
           });
         } }
     ],
+    // 唯一 6 步（与 public/pub-kit.js、各页面进度条完全一致）。
+    // Waterfall / 品类模板已从接入前置条件降级为可选优化，不再占用步骤编号。
     publisher: [
-      { id: 'key', title: '获取 api_key', desc: '入驻即自动生成；SDK 埋点与服务端对接都用它', link: '/pub-account.html', linkText: '查看密钥', manual: true },
-      { id: 'units', title: '创建应用与广告单元', desc: '定义版位形态（横幅 / 激励视频 / 原生…）与底价', link: '/ad_units.html', linkText: '去创建',
+      { id: 'signup', title: '入驻与密钥', desc: '注册即生成两把钥匙：publishable_key（pk_，前端埋点、可公开）与 api_key（pub_，服务端报表 / 发奖签名）。不再把 api_key 塞进浏览器。',
+        link: '/pub-account.html', linkText: '查看密钥',
         check: function () {
-          return Promise.all([authJson('/api/apps'), authJson('/api/ad-units')]).then(function (r) {
-            var an = n(r[0]), un = n(r[1]);
-            return { done: an > 0 && un > 0, hint: an + ' 个应用 / ' + un + ' 个广告单元' };
+          return authJson('/api/publisher/key').then(function (d) {
+            var hasPk = !!(d && d.publishable_key), hasSk = !!(d && d.api_key);
+            return { done: hasPk && hasSk,
+              hint: (hasPk ? 'publishable_key 已签发' : '缺 publishable_key') + ' · ' + (hasSk ? 'api_key 已签发' : '缺 api_key') };
+          }).catch(function () { return { done: false, hint: '登录后自动读取' }; });
+        } },
+      { id: 'app', title: '添加应用', desc: 'Web 应用填站点域名；原生 App 填包名 / Bundle ID。后续广告单元必须挂在一个应用下。',
+        link: '/ad_units.html#app', linkText: '去添加',
+        check: function () {
+          return authJson('/api/apps').then(function (d) {
+            var a = Array.isArray(d) ? d : [];
+            var plats = a.map(function (x) { return String(x.platform || '').toLowerCase(); });
+            return { done: a.length > 0, platforms: plats,
+              hint: a.length ? (a.length + ' 个应用（' + (plats.indexOf('web') >= 0 ? '含 Web' : '原生') + '）') : '还没有应用' };
           });
         } },
-      { id: 'sdk', title: 'SDK 接入 / 埋点', desc: '在页面或 App 放置广告位容器并引入 SDK，即可自动竞价与渲染', link: '/sdk-guide.html', linkText: '接入指南', manual: true },
-      { id: 'check', title: '集成自检', desc: '验证竞价请求已到达并有胜出，确认能真实产生填充', link: '/integrity.html', linkText: '运行自检', manual: true },
-      { id: 'payout', title: '收款与结算信息', desc: '补全收款方式后，收益才会进入结算打款流程', link: '/pub-account.html', linkText: '去补全', manual: true }
+      { id: 'unit', title: '创建广告单元', desc: '默认激励视频 rewarded（转化率最高），格式 / 底价 / 策略已按最优值预填；创建后拿到 au_xxx。新接入底价先保持 0 验证填充。',
+        link: '/ad_units.html#create', linkText: '去创建',
+        check: function () {
+          return authJson('/api/ad-units').then(function (d) {
+            var a = Array.isArray(d) ? d : [];
+            return { done: a.length > 0, hint: a.length ? (a.length + ' 个广告单元') : '尚无广告单元' };
+          });
+        } },
+      { id: 'sdk', title: '接入 SDK / 埋点', desc: 'Web 贴 div（激励视频用 load/show 指令式）；原生 App 用 iOS / Android / Unity SDK。第 4 步会按你的应用平台自动选入口。',
+        manual: true,
+        check: function () {
+          return authJson('/api/apps').then(function (d) {
+            var a = Array.isArray(d) ? d : [];
+            var plats = a.map(function (x) { return String(x.platform || '').toLowerCase(); });
+            var hasWeb = plats.indexOf('web') >= 0;
+            return { done: false, platforms: plats,
+              hint: hasWeb ? '检测到 Web 应用 → 走 Web 接入引导' : '检测到原生应用 → 走原生 SDK 文档' };
+          }).catch(function () { return { done: false, hint: '' }; });
+        },
+        link: function (r) {
+          var plats = (r && r.platforms) || [];
+          var hasWeb = plats.indexOf('web') >= 0;
+          return hasWeb ? { href: '/publisher.html#platform', text: 'Web 接入引导' }
+            : { href: '/sdk-guide.html', text: '原生 SDK 文档' };
+        } },
+      { id: 'check', title: '集成自检', desc: '验证竞价请求已到达、平台是否给出原因（nbr）。自检只读真实数据，不伪造胜出。', link: '/integrity.html', linkText: '详细自检页',
+        check: function () {
+          return authJson('/api/publisher/integrity').then(function (d) {
+            var real = Number((d && d.requests) || 0), test = Number((d && d.test_requests) || 0);
+            var total = Number((d && d.total_requests) || (real + test));
+            return { done: total > 0,
+              hint: total > 0
+                ? ('已收到 ' + total + ' 次竞价请求（真实 ' + real + ' · 测试 ' + test + '）')
+                : '还没收到请求：先贴码并刷新页面' };
+          }).catch(function () { return { done: false, hint: '' }; });
+        },
+        action: function () {
+          return '<div class="ob-inline">' +
+            '<button id="ob-check-btn" type="button">一键自检</button>' +
+            '<button id="ob-testad-btn" type="button" class="ob-linkbtn">发一次真实竞价</button>' +
+            '<span id="ob-check-msg" class="ob-inlinemsg"></span></div>';
+        } },
+      { id: 'pay', title: '收款与结算', desc: '补全收款方式后，收益才会进入结算打款流程；余额与出款单都在「账户 / 结算」查看。',
+        link: '/pub-account.html#pay', linkText: '去补全', manual: true }
     ]
   };
 
+  // 步骤 ID / 标题 / 默认链接以 PubKit.STEPS 为唯一事实源：
+  // 概览的完整清单与本文件里的检查逻辑共用同一组 ID，避免再出现 key/signup、payout/pay 两套写法。
+  (function syncPublisherSteps() {
+    if (!window.PubKit || !Array.isArray(window.PubKit.STEPS)) return;
+    var byId = {};
+    window.PubKit.STEPS.forEach(function (m) { if (m && m.id) byId[m.id] = m; });
+    (STEPS.publisher || []).forEach(function (s) {
+      var m = byId[s.id];
+      if (!m) return;
+      s.title = m.title;
+      s.hint = m.hint;
+      if (!s.link) s.link = m.href;
+      if (!s.linkText) s.linkText = '前往';
+    });
+  })();
+
   var TITLES = { advertiser: '上手引导 · 开通清单', publisher: '上手引导 · 接入清单' };
   var SUBS = {
-    advertiser: '按 充值 → 归因接入 → 素材 → 建计划 → 审核 的顺序完成即可开始投放；已完成项自动勾选（对标 AppLovin ADVERTISE Onboarding）。',
-    publisher: '按 取密钥 → 建版位 → SDK 接入 → 自检 → 收款 的顺序完成即可开始变现（对标 AppLovin MAX Onboarding）。'
+    advertiser: '按 验证邮箱 → 充值 → 归因接入 → 素材 → 建计划 → 审核 的顺序完成即可开始投放；已完成项自动勾选（对标 AppLovin ADVERTISE Onboarding）。',
+    publisher: '唯一 6 步：入驻与密钥 → 添加应用 → 创建广告单元 → 接入 SDK/埋点 → 集成自检 → 收款与结算。已完成项自动勾选；Waterfall / 品类模板是可选优化，不是接入前置条件。'
   };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function getAuth() { return (window.Auth && Auth.get && Auth.get()) || {}; }
+  function postJson(url, body) {
+    var t = getAuth();
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (t.token || '') }, body: JSON.stringify(body || {}) });
+  }
+  // 内联动作接线：邮箱验证（就近完成，对标 AppLovin）与一键获取示例素材（素材步骤空库时）。
+  // 完成后重新 mount 以刷新完成态与进度。
+  function wireInlineActions(role, elId) {
+    var vbtn = document.getElementById('ob-verify-btn');
+    if (vbtn) vbtn.onclick = async function () {
+      var a = getAuth(); var code = (document.getElementById('ob-verify-input').value || '').trim();
+      var msg = document.getElementById('ob-verify-msg');
+      if (!code) { if (msg) { msg.style.color = '#f87171'; msg.textContent = '请输入验证码'; } return; }
+      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '验证中…'; }
+      try {
+        var r = await postJson('/api/signup/verify-email', { username: a.username || a.u, code: code, type: a.type || a.t || 'advertiser' });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok) { if (msg) { msg.style.color = '#34d399'; msg.textContent = '✓ 已验证'; } mount(role, elId); }
+        else { if (msg) { msg.style.color = '#f87171'; msg.textContent = d.error || '验证失败'; } }
+      } catch (e) { if (msg) { msg.style.color = '#f87171'; msg.textContent = '请求失败'; } }
+    };
+    var rbtn = document.getElementById('ob-resend-btn');
+    if (rbtn) rbtn.onclick = async function () {
+      var a = getAuth(); var msg = document.getElementById('ob-verify-msg');
+      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '发送中…'; }
+      try {
+        var r = await postJson('/api/signup/resend-verify', { username: a.username || a.u, type: a.type || a.t || 'advertiser' });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok && d.sent_via === 'mail') { if (msg) { msg.style.color = '#34d399'; msg.textContent = '✓ 已发送至 ' + d.sent_to; } }
+        else { if (msg) { msg.style.color = '#f87171'; msg.textContent = d.note || d.error || '发送失败'; } }
+      } catch (e) { if (msg) { msg.style.color = '#f87171'; msg.textContent = '请求失败'; } }
+    };
+    // 媒体「集成自检」就近一键跑（对标 AdMob/MAX：自检是按钮，不是文档里的链接）。
+    // ① 一键自检 = 只读 GET /api/publisher/integrity；② 发一次真实竞价 = POST /ssp/bid。
+    // 不再调用 /api/publisher/test-win 伪造胜出：自检页只认真实 bid_win_log（is_test=0）。
+    var ckbtn = document.getElementById('ob-check-btn');
+    async function runPubCheck(afterTrigger) {
+      var msg = document.getElementById('ob-check-msg');
+      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '自检中…'; }
+      try {
+        var d = await authJson('/api/publisher/integrity');
+        if (!d || d.error) { if (msg) { msg.style.color = '#f87171'; msg.textContent = d && d.error ? d.error : '自检失败'; } return; }
+        var bad = (d.checks || []).filter(function (c) { return !c.ok; });
+        if (msg) {
+          msg.style.color = bad.length ? '#fbbf24' : '#34d399';
+          msg.textContent = (bad.length ? (bad.length + ' 项未通过：' + bad.map(function (c) { return c.item; }).join('、')) : '全部通过 ✓') +
+            ' · 真实请求 ' + (d.requests || 0) + ' / 测试请求 ' + (d.test_requests || 0) +
+            ' / 胜出 ' + (d.wins || 0) + ' / 填充率 ' +
+            (d.fill_rate == null ? '—' : (Number(d.fill_rate) * 100).toFixed(1) + '%');
+        }
+        if (!bad.length && afterTrigger) mount('publisher', elId);   // 首次真正跑通 → 刷新完成态
+      } catch (e) { if (msg) { msg.style.color = '#f87171'; msg.textContent = '请求失败'; } }
+    }
+    if (ckbtn) ckbtn.onclick = function () { runPubCheck(true); };
+    var tadbtn = document.getElementById('ob-testad-btn');
+    if (tadbtn) tadbtn.onclick = async function () {
+      var a = getAuth(); tadbtn.disabled = true;
+      var msg = document.getElementById('ob-check-msg');
+      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '发送真实竞价中…'; }
+      try {
+        // 取本域名下任意一个启用中的单元，让请求能过归属校验；没有单元则用测试 ID
+        var units = await authJson('/api/ad-units').catch(function () { return []; });
+        var auid = (Array.isArray(units) && units[0] && units[0].ad_unit_id) || 'au_test_native_001';
+        await fetch('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: 'selfcheck-' + Date.now(),
+            imp: [{ id: 'imp1', banner: { w: 300, h: 250 }, bidfloor: 0, ext: { ad_unit_id: auid, ad_type: 'banner' } }],
+            site: { domain: a.scope || a.s || '', page: location.href },
+            device: { ua: navigator.userAgent, os: 'web', w: 390, h: 844, ip: '127.0.0.1' },
+            at: 2, tmax: 500, ext: { test: true } }) }).catch(function () {});
+      } catch (e) {}
+      tadbtn.disabled = false;
+      await runPubCheck(true);
+    };
+    var sbtn = document.getElementById('ob-sample-btn');
+    if (sbtn) sbtn.onclick = async function () {
+      var msg = document.getElementById('ob-sample-msg'); sbtn.disabled = true;
+      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '下发中…'; }
+      try {
+        var r = await postJson('/api/advertiser/sample-creatives', {});
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.ok) { if (msg) { msg.style.color = '#34d399'; msg.textContent = '✓ ' + (d.message || ('已下发 ' + d.count + ' 支')); } mount(role, elId); }
+        else { if (msg) { msg.style.color = '#f87171'; msg.textContent = d.error || '获取失败'; } sbtn.disabled = false; }
+      } catch (e) { if (msg) { msg.style.color = '#f87171'; msg.textContent = '请求失败'; } sbtn.disabled = false; }
+    };
+  }
+
+  // 开投即自动生成启动素材（opt-in，服务端 advertiser_settings.auto_creative 默认开）：
+  // 仅当「素材」步未完成（素材库为空）时后台拉一次；每次页面加载只尝试一次，避免与 re-mount 循环。
+  var _autoStarterTried = false;
+  async function maybeAutoStarter(role, elId, results) {
+    if (role !== 'advertiser' || _autoStarterTried) return;
+    var steps = STEPS[role] || [];
+    var idx = -1; for (var i = 0; i < steps.length; i++) { if (steps[i].id === 'creative') { idx = i; break; } }
+    if (idx < 0) return;
+    var r = (results && results[idx]) || {};
+    if (r.done) return;                 // 已有素材，不自动
+    _autoStarterTried = true;
+    try {
+      var msg = document.getElementById('ob-sample-msg');
+      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '正在为你自动生成启动创意…'; }
+      var resp = await postJson('/api/advertiser/auto-starter', {});
+      var d = await resp.json().catch(function () { return {}; });
+      if (resp.ok && d.ok && !d.skipped && !d.already && msg) { msg.style.color = '#34d399'; msg.textContent = '✓ ' + (d.message || ('已自动生成 ' + (d.count || 3) + ' 支启动创意')); }
+      mount(role, elId);                // 刷新完成态与素材数
+    } catch (e) {}
+  }
 
   async function mount(role, elId) {
     var host = document.getElementById(elId);
@@ -117,12 +313,15 @@ window.Onboarding = (function () {
       var r = results[i] || {};
       var done = s.manual ? manualDone : !!r.done;
       var hint = s.manual ? (manualDone ? '已手动标记完成' : '无法自动检测，完成后请手动勾选') : (r.hint || '');
+      var act = s.action ? (typeof s.action === 'function' ? s.action(r) : s.action) : '';
+      var linkInfo = s.link ? (typeof s.link === 'function' ? s.link(r) : { href: s.link, text: s.linkText }) : null;
       return '<div class="onb-step' + (done ? ' done' : '') + '" data-i="' + i + '">' +
         '<span class="onb-dot" data-toggle="' + (s.manual ? s.id : '') + '" title="' + (s.manual ? '点击标记完成/未完成' : '') + '">' + (done ? '✓' : '') + '</span>' +
         '<div class="onb-body"><div class="onb-t">' + esc(s.title) + '</div>' +
         '<div class="onb-d">' + esc(s.desc) + '</div>' +
-        (hint ? '<div class="onb-hint">' + esc(hint) + '</div>' : '') + '</div>' +
-        '<a class="onb-go" href="' + s.link + '">' + esc(s.linkText) + ' →</a></div>';
+        (hint ? '<div class="onb-hint">' + esc(hint) + '</div>' : '') +
+        (act ? '<div class="ob-act">' + act + '</div>' : '') + '</div>' +
+        (linkInfo ? '<a class="onb-go" href="' + linkInfo.href + '">' + esc(linkInfo.text || '前往') + ' →</a>' : '') + '</div>';
     }).join('');
 
     // 手动步骤：点圆点切换完成态
@@ -135,6 +334,11 @@ window.Onboarding = (function () {
         mount(role, elId);
       };
     });
+
+    // 内联动作（邮箱验证 / 一键获取示例素材）
+    wireInlineActions(role, elId);
+    // 开投即自动生成启动素材（对标 AppLovin onboarding 自动出素材）：空库且未关闭自动时，后台拉一次
+    maybeAutoStarter(role, elId, results);
 
     var doneCount = steps.filter(function (s, i) {
       return s.manual ? localStorage.getItem(lsKey(role, s.id)) === '1' : !!(results[i] && results[i].done);
@@ -167,7 +371,13 @@ window.Onboarding = (function () {
       '.onb-d{font-size:12px;color:#93a3c4;margin-top:2px}' +
       '.onb-hint{font-size:11.5px;color:#7f8c8d;margin-top:3px}' +
       '.onb-go{flex:none;font-size:12px;color:#7fd1ff;text-decoration:none;align-self:center;white-space:nowrap}' +
-      '.onb-go:hover{text-decoration:underline}';
+      '.onb-go:hover{text-decoration:underline}' +
+      '.ob-inline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}' +
+      '.ob-inline input{width:110px;padding:4px 8px;background:#0e1830;border:1px solid #2f4170;color:#e8eefc;border-radius:6px;font-size:12px}' +
+      '.ob-inline button{padding:4px 10px;font-size:12px;background:#3b82f6;color:#fff;border:0;border-radius:6px;cursor:pointer}' +
+      '.ob-inline button:disabled{opacity:.55;cursor:not-allowed}' +
+      '.ob-inline .ob-linkbtn{background:transparent;color:#7fd1ff;border:1px solid #2f4170}' +
+      '.ob-inlinemsg{font-size:11.5px}';
     document.head.appendChild(st);
   })();
 

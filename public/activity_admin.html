@@ -1,33 +1,25 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>运营活动管理 · AppLink</title>
-<style>
-  :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
-  header{background:#0f172a;padding:14px 20px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
-  .wrap{max-width:1080px;margin:18px auto;padding:0 16px}
-  .card{background:var(--card);border:1px solid #26355c;border-radius:12px;padding:16px;margin-bottom:14px}
-  h3{margin:0 0 10px;font-size:15px;color:var(--acc2)}
-  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid #26355c;border-radius:12px;overflow:hidden;font-size:13px}
-  th,td{padding:8px 10px;border-bottom:1px solid #26355c;text-align:left;vertical-align:top}
-  th{background:#0d1730;color:var(--mut)}
-  input,select,textarea{width:100%;padding:6px;margin:3px 0 8px;background:#0d1730;color:var(--fg);border:1px solid #2f4170;border-radius:7px;box-sizing:border-box}
-  .row{display:flex;gap:10px}.row>div{flex:1}
-  button{padding:8px 14px;cursor:pointer;background:var(--acc);color:#fff;border:0;border-radius:7px}
-  button.s{background:#26355c;color:var(--fg)}
-  .muted{color:var(--mut);font-size:12px}
-  .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:#f87171}
-  .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px}
-  .p0{background:#14321f;color:var(--ok)} .p1{background:#3a2a10;color:var(--warn)} .p2{background:#2a1622;color:#f87171}
-  .acts a{color:var(--acc2);margin-right:8px;cursor:pointer;text-decoration:none}
-</style><link rel="stylesheet" href="/design.css">
+<style>button.s{background:#26355c;color:var(--fg)}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.err{color:#f87171}
+.acts a{color:var(--acc2);margin-right:8px;cursor:pointer;text-decoration:none}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
+
 <div id="ctop"></div>
-<header><span>运营活动管理（归属运营 · 业务层模块）</span><a href="/home.html" style="color:var(--acc2);text-decoration:none">← 返回首页</a></header>
+<div id="dirnav" class="dirnav"></div>
+<!-- 页头只说【这一页能干什么】，不说【它在哪】——
+     "在哪"由顶栏二级 tab 与三级目录的高亮 pill 表达，页头再说一遍就是第三条导航条。
+     原来这里还有个「返回首页」链接：回父页点三级目录第一颗 pill 即可，回官网顶栏常驻按钮。 -->
+<header><b>运营活动管理</b><span class="hint">建活动、看发放记录；终端用户领奖页由本页活动生成。</span></header>
 <div class="wrap">
 
   <div class="card">
@@ -47,7 +39,7 @@
 
   <div class="card">
     <h3>活动列表</h3>
-    <table id="tbl"><thead><tr><th>ID</th><th>名称</th><th>状态</th><th>预算(元)</th><th>已发放(元)</th><th>参与</th><th>剩余预算</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="tbl"><thead><tr><th>ID</th><th>名称</th><th>状态</th><th>预算(元)</th><th>已发放(元)</th><th>参与</th><th>剩余预算</th><th>操作</th></tr></thead><tbody></tbody></table></div>
   </div>
 
   <div class="card" id="detail" style="display:none">
@@ -71,18 +63,20 @@
     <label>防刷配置(JSON, 如 {"minRatio":0.95})</label><input id="r_af" value='{"minRatio":0.95}'>
     <button onclick="addRule()">添加奖励规则</button>
     <div class="muted" id="r_msg"></div>
-    <table id="rtbl" style="margin-top:12px"><thead><tr><th>ID</th><th>code</th><th>标题</th><th>奖励(元)</th><th>每人/日</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table>
+    <div class="tablewrap"><table id="rtbl" style="margin-top:12px"><thead><tr><th>ID</th><th>code</th><th>标题</th><th>奖励(元)</th><th>每人/日</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     <div class="muted">H5 领奖页：<a id="h5link" href="#" style="color:var(--acc2)">/applink-activity.html?act=</a></div>
   </div>
 
 </div>
-<script src="/admin.js"></script>
 <script>
   let curId = null;
   function fmtMicros(m){ return ((Number(m)||0)/1e6).toFixed(2); }
   function statusPill(s){
-    const map={0:['草稿','p2'],1:['进行中','p0'],2:['暂停','p1'],3:['结束','p2']};
-    const [t,c]=map[s]||['?','p2']; return '<span class="pill '+c+'">'+t+'</span>';
+    // ⚠ 状态类必须用 design.css 的语义类（ok/warn/bad），不能用自造的 p0/p1/p2：
+    //   .p0{background:#14321f} 与 design.css 的 .pill{background:var(--card-soft)} 同为单类选择器，
+    //   而 design.css 后加载 → .p0 永远被覆盖，所有状态标签其实一直是同一个灰色（"效果没做出来"）。
+    const map={0:['草稿','bad'],1:['进行中','ok'],2:['暂停','warn'],3:['结束','bad']};
+    const [t,c]=map[s]||['?','bad']; return '<span class="pill '+c+'">'+t+'</span>';
   }
   async function createActivity(){
     const m=document.getElementById('n_msg');
@@ -147,11 +141,19 @@
     await fetch('/api/activity/'+curId+'/rule/'+rid,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st}),credentials:'include'}).then(r=>r.json()).catch(()=>{});
     openDetail(curId);
   }
-  if (typeof Auth!=='undefined' && Auth.ready && Auth.ready()) load();
-  if (typeof Auth!=='undefined' && Auth.onAuth) Auth.onAuth(function(){ load(); });
+  // ⚠ 取数只调用【一次】：原来的写法是
+  //     if (Auth.ready()) load();            ← 已登录时直接打一遍接口
+  //     if (Auth.onAuth) Auth.onAuth(()=>load()); else load();   ← onAuth 已就绪会【立即回调】再打一遍
+  //   结果首屏同一个列表请求发两次：表格先渲染一遍、再闪一次重渲染，
+  //   公网跨洋时就是肉眼可见的"卡一下 + 抖一下"。
+  //   onAuth 在会话已就绪时会立即回调，所以它本身就覆盖了"已登录"的情况，不需要 ready() 兜底。
+  if (typeof Auth !== 'undefined' && Auth.onAuth) Auth.onAuth(function () { load(); });
   else load();
 </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

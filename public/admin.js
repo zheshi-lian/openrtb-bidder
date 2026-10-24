@@ -17,7 +17,7 @@
   // 这里若再插一条带用户名/密码输入框的旧登录条，会挤占顶部、盖住「返回官网」入口 → 控制台页隐藏本条。
   // 仅隐藏 UI，Auth 能力与全局 Bearer 注入不受影响。
   function mountBar() {
-    if (document.getElementById('ctop')) bar.style.display = 'none';
+    if (window.AUTH_NO_BAR || document.getElementById('ctop')) bar.style.display = 'none';
     document.body.prepend(bar);
   }
   if (document.body) mountBar();
@@ -28,7 +28,7 @@
   function flag401() { var b = document.getElementById('auth-bar'); if (b) b.style.background = '#2a1212'; setStatus('⚠ 401 未授权：请登录', true); }
   // 控制台页（含 #ctop）的身份/登出统一由 console_top.js 负责，绝不在此页面弹出用户名/密码登录条，
   // 否则会挤占顶部并盖住持久导航（这就是"控制台左上角冒出登录框"的根因）。
-  function showBar() { if (document.getElementById('ctop')) return; var b = document.getElementById('auth-bar'); if (b) b.style.display = 'flex'; }
+  function showBar() { if (window.AUTH_NO_BAR || document.getElementById('ctop')) return; var b = document.getElementById('auth-bar'); if (b) b.style.display = 'flex'; }
 
   // 会话可读 localStorage 或 sessionStorage：login.html 勾选「记住我」写 localStorage，未勾选写 sessionStorage，
   // 两种都必须在任意后台页读到（原来只读 sessionStorage，关掉标签页/新开标签页就丢会话 → 反复要求登录）。
@@ -57,6 +57,18 @@
     fetch('/api/admin/logout', { method: 'POST' }).catch(function () {});  // 同步清服务端 adm cookie
     var out = document.getElementById('auth_out'); if (out) out.style.display = 'none';
     setStatus('已登出', false);
+  }
+
+  // 登录/注册类接口的 401 是“这次凭证不匹配”，不是“已有会话过期”。
+  // 若也走全局 401 横幅，注册后的自动登录失败会在页面左上角误报“会话已过期”，
+  // 并让用户以为页面坏了（实际是账号/密码或角色选择问题）。
+  function isAuthPath(input) {
+    var p = '';
+    try { p = new URL(String(input || ''), location.origin).pathname; }
+    catch (e) { p = String(input || '').split('?')[0]; }
+    return p === '/api/account/login' || p === '/api/account/register-admin' ||
+      p.indexOf('/api/signup/') === 0 || p === '/api/publisher' ||
+      p === '/api/admin/login' || p === '/api/admin/logout';
   }
 
   async function login(username, password) {
@@ -111,7 +123,7 @@
         var h = { 'Content-Type': 'application/json' };
         var t = window.Auth.token(); if (t) h['Authorization'] = 'Bearer ' + t;
         var r = await fetch(p, { method: method || (body !== undefined ? 'POST' : 'GET'), headers: h, body: body !== undefined ? JSON.stringify(body) : undefined });
-        if (r.status === 401) {
+        if (r.status === 401 && !isAuthPath(p) && !window.AUTH_NO_BAR) {
           flag401();
           if (window.UI && UI.handleAuthError) UI.handleAuthError();
           throw new Error('会话已过期，请重新登录');
@@ -133,8 +145,10 @@
   if (_fetch) {
     window.fetch = function (input, init) {
       init = init || {};
+      var reqUrl = (typeof input === 'string') ? input : (input && input.url);
+      var authCall = isAuthPath(reqUrl);
       try {
-        var url = (typeof input === 'string') ? input : (input && input.url);
+        var url = reqUrl;
         var sameOrigin = !url || url.charAt(0) === '/' || (typeof location !== 'undefined' && url.indexOf(location.origin) === 0);
         if (sameOrigin) {
           init.headers = init.headers || {};
@@ -149,7 +163,7 @@
       var p = _fetch(input, init);
       // ── 401 会话过期全局处理：显示顶部横幅 + 提示重新登录 ──
       p.then(function (resp) {
-        if (resp.status === 401) {
+        if (resp.status === 401 && !authCall && !window.AUTH_NO_BAR) {
           flag401();
           if (window.UI && UI.handleAuthError) UI.handleAuthError();
         }

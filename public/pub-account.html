@@ -1,35 +1,40 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8" /><title>账户与结算 · 开发者后台</title>
-<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
- .wrap{max-width:1100px;margin:0 auto;padding:18px 22px}
- h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
- .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
- .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
- .row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1;min-width:170px}
- label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
- input,select{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;background:#0d1730;color:#e8eefc}
- button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;margin-top:10px}
- button.b{background:#4F8EF7}
- code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
- .kpi{display:flex;gap:16px;flex-wrap:wrap} .kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px} .kpi b{font-size:18px;color:#7fd1ff}
-</style><link rel="stylesheet" href="/design.css">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=5d68229b76"></script><title>账户 / 结算 Payments · 开发者后台</title>
+<style>button.b{background:#4F8EF7}
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
+.kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>账户 / 结算 Payments</b><span class="hint">媒体侧的 API 密钥、收款信息与结算记录</span></header>
 <div class="wrap">
-  <h2>账户与结算</h2>
   <div class="hint" id="who">—</div>
 
   <div class="card">
-    <h3>接入密钥（API Key · SDK 接入用）</h3>
-    <div class="hint" id="key">加载中…</div>
-    <button class="b" onclick="copyKey()">复制密钥</button>
-    <p class="hint">密钥仅在首次入驻时展示一次；遗忘或泄露请在「接入引导向导」重新获取，或联系运营轮换（运营在「账号与权限」操作）。SDK 用此 key 标识你的媒体方身份。</p>
+    <h3>接入密钥（两把钥匙，分工不同）</h3>
+    <div id="key" class="hint">加载中…</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="b" onclick="copyKey('pk')">复制 publishable_key</button>
+      <button class="b" onclick="copyKey('sk')" style="background:#1b2a4a;color:#cfe0ff">复制 api_key</button>
+    </div>
+    <p class="hint">
+      <b>publishable_key（pk_）</b>：给浏览器 / 前端 SDK 埋点用，本来就会出现在页面里，泄露不等于泄露收入。<br>
+      <b>api_key（pub_）</b>：服务端密钥，用于收益报表、收款接口与 <code>/s2s/reward</code> 发奖签名。<b>绝不要写进前端代码或提交到 Git</b>。<br>
+      <b>两把钥匙这页一直看得到</b>，不存在“只出现一次、找不回来”。只有怀疑泄露时才需要轮换：媒体不能自己轮换（会让旧 key 立即失效、所有埋点都要同步改），
+      由运营在「<a href="/account.html" style="color:#7fd1ff">账号与权限</a> → ⑤ 媒体接入密钥」操作并留审计。
+    </p>
   </div>
 
-  <div class="card">
+  <div class="card" id="pay">
     <h3>收款信息</h3>
+    <!-- 已赚到钱却取不出：此前只有点「申请出款」时才报"请先完善收款信息"，属于碰壁后才提示。这里前置成常驻提醒。 -->
+    <div id="po-payee-tip" class="hint" style="display:none;padding:8px 10px;border:1px solid #7c5a12;border-radius:6px;background:rgba(251,191,36,.08);color:#fbbf24;margin-bottom:8px"></div>
     <div class="row">
       <div><label>收款户名</label><input id="p-name" placeholder="公司 / 个人姓名"></div>
       <div><label>收款方式</label><select id="p-type">
@@ -110,32 +115,49 @@
 
   <div class="card">
     <h3>接入引导向导（一次性）</h3>
-    <div class="hint">已是老媒体？接入流程只走一次；后续常驻能力都在上方四个域。需要重看引导请点 <a href="/publisher.html" style="color:#7fd1ff">接入引导向导</a>（入驻 → 应用 → 广告单元 → 埋码 → 自检 → 看收益）。</div>
+    <div class="hint">已是老媒体？接入流程只走一次；后续常驻能力都在上方四个域。需要重看引导请点 <a href="/publisher.html" style="color:#7fd1ff">接入引导向导</a>（注册 → 应用 → 广告单元 → 埋码 → 自检 → 看收益）。</div>
   </div>
 </div>
 
   <script>window.AUTH_TITLE='开发者后台';</script>
-  <script src="/admin.js"></script>
   <script>
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
     function whoami(){
       var me = (window.Auth && Auth.get()) || null;
       var w = document.getElementById('who');
       if (me && me.type === 'publisher') { w.textContent = '当前开发者：' + me.scope + '（登录账号 ' + me.username + '）'; return me.scope; }
-      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去入驻</a>';
+      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去注册</a>';
       return null;
     }
+    var _keys = { pk: '', sk: '' };
     async function loadKey(){
       if (!whoami()) return;
       var d = await (await fetch('/api/publisher/key')).json().catch(function(){ return {}; });
       var el = document.getElementById('key');
-      if (d && d.api_key) { el.innerHTML = '<code style="font-family:ui-monospace;color:#7ee787">' + esc(d.api_key) + '</code>'; window._key = d.api_key; }
-      else el.textContent = (d && d.error) ? d.error : '未取到密钥';
+      if (d && (d.publishable_key || d.api_key)) {
+        _keys.pk = d.publishable_key || '';
+        _keys.sk = d.api_key || '';
+        el.innerHTML =
+          '<div style="margin-bottom:10px"><div class="hint" style="margin-bottom:3px">publishable_key（pk_ · 浏览器 / 前端 SDK 埋点，可公开）</div>' +
+          '<code style="font-family:ui-monospace;color:#7ee787">' + esc(_keys.pk || '（未生成，请重启服务触发迁移）') + '</code></div>' +
+          '<div><div class="hint" style="margin-bottom:3px">api_key（pub_ · 服务端报表 / 发奖签名，绝不进前端）</div>' +
+          '<code style="font-family:ui-monospace;color:#fbbf24">' + esc(_keys.sk || '（未生成）') + '</code></div>';
+      } else {
+        el.textContent = (d && d.error) ? d.error : '未取到密钥';
+      }
     }
-    function copyKey(){
-      if (!window._key) return;
-      try { navigator.clipboard.writeText(window._key); var el = document.getElementById('key'); el.innerHTML += ' <span style="color:#34d399">已复制</span>'; }
-      catch (e) { alert('复制失败，请手动选择'); }
+    function copyKey(kind){
+      var v = (kind === 'sk') ? _keys.sk : _keys.pk;
+      if (!v) return;
+      try {
+        navigator.clipboard.writeText(v);
+        var el = document.getElementById('key');
+        var tip = document.createElement('div');
+        tip.style.cssText = 'color:#34d399;font-size:12px;margin-top:6px';
+        tip.textContent = (kind === 'sk' ? 'api_key' : 'publishable_key') + ' 已复制';
+        el.appendChild(tip);
+        setTimeout(function(){ if (tip.parentNode) tip.parentNode.removeChild(tip); }, 1800);
+      } catch (e) { alert('复制失败，请手动选择'); }
     }
     async function loadPay(){
       if (!whoami()) return;
@@ -200,13 +222,23 @@
         '<div>在途 <b>' + (Number(bal.pending_cny||0)).toFixed(2) + '</b> 元</div>' +
         '<div>可提 <b style="color:#34d399">' + (Number(bal.available_cny||0)).toFixed(2) + '</b> 元</div>' +
         '<div>收款账户 <b>' + (bal.payee_ready ? '已完善' : '<span style="color:#fbbf24">待完善</span>') + '</b></div>';
+      // 有可提余额但收款信息不全 → 提前说清楚，而不是等提现被拒
+      var tip = document.getElementById('po-payee-tip');
+      if (tip) {
+        if (!bal.payee_ready && Number(bal.available_cny || 0) > 0) {
+          tip.style.display = '';
+          tip.innerHTML = '已可提 <b style="color:#34d399">¥' + Number(bal.available_cny || 0).toFixed(2) +
+            '</b>，但收款账户还没填完，现在提交出款会被拒绝。' +
+            '<a href="#pay" style="color:#7fd1ff;margin-left:6px">立即补填本卡片 →</a>';
+        } else tip.style.display = 'none';
+      }
       var rs = await (await fetch('/api/publisher/payout-requests')).json().catch(function(){ return { items: [] }; });
       var list = document.getElementById('po-list');
       var items = rs.items || [];
       if (!items.length) { list.textContent = '暂无出款单'; return; }
-      list.innerHTML = '<table style="width:100%;font-size:12px"><tr><th>#</th><th>金额</th><th>状态</th><th>时间</th><th>平台备注</th></tr>' +
+      list.innerHTML = '<div class="tablewrap"><table style="width:100%;font-size:12px"><tr><th>#</th><th>金额</th><th>状态</th><th>时间</th><th>平台备注</th></tr>' +
         items.map(function(x){ return '<tr><td>' + x.id + '</td><td>' + (Number(x.amount_cny||0)).toFixed(2) + ' 元</td><td>' +
-          esc(x.status) + '</td><td>' + esc(String(x.created_at||'').slice(0,19)) + '</td><td>' + esc(x.admin_note||'') + '</td></tr>'; }).join('') + '</table>';
+          esc(x.status) + '</td><td>' + esc(String(x.created_at||'').slice(0,19)) + '</td><td>' + esc(x.admin_note||'') + '</td></tr>'; }).join('') + '</table></div>';
     }
     async function submitPayout(){
       var m = document.getElementById('po-msg');
@@ -271,7 +303,7 @@
           esc(String(x.created_at || '').slice(0, 19)) + '</td></tr>';
       }).join('');
       el.innerHTML = rows
-        ? '<table><thead><tr><th>曝光ID</th><th>参拍方</th><th>通知类型</th><th>清盘价(元)</th><th>平台收到时间</th></tr></thead><tbody>' + rows + '</tbody></table>'
+        ? '<div class="tablewrap"><table><thead><tr><th>曝光ID</th><th>参拍方</th><th>通知类型</th><th>清盘价(元)</th><th>平台收到时间</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<span class="hint">还没有 nurl/burl/lurl 回打记录。埋 SDK 跑通一次曝光就会出现（可走「集成自检」快速触发）。</span>';
     }
     async function loadRevenue(){
@@ -291,7 +323,7 @@
           '<td><b>' + Number(x.revenue_cny).toFixed(4) + '</b></td></tr>';
       }).join('');
       el.innerHTML = rows
-        ? '<table><thead><tr><th>曝光ID</th><th>计划</th><th>毛收入(元)</th><th>分成比例</th><th>你实收(元)</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        ? '<div class="tablewrap"><table><thead><tr><th>曝光ID</th><th>计划</th><th>毛收入(元)</th><th>分成比例</th><th>你实收(元)</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
           '<div class="hint" style="margin-top:8px">共 ' + (d.items || []).length + ' 条 · 货币 ' + esc(d.currency || 'CNY') +
           ' · 与「结算概览」的应付现金口径一致，可用于逐条比对</div>'
         : '<span class="hint">这些曝光尚未落到 bid_win_log（还没计胜），收入明细为空。</span>';
@@ -299,7 +331,9 @@
     whoami(); loadKey(); loadPay(); loadSettle(); loadPayout(); loadWinNotices(); loadAlerts();
   </script>
 
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a455258d1a672805',t:'MTc5MTEyNjk3NQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
-<script src="/domainnav.js"></script></body></html>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

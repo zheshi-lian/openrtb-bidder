@@ -20,9 +20,14 @@ const MIN_CONV = 20;             // 启用模型出价所需的最小转化数�
 const DEFAULT_MIN = 0.5, DEFAULT_MAX = 2.0;
 
 class AutoBid {
-  constructor(pool) {
+  constructor(pool, opts) {
     this.pool = pool;
+    this.opts = opts || {};
+    // pLTV 代理（可选，BP §5.6 第一步）：learn() 时按计划品类/目标推算价值档，
+    // 使"价值档"从纯地理启发式升级为 LTV 口径（confidence=low 时仍回落规则版）。
+    this.ltvModel = (this.opts && this.opts.ltvModel) || null;
     this.cache = new Map();       // campaignId -> { ts, cfg, segs }
+    this.tierCache = new Map();   // campaignId -> { ts, tier, level, source, ltv_cny, confidence }
     this.TTL = 60 * 1000;
   }
 
@@ -103,6 +108,53 @@ class AutoBid {
     return out;
   }
 
+  // ── pLTV 价值档（2026-10-24 闭环补断）────────────────────────────────────
+  // 断点：ltv_model.estimate() 此前在 server.js 零调用——pLTV 不进竞价、不进学习，
+  //       BP §5.6「两步走」只完成第一步（一个展示端点），目标与出价之间是断的。
+  // 接法：learn() 时为每个计划算一次 pLTV，与「目标 CPA」比较得出价值档
+  //       （LTV/目标CPA ≥3 → high，≥1.5 → mid，其余 low），缓存 60s 供热路径同步读取。
+  // 口径（重要，勿回退）：① 有真实金额回传（conv_log amount）时以「每转化均价」作 IAP 口径，
+  //       此时 source='ltv'；② 只有品类行业先验时 source='ltv_prior'，响应里显式标注；
+  //       两者都只作【可学习分段维度】（决定请求进哪个桶，乘子仍由真实 CVR 数据学出），
+  //       not_for_billing，不参与计费/赔付/结算；③ 无 CPA 目标（CPM 计划）→ 回落规则版。
+  ltvTierOf(campaignId, row, iapLtvCny) {
+    try {
+      if (!this.ltvModel || typeof this.ltvModel.estimate !== 'function') return null;
+      const targetCpaCny = Number(row && row.target_cpa_micros) > 0 ? Number(row.target_cpa_micros) / 1e6 : 0;
+      if (!(targetCpaCny > 0)) return null;               // 无 CPA 目标（CPM 计划）→ 无可比口径
+      const est = this.ltvModel.estimate({
+        industry: String((row && row.app_category) || '').toLowerCase(),
+        iap_ltv_cny: Math.max(0, Number(iapLtvCny) || 0),
+      });
+      if (!est) return null;
+      const ltvCny = Number(est.ltv_cny != null ? est.ltv_cny : est.ltv) || 0;
+      if (!(ltvCny > 0)) return null;
+      const ratio = ltvCny / targetCpaCny;
+      const level = ratio >= 3 ? 3 : (ratio >= 1.5 ? 2 : 1);
+      const hasIap = Number(iapLtvCny) > 0;
+      return {
+        tier: level >= 3 ? 'high' : (level === 2 ? 'mid' : 'low'),
+        level, source: hasIap ? 'ltv' : 'ltv_prior',
+        ltv_cny: +ltvCny.toFixed(4), target_cpa_cny: +targetCpaCny.toFixed(4),
+        ratio: +ratio.toFixed(2), confidence: est.confidence, method: est.method, not_for_billing: true,
+      };
+    } catch (e) { return null; }
+  }
+
+  // 热路径同步版：缓存里有 pLTV 档就用它，否则回落规则版近似（valueTierFor）
+  tierSync(campaignId, ctx) {
+    try {
+      const hit = this.tierCache.get(campaignId);
+      if (hit && Date.now() - hit.ts < this.TTL) return hit.tier;
+    } catch (e) {}
+    return this.valueTierFor(ctx || {}).tier;
+  }
+
+  tierInfo(campaignId) {
+    const hit = this.tierCache.get(campaignId);
+    return (hit && Date.now() - hit.ts < this.TTL) ? hit.tier : null;
+  }
+
   // 热路径同步版本：竞价循环里不能 await。
   // 缓存未命中时本次按 1 出价并后台预热（下一次请求生效）——宁可慢一拍生效，也不在热路径上等数据库。
   multSync(campaignId, ctx) {
@@ -148,7 +200,7 @@ class AutoBid {
   // 学习：按 (hour / format / country) 聚合转化率，算出各分段乘子
   async learn(campaignId, opts) {
     const days = Math.max(1, Math.min(90, Number((opts && opts.days) || 14)));
-    const [[c]] = await this.pool.query('SELECT id,advertiser FROM adv_campaign WHERE id=?', [campaignId]);
+    const [[c]] = await this.pool.query('SELECT id,advertiser,app_category,target_cpa_micros,target_roas,goal_type FROM adv_campaign WHERE id=?', [campaignId]);
     if (!c) return { ok: false, error: 'campaign not found' };
     const [rows] = await this.pool.query(
       `SELECT HOUR(w.created_at) AS h, w.ad_format AS f, w.country AS ct,
@@ -163,13 +215,29 @@ class AutoBid {
         GROUP BY h, f, ct`, [campaignId, days]);
     const totalImpr = rows.reduce((s, r) => s + (Number(r.impressions) || 0), 0);
     const totalConv = rows.reduce((s, r) => s + (Number(r.conversions) || 0), 0);
-    if (!totalImpr) return { ok: false, error: 'NO_DATA', hint: '该计划近期没有成交数据' };
+    if (!totalImpr) return { ok: false, error: 'NO_DATA', hint: '该计划近期没有成交数据',
+      value_tier: { source: 'no-data', note: '暂无成交数据，未计算价值档；产生曝光后再 learn' } };
     const overallCvr = totalConv / totalImpr;
     const { cfg } = await this.load(campaignId);
     const min = Number((cfg && cfg.min_mult)) || DEFAULT_MIN;
     const max = Number((cfg && cfg.max_mult)) || DEFAULT_MAX;
     const mode = (cfg && cfg.mode) || 'cpi';
     const targetRoas = Number((cfg && cfg.target_roas)) || 0;
+
+    // pLTV 价值档（2026-10-24）：有 CPA 目标即可算出档位（IAP 口径优先、行业先验标注 ltv_prior），
+    // 缓存后热路径 tierSync() 优先用它；算不出（CPM 计划 / 无 ltvModel）时保持规则版近似。
+    // IAP 口径：conv_log 已回传的「每转化平均金额」——广告主接没接金额回传，直接决定口径档次。
+    let iapPerConv = 0;
+    try {
+      const [[rv]] = await this.pool.query(
+        "SELECT COALESCE(SUM(amount),0) AS rev, COUNT(*) AS n FROM conv_log WHERE campaign_id=? AND type='conversion' AND created_at >= NOW() - INTERVAL ? DAY",
+        [campaignId, days]);
+      const rn = Number(rv && rv.n) || 0;
+      if (rn > 0 && Number(rv && rv.rev) > 0) iapPerConv = Number(rv.rev) / rn;
+    } catch (e) {}
+    const ltvTier = this.ltvTierOf(campaignId, c, iapPerConv);
+    const tierName = ltvTier ? ltvTier.tier : null;
+    if (ltvTier) this.tierCache.set(campaignId, { ts: Date.now(), tier: ltvTier });
 
     // 样本不足 → 全部回落到 1（冷启动纪律：不拿 3 个转化去调价）
     const ready = totalConv >= MIN_CONV;
@@ -190,7 +258,8 @@ class AutoBid {
         mult = Math.max(min, Math.min(max, mult));
       }
       const vt = this.valueTierFor({ country: r.ct, format: r.f, advertiser: c.advertiser });
-      const pairs = [['hour', String(r.h == null ? '-' : r.h)], ['format', String(r.f || '-')], ['country', String(r.ct || '-')], ['value_tier', vt.tier]];
+      const segTier = tierName || vt.tier;   // pLTV 档优先（confidence 达标时），否则规则版
+      const pairs = [['hour', String(r.h == null ? '-' : r.h)], ['format', String(r.f || '-')], ['country', String(r.ct || '-')], ['value_tier', segTier]];
       for (const [k, v] of pairs) out.push({ seg_key: k, seg_value: v, impressions: impr, conversions: conv, mult: +mult.toFixed(3) });
     }
     if (!(opts && opts.dryRun)) {
@@ -208,6 +277,8 @@ class AutoBid {
       ready, total_impressions: totalImpr, total_conversions: totalConv,
       overall_cvr: +(overallCvr * 100).toFixed(3), min_conversions: MIN_CONV,
       note: ready ? '' : `转化仅 ${totalConv} 次 < ${MIN_CONV}，各分段乘子已回落为 1（冷启动不瞎调）`,
+      value_tier: ltvTier || { source: 'rule-approx', not_for_billing: true,
+        note: this.ltvModel ? 'pLTV 档不适用（CPM 计划无 CPA 目标 / 无品类先验），回落规则版近似' : '未注入 ltvModel，使用规则版近似' },
       segments: out,
     };
   }
@@ -229,12 +300,15 @@ class AutoBid {
 
   async getConfig(campaignId) {
     const { cfg, segs } = await this.load(campaignId);
+    const tier = this.tierInfo(campaignId);
     return {
       ok: true, campaign_id: campaignId, config: cfg || null, segments: segs,
       value_tier: {
         source: 'rule-approx', not_for_billing: true,
         note: '价值档为规则版近似（非 LTV 塔），仅作可学习分段维度，不参与计费/赔付/结算',
       },
+      // pLTV 价值档（2026-10-24）：learn() 算得出且 confidence 非 low 时，热路径优先用它
+      value_tier_active: tier || null,
     };
   }
 

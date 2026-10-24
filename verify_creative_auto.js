@@ -60,6 +60,37 @@ function assertNot404(name, res, extra) {
   assertNot404('POST /api/creative-auto/i18n', await call('POST', '/api/creative-auto/i18n', B));
   assertNot404('GET  /api/creative-auto/capabilities', await call('GET', '/api/creative-auto/capabilities'));
   assertNot404('GET  /api/creative-auto/gen-config', await call('GET', '/api/creative-auto/gen-config'));
+
+  console.log('\n=== 文生视频（阿里云 wan3.0-video · aimohub；参数对齐官方文档）===');
+  // 路由存在性：未配置时服务端回 400 + NO_GEN_CONFIG（路由在的证据）；404 才是路由丢了
+  assertNot404('POST /api/creative-auto/generate-video', await call('POST', '/api/creative-auto/generate-video', { prompt: '[VRFY] probe' }));
+  assertNot404('GET  /api/creative-auto/video-task/:id', await call('GET', '/api/creative-auto/video-task/task_probe_not_real'));
+  // 纯函数对齐（不打网络、不依赖 Key）：请求体必须严格等于官方文档结构，多一个键都算漂移
+  const gen = require('./creative/genClient');
+  const docPrompt = '一只橘猫坐在窗边，阳光柔和，镜头缓慢推进。';
+  const cfg = { provider: 'aliyun_wan3', base_url: 'https://aimohub.com/ali/api/v1', model: 'wan3.0-video', video: { resolution: '480P', ratio: '16:9', duration: 5 } };
+  const body = gen.buildVideoRequest(cfg, { prompt: docPrompt });
+  const bodyOk = body.model === 'wan3.0-video'
+    && body.input && body.input.prompt === docPrompt
+    && body.parameters && body.parameters.resolution === '480P'
+    && body.parameters.ratio === '16:9' && body.parameters.duration === 5
+    && Object.keys(body).sort().join(',') === 'input,model,parameters'
+    && Object.keys(body.parameters).sort().join(',') === 'duration,ratio,resolution';
+  if (bodyOk) { pass++; console.log('  PASS  buildVideoRequest = 官方文档请求体（model/input.prompt/parameters，无多余键）'); }
+  else { fail++; fails.push('buildVideoRequest 与官方文档不一致: ' + JSON.stringify(body)); console.log('  FAIL  buildVideoRequest → ' + JSON.stringify(body)); }
+  const ep = gen.endpointsOf(cfg);
+  const epOk = ep.submit === 'https://aimohub.com/ali/api/v1/services/aigc/video-generation/video-synthesis'
+    && ep.taskBase === 'https://aimohub.com/ali/api/v1/tasks/';
+  if (epOk) { pass++; console.log('  PASS  endpointsOf 推导提交/任务查询地址（官方文档同构）'); }
+  else { fail++; fails.push('endpointsOf 不符: ' + JSON.stringify(ep)); console.log('  FAIL  endpointsOf → ' + JSON.stringify(ep)); }
+  const nt = gen.normalizeVideoTask({
+    output: { task_id: 'task_x', task_status: 'SUCCEEDED', video_url: 'https://dashscope-a717.oss-accelerate.aliyuncs.com/x.mp4?Expires=1', orig_prompt: docPrompt, submit_time: 't1', end_time: 't2' },
+    request_id: 'rid', usage: { SR: 480, duration: 5, fps: 30, input_video_duration: 0, output_video_duration: 5, ratio: '16:9', video_count: 1 },
+  });
+  const ntOk = nt.ok === true && nt.done === true && nt.failed === false && nt.video_url.indexOf('https://') === 0
+    && nt.task_id === 'task_x' && nt.usage.SR === 480 && nt.usage.ratio === '16:9' && nt.usage.duration === 5 && nt.usage.video_count === 1;
+  if (ntOk) { pass++; console.log('  PASS  normalizeVideoTask 解析官方文档响应（SUCCEEDED/video_url/usage）'); }
+  else { fail++; fails.push('normalizeVideoTask 解析失败'); console.log('  FAIL  normalizeVideoTask → ' + JSON.stringify(nt)); }
   assertNot404('GET  /api/creative-auto/analyze-ab', await call('GET', '/api/creative-auto/analyze-ab'),
     r => !!(r.json && r.json.ok === true));
   assertNot404('POST /api/creative-auto/auto-pause(dry)', await call('POST', '/api/creative-auto/auto-pause', B),

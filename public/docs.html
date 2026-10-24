@@ -2,29 +2,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OpenRTB 接入文档 · AppLink</title>
-<style>
-  :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.75 system-ui,"Microsoft YaHei",sans-serif}
-  .wrap{max-width:880px;margin:0 auto;padding:52px 20px 90px}
-  h1{font-size:30px;margin:0 0 6px}
-  h2{font-size:19px;margin:34px 0 10px;color:#fff}
-  .sub{color:var(--mut);margin:0 0 10px}
-  .toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
-  .toc a{font-size:12.5px;color:var(--acc2);border:1px solid #2f4170;padding:5px 11px;border-radius:99px;text-decoration:none}
-  p{color:#cdd8f2;font-size:14.5px}
-  code{background:#0d1730;border:1px solid #223358;padding:1px 6px;border-radius:5px;font-size:12.5px}
-  pre{background:#0d1730;border:1px solid #223358;color:#7ee787;padding:14px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
-  table{width:100%;border-collapse:collapse;margin:10px 0}
-  td,th{padding:9px 11px;border:1px solid #1e2b4c;font-size:13px;text-align:left;vertical-align:top}
-  th{background:#132043;color:var(--mut)}
-  .note{border-left:3px solid var(--acc2);background:#101a33;padding:12px 14px;border-radius:8px;font-size:13px;color:#cdd8f2}
-  a{color:var(--acc2)}
-  .fn{color:var(--mut);font-size:13px}
-</style>
-<link rel="stylesheet" href="/design.css">
+<style>.sub{color:var(--mut);margin:0 0 10px}
+code{background:#0d1730;border:1px solid #223358;padding:1px 6px;border-radius:5px;font-size:12.5px}
+pre{background:#0d1730;border:1px solid #223358;color:#7ee787;padding:14px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.note{border-left:3px solid var(--acc2);background:#101a33;padding:12px 14px;border-radius:8px;font-size:13px;color:#cdd8f2}
+.fn{color:var(--mut);font-size:13px}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
@@ -37,15 +24,15 @@
     <a href="#prebid">③ Prebid.js 接入</a>
     <a href="#settle">④ 结算与对账</a>
     <a href="#trust">⑤ 信任层 ads.txt</a>
-    <a href="#ecpm">⑥ eCPM' 公式</a>
+    <a href="#ecpm">⑥ eCPM′ 公式</a>
     <a href="#enum">⑦ 品类枚举与归因对接</a>
   </div>
 
   <h2 id="media">① 开发者 · 变现（SSP）</h2>
-  <p>媒体方取 <code>api_key</code>（见 <a href="/register.html#publisher">自助开户</a>），页面贴入广告位 SDK。SDK 自动调用 <code>/openrtb2/bid</code> 出价、渲染胜出广告、上报曝光/点击/VAST 事件。</p>
+  <p>媒体方取 <code>publishable_key（pk_）</code> 给页面 / 前端 SDK 用，取 <code>api_key（pub_）</code> 给服务端报表 / 发奖签名用（见 <a href="/register.html#publisher">开发者入驻</a>）。页面贴入广告位 SDK。SDK 自动调用 <code>/openrtb2/bid</code> 出价、渲染胜出广告、上报曝光/点击/VAST 事件。</p>
 <pre>curl -s https://dellai.xyz/api/publisher -X POST -H "Content-Type: application/json" \
   -d '{"domain":"mygame.example.com","name":"MyGame","contact":"you@mygame.com","site_url":"https://mygame.example.com"}'
-# → {"api_key":"pub_…","payout_rate":0.7,"snippet":"<div class=\"ad-slot\" …></div><script src=\"https://dellai.xyz/pub_sdk.js\"></script>"}</pre>
+# → {"api_key":"pub_…","publishable_key":"pk_…","payout_rate":0.7,"snippet":"<div class=\"ad-slot\" …></div><script src=\"https://dellai.xyz/pub_sdk.js\"></script>"}</pre>
 <p class="note">合规爬取会读取你填的 <code>site_url</code>（仅爬你自己声明的页面）补全品类/地域/关键词 → 该位库存被意图匹配时 eCPM 更高。同一媒体 24h 冷却一次。</p>
 
   <h2 id="dsp">② 广告主 · 投放（DSP / 广告交易引擎 出价）</h2>
@@ -68,43 +55,71 @@
   <h2 id="settle">④ 结算与对账</h2>
 <p>账户余额由管理员在核实到账后入账。广告主扣账仅接受平台服务器生成的 HMAC 签名成交回调；成交回调端点为 <code>/notify</code>（等价别名 <code>/api/notify</code>，两者同一套 HMAC 校验与去重逻辑），不接受浏览器或客户手工请求，签名不符返回 <code>401 invalid_notify_signature</code>；余额与计划预算须同时足额才扣账。去重身份 = <code>(impid, reqid)</code>，重复回调返回 <code>{"ok":true,"dup":true}</code> 不二次扣费。</p>
 <p class="note">当前公开 Prebid 页面只验证报价与渲染，不做真实扣费。小规模托管试投请使用已审核计划，通过平台 SSP 服务端竞价路径结算；外部 DSP/浏览器直连的真实扣账暂不开放。</p>
-<table>
+<div class="tablewrap"><table>
   <thead><tr><th>报表</th><th>用途</th><th>鉴权</th></tr></thead>
   <tbody>
-    <tr><td><code>/api/reports/publisher</code></td><td>媒体收益（清盘价、分成、应结、广告单元拆解）</td><td>媒体账号令牌 · <code>X-Api-Key</code> · 管理员令牌（管理员须带 <code>domain</code> 或 <code>api_key</code> 参数）</td></tr>
+    <tr><td><code>/api/reports/publisher</code></td><td>媒体收益（清盘价、分成、应结、广告单元拆解）</td><td>媒体账号令牌 · 服务端 <code>api_key</code>（<code>pk_</code> 不可） · 管理员令牌（管理员须带 <code>domain</code> 或 <code>api_key</code> 参数）</td></tr>
     <tr><td><code>/api/report/advertiser</code></td><td>广告主聚合（曝光/花费/GMV）</td><td>管理员</td></tr>
     <tr><td><code>/api/reports/settlement</code></td><td>平台毛利（Σ清盘价 − Σ分成）</td><td>管理员（需 <code>reports:settlement</code>）</td></tr>
     <tr><td><code>/api/reports/reconciliation</code></td><td>双端对账差异（区分 AMOUNT_MISMATCH 与 ORPHAN_LEDGER）</td><td>管理员（需 <code>reconciliation:read</code>）</td></tr>
-    <tr><td><code>/api/demo/report</code></td><td>免登录只读快照（演示页用）</td></tr>
+    <tr><td><code>/api/demo/report</code></td><td>免登录只读快照（演示页用）</td><td>免登录</td></tr>
   </tbody>
-</table>
+</table></div>
 
   <h2 id="trust">⑤ 信任层 ads.txt / app-ads.txt / sellers.json</h2>
 <pre># GET https://dellai.xyz/ads.txt
 # GET https://dellai.xyz/app-ads.txt
 # GET https://dellai.xyz/sellers.json   （信任分层：sellers.json 校验后该 DSP 可获更高质量流量）</pre>
 
-  <h2 id="ecpm">⑥ eCPM' 公式</h2>
-  <p class="fn">eCPM' = 质量度 × 折算出价。质量度(无量纲) = 效果预测 × 价值预测 × 服务可信度：① 效果预测 = α·评测分 + (1−α)·行为数据，α = N0/(N0+n)，N0=20（冷启动先验随归因样本衰减）；② 价值预测按出价目标与行业取值——品牌曝光(CPM)价值=1，效果类游戏看 LTV/ROAS、电商看即时 GMV，LTV/GMV 只取一次；③ 服务可信度（品牌安全 / 频控 / 素材疲劳度 / SLA 履约，0.9~1.1）只降不升。折算出价把 CPM/CPC/CPA 统一到"每千次曝光"口径排序，避免"出价高但效果差"抢量。</p>
+  <h2 id="ecpm">⑥ eCPM′ 公式</h2>
+  <p class="fn">eCPM′ = 质量度 × 折算出价。质量度(无量纲) = 效果预测 × 价值预测 × 服务可信度：① 效果预测 = α·评测分 + (1−α)·行为数据，α = N0/(N0+n)，N0=20（冷启动先验随归因样本衰减）；② 价值预测按出价目标与行业取值——品牌曝光(CPM)价值=1，效果类游戏看 LTV/ROAS、电商看即时 GMV，LTV/GMV 只取一次；③ 服务可信度（品牌安全 / 频控 / 素材疲劳度 / SLA 履约，0.9~1.1）只降不升。折算出价把 CPM/CPC/CPA 统一到"每千次曝光"口径排序，避免"出价高但效果差"抢量。</p>
 <pre>CPM：unified = bid / 1000
 CPC：unified = bid × CTR
 CPA：unified = bid × CTR × 商机率
 ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
-  <p>免费试算：<a href="/tool/ecpm-score.html">eCPM' 打分器</a>。同一引擎跑在生产 <code>/openrtb2/bid</code> 里。</p>
+  <p>免费试算：<a href="/tool/ecpm-score.html">eCPM′ 打分器</a>。同一引擎跑在生产 <code>/openrtb2/bid</code> 里。</p>
   </div>
 
   <h2 id="quickstart">⑦ 最小可跑通样例（粘贴即填充）</h2>
-  <p>从「粘贴代码」到「看到填充」的端到端可复制步骤。假设你的媒体域名是 <code>mygame.example.com</code>，已在 <a href="/register.html#publisher">自助开户</a> 拿到 <code>api_key</code> 并创建了广告单元 <code>au_demo_001</code>。</p>
+  <p>从「粘贴代码」到「看到填充」的端到端可复制步骤。假设你的媒体域名是 <code>mygame.example.com</code>，已在 <a href="/register.html#publisher">开发者入驻</a> 拿到 <code>publishable_key（pk_）</code> 并创建了广告单元 <code>au_demo_001</code>。</p>
   <ol style="font-size:14px;line-height:1.9">
     <li>在页面放一个广告位容器，并引入 SDK（SDK 会自动向 <code>/openrtb2/bid</code> 竞价、渲染胜出广告、上报曝光/点击）：</li>
   </ol>
-<pre>&lt;div class="ad-slot" data-ad-unit="au_demo_001" data-format="rewarded" data-floor="1.0"&gt;&lt;/div&gt;
-&lt;script src="https://dellai.xyz/pub_sdk.js"&gt;&lt;/script&gt;</pre>
+<pre>&lt;div class="ad-slot" data-ad-unit="au_demo_001" data-format="native" data-floor="0"&gt;&lt;/div&gt;
+&lt;script src="https://dellai.xyz/pub_sdk.js?v=2.1.2"&gt;&lt;/script&gt;</pre>
+  <p class="note"><b>激励视频不要用 div</b>：rewarded 必须用 <code>平台.cmd</code> + <code>平台.createRewardedAd().load()/show()</code> 指令式接入，点按钮才弹全屏视频；用 <code>div</code> 自动播放会变成页内海报，且违反无效流量政策（见下文 ④）。</p>
   <ol start="2" style="font-size:14px;line-height:1.9">
-    <li>打开 <a href="/integrity.html">集成自检</a> 点「运行自检」即可看到「收到请求 / 有胜出」；点「加载一支测试广告」还能主动触发填充。</li>
+    <li>打开 <a href="/integrity.html">集成自检</a>：登录后会自动跑一轮，看到「收到请求 / 有胜出」；点「发一次真实竞价」可主动触发；点「用真实 SDK 渲染测试位」可验证浏览器侧渲染。</li>
     <li>想立刻看效果，去 <a href="/index.html">Prebid 演示页</a> 点「重新竞价」——有需求返回真实广告，无需求返回保底测试广告。</li>
   </ol>
   <p class="note">进阶：原生 App 见 <a href="/sdk-guide.html">原生 SDK 接入（iOS / Android）</a>；密钥/收款/结算见 <a href="/pub-account.html">账户与结算</a>。</p>
+
+  <h2 id="imperative">⑦-b 激励视频 · 指令式集成（看完解锁）</h2>
+  <p>声明式 <code>&lt;div class="ad-slot" data-format="rewarded"&gt;</code> 渲染的是「点击观看」海报，不会自动播放完整视频（那是无效流量政策红线）。
+    产品里的标准用法是<b>指令式</b>：用户点按钮 → SDK 弹全屏视频 → 完播 → <b>你的服务端</b>裁决发奖 → 你的代码解锁。与 AppLovin MAX 的 load / show 分离一致：</p>
+<pre>&lt;script&gt;window.平台 = window.平台 || { cmd: [] };&lt;/script&gt;
+&lt;script async src="https://dellai.xyz/pub_sdk.js?v=2.1.2"&gt;&lt;/script&gt;
+&lt;button id="unlock" disabled&gt;看一段视频，解锁深度解析&lt;/button&gt;
+&lt;script&gt;
+  // SDK 异步加载：必须先进 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError
+  平台.cmd.push(function () {
+    平台.configure({ rewardUrl: 'https://你的服务端/reward' });   // ① 发奖中继（你的服务端持 api_key）
+    // ② 预载：用户点击前就竞价好，点击即播；底价 0 = 不设底价
+    var rwAd = 平台.createRewardedAd({ adUnit: 'au_demo_001', floor: 0, placement: 'unlock_deep_parse' });
+    rwAd.load().then(function (ready) { if (ready) document.getElementById('unlock').disabled = false; });
+
+    // ③ 点击 → 弹全屏视频 → 完播 → 服务端裁决 → 解锁
+    document.getElementById('unlock').onclick = function () {
+      rwAd.show().then(function (r) {
+        if (r.granted) unlockDeepParse();               // 服务端说发，才发
+        else console.log('未发奖：', r.reason);          // no_fill / ABANDONED / INCOMPLETE_WATCH / REWARD_URL_MISSING
+      });
+    };
+  });
+&lt;/script&gt;</pre>
+  <p>④ 你的服务端收到观看证据后用 <code>api_key</code> 做 HMAC 回调 <code>POST /s2s/reward</code>（<code>sig = HMAC_SHA256(api_key, "impid|cid|watchedMs|durationMs|ts")</code>），平台验签 + 完播比例 ≥95% + 设备指纹 + 防重放后才返回 <code>granted:true</code>。
+    <b>浏览器里的一切都可伪造：SDK 绝不自行判定发奖；未配置 rewardUrl 时返回 <code>granted:false</code> + <code>REWARD_URL_MISSING</code>，不会假装成功。</b>
+    联调期没有自有服务端？用同源中继 <code>rewardUrl: '/api/astro/reward'</code>（参考 <code>/astro/app.js</code>），或本地 mock；<b>不要把 api_key 放进浏览器</b>。低频入口也可一步式 <code>平台.showRewarded({...}).then(...)</code>。完整服务端中继样例见 <a href="/publisher.html">接入引导</a>。</p>
 
   <h2 id="enum">⑦ 品类枚举与归因对接</h2>
   <p>竞价侧按计划的 <code>app_category</code> 与竞价请求的 <code>imp.ext.cat</code> 做<strong>精确等同匹配</strong>：二者不一致的计划不会参拍（<code>nbr=2</code>）。请保证二者在同一枚举内取值。</p>
@@ -115,9 +130,11 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
   <p><b>第三方归因（MMP）</b>：平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接。广告主可在后台「<a href="/adv-attribution.html">归因/追踪</a>」页配置回传地址（postback_url）与归因窗口/去重规则，并获取点击/曝光监测链接模板与 macro（<code>{impid} {clickid} {cid} {publisher}</code>）。S2S 转化回传入账端点：<code>POST/GET /api/track/mmp-postback?impid={impid}</code>。</p>
 </div>
 
-<script src="/sitemap.js"></script>
-<script src="/nav.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/nav.js?v=6bf467e8b4"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

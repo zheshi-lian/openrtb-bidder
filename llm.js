@@ -4,6 +4,7 @@
 // 不依赖 dotenv：自带极简 .env 解析，免去额外安装。
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 // 极简 .env 加载（免装 dotenv）。.env 为权威配置：显式覆盖同名 OS 环境变量，
 // 便于本地/演示用 .env 锁定关键开关（如 LLM_LIVE_MATCH=0），不受遗留 OS 环境变量干扰。
@@ -22,6 +23,9 @@ const PROVIDERS = {
   openai:    { baseURL: 'https://api.openai.com/v1', model: 'gpt-4o-mini', keyEnv: 'OPENAI_API_KEY' },
   deepseek:  { baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-chat', keyEnv: 'DEEPSEEK_API_KEY' },
   sensenova: { baseURL: 'https://token.sensenova.cn/v1', model: 'sensenova-6.8-flash-lite', keyEnv: 'SENSENOVA_API_KEY' },
+  // agtcloud 代理（免费 AI 工具的默认提供方：中文命理/写作类内容质量更稳）。
+  // keyEnv = AGT_API_KEY（只放 .env，绝不进源码）；模型 qwen3.5-35b-a3b。
+  agtcloud:  { baseURL: (process.env.AGT_BASE_URL || 'https://api.agtcloud.cn/v1').replace(/\/$/, ''), model: process.env.AGT_MODEL || 'qwen3.5-35b-a3b', keyEnv: 'AGT_API_KEY' },
   // 自定义 OpenAI 兼容端点（任意 /v1/chat/completions 实现，如第三方代理/私有化部署）
   custom:    { baseURL: (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''), model: process.env.LLM_MODEL || 'gpt-4o-mini', keyEnv: 'LLM_API_KEY' },
 };
@@ -37,6 +41,95 @@ function availableProviders() {
     if (p !== PRIMARY && process.env[p.keyEnv]) list.push(p);
   }
   return list;
+}
+
+// ── 运行时配置（管理后台「AI 设置」页直接改，不用重启、不用动 .env）──────────
+// 密钥一律加密落库（AES-256-GCM），接口只回显后 4 位；解密只在发请求那一刻发生在内存里。
+function deriveKey() {
+  const raw = process.env.ACCOUNT_ENC_KEY || process.env.RW_SECRET || 'applink-account-enc-key';
+  return crypto.createHash('sha256').update(String(raw)).digest();
+}
+function encryptStr(plain) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', deriveKey(), iv);
+  const body = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]);
+  return iv.toString('base64') + '.' + c.getAuthTag().toString('base64') + '.' + body.toString('base64');
+}
+function decryptStr(packed) {
+  try {
+    const [ivB, tagB, bodyB] = String(packed || '').split('.');
+    const d = crypto.createDecipheriv('aes-256-gcm', deriveKey(), Buffer.from(ivB, 'base64'));
+    d.setAuthTag(Buffer.from(tagB, 'base64'));
+    return Buffer.concat([d.update(Buffer.from(bodyB, 'base64')), d.final()]).toString('utf8');
+  } catch (e) { return ''; }
+}
+// 估算单价（元 / 百万 token）。查不到的模型按 0 计，并在 UI 明确标注"估算"——
+// 用量数字是真的（来自接口返回），成本只是量级参考，不作为计费依据。
+const PRICE_PER_MTOK = {
+  'qwen-plus': { in: 0.8, out: 2.0 }, 'qwen-max': { in: 2.4, out: 9.6 }, 'qwen-turbo': { in: 0.3, out: 0.6 },
+  'gpt-4o-mini': { in: 1.07, out: 4.28 }, 'gpt-4o': { in: 18.1, out: 72.4 },
+  'deepseek-chat': { in: 1.0, out: 2.0 }, 'sensenova-6.8-flash-lite': { in: 0.2, out: 0.6 },
+};
+function priceOf(model) { return PRICE_PER_MTOK[String(model || '')] || { in: 0, out: 0 }; }
+
+let _pool = null;
+let _tableReady = false;
+async function attachPool(pool) {
+  _pool = pool;
+  if (_tableReady || !pool) return;
+  try {
+    await pool.query(`CREATE TABLE IF NOT EXISTS llm_usage (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY, day DATE NOT NULL, provider VARCHAR(32) NOT NULL,
+      model VARCHAR(64) NOT NULL DEFAULT '', calls INT DEFAULT 0, ok_calls INT DEFAULT 0, err_calls INT DEFAULT 0,
+      prompt_tokens BIGINT DEFAULT 0, completion_tokens BIGINT DEFAULT 0, ms_total BIGINT DEFAULT 0,
+      cost_est_cny DECIMAL(12,6) DEFAULT 0, UNIQUE KEY uk_day (day, provider, model))`);
+    _tableReady = true;
+  } catch (e) { /* 建表失败不阻塞服务，用量暂存内存 */ }
+}
+// 记一次调用：成功失败都记（失败也是真实的成本与稳定性信号）
+async function recordUsage(rec) {
+  const day = new Date().toISOString().slice(0, 10);
+  const model = String(rec.model || MODEL || '');
+  const price = priceOf(model);
+  const cost = ((rec.prompt_tokens || 0) * price.in + (rec.completion_tokens || 0) * price.out) / 1e6;
+  if (!_pool) return;
+  await _pool.query(`INSERT INTO llm_usage (day,provider,model,calls,ok_calls,err_calls,prompt_tokens,completion_tokens,ms_total,cost_est_cny)
+    VALUES (?,?,?,1,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE calls=calls+1,
+    ok_calls=ok_calls+VALUES(ok_calls), err_calls=err_calls+VALUES(err_calls),
+    prompt_tokens=prompt_tokens+VALUES(prompt_tokens), completion_tokens=completion_tokens+VALUES(completion_tokens),
+    ms_total=ms_total+VALUES(ms_total), cost_est_cny=cost_est_cny+VALUES(cost_est_cny)`,
+    [day, rec.provider || PRIMARY.keyEnv, model, rec.ok ? 1 : 0, rec.ok ? 0 : 1, rec.prompt_tokens || 0, rec.completion_tokens || 0, rec.ms || 0, cost.toFixed(6)]).catch(() => {});
+}
+async function usageSummary(days = 30) {
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  if (!_pool) return { days, since, total_calls: 0, ok_rate: null, cost_est_cny: 0, by_day: [], by_provider: [] };
+  const [byDay] = await _pool.query('SELECT day, SUM(calls) calls, SUM(ok_calls) ok, SUM(err_calls) err, SUM(prompt_tokens+completion_tokens) tokens, SUM(ms_total) ms, SUM(cost_est_cny) cost FROM llm_usage WHERE day>=? GROUP BY day ORDER BY day', [since]).catch(() => [[]]);
+  const [byProv] = await _pool.query('SELECT provider, model, SUM(calls) calls, SUM(ok_calls) ok, SUM(err_calls) err, SUM(cost_est_cny) cost, MAX(day) last_day FROM llm_usage WHERE day>=? GROUP BY provider, model ORDER BY calls DESC', [since]).catch(() => [[]]);
+  const [tot] = await _pool.query('SELECT SUM(calls) c, SUM(ok_calls) ok, SUM(cost_est_cny) cost FROM llm_usage WHERE day>=?', [since]).catch(() => [[]]);
+  const calls = Number(tot[0] && tot[0].c) || 0;
+  return {
+    days, since, total_calls: calls,
+    ok_rate: calls ? +((Number(tot[0].ok) || 0) / calls).toFixed(4) : null,
+    cost_est_cny: +(Number(tot[0].cost) || 0).toFixed(4),
+    by_day: byDay || [], by_provider: byProv || [],
+  };
+}
+// 把管理后台保存的配置热生效：改完立即用于后续调用，不需要重启进程
+function applyRuntimeConfig(cfg) {
+  if (cfg.provider && PROVIDERS[cfg.provider]) process.env.LLM_PROVIDER = cfg.provider;
+  if (cfg.model) process.env.LLM_MODEL = cfg.model;
+  if (cfg.base_url) process.env.LLM_BASE_URL = cfg.base_url;
+  if (cfg.api_key) process.env[PROVIDERS[cfg.provider || process.env.LLM_PROVIDER || 'dashscope'].keyEnv] = cfg.api_key;
+  if (cfg.hot_path != null) {
+    process.env.LLM_HOT_PATH = cfg.hot_path ? '1' : '0';
+    process.env.LLM_LIVE_MATCH = cfg.hot_path ? '1' : '0';
+  }
+  const list = availableProviders();
+  module.exports.ENABLED = list.length > 0;
+  module.exports.LIVE_MATCH = module.exports.ENABLED && process.env.LLM_LIVE_MATCH === '1';
+  module.exports.PROVIDER = PROVIDERS[process.env.LLM_PROVIDER || 'dashscope'] || PROVIDERS.dashscope;
+  module.exports.MODEL = process.env.LLM_MODEL || module.exports.PROVIDER.model;
+  return { provider: module.exports.PROVIDER.keyEnv, model: module.exports.MODEL, enabled: module.exports.ENABLED, liveMatch: module.exports.LIVE_MATCH };
 }
 const PROVIDER_LIST = availableProviders();
 const ENABLED = PROVIDER_LIST.length > 0;                  // 是否至少配置了一个可用 LLM
@@ -58,22 +151,37 @@ let _dispatcher = null;
 const providerState = {};
 function pstate(keyEnv) { return providerState[keyEnv] || (providerState[keyEnv] = { failures: 0, brokenUntil: 0 }); }
 
-async function chat(system, user, jsonMode = true) {
+async function chat(system, user, jsonMode = true, opts = {}) {
   if (!ENABLED) return null;
-  const candidates = PROVIDER_LIST.filter(p => Date.now() >= pstate(p.keyEnv).brokenUntil);
+  // opts.provider = keyEnv 名（如 'AGT_API_KEY'）：调用方指定提供方时优先用它
+  //（免费 AI 工具走 agtcloud，竞价/创意路径仍用平台默认，互不干扰）。
+  let candidates = PROVIDER_LIST.filter(p => Date.now() >= pstate(p.keyEnv).brokenUntil);
+  let want = null;
+  if (opts.provider) {
+    want = PROVIDERS[opts.provider];
+    if (want && process.env[want.keyEnv]) {
+      const rest = candidates.filter(p => p !== want);
+      candidates = (Date.now() >= pstate(want.keyEnv).brokenUntil ? [want] : []).concat(rest);
+    }
+  }
   if (!candidates.length) return null; // 全部熔断中：快速回落启发式，避免拖垮竞价
   let lastErr = null;
   for (const p of candidates) {
     const st = pstate(p.keyEnv);
-    const model = process.env.LLM_MODEL || p.model;
+    const t0 = Date.now();
+    // ⚠ opts.model 只对【调用方显式指定的那个供应商】生效，绝不能套用到回退链路上的其它供应商：
+    // 曾经 agtcloud 的 qwen3.5-35b-a3b 被拿去请求 deepseek 端点 → 首选失败后所有回退全部失败 →
+    // 现象是"配了 Key 却一直走本地兜底"。指定模型与指定供应商必须成对，回退时用各家自己的默认模型。
+    const model = (opts.model && p === want) ? opts.model : (process.env.LLM_MODEL || p.model);
     const body = {
       model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-      temperature: 0.2,
+      temperature: opts.temperature != null ? opts.temperature : 0.2,
     };
+    if (opts.maxTokens) body.max_tokens = opts.maxTokens;
     if (jsonMode) body.response_format = { type: 'json_object' };
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3500);
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 3500);
     try {
       const r = await fetch(`${p.baseURL}/chat/completions`, {
         method: 'POST',
@@ -86,11 +194,15 @@ async function chat(system, user, jsonMode = true) {
       st.failures = 0;
       const j = await r.json();
       const content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+      const u = (j && j.usage) || {};
+      recordUsage({ provider: p.keyEnv, model, ok: true, prompt_tokens: Number(u.prompt_tokens) || 0, completion_tokens: Number(u.completion_tokens) || 0, ms: Date.now() - t0 });
       // 非 JSON（如 Cloudflare 拦截页/HTML 错误页）说明端点不可用：计入熔断，避免反复空耗竞价延迟
       if (jsonMode && /^\s*<(!doctype|html)/i.test(content)) { st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = 'LLM 返回非 JSON(疑似被拦截)'; continue; }
       return jsonMode ? parseJsonRobust(content) : content;
     } catch (e) {
-      st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = e.message + ` (${p.keyEnv})`; continue;
+      st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = e.message + ` (${p.keyEnv})`;
+      recordUsage({ provider: p.keyEnv, model, ok: false, ms: Date.now() - t0 });
+      continue;
     } finally {
       clearTimeout(timer);
     }
@@ -372,7 +484,7 @@ function status() {
     broken: breakerBroken || !!probeBroken, healthy: !!(lastProbe.at && lastProbe.ok === true), egressIp, lastProbe };
 }
 
-module.exports = { ENABLED, LIVE_MATCH, PROVIDER, MODEL, extractDemandIntent, localizedVariants, heuristicIntent, langOf, GEO_LANG, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, embed, cosine, startProbe, status, generateAbVariants };
+module.exports = { ENABLED, LIVE_MATCH, PROVIDER, MODEL, extractDemandIntent, localizedVariants, heuristicIntent, langOf, GEO_LANG, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, embed, cosine, startProbe, status, generateAbVariants, attachPool, recordUsage, usageSummary, applyRuntimeConfig, encryptStr, decryptStr, priceOf, PROVIDERS };
 // ── AI 创意生成变体（用于 A/B 测试，生成多组差异化方案）──
 async function generateAbVariants(productDesc, formats, count, ctx = {}) {
   if (!ENABLED) return heuristicAbVariants(productDesc, formats, count);

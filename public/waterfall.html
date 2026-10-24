@@ -2,44 +2,27 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>多级 Waterfall / Bidding 配置 · 开发者侧</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,"Microsoft YaHei",sans-serif;background:#0b1020;color:#e8eefc;padding:20px;min-height:100vh}
-#ctop{margin-bottom:16px}
-.container{max-width:1200px;margin:0 auto}
-h1{font-size:24px;color:#7fd1ff;margin-bottom:8px}
-.subtitle{color:#93a3c4;font-size:14px;margin-bottom:24px}
-.panel{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:20px;margin-bottom:16px}
+<title>Waterfall 配置 · 开发者侧</title>
+<style>#ctop{margin-bottom:16px}
 .panel h3{font-size:16px;color:#cdd8f2;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
 .field label{display:block;font-size:12px;color:#93a3c4;margin-bottom:6px}
 .field input,.field select{width:100%;padding:8px 12px;background:#0d1730;border:1px solid #2f4170;color:#e8eefc;border-radius:8px;font-size:13px}
-.btn{padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;margin-right:8px}
-.btn-primary{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a}
-.btn-ghost{background:#1f2942;color:#e8eefc;border:1px solid #2f4170}
-.btn-danger{background:#f87171;color:#fff}
-table{width:100%;border-collapse:collapse;background:#0d1730;border-radius:8px;overflow:hidden}
-th{background:#1a2744;padding:12px;text-align:left;font-size:13px;color:#7fd1ff;font-weight:600}
-td{padding:12px;border-top:1px solid #1e2d4a;font-size:13px}
+
+
 tr:hover{background:#1a2744}
-.tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600}
-.tag.ok{background:rgba(52,211,153,.15);color:#34d399}
-.tag.warn{background:rgba(251,191,36,.15);color:#fbbf24}
-.tag.no{background:rgba(148,163,184,.15);color:#94a3b8}
-.tag.info{background:rgba(56,189,248,.15);color:#7fd1ff}
-.hint{font-size:12px;color:#93a3c4;line-height:1.6}
-.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:rgba(56,189,248,.13);color:#7fd1ff;margin-left:8px}
-.empty{padding:24px;text-align:center;color:#93a3c4;font-size:13px;line-height:1.8}
-</style>
-<link rel="stylesheet" href="/design.css">
+.tag.info{background:rgba(56,189,248,.15);color:#7fd1ff}</style>
+<link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
+<header><b>Waterfall 配置 <span class="badge">已上线</span></b><span class="hint">按优先级顺序调用多个需求方 · 提升填充率与 eCPM · 本页与运营后台读写同一份数据</span></header>
 <div class="container">
-<h1>🌊 聚合 · Waterfall / Bidding 配置 <span class="badge">已上线</span></h1>
-<p class="subtitle">按优先级顺序调用多个需求方 · 提升填充率与 eCPM · 本页与运营后台读写同一份数据</p>
+
 
 <!-- 口径说明：2026-10-18 前本页是"写死数字 + alert 按钮"的原型，容易被客户当 bug 上报；
      现在改成对 /api/waterfall 的真实读写，无数据时显示空态，不再编造数字。 -->
@@ -53,13 +36,13 @@ tr:hover{background:#1a2744}
 
 <div class="panel">
   <h3>① 当前规则</h3>
-  <table>
+  <div class="tablewrap"><table>
     <thead><tr>
       <th>ID</th><th>作用域</th><th>广告位</th><th>国家</th><th>需求方</th>
       <th>层级</th><th>底价(元)</th><th>模式</th><th>超时(ms)</th><th>状态</th><th>操作</th>
     </tr></thead>
     <tbody id="wtbl"><tr><td colspan="11" class="empty">加载中…</td></tr></tbody>
-  </table>
+  </table></div>
   <p class="hint" style="margin-top:10px">竞价响应里的 <code>ext.waterfall.tiers</code> 会带出本次命中的层级，可在「竞价监控」里核对实际调用顺序。</p>
 </div>
 
@@ -75,7 +58,7 @@ tr:hover{background:#1a2744}
     <div class="field"><label>模式</label><select id="w-mode"><option value="parallel">parallel（并行竞价）</option><option value="sequential">sequential（串行瀑布）</option></select></div>
     <div class="field"><label>超时 timeout_ms</label><input id="w-timeout" type="number" value="0"></div>
   </div>
-  <button class="btn btn-primary" onclick="addWf()">＋ 新增</button>
+  <button class="btn primary" onclick="addWf()">＋ 新增</button>
   <span id="wf-msg" class="hint"></span>
 </div>
 
@@ -98,16 +81,16 @@ tr:hover{background:#1a2744}
     <select id="cmpDays" style="padding:6px 10px;background:#0d1730;border:1px solid #2f4170;color:#e8eefc;border-radius:8px;font-size:13px">
       <option value="1">近 1 天</option><option value="7" selected>近 7 天</option><option value="30">近 30 天</option>
     </select>
-    <button class="btn btn-ghost" style="padding:6px 14px;font-size:13px" onclick="loadCompare()">刷新</button>
+    <button class="btn ghost" style="padding:6px 14px;font-size:13px" onclick="loadCompare()">刷新</button>
     <span class="hint" id="cmpMsg"></span>
   </div>
-  <table>
+  <div class="tablewrap"><table>
     <thead><tr>
       <th>Network / 需求方</th><th>询价次数</th><th>报价数</th><th>填充率</th>
       <th>胜出</th><th>胜率</th><th>平均 eCPM(¥)</th><th>最高 eCPM(¥)</th><th>平均延迟(ms)</th><th>报价占比</th>
     </tr></thead>
     <tbody id="cmpBody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
-  </table>
+  </table></div>
   <p class="hint" style="margin-top:10px">
     · <b>平均 eCPM</b> 高但<b>胜率</b>低的 Network：出价激进但多数被二价清掉，适合放在并行竞价里当价格锚。<br>
     · <b>胜率</b> 100% 而平均 eCPM 明显低于别人的：说明它拿的是别人不接的剩余流量，未必是真优势。<br>
@@ -142,8 +125,8 @@ async function loadWf(){
       '<td><span class="tag info">'+esc(w.demand_source)+'</span></td><td>'+w.position+'</td><td>'+w.floor_cny+'</td>'+
       '<td><span class="tag">'+esc(w.mode||'parallel')+'</span></td><td>'+(w.timeout_ms||0)+'</td>'+
       '<td><span class="tag '+(Number(w.enabled)?'ok':'no')+'">'+(Number(w.enabled)?'启用':'停用')+'</span></td>'+
-      '<td><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="tglWf('+w.id+','+(Number(w.enabled)?0:1)+')">'+(Number(w.enabled)?'停用':'启用')+'</button> '+
-      '<button class="btn btn-danger" style="padding:4px 10px;font-size:12px" onclick="delWf('+w.id+')">删</button></td>';
+      '<td><button class="btn ghost" style="padding:4px 10px;font-size:12px" onclick="tglWf('+w.id+','+(Number(w.enabled)?0:1)+')">'+(Number(w.enabled)?'停用':'启用')+'</button> '+
+      '<button class="btn danger" style="padding:4px 10px;font-size:12px" onclick="delWf('+w.id+')">删</button></td>';
     tb.appendChild(tr);
   });
 }
@@ -206,7 +189,9 @@ async function loadCompare(){
 loadWf();
 loadCompare();
 </script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script src="/domainnav.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

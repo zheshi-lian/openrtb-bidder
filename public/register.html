@@ -2,8 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<!-- 注册页保留 Auth（顶栏身份展示需要），但不让登录/注册接口的 401 触发“会话已过期”横幅。 -->
+<script>window.AUTH_NO_BAR = true;</script>
+<script src="/admin.js?v=5d68229b76"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自助注册 · 开户 / 入驻 / 开通 · AppLink</title>
+<title>注册 / 入驻 · 广告主 / 开发者 / 平台运营 · AppLink</title>
 <style>
   :root{--bg:#0b1020;--card:#16203a;--card2:#0d1730;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--bd:#26355c}
   *{box-sizing:border-box}
@@ -28,24 +33,33 @@
   a{color:#7fd1ff}
   .key-box{display:none;margin-top:12px;padding:11px 13px;background:#0a0f1d;border:1px solid var(--bd);border-radius:8px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#7fd1ff;word-break:break-all}
   .hide{display:none!important}
-</style><link rel="stylesheet" href="/design.css">
+  .mini-copy{margin-left:6px;padding:1px 8px;font-size:11px;line-height:1.6;border:1px solid var(--bd);border-radius:6px;background:transparent;color:#7fd1ff;cursor:pointer;font-family:inherit}
+  .mini-copy:hover{border-color:var(--acc2)}
+  .mini-copy.done{border-color:#234a35;color:#34d399}
+  .safe-tip{margin-top:7px;font-size:11.5px;line-height:1.7;color:#64748b;font-family:system-ui,"Microsoft YaHei",sans-serif}
+</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<style>
+  /* 注册表单有意保持 480px 的阅读宽度：全站改为通栏左对齐后，
+     不能让注册表单被拉到整屏宽。这里在 design.css 之后覆盖，保持窄栏但改为左对齐。 */
+  body>.wrap{max-width:480px;margin:0;padding:26px 16px 60px}
+</style>
 </head>
 <body>
 <div id="ctop"></div>
 <div class="wrap">
-  <h1>自助注册</h1>
-  <p class="sub" id="sub">广告主自助投放：只需邮箱与密码即可开通，推广目标、网站、支付与合规信息均可在后台按需补全，不阻塞投放。</p>
+  <h1 id="h1">广告主注册</h1>
+  <p class="sub" id="sub">一步开通：邮箱 + 密码即可进入后台（手机号选填，填了可同时用于登录）；推广目标、网站、支付与合规信息均在后台按需补全，不阻塞投放。验证邮箱是后台任务，不阻塞投放。</p>
   <p class="sub" style="min-height:0;margin:-6px 0 14px;color:#64748b">广告主（买量）、开发者（变现）、平台运营是<b>三套互相独立</b>的账号体系：账号、数据与结算各自隔离，不会互看。</p>
 
   <div class="roles" id="roles">
-    <button type="button" data-r="advertiser" class="on">广告主开户</button>
-    <button type="button" data-r="publisher">开发者 / 媒体入驻</button>
+    <button type="button" data-r="advertiser" class="on">广告主注册</button>
+    <button type="button" data-r="publisher">开发者入驻</button>
     <button type="button" data-r="admin">平台运营（管理员）</button>
   </div>
 
   <div id="sess-rule"></div>
 
-  <!-- 广告主开户 -->
+  <!-- 广告主注册 -->
   <div id="f-adv">
     <label>联系邮箱（登录用）*</label>
     <input id="a-email" type="email" placeholder="you@company.com" autocomplete="email">
@@ -53,6 +67,8 @@
     <input id="a-pwd" type="password" placeholder="设置登录密码" autocomplete="new-password">
     <label>公司名 / 品牌名 *</label>
     <input id="a-name" placeholder="如：AppLink">
+    <label>手机号（选填，填了就能用手机号登录）</label>
+    <input id="a-phone" placeholder="11 位手机号" inputmode="numeric" autocomplete="tel" maxlength="11">
     <label>推广目标 *（决定出价策略默认口径，后续可在计划中修改）</label>
     <select id="a-goal">
       <option value="install">应用安装 Install</option>
@@ -60,16 +76,16 @@
       <option value="retention">留存 / ROE Retention</option>
       <option value="brand">品牌曝光 Brand Awareness</option>
     </select>
-    <label class="cbx"><input type="checkbox" id="a-terms"> 我已阅读并同意 <a href="/docs.html#terms" target="_blank">服务条款</a> 与隐私政策</label>
-    <div class="hint-box"><strong>广告主开户后自动获得：</strong>
-      <ul><li>广告主后台账号与 API Key</li><li>一套示例素材（可立即绑定投放）</li><li>推广目标、网站、支付方式可后续补全</li></ul>
+    <label class="cbx"><input type="checkbox" id="a-terms"> 我已阅读并同意 <a href="/terms.html" target="_blank" rel="noopener">服务条款</a>、<a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a> 与 <a href="/privacy.html#rtb" target="_blank" rel="noopener">RTB 数据处理说明</a></label>
+    <div class="hint-box"><strong>广告主注册后自动获得：</strong>
+      <ul><li>广告主后台账号与 API Key</li><li>示例素材（进入后台「广告系列 → 准备投放」可一键获取，直接绑定投放）</li><li>推广目标、网站、支付方式可后续补全</li></ul>
     </div>
-    <button class="go" id="a-btn" onclick="regAdv()">完成开户 →</button>
+    <button class="go" id="a-btn" onclick="regAdv()">完成注册 →</button>
     <div class="msg" id="a-msg"></div>
     <div id="a-account" class="key-box"></div>
   </div>
 
-  <!-- 开发者 / 媒体入驻（变现接入：与广告主不同，需媒体域名 + 应用信息，用于 SDK 接入与收益归属） -->
+  <!-- 开发者入驻（变现接入：与广告主不同，需媒体域名 + 应用信息，用于 SDK 接入与收益归属） -->
   <div id="f-pub" class="hide">
     <label>联系邮箱（登录用）*</label>
     <input id="p-email" type="email" placeholder="you@company.com" autocomplete="email">
@@ -77,15 +93,21 @@
     <input id="p-pwd" type="password" placeholder="设置登录密码" autocomplete="new-password">
     <label>媒体 / 公司名称 *</label>
     <input id="p-name" placeholder="如：EduRobot 或公司全称">
-    <label>媒体域名 *（数据作用域，裸域名如 edurobot.cn）</label>
-    <input id="p-domain" placeholder="edurobot.cn">
+    <label>媒体域名 *（数据作用域：裸域名，不带 https:// 与 www；Web 填站点域名，App 填官网/主域名）</label>
+    <input id="p-domain" placeholder="edurobot.cn" autocomplete="off">
+    <div class="hint" id="p-domain-tip" style="font-size:11.5px;color:#7d8caa;margin-top:4px">这个域名就是你的媒体身份作用域：广告单元、报表、结算都按它归属，注册后不可随意改。</div>
+    <label>手机号（选填，填了就能用手机号登录）</label>
+    <input id="p-phone" placeholder="11 位手机号" inputmode="numeric" autocomplete="tel" maxlength="11">
     <label>应用商店链接（可选，用于品类/地域补全以提升 eCPM）</label>
     <input id="p-store" placeholder="https://play.google.com/store/apps/details?id=...">
-    <label class="cbx"><input type="checkbox" id="p-terms"> 我已阅读并同意 <a href="/docs.html#terms" target="_blank">服务条款</a> 与隐私政策</label>
-    <div class="hint-box"><strong>开发者 / 媒体入驻后自动获得：</strong>
-      <ul><li>媒体后台账号（登录=邮箱）</li><li><code>api_key</code> 与广告位埋点代码（SDK 接入用）</li><li>收款 / 税务 / 域名验证可在后台补全</li></ul>
+    <label class="cbx"><input type="checkbox" id="p-terms"> 我已阅读并同意 <a href="/terms.html" target="_blank" rel="noopener">服务条款</a>、<a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a> 与 <a href="/privacy.html#rtb" target="_blank" rel="noopener">RTB 数据处理说明</a></label>
+    <div class="hint-box"><strong>开发者入驻后自动获得：</strong>
+      <ul><li>媒体后台账号（登录=邮箱）</li><li><code>publishable_key</code>（pk_，浏览器埋点可公开）与 <code>api_key</code>（pub_，仅服务端报表/发奖签名）</li><li>收款 / 税务 / 域名验证可在后台补全</li></ul>
     </div>
-    <button class="go" id="p-btn" onclick="regPub()">完成入驻 →</button>
+    <div class="hint" style="font-size:12px;color:#93a3c4;margin-top:8px;line-height:1.7">
+      技术接入文档（<a href="/docs.html" target="_blank" rel="noopener">OpenRTB</a> / <a href="/sdk-guide.html" target="_blank" rel="noopener">SDK</a>）开通后按需查看，不需要在注册时勾选。
+    </div>
+    <button class="go" id="p-btn" onclick="regPub()">提交入驻 →</button>
     <div class="msg" id="p-msg"></div>
     <div id="p-key" class="key-box"></div>
     <div id="p-account" class="key-box"></div>
@@ -93,7 +115,7 @@
 
   <!-- 平台运营（管理员）：需邀请码开通，与广告主/开发者完全隔离 -->
   <div id="f-admin" class="hide">
-    <label>邀请码 *（由现有管理员在「运营台 → 账号与权限」生成的一次性码）</label>
+    <label>邀请码 *（由超级管理员在「运营台 → 客户与服务 → 账号与权限 → ⑥ 运营邀请码」生成的一次性码）</label>
     <input id="ad-code" placeholder="如：AB12CD34EF56" autocomplete="off" style="text-transform:uppercase">
     <div class="hint" style="font-size:12px;color:#93a3c4;margin-top:4px">
       用 API 直接调用 <code>POST /api/account/register-admin</code> 时，邀请码字段 <b>code</b> 或 <b>invite_code</b> 均可，登录名字段 <b>username</b> 或 <b>email</b> 均可（后端已做别名兼容，页面 hint 与文档不会再对不上）。
@@ -106,30 +128,77 @@
     <input id="ad-pwd2" type="password" placeholder="再次输入密码" autocomplete="new-password">
     <label>显示名（可选）</label>
     <input id="ad-display" placeholder="如：运营-张三">
-    <label class="cbx"><input type="checkbox" id="ad-terms"> 我已阅读并同意 <a href="/docs.html#terms" target="_blank">服务条款</a> 与隐私政策</label>
+    <label class="cbx"><input type="checkbox" id="ad-terms"> 我已阅读并同意 <a href="/terms.html" target="_blank" rel="noopener">服务条款</a>、<a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a> 与 <a href="/privacy.html#rtb" target="_blank" rel="noopener">RTB 数据处理说明</a></label>
     <div class="hint-box"><strong>平台运营管理员：</strong>
-      <ul><li>凭一次性邀请码自助开通独立管理员账号（各自强密码 + 可开 2FA）</li><li>开通后请立即开启两步验证，并妥善保管账号</li><li>管理员看不到广告主 / 媒体的商业数据，仅做审核、看数、结算与接入管控</li></ul>
+      <ul><li>凭一次性邀请码开通独立管理员账号（各自强密码 + 可开 2FA）</li><li>开通后请立即开启两步验证，并妥善保管账号</li><li>管理员看不到广告主 / 媒体的商业数据，仅做审核、看数、结算与接入管控</li></ul>
     </div>
     <button class="go" id="ad-btn" onclick="regAdmin()">开通管理员账号 →</button>
     <div class="msg" id="ad-msg"></div>
   </div>
 </div>
 
-<script>window.AUTH_TITLE='自助注册';</script>
-<script src="/admin.js"></script>
-<script src="/ui.js"></script>
+<script>window.AUTH_TITLE='注册';</script>
+<script src="/ui.js?v=1935f027ae"></script>
 <script>
 /* $(id) 兜底：本页用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页未引入它。
-   未定义时 $(...) 抛 ReferenceError，会让开户/入驻相关交互静默失效（点了没反应）。 */
+   未定义时 $(...) 抛 ReferenceError，会让注册相关交互静默失效（点了没反应）。 */
 if (typeof window.$ !== 'function') { window.$ = function (id) { return document.getElementById(id); }; }
+/* isEmail 兜底：regAdv/regPub/regAdmin 都用到它，但本页及所引 JS 均未定义（仅 account.html 内联有一份）。
+   未定义时点击「完成注册」会在进入 try 之前抛 ReferenceError——静默失效，无任何反应与提示。 */
+if (typeof window.isEmail !== 'function') { window.isEmail = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim()); }; }
 </script>
 <script>
 function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+/* 复制：https 下走 Clipboard API，http / 老浏览器回落到隐藏 textarea + execCommand */
+async function copyText(text, btn){
+  var t = String(text || '');
+  var okd = false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); okd = true; }
+  } catch (e) { okd = false; }
+  if (!okd) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select(); okd = document.execCommand('copy'); document.body.removeChild(ta);
+    } catch (e2) { okd = false; }
+  }
+  if (btn) { var old = btn.textContent; btn.textContent = okd ? '已复制 ✓' : '复制失败'; btn.classList.toggle('done', okd); setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1600); }
+  if (window.UI && UI.toast) UI.toast(okd ? '已复制到剪贴板' : '复制失败，请手动选中复制', okd ? 'ok' : 'err', 2000);
+  return okd;
+}
+function copyBtn(text, label){
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'mini-copy'; b.textContent = label || '复制';
+  b.onclick = function(){ copyText(text, b); };
+  return b;
+}
+/* 开通结果卡：只显示「登录账号 + 账号码 + 复制」，绝不再回显密码明文。
+   密码是用户自己刚输入的，平台只存加盐哈希；回显明文既无价值又有泄露风险（走查反馈）。 */
+function renderAccountBox(box, username, code){
+  if (!box) return;
+  box.style.display = 'block'; box.innerHTML = '';
+  var l1 = document.createElement('div');
+  l1.innerHTML = '登录账号：<b>' + esc(username) + '</b>';
+  l1.appendChild(copyBtn(username, '复制账号'));
+  box.appendChild(l1);
+  if (code) {
+    var l2 = document.createElement('div');
+    l2.innerHTML = '账号码：<b>' + esc(code) + '</b>';
+    l2.appendChild(copyBtn(code, '复制'));
+    box.appendChild(l2);
+  }
+  var tip = document.createElement('div');
+  tip.className = 'safe-tip';
+  tip.textContent = '登录密码是你自己设置的，平台只保存加盐哈希，页面不会再展示明文；忘记请在登录页点「忘记密码」。';
+  box.appendChild(tip);
+}
 var role = 'advertiser';
 var SUB = {
-  advertiser: '广告主自助投放：只需邮箱与密码即可开通，推广目标、网站、支付与合规信息均可在后台按需补全，不阻塞投放。',
-  publisher:  '开发者 / 媒体变现接入：提交媒体域名与应用信息即可开通，获得 api_key 与 SDK 接入代码；收款、税务、域名验证在后台补全（与广告主开户流程不同）。',
-  admin:      '平台运营管理员：须凭现有管理员发放的一次性邀请码开通，密码≥8 位；开通后请立即开启 2FA。管理员与广告主 / 开发者链路完全隔离。'
+  advertiser: '一步开通：邮箱 + 密码即可进入后台（手机号选填，填了可同时用于登录）；推广目标、网站、支付与合规信息均在后台按需补全，不阻塞投放。',
+  publisher:  '开发者变现接入：提交媒体域名与应用信息即可开通，获得 publishable_key（pk_，前端）、api_key（pub_，仅服务端）与 SDK 接入代码；收款、税务、域名验证在后台补全（与广告主注册流程不同）。',
+  admin:      '平台运营管理员：须凭超级管理员在「账号与权限 › ⑥ 运营邀请码」发放的一次性邀请码开通，密码≥8 位；开通后请立即开启 2FA。管理员与广告主 / 开发者链路完全隔离。'
 };
 [...$('roles').children].forEach(function(b){ b.onclick=function(){ setRole(b.dataset.r); }; });
 function setRole(r){
@@ -139,10 +208,13 @@ function setRole(r){
   $('f-pub').classList.toggle('hide', r!=='publisher');
   $('f-admin').classList.toggle('hide', r!=='admin');
   $('sub').textContent = SUB[r] || SUB.advertiser;
+  // 标题随角色走：广告主是「注册开户」、开发者是「入驻接入」，两个动作不同，标题不能混用
+  var h1 = $('h1');
+  if (h1) h1.textContent = (r === 'publisher') ? '开发者入驻' : (r === 'admin' ? '开通平台运营账号' : '广告主注册');
   renderSessRule(r);
 }
 // 权限理清：三条链路是三套独立账号体系，一个已有账号不能"顺带"拥有另一条链路的数据权限。
-// 参考行业最佳实践：买量与变现分开开户，账号与结算各自独立。
+// 参考行业最佳实践：买量与变现分开注册，账号与结算各自独立。
 // 这里不是阻止开通（拥有两个身份是正常的），而是把"为什么还要再开通一次"讲清楚，避免用户以为在重复注册。
 function renderSessRule(r){
   var box=$('sess-rule'); if(!box) return;
@@ -155,10 +227,30 @@ function renderSessRule(r){
     +(same?'#34d399':'#f59e0b')+';border-radius:8px;padding:10px 13px;font-size:13px;line-height:1.7;color:#b8c6e2">'
     +'当前已登录 <b style="color:#7fd1ff">'+(CN[s.type]||s.type)+'</b> · '+String(s.username||'')
     +(same
-      ? '<br>该身份已有账号，重复开通不会被覆盖（同邮箱/域名会幂等复用）；如果是忘了密码，直接去「重置密码」更省事。'
+      ? '<br>该身份已有账号，重复开通不会被覆盖（同邮箱/域名会幂等复用）；如果忘了密码，请在登录页点「忘记密码」，按提示联系运营重置。'
       : '<br>你正在开通的是「'+(CN[r]||r)+'」，与当前登录的「'+(CN[s.type]||s.type)+'」<b>属于两条独立链路</b>：账号、数据与结算各自隔离，不会互看。开通后需用它单独登录，才能进入对应后台。')
     +'</div>';
 }
+// 媒体域名自动带出：用企业邮箱的域名做默认值（gmail/qq 等公共邮箱不算，
+// 那是登录邮箱不是站点域名）。省掉开发者最常卡住的一步「域名到底填什么」。
+(function(){
+  var em = $('p-email'), dm = $('p-domain');
+  if (!em || !dm) return;
+  var PUBLIC = /^(gmail|googlemail|qq|163|126|sina|sohu|outlook|hotmail|live|icloud|me|yahoo|foxmail|139|189)\./i;
+  // 用户手动改过就不再自动覆盖（旧逻辑只判断“当前为空”，用户清空后仍会被邮箱域名偷袭）
+  dm.addEventListener('input', function(){ dm.dataset.touched = '1'; });
+  em.addEventListener('blur', function(){
+    if (dm.dataset.touched === '1') return;
+    if (dm.value.trim()) return;
+    var m = /@([A-Za-z0-9.\-]+\.[A-Za-z]{2,})$/.exec(String(em.value || '').trim());
+    if (m && !PUBLIC.test(m[1])) {
+      dm.value = m[1].replace(/^www\./, '').toLowerCase();
+      var tip = $('p-domain-tip');
+      if (tip) tip.textContent = '已按邮箱域名自动填入，可修改（必须是你能控制的站点主域名）。';
+    }
+  });
+})();
+
 // 支持 /register.html#advertiser / #publisher / #admin 直达
 (function(){ var h=(location.hash||'').toLowerCase();
   if(h.indexOf('admin')>-1) setRole('admin');
@@ -172,98 +264,52 @@ function loginAs(token,type,scope,user){
   saveSession('auth_scope',scope,true);saveSession('auth_user',user,true);
   try{ localStorage.setItem('applink_admin', JSON.stringify({token:token,type:type,scope:scope,username:user})); }catch(e){}
   fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})}).catch(function(){});
-  // 新媒体入驻后该做的是「建应用 → 建广告单元 → 埋 SDK」，不是去看一张全为 0 的收益报表。
-  location.href = (type==='advertiser') ? '/campaigns.html' : (type==='publisher' ? '/publisher.html' : '/console.html');
+  // 落地页按角色分：
+  // · 广告主：注册完成 ≠ 可以建计划。第一步是【开投准备】——验证邮箱 → 生成示例素材 →
+  //   进素材库拿到可投放素材，然后才去建计划。此前直接跳 /campaigns.html，
+  //   用户绕过素材环节就把计划和投放都完成了（2026-10-22 走查反馈，P0）。
+  // · 开发者：落地【概览 / 报表 → 收益报表】/publisher_report.html，与以下三处保持同一事实源——
+  //   ① 登录页按角色跳转 ② sitemap 里 publisher 的 home ③ console_top 的第一个二级 tab。
+  //   此前跳 /publisher.html（接入引导）：它属于「应用与版位」域的第二项且是免登录文档页，
+  //   注册完落到那里，三级目录会高亮"应用 / 版位"，用户以为自己进错了域（2026-10-22 走查反馈）。
+  //   该页顶部自带「接入清单」（取密钥 → 建广告位 → 埋 SDK → 集成自检 → 收款），接入引导不丢。
+  location.href = (type==='advertiser') ? '/growth-checklist.html?from=signup'
+    : (type==='publisher' ? '/publisher_report.html' : '/console.html');
 }
 
-// ===== 邮箱验证（此前链路断头：服务端注册时已生成验证码并写在响应里，
-//      但全站没有任何输入入口，用户永远无法完成验证）=====
-function verifyHost(type){
-  var id = (type==='publisher') ? 'p-verify' : 'a-verify';
-  var host = document.getElementById(id);
-  if (host) return host;
-  var m = document.getElementById((type==='publisher') ? 'p-msg' : 'a-msg');
-  if (!m) return null;
-  host = document.createElement('div'); host.id = id;
-  host.style.cssText = 'margin:12px 0;padding:12px 14px;border:1px solid #26355c;border-radius:10px;background:#0d1730;font-size:13px;line-height:1.8;color:#b8c6e2';
-  m.parentNode.insertBefore(host, m.nextSibling);
-  return host;
-}
-function renderVerify(email, type, ev, nextHref, nextLabel){
-  var host = verifyHost(type); if (!host) return;
-  var code = (ev && ev.code) ? String(ev.code) : '';
-  host.innerHTML =
-    '<div style="font-weight:700;color:#e8eefc;margin-bottom:4px">📧 验证邮箱（1 步）</div>' +
-    '<div>未验证时仍可登录与建计划，但<b>充值 / 敏感操作</b>会被拦截。' +
-      (code ? '演示环境验证码（SMTP 未配置时明文给出）：<b style="color:#7fd1ff">' + code + '</b>（15 分钟有效）'
-            : '验证码已发送至 <b>' + String(email) + '</b>，15 分钟内有效。') + '</div>' +
-    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
-      '<input id="' + (type==='publisher'?'p-vcode':'a-vcode') + '" placeholder="6 位验证码" maxlength="6" style="width:130px;padding:6px 9px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb">' +
-      '<button onclick="submitVerify(\'' + type + '\',\'' + String(email).replace(/'/g,'') + '\')" style="padding:6px 14px">验证</button>' +
-      '<button onclick="resendVerify(\'' + type + '\',\'' + String(email).replace(/'/g,'') + '\')" style="padding:6px 14px;background:#374151;color:#e5e7eb">重新发送</button>' +
-    '</div>' +
-    '<div id="' + (type==='publisher'?'p-vmsg':'a-vmsg') + '" style="margin-top:6px;font-size:12px"></div>' +
-    (nextHref ? '<div style="margin-top:8px"><a href="' + nextHref + '" style="color:#7fd1ff">不想现在验证，先' + nextLabel + ' →</a></div>' : '');
-}
-async function submitVerify(type, email){
-  var vmsg = document.getElementById((type==='publisher') ? 'p-vmsg' : 'a-vmsg');
-  var inp = document.getElementById((type==='publisher') ? 'p-vcode' : 'a-vcode');
-  if (!inp) return;
-  var code = (inp.value || '').trim();
-  if (!/^\d{6}$/.test(code)) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent='请输入 6 位数字验证码'; } return; }
-  if (vmsg) { vmsg.style.color='#94a3b8'; vmsg.textContent='验证中…'; }
-  try {
-    var r = await fetch('/api/signup/verify-email', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ username: email, code: code, type: type }) });
-    var d = await r.json().catch(function(){ return {}; });
-    if (!r.ok || !d.ok) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent=(d.error || ('验证失败 HTTP '+r.status)); } return; }
-    if (vmsg) { vmsg.style.color='#34d399'; vmsg.textContent='✓ 邮箱已验证，充值与敏感操作已解锁。'; }
-  } catch (e) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent='请求失败：'+e.message; } }
-}
-async function resendVerify(type, email){
-  var vmsg = document.getElementById((type==='publisher') ? 'p-vmsg' : 'a-vmsg');
-  if (vmsg) { vmsg.style.color='#94a3b8'; vmsg.textContent='发送中…'; }
-  try {
-    var r = await fetch('/api/signup/resend-verify', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ username: email, type: type }) });
-    var d = await r.json().catch(function(){ return {}; });
-    if (!r.ok || !d.ok) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent=(d.error || ('发送失败 HTTP '+r.status)); } return; }
-    var box = verifyHost(type);
-    renderVerify(email, type, d, '');   // 重发后用新返回的 code 重绘
-    var m2 = document.getElementById((type==='publisher') ? 'p-vmsg' : 'a-vmsg');
-    if (m2) { m2.style.color='#34d399'; m2.textContent='✓ 已重新发送（60 秒内只能发一次）；' + (d.note || ''); }
-  } catch (e) { if (vmsg) { vmsg.style.color='#f87171'; vmsg.textContent='请求失败：'+e.message; } }
-}
-function isEmail(v){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v||'').trim()); }
+// 邮箱验证已从注册流程移除（一步注册，对标 AppLovin：验证是后台任务，不是注册第二步）。
+// 验证 UI 唯一实现在 adv-account.html「邮箱验证」区块；未验证不影响登录/建计划，仅充值等敏感操作需要。
+
 
 async function regAdv(){
   var m=$('a-msg'); m.className='msg';
   var email=$('a-email').value.trim(), pwd=$('a-pwd').value, name=$('a-name').value.trim();
+  var phone=$('a-phone').value.trim();
   if(!isEmail(email)) { m.className='msg err'; m.textContent='请填写有效的联系邮箱'; return; }
+  if(phone && !/^1[3-9]\d{9}$/.test(phone)){ m.className='msg err'; m.textContent='手机号格式不正确（11 位，1 开头）；不填则只能用邮箱登录'; return; }
   if(!pwd || pwd.length<6){ m.className='msg err'; m.textContent='请设置至少 6 位的登录密码'; return; }
   if(!name){ m.className='msg err'; m.textContent='请填写公司名 / 品牌名'; return; }
   if(!$('a-terms').checked){ m.className='msg err'; m.textContent='请先勾选同意服务条款与隐私政策'; return; }
   $('a-btn').disabled=true; m.textContent='提交中…';
   try{
     var r=await fetch('/api/signup/advertiser',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({username:email,password:pwd,advertiser:name,display:name,goal:$('a-goal').value})});
+      body:JSON.stringify({username:email,password:pwd,advertiser:name,display:name,goal:$('a-goal').value,phone:phone})});
     var d=await r.json().catch(function(){ return {}; });
     if(d.ok){
       m.className='msg ok';
-      m.innerHTML='广告主账号已开通 ✓  作用域：'+d.scope+'<br>已下发一套示例素材。';
-      if(d.account && d.account.password){
-        var acc=$('a-account'); acc.style.display='block';
-        acc.textContent='登录账号：'+d.account.username+'  ·  密码 '+d.account.password+'（请立刻保存，之后不再显示）';
-      }
-      // 邮箱验证入口（此前验证码生成了却没有地方填，链路断头）
-      renderVerify(email,'advertiser',d.email_verification,'','');
-      var host=verifyHost('advertiser');
-      if(host){
-        var go=document.createElement('div'); go.style.marginTop='8px';
-        go.innerHTML='<button onclick="loginAs(\''+d.token+'\',\'advertiser\',\''+String(d.scope).replace(/'/g,'')+'\',\''+email.replace(/'/g,'')+'\')" style="padding:7px 16px">进入广告系列 →</button>'+
-          ' <span style="font-size:12px;color:#94a3b8">（建议先验证邮箱：未验证时充值会被拦截）</span>';
-        host.appendChild(go);
-      }
+      m.innerHTML='广告主账号已开通 ✓  作用域：'+d.scope+'  ·  正在进入「开投准备」（验证邮箱 → 生成示例素材 → 素材库 → 再建计划）…';
+      // 不再回显密码明文（走查反馈：注册完把「邮箱 + 密码」打在屏幕上，既不安全也没必要——
+      // 密码是用户自己刚输入的，平台只存加盐哈希。这里只给登录账号与账号码 + 一键复制。）
+      if(d.account) renderAccountBox($('a-account'), d.account.username, d.account.account_code);
+      // 一步注册（2026-10-20 走查反馈：注册后强制插一个"收不到验证码"的邮箱验证框 = 变相两步）：
+      // 邮箱验证降级为后台任务——未验证也能登录、建计划、看数，只有充值等敏感操作需要；
+      // 入口在后台「账户与服务 → 邮箱验证」。这里只给一句诚实提示，不弹验证码输入框。
+      var tip=document.createElement('div');
+      tip.style.cssText='margin-top:8px;font-size:12px;color:#94a3b8;line-height:1.7';
+      tip.textContent='提示：验证邮箱后可解锁充值与敏感操作（不影响登录与建计划）——进入后台后到「账户与服务 → 邮箱验证」随时可办。';
+      m.parentNode.insertBefore(tip, m.nextSibling);
+      // 注册完成即登录，不停在注册环节
+      setTimeout(function(){ loginAs(d.token,'advertiser',d.scope,d.username||email,true); }, 1200);
     } else { m.className='msg err'; m.textContent=(d.error||('注册失败 HTTP '+r.status)); $('a-btn').disabled=false; }
   }catch(e){ m.className='msg err'; m.textContent='请求失败：'+e.message; $('a-btn').disabled=false; }
 }
@@ -271,45 +317,132 @@ async function regAdv(){
 async function regPub(){
   var m=$('p-msg'); m.className='msg';
   var email=$('p-email').value.trim(), pwd=$('p-pwd').value, name=$('p-name').value.trim(), domain=$('p-domain').value.trim();
+  var phone=$('p-phone').value.trim();
   if(!isEmail(email)) { m.className='msg err'; m.textContent='请填写有效的联系邮箱'; return; }
+  if(phone && !/^1[3-9]\d{9}$/.test(phone)){ m.className='msg err'; m.textContent='手机号格式不正确（11 位，1 开头）；不填则只能用邮箱登录'; return; }
   if(!pwd || pwd.length<6){ m.className='msg err'; m.textContent='请设置至少 6 位的登录密码'; return; }
   if(!name){ m.className='msg err'; m.textContent='请填写媒体 / 公司名称'; return; }
+  // 域名归一化：允许用户直接粘贴 https://www.xxx.com/path，但入库必须是裸域名
+  domain = String(domain || '').toLowerCase()
+    .replace(/^https?:\/\//i, '').replace(/^www\./i, '')
+    .split('/')[0].split('?')[0].replace(/:\d+$/, '').replace(/\.$/, '');
   if(!domain){ m.className='msg err'; m.textContent='请填写媒体域名（裸域名，如 edurobot.cn）'; return; }
+  if(!/^(?=.{3,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)){
+    m.className='msg err'; m.textContent='域名格式不正确：请填裸域名（如 edurobot.cn），不要带 https://、www、路径或端口'; return;
+  }
+  document.getElementById('p-domain').value = domain;
   if(!$('p-terms').checked){ m.className='msg err'; m.textContent='请先勾选同意服务条款与隐私政策'; return; }
+  var k=$('p-key'), acc=$('p-account');
+  k.style.display='none'; k.textContent=''; acc.style.display='none'; acc.textContent='';
+  ['p-reg-tip','p-reg-login-err','p-reg-continue'].forEach(function(id){ var el=$(id); if(el && el.parentNode) el.parentNode.removeChild(el); });
   $('p-btn').disabled=true; m.textContent='提交中…';
   try{
     var r=await fetch('/api/publisher',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({domain:domain,email:email,password:pwd,name:name,site_url:'',store_url:$('p-store').value.trim(),contact:email})});
+      body:JSON.stringify({domain:domain,email:email,password:pwd,name:name,site_url:'',store_url:$('p-store').value.trim(),contact:email,phone:phone})});
     var d=await r.json().catch(function(){ return {}; });
-    if(d.api_key || d.ok){
-      m.className='msg ok'; m.textContent='媒体入驻成功 ✓  正在进入开发者变现台…';
-      // 分成率用百分比展示：此前直接打印 0.7，裸小数极易被读成"0.7% 分成"
-      var k=$('p-key'); k.style.display='block'; k.textContent='api_key: '+d.api_key+'   ·   分成比例 '+(((d.payout_rate!=null?d.payout_rate:0.7)*100).toFixed(0)+'%');
-      if(d.account && d.account.password){
-        var acc=$('p-account'); acc.style.display='block';
-        acc.textContent='登录账号：'+d.account.username+'  ·  密码 '+d.account.password+'（请立刻保存）';
+    if(!(r.ok && d.ok)){
+      m.className='msg err'; m.textContent=(d.error||('注册失败 HTTP '+r.status));
+      $('p-btn').disabled=false; return;
+    }
+    // 是否复用了已有账号由服务端 account.existing 判定（服务端不再回显密码，
+    // 所以这里也不能再用「有没有返回 password」去猜）。不能把复用显示成新开，否则用户会以为新邮箱也能登录。
+    var existingAccount=!!(d.account && d.account.existing);
+    m.className='msg ok';
+    m.textContent=existingAccount ? '该域名已入驻，账号与密钥保持不变。' : '开发者入驻成功 ✓';
+    // 分成率用百分比展示：此前直接打印 0.7，裸小数极易被读成“0.7% 分成”
+    if(d.api_key || d.publishable_key){
+      k.style.display='block'; k.innerHTML='';
+      // 密钥是入驻后最不能漏掉的东西：两把钥匙分开摆，避免“把服务端密钥贴进前端”。
+      var kh=document.createElement('div');
+      kh.style.cssText='font-weight:700;color:#7fd1ff;margin-bottom:4px';
+      kh.textContent='① 保存两把钥匙（账户与结算 → 接入密钥 里随时可查，不存在“只出现一次”）';
+      k.appendChild(kh);
+      function addKeyRow(label, val){
+        if(!val) return;
+        var lb=document.createElement('div');
+        lb.style.cssText='font-size:12px;color:#93a3c4;margin-top:8px';
+        lb.textContent=label;
+        var line=document.createElement('div');
+        line.innerHTML='<b>'+esc(val)+'</b>';
+        line.appendChild(copyBtn(val,'复制'));
+        k.appendChild(lb); k.appendChild(line);
       }
-      // 邮箱验证入口：媒体账号同样需要，未验证时敏感操作会被拦截
-      renderVerify(email,'publisher',d.email_verification,'','');
-      try{
-        var lr=await fetch('/api/account/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:email,password:pwd})});
-        var lj=await lr.json().catch(function(){ return {}; });
-        if(lr.ok && lj.token){
-          var host=verifyHost('publisher');
-          if(host){
-            var go=document.createElement('div'); go.style.marginTop='8px';
-            // 新媒体下一步是接入（建应用 / 广告单元 / 埋 SDK），不是去看全为 0 的收益报表
-            go.innerHTML='<button onclick="loginAs(\''+lj.token+'\',\'publisher\',\''+String(domain).replace(/'/g,'')+'\',\''+email.replace(/'/g,'')+'\')" style="padding:7px 16px">去接入（建应用 / 广告单元） →</button>'+
-              ' <span style="font-size:12px;color:#94a3b8">（建议先验证邮箱）</span>';
-            host.appendChild(go);
-          }
-          return;
-        }
-      }catch(e){}
-      var h2=verifyHost('publisher');
-      if(h2){ var t=document.createElement('div'); t.style.marginTop='8px';
-        t.innerHTML='<a href="/login.html" style="color:#7fd1ff">去登录 →</a>'; h2.appendChild(t); }
-    } else { m.className='msg err'; m.textContent=(d.error||('入驻失败 HTTP '+r.status)); $('p-btn').disabled=false; }
+      addKeyRow('publishable_key（pk_ · 浏览器 / 前端 SDK 埋点用，可公开）', d.publishable_key);
+      addKeyRow('api_key（pub_ · 服务端报表与发奖签名用，绝不要写进前端）', d.api_key);
+      var kr=document.createElement('div');
+      kr.textContent='分成比例 '+(((d.payout_rate!=null?d.payout_rate:0.7)*100).toFixed(0)+'%');
+      k.appendChild(kr);
+      var kw=document.createElement('div');
+      kw.className='safe-tip';
+      kw.innerHTML='· 浏览器埋点只放 <b>publishable_key（pk_）</b>；<b>api_key</b> 泄露等于别人能读你的收益、伪造发奖，只能留在服务端。<br>' +
+        '· 只有怀疑泄露时才需要<b>轮换</b>：自己换不了，找运营在「账号与权限 → 媒体接入密钥」操作，旧 key 会立即失效、埋点要同步改。';
+      k.appendChild(kw);
+      try{ k.scrollIntoView({ block:'center', behavior:'smooth' }); }catch(e){}
+    }
+    // 同上：不回显密码明文，只给登录账号 + 账号码 + 复制
+    if(d.account) renderAccountBox(acc, d.account.username, d.account.account_code);
+    // 一步注册：与广告主同口径——验证邮箱是后台任务（账户与服务 → 邮箱验证），不是注册第二步
+    var tip=document.createElement('div');
+    tip.id='p-reg-tip';
+    tip.style.cssText='margin-top:8px;font-size:12px;color:#94a3b8;line-height:1.7';
+    tip.textContent=existingAccount
+      ? '请用该域名的原登录邮箱和密码进入开发者后台；忘记密码请在登录页点「忘记密码」，按提示联系运营重置。'
+      : '提示：验证邮箱后可解锁提现等敏感操作（不影响登录与建应用）——进入后台后到「账户与服务 → 邮箱验证」随时可办。';
+    m.parentNode.insertBefore(tip, m.nextSibling);
+    var loginEmail=(d.account && d.account.username) || email;
+    if(existingAccount && String(loginEmail).toLowerCase()!==String(email).toLowerCase()){
+      var diff=document.createElement('div');
+      diff.id='p-reg-login-err';
+      diff.style.cssText='margin-top:8px;font-size:12px;color:#fbbf24;line-height:1.7';
+      diff.textContent='该域名已绑定登录邮箱 '+loginEmail+'，请用原邮箱登录。';
+      var go=document.createElement('a');
+      go.href='/login.html#publisher'; go.textContent='去登录 →'; go.style.color='#7fd1ff';
+      diff.appendChild(go);
+      m.parentNode.insertBefore(diff, m.nextSibling);
+      $('p-btn').disabled=false;
+      return;
+    }
+    // 注册完成即登录：必须带 type=publisher，避免同一邮箱同时有广告主/开发者账号时返回 409。
+    // 新媒体下一步是接入（建应用 / 广告单元 / 埋 SDK），不是去看全为 0 的收益报表。
+    var lr=await fetch('/api/account/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:loginEmail,password:pwd,type:'publisher'})});
+    var lj=await lr.json().catch(function(){ return {}; });
+    if(lr.ok && lj.token && lj.type==='publisher'){
+      var goHome = function(){ loginAs(lj.token,'publisher',lj.scope||d.domain||domain,lj.username||loginEmail); };
+      if (existingAccount) {
+        m.textContent='登录成功，正在进入开发者变现台…';
+        setTimeout(goHome, 1200);
+        return;
+      }
+      // 新入驻：不要 1.2 秒就跳走——两把钥匙要看清、复制完。给一个明确的“我已保存”按钮。
+      m.textContent='开发者入驻成功 ✓  请先保存上面的两把钥匙，再进入后台';
+      var cont=document.createElement('div');
+      cont.id='p-reg-continue';
+      cont.style.cssText='margin-top:10px';
+      var gb=document.createElement('button');
+      gb.className='go'; gb.type='button'; gb.textContent='我已保存密钥，进入开发者后台 →';
+      gb.onclick=goHome;
+      cont.appendChild(gb);
+      m.parentNode.insertBefore(cont, m.nextSibling);
+      return;
+    }
+    var err=document.createElement('div');
+    err.id='p-reg-login-err';
+    err.style.cssText='margin-top:8px;font-size:12px;color:#fbbf24;line-height:1.7';
+    if(lr.ok && lj.token){
+      // 旧后端忽略 type 时，会把同邮箱的广告主账号登回来。绝不能把这个 token 当成开发者会话。
+      err.textContent = !lj.type
+        ? '登录响应缺少角色信息，无法确认开发者身份。请手动登录，或联系运营检查该邮箱的角色绑定。'
+        : '注册接口返回的是「'+(lj.type==='advertiser'?'广告主':lj.type)+'」账号，没有创建开发者账号。请用原开发者账号登录，或联系运营检查该邮箱的角色绑定。';
+    }else{
+      err.textContent='自动登录未成功：'+(lj.error||('HTTP '+lr.status))+'。'
+        +(existingAccount ? ' 该域名已有账号，请改用原登录邮箱；忘记密码请在登录页点「忘记密码」，按提示联系运营重置。' : '');
+    }
+    var link=document.createElement('a');
+    link.href='/login.html#publisher'; link.textContent='手动登录 →'; link.style.color='#7fd1ff';
+    err.appendChild(link);
+    m.parentNode.insertBefore(err, m.nextSibling);
+    $('p-btn').disabled=false;
   }catch(e){ m.className='msg err'; m.textContent='请求失败：'+e.message; $('p-btn').disabled=false; }
 }
 
@@ -330,14 +463,17 @@ async function regAdmin(){
     if(d.ok){
       m.className='msg ok';
       m.innerHTML='平台运营管理员账号已开通 ✓  登录名 '+d.username+'（唯一码 '+d.account_code+'）<br>请登录后立即开启 2FA，并妥善保管账号。正在进入登录页…';
-      setTimeout(function(){ location.href='/login.html'; }, 3000);
+      setTimeout(function(){ location.href='/login.html#admin'; }, 3000);
     } else { m.className='msg err'; m.textContent=(d.error||('开通失败 HTTP '+r.status)); $('ad-btn').disabled=false; }
   }catch(e){ m.className='msg err'; m.textContent='请求失败：'+e.message; $('ad-btn').disabled=false; }
 }
 </script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

@@ -2,55 +2,34 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>演示控制台 · 广告主 × 开发者 全链路实跑</title>
-<style>
-  :root{ --bg:#0B1220; --panel:#121C2E; --panel2:#18233B; --line:#243352; --pri:#3B82F6; --amber:#F59E0B;
-         --green:#22C55E; --purple:#8B5CF6; --red:#EF4444; --gray:#94A3B8; --txt:#E6EDF7; }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font-size:13px;
-       font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
-  .wrap{max-width:1320px;margin:0 auto;padding:20px 18px 70px}
-  h1{font-size:21px;margin:0 0 4px}
-  h3{margin:0 0 10px;font-size:14px}
-  .sub{color:var(--gray);line-height:1.75;margin-bottom:14px}
-  .top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
-  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:150px}
-  .kpi b{display:block;font-size:19px;margin-top:2px}
-  .kpi span{color:var(--gray);font-size:11.5px}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
-  .tab{padding:8px 16px;border-radius:999px;border:1px solid var(--line);color:var(--gray);cursor:pointer;font-size:13px;background:var(--panel)}
-  .tab.on{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin-bottom:14px}
-  .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-  .step{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:13px}
-  .step.ok{border-color:rgba(34,197,94,.55)}
-  .step.run{border-color:var(--amber)}
-  .step.idle{opacity:.92}
-  .step .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--pri);color:#fff;align-items:center;justify-content:center;font-size:11px;margin-right:6px}
-  .step h4{margin:0 0 6px;font-size:13.5px;display:flex;align-items:center}
-  .step p{margin:0 0 8px;color:var(--gray);font-size:12px;line-height:1.65}
-  .step .st{font-size:11.5px;padding:6px 8px;background:#0B1324;border-radius:7px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
-  button{background:var(--pri);color:#fff;border:0;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;font-family:inherit}
-  button.ghost{background:transparent;border:1px solid var(--line);color:var(--gray)}
-  button.amber{background:var(--amber);color:#0B1324;font-weight:600}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
-  table{width:100%;border-collapse:collapse;font-size:12px}
-  td,th{padding:6px 8px;border-bottom:1px dashed #22304d;text-align:left;vertical-align:top}
-  th{color:var(--gray);font-weight:500}
-  pre{background:#0B1324;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:11.5px;line-height:1.6;max-height:340px;margin:0}
-  code{background:#0B1324;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:11.5px}
-  .ok{color:var(--green)} .warn{color:var(--amber)} .bad{color:var(--red)} .dim{color:var(--gray)}
-  .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--gray);margin-right:4px}
-  .tag.g{color:var(--green);border-color:rgba(34,197,94,.5)}
-  .tag.a{color:var(--amber);border-color:rgba(245,158,11,.5)}
-  .login{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  input{background:#0B1324;border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:7px 10px;font-size:12px;font-family:inherit;outline:none}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
-</style>
-</head>
+<style>.sub{color:var(--gray);line-height:1.75;margin-bottom:14px}
+.top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.step{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:13px}
+.step.ok{border-color:rgba(34,197,94,.55)}
+.step.run{border-color:var(--amber)}
+.step.idle{opacity:.92}
+.step .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--pri);color:#fff;align-items:center;justify-content:center;font-size:11px;margin-right:6px}
+.step h4{margin:0 0 6px;font-size:13.5px;display:flex;align-items:center}
+.step p{margin:0 0 8px;color:var(--gray);font-size:12px;line-height:1.65}
+.step .st{font-size:11.5px;padding:6px 8px;background:#0B1324;border-radius:7px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+button.amber{background:var(--amber);color:#0B1324;font-weight:600}
+pre{background:#0B1324;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:11.5px;line-height:1.6;max-height:340px;margin:0}
+code{background:#0B1324;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:11.5px}
+.ok{color:var(--green)}
+.warn{color:var(--amber)}
+.bad{color:var(--red)}
+.dim{color:var(--gray)}
+.tag.g{color:var(--green);border-color:rgba(34,197,94,.5)}
+.tag.a{color:var(--amber);border-color:rgba(245,158,11,.5)}
+.login{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}</style>
+<style>/* 表格横向滚动：宽表不再溢出到页面外（本页视觉自管，仅补这一条） */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tablewrap>table{width:100%;min-width:max-content}</style></head>
 <body>
 <div class="wrap">
   <h1>演示控制台 · 广告主 × 开发者 全链路实跑</h1>
@@ -88,7 +67,7 @@
     </div>
     <div class="card">
       <h3>在投计划（真实主体）</h3>
-      <table><thead><tr><th>ID</th><th>广告主</th><th>品类</th><th>出价(元/千次)</th><th>绑定素材</th><th>审核 / 沙箱</th><th>预算余额</th></tr></thead><tbody id="campRows"></tbody></table>
+      <div class="tablewrap"><table><thead><tr><th>ID</th><th>广告主</th><th>品类</th><th>出价(元/千次)</th><th>绑定素材</th><th>审核 / 沙箱</th><th>预算余额</th></tr></thead><tbody id="campRows"></tbody></table></div>
     </div>
   </div>
 
@@ -101,11 +80,11 @@
     <div class="grid2">
       <div class="card">
         <h3>开发者与分成</h3>
-        <table><thead><tr><th>域名</th><th>分成比例</th><th>App</th><th>广告位</th></tr></thead><tbody id="pubRows"></tbody></table>
+        <div class="tablewrap"><table><thead><tr><th>域名</th><th>分成比例</th><th>App</th><th>广告位</th></tr></thead><tbody id="pubRows"></tbody></table></div>
       </div>
       <div class="card">
         <h3>素材库（真实上传 + 审核）</h3>
-        <table><thead><tr><th>广告主</th><th>形态</th><th>标题</th><th>状态</th><th>曝光/点击/花费</th></tr></thead><tbody id="creRows"></tbody></table>
+        <div class="tablewrap"><table><thead><tr><th>广告主</th><th>形态</th><th>标题</th><th>状态</th><th>曝光/点击/花费</th></tr></thead><tbody id="creRows"></tbody></table></div>
       </div>
     </div>
   </div>
@@ -120,10 +99,10 @@
       <h3>闭环账务口径</h3>
       <div class="grid2">
         <div>
-          <table><thead><tr><th>口径</th><th>数值</th><th>说明</th></tr></thead><tbody id="acctRows"></tbody></table>
+          <div class="tablewrap"><table><thead><tr><th>口径</th><th>数值</th><th>说明</th></tr></thead><tbody id="acctRows"></tbody></table></div>
         </div>
         <div>
-          <table><thead><tr><th>网络流水（互推网络）</th><th>笔数</th><th>金额</th></tr></thead><tbody id="netRows"></tbody></table>
+          <div class="tablewrap"><table><thead><tr><th>网络流水（互推网络）</th><th>笔数</th><th>金额</th></tr></thead><tbody id="netRows"></tbody></table></div>
           <div class="tip dim" style="margin-top:8px">
             1:1.2 兑换 = 变现收益换投放额度，平台补贴 20% 记 <code>__platform__</code> 的 SUBSIDY 负向流水，账面看得清平台贴了多少。
           </div>
@@ -142,6 +121,9 @@
         <button class="amber" data-v="loop">真实数据闭环（18 项）</button>
         <button class="amber" data-v="v3">AI 特征同构（16 项）</button>
         <button class="amber" data-v="spend">额度消耗闭环（12 项）</button>
+        <button class="amber" data-v="creative">AI 创意 / A-B / pLTV（19 项）</button>
+        <button class="amber" data-v="cloop">创意自动迭代闭环（46 项）</button>
+        <button class="amber" data-v="v5growth">v5 五链路（导入/留资/MMP/SDK）</button>
         <span class="dim">脚本在服务端真实执行（非预录），输出末尾有 PASS/FAIL 汇总</span>
       </div>
       <pre id="verifyOut">点击上面任一按钮开始（需要管理员登录）</pre>
@@ -152,7 +134,7 @@
   <div id="tab-truth" style="display:none">
     <div class="card">
       <h3>真实账户（A 类自有 / B 类外部客户）</h3>
-      <table><thead><tr><th>类型</th><th>主体</th><th>分类</th><th>生产授权</th></tr></thead><tbody id="accRows"></tbody></table>
+      <div class="tablewrap"><table><thead><tr><th>类型</th><th>主体</th><th>分类</th><th>生产授权</th></tr></thead><tbody id="accRows"></tbody></table></div>
       <div class="tip dim" style="margin-top:8px">
         B_external = 4 个真实客户 × 双角色（AI 写作助手、家庭作业本、两个家庭日历网页 App）= 8 个账号；
         A_internal = 平台自有 2 个。只有这些主体在生产态下会真实扣费，其余历史演示账号已全部暂停。
@@ -160,7 +142,7 @@
     </div>
     <div class="card">
       <h3>充值流水（真实入账，记账口径）</h3>
-      <table><thead><tr><th>#</th><th>广告主</th><th>金额</th><th>备注</th><th>时间</th></tr></thead><tbody id="rechRows"></tbody></table>
+      <div class="tablewrap"><table><thead><tr><th>#</th><th>广告主</th><th>金额</th><th>备注</th><th>时间</th></tr></thead><tbody id="rechRows"></tbody></table></div>
     </div>
     <div class="card">
       <h3>资金安全口径（务必如实告知）</h3>
@@ -231,7 +213,7 @@
     var camps = STATE.campaigns, cres = STATE.creatives, bals = STATE.balances, rech = STATE.recharges;
     var realAdv = camps.filter(function (c) { return c.review_status === 'approved' && !c.is_test; });
     var steps = [
-      { n: 1, t: '开户', d: '注册广告主账号，拿到 entity 与投放权限', st: '已在册广告主 ' + STATE.accounts.filter(function (a) { return a.type === 'advertiser'; }).length + ' 个（含 A 类自有 + B 类客户）' },
+      { n: 1, t: '注册', d: '创建广告主账号，拿到 entity 与投放权限', st: '已在册广告主 ' + STATE.accounts.filter(function (a) { return a.type === 'advertiser'; }).length + ' 个（含 A 类自有 + B 类客户）' },
       { n: 2, t: '充值', d: '真实入账 adv_recharge + adv_balance（记账口径，无支付网关）', st: '充值 ' + rech.length + ' 笔；当前有余额账户 ' + bals.length + ' 个，最高 ' + yuan(bals[0] && bals[0].balance_micros / 1e6) },
       { n: 3, t: '建素材', d: '素材库上传 + 审核（approved 才可投）', st: '已上传 ' + cres.length + ' 支；AI 原生形态：' + (cres.filter(function (c) { return /^ai_/.test(c.format); }).length) + ' 支' },
       { n: 4, t: '建计划并绑素材', d: '出价 / 预算 / 品类 / 绑定素材 → 审核 approved', st: '在投计划 ' + camps.length + ' 个，其中已放行真实计划 ' + realAdv.length + ' 个' },
@@ -257,7 +239,7 @@
     var gr = net.filter(function (n) { return n.type === 'GRANT'; })[0] || { n: 0, cny: 0 };
     var sub = net.filter(function (n) { return n.type === 'SUBSIDY'; })[0] || { n: 0, cny: 0 };
     var steps = [
-      { n: 1, t: '入驻成为开发者', d: '域名 + 主体 → api_key + 分成比例（默认 0.70）', st: pubs.map(function (p) { return p.domain + '（' + p.payout_rate + '）'; }).join('、') },
+      { n: 1, t: '注册成为开发者', d: '域名 + 主体 → api_key + 分成比例（默认 0.70）', st: pubs.map(function (p) { return p.domain + '（' + p.payout_rate + '）'; }).join('、') },
       { n: 2, t: '申报 App', d: 'bundle / 平台 / 品类，广告位归属到 App', st: '已申报 App 见「应用与版位」页；广告位 ' + units.length + ' 个（含 ai_result / ai_inline / rewarded）' },
       { n: 3, t: '建广告位', d: 'AI 原生位 + 激励位（看完得积分换大模型额度）', st: '形态分布：' + uniq(units.map(function (u) { return u.format; })).join(' / ') },
       { n: 4, t: '接入 SDK', d: '页面贴 data-ad-unit + pub_sdk.js，带端侧交互特征', st: '接入片段见 /api/ad-units 返回的 snippet；外部网页 App 需自行贴入' },
@@ -347,7 +329,10 @@
 })();
 </script>
 <!-- 全站导航（此前本页无任何导航＝死胡同页：进去后只能靠浏览器后退才能离开） -->
-<script src="/sitemap.js"></script>
-<script src="/nav.js"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/nav.js?v=6bf467e8b4"></script>
+<script src="/demo-map.js?v=c1d33d083c"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

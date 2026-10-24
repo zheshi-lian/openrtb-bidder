@@ -1,164 +1,139 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>平台实时数据看板 · AppLink</title>
-<link rel="stylesheet" href="/design.css">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,"Microsoft YaHei",sans-serif;background:#0b1020;color:#e8eefc;padding:20px;min-height:100vh}
-.container{max-width:1200px;margin:0 auto}
-h1{font-size:24px;color:#7fd1ff;margin-bottom:6px}
-.subtitle{color:#93a3c4;font-size:14px;margin-bottom:24px}
-.notice{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:12px 16px;font-size:13px;color:#94a3b8;margin-bottom:20px;line-height:1.7}
-.notice b{color:#7fd1ff}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:20px}
-.card{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:18px;transition:border-color .2s}
-.card:hover{border-color:#3b82f6}
-.card-title{font-size:12px;color:#93a3c4;margin-bottom:10px;text-transform:uppercase;letter-spacing:1px}
-.card-value{font-size:28px;font-weight:700;line-height:1.2}
-.section{background:#16203a;border:1px solid #26355c;border-radius:12px;padding:20px;margin-bottom:20px}
-.section h3{font-size:16px;margin-bottom:14px;color:#7fd1ff;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-table{width:100%;border-collapse:collapse}
-th{background:#1a2744;padding:10px 12px;text-align:left;font-size:12px;color:#7fd1ff;font-weight:600;letter-spacing:.5px}
-td{padding:10px 12px;border-top:1px solid #1e2d4a;font-size:13px}
-tr:hover{background:#1a2744}
-.badge{display:inline-block;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600}
-.badge.ok{background:rgba(52,211,153,.15);color:#34d399}
-.badge.warn{background:rgba(251,191,36,.15);color:#fbbf24}
-.badge.info{background:rgba(56,189,248,.15);color:#7fd1ff}
-.badge.muted{background:rgba(148,163,184,.12);color:#94a3b8}
-.btn{padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
-.btn-primary{background:#3b82f6;color:#fff}
-.btn-primary:hover{background:#2563eb}
-.filter-bar{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center}
-.filter-bar select{padding:8px 12px;background:#0d1730;border:1px solid #2f4170;color:#e8eefc;border-radius:6px;font-size:13px}
-.loading{display:flex;align-items:center;justify-content:center;padding:60px;color:#64748b;font-size:14px}
-.err{color:#f87171;font-size:13px;padding:20px;text-align:center}
-.empty-state{text-align:center;padding:40px 20px;color:#64748b}
-.empty-state .icon{font-size:32px;margin-bottom:10px}
-.empty-state p{font-size:14px;line-height:1.7;max-width:400px;margin:0 auto}
-.refresh-time{font-size:11px;color:#64748b;margin-left:auto}
-</style>
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>竞品对标 · 报表 · AppLink</title>
+<!-- 基础框架统一走 /growth.css（唯一实现处）——此前本页内联复制了一整套，
+     与分维度报表 / 竞价监控 / 计划明细各自漂移。这里只保留本页特有的 KPI 卡与状态色。 -->
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707">
+<style>.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi .t{font-size:11.5px;color:var(--muted)}
+.kpi .v{font-size:24px;font-weight:700;margin-top:4px}
+.kpi .s{font-size:11px;color:var(--muted);margin-top:4px}
+/* ⚠ 裸的 .ok/.bad 会被 design.css 的同名单类盖掉（页面 <style> 在前、design.css 在后，
+   同为单类选择器时后声明者胜），写成 "<<span class=tag ok>" 时颜色根本不生效。
+   状态色统一交给 design.css 的 .tag.ok / .tag.bad / .tag.warn（本来就够用，删掉这里的裸类名）；
+   只有 .hint 没有对应的状态变体，所以用 .hint.bad 把特异性提到 2 类，保证红色真的显示出来。 */
+.hint.bad{color:var(--bad)}
+.hint.warn{color:var(--warn)}
+.hint.ok{color:var(--ok)}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
 </head>
 <body>
 <div id="ctop"></div>
-<div class="container">
-  <div id="dirnav" class="panel" style="padding:10px 14px"></div>
-  <h1>📊 竞品对标 · 平台基准看板</h1>
-  <p class="subtitle">拿自己账户的投放结构，对照平台整体基准（参拍需求方、成交价区间、消耗分布）</p>
-  <div class="notice"><b>📌 数据来源说明：</b>本页指标从 <code style="background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px;font-size:12px">/api/console/overview</code>、<code style="background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px;font-size:12px">/api/console/report/campaigns</code>、<code style="background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px;font-size:12px">/api/report/advertiser</code>、<code style="background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px;font-size:12px">/api/dsp/active</code> 实时拉取，无硬编码；<b>取不到的接口会在页面上列出，不再静默留空</b>。</div>
-  <div class="filter-bar">
-    <select id="timeFilter"><option value="today">今日</option><option value="7d">近 7 天</option><option value="30d" selected>近 30 天</option></select>
-    <button class="btn btn-primary" id="refreshBtn">🔄 刷新</button>
-    <span class="refresh-time" id="refreshTime"></span>
+<div id="dirnav" class="dirnav"></div>
+<header><b>竞品对标</b><span class="hint">用平台聚合基准对照自己的投放：CTR / CVR / eCPM / 消耗；只展示聚合比率，不展示其他广告主身份或绝对消耗。</span></header>
+<div class="wrap">
+
+  <div class="panel">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="hint" style="flex:1">数据来自 <code>/api/advertiser/benchmark</code>：自己的计划指标 + 平台聚合比率（<code>is_test=0</code>、<code>billable=1</code>）。取不到会在下方显式标注。</div>
+      <button class="ghost" onclick="loadData()">刷新</button>
+      <span class="hint" id="refreshTime"></span>
+    </div>
+    <div class="hint" id="scopeLine" style="margin-top:6px">加载中…</div>
   </div>
-  <div id="content" class="loading">⏳ 正在从平台后端拉取实时数据…</div>
+
+  <div class="panel">
+    <h3>我的账户 vs 平台基准</h3>
+    <div id="kpis" class="kpis"><div class="hint">加载中…</div></div>
+  </div>
+
+  <div class="panel">
+    <h3>计划明细（仅当前账号）</h3>
+    <div id="campBox" class="hint">加载中…</div>
+  </div>
+
+  <div class="panel">
+    <h3>口径说明</h3>
+    <div class="hint" style="line-height:2">
+      · 大盘指标是平台聚合值，只给比率（CTR / CVR / eCPM），不下发其他广告主的名称、预算、消耗或计划明细。<br>
+      · “竞品对标”用于判断自己的结构是否偏离大盘，不等同于逐家竞品侦察；平台不提供他户身份数据。<br>
+      · 想放大盘绝对量/媒体分布，请去「增长优化」；想看计划级花费与转化，留在本页或「分维度报表」。
+    </div>
+  </div>
 </div>
 
 <script>
-// 此前 report 指向 /api/console/report、platformReport → /api/report/platform、
-// publisherReport → /api/report/publisher：这三个端点服务端根本没有，必然 404，
-// 又被 fetchJson 静默吞掉，页面只剩 console/overview 的六张卡，"竞品对标"名不副实。
-// overview 改指 /api/advertiser/benchmark：原接口是 admin-only，广告主一进本页就 403，整页变成
-// "数据接口暂时不可用"。新接口对 admin/advertiser 都放行，且按账号作用域返回
-// （广告主只看到自己 + 大盘比率，不会拿到别家广告主的绝对消耗）。
-var APIs = { overview: '/api/advertiser/benchmark', report: '/api/console/report/campaigns',
-  dspActive: '/api/dsp/active', advertiserReport: '/api/report/advertiser' };
-var API_LABEL = { overview: '平台总览', report: '计划报表', dspActive: '需求方名单', advertiserReport: '广告主报表' };
-function fmt(n, d) { if (n == null || isNaN(n)) return '—'; d = d || 2; return Number(n).toFixed(d); }
-function fmtPct(n) { if (n == null || isNaN(n)) return '—'; return (n * 100).toFixed(1) + '%'; }
-function fmtCny(n) { if (n == null || isNaN(n)) return '—'; return '¥' + Number(n).toFixed(2); }
-function fmtInt(n) { if (n == null || isNaN(n)) return '—'; return Number(n).toLocaleString(); }
-async function fetchJson(url) { try { var r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } catch (e) { return { __error: e.message }; } }
-function safeGet(obj, path, fallback) { var keys = path.split('.'); var v = obj; for (var i = 0; i < keys.length; i++) { if (v == null) return fallback; v = v[keys[i]]; } return v == null ? fallback : v; }
-async function loadData() {
-  var el = document.getElementById('content'); el.className = 'loading'; el.innerHTML = '⏳ 正在从平台后端拉取实时数据…';
-  var keys = ['overview', 'report', 'dspActive', 'advertiserReport'];
-  var rs = await Promise.all(keys.map(function (k) { return fetchJson(APIs[k]); }));
-  var ov = rs[0] || {}, rpt = rs[1] || {}, dsp = rs[2] || {}, advRpt = rs[3] || {};
-  // 取不到的接口要显式列出来：静默留空会让人以为"平台就是这个数"
-  var failed = [];
-  keys.forEach(function (k, i) { if (rs[i] && rs[i].__error) failed.push((API_LABEL[k] || k) + '（' + rs[i].__error + '）'); });
-  var hasData = Object.keys(ov).filter(function (k) { return typeof ov[k] === 'number' && ov[k] > 0; }).length > 0;
-  document.getElementById('refreshTime').textContent = '刷新时间: ' + new Date().toLocaleTimeString();
-  if (failed.length && !hasData) {
-    el.className = '';
-    el.innerHTML = '<div class="err">⚠️ 数据接口暂时不可用：' + failed.join('；') + '</div>';
+function fmtInt(n){ return (n==null||isNaN(n)) ? '—' : Number(n).toLocaleString(); }
+function fmtCny(n){ return (n==null||isNaN(n)) ? '—' : '¥' + Number(n).toFixed(2); }
+function fmtPct(n){ return (n==null||isNaN(n)) ? '—' : (Number(n)*100).toFixed(2) + '%'; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function cmp(mine, market, higherBetter){
+  if (mine==null || market==null || !isFinite(mine) || !isFinite(market) || market===0) return {t:'—', c:'', s:'样本不足'};
+  var d = (mine - market) / market;
+  var good = higherBetter ? d >= 0 : d <= 0;
+  return { t:(d>=0?'+':'') + (d*100).toFixed(1) + '%', c: good ? 'ok' : 'warn', s:'相对大盘 ' + (d>=0?'高于':'低于') + ' ' + Math.abs(d*100).toFixed(1) + '%' };
+}
+function kpi(t, v, s, c){
+  return '<div class="kpi"><div class="t">' + esc(t) + '</div><div class="v ' + (c||'') + '">' + v + '</div><div class="s">' + (s||'') + '</div></div>';
+}
+async function loadData(){
+  var box = document.getElementById('kpis');
+  var time = document.getElementById('refreshTime');
+  var scope = document.getElementById('scopeLine');
+  var token = (window.Auth && Auth.token) ? Auth.token() : '';
+  if (!token) {
+    box.innerHTML = '<div class="hint">未登录：请先登录后查看对标数据。</div>';
+    scope.textContent = '未登录';
     return;
   }
-  var html = (failed.length ? '<div class="err">⚠️ 以下数据未取到：' + failed.join('；') + '</div>' : '') +
-    buildCards(ov, rpt, dsp) + buildDspSection(dsp) + buildTransactionSection(rpt) +
-    buildAdvertiserSection(advRpt) + buildEmptyHint(hasData, ov);
-  el.className = ''; el.innerHTML = html; document.getElementById('refreshTime').textContent = '刷新时间: ' + new Date().toLocaleTimeString();
+  box.innerHTML = '<div class="hint">加载中…</div>';
+  try {
+    var r = await fetch('/api/advertiser/benchmark', { headers: { 'Authorization': 'Bearer ' + token } });
+    var d = await r.json().catch(function(){ return {}; });
+    if (!r.ok || d.ok === false) {
+      box.innerHTML = '<div class="hint bad">加载失败：' + esc(d.error || ('HTTP ' + r.status)) + '</div>';
+      scope.textContent = '数据不可用';
+      return;
+    }
+    var mine = d.mine || {}, market = d.market || {};
+    var ctrC = cmp(mine.ctr, market.ctr, true);
+    var cvrC = cmp(mine.cvr, market.cvr, true);
+    var ecpmC = cmp(mine.ecpm_cny, market.ecpm_cny, true);
+    box.innerHTML =
+      kpi('活跃计划', fmtInt(d.active_campaigns), '共 ' + fmtInt(d.total_campaigns) + ' 个计划') +
+      kpi('平台活跃版位', fmtInt(d.active_ad_units), '平台聚合') +
+      kpi('我的曝光', fmtInt(mine.impressions), '今日胜出 ' + fmtInt(d.impressions_today)) +
+      kpi('我的消耗', fmtCny(mine.spend_cny), '转化 ' + fmtInt(mine.conversions)) +
+      kpi('我的 CTR', fmtPct(mine.ctr), '大盘 ' + fmtPct(market.ctr) + ' · ' + ctrC.s, ctrC.c) +
+      kpi('我的 CVR', fmtPct(mine.cvr), '大盘 ' + fmtPct(market.cvr) + ' · ' + cvrC.s, cvrC.c) +
+      kpi('我的 eCPM', fmtCny(mine.ecpm_cny), '大盘 ' + fmtCny(market.ecpm_cny) + ' · ' + ecpmC.s, ecpmC.c);
+    scope.textContent = '作用域：' + (d.scope === 'platform' ? '平台（管理员）' : '当前广告主') + ' · 大盘样本曝光 ' + fmtInt(market.impressions);
+
+    var rows = (d.campaigns || []).map(function(c){
+      var st = Number(c.status) === 1 ? '<span class="tag ok">启用</span>' : '<span class="tag no">停用</span>';
+      var cpa = (c.conversions > 0 && c.spend_cny > 0) ? ('¥' + (c.spend_cny / c.conversions).toFixed(2)) : '—';
+      return '<tr><td>' + esc(c.id) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.category || '—') + '</td><td>' + st + '</td>' +
+        '<td>' + fmtInt(c.impressions) + '</td><td>' + fmtInt(c.clicks) + '</td><td>' + fmtInt(c.conversions) + '</td>' +
+        '<td>' + fmtCny(c.spend_cny) + '</td><td>' + fmtPct(c.ctr) + '</td><td>' + fmtPct(c.cvr) + '</td><td>' + cpa + '</td></tr>';
+    }).join('');
+    document.getElementById('campBox').innerHTML = rows
+      ? '<div class="tablewrap"><table><thead><tr><th>ID</th><th>计划</th><th>品类</th><th>状态</th><th>曝光</th><th>点击</th><th>转化</th><th>消耗</th><th>CTR</th><th>CVR</th><th>CPA</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<div class="hint">暂无计划。创建计划并产生曝光后，这里会展示你自己的计划级明细。</div>';
+    time.textContent = '刷新时间 ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    box.innerHTML = '<div class="hint bad">加载失败：' + esc(e.message) + '</div>';
+    scope.textContent = '数据不可用';
+  }
 }
-function buildCards(ov, rpt, dsp) {
-  var m = [
-    { label: '活跃广告系列', value: fmtInt(safeGet(ov, 'active_campaigns', 0)), unit: '个', color: '#7fd1ff' },
-    { label: '活跃广告单元', value: fmtInt(safeGet(ov, 'active_ad_units', 0)), unit: '个', color: '#a78bfa' },
-    { label: '今日请求', value: fmtInt(safeGet(ov, 'impressions_today', 0)), unit: '', color: '#34d399' },
-    { label: '今日胜出价', value: fmtInt(safeGet(ov, 'wins_today', 0)), unit: '', color: '#fbbf24' },
-    { label: '今日消耗', value: fmtCny(safeGet(ov, 'spend_today', 0)), unit: '', color: '#f87171' },
-    { label: '接入需求方', value: fmtInt(safeGet(dsp, 'partners.length', 0)), unit: '家', color: '#7fd1ff' }
-  ];
-  var h = '<div class="grid">';
-  m.forEach(function(x) { h += '<div class="card"><div class="card-title">' + x.label + '</div><div class="card-value" style="color:' + x.color + '">' + x.value + ' <span style="font-size:14px;color:#94a3b8;font-weight:400">' + x.unit + '</span></div></div>'; });
-  return h + '</div>';
-}
-function buildDspSection(dsp) {
-  var ps = safeGet(dsp, 'partners', []);
-  if (!ps || ps.length === 0) return '<div class="section"><h3>🔌 接入需求方（DSP）</h3><div class="empty-state"><div class="icon">🔌</div><p>当前尚未接入外部 DSP。通过 <a href="/dsp.html" style="color:#7fd1ff">DSP 自助注册</a> 接入。</p></div></div>';
-  var rc = safeGet(dsp, 'real_count', 0), sc = safeGet(dsp, 'external_simulated_count', 0), au = safeGet(dsp, 'auction', '—');
-  var h = '<div class="section"><h3>🔌 接入需求方（DSP） <span class="badge info" style="margin-left:8px">' + ps.length + ' 家 · 真实 ' + rc + ' · 模拟 ' + sc + ' · ' + au + '</span></h3>';
-  h += '<table><thead><tr><th>名称</th><th>状态</th><th>类型</th><th>API Key</th></tr></thead><tbody>';
-  ps.forEach(function(p) { var ir = !p.simulated; h += '<tr><td><b>' + (p.name || '—') + '</b></td><td><span class="badge ' + (ir ? 'ok' : 'muted') + '">' + (ir ? '● 在线' : '○ 模拟') + '</span></td><td>' + (p.isOwn ? '自有真实' : (p.simulated ? '本地模拟' : '外部接入')) + '</td><td><code style="font-size:11px;color:#64748b">' + (p.api_key_prefix || '—') + '</code></td></tr>'; });
-  return h + '</tbody></table></div>';
-}
-function buildTransactionSection(rpt) {
-  if (!rpt || Object.keys(rpt).length === 0) return '<div class="section"><h3>💰 交易数据</h3><div class="empty-state"><div class="icon">💰</div><p>暂无交易数据，随着平台运行将逐步展示。</p></div></div>';
-  var h = '<div class="section"><h3>💰 交易数据概览</h3>';
-  var ks = Object.keys(rpt).filter(function(k) { return typeof rpt[k] === 'number'; }).slice(0, 12);
-  if (ks.length === 0) h += '<div class="empty-state"><p>暂无数值型交易数据。</p></div>';
-  else { h += '<table><thead><tr><th>指标</th><th>数值</th></tr></thead><tbody>';
-    ks.forEach(function(k) { var v = rpt[k]; var d = (k.indexOf('rate') >= 0 || k.indexOf('fill') >= 0) ? fmtPct(v) : (k.indexOf('cny') >= 0 || k.indexOf('spend') >= 0 || k.indexOf('cost') >= 0) ? fmtCny(v) : fmtInt(v); h += '<tr><td>' + k + '</td><td>' + d + '</td></tr>'; });
-    h += '</tbody></table>'; }
-  return h + '</div>';
-}
-function buildAdvertiserSection(advRpt) {
-  if (!advRpt || advRpt.__error) return '';
-  var cs = safeGet(advRpt, 'campaigns', []); if (!cs || cs.length === 0) return '';
-  var h = '<div class="section"><h3>📋 广告系列 <span class="badge info" style="margin-left:8px">' + cs.length + ' 个</span></h3>';
-  h += '<table><thead><tr><th>名称</th><th>状态</th><th>预算</th><th>消耗</th><th>展示</th><th>点击</th><th>CTR</th></tr></thead><tbody>';
-  cs.slice(0, 10).forEach(function(c) {
-    var name = safeGet(c, 'name', '—'), st = safeGet(c, 'status', '—'), b = fmtCny(safeGet(c, 'budget_cny', 0)), sp = fmtCny(safeGet(c, 'spend_cny', 0)), imp = fmtInt(safeGet(c, 'impressions', 0)), clk = fmtInt(safeGet(c, 'clicks', 0));
-    var ctr = safeGet(c, 'impressions', 0) > 0 ? (safeGet(c, 'clicks', 0) / Math.max(safeGet(c, 'impressions', 1), 1) * 100).toFixed(2) + '%' : '—';
-    h += '<tr><td>' + name + '</td><td><span class="badge ' + (st === 'active' ? 'ok' : 'muted') + '">' + st + '</span></td><td>' + b + '</td><td>' + sp + '</td><td>' + imp + '</td><td>' + clk + '</td><td>' + ctr + '</td></tr>';
-  });
-  return h + '</tbody></table></div>';
-}
-function buildPublisherSection(pubRpt) {
-  if (!pubRpt || pubRpt.__error) return '';
-  var as = safeGet(pubRpt, 'apps', []); if (!as || as.length === 0) return '';
-  var h = '<div class="section"><h3>📱 媒体应用 <span class="badge info" style="margin-left:8px">' + as.length + ' 个</span></h3>';
-  h += '<table><thead><tr><th>应用</th><th>包名</th><th>广告单元</th><th>请求</th><th>填充率</th><th>收益</th></tr></thead><tbody>';
-  as.slice(0, 10).forEach(function(a) {
-    var nm = safeGet(a, 'name', safeGet(a, 'app_name', '—')), pk = safeGet(a, 'package_name', '—'), un = fmtInt(safeGet(a, 'ad_units', 0)), rq = fmtInt(safeGet(a, 'requests', 0)), fl = safeGet(a, 'fill_rate', null), rev = fmtCny(safeGet(a, 'revenue_cny', 0));
-    var fd = fl != null ? fmtPct(fl) : '—';
-    h += '<tr><td><b>' + nm + '</b></td><td><code style="font-size:11px">' + pk + '</code></td><td>' + un + '</td><td>' + rq + '</td><td>' + fd + '</td><td>' + rev + '</td></tr>';
-  });
-  return h + '</tbody></table></div>';
-}
-function buildEmptyHint(hasData, ov) {
-  if (safeGet(ov, 'active_campaigns', 0) > 0 || safeGet(ov, 'active_ad_units', 0) > 0) return '';
-  return '<div class="section" style="border-style:dashed"><h3>🚀 冷启动阶段</h3><div class="empty-state"><div class="icon">🚀</div><p>平台处于冷启动阶段，尚无真实交易数据。这是正常现象——随着广告主开户、媒体接入和竞价请求积累，本看板将逐步展示真实的投放效果与收益趋势。</p><p style="margin-top:10px"><a href="/register.html" style="color:#7fd1ff">广告主开户</a> · <a href="/register.html#publisher" style="color:#7fd1ff">媒体入驻</a> · <a href="/advertiser-demo.html" style="color:#7fd1ff">广告主演示平台</a></p></div></div>';
-}
-document.getElementById('refreshBtn').addEventListener('click', loadData);
-loadData();
+
+// 与同域其它三级页（分维度报表 / 计划明细 / 竞价监控）保持一致的启动方式：
+// 此前本页直接同步 loadData() —— admin.js 还没把 Auth 注入完时 token 取不到，
+// 页面就停在"未登录"且不会重试（已登录的用户看着像"点了没反应 / 永远加载不出来"）。
+// 统一改成：会话就绪再拉，会话变化再拉一次。
+if (window.Auth && Auth.ready()) loadData();
+else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(loadData);
+else document.addEventListener('DOMContentLoaded', loadData);
 </script>
-<script src="/admin.js"></script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script src="/domainnav.js"></script>
+<script src="/ui.js?v=1935f027ae"></script>
+<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/footer.js?v=87ea7a3c37"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>
