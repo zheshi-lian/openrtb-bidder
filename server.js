@@ -73,6 +73,7 @@ const osintRadar = require('./osint_radar');       // 区域商业变动情报�
 const vocCleanroom = require('./voc_cleanroom');   // 授权式 VOC 净室（Shulex 类"爬评论"的合规替代方案）
 const smbEvent = require('./smb_event');           // SMB 龙虾主机：事件库 + 标准场景包 + 验收标准
 const ltvModel = require('./ltv_model');           // pLTV 预估（BP §5.6 两步走·第一步：规则版代理；第二步塔规划中）
+const eventDict = require('./event_dict');         // 需求 v1 · E3：业务事件字典（埋点契约）+ SDK 事件喂进竞价侧 + 事件受众
 const InsightEngine = require('./insights');       // AI 增长看板洞察层：异常归因 + 建议 + 一句结论
 const AutoBid = require('./auto_bid');             // Auto-bid 出价侧：bid = 基础出价 × multiplier(时段×形态×市场×价值档)
 const BudgetTuner = require('./budget_tuner');     // 预算自动调优（收益→预算无人值守闭环；广告主自助入口见 routes_growth）
@@ -2108,6 +2109,8 @@ async function init() {
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN bid_strategy VARCHAR(16) DEFAULT 'CPM'").catch(() => {});      // CPM/CPA/oCPI/ROAS 统一出价策略
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN bid_value DECIMAL(14,4) DEFAULT 0").catch(() => {});           // 该策略下的目标值
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN exclude_audience VARCHAR(32) DEFAULT 'none'").catch(() => {}); // none/installed/converted/both
+    // 需求 v1 · E3：事件受众挂载点（0 = 不限）。建受众见 /api/advertiser/audience。
+    await pool.query('ALTER TABLE adv_campaign ADD COLUMN audience_id INT DEFAULT 0').catch(() => {});
     // —— 推广对象与平台标识拆分（Web / iOS / Android）——
     // 旧版只有一个 app_id，把 Android 包名、iOS 数字 ID、Web URL 混在一起；
     // Web 广告主没有 App ID 却被"必填"文案吓退。这里保留 app_id 作为竞价的规范字段，
@@ -2866,6 +2869,7 @@ async function init() {
       ['smbBenchmark', smbBenchmark], ['osintRadar', osintRadar], ['vocCleanroom', vocCleanroom],
       ['smbEvent', smbEvent],
       ['ltvModel', ltvModel],   // 纯计算模块：无 attachPool/initTables/init，CAP_MODULES 循环会自动跳过
+      ['eventDict', eventDict], // E3：事件字典（attachPool + initTables 补 sdk_event 索引）
     ];
     for (const [nm, mod] of CAP_MODULES) {
       try {
@@ -3582,6 +3586,28 @@ async function scoreOwnDemand(brArg, opts = {}) {
       cache.incr('intent_rt_expired');   // 过期 token：等价于"没有意图"，自然降级为普通上下文竞价
     }
   }
+  // ── 需求 v1 · E3：SDK 行为事件 → 实时意图（"采了要喂"）──
+  // 此前 /api/sdk/collect 正常落库（devices:1, events:4），但 bid 响应 ext.intent_rt 恒为 null ——
+  // 事件只是进了 sdk_event 表的一堆字符串，竞价侧从不消费，pLTV 与意图模型永远没有燃料。
+  // 现在：同一台设备（指纹哈希，不是原始指纹）近 10 分钟的事件折算成意图标签，与
+  // intent_token 走同一条 ctx.keywords 通路，响应里以 source='sdk_event' 区分来源。
+  // 纪律：① 无媒体归属不消费（拿不到采集方同意上下文）；② 未接 SDK 的媒体零开销（pubHasEvents 闸门）；
+  //       ③ 查询失败一律降级为 null，绝不影响出价本身。
+  const _sdkRawFp = String((br.device && br.device.ext && br.device.ext.fp)
+    || (imp.ext && (imp.ext.device_fp || imp.ext.fp)) || '').slice(0, 128);
+  const _sdkFp = _sdkRawFp ? eventDict.fpHash(_sdkRawFp) : '';
+  const _sdkPub = String((br.site && br.site.domain)
+    || (br.app && br.app.publisher && br.app.publisher.domain) || '').toLowerCase();
+  if (!rtIntent && _sdkFp) {
+    try {
+      const _si = await eventDict.recentIntent(_sdkFp, { publisher: _sdkPub, bundle: (br.app && br.app.bundle) || '' });
+      if (_si && _si.tags && _si.tags.length) {
+        rtIntent = _si;
+        ctx.keywords = [...new Set([...ctx.keywords, ..._si.tags])];
+        cache.incr('sdk_intent_hit');
+      }
+    } catch (e) { /* 降级为无意图 */ }
+  }
   // ── AI 应用专属交互特征（对话轮次 / 任务完成深度 / 内容生成参与度 …）──
   // 媒体/SDK 把端侧抽取的交互特征放在 imp.ext.ai_signals（或 app.ext.ai_signals）。
   // 只用它们判断"此刻处于任务哪个阶段、打断要付多大代价"，不接触任何对话内容。
@@ -3652,6 +3678,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 需求 v1 · A2：计划绑定素材 content 与兜底 creative_html 都为空 → 投出去也是空白，
       // 与其记账后由 SDK collapse，不如在候选阶段就出局并给出可读原因。
       creative_empty_precheck: 'CREATIVE_EMPTY',
+      audience_mismatch: 'AUDIENCE_MISMATCH',
     };
     const _nbr = { candidates: 0, by_campaign: [] };
     let _curCid = 0;
@@ -3704,6 +3731,11 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // UI 里配了却拦不住已安装/已转化用户，再营销预算全浪费在已拥有用户上。
       const _exclAud = String(c.exclude_audience || 'none').toLowerCase();
       if (_exclAud && _exclAud !== 'none' && unitId && (await retarget.isExcluded(c.advertiser, unitId, _exclAud))) { _skip('exclude_audience_skip'); continue; }
+      // 需求 v1 · E3：事件受众（正向定向）。此前受众只能按平台写死的「已安装/已转化」排除，
+      // 广告主自己的业务事件（看到付费墙 / 提交过任务 / 看完激励）用不上。
+      // ★ 放行纪律：设备无指纹哈希，或该媒体未接 SDK（拿不到事件）时一律放行 ——
+      //   没有数据就不能拦人，否则"选了人群 = 直接 0 曝光"，这正是 exclude_audience 吃过的亏。
+      if (Number(c.audience_id) > 0 && _sdkFp && !(await eventDict.matchAudience(c.audience_id, _sdkFp, _sdkPub))) { _skip('audience_mismatch'); continue; }
       // 再营销：campaign 开启 retarget 时，只对「近 N 天见过本广告主广告」的设备参竞（设备级受众分群池，跨 worker 共享）
       if (Number(c.retarget) === 1 && !(await retarget.inPool(c.advertiser, unitId, c.retarget_window_days))) { _skip('retarget_skip'); continue; }
       // 兴趣定向：与自动采集的 app 类目/关键词 + 身份图谱设备兴趣画像匹配
@@ -9584,6 +9616,56 @@ async function publisherReport(key, opts) {
       else receipts.rejected += n;
     });
   } catch (e) {}
+  // 需求 v1 · C1：维度下钻。分子 = bid_win_log（胜出即曝光+收入），分母 = bid_req_log（请求数）。
+  // 两侧都排除 is_test=1 —— 测试请求不许污染媒体的真实填充率（与 /api/reports/fillrate 同口径）。
+  // ★ 填充率分母缺失时返回 null 而不是 0：0 会被报表读成"这个位子 0% 填充、真实故障"，
+  //   而实际是"该维度在窗口内没有请求样本"。没有数据就说没有，不许编一个 0。
+  // ★ 有请求无胜出的行也要出（wins=0）：这正是"哪个广告位在漏量"的诊断入口，只出胜出行就永远看不到它。
+  let repRows = [], repDims = ['ad_unit'], repUnsupported = [], repDays = 7;
+  try {
+    const o = opts || {};
+    const rawDims = String(o.dims || o.dim || 'ad_unit').split(',').map(s => String(s).trim()).filter(Boolean);
+    repUnsupported = rawDims.filter(s => !PUB_REPORT_DIMS[s]);
+    const ds = rawDims.filter(s => PUB_REPORT_DIMS[s]);
+    repDims = ds.length ? ds : ['ad_unit'];
+    repDays = Math.min(90, Math.max(1, Number(o.days) || 7));
+    // 含 '(' 的是表达式（HOUR/DATE），不能加表别名前缀（w.HOUR(...) 会被 MySQL 当成 schema 限定的存储函数）
+    const winExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('w.' + PUB_REPORT_DIMS[k].col));
+    const reqExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('r.' + PUB_REPORT_DIMS[k].col));
+    const [winRows] = await pool.query(
+      'SELECT ' + winExprs.map((e, i) => e + ' AS dk' + i).join(',') +
+      ', COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross FROM bid_win_log w' +
+      ' WHERE w.publisher=? AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at > NOW() - INTERVAL ? DAY' +
+      ' GROUP BY ' + winExprs.join(',') + ' LIMIT 500', [domain, repDays]);
+    const [reqRows] = await pool.query(
+      'SELECT ' + reqExprs.map((e, i) => e + ' AS dk' + i).join(',') +
+      ', COUNT(*) requests FROM bid_req_log r' +
+      ' WHERE r.publisher=? AND (r.is_test=0 OR r.is_test IS NULL) AND r.created_at > NOW() - INTERVAL ? DAY' +
+      ' GROUP BY ' + reqExprs.join(',') + ' LIMIT 500', [domain, repDays]);
+    const SEP = '';
+    const keyOf = function (r) { return repDims.map(function (_, i) { return String(r['dk' + i] == null ? '' : r['dk' + i]); }).join(SEP); };
+    const winMap = {}, reqMap = {};
+    (winRows || []).forEach(function (r) { winMap[keyOf(r)] = r; });
+    (reqRows || []).forEach(function (r) { reqMap[keyOf(r)] = Number(r.requests) || 0; });
+    repRows = Object.keys(Object.assign({}, reqMap, winMap)).map(function (k) {
+      const wr = winMap[k] || null;
+      const reqs = reqMap[k] || 0;
+      const wins = wr ? (Number(wr.wins) || 0) : 0;
+      const gross = wr ? (Number(wr.gross) || 0) : 0;
+      const vals = k.split(SEP);
+      return {
+        key: vals.map(function (v) { return v === '' ? '(未知)' : v; }).join(' / '),
+        dims: Object.fromEntries(repDims.map(function (dk, i) { return [dk, vals[i] === '' ? '(未知)' : vals[i]]; })),
+        requests: reqs, wins: wins,
+        fill_rate: reqs > 0 ? +(wins / reqs).toFixed(4) : null,
+        gross_cny: +(gross / 1e6).toFixed(4),
+        payout_cny: +(Math.round(gross * rate) / 1e6).toFixed(4),
+        // 请求侧 eCPM（每千次请求的收益）——媒体判断"这个位子值多少钱"的真实口径，
+        // 与广告主侧"每千次曝光的花费"不是一回事，接口上分别命名避免混读。
+        ecpm_cny: reqs > 0 ? +(gross / 1e6 / (reqs / 1000)).toFixed(4) : null,
+      };
+    }).sort(function (a, b) { return (b.requests - a.requests) || (b.wins - a.wins); });
+  } catch (e) { repRows = []; }
   return {
     publisher: {
       domain, name: p.name, payout_rate: rate,
@@ -9595,7 +9677,13 @@ async function publisherReport(key, opts) {
     receipts, s2s_enforce: process.env.S2S_ENFORCE === '1',
     // 可申请出款余额（已计提应付 - 在途申请）
     withdrawable_cny: withdrawableMicros / 1e6,
-    ad_units: adUnits
+    ad_units: adUnits,
+    // 需求 v1 · C1：维度下钻结果。dims 默认 ad_unit（与历史 ad_units 拆分一致，存量页面行为不变），
+    // 传 ?dims=day,hour 等即拿到交叉拆分。非法维度回显到 unsupported_dims 而不静默丢弃 ——
+    // 静默丢弃会让调用方拿着"ad_unit 的数据"以为自己要的是 day，报表直接读错。
+    dims: repDims, dim_label: repDims.map(k => PUB_REPORT_DIMS[k].label).join('×'),
+    days: repDays, supported_dims: Object.keys(PUB_REPORT_DIMS), unsupported_dims: repUnsupported,
+    rows: repRows
   };
 }
 // 媒体收益报表：三种鉴权都通（Fix-05）
@@ -9612,7 +9700,7 @@ app.get('/api/reports/publisher', publisherOrApiKey, requireSecretKey, async (re
       key = String(req.query.domain || req.query.api_key || req.query.publisher || '').trim();
       if (!key) return res.status(400).json({ error: '管理员查询需指定 domain 或 api_key（或 publisher）参数' });
     }
-    res.json(await publisherReport(key));
+    res.json(await publisherReport(key, { dims: req.query.dims || req.query.dim, days: req.query.days }));
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 // 供给方自助（公开，仅 api_key 鉴权，不要求管理员令牌）——真正的「媒体后台」入口，规避管理员网关
@@ -9627,7 +9715,7 @@ app.get('/api/publisher/report', (req, res, next) => {
   if (req.query.api_key) return next();
   return res.status(401).json({ error: 'unauthorized', hint: '请登录媒体账号或携带 api_key' });
 }, async (req, res) => {
-  try { res.json(await publisherReport(req.pubScope || req.query.api_key)); }
+  try { res.json(await publisherReport(req.pubScope || req.query.api_key, { dims: req.query.dims || req.query.dim, days: req.query.days })); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 
@@ -12335,6 +12423,10 @@ mmpHub.ensureTables(pool).catch(e => console.warn('[mmp_hub] ensureTables:', e.m
 require('./routes_mmp')({ app, pool, security, hub: mmpHub });
 // ② 轻量 SDK 数据采集：设备指纹（加盐哈希）+ 行为事件，媒体 api_key 鉴权，隐私最小化。
 require('./routes_sdk_collect')({ app, pool, security, publisherOrApiKey });
+// ② c 需求 v1 · E3：业务事件字典 + 按事件建受众（GET /api/event-dict、/api/advertiser/audience/*）。
+//    此前「受众」只有平台写死的 已安装/已转化 两个枚举（adv_campaign.exclude_audience），
+//    广告主自己的业务事件（看到付费墙、提交过任务、看完激励）完全用不上。
+require('./routes_audience')({ app, pool, security, resolveAdvScope });
 // ② b 归因基建四件套：UTM 规范 / 事件字典 / 服务端埋点 / 双通道对账。
 //    配套的公开端点 /click（登记点击+生成 click_id+跳转）与 /imp（曝光像素）
 //    此前【从未注册】—— adv-attribution.html 生成的测试链接一直是 404。

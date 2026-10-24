@@ -300,13 +300,36 @@ function shortId(domain) {
 }
 
 // ───────── 校验（我方爬取媒体方文件）──────────
-// 判定"我们是否被该媒体授权卖其库存"：对方 ads.txt 中必须出现 OUR_DOMAIN + 我们的账号ID
+// 判定"我们是否被该媒体授权卖其库存"：对方 ads.txt 中必须出现 OUR_DOMAIN + 我们认可的账号ID。
+//
+// ⚠ 需求 v1 · D3 修掉的自伤 bug：accountId 此前【只认 OUR_SELLER_ID（'1'）】。
+// 按 IAB 语义，ads.txt 第二列是「媒体在该广告系统里的账号 ID」——也就是我们在
+// sellers.json 里给这个媒体分配的 seller_id（通常是 S<hash10>）。
+// 于是媒体【照规范正确书写】`dellai.xyz, Sxxxxxxxxxx, DIRECT` 反而被判
+// ACCOUNT_MISMATCH → status=unauthorized → 该媒体被 sellers.json 排除 →
+// 买方 supply chain 校验失败。写错的（'1'）能过，写对的过不了。
+// 现在同时认可：① 交易所自身 ID（兼容存量文件）② 该媒体在 sellers.json 里的 seller_id。
 function verifyRecords(records, accountId = OUR_SELLER_ID) {
+  const accept = new Set((Array.isArray(accountId) ? accountId : [accountId]).map(x => String(x)).filter(Boolean));
   const mine = records.filter(r => r.domain === OUR_DOMAIN || OUR_DOMAIN.endsWith('.' + r.domain));
   if (!mine.length) return { authorized: false, reason: 'NO_ENTRY' };
-  const exact = mine.find(r => String(r.accountId) === String(accountId));
-  if (!exact) return { authorized: false, reason: 'ACCOUNT_MISMATCH', found: mine.map(r => r.accountId) };
+  const exact = mine.find(r => accept.has(String(r.accountId)));
+  if (!exact) return { authorized: false, reason: 'ACCOUNT_MISMATCH', found: mine.map(r => r.accountId), accepted: [...accept] };
   return { authorized: true, relationship: exact.relationship, tagId: exact.tagId || '', accountId: exact.accountId };
+}
+
+/** 某媒体在 sellers.json 里的 seller_id（未登记时按同一套 shortId 算法推导） */
+async function sellerIdFor(domain) {
+  const d = normDomain(domain);
+  if (!d) return '';
+  if (pool) {
+    try {
+      const [rows] = await pool.query('SELECT seller_id FROM supply_trust WHERE domain=?', [d]);
+      const s = String((rows && rows[0] && rows[0].seller_id) || '').trim();
+      if (s) return s;
+    } catch (e) {}
+  }
+  return shortId(d);
 }
 
 async function crawl(domain, kind = 'ads.txt') {
@@ -323,7 +346,14 @@ async function crawl(domain, kind = 'ads.txt') {
     else {
       const text = await r.text();
       parsed = kind === 'app-ads.txt' ? parseAppAdsTxt(text) : parseAdsTxt(text);
-      const v = verifyRecords(parsed.records);
+      // D3：app-ads.txt 与 ads.txt 的字段语义不同，不能共用同一个校验器。
+      //   ads.txt      ：<广告系统域名>, <媒体在该系统的账号ID>, <关系>, <TAG-ID>
+      //   app-ads.txt  ：<广告系统域名>, <媒体的 App Store ID(数字)>, <关系>, <证书颁发机构>
+      // 此前两者都走 verifyRecords(读 r.accountId)，而 app-ads.txt 解析出来的是 r.appId ——
+      // 永远 undefined → 恒判 ACCOUNT_MISMATCH → 媒体按规范写了也永远 unauthorized。
+      const v = kind === 'app-ads.txt'
+        ? await verifyAppRecords(parsed.records, d)
+        : verifyRecords(parsed.records, [OUR_SELLER_ID, await sellerIdFor(d)]);
       status = v.authorized ? 'authorized' : 'unauthorized';
       note = v.reason || '';
       await persistLines(d, kind, parsed.records);

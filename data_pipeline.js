@@ -25,6 +25,9 @@
  */
 
 const D = (n) => (n == null ? null : Number(n) || 0);
+// 需求 v1 · E3：事件字典的唯一真源。此前 /api/ops/event-dict 里硬编码了一份事件名数组副本，
+// 与真正的埋点契约（event_dict.js）各写各的 —— 改一处就漂移。这里改为引用同一份。
+const eventDict = require('./event_dict');
 
 // ── 淘汰原因码词表（A1 固定枚举，前端直接渲染中文）─────────────────────────────
 const REASON_DICT = {
@@ -507,7 +510,7 @@ module.exports = function register(ctx) {
   app.get('/api/ops/event-dict', auth('admin'), async (req, res) => {
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
     const rows = await q('SELECT event, COUNT(*) n, COUNT(DISTINCT fp) devices FROM sdk_event WHERE created_at > NOW() - INTERVAL ? DAY GROUP BY event ORDER BY n DESC LIMIT 60') || [];
-    const DICT = ['tool_view', 'tool_submit', 'tool_result', 'paywall_view', 'rewarded_start', 'rewarded_complete', 'share', 'signup', 'purchase'];
+    const DICT = eventDict.EVENT_NAMES;
     const got = {}; rows.forEach(r => { got[r.event] = { count: D(r.n), devices: D(r.devices) }; });
     const aiFeat = await one('SELECT COUNT(*) n FROM bid_win_ai_feature WHERE created_at > NOW() - INTERVAL ? DAY', [days]);
     res.json({
@@ -515,11 +518,17 @@ module.exports = function register(ctx) {
       dictionary: DICT.map(k => ({ event: k, expected: true, observed: got[k] || { count: 0, devices: 0 }, fed: (got[k] || {}).count > 0 })),
       extra_events: rows.filter(r => DICT.indexOf(r.event) < 0).map(r => ({ event: r.event, count: D(r.n) })),
       ai_feature_rows: D((aiFeat || {}).n),
+      // E3 落地后：事件不再只是"落库观测"，而是真的会喂进竞价侧（ext.intent_rt.source='sdk_event'）。
+      // 这里把开关与窗口如实返回 —— 关掉时看到 intent_rt 为空是配置结果，不是埋点没接。
+      feed: { enabled: eventDict.feedOn, window_min: eventDict.windowMin,
+        effect: '同一设备近 window_min 分钟的事件 → 意图标签进 ctx.keywords，响应 ext.intent_rt 非空（source=sdk_event）',
+        gate: '请求必须能归属到媒体（site.domain），且该媒体 7 天内有 sdk_event，否则不消费' },
+      contract: eventDict.describe(),
       verdict: (rows.length === 0)
         ? '没有任何行为事件入库 → 埋点未接通（SDK 需调 平台.track()；见 /api/sdk/collect/stats）'
-        : (D((aiFeat || {}).n) === 0
-          ? '有事件但 bid_win_ai_feature 为 0 → 采了没喂：事件未进入竞价特征（E3 的核心断点）'
-          : '事件已进入竞价特征，模型可消费'),
+        : (!eventDict.feedOn
+          ? '有事件，但竞价侧消费已关闭（SDK_INTENT_FEED=0）→ 采了没喂'
+          : '有事件，竞价侧已开启消费：同一设备再发竞价请求时 ext.intent_rt 应非空（source=sdk_event）'),
     });
   });
 

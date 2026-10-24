@@ -63,6 +63,9 @@ async function refresh() {
       "SELECT id,advertiser,budget_micros,status,country,app_category,creative_html,landing_url," +
       "target_cpm_micros,intent_tags,intent_profile,review_status,intent_embed,daily_cap_micros," +
       "goal_type,target_cpa_micros,target_roas,is_test,creative_id,geo_country,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,exclude_audience," +
+      // 需求 v1 · E3：事件受众。快照不取该列的话，热路径拿不到 audience_id，
+      // 广告主"选了人群"在竞价侧等于没选（与 exclude_audience 曾经踩过的坑同一个形状）。
+      "COALESCE(audience_id,0) audience_id," +
       "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name FROM adv_campaign " +
       "WHERE status=1 AND (review_status IS NULL OR review_status='approved') " +
       "AND (advertiser='' OR advertiser IN (SELECT advertiser FROM adv_balance WHERE balance_micros>0))"

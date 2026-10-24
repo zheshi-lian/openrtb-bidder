@@ -8,7 +8,7 @@
  * 覆盖范围：只挂在【公开页面】（官网 / 文档 / 免费工具 / 演示）。
  *   控制台页面不挂——那些是需要登录的操作界面，页脚会干扰操作，且无 SEO 价值。
  *
- * 用法：<script src="/footer.js"></script>（放在 </body> 前即可，位置自挂载）
+ * 用法：<script src="/footer.js?v=f01708a0c4"></script>（放在 </body> 前即可，位置自挂载）
  */
 (function () {
   if (document.getElementById('applink-footer')) return;   // 页面已有手写页脚时不叠加

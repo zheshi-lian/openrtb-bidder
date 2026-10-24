@@ -1,5 +1,5 @@
 /* nav.js —— AppLink 全站唯一顶部导航（v2：按角色分组，替代各页散落的旧 header 导航）
- * 用法：页面 </body> 前引入 <script src="/nav.js"></script>
+ * 用法：页面 </body> 前引入 <script src="/nav.js?v=70a5e99b81"></script>
  * 架构：广告主 · 投放（买量） / 开发者 · 变现（流量） / 平台运营 / 演示与示例
  */
 (function () {
