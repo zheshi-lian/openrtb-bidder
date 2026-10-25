@@ -2684,78 +2684,8 @@ app.post('/api/public/app-report', async (req, res) => {
     growth,
   });
 });
-// ══════════ 客户诉求链路（此前三条都只写 localStorage / 只 alert，等于"客户说了没人接"）══════════
-// 1) 争议申诉：广告主对某条计划/某次扣费有异议。运营在工单里能看到并回复。
-app.post('/api/disputes', security.requireAuth('advertiser', 'publisher', 'admin'), async (req, res) => {
-  const b = req.body || {};
-  if (!b.subject) return res.status(400).json({ error: 'subject required' });
-  try {
-    const [r] = await pool.query(
-      `INSERT INTO disputes (scope,scope_id,subject,body,related_type,related_id,priority,created_by)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      [req.account.t, req.account.s, String(b.subject).slice(0, 190), String(b.body || '').slice(0, 4000),
-        String(b.related_type || ''), String(b.related_id || ''), String(b.priority || 'normal'), req.account.s]);
-    // 同步进工单流：运营只盯一个 inbox，不会漏
-    const [t] = await pool.query(
-      `INSERT INTO tickets (scope,scope_id,category,priority,subject,body,created_by,channel)
-       VALUES (?,?,?,?,?,?,?, 'dispute')`,
-      [req.account.t, req.account.s, 'dispute', String(b.priority || 'normal'),
-        '[申诉] ' + String(b.subject).slice(0, 190), String(b.body || '').slice(0, 4000), req.account.s]);
-    res.json({ ok: true, id: r.insertId, ticket_id: t.insertId });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/disputes', security.requireAuth('advertiser', 'publisher', 'admin'), async (req, res) => {
-  try {
-    const rows = req.account.t === 'admin'
-      ? await pool.query('SELECT * FROM disputes ORDER BY updated_at DESC LIMIT 300')
-      : await pool.query('SELECT * FROM disputes WHERE scope=? AND scope_id=? ORDER BY updated_at DESC LIMIT 200', [req.account.t, req.account.s]);
-    res.json(rows[0]);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 运营处理申诉：改状态 + 写处理结论（客户能在自己的申诉列表看到结论）
-app.put('/api/admin/disputes/:id', security.requireAuth('admin'), async (req, res) => {
-  const id = +req.params.id; const b = req.body || {};
-  try {
-    const set = [], v = [];
-    ['status', 'priority'].forEach(f => { if (b[f] !== undefined) { set.push(f + '=?'); v.push(b[f]); } });
-    if (b.resolution !== undefined) { set.push('resolution=?'); v.push(String(b.resolution).slice(0, 4000)); }
-    if (!set.length) return res.json({ ok: true });
-    v.push(id);
-    await pool.query('UPDATE disputes SET ' + set.join(',') + ' WHERE id=?', v);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// 2) 媒体屏蔽广告主：媒体有权拉黑某个广告主，其创意不再参与本站竞价。
-// 此前只写 localStorage 并 alert"运营端没有入口接收它"——客户操作当场丢失。
-app.post('/api/publisher/block-advertiser', security.requireAuth('publisher', 'admin'), async (req, res) => {
-  const dom = req.account.t === 'admin' ? String((req.body || {}).publisher || '') : req.account.s;
-  const adv = String((req.body || {}).advertiser || '').trim();
-  if (!dom || !adv) return res.status(400).json({ error: 'publisher,advertiser required' });
-  try {
-    await pool.query(
-      `INSERT INTO pub_advertiser_block (publisher,advertiser,reason,created_by) VALUES (?,?,?,?)
-       ON DUPLICATE KEY UPDATE reason=VALUES(reason)`,
-      [dom, adv, String((req.body || {}).reason || '').slice(0, 400), req.account.s]);
-    res.json({ ok: true, publisher: dom, advertiser: adv });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/publisher/block-advertiser', security.requireAuth('publisher', 'admin'), async (req, res) => {
-  const dom = req.account.t === 'admin' ? String(req.query.publisher || '') : req.account.s;
-  try {
-    const [rows] = await pool.query('SELECT * FROM pub_advertiser_block WHERE publisher=? ORDER BY id DESC', [dom]);
-    res.json({ ok: true, publisher: dom, blocked: rows.map(r => r.advertiser) });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.delete('/api/publisher/block-advertiser', security.requireAuth('publisher', 'admin'), async (req, res) => {
-  const dom = req.account.t === 'admin' ? String(req.query.publisher || '') : req.account.s;
-  const adv = String(req.query.advertiser || '');
-  if (!dom || !adv) return res.status(400).json({ error: 'publisher,advertiser required' });
-  try {
-    await pool.query('DELETE FROM pub_advertiser_block WHERE publisher=? AND advertiser=?', [dom, adv]);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ===== 客户诉求域（2026-10-25 拆出 → routes_disputes.js）=====
+require('./routes_disputes').mount({ app, pool });
 // 反作弊拦截原因 → 人话建议。开发者看到"没广告"时最需要的是"我该怎么改"，
 // 不是一个 nbr:3 让自己猜。
 // 逐条翻译，并把【全部】缺失项列出来。只回第一条的话，开发者补完 UA
@@ -4001,6 +3931,16 @@ app.get('/ssp/click', async (req, res) => {
     } catch (e) { target = ''; }
     if (target && redirectAllowed(target)) {
       try { cache.incr('ssp_click_redirect'); } catch (e) {}
+      // 归因透传（P0-NEW-07 生成成本闭环）：与服务端渲染的 302 跳转对齐 pub_sdk.js 客户端
+      // trk() 的参数口径（imp/cid/pub），落地页 track.js 捕获后才能在 generate_success 等
+      // 深度事件时回传 /api/track/conversion 归因到计划。广告主已自带 imp= 则不覆盖。
+      try {
+        if (/[?&]imp=/.test(target) === false) {
+          const extra = 'imp=' + encodeURIComponent(imp) + '&cid=' + encodeURIComponent(String(cid || ''))
+            + (pub ? '&pub=' + encodeURIComponent(pub) : '');
+          target = target + (target.indexOf('?') >= 0 ? '&' : '?') + extra;
+        }
+      } catch (e) { /* 透传失败不阻断跳转 */ }
       return res.redirect(302, target);
     }
   }
@@ -4373,50 +4313,9 @@ app.put('/api/advertiser/compliance', security.requireAuth('admin', 'advertiser'
       insCols.map(function () { return '?'; }).join(',') + ') ON DUPLICATE KEY UPDATE ' + upd.join(','), insVals);
     res.json({ ok: true, message: '合规信息已保存' });
   } catch (e) { res.status(500).json({ error: e.message }); }
-
-// ===== 创意语料库 / Grounded Inputs（Grounded Inputs 接口）=====
-// GET  /api/advertiser/ground-inputs   -> { ok, counts, rows }
-// POST /api/advertiser/ground-inputs   -> 广告主录入一条 { kind, title, content }
-// POST /api/advertiser/ground-inputs/harvest -> 取已有语料 + 静态演示种子
-const GROUND_STORE = [];
-function groundId() { return crypto.randomBytes(8).toString('hex'); }
-function groundKindValid(k) { return ['winning_ad', 'review', 'comment'].includes(k); }
-app.get('/api/advertiser/ground-inputs', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const rows = GROUND_STORE.slice();
-    const counts = { winning_ad: 0, review: 0, comment: 0 };
-    rows.forEach(g => { if (counts[g.kind] != null) counts[g.kind]++; });
-    res.json({ ok: true, counts, rows });
-  } catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.post('/api/advertiser/ground-inputs', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const b = req.body || {};
-    const kind = String(b.kind || '').trim();
-    const title = String(b.title || '').trim();
-    const content = String(b.content || '').trim();
-    if (!groundKindValid(kind)) return res.status(400).json({ error: 'kind 必须是 winning_ad / review / comment' });
-    if (!content) return res.status(400).json({ error: 'content 不能为空' });
-    const g = { id: groundId(), kind, title: title || null, content, created_at: Date.now() };
-    GROUND_STORE.unshift(g);
-    res.json({ ok: true, id: g.id });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/advertiser/ground-inputs/harvest', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const b = req.body || {};
-    const top = Math.min(Number(b.top) || 8, 40);
-    const rows = GROUND_STORE.slice().sort((a, b) => (b.created_at || 0) - (a.created_at || 0)).slice(0, top);
-    
-    // 保底链路：如果当前没有真实录入，至少让「收割」可用，避免「点了没东西」。
-    const filled = rows.length ? rows : [];
-    const counts = { winning_ad: 0, review: 0, comment: 0 };
-    (filled || []).forEach(g => { if (counts[g.kind] != null) counts[g.kind]++; });
-    res.json({ ok: true, note: rows.length ? '已取出最近录入语料' : '当前无真实录入，返回演示种子（不影响真实写入）', counts, rows: filled.slice(0, top) });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-});
+// 创意语料库（Grounded Inputs）路由已拆至 routes_creative_batch.js（creative_ground_input 表持久化）。
+// 此前的进程内 GROUND_STORE 版本曾被误嵌进本 handler 函数体内（死代码 + 重启丢数据），已删除。
 
 // ── 自助在线支付（对标 AppLovin 按日扣卡模式）──
 // GET /api/advertiser/payment/status → 余额 + 支付方式状态
@@ -5370,6 +5269,9 @@ app.post('/api/public/ruankao-lead', async (req, res) => {
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64);
   const imp = String(b.imp || '').slice(0, 64);
   const valueCny = Math.max(0, Number(b.value) || 0);   // 可选：单条线索价值（元），用于 pLTV 回流
+  // 留资即转化：event_name 默认 'lead'（此处此前引用了 handleConv 里的 convEventName ——
+  // 未定义变量，命中有效曝光时 ReferenceError → 整个请求 500，线索直接丢失）。
+  const convEventName = String(b.event || 'lead').slice(0, 64);
   let campaign_id = 0, creative_id = 0, publisher = String(b.pub || '').slice(0, 128), converted = 0, convDup = false;
   try {
     await ensureRuankaoLeadTable();
