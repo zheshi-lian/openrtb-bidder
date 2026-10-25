@@ -17,7 +17,7 @@
   var PILLS = [
     { href: '/demo.html',            label: '演示中心',                  tip: '全部演示的入口：推荐路线 + 专项演示索引' },
     { href: '/demo.html#live',       label: '① 平台实景 · 9 产品闭环',   tip: '9 个免费产品正在跑通的真实闭环，数字可溯源' },
-    { href: '/advertiser-demo.html', label: '② 广告主演示平台',          tip: '买量侧：eCPM′ 竞价 + S2S 结算 + 实时效果' },
+    { href: '/advertiser-demo.html', label: '② 广告主演示平台',          tip: '买量侧（对标 AppLovin）：输入目标 → AI 全自动投放调优 → 30 秒看 ROAS' },
     { href: '/media-demo.html',      label: '③ 开发者演示平台',          tip: '变现侧：16 种广告形态 + eCPM′ 排序 + 收益可视化' },
     { href: '/family-homework.html', label: '④ 家庭作业本 · 用户视角',   tip: '一个真实用户的故事：自己做的 App 在平台上变现' },
     { sep: true },
