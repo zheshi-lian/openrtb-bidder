@@ -50,3 +50,5 @@
 {"ts":1792924372658,"app":"astrology","event":"generate_success","path":"/tool/astrology.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"sign":"处女座","period":"daily","ms":2749}}
 {"ts":1792926639706,"app":"astrology","event":"page_view","path":"/tool/astrology.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"page":"/tool/astrology.html"}}
 {"ts":1792926640731,"app":"astrology","event":"page_view","path":"/tool/astrology.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"page":"/tool/astrology.html"}}
+{"ts":1792931484115,"app":"site","event":"page_view","path":"/tool/image-tool.html","ref":"","sid":"s_mvml5x9i_aw6buko0","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"page":"/tool/image-tool.html"}}
+{"ts":1792931570630,"app":"site","event":"page_view","path":"/tool/image-tool.html","ref":"","sid":"s_mvml5x9i_aw6buko0","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"page":"/tool/image-tool.html"}}

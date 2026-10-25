@@ -426,7 +426,9 @@
       navigator.share({ title: 'AI 文生视频', text: text, url: url })
         .then(function () { track('share', { method: 'native' }); }, function () {});
     };
+    // 双保险：后台标签页 RAF 会被挂起，补一个 timer 保证面板永远能显示
     requestAnimationFrame(function () { ov.classList.add('on'); });
+    setTimeout(function () { ov.classList.add('on'); }, 60);
     return { ov: ov, close: close };
   }
   $('share').onclick = function () {
