@@ -1,0 +1,587 @@
+/**
+ * bid_kernel.js —— 竞价引擎内核（scoreOwnDemand）
+ * ---------------------------------------------------------------------------
+ * 2026-10-25 从 server.js 拆出（原 ~736 行）。函数体逐字搬运，行为不变。
+ *
+ * 这是平台最热的路径：候选召回 → 定向/品牌安全/预算闸门 → 相关性 → 模型打分 →
+ * 出价 → 二价清算 → 胜出通知。改动这里的任何一行都会立刻反映到全站填充率上。
+ *
+ * 依赖注入（见 scripts/split_bid_kernel.py）：
+ *   · 绝大多数依赖按值解构（server.js 顶层 const，定义点之前已声明）；
+ *   · __K.DEMAND_PARTNERS / __K.autoBid 走【惰性】访问：
+ *       DEMAND_PARTNERS 是 let 且会被整体重赋值（删需求方），取快照会导致已删的仍在参拍；
+ *       autoBid 声明在文件很靠后的位置，按值解构会在启动期撞 TDZ。
+ *   · 新增依赖时务必同步 server.js 里的 makeKernel({...}) 传参，漏一个 =
+ *     热路径 ReferenceError = 整站 no-bid（表现与"没库存"完全一致，极难定位）。
+ */
+'use strict';
+
+function makeKernel(__K) {
+  const {
+    AUCTION,
+    _adjacentCatsOf,
+    adcolonyDSP,
+    aiInteraction,
+    anyHtmlCreativeOf,
+    bidEng,
+    bidModel,
+    blockedAdvertisersOf,
+    brandSafety,
+    cache,
+    campaignStore,
+    catAdjacentMatch,
+    catStrictMatch,
+    contextualEstimate,
+    creativeAb,
+    crypto,
+    dayElapsedFrac,
+    deliveryEngine,
+    deviceTargetMatch,
+    ensureClickableAdm,
+    eventDict,
+    extractTestDeviceHit,
+    genericDSP,
+    identity,
+    intentPrivacy,
+    interestTargetMatch,
+    isTestAdUnit,
+    lrRelevance,
+    metrics,
+    mintegralDSP,
+    ml,
+    neuralBridge,
+    oeDSP,
+    osTargetMatch,
+    pacing,
+    parseUA,
+    pool,
+    recordAiFeature,
+    reqDeviceId,
+    reqDeviceType,
+    reqOs,
+    reqSessionId,
+    retarget,
+    sdkFpHashOf,
+    sdkIntel,
+    sdkIntentOf,
+    sspMod,
+    trust
+  } = __K;
+
+async function scoreOwnDemand(brArg, opts = {}) {
+  const br = brArg || {};
+  // P0 竞价热路径保护：容量节流 + 硬 deadline（对齐 /ssp/bid）。慢隧道/上游堆积时快速 503 失败，避免雪崩拖垮全站。
+  // 进程内调用（来自 SSP）时跳过节流：SSP 已在入口统一节流，避免重复计数/误杀。
+  if (!opts.internal) {
+    const th = bidEng.shouldProcess({ key: 'openrtb', priority: 'high' });
+    if (!th.ok) { metrics.incr('throttled'); return { id: br.id, seatbid: [], nbr: 8, retry_after_ms: th.retryAfterMs, _status: 503 }; }
+  }
+  const deadline = Date.now() + Number(process.env.OPENRTB_DEADLINE_MS || 300);
+  const imp = (br.imp && br.imp[0]) || {};
+  const floorMicros = Math.round((imp.bidfloor || 1.0) * 1e6);
+  // OpenRTB 中 app.cat / imp.ext.cat 是「数组」，需归一化为字符串后再做品类匹配；否则数组.toUpperCase 直接抛错导致 worker 崩溃
+  const _appCat = (br.app && br.app.cat) || (imp.ext && imp.ext.cat) || '';
+  const appCatStr = Array.isArray(_appCat) ? (_appCat[0] || '') : String(_appCat || '');
+  const ctx = {
+    app_category: appCatStr,
+    country: (br.device && br.device.geo && br.device.geo.country) || '',
+    keywords: ((br.site && br.site.keywords) || '').split(',').filter(Boolean),
+    test: !!(br.ext && br.ext.test) // 自测沙箱：由 SSP 透传 br.ext.test，自有 DSP 只取 is_test=1 候选
+  };
+  const ctxCat = (ctx.app_category || '').toLowerCase();
+  // 请求侧品类【集合】：支持一个 App 同时属于多个品类（imp.ext.cats / br.app.cats 数组，
+  // 或逗号分隔）。家庭日历既是"教育"也是"AI 工具"——单品类标签本来就会把一半本可成交的
+  // 库存挡在外面。媒体自身登记的 cat 也并入上下文。
+  const ctxCats = new Set();
+  // 必须是【函数声明】而不是命名函数表达式：IIFE 的名字只在自身作用域可见，
+  // 后面再调用会 ReferenceError（踩过：直接打崩 worker，全站竞价 500/no-bid）。
+  function _pushCat(v) {
+    if (v == null) return;
+    if (Array.isArray(v)) { v.forEach(_pushCat); return; }
+    String(v).toLowerCase().split(',').map(s => s.trim()).filter(Boolean).forEach(s => ctxCats.add(s));
+  }
+  _pushCat(br.app && (br.app.cats || br.app.cat));
+  _pushCat(imp.ext && (imp.ext.cats || imp.ext.cat));
+  _pushCat(br.site && (br.site.cat || br.site.cats));
+  // 媒体在 publishers 表登记的品类也是上下文（媒体自己的定位，比请求更稳定）
+  try {
+    const _dom = String((br.site && br.site.domain) || '').toLowerCase();
+    if (_dom) {
+      const [pr] = await sspMod.memoQuery('pubcat:' + _dom, 30000, 'SELECT cat FROM publishers WHERE domain=?', [_dom]);
+      if (pr && pr[0] && pr[0].cat) _pushCat(pr[0].cat);
+    }
+  } catch (e) {}
+  if (ctxCat) ctxCats.add(ctxCat);
+  const t0 = Date.now();
+  // ── 身份解析：一次请求一台设备，解析出 canonical 设备标识供频控/跨App/模型使用 ──
+  const idReq = identity.fromOpenRTB(br);
+  const idRes = identity.resolve(idReq.ids, idReq.signals, { consented: idReq.consented, bundle: idReq.signals.bundle });
+  const unitId = idRes.canonicalId || ((br.device && br.device.ext && br.device.ext.fp) || (br.device && br.device.ip) || '');
+  // 受众信号自动采集（服务端，零用户打扰）：OS/机型取自 UA，兴趣取自 app 类目+关键词，仅更新内存累加器（无 I/O、零延迟），由 identity 周期落库
+  try {
+    const uaInfo = parseUA(br && br.device && br.device.ua);
+    identity.observeContext(unitId, { os: uaInfo.os, model: uaInfo.model, app_category: ctxCat, keywords: ctx.keywords, country: ctx.country });
+  } catch (e) {}
+  // ── 模块 D：实时意图(Intent-as-a-Service) ──
+  // 媒体/AI 应用把上一次 /api/intent-rt/infer 拿到的 token 放进 ext.intent_token 参与竞价：
+  // token 是一次性不透明句柄，秒级过期，服务端不持有"这个人是谁"，只用"此刻他在做什么"。
+  const _intentTok = String((imp.ext && (imp.ext.intent_token || imp.ext.intentToken))
+    || (br.ext && br.ext.intent_token) || '').slice(0, 96);
+  let rtIntent = null;
+  if (_intentTok) {
+    try { rtIntent = await intentPrivacy.resolveToken(_intentTok); } catch (e) { rtIntent = null; }
+    if (rtIntent && rtIntent.tags && rtIntent.tags.length) {
+      cache.incr('intent_rt_hit');
+    } else {
+      rtIntent = null;
+      cache.incr('intent_rt_expired');   // 过期 token：等价于"没有意图"，自然降级为普通上下文竞价
+    }
+  }
+  // 需求 v1 · E3：没有 intent_token（绝大多数媒体并不接意图推断）时，改从
+  // SDK 行为事件取意图 —— 详见 sdkIntentOf 的注释。
+  if (!rtIntent) rtIntent = await sdkIntentOf(br);
+  if (rtIntent && rtIntent.tags && rtIntent.tags.length) {
+    if (rtIntent.source === 'sdk_event') cache.incr('sdk_intent_hit');
+    // 意图标签作为"当下上下文关键词"参与相关性（不写长期画像、不进任何受众持久化）
+    ctx.keywords = [...new Set([...ctx.keywords, ...rtIntent.tags])];
+  }
+  const _sdkFp = sdkFpHashOf(br);
+  const _sdkPub = String((br.site && br.site.domain)
+    || (br.app && br.app.publisher && br.app.publisher.domain) || '').toLowerCase();
+  // ── AI 应用专属交互特征（对话轮次 / 任务完成深度 / 内容生成参与度 …）──
+  // 媒体/SDK 把端侧抽取的交互特征放在 imp.ext.ai_signals（或 app.ext.ai_signals）。
+  // 只用它们判断"此刻处于任务哪个阶段、打断要付多大代价"，不接触任何对话内容。
+  const _aiRaw = (imp.ext && imp.ext.ai_signals) || (br.app && br.app.ext && br.app.ext.ai_signals)
+    || (br.ext && br.ext.ai_signals) || null;
+  let _ai = null;
+  if (_aiRaw && typeof _aiRaw === 'object') {
+    _ai = aiInteraction.analyze(_aiRaw);
+    if (_ai && _ai.ok) {
+      cache.incr('ai_signal_hit');
+      // 打断成本进 eCPM' 的 UX_cost（模块 C）：深度工作中推广告要在排序上付出代价
+      aiInteraction.observe((br.app && br.app.bundle) || '', _ai.moment, _ai.should_serve);
+      // ★ 数据飞轮：一次曝光级的交互特征落库（随胜出行同批写入 bid_win_ai_feature）。
+      //   此前只在 ranking 侧用一次就丢，训练样本里永远没有这一列 —— 线上算了、模型学不到。
+      recordAiFeature(imp.id, _ai);
+    } else { cache.incr('ai_signal_red_line'); _ai = null; }
+  }
+  // ── 品牌安全 pre-bid（供给侧上下文）：命中 GARM Floor 直接不参竞 ──
+  const bsCtx = {
+    publisher: (br.site && br.site.domain) || '', domain: (br.site && br.site.domain) || '',
+    bundle: (br.app && br.app.bundle) || '', app_category: ctx.app_category, cat: ctxCat,
+    keywords: ctx.keywords, title: (br.site && br.site.name) || '', description: (br.site && br.site.keywords) || '',
+  };
+  const bsSupply = brandSafety.classify(bsCtx);
+  try {
+    // ① 内存快照 + 倒排索引取候选（按品类/国家预过滤，零 DB / 零逐条 redis）。
+    // 余额不足过滤、各 campaign 的品牌安全策略/当日消耗/转化系数/节奏配置/绑定创意均已预计算进快照(≤3s 延迟，RTB 标准做法)。
+    if (!campaignStore.ready()) cache.incr('campaign_snapshot_cold');
+    let rows = campaignStore.getCandidates(ctxCat, ctx.country, ctx.test, {
+      cats: Array.from(ctxCats),
+      // 知识图谱邻接品类：把"与请求品类有边"的计划桶也并进候选池。
+      // 没有这一步，严格品类匹配无候选时 rows 直接是空数组，后面的邻接降级逻辑根本跑不到
+      // （踩过：server 侧写了降级，campaign_store 却只按单个品类桶取候选 → 照样 no-bid）。
+      adjacentCats: _adjacentCatsOf(ctxCats),
+      // 计划级单元定向（target_units 白名单）：请求自带 ad_unit_id 时按白名单过滤
+      unitId: String((imp.ext && (imp.ext.ad_unit_id || imp.ext.adUnitId)) || imp.tagid || ''),
+    });
+    if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] candidates=' + (rows ? rows.length : 'null') + ' ctxCats=' + JSON.stringify(Array.from(ctxCats)) + ' adjacent=' + JSON.stringify(_adjacentCatsOf(ctxCats)));
+    // 媒体屏蔽的广告主：媒体有权拉黑某个广告主，其全部计划不参与本站竞价。
+    // 落库在 pub_advertiser_block（原先是 localStorage，客户点完当场丢失）。
+    // ⚠ 必须在【本函数内】按 br.site.domain 现取：此前把名单读到了 /ssp/bid 的路由作用域里，
+    // 而 /openrtb2/bid 也调用本函数 → 那个作用域里没有这个变量 → ReferenceError → 500 → 全站无广告。
+    // 放在候选过滤最前面：被拉黑的广告主连评分都不必算，省掉无效计算。
+    let pubBlockedAdvs = [];
+    try { pubBlockedAdvs = await blockedAdvertisersOf((br.site && br.site.domain) || ''); }
+    catch (e) { if (process.env.PUBBLK_DEBUG === '1') console.error('[pubblk-debug] memo err: ' + e.message); }
+    if (process.env.PUBBLK_DEBUG === '1') {
+      let _direct = 'n/a';
+      try { const [_b] = await pool.query('SELECT advertiser FROM pub_advertiser_block WHERE publisher=?', [String((br.site && br.site.domain) || '').toLowerCase()]); _direct = JSON.stringify(_b); } catch (e) { _direct = 'ERR ' + e.message; }
+      console.error('[pubblk-debug] pub=' + JSON.stringify((br.site && br.site.domain) || '') + ' memo=' + JSON.stringify(pubBlockedAdvs) + ' direct=' + _direct + ' advs=' + JSON.stringify((rows || []).map(c => c.advertiser).slice(0, 8)));
+    }
+    if (pubBlockedAdvs.length) {
+      const set = new Set(pubBlockedAdvs);
+      rows = rows.filter(c => !set.has(String(c.advertiser || '').toLowerCase()));
+    }
+    let best = null, fallback = null, bestPrime = null;   // best=相关性达标；fallback=相关性不足但其它均合规（保证合法请求都有应答，不空跑库存）；bestPrime=eCPM′ 对照赢家（仅用于 shadow 评估）
+    if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] rows=' + rows.length + ' ctxCats=' + JSON.stringify(Array.from(ctxCats)));
+    // no-bid 原因收集（2026-10-23）：媒体/广告主只会看到"没有匹配的广告"，无法自助排查。
+    // 把每个候选"被哪一条规则挡下"计数后随响应回传（ext.no_bid_reasons），
+    // 让「为什么没广告」从玄学变成可读的清单 —— 排障不该靠猜，也不该每次来问平台。
+    // 2026-10-24（需求 v1 · A1）补两级：① by_campaign 逐计划原因码（固定词表，前端直接渲染中文）；
+    // ② 原实现只有计数器、没有"是谁" —— 用 _curCid 记录当前正在评估的计划即可，零额外查询。
+    const NO_BID_REASON_CODE = {
+      cat_mismatch_skip: 'CAT_MISMATCH', promo_web_vs_app: 'SURFACE_MISMATCH', promo_app_vs_web: 'SURFACE_MISMATCH',
+      promo_platform_mismatch: 'OS_MISMATCH', geo_mismatch: 'GEO_MISMATCH', device_target_skip: 'DEVICE_MISMATCH',
+      os_target_skip: 'OS_MISMATCH', exclude_audience_skip: 'AUDIENCE_EXCLUDED', retarget_skip: 'RETARGET_NOT_IN_POOL',
+      interest_mismatch: 'INTEREST_MISMATCH', lookalike_skip: 'LOOKALIKE_MISS', below_floor_precheck: 'BELOW_FLOOR',
+      bid_below_floor: 'BELOW_FLOOR', brand_safety_skip: 'BRAND_SAFETY', freq_cap_skip: 'FREQ_CAP',
+      freq_cap_session_skip: 'FREQ_CAP_SESSION', daypart_skip: 'OUT_OF_DAYPART', pacing_skip: 'PACING_HOLD',
+      // 需求 v1 · A2：计划绑定素材 content 与兜底 creative_html 都为空 → 投出去也是空白，
+      // 与其记账后由 SDK collapse，不如在候选阶段就出局并给出可读原因。
+      creative_empty_precheck: 'CREATIVE_EMPTY',
+      audience_mismatch: 'AUDIENCE_MISMATCH',
+    };
+    const _nbr = { candidates: 0, by_campaign: [] };
+    let _curCid = 0;
+    const _skip = (k) => {
+      cache.incr(k); _nbr[k] = (_nbr[k] || 0) + 1;
+      if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] skip id=' + _curCid + ' reason=' + k);
+      // 上限 60 条：响应体不能因为池子大而膨胀（前端按原因分组，不需要全量）
+      if (_nbr.by_campaign.length < 60) _nbr.by_campaign.push({ cid: _curCid, reason: NO_BID_REASON_CODE[k] || String(k).toUpperCase() });
+    };
+    const _loopT0 = Date.now();
+    for (const c of rows) {
+      _nbr.candidates++;
+      _curCid = Number(c.id) || 0;
+      if (Date.now() > deadline) { cache.incr('openrtb_deadline'); if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] deadline-break at id=' + _curCid + ' t=' + (Date.now() - _loopT0) + 'ms'); break; } // 硬 deadline：宁可少算候选，也不超时丢标
+      // P0 品类(vertical)隔离：campaign 有明确品类但与上下文品类不符 → 不参与，避免错配(游戏抢教育流量)
+      const campCat = (c.app_category || '').toLowerCase();
+      // 【品类匹配：严格优先 + 知识图谱邻接降级】
+      // 严苛的"必须完全相等"会把本可成交的库存白白留白：教育品类的流量来了，库里有工具/效率
+      // 品类的预算，却因为标签不同直接 no-bid —— 媒体少收钱、广告主少曝光，平台少成交。
+      // 现在：① 同品类/多品类交集/'all' 算严格匹配（永远优先）
+      //       ② 严格匹配没有任何合格候选时，允许【图谱邻接品类】参竞，排序分按边权折算
+      //          （邻得越远折算越狠），并用 cat_adjacent_fallback 计数暴露降级比例
+      //       ③ 无边或边权不足的品类仍然不投（游戏不会跑到金融里去）
+      const campCatsRaw = String(c.app_category || '').toLowerCase().trim();
+      const catTier = catStrictMatch(campCatsRaw, ctxCats) ? 'strict'
+        : (catAdjacentMatch(campCatsRaw, ctxCats) > 0 ? 'adjacent' : '');
+      if (!catTier) { _skip('cat_mismatch_skip'); if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] skip id=' + c.id + ' cat=' + JSON.stringify(c.app_category) + ' adv=' + c.advertiser); continue; }
+      const catEdge = catTier === 'adjacent' ? catAdjacentMatch(campCatsRaw, ctxCats) : 1;
+      // 推广对象（Web / App）与库存类型隔离：新计划显式标了 promotion_type 才生效；
+      // 老计划该列为空，继续按旧行为参竞，避免升级后存量计划突然不投。
+      const cPromo = String(c.promotion_type || '').toLowerCase();
+      const reqSurface = br.app && !br.site ? 'app' : (br.site ? 'web' : '');
+      if (cPromo === 'web' && reqSurface === 'app') { _skip('promo_web_vs_app'); continue; }
+      if (cPromo === 'app' && reqSurface === 'web') { _skip('promo_app_vs_web'); continue; }
+      const cPlatform = String(c.platform || '').toLowerCase();
+      if (cPromo === 'app' && (cPlatform === 'ios' || cPlatform === 'android')) {
+        if (reqOs(br) !== cPlatform) { _skip('promo_platform_mismatch'); continue; }
+      }
+      // P0 定向国家：campaign 限定国家但与请求国家不符 → 不参竞
+      // 国家码两侧都经 normGeo 归一（计划存量写 alpha-2 CN，OpenRTB 标准是 alpha-3 CHN），
+      // 与 campaign_store 快照桶同口径 —— 否则标准三位码请求全场 geo_mismatch（实测复现）。
+      const geo = campaignStore.normGeo((c.geo_country || '').toUpperCase());
+      if (geo && ctx.country && geo !== campaignStore.normGeo(String(ctx.country).toUpperCase())) { _skip('geo_mismatch'); continue; }
+      // 定向设备类型：campaign 限定设备（1=移动/平板, 2=桌面）但与本次请求不符 → 不参竞
+      if (!deviceTargetMatch(c.device_type, reqDeviceType(br))) { _skip('device_target_skip'); continue; }
+      // 定向 OS（iOS/Android，自动采集）：campaign 限定 OS 但与本次请求不符 → 不参竞
+      if (!osTargetMatch(c.os, reqOs(br))) { _skip('os_target_skip'); continue; }
+      // 排除受众（2026-10-24 闭环补断）：installed=排除已安装该广告主 App 的设备；
+      // converted=排除已转化设备；both=两者。设备集合由转化回传链路实时维护
+      // （/api/track/conversion、/api/track/mmp-postback、/api/public/conv → retarget.observeConverted）。
+      // 此前该字段只在建/改计划落库、campaign_store 快照不取、热路径不读 → "排除受众"是纯配置项，
+      // UI 里配了却拦不住已安装/已转化用户，再营销预算全浪费在已拥有用户上。
+      const _exclAud = String(c.exclude_audience || 'none').toLowerCase();
+      if (_exclAud && _exclAud !== 'none' && unitId && (await retarget.isExcluded(c.advertiser, unitId, _exclAud))) { _skip('exclude_audience_skip'); continue; }
+      // 需求 v1 · E3：事件受众（正向定向）。此前受众只能按平台写死的「已安装/已转化」排除，
+      // 广告主自己的业务事件（看到付费墙 / 提交过任务 / 看完激励）用不上。
+      // ★ 放行纪律：设备无指纹哈希，或该媒体未接 SDK（拿不到事件）时一律放行 ——
+      //   没有数据就不能拦人，否则"选了人群 = 直接 0 曝光"，这正是 exclude_audience 吃过的亏。
+      if (Number(c.audience_id) > 0 && _sdkFp && !(await eventDict.matchAudience(c.audience_id, _sdkFp, _sdkPub))) { _skip('audience_mismatch'); continue; }
+      // 再营销：campaign 开启 retarget 时，只对「近 N 天见过本广告主广告」的设备参竞（设备级受众分群池，跨 worker 共享）
+      if (Number(c.retarget) === 1 && !(await retarget.inPool(c.advertiser, unitId, c.retarget_window_days))) { _skip('retarget_skip'); continue; }
+      // 兴趣定向：与自动采集的 app 类目/关键词 + 身份图谱设备兴趣画像匹配
+      // （2026-10-24 起：含品类图谱邻接命中与无信号兜底，画像读 audience_signal/内存累加器）
+      if (!interestTargetMatch(c.interest_target, ctxCat, ctx.keywords,
+        await identity.interestProfileOf(unitId, 8).catch(() => []))) { _skip('interest_mismatch'); continue; }
+      // Lookalike 相似人群：目标是与「见过本广告主广告的设备」画像相似的新设备。
+      // 用 lookalikeMatchShared（mem 种子 + Redis 跨 worker 共享 + 60s 缓存）替代原进程内匹配——
+      // 4 worker 集群下原版只有"记录曝光那个 worker"能命中，流量时有时无。
+      if (Number(c.lookalike) === 1 && !(await retarget.lookalikeMatchShared(c.advertiser, reqOs(br), ctx.country))) { _skip('lookalike_skip'); continue; }
+      // ── A2：空创意在候选阶段就出局（需求 v1）──
+      // 此前赢家素材体为空时仍照常成交并记账，SDK 只能 collapse('empty_adm') 且没有原因 ——
+      // 账在动、钱在扣、用户什么都没看到，媒体与广告主两边都无法解释这笔钱，最伤信任。
+      // 判空口径：计划绑定的过审素材 content，或计划自带的兜底 creative_html；
+      // 两者都空时再看跨格式兜底（anyHtmlCreativeOf：banner 创意可服务原生/插屏等 HTML 位）——
+      // 三处都空才算"无内容可投"。只毙"真没内容"，不毙"有内容只是格式标签不匹配"的库存。
+      {
+        const _cv0 = campaignStore.creativeOf(c.id);
+        if (!String((_cv0 && _cv0.content) || c.creative_html || '').trim()) {
+          const _alt = await anyHtmlCreativeOf(c.id);
+          if (!(_alt && _alt.content)) { _skip('creative_empty_precheck'); continue; }
+        }
+      }
+      // 底价过滤前移：低价计划不做无用的相关性/ML 计算（原 SQL 的 budget_micros>=floor 预裁，改为内存等价）
+      if (Math.min(Number(c.target_cpm_micros) || 0, Number(c.budget_micros) || 0) < floorMicros) { _skip('below_floor_precheck'); continue; }
+      const rel = lrRelevance(c, ctx, campaignStore, floorMicros);   // 同步多特征 LR（无 I/O）
+      // AI 应用专属相关性加成：内容生成参与度越高，创作/生产类工具越贴合"此刻正在做的事"
+      const score = Math.min(1, rel.score + (_ai ? aiInteraction.categoryBoost(campCat, _ai.signals) : 0));
+      // P1 品牌安全：广告主策略（bcat/badv/GARM 分级）未通过 → 不参竞
+      const bpol = campaignStore.policyOf(c.id) || { garmMaxTier: 4 };   // 预计算进快照，同步读取
+      const bs = brandSafety.preBid(br, bpol, { ...bsCtx, iab: bsSupply.iab });
+      if (bs.block) {
+        _skip('brand_safety_skip');
+        if (bs.reasons.some(r => r.code === 'GARM_FLOOR' || r.code === 'GARM_TIER')) brandSafety.logEvent(c.id, bsCtx.publisher, bs.reasons[0]).catch(() => {});
+        continue;
+      }
+      // P1 Pacing v2：时段(daypart) → 频控(freq cap) → 预算节奏（含按流量曲线的软着陆系数）
+      const spent = campaignStore.spendOf(c.id);   // 预计算进快照，同步读取
+      // 创意级频控（scope=creative）必须拿到真实创意 id 才有意义：此前硬传 0，
+      // key 恒为 "cid:creative:"，等于把"按创意限频"降级成"按计划限频"且永不命中判定分支。
+      // 取数优先级：计划锁定素材 creative_id → 该计划已过审创意列表首个（快照内，零 I/O）。
+      const _cids = campaignStore.creativeIdsOf(c.id);
+      const _crId = Number(c.creative_id) || (_cids.length ? _cids[0] : 0);
+      const gate = await pacing.gate(c, spent, { deviceId: unitId, userId: idReq.ids.login_id, creativeId: _crId, sessionId: reqSessionId(br) }, { delivery: campaignStore.deliveryOf(c.id) });
+      if (!gate.ok) { _skip(gate.reason === 'FREQ_CAP' ? 'freq_cap_skip' : (gate.reason === 'FREQ_CAP_SESSION' ? 'freq_cap_session_skip' : (gate.reason === 'OUT_OF_DAYPART' ? 'daypart_skip' : 'pacing_skip'))); continue; }
+      // Auto-bid（出价侧）：bid = 基础出价 × multiplier(时段×形态×市场×价值档)。
+      // 未启用 / 未配置 / 缓存未预热 / 任何异常 → 恒为 1，绝不影响这条热路径。
+      const _abMult = __K.autoBid.multSync(c.id, {
+        hour: new Date().getHours(),
+        format: (imp.ext && imp.ext.ad_type) || 'banner',
+        country: ctx.country || '',
+        // 价值档：客户端可经 imp.ext.value_tier 显式指定；否则 tierSync（pLTV 档优先，
+        // 未学习/不达标时回落规则版近似 valueTierFor —— 2026-10-24 接入 pLTV，见 auto_bid.ltvTierOf）。
+        value_tier: (imp.ext && imp.ext.value_tier) || __K.autoBid.tierSync(c.id, { country: ctx.country || '', format: (imp.ext && imp.ext.ad_type) || 'banner' }),
+      });
+      const base = Math.round(Math.min(c.target_cpm_micros, c.budget_micros) * _abMult);
+      if (base < floorMicros) { _skip('bid_below_floor'); continue; }
+      // ===== 多目标预估（pCTR / pCVR / pLTV）→ 出价 → 一价拍卖 shading =====
+      const mlCtx = {
+        campaign: c, cat: campCat, ctxCat, relScore: score,
+        kwOverlap: score, format: (imp.ext && imp.ext.ad_type) || 'banner',
+        geo: ctx.country, deviceType: (br.device && br.device.devicetype) || 0,
+        floorMicros, targetCpm: c.target_cpm_micros, bidMicros: base,
+        publisher: bsCtx.publisher, creativeId: 0,
+        noPersonalization: !!(br.ext && br.ext.no_personalization),
+        stats: { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 },
+        hour: new Date().getHours(),
+      };
+      const pred = ml.mo.predict(c.id, ml.fs.compute(mlCtx));
+      // 离线预训练权重接入在线：用真实公开集训(cold-start 先验)的 pCTR/pCVR 覆盖 LR 先验
+      // v3：把本次请求的 AI 交互特征透传给神经模型（与导出/训练侧同口径）
+      const np = neuralBridge.predict(c, { base, format: (imp.ext && imp.ext.ad_type) || 'banner', hour: mlCtx.hour, ai: _ai });
+      if (np) {
+        pred.pctr = np.pctr; pred.pcvr = np.pcvr; pred.pctcvr = np.pctr * np.pcvr;
+        pred.expected_value_micros = Math.round(np.pctr * np.pcvr * (pred.pltv_micros || 0));
+        pred.neural = true;
+      }
+      // 【P1 模型兜底：pCVR/pCTR 平滑与物理边界】
+      // 走查发现平台级 53 转化 / 11 点击 = 481.8% 的物理不可能漏斗，根因之一是模型在样本稀薄时
+      // 直接吐 0 或越界值，导致下游 pCVR/pCTCVR 被 0 污染、转化数超过点击数。
+      // 现加两道兜底：① Laplace 平滑（行业先验 α=1, β=10，即无样本时先验 CVR=9.1%）
+      //   —— 广告业常规先验区间 2%~15%，此处取中位；② 硬性边界裁剪到 (0, 1]，绝不吐 0 或 >1。
+      // 这样即使计划 0 样本，出价侧也不会因 pCVR=0 而彻底不参与，或因越界值算出离谱出价。
+      const PRIOR_ALPHA = 1, PRIOR_BETA = 10;
+      const cImps = Number(mlCtx.stats && mlCtx.stats.cImps) || 0;
+      const cConv = Number(mlCtx.stats && mlCtx.stats.cConv) || 0;
+      const smoothedCvr = (cConv + PRIOR_ALPHA) / (Math.max(cImps, 0) + PRIOR_ALPHA + PRIOR_BETA);
+      const clamp01 = (x) => Math.max(1e-6, Math.min(1, Number(x) || 0));
+      pred.pcvr = clamp01((pred.pcvr > 0 && isFinite(pred.pcvr)) ? pred.pcvr : smoothedCvr);
+      pred.pctr = clamp01(pred.pctr);
+      pred.pctcvr = clamp01((pred.pctcvr > 0 && isFinite(pred.pctcvr)) ? pred.pctcvr : (pred.pctr * pred.pcvr));
+      const goalType = String(c.goal_type || 'CPM').toUpperCase();
+      const goal = goalType === 'ROAS' ? { type: 'ROAS', targetRoas: Number(c.target_roas) || 1, targetCpmMicros: base }
+        : goalType === 'CPA' ? { type: 'CPA', targetCpaMicros: Number(c.target_cpa_micros) || base, targetCpmMicros: base }
+          : { type: 'CPM', targetCpmMicros: base };
+      // 【P0 兜底：出价上限】原 maxBidMicros = min(target_cpm, budget) * 3，允许出价到目标 CPM 的 3 倍，
+      // 叠加 bidAdjust 各系数（相关性 1.5 × perfFactor 1.3 × goalMultiplier 1.3 = 2.535 倍）后，
+      // 实际出价可达目标 CPM 的 6~7 倍（走查发现"出价比目标 CPM 高 6 倍"）。
+      // 现按出价目标分级设限：
+      //   CPM 目标 → 严格不超过 target_cpm（广告主已设定目标，越界即违背预算承诺）
+      //   CPA/ROAS 目标 → 允许最高 2 倍 target_cpm（目标导向出价本身需要溢价换转化，但 3 倍以上属失控）
+      const bidCeiling = base * (goalType === 'CPM' ? 1.0 : 2.0);
+      const bd = ml.mo.bidFor({
+        pred, goal, floorMicros,
+        maxBidMicros: Math.min(Math.min(Number(c.target_cpm_micros) || 0, Number(c.budget_micros) || 0) * 2, bidCeiling),
+        // 学习化 eCPM：把「近 7 天点击→转化」表现折算成出价系数(0.7~1.3)真正乘进出价，
+        // 打通「转化数据 → 出价」闭环。此前 perfFactor 定义了却从未被调用（死代码），
+        // 导致"按历史转化自动校准出价"这最关键的一环是断的。
+        bidAdjust: (gate.bidAdjust || 1) * (1 + 0.5 * score) * (campaignStore.perfOf(c.id) || 1) * (campaignStore.goalMultOf(c.id) || 1),
+      });
+      // 一价拍卖（br.at=1）才需要 shading；二价下 shading 只会降低胜率
+      const shaded = bidEng.shade({
+        valueMicros: bd.bidMicros, floorMicros, ctx: { publisher: bsCtx.publisher, format: mlCtx.format, country: ctx.country },
+        auctionType: Number(br.at || 2),
+      });
+      // 【P0 兜底：出价硬上限】shading 之后再做一次硬裁剪，确保最终出价绝不越过分级上限，
+      // 无论 bidFor / shading 内部如何放大。这是预算承诺的最后防线。
+      const _shadedBid = shaded.skipped ? 0 : (shaded.bidMicros || bd.bidMicros);
+      const bidMicros = Math.min(_shadedBid, bidCeiling);
+      if (bidMicros <= 0) { _skip('bid_shading_skip'); continue; }
+      // 广告主出价底价（bid_floor_micros，默认 0=不限）：低于底价不参竞，保量并守住 eCPM
+      if (Number(c.bid_floor_micros || 0) > 0 && bidMicros < Number(c.bid_floor_micros)) { _skip('bid_floor_skip'); continue; }
+      // 旧模型出价仅作灰度/回退对照，不参与决策；且移出热循环，只对最终赢家算一次
+      // （原先对全部候选各算一次 featureVector+modelMul，纯属浪费 CPU）
+      const cand = {
+        c, bidMicros, score, source: rel.source,
+        pcvr: pred.pcvr, pctr: pred.pctr, pltv: pred.pltv_micros, pctcvr: pred.pctcvr,
+        neural: !!pred.neural,   // 是否由神经预估驱动（回落 LR 时为 false），用于响应可解释性
+        shade: shaded.shade, pWin: shaded.pWin, basis: bd.basis, bidAdjust: gate.bidAdjust, lowRel: score < __K.MIN_RELEVANCE,
+        catTier, catEdge,       // 品类分层：strict=同品类/多品类交集/'all'；adjacent=图谱邻接降级（附边权）
+      };
+      // ===== 模块 C：eCPM' 交付引擎 —— 从"比价格"升级为"比交付" =====
+      // D 交付系数：当日预算消耗进度(快照内 spend / daily_cap)、目标达成概率(由 goalMultiplier 反推实测 CPA)、归因回传完整度
+      const _dayBudget = Number(c.daily_cap_micros) > 0 ? Number(c.daily_cap_micros) : Number(c.budget_micros) || 0;
+      const _gm = Number(campaignStore.goalMultOf(c.id)) || 1;
+      const _tgtCpa = Number(c.target_cpa_micros) || 0;
+      const _goalUp = String(c.goal_type || '').toUpperCase();
+      const _tgtRoas = Number(c.target_roas) || 0;
+      const _perf = Number(campaignStore.perfOf(c.id)) || 1;
+      const _primeInput = deliveryEngine.primeScoreOf({ c, bidMicros, score, pctr: pred.pctr, pcvr: pred.pcvr }, {
+        budgetMicros: _dayBudget, spentMicros: spent, elapsedFrac: dayElapsedFrac(),
+        targetCpaMicros: _tgtCpa,
+        actualCpaMicros: (_tgtCpa > 0 && _gm > 0) ? Math.round(_tgtCpa / _gm) : 0,
+        // tROAS（P1）：ROAS 计划的「实际 ROAS」= goalMultiplier × 目标。goalMultiplier 在 campaign_store
+        // 内用「近 3 天转化回传金额 / 消耗」对目标做过 clamp(0.3~1.3)；gm=1 视为无有效信号 → 传 0
+        // 回落中性 0.75，避免把冷启动 ROAS 计划误判成"刚好达标"(0.5) 而系统性降权。
+        targetRoas: (_goalUp === 'ROAS' && _tgtRoas > 0) ? _tgtRoas : 0,
+        actualRoas: (_goalUp === 'ROAS' && _tgtRoas > 0 && _gm !== 1) ? +(_gm * _tgtRoas).toFixed(4) : 0,
+        hasMmp: !!c.attribution_partner, attribRate: c.attribution_partner ? 0.8 : 0.6,
+        format: (imp.ext && imp.ext.ad_type) || 'banner',
+        garmTier: (bpol && bpol.garmMaxTier) || 4, authStatus: 'unknown', bsBlocked: false,
+        vertical: c.app_category,                                  // 垂类决定 D/C/UX 的参考参数
+        behaviorScore: Math.max(0, Math.min(1, (_perf - 0.7) / 0.6)), // 历史表现系数 → 行为回流分
+        interruptionCost: _ai ? _ai.interruption_cost : 0,         // AI 任务打断成本（进 UX_cost）
+      });
+      cand.ecpmPrime = _primeInput.score;
+      cand.ecpmPrimeDetail = _primeInput.detail;
+      // 相关性达标优先；不足时进入兜底（仍出价并标记 lowRel 便于风控/回收），绝不空跑合法请求
+      // 品类分层：strict（同品类/多品类交集/'all'）永远压过 adjacent（图谱邻接降级）；
+      // 同一层内才比 eCPM′（或出价）。邻接候选的分数还要乘品类边权 —— 邻得越远，折算越狠。
+      const _rankOf = (x) => (Number(deliveryEngine.ON.rank ? x.ecpmPrime : x.bidMicros) || 0)
+        * (x.catTier === 'adjacent' ? (Number(x.catEdge) || __K.CAT_ADJACENT_MIN) : 1);
+      const _tierRank = (x) => (x && x.catTier === 'strict') ? 1 : 0;
+      const _better = (a, b) => !b || (_tierRank(a) !== _tierRank(b) ? _tierRank(a) > _tierRank(b) : _rankOf(a) > _rankOf(b));
+      if (score >= __K.MIN_RELEVANCE) {
+        if (_better(cand, best)) best = cand;
+        // shadow 对照：始终记录"若按 eCPM′ 排序赢家是谁"，用于评估是否值得开启
+        if (!bestPrime || cand.ecpmPrime > bestPrime.ecpmPrime) bestPrime = cand;
+      } else if (_better(cand, fallback)) fallback = cand;
+      if (cand.catTier === 'adjacent') cache.incr('cat_adjacent_fallback');
+    }
+    metrics.observe('dsp_latency', Date.now() - t0);
+    cache.observe('dsp_latency', Date.now() - t0);
+    best = best || fallback;   // 兜底：相关性不足的合规库存也能应答，避免 demo/通用请求空跑
+    // 模块 C 双跑对照（默认）：真实赢家仍由既有规则产生，只统计"eCPM′ 会选出不同赢家"的比例。
+    // 直接改名次是拿全站流量做无对照实验；先跑一段 shadow，看 diff/same 与 eCPM 变化再按垂类灰度。
+    if (best && !deliveryEngine.ON.rank) {
+      if (bestPrime && bestPrime.c.id !== best.c.id) { cache.incr('ecpm_prime_shadow_diff'); }
+      else cache.incr('ecpm_prime_shadow_same');
+    }
+    // 模块 D：定向可审计 —— 每次使用了实时意图的请求都留下"用了哪些信号 + 授权依据"，
+    // 记录里不含任何用户标识，可直接向广告主/媒体/监管出示。
+    if (_intentTok) {
+      intentPrivacy.logTargeting({
+        reqId: String(br.id || ''), publisher: bsCtx.publisher, appBundle: (br.app && br.app.bundle) || '',
+        signals: { app_category: ctx.app_category, country: ctx.country, hour: new Date().getHours(), keywords: ctx.keywords },
+        consentBasis: rtIntent ? ('intent_token:' + (rtIntent.source || 'server')) : 'context_only',
+        intentToken: _intentTok, intentTags: (rtIntent && rtIntent.tags) || [],
+        campaignId: best ? best.c.id : 0, served: !!best,
+      }).catch(() => {});
+    }
+    // E3：no-bid 响应也带 intent_rt —— "采了要喂"是采集→消费的闭环，与本次有没有广告胜出无关。
+    // 媒体排查"我埋的点你吃到没有"不能依赖恰好有一条能胜出的计划（零余额/审核中/底价过高都会全场 no-bid）。
+    if (!best) return {
+      id: br.id, seatbid: [], nbr: 2,
+      ext: {
+        no_bid_reasons: _nbr,
+        intent_rt: rtIntent ? { source: rtIntent.source, tags: rtIntent.tags, topic: rtIntent.topic } : null,
+      },
+    };   // nbr=2 无效竞价请求（无广告可投）
+    // 可选（默认关，AI_AD_RESPECT_MOMENT=1 开启）：服务端直接尊重交互阶段判定 ——
+    // 深度工作/卡顿时即便有广告也不下发 AI 原生位。默认只"建议、不阻断"，
+    // 避免突然改变线上变现行为；由 SDK/媒体拿到 should_serve=false 自行决定不拉。
+    if (_ai && !_ai.should_serve && process.env.AI_AD_RESPECT_MOMENT === '1'
+      && /^ai_/.test(String((imp.ext && imp.ext.ad_type) || ''))) {
+      cache.incr('ai_moment_block');
+      return { id: br.id, seatbid: [], nbr: 2, ext: { ai_interaction: _ai, note: 'AI 原生位尊重交互阶段：此刻不建议打扰（deep_work/frustrated）' } };
+    }
+    // 旧模型对照特征/系数只对赢家算一次（热循环内已对全部候选移除重复计算）
+    best.fx = bidModel.featureVector(best.c, { ...ctx, _relScore: best.score });
+    best.modelMul = bidModel.modelMul(best.c.id, best.fx);
+    // P1 创意引擎：该 campaign 有多个 active 创意时做 A/B 选版（Thompson Sampling 自动优选）
+    // 计划↔素材库 强关联：若计划锁定了 creative_id，优先下发该素材库创意（并绑定到本计划）
+    let cv = null;
+    if (best.c.creative_id) cv = campaignStore.creativeOf(best.c.id);   // 预计算进快照，同步读取（替代原 per-请求 DB 查询）
+    if (!cv) cv = await creativeAb.pick(best.c.id, (imp.ext && imp.ext.ad_type) || 'banner').catch(() => null);
+    // 跨格式兜底（与候选阶段 anyHtmlCreativeOf 同一助手）：creativeAb 按格式没选到、
+    // creative_html 也为空时，用该计划的真实 HTML 创意（banner→原生/插屏等），
+    // crid 归因到真实创意 —— 此前这种计划即使过了 precheck，这里 adm 仍为空，到 SSP 层被覆盖成占位模板。
+    if (!cv && !String(best.c.creative_html || '').trim()) {
+      const _alt = await anyHtmlCreativeOf(best.c.id);
+      if (_alt && _alt.content) {
+        cv = { id: _alt.id, title: _alt.title, type: _alt.type, format: _alt.format,
+          content: _alt.content, landingUrl: _alt.landing_url, crossFormat: true };
+        cache.incr('creative_cross_format_pick');
+      }
+    }
+    const adm = cv ? (cv.content || best.c.creative_html) : best.c.creative_html;
+    const crid = cv ? String(cv.id) : String(best.c.id);      // crid=创意版本 id → 后续统计可归因
+    const landing = (cv && cv.landing_url) || best.c.landing_url;
+    // 【2026-10-24 闭环补断】再营销池入池时机已从这里移到「成交之后」：
+    // 原先在 scoreOwnDemand 选出胜者时即入池，但此时还没扣费 —— 余额不足被拒（nbr:3）的竞价
+    // 也已入池，池子含未成交曝光，再营销与 lookalike 种子都被污染。
+    // 现在：① SSP 路径扣费确认后入池（见 /ssp/bid 胜出处理）；② /ssp/click 点击入池。
+    // /openrtb2/bid（无计费演示端点）不再入池 —— 未成交曝光不进受众池。
+    // B1：裸 <a>（无 href / href="#"）在此补成标准 lurl，保证点击一定跳得走。
+    // 2026-10-24 修复：这里此前直接引用了【路由作用域】的 publisher 变量，
+    // scoreOwnDemand 内并不存在 → 候选活到胜者拼装阶段即 ReferenceError，
+    // 被 catch 吞成无出价（表现为"有库存有预算但全场 no-bid"）。就地取请求侧域名。
+    // 曝光 ID 必须每次胜出唯一：此前直接回传请求里的 imp.id（SDK slot id 固定，如 'slot-1'），
+    // 所有胜出行共享同一个 imp_id → 点击/转化去重、发奖防重放全部互相误伤，闭环数据被全局去重挡死。
+    // 现在引擎生成唯一 impid（SDK/SSP 下游全部以 bid.impid 为准），请求侧原始 id 放 ext.req_imp_id 供 SSP 反查 imp。
+    const _impid = 'imp' + crypto.randomBytes(9).toString('hex');
+    // 出价透视：把本次胜出的出价明细快照给计划（内存），/api/campaign/:id/bid-insight 读取
+    campaignStore.noteBid(best.c.id, {
+      bid_micros: best.bidMicros, basis: best.basis, shade: best.shade, p_win: best.pWin,
+      bid_adjust: best.bidAdjust, model_mul: Number(best.modelMul.toFixed(3)),
+      pctr: Number(best.pctr.toFixed(4)), pcvr: Number(best.pcvr.toFixed(4)), pctcvr: Number(best.pctcvr.toFixed(6)),
+      pltv_micros: best.pltv, rel_score: Number(best.score.toFixed(3)),
+      ecpm_prime_micros: best.ecpmPrime != null ? best.ecpmPrime : null,
+      ad_unit_id: String((imp.ext && (imp.ext.ad_unit_id || imp.ext.adUnitId)) || imp.tagid || ''),
+      ad_format: String((imp.ext && imp.ext.ad_type) || 'banner'), impid: _impid,
+    });
+    const _rwAdm = ensureClickableAdm(adm, {
+      impid: _impid, cid: Number(best.c.id) || 0,
+      publisher: String((br.site && br.site.domain) || (br.app && br.app.bundle) || ''),
+      adUnitId: imp.ext && imp.ext.ad_unit_id ? String(imp.ext.ad_unit_id) : '',
+      landingUrl: String(landing || ''),
+    });
+    if (_rwAdm.rewritten > 0) { try { cache.incr('cta_rewrite_total'); } catch (e) {} }
+    return {
+      id: br.id,
+      seatbid: [{
+        seat: 'zhuque',
+        bid: [{
+          id: 'bid1', impid: _impid, price: best.bidMicros,
+          adm: _rwAdm.adm, crid, cid: String(best.c.id),
+          ext: {
+            req_imp_id: String(imp.id || ''),
+            // B1：本条 adm 里被平台补了几个可点链接（不是广告主自己写的）——可自查，不静默
+            ...(_rwAdm.rewritten > 0 ? { cta_rewrite: { count: _rwAdm.rewritten, to: '/win?k=l' } } : {}),
+            cid: best.c.id, advertiser: best.c.advertiser || '',
+            intent_score: best.score, intent_source: best.source,
+            model_mul: Number(best.modelMul.toFixed(3)), pcvr: Number(best.pcvr.toFixed(4)), feat: best.fx, landing,
+            variant_id: cv ? cv.id : null,
+            adm_type: (imp.ext && imp.ext.ad_type) || (cv ? cv.format : 'html'),
+            ad_format: cv ? String(cv.format) : (best.c.format || 'html'),
+            // 新增：多目标预估与 shading 可解释字段（买方/广告主审计用）
+            pctr: best.pctr, pctcvr: best.pctcvr, pltv_micros: best.pltv,
+            neural: !!best.neural,   // 明示本次 pCTR/pCVR 来自神经预估还是 LR 先验（可审计）
+            bid_basis: best.basis, shade: best.shade, p_win: best.pWin, bid_adjust: best.bidAdjust,
+            canonical_id: idRes.canonicalId, garm_tier: bsSupply.garmTier,
+            // 模块 C：eCPM′ 排序分明细（买方/广告主可自查"为什么是它赢"）
+            ecpm_prime_micros: best.ecpmPrime != null ? best.ecpmPrime : best.bidMicros,
+            ecpm_prime: best.ecpmPrimeDetail || null,
+            // 默认 shadow：明示本次 eCPM′ 是否参与决策，以及"若采用会换成谁"，便于灰度前对照
+            ecpm_prime_mode: deliveryEngine.ON.rank ? 'active' : 'shadow',
+            ecpm_prime_shadow: (bestPrime && bestPrime.c.id !== best.c.id)
+              ? { would_win_cid: bestPrime.c.id, would_win_micros: bestPrime.ecpmPrime,
+                  actual_winner_cid: best.c.id, actual_winner_bid_micros: best.bidMicros } : null,
+            // 模块 D：本次是否使用了实时意图（仅当下上下文，秒级过期）
+            intent_rt: rtIntent ? { source: rtIntent.source, tags: rtIntent.tags, topic: rtIntent.topic } : null,
+            // AI 应用专属交互特征：本次请求的阶段判定、打断成本与建议形态（SDK 可据此决定要不要拉广告）
+            ai_interaction: _ai || null,
+          }
+        }]
+      }]
+    };
+  } catch (e) { console.error('[own-dsp] score error:', (e && e.stack) || e); return { _error: e.message }; }
+}
+
+  return scoreOwnDemand;
+}
+
+module.exports = { makeKernel };
