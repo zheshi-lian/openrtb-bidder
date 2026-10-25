@@ -1,0 +1,104 @@
+/* routes_engine_ops.js —— 引擎运维 API（品牌安全策略 · 反作弊统计/黑名单/配置 · ML 快照/校准/漂移/模型注册）
+ * 2026-10-25 从 server.js 拆出。行为不变：块体逐字节搬运，原位置 mount（Express 注册顺序不变）。
+ * _lastShadowDrift 是 server.js 的可变 let（引擎巡检写入），此处经 lastShadowDrift() getter 实时读取。 */
+'use strict';
+
+let app, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift;
+function mount(c) {
+  app = c.app; brandSafety = c.brandSafety; anticheat = c.anticheat; ml = c.ml;
+  runShadowDrift = c.runShadowDrift; lastShadowDrift = c.lastShadowDrift;
+// ===== 品牌安全策略 =====
+app.get('/api/brand-safety/:cid', async (req, res) => {
+  try { res.json(await brandSafety.policy(Number(req.params.cid))); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/brand-safety/:cid', async (req, res) => {
+  try { res.json(await brandSafety.savePolicy(Number(req.params.cid), req.body || {})); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/brand-safety/report', async (_, res) => {
+  try { res.json(await brandSafety.report()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/brand-safety/classify', (req, res) => {
+  const b = req.body || {};
+  try { res.json(brandSafety.classify(b)); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ===== 反作弊：统计 / 事件 / 黑名单 / 配置 =====
+app.get('/api/anticheat/stats', async (_, res) => {
+  try { res.json(await anticheat.stats()); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/anticheat/events', async (req, res) => {
+  const page = parseInt(req.query.page) || 1;
+  const pageSize = parseInt(req.query.pageSize) || 50;
+  const filter = {};
+  if (req.query.action) filter.action = req.query.action;
+  if (req.query.reason) filter.reason = req.query.reason;
+  if (req.query.device_id) filter.device_id = req.query.device_id;
+  if (req.query.ip) filter.ip = req.query.ip;
+  try { res.json(await anticheat.eventList(page, pageSize, filter)); } catch (e) { res.status(500).json({ error: e.message, items: [] }); }
+});
+app.get('/api/anticheat/blacklist', async (_, res) => {
+  try { res.json(await anticheat.blacklistList()); } catch (e) { res.status(500).json({ error: e.message, items: [] }); }
+});
+app.post('/api/anticheat/blacklist', async (req, res) => {
+  const b = req.body || {};
+  const createdBy = (req.account && req.account.u) || 'api';
+  try { res.json(await anticheat.blacklistAdd(b.kind, b.value, b.reason, b.auto === true, createdBy)); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.delete('/api/anticheat/blacklist', async (req, res) => {
+  const b = req.body || {};
+  try { res.json(await anticheat.blacklistRemove(b.kind, b.value)); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/anticheat/config', async (_, res) => {
+  try { res.json(await anticheat.getConfig()); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/anticheat/config', async (req, res) => {
+  const b = req.body || {};
+  try {
+    if (b.key) {
+      res.json(await anticheat.setConfig(b.key, b.value));
+    } else {
+      // 批量更新
+      const results = {};
+      for (const [k, v] of Object.entries(b)) {
+        results[k] = (await anticheat.setConfig(k, v)).ok;
+      }
+      res.json({ ok: true, results });
+    }
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ===== ML 平台：快照 / 校准 / 漂移 / 健康度 / 模型注册 =====
+app.get('/api/ml/snapshot', (_, res) => res.json(ml.snapshot()));
+app.post('/api/ml/calibrate', async (_, res) => { try { res.json(await ml.refitCalibration()); } catch (e) { res.status(500).json({ error: e.message }); } });
+// 模型漂移巡检（影子流量回放）：机器人/控制台可手动触发与查看最近一次结果
+app.get('/api/ml/shadow-drift', (_, res) => res.json({
+  enabled: process.env.SHADOW_DRIFT === '1',
+  schedule: '每日 04:10（SHADOW_DRIFT=1 时）',
+  config: { file: process.env.SHADOW_FILE || '(默认 reallog 留出集)', offset: Number(process.env.SHADOW_OFFSET || 20000),
+    limit: Number(process.env.SHADOW_LIMIT || 500), gate_auc: Number(process.env.SHADOW_GATE_AUC || 0.60) },
+  last: lastShadowDrift(),
+}));
+app.post('/api/ml/shadow-drift', async (req, res) => {
+  try {
+    const b = req.body || {};
+    res.json(await runShadowDrift({ offset: b.offset, limit: b.limit, gate: b.gate, file: b.file }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/ml/drift', async (_, res) => { try { res.json(await ml.fs.driftReport()); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.get('/api/ml/health', async (_, res) => { try { res.json(await ml.registry.health()); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.post('/api/ml/model', async (req, res) => {
+  const b = req.body || {};
+  try {
+    if (b.action === 'promote') return res.json(await ml.registry.promote(b.modelId, b.status, b.trafficPct));
+    return res.json(await ml.registry.register(b));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/ml/models', (_, res) => res.json(ml.registry.list()));
+
+}
+module.exports = { mount };

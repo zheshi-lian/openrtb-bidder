@@ -28,6 +28,7 @@ const sdkVersion = require('./sdk_version');   // 需求 v1 · F2：SDK 版本�
 
 // mount 时注入
 let app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DEMAND_PARTNERS, resolveTestMode;
+let sdkIntentOf, eventDict, sdkFpHashOf;   // 需求 v1 · E3：SDK 事件意图 + 事件受众
 let partnerBreaker, localBreaker, LOCAL_DSP_TIMEOUT_MS, _nobidWarnAt, pubFloor, FALLBACK_PCTR, contextualEstimate, impressionMicros;
 let recordSsp, enqueueLog, _aiMomentBuf, aiMomentOf, flushLog, rateHit, RW_TTL_MS, RW_MIN_RATIO;
 let buildNative, wrapViewAd, safeJson, pickCreative, ensureClickableAdm, buildFormatAd, creativeFits, RW_MEDIA;
@@ -109,6 +110,8 @@ function mount(c) {
   parseUA = c.parseUA, reqDeviceType = c.reqDeviceType, anticheatHint = c.anticheatHint, reqDeviceId = c.reqDeviceId;
   reqOs = c.reqOs, ingestSdkIntel = c.ingestSdkIntel, winNoticeId = c.winNoticeId, winNoticeUrls = c.winNoticeUrls;
   notifyInternal = c.notifyInternal, rate = c.rate;
+  // 需求 v1 · E3：事件意图（与 /openrtb2/bid 共用 server.js 的 sdkIntentOf，避免两处漂移）
+  sdkIntentOf = c.sdkIntentOf, eventDict = c.eventDict, sdkFpHashOf = c.sdkFpHashOf;
 app.post('/ssp/bid', async (req, res) => {
   const _t0 = process.env.SSP_TIMING === '1' ? performance.now() : 0;
   const _tEnd = () => {
@@ -175,6 +178,15 @@ app.post('/ssp/bid', async (req, res) => {
   // 需求 v1 · F2：最新版本不再硬编码，改从 sdk_version（读 public/pub_sdk.js 的 VERSION）取。
   // 此前 '2.1.2' 写死在 3 处，升级漏改一处就会出现"响应说最新是 x、snippet 还指向 y"。
   const _sdkOutdated = !!(_sdkVer && versionLt(_sdkVer, sdkVersion.VERSION));
+  // 需求 v1 · E3：SDK 行为事件 → 实时意图。媒体侧真实入口是 /ssp/bid，
+  // 此前只有 /openrtb2/bid（DSP 入口）会算 intent_rt，媒体埋了点却永远拿不到回传。
+  // recentIntent 有 30s 缓存，这里多调一次不会给热路径增加数据库负担。
+  let _sdkIntent = null;
+  try { if (sdkIntentOf) _sdkIntent = await sdkIntentOf(br); } catch (e) { _sdkIntent = null; }
+  const _intentExt = (_sdkIntent && (_sdkIntent.tags || []).length)
+    ? { intent_rt: { source: _sdkIntent.source, tags: _sdkIntent.tags, topic: _sdkIntent.topic,
+        intent: _sdkIntent.intent, window_min: _sdkIntent.window_min } }
+    : {};
   let acWarnings = [];
   const pub = await getPub(publisher);                 // 媒体方画像(含 supply crawler 回填的 cat/geo)
   // P2 准入审核：仅「已驳回」的媒体停止售卖（pending 仍可投放 = 宽进严管），避免把新接入的
@@ -596,6 +608,7 @@ app.post('/ssp/bid', async (req, res) => {
     }
     const _extOut = Object.assign({},
       acWarnings.length ? { warnings: acWarnings } : {},
+      _intentExt,
       _sdkOutdated ? { sdk: { version: _sdkVer, latest: sdkVersion.VERSION, outdated: true, upgrade: sdkVersion.STABLE_URL } } : {},
       _ownReasons ? { no_bid_reasons: _ownReasons } : {},
       _ownIntentRt !== undefined ? { intent_rt: _ownIntentRt } : {},
@@ -1052,9 +1065,10 @@ app.post('/ssp/bid', async (req, res) => {
   res.json({ id: br.id, cur: 'CNY', seatbid: [{ seat: best.partner.name, bid: [winBid] }],
     ...(participants ? { participants } : {}),
     // 非拦截类诊断：soft 反作弊提醒 + SDK 版本握手（只提示，不影响本次填充）
-    ...((acWarnings.length || _sdkOutdated) ? { ext: Object.assign({},
+    ...((acWarnings.length || _sdkOutdated || _intentExt.intent_rt) ? { ext: Object.assign({},
       acWarnings.length ? { warnings: acWarnings,
         warning_hint: '这些不是拦截：缺 os/尺寸/本机 IP 只做提醒；反复出现请升级 SDK 或检查 WebView 是否透传 device 字段。' } : {},
+      _intentExt,
       _sdkOutdated ? { sdk: { version: _sdkVer, latest: sdkVersion.VERSION, outdated: true, upgrade: sdkVersion.STABLE_URL } } : {}
     ) } : {}),
     // 多级瀑布流执行轨迹（有规则才带）：每层需求源 / 层底价 / 该层出价数，便于对账与调优

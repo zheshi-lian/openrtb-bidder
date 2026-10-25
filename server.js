@@ -2904,6 +2904,44 @@ function anyHtmlCreativeOf(cid) {
   });
 }
 
+/**
+ * 需求 v1 · E3：SDK 行为事件 → 实时意图（"采了要喂"）。
+ * ------------------------------------------------------------------------
+ * 此前 /api/sdk/collect 正常落库（devices:1, events:4），但 bid 响应 ext.intent_rt 恒为 null ——
+ * 事件只是进了 sdk_event 表的一堆字符串，竞价侧从不消费，pLTV 与意图模型永远没有燃料。
+ * 现在：同一台设备（指纹【哈希】，不是原始指纹）近 10 分钟的事件折算成意图标签，
+ * 与 intent_token 走同一条 ctx.keywords 通路，响应里用 source='sdk_event' 区分来源。
+ *
+ * 三条纪律：
+ *   ① 无媒体归属不消费 —— 拿不到采集方的同意上下文，不能拿别人采的信号来定向。
+ *   ② 未接 SDK 的媒体零开销 —— pubHasEvents 闸门把"查一次空表"挡在热路径外，
+ *      不能因为新增这个功能给所有老媒体加一次数据库往返。
+ *   ③ 任何失败一律降级为 null —— 意图只影响相关性排序，绝不能影响出价本身。
+ *
+ * 抽成函数的原因：/ssp/bid（媒体真实入口）与 /openrtb2/bid（DSP 入口）都要用，
+ * 两处各写一份必然漂移。
+ */
+async function sdkIntentOf(br) {
+  const imp = (br && br.imp && br.imp[0]) || {};
+  const rawFp = String((br && br.device && br.device.ext && br.device.ext.fp)
+    || (imp.ext && (imp.ext.device_fp || imp.ext.fp)) || '').slice(0, 128);
+  const pub = String((br && br.site && br.site.domain)
+    || (br && br.app && br.app.publisher && br.app.publisher.domain) || '').toLowerCase();
+  if (!rawFp || !pub) return null;
+  try {
+    return await eventDict.recentIntent(eventDict.fpHash(rawFp),
+      { publisher: pub, bundle: (br.app && br.app.bundle) || '' });
+  } catch (e) { return null; }
+}
+
+/** 竞价请求里的设备指纹哈希（受众定向用；拿不到原始指纹时返回空串，调用方一律放行） */
+function sdkFpHashOf(br) {
+  const imp = (br && br.imp && br.imp[0]) || {};
+  const rawFp = String((br && br.device && br.device.ext && br.device.ext.fp)
+    || (imp.ext && (imp.ext.device_fp || imp.ext.fp)) || '').slice(0, 128);
+  return rawFp ? eventDict.fpHash(rawFp) : '';
+}
+
 async function scoreOwnDemand(brArg, opts = {}) {
   const br = brArg || {};
   // P0 竞价热路径保护：容量节流 + 硬 deadline（对齐 /ssp/bid）。慢隧道/上游堆积时快速 503 失败，避免雪崩拖垮全站。
@@ -2981,9 +3019,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
     // 意图标签作为"当下上下文关键词"参与相关性（不写长期画像、不进任何受众持久化）
     ctx.keywords = [...new Set([...ctx.keywords, ...rtIntent.tags])];
   }
-  const _sdkRawFp = String((br.device && br.device.ext && br.device.ext.fp)
-    || (imp.ext && (imp.ext.device_fp || imp.ext.fp)) || '').slice(0, 128);
-  const _sdkFp = _sdkRawFp ? eventDict.fpHash(_sdkRawFp) : '';
+  const _sdkFp = sdkFpHashOf(br);
   const _sdkPub = String((br.site && br.site.domain)
     || (br.app && br.app.publisher && br.app.publisher.domain) || '').toLowerCase();
   // ── AI 应用专属交互特征（对话轮次 / 任务完成深度 / 内容生成参与度 …）──
@@ -3766,7 +3802,9 @@ sspMod.mount({ app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DE
   flushLog, rateHit, RW_TTL_MS, RW_MIN_RATIO, buildNative, wrapViewAd, safeJson, pickCreative,
   ensureClickableAdm, buildFormatAd, creativeFits, RW_MEDIA, RW_DURATION, buildVast, rwIssue, bidFpRisk,
   parseUA, reqDeviceType, anticheatHint, reqDeviceId, reqOs, ingestSdkIntel, winNoticeId, winNoticeUrls,
-  notifyInternal, rate });
+  notifyInternal, rate,
+  // 需求 v1 · E3：/ssp/bid 也要把事件意图回给媒体（ext.intent_rt），与 /openrtb2/bid 同一实现
+  sdkIntentOf, eventDict, sdkFpHashOf });
 // ===== 快手磁力引擎 开放平台 · DSP/买量侧 接入（脚手架）=====
 // 仅供 demo 展示与自测；真实模式需 KS_APP_ID/KS_APP_SECRET + 开放平台端点文档
 app.get('/api/demand/kuaishou/status', (_, res) => res.json(ksDSP.status()));
@@ -6768,30 +6806,6 @@ app.all('/api/track/mmp-postback', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ── SKAN 回传入账端点（此前 skan.js 有验签与解码实现，但没有任何接收路由 → 链路是断的）──
-// Apple 把回传 POST 到这里：验签（SKAN_PUBKEY_PEM）→ 解码 CV → 落 skan_postback → 聚合还原。
-// 未配置公钥时可置 SKAN_SKIP_VERIFY=1 做联调（响应里如实标注 verified=false）。
-app.post('/api/attribution/skan/postback', async (req, res) => {
-  const b = req.body || {};
-  try {
-    const cid = Number(b.campaign_id || (b.payload && b.payload.campaign_id) || 0) || 0;
-    const out = await require('./attribution/skan').ingest(b, {
-      campaignId: cid,
-      skipVerify: process.env.SKAN_SKIP_VERIFY === '1',
-      pem: process.env.SKAN_PUBKEY_PEM || '',
-    });
-    // 解码出明确事件（如 purchase/subscribe）时才写 conv_log，供报表与出价侧消费；
-    // SKAN 是聚合+延迟+带噪数据，只作弱信号，不参与实时扣费。
-    const ev = (out.decoded && out.decoded.events && out.decoded.events[0]) || '';
-    const amount = Number(out.decoded && out.decoded.estimatedValueMicros || 0) / 1e6;
-    if (cid > 0 && ev && !String(ev).startsWith('coarse_')) {
-      await pool.query("INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,provider,event_name) VALUES ('conversion',?,'',?,?,?,?)",
-        [cid, 'skan:' + (b.source_id || '') + ':' + Date.now(), amount, 'skan', String(ev).slice(0, 64)]).catch(() => {});
-    }
-    res.json({ ok: true, campaign_id: cid, verified: out.verified, reason: out.reason || '', event: ev, amount_cny: +amount.toFixed(2), decoded: out.decoded });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
 // ===== ② Waterfall：需求源排序 + 分国家底价 =====
 app.get('/api/waterfall', security.requireAuth('admin'), async (req, res) => {
   try {
@@ -7182,202 +7196,12 @@ async function advertiserOfImp(imp) {
   } catch (e) { return ''; }
 }
 
-app.get('/api/attribution/config', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = (req.account && req.account.t === 'advertiser') ? req.account.s : '*';
-  try { res.json({ advertiser: adv, ...(await getAttribCfg(adv)) }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.put('/api/attribution/config', security.requireAdmin('admin'), async (req, res) => {
-  const { advertiser, window_days, click_window_days, view_window_days, dedup_rule, sync_skan, dedup_window_minutes } = req.body || {};
-  const scope = String(advertiser || '*');
-  const rule = String(dedup_rule || 'imp');
-  if (['imp', 'imp_day', 'none'].indexOf(rule) < 0) return res.status(400).json({ error: 'dedup_rule 需为 imp / imp_day / none' });
-  // 兼容单窗口参数：只给 window_days 时同时作为点击窗口；否则各自校验
-  let clickWin = Number(click_window_days || window_days);
-  let viewWin = Number(view_window_days);
-  if (!click_window_days && !view_window_days && window_days != null) viewWin = Number(window_days) > 1 ? 1 : 1; // 单窗默认 view=1
-  clickWin = Number.isFinite(clickWin) && clickWin >= 1 && clickWin <= 90 ? clickWin : ATTR_DEFAULT.click_window_days;
-  viewWin = Number.isFinite(viewWin) && viewWin >= 1 && viewWin <= 30 ? viewWin : ATTR_DEFAULT.view_window_days;
-  try {
-    await ensureAttribCfgTable();
-    await pool.query(`INSERT INTO attribution_config (advertiser,window_days,click_window_days,view_window_days,dedup_rule,dedup_window_minutes,updated_at) VALUES (?,?,?,?,?,?,?)
-      ON DUPLICATE KEY UPDATE window_days=VALUES(window_days), click_window_days=VALUES(click_window_days),
-        view_window_days=VALUES(view_window_days), dedup_rule=VALUES(dedup_rule),
-        dedup_window_minutes=VALUES(dedup_window_minutes), updated_at=VALUES(updated_at)`,
-      [scope, clickWin, clickWin, viewWin, rule, Math.max(0, Math.min(1440, Number(dedup_window_minutes) || 0)), Date.now()]);
-    attribCfgCache = { ts: 0, map: {} };   // 立即失效缓存
-    // SKAN 对齐：把该广告主的归因窗口同步成一份可用的 SKAN conversion-value schema，
-    // 让 App 侧编码与服务器侧窗口一致（避免历史数据口径错乱）。
-    let skan = null;
-    if (sync_skan) {
-      skan = await attribution.skan.defineSchema(scope, {
-        version: '4.0',
-        events: [
-          { name: 'click', value: 1, coarse: 'low', priority: 10, valueMicros: 0 },
-          { name: 'install', value: 8, coarse: 'medium', priority: 40, valueMicros: 0 },
-          { name: 'purchase', value: 32, coarse: 'high', priority: 100, valueMicros: 0 },
-        ],
-        coarseThresholds: { low: 0, medium: 1000000, high: 10000000 },
-      });
-    }
-    res.json({ ok: true, advertiser: scope, window_days: clickWin, click_window_days: clickWin, view_window_days: viewWin, dedup_rule: rule, skan: skan ? 'synced' : null });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// SKAN 对齐视图：给定计划，返回与服务器侧归因窗口一致的 SKAN conversion-value schema 建议，
-// 让 App 侧编码(0~63 整数)与服务端窗口严格对齐（避免历史数据口径错乱）。SKAN 4 回传窗为固定的 2/7/35 天。
-app.get('/api/attribution/skan/:campaignId', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const cid = Number(req.params.campaignId) || 0;
-  try {
-    const [[c]] = await pool.query('SELECT advertiser,goal_type,target_roas,target_cpa_micros FROM adv_campaign WHERE id=?', [cid]);
-    if (!c) return res.status(404).json({ error: 'campaign not found' });
-    const cfg = await getAttribCfg(c.advertiser);
-    const SKAN_WINDOWS = [2, 7, 35];
-    const skanWindow = SKAN_WINDOWS.reduce((a, b) => Math.abs(b - (cfg.click_window_days || 7)) < Math.abs(a - (cfg.click_window_days || 7)) ? b : a, 7);
-    const cpa = Math.round((Number(c.target_cpa_micros) || 0));
-    res.json({
-      campaign_id: cid, version: '4.0',
-      click_window_days: cfg.click_window_days, view_window_days: cfg.view_window_days,
-      skan_postback_windows_days: SKAN_WINDOWS, aligned_skan_window_days: skanWindow,
-      note: 'SKAN 为聚合+延迟+带噪数据，仅作模型弱信号；本平台确定性归因窗口已对齐到最近的 SKAN 回传窗，App 侧 conversion-value 编码需与下方 events 严格一致',
-      events: [
-        { name: 'click', value: 1, coarse: 'low', priority: 10, valueMicros: 0 },
-        { name: 'install', value: 8, coarse: 'medium', priority: 40, valueMicros: 0 },
-        { name: 'purchase', value: 32, coarse: 'high', priority: 100, valueMicros: cpa },
-      ],
-      coarse_thresholds: { low: 0, medium: 1000000, high: 10000000 },
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.get('/api/attribution', async (req, res) => {
-  let imp = String(req.query.impid || '');
-  const model = String(req.query.model || 'last_touch');
-  // 未指定 impid 时回退到最近一次曝光：此前前端「拉取归因样本」无参调用恒定 400，
-  // 用户只会看到报错。留空也能看样例，有曝光即可用。
-  if (!imp) {
-    const [[last]] = await pool.query('SELECT imp_id FROM bid_win_log ORDER BY id DESC LIMIT 1').catch(() => [[]]);
-    imp = last ? String(last.imp_id) : '';
-    if (!imp) return res.status(400).json({ error: 'impid required（平台暂无曝光记录，请先跑一次竞价演示）' });
-  }
-  try {
-    const [[win]] = await pool.query('SELECT campaign_id, publisher, price_micros, created_at FROM bid_win_log WHERE imp_id=?', [imp]);
-    if (!win) return res.status(404).json({ error: 'no impression' });
-    const [clicks] = await pool.query("SELECT id, created_at FROM conv_log WHERE type='click' AND imp_id=?", [imp]);
-    const [convs] = await pool.query("SELECT id, amount, created_at FROM conv_log WHERE type='conversion' AND imp_id=?", [imp]);
-    // 构造触点链：曝光 + 点击按时间排序，转化时间作为归因基准
-    const journey = attribution.multiTouch.buildJourney([
-      { imp_id: imp, campaign_id: win.campaign_id, publisher: win.publisher, price_micros: win.price_micros, created_at: win.created_at, type: 'impression' },
-      ...clicks.map(c => ({ imp_id: imp, campaign_id: win.campaign_id, publisher: win.publisher, created_at: c.created_at, type: 'click' })),
-    ]);
-    const convTs = convs.length ? new Date(convs[convs.length - 1].created_at).getTime() : undefined;
-    const attr = attribution.multiTouch.attribute(journey, model, {
-      convTs, vta: { enabled: req.query.vta !== '0', factor: Number(req.query.vta_factor) || undefined },
-    });
-    if (model === 'compare') {
-      return res.json({ impid: imp, campaign_id: win.campaign_id, publisher: win.publisher,
-        impression: { price_micros: win.price_micros, at: win.created_at }, clicks, conversions: convs,
-        models: attribution.multiTouch.compare(journey, { convTs }) });
-    }
-    res.json({ impid: imp, campaign_id: win.campaign_id, publisher: win.publisher,
-      impression: { price_micros: win.price_micros, at: win.created_at }, clicks, conversions: convs,
-      attribution: attr });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// SKAN conversion schema 管理：事件→conversion value 的编码必须版本化，否则历史数据不可比
-app.post('/api/skan/schema', async (req, res) => {
-  const b = req.body || {};
-  if (!b.campaign_id) return res.status(400).json({ error: 'campaign_id required' });
-  try { res.json(await attribution.skan.defineSchema(b.campaign_id, b)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/skan/schema/:cid', async (req, res) => {
-  try { res.json((await attribution.skan.getSchema(Number(req.params.cid), String(req.query.version || '4.0'), String(req.query.app_id || ''))) || { none: true }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/skan/aggregate', async (req, res) => {
-  try { res.json(await attribution.skan.aggregate({ campaignId: Number(req.query.campaign_id) || 0, days: Number(req.query.days) || 7 })); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-// SKAN 回传接收：验签（Apple ECDSA P-256）+ 解码 + 多窗口去重
-app.post('/api/skan/postback', async (req, res) => {
-  const b = req.body || {};
-  if (!b.dsp_domain && !b.campaign_id) return res.status(400).json({ error: 'dsp_domain/campaign_id required' });
-  try { res.json(await attribution.skan.ingest(b, { campaignId: b.campaign_id, skipVerify: process.env.SKAN_SKIP_VERIFY === '1' })); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== 增量度量：holdout / ghost ads / geo-lift =====
-app.post('/api/incrementality/create', async (req, res) => {
-  try { res.json(await attribution.incrementality.create(req.body || {})); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/incrementality', async (req, res) => {
-  try { res.json(await attribution.incrementality.list()); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/incrementality/:id/analyze', async (req, res) => {
-  try { res.json(await attribution.incrementality.analyze(Number(req.params.id))); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/incrementality/:id/record', async (req, res) => {
-  const b = req.body || {};
-  try {
-    await attribution.incrementality.record(Number(req.params.id), String(b.unit_id || ''), String(b.bucket || 'treat'), b);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/incrementality/:id/stop', async (req, res) => {
-  try { res.json(await attribution.incrementality.stop(Number(req.params.id), String((req.body || {}).status || 'stopped'))); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== 身份解析图谱 =====
-app.post('/api/identity/resolve', (req, res) => {
-  const b = req.body || {};
-  try { res.json(identity.resolve(b.ids || {}, b.signals || {}, b)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/identity/stats', (_, res) => res.json(identity.stats()));
-app.get('/api/identity/:canonical/apps', async (req, res) => {
-  try { res.json({ canonical_id: req.params.canonical, apps: await identity.apps(req.params.canonical) }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 跨设备身份图谱对媒体开放（P3）：能力本来就在（identity_graph 并查集 + 加盐哈希，竞价侧已在用），
-// 但媒体此前完全看不到 —— 频次(reach/frequency)、跨设备覆盖是媒体谈价的硬指标。
-app.get('/api/publisher/identity/overview', publisherOrApiKey, async (req, res) => {
-  const dom = (req.account.t === 'publisher') ? req.account.s : String(req.query.publisher || '').trim();
-  if (!dom) return res.status(400).json({ error: 'publisher 必填' });
-  if (req.account.t === 'publisher' && dom !== req.account.s) return res.status(403).json({ error: '无权查看他人图谱' });
-  try {
-    const days = Math.min(30, Math.max(1, Number(req.query.days) || 7));
-    const [[agg]] = await pool.query(
-      'SELECT COUNT(*) imps, COUNT(DISTINCT device_id) devices, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND created_at > NOW()-INTERVAL ? DAY',
-      [dom, days]);
-    const imps = Number(agg.imps) || 0, devices = Number(agg.devices) || 0;
-    let platform = null;
-    try { platform = identity.stats(); } catch (e) {}
-    res.json({
-      publisher: dom, days,
-      impressions: imps,
-      unique_devices: devices,                                  // canonical 去重设备（加盐哈希，无原始 PII）
-      frequency: devices ? +(imps / devices).toFixed(3) : 0,    // 人均曝光次数（频控调优依据）
-      gross_cny: +((Number(agg.gross) || 0) / 1e6).toFixed(4),
-      platform_graph: platform,                                 // 平台级图谱规模（节点/边/链接阈值）
-      // 需求 v1 · E2：图谱是否在干活必须直接可读 —— edges=0 意味着频控/反作弊
-      // 在按"每请求一台新设备"空转（走查里 unique_devices:48 / impressions:48 / edges:0 的形态）。
-      identity_health: {
-        cross_device_merge_rate: platform ? platform.merge_rate : 0,   // 跨端合并率：被归并标识占比
-        cross_app_clusters: platform ? platform.crossAppClusters : 0,  // 同一设备出现在 ≥2 个 bundle 的簇数
-        edges: platform ? platform.edges : 0,
-        healthy: !!(platform && platform.edges > 0),
-        hint: (platform && platform.edges > 0) ? '' : 'edges=0：从未合并过任何标识，频控/反作弊在按「每请求一台设备」空转',
-      },
-      note: 'device_id 为 identity_graph 的 canonical 标识（HMAC-SHA256 加盐哈希），不含 IDFA/GAID 等原始标识。',
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ===== 归因 / SKAN / 增量度量 / 身份图谱控制台域（2026-10-25 拆出 → routes_attribution_console.js，18 条路由）=====
+require('./routes_attribution_console').mount({ app, pool, security, attribution, identity,
+  publisherOrApiKey, ATTR_DEFAULT, ensureAttribCfgTable, getAttribCfg,
+  // attribCfgCache 是 server.js 的模块级可变状态：改配置后必须失效它，
+  // 跨文件无法直接赋值，故以回调形式交给模块调用。
+  invalidateAttribCfg: () => { attribCfgCache = { ts: 0, map: {} }; } });
 
 // ===== 信任层：ads.txt / app-ads.txt / sellers.json（公网只读，买方采买前必查）=====
 app.get('/ads.txt', (_, res) => { res.type('text/plain'); res.send(trust.adsTxtContent()); });
@@ -7419,177 +7243,12 @@ app.get('/api/trust/status/:domain', security.requireAuth('admin', 'publisher'),
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ===== Pacing：时段 / 频控 / 预算节奏（已加鉴权：原先无鉴权，任何人可读写任意计划节奏）=====
-app.get('/api/pacing/:cid', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const own = await assertCampaignOwner(req, Number(req.params.cid));
-  if (!own.ok) return res.status(own.code).json({ error: own.msg });
-  try { res.json(await pacing.delivery(Number(req.params.cid))); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/pacing/:cid', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const own = await assertCampaignOwner(req, Number(req.params.cid));
-  if (!own.ok) return res.status(own.code).json({ error: own.msg });
-  const b = req.body || {};
-  // 入参归一化：freqCap 走同一套 {count,windowSec|windowHours,scope}，timezone 只认合法 IANA 名
-  const patch = {
-    mode: b.mode,
-    daypart: b.daypart,
-    timezone: b.timezone !== undefined ? normTimezone(b.timezone) : undefined,
-  };
-  if (b.freqCap !== undefined) patch.freqCap = normalizeFreqCap(b.freqCap);
-  try { res.json(await pacing.save(Number(req.params.cid), patch)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== 计费闭环：账户 / 充值 / 开票 / 收款 / 账龄 =====
-app.post('/api/billing/account', async (req, res) => {
-  const b = req.body || {};
-  if (!b.party) return res.status(400).json({ error: 'party required' });
-  try { res.json(await billing.ensureAccount(b.partyType || 'advertiser', b.party, b)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/billing/accounts', async (req, res) => {
-  try { res.json(await billing.listAccounts(req.query.partyType || 'advertiser')); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/billing/topup', async (req, res) => {
-  const b = req.body || {};
-  try { res.json(await billing.topUp(b.partyType || 'advertiser', b.party, b.micros || 0, b.ref || '')); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/billing/invoice', async (req, res) => {
-  const b = req.body || {};
-  if (!b.party || !b.start || !b.end) return res.status(400).json({ error: 'party,start,end required' });
-  try { res.json(await billing.issueInvoice(b.partyType || 'advertiser', b.party, b.start, b.end, b)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/billing/close-period', async (req, res) => {
-  const b = req.body || {};
-  if (!b.start || !b.end) return res.status(400).json({ error: 'start,end required' });
-  try { res.json(await billing.closePeriod(b.start, b.end, b)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 账单列表：此前无鉴权且按查询参数任意取 party → 任何人可拉到全平台账单。
-// 现在必须登录，且广告主只能看自己这一方（管理员可查任意）。
-app.get('/api/billing/invoices', security.requireAuth(), async (req, res) => {
-  const t = req.account.t;
-  const q = { partyType: req.query.partyType, party: req.query.party, status: req.query.status };
-  if (t === 'advertiser') { q.partyType = 'advertiser'; q.party = req.account.s; }
-  else if (t === 'publisher') { q.partyType = 'publisher'; q.party = req.account.s; }
-  else if (t !== 'admin') return res.status(403).json({ error: 'forbidden' });
-  try { res.json(await billing.listInvoices(q)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/billing/invoice/:no', async (req, res) => {
-  try {
-    const inv = await billing.getInvoice(req.params.no);
-    if (!inv) return res.status(404).json({ error: 'not found' });
-    res.json(inv);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/billing/pay', async (req, res) => {
-  const b = req.body || {};
-  try { res.json(await billing.pay(b.invoice_no, b.micros, b.method || 'transfer', b.ref || '')); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/billing/aging', async (_, res) => {
-  try { res.json(await billing.aging()); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== 品牌安全策略 =====
-app.get('/api/brand-safety/:cid', async (req, res) => {
-  try { res.json(await brandSafety.policy(Number(req.params.cid))); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.put('/api/brand-safety/:cid', async (req, res) => {
-  try { res.json(await brandSafety.savePolicy(Number(req.params.cid), req.body || {})); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/brand-safety/report', async (_, res) => {
-  try { res.json(await brandSafety.report()); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/brand-safety/classify', (req, res) => {
-  const b = req.body || {};
-  try { res.json(brandSafety.classify(b)); } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== 反作弊：统计 / 事件 / 黑名单 / 配置 =====
-app.get('/api/anticheat/stats', async (_, res) => {
-  try { res.json(await anticheat.stats()); } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/anticheat/events', async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const pageSize = parseInt(req.query.pageSize) || 50;
-  const filter = {};
-  if (req.query.action) filter.action = req.query.action;
-  if (req.query.reason) filter.reason = req.query.reason;
-  if (req.query.device_id) filter.device_id = req.query.device_id;
-  if (req.query.ip) filter.ip = req.query.ip;
-  try { res.json(await anticheat.eventList(page, pageSize, filter)); } catch (e) { res.status(500).json({ error: e.message, items: [] }); }
-});
-app.get('/api/anticheat/blacklist', async (_, res) => {
-  try { res.json(await anticheat.blacklistList()); } catch (e) { res.status(500).json({ error: e.message, items: [] }); }
-});
-app.post('/api/anticheat/blacklist', async (req, res) => {
-  const b = req.body || {};
-  const createdBy = (req.account && req.account.u) || 'api';
-  try { res.json(await anticheat.blacklistAdd(b.kind, b.value, b.reason, b.auto === true, createdBy)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.delete('/api/anticheat/blacklist', async (req, res) => {
-  const b = req.body || {};
-  try { res.json(await anticheat.blacklistRemove(b.kind, b.value)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/anticheat/config', async (_, res) => {
-  try { res.json(await anticheat.getConfig()); } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.put('/api/anticheat/config', async (req, res) => {
-  const b = req.body || {};
-  try {
-    if (b.key) {
-      res.json(await anticheat.setConfig(b.key, b.value));
-    } else {
-      // 批量更新
-      const results = {};
-      for (const [k, v] of Object.entries(b)) {
-        results[k] = (await anticheat.setConfig(k, v)).ok;
-      }
-      res.json({ ok: true, results });
-    }
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== ML 平台：快照 / 校准 / 漂移 / 健康度 / 模型注册 =====
-app.get('/api/ml/snapshot', (_, res) => res.json(ml.snapshot()));
-app.post('/api/ml/calibrate', async (_, res) => { try { res.json(await ml.refitCalibration()); } catch (e) { res.status(500).json({ error: e.message }); } });
-// 模型漂移巡检（影子流量回放）：机器人/控制台可手动触发与查看最近一次结果
-app.get('/api/ml/shadow-drift', (_, res) => res.json({
-  enabled: process.env.SHADOW_DRIFT === '1',
-  schedule: '每日 04:10（SHADOW_DRIFT=1 时）',
-  config: { file: process.env.SHADOW_FILE || '(默认 reallog 留出集)', offset: Number(process.env.SHADOW_OFFSET || 20000),
-    limit: Number(process.env.SHADOW_LIMIT || 500), gate_auc: Number(process.env.SHADOW_GATE_AUC || 0.60) },
-  last: _lastShadowDrift,
-}));
-app.post('/api/ml/shadow-drift', async (req, res) => {
-  try {
-    const b = req.body || {};
-    res.json(await runShadowDrift({ offset: b.offset, limit: b.limit, gate: b.gate, file: b.file }));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/ml/drift', async (_, res) => { try { res.json(await ml.fs.driftReport()); } catch (e) { res.status(500).json({ error: e.message }); } });
-app.get('/api/ml/health', async (_, res) => { try { res.json(await ml.registry.health()); } catch (e) { res.status(500).json({ error: e.message }); } });
-app.post('/api/ml/model', async (req, res) => {
-  const b = req.body || {};
-  try {
-    if (b.action === 'promote') return res.json(await ml.registry.promote(b.modelId, b.status, b.trafficPct));
-    return res.json(await ml.registry.register(b));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/ml/models', (_, res) => res.json(ml.registry.list()));
-
+// ===== Pacing 域（2026-10-25 拆出 → routes_pacing.js）=====
+require('./routes_pacing').mount({ app, pacing, assertCampaignOwner, normTimezone, normalizeFreqCap });
+// ===== 计费闭环控制台域（2026-10-25 拆出 → routes_billing_console.js）=====
+require('./routes_billing_console').mount({ app });
+// ===== 引擎运维域（2026-10-25 拆出 → routes_engine_ops.js）=====
+require('./routes_engine_ops').mount({ app, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift: () => _lastShadowDrift });
 // ===== 创意自动化：可玩广告 / 视频 / DCO / 本地化 =====
 // 创意自动化 = 广告主投放链路的一环（对标 AppLovin 创意自动化）：管理员或广告主本人可调用。
 // 原先整段挂在 ADMIN_PREFIXES 下，广告主点任何按钮都 401 → 需求侧漏斗断点。
