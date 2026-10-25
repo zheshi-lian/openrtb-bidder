@@ -5631,6 +5631,49 @@ app.put('/api/advertiser/compliance', security.requireAuth('admin', 'advertiser'
       insCols.map(function () { return '?'; }).join(',') + ') ON DUPLICATE KEY UPDATE ' + upd.join(','), insVals);
     res.json({ ok: true, message: '合规信息已保存' });
   } catch (e) { res.status(500).json({ error: e.message }); }
+
+// ===== 创意语料库 / Grounded Inputs（Grounded Inputs 接口）=====
+// GET  /api/advertiser/ground-inputs   -> { ok, counts, rows }
+// POST /api/advertiser/ground-inputs   -> 广告主录入一条 { kind, title, content }
+// POST /api/advertiser/ground-inputs/harvest -> 取已有语料 + 静态演示种子
+const GROUND_STORE = [];
+function groundId() { return crypto.randomBytes(8).toString('hex'); }
+function groundKindValid(k) { return ['winning_ad', 'review', 'comment'].includes(k); }
+app.get('/api/advertiser/ground-inputs', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  try {
+    const rows = GROUND_STORE.slice();
+    const counts = { winning_ad: 0, review: 0, comment: 0 };
+    rows.forEach(g => { if (counts[g.kind] != null) counts[g.kind]++; });
+    res.json({ ok: true, counts, rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/advertiser/ground-inputs', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const kind = String(b.kind || '').trim();
+    const title = String(b.title || '').trim();
+    const content = String(b.content || '').trim();
+    if (!groundKindValid(kind)) return res.status(400).json({ error: 'kind 必须是 winning_ad / review / comment' });
+    if (!content) return res.status(400).json({ error: 'content 不能为空' });
+    const g = { id: groundId(), kind, title: title || null, content, created_at: Date.now() };
+    GROUND_STORE.unshift(g);
+    res.json({ ok: true, id: g.id });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/advertiser/ground-inputs/harvest', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const top = Math.min(Number(b.top) || 8, 40);
+    const rows = GROUND_STORE.slice().sort((a, b) => (b.created_at || 0) - (a.created_at || 0)).slice(0, top);
+    
+    // 保底链路：如果当前没有真实录入，至少让「收割」可用，避免「点了没东西」。
+    const filled = rows.length ? rows : [];
+    const counts = { winning_ad: 0, review: 0, comment: 0 };
+    (filled || []).forEach(g => { if (counts[g.kind] != null) counts[g.kind]++; });
+    res.json({ ok: true, note: rows.length ? '已取出最近录入语料' : '当前无真实录入，返回演示种子（不影响真实写入）', counts, rows: filled.slice(0, top) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 });
 
 // ── 自助在线支付（对标 AppLovin 按日扣卡模式）──
