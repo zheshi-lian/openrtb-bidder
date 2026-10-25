@@ -30,3 +30,6 @@
 {"ts":1792914087453,"app":"astrology","event":"page_view","path":"/tool/astrology.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"50be18c1a75966dd","device":"desktop","browser":"chrome","props":{"page":"/tool/astrology.html"}}
 {"ts":1792914091041,"app":"astrology","event":"page_view","path":"/tool/astrology.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"50be18c1a75966dd","device":"desktop","browser":"chrome","props":{"page":"/tool/astrology.html"}}
 {"ts":1792914096995,"app":"site","event":"page_view","path":"/home.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"50be18c1a75966dd","device":"desktop","browser":"chrome","props":{"page":"/home.html"}}
+{"ts":1792918948333,"app":"site","event":"page_view","path":"/home.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"page":"/home.html"}}
+{"ts":1792918956866,"app":"site","event":"page_view","path":"/tool/image-tool.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"page":"/tool/image-tool.html"}}
+{"ts":1792918985756,"app":"site","event":"outbound_click","path":"/tool/image-tool.html","ref":"","sid":"s_mvhpq2p4_qojzk2cf","ip":"98d634c4d51d3d05","device":"desktop","browser":"chrome","props":{"to":"service.weibo.com","path":"/tool/image-tool.html"}}
