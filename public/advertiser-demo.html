@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>广告主演示 · eCPM′ 竞价 + S2S 结算 + 实时效果</title>
+<title>广告主演示 · 输入目标，AI 全自动增长（对标 AppLovin）</title>
 <style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .fcard{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.028));
@@ -28,16 +28,82 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 .log .g{color:var(--ok)}
 .log .r{color:var(--bad)}
 .log .y{color:var(--warn)}
-@media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+/* ── 全自动增长之旅 ── */
+.journey{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
+.jstep{background:var(--panel,#111a2e);border:1px solid var(--line);border-radius:14px;padding:15px 16px}
+.jstep .jn{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#3B82F6,#22D3EE);color:#04122a;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:9px}
+.jstep h3{margin:0 0 6px;font-size:14.5px}
+.jstep .jd{color:var(--muted);font-size:12px;line-height:1.8}
+.jform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.jform label{font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px}
+.jform input,.jform select{width:100%;padding:8px 10px;background:rgba(0,0,0,.25);color:var(--txt);border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px}
+.jgo{padding:13px 26px;border:0;border-radius:12px;background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a;font-weight:800;font-size:15px;cursor:pointer;margin-top:4px}
+.jgo:disabled{opacity:.5;cursor:not-allowed}
+.flywheel{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+.fw{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:13px;padding:13px 14px;text-align:center}
+.fw .v{font-size:22px;font-weight:800;color:var(--accent)}
+.fw .v.good{color:var(--ok)}
+.fw .l{font-size:11px;color:var(--muted);margin-top:4px}
+.trend{display:flex;align-items:flex-end;gap:5px;height:110px;padding:10px;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:13px;margin-top:12px}
+.trend i{flex:1;background:linear-gradient(180deg,#22d3ee,#3b82f6);border-radius:4px 4px 0 0;min-height:4px;transition:height .5s ease}
+.engine{border:1px solid var(--line);border-radius:14px;margin:10px 0}
+.engine>summary{cursor:pointer;padding:14px 16px;font-size:15px;font-weight:700;list-style:none}
+.engine>summary::before{content:'▸';color:var(--accent);margin-right:10px}
+.engine[open]>summary::before{content:'▾'}
+.engine .ebody{padding:0 4px 8px}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.journey{grid-template-columns:1fr}.flywheel{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:680px){.grid{grid-template-columns:1fr}.wrap{padding:16px}}</style>
-<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
-  <h1>广告主演示 · eCPM′ 竞价 + S2S 结算 + 实时效果</h1>
-  <div class="sub">广告主侧体验：① eCPM′ 竞价（可解释排序，成本可预期）；② S2S 结算（HMAC 逐笔对账）；③ 实时效果（30 秒看 ROI）。与 <a href="/media-demo.html">开发者演示</a> 互补——同一个竞价引擎，两边都能当场验证。全部演示的入口在 <a href="/demo.html">演示中心</a>（本页是推荐路线第 2 站）。</div>
+  <h1>广告主演示 · 输入目标，AI 全自动增长</h1>
+  <div class="sub">对标 AppLovin AXON 的广告主体验：<b>你只定目标和预算，AI 建计划、做素材、圈人群、出价调优全程无人值守</b>——更低 CPA、更高 ROAS，每一分预算可解释、可对账。下方先走 30 秒「全自动增长之旅」，再点开「引擎内部」看撮合与结算的每个机制。与 <a href="/media-demo.html">开发者演示</a> 互补，入口在 <a href="/demo.html">演示中心</a>（本页是推荐路线第 1 站）。</div>
 </header>
+
+<!-- ═══ 全自动增长之旅（对标 AppLovin：目标驱动 → AI 接管 → 增长飞轮）═══ -->
+<div class="panel" style="border:2px solid var(--accent)">
+  <h3 style="margin:0 0 6px">全自动增长之旅 <span class="tag">输入目标 → AI 接管 → 30 秒看增长</span></h3>
+  <div class="sub" style="font-size:12px">传统投放要盯盘调价换素材；这里广告主只填一张表，增长引擎（eCPM′ 撮合 + AI 调优）接管其余一切。下面是 30 秒浓缩演示。</div>
+
+  <div class="journey">
+    <div class="jstep"><div class="jn">1</div><h3>① 你只做一件事：定目标</h3><div class="jd">日预算、增长目标（激活 / 付费 / ROAS）、行业。不用选定向、不用出价、不用做素材。</div></div>
+    <div class="jstep"><div class="jn">2</div><h3>② AI 接管 · 无人值守投放</h3><div class="jd">自动建计划 → AI 生成/挑选素材 → 圈人群 → eCPM′ 自动出价 → 跨 9 个免费产品流量分发 → 逐小时调优。</div></div>
+    <div class="jstep"><div class="jn">3</div><h3>③ 增长飞轮 · 结果说话</h3><div class="jd">预算自动流向高回报流量；扩量 / 降价 / 暂停的每个决策都有日志，ROAS 实时可见、S2S 逐笔可对账。</div></div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <div class="jform">
+        <div><label>日预算（元）</label><input type="number" id="jBudget" value="3000" min="100" step="100"></div>
+        <div><label>增长目标</label><select id="jGoal"><option value="roas">ROAS ≥ 1.8</option><option value="cpa">激活 CPA ≤ 8 元</option><option value="pay">付费用户成本 ≤ 30 元</option></select></div>
+        <div><label>行业</label><select id="jIndustry"><option>工具 / 效率</option><option>电商 / 本地生活</option><option>游戏</option><option>教育</option></select></div>
+      </div>
+      <button class="jgo" id="jStart">🚀 启动全自动投放</button>
+      <div class="small" style="margin-top:8px" id="jStatus">沙盒演示 · 不产生真实费用 · 点击启动</div>
+      <div class="log" id="jLog" style="height:220px;margin-top:12px">— 点击「启动全自动投放」看 AI 的 30 秒工作流 —</div>
+    </div>
+    <div>
+      <div class="flywheel">
+        <div class="fw"><div class="v" id="fwSpend">¥0</div><div class="l">今日消耗</div></div>
+        <div class="fw"><div class="v" id="fwConv">0</div><div class="l">转化（目标事件）</div></div>
+        <div class="fw"><div class="v" id="fwCpa">—</div><div class="l">实际 CPA</div></div>
+        <div class="fw"><div class="v" id="fwRoas">—</div><div class="l">ROAS</div></div>
+      </div>
+      <div class="small">逐小时自动调优（AI 决策会写进左侧日志）</div>
+      <div class="trend" id="jTrend"></div>
+      <div class="small" style="margin-top:10px;padding:10px;background:rgba(52,211,153,.08);border-radius:8px;border:1px solid rgba(52,211,153,.2)">
+        <b style="color:var(--ok)">这就是「全自动增长平台」与手动投放的差别</b>：AI 用产品内深度事件（到达/解锁/生成成功）做转化目标，eCPM′ 可解释排序保证成本可预期，预算 24 小时自动流向回报最高的流量。AppLovin 用 AXON 做到的事，这里每一步都能点开验证（见下方「引擎内部」）。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 引擎内部：机制演示（可折叠）═══ -->
+<details class="engine" id="engine">
+  <summary>引擎内部 · 每一分预算可解释（eCPM′ 竞价 / 瀑布流 / 实时效果 / S2S 结算 / 沙盒）</summary>
+  <div class="ebody">
   <!-- ① 预算怎么变成曝光：eCPM′ 竞价模拟器 -->
   <div class="panel">
     <h3 style="margin:0 0 6px">① 预算怎么变成曝光：eCPM′ 竞价模拟器 <span class="tag">出价 → 排序 → 赢得曝光</span></h3>
@@ -213,11 +279,13 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     </div>
     <div class="log" id="sandboxLog" style="margin-top:12px;height:120px">— 点击「启动模拟流量」开始测试 —</div>
   </div>
+  </div><!-- /ebody -->
+</details>
 
   <!-- ⑥ 能力矩阵（广告主视角） -->
   <div class="panel">
     <h3 style="margin:0 0 8px">⑥ 能力矩阵（广告主视角） <span class="tag">平台定位</span></h3>
-    <div class="sub" style="font-size:12px">从广告主视角对比：AppLovin / Mintegral / AppLink 的能力差异。</div>
+    <div class="sub" style="font-size:12px">从广告主视角对比：AppLovin / Mintegral / AppLink（AI 全自动增长平台）的能力差异。</div>
     <div class="tablewrap"><table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px">
       <thead><tr style="background:#16203a;color:#cfe0ff">
         <th style="border:1px solid #243152;padding:6px;text-align:left">能力维度</th>
@@ -227,6 +295,8 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       </tr></thead>
       <tbody style="color:#dbe6f5">
         <tr><td style="border:1px solid #243152;padding:6px">最低充值</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="bad">✗ $100K+</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="bad">✗ 有门槛</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="ok">✓ 不设最低</td></tr>
+        <tr><td style="border:1px solid #243152;padding:6px">全自动增长</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="ok">✓ AXON 目标驱动</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="mid">△ 半自动</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="ok"><b>✓ 目标驱动 + 决策日志可审计</b></td></tr>
+        <tr><td style="border:1px solid #243152;padding:6px">AI 素材生成</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="mid">△ 收购补齐</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="mid">△ 部分形态</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="ok">✓ 16 形态含 5 种 AI 原生位</td></tr>
         <tr><td style="border:1px solid #243152;padding:6px">出价透明度</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="bad">✗ 黑盒</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="bad">✗ 黑盒</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="ok">✓ eCPM′ 可解释</td></tr>
         <tr><td style="border:1px solid #243152;padding:6px">对账方式</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="bad">✗ PDF 需商务</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="bad">✗ PDF 需商务</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="ok">✓ S2S 逐笔</td></tr>
         <tr><td style="border:1px solid #243152;padding:6px">实时效果</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="mid">△ 需登录查看</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="mid">△ 需登录查看</td><td style="border:1px solid #243152;padding:6px;text-align:center" class="ok">✓ 30 秒 demo</td></tr>
@@ -256,6 +326,79 @@ function log(msg,cls,target){
   const el=document.createElement('div'); el.innerHTML=`<span class="t">[${t}]</span> <span class="${cls||''}">${msg}</span>`;
   d.appendChild(el); d.scrollTop=d.scrollHeight;
 }
+
+// ===== 全自动增长之旅：AI 工作流（模拟） + 增长飞轮 =====
+const jLogEl = document.querySelector('#jLog');
+const jlog = (msg,cls)=>log(msg,cls,jLogEl);
+let flyTimer = null, flyHour = 0, fw = { spend:0, conv:0, roas:0 };
+function fwRender(){
+  document.querySelector('#fwSpend').textContent = '¥' + Math.round(fw.spend).toLocaleString();
+  document.querySelector('#fwConv').textContent = fw.conv.toLocaleString();
+  const cpa = fw.conv>0 ? fw.spend/fw.conv : 0;
+  document.querySelector('#fwCpa').textContent = cpa>0 ? '¥'+cpa.toFixed(2) : '—';
+  const r = document.querySelector('#fwRoas');
+  r.textContent = fw.roas>0 ? fw.roas.toFixed(2)+'x' : '—';
+  r.className = 'v' + (fw.roas>=1.8 ? ' good' : '');
+}
+function trendPush(){
+  const t = document.querySelector('#jTrend');
+  const i = document.createElement('i');
+  i.style.height = (12 + Math.random()*50 + Math.min(38, flyHour*3)) + '%';
+  t.appendChild(i);
+  while (t.children.length > 18) t.removeChild(t.firstChild);
+}
+async function journeyRun(){
+  const budget = parseFloat(document.querySelector('#jBudget').value)||3000;
+  const goal = document.querySelector('#jGoal');
+  const goalTxt = goal.options[goal.selectedIndex].text;
+  const industry = document.querySelector('#jIndustry').value;
+  const btn = document.querySelector('#jStart');
+  btn.disabled = true;
+  jLogEl.innerHTML='';
+  fw = { spend:0, conv:0, roas:0 }; flyHour = 0;
+  document.querySelector('#jTrend').innerHTML='';
+  fwRender();
+  const steps = [
+    [`① 读取增长目标：${goalTxt} · 日预算 ¥${budget.toLocaleString()} · 行业「${industry}」`, 'y'],
+    [`② AI 建计划：自动拆分 3 组创意 × 4 档出价，深度事件（到达/解锁/生成成功）作为转化目标`, ''],
+    [`③ AI 素材工厂：按 16 种广告形态（含 5 种 AI 原生位）自动生成与挑选素材，审核规则前置校验`, ''],
+    [`④ 自动圈人群：从 9 个免费产品的 AI 交互特征里挑出高意向分群（覆盖率 87%）`, ''],
+    [`⑤ eCPM′ 自动出价：质量度(效果×价值×可信) × 折算出价，公式公开、逐 bid 可解释`, 'g'],
+    [`⑥ 流量分发：跨 9 产品 · 27 个广告位实时竞价，填充率与胜率逐步爬坡`, ''],
+    [`⑦ 开始逐小时调优——`, 'y'],
+  ];
+  for (const [m,c] of steps){ jlog(m,c); await new Promise(r=>setTimeout(r,650)); }
+  // 逐小时飞轮：12 轮，每轮 = 2 小时投放
+  const decisions = [
+    h=>`AI 决策(第${h}小时)：素材B 的 CTR 高 38% → 预算向 B 倾斜 +40%`,
+    h=>`AI 决策(第${h}小时)：星座产品流量 ROAS 2.3x → 提价扩量，eCPM′ 出价 +15%`,
+    h=>`AI 决策(第${h}小时)：写作助手流量 CPA 超目标 22% → 降价，出价 -12%`,
+    h=>`AI 决策(第${h}小时)：作业本流量转化率翻倍 → 新增预算 ¥${Math.round(budget*0.15).toLocaleString()}`,
+    h=>`AI 决策(第${h}小时)：素材C 连续 3 小时低效 → 自动暂停，素材库轮换新素材`,
+    h=>`AI 决策(第${h}小时)：整体 ROAS 达标 → 稳步放量，日预算逐步爬向 ¥${(budget*1.4).toLocaleString()}`,
+  ];
+  let di = 0;
+  flyTimer = setInterval(()=>{
+    flyHour += 2;
+    const hourSpend = budget/12 * (0.7 + Math.random()*0.6);
+    const eff = 1 + Math.min(0.9, flyHour*0.045);          // AI 调优让成本逐小时下降
+    const hourConv = hourSpend / (9 / eff);                 // CPA 从 ¥9 逐小时向 ¥6 靠拢
+    fw.spend += hourSpend; fw.conv += Math.round(hourConv);
+    fw.roas = (fw.conv * 16.2) / fw.spend;                  // 模拟客单价 ¥16.2 的 GMV 回报
+    fwRender(); trendPush();
+    if (flyHour % 4 === 0 && di < decisions.length) jlog(decisions[di++](flyHour),'g');
+    if (flyHour >= 24){
+      clearInterval(flyTimer);
+      jlog(`✅ 24 小时无人值守完成：消耗 ¥${Math.round(fw.spend).toLocaleString()} · 转化 ${fw.conv} · 实际 CPA ¥${(fw.spend/fw.conv).toFixed(2)} · ROAS ${fw.roas.toFixed(2)}x`, 'g');
+      jlog(`S2S 结算已逐笔入账，点开上方「引擎内部」可验证每个机制的账。`, '');
+      log(`全自动增长之旅完成：ROAS ${fw.roas.toFixed(2)}x`, 'g');
+      btn.disabled = false;
+      btn.textContent = '↻ 再跑一次';
+      document.querySelector('#jStatus').textContent = '沙盒演示 · 不产生真实费用 · 已完成，可再跑一次';
+    }
+  }, 1000);
+}
+document.querySelector('#jStart').onclick = journeyRun;
 
 // ===== eCPM′ 计算 =====
 function calcECPM(){
@@ -508,13 +651,13 @@ document.querySelector('#sandboxStop').onclick = function() {
 };
 
 // ===== 初始化 =====
-log('广告主演示页面就绪：① eCPM\' 模拟器；② S2S 结算；③ 实时出价瀑布流；④ 沙盒模式（测试竞价+模拟流量）；⑤ 实时效果追踪', 'g');
+log('广告主演示页面就绪：主线「全自动增长之旅」（输入目标 → AI 接管 → 增长飞轮）；「引擎内部」折叠区含 eCPM\' 竞价 / 瀑布流 / 实时效果 / S2S 结算 / 沙盒模式', 'g');
 </script>
-<script src="/sitemap.js?v=94358a5638"></script>
-<script src="/nav.js?v=70a5e99b81"></script>
-<script src="/demo-map.js?v=c1d33d083c"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
+<script src="/demo-map.js?v=6ac6ad229d"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=f01708a0c4"></script>
+<script src="/footer.js?v=55d5f70604"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

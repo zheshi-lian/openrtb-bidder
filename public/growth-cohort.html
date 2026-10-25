@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LTV / 留存 · 增长优化</title>
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>LTV / 留存</b><span class="hint">按获客日分组的 D1 / D7 / D28 留存与 eCPI / LTV / ROAS</span></header>
+<div class="wrap">
+  <div class="panel" data-card="cohort" id="card-cohort">
+    <h3>LTV / 留存 Cohort（D1 / D7 / D28 · 含 eCPI / LTV / ROAS）</h3>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <label style="margin:0;font-size:12px;color:var(--muted)">锚定口径</label>
+      <select id="cohortMetric">
+        <option value="conversion">首次转化日（D0=激活日）</option>
+        <option value="impression">首次曝光日（D0=获客日）</option>
+        <option value="ltv">首次付费日（LTV 视角 · 需接入 /api/ltv/revenue-event）</option>
+      </select>
+      <button onclick="loadCohort()">刷新</button>
+      <span class="hint" id="cohortHint"></span>
+    </div>
+    <div class="tablewrap"><table id="cohortTbl"><thead><tr><th>获客日(cohort)</th><th>规模</th><th>D1</th><th>D7</th><th>D28</th><th>eCPI(¥)</th><th>LTV(¥)</th><th>ROAS</th></tr></thead><tbody><tr><td colspan="8" class="hint">加载中…</td></tr></tbody></table></div>
+    <div class="cohort-curve" id="cohortCurve"></div>
+    <p class="hint" style="margin-top:10px">口径：D1=激活后第 1 日仍活跃占比；eCPI=获客成本/用户；LTV=该批用户贡献 GMV/用户；ROAS=LTV÷eCPI。无数据时会说明是"没接事件"还是"真的没量"，不拿空表冒充故障。</p>
+  </div>
+
+  <!-- 再营销受众池（2026-10-24 五刀·③ P0）：建计划勾"再营销/Lookalike"前，
+       先在这里看池子有多大——池子不可见，广告主不敢开开关。数据与
+       /api/advertiser/retarget-pool 同源（内存 + 持久化两口径）。 -->
+  <div class="panel" id="card-rtpool">
+    <h3>再营销受众池（自动采集 · 零上传）</h3>
+    <div id="rtpoolBody" class="hint">加载中…</div>
+    <p class="hint" style="margin-top:8px">口径：内存=当前进程内热池（随竞价实时进出）；持久化=已落库 campaign_retarget_pool（重启不丢）。两数会随投放自动变化；池子=0 时先正常投出门槛曝光积累种子，Lookalike 依赖同一批种子画像。建计划入口：<a href="/campaigns.html" style="color:#7fd1ff">计划与创意 → 再营销/Lookalike 开关</a>（开关旁会内联显示同一份数字）。</p>
+  </div>
+</div>
+<script src="/ui.js?v=1935f027ae"></script>
+<script src="/growth-cards.js?v=a37e38ed4d"></script>
+<script>Growth.boot(['cohort']);</script>
+<script>
+(function () {
+  function loadPool() {
+    var box = document.getElementById('rtpoolBody'); if (!box) return;
+    fetch('/api/advertiser/retarget-pool').then(r => r.json()).then(function (d) {
+      if (d && d.error) { box.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
+      var mem = Number(d.in_memory || 0), per = Number(d.persisted || 0), total = Math.max(mem, per);
+      // 窗口化计数（五刀·③ P1）：d1/d3/d7 对得上计划开关的 1/3/7 天窗口，"窗口 7 天"不再是开盲盒
+      var w = d.windowed || null;
+      var lastHtml = '';
+      if (d.last_exposure_at) {
+        var t = new Date(d.last_exposure_at), pad = function (x) { return (x < 10 ? '0' : '') + x; };
+        lastHtml = '<span class="hint">最近曝光 ' + (t.getMonth() + 1) + '-' + t.getDate() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + '</span>';
+      }
+      box.innerHTML = '<div style="display:flex;gap:26px;flex-wrap:wrap;align-items:baseline">'
+        + '<span>当前可触达 <b style="font-size:22px;color:' + (total > 0 ? '#34d399' : '#fbbf24') + '">' + total.toLocaleString() + '</b> 台设备</span>'
+        + '<span class="hint">内存热池 ' + mem.toLocaleString() + ' · 已持久化 ' + per.toLocaleString() + '</span>'
+        + (w ? '<span class="hint">近24h <b style="color:#93c5fd">' + Number(w.d1).toLocaleString() + '</b> · 近3天 <b style="color:#93c5fd">' + Number(w.d3).toLocaleString() + '</b> · 近7天 <b style="color:#93c5fd">' + Number(w.d7).toLocaleString() + '</b>（对得上开关的 1/3/7 天窗口）</span>' : '')
+        + lastHtml
+        + '</div>'
+        + (total > 0 ? '' : '<div class="hint" style="margin-top:6px;color:#fbbf24">池子为空：再营销/Lookalike 暂无可投人群，开关开了也不会有定向增量——先积累曝光。</div>');
+    }).catch(function () { box.textContent = '读取失败（稍后自动重试）'; });
+  }
+  if (window.Auth && Auth.ready && Auth.ready()) loadPool();
+  else if (typeof Auth.onAuth === 'function') Auth.onAuth(loadPool);
+  setInterval(loadPool, 60000);
+})();
+</script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

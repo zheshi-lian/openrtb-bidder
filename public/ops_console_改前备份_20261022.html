@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script src="/admin.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>信任与合规 · 平台运营</title>
+<style>p.sub{color:var(--mut);margin:0 0 18px;font-size:12.5px}
+.tabs button{padding:9px 16px;border:1px solid var(--line);background:var(--card2);color:var(--mut);border-radius:9px;cursor:pointer;font-weight:700;font-size:13px}
+.tabs button.on{background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;border-color:transparent}
+button.go{background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+button.ghost:hover{border-color:var(--acc2);color:#7dd3fc}
+td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.msg{margin-top:12px;font-size:13px;min-height:19px}
+.msg.ok{color:var(--ok)}
+.msg.err{color:var(--danger)}
+.msg.info{color:var(--acc2)}
+.codebox{background:var(--card2);border:1px solid var(--ok);color:var(--ok);font-family:ui-monospace,monospace;padding:10px;border-radius:8px;word-break:break-all;margin-top:10px}
+.hide{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat b{display:block;font-size:22px;margin-top:4px}
+.stat span{color:var(--mut);font-size:12px}</style>
+<link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav panel" style="padding:10px 14px"></div>
+<header><b>信任与合规</b><span class="hint">审计日志、管理员邀请码、2FA 与强口令、作用域隔离、充值订单核验、ads.txt —— 仅管理员可见。</span></header>
+
+<div class="wrap">
+  
+
+  <div id="gate" class="card">
+    <div class="msg err" id="gateMsg">正在校验管理员身份…</div>
+  </div>
+
+  <div id="main" class="hide">
+    <div class="tabs">
+      <button data-t="audit" class="tab on">审计日志</button>
+      <button data-t="invite" class="tab">管理员邀请码</button>
+      <button data-t="trust" class="tab">SLA 与合规</button>
+      <button data-t="bs" class="tab">品牌安全</button>
+      <button data-t="recharge" class="tab">充值核验</button>
+      <button data-t="llm" class="tab">平台 AI 能力</button>
+    </div>
+
+    <!-- 审计日志 -->
+    <div id="t-audit" class="card">
+      <div class="row">
+        <input id="fAction" placeholder="按 action 过滤，如 LOGIN / campaign">
+        <input id="fActor" placeholder="按操作人过滤">
+        <button class="go" onclick="loadAudit()">查询</button>
+        <button class="ghost" onclick="exportAudit()">导出 CSV</button>
+      </div>
+      <div class="msg" id="aMsg"></div>
+      <div style="overflow:auto"><table id="aTable">
+        <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <!-- 邀请码 -->
+    <div id="t-invite" class="card hide">
+      <p class="sub" style="margin:0 0 12px">为每位运营/销售生成<b>一次性邀请码</b>，对方凭码自助开通独立管理员账号（各自强密码 + 各自 2FA），避免共用 root 账号。邀请码不替代根账号强口令——生产请用 <code>ADMIN_PASS</code> 注入随机强口令，禁用默认 <code>admin123</code>。</p>
+      <div class="row">
+        <input id="iNote" placeholder="备注（用途/姓名，如 sales-张三）" style="min-width:220px">
+        <select id="iDays"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="14">14 天</option><option value="30">30 天</option></select>
+        <button class="go" onclick="genInvite()">生成邀请码</button>
+      </div>
+      <div class="codebox hide" id="iNew"></div>
+      <div class="msg" id="iMsg"></div>
+      <div style="overflow:auto;margin-top:10px"><table id="iTable">
+        <thead><tr><th>邀请码</th><th>备注</th><th>状态</th><th>使用者</th><th>创建时间</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="sub" style="margin-top:14px">对方使用：登录页「管理员」→ 注册，或直接 <code>POST /api/account/register-admin</code>（code/username/password，密码≥8位）。</p>
+    </div>
+
+    <!-- SLA 与合规 -->
+    <div id="t-trust" class="card hide">
+      <div class="grid">
+        <div class="stat"><span>广告透明度</span><b>ads.txt / app-ads.txt</b><div class="sub" style="margin-top:6px"><a href="/ads.txt" target="_blank">ads.txt</a> · <a href="/app-ads.txt" target="_blank">app-ads.txt</a>（自动生成，IAB 规范）</div></div>
+        <div class="stat"><span>交易与审计</span><b>全量操作留痕</b><div class="sub" style="margin-top:6px">管理员写操作与敏感读写入 <code>admin_audit</code>，可导出 CSV</div></div>
+        <div class="stat"><span>数据最小化</span><b>作用域隔离</b><div class="sub" style="margin-top:6px">广告主/媒体仅见自己作用域数据，接口层强制</div></div>
+        <div class="stat"><span>账号安全</span><b>2FA(TOTP) + 强口令</b><div class="sub" style="margin-top:6px">管理员/广告主/媒体均可自助开启两步验证</div></div>
+      </div>
+      <div class="msg info" style="margin-top:16px">说明：SOC2 / ISO27001 属第三方审计认证，需外部审计机构出具，非平台自行声明。GDPR/个人信息保护通过数据最小化、作用域隔离与审计留痕落实。如需对外展示正式认证徽章，请先取得真实证书后再上线本页文案。</div>
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" onclick="location.href='/api/brand-safety/classify'">品牌安全分类器 API</button>
+        <button class="ghost" onclick="location.href='/api/mmp/config'">MMP 配置 API</button>
+      </div>
+    </div>
+
+    <!-- 品牌安全 -->
+    <div id="t-bs" class="card hide">
+      <h3 style="margin-top:0">GARM 分级参考（平台执行口径）</h3>
+      <p class="sub" style="margin:0 0 10px">Tier 0 = Floor（零容忍，命中直接不参拍/不卖）；Tier 1 最安全 → Tier 4 最敏感。广告主可设 garmMaxTier 上限，pre-bid 命中更高 Tier 即跳过。</p>
+      <div style="overflow:auto"><table>
+        <thead><tr><th>Tier</th><th>典型类目</th><th>风险</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill bad">0 Floor</span></td><td>色情 / 暴力 / 仇恨等零容忍</td><td>直接屏蔽</td></tr>
+          <tr><td><span class="pill ok">1</span></td><td>family, education, food, pets, home, travel, hobbies, sports</td><td>低</td></tr>
+          <tr><td><span class="pill ok">2</span></td><td>news_general, business, finance, technology, style, automotive, health, science</td><td>中低</td></tr>
+          <tr><td><span class="pill warn">3</span></td><td>politics, news_politics, religion, gaming_violent, dating, alcohol, gambling</td><td>中</td></tr>
+          <tr><td><span class="pill bad">4</span></td><td>user_generated, unmoderated, controversial, sensitive_social</td><td>高</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 style="margin-top:18px">分类器工具</h3>
+      <div class="row">
+        <input id="bsDomain" placeholder="域名 / bundle，如 com.example.app" style="min-width:220px">
+        <input id="bsCat" placeholder="类目，如 finance">
+        <input id="bsKw" placeholder="关键词（逗号分隔）">
+        <button class="go" onclick="classifyBS()">分类</button>
+      </div>
+      <div class="msg" id="bsMsg"></div>
+      <div id="bsOut"></div>
+
+      <h3 style="margin-top:18px">供给拦截事件日志（pre-bid 屏蔽，按媒体×原因）</h3>
+      <div style="overflow:auto"><table id="bsBlockTable">
+        <thead><tr><th>媒体</th><th>原因</th><th>次数</th></tr></thead><tbody></tbody>
+      </table></div>
+
+      <h3 style="margin-top:18px">创意拒审日志</h3>
+      <div style="overflow:auto"><table id="bsRejTable">
+        <thead><tr><th>时间</th><th>对象</th><th>动作</th><th>操作人</th><th>原因</th></tr></thead><tbody></tbody>
+      </table></div>
+    </div>
+    <!-- 充值核验 -->
+    <div id="t-recharge" class="card hide">
+      <p class="sub" style="margin:0 0 12px">入账有两条路：① <b>账户直接入账</b>（管理员代充，凭线下合同 / 汇款流水号直接给指定广告主加余额）；② <b>扫码充值订单核验</b>（客户微信扫码付款并上传凭证后，你核对截图金额再入账）。两条都要求留凭证，无凭证 / 回单一律不准入账——与真实账务一致。</p>
+
+      <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+        <h4 style="margin:0 0 6px;font-size:13px">① 账户直接入账（管理员代充）</h4>
+        <p class="sub" style="margin:0 0 10px">适用于线下合同 / 对公转账：核实银行到账后，直接给指定广告主加余额。payment_ref 填合同号或汇款流水号（≥4 位），写进 adv_recharge 流水，可逐笔对账。</p>
+        <div class="row"><div><label>广告主账号码</label><input id="dc_adv" placeholder="如 ADV-XXXXXXXX"></div><div><label>入账金额(元)</label><input id="dc_amt" type="number" min="0" step="0.01" placeholder="1000"></div></div>
+        <div class="row"><div><label>线下凭证(合同号/流水号)</label><input id="dc_ref" placeholder="HT-2026-001 或银行流水后 8 位"></div><div><label>备注</label><input id="dc_note" placeholder="选填"></div></div>
+        <button class="go" onclick="directCredit()">确认入账</button><span class="msg" id="dcMsg"></span>
+      </div>
+
+      <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+        <h4 style="margin:0 0 6px;font-size:13px">代客完成邮箱验证</h4>
+        <p class="sub" style="margin:0 0 10px">SMTP 未配置前，客户收不到验证码；已核实身份（合同 / 电话）后可由运营手动置为已验证。每次操作都会留审计。</p>
+        <div class="row">
+          <div><label>登录邮箱</label><input id="vf_user" placeholder="client@company.com"></div>
+          <div><label>类型</label><select id="vf_type"><option value="advertiser">广告主</option><option value="publisher">开发者</option></select></div>
+          <div><label>核实依据</label><input id="vf_note" placeholder="已签合同 HT-2026-001 并电话核对"></div>
+        </div>
+        <button class="ghost" onclick="forceVerifyEmail()">置为已验证</button><span class="msg" id="vfMsg"></span>
+      </div>
+
+      <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:12px">
+        <h4 style="margin:0 0 6px;font-size:13px">② 扫码充值订单核验（微信收款码）</h4>
+        <p class="sub" style="margin:0 0 10px">客户扫码付款后上传凭证（交易单号 + 截图）。<b>只有已上传凭证的订单才允许入账</b>；批准前请核对截图金额与订单金额一致。</p>
+        <div class="row">
+          <div><select id="qroStatus"><option value="">全部</option><option value="paid_confirming">待核对</option><option value="approved">已入账</option><option value="rejected">已驳回</option><option value="pending">待支付</option><option value="expired">已过期</option></select></div>
+          <div><button class="go" onclick="loadQrOrders()">查询</button></div>
+        </div>
+        <div class="msg" id="qroMsg"></div>
+        <div style="overflow:auto"><table id="qroTable">
+          <thead><tr><th>ID</th><th>订单号</th><th>广告主</th><th>渠道</th><th>金额</th><th>交易单号</th><th>截图</th><th>状态</th><th>提交时间</th><th>操作</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+
+      <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+        <h4 style="margin:0 0 6px;font-size:13px">收款码配置（决定客户能不能用扫码充值）</h4>
+        <p class="sub" style="margin:0 0 10px">上传你的微信商家收款码图片。<b>未配置时客户页面不出现扫码充值入口</b>——不放"看得见选不了"的死路。</p>
+        <div class="row" style="align-items:end">
+          <div><label>微信收款码（PNG/JPG ≤2MB）</label><input type="file" id="qrfile_wechat" accept="image/png,image/jpeg"></div>
+          <div><button class="ghost" onclick="uploadQr('wechat')">上传/更换</button></div>
+        </div>
+        <div class="hint" id="qrCfgState">加载中…</div>
+        <div class="msg" id="qrCfgMsg"></div>
+      </div>
+    </div>
+
+    <!-- AI 模型：真实配置（保存即热生效）+ 真实用量与成本估算 -->
+    <div id="t-llm" class="card hide">
+      <p class="sub" style="margin:0 0 12px">平台三类 AI 模型在此统一配置：<b>① 大模型 LLM</b>（文案 / 意图 / 评分）、<b>② 文生图</b>、<b>③ 文生视频</b>。三者相互独立、分别配置；保存后热生效，密钥加密存储。<b>广告主无需配置，直接使用</b>；未开通的能力在广告主端显示为灰色。</p>
+      <div id="llmStatus" class="hint" style="margin-bottom:12px">加载中…</div>
+      <div class="row">
+        <div><label>供应商</label><select id="lx_provider"></select></div>
+        <div><label>模型名</label><input id="lx_model" placeholder="如 qwen-plus"></div>
+        <div><label>Base URL（仅自定义端点需要）</label><input id="lx_base" placeholder="https://api.openai.com/v1"></div>
+      </div>
+      <div class="row">
+        <div><label>API Key</label><input id="lx_key" placeholder="已配置则显示 ****，留空表示不修改"></div>
+        <div><label>竞价热路径</label><select id="lx_hot"><option value="0">关闭（默认，只用于创建/演示）</option><option value="1">开启（竞价相关性同步用 LLM 评分）</option></select></div>
+        <div><label>&nbsp;</label><button class="go" onclick="saveLlmConfig()">保存并生效</button></div>
+        <div><label>&nbsp;</label><button class="ghost" onclick="testLlm()">测试连通</button></div>
+      </div>
+      <span class="msg" id="lxMsg"></span>
+      <div style="margin-top:18px"><h4 style="margin:0 0 6px;font-size:13px">近 30 天用量</h4>
+        <div id="llmUsage" class="hint">加载中…</div></div>
+
+      <div style="margin-top:22px;border-top:1px dashed #2f4170;padding-top:16px">
+        <h4 style="margin:0 0 6px;font-size:13px">② 文生图 / ③ 文生视频（生成模型，与上方 LLM 相互独立）</h4>
+        <p class="hint" style="margin:0 0 10px">文生图走 OpenAI 兼容 <code>/images/generations</code>；文生视频走阿里云 <b>wan3.0-video</b>（aimohub 代理，任务制）。两者是不同模型，请分别配置；api_key 留空 = 保留原值。</p>
+        <div class="row">
+          <div><label>文生图 base_url</label><input id="gx_ibase" placeholder="https://api.openai.com/v1"></div>
+          <div><label>文生图 api_key</label><input id="gx_ikey" type="password" placeholder="图片密钥（留空不改）"></div>
+          <div><label>文生图 model</label><input id="gx_imodel" placeholder="gpt-image-1 / dall-e-3"></div>
+        </div>
+        <div class="row">
+          <div><label>文生视频 base_url</label><input id="gx_vbase" placeholder="https://aimohub.com/ali/api/v1"></div>
+          <div><label>文生视频 api_key</label><input id="gx_vkey" type="password" placeholder="视频密钥（留空不改）"></div>
+          <div><label>文生视频 model</label><input id="gx_vmodel" placeholder="wan3.0-video"></div>
+        </div>
+        <div class="row">
+          <div><label>分辨率 resolution</label><input id="gx_res" placeholder="480P"></div>
+          <div><label>比例 ratio</label><input id="gx_ratio" placeholder="16:9"></div>
+          <div><label>时长 duration（秒）</label><input id="gx_dur" type="number" min="1" max="15" placeholder="5"></div>
+          <div><label>&nbsp;</label><button class="go" onclick="saveGenCfgOps()">保存生成模型</button></div>
+        </div>
+        <span class="msg" id="gxMsg"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+function tok(){ try{ var l=JSON.parse(localStorage.getItem('applink_admin')||sessionStorage.getItem('applink_admin')||'null'); if(l&&l.token) return l.token; }catch(e){} return localStorage.getItem('auth_token')||sessionStorage.getItem('auth_token')||''; }
+function H(){ return { 'Content-Type':'application/json', 'Authorization':'Bearer '+tok() }; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function boot(){
+  if(!tok()){ $('gateMsg').textContent='未检测到登录令牌，请先以管理员身份登录（/login.html）。'; return; }
+  try{
+    const r=await fetch('/api/admin/audit?limit=1',{headers:H()});
+    if(r.status===401||r.status===403){ $('gateMsg').textContent='当前令牌无管理员权限，无法打开运营控制台。'; return; }
+    $('gate').classList.add('hide'); $('main').classList.remove('hide');
+    loadAudit(); loadInvites(); loadBS(); loadLlmConfig(); loadGenCfgOps(); loadQrCfg(); loadQrOrders();
+  }catch(e){ $('gateMsg').textContent='校验失败：'+e.message; }
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['audit','invite','trust','bs','recharge','llm'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+});
+
+async function loadAudit(){
+  const q=new URLSearchParams(); if($('fAction').value.trim()) q.set('action',$('fAction').value.trim()); if($('fActor').value.trim()) q.set('actor',$('fActor').value.trim()); q.set('limit','200');
+  const m=$('aMsg'); m.className='msg info'; m.textContent='加载中…';
+  try{ const r=await fetch('/api/admin/audit?'+q,{headers:H()}); const j=await r.json();
+    const tb=$('aTable').querySelector('tbody'); tb.innerHTML='';
+    (j.items||[]).forEach(a=>{ const tr=document.createElement('tr');
+      tr.innerHTML='<td class="mono">'+esc(a.created_at)+'</td><td>'+esc(a.actor)+'</td><td class="mono">'+esc(a.action)+'</td><td>'+esc(a.target)+'</td><td>'+esc(a.detail)+'</td><td class="mono">'+esc(a.ip)+'</td>';
+      tb.appendChild(tr); });
+    m.className='msg ok'; m.textContent='共 '+((j.items||[]).length)+' 条（最多 200 条；完整导出用 CSV）';
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+function exportAudit(){
+  const q=new URLSearchParams(); if($('fAction').value.trim()) q.set('action',$('fAction').value.trim()); if($('fActor').value.trim()) q.set('actor',$('fActor').value.trim()); q.set('limit','1000'); q.set('format','csv');
+  const a=document.createElement('a'); a.href='/api/admin/audit?'+q; a.download=''; document.body.appendChild(a); a.click(); a.remove();
+}
+async function loadInvites(){
+  try{ const r=await fetch('/api/admin/invites',{headers:H()}); const j=await r.json();
+    const tb=$('iTable').querySelector('tbody'); tb.innerHTML='';
+    (j.items||[]).forEach(v=>{ const used=!!v.used_by; const expired=v.expires_at&&new Date(v.expires_at).getTime()<Date.now()&&!used;
+      const st=used?'<span class="pill bad">已使用</span>':(expired?'<span class="pill warn">已过期</span>':'<span class="pill ok">未使用</span>');
+      const tr=document.createElement('tr');
+      tr.innerHTML='<td class="mono">'+esc(v.code)+'</td><td>'+esc(v.note||'-')+'</td><td>'+st+'</td><td>'+esc(v.used_by||'-')+'</td><td class="mono">'+esc(v.created_at)+'</td>';
+      tb.appendChild(tr); });
+  }catch(e){}
+}
+async function genInvite(){
+  const m=$('iMsg'); m.className='msg info'; m.textContent='生成中…';
+  try{ const r=await fetch('/api/admin/invites',{method:'POST',headers:H(),body:JSON.stringify({note:$('iNote').value.trim(),expires_days:Number($('iDays').value)})});
+    const j=await r.json(); if(j.code){ const box=$('iNew'); box.classList.remove('hide'); box.textContent='邀请码：'+j.code+'（'+j.expires_in_days+' 天内有效，一次性）'; m.className='msg ok'; m.textContent='已生成，请复制发给对方（仅显示这一次列表页可再查）。'; loadInvites(); }
+    else { m.className='msg err'; m.textContent=j.error||'生成失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+async function loadBS(){
+  try{ const r=await fetch('/api/brand-safety/report',{headers:H()}); const j=await r.json();
+    const tb=$('bsBlockTable').querySelector('tbody'); tb.innerHTML='';
+    (Array.isArray(j)?j:[]).forEach(function(x){ const tr=document.createElement('tr');
+      tr.innerHTML='<td>'+esc(x.publisher)+'</td><td class="mono">'+esc(x.reason)+'</td><td>'+esc(x.n)+'</td>'; tb.appendChild(tr); });
+  }catch(e){}
+  try{ const r=await fetch('/api/admin/review-audit',{headers:H()}); const j=await r.json();
+    const tb=$('bsRejTable').querySelector('tbody'); tb.innerHTML='';
+    (Array.isArray(j)?j:[]).slice(0,100).forEach(function(x){ const tr=document.createElement('tr');
+      tr.innerHTML='<td class="mono">'+esc(x.created_at)+'</td><td>'+esc(x.target_type)+'#'+esc(x.target_id)+'</td><td class="mono">'+esc(x.action)+'</td><td>'+esc(x.actor)+'</td><td>'+esc(x.note)+'</td>'; tb.appendChild(tr); });
+  }catch(e){}
+}
+async function classifyBS(){
+  const m=$('bsMsg'); m.className='msg info'; m.textContent='分类中…';
+  const body={}; const d=$('bsDomain').value.trim(); if(d) body.bundle=d;
+  const c=$('bsCat').value.trim(); if(c) body.app_category=c;
+  const k=$('bsKw').value.trim(); if(k) body.keywords=k.split(',').map(s=>s.trim()).filter(Boolean);
+  try{
+    const r=await fetch('/api/brand-safety/classify',{method:'POST',headers:H(),body:JSON.stringify(body)});
+    const j=await r.json(); const tier=j.garmTier;
+    const cls = tier===0?'bad':(tier<=2?'ok':'warn');
+    $('bsOut').innerHTML='<div class="codebox" style="border-color:var(--acc2);color:var(--fg)">GARM Tier: <span class="pill '+cls+'">'+esc(tier)+'</span> &nbsp;·&nbsp; IAB: '+esc((j.iab||[]).join(', '))+' &nbsp;·&nbsp; '+(j.floorHit?('Floor 命中: '+esc(j.floorHit)):esc(j.label||''))+(j.unknown?'（未分类，保守按 Tier3）':'')+'</div>';
+    m.className='msg ok'; m.textContent='分类完成';
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+async function directCredit(){
+  const m=$('dcMsg'); const adv=$('dc_adv').value.trim(); const amt=Number($('dc_amt').value||0); const ref=$('dc_ref').value.trim(); const note=$('dc_note').value.trim();
+  if(!adv){ m.className='msg err'; m.textContent='请填写广告主账号码'; return; }
+  if(!(amt>0)){ m.className='msg err'; m.textContent='请填写入账金额（0 以上）'; return; }
+  if(ref.length<4){ m.className='msg err'; m.textContent='请填写线下凭证（合同号 / 汇款流水号，至少 4 位）'; return; }
+  if(!confirm('确认直接入账？\n\n广告主 '+adv+'  ¥'+amt+'\n凭证 '+ref+'\n\n入账后余额立即增加并可用于投放，此操作不可撤销。')) return;
+  m.className='msg info'; m.textContent='处理中…';
+  try{
+    const r=await fetch('/api/advertiser/recharge',{method:'POST',headers:H(),body:JSON.stringify({advertiser:adv,amount_cny:amt,payment_ref:ref,note})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){ m.className='msg ok'; m.textContent='已入账 '+adv+' ¥'+amt+'（凭证 '+ref+'）'; $('dc_amt').value=''; $('dc_ref').value=''; $('dc_note').value=''; }
+    else { m.className='msg err'; m.textContent=j.error||'失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+async function loadQrCfg(){
+  try{
+    const d=await (await fetch('/api/admin/recharge-qr-config',{headers:H()})).json();
+    const c=(d.config&&d.config.channels)||[];
+    document.getElementById('qrCfgState').innerHTML = c.length
+      ? ('当前已配置：'+c.map(x=>'<b>'+x.name+'</b>（'+x.qr_url+'）').join('、'))
+      : '尚未配置任何收款码——客户看不到扫码充值入口。';
+  }catch(e){ document.getElementById('qrCfgState').textContent='加载失败：'+e.message; }
+}
+async function uploadQr(channel){
+  const m=document.getElementById('qrCfgMsg'), f=document.getElementById('qrfile_'+channel);
+  if(!f||!f.files||!f.files[0]){ m.className='msg err'; m.textContent='请先选择图片'; return; }
+  const file=f.files[0];
+  if(file.size>2*1024*1024){ m.className='msg err'; m.textContent='图片过大（上限 2MB）'; return; }
+  m.className='msg info'; m.textContent='上传中…';
+  try{
+    const data=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); });
+    const r=await fetch('/api/admin/recharge-qr-config',{method:'PUT',headers:H(),body:JSON.stringify(channel==='alipay'?{alipay:data}:{wechat:data})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){ m.className='msg ok'; m.textContent='已保存，客户端的扫码充值立即生效'; loadQrCfg(); }
+    else { m.className='msg err'; m.textContent=j.error||'保存失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='上传失败：'+e.message; }
+}
+async function loadQrOrders(){
+  const st=document.getElementById('qroStatus').value, m=document.getElementById('qroMsg');
+  m.className='msg info'; m.textContent='加载中…';
+  try{
+    const r=await fetch('/api/admin/recharge-orders'+(st?('?status='+st):''),{headers:H()}); const j=await r.json();
+    const rows=Array.isArray(j.items)?j.items:[];
+    const tb=document.getElementById('qroTable').querySelector('tbody'); tb.innerHTML='';
+    const ST={pending:'<span class="pill warn">待支付</span>',paid_confirming:'<span class="pill warn">待核对</span>',approved:'<span class="pill ok">已入账</span>',rejected:'<span class="pill bad">已驳回</span>',expired:'已过期'};
+    rows.forEach(x=>{ const tr=document.createElement('tr');
+      tr.innerHTML='<td class="mono">'+x.id+'</td><td class="mono">'+esc(x.order_no)+'</td><td>'+esc(x.advertiser)+'</td><td>'+esc(x.channel)+'</td>'
+        +'<td>¥'+esc(x.amount_cny)+'</td><td class="mono">'+esc(x.payer_ref||'-')+'</td>'
+        +'<td>'+(x.screenshot?('<a href="'+esc(x.screenshot)+'" target="_blank">查看截图</a>'):'-')+'</td>'
+        +'<td>'+(ST[x.status]||x.status)+'</td><td class="mono">'+esc(x.paid_at||x.created_at)+'</td>'
+        +'<td>'+(x.status==='paid_confirming'
+          ? ('<button class="go" onclick="handleQrOrder('+x.id+',\'approve\','+(+x.amount_cny||0)+',\''+esc(x.advertiser)+'\',\''+esc(x.order_no)+'\')">核对入账</button> <button class="ghost" onclick="handleQrOrder('+x.id+',\'reject\')">驳回</button>')
+          : '-')+'</td>';
+      tb.appendChild(tr); });
+    m.className='msg ok'; m.textContent='共 '+rows.length+' 条';
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+async function handleQrOrder(id, action, amount, advertiser, orderNo){
+  const m=document.getElementById('qroMsg');
+  if(action==='approve'){
+    if(!confirm('确认已核对到账并批准入账？\n\n订单 '+orderNo+' · '+advertiser+'  ¥'+amount+'\n\n批准后余额立即增加，此操作不可撤销。请确认截图金额与此一致。')) return;
+  }
+  let note='';
+  if(action==='reject'){ note=prompt('驳回原因（必填，客户可见）：'); if(!note) return; }
+  m.className='msg info'; m.textContent='处理中…';
+  try{
+    const r=await fetch('/api/admin/recharge-orders/'+id+'/handle',{method:'POST',headers:H(),body:JSON.stringify({action,note})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){ m.className='msg ok'; m.textContent='已'+(action==='approve'?'入账':'驳回')+' #'+id; loadQrOrders(); }
+    else { m.className='msg err'; m.textContent=j.error||'失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+async function forceVerifyEmail(){
+  const m=$('vfMsg'); m.className='msg info'; m.textContent='处理中…';
+  const body={username:$('vf_user').value.trim(),type:$('vf_type').value,note:$('vf_note').value.trim()};
+  if(!body.username||body.note.length<4){ m.className='msg err'; m.textContent='邮箱与核实依据必填（依据至少 4 字）'; return; }
+  if(!confirm('确认把「'+body.username+'」置为邮箱已验证？\n\n仅在已线下核实身份后操作，将写入审计日志。')) return;
+  try{ const r=await fetch('/api/admin/account/verify-email',{method:'POST',headers:H(),body:JSON.stringify(body)}); const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){ m.className='msg ok'; m.textContent='已置为已验证（'+body.username+'）'; }
+    else { m.className='msg err'; m.textContent=j.error||'失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+// ===== AI 模型设置 =====
+async function loadLlmConfig(){
+  const st=document.getElementById('llmStatus');
+  try{
+    const d=await (await fetch('/api/admin/llm/config',{headers:H()})).json();
+    if(d.error){ st.textContent='加载失败：'+d.error; return; }
+    const sel=document.getElementById('lx_provider');
+    sel.innerHTML='';
+    (d.providers||[]).forEach(p=>{ const o=document.createElement('option'); o.value=p.key; o.textContent=p.key+'（'+p.model+'）'; sel.appendChild(o); });
+    sel.value=d.provider||'dashscope';
+    $('lx_model').value=d.model||''; $('lx_base').value=d.base_url||'';
+    $('lx_hot').value=d.hot_path?'1':'0';
+    $('lx_key').value=''; $('lx_key').placeholder=d.api_key_masked?(d.api_key_masked+'（来源：'+(d.api_key_source==='db'?'管理后台':'环境变量')+'，留空不修改）'):'未配置';
+    const s=d.status||{};
+    st.innerHTML='当前生效：<b>'+(s.provider||'-')+' / '+(s.model||'-')+'</b> · 启用 <b>'+(s.enabled?'是':'否')+'</b>'
+      +' · 探活 <b>'+(s.healthy?'<span style="color:#34d399">正常</span>':(s.broken?'<span style="color:#fbbf24">熔断/不可达</span>':'未探测'))+'</b>'
+      +' · 热路径 <b>'+(s.liveMatch?'开':'关')+'</b> · 出口 IP <span class="mono">'+(s.egressIp||'-')+'</span>';
+  }catch(e){ st.textContent='加载失败：'+e.message; }
+  loadLlmUsage();
+}
+async function saveLlmConfig(){
+  const m=$('lxMsg'); m.className='msg info'; m.textContent='保存中…';
+  try{
+    const r=await fetch('/api/admin/llm/config',{method:'PUT',headers:H(),body:JSON.stringify({
+      provider:$('lx_provider').value, model:$('lx_model').value.trim(), base_url:$('lx_base').value.trim(),
+      api_key:$('lx_key').value.trim(), hot_path:$('lx_hot').value==='1' })});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){ m.className='msg ok'; m.textContent='已保存并热生效（'+(j.applied&&j.applied.provider)+'/'+(j.applied&&j.applied.model)+'，启用='+(j.applied&&j.applied.enabled)+'）'; loadLlmConfig(); }
+    else { m.className='msg err'; m.textContent=j.error||'保存失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='保存失败：'+e.message; }
+}
+async function testLlm(){
+  const m=$('lxMsg'); m.className='msg info'; m.textContent='正在真实调用供应商…';
+  try{
+    const r=await fetch('/api/admin/llm/test',{method:'POST',headers:H(),body:'{}'});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){ m.className='msg ok'; m.textContent='连通正常，'+j.ms+'ms，返回：'+esc(String(j.reply||'')); }
+    else { m.className='msg err'; m.textContent=(j.note||j.error||'调用失败')+'（'+(j.ms||0)+'ms）'; }
+  }catch(e){ m.className='msg err'; m.textContent='请求失败：'+e.message; }
+}
+// ===== 生成模型（文生图 / 文生视频）配置：与 LLM 独立，收敛到本页统一管理 =====
+var _gx = {};
+async function loadGenCfgOps(){
+  try{
+    const d = await (await fetch('/api/creative-auto/gen-config',{headers:H()})).json();
+    _gx = d || {};
+    $('gx_ibase').value = d.image_base_url||''; $('gx_ikey').value=''; $('gx_ikey').placeholder = d.image_api_key ? '已配置（留空不改）' : '图片密钥（留空不改）';
+    $('gx_imodel').value = d.image_model||'';
+    $('gx_vbase').value = d.base_url||''; $('gx_vkey').value=''; $('gx_vkey').placeholder = d.api_key ? '已配置（留空不改）' : '视频密钥（留空不改）';
+    $('gx_vmodel').value = d.model||'';
+    const v=d.video||{}; $('gx_res').value=v.resolution||'480P'; $('gx_ratio').value=v.ratio||'16:9'; $('gx_dur').value=v.duration||5;
+    $('gxMsg').className='msg ok';
+    $('gxMsg').textContent='已读取（视频'+(d.hasKey?'已配密钥':'未配')+' · 图片'+(d.image&&d.image.configured?'已独立配置':'未独立配置')+'）';
+  }catch(e){ $('gxMsg').className='msg err'; $('gxMsg').textContent='读取失败：'+e.message; }
+}
+async function saveGenCfgOps(){
+  const m=$('gxMsg'); m.className='msg info'; m.textContent='保存中…';
+  try{
+    const body={ provider:_gx.provider||'aliyun_wan3', base_url:$('gx_vbase').value.trim(), api_key:$('gx_vkey').value.trim()||_gx.api_key||'', model:$('gx_vmodel').value.trim()||'wan3.0-video',
+      image_base_url:$('gx_ibase').value.trim(), image_api_key:$('gx_ikey').value.trim()||_gx.image_api_key||'', image_model:$('gx_imodel').value.trim(), video_endpoint:_gx.video_endpoint||'',
+      video:{ resolution:$('gx_res').value.trim(), ratio:$('gx_ratio').value.trim(), duration:+$('gx_dur').value||5 } };
+    const r=await fetch('/api/creative-auto/gen-config',{method:'POST',headers:H(),body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.ok){ m.className='msg ok'; m.textContent='已保存（视频'+(d.hasKey?'✓':'✗')+' · 图片'+(d.image_has_key?'✓':'✗')+'）'; loadGenCfgOps(); }
+    else { m.className='msg err'; m.textContent=d.error||'保存失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='保存失败：'+e.message; }
+}
+async function loadLlmUsage(){
+  const el=document.getElementById('llmUsage'); if(!el) return;
+  try{
+    const d=await (await fetch('/api/admin/llm/usage?days=30',{headers:H()})).json();
+    const s=d.summary||{};
+    if(!s.total_calls){ el.textContent='近 30 天暂无调用记录（配置保存后并产生 AI 请求后才会出现）。'; return; }
+    let h='<div style="margin-bottom:8px">总调用 <b>'+s.total_calls+'</b> 次 · 成功率 <b>'+(s.ok_rate==null?'-':(s.ok_rate*100).toFixed(1)+'%')+'</b> · 估算成本 <b>¥'+s.cost_est_cny+'</b>（按内置单价估算，非计费依据）</div>';
+    h+='<table><thead><tr><th>供应商 / 模型</th><th>调用</th><th>成功</th><th>失败</th><th>估算成本</th><th>最近一天</th></tr></thead><tbody>';
+    (s.by_provider||[]).forEach(p=>{ h+='<tr><td class="mono">'+esc(p.provider)+' / '+esc(p.model)+'</td><td>'+p.calls+'</td><td>'+p.ok+'</td><td>'+p.err+'</td><td>¥'+p.cost+'</td><td>'+esc(p.last_day)+'</td></tr>'; });
+    h+='</tbody></table>';
+    h+='<table style="margin-top:10px"><thead><tr><th>日期</th><th>调用</th><th>成功</th><th>Token</th><th>平均耗时</th><th>成本</th></tr></thead><tbody>';
+    (s.by_day||[]).slice(-14).reverse().forEach(x=>{ h+='<tr><td class="mono">'+esc(x.day)+'</td><td>'+x.calls+'</td><td>'+x.ok+'</td><td>'+x.tokens+'</td><td>'+(x.calls?Math.round(x.ms/x.calls)+'ms':'-')+'</td><td>¥'+x.cost+'</td></tr>'; });
+    h+='</tbody></table>';
+    el.innerHTML=h;
+  }catch(e){ el.textContent='加载失败：'+e.message; }
+}
+
+boot();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/consent.js"></script>
+</body>
+</html>

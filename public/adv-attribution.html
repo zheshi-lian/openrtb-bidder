@@ -4,11 +4,11 @@
 <meta charset="utf-8" />
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>归因 / 追踪 Attribution · 广告主</title>
 <style>pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
 code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
-.seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
+.seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 
@@ -192,6 +192,8 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
       <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="loadRecon()">对账</button></div>
     </div>
     <div id="rcOut" class="hint">点击「对账」开始。</div>
+    <p class="hint" style="margin-top:10px"><b>回传完整度就是飞轮燃料</b>：这里的匹配率 / 差异率，就是排序公式里 D 因子（交付系数）的直接输入——回传越全，成本达标概率预估越准，eCPM′ 排序越准，你的消耗越省。
+    回传数据回流后，<a href="/growth-insights.html" style="color:#7fd1ff">AI 洞察</a> 与 <a href="/growth-cohort.html" style="color:#7fd1ff">LTV / 留存 Cohort</a> 会用同一批转化数据出分析；同簇基准（仅限本平台投放客户可见）见 <a href="/growth-overview.html" style="color:#7fd1ff">增长总览</a>。</p>
   </div>
 
   <div class="card" style="border:2px solid #94a3b8">
@@ -538,9 +540,9 @@ async function loadFunnel(){
 })();
 </script>
 
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

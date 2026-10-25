@@ -12,7 +12,7 @@
 (function () {
   var cfg = window.__OMID__ || {};
   if (!cfg.impid) { return; }                       // 无会话上下文则跳过（等同 verificationNotExecuted）
-  var base = cfg.base || 'http://127.0.0.1:8080';
+  var base = cfg.base || (location.protocol + '//' + location.host);
   var el = cfg.el || document.querySelector('video');
 
   function report(ev, viewable, dur) {

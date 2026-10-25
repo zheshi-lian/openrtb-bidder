@@ -311,8 +311,11 @@ async function explain(campaignId) {
     budgetMicros: Number(c.budget_micros) || 0, spentMicros: _spentMicros,
     elapsedFrac, targetCpaMicros: Number(c.target_cpa_micros) || 0,
     actualCpaMicros: (Number(cv.n) || 0) ? (Number(perf.spend) || 0) / Number(cv.n) : 0,
+    // 单位对齐（2026-10-25 全库口径排查）：crv.v 是【元】（conv_log.amount 口径），_spentMicros 是
+    // micros——直接相除 ROAS 缩小 100 万倍，D 因子 costHit 的 logistic 比值 (tRoas/aRoas) 被压满惩罚，
+    // ROAS 目标计划会被引擎持续误降出价。×1e6 对齐（与 insights/campaign_store 同批修复，勿回退）。
     targetRoas: _isRoas ? (Number(c.target_roas) || 0) : 0,
-    actualRoas: (_isRoas && Number(crv.v) > 0 && _spentMicros > 0) ? +(Number(crv.v) / _spentMicros).toFixed(6) : 0,
+    actualRoas: (_isRoas && Number(crv.v) > 0 && _spentMicros > 0) ? +((Number(crv.v) * 1000000) / _spentMicros).toFixed(6) : 0,
     impressions: Number(perf.imps) || 0, conversions: Number(cv.n) || 0,
     hasMmp: !!(mmp && mmp.length), attribRate: 0.8,
     garmTier: 4, authStatus: 'authorized', format: 'banner',

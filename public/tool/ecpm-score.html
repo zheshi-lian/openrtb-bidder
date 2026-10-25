@@ -6,7 +6,7 @@
 <title>免费 eCPM′ 打分器 · AppLink</title>
 <meta name="description" content="免费在线测算 eCPM′：质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价。与 AppLink 生产竞价同款引擎，无需注册。">
 <style>
-  :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24}
   *{box-sizing:border-box}
   body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
   .wrap{max-width:860px;margin:0 auto;padding:50px 20px 90px}
@@ -14,7 +14,7 @@
   .sub{color:var(--mut);margin:0 0 22px;font-size:14px}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   @media(max-width:660px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--card);border:1px solid #26355c;border-radius:14px;padding:22px}
+  .card{background:var(--card);border:1px solid #233048;border-radius:14px;padding:22px}
   h2{font-size:17px;margin:0 0 14px}
   label{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
   input,select{width:100%;padding:9px 11px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px}
@@ -34,6 +34,7 @@
   code{background:#0d1730;border:1px solid #223358;padding:1px 5px;border-radius:5px;font-size:12px}
   a{color:var(--acc2)}
 </style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body data-consumer="1">
 <div id="applink-nav" style="min-height:56px"></div>
@@ -192,7 +193,7 @@
     var em=(document.getElementById('email').value||'').trim();
     var out=document.getElementById('emailOut');
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ out.textContent=' 请填写有效邮箱'; out.style.color='#f87171'; return; }
-    out.textContent=' 提交中…'; out.style.color='#93a3c4';
+    out.textContent=' 提交中…'; out.style.color='#8a96b4';
     try{
       var r=await fetch('/api/public/growth/lead',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({contact:em,source:'ecpm-score',note:'eCPM′ 打分器留资',bundle:'ecpm-score-tool'})});
@@ -206,15 +207,54 @@
   bidType.addEventListener('change', syncObj); syncObj();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=70a5e99b81"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=f01708a0c4"></script>
+<script src="/footer.js?v=55d5f70604"></script>
 
 <!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因 -->
 <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
 <script src="/track.js" data-app="site" defer></script>
+
+<!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因（2026-10-25 补齐 6/8 页面） -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div class="al-slot" data-placement="ecpm_mrec" data-format="mrec" data-cat="tools" data-geo="CN" style="min-height:250px"></div>
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/pub_sdk.js?v=1ef5eaa26a"></script>
+<script>
+<script>
+/* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
+(function () {
+  var PL = {};
+  try {
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=ecpm_mrec')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        PL = d.placements || {};
+        window.ECPM_PLACEMENTS = PL;
+        var t = setInterval(function () {
+          if (window.平台 && 平台.configure && 平台.defineSlot) {
+            clearInterval(t);
+            平台.configure({ apiKey: d.publishable_key || '' });
+            document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+              var p = PL[el.getAttribute('data-placement')];
+              if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+              el.setAttribute('data-defined', '1');
+              平台.defineSlot(el, { format: p.format || el.getAttribute('data-format') || 'native', adUnit: p.ad_unit_id,
+                cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+            });
+            平台.refresh();
+          }
+        }, 300);
+        setTimeout(function () { clearInterval(t); }, 10000);
+      }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+
 </body>
 </html>
 

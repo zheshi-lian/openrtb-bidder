@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<script src="/admin.js"></script><title>审核 / 品牌安全 · 开发者后台</title>
+<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
+ .wrap{max-width:1100px;margin:0 auto;padding:18px 22px}
+ h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
+ .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
+ .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
+ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px} td,th{border:1px solid #26355c;padding:6px 8px;text-align:left;vertical-align:top;color:#e8eefc}
+ th{background:#0d1730;color:#93a3c4}
+ .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:#16321f;color:#34d399;border:1px solid #234a35}
+ .tag.off{background:#3a1d24;color:#f87171;border-color:#4a2630}
+ textarea{width:100%;min-height:54px;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;background:#0d1730;color:#e8eefc}
+ button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;margin-top:10px}
+ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
+</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<header><b>审核 / 品牌安全</b><span class="hint">素材 / 广告审核与品牌安全口径；意图与隐私（端侧标签 + 授权式 OneID）同属本域</span></header>
+<!-- sec-review = sitemap.js「审核 / 品牌安全」域登记的页内锚点（三级目录 pill 跳这里）。
+     没有它 domainnav 只能降级成普通链接，点了不滚动。 -->
+<div class="wrap" id="sec-review">
+  <div class="hint" id="who">—</div>
+
+  <div class="card">
+    <h3>品牌安全说明</h3>
+    <div class="hint">平台对所有创意在投放前做审核（计划审核 + 素材审核），<b>只有通过审核的创意才会投到你的库存</b>。下方「品牌安全创意池」即当前有资格在你的广告位展示的创意；你可据此评估内容调性，并对不希望出现的广告主提交屏蔽申请。</div>
+  </div>
+
+  <div class="card">
+    <h3>我的准入审核状态（平台人工复核结果）</h3>
+    <div id="rv-out"><span class="hint">加载中…</span></div>
+    <p class="hint">未通过的库存会<b>立即停止售卖</b>，平台在竞价响应里显式标注停售原因（不会静默丢量）。收到申诉通知后先修好问题材料，再到「审核台」提交复核。</p>
+  </div>
+
+  <div class="card">
+    <h3>供给链收录自查（sellers.json / ads.txt / app-ads.txt / 授权链）</h3>
+    <div class="hint">AppLovin、Meta、Google 的中介只采「已收录 + 已授权」的供给方。下面任一项不绿，你的量都会被中介静默过滤——表现为填充率突降，而不是任何报错。这是大多数「不知道为什么没量」的真正原因。</div>
+    <div id="tr-out"><span class="hint">加载中…</span></div>
+    <button style="background:#1f2942" onclick="crawl()">重新抓取我的 ads.txt / app-ads.txt</button>
+    <div id="cr-msg"></div>
+  </div>
+
+  <div class="card">
+    <h3>我的广告位（库存）</h3>
+    <div id="units"><span class="hint">加载中…</span></div>
+  </div>
+
+  <div class="card">
+    <h3>品牌安全创意池（已审核通过、可投到你的库存）</h3>
+    <div id="pool"><span class="hint">加载中…</span></div>
+  </div>
+
+  <div class="card">
+    <h3>广告主屏蔽申请（<span style="color:#fbbf24">本地草稿：不会自动送达运营</span>）</h3>
+    <div class="hint">填写你不想展示其广告的广告主作用域（逗号分隔）。例如：<code>blocked_adv1, blocked_adv2</code><br>
+      <b>说明：</b>这里只会保存在你这台浏览器里当作草稿——<b>运营端目前没有入口接收它</b>。要真正生效，请点「复制诉求」后走
+      <a href="/csm.html" style="color:#7fd1ff">CSM 客户成功</a> 或 <a href="/dispute.html" style="color:#7fd1ff">争议申诉</a> 提交，运营会按你的作用域清单处理。</div>
+    <textarea id="block" placeholder="广告主作用域，逗号分隔"></textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button onclick="saveBlock()">保存到本机</button>
+      <button onclick="copyBlock()" style="background:#1f2942">复制诉求文本</button>
+    </div>
+    <div class="hint" id="b-msg"></div>
+  </div>
+</div>
+
+  <script>window.AUTH_TITLE='开发者后台';</script>
+  <script>
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+    function whoami(){
+      var me = (window.Auth && Auth.get()) || null;
+      var w = document.getElementById('who');
+      if (me && me.type === 'publisher') { w.textContent = '当前开发者：' + me.scope + '（登录账号 ' + me.username + '）'; return me.scope; }
+      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去注册</a>';
+      return null;
+    }
+    // 未登录 / 加载失败都必须落到明确终态。
+    // 此前 whoami() 为空时直接 return、"加载中…"永远不会消失（看着像页面坏了）；
+    // 接口报错（401 无权限等）又被当成空数组，显示成"暂无广告位"，把错误伪装成"没有数据"。
+    var LOGIN_TIP = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看本卡片（还没有账号？<a href="/register.html#publisher">去注册</a>）。</span>';
+    function errHtml(resp, rows){
+      var why = (rows && rows.error) ? (rows.error + (rows.hint ? '（' + rows.hint + '）' : '')) : ('HTTP ' + (resp ? resp.status : '网络错误'));
+      return '<span style="color:#f87171">加载失败：' + esc(why) + '</span>';
+    }
+    async function loadUnits(){
+      var el = document.getElementById('units');
+      if (!whoami()) { el.innerHTML = LOGIN_TIP; return; }
+      var resp = await fetch('/api/ad-units').catch(function(){ return null; });
+      var rows = resp ? await resp.json().catch(function(){ return null; }) : null;
+      if (!resp || !resp.ok || !Array.isArray(rows)) { el.innerHTML = errHtml(resp, rows); return; }
+      if (!rows.length) { el.innerHTML = '<span class="hint">暂无广告位，请到「应用与版位 → 广告单元」创建。</span>'; return; }
+      var h = '<table><thead><tr><th>广告单元</th><th>名称</th><th>形态</th><th>底价(元)</th><th>状态</th></tr></thead><tbody>';
+      rows.forEach(function(u){
+        h += '<tr><td>' + esc(u.ad_unit_id) + '</td><td>' + esc(u.name || '') + '</td><td>' + esc(u.format || 'banner') +
+          '</td><td>' + (Number(u.floor_cny || 0)).toFixed(2) + '</td><td>' + (u.status ? '<span class="tag">启用</span>' : '<span class="tag off">停用</span>') + '</td></tr>';
+      });
+      el.innerHTML = h + '</tbody></table>';
+    }
+    async function loadPool(){
+      var el = document.getElementById('pool');
+      if (!whoami()) { el.innerHTML = LOGIN_TIP; return; }
+      var resp = await fetch('/api/publisher/creatives').catch(function(){ return null; });
+      var rows = resp ? await resp.json().catch(function(){ return null; }) : null;
+      if (!resp || !resp.ok || !Array.isArray(rows)) { el.innerHTML = errHtml(resp, rows); return; }
+      if (!rows.length) { el.innerHTML = '<span class="hint">当前没有已审核通过的创意（创意需先在运营审核台通过，才会出现在这里）。</span>'; return; }
+      var h = '<table><thead><tr><th>创意ID</th><th>广告主</th><th>形态</th><th>标题</th><th>落地页</th><th>审核</th></tr></thead><tbody>';
+      rows.forEach(function(k){
+        h += '<tr><td>' + k.id + '</td><td>' + esc(k.advertiser) + '</td><td>' + esc(k.format || '') + '</td><td>' +
+          esc(String(k.title || '').slice(0, 40)) + '</td><td style="max-width:220px;word-break:break-all">' + esc(k.landing_url || '') +
+          '</td><td><span class="tag">已通过</span></td></tr>';
+      });
+      el.innerHTML = h + '</tbody></table>';
+    }
+    function saveBlock(){
+      var v = document.getElementById('block').value.trim();
+      if (!v) { document.getElementById('b-msg').textContent = '请先填写要屏蔽的广告主作用域。'; return; }
+      try { localStorage.setItem('pub_block_' + (whoami() || 'x'), v); } catch (e) {}
+      // 不再说"已提交给运营"：那是假的。保存 = 本机草稿，生效仍需人工渠道。
+      document.getElementById('b-msg').innerHTML = '已存到本机草稿 ✓（运营端不会自动收到）→ ' +
+        '<a href="/csm.html" style="color:#7fd1ff">去 CSM 提交</a> 或 <a href="/dispute.html" style="color:#7fd1ff">发起申诉</a>。';
+    }
+    function copyBlock(){
+      var v = document.getElementById('block').value.trim();
+      if (!v) { document.getElementById('b-msg').textContent = '请先填写要屏蔽的广告主作用域。'; return; }
+      var txt = '屏蔽申请（媒体 ' + (whoami() || '（未登录）') + '）：\n不希望以下广告主作用域的广告投放到我的库存：\n' + v;
+      var msg = document.getElementById('b-msg');
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){ msg.textContent = '诉求文本已复制 ✓ 请到 CSM / 争议申诉页粘贴提交。'; },
+            function(){ msg.textContent = '复制失败，请手动选中下方文本：\n' + txt; });
+        } else { msg.textContent = '请手动复制：\n' + txt; }
+      } catch (e) { msg.textContent = '请手动复制：\n' + txt; }
+    }
+    async function loadReview(){
+      if (!whoami()) { document.getElementById('rv-out').innerHTML = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看审核状态</span>'; return; }
+      var d = await (await fetch('/api/publisher/overview')).json().catch(function(){ return {}; });
+      var el = document.getElementById('rv-out');
+      var st = d.review_status, note = d.review_note || '';
+      var color = st === 'approved' ? '#34d399' : (st === 'pending' ? '#fbbf24' : '#f87171');
+      var label = { approved: '已通过', pending: '审核中', rejected: '未通过' }[st] || st;
+      var h = '<div style="font-size:15px"><span style="color:' + color + ';font-weight:700">' + label + '</span>' +
+        ' <span class="hint">· 结算账户 ' + (d.payment_status === 'active' ? '<span style="color:#34d399">已启用</span>' : '已停用') + '</span></div>';
+      if (note) h += '<div class="hint" style="margin-top:6px">平台备注：' + esc(note) + '</div>';
+      if (st !== 'approved') {
+        h += '<div class="hint" style="margin-top:6px;color:#fbbf24">当前库存已停止售卖。请修正上述问题后到「审核台」提交复核；复核通过后立即恢复售卖，无需重新接入。</div>';
+      }
+      el.innerHTML = h;
+    }
+    async function loadTrust(){
+      if (!whoami()) { document.getElementById('tr-out').innerHTML = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看供给链收录状态</span>'; return; }
+      var d = await (await fetch('/api/trust/status/' + encodeURIComponent(whoami()))).json().catch(function(){ return {}; });
+      var el = document.getElementById('tr-out');
+      if (d.error) { el.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
+      var G = { NOT_IN_SELLERS_JSON: '未在 sellers.json 中声明自己', ADS_TXT_NOT_AUTHORIZED: 'ads.txt 未授权平台', APP_ADS_TXT_NOT_AUTHORIZED: 'app-ads.txt 未授权平台' };
+      var cell = function (v) {
+        var map = { authorized: '✓ 已授权', unknown: '? 未抓取/未知', missing: '✗ 缺失' };
+        var color = v === 'authorized' ? '#34d399' : (v === 'unknown' ? '#fbbf24' : '#f87171');
+        return '<span style="color:' + color + '">' + esc(map[v] || v) + '</span>';
+      };
+      var h = '<table><thead><tr><th>供给方域名</th><th>已在 sellers.json</th><th>ads.txt</th><th>app-ads.txt</th><th>授权链完整</th></tr></thead><tbody><tr>' +
+        '<td>' + esc(d.domain) + '</td>' +
+        '<td>' + (d.in_sellers_json ? '<span style="color:#34d399">✓</span>' : '<span style="color:#f87171">✗</span>') + '</td>' +
+        '<td>' + cell(d.ads_txt) + '</td><td>' + cell(d.app_ads_txt) + '</td>' +
+        '<td>' + (d.authorized ? '<span style="color:#34d399;font-weight:700">✓ 可采买</span>' : '<span style="color:#f87171;font-weight:700">✗ 会被中介过滤</span>') + '</td></tr></tbody></table>';
+      h += (d.gaps && d.gaps.length) ? '<div class="hint" style="margin-top:8px;color:#fbbf24">缺口：' + d.gaps.map(function (g) { return G[g] || g; }).join('；') + '</div>' : '<div class="hint" style="margin-top:8px;color:#34d399">四项全部通过，中介可正常采买。</div>';
+      el.innerHTML = h;
+    }
+    async function crawl(){
+      if (!whoami()) return;
+      var r = await fetch('/api/trust/crawl/' + encodeURIComponent(whoami()), { method: 'POST' });
+      var d = await r.json().catch(function(){ return {}; });
+      document.getElementById('cr-msg').innerHTML = r.ok ? '<span style="color:#34d399">已重新抓取 ✓</span>' : '<span style="color:#f87171">' + esc(d.error || ('失败 ' + r.status)) + '</span>';
+      loadTrust();
+    }
+    whoami(); loadUnits(); loadPool(); loadReview(); loadTrust();
+    try { var sv = localStorage.getItem('pub_block_' + (Auth.get() && Auth.get().scope || 'x')); if (sv) document.getElementById('block').value = sv; } catch (e) {}
+  </script>
+
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a4552585ee432805',t:'MTc5MTEyNjk3NA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script src="/domainnav.js"></script><script src="/consent.js"></script>
+</body></html>

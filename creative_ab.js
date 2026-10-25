@@ -26,11 +26,23 @@ async function variants(cid, format) {
   let list = [];
   try {
     // 状态机已收敛到 creative_status 单一真源（status / review_status 列已下线），此处用 creative_status='approved'
-    let sql = "SELECT id,content,media_url,title,landing_url,format,COALESCE(impressions,0) impressions,COALESCE(clicks,0) clicks,COALESCE(conversions,0) conversions,COALESCE(spend_micros,0) spend_micros FROM creatives WHERE campaign_id=? AND creative_status='approved'";
-    const params = [cid];
-    if (format) { sql += " AND (format=? OR format='any')"; params.push(format); }
-    const [rows] = await pool.query(sql, params);
-    list = rows || [];
+    // 素材 ⇄ 计划的唯一真源是 campaign_creative 关联表（多对多）。此前这里只查 creatives.campaign_id
+    // 旧单值列 —— 通过关联表绑定的素材（bind 接口不回写旧列）在 A/B 轮播里永远取不到，
+    // 与 pickCreative（关联表优先）行为分裂：同一支素材 SSP 层能选到、打分层选不到。
+    // 结构与 pickCreative 相同：关联表优先，空了再回落旧列（兼容未迁移数据）。
+    const COLS = 'c.id,c.content,c.media_url,c.title,c.landing_url,c.format,'
+      + 'COALESCE(c.impressions,0) impressions,COALESCE(c.clicks,0) clicks,COALESCE(c.conversions,0) conversions,COALESCE(c.spend_micros,0) spend_micros';
+    const [linked] = await pool.query(
+      "SELECT " + COLS + " FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id "
+      + "WHERE cc.campaign_id=? AND c.creative_status='approved'"
+      + (format ? " AND (c.format=? OR c.format='any') ORDER BY (c.format=?) DESC" : ""), format ? [cid, format, format] : [cid]).catch(() => [[]]);
+    list = linked || [];
+    if (!list.length) {
+      const [legacy] = await pool.query(
+        "SELECT " + COLS + " FROM creatives c WHERE c.campaign_id=? AND c.creative_status='approved'"
+        + (format ? " AND (c.format=? OR c.format='any') ORDER BY (c.format=?) DESC" : ""), format ? [cid, format, format] : [cid]).catch(() => [[]]);
+      list = legacy || [];
+    }
   } catch (e) { list = []; }
   cache.set(cacheKey, { ts: now, list });
   return list;

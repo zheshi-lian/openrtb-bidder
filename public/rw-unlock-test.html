@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>激励视频 · 指令式接入实测（看完解锁） · AppLink</title>
+<meta name="description" content="用平台 SDK 指令式 API（createRewardedAd / showRewarded）在真实域名上跑通「点按钮 → 弹全屏视频 → 完播 → 服务端裁决 → 解锁」全链路。">
+<style>
+.sub{color:var(--gray);line-height:1.75;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 380px;gap:16px}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.card+.card{margin-top:14px}
+button.amber{background:var(--amber);color:#0B1324;font-weight:600}
+.product{background:#0d1730;border:1px solid #26355c;border-radius:10px;padding:14px;min-height:180px}
+.product .out{white-space:pre-wrap;font-size:13px;line-height:1.8;color:#c7d3e8;margin-top:10px}
+.locked{filter:blur(5px);user-select:none;pointer-events:none}
+.kv{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px dashed #22304d}
+.kv:last-child{border-bottom:0}
+.kv b{font-weight:600}
+.step{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.6}
+.step b{display:block;font-size:12px;margin-bottom:4px}
+.step.done{border-color:var(--green)}
+.step.run{border-color:var(--amber)}
+pre{background:#0B1324;border:1px solid var(--line);border-radius:8px;padding:11px;overflow:auto;font-size:11.5px;line-height:1.6;margin:8px 0 0;max-height:220px}
+code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:11.5px}
+.ok{color:var(--green)}
+.warn{color:var(--amber)}
+.bad{color:#f87171}
+.dim{color:var(--gray)}
+.bar{height:6px;background:#0B1324;border-radius:99px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
+.flow{display:flex;gap:8px;flex-wrap:wrap}
+</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div class="wrap">
+  <h1>激励视频 · 指令式接入实测</h1>
+  <div class="sub">
+    本页就是「第三步」的参考实现：把 SDK 指令式接法放进一个<b>产品形态页面</b>——点「看视频解锁深度解析」→ 弹全屏激励视频 → 完播 → <b>服务端裁决发奖</b> → 内容解锁。
+    跑在真实域名 <code>dellai.xyz</code>（已入驻发布方）上，广告位 <code>au_mvj8p7kvw60gop</code>（rewarded · 底价 ¥5）。
+  </div>
+  <div class="dim" style="margin:-4px 0 14px">
+    指令式 API 说明见 <a href="/publisher.html" style="color:#7dd3fc">接入引导 · 激励视频进阶</a> 与 <a href="/docs.html#imperative" style="color:#7dd3fc">接口文档 ⑦-b</a>；
+    手写原始链路（不用 SDK）对照见 <a href="/reward-demo.html" style="color:#7dd3fc">激励广告变现演示</a>。
+  </div>
+
+  <div class="grid" style="margin-top:14px">
+    <!-- 左：产品模拟 -->
+    <div>
+      <div class="card">
+        <h3>① 产品形态：AI 助手 · 深度解析（看完解锁）</h3>
+        <div class="product" id="prod">
+          <div class="dim" style="font-size:12px">AI 写作助手 · 本次生成结果</div>
+          <div class="out">你的文章结构清晰，但第二段论据偏弱。建议补充一个具体案例，并在结尾加一句行动号召。</div>
+          <div class="dim" style="font-size:12px;margin-top:14px">深度解析（本月）</div>
+          <div class="out locked" id="deep">① 第二段论据权重不足：把「很多人这么说」换成可验证数据（行业均值 / 你自己的 A/B 结果）。
+② 结尾缺行动号召：加一句明确的下一步（「先改前 200 字，24 小时后再看一遍」）。
+③ 段落节奏：每段不超过 4 行，长段拆两段，阅读完成率可提升 15%–30%。
+④ 标题备选：把「如何提升写作」改成「写完不改，等于白写」——冲突感更强。</div>
+          <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px">
+            <button class="amber" id="unlockBtn" disabled>预载中…</button>
+            <button class="ghost" id="oneStepBtn" disabled>一步式 showRewarded（不预载）</button>
+            <span class="dim" id="state" style="font-size:12px">未开始</span>
+          </div>
+          <div class="bar"><i id="prog"></i></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>链路与服务端校验点（与 SDK 内部动作一一对应）</h3>
+        <div class="flow">
+          <div class="step" id="s1"><b>① 竞价</b><span class="dim">点按钮前就预载好：/ssp/bid 返回 VAST + 一次性激励令牌（rw）</span></div>
+          <div class="step" id="s2"><b>② 播放</b><span class="dim">全屏 overlay 播放，按 VAST 回传曝光/四分位/完播</span></div>
+          <div class="step" id="s3"><b>③ 服务端裁决</b><span class="dim">/ssp/reward 客户端信号 → /s2s/reward 服务端验签（完播≥95%+设备指纹+防重放）</span></div>
+          <div class="step" id="s4"><b>④ 发奖 / 解锁</b><span class="dim"> granted=true 才解锁；本页联调模式由平台代签</span></div>
+        </div>
+        <div class="dim" style="font-size:12px;margin-top:10px">中途点 overlay 右上角 ✕ = 主动放弃（ABANDONED），不会发奖、也不会解锁——可以故意试一次看拒绝原因。</div>
+      </div>
+    </div>
+
+    <!-- 右：技术面板 -->
+    <div>
+      <div class="card">
+        <h3>② 本页配置（联调模式）</h3>
+        <div class="kv"><span>SDK</span><b id="k-sdkver">—</b></div>
+        <div class="kv"><span>广告单元</span><b><code>au_mvj8p7kvw60gop</code></b></div>
+        <div class="kv"><span>形态 / 底价</span><b>rewarded · ¥5 CPM</b></div>
+        <div class="kv"><span>品类（匹配在投计划）</span><b>tools</b></div>
+        <div class="kv"><span>发奖模式</span><b class="warn">同源中继（api_key 只在服务端）</b></div>
+        <div class="kv"><span>发布方（site.domain）</span><b><code id="k-host">—</code></b></div>
+        <div class="dim" style="font-size:11.5px;margin-top:8px">本页使用同源中继 <code>/api/astro/reward</code>：浏览器只发观看证据，服务端用 DB 里的 <code>api_key</code> 做 HMAC 再回调 <code>/s2s/reward</code>。生产环境请把 <code>rewardUrl</code> 指向你自己的服务端中继，密钥永远不下发浏览器。</div>
+      </div>
+
+      <div class="card">
+        <h3>③ 最后一次竞价响应 / 裁决结果</h3>
+        <pre id="log">—</pre>
+      </div>
+
+      <div class="card">
+        <h3>④ 常见未发奖原因（r.reason）</h3>
+        <div class="dim" style="font-size:12px;line-height:2">
+          <code>no_fill</code> 底价之上无合格需求（换品类/降底价再试）<br>
+          <code>ABANDONED</code> 中途关闭了视频<br>
+          <code>INCOMPLETE_WATCH</code> 完播率 &lt;95%（30 秒需看到约 28.5 秒）<br>
+          <code>REWARD_URL_MISSING</code> 生产模式没配 rewardUrl（SDK 绝不自发奖）<br>
+          <code>TOKEN_REPLAYED</code> 同一曝光重复结算（防重放）
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>本页代码就是你要贴进产品的代码（差异只有 adUnit / rewardUrl / 解锁动作）</h3>
+    <pre id="code">// ① 整个页面引一次 SDK（不需要放任何 div）
+//    &lt;script async src="https://dellai.xyz/pub_sdk.js"&gt;&lt;/script&gt;
+
+// ② 建广告对象并【预载】：用户点按钮前就竞价好，点击即播
+var rwAd = 平台.createRewardedAd({
+  adUnit: 'au_mvj8p7kvw60gop',        // 你的激励广告位 ID
+  floor: 5,                            // 底价（元/千次）
+  cat: 'tools',                        // 品类：必须与在投计划的 app_category 一致
+  placement: 'unlock_deep_parse'       // 埋点位置，报表按此拆分
+});
+平台.configure({ rewardUrl: '/api/astro/reward' });  // 同源中继：服务端持 api_key 签名（前端不需要密钥）
+// 生产：平台.configure({ rewardUrl: 'https://你的服务端/reward' });
+rwAd.load().then(function (ready) { if (ready) unlockBtn.disabled = false; });
+
+// ③ 点击 → 弹全屏视频 → 完播 → 服务端裁决 → 解锁
+unlockBtn.onclick = function () {
+  rwAd.show().then(function (r) {
+    if (r.granted) unlockDeepParse();         // 服务端说发，才发
+    else console.log('未发奖：', r.reason);
+  });
+};</pre>
+  </div>
+</div>
+
+<script>
+window.平台 = window.平台 || { cmd: [] };
+平台.cmd.push(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = 平台;
+  $('k-sdkver').textContent = 'v' + S.version;
+  $('k-host').textContent = location.host;
+
+  // 用户标识的加盐哈希（隐私纪律：只传哈希，不传原始 ID）
+  function subjectHash() {
+    try {
+      var k = localStorage.getItem('rw_subj');
+      if (!k) { k = 'sh_' + Math.random().toString(36).slice(2, 12); localStorage.setItem('rw_subj', k); }
+      return k;
+    } catch (e) { return 'sh_anon'; }
+  }
+  var SUBJ = subjectHash();
+
+  function step(n, st) { $('s' + n).className = 'step' + (st ? ' ' + st : ''); }
+  function resetSteps() { [1, 2, 3, 4].forEach(function (n) { step(n, ''); }); }
+  function say(s) { $('state').textContent = s; }
+  function logj(o) { $('log').textContent = typeof o === 'string' ? o : JSON.stringify(o, null, 1); }
+  function unlockDeepParse() { $('deep').classList.remove('locked'); say('已解锁 ✓'); }
+
+  var SPEC = {
+    adUnit: 'au_mvj8p7kvw60gop',
+    floor: 5,
+    cat: 'tools',
+    geo: 'CN',
+    placement: 'unlock_deep_parse',
+    aiSignals: { turn: 6, depth: 0.9, cge: 0.7, dur: 420, units: 3, retry: 0, tool: 2, modality: 'text' }
+  };
+
+  // 同源中继：浏览器只提交观看证据；服务端用本媒体 api_key 签名并回调 /s2s/reward
+  S.configure({
+    endpoint: location.origin,
+    rewardUrl: '/api/astro/reward'
+  });
+
+  var rwAd = S.createRewardedAd(SPEC);
+  rwAd.load().then(function (ready) {
+    if (ready) {
+      $('unlockBtn').disabled = false; $('unlockBtn').textContent = '看一段视频，解锁深度解析';
+      $('oneStepBtn').disabled = false;
+      say('已预载，点击即播');
+    } else {
+      $('unlockBtn').disabled = true; $('unlockBtn').textContent = '暂无广告可看（no_fill）';
+      say('预载失败：' + ((rwAd._slot && rwAd._slot.lastError) || 'no_fill'));
+    }
+  });
+
+  function run(ad, oneStep) {
+    resetSteps(); step(1, 'run'); say('竞价中…'); logj('—');
+    var p = oneStep ? S.showRewarded(SPEC) : ad.show();
+    p.then(function (r) {
+      step(1, 'done');
+      if (r.impid) { step(2, r.rewardResult === 'completed' ? 'done' : ''); }
+      if (r.granted) { step(3, 'done'); step(4, 'done'); }
+      else if (r.reason !== 'no_fill') { step(3, ''); }
+      logj({
+        granted: r.granted, reason: r.reason || null, impid: r.impid, cid: r.cid,
+        rewardResult: r.rewardResult,
+        clientSignal: r.clientSignal, serverVerdict: r.serverVerdict, credits: r.credits
+      });
+      if (r.granted) {
+        unlockDeepParse();
+        if (r.credits && r.credits.granted_credits) say('已解锁 ✓ 另到账 ' + r.credits.granted_credits + ' 积分（余额 ' + r.credits.balance_credits + '）');
+      } else {
+        say('未发奖：' + (r.reason || 'UNKNOWN') + (r.impid ? '' : '（本次无胜出，广告位可能有底价/品类不匹配）'));
+        $('unlockBtn').disabled = false;
+      }
+    }).catch(function (e) { say('ERR ' + e.message); });
+  }
+  $('unlockBtn').onclick = function () { run(rwAd, false); };
+  $('oneStepBtn').onclick = function () { run(null, true); };
+
+  // 演示：暴露给控制台手动把玩
+  window.__rw = { ad: rwAd, spec: SPEC, subj: SUBJ };
+});
+</script>
+<script async src="/pub_sdk.js?v=1ef5eaa26a"></script>
+</body>
+</html>

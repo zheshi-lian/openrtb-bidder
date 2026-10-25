@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<script src="/admin.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>竞品对标 · 报表 · AppLink</title>
+<!-- 基础框架统一走 /growth.css（唯一实现处）——此前本页内联复制了一整套，
+     与分维度报表 / 竞价监控 / 计划明细各自漂移。这里只保留本页特有的 KPI 卡与状态色。 -->
+<link rel="stylesheet" href="/growth.css">
+<style>
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .kpi{background:#101a33;border:1px solid var(--line);border-radius:10px;padding:12px}
+  .kpi .t{font-size:11.5px;color:var(--muted)}
+  .kpi .v{font-size:24px;font-weight:700;margin-top:4px}
+  .kpi .s{font-size:11px;color:var(--muted);margin-top:4px}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav panel" style="padding:10px 14px"></div>
+<header><b>竞品对标</b><span class="hint">用平台聚合基准对照自己的投放：CTR / CVR / eCPM / 消耗；只展示聚合比率，不展示其他广告主身份或绝对消耗。</span></header>
+<div class="wrap">
+
+  <div class="panel">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="hint" style="flex:1">数据来自 <code>/api/advertiser/benchmark</code>：自己的计划指标 + 平台聚合比率（<code>is_test=0</code>、<code>billable=1</code>）。取不到会在下方显式标注。</div>
+      <button class="ghost" onclick="loadData()">刷新</button>
+      <span class="hint" id="refreshTime"></span>
+    </div>
+    <div class="hint" id="scopeLine" style="margin-top:6px">加载中…</div>
+  </div>
+
+  <div class="panel">
+    <h3>我的账户 vs 平台基准</h3>
+    <div id="kpis" class="kpis"><div class="hint">加载中…</div></div>
+  </div>
+
+  <div class="panel">
+    <h3>计划明细（仅当前账号）</h3>
+    <div id="campBox" class="hint">加载中…</div>
+  </div>
+
+  <div class="panel">
+    <h3>口径说明</h3>
+    <div class="hint" style="line-height:2">
+      · 大盘指标是平台聚合值，只给比率（CTR / CVR / eCPM），不下发其他广告主的名称、预算、消耗或计划明细。<br>
+      · “竞品对标”用于判断自己的结构是否偏离大盘，不等同于逐家竞品侦察；平台不提供他户身份数据。<br>
+      · 想放大盘绝对量/媒体分布，请去「增长优化」；想看计划级花费与转化，留在本页或「分维度报表」。
+    </div>
+  </div>
+</div>
+
+<script>
+function fmtInt(n){ return (n==null||isNaN(n)) ? '—' : Number(n).toLocaleString(); }
+function fmtCny(n){ return (n==null||isNaN(n)) ? '—' : '¥' + Number(n).toFixed(2); }
+function fmtPct(n){ return (n==null||isNaN(n)) ? '—' : (Number(n)*100).toFixed(2) + '%'; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function cmp(mine, market, higherBetter){
+  if (mine==null || market==null || !isFinite(mine) || !isFinite(market) || market===0) return {t:'—', c:'', s:'样本不足'};
+  var d = (mine - market) / market;
+  var good = higherBetter ? d >= 0 : d <= 0;
+  return { t:(d>=0?'+':'') + (d*100).toFixed(1) + '%', c: good ? 'ok' : 'warn', s:'相对大盘 ' + (d>=0?'高于':'低于') + ' ' + Math.abs(d*100).toFixed(1) + '%' };
+}
+function kpi(t, v, s, c){
+  return '<div class="kpi"><div class="t">' + esc(t) + '</div><div class="v ' + (c||'') + '">' + v + '</div><div class="s">' + (s||'') + '</div></div>';
+}
+async function loadData(){
+  var box = document.getElementById('kpis');
+  var time = document.getElementById('refreshTime');
+  var scope = document.getElementById('scopeLine');
+  var token = (window.Auth && Auth.token) ? Auth.token() : '';
+  if (!token) {
+    box.innerHTML = '<div class="hint">未登录：请先登录后查看对标数据。</div>';
+    scope.textContent = '未登录';
+    return;
+  }
+  box.innerHTML = '<div class="hint">加载中…</div>';
+  try {
+    var r = await fetch('/api/advertiser/benchmark', { headers: { 'Authorization': 'Bearer ' + token } });
+    var d = await r.json().catch(function(){ return {}; });
+    if (!r.ok || d.ok === false) {
+      box.innerHTML = '<div class="hint bad">加载失败：' + esc(d.error || ('HTTP ' + r.status)) + '</div>';
+      scope.textContent = '数据不可用';
+      return;
+    }
+    var mine = d.mine || {}, market = d.market || {};
+    var ctrC = cmp(mine.ctr, market.ctr, true);
+    var cvrC = cmp(mine.cvr, market.cvr, true);
+    var ecpmC = cmp(mine.ecpm_cny, market.ecpm_cny, true);
+    box.innerHTML =
+      kpi('活跃计划', fmtInt(d.active_campaigns), '共 ' + fmtInt(d.total_campaigns) + ' 个计划') +
+      kpi('平台活跃版位', fmtInt(d.active_ad_units), '平台聚合') +
+      kpi('我的曝光', fmtInt(mine.impressions), '今日胜出 ' + fmtInt(d.impressions_today)) +
+      kpi('我的消耗', fmtCny(mine.spend_cny), '转化 ' + fmtInt(mine.conversions)) +
+      kpi('我的 CTR', fmtPct(mine.ctr), '大盘 ' + fmtPct(market.ctr) + ' · ' + ctrC.s, ctrC.c) +
+      kpi('我的 CVR', fmtPct(mine.cvr), '大盘 ' + fmtPct(market.cvr) + ' · ' + cvrC.s, cvrC.c) +
+      kpi('我的 eCPM', fmtCny(mine.ecpm_cny), '大盘 ' + fmtCny(market.ecpm_cny) + ' · ' + ecpmC.s, ecpmC.c);
+    scope.textContent = '作用域：' + (d.scope === 'platform' ? '平台（管理员）' : '当前广告主') + ' · 大盘样本曝光 ' + fmtInt(market.impressions);
+
+    var rows = (d.campaigns || []).map(function(c){
+      var st = Number(c.status) === 1 ? '<span class="tag ok">启用</span>' : '<span class="tag no">停用</span>';
+      var cpa = (c.conversions > 0 && c.spend_cny > 0) ? ('¥' + (c.spend_cny / c.conversions).toFixed(2)) : '—';
+      return '<tr><td>' + esc(c.id) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.category || '—') + '</td><td>' + st + '</td>' +
+        '<td>' + fmtInt(c.impressions) + '</td><td>' + fmtInt(c.clicks) + '</td><td>' + fmtInt(c.conversions) + '</td>' +
+        '<td>' + fmtCny(c.spend_cny) + '</td><td>' + fmtPct(c.ctr) + '</td><td>' + fmtPct(c.cvr) + '</td><td>' + cpa + '</td></tr>';
+    }).join('');
+    document.getElementById('campBox').innerHTML = rows
+      ? '<table><thead><tr><th>ID</th><th>计划</th><th>品类</th><th>状态</th><th>曝光</th><th>点击</th><th>转化</th><th>消耗</th><th>CTR</th><th>CVR</th><th>CPA</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<div class="hint">暂无计划。创建计划并产生曝光后，这里会展示你自己的计划级明细。</div>';
+    time.textContent = '刷新时间 ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    box.innerHTML = '<div class="hint bad">加载失败：' + esc(e.message) + '</div>';
+    scope.textContent = '数据不可用';
+  }
+}
+
+// 与同域其它三级页（分维度报表 / 计划明细 / 竞价监控）保持一致的启动方式：
+// 此前本页直接同步 loadData() —— admin.js 还没把 Auth 注入完时 token 取不到，
+// 页面就停在"未登录"且不会重试（已登录的用户看着像"点了没反应 / 永远加载不出来"）。
+// 统一改成：会话就绪再拉，会话变化再拉一次。
+if (window.Auth && Auth.ready()) loadData();
+else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(loadData);
+else document.addEventListener('DOMContentLoaded', loadData);
+</script>
+<script src="/ui.js"></script>
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+</body>
+</html>

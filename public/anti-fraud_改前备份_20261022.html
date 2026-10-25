@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="/admin.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>反作弊系统 · 广告主后台</title>
+<style>#ctop{margin-bottom:16px}
+.panel h3{font-size:16px;color:#cdd8f2;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.stat .val.ok{color:#34d399}
+.stat .val.warn{color:#fbbf24}
+.stat .val.bad{color:#f87171}
+tr:hover{background:#1a2744}
+.tag.bad{background:rgba(248,113,113,.15);color:#f87171}
+</style>
+<link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav panel" style="padding:10px 14px"></div>
+<header><b>反作弊 <span class="badge">P2 高级功能</span></b><span class="hint">实时流量质量监控 · 作弊检测与过滤 · 保护广告主预算安全</span></header>
+<div class="container">
+
+<div class="panel" style="padding:10px 14px;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)">
+  <div style="font-size:12.5px;color:#fbbf24;line-height:1.7">⚠ 本页当前展示的是<b>静态示例数据</b>（尚未接入实时统计接口），用于说明检测口径与处置方式；真实拦截量请以<a href="/bid-monitor.html" style="color:#7fd1ff">竞价监控</a>与报表页的实时数据为准。</div>
+</div>
+
+<div class="panel">
+<h3>① 实时质量概览</h3>
+<div class="grid">
+<div class="stat"><div class="lbl">今日请求数</div><div class="val">2,847,120</div></div>
+<div class="stat"><div class="lbl">有效流量</div><div class="val ok">96.8%</div></div>
+<div class="stat"><div class="lbl">可疑流量</div><div class="val warn">2.1%</div></div>
+<div class="stat"><div class="lbl">已过滤</div><div class="val bad">1.1%</div></div>
+<div class="stat"><div class="lbl">节省预算</div><div class="val ok">¥1,254</div></div>
+</div>
+</div>
+
+<div class="panel">
+<h3>② 作弊类型检测</h3>
+<table>
+<thead><tr><th>作弊类型</th><th>检测量</th><th>占比</th><th>风险等级</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td>点击欺诈（Click Fraud）</td><td>12,450</td><td>0.44%</td><td><span class="tag warn">中</span></td><td><span class="tag ok">自动过滤</span></td></tr>
+<tr><td>无效流量（IVT）</td><td>8,920</td><td>0.31%</td><td><span class="tag warn">中</span></td><td><span class="tag ok">自动过滤</span></td></tr>
+<tr><td>设备农场（Device Farm）</td><td>3,200</td><td>0.11%</td><td><span class="tag bad">高</span></td><td><span class="tag ok">已封禁</span></td></tr>
+<tr><td>SDK 作弊</td><td>1,800</td><td>0.06%</td><td><span class="tag ok">低</span></td><td><span class="tag ok">监控中</span></td></tr>
+<tr><td>地理位置欺诈</td><td>950</td><td>0.03%</td><td><span class="tag ok">低</span></td><td><span class="tag ok">自动过滤</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="panel">
+<h3>③ 流量质量评分</h3>
+<table>
+<thead><tr><th>来源</th><th>流量质量分</th><th>CTR</th><th>CVR</th><th>异常指数</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td>自有媒体</td><td>98.5</td><td>3.2%</td><td>1.8%</td><td>0.02</td><td><span class="tag ok">优质</span></td></tr>
+<tr><td>联盟媒体 A</td><td>85.2</td><td>2.8%</td><td>1.5%</td><td>0.08</td><td><span class="tag warn">正常</span></td></tr>
+<tr><td>联盟媒体 B</td><td>72.1</td><td>1.9%</td><td>0.9%</td><td>0.15</td><td><span class="tag warn">观察</span></td></tr>
+<tr><td>联盟媒体 C</td><td>55.8</td><td>1.2%</td><td>0.4%</td><td>0.23</td><td><span class="tag bad">警告</span></td></tr>
+<tr><td>联盟媒体 D</td><td>32.4</td><td>0.5%</td><td>0.1%</td><td>0.45</td><td><span class="tag bad">已封禁</span></td></tr>
+</tbody>
+</table>
+<div style="margin-top:12px">
+  <button class="btn primary" onclick="demoOnly('刷新数据')" title="示例页：未接入实时接口">🔄 刷新数据</button>
+  <button class="btn ghost" onclick="demoOnly('导出报告')" title="示例页：未接入实时接口">📥 导出报告</button>
+  <a class="btn ghost" href="/bid-monitor.html" style="text-decoration:none">看真实的实时拦截 →</a>
+</div>
+</div>
+</div>
+
+<script>
+// 不再假装"已刷新 / 已导出"（点了数字纹丝不动，是最伤信任的假交互）：
+// 如实说明本页是静态示例，并把人引到有真实数据的页面。
+function demoOnly(what){
+  alert(what + '：本页是静态示例，未接入实时统计接口，暂时无法执行。\n\n' +
+    '要看真实数据：竞价监控 /bid-monitor.html（实时参拍与拦截）、报表 /adv-report.html（投放结果）。');
+}
+</script>
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/consent.js"></script>
+</body>
+</html>

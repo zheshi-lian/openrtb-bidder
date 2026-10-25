@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>计划明细 · 报表 · AppLink</title>
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>计划明细</b><span class="hint">计划级预算、状态与审核结果；点计划 ID 带 ?cid= 下钻到「分维度报表」看这条计划的维度交叉。</span></header>
+<div class="wrap">
+
+  <div class="panel">
+    <h3>计划投放明细</h3>
+    <div class="hint" style="margin-bottom:8px">
+      看【单条计划】的预算 / 状态 / 审核结果；要看"哪个素材 / 地域 / 时段更好"请去
+      <a href="/adv-report.html">分维度报表</a>（维度多选交叉，可导出 CSV）。
+      两者此前挤在同一个页面里，点三级目录只是滚动锚点，与同域其它"一页一主题"的 tab 体验不一致 —— 现已拆开。
+    </div>
+    <div class="tablewrap"><table id="campTbl"><thead><tr><th>ID</th><th>名称</th><th>预算</th><th>状态</th><th>审核</th><th>学习期</th></tr></thead><tbody></tbody></table></div>
+    <div class="hint" id="campsNote" style="margin-top:8px"></div>
+  </div>
+
+  <!-- 出价透视（P0）：把引擎实际出价的每个系数与最近一次真实胜出透出，"看到的=引擎算的" -->
+  <div class="panel">
+    <h3>出价透视 · 学习期</h3>
+    <div class="hint" style="margin-bottom:8px">
+      实际出价 = 目标出价 × 节奏系数 × (1 + 0.5×相关性) × 表现系数 × 目标系数 × 模型系数，按出价目标封顶。
+      下面是每条计划最近一次真实胜出拍卖的系数快照；学习期计划以先验出价为主，转化回传越多校准越快。
+    </div>
+    <div class="hint" id="insightBox">—</div>
+  </div>
+</div>
+
+<script src="/ui.js?v=1935f027ae"></script>
+<script>
+// 计划级明细：从 /api/advertiser/me 取计划列表。
+// 与分维度报表 (/adv-report.html) 分开后各自只负责一件事：那边看维度交叉，这边看计划本身。
+const $ = id => document.getElementById(id);
+function qs(k){ try { return new URLSearchParams(location.search).get(k) || ''; } catch(e){ return ''; } }
+
+async function loadCamps(){
+  const tb = document.querySelector('#campTbl tbody');
+  if (!tb) return;
+  tb.innerHTML = '<tr><td colspan="5" class="hint">加载中…</td></tr>';
+  try {
+    const r = await fetch('/api/advertiser/me');
+    const d = await r.json().catch(()=>null);
+    if (!r.ok || !d || !d.campaigns) { tb.innerHTML = '<tr><td colspan="5" class="hint">加载失败或暂无计划</td></tr>'; return; }
+    tb.innerHTML = '';
+    const camps = d.campaigns || [];
+    if (!camps.length) { tb.innerHTML = '<tr><td colspan="5" class="hint">暂无计划</td></tr>'; return; }
+    camps.forEach(c => {
+      const tr = document.createElement('tr');
+      const rs = c.review_status || 'pending';
+      const rsTag = rs === 'approved' ? '<span class="tag ok">已通过</span>' :
+                     rs === 'rejected' ? '<span class="tag no">已驳回</span>' :
+                     '<span class="tag warn">待审核</span>';
+      const statusTag = c.status === 1 ? '<span class="tag ok">启用</span>' : '<span class="tag no">停用</span>';
+      tr.innerHTML = '<td><a href="/adv-report.html?cid=' + c.id + '#card-perf">' + c.id + '</a></td><td>' + (c.name || '') + '</td><td>¥' + (Number(c.budget_cny) || 0).toFixed(0) + '</td><td>' + statusTag + '</td><td>' + rsTag + '</td><td class="learnCell" data-cid="' + c.id + '"><span class="tag">…</span></td>';
+      tb.appendChild(tr);
+    });
+    loadInsights(camps.map(c => c.id));
+    const n = $('campsNote');
+    if (n) n.textContent = '共 ' + camps.length + ' 条计划；审核状态 pending 不会参拍（属于"建了但投不出去"的常见原因）。';
+  } catch(e) {
+    tb.innerHTML = '<tr><td colspan="5" class="hint">加载失败：' + (e.message || '') + '</td></tr>';
+  }
+}
+
+// 从分维度报表带 ?cid=N 回来时，显式说明当前在看哪条计划
+function noteCid(){
+  const cid = qs('cid');
+  const n = $('campsNote');
+  if (cid && n) n.textContent = '已按计划 #' + cid + ' 定位；点该计划 ID 可下钻到分维度报表。';
+}
+
+// ── 出价透视 / 学习期：逐计划拉 /api/campaign/:id/bid-insight ──
+async function loadInsights(ids){
+  const box = document.getElementById('insightBox');
+  for (const id of (ids || [])) {
+    const cell = document.querySelector('.learnCell[data-cid="' + id + '"]');
+    try {
+      const r = await fetch('/api/campaign/' + id + '/bid-insight');
+      const d = await r.json().catch(()=>({}));
+      if (!r.ok || !d.ok) { if (cell) cell.innerHTML = '<span class="tag">—</span>'; continue; }
+      const L = d.learning || {};
+      if (cell) cell.innerHTML = L.status === 'active'
+        ? '<span class="tag ok">学习中 ' + Math.round((L.progress||0)*100) + '%</span>'
+        : '<span class="tag warn">学习中 ' + Math.round((L.progress||0)*100) + '%</span>';
+      if (box) {
+        const la = d.last_auction;
+        const laTxt = la
+          ? ('上次胜出：引擎出价 ¥' + ((la.bid_micros/1e6)).toFixed(2) + ' CPM（basis=' + (la.basis||'-') +
+             '，节奏×' + la.bid_adjust + '，模型×' + la.model_mul + '，pctr ' + la.pctr + '，pCVR ' + la.pcvr +
+             '，eCPM′ ¥' + ((la.ecpm_prime_micros||0)/1e6).toFixed(2) + '，单元 ' + (la.ad_unit_id||'-') + '）')
+          : '暂无胜出记录（计划还没有成交曝光）';
+        const co = d.coefficients || {};
+        box.innerHTML += '<div style="margin-top:6px"><b>#' + id + '</b> ' +
+          (L.status==='active'?'<span class="tag ok">学习完成</span>':'<span class="tag warn">学习中 ' + Math.round((L.progress||0)*100) + '%</span>') +
+          ' · 带标签样本 ' + (L.labeled_samples||0) + '/' + (L.need_samples||100) +
+          ' · 30d 曝光 ' + (L.impressions_30d||0) + ' / 点击 ' + (L.clicks_30d||0) + ' / 转化 ' + (L.conversions_30d||0) +
+          '<br><span class="hint">' + laTxt + '｜表现系数 ×' + (co.perf_factor||1) + '，目标系数 ×' + (co.goal_multiplier||1) + '，节奏 ×' + (co.pacing_bid_adjust||1) + '</span></div>';
+      }
+    } catch(e) { if (cell) cell.innerHTML = '<span class="tag">—</span>'; }
+  }
+  if (box && box.textContent === '—') box.textContent = '加载失败';
+}
+
+function boot(){ loadCamps().then(noteCid); }
+if (window.Auth && Auth.ready()) boot();
+else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
+else document.addEventListener('DOMContentLoaded', boot);
+</script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

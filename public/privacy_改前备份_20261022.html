@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隐私政策 · AppLink</title>
+<meta name="description" content="AppLink 隐私政策：RTB 竞价链路采集哪些字段、向谁提供、留存多久、如何处理意图信号与 AI 交互特征、如何行使数据权利。">
+<style>.lead{color:var(--mut);margin:0 0 16px;font-size:14px}
+p,li{color:var(--mut);font-size:13.5px}
+code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px;color:#cbe6ff}
+footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:26px}</style></head>
+<body><div id="applink-nav"></div>
+<div class="wrap">
+<section style="padding-top:22px">
+<h1>隐私政策</h1>
+<p class="lead">最后更新：2026-10-21 · 生效日期同一天。<br>
+本政策说明 AppLink 广告平台（域名 dellai.xyz，下称"平台"）在竞价、投放、归因、变现过程中处理哪些数据、怎么用、存多久、以及你如何行使权利。
+<b>本页每段描述都对应代码里的真实行为，不对尚未实现的能力作出承诺。</b></p>
+</section>
+
+<div class="card">
+<h2 style="margin-top:0">0. 一句话版本</h2>
+<p>平台在竞价链路里<b>不采集姓名、手机号、通讯录、聊天原文、文件正文</b>；只采集做出"这次曝光值多少钱"所必需的请求字段（IP、设备信号、上下文、交互阶段），
+且这些字段<b>不流向与本次投放无关的第三方</b>。AI 协作类场景（如 AI 写作助手）只从客户端接收<b>数值与枚举</b>形式的交互特征，文本原文不出端。</p>
+</div>
+
+<h2>1. 运营主体与适用范围</h2>
+<p>本平台由本网站运营方（下称"我们"）运营。签约主体、开票主体与联系方式以双方签署的合同与本站公示信息为准，业务咨询与数据权利请求邮箱：
+<a href="mailto:14363238@qq.com">14363238@qq.com</a>。</p>
+<p>本政策适用于：①广告主后台、开发者后台与运营后台的注册/登录使用；②SDK、OpenRTB/SSP 接口与可视化埋点产生的竞价与交付数据；③本网站各页面的浏览行为。</p>
+<p>不适用于：广告主或媒体自行在落地页、App 内采集的数据（由其自身隐私政策另行披露）；以及平台作为受托处理方按客户指令处理的客户自有数据。</p>
+
+<h2 id="rtb">2. 竞价与投放链路采集的字段（RTB 数据处理）</h2>
+<p>下表列出一次竞价请求实际读取并被记录的字段。字段用途限于本次竞价排序、结算、反作弊与双方对账。</p>
+<div class="tablewrap"><table>
+<thead><tr><th style="width:26%">字段类别</th><th style="width:30%">举例</th><th>用途与处理方式</th></tr></thead>
+<tbody>
+<tr><td>设备与网络</td><td><code>device.ip</code>、<code>ua</code>、<code>os</code>、<code>make/model</code>、设备号哈希</td><td>反作弊、频次控制、出价粗粒度定向；设备号以加盐哈希形式落库，不存明文设备号</td></tr>
+<tr><td>上下文</td><td><code>site.domain/page</code>、<code>app.bundle</code>、<code>imp</code> 版位与格式、底价</td><td>策略匹配、填充率与 eCPM 统计</td></tr>
+<tr><td>地理</td><td>国家 / 地区（由 IP 或请求给出）</td><td>地域定向与结算；不做街道级定位</td></tr>
+<tr><td>意图信号</td><td>意图标签（枚举值）、意图令牌（秒级过期）</td><td>相关性排序；令牌过期失效，不含用户标识</td></tr>
+<tr><td>AI 交互特征</td><td>交互阶段（如 task_completed）、回合数、任务深度、打断成本、意图强度</td><td>决定此刻是否适合展示广告；<b>只接收数值/枚举，不接收对话文本、不接收文件正文</b></td></tr>
+<tr><td>会话与结果</td><td>请求 ID、成交价、是否点击/转化（由归因回传）</td><td>双端记账、报表、模型训练的真实标签</td></tr>
+</tbody>
+</table></div>
+<p class="hint">转化回传通常经第三方归因服务商（MMP，如 AppsFlyer / Adjust 等）完成；平台只接收其回传的结果字段，并在双方约定下校验签名。</p>
+
+<h2>3. 我们不采集什么</h2>
+<ul>
+<li><b>敏感个人信息</b>：不采集身份证件号、生物识别、宗教信仰、健康、金融账户、行踪轨迹等；广告准入审核中禁止投放指向此类定向诉求的计划。</li>
+<li><b>未成年人数据</b>：不接受面向未满法定年龄人群的定向投放；发现后立即停止投放并下线相关计划。</li>
+<li><b>内容原文</b>：AI 协作场景不接收对话原文、文档正文、通讯录；BYOM（端侧推理）模块只包含明文原文字段的请求会被直接拒绝。</li>
+</ul>
+
+<h2>4. Cookie 与本地存储</h2>
+<p>平台<b>不使用广告用途的第三方 Cookie，不投放用户画像 Cookie</b>。实际使用如下两类存储：</p>
+<div class="tablewrap"><table>
+<thead><tr><th style="width:22%">名称</th><th style="width:22%">类型</th><th>用途与期限</th></tr></thead>
+<tbody>
+<tr><td><code>adm</code></td><td>Cookie（HttpOnly, SameSite=Lax；HTTPS 下带 Secure）</td><td>仅用于管理后台会话标识，随浏览器关闭或 24 小时到期失效</td></tr>
+<tr><td><code>auth_token</code> / <code>applink_admin</code></td><td>浏览器 localStorage</td><td>保存登录令牌，登出即清除</td></tr>
+<tr><td><code>al_sid</code></td><td>浏览器 localStorage</td><td>匿名会话标识，仅用于免费工具的打开/生成/分享事件去重；不关联账号，清除浏览器数据即消失</td></tr>
+</tbody>
+</table></div>
+<p>在国内我们用 PIPL 的口径对待上述存储：属于履行合同/提供服务所必需的部分不需另行取得同意；非必需的分析用途关闭即不可写。</p>
+<p>免费工具页面会向 <code>/api/track/event</code> 发送第一方匿名事件（页面路径、事件名、匿名会话标识、来源页、粗粒度 UA、IP 哈希），用于判断产品是否可用；<b>不采集输入正文、不跨站追踪、不用于广告画像</b>。原始事件日志保留 90 天，之后仅保留聚合计数。</p>\n<p>你可以在任意页面 URL 后加 <code>?notrack=1</code> 关闭匿名统计，加 <code>?track=1</code> 恢复；关闭后仍可正常使用全部免费工具。</p>
+
+<h2>5. 留存期限</h2>
+<div class="tablewrap"><table>
+<thead><tr><th style="width:34%">数据</th><th style="width:18%">期限</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>原始竞价请求日志（含 IP / UA / 设备哈希）</td><td>90 天</td><td>到期由清理任务做不可逆脱敏（去 IP、去设备哈希），仅保留聚合指标</td></tr>
+<tr><td>免费工具匿名事件日志（路径 / 事件名 / 会话 ID / IP 哈希）</td><td>90 天</td><td>仅用于产品漏斗与可用性统计；不保存输入正文，不跨站关联</td></tr>
+<tr><td>成交、扣费、分成流水（双端账本）</td><td>不少于 5 年</td><td>会计准则与争议解决所需；用于可核验对账</td></tr>
+<tr><td>AI 交互特征样本</td><td>90 天后转入聚合/建模样本</td><td>训练样本不含任何直接标识</td></tr>
+<tr><td>账号资料与审核材料</td><td>合作关系存续期 + 3 年</td><td>合作终止后按约删除或匿名化</td></tr>
+</tbody>
+</table></div>
+<p class="hint">超出上述期限的数据由服务端定时任务处理；如需确认某批数据的实际清理状态，可邮件索取最近一次清理记录。</p>
+
+<h2>6. 共享、转让与公开</h2>
+<ul>
+<li><b>对广告主</b>：提供聚合报表与其自身计划的明细；不提供可识别到个人的原始请求记录。</li>
+<li><b>对媒体（开发者）</b>：提供其自身版位的表现数据与其收益明细。</li>
+<li><b>对处理者</b>：云主机、对象存储、邮件/告警通道等在最小必要范围内作为受托处理方，均有合同约束。</li>
+<li><b>法律原因</b>：仅在法律法规要求或监管机构依法要求时提供，且在允许范围内告知。</li>
+</ul>
+<p>不向与本单投放无关的第三方出售上述数据。向参与本次竞价的需求方发送请求字段，属于向第三方提供；媒体应依法取得单独同意，并通过请求中的同意信号告知平台与需求方。</p>
+
+<h2>7. 安全措施</h2>
+<ul>
+<li>传输层 TLS 加密；静态合规材料与密钥与代码库隔离。</li>
+<li>口令以加盐派生算法存储，不明文保存；接口令牌带签名与有效期。</li>
+<li>全链路 HMAC 签名：竞价通知、奖励结算、核验回调均带签名校验。</li>
+<li>访问控制按角色与作用域裁剪；关键操作（账号授权、充值入账、放行/驳回）写审计日志。</li>
+<li>资金类动作需二次确认与线下凭证，且余额变更与流水在同一事务内完成。</li>
+</ul>
+
+<h2>8. 你享有的权利</h2>
+<p>就与你相关的个人信息，你可以通过邮件提出<b>查阅、复制、更正、补充、删除、撤回同意、注销账号</b>的请求。我们会在收到后 <b>15 个工作日</b>内响应，并在处理完成后告知结果。</p>
+<p>请注意：由于设备在链路上以加盐哈希形式存在，若你无法提供可定位的请求标识（如请求 ID / 版位与时间范围），我们客观上无法反查或删除对应记录——这一点我们不做超出能力的承诺。</p>
+<p>撤回同意或删除账号可能影响正在进行的投放与结算；结算争议期内的数据会按本政策第 5 条继续保留。</p>
+
+<h2>9. 跨境</h2>
+<p>跨境投放会在必要范围内将请求的国家/地区、成交与结算数据在处理者与双方之内流动；数据落地以服务器部署地域为准，并遵循所在法域要求。</p>
+
+<h2>10. 变更</h2>
+<p>本政策更新时会在本页标注新的"最后更新"日期；涉及处理目的、方式、种类重大变更的，我们会以站内公告或邮件方式另行告知。</p>
+
+<div class="card">
+<h3 style="margin-top:0">联系我们</h3>
+<p>数据权利请求、合规问询、投诉：<a href="mailto:14363238@qq.com">14363238@qq.com</a>（邮件标题请注明"隐私权利请求"）。<br>
+如需向他人推荐本平台，也欢迎直接来邮说明你的场景，我们会按需回复。</p>
+</div>
+
+<footer>AppLink · <a href="/terms.html">服务条款</a> · <a href="/compliance.html">合规与测试说明</a> · <a href="/security.html">安全</a> · 本页所有描述对应线上实际行为。</footer>
+</div>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/consent.js"></script>
+</body></html>

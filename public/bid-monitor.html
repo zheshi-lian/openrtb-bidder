@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=5d68229b76"></script>
+<script src="/admin.js?v=a98bd7132d"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>竞价监控 · 报表 · AppLink</title>
+<title>竞价监控（演示探测） · 报表 · AppLink</title>
 <style>/* ★ 视觉与同域三级页（分维度报表 / 计划明细 / 交付引擎 / 竞品对标）完全一致：
      此前本页自成一套（#080c1a 底色 + rgba 半透明描边 + h1 大标题），
      点三级目录进来看起来像另一个站 —— 现在统一到 design.css 的同一套变量。 */
@@ -30,17 +30,17 @@
 <!-- ⚠ 顺序决定最终视觉：页面内联 <style> → 全站基线 design.css 必须最后加载。
      这里曾经把 design.css 引了两遍，是历史复制粘贴留下的，现已删除重复项。 -->
 <link rel="stylesheet" href="/growth.css?v=8aa3df0707">
-<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="ctop"></div>
 <div id="dirnav" class="dirnav"></div>
 <header>
-  <b>竞价监控<span class="tag" style="margin-left:8px">差异化优势</span></b>
+  <b>竞价监控<span class="tag" style="margin-left:8px">差异化优势</span><span class="tag warn" style="margin-left:6px">演示探测</span></b>
   <!-- 页头只放【标题 + 说明】，不放链接也不放按钮：
        顶栏二级 tab 与三级 pill 已经回答了"我在哪、能去哪"，
        页头再挂一个链接/按钮，它就变成第三条导航条（用户反馈："点进去 3 个目录高亮"）。 -->
-  <span class="hint">eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价；取值按出价目标（CPM / oCPI / ROAS）与行业自适应。公式公开，每个 bid 可解释、可审计，与广告主演示互补。</span>
+  <span class="hint">⚠️ 本页统计由【本页发出的模拟探测请求】驱动（设备身份为随机生成的演示值），用于链路观测，不代表线上真实流量。<br>eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价；取值按出价目标（CPM / oCPI / ROAS）与行业自适应。公式公开，每个 bid 可解释、可审计，与广告主演示互补。</span>
 </header>
 <div class="wrap">
   <div class="panel">
@@ -74,6 +74,7 @@
   <div class="panel">
     <h3 style="margin:0 0 8px">⑤ 参拍方明细</h3>
     <div class="tablewrap"><table id="ptable"><thead><tr><th>DSP</th><th>类型</th><th>出价</th><th>状态</th><th>Campaign</th></tr></thead><tbody><tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted)">等待数据…</td></tr></tbody></table></div>
+    <p class="hint" style="margin:8px 0 0">类型 = 渠道归属（自有 / 外部）× 参与方式（人工 / agent）。agent 买方通道 2027 开放后（见 <a href="/openapi.html" style="color:#7fd1ff">API 目录 · Agent / MCP</a>），agent 参与方会在此列单独标出，与人工投放同场同规则、可区分、可审计；当前列值均为人工 / 常规 DSP。</p>
   </div>
   <div class="panel">
     <h3 style="margin:0 0 8px">⑥ eCPM′ 公式说明</h3>
@@ -92,7 +93,7 @@
     </div>
   </div>
 </div>
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script>
 function log(msg,cls){const d=document.querySelector('#log');const t=new Date().toLocaleTimeString();const el=document.createElement('div');el.innerHTML=`<span class="t">[${t}]</span> <span class="${cls||''}">${msg}</span>`;d.appendChild(el);d.scrollTop=d.scrollHeight;}
@@ -125,13 +126,13 @@ function updateEcpm(bid,data,price,lat,hasCamp){
     '<div style="margin-top:8px;font-size:12px;color:#fbbf24;line-height:1.7">质量度 = 效果预测 × 价值预测 × 服务可信度，由服务端计算；'+
     '本页不再自行推算，取不到就留空 —— 不做"公示一套、算出另一套"。</div></div>';
 }
-function updateTable(parts,winner,price,cid){const tb=document.querySelector('#ptable tbody');if(!parts.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;padding:20px;color:#9aa7c7">无参拍方</td></tr>';return;}let h='';parts.forEach(p=>{const isWin=p===winner;const isOwn=p.includes('zhuque');h+=`<tr${isWin?' style="background:rgba(52,211,153,.08)"':''}><td><b>${p}</b></td><td>${isOwn?'自有':'外部'}</td><td>${isWin?'¥'+price.toFixed(2):'—'}</td><td>${isWin?'✓ 胜出':'✗ 落败'}</td><td>${isWin&&cid?cid:'—'}</td></tr>`;});tb.innerHTML=h;}
+function updateTable(parts,winner,price,cid){const tb=document.querySelector('#ptable tbody');if(!parts.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;padding:20px;color:#9aa7c7">无参拍方</td></tr>';return;}let h='';parts.forEach(p=>{const isWin=p===winner;const isOwn=p.includes('zhuque');h+=`<tr${isWin?' style="background:rgba(52,211,153,.08)"':''}><td><b>${p}</b></td><td>${isOwn?'自有':'外部'} · ${/agent|mcp|bot/i.test(p)?'agent':'人工'}</td><td>${isWin?'¥'+price.toFixed(2):'—'}</td><td>${isWin?'✓ 胜出':'✗ 落败'}</td><td>${isWin&&cid?cid:'—'}</td></tr>`;});tb.innerHTML=h;}
 document.querySelector('#startBtn').onclick=async function(){if(isMonitor)return;isMonitor=true;this.disabled=true;document.querySelector('#stopBtn').disabled=false;document.querySelector('#status').innerHTML='<span style="color:#34d399">监控运行中…</span>';log('监控已启动','g');await execBid();const freq=parseInt(document.querySelector('#freq').value)||2000;timer=setInterval(async()=>{if(!isMonitor){clearInterval(timer);return;}await execBid();},freq);};
 document.querySelector('#stopBtn').onclick=function(){isMonitor=false;if(timer){clearInterval(timer);timer=null;}this.disabled=true;document.querySelector('#startBtn').disabled=false;document.querySelector('#status').innerHTML='<span style="color:#fbbf24">已停止</span>';log('监控已停止','y');};
 document.querySelector('#testBtn').onclick=async function(){await execBid();};
 log("eCPM′ 实时竞价监控就绪",'g');
 </script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

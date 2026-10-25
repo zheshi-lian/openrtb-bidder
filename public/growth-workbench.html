@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>目标工作台 · 预算与出价自动调优</title>
+<link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/design.css">
+<style>
+  .wb-zone{margin-bottom:22px}
+  .wb-mult{font-size:26px;font-weight:700;color:#34d399}
+  .wb-skip{color:#64748b}
+  .wb-diff{border:1px solid rgba(251,191,36,.45);border-radius:8px;padding:10px 12px;margin:10px 0;background:rgba(251,191,36,.06);font-size:12.5px;line-height:1.8}
+</style>
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>目标工作台</b><span class="hint">预算调优 · 自动出价 · 执行回执——引擎建议在这里看完、确认、执行</span></header>
+<div class="wrap">
+
+  <!-- ══ A 预算调优台 ══ -->
+  <div class="panel wb-zone" id="zoneA">
+    <h3>A · 预算调优台（ROAS 达标扩量 / 不达标止损）</h3>
+    <div class="hint" style="margin:0 0 10px">增幅纪律：单次扩量别超过 <b>+20%</b>，两次调整间隔 <b>3–5 天</b>让引擎出学习期——一次 +50% 或天天改，平台会重置学习、CPA 反而飞。引擎的阶梯档位已内置单次上限，但你手动改预算时同样适用。</div>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <button id="tunePreviewBtn" class="btn">预览引擎调优建议（dry_run，不改预算）</button>
+      <button id="tuneExecBtn" class="btn" style="display:none">确认执行（将修改真实预算）</button>
+      <span class="hint" id="tuneSummary">加载中…</span>
+    </div>
+    <div id="tuneDiff" class="wb-diff" style="display:none"></div>
+    <div id="tuneTable"></div>
+    <p class="hint">纪律：默认只预览；执行后每次调整都写入审计日志（含调整前后/ROAS/依据），可在下方 C 区回看。跳过的计划同样有诊断价值——样本不足本身就是结论。</p>
+  </div>
+
+  <!-- ══ B 自动出价面板 ══ -->
+  <div class="panel wb-zone" id="zoneB">
+    <h3>B · 自动出价（上下文分层出价乘数）</h3>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <label style="margin:0;font-size:12px;color:var(--muted)">计划</label>
+      <select id="abCid" style="min-width:220px"></select>
+      <button id="abLoadBtn" class="btn btn-secondary">查看</button>
+      <span id="abStatus" class="hint"></span>
+    </div>
+    <div id="abBody">
+      <div id="abConfig" class="hint">选择一条计划开始。</div>
+      <div id="abSimWrap" style="display:none;margin-top:12px">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px">
+          <span style="color:var(--muted)">模拟上下文：</span>
+          <label>小时 <input id="abHour" type="number" min="0" max="23" placeholder="20" style="width:64px"></label>
+          <label>版式 <input id="abFormat" placeholder="native" style="width:90px"></label>
+          <label>国家 <input id="abCountry" placeholder="CN" style="width:64px"></label>
+          <label>价值档 <input id="abTier" placeholder="high" style="width:72px"></label>
+          <button id="abPreviewBtn" class="btn btn-secondary">看出价</button>
+        </div>
+        <div id="abPreviewOut" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ C 执行回执 ══ -->
+  <div class="panel wb-zone" id="zoneC">
+    <h3>C · 执行回执</h3>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <button id="logBtn" class="btn btn-secondary">预算调优记录（budget_tune_log）</button>
+      <button id="applyLogBtn" class="btn btn-secondary">洞察执行审计（insight_apply_log）</button>
+    </div>
+    <div id="logTable" class="hint">未加载。</div>
+    <div id="applyLogTable" class="hint" style="margin-top:14px"></div>
+  </div>
+
+</div>
+
+<script>window.AUTH_TITLE='广告主后台';</script>
+<script src="/ui.js"></script>
+<script>
+function api(path, body, method){
+  method = method || (body ? 'POST' : 'GET');
+  const t = (window.Auth && Auth.get && Auth.get()) || {};
+  return fetch(path, { method, headers:{'Content-Type':'application/json', Authorization:'Bearer '+(t.token||'')},
+    body: body ? JSON.stringify(body) : undefined })
+    .then(r=>r.json().catch(()=>({error:'bad json'})));
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ══ A 预算调优台 ══ */
+let tuneData = null;
+async function tuneLoad(){
+  const btn = document.getElementById('tunePreviewBtn'), sum = document.getElementById('tuneSummary');
+  btn.disabled = true; btn.textContent = '预览中…'; sum.textContent = '';
+  const r = await api('/api/advertiser/budget-tune/run', { dry_run: true });
+  btn.disabled = false; btn.textContent = '重新预览（dry_run）';
+  if (r.error){ sum.innerHTML = '<span style="color:#f87171">'+esc(r.error)+'</span>'; return; }
+  tuneData = r;
+  const ch = r.changes || [], sk = r.skipped || [];
+  sum.textContent = '检查 ' + (r.checked||0) + ' 条 · 建议调整 ' + ch.length + ' 条 · 跳过 ' + sk.length + ' 条' + (r.dry_run ? '（预览模式，未修改任何预算）' : '');
+  let h = '';
+  if (ch.length){
+    h += '<div class="tablewrap"><table><thead><tr><th></th><th>计划</th><th>动作</th><th>预算</th><th>实测 ROAS / 目标</th><th>依据</th></tr></thead><tbody>';
+    ch.forEach((c,i)=>{
+      h += '<tr><td><input type="checkbox" class="tuneSel" data-i="'+i+'" checked></td>'
+        + '<td>#'+c.campaign_id+'</td>'
+        + '<td style="color:'+(c.action==='SCALE_UP'?'#34d399':'#fbbf24')+';font-weight:600">'+(c.action==='SCALE_UP'?'扩量 ↑':'止损 ↓')+'</td>'
+        + '<td>¥'+Number(c.from).toFixed(2)+' → ¥'+Number(c.to).toFixed(2)+'</td>'
+        + '<td>'+c.roas+' / '+c.target_roas+'</td>'
+        + '<td class="wb-skip" style="font-size:12px">'+esc(c.reason||'')+'</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    document.getElementById('tuneExecBtn').style.display = '';
+  } else {
+    document.getElementById('tuneExecBtn').style.display = 'none';
+    h += '<div class="hint">引擎暂无调整建议。</div>';
+  }
+  if (sk.length){
+    h += '<div class="hint" style="margin-top:8px">跳过（Top5）：' + sk.slice(0,5).map(s=>'#'+s.campaign_id+' '+esc(s.reason||'')).join('；') + '</div>';
+  }
+  document.getElementById('tuneTable').innerHTML = h;
+}
+async function tuneExec(){
+  const btn = document.getElementById('tuneExecBtn');
+  if (!tuneData || !(tuneData.changes||[]).length) return;
+  const picks = [...document.querySelectorAll('.tuneSel:checked')].map(x=>tuneData.changes[+x.dataset.i]);
+  const diff = document.getElementById('tuneDiff');
+  if (!picks.length){ UI.toast('请至少勾选一条', 'warn'); return; }
+  if (btn.dataset.confirm !== '1'){
+    diff.style.display = '';
+    diff.innerHTML = '<b>将执行以下调整（不可自动撤销，可在计划页手动改回）：</b><br>'
+      + picks.map(c=>'· 计划 #'+c.campaign_id+' '+(c.action==='SCALE_UP'?'扩量':'止损')+' ¥'+Number(c.from).toFixed(2)+' → ¥'+Number(c.to).toFixed(2)).join('<br>')
+      + '<br><span style="color:#93a3c4">再次点击「确认执行」生效。</span>';
+    btn.dataset.confirm = '1'; btn.textContent = '确认执行（第二次点击生效）';
+    return;
+  }
+  btn.disabled = true; btn.textContent = '执行中…';
+  const r = await api('/api/advertiser/budget-tune/run', { dry_run: false });
+  btn.disabled = false; btn.dataset.confirm = ''; btn.textContent = '确认执行（将修改真实预算）'; btn.style.display = 'none';
+  if (r.error){ UI.toast('执行失败：'+r.error, 'err'); return; }
+  diff.style.display = 'none';
+  UI.toast('已执行：'+(r.changed||0)+' 条调整已写入审计', 'ok');
+  await tuneLoad(); logLoad();
+  document.getElementById('zoneC').scrollIntoView({behavior:'smooth'});
+}
+
+/* ══ B 自动出价 ══ */
+let abCampaigns = [];
+async function abInit(){
+  const d = await api('/api/advertiser/me');
+  if (d.error || !d.campaigns){ document.getElementById('abStatus').textContent = d.error ? d.error : '暂无计划'; return; }
+  abCampaigns = d.campaigns || [];
+  const sel = document.getElementById('abCid');
+  sel.innerHTML = abCampaigns.map(c=>'<option value="'+c.id+'">#'+c.id+' '+esc(c.name||'')+'</option>').join('');
+  const m = location.hash.match(/cid=(\d+)/);
+  if (m && abCampaigns.some(c=>String(c.id)===m[1])) sel.value = m[1];
+  abLoad();
+}
+async function abLoad(){
+  const cid = Number(document.getElementById('abCid').value); if (!cid) return;
+  document.getElementById('abStatus').textContent = '加载中…';
+  const cfg = await api('/api/auto-bid/config?campaign_id='+cid);
+  if (cfg.error){ document.getElementById('abConfig').innerHTML = '<span style="color:#f87171">'+esc(cfg.error)+'</span>'; return; }
+  const c = cfg.config;
+  const on = !!(c && Number(c.enabled));
+  document.getElementById('abStatus').textContent = '';
+  document.getElementById('abConfig').innerHTML =
+    '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'
+    + '<span>状态：<b style="color:'+(on?'#34d399':'#fbbf24')+'">'+(on?'已开启':'未开启')+'</b></span>'
+    + '<span>模式：<b>'+esc((c&&c.mode)||'cpi')+'</b></span>'
+    + '<button id="abToggle" class="btn '+(on?'btn-secondary':'')+'">'+(on?'关闭自动出价':'开启自动出价')+'</button>'
+    + '<button id="abLearn" class="btn btn-secondary">重新学习分段</button>'
+    + '</div>'
+    + '<div class="hint" style="margin-top:8px">价值档：'+(cfg.value_tier_active
+        ? esc(JSON.stringify(cfg.value_tier_active))
+        : '未激活（'+esc(cfg.value_tier&&cfg.value_tier.source||'rule-approx')+'——'+esc(cfg.value_tier&&cfg.value_tier.note||'')+'）')+'</div>'
+    + '<div class="hint">已学分段 '+(cfg.segments||[]).length+' 个；学习数据源：近 14 天成交（bid_win_log × conv_log）。</div>';
+  document.getElementById('abSimWrap').style.display = '';
+  document.getElementById('abToggle').onclick = async function(){
+    this.disabled = true;
+    const r = await api('/api/auto-bid/config?campaign_id='+cid, { campaign_id: cid, enabled: on?0:1 }, 'PUT');
+    this.disabled = false;
+    if (r.error){ UI.toast(r.error, 'err'); return; }
+    UI.toast(on ? '已关闭自动出价' : '已开启自动出价', 'ok'); abLoad();
+  };
+  document.getElementById('abLearn').onclick = async function(){
+    this.disabled = true; this.textContent = '学习中…';
+    const r = await api('/api/auto-bid/learn', { campaign_id: cid });
+    this.disabled = false; this.textContent = '重新学习分段';
+    if (r.ok === false){ UI.toast(r.error==='NO_DATA' ? (r.hint||'近期无成交数据，先跑出曝光再来') : (r.error||'失败'), 'warn'); return; }
+    UI.toast('学习完成', 'ok'); abLoad();
+  };
+}
+async function abPreview(){
+  const cid = Number(document.getElementById('abCid').value); if (!cid) return;
+  const q = new URLSearchParams({ campaign_id: cid });
+  ['abHour|hour','abFormat|format','abCountry|country','abTier|value_tier'].forEach(pair=>{
+    const [id,k] = pair.split('|'), v = document.getElementById(id).value.trim(); if (v) q.set(k, v);
+  });
+  const out = document.getElementById('abPreviewOut');
+  out.innerHTML = '<span class="hint">计算中…</span>';
+  const d = await api('/api/auto-bid/preview?'+q.toString());
+  if (d.error){ out.innerHTML = '<span style="color:#f87171">'+esc(d.error)+'</span>'; return; }
+  let h = '<div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap">'
+    + '<span class="hint">合成出价乘数</span><span class="wb-mult">×'+d.multiplier+'</span>'
+    + '<span class="hint">（自动出价'+(d.enabled?'<b style="color:#34d399">开</b>':'<b style="color:#fbbf24">关</b>')+' · 模式 '+esc(d.mode)+'）</span></div>';
+  if ((d.explain||[]).length){
+    h += '<div class="tablewrap"><table><thead><tr><th>分段</th><th>命中</th><th>乘数</th><th>历史曝光</th><th>历史转化</th></tr></thead><tbody>';
+    d.explain.forEach(e=>{
+      h += '<tr><td class="mono">'+esc(e.segment)+'</td><td>'+(e.hit?'✓':'—')+'</td><td>×'+e.mult+'</td><td>'+e.impressions+'</td><td>'+e.conversions+'</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  if (d.value_tier && d.value_tier.note) h += '<div class="hint">'+esc(d.value_tier.note)+'</div>';
+  out.innerHTML = h;
+}
+
+/* ══ C 回执日志 ══ */
+async function logLoad(){
+  const box = document.getElementById('logTable');
+  box.innerHTML = '<span class="hint">加载中…</span>';
+  const d = await api('/api/advertiser/budget-tune/log?limit=30');
+  if (d.error){ box.innerHTML = '<span style="color:#f87171">'+esc(d.error)+'</span>'; return; }
+  const rows = d.rows || [];
+  if (!rows.length){ box.innerHTML = '<div class="hint">暂无执行记录——先在 A 区预览并执行一次。</div>'; return; }
+  let h = '<div class="tablewrap"><table><thead><tr><th>时间</th><th>计划</th><th>动作</th><th>预算变化</th><th>ROAS/目标</th><th>dry_run</th><th>依据</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    h += '<tr><td>'+esc(String(r.created_at||'').slice(0,19))+'</td><td>#'+r.campaign_id+'</td>'
+      + '<td style="color:'+(r.action==='SCALE_UP'?'#34d399':'#fbbf24')+'">'+esc(r.action||'')+'</td>'
+      + '<td>¥'+Number(r.budget_before_cny||0).toFixed(2)+' → ¥'+Number(r.budget_after_cny||0).toFixed(2)+'</td>'
+      + '<td>'+(r.roas!=null?(+r.roas).toFixed(2):'-')+' / '+(r.target_roas!=null?(+r.target_roas).toFixed(2):'-')+'</td>'
+      + '<td>'+(Number(r.dry_run)?'预览':'<b style="color:#34d399">执行</b>')+'</td>'
+      + '<td class="wb-skip" style="font-size:12px">'+esc(r.reason||'')+'</td></tr>';
+  });
+  box.innerHTML = h + '</tbody></table></div>';
+}
+
+/* 洞察执行审计（五刀·①）：growth-insights 建议卡「⚡预览执行 / 确认执行」的每一步
+   （含 dry_run）都落 insight_apply_log，这里回看——写通路必须可追溯。 */
+async function applyLogLoad(){
+  const box = document.getElementById('applyLogTable');
+  box.innerHTML = '<span class="hint">加载中…</span>';
+  const d = await api('/api/advertiser/insights/apply/log?limit=30');
+  if (d.error){ box.innerHTML = '<span style="color:#f87171">'+esc(d.error)+'</span>'; return; }
+  const rows = d.rows || [];
+  if (!rows.length){ box.innerHTML = '<div class="hint">暂无洞察执行记录——到 <a href="/growth-insights.html" style="color:#7fd1ff">AI 洞察</a> 的建议卡点「⚡预览执行」。</div>'; return; }
+  let h = '<div class="tablewrap"><table><thead><tr><th>时间</th><th>广告主</th><th>动作</th><th>计划</th><th>dry_run</th><th>操作账号</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    h += '<tr><td>'+esc(String(r.created_at||'').slice(0,19))+'</td><td>'+esc(r.advertiser||'')+'</td>'
+      + '<td class="mono">'+esc(r.action||'')+'</td><td>'+(r.campaign_id?('#'+r.campaign_id):'—')+'</td>'
+      + '<td>'+(Number(r.dry_run)?'预览':'<b style="color:#34d399">执行</b>')+'</td>'
+      + '<td>'+esc(r.account||'-')+'</td></tr>';
+  });
+  box.innerHTML = h + '</tbody></table></div>';
+}
+
+document.getElementById('tunePreviewBtn').onclick = tuneLoad;
+document.getElementById('tuneExecBtn').onclick = tuneExec;
+document.getElementById('abLoadBtn').onclick = abLoad;
+document.getElementById('abPreviewBtn').onclick = abPreview;
+document.getElementById('logBtn').onclick = logLoad;
+document.getElementById('applyLogBtn').onclick = applyLogLoad;
+if (window.Auth && Auth.ready && Auth.ready()){ tuneLoad(); abInit(); logLoad(); applyLogLoad(); }
+else setTimeout(function(){ tuneLoad(); abInit(); logLoad(); applyLogLoad(); }, 800);
+</script>
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+<script src="/perf.js" defer></script>
+<script src="/copilot-widget.js?v=ddfa912b5c"></script>
+</body></html>

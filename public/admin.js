@@ -115,6 +115,10 @@
     scope: function () { var a = this.get(); return (a && a.scope) || get('auth_scope') || ''; },
     user: function () { var a = this.get(); return (a && a.username) || get('auth_user') || ''; },
     ready: function () { var a = this.get(); return !!(a && a.token); },
+    // is(type)：角色判定。2026-10-25 补齐——此前 admin.js 从未实现过它，但 admin-recharge.html
+    // 已经在用 Auth.is('admin') 做门禁 → 恒 falsy → 管理员登录也被告知"不是管理员"，
+    // 充值页从上线起就进不去（幻影方法：调用方按设想的 API 写，被调方从未提供）。
+    is: function (t) { return !!t && this.role() === String(t); },
     login: login,
     logout: clearAuth,
     onAuth: function (fn) { if (typeof fn === 'function') callbacks.push(fn); },

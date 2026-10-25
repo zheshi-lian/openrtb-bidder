@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>充值与入账 · 平台运营</title>
+<style>
+.msg{margin-top:10px;font-size:13px;min-height:19px}
+.msg.ok{color:var(--ok)}
+.msg.err{color:var(--danger)}
+.msg.info{color:var(--acc2)}
+.hide{display:none!important}
+td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0}
+.stat{padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--card2)}
+.stat b{display:block;font-size:19px;margin-top:3px}
+.stat span{color:var(--mut);font-size:12px}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>充值与入账</b><span class="hint">线下合同收款后给指定广告主加余额、审批客户充值申请、核验扫码付款凭证。库里每一分余额都要能追到一张凭证。</span></header>
+
+<div class="wrap">
+  <div id="gate" class="card">
+    <div class="msg err" id="gateMsg">正在校验管理员身份…</div>
+  </div>
+
+  <div id="main" class="hide">
+    <div class="card" style="border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.06);font-size:12.5px;line-height:1.8">
+      <b>三条入账路径，别走混：</b><br>
+      ① <b>代客入账</b>（本页第一块）：线下合同 / 对公转账已到账，运营直接给该广告主加余额，凭证填合同号或银行流水号。<br>
+      ② <b>充值申请单</b>：客户在「账号与服务 · 计费与支付」提交线下转账申请（≥¥1000），你核到银行回单后批准，批准必须填回单号。<br>
+      ③ <b>扫码充值订单</b>：客户微信扫码付款并上传截图 + 交易单号，你核对截图金额一致后入账。<br>
+      <span style="color:#93a3c4">共同纪律：没有凭证一律不准入账——没有支付网关时，"先入账后补凭证"等于凭空发钱。</span>
+    </div>
+
+    <div class="grid4">
+      <div class="stat"><span>待处理申请单</span><b id="k_req">—</b></div>
+      <div class="stat"><span>待核对扫码单</span><b id="k_qr">—</b></div>
+      <div class="stat"><span>今日入账笔数</span><b id="k_today">—</b></div>
+      <div class="stat"><span>客户扫码渠道</span><b id="k_ch" style="font-size:14px">—</b></div>
+    </div>
+
+    <!-- ① 代客入账 -->
+    <div class="card">
+      <h3>① 代客入账（线下合同 / 对公转账）</h3>
+      <p class="hint" style="margin:0 0 10px">广告主主体从下拉里选——<b>不要手打</b>：余额是按「广告主主体名（scope）」记账的，打错会充到一个根本不存在投放的空名字上，客户看不到钱、你也查不到。</p>
+      <div class="row">
+        <div style="flex:2"><label>广告主主体（账号主体名）</label><select id="dc_adv"><option value="">加载中…</option></select></div>
+        <div><label>入账金额（元）</label><input id="dc_amt" type="number" min="0" step="0.01" placeholder="1000"></div>
+      </div>
+      <div class="row">
+        <div><label>线下凭证（合同号 / 银行流水号，≥4 位）</label><input id="dc_ref" placeholder="HT-2026-001 或流水后 8 位"></div>
+        <div><label>备注（选填，写进流水）</label><input id="dc_note" placeholder="如：2026 年度框架合同首笔"></div>
+      </div>
+      <button class="btn primary" onclick="directCredit()">确认入账</button>
+      <button class="btn ghost" onclick="refreshBalance()">查该主体余额</button>
+      <span class="msg" id="dcMsg"></span>
+      <div class="hint" id="dcBal" style="margin-top:6px"></div>
+      <div style="margin-top:12px"><h4 style="margin:0 0 6px;font-size:13px">该主体最近入账流水</h4>
+        <div id="dcLogs" class="hint">选择主体后自动加载</div></div>
+    </div>
+
+    <!-- ② 充值申请单 -->
+    <div class="card">
+      <h3>② 客户充值申请单（线下转账，需核验回单）</h3>
+      <p class="hint" style="margin:0 0 10px">批准 = 真金白银入账，必须填<b>银行回单号 / 流水号（verify_ref）</b>；驳回必须填原因（客户可见）。</p>
+      <div class="row">
+        <div><select id="rqStatus"><option value="pending">待处理</option><option value="">全部</option><option value="approved">已批准</option><option value="rejected">已驳回</option></select></div>
+        <div><button class="btn primary" onclick="loadRequests()">查询</button></div>
+      </div>
+      <div class="msg" id="rqMsg"></div>
+      <div class="tablewrap"><table id="rqTable">
+        <thead><tr><th>ID</th><th>广告主</th><th>金额</th><th>客户凭证</th><th>状态</th><th>提交时间</th><th>操作</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <!-- ③ 扫码订单 -->
+    <div class="card">
+      <h3>③ 扫码充值订单核验</h3>
+      <p class="hint" style="margin:0 0 10px">只有已上传凭证（paid_confirming）的订单才允许入账；批准前请打开截图核对金额与订单一致。</p>
+      <div class="row">
+        <div><select id="qroStatus"><option value="paid_confirming">待核对</option><option value="">全部</option><option value="approved">已入账</option><option value="rejected">已驳回</option><option value="pending">待支付</option><option value="expired">已过期</option></select></div>
+        <div><button class="btn primary" onclick="loadQrOrders()">查询</button></div>
+      </div>
+      <div class="msg" id="qroMsg"></div>
+      <div class="tablewrap"><table id="qroTable">
+        <thead><tr><th>ID</th><th>订单号</th><th>广告主</th><th>渠道</th><th>金额</th><th>交易单号</th><th>截图</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+
+    <!-- ④ 收款码 -->
+    <div class="card">
+      <h3>④ 收款码配置（决定客户能不能扫码充值）</h3>
+      <p class="hint" style="margin:0 0 10px">上传你的微信收款码。<b>未配置时客户页面不出现扫码入口</b>——不放"看得见选不了"的死路。</p>
+      <div class="row" style="align-items:end">
+        <div><label>微信收款码（PNG/JPG ≤2MB）</label><input type="file" id="qrfile_wechat" accept="image/png,image/jpeg"></div>
+        <div><button class="btn ghost" onclick="uploadQr('wechat')">上传 / 更换</button></div>
+      </div>
+      <div class="hint" id="qrCfgState">加载中…</div>
+      <div class="msg" id="qrCfgMsg"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function H() { return { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (window.Auth && Auth.token ? Auth.token() : (localStorage.getItem('auth_token') || '')) }; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  function boot() {
+    if (!(window.Auth && Auth.is && Auth.is('admin'))) {
+      // 2026-10-25：此前这里的门禁调用了 admin.js 里【从未存在】的 Auth.is() → 恒 falsy，
+      // 管理员登录也被拒（"当前账号不是管理员"）。Auth.is 已补齐；文案同时给出当前身份，
+      // 让"为什么进不去"可自诊，而不是一句否定。
+      var cur = (window.Auth && Auth.role) ? Auth.role() : '';
+      $('gateMsg').textContent = cur
+        ? '本页是「平台运营」的入账工具；当前登录身份是「' + (cur === 'advertiser' ? '广告主' : (cur === 'publisher' ? '开发者' : cur)) + '」。请切换管理员账号后重进。'
+        : '请先用「平台运营」管理员账号登录。';
+      return;
+    }
+    $('gate').classList.add('hide');
+    $('main').classList.remove('hide');
+    loadAccounts(); loadRequests(); loadQrOrders(); loadQrCfg();
+  }
+  // 注意：boot 的调用必须放在 IIFE 末尾——它同步调用 loadAccounts/loadRequests/...，
+  // 而这些 window.* 函数在本函数之后才赋值。此前 boot 因幻影 Auth.is 恒早退，
+  // 这条顺序地雷从未被踩到；2026-10-25 门禁修复后即触发（下拉永远"加载中…"）。
+
+  // ── 广告主主体下拉：选 scope（余额记账口径），显示 display 便于认人 ──
+  window.loadAccounts = function () {
+    fetch('/api/accounts', { headers: H() }).then(function (r) { return r.json(); }).then(function (rows) {
+      var list = (rows || []).filter(function (a) { return a.type === 'advertiser'; });
+      var sel = $('dc_adv');
+      sel.innerHTML = '<option value="">— 请选择广告主 —</option>' + list.map(function (a) {
+        var label = (a.display || a.scope || '?') + '（' + (a.scope || '') + (a.account_code ? ' · ' + a.account_code : '') + '）';
+        return '<option value="' + esc(a.scope) + '">' + esc(label) + '</option>';
+      }).join('');
+      if (!list.length) sel.innerHTML = '<option value="">（暂无广告主账号）</option>';
+      // URL 预填（2026-10-25）：账号与权限页的行内「💳 代充」带 ?advertiser=<scope> 跳过来，
+      // 运营不用在下拉里再找一遍客户。选中后顺带拉一次余额，动线一次走完。
+      try {
+        var want = new URLSearchParams(location.search).get('advertiser') || '';
+        if (want) {
+          var has = list.some(function (a) { return a.scope === want; });
+          if (has) { sel.value = want; loadBalance(want); }
+          else UI.toast('URL 指定的广告主「' + want + '」不存在，请手动选择', 'warn', 4000);
+        }
+      } catch (e) {}
+    }).catch(function (e) { $('dc_adv').innerHTML = '<option value="">加载失败：' + esc(e.message) + '</option>'; });
+  };
+
+  window.refreshBalance = function () { var adv = $('dc_adv').value; if (adv) loadBalance(adv); };
+  $('dc_adv').addEventListener('change', function () { if (this.value) loadBalance(this.value); });
+
+  function loadBalance(adv) {
+    fetch('/api/advertiser/balance?advertiser=' + encodeURIComponent(adv), { headers: H() })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.error) { $('dcBal').textContent = '余额读取失败：' + d.error; return; }
+        $('dcBal').textContent = '当前余额：¥' + Number(d.balance_cny || 0).toFixed(4);
+        var logs = (d.recharges || []).slice(0, 8).map(function (x) {
+          return '<div>· ¥' + Number(x.amount_cny).toFixed(2) + ' · ' + esc(x.note || '-') + ' · ' + esc(String(x.created_at || '').slice(0, 19)) + '</div>';
+        }).join('');
+        $('dcLogs').innerHTML = logs || '<span class="hint">暂无入账流水</span>';
+      }).catch(function (e) { $('dcBal').textContent = '读取失败：' + e.message; });
+  }
+
+  window.directCredit = function () {
+    var adv = $('dc_adv').value, amt = Number($('dc_amt').value), ref = $('dc_ref').value.trim(), note = $('dc_note').value.trim();
+    var m = $('dcMsg');
+    if (!adv) { m.className = 'msg err'; m.textContent = '请先选择广告主主体'; return; }
+    if (!(amt > 0)) { m.className = 'msg err'; m.textContent = '入账金额必须大于 0'; return; }
+    if (ref.length < 4) { m.className = 'msg err'; m.textContent = '请填写线下凭证（合同号 / 银行流水号，至少 4 位）'; return; }
+    if (!confirm('确认入账？\n\n广告主主体：' + adv + '\n金额：¥' + amt + '\n凭证：' + ref + '\n\n入账后余额立即可用于投放，此操作不可撤销。')) return;
+    m.className = 'msg info'; m.textContent = '处理中…';
+    fetch('/api/advertiser/recharge', {
+      method: 'POST', headers: H(),
+      body: JSON.stringify({ advertiser: adv, amount_cny: amt, payment_ref: ref, note: note })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
+      if (x.ok && x.j.ok) {
+        m.className = 'msg ok'; m.textContent = '已入账：' + adv + ' ¥' + amt + '（凭证 ' + ref + '）';
+        $('dc_amt').value = ''; $('dc_ref').value = ''; $('dc_note').value = '';
+        loadBalance(adv);
+      } else { m.className = 'msg err'; m.textContent = (x.j && x.j.error) || '入账失败'; }
+    }).catch(function (e) { m.className = 'msg err'; m.textContent = '失败：' + e.message; });
+  };
+
+  var RQ_ST = { pending: '<span class="pill warn">待处理</span>', approved: '<span class="pill ok">已入账</span>', rejected: '<span class="pill bad">已驳回</span>' };
+  window.loadRequests = function () {
+    var st = $('rqStatus').value, m = $('rqMsg');
+    m.className = 'msg info'; m.textContent = '加载中…';
+    fetch('/api/advertiser/recharge-requests', { headers: H() }).then(function (r) { return r.json(); }).then(function (rows) {
+      var list = (rows || []).filter(function (x) { return !st || x.status === st; });
+      var tb = $('rqTable').querySelector('tbody'); tb.innerHTML = '';
+      list.forEach(function (x) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + x.id + '</td><td>' + esc(x.advertiser) + '</td><td>¥' + Number(x.amount_cny || 0).toFixed(2) +
+          '</td><td class="mono">' + esc(x.payment_ref || '-') + '</td><td>' + (RQ_ST[x.status] || esc(x.status)) +
+          '</td><td>' + esc(String(x.created_at || '').slice(0, 19)) + '</td><td></td>';
+        if (x.status === 'pending') {
+          var td = tr.lastElementChild;
+          var b1 = document.createElement('button'); b1.className = 'btn primary'; b1.textContent = '批准入账';
+          b1.onclick = function () { handleRequest(x.id, 'approve'); };
+          var b2 = document.createElement('button'); b2.className = 'btn danger'; b2.textContent = '驳回';
+          b2.onclick = function () { handleRequest(x.id, 'reject'); };
+          td.appendChild(b1); td.appendChild(document.createTextNode(' ')); td.appendChild(b2);
+        }
+        tb.appendChild(tr);
+      });
+      if (!list.length) tb.innerHTML = '<tr><td colspan="7" class="hint">暂无记录</td></tr>';
+      $('k_req').textContent = (rows || []).filter(function (x) { return x.status === 'pending'; }).length;
+      m.className = 'msg ok'; m.textContent = '共 ' + list.length + ' 条';
+    }).catch(function (e) { m.className = 'msg err'; m.textContent = '加载失败：' + e.message; });
+  };
+  function handleRequest(id, action) {
+    var body = { action: action };
+    if (action === 'approve') {
+      var ref = prompt('批准入账必须填到账核验凭证（银行回单号 / 流水号，至少 4 位）：');
+      if (!ref || ref.trim().length < 4) { alert('未填写有效回单号，已取消。没有回单就批准等于闭着眼睛发钱。'); return; }
+      body.verify_ref = ref.trim();
+    } else {
+      var note = prompt('驳回原因（必填，客户可见）：');
+      if (!note) return;
+      body.note = note;
+    }
+    var m = $('rqMsg'); m.className = 'msg info'; m.textContent = '处理中…';
+    fetch('/api/admin/recharge-requests/' + id + '/handle', { method: 'POST', headers: H(), body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
+        if (x.ok && x.j.ok) { m.className = 'msg ok'; m.textContent = '已' + (action === 'approve' ? '入账' : '驳回') + ' #' + id; loadRequests(); }
+        else { m.className = 'msg err'; m.textContent = (x.j && x.j.error) || '处理失败'; }
+      }).catch(function (e) { m.className = 'msg err'; m.textContent = '失败：' + e.message; });
+  }
+
+  var QR_ST = { pending: '<span class="pill warn">待支付</span>', paid_confirming: '<span class="pill warn">待核对</span>', approved: '<span class="pill ok">已入账</span>', rejected: '<span class="pill bad">已驳回</span>', expired: '<span class="pill">已过期</span>' };
+  window.loadQrOrders = function () {
+    var st = $('qroStatus').value, m = $('qroMsg');
+    m.className = 'msg info'; m.textContent = '加载中…';
+    fetch('/api/admin/recharge-orders' + (st ? ('?status=' + st) : ''), { headers: H() }).then(function (r) { return r.json(); }).then(function (j) {
+      var rows = (j && j.items) || [];
+      var tb = $('qroTable').querySelector('tbody'); tb.innerHTML = '';
+      rows.forEach(function (x) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + x.id + '</td><td class="mono">' + esc(x.order_no) + '</td><td>' + esc(x.advertiser) +
+          '</td><td>' + esc(x.channel) + '</td><td>¥' + Number(x.amount_cny || 0).toFixed(2) + '</td><td class="mono">' + esc(x.payer_ref || '-') +
+          '</td><td>' + (x.screenshot ? ('<a href="' + esc(x.screenshot) + '" target="_blank" rel="noopener">查看</a>') : '-') +
+          '</td><td>' + (QR_ST[x.status] || esc(x.status)) + '</td><td>' + esc(String(x.created_at || '').slice(0, 19)) + '</td><td></td>';
+        if (x.status === 'paid_confirming') {
+          var td = tr.lastElementChild;
+          var b1 = document.createElement('button'); b1.className = 'btn primary'; b1.textContent = '核对通过并入账';
+          b1.onclick = function () { handleQr(x.id, 'approve'); };
+          var b2 = document.createElement('button'); b2.className = 'btn danger'; b2.textContent = '驳回';
+          b2.onclick = function () { handleQr(x.id, 'reject'); };
+          td.appendChild(b1); td.appendChild(document.createTextNode(' ')); td.appendChild(b2);
+        }
+        tb.appendChild(tr);
+      });
+      if (!rows.length) tb.innerHTML = '<tr><td colspan="10" class="hint">暂无记录</td></tr>';
+      m.className = 'msg ok'; m.textContent = '共 ' + rows.length + ' 条';
+    }).catch(function (e) { m.className = 'msg err'; m.textContent = '加载失败：' + e.message; });
+    fetch('/api/admin/recharge-orders?status=paid_confirming', { headers: H() }).then(function (r) { return r.json(); })
+      .then(function (j) { $('k_qr').textContent = ((j && j.items) || []).length; }).catch(function () {});
+  };
+  function handleQr(id, action) {
+    var body = { action: action };
+    if (action === 'reject') { var note = prompt('驳回原因（必填，客户可见）：'); if (!note) return; body.note = note; }
+    else if (!confirm('已核对截图金额与订单一致？入账后不可撤销。')) return;
+    var m = $('qroMsg'); m.className = 'msg info'; m.textContent = '处理中…';
+    fetch('/api/admin/recharge-orders/' + id + '/handle', { method: 'POST', headers: H(), body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
+        if (x.ok && x.j.ok) { m.className = 'msg ok'; m.textContent = '已' + (action === 'approve' ? '入账' : '驳回') + ' #' + id; loadQrOrders(); }
+        else { m.className = 'msg err'; m.textContent = (x.j && x.j.error) || '处理失败'; }
+      }).catch(function (e) { m.className = 'msg err'; m.textContent = '失败：' + e.message; });
+  }
+
+  window.loadQrCfg = function () {
+    fetch('/api/admin/recharge-qr-config', { headers: H() }).then(function (r) { return r.json(); }).then(function (d) {
+      var c = (d.config && d.config.channels) || [];
+      $('qrCfgState').innerHTML = c.length
+        ? ('当前已配置：' + c.map(function (x) { return '<b>' + esc(x.name) + '</b> <a href="' + esc(x.qr_url) + '" target="_blank" rel="noopener">查看</a>'; }).join('、'))
+        : '尚未配置收款码——客户看不到扫码充值入口。';
+      $('k_ch').textContent = c.length ? c.map(function (x) { return x.name; }).join('、') : '未配置';
+    }).catch(function (e) { $('qrCfgState').textContent = '加载失败：' + e.message; });
+  };
+  window.uploadQr = function (channel) {
+    var f = $('qrfile_' + channel).files[0], m = $('qrCfgMsg');
+    if (!f) { m.className = 'msg err'; m.textContent = '请先选择图片'; return; }
+    if (f.size > 2 * 1024 * 1024) { m.className = 'msg err'; m.textContent = '图片过大（上限 2MB）'; return; }
+    m.className = 'msg info'; m.textContent = '上传中…';
+    var data = null;
+    new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(f); })
+      .then(function (d) { data = d; var body = {}; body[channel] = d; return fetch('/api/admin/recharge-qr-config', { method: 'PUT', headers: H(), body: JSON.stringify(body) }); })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (x.ok && x.j.ok) { m.className = 'msg ok'; m.textContent = '已保存，客户端扫码入口立即生效'; loadQrCfg(); }
+        else { m.className = 'msg err'; m.textContent = (x.j && x.j.error) || '保存失败'; }
+      }).catch(function (e) { m.className = 'msg err'; m.textContent = '上传失败：' + e.message; });
+  };
+  // boot 调用（移到 IIFE 末尾，所有 window.* 加载函数已就绪）
+  if (window.Auth && Auth.ready && Auth.ready()) boot();
+  else if (window.Auth && Auth.onAuth) Auth.onAuth(boot);
+  else window.addEventListener('load', function () { if (window.Auth && Auth.ready && Auth.ready()) boot(); });
+})();
+</script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

@@ -219,15 +219,40 @@ let _timer = null;
 function startFlush() { if (_timer) return; _timer = setInterval(() => flush().catch(() => {}), 15000); }
 
 // 池规模（内存 + 库），供广告主后台展示「我的再营销受众池」
-async function poolStats(advertiser) {
+// 窗口化（2026-10-25 五刀·③ P1）：计划开关带 windowDays（1/3/7 天），此前只有两口径总数，
+// "窗口 7 天"的开关对不上"近 7 天还有多少设备在池"——广告主不敢开。补窗口计数：
+//   windowed{d1,d3,d7} = 近 N 天内仍有曝光的在池设备数（按 campaign_retarget_pool.last_seen 去重；
+//   内存热池 ≤15s 落库周期，未落库的设备不计入窗口，口径在 note 里注明）；
+//   last_exposure_at 取 DB MAX 与内存热池的较大者，"最近一次曝光"不因落库延迟而滞后。
+async function poolStats(advertiser, opts) {
   const adv = String(advertiser || '').trim();
   const memSize = poolSize(adv);
-  let dbSize = 0;
+  let dbSize = 0, windowed = null, lastMs = 0;
   if (pool && adv) {
-    try { const [[r]] = await pool.query('SELECT COUNT(*) c FROM campaign_retarget_pool WHERE advertiser=?', [adv]); dbSize = Number(r && r.c) || 0; }
-    catch (e) { dbSize = 0; }
+    try {
+      const now = Date.now();
+      const [[r]] = await pool.query(
+        `SELECT COUNT(*) c,
+                COALESCE(SUM(last_seen >= ?),0) d1,
+                COALESCE(SUM(last_seen >= ?),0) d3,
+                COALESCE(SUM(last_seen >= ?),0) d7,
+                COALESCE(MAX(last_seen),0) mx
+           FROM campaign_retarget_pool WHERE advertiser=?`,
+        [now - 86400000, now - 3 * 86400000, now - 7 * 86400000, adv]);
+      dbSize = Number(r && r.c) || 0;
+      windowed = { d1: Number(r && r.d1) || 0, d3: Number(r && r.d3) || 0, d7: Number(r && r.d7) || 0 };
+      lastMs = Number(r && r.mx) || 0;
+    } catch (e) { dbSize = 0; }
   }
-  return { advertiser: adv, in_memory: memSize, persisted: dbSize };
+  const m = mem.get(adv);
+  if (m) { for (const ts of m.values()) { if (ts > lastMs) lastMs = ts; } }
+  const out = { advertiser: adv, in_memory: memSize, persisted: dbSize };
+  if (windowed) out.windowed = windowed;
+  if (lastMs) { out.last_exposure_ms = lastMs; out.last_exposure_at = new Date(lastMs).toISOString(); }
+  const w = Number(opts && opts.window);
+  if (w) out.window = w;
+  out.note = 'windowed=近 N 天仍有曝光的在池设备数（last_seen 去重，内存热池 ≤15s 落库延迟不计入）；last_exposure_at=最近一次曝光时间';
+  return out;
 }
 
 module.exports = { attachPool, initTables, observeExposure, observeConverted, inPool, isExcluded, lookalikeMatch, lookalikeMatchShared, poolSize, flush, startFlush, poolStats };

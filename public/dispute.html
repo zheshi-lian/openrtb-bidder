@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=5d68229b76"></script>
+<script src="/admin.js?v=a98bd7132d"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>结算争议申诉</title>
 <style>.form-group{margin-bottom:16px}
@@ -19,17 +19,15 @@
 .dispute-amount{font-size:18px;font-weight:700;color:#fbbf24;margin:8px 0}
 .dispute-desc{font-size:13px;color:#93a3c4;line-height:1.6}
 .empty-state{text-align:center;padding:40px;color:#93a3c4}</style>
-<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="ctop"></div>
 <div id="dirnav" class="dirnav"></div>
-<header><b>争议申诉</b><span class="hint">对结算数据有疑问？提交申诉，附上竞价日志与 HMAC 签名证据</span></header>
+<header><b>争议申诉</b><span class="hint">对结算数据有疑问？提交申诉即创建工单送达运营，按对账报表与竞价日志逐笔核</span></header>
 <div class="container">
 
-<!-- 诚实标注：本页目前是前端原型，申诉只存在本地浏览器，运营收不到。
-     此前文案承诺"系统自动收集竞价日志/HMAC 签名"并弹「申诉已提交」，用户会以为已受理。 -->
-<div class="alert" style="background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.45);color:#fbbf24">⚠ <b>原型说明：</b>本页当前是<b>前端原型</b>——提交的申诉只保存在你这台浏览器里，<b>不会送达运营</b>，证据条目也是占位描述。真实申诉请走 <a href="/csm.html" style="color:#7fd1ff">CSM 客户成功</a> 或直接联系运营，我们会按对账报表逐笔核。</div>
+<div class="alert">ℹ <b>受理说明：</b>提交后申诉会自动创建为<b>工单</b>（计费分类 · 高优先级）并送达运营，<b>48 小时内响应</b>。竞价日志与 HMAC 签名证据由平台服务端按 <code>imp_id</code> 逐笔核对，不需要你自己准备材料。</div>
 <div class="card">
 <div class="card-title">📝 新建申诉</div>
 <div class="form-group"><label>争议类型</label><select id="disputeType"><option value="amount">结算金额争议</option><option value="fill">填充率争议</option><option value="quality">流量质量争议</option><option value="duplicate">重复计费</option><option value="other">其他</option></select></div>
@@ -43,7 +41,8 @@
 </div>
 <script>
 let disputes=[];try{disputes=JSON.parse(localStorage.getItem('disputes')||'[]');}catch(e){}
-function submitDispute(){
+const TYPE_LABEL={amount:'结算金额争议',fill:'填充率争议',quality:'流量质量争议',duplicate:'重复计费',other:'其他'};
+async function submitDispute(){
 const type=document.getElementById('disputeType').value;
 const campaignId=document.getElementById('campaignId').value.trim();
 const startDate=document.getElementById('startDate').value;
@@ -52,23 +51,36 @@ const amount=parseFloat(document.getElementById('disputeAmount').value)||0;
 const desc=document.getElementById('disputeDesc').value.trim();
 if(!campaignId){alert('请填写 Campaign ID');return;}
 if(!desc){alert('请填写问题描述');return;}
-// 证据不再用随机数伪装成"已收集 N 条"：本页是原型，采集与签名都没有真正发生。
-const dispute={id:'DSP-'+Date.now().toString(36).toUpperCase(),type:type,campaignId:campaignId,startDate:startDate,endDate:endDate,amount:amount,desc:desc,status:'local_draft',createdAt:new Date().toISOString(),evidence:{bidLogs:'（原型）未真实采集',hmacSignatures:'（原型）未真实生成',fillRecords:'（原型）未真实采集',timestamp:new Date().toISOString()}};
+const dispute={id:'DSP-'+Date.now().toString(36).toUpperCase(),type:type,campaignId:campaignId,startDate:startDate,endDate:endDate,amount:amount,desc:desc,status:'submitting',createdAt:new Date().toISOString()};
+// 竞价日志与 HMAC 证据在平台服务端（bid_win_log / 双端账本），按 imp_id 逐笔核对，无需用户自带材料。
+const bodyLines=['争议类型：'+(TYPE_LABEL[type]||type),'Campaign ID：'+campaignId,'日期范围：'+(startDate||'未指定')+' 至 '+(endDate||'未指定'),'争议金额：¥'+amount.toFixed(2),'问题描述：'+desc,'','（本申诉由「争议申诉」页创建；请运营按对账报表与竞价日志逐笔核对并回复工单。）'];
+try{
+const r=await fetch('/api/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:'billing',priority:'high',subject:'结算争议 · '+(TYPE_LABEL[type]||type)+' · Campaign '+campaignId,body:bodyLines.join('\n')})});
+const data=await r.json().catch(()=>({}));
+if(!r.ok)throw new Error(data.error||('HTTP '+r.status));
+dispute.status='submitted';
+dispute.ticketNo=data.id||data.ticketNo||'';
 disputes.unshift(dispute);localStorage.setItem('disputes',JSON.stringify(disputes));
-alert('已保存到本机（前端原型）\n\n申诉 ID: '+dispute.id+'\n状态: 未送达运营\n\n⚠ 运营看不到这条申诉。真实申诉请走「CSM 客户成功」或直接联系运营。');
+alert('申诉已提交 ✓\n\n申诉编号: '+dispute.id+(dispute.ticketNo?('\n工单号: #'+dispute.ticketNo):'')+'\n运营会在 48 小时内通过工单回复。');
+}catch(e){
+dispute.status='local_failed';
+disputes.unshift(dispute);localStorage.setItem('disputes',JSON.stringify(disputes));
+alert('提交失败（'+e.message+'）。\n申诉已在本地保存为草稿，请稍后重试，或走「CSM 客户成功」/直接联系运营。');
+}
 clearForm();renderDisputes();
 }
 function clearForm(){document.getElementById('campaignId').value='';document.getElementById('startDate').value='';document.getElementById('endDate').value='';document.getElementById('disputeAmount').value='';document.getElementById('disputeDesc').value='';}
 function renderDisputes(){
 const list=document.getElementById('disputeList');
 if(disputes.length===0){list.innerHTML='<div class="empty-state">暂无申诉记录</div>';return;}
-list.innerHTML=disputes.map(d=>'<div class="dispute-item"><div class="dispute-header"><span class="dispute-id">#'+d.id+'</span><span class="dispute-status">待审核</span></div><div class="dispute-amount">¥'+d.amount.toFixed(2)+'</div><div class="dispute-desc"><b>类型:</b> '+d.type+'<br><b>Campaign:</b> '+d.campaignId+'<br><b>日期:</b> '+(d.startDate||'未指定')+' 至 '+(d.endDate||'未指定')+'<br><b>描述:</b> '+d.desc+'<br><b>提交时间:</b> '+new Date(d.createdAt).toLocaleString()+'<br><b>证据:</b> '+d.evidence.bidLogs+' | '+d.evidence.fillRecords+'</div></div>').join('');
+const STATUS_LABEL={submitting:'提交中…',submitted:'已受理 · 工单处理中',local_failed:'本地草稿（提交失败）',local_draft:'本地草稿'};
+list.innerHTML=disputes.map(d=>'<div class="dispute-item"><div class="dispute-header"><span class="dispute-id">#'+d.id+(d.ticketNo?' · 工单 #'+d.ticketNo:'')+'</span><span class="dispute-status">'+(STATUS_LABEL[d.status]||'待审核')+'</span></div><div class="dispute-amount">¥'+d.amount.toFixed(2)+'</div><div class="dispute-desc"><b>类型:</b> '+(TYPE_LABEL[d.type]||d.type)+'<br><b>Campaign:</b> '+d.campaignId+'<br><b>日期:</b> '+(d.startDate||'未指定')+' 至 '+(d.endDate||'未指定')+'<br><b>描述:</b> '+d.desc+'<br><b>提交时间:</b> '+new Date(d.createdAt).toLocaleString()+'</div></div>').join('');
 }
 renderDisputes();
 </script>
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

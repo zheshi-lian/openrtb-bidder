@@ -4,18 +4,21 @@
 <meta charset="utf-8" />
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>广告主实时数据台 · Dashboard</title>
 <style>.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0}
 .stat .v{font-size:26px;font-weight:700;color:#7fd1ff}
-.stat .l{font-size:12px;color:#93a3c4;margin-top:6px}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
+.stat .l{font-size:12px;color:#93a3c4;margin-top:6px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="ctop"></div>
 <div id="dirnav" class="dirnav"></div>
 <header><b>实时数据台</b><span class="hint">对标 AppLovin 实时仪表盘：打开后台即可看到自己计划的实时曝光 / 点击 / 转化 / 消耗 / 在投计划数，无需等待管理员导出报表。所有数据按广告主作用域隔离。</span></header>
 <div class="wrap">
-  
+  <!-- W0 · Agent 晨报（2026-10-25 移至「我的概览」第一屏）：晨报是"今天该做什么"，
+       属于登录落地的决策首屏，不再在本页重复挂同一份内容（agent-report.js 唯一实现）。
+       本页专注实时数据 + 归因；晨报条目"问 Copilot"的深链在本页仍可用（copilot-widget）。 -->
+  <div class="hint" style="margin:0 0 10px">🤖 今日该做什么 → <a href="/growth-overview.html" style="color:#7fd1ff">我的概览顶部「Agent 晨报」</a>；有问题随时问右下角 Copilot。</div>
 
   <div class="card">
     <div class="row">
@@ -72,8 +75,11 @@ async function loadOverview(){
   set('ov_cpa', d.cpa_cny);
   set('ov_roas', d.roas);
   set('ov_live', d.campaigns_live+' / '+d.campaigns_total);
-  document.getElementById('ovAt').textContent='数据范围：近 '+d.days+' 天 · 广告主 '+d.advertiser+(d.gross_cny?' · 毛收入 ¥'+d.gross_cny:'');
+  document.getElementById('ovAt').textContent='数据范围：近 '+d.days+' 天 · 广告主 '+d.advertiser+(d.gross_cny?' · 毛收入 ¥'+d.gross_cny:'')+' · 最后更新 '+new Date().toLocaleTimeString();
 }
+/* 60 秒自动刷新 KPI（2026-10-25 自「投放监控」并入）：原独立 tab 只比这里多一个自动刷新，
+   为此单占一个 tab 不值——本页就是实时面，刷新收进来。归因/晨报仍按需手动触发。 */
+setInterval(function(){ if (window.Auth && Auth.ready && Auth.ready()) loadOverview(); }, 60000);
 async function loadAttr(){
   const model=document.getElementById('mtModel').value;
   const box=document.getElementById('mtResult');
@@ -89,11 +95,14 @@ async function loadAttr(){
   }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
 }
 window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); });
+/* W0 · Agent 晨报已移至「我的概览」第一屏（/agent-report.js 唯一实现，2026-10-25）：
+   本页不再重复拉取同一份报告；?copilot= 深链与右下角 Copilot 抽屉仍在本页可用。 */
 </script>
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
+<script src="/copilot-widget.js?v=ddfa912b5c"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

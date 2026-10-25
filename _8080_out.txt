@@ -1,0 +1,22 @@
+[cache] Redis 客户端已创建: redis://127.0.0.1:6379
+[shadow-drift] 每日巡检已启用（04:10，门槛 AUC 0.6）
+[creative_loop] scheduler: {"started":true,"interval_ms":900000}
+[platform] BudgetAutoTuner scheduled (daily 03:00)
+[cache] Redis 已就绪，恢复共享缓存
+[family] 钉钉 Stream 已连接（3 个班级群）
+[intel-cron] 覆盖度自增长任务已启动（每 24 小时：L1 补全 30 个 + app-ads 抓取 50 个域名）
+[sdk_intel] 广告网络密度画像已加载: 12 个媒体
+[hist_stats] 历史表现特征已加载: {"campaigns":113,"creatives":34,"publishers":20,"base":0.445}
+[identity] 已加载 73473 节点 / 0 条边 → 73473 个设备簇
+[calibration] 已加载 2 个校准器
+[winrate] 已加载 257 个清盘价分布
+[platform] 信任层/节奏/计费/品牌安全/身份图谱/归因/创意自动化/ML/竞价工程 已就绪
+[platform v2] http://0.0.0.0:8080 | SSP /ssp/bid | DSP /openrtb2/bid | 控制台 /campaigns.html | 媒体报表 /publisher_report.html | 意图 /api/intent-match
+  意图Agent LLM: 已接入(LLM_API_KEY/deepseek-chat, 热路径匹配=关)
+[dmp] 人群画像已加载: {"devices":9967,"labeled":1104,"base":0.4453,"cuts":[-0.4279,-0.2002,0.0443]}
+[intel-cron] L1 补全: 成功 0 / 失败 15
+[intel-cron] L1 补全: 成功 0 / 失败 15
+[intel-cron] app-ads 抓取: 成功 1 / 失败 49
+[intel-cron] app-ads 抓取: 成功 1 / 失败 49
+[recon] 未配置 SMTP，跳过邮件；CSV 已落盘
+[recon] 2026-10-18 完成 rows=2 diff=0.00 email=false

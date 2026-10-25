@@ -42,6 +42,9 @@ async function initTables() {
   // 查询抛 "Unknown column 'name'" 被 catch 静默吞掉，sellers.json 永远只剩交易所自己一条，
   // 已入驻媒体在买方 supply chain 校验里一律判「未授权库存」（直接折损 eCPM）。
   await pool.query("ALTER TABLE supply_trust ADD COLUMN name VARCHAR(160) DEFAULT ''").catch(() => {});
+  // 需求 v1 · D3：app-ads.txt 第二列要填媒体的 App Store ID（数字），此前 apps 表没有这一列
+  // → 生成的 app-ads.txt 要么空着要么编造数字，两者都会让买方校验失败。
+  await pool.query("ALTER TABLE apps ADD COLUMN app_store_id VARCHAR(32) DEFAULT ''").catch(() => {});
   // 媒体声明的"授权卖方"记录（我们爬到对方 ads.txt 后落库，供交叉校验）
   await pool.query(`CREATE TABLE IF NOT EXISTS supply_auth_line (
     id BIGINT AUTO_INCREMENT PRIMARY KEY, domain VARCHAR(160), file VARCHAR(16),
@@ -126,11 +129,15 @@ function appAdsTxtContent(extraRecords = []) {
 
 // 测试 / 演示媒体不应出现在公开 sellers.json：买方会把它当成“测试流量”，
 // 连带压低真实库存的信任分。默认过滤，只有显式 SELLERS_INCLUDE_DEMO=1 才保留。
+// 域名口径与 verify_supply_trust 的 I9 审计一致（含 test/demo/localhost 子串）——
+// 漏网实测：iso-test-23269.com 名称干净、只有域名带 test，此前只查 demo. 前缀没拦住。
+// 误伤面：含 test 子串的真实域名（contest.io 一类）会被排除，但被排除项会进
+// sellersAudit（DEMO_OR_TEST），运营核对后可换域名重新入驻 —— 宁可少报，不可掺假。
 function isDemoIdentifier(name, domain) {
   if (String(process.env.SELLERS_INCLUDE_DEMO || '') === '1') return false;
   const d = String(domain || '').toLowerCase();
   const n = String(name || '').toLowerCase();
-  return /(^|\.)demo\./.test(d) || /测试|演示|样例|test|demo/.test(n);
+  return /(^|\.)demo\./.test(d) || /test|demo|localhost/.test(d) || /测试|演示|样例|test|demo/.test(n);
 }
 
 /**
@@ -318,6 +325,33 @@ function verifyRecords(records, accountId = OUR_SELLER_ID) {
   return { authorized: true, relationship: exact.relationship, tagId: exact.tagId || '', accountId: exact.accountId };
 }
 
+/**
+ * app-ads.txt 校验：第二列是「媒体的 App Store ID（数字）」，不是账号 ID。
+ * 该媒体在 apps 表登记了 app_store_id 时严格匹配（否则任何人都能拿别人的 App ID 声明授权）；
+ * 未登记时放行但标 APP_ID_NOT_DECLARED —— 信息缺失不等于未授权，
+ * 但也不假装校验过了，标记会随状态一起返回给运营。
+ */
+async function verifyAppRecords(records, domain) {
+  const mine = records.filter(r => r.domain === OUR_DOMAIN || OUR_DOMAIN.endsWith('.' + r.domain));
+  if (!mine.length) return { authorized: false, reason: 'NO_ENTRY' };
+  let declared = [];
+  if (pool) {
+    try {
+      const [rows] = await pool.query(
+        "SELECT COALESCE(app_store_id,'') app_store_id FROM apps WHERE publisher=? AND status=1", [normDomain(domain)]);
+      declared = (rows || []).map(r => String(r.app_store_id || '').trim()).filter(Boolean);
+    } catch (e) { declared = []; }
+  }
+  if (!declared.length) {
+    return { authorized: true, relationship: mine[0].relationship, certAuthority: mine[0].certAuthority || '',
+      appId: String(mine[0].appId || ''), unverified: 'APP_ID_NOT_DECLARED' };
+  }
+  const set = new Set(declared);
+  const exact = mine.find(r => set.has(String(r.appId)));
+  if (!exact) return { authorized: false, reason: 'APP_ID_MISMATCH', found: mine.map(r => String(r.appId)), declared };
+  return { authorized: true, relationship: exact.relationship, certAuthority: exact.certAuthority || '', appId: String(exact.appId) };
+}
+
 /** 某媒体在 sellers.json 里的 seller_id（未登记时按同一套 shortId 算法推导） */
 async function sellerIdFor(domain) {
   const d = normDomain(domain);
@@ -407,10 +441,77 @@ async function supplyChainStatus(domain) {
   };
 }
 
+// ───────── D3③：seller_id 格式统一 + 测试数据清理 ─────────
+// 现状（走查实测）：库里 seller_id 混着 '1' 与 'Saa24a4cd56'，且残留
+// 「走查校验（幂等）」这类测试行 —— 公开 sellers.json 里出现测试卖方，
+// 买方会把【整份】流量当测试流量看待，连带压真实库存的价。
+//
+// 统一规则（也是唯一能自洽的规则）：
+//   · 交易所自身固定 OUR_SELLER_ID：它同时被我方 /ads.txt 与 schain 最后一跳引用，
+//     买方已缓存过这个 ID，改动 = 自家流量立刻被判未授权。
+//   · 其余媒体统一为 shortId(domain)（S + sha1 前 10 位），与 buildSchain 的 sid 同源。
+// 默认 dry_run（只报告不动库），运营确认后再 ?apply=1。
+function looksLikeTestRow(name, domain) {
+  const d = String(domain || '').toLowerCase();
+  const n = String(name || '').toLowerCase();
+  // 域名口径与 isDemoIdentifier / verify_supply_trust I9 保持一致（iso-test-* 这类只有域名露馅的行）
+  if (/(^|\.)demo\./.test(d) || /test|demo|localhost/.test(d)) return true;
+  return /测试|演示|样例|走查|(^|[^a-z])demo([^a-z]|$)|(^|[^a-z])test([^a-z]|$)/.test(n);
+}
+
+async function normalizeSellerIds(opts) {
+  const apply = !!(opts && opts.apply);
+  const out = { ok: true, apply, our_domain: normDomain(OUR_DOMAIN), our_seller_id: OUR_SELLER_ID,
+    would_update: [], would_delete: [], updated: 0, deleted: 0, skipped: 0,
+    // 只报告、绝不自动删：删 publisher 会连带掉广告位、收益与账本，是运营手工决策的事。
+    demo_publishers: [] };
+  if (!pool) { out.ok = false; out.error = 'pool not attached'; return out; }
+  let rows = [];
+  try {
+    const [r] = await pool.query('SELECT domain, name, seller_id FROM supply_trust');
+    rows = r || [];
+  } catch (e) { out.ok = false; out.error = e.message; return out; }
+  const used = new Set([OUR_SELLER_ID]);
+  for (const r of rows) {
+    const d = normDomain(r.domain);
+    if (!d) { out.skipped++; continue; }
+    if (looksLikeTestRow(r.name, d)) {
+      out.would_delete.push({ domain: d, name: String(r.name || ''), seller_id: String(r.seller_id || '') });
+      if (apply) {
+        await pool.query('DELETE FROM supply_trust WHERE domain=?', [r.domain]).catch(() => {});
+        await pool.query('DELETE FROM supply_auth_line WHERE domain=?', [d]).catch(() => {});
+        out.deleted++;
+      }
+      continue;
+    }
+    const want = (d === out.our_domain) ? OUR_SELLER_ID : uniqueId(shortId(d), used);
+    const cur = String(r.seller_id || '').trim();
+    if (cur === want) continue;
+    out.would_update.push({ domain: d, from: cur || '(空)', to: want });
+    if (apply) {
+      const [u] = await pool.query('UPDATE supply_trust SET seller_id=? WHERE domain=?', [want, r.domain]).catch(() => [{}]);
+      out.updated += Number(u && u.affectedRows) || 0;
+    }
+  }
+  // publishers 表里的测试/演示主体：sellers.json 生成时已被 isDemoIdentifier 过滤掉，
+  // 公开文件是干净的，但源表里留着这些行 —— 下次有人关掉过滤开关就会露出来。
+  // 这里只点名，不删（见上）。
+  try {
+    const [ps] = await pool.query('SELECT domain, name FROM publishers WHERE status=1');
+    (ps || []).forEach(p => {
+      if (looksLikeTestRow(p.name, p.domain)) {
+        out.demo_publishers.push({ domain: normDomain(p.domain), name: String(p.name || '') });
+      }
+    });
+  } catch (e) {}
+  return out;
+}
+
 module.exports = {
   attachPool, initTables,
-  parseAdsTxt, parseAppAdsTxt, verifyRecords,
+  parseAdsTxt, parseAppAdsTxt, verifyRecords, verifyAppRecords, sellerIdFor,
   adsTxtContent, appAdsTxtContent, sellersJson, sellersAudit, buildSchain,
   crawl, supplyChainStatus, shortId, normDomain, uniqueId,
+  normalizeSellerIds, looksLikeTestRow,
   OUR_DOMAIN, OUR_SELLER_ID,
 };

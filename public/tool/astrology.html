@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 星盘相位 · 深度运势解析</title>
+<meta name="description" content="现代心理占星，解析行星相位，提供破局之策。免费看概览，看视频解锁深度报告。">
+<style>
+  :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--line:#26355c}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:50px 20px 90px}
+  h1{font-size:30px;margin:0 0 6px;background:linear-gradient(to right,#fff,var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--mut);margin:0 0 22px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px;box-shadow:0 14px 38px -22px rgba(0,0,0,.9)}
+  h2{font-size:17px;margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
+  select,input{width:100%;padding:11px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:14px;font-family:inherit}
+  .grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}}
+  .btn{width:100%;margin-top:16px;padding:12px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,#2563eb,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 10px 26px -12px rgba(59,130,246,.9);transition:transform .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn:disabled{opacity:.6;cursor:wait}
+  .btn-deep{background:linear-gradient(92deg,#6366f1,#a855f7);margin-top:12px;display:none}
+  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#0d1730;margin-top:18px;white-space:pre-wrap;line-height:1.9;font-size:14.5px;color:#dbe6ff}
+  .res.on{display:block}
+  .res-head{display:flex;justify-content:space-between;margin-bottom:10px}
+  .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #2f4170;color:var(--mut)}
+  .badge.ai{color:#7dd3fc;border-color:#2563eb;background:rgba(37,99,235,.12)}
+  .zodiac{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin-top:12px}
+  @media(max-width:620px){.zodiac{grid-template-columns:repeat(6,1fr)}}
+  .z{background:#0d1730;border:1px solid #24345c;border-radius:9px;padding:8px 4px;text-align:center;cursor:pointer;font-size:11.5px;color:var(--mut)}
+  .z.on{border-color:var(--acc);background:rgba(59,130,246,.16);color:#dbeafe}
+  .err{display:none;margin-top:14px;border:1px solid #7f2b2b;background:rgba(248,113,113,.08);color:#fca5a5;border-radius:9px;padding:11px 13px;font-size:13px}
+  .err.on{display:block}
+  .note{font-size:12px;color:var(--mut);line-height:1.9}
+  .note a{color:var(--acc2)}
+</style>
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <h1>AI 星盘相位 · 深度运势</h1>
+  <p class="sub">解析行星相位，挖掘潜意识规律，提供可执行的破局之策。</p>
+
+  <div class="card">
+    <div class="grid">
+      <div><label>我的姓名/昵称</label><input id="nick" placeholder="输入姓名，解析更准"></div>
+      <div><label>星座</label><select id="signSel"></select></div>
+      <div><label>周期</label><select id="periodSel"><option value="daily">今日简报</option><option value="weekly">本周趋势</option></select></div>
+    </div>
+    <div class="zodiac" id="zodiacGrid"></div>
+    <button class="btn" id="goBtn">✦ 生成我的运势</button>
+  </div>
+
+  <div id="out" class="res">
+    <div class="res-head">
+        <span id="meta" style="font-weight:bold">运势结果</span>
+        <span id="src" class="badge ai">AI 生成</span>
+    </div>
+    <div id="textEl"></div>
+    <button class="btn btn-deep" id="deepBtn">✨ 解锁【心理相位破局报告】（观看视频解锁）</button>
+    <button id="shareBtn" style="display:none;width:100%;margin-top:10px;padding:11px 20px;border:1px solid #2b3a5e;border-radius:9px;background:transparent;color:#9fb1d4;font-weight:600;font-size:14px;cursor:pointer">🔗 分享给朋友，测 TA 的相位</button>
+  </div>
+  <div id="errEl" class="err"></div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>为什么免费？</h2>
+    <p class="note">
+      概览免费、无需注册；深度破局报告看一段视频即可解锁（看完由服务端裁决发奖，刷新也不会多扣）。<br>
+      觉得准不准都欢迎截图分享，但别用它替你做重大决定——运势是视角，不是答案。<br>
+      如果你在做出海 App，可以顺手看看 <a href="/app-report.html">App 情报查询</a> 和 <a href="/tool/ecpm-score.html">eCPM′ 打分器</a>。
+    </p>
+  </div>
+
+  <!-- AppLink 广告位 · 原生位（引擎驱动：页面只报 placement，单元由 boot 下发） -->
+  <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+    <div class="al-slot" data-placement="astro_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+    <div class="note" style="text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+  </div>
+</div>
+
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/track.js" data-app="astrology" defer></script>
+<script async src="/pub_sdk.js?v=1ef5eaa26a"></script>
+<script>
+/* AppLink 数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发；
+   publishable_key 顺带启用行为事件流；发奖走同源中继 /api/astro/reward（api_key 只在服务端）。 */
+window.PLACEMENTS = {};
+(function () {
+  try {
+    var want = ['astro_deep_unlock', 'astro_native'];
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        window.PLACEMENTS = d.placements || {};
+        var t = setInterval(function () {
+          if (window.平台 && 平台.configure && 平台.defineSlot) {
+            clearInterval(t);
+            平台.configure({ apiKey: d.publishable_key || '', rewardUrl: '/api/astro/reward' });
+            document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+              var p = window.PLACEMENTS[el.getAttribute('data-placement')];
+              if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+              el.setAttribute('data-defined', '1');
+              平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
+                cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+            });
+            平台.refresh();
+          }
+        }, 300);
+        setTimeout(function () { clearInterval(t); }, 10000);
+      }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+<script>
+(function() {
+  var SIGNS = [
+    {n:'白羊座',s:'Aries'},{n:'金牛座',s:'Taurus'},{n:'双子座',s:'Gemini'},{n:'巨蟹座',s:'Cancer'},
+    {n:'狮子座',s:'Leo'},{n:'处女座',s:'Virgo'},{n:'天秤座',s:'Libra'},{n:'天蝎座',s:'Scorpio'},
+    {n:'射手座',s:'Sagittarius'},{n:'摩羯座',s:'Capricorn'},{n:'水瓶座',s:'Aquarius'},{n:'双鱼座',s:'Pisces'}
+  ];
+  var signSel = document.getElementById('signSel');
+  var periodSel = document.getElementById('periodSel');
+  var nick = document.getElementById('nick');
+  var goBtn = document.getElementById('goBtn');
+  var deepBtn = document.getElementById('deepBtn');
+  var out = document.getElementById('out');
+  var textEl = document.getElementById('textEl');
+  var errEl = document.getElementById('errEl');
+  var zodiacGrid = document.getElementById('zodiacGrid');
+
+  SIGNS.forEach(function(s) {
+    signSel.add(new Option(s.n, s.n));
+    var z = document.createElement('div');
+    z.className = 'z'; z.dataset.sign = s.n;
+    z.innerHTML = '<b>' + s.n[0] + '</b>' + s.n[1];
+    z.onclick = function() { signSel.value = s.n; syncZodiac(); };
+    zodiacGrid.appendChild(z);
+  });
+
+  /* 默认选一个和当前日期相近的星座，首屏不是空的 */
+  (function pickDefault() {
+    var m = new Date().getMonth() + 1, d = new Date().getDate(), i = 0;
+    var edges = [[3,21,4,19],[4,20,5,20],[5,21,6,21],[6,22,7,22],[7,23,8,22],[8,23,9,22],[9,23,10,23],[10,24,11,22],[11,23,12,21],[12,22,12,31],[1,1,1,19],[1,20,2,18],[2,19,3,20]];
+    for (var k = 0; k < edges.length; k++) {
+      var e = edges[k];
+      var after = (m > e[0]) || (m === e[0] && d >= e[1]);
+      var before = (m < e[2]) || (m === e[2] && d <= e[3]);
+      if (after && before) { i = Math.min(k, 11); break; }
+    }
+    signSel.value = SIGNS[i].n;
+  })();
+  function syncZodiac() {
+    document.querySelectorAll('.z').forEach(function(el) { el.classList.toggle('on', el.dataset.sign === signSel.value); });
+  }
+  signSel.onchange = syncZodiac;
+  syncZodiac();
+
+  function track(ev, props) { try { window.alTrack && alTrack(ev, props || {}); } catch (e) {} }
+
+  function periodText() { return periodSel.value === 'weekly' ? '本周趋势' : '今日简报'; }
+
+  function callAi(mode) {
+    return fetch('/api/ai-tool', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'astrology', content: signSel.value, sign: signSel.value, mode: mode, type: periodSel.value, name: nick.value.trim() })
+    }).then(function(res) {
+      return res.json().then(function(data) { return { ok: res.ok, data: data }; });
+    }).then(function(x) {
+      if (!x.ok || (!x.data.result && !x.data.fortune)) throw new Error(x.data.message || x.data.error || '生成失败');
+      return x.data.result || x.data.fortune;
+    });
+  }
+
+  function showError(msg) { errEl.textContent = msg; errEl.classList.add('on'); }
+
+  goBtn.onclick = async function() {
+    errEl.classList.remove('on'); out.classList.remove('on');
+    goBtn.disabled = true; goBtn.textContent = '生成中...';
+    var t0 = Date.now();
+    track('generate_start', { sign: signSel.value, period: periodSel.value });
+    try {
+      var result = await callAi(periodSel.value);
+      textEl.textContent = result;
+      out.classList.add('on');
+      deepBtn.style.display = 'block';
+      deepBtn.disabled = false;
+      deepBtn.textContent = '✨ 解锁【心理相位破局报告】（观看视频解锁）';
+      var sb = document.getElementById('shareBtn');
+      if (sb) sb.style.display = 'block';
+      track('generate_success', { sign: signSel.value, period: periodSel.value, ms: Date.now() - t0 });
+    } catch (e) {
+      track('generate_fail', { sign: signSel.value, period: periodSel.value });
+      showError(e.message || '生成失败，请稍后再试');
+    } finally {
+      goBtn.disabled = false; goBtn.textContent = '✦ 生成我的运势';
+    }
+  };
+
+  deepBtn.onclick = function() {
+    function setBusy(label) { deepBtn.disabled = true; deepBtn.textContent = label; }
+    function resetBtn() { deepBtn.disabled = false; deepBtn.textContent = '✨ 解锁【心理相位破局报告】（观看视频解锁）'; }
+    /* 解锁动作：生成并展示深度破局报告（完播+服务端发奖后才走到这里；空拍回落时也走这里） */
+    async function expand() {
+      setBusy('解锁成功！正在生成破局报告...');
+      try {
+        var result = await callAi('deep');
+        textEl.textContent = '【心理相位破局报告】\n\n' + result;
+        deepBtn.style.display = 'none';
+        track('astro_deep_unlocked', { sign: signSel.value, via: unlockedVia });
+      } catch (e) {
+        showError('深度解析生成失败：' + (e.message || '请重试'));
+        resetBtn();
+      }
+    }
+    var unlockedVia = 'rewarded';
+    var rewardUnit = ((window.PLACEMENTS || {}).astro_deep_unlock || {}).ad_unit_id;
+    if (!window.平台 || !平台.showRewarded || !rewardUnit) { unlockedVia = 'fallback'; track('astro_ad_fallback', { reason: window.平台 ? 'placement_missing' : 'sdk_missing' }); expand(); return; }
+    setBusy('正在加载广告...');
+    track('unlock_click', { sign: signSel.value, period: periodSel.value, method: 'rewarded' });
+    平台.showRewarded({ adUnit: rewardUnit, placement: 'astro_deep_unlock' }).then(function(r) {
+      if (r && r.granted) {
+        track('rewarded_granted', { impid: (r && r.impid) || '' });
+        expand();
+      } else {
+        var why = (r && r.reason) || 'UNKNOWN';
+        track('rewarded_denied', { reason: why });
+        /* 空拍/网络/中继异常不挡用户：直接免费展开（体验优先，曝光损失可控） */
+        if (why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING') {
+          unlockedVia = 'fallback';
+          track('astro_ad_fallback', { reason: why });
+          expand();
+        } else if (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') {
+          resetBtn(); showError('要看完整个视频才能解锁哦');
+        } else if (why === 'DAILY_CAP') {
+          resetBtn(); showError('今天的解锁次数已领满，明天再来');
+        } else {
+          resetBtn(); showError('视频未完成（' + why + '），稍后再试');
+        }
+      }
+    }).catch(function() {
+      unlockedVia = 'fallback';
+      track('astro_ad_fallback', { reason: 'network_error' });
+      expand();
+    });
+  };
+
+  /* 分享：桌面复制链接、移动端原生分享（与 /astro/、image-tool 同一产品口径） */
+  (function () {
+    var sb = document.getElementById('shareBtn');
+    if (!sb) return;
+    sb.onclick = function () {
+      var text = '我用 AI 星盘相位看了一眼今天的破局点，来测你的 👉 ' + location.href;
+      track('share_click', { sign: signSel.value, period: periodSel.value });
+      var coarse = false;
+      try { coarse = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints || 0) > 0; } catch (e) {}
+      function copied() { sb.textContent = '✅ 链接已复制，去发给朋友吧'; track('share_success', { method: 'copy' }); setTimeout(function () { sb.textContent = '🔗 分享给朋友，测 TA 的相位'; }, 2200); }
+      function copyFallback() {
+        var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); copied(); } catch (e) { sb.textContent = '请手动复制地址栏链接'; }
+        document.body.removeChild(ta);
+      }
+      if (navigator.share && coarse) {
+        navigator.share({ title: 'AI 星盘相位 · 深度运势', text: text, url: location.href })
+          .then(function () { track('share_success', { method: 'native' }); }, copyFallback);
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(copied, copyFallback);
+      else copyFallback();
+    };
+  })();
+})();
+</script>
+</body>
+</html>

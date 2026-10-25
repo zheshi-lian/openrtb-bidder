@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API 目录 · AppLink</title>
+<meta name="description" content="AppLink 开放接口目录：由服务端真实注册的路由自动生成，含鉴权方式与调用示例。">
+<style>
+:root{--bg:#080c1a;--panel:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--fg:#eef3ff;--mut:#9aa7c7;--dim:#74829f;--acc:#38bdf8;--ok:#34d399}
+*{box-sizing:border-box}
+#applink-nav{min-height:56px}
+body{margin:0;color:var(--fg);font:400 15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#0a0f22,var(--bg))}
+a{color:var(--acc)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+h1{font-size:clamp(22px,3.2vw,30px);margin:0 0 8px;font-weight:800}
+h2{font-size:16px;margin:22px 0 8px;font-weight:800}
+.lead{color:var(--mut);font-size:13.5px;margin:0 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--line)}
+th{color:var(--fg);font-size:12px}
+td.path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbe6ff;word-break:break-all}
+.m{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:800;font-family:ui-monospace,monospace}
+.m.get{background:rgba(52,211,153,.16);color:var(--ok)}
+.m.post{background:rgba(56,189,248,.16);color:var(--acc)}
+.m.put{background:rgba(251,191,36,.16);color:#fbbf24}
+.m.delete{background:rgba(248,113,113,.16);color:#f87171}
+.hint{font-size:12.5px;color:var(--dim)}
+code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px;color:#cbe6ff}
+pre{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12px;color:#dbeafe}
+input{padding:8px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);font-size:13px;width:220px}
+button{margin-left:8px;padding:8px 14px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:20px}
+</style></head>
+<body><div id="applink-nav"></div>
+<div class="wrap">
+<section style="padding-top:20px">
+<h1>API 目录</h1>
+<p class="lead">这份目录由服务端<b>真实注册的路由</b>自动生成（不是手抄的文档，不会与线上不一致）。当前共 <b id="cnt">…</b> 个接口。</p>
+<div class="card">
+<h2 style="margin-top:0">鉴权方式</h2>
+<ul style="color:var(--mut);font-size:13px;padding-left:20px;margin:0">
+<li><b>后台/用户态</b>：请求头 <code>Authorization: Bearer &lt;token&gt;</code>（登录后取得）。</li>
+<li><b>媒体 SDK / 服务端回调</b>：请求头 <code>X-Api-Key: pub_xxx</code>。</li>
+<li><b>竞价与通知</b>：OpenRTB 标准报文；<code>/notify</code> 需带 HMAC-SHA256 签名（服务端返回 <code>sign</code> 字段）。</li>
+<li><b>未登录访问</b>：会得到 401（不是 404）——"路由存在但无权限"与"路由不存在"在响应里是可区分的。</li>
+</ul>
+<pre>curl -X POST https://dellai.xyz/openrtb2/bid \
+  -H 'content-type: application/json' \
+  -d '{"id":"req-1","imp":[{"id":"1","banner":{"w":300,"h":250},"bidfloor":0.5}],
+       "site":{"domain":"your-domain.com","page":"https://your-domain.com/"},
+       "device":{"ua":"Mozilla/5.0","ip":"203.0.113.9"},"at":2}'</pre>
+<p class="hint">设备 IP 需为公网地址；回环/保留段会被反作弊判定为无效流量（这是正确的生产行为）。</p>
+</div>
+<div class="card"><input id="q" placeholder="按路径过滤，例如 campaign / report / reward"><button onclick="render()">过滤</button></div>
+</section>
+<div id="groups"></div>
+<footer>AppLink API · 目录来源 <code>/api/openapi/routes</code> · <a href="/docs.html">接入文档</a> · <a href="/help.html">帮助中心</a></footer>
+</div>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script>
+var ALL=[];
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function groupOf(p){ const m=p.match(/^\/api\/([a-z0-9_-]+)/i); return m?m[1].toUpperCase():(p.startsWith('/ssp')?'SSP':p.startsWith('/openrtb')?'OPENRTB':p.startsWith('/notify')?'NOTIFY':'OTHER'); }
+function render(){
+  const q=(document.getElementById('q').value||'').trim().toLowerCase();
+  const list=ALL.filter(r=>!q||r.path.toLowerCase().indexOf(q)>=0);
+  const byGroup={}; list.forEach(r=>{ (byGroup[groupOf(r.path)]=byGroup[groupOf(r.path)]||[]).push(r); });
+  const keys=Object.keys(byGroup).sort();
+  document.getElementById('groups').innerHTML = keys.length? keys.map(function(k){
+    const rows=byGroup[k].sort((a,b)=>a.path<b.path?-1:1).map(function(r){
+      return '<tr><td style="width:78px">'+r.methods.map(m=>'<span class="m '+m.toLowerCase()+'">'+m+'</span>').join(' ')+'</td><td class="path">'+esc(r.path)+'</td></tr>';
+    }).join('');
+    return '<div class="card"><h2 style="margin:0 0 8px">'+esc(k)+' <span class="hint">'+byGroup[k].length+'</span></h2><table><tbody>'+rows+'</tbody></table></div>';
+  }).join('') : '<div class="card"><p class="hint">没有匹配的接口。</p></div>';
+}
+(async function(){
+  try{
+    const d=await (await fetch('/api/openapi/routes')).json();
+    ALL=Array.isArray(d.routes)?d.routes:[];
+    document.getElementById('cnt').textContent=ALL.length;
+  }catch(e){ document.getElementById('cnt').textContent='获取失败'; }
+  render();
+})();
+</script>
+</body></html>

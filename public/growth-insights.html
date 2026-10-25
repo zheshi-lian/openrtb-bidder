@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 洞察 · 增长优化</title>
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>AI 洞察</b><span class="hint">异常归因 → 建议 → 一句结论</span></header>
+<div class="wrap">
+  <div class="panel" data-card="insights" id="card-insights">
+    <h3>AI 增长洞察（异常归因 → 建议 → 一句结论）</h3>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <label style="margin:0;font-size:12px;color:var(--muted)">周期</label>
+      <select id="insDays">
+        <option value="7">近 7 天（对比前 7 天）</option><option value="14">近 14 天</option><option value="30">近 30 天</option>
+      </select>
+      <button onclick="loadInsights()">刷新</button>
+      <span class="hint" id="insHint"></span>
+    </div>
+    <div id="insConclusion" class="hint">加载中…</div>
+    <div id="insKpis" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>
+    <div id="insAnomaly"></div>
+    <div id="insAttr"></div>
+    <div id="insSug"></div>
+    <div id="insTune"></div>
+    <p class="hint" style="margin-top:10px">纪律：样本不足（曝光 &lt; 100）时不下结论，只说"还没到能下结论的量"——不编造趋势。</p>
+  </div>
+
+  <!-- 同簇基准（数据飞轮 · 独占资产）：口径与 competitor-benchmark.html 一致——
+       只展示聚合比率，不展示其他广告主身份；只有在本平台真实投放的客户能看到自己所在簇的基准。 -->
+  <div class="panel" id="card-benchmark">
+    <h3>同簇基准（你 vs 同品类大盘）<span class="hint" style="font-weight:400"> · 数据独占</span></h3>
+    <div id="benchBody" class="hint">加载中…</div>
+    <p class="hint" style="margin-top:8px"><b>为什么这里才有同簇基准</b>：基准来自本平台真实竞价与转化回传的聚合统计——只有在本平台投放的客户看得到自己所在品类簇的转化率 / eCPM / 填充基准，
+    且只展示聚合比率、不展示任何其他广告主的身份。竞品没有这条数据闭环，也就抄不走这一层。完整对比见 <a href="/competitor-benchmark.html" style="color:#7fd1ff">同簇基准 · 竞品对比</a>。</p>
+  </div>
+
+  <!-- 自动受众画像（2026-10-24 五刀·④前台化）：/api/advertiser/audience 此前 0 前端引用。
+       数据来自 bid_win_log 服务端自动落库（OS/机型/地域/设备类型），零埋点、零上传；
+       geo/os 维度支持「用作定向」一键回填建计划表单（与洞察深链同一套路）。 -->
+  <div class="panel" id="card-audience">
+    <h3>自动受众画像（你的广告实际曝给了谁 · 零埋点）</h3>
+    <div id="audBody" class="hint">加载中…</div>
+    <p class="hint" style="margin-top:8px">口径：每维度 Top15，源自成交日志（bid_win_log）的服务端自动采集字段——无需任何前端埋点，随投放自动积累。「用作定向」把该值带去建计划表单对应项。</p>
+  </div>
+  <!-- 投放体检（2026-10-25 · TCPL 决策树）：每条在投计划一个 KILL/KEEP/SCALE/WAIT 判决。
+       锚点 TCA 解析（deal-math / history×0.8）、3× 数据门、1.5× 成本带、学习期 50 转化/周，
+       阈值全部来自 ads 技能 meta-decision-system；只读不写，扩/止损仍走目标工作台的护栏。 -->
+  <div class="panel" id="card-doctor">
+    <h3>投放体检（该杀该留该扩 · TCPL 决策树）</h3>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <button onclick="loadDoctor()">跑体检</button>
+      <span class="hint" id="docHint">把"该杀还是该扩"变成算术：先定锚点（目标 CPA），再按 数据门 → 零转化 → 送达 → 成本带 顺序过门。</span>
+    </div>
+    <div id="docBody" class="hint">点击「跑体检」开始（只读，不会改任何配置）。</div>
+  </div>
+</div>
+<script src="/ui.js?v=1935f027ae"></script>
+<script src="/growth-cards.js?v=a37e38ed4d"></script>
+<script>Growth.boot(['insights']);</script>
+<script>
+/* 同簇基准卡：数据来自 /api/advertiser/benchmark（与 competitor-benchmark.html 同源）。
+   只展示自己的指标 vs 平台聚合比率，不展示其他广告主身份。 */
+(function () {
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmtPct(n){ return (n==null||isNaN(n)) ? '—' : (Number(n)*100).toFixed(2) + '%'; }
+  function fmtCny(n){ return (n==null||isNaN(n)) ? '—' : '¥' + Number(n).toFixed(2); }
+  function cell(k, mine, market, higherBetter) {
+    var mineN = Number(mine), mkN = Number(market);
+    var ok = !isNaN(mineN) && !isNaN(mkN) && mineN > 0;
+    var mark = ok ? ((higherBetter ? mineN >= mkN : mineN <= mkN) ? '<span style="color:#34d399">≥大盘</span>' : '<span style="color:#fbbf24">低于大盘</span>') : '—';
+    return '<div style="background:#0d1730;border:1px solid #26355c;border-radius:8px;padding:10px 12px">'
+      + '<div style="font-size:11px;color:#93a3c4">' + k + '</div>'
+      + '<div style="font-size:16px;font-weight:700;margin:2px 0">' + (k.indexOf('eCPM') === 0 ? fmtCny(mine) : fmtPct(mine)) + '</div>'
+      + '<div style="font-size:11px;color:#64748b">大盘 ' + (k.indexOf('eCPM') === 0 ? fmtCny(market) : fmtPct(market)) + ' · ' + mark + '</div></div>';
+  }
+  function loadBench() {
+    var box = document.getElementById('benchBody'); if (!box) return;
+    var token = (window.Auth && Auth.token) ? Auth.token() : '';
+    if (!token) { box.innerHTML = '未登录：登录后查看你所在品类簇的基准。'; return; }
+    fetch('/api/advertiser/benchmark', { headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok || res.d.ok === false) { box.innerHTML = '基准不可用：' + esc((res.d && res.d.error) || '暂无足够聚合样本'); return; }
+        var mine = res.d.mine || {}, market = res.d.market || {};
+        box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
+          + cell('CTR', mine.ctr, market.ctr, true)
+          + cell('CVR', mine.cvr, market.cvr, true)
+          + cell('eCPM', mine.ecpm_cny, market.ecpm_cny, true)
+          + '</div><div class="hint" style="margin-top:6px">大盘样本曝光 ' + Number((market.impressions || 0)).toLocaleString() + ' · 只展示聚合比率，不展示其他广告主身份。</div>';
+      })
+      .catch(function () { box.textContent = '读取失败'; });
+  }
+  if (window.Auth && Auth.ready && Auth.ready()) loadBench();
+  else if (typeof Auth.onAuth === 'function') Auth.onAuth(loadBench);
+})();
+</script>
+<script>
+/* 自动受众画像（五刀·④）：纯只读渲染 + 定向回填。
+   回填 = 带 audience 参数跳建计划页：campaigns.html 已解析查询串（edit=），
+   这里补 audience=geo:CN / audience=os:ios 两种，由 campaigns.html 侧消费。 */
+(function () {
+  var DIMS = [['geo','地域'],['os','操作系统'],['model','机型 Top'],['device_type','设备类型']];
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function loadAud() {
+    var box = document.getElementById('audBody'); if (!box) return;
+    fetch('/api/advertiser/audience').then(r => r.json()).then(function (d) {
+      if (d && d.error) { box.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
+      var hasAny = DIMS.some(function (x) { return (d[x[0]] || []).length; });
+      if (!hasAny) {
+        box.innerHTML = '<div class="hint">暂无曝光数据——画像随投放自动积累（服务端从成交日志采集，无需埋点）。先到 <a href="/campaigns.html" style="color:#7fd1ff">计划与创意</a> 开投，或到 <a href="/growth-workbench.html#zoneA" style="color:#7fd1ff">目标工作台</a> 预览调优建议。</div>';
+        return;
+      }
+      var h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">';
+      DIMS.forEach(function (dim) {
+        var rows = d[dim[0]] || []; if (!rows.length) return;
+        var max = rows[0].count || 1;
+        h += '<div><div style="font-size:12.5px;color:#cdd8f2;margin-bottom:6px">' + dim[1] + '</div>';
+        rows.forEach(function (r) {
+          var pct = Math.round(100 * r.count / max);
+          var canTarget = dim[0] === 'geo' || dim[0] === 'os';
+          h += '<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px">'
+            + '<span style="width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#93a3c4" title="' + esc(r.key) + '">' + esc(r.key) + '</span>'
+            + '<span style="flex:1;height:8px;border-radius:4px;background:#0d1730;overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:linear-gradient(90deg,#38bdf8,#34d399)"></span></span>'
+            + '<span style="width:52px;text-align:right;color:#64748b">' + r.count.toLocaleString() + '</span>'
+            + (canTarget ? '<a href="/campaigns.html?audience=' + dim[0] + ':' + encodeURIComponent(r.key) + '" style="color:#7fd1ff;font-size:11px;text-decoration:none" title="把 ' + esc(r.key) + ' 带去建计划表单">定向</a>' : '')
+            + '</div>';
+        });
+        h += '</div>';
+      });
+      box.innerHTML = h + '</div>';
+    }).catch(function () { box.textContent = '读取失败'; });
+  }
+  if (window.Auth && Auth.ready && Auth.ready()) loadAud();
+  else if (typeof Auth.onAuth === 'function') Auth.onAuth(loadAud);
+})();
+</script>
+<script>
+/* 投放体检（TCPL 决策树）：渲染 campaign_doctor 的判决。只读。
+   verdict 配色：SCALE 绿 / SCALE_READY·KEEP·LOW_DELIVERY·WATCH 黄蓝 / WAIT 灰黄 / KILL 红。 */
+(function () {
+  var VC = { SCALE: '#34d399', SCALE_READY: '#38bdf8', KEEP: '#7fd1ff', WAIT: '#93a3c4',
+    WATCH: '#fbbf24', LOW_DELIVERY: '#fbbf24', KILL: '#f87171' };
+  var VL = { SCALE: '扩量', SCALE_READY: '可扩·先攒学习期', KEEP: '维持观察', WAIT: '等数据',
+    WATCH: '盯回传', LOW_DELIVERY: '送达受阻', KILL: '该杀/换' };
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function loadDoctor() {
+    var box = document.getElementById('docBody'), hint = document.getElementById('docHint');
+    hint.textContent = '体检中…';
+    fetch('/api/advertiser/campaign-doctor', { headers: { 'Authorization': 'Bearer ' + ((window.Auth && Auth.token) ? Auth.token() : '') } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.error) { box.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; hint.textContent = ''; return; }
+        var cs = d.campaigns || [];
+        if (!cs.length) { box.innerHTML = '<span class="hint">没有在投计划——先到 <a href="/campaigns.html" style="color:#7fd1ff">计划与创意</a> 开投。</span>'; hint.textContent = ''; return; }
+        var s = d.summary || {};
+        var h = '<div class="hint" style="margin-bottom:8px">共 ' + s.total + ' 条在投：'
+          + '<b style="color:#34d399">' + (s.scale || 0) + '</b> 条可扩 · '
+          + '<b style="color:#7fd1ff">' + (s.keep || 0) + '</b> 条维持 · '
+          + '<b style="color:#fbbf24">' + (s.wait || 0) + '</b> 条等数据/送达 · '
+          + '<b style="color:#f87171">' + (s.kill || 0) + '</b> 条建议杀/换</div>';
+        cs.forEach(function (c) {
+          if (c.error) { h += '<div class="hint" style="color:#f87171">#' + c.campaign_id + ' 体检失败：' + esc(c.error) + '</div>'; return; }
+          var col = VC[c.verdict] || '#93a3c4';
+          h += '<div style="border:1px solid #233048;border-radius:10px;padding:12px;margin:8px 0;background:#0d1730">'
+            + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
+            + '<b style="font-size:13.5px">#' + c.campaign_id + ' ' + esc(c.name) + '</b>'
+            + '<span style="font-weight:700;color:' + col + ';border:1px solid ' + col + ';border-radius:999px;padding:1px 10px;font-size:12px">' + esc(VL[c.verdict] || c.verdict) + '</span>'
+            + '<span class="hint">锚点 CPA ¥' + esc(c.anchor && c.anchor.value ? c.anchor.value : '—') + '（' + esc(c.anchor && c.anchor.method === 'deal_math' ? '保本线/目标ROAS' : c.anchor && c.anchor.method === 'history' ? '近30天CPA×0.8' : '未建立') + '）</span>'
+            + '</div>'
+            + '<div style="font-size:12.5px;margin-top:6px;color:#cdd8f2">' + esc(c.reason || '') + '</div>'
+            + '<div class="hint" style="margin-top:4px">→ ' + esc(c.action || '')
+            + (c.link ? ' <a href="' + esc(c.link) + '" style="color:#7fd1ff">' + esc(c.link_text || '去处理 →') + '</a>' : '') + '</div>'
+            + '<div class="hint" style="margin-top:4px;font-size:11.5px">14 天窗口：消耗 ¥' + esc(c.window && c.window.spend_cny) + ' · 转化 ' + esc(c.window && c.window.conversions) + ' · CPA ¥' + esc(c.window && c.window.cpa) + ' · 终身 ¥' + esc(c.lifetime_spend_cny) + '</div>';
+          (c.flags || []).forEach(function (f) {
+            h += '<div class="hint" style="margin-top:4px;color:#fbbf24">⚑ ' + esc(f.msg) + '</div>';
+          });
+          h += '</div>';
+        });
+        box.innerHTML = h;
+        hint.textContent = '判决只读不改配置：扩/止损走目标工作台（有阶梯护栏+审计），杀计划去计划页手动暂停。';
+      })
+      .catch(function () { box.textContent = '体检失败'; hint.textContent = ''; });
+  }
+  window.loadDoctor = loadDoctor;
+})();
+</script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/copilot-widget.js?v=ddfa912b5c"></script>
+</body></html>

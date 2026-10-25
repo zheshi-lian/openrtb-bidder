@@ -263,7 +263,21 @@ async function appsCount(canonicalId) { return (await apps(canonicalId)).length;
 function stats() {
   const roots = new Set();
   for (const h of parent.keys()) roots.add(find(h));
-  return { nodes: parent.size, clusters: roots.size, edges: edges.size, appClusters: appSeen.size, threshold: LINK_THRESHOLD };
+  // 需求 v1 · E2「跨端合并率」：出现过的标识节点里，有多少被归并进多节点簇。
+  // nodes-clusters 就是"成功 union 的次数"（每次把两个孤立标识并成一簇，簇数减一）。
+  // 分母用节点数而不是簇数：衡量的是"图谱有没有在干活"——0% 表示从未合并过任何标识
+  // （对应走查里 unique_devices:48 / impressions:48 / edges:0 的空转形态）。
+  // crossAppClusters = 同一 canonical 至少出现在 2 个 bundle 里的簇数（真正意义上的"跨端"）。
+  let crossApp = 0;
+  for (const m of appSeen.values()) if (m.size >= 2) crossApp++;
+  const nodes = parent.size, clusters = roots.size;
+  return {
+    nodes, clusters, edges: edges.size, appClusters: appSeen.size,
+    crossAppClusters: crossApp,
+    merged: Math.max(0, nodes - clusters),
+    merge_rate: nodes ? +((nodes - clusters) / nodes).toFixed(4) : 0,
+    threshold: LINK_THRESHOLD,
+  };
 }
 // 弱信号节点（环境信号，不是设备标识）：绝不能作为连通分量里的枢纽
 function isWeakHash(h) {

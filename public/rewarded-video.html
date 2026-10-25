@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>激励视频广告（Rewarded Video）· 开发者变现高价值形态 · AppLink</title>
+<meta name="description" content="激励视频广告：用户主动看完整段视频换奖励，完播意愿是常见广告形态里最高的一档。AppLink 支持 VAST 播放、完播 HMAC 签名裁决、积分发放与兑换 API——附在线实况演示与三步接入。">
+<link rel="canonical" href="https://dellai.xyz/rewarded-video.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="激励视频广告（Rewarded Video）· AppLink 开发者变现">
+<meta property="og:description" content="用户主动观看 → 服务端裁决完播 → 发放奖励；含实况演示与三步接入。">
+<meta property="og:url" content="https://dellai.xyz/rewarded-video.html">
+<style>
+  /* 页内样式在前，design.css 在后（全站约定：设计系统对同优先级选择器有最终决定权）。
+     这里只写 design.css 没有的页面专属结构与文案级样式，组件一律复用全站类。 */
+  .hero{padding:46px 0 4px}
+  .hero h1{font-size:32px;line-height:1.3;margin:14px 0 12px;letter-spacing:-.01em}
+  .hero .sub{color:var(--muted);font-size:15.5px;max-width:780px;margin:0 0 20px}
+  .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 8px}
+  .cta-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;
+    font-size:14px;font-weight:700;text-decoration:none;background:var(--accent-grad);color:#04122a;
+    transition:filter .16s ease,transform .14s ease}
+  .cta-btn:hover{color:#04122a;filter:brightness(1.07);transform:translateY(-1px)}
+  .cta-btn.g{background:transparent;border:1px solid var(--line);color:var(--accent-2)}
+  .cta-btn.g:hover{color:#7dd3fc;border-color:var(--accent)}
+  .small{color:var(--muted);font-size:12.5px}
+  section{padding:26px 0 0}
+  .how{margin:0;padding-left:24px;color:#c7d3ec;font-size:14px;line-height:2.05}
+  .how b{color:#f1f5fc}
+  .how code,.card code{background:var(--card-soft);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-size:12.5px}
+  .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.demo-grid{grid-template-columns:1fr}}
+  .demo-card{display:block;text-decoration:none;color:inherit;background:var(--card);
+    border:1px solid var(--line);border-radius:var(--radius);padding:18px;transition:border-color .2s ease,transform .2s ease}
+  .demo-card:hover{color:inherit;border-color:var(--accent);transform:translateY(-2px)}
+  .demo-card b{color:#f1f5fc;font-size:16px}
+  .demo-card p{margin:8px 0 10px;color:#c7d3ec;font-size:13.5px}
+  .demo-card .play{color:var(--accent-2);font-weight:800;font-size:13.5px}
+  .faq details{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:10px}
+  .faq summary{cursor:pointer;font-weight:600;color:#e2e8f4}
+  .faq p{color:#c7d3ec;font-size:13.5px;margin:10px 0 0}
+  .final{background:linear-gradient(180deg,rgba(59,130,246,.12),transparent);border:1px solid var(--line);
+    border-radius:var(--radius);padding:24px;text-align:center;margin-top:8px}
+  .final h2{margin-bottom:6px}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "激励视频广告的 eCPM 为什么更高？",
+      "acceptedAnswer": { "@type": "Answer", "text": "用户主动触发、看完才发奖励，完播意愿是常见广告形态里最高的一档；广告主愿意为高完播的展示付更高价。平台侧再由多 DSP 并发询价 + eCPM′ 排序 + 二价清算进一步抬高成交价。" }
+    },
+    {
+      "@type": "Question",
+      "name": "激励视频的奖励会被刷吗？",
+      "acceptedAnswer": { "@type": "Answer", "text": "完播结算由开发者的服务端发起：用 api_key 对完播数据做 HMAC-SHA256 签名后调用 /ssp/reward，平台校验通过才记成交；客户端伪造的\u201c已看完\u201d无法到账。" }
+    },
+    {
+      "@type": "Question",
+      "name": "用户隐私怎么处理？",
+      "acceptedAnswer": { "@type": "Answer", "text": "积分账本只使用加盐哈希 subject_hash 识别用户；平台不接收、不存储原始用户 ID。" }
+    },
+    {
+      "@type": "Question",
+      "name": "接入激励视频要多久？",
+      "acceptedAnswer": { "@type": "Answer", "text": "服务端接入一个完播签名接口、客户端按 VAST 播放并回传事件即可；最短 5 分钟跑通闭环，演示页内含可复制的三步接入代码片段。" }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="tag">广告形态 · Rewarded Video</span>
+    <h1>激励视频广告</h1>
+    <p class="sub">用户主动看完整段视频，换取积分 / 道具 / 使用额度——这是常见变现形态里完播意愿最高的一档。在 AppLink 上它不止是“播个视频”：完播由服务端裁决，奖励自动入账，每一步都可查。</p>
+    <div class="cta-row">
+      <a class="cta-btn" href="/reward-demo.html">▶ 打开实况演示（完整积分闭环）</a>
+      <a class="cta-btn g" href="/media-demo.html">看全部 16 种形态</a>
+    </div>
+    <p class="small">两个演示都不需要登录，直接在浏览器里跑完 竞价 → 播放 → 结算 → 发积分 全过程。</p>
+  </header>
+
+  <section>
+    <h2>为什么激励视频值得优先接</h2>
+    <p class="small" style="margin-bottom:14px">同一个广告位，形态决定成交价的量级。</p>
+    <div class="grid3">
+      <div class="card"><h3>🎯 用户主动触发，完播率高</h3><p>用户为了拿奖励主动看完，完播意愿显著高于插屏、信息流等被动形态；广告主对“真实看完”的展示愿意付溢价。</p></div>
+      <div class="card"><h3>🧾 完播由服务端裁决</h3><p>“看完了”不是客户端说了算：你的服务端用 <code>api_key</code> 对完播数据 HMAC 签名后调用 <code>/ssp/reward</code>，平台校验通过才记成交。</p></div>
+      <div class="card"><h3>🔐 隐私友好</h3><p>积分账本只认加盐哈希 <code>subject_hash</code>；平台不接收、不存储原始用户 ID。口径见 <a href="/compliance.html">合规与测试说明</a>。</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>接入三步</h2>
+    <p class="small" style="margin-bottom:14px">最短闭环 5 分钟跑通；每一步都能在演示页里看到对应的真实请求。</p>
+    <ol class="how">
+      <li><b>开通与建位</b>：<a href="/register.html#publisher">开发者入驻</a> 拿到 <code>api_key</code>，创建激励视频广告位——字段与品类枚举见 <a href="/docs.html">接入文档</a>。</li>
+      <li><b>请求与播放</b>：向 <code>/ssp/bid</code> 发起激励位请求（<code>ad_type: rewarded</code>），按返回的 VAST 播放，并回传 <code>/vast/track</code> 事件。</li>
+      <li><b>完播结算</b>：播放完成后由你的服务端签名调用 <code>/ssp/reward</code> 确认完播，平台发放积分；再用 <code>/api/reward/grant</code>、<code>/api/reward/exchange</code> 完成发放与兑换。</li>
+    </ol>
+  </section>
+
+  <section id="demo">
+    <h2>先看演示，再决定要不要接</h2>
+    <p class="small" style="margin-bottom:14px">平台把每一步都做成了可交互的实况，而不是 PPT。</p>
+    <div class="demo-grid">
+      <a class="demo-card" href="/reward-demo.html">
+        <b>激励广告 · 积分闭环演示</b>
+        <p>竞价 → VAST 播放 → 服务端完播裁决 → 积分入账 → 兑换额度，四步逐步日志全展示，含可复制的接入代码片段。</p>
+        <span class="play">▶ 立即体验</span>
+      </a>
+      <a class="demo-card" href="/media-demo.html">
+        <b>16 种形态总览 · 开发者演示</b>
+        <p>激励视频只是其中一种；同场还能比较信息流、开屏、AI 原生位等形态的渲染方式与收益口径。</p>
+        <span class="play">▶ 全部形态</span>
+      </a>
+    </div>
+  </section>
+
+  <section id="faq" class="faq">
+    <h2>常见问题</h2>
+    <details><summary>激励视频广告的 eCPM 为什么更高？</summary>
+      <p>用户主动触发、看完才发奖励，完播意愿是常见广告形态里最高的一档；广告主愿意为高完播的展示付更高价。平台侧再由多 DSP 并发询价 + eCPM′ 排序 + 二价清算进一步抬高成交价。</p></details>
+    <details><summary>激励视频的奖励会被刷吗？</summary>
+      <p>完播结算由你的服务端发起：用 <code>api_key</code> 对完播数据做 HMAC-SHA256 签名后调用 <code>/ssp/reward</code>，平台校验通过才记成交；客户端伪造的“已看完”无法到账。<a href="/reward-demo.html">演示页</a>里能看到这条完整链路。</p></details>
+    <details><summary>用户隐私怎么处理？</summary>
+      <p>积分账本只使用加盐哈希 <code>subject_hash</code> 识别用户；平台不接收、不存储原始用户 ID。相关口径见 <a href="/compliance.html">合规与测试说明</a>。</p></details>
+    <details><summary>接入激励视频要多久？</summary>
+      <p>服务端接入一个完播签名接口、客户端按 VAST 播放并回传事件即可；最短 5 分钟跑通闭环。完整字段与示例见 <a href="/docs.html">接入文档</a>，演示页内含可复制的三步接入代码片段。</p></details>
+  </section>
+
+  <section>
+    <div class="final">
+      <h2>把你的流量接进来</h2>
+      <p class="small" style="margin-bottom:16px">有 App / 网页 / 小游戏流量即可接入；不设最低量级门槛，默认分成 70%，S2S HMAC 逐笔防刷结算。</p>
+      <div class="cta-row" style="justify-content:center">
+        <a class="cta-btn" href="/register.html#publisher">开发者入驻 →</a>
+        <a class="cta-btn g" href="/docs.html">接入文档</a>
+      </div>
+      <p class="small" style="margin-top:12px">有疑问也可以直接邮件：<a href="mailto:14363238@qq.com">14363238@qq.com</a></p>
+      <p class="small" style="margin-top:10px">相关形态：<a href="/interstitial-ad.html">插屏</a> · <a href="/native-ad.html">原生</a> · <a href="/app-open-ad.html">开屏</a> · <a href="/ai-native-ad.html">AI 原生位</a> · <a href="/media-demo.html">全部 16 种（含演示）</a></p>
+    </div>
+  </section>
+
+</div>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
+<!-- 全站共享页脚（兼站点地图） -->
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

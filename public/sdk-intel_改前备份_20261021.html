@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<script src="/admin.js"></script>
+<title>App SDK 情报 · 自助申报</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/design.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Microsoft YaHei',system-ui,sans-serif;background:#0b1220;color:#e5e7eb}
+  header{padding:16px 22px;border-bottom:1px solid #1f2937}
+  h1{font-size:18px;margin:0}
+  .sub{color:#94a3b8;font-size:12px;margin-top:4px}
+  .box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 22px 18px;padding:14px}
+  .box h3{margin:0 0 10px;font-size:14px}
+  .filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  button{background:#f59e0b;color:#111827;border:0;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
+  button.gh{background:#374151;color:#e5e7eb}
+  input{padding:6px 8px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb;width:240px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:8px 10px;border-bottom:1px solid #1f2937;text-align:left;white-space:nowrap}
+  th{color:#94a3b8;font-weight:600}
+  .tablewrap{overflow-x:auto}
+  .tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#065f46;color:#d1fae5;display:inline-block;margin:1px 3px 1px 0}
+  .tag.off{background:#7f1d1d;color:#fee2e2}
+  .muted{color:#64748b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;max-height:300px;overflow:auto;padding:8px;border:1px solid #1f2937;border-radius:8px}
+  label.ck{display:flex;gap:6px;align-items:center;font-size:12px;color:#cbd5e1;cursor:pointer}
+  .err{color:#fca5a5;font-size:12px;margin-top:6px}
+</style>
+</head>
+<body><div id="ctop" class="ctop bar"></div>
+<header><b>App SDK 情报 · 自助申报</b><span class="hint">勾选你这个 App 已经接入的广告网络 / 归因 / 分析 SDK —— 用于给你更准的 eCPM 预估与竞价策略，不用于任何对外披露</span></header>
+
+<div class="box">
+  <h3>① 申报我的 App</h3>
+  <div class="filter">
+    <input id="fBundle" placeholder="App 包名，如 com.acme.puzzle">
+    <input id="fName" placeholder="App 名称（选填）">
+    <button onclick="saveDeclare()">提交申报</button>
+    <span class="muted" style="font-size:12px">已接入我方 SDK 的 App 会自动上报，无需在这里重复填</span>
+  </div>
+  <div id="declareMsg"></div>
+</div>
+
+<div class="box">
+  <h3>①-B 整条产品线一次申报 <span class="muted" style="font-size:12px">有多个 App 用这个，不用一个个填</span></h3>
+  <div class="filter">
+    <span class="muted" style="font-size:12px">每行一个 App：<b>包名, 名称, 已接入的广告网络(可选)</b>，例如：</span>
+  </div>
+  <textarea id="fBulk" rows="6" style="width:100%;padding:8px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb;font-size:12px;font-family:monospace"
+    placeholder="com.acme.puzzle, 消除大师, com.applovin&#10;com.acme.wordgame, 单词闯关, com.qq.e&#10;com.acme.toolbox, 工具箱"></textarea>
+  <div class="filter" style="margin-top:8px">
+    <button onclick="saveBulk()">批量提交</button>
+    <span class="muted" style="font-size:12px">提交后会自动补商店元数据并抓取 app-ads.txt，无需手动操作</span>
+  </div>
+  <div id="bulkMsg"></div>
+</div>
+
+<div class="box">
+  <h3>② 勾选已接入的 SDK</h3>
+  <div class="filter">
+    <input id="fKw" placeholder="按名称/namespace 过滤" oninput="renderKnown()">
+    <span class="muted" style="font-size:12px">共 <b id="knownCnt">0</b> 项可选</span>
+  </div>
+  <div class="grid" id="knownGrid"></div>
+</div>
+
+<div class="box">
+  <h3>接入自检：我的请求会被反作弊拦吗</h3>
+  <p class="muted" style="font-size:12px">
+    集成调试时如果只看到"没有广告"，往往不是配置错了，而是请求缺字段被反作弊拦了。
+    把你要发的 OpenRTB 请求贴进来，直接看缺什么（只检测，不竞价、不计费）。
+  </p>
+  <textarea id="fProbe" rows="8" style="width:100%;padding:8px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb;font-size:11.5px;font-family:monospace"
+    placeholder='{"id":"1","site":{"domain":"你的域名"},"device":{"ua":"...","ifa":"...","geo":{"country":"CN"},"os":"ios","w":390,"h":844},"imp":[{"id":"i","bidfloor":1.2,"banner":{"w":320,"h":50},"ext":{"ad_unit_id":"au_feed","publisher":"你的域名"}}]}'></textarea>
+  <div class="filter" style="margin-top:8px"><button onclick="runProbe()">检测</button></div>
+  <div id="probeOut"></div>
+</div>
+
+<div class="box">
+  <h3>③ 我已申报的 App <span class="muted" id="myCnt" style="font-size:12px"></span></h3>
+  <div class="tablewrap">
+    <table><thead><tr><th>包名</th><th>App</th><th>已申报 SDK</th><th>申报时间</th></tr></thead><tbody id="myBody"></tbody></table>
+  </div>
+  <p class="muted" style="font-size:12px">
+    申报的信息只影响两件事：<b>竞价时的上下文预估</b>（接了多少家广告网络 → 库存竞争程度 → 该给多少价）、
+    <b>你后台的 eCPM 诊断</b>。不会共享给其他媒体，也不会出现在广告主可见的任何报表里。
+  </p>
+</div>
+
+<div class="box">
+  <h3>为什么问这个</h3>
+  <div class="muted" style="font-size:12.5px;line-height:1.9">
+    一个 App 接了多少家广告网络，直接决定它的库存竞争有多充分：<br>
+    · <b>只接了我们一家</b> → 供给集中，eCPM 更容易做高，但也要防单一需求方依赖；<br>
+    · <b>多家共存</b> → 说明你在做 Header Bidding / 聚合，理论 eCPM 更高，我们的底价与分流需要跟着调；<br>
+    · <b>一家都没接</b> → 冷启动库存，我们会给更高的初始底价保护。<br>
+    这些判断以前只能靠人工问，现在你自己勾一下就行。
+  </div>
+</div>
+
+<script src="/sitemap.js"></script>
+<script>
+var BASE = location.origin, KNOWN = [], MINE = [];
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+function renderKnown() {
+  var kw = ((document.getElementById('fKw')||{}).value||'').trim().toLowerCase();
+  var list = KNOWN.filter(function(k){ return !kw || (k.name+' '+k.ns).toLowerCase().indexOf(kw)>=0; });
+  document.getElementById('knownCnt').textContent = list.length;
+  document.getElementById('knownGrid').innerHTML = list.map(function(k){
+    return '<label class="ck"><input type="checkbox" class="ckSdk" value="'+esc(k.ns)+'"> '+
+      esc(k.name)+' <span class="muted">'+esc(k.ns)+'</span></label>';
+  }).join('') || '<span class="muted">没有匹配项</span>';
+}
+function picked() {
+  return Array.prototype.map.call(document.querySelectorAll('.ckSdk:checked'), function(c){ return c.value; });
+}
+function renderMine() {
+  var tb = document.getElementById('myBody');
+  document.getElementById('myCnt').textContent = '（共 ' + MINE.length + '）';
+  tb.innerHTML = MINE.length ? MINE.map(function(r){
+    return '<tr><td>'+esc(r.app_bundle)+'</td><td>'+esc(r.app_name||'-')+'</td>'+
+      '<td>'+(r.sdks||[]).map(function(s){ return '<span class="tag">'+esc(s.name)+'</span>'; }).join('')+'</td>'+
+      '<td class="muted">'+String(r.last_seen||'').slice(0,19)+'</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="muted">还没有申报记录</td></tr>';
+}
+function saveDeclare() {
+  var b = (document.getElementById('fBundle').value||'').trim();
+  if (!b) { document.getElementById('declareMsg').innerHTML = '<div class="err">请先填 App 包名</div>'; return; }
+  var sdk = picked();
+  if (!sdk.length) { document.getElementById('declareMsg').innerHTML = '<div class="err">请至少勾选一个 SDK（或说明该 App 暂未接入任何广告 SDK）</div>'; return; }
+  fetch(BASE + '/api/publisher/sdk-intel', {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bundle: b, name: (document.getElementById('fName').value||'').trim(), sdks: sdk })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (d.error) { document.getElementById('declareMsg').innerHTML = '<div class="err">'+esc(d.error)+'</div>'; return; }
+    document.getElementById('declareMsg').innerHTML = '<div style="color:#86efac;font-size:12px">已申报 ✓ 识别出 '+((d.normalized&&d.normalized.count)||0)+' 个 SDK</div>';
+    loadMine();
+  }).catch(function(e){ document.getElementById('declareMsg').innerHTML = '<div class="err">请求失败：'+esc(e.message)+'</div>'; });
+}
+function saveBulk() {
+  var raw = (document.getElementById('fBulk').value || '').trim();
+  if (!raw) { document.getElementById('bulkMsg').innerHTML = '<div class="err">请先填写 App 列表（每行一个）</div>'; return; }
+  var apps = [];
+  raw.split('\n').forEach(function (line) {
+    var p = line.split(',').map(function (x) { return x.trim(); });
+    if (!p[0]) return;
+    apps.push({ bundle: p[0], name: p[1] || '', sdks: (p[2] || '').split(/[\s;]+/).filter(Boolean) });
+  });
+  if (!apps.length) { document.getElementById('bulkMsg').innerHTML = '<div class="err">没有解析到有效行</div>'; return; }
+  fetch(BASE + '/api/publisher/sdk-intel/batch', {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ apps: apps })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.ok) { document.getElementById('bulkMsg').innerHTML = '<div class="err">' + esc(d.error || '提交失败') + '</div>'; return; }
+    var msg = '已申报 <b>' + (d.declared || 0) + '</b> 个 App';
+    if (d.store_backfill) msg += '；商店元数据自动补全 ' + (d.store_backfill.ok || 0) + ' 个成功';
+    msg += '。已自动抓取 app-ads.txt。';
+    document.getElementById('bulkMsg').innerHTML = '<div style="color:#86efac;font-size:12px">' + msg + '</div>';
+    loadMine();
+  }).catch(function (e) { document.getElementById('bulkMsg').innerHTML = '<div class="err">请求失败：' + esc(e.message) + '</div>'; });
+}
+function runProbe() {
+  var raw = (document.getElementById('fProbe').value || '').trim();
+  if (!raw) { document.getElementById('probeOut').innerHTML = '<div class="err">请先贴入 OpenRTB 请求 JSON</div>'; return; }
+  var body;
+  try { body = JSON.parse(raw); } catch (e) {
+    document.getElementById('probeOut').innerHTML = '<div class="err">JSON 解析失败：' + esc(e.message) + '</div>'; return;
+  }
+  document.getElementById('probeOut').innerHTML = '<div class="muted">检测中…</div>';
+  fetch(BASE + '/api/anticheat/debug', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); }).then(function (d) {
+      var el = document.getElementById('probeOut');
+      if (!d.ok) { el.innerHTML = '<div class="err">' + esc(d.error || '检测失败') + '</div>'; return; }
+      var h = '<div style="font-size:12.5px;line-height:1.9">';
+      h += d.blocked
+        ? '<b style="color:#f87171">✗ 会被拦截</b>'
+        : '<b style="color:#86efac">✓ 不会拦截</b>';
+      if (d.is_test_ad_unit) h += ' <span class="tag">测试广告位（不扣真实预算）</span>';
+      h += '<br>字段检查：UA=' + (d.checklist.ua_present ? '✓' : '✗') + ' 设备标识=' + (d.checklist.device_id_present ? '✓' : '✗') +
+        ' 地域=' + (d.checklist.geo_present ? '✓' : '✗') + ' 媒体域名=' + (d.checklist.publisher_present ? '✓' : '✗');
+      h += '<br><b>提示</b>：' + esc(d.hint || '-');
+      if ((d.reasons || []).length) {
+        h += '<br><span class="muted">明细：' + d.reasons.map(function (r) { return esc(r.code + ' → ' + (r.detail || '')); }).join('；') + '</span>';
+      }
+      h += '</div>';
+      el.innerHTML = h;
+    }).catch(function (e) { document.getElementById('probeOut').innerHTML = '<div class="err">请求失败：' + esc(e.message) + '</div>'; });
+}
+function loadMine() {
+  fetch(BASE + '/api/publisher/sdk-intel', { credentials: 'include' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d.error) { document.getElementById('myBody').innerHTML = '<tr><td colspan="4" class="muted">'+esc(d.error)+'</td></tr>'; return; }
+      KNOWN = d.known || []; MINE = d.rows || [];
+      renderKnown(); renderMine();
+    }).catch(function(e){
+      document.getElementById('myBody').innerHTML = '<tr><td colspan="4" class="muted">加载失败：'+esc(e.message)+'</td></tr>';
+    });
+}
+loadMine();
+</script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/consent.js"></script>
+</body></html>

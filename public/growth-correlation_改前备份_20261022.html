@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<script src="/admin.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深度 → 转化 · 增长优化</title>
+<link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="panel dirnav" style="padding:10px 14px"></div>
+<header><b>深度 → 转化</b><span class="hint">AI 交互特征与转化的相关性（样本不足不下结论）</span></header>
+<div class="wrap">
+  <div class="panel" data-card="correlation" id="card-correlation">
+    <h3>AI 任务完成深度 → 广告转化率 相关性</h3>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <label style="margin:0;font-size:12px;color:var(--muted)">周期</label>
+      <select id="corrDays">
+        <option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option>
+      </select>
+      <button onclick="loadCorrelation()">刷新</button>
+      <span class="hint" id="corrHint"></span>
+    </div>
+    <div id="corrConclusion" class="hint">加载中…</div>
+    <div id="corrMeta" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>
+    <table>
+      <thead><tr><th>任务完成深度</th><th>曝光</th><th>转化</th><th>转化率 CVR</th></tr></thead>
+      <tbody id="corrBody"><tr><td colspan="4" class="hint">加载中…</td></tr></tbody>
+    </table>
+    <p class="hint" style="margin-top:8px">深度来自 <code>imp.ext.ai_signals.task_completion_depth</code>（0=刚进入，1=任务完成）；只统计有 AI 特征的胜出曝光。用于回答"用户把产品用得多深时，广告更容易转化"。</p>
+  </div>
+</div>
+<script src="/ui.js"></script>
+<script src="/growth-cards.js"></script>
+<script>Growth.boot(['correlation']);</script>
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+</body></html>

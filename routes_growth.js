@@ -17,7 +17,7 @@ const crypto = require('crypto');
 
 module.exports = function register(ctx) {
   const { app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate, breakerState,
-    publisherOrApiKey, pubMetaCache, budgetTuner } = ctx || {};
+    publisherOrApiKey, pubMetaCache, budgetTuner, diagnose } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_growth] missing ctx: app/pool/security');
 
   const ADV = security.requireAuth('admin', 'advertiser');
@@ -364,12 +364,178 @@ module.exports = function register(ctx) {
     });
   }
 
+  // ── ⑦ Copilot（2026-10-25 五刀·⑤ / M3）──────────────────────────────
+  // 读优先 + 反幻觉 + 无写权限：编排见 copilot.js 头注释（R5 护栏先于自动化）。
+  // 灰度：先内部（admin）账号可见，广告主白名单走 env COPILOT_ADV_GRAYLIST；
+  // status 与 chat 都必须过后端灰度判定——前端隐藏入口 ≠ 后端放行。
+  const copilot = require('./copilot');
+  app.get('/api/copilot/status', ADV, (req, res) => {
+    try { res.json(copilot.status(req)); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/copilot/chat', ADV, async (req, res) => {
+    try {
+      const st = copilot.status(req);
+      if (!st.gray) return res.status(403).json({
+        error: 'copilot 灰度中',
+        hint: '先对内部账号开放，全面放开前正在验证回答质量（20 问实测：数字可溯源、无数据不编造）' });
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      const message = String((req.body || {}).message || '').trim().slice(0, 500);
+      if (!message) return res.status(400).json({ error: 'message required' });
+      const r = await copilot.chat({ pool, insights, budgetTuner, autoBid, diagnose }, { req, advertiser: adv, message });
+      if (r && r.ok === false) return res.status(429).json(r);
+      // T2：agent 对话留痕（谁问了什么、回答来源、提案数）——agent_action_log 由 routes_agent 建表
+      try { await pool.query('INSERT INTO agent_action_log (agent,account,action,summary,detail) VALUES (?,?,?,?,?)',
+        ['copilot', String(adv).slice(0, 128), 'chat', message.slice(0, 200),
+         JSON.stringify({ source: r && r.source, proposals: (r && r.proposals || []).length })]); } catch (e) {}
+      res.json(r);
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  // ── ⑧ 投放体检 · TCPL 决策树（2026-10-25 对标 ads 技能 meta-decision-system）──
+  // 每条在投计划给一个 KILL/KEEP/SCALE/WAIT 判决 + 依据数字 + 深链，算法在 campaign_doctor.js。
+  // 纪律：只读不写——判决不直接改配置，扩/止损仍走 budget-tune（阶梯护栏+审计）。
+  const CampaignDoctor = require('./campaign_doctor');
+  const doctor = new CampaignDoctor(pool);
+  app.get('/api/advertiser/campaign-doctor', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      res.json(await doctor.run(adv));
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  // ── ⑨ 实验假设库 · ICE 优先级（2026-10-25 对标 ab-testing 技能 experiment program）──
+  // 断点：实验纪律此前只活在前端文案里（别提前停/单变量/结论归档），假设与结论没有落库，
+  //   "实验程序"（backlog → ICE 排序 → 跑 → 归档 → 攒打法库）无从谈起。
+  // 表：growth_experiment，广告主作用域隔离；ICE 分服务端算（前端传 1-10 三维，防伪造分数）。
+  let _expTableReady = false;
+  async function ensureExpTable() {
+    if (_expTableReady) return;
+    await pool.query(`CREATE TABLE IF NOT EXISTS growth_experiment (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      advertiser VARCHAR(128) NOT NULL,
+      campaign_id INT DEFAULT 0,
+      title VARCHAR(190) NOT NULL,
+      hypothesis VARCHAR(512) DEFAULT '',
+      change_desc VARCHAR(512) DEFAULT '',
+      metric_primary VARCHAR(24) DEFAULT 'ecpm',
+      min_impr INT DEFAULT 200,
+      impact TINYINT DEFAULT 5,
+      confidence TINYINT DEFAULT 5,
+      ease TINYINT DEFAULT 5,
+      ice_score DECIMAL(4,2) DEFAULT 5,
+      status VARCHAR(16) DEFAULT 'backlog',
+      result VARCHAR(16) DEFAULT '',
+      result_note VARCHAR(512) DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      decided_at DATETIME NULL,
+      INDEX idx_ge_adv (advertiser, status))`);
+    _expTableReady = true;
+  }
+  const EXP_STATUS = ['backlog', 'running', 'done', 'archived'];
+  const EXP_RESULT = ['winner', 'loser', 'inconclusive'];
+  const EXP_METRICS = ['ecpm', 'ctr', 'cvr', 'roas', 'cpa'];
+  function iceScore(i, c, e) { return +(((i + c + e) / 3)).toFixed(2); }
+  function clamp10(v, d) { const n = Number(v); return Number.isFinite(n) ? Math.max(1, Math.min(10, Math.round(n))) : d; }
+
+  app.get('/api/advertiser/experiments', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      await ensureExpTable();
+      const [rows] = await pool.query(
+        `SELECT * FROM growth_experiment WHERE advertiser=?
+          ORDER BY FIELD(status,'running','backlog','done','archived'), ice_score DESC, id DESC LIMIT 100`, [adv]);
+      const list = rows || [];
+      res.json({ ok: true, advertiser: adv, rows: list,
+        summary: {
+          backlog: list.filter(r => r.status === 'backlog').length,
+          running: list.filter(r => r.status === 'running').length,
+          done: list.filter(r => r.status === 'done').length,
+          win_rate: (() => { const d = list.filter(r => r.status === 'done' && r.result); const w = d.filter(r => r.result === 'winner').length; return d.length ? +(w / d.length).toFixed(2) : null; })(),
+        },
+        hint: 'backlog 建议 ≥20 条排队（技能口径：浅 backlog 会让人随手挑而不是按 ICE 挑）；win rate 20-30% 属正常，过高说明假设太保守' });
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  app.post('/api/advertiser/experiments', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      await ensureExpTable();
+      const b = req.body || {};
+      const title = String(b.title || '').trim().slice(0, 190);
+      if (!title) return res.status(400).json({ error: 'title 必填（一句话说清要测什么）' });
+      const i = clamp10(b.impact, 5), c = clamp10(b.confidence, 5), e2 = clamp10(b.ease, 5);
+      const [r] = await pool.query(
+        `INSERT INTO growth_experiment
+           (advertiser, campaign_id, title, hypothesis, change_desc, metric_primary, min_impr, impact, confidence, ease, ice_score, status)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,'backlog')`,
+        [adv, Number(b.campaign_id) || 0, title,
+          String(b.hypothesis || '').trim().slice(0, 500),
+          String(b.change_desc || '').trim().slice(0, 500),
+          EXP_METRICS.includes(b.metric_primary) ? b.metric_primary : 'ecpm',
+          Math.max(50, Math.min(10000, Number(b.min_impr) || 200)),
+          i, c, e2, iceScore(i, c, e2)]);
+      res.json({ ok: true, id: r.insertId, ice_score: iceScore(i, c, e2),
+        hint: '假设句式：因为[观察]，我们相信[改动]会使[受众]的[指标]提升，当[指标]达到[X]时成立' });
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  app.put('/api/advertiser/experiments/:id', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+      await ensureExpTable();
+      const b = req.body || {};
+      const [[row]] = await pool.query('SELECT * FROM growth_experiment WHERE id=? AND advertiser=?', [req.params.id, adv]);
+      if (!row) return res.status(404).json({ error: 'experiment not found' });
+      const sets = [], vals = [];
+      if (b.impact != null || b.confidence != null || b.ease != null) {
+        const i = clamp10(b.impact != null ? b.impact : row.impact, row.impact);
+        const c = clamp10(b.confidence != null ? b.confidence : row.confidence, row.confidence);
+        const e2 = clamp10(b.ease != null ? b.ease : row.ease, row.ease);
+        sets.push('impact=?', 'confidence=?', 'ease=?', 'ice_score=?');
+        vals.push(i, c, e2, iceScore(i, c, e2));
+      }
+      if (b.status != null) {
+        if (!EXP_STATUS.includes(b.status)) return res.status(400).json({ error: 'bad status', allowed: EXP_STATUS });
+        if (b.status === 'running') {
+          // 单变量纪律：同一计划同时只允许一条 running——第二条要开跑先归档旧的（409 明说原因）
+          const [[dup]] = await pool.query(
+            "SELECT id FROM growth_experiment WHERE advertiser=? AND status='running' AND campaign_id=? AND id<>?",
+            [adv, Number(row.campaign_id) || 0, row.id]);
+          if (dup && (Number(row.campaign_id) || 0) > 0) {
+            return res.status(409).json({ error: '该计划已有进行中的实验（#' + dup.id + '）——单变量纪律：一次测一件事，先归档再开新' });
+          }
+        }
+        sets.push('status=?'); vals.push(b.status);
+        if (b.status === 'done') { sets.push('decided_at=NOW()'); }
+      }
+      if (b.result != null) {
+        if (!EXP_RESULT.includes(b.result)) return res.status(400).json({ error: 'bad result', allowed: EXP_RESULT });
+        sets.push('result=?'); vals.push(b.result);
+      }
+      if (b.result_note != null) { sets.push('result_note=?'); vals.push(String(b.result_note).trim().slice(0, 500)); }
+      if (!sets.length) return res.status(400).json({ error: '无可更新字段' });
+      vals.push(row.id, adv);
+      await pool.query('UPDATE growth_experiment SET ' + sets.join(',') + ' WHERE id=? AND advertiser=?', vals);
+      const [[after]] = await pool.query('SELECT * FROM growth_experiment WHERE id=?', [row.id]);
+      res.json({ ok: true, row: after });
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
   return {
     routes: ['/api/advertiser/insights', '/api/advertiser/insights/apply', '/api/advertiser/insights/apply/log',
       '/api/growth-templates', '/api/growth-templates/:key',
       '/api/growth-templates/apply', '/api/network/ecpm-compare',
       '/api/auto-bid/config', '/api/auto-bid/learn', '/api/auto-bid/preview', '/api/auto-bid/value-tier',
       '/api/publisher/waterfall', '/api/publisher/self-profile', '/api/advertiser/correlation',
-      '/api/advertiser/budget-tune/run', '/api/advertiser/budget-tune/log'],
+      '/api/advertiser/budget-tune/run', '/api/advertiser/budget-tune/log',
+      '/api/copilot/status', '/api/copilot/chat',
+      '/api/advertiser/campaign-doctor',
+      '/api/advertiser/experiments'],
   };
 };

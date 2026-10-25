@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 落地页体检（SEO / GEO）· 免费工具 · AppLink</title>
+<meta name="description" content="粘贴任意落地页或官网 URL，10 秒拿到 AI 可读性与搜索引擎兼容性体检报告：Schema.org、llms.txt 适配性与 Google / Bing / AI 概览消费习惯。免费、无需注册。">
+<style>
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--line:#233048}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:50px 20px 90px}
+  h1{font-size:30px;margin:0 0 6px}
+  .sub{color:var(--mut);margin:0 0 22px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
+  input{width:100%;padding:11px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:14px}
+  input:focus{outline:none;border-color:var(--acc2)}
+  .btn{margin-top:0;padding:11px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+  .row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+  .row input{flex:1;min-width:260px}
+  .score{font-size:34px;font-weight:800;color:var(--acc);margin:4px 0 10px}
+  .res{display:none;border:1px solid var(--line);border-radius:10px;padding:14px;background:#0d1730;margin-top:14px}
+  .sug{font-size:13px;line-height:2;color:var(--fg)}
+  .note{border-left:3px solid var(--acc2);background:#101a33;padding:11px 13px;border-radius:8px;font-size:13px;color:#cdd8f2;margin-top:12px}
+  .small{font-size:12px;color:var(--mut)}
+  a{color:var(--acc2)}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <h1>AI 落地页体检（SEO / GEO）</h1>
+  <p class="sub">粘贴你的落地页 URL 或任意竞品官网，10 秒拿到 <b>AI 可读性 + 搜索引擎兼容性</b>体检报告。免费、无需注册 —— 与 <a href="/tool/ecpm-score.html">eCPM′ 打分器</a>、<a href="/app-report.html">App 技术栈情报</a>同属免费工具。</p>
+
+  <div class="card">
+    <h2>① 输入要体检的页面</h2>
+    <div class="row">
+      <input type="url" id="seo-check-url" placeholder="https://your-domain.com/landing-page">
+      <button class="btn" id="btn-seo-check">AI 体检</button>
+    </div>
+    <div class="small" style="margin-top:8px">可以填你自己的投放落地页，也可以填竞品官网做对照。</div>
+
+    <div class="res" id="seo-check-result">
+      <div class="score" id="seo-check-score"></div>
+      <div class="sug" id="seo-check-suggestions"></div>
+      <div class="small" style="margin-top:10px">
+        基于 Schema.org 结构化数据、llms.txt 适配性与 Google / Bing / AI 概览（AI Overviews）的消费习惯生成。
+      </div>
+      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(37,99,235,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">🚀 看视频解锁「AI 深度整改方案」（七天整改清单 + llms.txt 草稿）</button>
+      <div id="deepOut" style="margin-top:12px;white-space:pre-wrap;line-height:1.9;font-size:14.5px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② 为什么广告平台要关心这个</h2>
+    <div class="small" style="line-height:2">
+      · <b>落地页质量直接影响转化率</b>：同一个出价，页面加载慢、结构不清晰，pCVR 就低，eCPM′ 也跟着低。<br>
+      · <b>AI 流量正在成为入口</b>：ChatGPT / Perplexity 这类答案引擎抓的是"能不能读懂"，不是"关键词密度"。<br>
+      · 体检结果里每一条都对应一个可执行的改动，改完可以再跑一次对比。
+    </div>
+    <div class="note">
+      想看自己投放数据层面的结论（消耗 / 转化 / ROAS / 异常归因），那是控制台里的 <a href="/growth-overview.html">增长优化 · 我的概览</a> 与 <a href="/growth-insights.html">AI 洞察</a>；本工具只看页面本身，不读你的账户数据。
+    </div>
+  </div>
+</div>
+<script>
+  document.getElementById('btn-seo-check').onclick = async function () {
+    const url = document.getElementById('seo-check-url').value.trim();
+    if (!url) return alert('请输入 URL');
+    const btn = this;
+    const resDiv = document.getElementById('seo-check-result');
+    const scoreDiv = document.getElementById('seo-check-score');
+    const sugDiv = document.getElementById('seo-check-suggestions');
+
+    btn.disabled = true; btn.textContent = '分析中...';
+    resDiv.style.display = 'none';
+
+    try {
+      const r = await fetch('/api/seo-check?url=' + encodeURIComponent(url));
+      const data = await r.json();
+      if (data.error) throw new Error(data.error);
+
+      scoreDiv.textContent = '综合健康分: ' + data.finalScore + ' / 100';
+      sugDiv.innerHTML = (data.suggestions || []).map(s => '• ' + s).join('<br>');
+      resDiv.style.display = 'block';
+      window.__SEO_LAST = data;
+      const db = document.getElementById('deepBtn');
+      const dOut = document.getElementById('deepOut');
+      if (db) { db.style.display = 'block'; db.disabled = false; db.textContent = '🚀 看视频解锁「AI 深度整改方案」（七天整改清单 + llms.txt 草稿）'; }
+      if (dOut) dOut.innerHTML = '';
+    } catch (e) {
+      alert('体检失败: ' + e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = 'AI 体检';
+    }
+  };
+  /* AI 深度整改方案（激励解锁）：单元由引擎下发；空拍/异常免费展开 */
+  (function () {
+    const db = document.getElementById('deepBtn');
+    if (!db) return;
+    function expandDeep() {
+      const d = window.__SEO_LAST || {};
+      const payload = JSON.stringify({ url: d.url || document.getElementById('seo-check-url').value.trim(),
+        finalScore: d.finalScore, suggestions: (d.suggestions || []).slice(0, 10),
+        hasLlmsTxt: d.hasLlmsTxt, hasRobotsTxt: d.hasRobotsTxt, status: d.status });
+      db.disabled = true; db.textContent = '正在生成深度整改方案…';
+      fetch('/api/ai-tool', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool: 'seocheck', content: payload }) })
+        .then(r => r.json())
+        .then(j => {
+          if (!j.ok) throw new Error(j.message || j.error || '生成失败');
+          document.getElementById('deepOut').innerHTML = '<div style="border-top:1px solid #233048;padding-top:12px"><b style="color:#9fd4ff">【AI 深度整改方案】</b>\n' +
+            String(j.result || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>';
+          db.style.display = 'none';
+          if (window.alTrack) alTrack('seochk_deep_unlocked', {});
+        }).catch(e => {
+          db.disabled = false; db.textContent = '🚀 看视频解锁「AI 深度整改方案」（七天整改清单 + llms.txt 草稿）';
+          document.getElementById('deepOut').innerHTML = '<div class="small" style="color:#fca5a5">' + (e.message || '生成失败') + '</div>';
+        });
+    }
+    db.onclick = function () {
+      if (window.alTrack) alTrack('seochk_unlock_click', {});
+      const unit = ((window.SEOCHECK_PLACEMENTS || {}).seochk_deep_unlock || {}).ad_unit_id;
+      if (!window.平台 || !平台.showRewarded || !unit) { expandDeep(); return; }
+      db.disabled = true; db.textContent = '正在加载广告…';
+      平台.showRewarded({ adUnit: unit, placement: 'seochk_deep_unlock' }).then(r => {
+        if (r && r.granted) { if (window.alTrack) alTrack('rewarded_granted', {}); expandDeep(); return; }
+        const why = (r && r.reason) || 'UNKNOWN';
+        const canFallback = why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING';
+        if (canFallback) { expandDeep(); return; }
+        db.disabled = false; db.textContent = '🚀 看视频解锁「AI 深度整改方案」（七天整改清单 + llms.txt 草稿）';
+        document.getElementById('deepOut').innerHTML = '<div class="small">' + (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH' ? '要看完整个视频才能解锁哦。' : '广告未完成（' + why + '）。') + '</div>';
+      }).catch(() => { db.disabled = false; db.textContent = '🚀 看视频解锁「AI 深度整改方案」（七天整改清单 + llms.txt 草稿）'; });
+    };
+  })();
+  // 支持 ?url= 预填并自动体检（广告主建计划页「落地页 AI 体检」的「看完整报告」直达这里）
+  (function () {
+    var u = new URLSearchParams(location.search).get('url');
+    if (!u) return;
+    document.getElementById('seo-check-url').value = u;
+    document.getElementById('btn-seo-check').click();
+  })();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<!-- 全站共享页脚（兼站点地图） -->
+<script src="/footer.js?v=55d5f70604"></script>
+
+<!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因 -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/track.js" data-app="site" defer></script>
+
+<!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因（2026-10-25 补齐） -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div class="al-slot" data-placement="seochk_native" data-format="native" data-cat="tools" data-geo="CN"></div>
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/pub_sdk.js?v=1ef5eaa26a"></script>
+<script>
+<script>
+/* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
+(function () {
+  var PL = {};
+  try {
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=seochk_deep_unlock,seochk_native')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        PL = d.placements || {};
+        window.SEOCHECK_PLACEMENTS = PL;
+        var t = setInterval(function () {
+          if (window.平台 && 平台.configure && 平台.defineSlot) {
+            clearInterval(t);
+            平台.configure({ apiKey: d.publishable_key || '' });
+            document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+              var p = PL[el.getAttribute('data-placement')];
+              if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+              el.setAttribute('data-defined', '1');
+              平台.defineSlot(el, { format: p.format || el.getAttribute('data-format') || 'native', adUnit: p.ad_unit_id,
+                cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+            });
+            平台.refresh();
+          }
+        }, 300);
+        setTimeout(function () { clearInterval(t); }, 10000);
+      }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+
+</body>
+</html>

@@ -1,5 +1,5 @@
 /* nav.js —— AppLink 全站唯一顶部导航（v2：按角色分组，替代各页散落的旧 header 导航）
- * 用法：页面 </body> 前引入 <script src="/nav.js?v=70a5e99b81"></script>
+ * 用法：页面 </body> 前引入 <script src="/nav.js?v=内容哈希（md5前10位）"></script>
  * 架构：广告主 · 投放（买量） / 开发者 · 变现（流量） / 平台运营 / 演示与示例
  */
 (function () {
@@ -172,7 +172,7 @@
     { label: 'Demo · 演示与示例', home: '/demo.html',
       desc: '演示中心：推荐路线 + 专项演示索引；全部免登录，数据来自真实接口。',
       items: [
-      { href: '/ai-app-demo.html', label: '① 平台实景 · 价值链' },
+      { href: '/demo.html#live', label: '① 平台实景 · 9 产品闭环' },
       { href: '/advertiser-demo.html', label: '② 广告主演示平台' },
       { href: '/media-demo.html', label: '③ 开发者演示平台' },
       // ④ 家庭作业本（用户视角）不进一级菜单：只在演示地图 / 演示中心出现。
@@ -232,14 +232,14 @@
     'background:linear-gradient(180deg,rgba(14,20,40,.97),rgba(9,13,28,.92));' +
     'border-bottom:1px solid rgba(255,255,255,.07);' +
     'box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 40px -18px rgba(0,0,0,.8)}' +
-    '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(56,189,248,.55),rgba(34,211,238,.55),transparent)}' +
-    '#applink-nav .brand{color:#fff;font-weight:800;margin-right:18px;letter-spacing:.3px;text-decoration:none;font-size:15.5px;text-shadow:0 0 22px rgba(56,189,248,.4);transition:text-shadow .2s ease,transform .2s ease}' +
-    '#applink-nav .brand:hover{text-shadow:0 0 30px rgba(56,189,248,.75);transform:translateY(-.5px)}' +
+    '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(59,130,246,.55),rgba(34,211,238,.55),transparent)}' +
+    '#applink-nav .brand{color:#fff;font-weight:800;margin-right:18px;letter-spacing:.3px;text-decoration:none;font-size:15.5px;text-shadow:0 0 22px rgba(59,130,246,.4);transition:text-shadow .2s ease,transform .2s ease}' +
+    '#applink-nav .brand:hover{text-shadow:0 0 30px rgba(59,130,246,.75);transform:translateY(-.5px)}' +
     '#applink-nav .grp{position:relative}' +
     '#applink-nav .glabel{display:inline-flex;align-items:center;color:#a3aec8;padding:8px 13px;border-radius:9px;cursor:pointer;' +
     'user-select:none;font-weight:500;transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .grp:hover .glabel,#applink-nav .glabel:hover{background:rgba(56,189,248,.12);color:#fff}' +
-    '#applink-nav .grp.on .glabel{color:#fff;font-weight:600;background:rgba(56,189,248,.13)}' +
+    '#applink-nav .grp:hover .glabel,#applink-nav .glabel:hover{background:rgba(59,130,246,.12);color:#fff}' +
+    '#applink-nav .grp.on .glabel{color:#fff;font-weight:600;background:rgba(59,130,246,.13)}' +
     // ⚠ 菜单与标题之间的间隙原本用 padding-top:12px，但下一行 padding:6px 是【简写属性】，
     //    会把 padding-top 一起覆盖掉 —— 菜单直接贴到标题上，视觉上就是"没对齐"。
     //    改用 margin-top（padding 与 margin 互不覆盖），背景也不会延伸进间隙里。
@@ -250,12 +250,12 @@
     '#applink-nav .grp:hover .menu,#applink-nav .grp.open .menu{display:block}' +
     '#applink-nav .menu a{position:relative;display:block;color:#b6c1da;text-decoration:none;padding:8px 12px 8px 14px;border-radius:9px;white-space:nowrap;' +
     'transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#38bdf8,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#3b82f6,#22d3ee);transition:width .16s ease}' +
     // ⚠ 原本 hover 时 padding-left 从 14px 变 16px，文字会【横向抖动 2px】——
     //    这是"下拉菜单没对齐"最直观的来源。hover 反馈交给左侧 ::before 光条即可，不动文字位置。
-    '#applink-nav .menu a:hover{background:rgba(56,189,248,.12);color:#fff}' +
+    '#applink-nav .menu a:hover{background:rgba(59,130,246,.12);color:#fff}' +
     '#applink-nav .menu a:hover::before{width:3px}' +
-    '#applink-nav .menu a.on{background:linear-gradient(92deg,rgba(56,189,248,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
+    '#applink-nav .menu a.on{background:linear-gradient(92deg,rgba(59,130,246,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
     /* 下拉项双语：中文在左、英文在右，便于和 AppLovin / Mintegral 的英文导航逐项对标 */
     '#applink-nav .lbl{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;min-width:0}' +
     '#applink-nav .lbl-cn{min-width:0;overflow:hidden;text-overflow:ellipsis}' +
@@ -278,7 +278,7 @@
     '#applink-nav .sub{position:relative}' +
     '#applink-nav .sub > a{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 8px 14px;border-radius:9px;' +
     'color:#b6c1da;text-decoration:none;font-size:13px;transition:color .16s ease,background .16s ease;cursor:pointer}' +
-    '#applink-nav .sub > a:hover{background:rgba(56,189,248,.12);color:#fff}' +
+    '#applink-nav .sub > a:hover{background:rgba(59,130,246,.12);color:#fff}' +
     '#applink-nav .sub .caret{font-size:10px;opacity:.6;transition:transform .2s ease}' +
     '#applink-nav .sub:hover .caret,#applink-nav .sub.open .caret{transform:rotate(90deg)}' +
     '#applink-nav .sub-menu{display:none;position:absolute;left:100%;top:0;min-width:210px;padding:6px 0 6px 4px;' +
@@ -288,10 +288,10 @@
     '#applink-nav .sub:hover .sub-menu,#applink-nav .sub.open .sub-menu{display:block}' +
     '#applink-nav .sub-menu a{display:block;color:#b6c1da;text-decoration:none;padding:8px 14px;border-radius:9px;font-size:13px;' +
     'white-space:nowrap;transition:color .16s ease,background .16s ease,padding .16s ease}' +
-    '#applink-nav .sub-menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#38bdf8,#22d3ee);transition:width .16s ease}' +
-    '#applink-nav .sub-menu a:hover{background:rgba(56,189,248,.12);color:#fff;padding-left:16px}' +
+    '#applink-nav .sub-menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#3b82f6,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .sub-menu a:hover{background:rgba(59,130,246,.12);color:#fff;padding-left:16px}' +
     '#applink-nav .sub-menu a:hover::before{width:3px}' +
-    '#applink-nav .sub-menu a.on{background:linear-gradient(92deg,rgba(56,189,248,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
+    '#applink-nav .sub-menu a.on{background:linear-gradient(92deg,rgba(59,130,246,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
     /* 二级菜单项（有下级的域）—— 与普通项【同左缘、同内边距】。
        ⚠ 此前 margin 是 0 6px 4px 10px：10px 左边距让「开投准备」等有下级的域比
        「广告主注册 / 归因·追踪 / 广告系列」等普通项多缩进 10px，看起来就像前一项的下级
@@ -299,7 +299,7 @@
     '#applink-nav .menu .sub-item{position:relative;margin:0}' +
     '#applink-nav .menu .sub-item-label{position:relative;padding:8px 12px 8px 14px;border-radius:9px;color:#b6c1da;font-size:13px;' +
     'cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .menu .sub-item-label:hover{background:rgba(56,189,248,.12);color:#fff}' +
+    '#applink-nav .menu .sub-item-label:hover{background:rgba(59,130,246,.12);color:#fff}' +
     /* 跨角色锁定的二级域：整条 label 一起置灰、不可导航，也不再显示可展开的箭头。
        之前只把三级子项渲染成 .dis，二级域名仍是可点的 <a class="home"> ——
        用户看到的就是"开发者目录没有全部置灰"。 */
@@ -309,7 +309,7 @@
     '#applink-nav .menu .sub-item.locked .sub-item-label .home{color:inherit;cursor:help}' +
     /* hover 光条提到 label 层（普通项是 .menu a::before）：整行反馈一致；同时屏蔽
        a.home 从 .menu a 继承的同位光条，避免两条相同的光条叠在一起 */
-    '#applink-nav .menu .sub-item-label::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#38bdf8,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .menu .sub-item-label::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#3b82f6,#22d3ee);transition:width .16s ease}' +
     '#applink-nav .menu .sub-item-label:hover::before{width:3px}' +
     '#applink-nav .menu .sub-item-label .home::before{display:none}' +
     '#applink-nav .menu .sub-item-label .arrow{font-size:10px;opacity:.6;transition:transform .2s ease;cursor:pointer;padding:0 2px}' +
@@ -324,25 +324,27 @@
     /* hover 时 a.home 不再叠一层背景：整行背景由 label 统一给（否则文字区与箭头区深浅不一） */
     '#applink-nav .menu .sub-item-label a.home:hover{color:#fff;background:transparent}' +
     /* 当前所在域：让顶栏也能回答"我在哪条链路/哪个域"，而不是只有页内目录知道 */
-    '#applink-nav .menu .sub-item.on > .sub-item-label{color:#fff;background:rgba(56,189,248,.10)}' +
+    '#applink-nav .menu .sub-item.on > .sub-item-label{color:#fff;background:rgba(59,130,246,.10)}' +
     /* 子项缩进 18px+16px → 14px+14px：引导线对齐父项文字左缘 */
-    '#applink-nav .menu .sub-item-children{display:none;padding:4px 0 4px 14px;border-left:1px solid rgba(56,189,248,.2);margin-left:14px}' +
+    '#applink-nav .menu .sub-item-children{display:none;padding:4px 0 4px 14px;border-left:1px solid rgba(59,130,246,.2);margin-left:14px}' +
     '#applink-nav .menu .sub-item.open .sub-item-children{display:block}' +
     '#applink-nav .menu .sub-item-children a{display:block;color:#93a3c4;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12.5px;' +
     'white-space:nowrap;transition:color .16s ease,background .16s ease}' +
     /* hover 不再改 padding-left：文字横跳 2px 是"没对齐"的另一种来源 */
-    '#applink-nav .menu .sub-item-children a:hover{background:rgba(56,189,248,.1);color:#fff}' +
-    '#applink-nav .menu .sub-item-children a.on{background:linear-gradient(92deg,rgba(56,189,248,.85),rgba(34,211,238,.8));color:#04122a;font-weight:600}' +
+    '#applink-nav .menu .sub-item-children a:hover{background:rgba(59,130,246,.1);color:#fff}' +
+    '#applink-nav .menu .sub-item-children a.on{background:linear-gradient(92deg,rgba(59,130,246,.85),rgba(34,211,238,.8));color:#04122a;font-weight:600}' +
     /* ★ 右上角「预约演示」：对标 AppLovin 的 "Book a call" / Pangle 的 "Contact us"。
        用描边而不是实心渐变：实心主按钮的位置留给「登录」与登录后的账号芯片，
        右上角同时出现两个抢注意力的实心按钮，反而两边都被弱化。 */
-    '#applink-nav .cta-demo{margin-right:10px;padding:6px 13px;border:1px solid rgba(56,189,248,.45);border-radius:9px;' +
+    '#applink-nav .cta-demo{margin-right:10px;padding:6px 13px;border:1px solid rgba(59,130,246,.45);border-radius:9px;' +
     'color:#a5e8fb;text-decoration:none;font-weight:600;white-space:nowrap;font-size:13px;' +
     'transition:background .16s ease,color .16s ease,border-color .16s ease}' +
-    '#applink-nav .cta-demo:hover{background:rgba(56,189,248,.16);color:#fff;border-color:rgba(56,189,248,.75)}' +
+    '#applink-nav .cta-demo:hover{background:rgba(59,130,246,.16);color:#fff;border-color:rgba(59,130,246,.75)}' +
+    /* ≤980px 的汉堡按钮：桌面默认隐藏（显示开关在底部 max-width:980px 那条媒体查询里） */
+    '#applink-nav .nav-burger{display:none}' +
     /* 右上角账号菜单（切换账号 / 登出）：登录后必须能退出，否则用户被困在当前账号里 */
     '#applink-nav .navm{position:relative}' +
-    '#applink-nav .navm-btn{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:9px;' +
+    '#applink-nav .navm-btn{background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a;border:0;border-radius:9px;' +
     'padding:7px 13px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;' +
     'box-shadow:0 6px 18px -6px rgba(34,211,238,.55);transition:transform .16s ease,box-shadow .16s ease}' +
     '#applink-nav .navm-btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px -6px rgba(34,211,238,.7)}' +
@@ -367,7 +369,37 @@
     /* 窄屏优先保证一级目录的呼吸感：隐藏英文前缀与「预约演示」，避免菜单挤成一条 */
     '#applink-nav .grp-en,#applink-nav .grp-sep{display:none}' +
     '#applink-nav .cta-demo{display:none}}' +
-    '@media(max-width:980px){#applink-nav .glabel{padding:8px 6px;font-size:11.5px}}';
+    /* ≤980px：横向导航收成「汉堡 + 纵向抽屉」。
+       此前窄屏只是继续压字号（11.5px），五个一级目录 + 注册/登录仍横向硬挤，
+       文字被压扁竖排、整条导航变形（手机上最明显）。
+       现在：一级目录默认收起，点 ☰ 展开为纵向面板，点目录名再展开二级/三级；
+       桌面（>980px）行为零改动——所有规则都包在本条媒体查询里。 */
+    '@media(max-width:980px){' +
+    '#applink-nav{height:auto;min-height:52px;flex-wrap:wrap;align-content:flex-start;padding:8px 12px}' +
+    '#applink-nav .nav-burger{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin-left:8px;' +
+      'border:1px solid rgba(59,130,246,.35);border-radius:9px;background:transparent;color:#a5e8fb;font-size:17px;cursor:pointer;font-family:inherit;transition:background .16s ease}' +
+    '#applink-nav .nav-burger:hover{background:rgba(59,130,246,.14);color:#fff}' +
+    '#applink-nav .grp{display:none;order:9;width:100%}' +
+    '#applink-nav.mob-open .grp{display:block}' +
+    /* 展开后的面板可能很高：封顶到视口内滚动，导航本身是 sticky，不把页面内容顶出屏 */
+    '#applink-nav.mob-open{max-height:calc(100vh - 10px);max-height:calc(100dvh - 10px);overflow-y:auto}' +
+    '#applink-nav .glabel{width:100%;padding:12px 2px;font-size:14px;justify-content:flex-start;border-bottom:1px solid rgba(255,255,255,.06)}' +
+    '#applink-nav .grp .menu{position:static;min-width:0;margin:0;padding:2px 0 6px;background:transparent;border:0;box-shadow:none;' +
+      'backdrop-filter:none;-webkit-backdrop-filter:none}' +
+    /* 触屏没有 hover：面板里一律点击展开（沿用 .grp.open），避免"碰到就开、松手就关"的抖动。
+       同选择器后置覆盖上面的 .grp:hover .menu 规则。 */
+    '#applink-nav .grp:hover .menu{display:none}' +
+    '#applink-nav .grp.open .menu{display:block}' +
+    /* 长标签允许换行 + 隐藏右侧英文：窄面板里 nowrap 会横向溢出 */
+    '#applink-nav .menu a,#applink-nav .menu .dis{white-space:normal;padding-top:9px;padding-bottom:9px}' +
+    '#applink-nav .lbl{flex-wrap:wrap;gap:4px}' +
+    '#applink-nav .lbl-en{display:none}' +
+    '#applink-nav .sub-menu{position:static;min-width:0;background:transparent;border:0;box-shadow:none;padding:0 0 0 4px}' +
+    '#applink-nav .sub:hover .sub-menu{display:none}' +
+    '#applink-nav .sub.open .sub-menu{display:block}' +
+    '#applink-nav .gdesc{display:none}' +
+    '#applink-nav .grp::after{display:none}' +
+    '}';
   document.head.appendChild(style);
 
   var html = '<a class="brand" href="/home.html">AppLink</a>';
@@ -474,6 +506,8 @@
     //   落点是首页页脚的留资表单（提交到 /api/public/ruankao-lead），不做成一封 mailto：
     //   mailto 拿不到"链路诉求"这类结构化信息，也无法回传渠道来源。
     '<a class="cta-demo" id="cta-demo" href="/home.html#demo-request">预约演示</a>' +
+    // ≤980px 的汉堡开关（桌面隐藏）：展开/收起纵向导航面板
+    '<button class="nav-burger" id="nav-burger" type="button" aria-label="展开导航" aria-expanded="false">☰</button>' +
     '<span id="applink-auth">' +
       '<a href="/register.html" style="color:#9aa6c0;text-decoration:none;padding:4px 11px;white-space:nowrap">注册</a>' +
       '<a id="平台-login" href="/login.html" style="color:#7fd1ff;text-decoration:none;padding:4px 11px;border:1px solid #3a4358;border-radius:5px;white-space:nowrap">登录</a>' +
@@ -568,6 +602,14 @@
     try { history.replaceState(null, '', '#demo-request'); } catch (err) {}
     var f = box.querySelector('input,select,textarea'); if (f) { try { f.focus({ preventScroll: true }); } catch (err2) { f.focus(); } }
   });
+  // ≤980px 汉堡开关：展开/收起纵向导航面板（桌面 >980px 按钮被媒体查询隐藏，此逻辑不会触发）
+  var burger = nav.querySelector('#nav-burger');
+  if (burger) burger.addEventListener('click', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    var on = nav.classList.toggle('mob-open');
+    burger.setAttribute('aria-expanded', on ? 'true' : 'false');
+    burger.textContent = on ? '✕' : '☰';
+  });
   // 点击切换（兼容不响应 hover 的环境）；点击其它区域收起
   nav.addEventListener('click', function (e) {
     var grp = e.target.closest ? e.target.closest('.grp') : null;
@@ -589,6 +631,9 @@
     if (!nav.contains(e.target)) {
       var open = nav.querySelectorAll('.grp.open');
       for (var k = 0; k < open.length; k++) open[k].classList.remove('open');
+      // 手机抽屉同理：点导航外任意位置收起
+      nav.classList.remove('mob-open');
+      if (burger) { burger.setAttribute('aria-expanded', 'false'); burger.textContent = '☰'; }
     }
   });
   // 跨链路项被点击：拦下来，弹出「为什么 + 下一步」，绝不真的导航过去（避免进页面再被弹回的闪跳）

@@ -238,6 +238,96 @@ app.get('/api/demo/report', async (_, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // ── 实景演示数据源（2026-10-25 演示链路升级）────────────────────────────
+  // 定位：演示从"模拟数据"升级为"实景"——9 个免费产品（dellai.xyz 站群）本身已跑通
+  // 「开发者变现 × 广告主投放 × 平台运营」闭环，这里把真实数据聚合成一张可核对的总览。
+  // 纪律：公开只读、不含任何密钥/设备标识；每个数字可溯源（SQL 口径写在响应里）；
+  //   历史流量打在已下线的旧单元 ID 上，无法按产品精确归因——如实只给"接入事实 + 平台级数据"，
+  //   不按产品硬拆流量（不编造）。前端 demo.html 的实景区消费本端点。
+  const SHOWCASE_PUB = 'dellai.xyz';
+  const SHOWCASE_PRODUCTS = [
+    { key: 'astro',    name: 'AI 星座运势 · 互动版', url: '/tool/astrology.html',    match: ['星座站'],   scene: '12 星座日运 + 速配合盘，看完广告解锁当日深度解读' },
+    { key: 'aspect',   name: '星盘相位',            url: '/tool/astrology.html',    match: ['星盘相位'], scene: '本命盘相位深挖，激励位解锁「为什么 + 破局」' },
+    { key: 'ziwei',    name: 'AI 紫微斗数',          url: '/tool/ziwei.html',        match: ['紫微斗数'], scene: '命盘排盘，激励位解锁格局定性 + 转运指南' },
+    { key: 't2v',      name: 'AI 文生视频',          url: '/tool/image-tool.html',   match: ['美图工具'], scene: '文生视频/图片工具，激励位换生成额度' },
+    { key: 'writing',  name: 'AI 写作助手',          url: '/tool/writing-assistant.html', match: ['写作助手'], scene: 'AI 文案引擎，激励位解锁多版本成稿' },
+    { key: 'homework', name: '家庭作业本',          url: '/tool/homework.html',     match: ['家庭作业本'], scene: '作业 + 家庭日历，激励位解锁 AI 导师讲解' },
+    { key: 'seochk',   name: 'AI 落地页体检',        url: '/tool/seo-check.html',    match: ['落地页体检'], scene: 'SEO/GEO 打分，激励位解锁深度整改方案' },
+    { key: 'appintel', name: 'App 技术栈情报',       url: '/app-report.html',        match: ['App情报'],  scene: '查任意 App 接了哪些广告平台，横幅位变现' },
+    { key: 'ecpm',     name: "eCPM′ 打分器",        url: '/tool/ecpm-score.html',   match: ['eCPM打分器'], scene: '投放前估出价，中矩形位变现' },
+  ];
+  app.get('/api/demo/showcase', async (_, res) => {
+    try {
+      const days = 7;
+      // ① 单元接入事实（9 产品 × 17 单元，全部经运营审核）
+      const [units] = await pool.query(
+        'SELECT id, ad_unit_id, name, format, status, review_status FROM ad_units WHERE publisher=? ORDER BY id', [SHOWCASE_PUB]).catch(() => [[]]);
+      const unitRows = units || [];
+      const products = SHOWCASE_PRODUCTS.map(p => {
+        const us = unitRows.filter(u => p.match.some(m => String(u.name || '').indexOf(m) === 0));
+        return {
+          key: p.key, name: p.name, url: p.url, scene: p.scene,
+          units: us.map(u => ({ name: u.name, format: u.format, status: Number(u.status), review_status: u.review_status || '' })),
+          units_total: us.length,
+          formats: [...new Set(us.map(u => u.format))],
+        };
+      });
+      const unmatched = unitRows.filter(u => !SHOWCASE_PRODUCTS.some(p => p.match.some(m => String(u.name || '').indexOf(m) === 0)));
+      // ② 平台级真实数据（7 天 + 全史，billable 且排除测试链路——与结算报表同口径）
+      const winWhere = "publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL)";
+      const [[w7]] = await pool.query(
+        `SELECT COUNT(*) wins, COALESCE(SUM(price_micros),0) spend FROM bid_win_log WHERE ${winWhere} AND created_at>=NOW()-INTERVAL ? DAY`, [SHOWCASE_PUB, days]).catch(() => [[]]);
+      const [[wall]] = await pool.query(
+        `SELECT COUNT(*) wins, COALESCE(SUM(price_micros),0) spend, MIN(created_at) first_win, MAX(created_at) last_win
+           FROM bid_win_log WHERE ${winWhere}`, [SHOWCASE_PUB]).catch(() => [[]]);
+      const [[pub]] = await pool.query('SELECT payout_rate FROM publishers WHERE domain=?', [SHOWCASE_PUB]).catch(() => [[]]);
+      const payout = Number(pub && pub.payout_rate) || 0.70;
+      // ③ 需求侧：在投计划数（真实广告主在 9 产品流量上投放）
+      const [[camp]] = await pool.query('SELECT COUNT(*) n FROM adv_campaign WHERE status=1').catch(() => [[]]);
+      // ④ 转化事件构成（7 天，按 event_name——深度事件是免费产品的优化语言）
+      const [conv] = await pool.query(
+        `SELECT COALESCE(NULLIF(c.event_name,''),'(未记录)') event_name, COUNT(*) n
+           FROM conv_log c WHERE c.type='conversion' AND c.created_at>=NOW()-INTERVAL ? DAY
+          GROUP BY event_name ORDER BY n DESC LIMIT 10`, [days]).catch(() => [[]]);
+      // ⑤ AI 特征覆盖率（引擎评估的数据底座，与晨报巡检同口径）
+      let aiCover = null;
+      try {
+        const [[cv]] = await pool.query(
+          `SELECT COUNT(*) wins, COALESCE(SUM(f.imp_id IS NOT NULL),0) covered
+             FROM bid_win_log w LEFT JOIN bid_win_ai_feature f ON f.imp_id=w.imp_id
+            WHERE w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at>=NOW()-INTERVAL ? DAY`, [days]);
+        if (cv && Number(cv.wins) > 0) aiCover = { wins: Number(cv.wins), covered: Number(cv.covered), rate: +(Number(cv.covered) / Number(cv.wins) * 100).toFixed(1) };
+      } catch (e) {}
+      const spend7 = (Number(w7 && w7.spend) || 0) / 1e6;   // price_micros → 元
+      res.json({
+        ok: true,
+        generated_at: new Date().toISOString(),
+        products, unmatched_units: unmatched.map(u => u.name),
+        platform: {
+          units_total: unitRows.length,
+          units_live: unitRows.filter(u => Number(u.status) === 1).length,
+          campaigns_active: Number(camp && camp.n) || 0,
+          wins_7d: Number(w7 && w7.wins) || 0,
+          spend_7d_cny: +spend7.toFixed(4),
+          publisher_revenue_7d_cny: +(spend7 * payout).toFixed(4),
+          payout_rate: payout,
+          wins_total: Number(wall && wall.wins) || 0,
+          spend_total_cny: +((Number(wall && wall.spend) || 0) / 1e6).toFixed(4),
+          loop_days: (wall && wall.first_win) ? Math.max(1, Math.ceil((Date.now() - new Date(wall.first_win).getTime()) / 86400000)) : 0,
+          first_win: wall && wall.first_win, last_win: wall && wall.last_win,
+          conv_events_7d: (conv || []).map(r => ({ event_name: r.event_name, n: Number(r.n) })),
+          ai_feature_cover: aiCover,
+        },
+        caliber: {
+          wins: 'bid_win_log billable=1 且排除 is_test（与结算报表同口径）',
+          publisher_revenue: '消耗 × payout_rate（developers 结算分成口径）',
+          conv_events: 'conv_log type=conversion 按 event_name 分组（event_name 于 2026-10-25 起落库）',
+          note: '历史流量打在已下线的旧单元 ID 上，无法按产品精确归因——产品卡只展示接入事实，流量数据只给平台级，不编造',
+        },
+      });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   // 演示保底填充：官方演示页（index.html 等）在无真实需求时也写一条 win 到 bid_win_log，
   // 让「分媒体方明细（SSP 全局）」与 /api/demo/report（两者都读 bid_win_log）口径一致，避免空表。
   app.post('/api/demo/win', async (req, res) => {

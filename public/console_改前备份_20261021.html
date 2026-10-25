@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<script src="/admin.js"></script>
+<title>总览 · 平台运营</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Microsoft YaHei',system-ui,sans-serif;background:#0b1220;color:#e5e7eb}
+  header{padding:16px 22px;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;align-items:center}
+  h1{font-size:18px;margin:0}
+  header .sub{color:#94a3b8;font-size:12px;margin-top:4px}
+  .kpis{display:flex;gap:12px;padding:16px 22px 0;flex-wrap:wrap}
+  .kpi{flex:1;min-width:150px;background:#111827;border:1px solid #1f2937;border-radius:10px;padding:12px}
+  .kpi .lab{font-size:12px;color:#94a3b8}
+  .kpi .val{font-size:20px;font-weight:700;margin-top:6px;color:#fbbf24}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:8px 10px;border-bottom:1px solid #1f2937;text-align:left;white-space:nowrap}
+  th{color:#94a3b8;font-weight:600}
+  /* 宽表横向滚动：16 列的计划表不再把整页撑爆 */
+  .tablewrap{overflow-x:auto}
+  .box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 22px 18px;padding:14px}
+  .box h3{margin:0 0 10px;font-size:14px}
+  .filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  button{background:#f59e0b;color:#111827;border:0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+  input{padding:5px 8px;border-radius:6px;border:1px solid #374151;background:#0b1220;color:#e5e7eb;width:80px;font-size:12px}
+  input.w{width:220px}
+  .tag{font-size:11px;padding:2px 6px;border-radius:4px;background:#065f46;color:#d1fae5}
+  .tag.off{background:#7f1d1d;color:#fee2e2}
+  .muted{color:#64748b}
+  /* 分区容器：全站三级目录（domainnav）通过 .closest('.panel') 识别页内分区，
+     所以这里必须带 .panel；但分区里已经有 .box 自带卡片外观，
+     于是用 .panel.secpanel（特异性 2 类 > design.css 的 .panel）把卡片外观整体去掉，只当容器。 */
+  .panel.secpanel{background:transparent;border:0;padding:0;box-shadow:none}
+  .panel.secpanel:hover{border-color:transparent;box-shadow:none}
+</style>
+<link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop" class="ctop bar"></div>
+<div id="dirnav" class="dirnav panel" style="padding:10px 14px"></div>
+<header>
+  <b>总览</b>
+  <span class="hint">平台经营对象：KPI、广告主与计划、媒体方、激励审计。账号管理在「客户与服务」，情报与实验在「研究台」。</span><span class="hint" id="ts">载入中…（可见时每 5 秒自动刷新）</span>
+  <span class="hint" id="live">—</span>
+</header>
+
+<div id="mode-card" class="box" style="margin:14px 22px 0;border-color:#3b82f6;background:#0f172a">
+  <h3 style="display:flex;justify-content:space-between;align-items:center">
+    <span>🎯 平台运行模式</span>
+    <span id="mode-status" style="font-size:12px;font-weight:600;color:#94a3b8">加载中…</span>
+  </h3>
+  <div id="mode-content" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <div id="mode-desc" style="flex:1;min-width:240px;font-size:13px;color:#e5e7eb;line-height:1.7"></div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button id="btn-mode-test" onclick="switchMode('test')" style="background:#374151;color:#e5e7eb">切换为测试模式</button>
+      <button id="btn-mode-prod" onclick="switchMode('production')" style="background:#dc2626;color:#fff">切换为生产模式</button>
+    </div>
+  </div>
+</div>
+
+<!-- 对账告警：单个容器，只有一个 id（此前这里重复了一个开标签且外层未闭合，
+     把后面所有数据面板都包进了 display:none 的容器里 —— 表现就是"数据页面都没了"） -->
+<div id="recon-alert" style="display:none;margin:12px 22px 0;background:#7f1d1d;border:1px solid #b91c1c;color:#fee2e2;border-radius:10px;padding:10px 14px;font-size:13px">
+  ⚠ 对账告警：<b id="recon-cnt">0</b> 条广告计划账实不符，金额差异 <b id="recon-diff">0</b> 元（另有 <b id="recon-orphan">0</b> 条无胜出记录的扣费）
+  → <a href="/reports.html" style="color:#fecaca;text-decoration:underline">查看对账详情</a>
+</div>
+
+<div id="sec-overview" class="panel secpanel">
+  <div class="kpis" id="kpis"></div>
+  <div class="box">
+    <h3>怎么用这张台子</h3>
+    <div class="muted" style="font-size:12.5px;line-height:1.8">
+      ① <b>模式</b>：只有「平台运行模式」卡片能改投放是否真实扣费；切到生产会校验账本可信度（对账告警 > 0 会被拒绝）。<br>
+      ② <b>看数</b>：概览只留 KPI；广告主 / 媒体方的明细用上面的分区切，都支持关键词筛选，不再一屏铺满。<br>
+      ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#7fd1ff">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#7fd1ff">账号与权限</a>。<br>
+      ④ <b>不在本页的</b>：情报类（App SDK 指纹 / 商店元数据 / 选量 / 跨端关联 / 数据资产）→ <a href="/ops-intel.html" style="color:#7fd1ff">研究台 › 情报台</a>；验证类（变现效率基准 / 意图推荐 / MVP 沙箱）→ <a href="/ops-lab.html" style="color:#7fd1ff">研究台 › 实验台</a>。
+    </div>
+  </div>
+</div>
+
+<div id="sec-adv" class="panel secpanel" style="display:none">
+  <div class="box">
+    <h3>广告主 / 广告计划 <span class="muted" id="advCnt" style="font-size:12px"></span></h3>
+    <div class="filter">
+      <input id="advFilter" class="w" placeholder="筛选：计划名 / 广告主" oninput="renderAdv()">
+      <span class="muted" style="font-size:12px">输入即时过滤，只看当前结果</span>
+    </div>
+    <div class="tablewrap">
+      <table id="advTable"><thead><tr><th>ID</th><th>计划</th><th>广告主</th><th>类目</th><th>状态</th><th>计划预算(元)</th><th>已消耗(元)</th><th>曝光</th><th>点击</th><th>转化</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+</div>
+
+<div id="sec-pub" class="panel secpanel" style="display:none">
+  <div class="box">
+    <h3>媒体方（供给） <span class="muted" id="pubCnt" style="font-size:12px"></span></h3>
+    <div class="filter">
+      <input id="pubFilter" class="w" placeholder="筛选：域名 / 名称" oninput="renderPub()">
+    </div>
+    <div class="tablewrap">
+      <table id="pubTable"><thead><tr><th>域名</th><th>名称</th><th>类目</th><th>地区</th><th>分成比例</th><th class="muted">实时</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="muted" style="font-size:12px">实时列来自内存账本（重启归零）；历史数据请看上方计划表。</p>
+  </div>
+</div>
+
+<div id="sec-rw" class="panel secpanel" style="display:none">
+  <div class="box">
+    <h3>激励视频奖励审计</h3>
+    <div id="rwBox" class="muted">加载中…</div>
+  </div>
+</div>
+
+<script>
+var BASE = location.origin;
+  function yuan(micros) { return (Number(micros || 0) / 1e6).toFixed(2); }
+  function kpi(lab, val) { return '<div class="kpi"><div class="lab">' + lab + '</div><div class="val">' + val + '</div></div>'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // 明细数据先落内存，筛选只做本地重渲染 —— 不必每敲一个字就打后端
+  var advRows = [], pubRows = [];
+
+  function rowAdv(c) {
+    return '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.advertiser) + '</td><td>' + esc(c.app_category || '-') +
+      '</td><td><span class="tag' + (String(c.review_status) === 'approved' ? '' : ' off') + '">' + esc(c.review_status) + '</span></td>' +
+      '<td>' + yuan(c.budget_micros) + '</td><td>' + yuan(c.spend_micros) + '</td><td>' + c.impressions + '</td><td>' + c.clicks +
+      '</td><td>' + c.conversions + '</td></tr>';
+  }
+  function renderAdv() {
+    var kw = ((document.getElementById('advFilter') || {}).value || '').trim().toLowerCase();
+    var list = advRows.filter(function (c) {
+      return !kw || (String(c.name) + ' ' + String(c.advertiser)).toLowerCase().indexOf(kw) >= 0;
+    });
+    var cnt = document.getElementById('advCnt');
+    if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + advRows.length + '）';
+    document.querySelector('#advTable tbody').innerHTML = list.map(rowAdv).join('');
+  }
+
+  function rowPub(u, L) {
+    return '<tr><td>' + esc(u.domain) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.cat || '-') + '</td><td>' + esc(u.geo || '-') +
+      '</td><td>' + Math.round((u.payout_rate || 0) * 100) + '%</td><td class="muted">' +
+      (L ? ('赢价 ' + L.wins + ' / 点击 ' + L.clicks + ' / 转化 ' + L.conversions) : '暂无') + '</td></tr>';
+  }
+  function renderPub() {
+    var kw = ((document.getElementById('pubFilter') || {}).value || '').trim().toLowerCase();
+    var list = pubRows.filter(function (r) {
+      return !kw || (String(r.u.domain) + ' ' + String(r.u.name)).toLowerCase().indexOf(kw) >= 0;
+    });
+    var cnt = document.getElementById('pubCnt');
+    if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + pubRows.length + '）';
+    document.querySelector('#pubTable tbody').innerHTML = list.map(function (r) { return rowPub(r.u, r.L); }).join('');
+  }
+
+  function load() {
+    return fetch(BASE + '/api/console/overview', { credentials: 'include' }).then(r => r.json()).then(d => {
+      var p = d.platform || {};
+      document.getElementById('kpis').innerHTML =
+        kpi('今日曝光', p.todayImpressions) + kpi('今日消耗(元)', yuan(p.todayGrossMicros)) +
+        kpi('累计曝光', p.impressions) + kpi('累计消耗(元)', yuan(p.grossMicros)) +
+        kpi('点击', p.clicks) + kpi('转化', p.conversions) +
+        kpi('平台毛利(元)', yuan((p.ssp && p.ssp.grossMicros || 0) - (p.ssp && p.ssp.payoutMicros || 0)));
+      document.getElementById('ts').textContent = '更新时间 ' + new Date().toLocaleTimeString() + '（可见时每 5 秒刷新）';
+      document.getElementById('live').textContent = 'SSP 赢价 ' + (p.ssp ? p.ssp.wins : 0) + ' 次';
+
+      advRows = d.advertisers || [];
+      renderAdv();
+
+      pubRows = (d.publisherList || []).map(function (u) {
+        return { u: u, L: (p.publishers && p.publishers[u.domain]) || null };
+      });
+      renderPub();
+
+      var r = d.reward || {};
+      document.getElementById('rwBox').innerHTML = '激励发放成功 <b>' + r.granted + '</b> 次 · 被拒绝 <b>' + r.rejected +
+        '</b> 次 · 总请求 <b>' + r.total + '</b>（拒绝原因可在 reward_log 表查看，演示页「反作弊验证」面板可复现）';
+    }).catch(function (e) {
+      document.getElementById('ts').textContent = '加载失败：' + e.message;
+    });
+  }
+
+
+  // Fix-03：把对账告警显式暴露给运营。
+  // 此前 /api/reports/reconciliation 已经在返回 AMOUNT_MISMATCH（差 ¥1900），但后台页面上没有任何提示 ——
+  // "平台自己知道账本不一致，运营却看不见"（走查报告 N-P0-5）。
+  function loadReconAlert() {
+    fetch(BASE + '/api/reports/reconciliation', { credentials: 'include' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var box = document.getElementById('recon-alert');
+        if (!box || !d) return;
+        var s = d.summary || {};
+        var bad = (s.amount_mismatch || 0) + (s.orphan_ledger || 0);
+        if (!bad) { box.style.display = 'none'; return; }
+        document.getElementById('recon-cnt').textContent = bad;
+        document.getElementById('recon-diff').textContent = (s.diff_cny || 0).toFixed(2);
+        document.getElementById('recon-orphan').textContent = s.orphan_ledger || 0;
+        box.style.display = 'block';
+      })
+      .catch(function () {});
+  }
+
+  // ===== 平台运行模式 UI =====
+  async function loadPlatformMode() {
+    try {
+      const r = await fetch('/api/platform/mode', { cache: 'no-store' });
+      const d = await r.json();
+      if (!d.ok) return;
+      const isTest = d.mode === 'test';
+      const statusEl = document.getElementById('mode-status');
+      const descEl = document.getElementById('mode-desc');
+      statusEl.textContent = isTest ? '🧪 测试模式' : '🚀 生产模式';
+      statusEl.style.color = isTest ? '#f59e0b' : '#22c55e';
+      descEl.innerHTML = isTest
+        ? '<b style="color:#f59e0b">测试模式</b>：新计划默认沙箱，不扣真实预算/余额。<br>适用于：新客户接入 / 功能验证 / 财务对账期。'
+        : '<b style="color:#22c55e">生产模式</b>：新计划默认真实投放，真实扣费。<br>⚠️ 请确认：已充值广告主账户、已审核通过媒体、已启用真实外部 DSP、SOC2 审计已完成。';
+      // 禁用当前模式的按钮
+      document.getElementById('btn-mode-test').disabled = isTest;
+      document.getElementById('btn-mode-prod').disabled = !isTest;
+      document.getElementById('btn-mode-test').style.opacity = isTest ? '0.4' : '1';
+      document.getElementById('btn-mode-prod').style.opacity = !isTest ? '0.4' : '1';
+    } catch (e) { console.warn('loadPlatformMode failed', e); }
+  }
+  function switchMode(target) {
+    const current = document.getElementById('mode-status').textContent;
+    if (target === 'production' && !current.includes('测试')) return;
+    let pwd = '';
+    if (target === 'production') {
+      pwd = prompt('⚠️ 切换到生产模式需要管理员密码确认\n\n请确认：\n✓ 已充值广告主账户\n✓ 已审核通过媒体\n✓ 已启用真实外部 DSP\n✓ SOC2 审计已完成');
+      if (!pwd) return;
+    } else {
+      if (!confirm('切换到测试模式后，所有新计划将默认沙箱、不扣真实预算/余额。\n\n确定要切换吗？')) return;
+    }
+    fetch('/api/platform/mode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: target, password: pwd || undefined }),
+      credentials: 'include'
+    }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { alert(d.error || '切换失败'); return; }
+        // 模式变了 → 清掉各页面缓存的 /api/env 结论，TEST MODE 徽标立刻跟上，不用等 5 分钟 TTL
+        try { sessionStorage.removeItem('applink_env_cache'); } catch (e) {}
+        alert(d.note || '已切换');
+        loadPlatformMode();
+        load(); // 刷新数据
+      })
+      .catch(function (e) { alert('切换失败：' + e.message); });
+  }
+
+  load();
+  loadReconAlert();
+  loadPlatformMode();
+  // 轮询节流：页面在后台（切走标签页）时不打接口，回到前台立刻补一次。
+  // 此前 5s / 30s / 60s 三个定时器无条件跑，后台标签页也在刷，白白占用连接与数据库。
+  setInterval(function () { if (!document.hidden) load(); }, 5000);
+  setInterval(function () { if (!document.hidden) loadReconAlert(); }, 60000);
+  setInterval(function () { if (!document.hidden) loadPlatformMode(); }, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    load(); loadPlatformMode(); loadReconAlert();
+  });
+</script>
+
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+
+<script src="/domainnav.js"></script>
+<script src="/consent.js"></script>
+</body></html>

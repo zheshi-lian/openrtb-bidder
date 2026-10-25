@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>创意实验与优选 · 增长优化</title>
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>创意实验与优选</b><span class="hint">A/B 变体按数据判胜出 → 自动暂停尾部 → 胜出组再生成下一代（创意投放中的数据闭环）</span></header>
+<div class="wrap">
+  <div class="panel">
+    <p class="hint" style="margin:0 0 12px">闭环用法：① 在「<a href="/creative-auto.html" style="color:#7fd1ff">创意自动化</a>」用 A/B 生成多组变体（标题以 <code>[AB-G1] [AB-G2]…</code> 开头）并绑定计划投放；② 积累曝光（每组 ≥200 次）后回本页分析；③ 暂停尾部、让胜出组"繁殖"下一代。样本不足时只给 INSUFFICIENT，不下结论。</p>
+    <div class="row">
+      <div style="flex:2"><label>选择计划</label><select id="ce_cid"><option value="">加载中…</option></select></div>
+      <div style="flex:1"><label>判定最小曝光 min_impr</label><input id="ce_min" type="number" value="200" min="1"></div>
+      <div style="flex:1"><label>排序依据</label><select id="ce_sort"><option value="ecpm">eCPM</option><option value="ctr">CTR</option><option value="cvr">CVR</option></select></div>
+    </div>
+    <div class="row" style="margin-top:8px;align-items:flex-end">
+      <div><label>&nbsp;</label><button class="go" onclick="ceAnalyze()">① 分析 A/B（判胜出）</button></div>
+      <div><label>暂停比例</label><input id="ce_ratio" type="number" value="0.5" min="0" max="1" step="0.1" style="width:90px"></div>
+      <div><label><input type="checkbox" id="ce_pause_dry" checked style="width:auto"> 预演（不真暂停）</label><button class="ghost" onclick="cePause()">② 暂停尾部</button></div>
+      <div><label>再生成数量</label><input id="ce_count" type="number" value="3" min="1" max="10" style="width:80px"></div>
+      <div><label><input type="checkbox" id="ce_regen_dry" checked style="width:auto"> 预演（不真生成）</label><button class="ghost" onclick="ceRegen()">③ 胜出组再生成</button></div>
+      <div><label>&nbsp;</label><button class="ghost" onclick="ceAlloc()" title="看每条素材当前的目标流量份额 vs 实际份额（疲劳度加权分配）">④ 预算分配</button></div>
+    </div>
+    <span class="hint" id="ce_msg" style="display:block;margin-top:10px"></span>
+  </div>
+  <div class="panel" id="ce_result_panel" style="display:none">
+    <h3 id="ce_result_title">结果</h3>
+    <div id="ce_result"></div>
+  </div>
+
+  <!-- 实验假设库（2026-10-25 · ab-testing 实验程序落库）：backlog → ICE 排序 → 跑 → 结论归档。
+       纪律：同一计划同时只允许一条 running（服务端强制，单变量）；结论胜败都要归档，
+       落败的归因常常是下一个假设；backlog 建议维持 ≥20 条，按 ICE 挑而不是随手挑。 -->
+  <div class="panel">
+    <h3>实验假设库（ICE 排序 · 结论归档）</h3>
+    <div class="hint" style="margin-bottom:8px">假设句式：<b>因为[观察/数据]，我们相信[改动]会使[受众]的[主指标]提升</b>——写不出假设的实验先别开。同一计划同时只跑一个实验（服务端强制）。胜出与落败都归档，攒成自己的打法库。</div>
+    <div id="expSummary" class="hint"></div>
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:8px;margin:10px 0 6px;align-items:end">
+      <div style="grid-column:1/-1"><label>实验标题（要测什么，一句话）</label><input id="exp_title" placeholder="例：把「今日运势」角度的标题全部改为疑问句"></div>
+      <div style="grid-column:1/-1"><label>假设（因为…我们相信…会使…提升）</label><input id="exp_hypo" placeholder="因为疑问句在评论区互动更高，我们相信疑问句标题会使 eCPM 提升"></div>
+      <div style="grid-column:span 2"><label>主指标</label><select id="exp_metric"><option value="ecpm">eCPM</option><option value="ctr">CTR</option><option value="cvr">CVR</option><option value="roas">ROAS</option><option value="cpa">CPA</option></select></div>
+      <div><label>Impact 1-10</label><input id="exp_impact" type="number" min="1" max="10" value="6" oninput="expIceLive()"></div>
+      <div><label>Confidence 1-10</label><input id="exp_conf" type="number" min="1" max="10" value="5" oninput="expIceLive()"></div>
+      <div><label>Ease 1-10</label><input id="exp_ease" type="number" min="1" max="10" value="7" oninput="expIceLive()"></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="go" onclick="expAdd()">加入 backlog（ICE <b id="exp_ice">6.00</b>）</button>
+      <span class="hint">绑定当前所选计划（#<span id="exp_cid_show">—</span>）；ICE=(I+C+E)/3，先跑分最高的。</span>
+    </div>
+    <div id="expList" style="margin-top:10px"></div>
+  </div>
+</div>
+<script src="/ui.js?v=1935f027ae"></script>
+<script>
+function tok(){ try{ var a=(window.Auth&&Auth.get&&Auth.get())||{}; return a.token||''; }catch(e){ return ''; } }
+function api(url, opts){ opts=opts||{}; opts.headers=Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+tok()}, opts.headers||{}); return fetch(url, opts); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function cid(){ return document.getElementById('ce_cid').value; }
+function msg(t, ok){ var m=document.getElementById('ce_msg'); m.style.color = ok===false?'#f87171':(ok===true?'#34d399':'#93a3c4'); m.textContent=t; }
+function show(html){ var p=document.getElementById('ce_result_panel'); document.getElementById('ce_result').innerHTML=html; p.style.display='block'; }
+
+async function loadCampaigns(){
+  try{
+    var d = await (await api('/api/campaigns')).json().catch(()=>[]);
+    var sel = document.getElementById('ce_cid'); sel.innerHTML='';
+    (Array.isArray(d)?d:[]).forEach(function(c){ var o=document.createElement('option'); o.value=c.id; o.textContent='#'+c.id+' '+(c.name||''); sel.appendChild(o); });
+    if(!sel.options.length){ sel.innerHTML='<option value="">（暂无计划，请先到「广告系列」创建）</option>'; }
+  }catch(e){ document.getElementById('ce_cid').innerHTML='<option value="">加载失败</option>'; }
+}
+function statusTag(st){
+  var m={WINNER:'#34d399',UNDERPERFORMING:'#f87171',INSUFFICIENT:'#fbbf24',SINGLE:'#7fd1ff'};
+  return '<span style="color:'+(m[st]||'#93a3c4')+';font-weight:600">'+esc(st||'-')+'</span>';
+}
+// 实验记录归档（ab-testing 纪律：每个实验都要留下假设/样本/结论/下一步，攒成自己的打法库）
+var CE={ last:null };
+function ceCopyLog(){
+  var L=CE.last; if(!L){ msg('先跑一次「① 分析 A/B」再复制记录', false); return; }
+  var winner=(L.data.bestGroup||{}).group||'（样本不足，未判定）';
+  var rows = L.analysis.map(function(x){
+    return '  - '+x.group+'：曝光 '+x.impressions+' · CTR '+x.ctr+'% · CVR '+x.cvr+'% · eCPM ¥'+x.ecpm+' → '+x.status;
+  });
+  var next = L.data.bestGroup
+    ? '暂停尾部（比例按页面设置）→ 胜出组「繁殖」下一代，延续胜出角度'
+    : '继续积累曝光，未达样本量前不改素材不改预算';
+  var lines = [
+    '## A/B 实验记录 · '+new Date().toISOString().slice(0,10),
+    '- 计划：#'+L.campaign,
+    '- 主指标：'+L.sort+'（min_impr='+L.min_impr+'）',
+    '- 分组样本：'
+  ].concat(rows, [
+    '- 结论：胜出组 '+winner,
+    '- 下一步：'+next,
+    '- 备注：（记录这次改了什么变量、为什么改——下次复盘用）'
+  ]).join('\n');
+  (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(lines):Promise.reject())
+    .then(function(){ msg('✓ 实验记录已复制到剪贴板', true); })
+    .catch(function(){ window.prompt('手动复制：', lines); });
+}
+async function ceAnalyze(){
+  if(!cid()){ msg('请先选择计划', false); return; }
+  msg('分析中…');
+  try{
+    var q='/api/creative-auto/analyze-ab?campaign_id='+encodeURIComponent(cid())+'&min_impr='+(+document.getElementById('ce_min').value||200)+'&sort_by='+document.getElementById('ce_sort').value;
+    var d = await (await api(q)).json().catch(()=>({}));
+    if(d.error){ msg('失败：'+d.error, false); return; }
+    var a=d.analysis||[];
+    if(!a.length){ msg(d.message||'该计划下没有 A/B 素材（标题需以 [AB-G] 开头）'); show(''); return; }
+    var mi = d.min_impr || 200;
+    var h='<div class="tablewrap"><table><thead><tr><th>组</th><th>曝光</th><th>点击</th><th>转化</th><th>CTR%</th><th>CVR%</th><th>eCPM¥</th><th>状态</th></tr></thead><tbody>';
+    a.forEach(function(x){ h+='<tr><td>'+esc(x.group)+'</td><td>'+x.impressions+'</td><td>'+x.clicks+'</td><td>'+x.conversions+'</td><td>'+x.ctr+'</td><td>'+x.cvr+'</td><td>'+x.ecpm+'</td><td>'+statusTag(x.status)+'</td></tr>'; });
+    h+='</tbody></table></div>';
+    // 样本量进度（实验纪律：未达 min_impr 的组不判读——看到进度条就知道还要攒多久，而不是干等）
+    h+='<div style="margin-top:10px">';
+    a.forEach(function(x){
+      var pct=Math.min(100,Math.round(x.impressions/mi*100));
+      var col=pct>=100?'#34d399':'#fbbf24';
+      h+='<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px">'+
+        '<span style="width:64px;color:#93a3c4">'+esc(x.group)+'</span>'+
+        '<span style="flex:1;height:8px;border-radius:4px;background:#16213a;overflow:hidden;display:inline-block">'+
+        '<span style="display:block;height:100%;width:'+pct+'%;background:'+col+'"></span></span>'+
+        '<span style="width:130px;color:'+col+'">'+x.impressions+' / '+mi+'（'+pct+'%）</span></div>';
+    });
+    h+='</div>';
+    // 判读纪律卡（勿提前停 / 单变量 / 主指标唯一 / 结论归档）
+    var ready=a.filter(function(x){return x.status!=='INSUFFICIENT';}).length;
+    var sortLabel={ecpm:'eCPM',ctr:'CTR',cvr:'CVR'}[document.getElementById('ce_sort').value]||'eCPM';
+    h+='<div style="margin-top:12px;border:1px solid #233048;border-radius:10px;padding:12px;background:#0d1730">'+
+      '<b style="font-size:13px">判读纪律</b>'+
+      '<p class="hint" style="margin:6px 0 0">① 每次实验只改一个变量，否则不知道是什么起了作用；② 样本没到 min_impr（当前 '+mi+'）别下结论、更别提前停——中途看结果就叫停会放大假阳性；③ 主指标唯一（当前按 <b>'+esc(sortLabel)+'</b> 判），CTR/CVR/eCPM 互为参考不互相否定；④ 已达标 <b>'+ready+'/'+a.length+'</b> 组'+(ready<a.length?'，未达标组继续投，别急着暂停':'，全部可判')+'。</p>'+
+      '<button class="ghost" style="margin-top:8px" onclick="ceCopyLog()">📋 复制实验记录（归档用）</button>'+
+      '<span class="hint" style="margin-left:8px">把本次假设、样本与结论存进你的迭代日志——胜出和落败都要留档，落败的归因常常是下一个假设。</span></div>';
+    h+='<p class="hint" style="margin-top:8px">建议：'+esc(d.suggestion||'')+(d.bestGroup?(' · 胜出组 <b>'+esc(d.bestGroup.group)+'</b>'):'')+'</p>';
+    CE.last={ data:d, analysis:a, min_impr:mi, campaign:cid(), sort:sortLabel };
+    show(h); msg('✓ 分析完成（min_impr='+d.min_impr+'）', true);
+  }catch(e){ msg('请求失败：'+e.message, false); }
+}
+async function cePause(){
+  if(!cid()){ msg('请先选择计划', false); return; }
+  var dry=document.getElementById('ce_pause_dry').checked;
+  msg(dry?'预演中…':'暂停中…');
+  try{
+    var d = await (await api('/api/creative-auto/auto-pause',{method:'POST',body:JSON.stringify({campaign_id:+cid(),ratio:+document.getElementById('ce_ratio').value||0.5,min_impr:+document.getElementById('ce_min').value||200,dry_run:dry})})).json().catch(()=>({}));
+    if(d.error){ msg('失败：'+d.error, false); return; }
+    var tp=d.to_pause||[];
+    var h='<p>'+(dry?'[预演] ':'')+esc(d.message||'')+'</p>';
+    if(tp.length){ h+='<div class="tablewrap"><table><thead><tr><th>素材ID</th><th>标题</th><th>eCPM¥</th><th>CTR%</th></tr></thead><tbody>'+tp.map(function(x){return '<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+x.ecpm+'</td><td>'+x.ctr+'</td></tr>';}).join('')+'</tbody></table></div>'; }
+    show(h); msg((dry?'[预演] ':'')+'将暂停 '+tp.length+' 条'+(dry?'（取消勾选预演即真暂停）':'')+(tp.length?'':'：'+esc(d.message||'')), tp.length?true:null);
+  }catch(e){ msg('请求失败：'+e.message, false); }
+}
+async function ceRegen(){
+  if(!cid()){ msg('请先选择计划', false); return; }
+  var dry=document.getElementById('ce_regen_dry').checked;
+  msg(dry?'预演中…':'生成中…（调用模型，约十几秒）');
+  try{
+    var d = await (await api('/api/creative-auto/regen-winners',{method:'POST',body:JSON.stringify({campaign_id:+cid(),count:+document.getElementById('ce_count').value||3,sort_by:document.getElementById('ce_sort').value,min_impr:+document.getElementById('ce_min').value||200,dry_run:dry})})).json().catch(()=>({}));
+    if(d.error){ msg('失败：'+d.error, false); return; }
+    var cr=d.creatives||[];
+    var h='<p>'+(dry?'[预演] ':'')+esc(d.message||d.note||'')+'</p>';
+    if(d.from_group){ h+='<p class="hint">以胜出组 <b>'+esc(d.from_group)+'</b> 为种子 → 新一代 <b>'+esc(d.to_group||'')+'</b>。</p>'; }
+    if(cr.length){ h+='<div class="tablewrap"><table><thead><tr><th>新素材ID</th><th>标题</th><th>版式</th></tr></thead><tbody>'+cr.map(function(x){return '<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.format)+'</td></tr>';}).join('')+'</tbody></table></div>'; }
+    show(h); msg((dry?'[预演] ':'')+((d.regenerated!=null?('再生成 '+d.regenerated+' 条'):'')), d.regenerated?true:null);
+  }catch(e){ msg('请求失败：'+e.message, false); }
+}
+// ④ 预算/流量分配（2026-10-24 五刀·④前台化）：/api/creative/allocation/:cid 此前 0 前端引用。
+// 展示每条素材的目标份额 vs 实际份额与疲劳度——决定"去哪换素材"时先看这张表。
+async function ceAlloc(){
+  if(!cid()){ msg('请先选择计划', false); return; }
+  msg('读取分配…');
+  try{
+    var d = await (await api('/api/creative/allocation/'+encodeURIComponent(cid()))).json().catch(()=>({}));
+    if(d.error){ msg('失败：'+d.error+(d.error==='forbidden'?'（该计划不属于当前账号）':''), false); return; }
+    var a=d.allocation||[];
+    if(!a.length){ msg('该计划暂无绑定素材——先在计划页绑定素材，或用「创意自动化」生成 A/B 变体'); show(''); return; }
+    var h='<p class="hint">共 '+d.variants+' 条素材 · 目标份额=疲劳度加权后引擎想给的流量占比；实际份额=已发生占比。两者偏离大 = 分配正在纠偏中。</p>';
+    h+='<div class="tablewrap"><table><thead><tr><th>素材ID</th><th>标题</th><th>曝光</th><th>CTR%</th><th>疲劳度</th><th>目标份额</th><th>实际份额</th></tr></thead><tbody>';
+    a.forEach(function(x){ h+='<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+x.impressions+'</td><td>'+x.ctr+'</td><td>'+x.fatigue+'</td><td>'+(x.target_share*100).toFixed(1)+'%</td><td>'+(x.actual_share*100).toFixed(1)+'%</td></tr>'; });
+    h+='</tbody></table></div>';
+    show(h); msg('✓ 分配读取完成（共 '+a.length+' 条）', true);
+  }catch(e){ msg('请求失败：'+e.message, false); }
+}
+loadCampaigns();
+loadExp();
+document.getElementById('ce_cid').addEventListener('change', function () {
+  document.getElementById('exp_cid_show').textContent = this.value || '—';
+});
+
+/* ══ 实验假设库（ICE 优先级 · 结论归档）══ */
+var expCache = [];
+function expIceLive(){
+  var i=+document.getElementById('exp_impact').value||5, c=+document.getElementById('exp_conf').value||5, e=+document.getElementById('exp_ease').value||7;
+  document.getElementById('exp_ice').textContent=((i+c+e)/3).toFixed(2);
+}
+function iceCol(v){ return v>=7?'#34d399':(v>=4?'#fbbf24':'#93a3c4'); }
+function expLoad(){
+  api('/api/advertiser/experiments').then(function(r){ return r.json(); }).then(function(d){
+    if(d.error){ document.getElementById('expSummary').textContent='实验库读取失败：'+d.error; return; }
+    expCache=d.rows||[];
+    var s=d.summary||{};
+    document.getElementById('expSummary').innerHTML='backlog <b>'+ (s.backlog||0) +'</b> 条（建议维持 ≥20）· 进行中 <b>'+(s.running||0)+'</b> · 已归档 <b>'+(s.done||0)+'</b>'
+      + (s.win_rate!=null?(' · 胜率 <b>'+(s.win_rate*100).toFixed(0)+'%</b>（20–30% 属正常，过高说明假设太保守）'):'');
+    if(!expCache.length){ document.getElementById('expList').innerHTML='<div class="hint">还没有实验假设——把你想测的改动按上面的句式写进来。</div>'; return; }
+    var h='<div class="tablewrap"><table><thead><tr><th>假设</th><th>ICE</th><th>主指标</th><th>状态</th><th>结论</th><th>操作</th></tr></thead><tbody>';
+    expCache.forEach(function(x){
+      h+='<tr><td style="max-width:340px"><b>'+esc(x.title)+'</b>'+(x.hypothesis?'<div class="hint" style="margin-top:2px">'+esc(x.hypothesis)+'</div>':'')+'</td>'
+        +'<td style="color:'+iceCol(+x.ice_score)+';font-weight:700">'+x.ice_score+'</td>'
+        +'<td>'+esc(x.metric_primary)+'</td>'
+        +'<td>'+esc(x.status)+'</td>'
+        +'<td>'+(x.result?('<span style="color:'+(x.result==='winner'?'#34d399':(x.result==='loser'?'#f87171':'#fbbf24'))+'">'+esc(x.result)+'</span>'+(x.result_note?'<div class="hint">'+esc(x.result_note)+'</div>':'')):'—')+'</td>'
+        +'<td style="white-space:nowrap">';
+      if(x.status==='backlog') h+='<button class="ghost" onclick="expStart('+x.id+')">开始</button> <button class="ghost" onclick="expSet('+x.id+',\'archived\')">归档</button>';
+      else if(x.status==='running') h+='<select id="exp_res_'+x.id+'" style="width:90px"><option value="winner">胜出</option><option value="loser">落败</option><option value="inconclusive" selected>不确定</option></select> '
+        +'<input id="exp_note_'+x.id+'" placeholder="归因一句话" style="width:130px"> <button class="ghost" onclick="expFinish('+x.id+')">归档结论</button>';
+      else h+='<span class="hint">'+(x.decided_at?String(x.decided_at).slice(0,10):'')+'</span>';
+      h+='</td></tr>';
+    });
+    h+='</tbody></table></div>';
+    document.getElementById('expList').innerHTML=h;
+  }).catch(function(){ document.getElementById('expSummary').textContent='实验库读取失败'; });
+}
+function expAdd(){
+  var t=document.getElementById('exp_title').value.trim();
+  if(!t){ msg('先写实验标题', false); return; }
+  api('/api/advertiser/experiments',{method:'POST',body:JSON.stringify({
+    title:t, hypothesis:document.getElementById('exp_hypo').value.trim(),
+    campaign_id:+cid()||0, metric_primary:document.getElementById('exp_metric').value,
+    impact:+document.getElementById('exp_impact').value||5, confidence:+document.getElementById('exp_conf').value||5, ease:+document.getElementById('exp_ease').value||7,
+  })}).then(function(r){ return r.json(); }).then(function(d){
+    if(d.error){ msg('入库失败：'+d.error, false); return; }
+    document.getElementById('exp_title').value=''; document.getElementById('exp_hypo').value='';
+    msg('✓ 已入 backlog（ICE '+d.ice_score+'）', true); expLoad();
+  }).catch(function(e){ msg('入库失败：'+e.message, false); });
+}
+function expStart(id){
+  api('/api/advertiser/experiments/'+id,{method:'PUT',body:JSON.stringify({status:'running'})})
+    .then(function(r){ return r.json(); }).then(function(d){
+      if(d.error){ msg('开跑被拦：'+d.error, false); return; }  // 409=同计划已有 running（单变量纪律）
+      expLoad();
+    });
+}
+function expFinish(id){
+  var res=document.getElementById('exp_res_'+id).value, note=document.getElementById('exp_note_'+id).value.trim();
+  api('/api/advertiser/experiments/'+id,{method:'PUT',body:JSON.stringify({status:'done',result:res,result_note:note})})
+    .then(function(r){ return r.json(); }).then(function(d){
+      if(d.error){ msg('归档失败：'+d.error, false); return; }
+      msg('✓ 结论已归档——落败的归因常常是下一个假设', true); expLoad();
+    });
+}
+function expSet(id,st){
+  api('/api/advertiser/experiments/'+id,{method:'PUT',body:JSON.stringify({status:st})})
+    .then(function(r){ return r.json(); }).then(function(d){ if(d.error){ msg('失败：'+d.error,false); return; } expLoad(); });
+}
+</script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

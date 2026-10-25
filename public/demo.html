@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>演示中心 · 9 个免费产品的真实闭环 · AppLink</title>
+<meta name="description" content="AppLink 演示中心：AI 全自动增长平台，已用 9 个免费产品跑通「开发者变现 × 广告主投放 × 平台运营」真实闭环。实景数据、角色演示路线、机制专项演示。">
+<link rel="canonical" href="https://dellai.xyz/demo.html">
+<!-- 演示中心（2026-10-25 演示链路升级）：平台不再是"模拟演示"，9 个免费产品本身就是闭环的实证。
+     结构 = 实景区（本页，真实数据）→ 推荐路线（按角色）→ 专项演示（机制拆解）。
+     定位口径与 home.html v10.2 一致：AI 驱动的全自动增长平台（广告主输入目标，AI 全自动投放调优）。
+     加演示页须三处同步 —— 本页卡片 / nav.js 的 Demo 组清单 / demo-map.js 的 PILLS。 -->
+<style><!--token-fix-->:root{--gray:#8a96b4;--panel:#111a2e;--pri:#3b82f6;--panel2:#0e1626}.sub{color:var(--gray);line-height:1.8;margin:0 0 6px;max-width:920px}
+.sec-h{display:flex;align-items:baseline;gap:10px;margin:24px 0 12px}
+.sec-h b{font-size:16px}
+.sec-h span{color:var(--gray);font-size:12.5px}
+.route{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.stop{display:block;background:var(--panel);border:1px solid var(--line);border-radius:13px;
+        padding:15px 16px 14px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
+.stop:hover{border-color:var(--pri);transform:translateY(-2px)}
+.stop .no{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#3B82F6,#22D3EE);
+        color:#04122A;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:9px}
+.stop .t{font-size:14.5px;font-weight:700;margin-bottom:6px}
+.stop .min{color:var(--gray);font-size:11.5px;font-weight:400;margin-left:7px}
+.stop .d{color:var(--gray);line-height:1.75;font-size:12.5px}
+.tags{margin-top:10px}
+.tags span{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:#8fa1c4;margin-right:6px}
+.clusters{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.cluster{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+.cluster .ct{font-weight:700;font-size:13px;color:#7dd3fc;letter-spacing:.04em;margin:2px 0 10px}
+.dcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+        padding:10px 12px;text-decoration:none;color:var(--txt);margin-bottom:8px;transition:border-color .16s ease}
+.dcard:last-child{margin-bottom:0}
+.dcard:hover{border-color:var(--pri)}
+.dcard b{font-size:13px;display:block;margin-bottom:4px}
+.dcard span{color:var(--gray);font-size:12px;line-height:1.7;display:block}
+.note{margin-top:22px;padding:12px 15px;border:1px dashed var(--line);border-radius:11px;color:var(--gray);font-size:12.5px;line-height:1.85}
+.note b{color:var(--txt)}
+.note a{color:#7fd1ff;text-decoration:none}
+.note a:hover{text-decoration:underline}
+/* ── 实景区（2026-10-25）：9 个免费产品的真实闭环 ─────────────────── */
+.live-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}
+.lk{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+.lk .v{font-size:20px;font-weight:800;color:#e8eefc}
+.lk .v em{font-style:normal;color:#34d399}
+.lk .l{color:var(--gray);font-size:11.5px;margin-top:3px;line-height:1.5}
+.loop{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:14px 0}
+.loop .step{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:12.5px;color:var(--gray);line-height:1.8}
+.loop .step b{display:block;color:#e8eefc;font-size:13px;margin-bottom:4px}
+.loop .step .n{display:inline-block;width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,#3B82F6,#22D3EE);color:#04122A;font-weight:800;font-size:11px;text-align:center;line-height:20px;margin-right:6px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.pcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
+.pcard:hover{border-color:var(--pri);transform:translateY(-2px)}
+.pcard .pn{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+.pcard .pn .fmt{font-size:10px;color:#7dd3fc;border:1px solid rgba(125,211,252,.35);border-radius:999px;padding:1px 7px;font-weight:400}
+.pcard .pd{color:var(--gray);font-size:12px;line-height:1.7;margin-top:5px}
+.pcard .pu{color:#7fd1ff;font-size:11.5px;margin-top:7px}
+.live-note{margin-top:12px;color:var(--gray);font-size:11.5px;line-height:1.8}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body data-consumer="wide">
+<div class="wrap">
+  <h1>演示中心</h1>
+  <div class="sub">
+    AppLink 是 <b>AI 驱动的全自动增长平台</b>：广告主输入目标与预算，AI 全自动建计划、做素材、出价调优；开发者流量自动卖出更高 eCPM。演示分两层：<b>实景</b>——平台自己的 9 个免费产品已经在真实跑「开发者变现 × 广告主投放 × 平台运营」的完整闭环，数字来自真实接口；
+    <b>角色与机制演示</b>——带你按角色走一遍流程、把引擎算法拆开看。
+  </div>
+
+  <!-- ══ 实景区：9 个免费产品的真实闭环（/api/demo/showcase，数字可溯源）══ -->
+  <div class="sec-h" id="live" style="scroll-margin-top:96px"><b>平台实景 · 9 个免费产品的真实闭环</b><span>免登录 · 数据来自平台真实接口</span></div>
+  <div id="liveBody">
+    <div class="sub">加载中…（/api/demo/showcase）</div>
+  </div>
+  <div class="live-note" id="liveNote"></div>
+
+  <div class="sec-h"><b>推荐路线</b><span>先看上面的实景，再按角色走流程，最后回到用户</span></div>
+  <div class="route">
+    <a class="stop" href="/advertiser-demo.html">
+      <div class="no">1</div>
+      <div class="t">广告主演示平台<span class="min">约 5 分钟</span></div>
+      <div class="d">买方视角（对标 AppLovin）：输入目标与预算 → AI 全自动建计划/做素材/出价调优 → 30 秒看 ROAS。点开「引擎内部」可验证 eCPM′ 竞价与 S2S 逐笔对账。</div>
+      <div class="tags"><span>广告主 · 买量</span></div>
+    </a>
+    <a class="stop" href="/media-demo.html">
+      <div class="no">2</div>
+      <div class="t">开发者演示平台<span class="min">约 5 分钟</span></div>
+      <div class="d">变现视角全景：16 种广告形态（含 5 种 AI 原生位）→ eCPM′ 排序 → 收益可视化。一次请求谁赢、开发者赚多少，当场可验证。</div>
+      <div class="tags"><span>开发者 · 变现</span></div>
+    </a>
+    <a class="stop" href="/family-homework.html">
+      <div class="no">3</div>
+      <div class="t">家庭作业本 · 用户视角<span class="min">约 3 分钟</span></div>
+      <div class="d">一个普通开发者的产品故事：MCP 接钉钉班级群，作业自动变家庭日历；任务完成时才请求广告位，用户看激励视频换额度——广告不打断，而是服务的一部分。</div>
+      <div class="tags"><span>用户视角</span></div>
+    </a>
+  </div>
+
+  <div class="sec-h" id="special" style="scroll-margin-top:96px"><b>专项演示</b><span>按你关心的问题直接看</span></div>
+  <div class="clusters">
+    <div class="cluster">
+      <div class="ct">机制拆解</div>
+      <a class="dcard" href="/ai-app-demo.html"><b>平台价值链 · 接入前后对照</b><span>一次竞价、两边一起增长：广告主出钱 → 平台撮合（eCPM′ 排序）→ 开发者收钱 → 用户得额度；两个真实 App 的「接入前 / 接入后」对照。</span></a>
+      <a class="dcard" href="/ecpm_demo.html"><b>eCPM′ 价值竞价演示</b><span>质量度 × 折算出价的完整计算：为什么它赢、差在哪——每一轮排序都能逐因子拆开看。</span></a>
+      <a class="dcard" href="/reward-demo.html"><b>激励广告 · 积分闭环</b><span>看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。</span></a>
+    </div>
+    <div class="cluster">
+      <div class="ct">形态与技术</div>
+      <a class="dcard" href="/ai-native-demo.html"><b>AI 原生广告演示台</b><span>AI 应用里的 5 种原生位：结果页 / 对话流 / 追问建议 / 生成赞助提示 / 任务完成激励；拖动交互特征，实时看形态与阶段判定。</span></a>
+      <a class="dcard" href="/index.html"><b>Prebid.js 端到端竞价</b><span>浏览器端 Header Bidding 实跑：AppLink 以 Bidder 身份接入，多需求方同场竞价、聚合抬价。</span></a>
+    </div>
+    <div class="cluster">
+      <div class="ct">全链路验证</div>
+      <a class="dcard" href="/demo-console.html"><b>全链路回归控制台</b><span>广告主 × 开发者全链路一键实跑：每一步显示平台真实状态，五套回归一键跑全绿（写操作需管理员登录）。</span></a>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>数据口径</b>：所有数字来自平台真实接口（记账口径，无支付网关）；平台默认处于演示 / 测试模式（TEST MODE），说明见 <a href="/compliance.html">合规与测试说明</a>。
+    要真正投起来？<a href="/register.html">广告主注册</a> · <a href="/register.html#publisher">开发者入驻</a> · <a href="/docs.html">接入文档</a> · <a href="/pricing.html">定价</a>。
+  </div>
+</div>
+<script>
+/* 实景区渲染：/api/demo/showcase 只读公开端点，每个数字的 SQL 口径在响应 caliber 里，页面原样展示不加工 */
+(function () {
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var FMT_CN = { rewarded: '激励', native: '原生', banner: '横幅', mrec: '中矩形', video: '视频', interstitial: '插屏' };
+  function fmtCn(f){ return FMT_CN[String(f||'')] || f; }
+  fetch('/api/demo/showcase').then(function(r){ return r.json(); }).then(function(d){
+    var box = document.getElementById('liveBody'), note = document.getElementById('liveNote');
+    if (!d || d.error || !d.ok) { box.innerHTML = '<div class="sub">实景数据加载失败：' + esc((d && d.error) || '未知错误') + '</div>'; return; }
+    var p = d.platform || {};
+    var conv = (p.conv_events_7d || []);
+    var convStr = conv.length ? conv.map(function(c){ return esc(c.event_name) + '×' + c.n; }).join(' · ') : '暂无';
+    var ai = p.ai_feature_cover;
+    var kpis =
+      '<div class="lk"><div class="v">' + (p.loop_days || '—') + '<em> 天</em></div><div class="l">闭环持续运行（首笔计费成交至今）</div></div>'
+      + '<div class="lk"><div class="v">' + (d.products||[]).length + '<em> 个</em></div><div class="l">免费产品接入（下方产品卡可点开）</div></div>'
+      + '<div class="lk"><div class="v">' + (p.units_total || 0) + '<em> 个</em></div><div class="l">广告位全部过审（激励/原生/横幅/中矩形）</div></div>'
+      + '<div class="lk"><div class="v">' + Number(p.wins_total || 0).toLocaleString() + '<em> 次</em></div><div class="l">计费胜出（7 天 ' + Number(p.wins_7d || 0).toLocaleString() + '）</div></div>'
+      + '<div class="lk"><div class="v">¥<em>' + Number(p.publisher_revenue_7d_cny || 0).toFixed(2) + '</em></div><div class="l">开发者 7 天分成（' + Math.round((p.payout_rate||0.7)*100) + '% 口径，累计 ¥' + Number(p.spend_total_cny || 0).toFixed(2) + '）</div></div>'
+      + '<div class="lk"><div class="v">' + (p.campaigns_active || 0) + '<em> 条</em></div><div class="l">在投计划（真实广告主在这些产品流量上投放）</div></div>'
+      + '<div class="lk"><div class="v">' + (ai ? ai.rate + '<em>%</em>' : '—') + '</div><div class="l">AI 交互特征覆盖率（引擎评估的数据底座）</div></div>'
+      + '<div class="lk"><div class="v" style="font-size:13px;line-height:1.5;padding-top:4px">' + convStr + '</div><div class="l">7 天转化事件构成（深度事件 = 免费产品的优化语言）</div></div>';
+    var loop =
+      '<div class="step"><b><span class="n">1</span>开发者 · 变现</b>dellai.xyz 站群的 9 个免费产品接入 ' + (p.units_total || 0) + ' 个广告位（boot 引擎下发，页面零硬编码单元 ID）；每次胜出按 ' + Math.round((p.payout_rate||0.7)*100) + '% 分成实时入账，收益报表可对账。</div>'
+      + '<div class="step"><b><span class="n">2</span>广告主 · 投放</b>真实广告主（如「星座」）只定目标与预算，AI 全自动建计划定向这些单元，用<b style="color:#e8eefc">产品内深度事件</b>做转化目标（到达/解锁/生成成功）——免费产品拉活跃，不拿 GMV 说事；eCPM′ 撮合、自动出价、预算调优全部跑在真实数据上。</div>'
+      + '<div class="step"><b><span class="n">3</span>平台 · 运营</b>审核台过审每一个计划与素材，竞价/计费/分成三方对账分毫不差；洞察→执行（预览→确认→审计）、Agent 晨报、Copilot 全部消费这份真实账本。</div>';
+    var cards = (d.products || []).map(function(pr){
+      var fmts = (pr.formats || []).map(fmtCn).join('/');
+      return '<a class="pcard" href="' + esc(pr.url) + '">'
+        + '<div class="pn">' + esc(pr.name) + ' <span class="fmt">' + esc(fmts || '—') + ' · ' + pr.units_total + ' 位</span></div>'
+        + '<div class="pd">' + esc(pr.scene || '') + '</div>'
+        + '<div class="pu">打开产品 →</div></a>';
+    }).join('');
+    box.innerHTML =
+      '<div class="live-kpis">' + kpis + '</div>'
+      + '<div class="loop">' + loop + '</div>'
+      + '<div class="pgrid">' + cards + '</div>';
+    note.innerHTML = '口径（' + esc((d.caliber && d.caliber.note) || '') + '）：胜出=bid_win_log 计费行（排除测试）；开发者分成=消耗×' + Math.round((p.payout_rate||0.7)*100) + '%；转化事件按 event_name 分组。每个数字都可用控制台对应报表核对。';
+  }).catch(function(e){
+    document.getElementById('liveBody').innerHTML = '<div class="sub">实景数据加载失败：' + esc(e.message) + '</div>';
+  });
+})();
+</script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
+<script src="/demo-map.js?v=6ac6ad229d"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

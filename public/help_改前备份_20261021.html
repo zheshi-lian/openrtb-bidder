@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>帮助中心 · AppLink</title>
+<meta name="description" content="AppLink 帮助中心：充值入账流程、无曝光排查、品类匹配规则、测试与生产模式、SDK 接入与数据说明；登录后可提交工单。">
+<style>
+:root{--bg:#080c1a;--panel:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--fg:#eef3ff;--mut:#9aa7c7;--dim:#74829f;--acc:#38bdf8;--ok:#34d399;--warn:#fbbf24}
+*{box-sizing:border-box}
+#applink-nav{min-height:56px}
+body{margin:0;color:var(--fg);font:400 15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#0a0f22,var(--bg))}
+a{color:var(--acc)}
+.wrap{max-width:960px;margin:0 auto;padding:0 22px}
+h1{font-size:clamp(22px,3.2vw,30px);margin:0 0 8px;font-weight:800}
+h2{font-size:18px;margin:24px 0 10px;font-weight:800}
+h3{font-size:14px;margin:14px 0 6px;font-weight:800;color:var(--acc)}
+.lead{color:var(--mut);font-size:13.5px;margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+p,li{color:var(--mut);font-size:13.5px}
+ol,ul{padding-left:20px}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:rgba(255,255,255,.02)}
+summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--fg)}
+details p{margin:8px 0 0}
+label{display:block;font-size:12px;color:var(--dim);margin:10px 0 5px}
+input,textarea,select{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);font-size:13.5px;font-family:inherit}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
+button{margin-top:12px;padding:9px 16px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.msg{margin-top:10px;font-size:13px;min-height:18px}
+.ok{color:var(--ok)}.err{color:#f87171}.info{color:var(--mut)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700}
+.pill.ok{background:rgba(52,211,153,.15);color:var(--ok)}
+.pill.warn{background:rgba(251,191,36,.15);color:var(--warn)}
+.pill.info{background:rgba(56,189,248,.15);color:var(--acc)}
+.hint{font-size:12.5px;color:var(--dim)}
+footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:20px}
+</style></head>
+<body><div id="applink-nav"></div>
+<div class="wrap">
+<section style="padding-top:20px">
+<h1>帮助中心</h1>
+<p class="lead">常见问题先看这里；解决不了的，登录后在页面底部提交工单（工单会进运营后台，回复可在这里直接看到）。</p>
+</section>
+
+<section><h2>常见问题</h2>
+<div class="card">
+<details><summary>充值为什么不能直接在线支付？</summary>
+<p>平台当前<b>没有支付网关</b>，因此不提供"点一下就扣款"的在线支付——那在无网关前提下等于凭空发钱。正确链路是：按「账户与结算 → 线下合同充值」页展示的收款账户转账 → 在页面提交申请并填汇款流水号 → 运营核对银行回单后批准入账。入账与充值流水在同一事务写入，可逐笔回溯凭证。</p></details>
+<details><summary>钱已经转了，为什么余额还是 0？</summary>
+<p>三种常见原因：①申请还没提交（只有转账记录，平台无从核对）；②提交时漏填或填错汇款流水号，运营无法匹配到账；③尚未到账（跨行通常 1 个工作日内）。可在「我的充值申请」里看状态与运营备注；被驳回会写明原因。</p></details>
+<details><summary>扫码充值多久到账？付完款余额会自动增加吗？</summary>
+<p><b>不会自动增加，这一点我们不做夸大承诺。</b>静态收款码（微信/支付宝商家码）没有接口，平台无法知道"谁付了哪一笔"，所以流程是：扫码付款 → 上传付款截图与交易单号 → 运营核对到账后入账（通常 1 个工作日内）。<br>
+如果上传凭证后长时间未入账，运营会在订单里写明驳回原因（常见是金额不符、截图看不清、交易单号抄错）。将来接入微信支付/支付宝商户号后，这一步会改成网关回调自动入账，届时入账方式会随配置变更。</p></details>
+<details><summary>计划建好了却没有曝光？</summary>
+<p>按顺序排查：<b>①账户余额是否为 0</b>（余额为 0 直接不参拍）；②计划是否 review_status=approved 且 is_test=0（新计划默认待审）；③品类是否与媒体侧一致（跨品类不互投，这是策略不是故障）；④媒体侧是否把你的主体加入了屏蔽名单。每一步都可以在控制台看到对应状态。</p></details>
+<details><summary>测试流量与正式投放怎么分开？</summary>
+<p>三个开关同时满足才会真实扣费：平台模式=production、账号已授权生产、计划 is_test=0。任一为测试态都走零金额记账。测试用的广告位 ID（au_test_*）与测试设备 ID 见 <a href="/compliance.html">合规与测试说明</a>。</p></details>
+<details><summary>AI 能力用的是什么模型？能不能换成我自己的 Key？</summary>
+<p>平台侧模型由运营在后台统一配置（当前默认通义千问，可切换 OpenAI / DeepSeek / Sensenova / 任意 OpenAI 兼容端点）。是否开放"客户自带 Key"由平台策略决定；如果你需要数据不出境或私有化部署，请提工单说明场景，我们按方案评估。</p></details>
+<details><summary>数据与隐私</summary>
+<p>竞价链路只采集做一次曝光决策所必需的字段（IP、设备信号、上下文、交互阶段），设备标识以加盐哈希存储；AI 协作场景只收数值与枚举特征，不收对话与文件原文。完整说明见 <a href="/privacy.html">隐私政策</a>，权利行使方式见其中第 8 节。</p></details>
+</div></section>
+
+<section><h2>提交工单</h2>
+<div class="card">
+<div id="gate" class="info">正在检查登录状态…</div>
+<div id="form" style="display:none">
+  <label>问题主题</label>
+  <input id="t_subject" placeholder="一句话说明问题，例如：充值申请被驳回，需要核实">
+  <label>类型</label>
+  <select id="t_prio"><option value="normal">一般</option><option value="urgent">紧急（影响投放）</option></select>
+  <label>详细描述</label>
+  <textarea id="t_body" placeholder="请提供：账号（登录邮箱/账号码）、发生时间、相关计划 ID 或申请单号、期望结果。信息越具体，处理越快。"></textarea>
+  <button id="t_go">提交工单</button>
+  <div class="msg info" id="t_msg"></div>
+</div>
+<div id="mine" style="margin-top:14px"></div>
+</div></section>
+
+<section><h2>其他入口</h2>
+<div class="card"><p style="margin:0">
+直接来邮：<a href="mailto:14363238@qq.com">14363238@qq.com</a> ·
+接入文档 <a href="/docs.html">docs.html</a> ·
+<a href="/openapi.html">API 目录</a> ·
+<a href="/status.html">服务状态</a> ·
+<a href="/compliance.html">合规与测试说明</a></p></div></section>
+
+<footer>AppLink 帮助中心 · 工单与通知都是真实链路：提交进运营后台，回复后站内通知可达。</footer>
+</div>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/admin.js"></script>
+<script>
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function sess(){ try{ return JSON.parse(localStorage.getItem('applink_admin')||sessionStorage.getItem('applink_admin')||'null'); }catch(e){ return null; } }
+async function api(m,p,b){ const s=sess(); const h={'content-type':'application/json'}; if(s&&s.token) h.authorization='Bearer '+s.token;
+  const r=await fetch(p,{method:m,headers:h,body:b?JSON.stringify(b):undefined}); const j=await r.json().catch(()=>({})); return {ok:r.ok,status:r.status,json:j}; }
+async function boot(){
+  const s=sess();
+  if(!s||!s.token){ document.getElementById('gate').innerHTML='提交工单需要登录。请先 <a href="/login.html?next=/help.html">登录</a>；未注册可 <a href="/register.html">注册广告主</a> 或 <a href="/register.html#publisher">入驻为开发者</a>。'; return; }
+  document.getElementById('gate').style.display='none';
+  document.getElementById('form').style.display='block';
+  document.getElementById('t_go').onclick=submit;
+  loadMine();
+}
+async function submit(){
+  const m=document.getElementById('t_msg'), btn=document.getElementById('t_go');
+  const subject=document.getElementById('t_subject').value.trim(), body=document.getElementById('t_body').value.trim();
+  if(subject.length<2){ m.className='msg err'; m.textContent='请填写问题主题'; return; }
+  if(body.length<10){ m.className='msg err'; m.textContent='请把问题描述写清楚（至少 10 个字），否则无法排查'; return; }
+  m.className='msg info'; m.textContent='提交中…'; btn.disabled=true;
+  try{
+    // 走平台既有工单系统（/api/tickets → tickets 表），不另建一套
+    const r=await api('POST','/api/tickets',{subject,body,priority:document.getElementById('t_prio').value,category:'other'});
+    if(r.ok&&r.json.ok){ m.className='msg ok'; m.textContent='工单 #'+r.json.id+' 已创建，运营会在一个工作日内回复。'; document.getElementById('t_subject').value=''; document.getElementById('t_body').value=''; loadMine(); }
+    else { m.className='msg err'; m.textContent=(r.json&&r.json.error)||'提交失败'; }
+  }catch(e){ m.className='msg err'; m.textContent='网络错误：'+e.message; }
+  btn.disabled=false;
+}
+async function loadMine(){
+  const el=document.getElementById('mine');
+  try{
+    const r=await api('GET','/api/tickets');
+    const rows=Array.isArray(r.json)?r.json:[];
+    if(!rows.length){ el.innerHTML='<div class="hint">暂无工单</div>'; return; }
+    const ST={open:'待处理',pending:'待回复',closed:'已关闭'};
+    el.innerHTML='<h3>我的工单</h3>'+rows.map(function(t){
+      return '<details onload=""><summary>#'+t.id+' '+esc(t.subject)+' <span class="pill '+(t.status==='closed'?'ok':t.status==='pending'?'info':'warn')+'">'+(ST[t.status]||t.status)+'</span></summary>'+
+        '<p>'+esc(t.body)+'</p><div class="replies" data-id="'+t.id+'"><div class="hint">加载回复…</div></div></details>';
+    }).join('');
+    rows.forEach(t=>loadReplies(t.id));
+  }catch(e){ el.innerHTML='<div class="hint">工单加载失败</div>'; }
+}
+async function loadReplies(id){
+  const box=document.querySelector('.replies[data-id="'+id+'"]'); if(!box) return;
+  try{
+    const r=await api('GET','/api/tickets/'+id+'/replies');
+    const rows=Array.isArray(r.json)?r.json:[];
+    if(!rows.length){ box.innerHTML='<div class="hint">暂无回复</div>'; return; }
+    box.innerHTML=rows.map(x=>'<p style="color:var(--fg)"><b>'+esc(x.sender||'运营')+'：</b>'+esc(x.message||'')+' <span class="hint">'+esc(String(x.created_at||'').slice(0,16))+'</span></p>').join('');
+  }catch(e){ box.innerHTML='<div class="hint">回复加载失败</div>'; }
+}
+boot();
+</script>
+</body></html>

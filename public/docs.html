@@ -11,7 +11,7 @@ code{background:#0d1730;border:1px solid #223358;padding:1px 6px;border-radius:5
 pre{background:#0d1730;border:1px solid #223358;color:#7ee787;padding:14px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
 .note{border-left:3px solid var(--acc2);background:#101a33;padding:12px 14px;border-radius:8px;font-size:13px;color:#cdd8f2}
 .fn{color:var(--mut);font-size:13px}</style>
-<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
@@ -25,7 +25,10 @@ pre{background:#0d1730;border:1px solid #223358;color:#7ee787;padding:14px;borde
     <a href="#settle">④ 结算与对账</a>
     <a href="#trust">⑤ 信任层 ads.txt</a>
     <a href="#ecpm">⑥ eCPM′ 公式</a>
-    <a href="#enum">⑦ 品类枚举与归因对接</a>
+    <a href="#quickstart">⑦ 最小可跑通样例</a>
+    <a href="#imperative">⑧ 激励视频 · 指令式集成</a>
+    <a href="#enum">⑨ 品类枚举与归因对接</a>
+    <a href="#agent">⑩ Agent / MCP 接入（规划中）</a>
   </div>
 
   <h2 id="media">① 开发者 · 变现（SSP）</h2>
@@ -94,7 +97,7 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
   </ol>
   <p class="note">进阶：原生 App 见 <a href="/sdk-guide.html">原生 SDK 接入（iOS / Android）</a>；密钥/收款/结算见 <a href="/pub-account.html">账户与结算</a>。</p>
 
-  <h2 id="imperative">⑦-b 激励视频 · 指令式集成（看完解锁）</h2>
+  <h2 id="imperative">⑧ 激励视频 · 指令式集成（看完解锁）</h2>
   <p>声明式 <code>&lt;div class="ad-slot" data-format="rewarded"&gt;</code> 渲染的是「点击观看」海报，不会自动播放完整视频（那是无效流量政策红线）。
     产品里的标准用法是<b>指令式</b>：用户点按钮 → SDK 弹全屏视频 → 完播 → <b>你的服务端</b>裁决发奖 → 你的代码解锁。与 AppLovin MAX 的 load / show 分离一致：</p>
 <pre>&lt;script&gt;window.平台 = window.平台 || { cmd: [] };&lt;/script&gt;
@@ -121,19 +124,23 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
     <b>浏览器里的一切都可伪造：SDK 绝不自行判定发奖；未配置 rewardUrl 时返回 <code>granted:false</code> + <code>REWARD_URL_MISSING</code>，不会假装成功。</b>
     联调期没有自有服务端？用同源中继 <code>rewardUrl: '/api/astro/reward'</code>（参考 <code>/astro/app.js</code>），或本地 mock；<b>不要把 api_key 放进浏览器</b>。低频入口也可一步式 <code>平台.showRewarded({...}).then(...)</code>。完整服务端中继样例见 <a href="/publisher.html">接入引导</a>。</p>
 
-  <h2 id="enum">⑦ 品类枚举与归因对接</h2>
+  <h2 id="enum">⑨ 品类枚举与归因对接</h2>
   <p>竞价侧按计划的 <code>app_category</code> 与竞价请求的 <code>imp.ext.cat</code> 做<strong>精确等同匹配</strong>：二者不一致的计划不会参拍（<code>nbr=2</code>）。请保证二者在同一枚举内取值。</p>
   <pre>计划品类（建计划表单 / 账户品类）枚举：
   tools（工具）· puzzle（益智）· casual（休闲）· game（游戏）· social（社交）· ecommerce（电商）· finance（金融）
 演示竞价请求（media-demo.html / index.html）统一使用 cat=game；
 因此新建计划保持默认 game 即可直连命中，也可改用上述任一值并让媒体侧 cat 与之相同。</pre>
   <p><b>第三方归因（MMP）</b>：平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接。广告主可在后台「<a href="/adv-attribution.html">归因/追踪</a>」页配置回传地址（postback_url）与归因窗口/去重规则，并获取点击/曝光监测链接模板与 macro（<code>{impid} {clickid} {cid} {publisher}</code>）。S2S 转化回传入账端点：<code>POST/GET /api/track/mmp-postback?impid={impid}</code>。</p>
+
+  <h2 id="agent">⑩ Agent / MCP 接入（规划中 · 2027）</h2>
+  <p>平台正在把撮合层向 <b>AI agent 开放</b>：买方 agent（带预算自动竞价，Auto-bid 的 agent 化）与卖方 agent（媒体侧自动定价库存）都将作为一等交易参与方进入同一套 OpenRTB 拍卖与 eCPM′ 排序——平台不下场当买方，做的是「所有 agent 的交易所」，授权、限额、频控与结算由平台裁决。</p>
+  <p><b>当前可用</b>：外部 DSP 已可经 <code>/api/dsp/register</code> 自助参拍（见 <a href="#dsp">② 广告主 · 投放</a>）；全部服务端端点见 <a href="/openapi.html">API 目录</a>。<b>规划中（2027）</b>：MCP 接入通道、agent 专用鉴权与限额体系、只读竞价数据沙盒、半自动出价——逐步开放，节奏以 <a href="/openapi.html">openapi.html</a> 公告为准。agent 间高频交易与人工投放走同一套二价清算与 S2S HMAC 双端账本，无差别对待。</p>
 </div>
 
-<script src="/sitemap.js?v=94358a5638"></script>
-<script src="/nav.js?v=70a5e99b81"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=f01708a0c4"></script>
+<script src="/footer.js?v=55d5f70604"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

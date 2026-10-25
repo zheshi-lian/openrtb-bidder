@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<script src="/admin.js"></script><title>接入引导 · 开发者变现</title>
+<style>pre{background:#0a0f1d;color:#7ee787;padding:10px 74px 10px 10px;border-radius:6px;overflow:auto;font-size:12px}
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
+.step{display:block;padding:9px 10px;border:1px solid #26355c;border-radius:8px;background:#0d1730;color:#7fd1ff;text-decoration:none;font-size:12px;font-weight:700;text-align:center}
+.step:hover{border-color:#3b82f6;color:#7dd3fc}
+.snipwrap{position:relative}
+.copy-btn{position:absolute;top:6px;right:6px;padding:3px 10px;font-size:11.5px;border:1px solid #26355c;border-radius:6px;background:#16203a;color:#7fd1ff;cursor:pointer;font-family:inherit}
+.copy-btn:hover{border-color:#3b82f6;color:#7dd3fc}
+.copy-btn.done{border-color:#234a35;color:#86efac}
+.chip{padding:4px 10px;font-size:12px;border:1px solid #26355c;border-radius:999px;background:#0d1730;color:#93a3c4;cursor:pointer;font-family:inherit}
+.chip.on{background:#16203a;border-color:#3b82f6;color:#7fd1ff}
+.howto{margin-top:10px;border:1px solid #26355c;border-radius:8px;background:#0d1730;padding:10px 12px}
+.howto ol{margin:6px 0 0;padding-left:20px;font-size:12.5px;line-height:1.9;color:#93a3c4}
+.howto b{color:#c7d3e8}</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<header><b>接入引导</b><span class="hint">六步接入引导：注册 → 申报应用 → 建广告位 → 接 SDK → 集成自检 → 配置</span></header>
+<div class="wrap">
+  <div class="hint" id="who">—</div>
+
+  <div class="card">
+    <h3>一次性接入向导</h3>
+    <div class="hint">接入是一次性动作，完成后常驻能力都在「概览/报表 · 应用与版位 · 审核/品牌安全 · 账户与结算」四个域。按下面顺序走完即可开始变现：</div>
+    <div class="row steps" style="margin-top:10px">
+      <span class="st on">① 入驻信息 / 密钥（本页）</span>
+      <a class="st" href="/ad_units.html">② 添加应用</a>
+      <a class="st" href="/ad_units.html">③ 创建广告单元</a>
+      <a class="st" href="/sdk-guide.html">④ 埋 SDK</a>
+      <a class="st" href="/integrity.html">⑤ 集成自检</a>
+      <a class="st" href="/pub-account.html">⑥ 收款与结算</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>入驻信息（只读 · 一次性动作的产物）</h3>
+    <div class="hint" id="info">加载中…</div>
+  </div>
+
+  <div class="card">
+    <h3>把这段代码贴到你的页面（广告位标签）</h3>
+    <label>选择广告单元（在「应用 / 广告单元」创建后，这里自动出现）</label>
+    <select id="unitSel" onchange="renderSnippet()"></select>
+    <div class="snipwrap" style="margin-top:8px">
+      <pre id="snippet">登录后自动填充你真实的 ad_unit_id…</pre>
+      <button class="copy-btn" id="snipCopy" type="button" onclick="copySnippet()">⧉ 复制</button>
+    </div>
+    <div class="howto">
+      <b>这段代码贴到哪里？</b>
+      <ol>
+        <li>打开生成这个页面的<b>模板文件 / 页面源码</b>（不是后台可视化编辑器里的预览）。</li>
+        <li>在<b>你希望广告出现的位置</b>（文章末尾、列表第 3 条之后、工具结果下方…）贴<b>第 1 行 <code>&lt;div class="ad-slot"&gt;</code></b>——广告就显示在这里。</li>
+        <li>把<b>第 2 行 <code>&lt;script&gt;</code></b> 贴到页面底部 <code>&lt;/body&gt;</code> 之前，<b>整个站点引一次就够</b>（多个广告位不用重复引）。</li>
+      </ol>
+      <div class="hint" style="margin-top:6px">一个页面可以放多个广告位：第 1 行复制多份、每份换成不同的 <code>data-ad-unit</code>（一个广告位一个 ID，报表按 ID 拆分）。</div>
+      <div style="margin-top:10px">
+        <b style="font-size:12.5px">你的站点是哪种？（点一下看具体位置）</b>
+        <div class="row" id="whereTabs" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+          <button type="button" class="chip on" data-w="html">静态 HTML / 自建站</button>
+          <button type="button" class="chip" data-w="wp">WordPress</button>
+          <button type="button" class="chip" data-w="react">React / Next.js</button>
+          <button type="button" class="chip" data-w="sdk">已经接过 SDK</button>
+          <button type="button" class="chip" data-w="app">App（iOS / Android）</button>
+        </div>
+        <div class="hint" id="whereBody" style="margin-top:8px;line-height:1.8"></div>
+      </div>
+      <div class="hint" style="margin-top:8px">贴完到 <a href="/integrity.html">集成自检</a> 一键验证：竞价有没有真的发出去、有没有胜出（一般 10 分钟内能看到曝光）。</div>
+    </div>
+    <p class="hint" style="margin-top:8px">代码里的 <b>data-ad-unit 已自动替换为你真实的广告单元 ID</b>，<b>不用手动改</b>。data-floor=底价(元) · data-format=广告形态 · data-kw=关键词(逗号分隔)。</p>
+    <p class="hint">尚未入驻？请先到 <a href="/register.html#publisher">开发者入驻</a>（登录账号用邮箱，域名是数据作用域不是登录名）。</p>
+    <p class="hint">收款方式、税务、结算与密钥管理请到 <a href="/pub-account.html">账户与结算</a>（入驻是一次性动作，常驻在账户域）。</p>
+  </div>
+
+  <div class="card">
+    <h3>我的收益报表（实时）</h3>
+    <div class="kpi" id="rptKpi"></div>
+    <div id="rptUnits" style="margin-top:10px"></div>
+    <div class="hint" id="rptMsg" style="margin-top:8px"></div>
+    <button id="rptBtn" onclick="loadReport()" style="background:#4F8EF7;margin-top:10px">刷新报表</button>
+  </div>
+
+  <div class="card">
+    <h3>我的 Waterfall / Bidding 配置（自助）</h3>
+    <div class="hint">按「广告单元 × 国家」给多个需求方排优先级与底价。平台自有需求方与其他 Network 走同一条拍卖、同一套 eCPM′ 排序。
+      本页配置<b>仅作用于你自己的媒体域名</b>（scope = 你的域名），与运营后台的全局配置（scope=*）互不干扰；同一需求方在你域内的优先级可被你覆盖。</div>
+    <div class="row" style="margin-top:8px">
+      <div><label>广告单元（默认：全站）</label><select id="pw-au"></select></div>
+      <div><label>国家（默认：全部 *）</label><input id="pw-country" value="*" placeholder="如 JP / *"></div>
+      <div><label>需求方</label><input id="pw-src" list="pwSrcList" value="zhuque-dsp" placeholder="如 zhuque-dsp">
+        <datalist id="pwSrcList"><option value="zhuque-dsp">平台自有需求方（默认，已接入即可竞价）</option></datalist></div>
+      <div><label>层级 position（越小越先）</label><input id="pw-pos" type="number" value="0" style="width:90px"></div>
+      <div><label>底价(¥，0=不限)</label><input id="pw-floor" type="number" value="0" step="0.1" style="width:90px"></div>
+      <div><label>模式</label><select id="pw-mode"><option value="parallel">parallel 并行（推荐）</option><option value="sequential">sequential 串行</option></select></div>
+      <div><label>超时(ms，0=平台默认)</label><input id="pw-timeout" type="number" value="0" style="width:90px"></div>
+      <div style="flex:0 0 auto"><button id="pwAddBtn" onclick="pwAdd()">新增规则</button></div>
+    </div>
+    <div class="hint" style="margin-top:6px">不知道怎么填？点
+      <button class="chip" type="button" onclick="pwQuick()">用推荐值</button>
+      直接按「全站 + 全部国家 + 平台自有需求方 + 并行」建一条，先跑起来，再按广告位 / 国家细分。</div>
+    <div class="hint" id="pwFloorTip" style="margin-top:4px">底价建议加载中…</div>
+    <table style="width:100%;margin-top:10px;border-collapse:collapse">
+      <thead><tr><th>id</th><th>广告单元</th><th>国家</th><th>需求方</th><th>层级</th><th>底价</th><th>模式</th><th>状态</th><th></th></tr></thead>
+      <tbody id="pwBody"><tr><td colspan="9" class="hint">加载中…</td></tr></tbody>
+    </table>
+    <div class="hint" id="pwMsg"></div>
+  </div>
+
+  <div class="card">
+    <h3>垂直增长模板（一键配好广告位 + 阶段映射 + 参数）</h3>
+    <div class="hint">回答"我是哪类 App"，平台按任务阶段把广告位组合一次性建好：生成中只给赞助提示、深度工作与受阻阶段<b>明确不下发</b>、任务完成才给可转化位。</div>
+    <div class="row" style="margin-top:8px">
+      <div style="flex:2"><label>站点（你的媒体域名，已自动带出）</label><input id="gtPub" placeholder="登录后自动带出" readonly></div>
+      <div style="flex:2"><label>选择品类模板</label><select id="gtKey"><option value="">加载中…</option></select></div>
+      <div style="flex:0 0 auto"><button class="btn2" id="gtApplyBtn" onclick="gtApply()">一键应用</button></div>
+    </div>
+    <div class="hint" id="gtPick" style="margin-top:6px"></div>
+    <table><thead><tr><th>阶段</th><th>形态</th><th>底价(¥)</th><th>频控</th><th>说明</th></tr></thead><tbody id="gtBody"></tbody></table>
+    <div class="hint" id="gtMsg" style="margin-top:8px"></div>
+    <div class="hint" style="margin-top:6px">没有完全对上的品类？选最接近的一个（任务阶段映射是通用的，差别只在底价与频控），应用后仍可逐条改；也可以联系运营按你的场景定制。</div>
+  </div>
+</div>
+
+  <script>window.AUTH_TITLE='开发者后台';</script>
+  <script src="/ui.js"></script>
+  <script>
+    // 当前登录的开发者域名（多处复用：站点默认值 / Waterfall 作用域提示 / 报表取数）
+    var _scope = null, _units = [];
+    function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function num(v){ return Number(v || 0).toLocaleString('zh-CN'); }
+    function money(v){ return '¥' + Number(v || 0).toFixed(4); }
+    function whoami(){
+      var me = (window.Auth && Auth.get()) || null;
+      var w = document.getElementById('who');
+      if (me && me.type === 'publisher') {
+        _scope = me.scope || '';
+        w.textContent = '当前开发者：' + _scope + '（登录账号 ' + me.username + '）';
+        return _scope;
+      }
+      _scope = null;
+      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去入驻</a>';
+      return null;
+    }
+    /* 复制：https 走 Clipboard API，否则回落 execCommand（复制按钮是接入环节最高频的动作） */
+    async function copyText(text, btn){
+      var t = String(text || ''), okd = false;
+      try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); okd = true; } } catch (e) { okd = false; }
+      if (!okd) {
+        try {
+          var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+          document.body.appendChild(ta); ta.select(); okd = document.execCommand('copy'); document.body.removeChild(ta);
+        } catch (e2) { okd = false; }
+      }
+      if (btn) {
+        var old = btn.getAttribute('data-t') || btn.textContent;
+        btn.setAttribute('data-t', old);
+        btn.textContent = okd ? '已复制 ✓' : '复制失败';
+        btn.classList.toggle('done', okd);
+        setTimeout(function(){ btn.textContent = old; btn.classList.remove('done'); }, 1600);
+      }
+      if (window.UI && UI.toast) UI.toast(okd ? '已复制到剪贴板' : '复制失败，请手动选中复制', okd ? 'ok' : 'err', 2000);
+      return okd;
+    }
+    function copySnippet(){
+      var el = document.getElementById('snippet');
+      copyText(el ? (el.textContent || '') : '', document.getElementById('snipCopy'));
+    }
+    // 收益报表：原实现把接口返回的 JSON 原文打到页面上（一屏字母，看不出是报表）→ 改成 KPI + 分广告位明细
+    async function loadReport(){
+      var d = whoami();
+      var kpi = document.getElementById('rptKpi'), ub = document.getElementById('rptUnits'), msg = document.getElementById('rptMsg');
+      if (!d) {
+        if (kpi) kpi.innerHTML = ''; if (ub) ub.innerHTML = '';
+        var inf = document.getElementById('info');
+        if (inf) inf.innerHTML = '请先<a href="/login.html">登录开发者账号</a>后显示你的入驻信息与密钥说明。';
+        if (msg) msg.innerHTML = '请先<a href="/login.html">登录开发者账号</a>（登录账号=邮箱或手机号）；未入驻请先到「开发者入驻」。';
+        return;
+      }
+      if (msg) msg.textContent = '加载中…';
+      try {
+        var r = await fetch('/api/publisher/report', { headers: { 'Accept': 'application/json' } });
+        var x = await r.json().catch(function(){ return {}; });
+        if (!r.ok || x.error) {
+          if (kpi) kpi.innerHTML = ''; if (ub) ub.innerHTML = '';
+          if (msg) msg.textContent = '取数失败：' + (x.error || ('HTTP ' + r.status));
+          return;
+        }
+        renderInfo(x);
+        var rate = Number((x.publisher && x.publisher.payout_rate) || 0);
+        var wins = Number(x.wins || 0);
+        var ecpm = wins > 0 ? (Number(x.gross_cny || 0) / wins * 1000) : 0;
+        if (kpi) kpi.innerHTML =
+          '<div>胜出曝光 <b>' + num(wins) + '</b></div>' +
+          '<div>广告流水 <b>' + money(x.gross_cny) + '</b></div>' +
+          '<div>我的分成 <b>' + money(x.payout_cny) + '</b></div>' +
+          '<div>eCPM <b>¥' + ecpm.toFixed(2) + '</b></div>' +
+          '<div>点击 <b>' + num(x.clicks) + '</b></div>' +
+          '<div>转化 <b>' + num(x.conversions) + '</b></div>' +
+          '<div>激励完播发奖 <b>' + num(x.rewarded_granted) + ' / ' + num(x.rewarded_total) + '</b></div>' +
+          '<div>可申请出款 <b>' + money(x.withdrawable_cny) + '</b></div>';
+        var units = x.ad_units || [];
+        if (ub) ub.innerHTML = units.length
+          ? '<div class="hint" style="margin-bottom:4px">分广告位明细（与报表口径一致，按 ad_unit_id 拆分）</div>' +
+            '<table><thead><tr><th>广告位</th><th>形态</th><th>状态</th><th>胜出</th><th>流水</th><th>我的分成</th></tr></thead><tbody>' +
+            units.map(function (u) {
+              return '<tr><td>' + esc(u.ad_unit_id || '（未标注）') + '<div class="hint">' + esc(u.name || '') + '</div></td>' +
+                '<td>' + esc(u.format || '-') + '</td><td>' + esc(u.status || '-') + '</td>' +
+                '<td>' + num(u.wins) + '</td><td>' + money(u.gross_cny) + '</td><td>' + money(u.payout_cny) + '</td></tr>';
+            }).join('') + '</tbody></table>'
+          : '';
+        if (msg) msg.innerHTML = '口径：分成 = 广告流水 × ' + (rate * 100).toFixed(0) + '%（你的分成比例）；eCPM = 流水 ÷ 胜出曝光 × 1000。' +
+          '实时推送、S2S 回执与身份图谱见 <a href="/publisher_report.html">收益报表</a>。';
+      } catch (e) { if (msg) msg.textContent = 'ERR ' + e.message; }
+    }
+    // 入驻信息与收益报表同源（都是 /api/publisher/report）：由 loadReport 取一次数后回传渲染，
+    // 避免首屏同接口打两遍（历史教训：两个函数各自 fetch 一次 = 两倍请求 + 状态可能不一致）。
+    function renderInfo(d){
+      const el = document.getElementById('info');
+      if (!el) return;
+      if (d && d.publisher) {
+        el.innerHTML = '媒体域名：<b>' + d.publisher.domain + '</b>　名称：' + esc(d.publisher.name || '') +
+          '　分成比例：<b>' + ((Number(d.publisher.payout_rate || 0) * 100).toFixed(0) + '%') + '</b>' +
+          '<br>api_key 仅在首次入驻时展示一次；未保存请联系运营轮换（运营在「账号与权限」操作）。';
+      } else { el.textContent = '（未取到入驻信息）'; }
+    }
+    async function loadUnits(){
+      if (!whoami()) return;
+      var rows = await (await fetch('/api/ad-units')).json().catch(function(){ return []; });
+      _units = Array.isArray(rows) ? rows : [];
+      var sel = document.getElementById('unitSel');
+      if (sel) sel.innerHTML = _units.length ? _units.map(function(u){
+        return '<option value="' + u.ad_unit_id + '">' + esc(u.name || u.ad_unit_id) + '（' + esc(u.format || 'banner') + '） · ' + esc(u.ad_unit_id) + '</option>';
+      }).join('') : '<option value="">（暂无广告单元，请先到「应用 / 广告单元」创建）</option>';
+      // Waterfall 的「广告单元」也用同一份列表（原来是手填 ID，没人知道该填什么）
+      var pwa = document.getElementById('pw-au');
+      if (pwa) pwa.innerHTML = '<option value="">全站（默认）</option>' + _units.map(function(u){
+        return '<option value="' + esc(u.ad_unit_id) + '">' + esc(u.name || u.ad_unit_id) + '（' + esc(u.format || 'banner') + '）</option>';
+      }).join('');
+      renderSnippet();
+    }
+    function renderSnippet(){
+      var sel = document.getElementById('unitSel');
+      var id = sel ? sel.value : '';
+      var u = _units.filter(function(x){ return x.ad_unit_id === id; })[0] || {};
+      var el = document.getElementById('snippet');
+      if (!id) { el.textContent = '请先在「应用 / 广告单元」创建广告位，这里会自动生成带真实 ID 的代码。'; return; }
+      el.innerHTML = esc('<div class="ad-slot" data-ad-unit="' + id + '" data-format="' + (u.format || 'banner') + '" data-floor="1.0"></div>') +
+        '\n' + esc('<script src="' + location.origin + '/pub_sdk.js"></' + 'script>');
+    }
+    // 「贴到哪里」按站点类型给具体位置（走查反馈：只给一段代码，不知道往哪贴）
+    var WHERE = {
+      html: '编辑这个页面对应的 <code>.html</code> 文件：广告位那一行贴在<b>正文容器里你希望出现的位置</b>；<code>&lt;script&gt;</code> 贴在 <code>&lt;/body&gt;</code> 前。如果用模板引擎（Jinja / Blade / EJS），贴在对应模板文件里，不要贴在渲染后的页面快照上。',
+      wp: 'WordPress：① 文章内 → 区块编辑器加「自定义 HTML」区块，贴第 1 行；② 全站统一位置 → 后台「外观 → 主题文件编辑器」的 <code>single.php</code> / <code>footer.php</code>；③ <code>&lt;script&gt;</code> 建议放「外观 → 小工具 → 页脚 HTML」或用插件插到 footer，全站一次即可。',
+      react: 'React / Next.js：<code>&lt;div class="ad-slot"&gt;</code> 用 <code>&lt;div className="ad-slot" data-ad-unit="…" data-format="…" data-floor="1.0" /&gt;</code> 放在组件的 return 里；SDK 用 <code>next/script</code>（<code>strategy="afterInteractive"</code>）在 <code>_app</code> / 根 layout 引一次，不要在每个组件里重复引。',
+      sdk: '已经引过 <code>pub_sdk.js</code>：只需复制<b>第 1 行</b> <code>&lt;div class="ad-slot"&gt;</code>，换成新广告位的 ID 即可，<b>不要再引一次 script</b>（重复引会导致重复竞价与重复曝光）。',
+      app: 'App（iOS / Android）不用这段网页代码：走移动 SDK，见 <a href="/sdk-guide.html">SDK 接入</a>；广告位 ID（ad_unit_id）是同一套，报表口径一致。'
+    };
+    function whereInit(){
+      var box = document.getElementById('whereTabs'), body = document.getElementById('whereBody');
+      if (!box || !body) return;
+      function pick(k){ body.innerHTML = WHERE[k] || ''; }
+      box.addEventListener('click', function(e){
+        var b = e.target && e.target.closest ? e.target.closest('.chip') : null;
+        if (!b) return;
+        Array.prototype.forEach.call(box.querySelectorAll('.chip'), function(x){ x.classList.toggle('on', x === b); });
+        pick(b.getAttribute('data-w'));
+      });
+      pick('html');
+    }
+    whoami(); loadUnits(); loadReport(); pwLoad(); gtLoad(); whereInit(); loadFloorSuggest();
+
+    // ── 垂直增长模板：按任务阶段一键建广告位组合（Growth Template，属开发者侧"配广告位"，不在互推网络里）──
+    async function gtLoad(){
+      var sel=document.getElementById('gtKey'); if(!sel) return;
+      // 站点默认=当前登录域名（走查反馈：原来空着让人手填，且填错就建到别人的域下）
+      var pub=document.getElementById('gtPub');
+      if(pub && _scope) pub.value=_scope;
+      try{
+        var r=await fetch('/api/growth-templates',{headers:{'Accept':'application/json'}});
+        if(r.status===401){ sel.innerHTML='<option value="">需登录</option>'; return; }
+        var j=await r.json(); var list=j.templates||[];
+        // 按品类分组（原来是一长条平铺，9 套模板里找不到自己的）
+        var groups={}, order=[];
+        list.forEach(function(t){ var g=t.category_label||'通用'; if(!groups[g]){ groups[g]=[]; order.push(g); } groups[g].push(t); });
+        sel.innerHTML='<option value="">请选择你的 App / 站点类型…</option>'+order.map(function(g){
+          return '<optgroup label="'+esc(g)+'">'+groups[g].map(function(t){
+            return '<option value="'+esc(t.key)+'">'+esc(t.name)+' · '+esc(t.applies_to||'')+'</option>';
+          }).join('')+'</optgroup>';
+        }).join('')||'<option value="">暂无模板</option>';
+        var pick=document.getElementById('gtPick');
+        if(pick) pick.textContent='共 '+list.length+' 套模板，选最接近的一个即可（任务阶段映射通用，差别只在底价与频控）。';
+        sel.onchange=function(){ gtRender(sel.value); };
+        var tb=document.getElementById('gtBody');
+        if(tb) tb.innerHTML='<tr><td colspan="5" class="hint">选一个品类，这里显示它会自动建哪些广告位（每个阶段一个）。</td></tr>';
+      }catch(e){ var m=document.getElementById('gtMsg'); if(m) m.textContent=e.message; }
+    }
+    async function gtRender(key){
+      var tb=document.getElementById('gtBody'); if(!tb||!key) return;
+      try{
+        var j=await (await fetch('/api/growth-templates/'+encodeURIComponent(key),{headers:{'Accept':'application/json'}})).json();
+        var t=j.template; if(!t){ tb.innerHTML='<tr><td colspan="5" class="hint">未找到模板</td></tr>'; return; }
+        tb.innerHTML=(t.stages||[]).map(function(s){
+          var fmt=s.format==='none'?'<span style="color:#f87171">不下发</span>':'<code>'+esc(s.format)+'</code>'+(s.alt?' / <span class="hint">'+esc(s.alt)+'</span>':'');
+          return '<tr><td>'+esc(s.stage)+'</td><td>'+fmt+'</td><td>'+esc(s.floor_cny||0)+'</td><td>'+esc(s.freq_cap||'-')+'</td><td class="hint">'+esc(s.note||'')+'</td></tr>';
+        }).join('')||'<tr><td colspan="5" class="hint">该模板无阶段配置</td></tr>';
+        var m=document.getElementById('gtMsg'); if(m&&t.acceptance) m.textContent='验收口径：'+t.acceptance;
+      }catch(e){ tb.innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>'; }
+    }
+    async function gtApply(){
+      var d=whoami();
+      var pub=(document.getElementById('gtPub').value||'').trim()||d;
+      var key=(document.getElementById('gtKey').value||'').trim();
+      var m=document.getElementById('gtMsg'), btn=document.getElementById('gtApplyBtn');
+      if(!pub){ if(m) m.textContent='请先登录开发者账号（站点会自动带出）'; return; }
+      if(!key){ if(m) m.textContent='请先选择一个品类模板'; return; }
+      if(btn){ btn.disabled=true; btn.textContent='应用中…'; }
+      try{
+        var r=await fetch('/api/growth-templates/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({publisher:pub,template_key:key})});
+        var j=await r.json().catch(function(){ return {}; });
+        // created / skipped 是数组（服务端返回值），取长度，别直接打印
+        var nc = Array.isArray(j.created) ? j.created.length : Number(j.created||0);
+        var ns = Array.isArray(j.skipped) ? j.skipped.length : Number(j.skipped||0);
+        if(m) m.innerHTML = j.ok
+          ? ('已应用：新建 <b>'+nc+'</b> 个广告位，已存在跳过 <b>'+ns+'</b> 个（幂等，重复点不会重复建）' + (j.message?(' · '+esc(j.message)):''))
+          : ('失败：'+esc(j.error||j.message||('HTTP '+r.status)));
+        if(j.ok) loadUnits();
+      }catch(e){ if(m) m.textContent='ERR '+e.message; }
+      finally{ if(btn){ btn.disabled=false; btn.textContent='一键应用'; } }
+    }
+
+    // ── 媒体侧 Waterfall / Bidding 自助配置：GET/POST/PUT/DELETE /api/publisher/waterfall ──
+    // scope 由服务端按登录账号的域名强制写入，前端只传业务字段，拿不到别人的配置也改不了。
+    async function pwLoad(){
+      var tb = document.getElementById('pwBody'); if (!tb) return;
+      var d = whoami(); if (!d) { tb.innerHTML = '<tr><td colspan="9" class="hint">请先登录开发者账号</td></tr>'; return; }
+      try {
+        var r = await fetch('/api/publisher/waterfall', { headers: { 'Accept': 'application/json' } });
+        if (r.status === 401) { tb.innerHTML = '<tr><td colspan="9" class="hint">需要开发者登录（401）</td></tr>'; return; }
+        var j = await r.json(); var rows = (j && j.rows) || [];
+        tb.innerHTML = rows.length ? rows.map(function (x) {
+          return '<tr><td>' + x.id + '</td><td>' + (x.ad_unit_id || '*') + '</td><td>' + (x.country || '*') + '</td><td>' + esc(x.demand_source) + '</td><td>' + x.position + '</td><td>¥' + (+x.floor_cny).toFixed(2) + '</td><td>' + esc(x.mode || 'parallel') + '</td><td>' + (Number(x.enabled) ? '启用' : '停用') + '</td>' +
+            '<td><button onclick="pwToggle(' + x.id + ',' + (Number(x.enabled) ? 0 : 1) + ')">' + (Number(x.enabled) ? '停用' : '启用') + '</button> <button onclick="pwDel(' + x.id + ')">删</button></td></tr>';
+        }).join('') : '<tr><td colspan="9" class="hint">还没有规则：点上面的「用推荐值」，再点「新增规则」即可（与运营后台的全局配置互不影响）</td></tr>';
+      } catch (e) { tb.innerHTML = '<tr><td colspan="9" class="hint">ERR ' + esc(e.message) + '</td></tr>'; }
+    }
+    // 建议底价：来自 GET /api/publisher/floor-suggest（只读，EMA 清盘价 / 自己近 7 日成交中位数 ×0.9）
+    var _floorSuggest = 0;
+    async function loadFloorSuggest(){
+      var tip = document.getElementById('pwFloorTip');
+      if (!tip) return;
+      if (!whoami()) { tip.textContent = '登录后给你「建议底价」（基于你自己近 7 日的真实成交价）。'; return; }
+      try {
+        var r = await fetch('/api/publisher/floor-suggest', { headers: { 'Accept': 'application/json' } });
+        var j = await r.json().catch(function(){ return {}; });
+        var s = Number(j.suggested_floor_cny || 0);
+        var c = j.comparator || {};
+        _floorSuggest = s;
+        if (!s) {
+          tip.innerHTML = '建议底价：<b>暂无</b>（近 7 日还没有成交样本，给不出可信建议）。先用 <b>0（不限）</b> 跑起来拿量，有量后再回来调。';
+          return;
+        }
+        var src = j.source === 'ema_clearing_price' ? '实时清盘价 EMA' : '近 7 日成交中位数 ×0.9';
+        tip.innerHTML = '建议底价 <b>¥' + s.toFixed(2) + '</b>（来源：' + src + '，样本 ' + (c.sample_size || 0) + ' 条；' +
+          '你的近 7 日成交均价 ¥' + Number(c.win7d_avg_cny || 0).toFixed(4) + ' / 中位 ¥' + Number(c.win7d_median_cny || 0).toFixed(4) + '）' +
+          ' <button class="chip" type="button" onclick="pwUseFloor()">填为底价</button>' +
+          '<div style="margin-top:3px">底价高于成交价会直接没量；不确定的时候用 0（不设底价），让竞价自己跑。</div>';
+      } catch (e) { tip.textContent = '底价建议加载失败（不影响使用）：' + e.message; }
+    }
+    function pwUseFloor(){
+      var el = document.getElementById('pw-floor');
+      if (el) el.value = _floorSuggest ? _floorSuggest.toFixed(2) : '0';
+      var tip = document.getElementById('pwFloorTip');
+      if (tip && _floorSuggest) {
+        var d = document.createElement('div');
+        d.style.color = '#86efac';
+        d.textContent = '已填入建议底价 ¥' + _floorSuggest.toFixed(2) + '，点「新增规则」生效。';
+        tip.appendChild(d);
+      }
+    }
+    // 「用推荐值」：把表单一键填成能直接跑起来的组合（走查反馈：8 个字段全空，没人知道该填什么）
+    function pwQuick(){
+      var g = function(id){ return document.getElementById(id); };
+      if (g('pw-au')) g('pw-au').value = '';
+      if (g('pw-country')) g('pw-country').value = '*';
+      if (g('pw-src')) g('pw-src').value = 'zhuque-dsp';
+      if (g('pw-pos')) g('pw-pos').value = '0';
+      if (g('pw-floor')) g('pw-floor').value = '0';
+      if (g('pw-mode')) g('pw-mode').value = 'parallel';
+      if (g('pw-timeout')) g('pw-timeout').value = '0';
+      var m = document.getElementById('pwMsg');
+      if (m) m.textContent = '已填入推荐值：全站 + 全部国家 + 平台自有需求方 + 并行 + 不限底价。点「新增规则」就生效。';
+    }
+    async function pwAdd(){
+      var m = document.getElementById('pwMsg'), btn = document.getElementById('pwAddBtn');
+      var d = whoami();
+      // 关键修复：原来「未登录 / 不是开发者身份」时直接 return，页面上没有任何反馈 → 表现为"点了没反应"。
+      if (!d) { if (m) m.innerHTML = '请先<a href="/login.html">登录开发者账号</a>：只有开发者身份能配置自己站点的 Waterfall。'; return; }
+      var srcEl = document.getElementById('pw-src');
+      var src = (srcEl && srcEl.value ? srcEl.value : '').trim();
+      if (!src) { if (m) m.textContent = '需求方必填（默认已填 zhuque-dsp = 平台自有需求方；接了别的 Network 就填它的标识）。'; return; }
+      var body = {
+        ad_unit_id: (document.getElementById('pw-au').value || '').trim(),
+        country: (document.getElementById('pw-country').value || '').trim() || '*',
+        demand_source: src,
+        position: +document.getElementById('pw-pos').value || 0,
+        floor_cny: +document.getElementById('pw-floor').value || 0,
+        mode: document.getElementById('pw-mode').value,
+        timeout_ms: +document.getElementById('pw-timeout').value || 0
+      };
+      if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+      if (m) m.textContent = '提交中…';
+      try {
+        var r = await fetch('/api/publisher/waterfall', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok) { if (m) m.textContent = '新增失败：' + (j.error || ('HTTP ' + r.status)); return; }
+        if (m) m.innerHTML = '已新增规则 id=' + j.id + '（作用域=' + esc(j.scope || d) + '，只对你的站点生效）' +
+          '<div style="margin-top:3px;color:#86efac">约 <b>3 秒</b>内生效（竞价候选快照 TTL≈3s）；已经发出的请求不受影响。</div>';
+        if (window.UI && UI.toast) UI.toast('规则已新增', 'ok');
+        pwLoad();
+      } catch (e) { if (m) m.textContent = 'ERR ' + e.message; }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '新增规则'; } }
+    }
+    function pwMsg(html){ var m = document.getElementById('pwMsg'); if (m) m.innerHTML = html; }
+    async function pwToggle(id, on){
+      var r = await fetch('/api/publisher/waterfall/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: on }) });
+      if (r.ok) { pwLoad(); pwMsg('规则 #' + id + ' 已' + (on ? '启用' : '停用') + '<div style="margin-top:3px;color:#86efac">约 3 秒内生效。</div>'); }
+      else { var j = await r.json().catch(function () { return {}; }); pwMsg('失败：' + esc(j.error || r.status)); }
+    }
+    async function pwDel(id){
+      if (!confirm('删除规则 #' + id + '？')) return;
+      var r = await fetch('/api/publisher/waterfall/' + id, { method: 'DELETE' });
+      if (r.ok) { pwLoad(); pwMsg('规则 #' + id + ' 已删除<div style="margin-top:3px;color:#86efac">约 3 秒内生效。</div>'); }
+      else { var j = await r.json().catch(function () { return {}; }); pwMsg('失败：' + esc(j.error || r.status)); }
+    }
+  </script>
+
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a455255b1ba42805',t:'MTc5MTEyNjk2Nw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script src="/domainnav.js"></script><script src="/consent.js"></script>
+</body></html>

@@ -48,13 +48,36 @@ const ZERO_BALANCE = ['billing_account'];
     user: process.env.DB_USER || 'test', password: process.env.DB_PASSWORD || 'test@fftime',
     database: process.env.DB_NAME || 'zhuque', waitForConnections: true, connectionLimit: 4,
   });
-  console.log((DRY ? '[DRY-RUN] ' : '[APPLY] ') + '清空历史账务' + (KEEP_CONV ? '（保留 conv_log）' : '') + '\n');
+  // 【2026-10-25 账务安全闸】真实事故：15:14 三方对平的 11 行成交/扣费，被一次 reset --apply
+  // 无声清掉 → 余额与账本断差、对账不可复现。账本必须视为 append-only：
+  //   ① 先归档：清空前把整表搬到 <table>_archive_<ts>（同库留档，可审计可回滚）；
+  //   ② 熔断：bid_win_log 里存在【非 seed、非测试】的真实成交时，必须再加 --force-real 才允许执行。
+  const FORCE_REAL = process.argv.includes('--force-real');
+  let realWins = 0;
+  try {
+    const [r] = await pool.query("SELECT COUNT(*) n FROM bid_win_log WHERE COALESCE(is_test,0)=0 AND req_id NOT LIKE 'seed%'");
+    realWins = Number(r[0].n) || 0;
+  } catch (e) {}
+  if (APPLY && realWins > 0 && !FORCE_REAL) {
+    console.log(`[熔断] bid_win_log 含 ${realWins} 条真实（非 seed / 非测试）成交记录。`);
+    console.log('       清空账本会使已扣费/已分成不可对账。确认要丢弃请加 --force-real（仍会先归档）。');
+    await pool.end(); process.exit(3);
+  }
+  const TS = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
+  console.log((DRY ? '[DRY-RUN] ' : '[APPLY] ') + '清空历史账务' + (KEEP_CONV ? '（保留 conv_log）' : '') + (APPLY ? `（归档后缀 _archive_${TS}）` : '') + '\n');
   for (const t of TRUNCATE) {
     let n = 0;
     try { const [r] = await pool.query('SELECT COUNT(*) n FROM ??', [t]); n = Number(r[0].n) || 0; }
     catch (e) { console.log('  ' + t.padEnd(20) + ' (表不存在，跳过)'); continue; }
     console.log('  ' + t.padEnd(20) + ' ' + n + ' 行');
-    if (APPLY && n) { await pool.query('TRUNCATE TABLE ??', [t]); console.log('    → 已清空'); }
+    if (APPLY && n) {
+      try {
+        await pool.query(`CREATE TABLE IF NOT EXISTS ${t}_archive_${TS} LIKE ??`, [t]);
+        await pool.query(`INSERT INTO ${t}_archive_${TS} SELECT * FROM ??`, [t]);
+        console.log(`    → 已归档到 ${t}_archive_${TS}`);
+      } catch (e) { console.log('    ⚠ 归档失败，中止本表清空（append-only 纪律）：' + e.message); continue; }
+      await pool.query('TRUNCATE TABLE ??', [t]); console.log('    → 已清空');
+    }
   }
   for (const t of ZERO_BALANCE) {
     let n = 0;

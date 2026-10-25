@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=a98bd7132d"></script><script src="/pub-kit.js?v=141e8d5171"></script>
+<title>广告单元预览 · 开发者变现</title>
+<style>
+.ok{color:#34d399;font-weight:700}.bad{color:#f87171;font-weight:700}
+pre.raw{max-height:300px;overflow:auto;background:#0a0f1d;border:1px solid #22304f;border-radius:6px;padding:10px;font-size:11.5px;line-height:1.6;color:#a9c1e0}
+.slotbox{min-height:250px;display:flex;align-items:center;justify-content:center;border:1px dashed #2f4170;border-radius:8px;background:#0d1730;margin-top:10px;overflow:hidden}
+</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div id="ctop"></div>
+<header><b>广告单元预览</b><span class="hint">在接入前先看清：这个 ad_unit_id 能不能竞价、平台为什么没给广告、贴到页面长什么样。</span></header>
+<div class="wrap">
+  <div class="card">
+    <div class="row">
+      <div><label>ad_unit_id</label><input id="au" placeholder="au_xxxxxxxxxxxx"></div>
+      <div><label>形态</label><select id="fmt">
+        <option value="banner">banner</option><option value="mrec">mrec</option><option value="native">native</option>
+        <option value="rewarded">rewarded</option><option value="interstitial">interstitial</option>
+        <option value="splash">splash</option><option value="app_open">app_open</option>
+      </select></div>
+      <div><label>底价（元/千次，0=不设）</label><input id="floor" type="number" value="0" min="0" step="0.5"></div>
+      <div><label>媒体域名（用于归属校验）</label><input id="dom" placeholder="你的站点域名"></div>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="b" onclick="runBid(this)">发一次真实竞价</button>
+      <button class="b" onclick="renderSdk(this)">用真实 SDK 渲染</button>
+      <button class="b" onclick="copyCode(this)" style="background:#1b2a4a;color:#cfe0ff">复制接入代码</button>
+      <a class="b" href="/ad_units.html" style="background:#1b2a4a;color:#cfe0ff;text-decoration:none;display:inline-block">返回广告单元</a>
+    </div>
+    <div class="hint" style="margin-top:8px">预览页不会伪造胜出或收益：竞价、填充、nbr 都是平台真实响应。跨域名预览只能做竞价诊断（SDK 会用当前页面域名发请求，ad_unit 必须属于该域名）。</div>
+  </div>
+
+  <div class="card">
+    <h3>广告位</h3>
+    <div id="slot" class="slotbox"><span class="hint">点「用真实 SDK 渲染」后在这里显示</span></div>
+    <div id="slotMsg" class="hint" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h3>竞价诊断（nbr 人话版）</h3>
+    <div id="out" class="hint">点「发一次真实竞价」查看平台真实响应。</div>
+  </div>
+
+  <div class="card">
+    <h3>接入代码</h3>
+    <pre id="code" class="raw">—</pre>
+    <div class="hint" style="margin-top:6px">这段代码与服务器 /api/ad-units 返回的 snippet 同源：激励视频是指令式（load/show），其它形态是声明式 div。</div>
+  </div>
+</div>
+
+<script>
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function qs(k){ return new URLSearchParams(location.search).get(k) || ''; }
+function unit(){
+  return { ad_unit_id: (document.getElementById('au').value || '').trim(),
+    format: document.getElementById('fmt').value || 'banner',
+    floor_cny: Number(document.getElementById('floor').value) || 0 };
+}
+function makeImp(u){
+  var imp = { id: 'imp1', bidfloor: Number(u.floor_cny) || 0, ext: { ad_unit_id: u.ad_unit_id, ad_type: u.format } };
+  if (u.format === 'native') {
+    imp.native = { ver: '1.2', request: JSON.stringify({ native: { ver: '1.2', assets: [
+      { id: 1, required: true, title: { len: 25 } },
+      { id: 2, required: true, img: { type: 3, w: 300, h: 250 } },
+      { id: 3, data: { type: 2, len: 90 } }
+    ] } }) };
+  } else if (u.format === 'rewarded') {
+    imp.video = { w: 640, h: 480, mimes: ['video/mp4'], protocols: [2, 3, 5, 6], linearity: 1 };
+  } else {
+    imp.banner = { w: 300, h: 250 };
+  }
+  return imp;
+}
+function renderCode(){
+  var u = unit();
+  document.getElementById('code').textContent = window.PubKit ? PubKit.snippet(u) : '';
+}
+async function runBid(btn){
+  var u = unit();
+  var dom = (document.getElementById('dom').value || '').trim() || location.hostname;
+  if (!/^au_/.test(u.ad_unit_id)) { document.getElementById('out').innerHTML = '<span class="bad">请先填写 ad_unit_id（形如 au_xxxxxxxxxxxx）</span>'; return; }
+  if (btn) { btn.disabled = true; btn.textContent = '发送中…'; }
+  document.getElementById('out').innerHTML = '<div class="hint">正在请求 /ssp/bid…</div>';
+  try {
+    var t0 = Date.now();
+    var r = await fetch('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 'preview-' + t0, imp: [makeImp(u)],
+        site: { domain: dom, page: location.href }, device: { ua: navigator.userAgent, os: 'web', w: 390, h: 844, ip: '127.0.0.1' },
+        at: 2, tmax: 800, ext: { test: true } }) });
+    var j = await r.json().catch(function(){ return {}; });
+    var hasBid = !!(j && j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0]);
+    var info = window.PubKit ? PubKit.nbr(j.nbr || (hasBid ? 0 : 2), j.ext) : { title: '', hint: '' };
+    var h = '<div><b>HTTP ' + r.status + '</b> · ' + (Date.now() - t0) + 'ms · ' +
+      (hasBid ? '<span class="ok">有广告（fill）</span>' : '<span class="bad">无广告（no fill）</span>') + '</div>';
+    h += '<div style="margin-top:6px">nbr <b>' + esc(j.nbr == null ? '—' : j.nbr) + '</b> · ' + esc(info.title) +
+      '<br><span class="hint">' + esc(info.hint) + '</span></div>';
+    if (j.ext && j.ext.code) h += '<div class="hint" style="margin-top:6px">原因码 <code>' + esc(j.ext.code) + '</code></div>';
+    if (j.ext && j.ext.warnings && j.ext.warnings.length) h += '<div class="hint" style="margin-top:6px;color:#fbbf24">soft warnings：' + j.ext.warnings.map(function(w){ return esc(w.code); }).join('、') + '</div>';
+    h += '<div style="margin-top:8px"><b>原始响应</b></div><pre class="raw">' + esc(JSON.stringify(j, null, 2)) + '</pre>';
+    document.getElementById('out').innerHTML = h;
+  } catch (e) {
+    document.getElementById('out').innerHTML = '<span class="bad">请求失败：' + esc(e.message) + '</span>';
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '发一次真实竞价'; }
+  }
+}
+function loadSdk(cb){
+  if (window.平台 && 平台.defineSlot && 平台.version) { cb(); return; }
+  window.平台 = window.平台 || { cmd: [] };
+  window.平台.cmd.push(cb);
+  if (window.__pkSdkLoading) return;
+  window.__pkSdkLoading = true;
+  var s = document.createElement('script'); s.async = true; s.src = '/pub_sdk.js?v=2.1.2'; document.body.appendChild(s);
+}
+function renderSdk(btn){
+  var u = unit();
+  var dom = (document.getElementById('dom').value || '').trim() || location.hostname;
+  var slot = document.getElementById('slot');
+  var msg = document.getElementById('slotMsg');
+  if (!/^au_/.test(u.ad_unit_id)) { msg.innerHTML = '<span class="bad">请先填写 ad_unit_id</span>'; return; }
+  var here = location.hostname.replace(/^www\./, '').toLowerCase();
+  var target = dom.replace(/^www\./, '').toLowerCase();
+  if (here !== target) {
+    msg.innerHTML = '<span class="bad">跨域名无法用 SDK 预览</span>：SDK 会用当前页面域名 <code>' + esc(here) + '</code> 发请求，而广告单元属于 <code>' + esc(target) + '</code>，会被归属校验拦成 nbr:9。请到该媒体的站点上预览，或先用「发一次真实竞价」做诊断。';
+    return;
+  }
+  if (u.format === 'rewarded') {
+    slot.innerHTML = '<div style="text-align:center"><div class="hint">激励视频是指令式：点按钮才会弹全屏视频。</div><button id="rwBtn" class="b" disabled>预载激励视频</button><div id="rwOut" class="hint" style="margin-top:8px"></div></div>';
+    var b = document.getElementById('rwBtn');
+    loadSdk(function(){
+      try {
+        var ad = 平台.createRewardedAd({ adUnit: u.ad_unit_id, floor: u.floor_cny, placement: 'preview' });
+        ad.load().then(function(ready){ b.disabled = !ready; b.textContent = ready ? '播放激励视频' : '暂无填充'; });
+        b.onclick = function(){ ad.show().then(function(res){ document.getElementById('rwOut').textContent = '结算：' + (res.reason || (res.granted ? 'GRANTED' : 'NO_REWARD')) + (res.granted ? '（已发奖）' : '（未发奖）'); }); };
+      } catch (e) { document.getElementById('rwOut').textContent = e.message; }
+    });
+    return;
+  }
+  slot.innerHTML = '';
+  var el = document.createElement('div');
+  el.className = 'ad-slot';
+  el.setAttribute('data-ad-unit', u.ad_unit_id);
+  el.setAttribute('data-format', u.format);
+  el.setAttribute('data-floor', String(u.floor_cny));
+  el.style.width = '300px'; el.style.height = '250px';
+  slot.appendChild(el);
+  loadSdk(function(){
+    try {
+      if (平台.defineSlot) 平台.defineSlot(el, { adUnit: u.ad_unit_id, format: u.format, floor: u.floor_cny, w: 300, h: 250 });
+      if (平台.refresh) 平台.refresh();
+      msg.innerHTML = '已让 SDK 发真实竞价：打开开发者工具 → Network 筛选 <code>/ssp/bid</code> 看响应；无填充时回上面的诊断看 nbr。';
+    } catch (e) { msg.textContent = e.message; }
+  });
+}
+function copyCode(btn){
+  if (window.PubKit) PubKit.copy(document.getElementById('code').textContent || '', btn);
+}
+(function init(){
+  var au = qs('au'), fmt = qs('fmt') || qs('format'), floor = qs('floor');
+  if (au) document.getElementById('au').value = au;
+  if (fmt) document.getElementById('fmt').value = fmt;
+  if (floor) document.getElementById('floor').value = floor;
+  var m = (window.Auth && Auth.get && Auth.get()) || {};
+  document.getElementById('dom').value = (m.type === 'publisher' && m.scope) ? m.scope : location.hostname;
+  ['au','fmt','floor'].forEach(function(id){ document.getElementById(id).addEventListener('change', renderCode); });
+  renderCode();
+})();
+</script>
+
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

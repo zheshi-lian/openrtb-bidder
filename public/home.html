@@ -280,10 +280,6 @@
   .case dt{color:var(--dim);white-space:nowrap}
   .case dd{margin:0;color:var(--fg);text-align:right;font-variant-numeric:tabular-nums}
   .case .repro{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--dim);line-height:1.7}
-  .caliber{margin-top:16px;background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.22);
-    border-radius:12px;padding:12px 16px;font-size:12.5px;color:#e8d9a8;line-height:1.85}
-  .caliber b{color:var(--warn)}
-  .caliber ol{margin:6px 0 0;padding-left:20px}
   .ovrow{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;font-size:13px;color:var(--mut)}
   .ovrow b{color:var(--fg);font-variant-numeric:tabular-nums}
   </style>
@@ -447,7 +443,7 @@
       <a class="go" href="/intent-privacy.html">查看合规设计 →</a>
     </div>
   </div>
-  <p class="h2sub" style="margin-top:16px;font-size:12.5px">陆续开放：自动出价与预算护栏（给目标 ROAS / CPI 与预算上限，出价与调价交给平台）、文生视频素材。我们维持"<b>不拿未上线的东西当已上线讲</b>"的口径——页面状态标注即实际状态。</p>
+  <p class="h2sub" style="margin-top:16px;font-size:12.5px">文生视频素材已上线（<a href="/tool/image-tool.html" style="color:inherit;text-decoration:underline">一句话生成 5 秒视频</a>）；陆续开放：自动出价与预算护栏（给目标 ROAS / CPI 与预算上限，出价与调价交给平台）。我们维持"<b>不拿未上线的东西当已上线讲</b>"的口径——页面状态标注即实际状态。</p>
 </div></section>
 
 <!-- ═══════════ 案例：可复现的证据，而不是形容词 ═══════════
@@ -460,11 +456,7 @@
   <p class="h2sub">以下每个案例都由平台真实记账数据生成，<b>没有任何手写数</b>：后台报表用的是同一份聚合口径，随时可以复算。每项都标了来源表，欢迎逐条核对。</p>
   <div class="ovrow" id="caseOv"><span class="small">正在读取真实数据…</span></div>
   <div class="cases" id="caseList"></div>
-  <div class="caliber">
-    <b>口径必读（这不是客气话）：</b>
-    <ol id="caliberNotes"></ol>
-    <div style="margin-top:6px"><code>node scripts/case_study_data.js</code> 或 <code>GET /api/public/case-study</code> —— 同一份引擎，随时自取。</div>
-  </div>
+  
 </div></section>
 
 <!-- ═══════════ 两条路径：工具先行 or 交易闭环 ═══════════
@@ -933,7 +925,7 @@
 // 谁都能自己跑一遍 scripts/case_study_data.js 核对。接口失败时整段降级为提示，不留下空卡片。
 (function () {
   var ov = document.getElementById('caseOv'), list = document.getElementById('caseList'),
-      notes = document.getElementById('caliberNotes'), sec = document.getElementById('cases');
+      sec = document.getElementById('cases');
   if (!ov || !list) return;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
@@ -954,8 +946,6 @@
         '<span>使用形态 <b>' + esc(o.formats_used) + '</b> 种</span>',
         '<span>AI 交互特征 <b>' + esc(o.ai_feature_rows) + '</b> 条</span>',
       ].join('');
-      if (notes) notes.innerHTML = ((j.caliber && j.caliber.notes) || []).map(function (n) {
-        return '<li>' + esc(n) + '</li>'; }).join('');
       var cases = (j.cases || []).filter(function (c) { return !c.error; });
       if (!cases.length) { list.innerHTML = '<div class="case"><div class="scen">当前无可展示的案例数据。</div></div>'; return; }
       list.innerHTML = cases.map(function (c) {
@@ -988,8 +978,8 @@
     });
 })();
 </script>
-<script src="/sitemap.js?v=94358a5638"></script>
-<script src="/nav.js?v=70a5e99b81"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/track.js?v=b8953a2b3d" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

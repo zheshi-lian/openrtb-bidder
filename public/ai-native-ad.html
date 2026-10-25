@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 原生广告位（AI Native）· 让广告成为答案的一部分 · AppLink</title>
+<meta name="description" content="AI 原生广告位：结果页内嵌 / 对话流内嵌 / 追问建议 / 生成赞助提示 / 任务完成激励 5 种形态；按交互特征判定任务阶段、把打断成本计入 eCPM′，只在“不打扰”的时刻出现。附实况演示与隐私红线说明。">
+<link rel="canonical" href="https://dellai.xyz/ai-native-ad.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 原生广告位（AI Native）· AppLink 新一代形态">
+<meta property="og:description" content="5 种原生位 + 交互特征定时刻；只收数值不收原文。附实况演示与红线说明。">
+<meta property="og:url" content="https://dellai.xyz/ai-native-ad.html">
+<style>
+  /* 页内样式在前，design.css 在后（全站约定：设计系统对同优先级选择器有最终决定权）。
+     这里只写 design.css 没有的页面专属结构与文案级样式，组件一律复用全站类。 */
+  .hero{padding:46px 0 4px}
+  .hero h1{font-size:32px;line-height:1.3;margin:14px 0 12px;letter-spacing:-.01em}
+  .hero .sub{color:var(--muted);font-size:15.5px;max-width:780px;margin:0 0 20px}
+  .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 8px}
+  .cta-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;
+    font-size:14px;font-weight:700;text-decoration:none;background:var(--accent-grad);color:#04122a;
+    transition:filter .16s ease,transform .14s ease}
+  .cta-btn:hover{color:#04122a;filter:brightness(1.07);transform:translateY(-1px)}
+  .cta-btn.g{background:transparent;border:1px solid var(--line);color:var(--accent-2)}
+  .cta-btn.g:hover{color:#7dd3fc;border-color:var(--accent)}
+  .small{color:var(--muted);font-size:12.5px}
+  section{padding:26px 0 0}
+  .how{margin:0;padding-left:24px;color:#c7d3ec;font-size:14px;line-height:2.05}
+  .how b{color:#f1f5fc}
+  .how code,.card code{background:var(--card-soft);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-size:12.5px}
+  .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.demo-grid{grid-template-columns:1fr}}
+  .demo-card{display:block;text-decoration:none;color:inherit;background:var(--card);
+    border:1px solid var(--line);border-radius:var(--radius);padding:18px;transition:border-color .2s ease,transform .2s ease}
+  .demo-card:hover{color:inherit;border-color:var(--accent);transform:translateY(-2px)}
+  .demo-card b{color:#f1f5fc;font-size:16px}
+  .demo-card p{margin:8px 0 10px;color:#c7d3ec;font-size:13.5px}
+  .demo-card .play{color:var(--accent-2);font-weight:800;font-size:13.5px}
+  .faq details{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:10px}
+  .faq summary{cursor:pointer;font-weight:600;color:#e2e8f4}
+  .faq p{color:#c7d3ec;font-size:13.5px;margin:10px 0 0}
+  .final{background:linear-gradient(180deg,rgba(59,130,246,.12),transparent);border:1px solid var(--line);
+    border-radius:var(--radius);padding:24px;text-align:center;margin-top:8px}
+  .final h2{margin-bottom:6px}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "AI 原生位和普通信息流广告有什么区别？",
+      "acceptedAnswer": { "@type": "Answer", "text": "信息流在“刷内容”里插入；AI 原生位在“执行任务”里出现，因此先要回答“此刻出不出”——平台用交互特征判定任务阶段，把打断成本量化进 eCPM′ 的 UX_cost，越不该打扰的时刻，广告越难胜出。" }
+    },
+    {
+      "@type": "Question",
+      "name": "会不会打扰用户？",
+      "acceptedAnswer": { "@type": "Answer", "text": "打断成本参与定价排序；用户的每一次关闭都会被按会话记忆（关过的位不再出现，刷新也不复活）。尊重“此刻”，是这套机制的第一原则。" }
+    },
+    {
+      "@type": "Question",
+      "name": "隐私怎么处理？",
+      "acceptedAnswer": { "@type": "Answer", "text": "只接受数值 / 分档特征（轮次、任务深度、生成量等）；带原文（对话、生成文本、提示词）的请求会被整包拒绝。平台不接收、不存储用户内容原文。" }
+    },
+    {
+      "@type": "Question",
+      "name": "从哪里可以体验 AI 原生位？",
+      "acceptedAnswer": { "@type": "Answer", "text": "打开 AI 原生位演示台，拖动滑杆改变交互特征，实时看阶段判定与建议形态；再看家庭作业本 · 用户视角——一个用 MCP × 钉钉做的真实 App 原型，任务完成时会请求「任务完成激励位」。" }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="tag">广告形态 · AI Native ×5</span>
+    <h1>AI 原生广告位</h1>
+    <p class="sub">在 AI 应用里，广告不该是“打断”，而该是“答案的一部分”。平台按 5 个原生位与一组交互特征（轮次 / 任务深度 / 重试 / 生成量…）回答同一个问题：此刻，出不出？出哪个？</p>
+    <div class="cta-row">
+      <a class="cta-btn" href="/ai-native-demo.html">▶ 打开实况演示（5 种原生位）</a>
+      <a class="cta-btn g" href="/family-homework.html">看用户视角的真实故事</a>
+    </div>
+    <p class="small">演示免登录：拖动滑杆改变交互特征，实时看阶段判定、打断成本与建议形态。</p>
+  </header>
+
+  <section>
+    <h2>为什么说这是“变现的下一档”</h2>
+    <p class="small" style="margin-bottom:14px">AI 应用的用户在执行任务，注意力比信息流场景贵得多——原生位是把它变现、而不是把它打碎的方法。</p>
+    <div class="grid3">
+      <div class="card"><h3>🧩 5 个原生位，尺寸即“一层内容”</h3><p>结果页内嵌（≤96px）/ 对话流内嵌（≤60px）/ 追问建议（≤44px）/ 生成赞助提示（≤40px）/ 任务完成激励（≤132px）。不够一份内容，就不出。</p></div>
+      <div class="card"><h3>🧠 交互特征定“时刻”</h3><p><code>session_turn_count / task_completion_depth / content_generation_engagement / retry_count / generated_units_bucket</code> 判定任务阶段，把打断成本计入 eCPM′ 的 UX_cost：越接近完成、越不打扰时出。</p></div>
+      <div class="card"><h3>🔐 红线：只收数值，不收原文</h3><p>带原文（对话 / 生成文本 / 提示词）的请求会被整包拒绝；被用户关过的位，按会话记忆不再出现。</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>它怎么工作</h2>
+    <p class="small" style="margin-bottom:14px">三步，每一步都能在演示台里逐项调参验证。</p>
+    <ol class="how">
+      <li><b>上报交互特征</b>：请求里带一组数值 / 分档特征（如轮次、任务深度、生成量），不带任何原文——带原文会被红线整包拒绝。</li>
+      <li><b>阶段判定与出价</b>：平台判定当前处于哪个任务阶段，把打断成本计入 eCPM′ 的 UX_cost，与广告主出价一起决定“出不出、出哪个”。</li>
+      <li><b>按幕渲染与关闭</b>：按返回的建议渲染对应原生位；用户点 ✕ 后按会话记忆——本会话该位不再出现，刷新也不复活。</li>
+    </ol>
+  </section>
+
+  <section id="demo">
+    <h2>先看演示，再决定要不要接</h2>
+    <p class="small" style="margin-bottom:14px">平台把每一步都做成了可交互的实况，而不是 PPT。</p>
+    <div class="demo-grid">
+      <a class="demo-card" href="/ai-native-demo.html">
+        <b>AI 原生位演示台</b>
+        <p>拖动滑杆改变交互特征（轮次 / 任务深度 / 重试 / 生成量）→ 实时看阶段判定与打断成本 → 在模拟 AI 助手里按幕出广告。</p>
+        <span class="play">▶ 立即体验</span>
+      </a>
+      <a class="demo-card" href="/family-homework.html">
+        <b>家庭作业本 · 用户视角</b>
+        <p>一个用 MCP × 钉钉做的作业解析 App 原型：把班级群消息解析成家庭日历，完成任务时请求「任务完成激励位」，开发者收入现场结算。</p>
+        <span class="play">▶ 看真实故事</span>
+      </a>
+    </div>
+    <p class="small" style="margin-top:12px">5 种形态在 <a href="/media-demo.html">开发者演示 · 16 种广告形态</a> 里也有对照渲染。</p>
+  </section>
+
+  <section id="faq" class="faq">
+    <h2>常见问题</h2>
+    <details><summary>AI 原生位和普通信息流广告有什么区别？</summary>
+      <p>信息流在“刷内容”里插入；AI 原生位在“执行任务”里出现，因此先要回答“此刻出不出”——平台用交互特征判定任务阶段，把打断成本量化进 eCPM′ 的 UX_cost，越不该打扰的时刻，广告越难胜出。</p></details>
+    <details><summary>会不会打扰用户？</summary>
+      <p>打断成本参与定价排序；用户的每一次关闭都会被按会话记忆（关过的位不再出现，<a href="/ai-native-demo.html">演示台</a>里刷新也不复活）。尊重“此刻”，是这套机制的第一原则。</p></details>
+    <details><summary>隐私怎么处理？</summary>
+      <p>只接受数值 / 分档特征（轮次、任务深度、生成量等）；带原文（对话、生成文本、提示词）的请求会被整包拒绝。平台不接收、不存储用户内容原文，口径见 <a href="/compliance.html">合规与测试说明</a>。</p></details>
+    <details><summary>从哪里可以体验 AI 原生位？</summary>
+      <p>打开 <a href="/ai-native-demo.html">AI 原生位演示台</a>，拖动滑杆改变交互特征，实时看阶段判定与建议形态；再看 <a href="/family-homework.html">家庭作业本 · 用户视角</a>——任务完成时会请求「任务完成激励位」。</p></details>
+  </section>
+
+  <section>
+    <div class="final">
+      <h2>把你的 AI 应用接进来</h2>
+      <p class="small" style="margin-bottom:16px">有 AI 助手 / 生成式应用即可接入；不设最低量级门槛，默认分成 70%，S2S HMAC 逐笔防刷结算。</p>
+      <div class="cta-row" style="justify-content:center">
+        <a class="cta-btn" href="/register.html#publisher">开发者入驻 →</a>
+        <a class="cta-btn g" href="/docs.html">接入文档</a>
+      </div>
+      <p class="small" style="margin-top:12px">有疑问也可以直接邮件：<a href="mailto:14363238@qq.com">14363238@qq.com</a></p>
+      <p class="small" style="margin-top:10px">相关形态：<a href="/rewarded-video.html">激励视频</a> · <a href="/interstitial-ad.html">插屏</a> · <a href="/native-ad.html">原生</a> · <a href="/app-open-ad.html">开屏</a> · <a href="/media-demo.html">全部 16 种（含演示）</a></p>
+    </div>
+  </section>
+
+</div>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
+<!-- 全站共享页脚（兼站点地图） -->
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

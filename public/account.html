@@ -5,17 +5,22 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=5d68229b76"></script><title>账号与权限 · 平台运营</title>
+<script src="/admin.js?v=a98bd7132d"></script><title>账号与权限 · 平台运营</title>
 <style>button.bad{background:#c0392b}
 .tag.off{background:#3a1d24;color:#f87171;border-color:#4a2630}
 .tag.on{background:#16321f;color:#34d399;border-color:#234a35}
 code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
 .msg{margin-top:10px;font-size:12.5px;min-height:18px}
+/* 2026-10-25：末列（操作）此前单行 nowrap 溢出被边框裁掉。按钮改为可换行 + 列宽上限，
+   顶部对齐让多行徽标列与操作列视觉整齐；横向仍有 tablewrap 兜底滚动。 */
+.acc-tbl td{vertical-align:top}
+.acc-tbl td.ops{white-space:normal;max-width:330px}
+.acc-tbl td.ops button{margin:2px 6px 2px 0;padding:4px 10px;font-size:12px;white-space:nowrap}
 .msg.ok{color:#34d399}
 .msg.err{color:#f87171}
 .ops{white-space:nowrap}
 .ops button{padding:4px 9px;margin:2px 3px 0 0;font-size:12px}
-.ops select{width:auto;padding:3px 6px;font-size:12px}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
+.ops select{width:auto;padding:3px 6px;font-size:12px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="ctop"></div>
@@ -42,7 +47,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
   <div class="card">
     <h3>② 账号清单（服务端真实数据）</h3>
     <div class="msg" id="list-msg"></div>
-    <div class="tablewrap"><table id="tbl"><thead><tr><th>id</th><th>唯一码</th><th>角色</th><th>登录账号</th><th>作用域</th><th>显示名</th><th>状态</th><th>生产授权</th><th>创建者</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+    <div class="tablewrap"><table id="tbl" class="acc-tbl"><thead><tr><th>账号</th><th>登录</th><th>角色 / 状态</th><th>作用域</th><th>创建者</th><th>操作</th></tr></thead><tbody></tbody></table></div>
   </div>
 
   <div class="card">
@@ -110,6 +115,8 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
   <script>
     var ROLE = { admin: '平台运营', advertiser: '广告主', publisher: '开发者' };
     function say(id, msg, ok){ var el=document.getElementById(id); if(!el) return; el.textContent=msg||''; el.className='msg '+(ok?'ok':'err'); }
+    // 行内代充直达：带主体名跳充值页（admin-recharge 侧做 ?advertiser= 预填）
+    function goRecharge(btn){ var scope = btn.getAttribute('data-scope') || ''; location.href = '/admin-recharge.html' + (scope ? ('?advertiser=' + encodeURIComponent(scope)) : ''); }
     function api(url, opt){
       return fetch(url, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt||{}))
         .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return { ok:r.ok, status:r.status, data:d }; }); });
@@ -149,22 +156,23 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
         var on = Number(a.status)===1;
         var producing = Number(a.producing_mode)===1;
         var tr = document.createElement('tr');
-        tr.innerHTML = '<td>'+a.id+'</td>' +
-          '<td><code>'+ (a.account_code||'-') +'</code></td>' +
-          '<td><span class="tag">'+ (ROLE[a.type]||a.type) +'</span></td>' +
-          '<td><code>'+ a.username +'</code></td>' +
-          '<td>'+ (a.scope||'') +'</td>' +
-          '<td>'+ (a.display||'') +'</td>' +
-          '<td><span class="tag '+(on?'on':'off')+'">'+(on?'启用':'已停用')+'</span></td>' +
-          '<td><span class="tag '+(producing?'on':'off')+'">'+(producing?'🚀 生产':'🧪 测试')+'</span></td>' +
-          '<td>'+ (a.created_by||'-') +'</td>' +
+        // 2026-10-25 清单瘦身（运营反馈"信息过载"）：10 列并成 6 列——
+        //   id+唯一码 → 账号；登录名+显示名 → 登录；角色+状态+生产授权 → 一列三徽标。
+        // 角色不再提供行内下拉修改：三类角色在数据/结算/权限上完全隔离，
+        // 误改 type 会把账号切到另一条链路（历史上就是事故源）；确需变更走停用+重开。
+        tr.innerHTML = '<td>#'+a.id+'<br><code style="font-size:11px;color:#7f8c8d">'+ (a.account_code||'-') +'</code></td>' +
+          '<td><code>'+ a.username + '</code>' + (a.display && a.display !== a.username ? '<br><span style="font-size:11.5px;color:#93a3c4">'+a.display+'</span>' : '') + '</td>' +
+          '<td><span class="tag">'+ (ROLE[a.type]||a.type) +'</span> '+
+            '<span class="tag '+(on?'on':'off')+'">'+(on?'启用':'停用')+'</span> '+
+            '<span class="tag '+(producing?'on':'off')+'" title="生产扣费授权（仅广告主有意义）">'+(producing?'🚀 生产':'🧪 测试')+'</span></td>' +
+          '<td style="max-width:220px;word-break:break-all">'+(a.scope||'')+'</td>' +
+          '<td style="font-size:11.5px;color:#7f8c8d">'+ (a.created_by||'-') +'</td>' +
           '<td class="ops">' +
-            '<select onchange="changeRole('+a.id+',this.value)">' +
-              ['admin','advertiser','publisher'].map(function(t){
-                return '<option value="'+t+'"'+(a.type===t?' selected':'')+'>'+(ROLE[t]||t)+'</option>'; }).join('') +
-            '</select>' +
+            (a.type==='advertiser'
+              ? '<button style="background:#059669;font-weight:700" title="线下合同/汇款到账后给该广告主入账：直达充值页并自动选中该主体" onclick="goRecharge(this)" data-scope="'+ (a.scope||'') +'">💳 代充</button>'
+              : '') +
             '<button class="'+(on?'ghost':'')+'" onclick="setStatus('+a.id+','+(on?0:1)+')">'+(on?'停用':'启用')+'</button>' +
-            '<button class="ghost" onclick="toggleProducing('+a.id+', '+(producing?0:1)+')">'+(producing?'撤销生产授权':'授权生产扣费')+'</button>' +
+            (a.type==='advertiser' ? '<button class="ghost" onclick="toggleProducing('+a.id+', '+(producing?0:1)+')">'+(producing?'撤销生产授权':'授权生产扣费')+'</button>' : '') +
             '<button class="ghost" onclick="resetPassword('+a.id+')">重置密码</button>' +
             '<button class="bad" onclick="delAccount('+a.id+')">删除</button>' +
           '</td>';
@@ -383,9 +391,9 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     loadInvites();
   </script>
 
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

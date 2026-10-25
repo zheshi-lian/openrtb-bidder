@@ -558,8 +558,15 @@ app.post('/ssp/bid', async (req, res) => {
     // 此前只回一句"检查底价/品类/地域与预算"——媒体与广告主看到这句话仍然不知道该改什么，
     // 只能来问平台。现在 ext.no_bid_reasons 直接给出"每个候选被哪条规则挡下"的计数。
     let _ownReasons = null;
+    // E3：自有 DSP 回的 intent_rt 也要透传到顶层 ext —— 没有它，"埋点后 bid 响应 intent_rt 非空"
+    // 这条验收只有在恰好有计划胜出时才可能通过，零余额/审核中导致的空拍会把信号一起吞掉。
+    let _ownIntentRt;
     try {
-      for (const [, resp] of respByName) { if (resp && resp.ext && resp.ext.no_bid_reasons) { _ownReasons = resp.ext.no_bid_reasons; break; } }
+      for (const [, resp] of respByName) {
+        if (resp && resp.ext && resp.ext.no_bid_reasons && !_ownReasons) _ownReasons = resp.ext.no_bid_reasons;
+        if (resp && resp.ext && resp.ext.intent_rt != null && _ownIntentRt === undefined) _ownIntentRt = resp.ext.intent_rt;
+        if (_ownReasons && _ownIntentRt !== undefined) break;
+      }
     } catch (e) {}
     // A1 池级诊断（需求 v1）：candidates=0 时所有规则计数器都是 0，调用方仍然不知道
     // "是整库里没有计划，还是计划都被审核/余额挡下"。只在空拍分支做一次轻量聚合
@@ -591,6 +598,7 @@ app.post('/ssp/bid', async (req, res) => {
       acWarnings.length ? { warnings: acWarnings } : {},
       _sdkOutdated ? { sdk: { version: _sdkVer, latest: sdkVersion.VERSION, outdated: true, upgrade: sdkVersion.STABLE_URL } } : {},
       _ownReasons ? { no_bid_reasons: _ownReasons } : {},
+      _ownIntentRt !== undefined ? { intent_rt: _ownIntentRt } : {},
       // 排障三件套：本次到底问了谁、谁回了话、走了几层瀑布、是不是测试链路。
       // "没有匹配的广告"有太多种成因，少了这三样只能靠猜。
       { bid_trace: {
@@ -629,9 +637,11 @@ app.post('/ssp/bid', async (req, res) => {
   const winBid = { ...best.bid, price: winMicros };
   const bestCid = best.bid.cid || (best.bid.ext && best.bid.ext.cid);
   const winFeat = (best.bid.ext && Array.isArray(best.bid.ext.feat)) ? JSON.stringify(best.bid.ext.feat) : null;
+  // 引擎现在回传唯一 impid（ext.req_imp_id 才是请求侧 imp.id）——反查 imp 时优先按 req_imp_id 匹配
+  const _reqImpId = String((best.bid.ext && best.bid.ext.req_imp_id) || best.bid.impid || '');
   var winImp = null;
   for (var wi = 0; wi < (br.imp || []).length; wi++) {
-    if (String((br.imp[wi] || {}).id) === String(best.bid.impid)) { winImp = br.imp[wi]; break; }
+    if (String((br.imp[wi] || {}).id) === _reqImpId) { winImp = br.imp[wi]; break; }
   }
   // 与入口处同一套取值顺序：平台扩展 → 标准 tagid。否则请求侧认下了 tagid，
   // 落库却写空，媒体在分版位报表里依旧看不到这部分收入。
@@ -766,7 +776,9 @@ app.post('/ssp/bid', async (req, res) => {
     // 行业标准：视频广告返回 VAST 4.0 XML；imp.ext.protocol='html' 时可退回 HTML 创意
     const useVast = imp.ext.protocol !== 'html';
     // 优先用广告主素材库里的真实视频（此前永远硬编码 RW_MEDIA，广告主上传的素材根本不生效）
-    let rwMedia = RW_MEDIA, rwDur = RW_DURATION, rwTitle = bestCid ? ('AppLink-' + bestCid + ' 激励视频') : 'rewarded-ad';
+    // 兜底标题不得自称"AppLink-N"：用户会读成"下载 AppLink 这个 App"（实测被当成推广下载）。
+    // 无名素材统一标"赞助推广"，保留 #cid 供排障。
+    let rwMedia = RW_MEDIA, rwDur = RW_DURATION, rwTitle = bestCid ? ('赞助视频广告 #' + bestCid) : 'rewarded-ad';
     let ownVast = '';
     try {
       const rwCr = await pickCreative(bestCid, 'rewarded', { publisher, keyword: kw.join(','), moment: _fmtCtx.moment, category: _fmtCtx.category, country: _fmtCtx.country });
@@ -851,7 +863,7 @@ app.post('/ssp/bid', async (req, res) => {
           // 用创意元数据喂给格式模板，生成完整可渲染的 HTML
           const fa = buildFormatAd(fmt, {
             impid: best.bid.impid, cid: bestCid, publisher,
-            title: cr.title || ('AppLink-' + bestCid),
+            title: cr.title || ('赞助推广 #' + bestCid),
             body: (cr.content && cr.content.length > 5 && cr.content.length < 200) ? cr.content : ('由 ADX 下发的 ' + fmt + ' 广告'),
             mediaUrl: cr.mediaUrl || RW_MEDIA, duration: RW_DURATION,
             // 上下文动态文案（阶段/品类/关键词/地区/时段）
@@ -876,9 +888,38 @@ app.post('/ssp/bid', async (req, res) => {
         }
       }
     } else {
+      // 跨格式降级（2026-10-25）：候选池不按素材格式过滤（campaignStore 只按品类/地域预筛），
+      // banner-only 计划照样能赢原生位 —— 此时 pickCreative(native) 找不到原生创意，
+      // 走到这里直接出平台占位模板（实测 ZODIAC 计划 cid=50：有过审 banner 创意 #82，
+      // 页面却出"赞助推广 #50"占位 + "下载"CTA，广告主花钱投的是占位符）。
+      // 原生位对 HTML adm 完全兼容（占位模板本身就是 HTML），因此 native 形态允许降级：
+      // 取该计划任意带真实 HTML 的过审创意按 HTML 下发，真素材 > 占位模板。
+      // 降级在 ext.cross_format_from 明示（广告主可自查），不悄悄改；其余形态几何受限，维持占位。
+      let crossCr = null;
+      if (fmt === 'native') {
+        try {
+          const [[alt]] = await pool.query(
+            "SELECT id,title,content,landing_url,format FROM creatives WHERE campaign_id=? AND creative_status='approved' " +
+            "AND IFNULL(content,'')<>'' AND content LIKE '%<%' AND LENGTH(content)>30 AND format IN ('banner','any') " +
+            "ORDER BY (format='banner') DESC, id DESC LIMIT 1", [bestCid]);
+          if (alt) crossCr = alt;
+        } catch (e) {}
+      }
+      if (crossCr) {
+        const _xu = { impid: String(best.bid.impid || ''), cid: Number(bestCid) || 0,
+          publisher: String(publisher || ''), adUnitId: String((winImp && winImp.ext && winImp.ext.ad_unit_id) || ''),
+          landingUrl: String(crossCr.landing_url || '') };
+        const _xRw = ensureClickableAdm(String(crossCr.content), _xu);
+        winBid.crid = String(crossCr.id);   // A/B 与点击归因到真实创意，不再记 cid 兜底
+        winBid.adm = _xRw.adm;
+        winBid.ext = Object.assign({}, best.bid.ext, {
+          ad_format: fmt, adm_type: 'html', landing: String(crossCr.landing_url || ''),
+          cross_format_from: fmt, cta_rewrite: _xRw.rewritten > 0 ? { count: _xRw.rewritten, to: '/win?k=l' } : undefined,
+        });
+      } else {
       const fa = buildFormatAd(fmt, {
         impid: best.bid.impid, cid: bestCid, publisher,
-        title: bestCid ? ('AppLink-' + bestCid) : 'ad',
+        title: bestCid ? ('赞助推广 #' + bestCid) : 'ad',
         body: '由 ADX 下发的 ' + fmt + ' 广告',
         mediaUrl: RW_MEDIA, duration: RW_DURATION,
         // 上下文动态文案（阶段/品类/关键词/地区/时段）
@@ -895,6 +936,7 @@ app.post('/ssp/bid', async (req, res) => {
         winBid.adm = fa.adm;
         winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: fa.admType, push: fa.push || null,
           copy: fa.copy || undefined, moment_blocked: fa.moment_blocked || undefined });
+      }
       }
     }
   }

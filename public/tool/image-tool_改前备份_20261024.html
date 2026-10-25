@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 视频导演 · 文生视频方案生成器</title>
+<meta name="description" content="输入创意，AI 生成专业视频分镜脚本、高精英文 Prompt（适配即梦/可灵/Runway/Pika/Sora）、镜头语言与光影参数。免费看方案，看视频解锁完整可执行方案。">
+<style>
+  :root{--bg:#0a0a0f;--card:#12121a;--fg:#f0f0f5;--mut:#7a7a8a;--acc:#00d4aa;--acc2:#6366f1;--line:#2a2a3a;--ok:#00d4aa}
+  *{box-sizing:border-box}
+  @media(prefers-color-scheme:light){:root{--bg:#fafafa;--card:#fff;--fg:#111;--mut:#666;--line:#eee}}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  .wrap{max-width:760px;width:100%;margin:0 auto;padding:48px 20px 100px;flex:1}
+  header{text-align:center;margin-bottom:32px}
+  h1{font-size:clamp(26px,5vw,36px);font-weight:700;margin:0 0 8px;background:linear-gradient(90deg,#fff,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--mut);font-size:14px;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 20px 50px -30px rgba(0,0,0,.6)}
+  .field{margin-bottom:20px}
+  label{display:block;font-size:12px;color:var(--mut);margin-bottom:8px;letter-spacing:.5px;text-transform:uppercase}
+  textarea,select{width:100%;background:#0c0c12;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:14px 16px;transition:border .2s,box-shadow .2s}
+  textarea{min-height:110px;resize:vertical;line-height:1.7}
+  textarea:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(0,212,170,.15)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row{grid-template-columns:1fr}}
+  .btn{width:100%;margin-top:8px;padding:16px 24px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--acc),#00b894);color:#0a0a0f;font-weight:700;font-size:16px;cursor:pointer;letter-spacing:.5px;transition:transform .15s,box-shadow .15s}
+  .btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 12px 30px -10px rgba(0,212,170,.5)}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .btn-secondary{background:transparent;border:1px solid var(--line);color:var(--fg);margin-top:12px}
+  .btn-secondary:hover:not(:disabled){border-color:var(--acc2);color:var(--acc2)}
+  .res{display:none;margin-top:24px;animation:fadeUp .35s ease}
+  .res.on{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .res-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .res-head h2{margin:0;font-size:16px;font-weight:600}
+  .badge{font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut);background:#0c0c12}
+  .badge.ai{color:var(--acc);border-color:var(--acc);background:rgba(0,212,170,.12)}
+  .section{margin-top:18px;padding:16px;background:#0c0c12;border-radius:10px;border:1px solid var(--line)}
+  .section h3{margin:0 0 10px;font-size:13px;color:var(--acc);text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+  .section h3::before{content:'';width:6px;height:6px;background:var(--acc);border-radius:50%}
+  .code{font-family:'JetBrains Mono',Menlo,monospace;font-size:12.5px;line-height:1.7;color:#d0ffe8;white-space:pre-wrap;word-break:break-word}
+  .shot{margin:10px 0;padding:12px;background:rgba(0,212,170,.05);border-left:3px solid var(--acc);border-radius:0 8px 8px 0}
+  .shot strong{color:var(--acc2)}
+  .shot span{color:var(--mut);font-size:13px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+  .ghost{flex:1;min-width:110px;padding:10px 16px;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:10px;font-size:13px;cursor:pointer;transition:.2s}
+  .ghost:hover{border-color:var(--acc);color:var(--acc)}
+  .ghost.primary{background:linear-gradient(135deg,var(--acc),#00b894);color:#0a0a0f;border:none;font-weight:600}
+  .err{margin-top:14px;padding:12px 16px;background:rgba(244,67,54,.1);border:1px solid #c62828;color:#ef9a9a;border-radius:10px;font-size:13px;display:none}
+  .err.on{display:block}
+  .skeleton{height:16px;background:linear-gradient(90deg,var(--card),#2a2a3a,var(--card));background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:8px;margin:10px 0}
+  .skeleton.short{width:55%}
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .hint{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.6}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .chip{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#0c0c12;color:var(--mut);cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--acc);color:var(--acc)}
+</style>
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <h1>AI 美图工具</h1>
+  <p class="sub">描述你想要的画面，AI 给你一份可直接落地的视觉方案 + 英文出图提示词。适配 Midjourney / 即梦 / 可灵 / Flux。无需注册，免费使用。</p>
+
+  <div class="card">
+    <h2>🖼️ 你想生成什么画面？</h2>
+    <label for="prompt">画面描述</label>
+    <textarea id="prompt" maxlength="1500" placeholder="例如：一张适合咖啡品牌新品发布的主视觉，清晨窗边，一杯冰拿铁，阳光斜射，干净高级，留出放文案的空间。"></textarea>
+
+    <div class="chips" id="chips">
+      <span class="chip">品牌主视觉</span>
+      <span class="chip">产品场景图</span>
+      <span class="chip">社媒封面</span>
+      <span class="chip">App 启动页</span>
+      <span class="chip">人物氛围照</span>
+      <span class="chip">极简海报</span>
+    </div>
+
+    <div class="grid" style="margin-top:14px">
+      <div>
+        <label for="style">视觉风格</label>
+        <select id="style">
+          <option value="写实摄影">写实摄影</option>
+          <option value="3D 渲染">3D 渲染</option>
+          <option value="插画">插画</option>
+          <option value="赛博朋克">赛博朋克</option>
+          <option value="国风">国风</option>
+          <option value="极简海报">极简海报</option>
+        </select>
+      </div>
+      <div>
+        <label for="ratio">画幅</label>
+        <select id="ratio">
+          <option value="1:1">1:1 方图</option>
+          <option value="3:4">3:4 竖版</option>
+          <option value="4:3">4:3 横版</option>
+          <option value="16:9">16:9 宽屏</option>
+          <option value="9:16">9:16 手机全屏</option>
+        </select>
+      </div>
+      <div>
+        <label for="use">用途（可选）</label>
+        <input id="use" maxlength="40" placeholder="如：小红书封面">
+      </div>
+    </div>
+
+    <div class="preview" id="preview"></div>
+
+    <button class="btn" id="go">🎨 生成画面方案</button>
+    <div class="small" style="margin-top:9px">本工具输出「画面方案 + 英文提示词」；把提示词粘贴到绘图模型即可出图。AI 内容请自行确认版权与商用授权。</div>
+
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <h2>生成结果</h2>
+    <div class="res" id="res">
+      <div class="res-head">
+        <span class="badge" id="meta">画面方案</span>
+        <span class="badge" id="src"></span>
+        <button class="copy" id="copy" type="button">复制全文</button>
+      </div>
+      <div class="out" id="out"></div>
+    </div>
+    <div class="small" id="empty">结果会显示在这里。先描述画面，再点「生成画面方案」。</div>
+  </div>
+
+  <div class="card">
+    <h2>做投放素材，还可以这样省时间</h2>
+    <div class="small" style="line-height:2">
+      · 批量生成多版本创意并自动 A/B：<a href="/adv-media.html">AI Creative Studio</a><br>
+      · 先算一下素材值多少钱：<a href="/tool/ecpm-score.html">eCPM′ 打分器</a><br>
+      · 看竞品在投什么素材：<a href="/app-report.html">App 情报查询</a>
+    </div>
+    <div class="note">
+      想让 AI 直接生成可投放的图片 / 视频素材，需要到控制台开通 Creative Studio；这个页面保持免费、无需登录。
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var prompt = $('prompt'), style = $('style'), ratio = $('ratio'), use = $('use');
+  var res = $('res'), out = $('out'), err = $('err'), go = $('go'), empty = $('empty');
+
+  var palettes = {
+    '写实摄影': 'linear-gradient(135deg,#3b2f2a,#a1785a,#e8d5c0)',
+    '3D 渲染': 'linear-gradient(135deg,#1e3a8a,#7c3aed,#f0abfc)',
+    '插画': 'linear-gradient(135deg,#fb7185,#fbbf24,#34d399)',
+    '赛博朋克': 'linear-gradient(135deg,#0f172a,#7c3aed,#22d3ee)',
+    '国风': 'linear-gradient(135deg,#1f2937,#92400e,#f5e6c8)',
+    '极简海报': 'linear-gradient(135deg,#e5e7eb,#94a3b8,#111827)'
+  };
+  function paint() { $('preview').style.background = palettes[style.value] || palettes['写实摄影']; }
+  style.addEventListener('change', paint);
+  paint();
+
+  Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (chip) {
+    chip.onclick = function () {
+      var map = {
+        '品牌主视觉': '一张适合新品发布会的品牌主视觉，产品位于画面中心，背景干净，有高级质感和留白。',
+        '产品场景图': '一张真实生活场景中的产品使用图，人物自然，光线柔和，像杂志内页。',
+        '社媒封面': '一张适合社交媒体封面的图，主体突出，色彩有记忆点，右侧留出标题空间。',
+        'App 启动页': '一张 App 启动页背景图，抽象、轻科技感，中间留出 Logo 位置。',
+        '人物氛围照': '一张有故事感的人物氛围照，侧逆光，背景虚化，情绪安静。',
+        '极简海报': '一张极简主义海报，大留白，强网格，只有一个小而锐利的视觉焦点。'
+      };
+      prompt.value = map[chip.textContent] || chip.textContent;
+      prompt.focus();
+    };
+  });
+
+  function setLoading(on) {
+    go.disabled = on;
+    go.textContent = on ? '正在构思画面…' : '🎨 生成画面方案';
+  }
+  function showError(msg) { err.textContent = msg; err.classList.add('on'); }
+
+  go.onclick = function () {
+    var p = prompt.value.trim();
+    if (!p) { showError('先描述一下你想要的画面。'); prompt.focus(); return; }
+    err.classList.remove('on');
+    res.classList.remove('on');
+    empty.style.display = 'none';
+    setLoading(true);
+    var t0 = Date.now();
+    if (window.alTrack) alTrack('generate_start', { tool: 'image' });
+
+    fetch('/api/ai-tool', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'image', content: p, style: style.value, ratio: ratio.value, use: use.value.trim() })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+    }).then(function (x) {
+      if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
+      $('meta').textContent = style.value + ' · ' + ratio.value + (use.value.trim() ? ' · ' + use.value.trim() : '');
+      var src = $('src');
+      if (x.j.source === 'llm') { src.textContent = 'AI 生成'; src.className = 'badge ai'; }
+      else { src.textContent = '本地兜底'; src.className = 'badge local'; }
+      out.textContent = x.j.result || '没有拿到结果，请再试一次。';
+      res.classList.add('on');
+      if (window.alTrack) alTrack('generate_success', { tool: 'image', ms: Date.now() - t0, source: x.j.source || 'unknown' });
+    }).catch(function (e) {
+      empty.style.display = 'block';
+      showError('生成失败：' + e.message + '（请稍后重试）');
+      if (window.alTrack) alTrack('generate_fail', { tool: 'image', ms: Date.now() - t0 });
+    }).then(function () { setLoading(false); });
+  };
+
+  $('copy').onclick = function () {
+    var t = out.textContent;
+    function done() { $('copy').textContent = '已复制'; setTimeout(function () { $('copy').textContent = '复制全文'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(fallback);
+    else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  };
+})();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+
+<!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因 -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/track.js" data-app="image" defer></script>
+</body>
+</html>

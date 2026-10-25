@@ -51,8 +51,26 @@ async function goalMultiplier(c) {
     }
     const target = Number(c.target_roas) || 0;         // ROAS
     if (target <= 0 || spend <= 0) return 1;
-    return clamp((value / spend) / target);
+    // conv_log.amount 口径是【元】，spend 是 price_micros——×1e6 对齐再算 ROAS
+    // （此前 value/spend 被缩小 1e6，预算调优会把达标计划误判成止损，2026-10-25 修复）
+    return clamp(((value * 1000000) / spend) / target);
   } catch (e) { return 1; }
+}
+
+// ── 国家码归一（2026-10-25）：计划定向写 alpha-2（CN），OpenRTB 标准是 alpha-3（CHN）──
+// 两侧口径不一致时，带标准三位码的请求（真实 DSP / 部分 SDK）会因 'CHN' !== 'CN' 全场
+// geo_mismatch —— 实测探针复现。统一归一到 alpha-2（与计划侧存量数据的主流写法一致）。
+// 未收录的码原样返回（不猜），双向都安全：alpha-2 进 alpha-2 出。
+const GEO_A3_TO_A2 = {
+  CHN: 'CN', USA: 'US', GBR: 'GB', DEU: 'DE', FRA: 'FR', ITA: 'IT', ESP: 'ES', NLD: 'NL',
+  JPN: 'JP', KOR: 'KR', HKG: 'HK', TWN: 'TW', SGP: 'SG', MYS: 'MY', THA: 'TH', VNM: 'VN',
+  IDN: 'ID', PHL: 'PH', IND: 'IN', BRA: 'BR', MEX: 'MX', CAN: 'CA', AUS: 'AU', RUS: 'RU',
+  SAU: 'SA', ARE: 'AE', TUR: 'TR', POL: 'PL', SWE: 'SE', NOR: 'NO', ZAF: 'ZA', EGY: 'EG',
+  PRT: 'PT', GRC: 'GR', CHE: 'CH', AUT: 'AT', BEL: 'BE', IRL: 'IE', UKR: 'UA',
+};
+function normGeo(code) {
+  const c = String(code || '').trim().toUpperCase();
+  return GEO_A3_TO_A2[c] || c;
 }
 
 async function refresh() {
@@ -66,6 +84,8 @@ async function refresh() {
       // 需求 v1 · E3：事件受众。快照不取该列的话，热路径拿不到 audience_id，
       // 广告主"选了人群"在竞价侧等于没选（与 exclude_audience 曾经踩过的坑同一个形状）。
       "COALESCE(audience_id,0) audience_id," +
+      // 计划级单元定向：逗号分隔 au_xxx 白名单，空=不限（热路径内存过滤，见 getCandidates）
+      "COALESCE(target_units,'') target_units," +
       "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name FROM adv_campaign " +
       "WHERE status=1 AND (review_status IS NULL OR review_status='approved') " +
       "AND (advertiser='' OR advertiser IN (SELECT advertiser FROM adv_balance WHERE balance_micros>0))"
@@ -84,7 +104,7 @@ async function refresh() {
       const catKeys = String(cat).split(',').map(s => s.trim()).filter(Boolean);
       if (!catKeys.length) catKeys.push('__none__');
       for (const k of catKeys) _add(byCat, (k === 'all') ? '*' : k, c.id);
-      const geo = (c.geo_country || '').toUpperCase();
+      const geo = normGeo((c.geo_country || '').toUpperCase());   // alpha-3 归一到 alpha-2，与请求侧同口径
       _add(byGeo, geo || '*', c.id);                             // '*' = 不限国家匹配任意请求
     }
     const pol = new Map(), spend = new Map(), perf = new Map(), del = new Map(), cv = new Map(), gm = new Map();
@@ -127,7 +147,7 @@ async function refresh() {
 function getCandidates(ctxCat, ctxCountry, test, opts) {
   const o = opts || {};
   const cat = (ctxCat || '').toLowerCase();
-  const geo = (ctxCountry || '').toUpperCase();
+  const geo = normGeo((ctxCountry || '').toUpperCase());        // 请求侧 CHN → CN（与计划桶同口径）
   // 请求侧品类【集合】：多品类请求（imp.ext.cats）取并集，不再"只按第一个品类"取候选 ——
   // 家庭日历既是教育也是 AI 工具，只取第一个品类等于把另一半库存白白丢掉。
   const reqCats = (Array.isArray(o.cats) ? o.cats : []).map(s => String(s || '').toLowerCase().trim()).filter(Boolean);
@@ -150,10 +170,17 @@ function getCandidates(ctxCat, ctxCountry, test, opts) {
     ? new Set([...(_snap.byGeo.get(geo) || []), ...(_snap.byGeo.get('*') || [])])
     : null;                                                     // null = 地域不过滤，交给 server 侧定向
   const out = [];
+  // 计划级单元定向：请求带 ad_unit_id（opts.unitId）时，配置了白名单的计划只在自己的单元参拍。
+  // 没有 unitId（外部 OpenRTB 直连）时不做单元过滤——单元归属归因与 AD_UNIT_UNKNOWN 校验在 server 侧。
+  const reqUnit = String(o.unitId || '').toLowerCase();
   for (const id of catSet) if (!geoSet || geoSet.has(id)) {
     const c = _snap.byId.get(id);
     if (!c) continue;
     if (test ? c.is_test !== 1 : c.is_test === 1) continue; // 链路隔离：测试只取测试、真实只取真实
+    if (reqUnit && c.target_units) {
+      const allow = String(c.target_units).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (allow.length && allow.indexOf(reqUnit) < 0) continue;
+    }
     out.push(c);
   }
   return out;
@@ -170,6 +197,15 @@ const creativeIdsOf = (id) => _snap.cids.get(id) || [];
 const ready = () => _snap.ok;
 const snapshot = () => _snap;
 
+// ── 出价透视（P0）：记录每个计划最近一次胜出拍卖的出价明细（内存，进程级）──
+// 广告主报表只看得到"目标出价"，引擎实际出价 = target × bidAdjust(节奏) × (1+0.5×相关性) × perf × goalMult × modelMul，
+// 再按出价目标封顶。把这些系数在胜出时快照下来，由 /api/campaign/:id/bid-insight 透出，"看到的=引擎算的"。
+const _lastBid = new Map();                                   // cid → {ts, ...}
+function noteBid(cid, o) {
+  try { _lastBid.set(Number(cid) || 0, Object.assign({ ts: Date.now() }, o)); } catch (e) {}
+}
+function lastBidOf(cid) { return _lastBid.get(Number(cid) || 0) || null; }
+
 function start(opts) {
   _opts = opts;
   refresh().catch(() => {});                                  // 首刷不阻塞启动，~1s 内填充
@@ -178,4 +214,4 @@ function start(opts) {
 }
 function stop() { if (_timer) clearInterval(_timer); _timer = null; }
 
-module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, ready, snapshot, MIN_RELEVANCE };
+module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, ready, snapshot, MIN_RELEVANCE, noteBid, lastBidOf, normGeo };

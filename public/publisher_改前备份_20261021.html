@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<script src="/admin.js"></script><title>注册与接入 · 开发者变现</title>
+<style> body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
+ .wrap{max-width:1100px;margin:0 auto;padding:18px 22px}
+ h2{font-size:18px;margin:0 0 4px;color:#e8eefc} h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
+ .hint{font-size:12px;color:#93a3c4;margin:6px 0 0}
+ .card{background:#16203a;padding:14px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
+ .row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1;min-width:170px}
+ label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
+ input,select{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;background:#0d1730;color:#e8eefc}
+ button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px;margin-top:10px}
+ pre{background:#0a0f1d;color:#7ee787;padding:10px;border-radius:6px;overflow:auto;font-size:12px}
+ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
+ .step{display:block;padding:9px 10px;border:1px solid #26355c;border-radius:8px;background:#0d1730;color:#7fd1ff;text-decoration:none;font-size:12px;font-weight:700;text-align:center}
+ .step:hover{border-color:#3b82f6;color:#7dd3fc}
+</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<header><b>接入引导向导</b><span class="hint">六步接入引导：注册 → 申报应用 → 建广告位 → 接 SDK → 集成自检 → 配置</span></header>
+<div class="wrap">
+  <div class="hint" id="who">—</div>
+
+  <div class="card">
+    <h3>一次性接入向导</h3>
+    <div class="hint">接入是一次性动作，完成后常驻能力都在「概览/报表 · 应用与版位 · 审核/品牌安全 · 账户与结算」四个域。按下面顺序走完即可开始变现：</div>
+    <div class="row steps" style="margin-top:10px">
+      <span class="st on">① 注册信息 / 密钥（本页）</span>
+      <a class="st" href="/ad_units.html">② 添加应用</a>
+      <a class="st" href="/ad_units.html">③ 创建广告单元</a>
+      <a class="st" href="/sdk-guide.html">④ 埋 SDK</a>
+      <a class="st" href="/integrity.html">⑤ 集成自检</a>
+      <a class="st" href="/pub-account.html">⑥ 收款与结算</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>注册信息（只读 · 一次性动作的产物）</h3>
+    <div class="hint" id="info">加载中…</div>
+  </div>
+
+  <div class="card">
+    <h3>把这段代码贴到你的页面（广告位标签）</h3>
+    <label>选择广告单元（在「广告单元」为应用创建后，这里自动出现）</label>
+    <select id="unitSel" onchange="renderSnippet()"></select>
+    <pre id="snippet">登录后自动填充你真实的 ad_unit_id…</pre>
+    <p class="hint">代码里的 <b>data-ad-unit 已自动替换为你真实的广告单元 ID</b>（用于按单元归因与「集成自检」），<b>不用再手动改</b>。data-floor=底价(元) · data-format=广告形态 · data-kw=关键词(逗号分隔)。移动端用 SDK：见 docs/PUBLISHER-GUIDE.md</p>
+    <p class="hint">尚未注册？请先到 <a href="/register.html#publisher">开发者注册</a>（登录账号用邮箱，域名是数据作用域不是登录名）。</p>
+    <p class="hint">收款方式、税务、结算与密钥管理请到 <a href="/pub-account.html">账户与结算</a>（注册是一次性动作，常驻在账户域）。</p>
+  </div>
+
+  <div class="card">
+    <h3>我的收益报表（实时）</h3>
+    <div id="report">点击"刷新报表"</div>
+    <button onclick="loadReport()" style="background:#4F8EF7;margin-top:10px">刷新报表</button>
+  </div>
+
+  <div class="card">
+    <h3>我的 Waterfall / Bidding 配置（自助）</h3>
+    <div class="hint">按「广告单元 × 国家」给多个需求方排优先级与底价。平台自有需求方与其他 Network 走同一条拍卖、同一套 eCPM′ 排序。
+      本页配置<b>仅作用于你自己的媒体域名</b>（scope = 你的域名），与运营后台的全局配置（scope=*）互不干扰；同一需求方在你域内的优先级可被你覆盖。</div>
+    <div class="row" style="margin-top:8px">
+      <div><label>广告单元（留空=全站）</label><input id="pw-au" placeholder="留空表示全部"></div>
+      <div><label>国家（留空=*）</label><input id="pw-country" placeholder="如 JP / *"></div>
+      <div><label>需求方</label><input id="pw-src" placeholder="如 zhuque-dsp"></div>
+      <div><label>层级 position</label><input id="pw-pos" type="number" value="0" style="width:90px"></div>
+      <div><label>底价(¥)</label><input id="pw-floor" type="number" value="0" step="0.1" style="width:90px"></div>
+      <div><label>模式</label><select id="pw-mode"><option value="parallel">parallel</option><option value="sequential">sequential</option></select></div>
+      <div><label>超时(ms)</label><input id="pw-timeout" type="number" value="0" style="width:90px"></div>
+      <div style="flex:0 0 auto"><button onclick="pwAdd()">新增规则</button></div>
+    </div>
+    <table style="width:100%;margin-top:10px;border-collapse:collapse">
+      <thead><tr><th>id</th><th>广告单元</th><th>国家</th><th>需求方</th><th>层级</th><th>底价</th><th>模式</th><th>状态</th><th></th></tr></thead>
+      <tbody id="pwBody"><tr><td colspan="9" class="hint">加载中…</td></tr></tbody>
+    </table>
+    <div class="hint" id="pwMsg"></div>
+  </div>
+
+  <div class="card">
+    <h3>垂直增长模板（一键配好广告位 + 阶段映射 + 参数）</h3>
+    <div class="hint">回答"我是哪类 App"，平台按任务阶段把广告位组合一次性建好：生成中只给赞助提示、深度工作与受阻阶段<b>明确不下发</b>、任务完成才给可转化位。留空媒体域名则用你当前登录的域名。</div>
+    <div class="row" style="margin-top:8px">
+      <div style="flex:2"><label>媒体域名（留空=当前登录域名）</label><input id="gtPub" placeholder="myapp.demo.app"></div>
+      <div style="flex:2"><label>模板</label><select id="gtKey"><option value="">加载中…</option></select></div>
+      <div style="flex:0 0 auto"><button class="btn2" onclick="gtApply()">一键应用</button></div>
+    </div>
+    <table><thead><tr><th>阶段</th><th>形态</th><th>底价(¥)</th><th>频控</th><th>说明</th></tr></thead><tbody id="gtBody"></tbody></table>
+    <div class="hint" id="gtMsg" style="margin-top:8px"></div>
+  </div>
+</div>
+
+  <script>window.AUTH_TITLE='开发者后台';</script>
+  <script>
+    function whoami(){
+      var me = (window.Auth && Auth.get()) || null;
+      var w = document.getElementById('who');
+      if (me && me.type === 'publisher') { w.textContent = '当前开发者：' + me.scope + '（登录账号 ' + me.username + '）'; return me.scope; }
+      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去注册</a>';
+      return null;
+    }
+    function loadReport(){
+      var d = whoami();
+      var el = document.getElementById('report');
+      if (!d) { el.textContent = '请先登录开发者账号（登录账号=邮箱或手机号）。未注册请先到「开发者注册」。'; return; }
+      el.textContent = '加载中…';
+      fetch('/api/publisher/report').then(function(r){ return r.json(); }).then(function(x){
+        el.textContent = (x && x.error) ? x.error : JSON.stringify(x, null, 2);
+      }).catch(function(e){ el.textContent = 'ERR ' + e.message; });
+    }
+    async function loadInfo(){
+      if (!whoami()) return;
+      const d = await (await fetch('/api/publisher/report')).json().catch(function(){ return {}; });
+      const el = document.getElementById('info');
+      if (d && d.publisher) {
+        el.innerHTML = '媒体域名：<b>' + d.publisher.domain + '</b>　名称：' + (d.publisher.name || '') +
+          '　分成比例：<b>' + ((Number(d.publisher.payout_rate || 0) * 100).toFixed(0) + '%') + '</b>' +
+          '<br>api_key 仅在首次注册时展示一次；未保存请联系运营轮换（运营在「账号与权限」操作）。';
+      } else { el.textContent = '（未取到注册信息）'; }
+    }
+    var _units = [];
+    function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    async function loadUnits(){
+      if (!whoami()) return;
+      var rows = await (await fetch('/api/ad-units')).json().catch(function(){ return []; });
+      _units = Array.isArray(rows) ? rows : [];
+      var sel = document.getElementById('unitSel');
+      sel.innerHTML = _units.length ? _units.map(function(u){
+        return '<option value="' + u.ad_unit_id + '">' + (u.name || u.ad_unit_id) + '（' + (u.format || 'banner') + '） · ' + u.ad_unit_id + '</option>';
+      }).join('') : '<option value="">（暂无广告单元，请先到「广告单元」创建）</option>';
+      renderSnippet();
+    }
+    function renderSnippet(){
+      var sel = document.getElementById('unitSel');
+      var id = sel ? sel.value : '';
+      var u = _units.filter(function(x){ return x.ad_unit_id === id; })[0] || {};
+      var el = document.getElementById('snippet');
+      if (!id) { el.textContent = '请先在「广告单元」为该应用创建广告位，这里会自动生成带真实 ID 的代码。'; return; }
+      el.innerHTML = esc('<div class="ad-slot" data-ad-unit="' + id + '" data-format="' + (u.format || 'banner') + '" data-floor="1.0"></div>') +
+        '\n' + esc('<script src="' + location.origin + '/pub_sdk.js"></' + 'script>');
+    }
+    whoami(); loadInfo(); loadUnits(); pwLoad(); gtLoad();
+
+    // ── 垂直增长模板：按任务阶段一键建广告位组合（Growth Template，属开发者侧"配广告位"，不在互推网络里）──
+    async function gtLoad(){
+      var sel=document.getElementById('gtKey'); if(!sel) return;
+      try{
+        var r=await fetch('/api/growth-templates',{headers:{'Accept':'application/json'}});
+        if(r.status===401){ sel.innerHTML='<option value="">需登录</option>'; return; }
+        var j=await r.json(); var list=j.templates||[];
+        sel.innerHTML=list.map(function(t){return '<option value="'+esc(t.key)+'">'+esc(t.name)+'（'+esc(t.applies_to||'')+'）</option>';}).join('')||'<option value="">暂无模板</option>';
+        if(list.length) gtRender(list[0].key);
+        sel.onchange=function(){ gtRender(sel.value); };
+      }catch(e){ var m=document.getElementById('gtMsg'); if(m) m.textContent=e.message; }
+    }
+    async function gtRender(key){
+      var tb=document.getElementById('gtBody'); if(!tb||!key) return;
+      try{
+        var j=await (await fetch('/api/growth-templates/'+encodeURIComponent(key),{headers:{'Accept':'application/json'}})).json();
+        var t=j.template; if(!t){ tb.innerHTML='<tr><td colspan="5" class="hint">未找到模板</td></tr>'; return; }
+        tb.innerHTML=(t.stages||[]).map(function(s){
+          var fmt=s.format==='none'?'<span style="color:#f87171">不下发</span>':'<code>'+esc(s.format)+'</code>'+(s.alt?' / <span class="hint">'+esc(s.alt)+'</span>':'');
+          return '<tr><td>'+esc(s.stage)+'</td><td>'+fmt+'</td><td>'+esc(s.floor_cny||0)+'</td><td>'+esc(s.freq_cap||'-')+'</td><td class="hint">'+esc(s.note||'')+'</td></tr>';
+        }).join('')||'<tr><td colspan="5" class="hint">该模板无阶段配置</td></tr>';
+        var m=document.getElementById('gtMsg'); if(m&&t.acceptance) m.textContent='验收口径：'+t.acceptance;
+      }catch(e){ tb.innerHTML='<tr><td colspan="5">'+esc(e.message)+'</td></tr>'; }
+    }
+    async function gtApply(){
+      var pub=(document.getElementById('gtPub').value||'').trim()||whoami();
+      var key=(document.getElementById('gtKey').value||'').trim();
+      var m=document.getElementById('gtMsg');
+      if(!pub){ if(m) m.textContent='请填写媒体域名'; return; }
+      try{
+        var j=await (await fetch('/api/growth-templates/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({publisher:pub,template_key:key})})).json();
+        if(m) m.innerHTML=j.ok?'已应用：新建 '+esc(j.created)+' 个广告位，已存在跳过 '+esc(j.skipped)+' 个（幂等，重复应用不会重复建）':'失败：'+esc(j.error||'');
+      }catch(e){ if(m) m.textContent=e.message; }
+    }
+
+    // ── 媒体侧 Waterfall / Bidding 自助配置：GET/POST/PUT/DELETE /api/publisher/waterfall ──
+    // scope 由服务端按登录账号的域名强制写入，前端只传业务字段，拿不到别人的配置也改不了。
+    async function pwLoad(){
+      var tb = document.getElementById('pwBody'); if (!tb) return;
+      var d = whoami(); if (!d) { tb.innerHTML = '<tr><td colspan="9" class="hint">请先登录开发者账号</td></tr>'; return; }
+      try {
+        var r = await fetch('/api/publisher/waterfall', { headers: { 'Accept': 'application/json' } });
+        if (r.status === 401) { tb.innerHTML = '<tr><td colspan="9" class="hint">需要开发者登录（401）</td></tr>'; return; }
+        var j = await r.json(); var rows = (j && j.rows) || [];
+        tb.innerHTML = rows.length ? rows.map(function (x) {
+          return '<tr><td>' + x.id + '</td><td>' + (x.ad_unit_id || '*') + '</td><td>' + (x.country || '*') + '</td><td>' + esc(x.demand_source) + '</td><td>' + x.position + '</td><td>¥' + (+x.floor_cny).toFixed(2) + '</td><td>' + esc(x.mode || 'parallel') + '</td><td>' + (Number(x.enabled) ? '启用' : '停用') + '</td>' +
+            '<td><button onclick="pwToggle(' + x.id + ',' + (Number(x.enabled) ? 0 : 1) + ')">' + (Number(x.enabled) ? '停用' : '启用') + '</button> <button onclick="pwDel(' + x.id + ')">删</button></td></tr>';
+        }).join('') : '<tr><td colspan="9" class="hint">还没有配置；新增一条试试（与运营后台互不影响）</td></tr>';
+      } catch (e) { tb.innerHTML = '<tr><td colspan="9" class="hint">ERR ' + esc(e.message) + '</td></tr>'; }
+    }
+    async function pwAdd(){
+      var d = whoami(); if (!d) return;
+      var body = { ad_unit_id: document.getElementById('pw-au').value.trim(), country: document.getElementById('pw-country').value.trim() || '*', demand_source: document.getElementById('pw-src').value.trim(), position: +document.getElementById('pw-pos').value || 0, floor_cny: +document.getElementById('pw-floor').value || 0, mode: document.getElementById('pw-mode').value, timeout_ms: +document.getElementById('pw-timeout').value || 0 };
+      if (!body.demand_source) { document.getElementById('pwMsg').textContent = '需求方必填'; return; }
+      try {
+        var r = await fetch('/api/publisher/waterfall', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok) { document.getElementById('pwMsg').textContent = '失败：' + (j.error || ('HTTP ' + r.status)); return; }
+        document.getElementById('pwMsg').textContent = '已新增 id=' + j.id + '（作用域=' + (j.scope || d) + '）'; pwLoad();
+      } catch (e) { document.getElementById('pwMsg').textContent = 'ERR ' + e.message; }
+    }
+    async function pwToggle(id, on){
+      var r = await fetch('/api/publisher/waterfall/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: on }) });
+      if (r.ok) pwLoad(); else { var j = await r.json().catch(function () { return {}; }); document.getElementById('pwMsg').textContent = '失败：' + (j.error || r.status); }
+    }
+    async function pwDel(id){
+      if (!confirm('删除规则 #' + id + '？')) return;
+      var r = await fetch('/api/publisher/waterfall/' + id, { method: 'DELETE' });
+      if (r.ok) pwLoad(); else { var j = await r.json().catch(function () { return {}; }); document.getElementById('pwMsg').textContent = '失败：' + (j.error || r.status); }
+    }
+  </script>
+
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a455255b1ba42805',t:'MTc5MTEyNjk2Nw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script src="/domainnav.js"></script><script src="/consent.js"></script>
+</body></html>

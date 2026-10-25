@@ -127,29 +127,35 @@ window.AppLinkSite = (function () {
     //   动作的落点在"优化"，放在只做数据查询的报表域里会被当成一张报表而埋掉 —— 用户也反馈位置不对。
     //   顺序上放在 AI 洞察之后：洞察说"发生了什么" → 诊断说"为什么" → 才谈得上优化。
     { key: 'report', role: 'advertiser', parent: '/growth-overview.html',
-      // 英文名用户指定用 Growth（与"增长"对应、更短，且不撞 Optimization 这种通用词）
+      // 英文名用户指定用 Growth（与"增长"对应、更短、且不撞 Optimization 这种通用词）
       label: '增长优化 Growth', sections: [],
+      // ★ 2026-10-25 三次收敛（用户走查反馈："11 个 tab 太复杂、与概览重复"）：
+      //   ① 「今日结论」撤销——它与「我的概览」第一张卡是同一份 conclusion（conclusion.js 唯一实现），
+      //      独占一个 tab 只多出一份"入口索引"；索引已并入概览页底部（#entries），
+      //      /analytics.html 保留为跳转页（外链不失效）。
+      //   ② 「投放监控」撤销——四个数字与「我的概览」「实时数据台」同源（/api/advertiser/me），
+      //      唯一增量是 60 秒自动刷新，已并入「实时数据台」；/growth-monitor.html 同样保留跳转。
+      //   ③ 剩余 9 个按用户旅程排序：看数（概览/实时）→ 诊断（洞察/交付引擎）→ 动作（工作台/创意实验）
+      //      → 深度分析（LTV 留存 / 深度转化 / GEO）——顺序即"先看、再懂、再改、再深挖"。
       links: [
         { href: '/growth-overview.html',        label: '我的概览' },
-        { href: '/analytics.html',              label: '今日结论' },
         { href: '/advertiser-dashboard.html',   label: '实时数据台' },
-        { href: '/growth-cohort.html',          label: 'LTV / 留存' },
         { href: '/growth-insights.html',        label: 'AI 洞察' },
+        { href: '/delivery-engine.html',        label: '交付引擎' },
         // 目标工作台（2026-10-24 五刀·②前台化）：auto-bid 全套 + budget-tune 预览/执行/回执
         //   的唯一落点。零新后端——全部接既有 API；洞察卡与计划行「⚡出价」都深链到这里。
         { href: '/growth-workbench.html',       label: '目标工作台' },
-        { href: '/delivery-engine.html',        label: '交付引擎' },
+        // 创意实验与优选（2026-10-21 从「素材创意」域迁入）：A/B 变体判胜出 → 暂停尾部 →
+        // 胜出组再生成。它是【投放中】的数据驱动优化动作，不是"生产/管理创意资产"，
+        // 与素材库/创意自动化（生产+管理）职责分离；竞品亦把创意优选归数据/优化侧。
+        { href: '/creative-experiments.html',   label: '创意实验与优选' },
+        { href: '/growth-cohort.html',          label: 'LTV / 留存' },
+        { href: '/growth-correlation.html',     label: '深度 → 转化' },
         // GEO 优化（2026-10-19 新增）：AI 答案引擎正在变成流量入口，落地页"能不能被引
         // 用"直接影响自然量与买量摊薄后的获客成本 —— 这属于增长优化，不是报表。
         // 且它是【真能算】的：/api/creatives 取自己的落地页 → /api/seo-check 真实抓取打分，
         // 不是概念页；算不出来的项（被引用次数等）页面里明确标"规划中"，不冒充。
-        { href: '/growth-geo.html',             label: 'GEO 优化' },
-        { href: '/growth-correlation.html',     label: '深度 → 转化' },
-        { href: '/growth-monitor.html',         label: '投放监控' },
-        // 创意实验与优选（2026-10-21 从「素材创意」域迁入）：A/B 变体判胜出 → 暂停尾部 →
-        // 胜出组再生成。它是【投放中】的数据驱动优化动作，不是"生产/管理创意资产"，
-        // 与素材库/创意自动化（生产+管理）职责分离；竞品亦把创意优选归数据/优化侧。
-        { href: '/creative-experiments.html',   label: '创意实验与优选' }
+        { href: '/growth-geo.html',             label: 'GEO 优化' }
       ] },
 
     // ★ 报表域：只承载"数据查询 / 明细下钻 / 导出"，与「增长优化」职责分离。

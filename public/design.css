@@ -421,3 +421,30 @@ body>.wrap,body>.container{max-width:none;margin:0;padding:20px var(--pad) 44px}
   transition:transform .18s var(--ease),opacity .12s linear}
 #nav-progress.on{opacity:1}
 @media (prefers-reduced-motion:reduce){#nav-progress{transition:none}}
+
+/* ══════════════════════════════════════════════════════════════════════
+   v4 · 2C/营销页接入层（2026-10-25）
+   home / free-tools / tool/* 等消费级页面接入本系统时的差异化规则：
+   这些页面是"阅读流"（居中窄栏 + 大标题 hero），不是后台的"工作台"（通栏左对齐）。
+   约定：body[data-consumer="1"]   窄栏（≤780px，tool 页）
+        body[data-consumer="wide"] 宽栏（≤1080px，home / free-tools / demo）
+   只做四件事：① 不套用通栏 header 条；② 恢复居中窄栏；
+   ③ 中和基础排版对 hero 大标题的压缩；④ 提供统一的大号 CTA 令牌。
+   ══════════════════════════════════════════════════════════════════════ */
+body[data-consumer]>header{
+  display:block;background:transparent;border:0;box-shadow:none;
+  max-width:none;margin:0 0 22px;padding:0;text-align:inherit}
+body[data-consumer]>.wrap,body[data-consumer]>.container{
+  max-width:780px;margin:0 auto;padding:24px 18px 96px}
+body[data-consumer="wide"]>.wrap,body[data-consumer="wide"]>.container{
+  max-width:1080px;margin:0 auto}
+/* hero 大标题：基础层的 h1{24px} 是给后台页头的；消费页保持大字号冲击力 */
+body[data-consumer] h1{font-size:clamp(26px,5.5vw,40px);font-weight:800;letter-spacing:-.02em}
+body[data-consumer] h2{font-size:clamp(17px,3vw,22px)}
+body[data-consumer] .hero h1,body[data-consumer] .wrap>header h1{font-size:clamp(28px,6vw,48px)}
+/* 消费页正文行高略松（阅读流），并保住页面自己的 .sub/.hint 层级 */
+body[data-consumer]{font-size:15px;line-height:1.7}
+@media (max-width:600px){
+  body[data-consumer]>.wrap,body[data-consumer]>.container{padding:18px 16px 84px}
+  body[data-consumer]>header{margin-bottom:16px}
+}

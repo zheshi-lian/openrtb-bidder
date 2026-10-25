@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App 广告技术栈情报 · 免费查询</title>
-<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 <style>.hero{margin-bottom:24px}
 .hero h1{font-size:26px;color:#7fd1ff;margin-bottom:8px}
 .hero p{color:#93a3c4;font-size:13.5px}
@@ -224,17 +224,48 @@ function kv(k,v){ return '<div class="kv"><div class="k">' + k + '</div><div cla
 document.getElementById('fBundle').addEventListener('keydown', function(e){ if (e.key==='Enter') run(); });
 </script>
 <script src="/consent.js?v=09b3634a6e"></script>
-<script src="/sitemap.js?v=94358a5638"></script>
-<script src="/nav.js?v=70a5e99b81"></script>
-<script src="/footer.js?v=f01708a0c4"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
+<script src="/footer.js?v=55d5f70604"></script>
 <script src="/track.js?v=b8953a2b3d" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 
 <!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因 -->
 <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
-  <div class="ad-slot" data-ad-unit="au_mvk5hwloosfi35" data-format="banner" data-cat="tools" data-geo="CN" data-floor="0"></div>
+  <div class="al-slot" data-placement="appreport_banner" data-format="banner" data-cat="tools" data-geo="CN" style="min-height:60px"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
 <script src="/pub_sdk.js?v=1ef5eaa26a"></script>
+<script>
+<script>
+/* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
+(function () {
+  var PL = {};
+  try {
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=appreport_banner')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        PL = d.placements || {};
+        window.APPREPORT_PLACEMENTS = PL;
+        var t = setInterval(function () {
+          if (window.平台 && 平台.configure && 平台.defineSlot) {
+            clearInterval(t);
+            平台.configure({ apiKey: d.publishable_key || '' });
+            document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+              var p = PL[el.getAttribute('data-placement')];
+              if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+              el.setAttribute('data-defined', '1');
+              平台.defineSlot(el, { format: p.format || el.getAttribute('data-format') || 'native', adUnit: p.ad_unit_id,
+                cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+            });
+            平台.refresh();
+          }
+        }, 300);
+        setTimeout(function () { clearInterval(t); }, 10000);
+      }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

@@ -3,68 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=5d68229b76"></script><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>今日结论 · 增长优化 Growth</title>
-<style>#ctop{display:block}
-.concl{font-size:15px;line-height:1.8;color:#e8eefc;background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-/* 入口索引：每项一张小卡，标题 + 一句话说明 + 跳转 */
-.idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:4px}
-.idx a{display:block;text-decoration:none;color:inherit;background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:12px 14px;transition:border-color .16s,transform .16s}
-.idx a:hover{border-color:var(--accent);transform:translateY(-1px)}
-.idx .t{font-size:13.5px;font-weight:700;color:#e8eefc}
-.idx .d{font-size:12px;color:#93a3c4;margin-top:5px;line-height:1.6}
-.idx .g{font-size:11px;color:#64748b;margin-top:8px}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<meta http-equiv="refresh" content="0;url=/growth-overview.html#entries">
+<title>今日结论 · 已并入「我的概览」</title>
+<style>html,body{background:#0a0e1a;color:#cdd8f2;font-family:system-ui,sans-serif}
+.box{max-width:560px;margin:18vh auto;text-align:center;line-height:2;font-size:14px}
+a{color:#7fd1ff}</style>
 </head>
 <body>
-<div id="ctop"></div>
-<div id="dirnav" class="dirnav"></div>
-<header><b>今日结论</b><span class="hint">增长优化的第三级：一句话说清"今天怎么样"。明细 KPI 见「我的概览」，维度交叉 / 下钻 / 导出请去「报表 Reports」。</span></header>
-<div class="wrap">
-
-  <div class="panel">
-    <h3>今天怎么样（一句话结论）</h3>
-    <div id="landingConclusion" class="concl">加载中…</div>
-    <div class="hint" id="landingConclusion-note" style="margin-top:8px"></div>
-  </div>
-
-  <div class="panel">
-    <h3>接下来看什么</h3>
-    <div class="hint" style="line-height:2">
-      · 看具体数字（计划 / 曝光 / 花费 / 转化 / ROAS） → <a href="/growth-overview.html">我的概览</a><br>
-      · 看"最近发生了什么、该做什么" → <a href="/growth-insights.html">AI 洞察</a><br>
-      · 看"哪个素材 / 地域 / 时段更好" → <a href="/adv-report.html">报表 Reports</a>（维度交叉，可导出 CSV）<br>
-      · 曝光为 0 时先看 <a href="/growth-checklist.html">投放检查</a>（计划审核 / 余额 / 素材审核）
-    </div>
-  </div>
-
-  <!-- 本域入口索引：与顶部三级目录同一批入口，这里额外给出【每项看什么 + 数据来源接口】，
-       目录 pill 只放得下名字，说明放在这里，不因目录化而丢信息。 -->
-  <div class="panel">
-    <h3>增长优化全部入口（含数据来源）</h3>
-    <div class="idx">
-      <a href="/growth-overview.html"><div class="t">我的概览</div><div class="d">计划数 / 曝光 / 花费 / 转化 / GMV / ROAS，曝光为 0 时直接说明原因</div><div class="g">/api/advertiser/me</div></a>
-      <a href="/advertiser-dashboard.html"><div class="t">实时数据台</div><div class="d">打开后台即可看到的实时 KPI + 多触点归因速览</div><div class="g">/api/advertiser/overview</div></a>
-      <a href="/growth-cohort.html"><div class="t">LTV / 留存</div><div class="d">按获客日分组的 D1 / D7 / D28 留存与 eCPI / LTV / ROAS</div><div class="g">/api/advertiser/cohort</div></a>
-      <a href="/growth-insights.html"><div class="t">AI 洞察</div><div class="d">异常归因 → 建议动作 → 一句结论</div><div class="g">/api/advertiser/insights</div></a>
-      <a href="/growth-correlation.html"><div class="t">深度 → 转化</div><div class="d">AI 任务完成深度与广告转化率的相关性</div><div class="g">/api/advertiser/correlation</div></a>
-      <a href="/growth-monitor.html"><div class="t">投放监控</div><div class="d">总曝光 / 点击 / 消耗 / 转化，每 60 秒自动刷新</div><div class="g">/api/advertiser/me</div></a>
-      <a href="/growth-checklist.html"><div class="t">投放检查</div><div class="d">开投前的四项检查，全部通过才算真正开投</div><div class="g">/api/advertiser/me</div></a>
-      <a href="/adv-report.html"><div class="t">报表 Reports ↗</div><div class="d">分维度交叉、计划明细、竞价监控、竞品对标（另一个二级域）</div><div class="g">/api/advertiser/performance</div></a>
-    </div>
-  </div>
-
-  <p class="hint">口径（对标 AppLovin Dashboard / 汇量「首页数据总览」）：看板 = 已聚合的洞察，回答"整体怎么样"；报表 = 维度交叉、下钻、导出，回答"明细为什么"。两者分开，避免 12 项内容挤在一张卡片流里不知道该先去哪。</p>
+<div class="box">
+  <b>「今日结论」已并入「我的概览」（2026-10-25）</b><br>
+  同一份结论此前在两个 tab 各挂一次（conclusion.js 唯一实现），
+  为减少重复 tab，本页不再单独承载。<br>
+  结论见「我的概览」顶部卡片；全域入口索引在 <a href="/growth-overview.html#entries">我的概览 · 全部入口</a>。<br>
+  <span style="color:#64748b;font-size:12px">正在跳转…（若未跳转请点上面的链接；本页 URL 保留，外链不失效）</span>
 </div>
-
-<script src="/ui.js?v=1935f027ae"></script>
-<script src="/conclusion.js?v=2e030b3829"></script>
-<!-- 与 /growth-overview.html 顶部是同一份逻辑（/conclusion.js 唯一实现），这里只换标题与挂载点 -->
-<script>Conclusion.mount('landingConclusion');</script>
-<script src="/sitemap.js?v=94358a5638"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/footer.js?v=f01708a0c4"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
-<script src="/perf.js?v=7294c8ae91" defer></script>
-</body></html>
+<script>location.replace('/growth-overview.html#entries');</script>
+</body>
+</html>

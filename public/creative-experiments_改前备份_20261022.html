@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<script src="/admin.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>创意实验与优选 · 增长优化</title>
+<link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="panel dirnav" style="padding:10px 14px"></div>
+<header><b>创意实验与优选</b><span class="hint">A/B 变体按数据判胜出 → 自动暂停尾部 → 胜出组再生成下一代（创意投放中的数据闭环）</span></header>
+<div class="wrap">
+  <div class="panel">
+    <p class="hint" style="margin:0 0 12px">闭环用法：① 在「<a href="/creative-auto.html" style="color:#7fd1ff">创意自动化</a>」用 A/B 生成多组变体（标题以 <code>[AB-G1] [AB-G2]…</code> 开头）并绑定计划投放；② 积累曝光（每组 ≥200 次）后回本页分析；③ 暂停尾部、让胜出组"繁殖"下一代。样本不足时只给 INSUFFICIENT，不下结论。</p>
+    <div class="row">
+      <div style="flex:2"><label>选择计划</label><select id="ce_cid"><option value="">加载中…</option></select></div>
+      <div style="flex:1"><label>判定最小曝光 min_impr</label><input id="ce_min" type="number" value="200" min="1"></div>
+      <div style="flex:1"><label>排序依据</label><select id="ce_sort"><option value="ecpm">eCPM</option><option value="ctr">CTR</option><option value="cvr">CVR</option></select></div>
+    </div>
+    <div class="row" style="margin-top:8px;align-items:flex-end">
+      <div><label>&nbsp;</label><button class="go" onclick="ceAnalyze()">① 分析 A/B（判胜出）</button></div>
+      <div><label>暂停比例</label><input id="ce_ratio" type="number" value="0.5" min="0" max="1" step="0.1" style="width:90px"></div>
+      <div><label><input type="checkbox" id="ce_pause_dry" checked style="width:auto"> 预演（不真暂停）</label><button class="ghost" onclick="cePause()">② 暂停尾部</button></div>
+      <div><label>再生成数量</label><input id="ce_count" type="number" value="3" min="1" max="10" style="width:80px"></div>
+      <div><label><input type="checkbox" id="ce_regen_dry" checked style="width:auto"> 预演（不真生成）</label><button class="ghost" onclick="ceRegen()">③ 胜出组再生成</button></div>
+    </div>
+    <span class="hint" id="ce_msg" style="display:block;margin-top:10px"></span>
+  </div>
+  <div class="panel" id="ce_result_panel" style="display:none">
+    <h3 id="ce_result_title">结果</h3>
+    <div id="ce_result"></div>
+  </div>
+</div>
+<script src="/ui.js"></script>
+<script>
+function tok(){ try{ var a=(window.Auth&&Auth.get&&Auth.get())||{}; return a.token||''; }catch(e){ return ''; } }
+function api(url, opts){ opts=opts||{}; opts.headers=Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+tok()}, opts.headers||{}); return fetch(url, opts); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function cid(){ return document.getElementById('ce_cid').value; }
+function msg(t, ok){ var m=document.getElementById('ce_msg'); m.style.color = ok===false?'#f87171':(ok===true?'#34d399':'#93a3c4'); m.textContent=t; }
+function show(html){ var p=document.getElementById('ce_result_panel'); document.getElementById('ce_result').innerHTML=html; p.style.display='block'; }
+
+async function loadCampaigns(){
+  try{
+    var d = await (await api('/api/campaigns')).json().catch(()=>[]);
+    var sel = document.getElementById('ce_cid'); sel.innerHTML='';
+    (Array.isArray(d)?d:[]).forEach(function(c){ var o=document.createElement('option'); o.value=c.id; o.textContent='#'+c.id+' '+(c.name||''); sel.appendChild(o); });
+    if(!sel.options.length){ sel.innerHTML='<option value="">（暂无计划，请先到「广告系列」创建）</option>'; }
+  }catch(e){ document.getElementById('ce_cid').innerHTML='<option value="">加载失败</option>'; }
+}
+function statusTag(st){
+  var m={WINNER:'#34d399',UNDERPERFORMING:'#f87171',INSUFFICIENT:'#fbbf24',SINGLE:'#7fd1ff'};
+  return '<span style="color:'+(m[st]||'#93a3c4')+';font-weight:600">'+esc(st||'-')+'</span>';
+}
+async function ceAnalyze(){
+  if(!cid()){ msg('请先选择计划', false); return; }
+  msg('分析中…');
+  try{
+    var q='/api/creative-auto/analyze-ab?campaign_id='+encodeURIComponent(cid())+'&min_impr='+(+document.getElementById('ce_min').value||200)+'&sort_by='+document.getElementById('ce_sort').value;
+    var d = await (await api(q)).json().catch(()=>({}));
+    if(d.error){ msg('失败：'+d.error, false); return; }
+    var a=d.analysis||[];
+    if(!a.length){ msg(d.message||'该计划下没有 A/B 素材（标题需以 [AB-G] 开头）'); show(''); return; }
+    var h='<table><thead><tr><th>组</th><th>曝光</th><th>点击</th><th>转化</th><th>CTR%</th><th>CVR%</th><th>eCPM¥</th><th>状态</th></tr></thead><tbody>';
+    a.forEach(function(x){ h+='<tr><td>'+esc(x.group)+'</td><td>'+x.impressions+'</td><td>'+x.clicks+'</td><td>'+x.conversions+'</td><td>'+x.ctr+'</td><td>'+x.cvr+'</td><td>'+x.ecpm+'</td><td>'+statusTag(x.status)+'</td></tr>'; });
+    h+='</tbody></table>';
+    h+='<p class="hint" style="margin-top:8px">建议：'+esc(d.suggestion||'')+(d.bestGroup?(' · 胜出组 <b>'+esc(d.bestGroup.group)+'</b>'):'')+'</p>';
+    show(h); msg('✓ 分析完成（min_impr='+d.min_impr+'）', true);
+  }catch(e){ msg('请求失败：'+e.message, false); }
+}
+async function cePause(){
+  if(!cid()){ msg('请先选择计划', false); return; }
+  var dry=document.getElementById('ce_pause_dry').checked;
+  msg(dry?'预演中…':'暂停中…');
+  try{
+    var d = await (await api('/api/creative-auto/auto-pause',{method:'POST',body:JSON.stringify({campaign_id:+cid(),ratio:+document.getElementById('ce_ratio').value||0.5,min_impr:+document.getElementById('ce_min').value||200,dry_run:dry})})).json().catch(()=>({}));
+    if(d.error){ msg('失败：'+d.error, false); return; }
+    var tp=d.to_pause||[];
+    var h='<p>'+(dry?'[预演] ':'')+esc(d.message||'')+'</p>';
+    if(tp.length){ h+='<table><thead><tr><th>素材ID</th><th>标题</th><th>eCPM¥</th><th>CTR%</th></tr></thead><tbody>'+tp.map(function(x){return '<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+x.ecpm+'</td><td>'+x.ctr+'</td></tr>';}).join('')+'</tbody></table>'; }
+    show(h); msg((dry?'[预演] ':'')+'将暂停 '+tp.length+' 条'+(dry?'（取消勾选预演即真暂停）':'')+(tp.length?'':'：'+esc(d.message||'')), tp.length?true:null);
+  }catch(e){ msg('请求失败：'+e.message, false); }
+}
+async function ceRegen(){
+  if(!cid()){ msg('请先选择计划', false); return; }
+  var dry=document.getElementById('ce_regen_dry').checked;
+  msg(dry?'预演中…':'生成中…（调用模型，约十几秒）');
+  try{
+    var d = await (await api('/api/creative-auto/regen-winners',{method:'POST',body:JSON.stringify({campaign_id:+cid(),count:+document.getElementById('ce_count').value||3,sort_by:document.getElementById('ce_sort').value,min_impr:+document.getElementById('ce_min').value||200,dry_run:dry})})).json().catch(()=>({}));
+    if(d.error){ msg('失败：'+d.error, false); return; }
+    var cr=d.creatives||[];
+    var h='<p>'+(dry?'[预演] ':'')+esc(d.message||d.note||'')+'</p>';
+    if(d.from_group){ h+='<p class="hint">以胜出组 <b>'+esc(d.from_group)+'</b> 为种子 → 新一代 <b>'+esc(d.to_group||'')+'</b>。</p>'; }
+    if(cr.length){ h+='<table><thead><tr><th>新素材ID</th><th>标题</th><th>版式</th></tr></thead><tbody>'+cr.map(function(x){return '<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.format)+'</td></tr>';}).join('')+'</tbody></table>'; }
+    show(h); msg((dry?'[预演] ':'')+((d.regenerated!=null?('再生成 '+d.regenerated+' 条'):'')), d.regenerated?true:null);
+  }catch(e){ msg('请求失败：'+e.message, false); }
+}
+loadCampaigns();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+</body></html>

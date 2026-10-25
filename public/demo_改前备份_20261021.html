@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>演示中心 · 推荐路线 + 全部演示入口 · AppLink</title>
+<meta name="description" content="AppLink 演示中心：全部演示免登录。推荐路线：平台实景 · 价值链 → 广告主演示平台 → 开发者演示平台 → 家庭作业本 · 用户视角；专项演示：eCPM′ 价值竞价、激励积分闭环、AI 原生位、Prebid 端到端、全链路回归控制台。">
+<link rel="canonical" href="https://dellai.xyz/demo.html">
+<!-- 演示中心（2026-10-19 二轮整理）：加演示页须三处同步 —— 本页卡片 / nav.js 的 Demo 组清单 / demo-map.js 的 PILLS -->
+<style>
+  :root{--bg:#0B1220;--panel:#121C2E;--panel2:#18233B;--line:#243352;--pri:#3B82F6;--amber:#F59E0B;--green:#22C55E;--purple:#8B5CF6;--gray:#94A3B8;--txt:#E6EDF7;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:13.5px;
+       font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 20px 60px}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:var(--gray);line-height:1.8;margin:0 0 6px;max-width:920px}
+  .sec-h{display:flex;align-items:baseline;gap:10px;margin:24px 0 12px}
+  .sec-h b{font-size:16px}
+  .sec-h span{color:var(--gray);font-size:12.5px}
+  .route{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+  .stop{display:block;background:var(--panel);border:1px solid var(--line);border-radius:13px;
+        padding:15px 16px 14px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
+  .stop:hover{border-color:var(--pri);transform:translateY(-2px)}
+  .stop .no{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#3B82F6,#22D3EE);
+        color:#04122A;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:9px}
+  .stop .t{font-size:14.5px;font-weight:700;margin-bottom:6px}
+  .stop .min{color:var(--gray);font-size:11.5px;font-weight:400;margin-left:7px}
+  .stop .d{color:var(--gray);line-height:1.75;font-size:12.5px}
+  .tags{margin-top:10px}
+  .tags span{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:#8fa1c4;margin-right:6px}
+  .clusters{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .cluster{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+  .cluster .ct{font-weight:700;font-size:13px;color:#7dd3fc;letter-spacing:.04em;margin:2px 0 10px}
+  .dcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+        padding:10px 12px;text-decoration:none;color:var(--txt);margin-bottom:8px;transition:border-color .16s ease}
+  .dcard:last-child{margin-bottom:0}
+  .dcard:hover{border-color:var(--pri)}
+  .dcard b{font-size:13px;display:block;margin-bottom:4px}
+  .dcard span{color:var(--gray);font-size:12px;line-height:1.7;display:block}
+  .note{margin-top:22px;padding:12px 15px;border:1px dashed var(--line);border-radius:11px;color:var(--gray);font-size:12.5px;line-height:1.85}
+  .note b{color:var(--txt)}
+  .note a{color:#7fd1ff;text-decoration:none}
+  .note a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>演示中心</h1>
+  <div class="sub">
+    AppLink 的全部在线演示都收在这里：<b>免登录</b>、数据来自平台真实接口（记账口径，非真钱）。
+    第一次来，跟着「推荐路线」约 15 分钟看懂平台；带着具体问题来，直接进「专项演示」。
+  </div>
+
+  <div class="sec-h"><b>推荐路线</b><span>先总览，再按角色，最后回到用户</span></div>
+  <div class="route">
+    <a class="stop" href="/ai-app-demo.html">
+      <div class="no">1</div>
+      <div class="t">平台实景 · 价值链<span class="min">约 3 分钟</span></div>
+      <div class="d">一次竞价、两边一起增长：广告主出钱 → 平台撮合（eCPM′ 排序）→ 开发者收钱 → 用户得额度；两个真实 App 的「接入前 / 接入后」对照，每次广告都是真实竞价填充。</div>
+      <div class="tags"><span>平台总览</span><span>首次来访必看</span></div>
+    </a>
+    <a class="stop" href="/advertiser-demo.html">
+      <div class="no">2</div>
+      <div class="t">广告主演示平台<span class="min">约 5 分钟</span></div>
+      <div class="d">买方视角全流程：建计划 → 真实竞价 → S2S 逐笔对账 → 实时效果。成本可解释、可预期，30 秒看一次投放的 ROI。</div>
+      <div class="tags"><span>广告主 · 买量</span></div>
+    </a>
+    <a class="stop" href="/media-demo.html">
+      <div class="no">3</div>
+      <div class="t">开发者演示平台<span class="min">约 5 分钟</span></div>
+      <div class="d">变现视角全景：16 种广告形态（含 5 种 AI 原生位）→ eCPM′ 排序 → 收益可视化。一次请求谁赢、开发者赚多少，当场可验证。</div>
+      <div class="tags"><span>开发者 · 变现</span></div>
+    </a>
+    <a class="stop" href="/family-homework.html">
+      <div class="no">4</div>
+      <div class="t">家庭作业本 · 用户视角<span class="min">约 3 分钟</span></div>
+      <div class="d">一个普通开发者的产品故事：MCP 接钉钉班级群，作业自动变家庭日历；任务完成时才请求广告位，用户看激励视频换额度——广告不打断，而是服务的一部分。</div>
+      <div class="tags"><span>用户视角</span></div>
+    </a>
+  </div>
+
+  <div class="sec-h" id="special" style="scroll-margin-top:96px"><b>专项演示</b><span>按你关心的问题直接看</span></div>
+  <div class="clusters">
+    <div class="cluster">
+      <div class="ct">机制拆解</div>
+      <a class="dcard" href="/ecpm_demo.html"><b>eCPM′ 价值竞价演示</b><span>质量度 × 折算出价的完整计算：为什么它赢、差在哪——每一轮排序都能逐因子拆开看。</span></a>
+      <a class="dcard" href="/reward-demo.html"><b>激励广告 · 积分闭环</b><span>看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。</span></a>
+    </div>
+    <div class="cluster">
+      <div class="ct">形态与技术</div>
+      <a class="dcard" href="/ai-native-demo.html"><b>AI 原生广告演示台</b><span>AI 应用里的 5 种原生位：结果页 / 对话流 / 追问建议 / 生成赞助提示 / 任务完成激励；拖动交互特征，实时看形态与阶段判定。</span></a>
+      <a class="dcard" href="/index.html"><b>Prebid.js 端到端竞价</b><span>浏览器端 Header Bidding 实跑：AppLink 以 Bidder 身份接入，多需求方同场竞价、聚合抬价。</span></a>
+    </div>
+    <div class="cluster">
+      <div class="ct">全链路验证</div>
+      <a class="dcard" href="/demo-console.html"><b>全链路回归控制台</b><span>广告主 × 开发者全链路一键实跑：每一步显示平台真实状态，五套回归一键跑全绿（写操作需管理员登录）。</span></a>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>数据口径</b>：所有数字来自平台真实接口（记账口径，无支付网关）；平台默认处于演示 / 测试模式（TEST MODE），说明见 <a href="/compliance.html">合规与测试说明</a>。
+    要真正投起来？<a href="/register.html">广告主注册</a> · <a href="/register.html#publisher">开发者注册</a> · <a href="/docs.html">接入文档</a> · <a href="/pricing.html">定价</a>。
+  </div>
+</div>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/demo-map.js"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+</body>
+</html>

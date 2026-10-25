@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=5d68229b76"></script><title>广告系列 Campaigns · 广告主投放</title>
+<script src="/admin.js?v=a98bd7132d"></script><title>广告系列 Campaigns · 广告主投放</title>
 <style>#profile-banner{display:none;background:#1e3a1e;border:1px solid #234a35;color:#34d399;padding:10px 16px;border-radius:8px;margin:10px 0;font-size:13px}
 #profile-banner a{color:#34d399;text-decoration:underline;font-weight:600}
 /* 邮箱验证 soft-gate 横幅（一步注册承接）：未验证不卡登录/建计划，只提示充值需要 */
@@ -40,7 +40,7 @@
 .preflight-list li.info{color:#93a3c4}
 .modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(3,8,20,.62);padding:20px}
 .modal-content{background:#16203a;border:1px solid #2f4170;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);width:100%;max-height:88vh;overflow:auto}
-.modal-content h2{margin-top:0}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
+.modal-content h2{margin-top:0}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 
@@ -60,6 +60,20 @@
   <div id="media-banner">
     <b>🎨 素材库还是空的</b>：没有素材的计划只能靠「兜底 HTML」凑合，等于没有创意可投。
     <a href="/growth-checklist.html">去开投准备生成示例素材 →</a> 或 <a href="/adv-media.html">进入素材库 / 上传真实素材 →</a>
+  </div>
+  <!-- W2 · Agent 代建（M1）：一句话 Brief → 提案（可改）→ 确认创建。
+       纪律：预览生成的提案字段全部可编辑（人在环）；创建的计划进「待审核」队列，Agent 不自我过审。 -->
+  <div class="panel" style="margin:10px 0;padding:12px 14px;border:1px solid #1e40af;background:#0f1e3d">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <b style="font-size:13px">🤖 让 Agent 代建计划</b>
+      <span class="hint">一句话说清「推广什么 + 预算多少」，Agent 生成整张计划单（品类自动对齐枚举、出价参考大盘）；字段可改，确认后进审核队列。</span>
+    </div>
+    <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap">
+      <input id="agBrief" type="text" maxlength="500" placeholder="例如：推广我的 AI 写作工具 https://example.com，预算 500 元"
+             style="flex:1;min-width:280px;padding:8px 12px;background:#0d1730;border:1px solid #2f4170;color:#e8eefc;border-radius:8px;font-size:13px">
+      <button type="button" class="btn2" id="agBriefBtn" onclick="agBriefPlan()">生成提案</button>
+    </div>
+    <div id="agBriefOut"></div>
   </div>
   <div class="hint" style="margin:10px 0">📍 你正在：<b>建计划</b>。投放前的准备（验证邮箱 → 生成素材 → 素材库）在「<a href="/growth-checklist.html">开投准备</a>」；本页只负责建计划，建计划前请先在素材库准备好素材。</div>
   <!-- 投放就绪清单（反馈④："绕了几圈，我到底还差什么才能投出去"）。
@@ -201,7 +215,7 @@
     <div><label>底价(元/千次, 0=不限)</label><input id="bidfloor" type="number" min="0" step="0.1" placeholder="低于此价不参拍" oninput="updatePreflight()"></div>
   </div>
   <div id="playableHint" class="hint" style="display:none;padding:10px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;margin-bottom:12px">
-    💡 <b>试玩广告说明</b>：用户上传 HTML5 试玩素材（ZIP 包），用户在广告位内直接试玩游戏片段。建议文件大小 ≤ 2MB（与素材库后端强制上限一致），首屏加载 ≤ 3 秒。适合游戏、电商、工具类 App 提升转化率 30-50%。
+    💡 <b>试玩广告说明</b>：用户上传 HTML5 试玩素材（ZIP 包），用户在广告位内直接试玩游戏片段。建议文件大小 ≤ 2MB（与素材库后端强制上限一致），首屏加载 ≤ 3 秒。适合游戏、电商、工具类 App 的转化场景（实际效果以 A/B 实测为准）。
   </div>
   <div class="row">
     <div><label>定向国家（决定投给谁）</label>
@@ -260,7 +274,7 @@
         <label style="margin:0;font-weight:400;cursor:pointer"><input type="checkbox" id="rt" value="1"> 开启再营销</label>
         <span style="font-size:12px;color:#93a3c4">窗口(天)</span><input id="rtwin" type="number" min="1" max="90" value="7" style="width:70px">
       </div>
-      <div class="hint" style="margin-top:2px">再营销受众池由平台自动采集（设备级，零用户打扰），广告主无需上传任何名单</div>
+      <div class="hint" style="margin-top:2px">再营销受众池由平台自动采集（设备级，零用户打扰），广告主无需上传任何名单。窗口纪律：<b>高意图行为（加购/下单页）1–7 天</b>可较高频触达；<b>关键页访问 7–30 天</b>建议每周 3–5 次；<b>泛访问 30–90 天</b>每周 1–2 次——配合下面的频控用，别用同一条素材反复轰同一批人</div>
       <div id="rtPool" style="margin-top:4px;font-size:12px;color:#93a3c4"></div>
     </div>
   </div>
@@ -284,7 +298,7 @@
         <input id="excl_conv_win" type="number" min="1" max="90" value="30" style="width:70px">
         <span style="font-size:12px;color:#93a3c4">天</span>
       </div>
-      <div class="hint" style="margin-top:2px">减少无效曝光、提升 CPA/ROAS；受众池由平台自动采集</div>
+      <div class="hint" style="margin-top:2px">减少无效曝光、提升 CPA/ROAS；受众池由平台自动采集。<b>近期已转化的设备（建议 7–14 天窗口）务必排除</b>——对已转化的人继续付费曝光是纯浪费；但「排除已安装」做拉新时要留神，别把想唤醒的老用户也排掉</div>
     </div>
     <div style="flex:1"><label>频控（同一设备 N 小时内最多 M 次；M=0 不限）</label>
       <div style="display:flex;gap:10px;align-items:center;padding-top:6px;flex-wrap:wrap">
@@ -336,6 +350,10 @@
       <div class="hint" id="aihint">按「品类 + 转化目标」产出标题/CTA/关键词，选一条即可回填</div></div>
   </div>
   <label>落地页（点击广告后去哪）</label><input id="url" value="https://example.com" oninput="updatePreflight()">
+  <div style="display:flex;gap:10px;align-items:center;margin:-4px 0 6px;flex-wrap:wrap">
+    <button type="button" class="ghost" id="seoBtn" onclick="seoCheckLander()" style="font-size:12px;padding:5px 12px">🔍 落地页 AI 体检</button>
+    <span class="hint" id="seoOut"></span>
+  </div>
   <div class="hint" style="margin:-4px 0 10px">广告按 <b>CPM 曝光</b> 计费，但效果数据来自「点击」：这里留空或素材没带链接 → 点了不跳转、点击不计数，CTR 与转化全为 0，优化没有输入。<b>一定要填真实可访问的 http(s) 地址</b>。</div>
   <label>兜底创意 HTML（可选 · 仅当上面没选任何素材时才下发，一般不用改）</label><textarea id="creative" rows="2" oninput="updatePreflight();updateCreativePreview()">&lt;div style="padding:10px;background:#9b59b6;color:#fff;border-radius:6px"&gt;下载即领福利&lt;/div&gt;</textarea>
   <div class="hint" style="margin:-4px 0 10px">它只是技术兜底（流量进来时有东西可渲染），<b>不能当作素材</b>：没有素材的计划不会参拍。试玩素材请先到 <a href="/adv-media.html" style="color:#7fd1ff">素材库 → 创意自动化</a> 生成并存库。</div>
@@ -1559,6 +1577,29 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
       load();
     }catch(e){ UI.toast(e.message,'err'); }
   }
+  // ── 落地页 AI 体检：复用免费工具同一条 /api/seo-check（免登录、5 分钟缓存、防 SSRF），
+  //    建计划时就发现 noindex / 缺 schema / 纯 JS 渲染这些「投了也没转化」的硬伤 ──
+  async function seoCheckLander(){
+    const out = document.getElementById('seoOut');
+    const btn = document.getElementById('seoBtn');
+    const url = (document.getElementById('url').value || '').trim();
+    if (!url || url === 'https://example.com') { out.innerHTML = '<span style="color:#fbbf24">先填真实落地页地址</span>'; return; }
+    btn.disabled = true; btn.textContent = '体检中…';
+    out.innerHTML = '<span style="color:#93a3c4">正在抓取并体检（约 8 秒内）…</span>';
+    try{
+      const d = await (await fetch('/api/seo-check?url=' + encodeURIComponent(url))).json().catch(()=>({}));
+      if (!d.ok) { out.innerHTML = '<span style="color:#f87171">' + escAi((d && d.error) || '体检失败') + '</span>'; return; }
+      const s = d.finalScore|0;
+      const col = s >= 80 ? '#34d399' : (s >= 60 ? '#fbbf24' : '#f87171');
+      const bad = (d.checks || []).filter(c => !c.pass);
+      out.innerHTML = '<span style="color:' + col + ';font-weight:700">AI 可读性 ' + s + '/100</span>' +
+        (bad.length
+          ? '<span style="color:#93a3c4"> · 待修：' + bad.slice(0,3).map(c => escAi(c.name)).join('、') + (bad.length>3?' 等 '+bad.length+' 项':'') +
+            '——<a href="/tool/seo-check.html?url=' + encodeURIComponent(url) + '" target="_blank" style="color:#7fd1ff">看完整报告 →</a></span>'
+          : '<span style="color:#93a3c4"> · 各项通过，AI 与搜索引擎都读得懂这页</span>');
+    }catch(e){ out.innerHTML = '<span style="color:#f87171">体检失败：' + escAi(e.message) + '</span>'; }
+    finally { btn.disabled = false; btn.textContent = '🔍 落地页 AI 体检'; }
+  }
   // ── AI 创意建议：按「品类 + 转化目标」产出标题/CTA/关键词，选中即回填表单 ──
   async function aiSuggest(){
     const hint = document.getElementById('aihint');
@@ -2417,8 +2458,16 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
       if (d && d.error) { box.innerHTML = '<span style="color:#f87171;font-size:11.5px">' + esc(d.error) + '</span>'; return; }
       var mem = Number(d.in_memory || 0), per = Number(d.persisted || 0);
       var total = Math.max(mem, per);
+      // 窗口化计数（五刀·③ P1）：开关带 1/3/7 天窗口，窗口数才对得上"这个开关实际能投多少人"
+      var w = d.windowed || null;
+      var winHtml = w ? ' · 近24h <b>' + Number(w.d1).toLocaleString() + '</b> / 近3天 <b>' + Number(w.d3).toLocaleString() + '</b> / 近7天 <b>' + Number(w.d7).toLocaleString() + '</b>' : '';
+      var lastHtml = '';
+      if (d.last_exposure_at) {
+        var t = new Date(d.last_exposure_at), pad = function (x) { return (x < 10 ? '0' : '') + x; };
+        lastHtml = ' · 最近曝光 ' + (t.getMonth() + 1) + '-' + t.getDate() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes());
+      }
       box.innerHTML = total > 0
-        ? '👥 当前受众池：<b style="color:#34d399">' + total.toLocaleString() + '</b> 台设备（内存 ' + mem.toLocaleString() + ' / 已持久化 ' + per.toLocaleString() + '；随投放自动积累，无需上传名单）'
+        ? '👥 当前受众池：<b style="color:#34d399">' + total.toLocaleString() + '</b> 台设备（内存 ' + mem.toLocaleString() + ' / 已持久化 ' + per.toLocaleString() + '；随投放自动积累，无需上传名单）' + winHtml + lastHtml
         : '👥 当前受众池：<b style="color:#fbbf24">0</b> 台设备——先正常投出门槛曝光积累种子，或到 <a href="/adv-attribution.html" style="color:#7fd1ff">归因 / 回传</a> 接通转化扩大种子池（Lookalike 依赖同一批种子画像）';
     }).catch(function () { box.innerHTML = ''; });
   };
@@ -2448,11 +2497,66 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/copilot-widget.js?v=ddfa912b5c"></script>
+<script>
+/* W2 · Agent 代建（M1）：两段式——brief-plan 生成提案（字段可编辑）→ brief-apply 校验落库。
+   纪律上墙：创建的计划进「待审核」人审队列；apply 只校验不调 AI，预览什么确认就是什么。 */
+const AG_CATS = [['tools','tools（工具）'],['puzzle','puzzle（益智）'],['casual','casual（休闲）'],['game','game（游戏）'],['social','social（社交）'],['ecommerce','ecommerce（电商）'],['finance','finance（金融）']];
+async function agApi(path, body){
+  const tk = (window.Auth && Auth.token) ? (Auth.token() || '') : '';
+  return fetch(path, { method: body ? 'POST' : 'GET', credentials: 'include',
+    headers: Object.assign({'Content-Type':'application/json'}, tk ? {Authorization:'Bearer '+tk} : {}),
+    body: body ? JSON.stringify(body) : undefined }).then(r=>r.json().catch(()=>({error:'bad json'})));
+}
+async function agBriefPlan(){
+  const brief = document.getElementById('agBrief').value.trim();
+  const btn = document.getElementById('agBriefBtn'), out = document.getElementById('agBriefOut');
+  if (brief.length < 6) { out.innerHTML = '<div class="hint" style="color:#fbbf24">Brief 太短：至少写清「推广什么 + 预算多少」。</div>'; return; }
+  btn.disabled = true; btn.textContent = '生成中…';
+  const d = await agApi('/api/agent/brief-plan', { brief });
+  btn.disabled = false; btn.textContent = '生成提案';
+  if (d.error) { out.innerHTML = '<div class="hint" style="color:#f87171">' + d.error + '</div>'; return; }
+  const p = d.proposal;
+  const catOpts = AG_CATS.map(c => '<option value="' + c[0] + '"' + (c[0] === p.app_category ? ' selected' : '') + '>' + c[1] + '</option>').join('');
+  out.innerHTML =
+    (d.errors && d.errors.length ? '<div class="hint" style="color:#fbbf24;margin-bottom:6px">⚠ ' + d.errors.join('；') + '</div>' : '')
+    + '<div class="hint" style="margin-bottom:6px">来源：' + d.source + ' · ' + (p.reason || '') + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px">'
+    + agField('计划名', '<input id="agP-name" type="text" value="' + (p.name || '').replace(/"/g,'&quot;') + '" maxlength="40" style="width:100%">')
+    + agField('品类（枚举，改错会不参拍）', '<select id="agP-cat" style="width:100%">' + catOpts + '</select>')
+    + agField('预算（元）', '<input id="agP-budget" type="number" min="1" step="0.01" value="' + (p.budget_cny || '') + '" style="width:100%">')
+    + agField('目标 CPM（元）', '<input id="agP-cpm" type="number" min="0.01" step="0.01" value="' + (p.target_cpm_cny || '') + '" style="width:100%">')
+    + agField('落地页', '<input id="agP-url" type="text" value="' + (p.landing_url || '').replace(/"/g,'&quot;') + '" placeholder="https://" style="width:100%">')
+    + '</div>'
+    + '<div class="hint" style="margin:6px 0">' + (d.notes || []).join(' · ') + '</div>'
+    + '<button type="button" class="btn2" id="agApplyBtn" onclick="agBriefApply()">✓ 确认创建（进审核队列）</button> '
+    + '<span class="hint">创建 ≠ 参拍：运营过审后才投放。</span><span id="agApplyOut" style="display:block;margin-top:6px"></span>';
+}
+function agField(label, ctrl){
+  return '<div><label style="display:block;font-size:11px;color:#93a3c4;margin-bottom:3px">' + label + '</label>' + ctrl + '</div>';
+}
+async function agBriefApply(){
+  const btn = document.getElementById('agApplyBtn'), out = document.getElementById('agApplyOut');
+  const proposal = {
+    name: document.getElementById('agP-name').value,
+    app_category: document.getElementById('agP-cat').value,
+    budget_cny: Number(document.getElementById('agP-budget').value),
+    target_cpm_cny: Number(document.getElementById('agP-cpm').value),
+    landing_url: document.getElementById('agP-url').value.trim(),
+    platform: '', reason: 'campaigns 页 Agent 代建（用户已确认字段）',
+  };
+  btn.disabled = true; btn.textContent = '创建中…';
+  const d = await agApi('/api/agent/brief-apply', { proposal });
+  btn.disabled = false; btn.textContent = '✓ 确认创建（进审核队列）';
+  if (d.error) { out.innerHTML = '<div class="hint" style="color:#f87171">' + d.error + (d.errors ? '：' + d.errors.join('；') : '') + '</div>'; return; }
+  out.innerHTML = '<div class="hint" style="color:#34d399">✓ 计划 #' + d.campaign_id + ' 已创建（待审核）。' + (d.note || '') + '</div>';
+}
+</script>
 </body></html>
 
 

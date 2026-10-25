@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>批量生产 · AI Creative Studio</title>
+<style>
+:root{--line:#22304d;--muted:#8b9bb8}
+body{background:#0a1120}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 80px}
+header{max-width:1180px;margin:0 auto;padding:18px 16px 6px}
+header b{font-size:19px}
+header .hint{display:block;color:var(--muted);font-size:12.5px;line-height:1.7;margin-top:6px;max-width:940px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 16px}
+.step-chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#101a2e;color:#8b9bb8;font-size:12.5px;cursor:pointer;user-select:none}
+.step-chip.on{border-color:#3b82f6;background:#11224a;color:#dbeafe}
+.step-chip.done{border-color:#14532d;background:#0f2a1c;color:#86efac}
+.step-chip i{width:20px;height:20px;border-radius:50%;background:#1e293b;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px}
+.step-chip.on i{background:#3b82f6;color:#fff}
+.step-chip.done i{background:#16a34a;color:#fff}
+.panel{background:#0e1626;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.panel h3{font-size:15px;margin:0 0 4px}
+.panel .sub{color:var(--muted);font-size:12.5px;line-height:1.7;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+label{display:block;font-size:12px;color:#9fb3d9;margin:8px 0 4px}
+input,select,textarea{width:100%;box-sizing:border-box;background:#0b1424;border:1px solid #26364f;color:#e6eefc;border-radius:8px;padding:9px 10px;font-size:13px;font-family:inherit}
+textarea{min-height:70px;resize:vertical}
+button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:9px 15px;font-size:13px;cursor:pointer;font-family:inherit}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:#16233c;border:1px solid #2b3a5e;color:#cfe0ff}
+button.sm{padding:5px 10px;font-size:12px}
+button.ok{background:#16a34a}
+button.warn{background:#b45309}
+.hint{font-size:12px;color:var(--muted)}
+.chk{display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-size:12.5px;color:#c7d4ea;cursor:pointer}
+.chk input{width:auto}
+.card{border:1px solid #22304d;border-radius:12px;background:#0b1424;padding:12px;display:flex;flex-direction:column;gap:8px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.card .t{font-weight:700;font-size:14px;line-height:1.45;color:#eaf2ff}
+.card .s{font-size:12px;color:#9fb3d9;line-height:1.6;flex:1}
+.card .cta{display:inline-block;background:#3b82f6;color:#fff;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:600;align-self:flex-start}
+.badges{display:flex;gap:5px;flex-wrap:wrap}
+.badge{font-size:10.5px;padding:2px 7px;border-radius:999px;background:#1c2942;color:#9fb3d9;border:1px solid #2b3a5e}
+.badge.ok{background:#0f2a1c;color:#86efac;border-color:#14532d}
+.badge.bad{background:#3a1d24;color:#fca5a5;border-color:#7f1d1d}
+.card .img{width:100%;border-radius:8px;border:1px solid #22304d;display:block;max-height:230px;object-fit:cover;background:#0b1424}
+.card .foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card.sel{border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6 inset}
+.group{border:1px solid #22304d;border-radius:12px;padding:12px;background:#0b1424;margin-bottom:10px}
+.group .gh{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.group .gh b{font-size:13.5px;color:#eaf2ff}
+.kv{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#9fb3d9;margin-top:6px}
+.kv b{color:#cfe0ff;font-weight:600}
+.pre{background:#080f1c;border:1px solid #1e2b44;border-radius:10px;padding:12px;font:12px/1.7 ui-monospace,Consolas,monospace;color:#9fb3d9;white-space:pre-wrap;max-height:260px;overflow:auto}
+.status{font-size:12px;color:#9fb3d9;margin-top:8px;line-height:1.8}
+.status b{color:#eaf2ff}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid #1c2942;color:#c7d4ea}
+.tbl th{color:#8b9bb8;font-weight:500}
+a.link{color:#7fd1ff;text-decoration:none}
+#gate{display:none}
+@media(max-width:900px){.grid,.grid2,.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="ctop"></div>
+<header>
+  <b>批量生产 Batch Studio</b>
+  <span class="hint">从「一条条做素材」升级为「一条流水线出量」：<b>任务 → 结构化批量生成 → 批量配图 → 一键入库 → 一键建计划 → 一键启动</b>。适合同一产品跑多角度、多钩子的创意矩阵，一次可产出 12–50 条，全部可追踪、可复用。</span>
+</header>
+
+<div class="wrap">
+  <div id="gate" class="panel">请先登录广告主账号。<a class="link" href="/login.html">去登录</a></div>
+
+  <div class="steps" id="steps">
+    <div class="step-chip on" data-s="1"><i>1</i>新建任务</div>
+    <div class="step-chip" data-s="2"><i>2</i>批量生成</div>
+    <div class="step-chip" data-s="3"><i>3</i>批量配图</div>
+    <div class="step-chip" data-s="4"><i>4</i>入库 &amp; 建计划</div>
+    <div class="step-chip" data-s="5"><i>5</i>启动</div>
+  </div>
+
+  <!-- ① 新建任务 -->
+  <section class="panel step" id="step1">
+    <h3>① 新建任务 <span class="hint">必填：任务名 / 垂类 / 产品</span></h3>
+    <p class="sub">一个任务 = 一次完整的批量生产。任务会保存，下次可基于同一任务继续加量或复制配置。</p>
+    <div class="grid">
+      <div><label>任务名 *</label><input id="t_name" value="Astro_Launch_Week1"></div>
+      <div><label>垂类模板 *</label><select id="t_vertical" onchange="onVerticalChange()"></select></div>
+      <div><label>转化目标 *</label><select id="t_goal">
+        <option value="deep_unlock">深度转化（关键行为 / 次留）</option>
+        <option value="install">安装</option>
+        <option value="purchase">付费</option>
+        <option value="registration">注册</option>
+        <option value="roe">ROAS / 次留价值</option>
+      </select></div>
+    </div>
+    <div class="grid2">
+      <div><label>产品 / 卖点</label><textarea id="t_product" placeholder="例：AI 星座运势 App，输入生日生成今日运势、配对与事业建议"></textarea></div>
+      <div><label>落地页 URL</label>
+        <div style="display:flex;gap:8px">
+          <input id="t_url" placeholder="https://dellai.xyz/tool/astrology.html">
+          <button class="ghost" type="button" onclick="crawlLanding()" title="抓取落地页标题/描述/主图，自动填产品卖点">抓取</button>
+        </div>
+        <span class="hint" id="crawl_msg"></span>
+      </div>
+    </div>
+    <label>版式配额（推荐：按投放位备料，而不是平均分配）</label>
+    <div class="grid">
+      <div><label>原生图文（条）</label><input id="t_f_native" type="number" min="0" max="50" value="12" oninput="updateFormatSum()"></div>
+      <div><label>横幅（条）</label><input id="t_f_banner" type="number" min="0" max="50" value="0" oninput="updateFormatSum()"></div>
+      <div><label>激励视频脚本（条）</label><input id="t_f_rewarded" type="number" min="0" max="50" value="3" oninput="updateFormatSum()"></div>
+    </div>
+    <div class="hint" id="t_f_sum" style="margin-top:6px"></div>
+    <div class="grid" style="margin-top:4px">
+      <div><label>生成数量（版式配额全 0 时生效）</label><input id="t_count" type="number" min="1" max="50" value="12"></div>
+      <div><label>目标地域</label><input id="t_geo" value="CN"></div>
+      <div><label>设备</label><select id="t_device"><option value="mobile">仅移动</option><option value="mobile,desktop">移动 + 桌面</option><option value="desktop">仅桌面</option></select></div>
+    </div>
+    <label>内容角度（可多选，留空 = 该垂类全部角度）</label>
+    <div id="t_angles"></div>
+    <label>心理钩子（可多选，留空 = 全部）</label>
+    <div id="t_hooks"></div>
+    <!-- 创意语料库（2026-10-25 · ad-creative 技能 Grounded Inputs）：
+         赢家素材/评论/评价三类输入，生成时按角度匹配挂出处。评论里的异议最值钱。 -->
+    <details id="groundPanel" style="margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:10px 12px">
+      <summary style="cursor:pointer;font-size:13px"><b>创意语料库（Grounded Inputs）</b> · <span class="hint" id="ground_counts">加载中…</span></summary>
+      <p class="hint" style="margin:8px 0 6px">AI 生成广告多败在<b>输入没根据</b>，不是输出质量：赢家素材带已验证的钩子；评论里的<b>异议</b>（"但它对 X 有用吗？"）直接变成 FAQ / 异议处理素材；评价带买家原话。语料会按角度自动挂到生成的每条创意上（📎 出处徽章），没有语料不硬编。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0">
+        <select id="g_kind" style="width:110px"><option value="winning_ad">赢家素材</option><option value="review">用户评价</option><option value="comment" selected>广告评论</option></select>
+        <input id="g_title" placeholder="来源/标题（可空）" style="width:170px">
+        <input id="g_content" placeholder="原文粘贴：评论 / 评价 / 赢家钩子文案" style="flex:1;min-width:240px">
+        <button class="ghost" type="button" onclick="groundAdd()">录入</button>
+        <button class="ghost" type="button" onclick="groundHarvest()" title="把本账号近 90 天 CTR 最高、曝光≥500 的素材自动收进语料库">🔄 收割赢家素材</button>
+      </div>
+      <div id="ground_list" class="hint"></div>
+    </details>
+    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button id="btnCreate" onclick="createTask()">创建任务并进入下一步</button>
+      <span class="hint" id="create_msg"></span>
+    </div>
+  </section>
+
+  <!-- ② 批量生成 -->
+  <section class="panel step" id="step2" hidden>
+    <h3>② 结构化 Prompt → 批量文案</h3>
+    <p class="sub">下面这段就是本次生产的结构化指令（产品 / 受众 / 角度 / 钩子 / 输出约束）。确认后一键生成；生成后可逐条勾选。</p>
+    <div class="pre" id="promptBox"></div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button id="btnGen" onclick="generateItems()">生成创意矩阵</button>
+      <button class="ghost" type="button" onclick="go(1)">← 返回修改</button>
+      <span class="hint" id="gen_msg"></span>
+    </div>
+    <div class="status" id="gen_summary"></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">
+      <label class="chk"><input type="checkbox" id="selAll" checked onchange="toggleAll(this.checked)"> 全选</label>
+      <span class="hint" id="sel_count"></span>
+      <button class="ghost sm" type="button" onclick="go(3)">下一步：配图 →</button>
+    </div>
+    <div class="cards" id="itemCards"></div>
+  </section>
+
+  <!-- ③ 批量配图 -->
+  <section class="panel step" id="step3" hidden>
+    <h3>③ 批量配图</h3>
+    <p class="sub">有文生图模型时走模型；未配置时自动用<b>确定性模板海报</b>（SVG，1080×1350），保证每条创意都有主图、可直接入库投放。</p>
+    <div class="grid">
+      <div><label>统一风格（可选，覆盖每条创意的默认风格）</label><select id="img_style"></select></div>
+      <div><label>&nbsp;</label><button id="btnImgAll" onclick="genImages()">为选中项批量配图</button></div>
+      <div><label>&nbsp;</label><button class="ghost" type="button" onclick="go(2)">← 返回文案</button></div>
+    </div>
+    <div class="status" id="img_summary"></div>
+    <div class="cards" id="imgCards"></div>
+    <div style="margin-top:12px"><button class="ghost" type="button" onclick="S.maxStep=Math.max(S.maxStep,4);go(4)">下一步：入库 &amp; 建计划 →</button></div>
+  </section>
+
+  <!-- ④ 入库 & 建计划 -->
+  <section class="panel step" id="step4" hidden>
+    <h3>④ 一键入库 + 一键建计划</h3>
+    <p class="sub">先把选中创意写入素材库（<b>已通过</b>，立即可投放），再按角度自动分组成 3 条计划（用计划层承载广告组职责），自动绑定素材并触发自动审核。</p>
+    <div class="grid">
+      <div><label>总预算 / 计划（元）</label><input id="c_budget" type="number" value="500"></div>
+      <div><label>目标 CPM（元）</label><input id="c_cpm" type="number" value="12"></div>
+      <div><label>日预算上限 / 计划（元，0 = 不限）</label><input id="c_daily" type="number" value="200"></div>
+    </div>
+    <div class="grid">
+      <div><label>目标 CPA（元，CPA 目标时生效）</label><input id="c_cpa" type="number" value="8"></div>
+      <div><label>兴趣定向（逗号）</label><input id="c_interest" placeholder="astrology,horoscope,tarot"></div>
+      <div><label>地域</label><input id="c_geo" value="CN"></div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button id="btnIngest" onclick="ingestItems()">① 入库选中素材</button>
+      <button id="btnPlan" class="ok" onclick="createPlans()" disabled>② 建 3 条计划并绑定</button>
+      <span class="hint" id="step4_msg"></span>
+    </div>
+    <div class="status" id="ingest_summary"></div>
+    <div id="groupBox" style="margin-top:12px"></div>
+    <div style="margin-top:12px"><button class="ghost" type="button" onclick="S.maxStep=Math.max(S.maxStep,5);go(5)">下一步：启动 →</button></div>
+  </section>
+
+  <!-- ⑤ 启动 -->
+  <section class="panel step" id="step5" hidden>
+    <h3>⑤ 一键启动</h3>
+    <p class="sub">计划已通过自动审核并绑定素材。启动即把投放状态置为「投放中」，可随时在广告系列页暂停 / 调整。</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <button id="btnLaunch" class="ok" onclick="launchAll()">一键启动全部计划</button>
+      <a class="link" href="/campaigns.html">查看广告系列 →</a>
+      <a class="link" href="/adv-media.html">查看素材库 →</a>
+    </div>
+    <div class="status" id="launch_summary"></div>
+    <table class="tbl" id="launchTbl" style="margin-top:10px"></table>
+  </section>
+
+  <!-- 任务历史 -->
+  <section class="panel">
+    <h3>任务历史</h3>
+    <p class="sub">每个任务都留有文案、配图、素材与计划记录，可打开继续加量或复制配置。</p>
+    <table class="tbl" id="taskTbl">
+      <thead><tr><th>ID</th><th>任务</th><th>垂类</th><th>状态</th><th>文案</th><th>素材</th><th>计划</th><th>创建时间</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</div>
+
+<script src="/ui.js?v=1935f027ae"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script>
+var S = { verticals: [], hooks: [], task: null, items: [], selected: {}, ingested: {}, groups: [], camps: [], maxStep: 1 };
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]; }); }
+function toast(msg, type){ if (window.UI && UI.toast) UI.toast(msg, type || 'info'); else console.log(msg); }
+function currentVertical(){
+  var key = $('t_vertical') ? $('t_vertical').value : '';
+  for (var i=0;i<S.verticals.length;i++) if (S.verticals[i].key===key) return S.verticals[i];
+  return S.verticals[0] || { key:'astrology', label:'星座 / 运势', angles:[], styles:[], targeting:{}, audience:[] };
+}
+function checkedValues(sel){
+  return [].slice.call(document.querySelectorAll(sel + ' input[type=checkbox]:checked')).map(function(c){ return c.value; });
+}
+// 版式配额合计提示：配额 > 0 时优先于「生成数量」，避免 12 条被平均成 4/4/4。
+function updateFormatSum(){
+  var fn = Number(($('t_f_native') || {}).value) || 0;
+  var fb = Number(($('t_f_banner') || {}).value) || 0;
+  var fr = Number(($('t_f_rewarded') || {}).value) || 0;
+  var sum = fn + fb + fr;
+  var el = $('t_f_sum');
+  if (el) el.innerHTML = sum > 0
+    ? '合计 <b style="color:#eaf2ff">' + sum + '</b> 条：原生图文 ' + fn + ' · 横幅 ' + fb + ' · 激励视频脚本 ' + fr + '。配额优先于「生成数量」。' +
+      (sum > 50 ? ' <b style="color:#fca5a5">超过单任务上限 50，将按 50 条生成。</b>' : '')
+    : '配额全为 0：按下方「生成数量」平均分配三种版式。';
+}
+function selectedIds(){
+  return S.items.filter(function(it){ return !!S.selected[it.id]; }).map(function(it){ return it.id; });
+}
+
+// ── 步骤控制 ──
+function go(n){
+  if (n > S.maxStep) return;
+  S.maxStep = Math.max(S.maxStep, n);
+  for (var i=1;i<=5;i++){
+    var p = $('step'+i); if (p) p.hidden = (i !== n);
+    var c = document.querySelector('.step-chip[data-s="'+i+'"]');
+    if (c) { c.classList.toggle('on', i===n); c.classList.toggle('done', i < n); }
+  }
+  if (n===2) renderPrompt();
+  if (n===3) renderImgCards();
+  if (n===4) { renderGroups(); updateSelCount(); }
+  if (n===5) renderLaunchTable();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.addEventListener('click', function(e){
+  var chip = e.target.closest && e.target.closest('.step-chip');
+  if (chip) go(Number(chip.getAttribute('data-s')));
+});
+
+// ── 启动：拉垂类模板 + 任务列表 ──
+(async function boot(){
+  if (!(window.Auth && Auth.ready())) { $('gate').style.display = 'block'; return; }
+  updateFormatSum();
+  await loadVerticals();
+  groundLoad();
+  // 素材库「📚 创意语料库」入口带 #ground 跳进来：直接展开语料库面板，不用自己找折叠。
+  if (location.hash === '#ground') {
+    var gp = $('groundPanel'); if (gp) { gp.open = true; gp.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  // 支持从「创意自动化 → 批量变体」带着垂类 / 产品跳进来，避免重复填写。
+  try {
+    var qs = new URLSearchParams(location.search);
+    var qv = qs.get('vertical'), qp = qs.get('product'), qn = qs.get('name');
+    if (qv) { $('t_vertical').value = qv; onVerticalChange(); }
+    if (qp) $('t_product').value = qp.slice(0, 300);
+    if (qn) $('t_name').value = qn.slice(0, 180);
+  } catch (e) {}
+  updateFormatSum();
+  await loadTasks();
+})();
+
+async function loadVerticals(){
+  try {
+    var r = await admApi('/api/advertiser/creative-task/verticals');
+    var d = await r.json();
+    S.verticals = d.verticals || [];
+    S.hooks = d.hooks || [];
+    $('t_vertical').innerHTML = S.verticals.map(function(v){
+      return '<option value="'+esc(v.key)+'">'+esc(v.label)+'</option>';
+    }).join('') || '<option value="astrology">星座 / 运势</option>';
+    var allStyles = [];
+    for (var i=0;i<S.verticals.length;i++) (S.verticals[i].styles||[]).forEach(function(s){ if (allStyles.indexOf(s)<0) allStyles.push(s); });
+    var NAMES = { mystic_star:'神秘星空', minimal_line:'极简线条', cyber_mystic:'赛博神秘', warm_glow:'暖光质感', film_grain:'胶片颗粒', deep_gold:'深金数据', data_grid:'数据网格', clean_gradient:'干净渐变', vivid_arcade:'高饱和街机', studio_clean:'棚拍干净', comic_panel:'漫画分镜', ui_mock:'界面拟真', bold_promo:'强促销', warm_lifestyle:'生活方式', clean_study:'清爽学习', soft_nature:'自然柔和', clean_wellness:'干净健康', bright_scenery:'明亮风景', clean_portrait:'清透人像', bold_before_after:'强对比前后' };
+    $('img_style').innerHTML = '<option value="">按每条创意默认风格</option>' + allStyles.map(function(s){
+      return '<option value="'+esc(s)+'">'+esc(NAMES[s]||s)+'</option>';
+    }).join('');
+    onVerticalChange();
+  } catch (e) {
+    $('create_msg').textContent = '垂类模板加载失败：' + e.message;
+  }
+}
+
+/* ══ 创意语料库（Grounded Inputs）══ */
+function groundKindLabel(k){ return k === 'winning_ad' ? '赢家素材' : (k === 'review' ? '用户评价' : '广告评论'); }
+async function groundLoad(){
+  try {
+    var r = await admApi('/api/advertiser/ground-inputs');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    var c = d.counts || {};
+    $('ground_counts').textContent = '赢家 ' + (c.winning_ad || 0) + ' · 评价 ' + (c.review || 0) + ' · 评论 ' + (c.comment || 0) + ' 条';
+    var rows = d.rows || [];
+    $('ground_list').innerHTML = rows.length
+      ? rows.slice(0, 12).map(function (g) {
+          return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line)">'
+            + '<span class="badge">' + esc(groundKindLabel(g.kind)) + '</span>'
+            + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(g.content || '') + '">' + esc(g.content || '') + '</span>'
+            + '<button class="ghost sm" type="button" onclick="groundDel(' + g.id + ')">移除</button></div>';
+        }).join('') + (rows.length > 12 ? '<div class="hint" style="margin-top:4px">…共 ' + rows.length + ' 条</div>' : '')
+      : '语料库还是空的——录入评论/评价，或点「收割赢家素材」。';
+  } catch (e) { $('ground_counts').textContent = '读取失败：' + e.message; }
+}
+async function groundAdd(){
+  var content = $('g_content').value.trim();
+  if (!content) { toast('先粘贴评论/评价/钩子原文', 'warn'); return; }
+  try {
+    var r = await admApi('/api/advertiser/ground-inputs', { kind: $('g_kind').value, title: $('g_title').value.trim(), content: content });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    $('g_content').value = ''; $('g_title').value = '';
+    toast('已录入语料库', 'ok'); groundLoad();
+  } catch (e) { toast('录入失败：' + e.message, 'err'); }
+}
+async function groundHarvest(){
+  try {
+    var r = await admApi('/api/advertiser/ground-inputs/harvest', { top: 8 });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    toast(d.note || ('新增 ' + d.created + ' 条赢家语料'), 'ok'); groundLoad();
+  } catch (e) { toast('收割失败：' + e.message, 'err'); }
+}
+async function groundDel(id){
+  try {
+    var r = await admApi('/api/advertiser/ground-inputs/' + id, null, 'DELETE');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    groundLoad();
+  } catch (e) { toast('移除失败：' + e.message, 'err'); }
+}
+
+function onVerticalChange(){
+  var v = currentVertical();
+  $('t_angles').innerHTML = (v.angles||[]).map(function(a){
+    return '<label class="chk"><input type="checkbox" value="'+esc(a.key)+'"> '+esc(a.label)+'</label>';
+  }).join('') || '<span class="hint">该垂类暂无预设角度，将使用通用角度</span>';
+  $('t_hooks').innerHTML = S.hooks.map(function(h){
+    return '<label class="chk"><input type="checkbox" value="'+esc(h.key)+'"> '+esc(h.label)+'</label>';
+  }).join('');
+  var t = v.targeting || {};
+  if (t.interest_target && $('c_interest') && !$('c_interest').value) $('c_interest').value = t.interest_target;
+  if (t.device_type && $('t_device')) $('t_device').value = t.device_type === 'mobile,desktop' ? 'mobile,desktop' : (t.device_type === 'desktop' ? 'desktop' : 'mobile');
+}
+
+async function crawlLanding(){
+  var u = $('t_url').value.trim();
+  if (!u) { $('crawl_msg').textContent = '先填落地页 URL'; return; }
+  $('crawl_msg').textContent = '抓取中…';
+  try {
+    var r = await admApi('/api/advertiser/landing-meta?url=' + encodeURIComponent(u));
+    var d = await r.json();
+    if (!d.ok) { $('crawl_msg').textContent = '抓取失败：' + (d.error || '未知原因'); return; }
+    var bits = [d.title, d.description].filter(Boolean).join('。');
+    if (bits && !$('t_product').value.trim()) $('t_product').value = bits.slice(0, 300);
+    $('crawl_msg').textContent = '已抓取：' + (d.title || '(无标题)') + (d.site ? ' · ' + d.site : '');
+  } catch (e) { $('crawl_msg').textContent = '抓取失败：' + e.message; }
+}
+
+// ── ① 创建任务 ──
+async function createTask(){
+  var name = $('t_name').value.trim();
+  if (!name) { toast('任务名必填', 'err'); return; }
+  var product = $('t_product').value.trim();
+  if (!product) { toast('产品 / 卖点必填（也可先点「抓取」自动填）', 'err'); return; }
+  var btn = $('btnCreate'); btn.disabled = true;
+  $('create_msg').textContent = '创建中…';
+  try {
+    var fn = Number($('t_f_native').value) || 0;
+    var fb = Number($('t_f_banner').value) || 0;
+    var fr = Number($('t_f_rewarded').value) || 0;
+    var fmtSum = fn + fb + fr;
+    var body = {
+      name: name,
+      goal: $('t_goal').value,
+      vertical: $('t_vertical').value,
+      product: product,
+      landing_url: $('t_url').value.trim(),
+      count: fmtSum || Number($('t_count').value) || 12,
+      formats: { native: fn, banner: fb, rewarded: fr },
+      angles: checkedValues('#t_angles'),
+      hooks: checkedValues('#t_hooks')
+    };
+    var r = await admApi('/api/advertiser/creative-task', body);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    S.task = d.task;
+    S.task.geo = $('t_geo').value.trim() || 'CN';
+    S.task.device = $('t_device').value;
+    S.items = []; S.selected = {}; S.ingested = {}; S.groups = []; S.camps = [];
+    $('create_msg').textContent = '任务 #' + d.id + ' 已创建';
+    renderPrompt();
+    S.maxStep = Math.max(S.maxStep, 2);
+    go(2);
+    loadTasks();
+  } catch (e) {
+    $('create_msg').textContent = '创建失败：' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+// ── ② 结构化 Prompt ──
+function renderPrompt(){
+  var t = S.task; if (!t) return;
+  var v = currentVertical();
+  var angleKeys = (t.angles && t.angles.length) ? t.angles : (v.angles || []).map(function(a){ return a.key; });
+  var angles = angleKeys.map(function(k){
+    var a = (v.angles || []).filter(function(x){ return x.key === k; })[0];
+    return a ? a.label : k;
+  });
+  var hookKeys = (t.hooks && t.hooks.length) ? t.hooks : S.hooks.map(function(h){ return h.key; });
+  var hooks = hookKeys.map(function(k){
+    var h = S.hooks.filter(function(x){ return x.key === k; })[0];
+    return h ? h.label : k;
+  });
+  var goalLabels = { deep_unlock:'深度转化（关键行为 / 次留）', install:'安装', purchase:'付费', registration:'注册', roe:'ROAS / 次留价值' };
+  var lines = [
+    '【角色】你是资深效果广告创意策划，擅长把同一卖点拆成可 A/B 的角度与钩子。',
+    '【产品】' + (t.product || '（未填）'),
+    '【垂类】' + v.label,
+    '【转化目标】' + (goalLabels[t.goal] || t.goal || '未指定'),
+    '【受众】' + ((v.audience || []).join('；') || '按产品目标人群'),
+    '【内容角度】' + (angles.join('、') || '通用'),
+    '【心理钩子】' + (hooks.join('、') || '全部'),
+    '【数量】' + (t.count || 12) + ' 条' + (t.formats && ((t.formats.native || 0) + (t.formats.banner || 0) + (t.formats.rewarded || 0)) ? '（原生图文 ' + (t.formats.native || 0) + ' / 横幅 ' + (t.formats.banner || 0) + ' / 激励视频脚本 ' + (t.formats.rewarded || 0) + '）' : '') + '（角度 × 钩子交叉取样，保证标题不重复）',
+    '【每条输出】标题 ≤ 20 字 / 副标题 ≤ 40 字 / CTA / 配图风格 / 合规自检',
+    '【硬约束】不使用绝对化用语；不承诺确定收益；保留可证实表述；素材明示广告属性。',
+    '【投放建议】' + (v.audience && v.audience.length ? '优先' + v.audience[0] + '，' : '') + '落地页：' + (t.landing_url || '（未填）')
+  ];
+  $('promptBox').textContent = lines.join('\n');
+}
+
+async function generateItems(){
+  if (!S.task) { toast('请先创建任务', 'err'); return; }
+  var btn = $('btnGen'); btn.disabled = true;
+  $('gen_msg').textContent = '生成中…';
+  try {
+    var r = await admApi('/api/advertiser/creative-task/' + S.task.id + '/generate', {});
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    S.items = d.items || [];
+    S.selected = {};
+    S.items.forEach(function(it){ S.selected[it.id] = true; });
+    S.ingested = {}; S.groups = []; S.camps = [];
+    $('gen_msg').textContent = '';
+    $('gen_summary').innerHTML = '已生成 <b>' + d.count + '</b> 条；合规预检通过 <b>' + d.passed + '</b> 条' +
+      (d.blocked ? '，<b style="color:#fca5a5">' + d.blocked + ' 条命中高风险</b>（建议取消勾选后再入库）' : '') +
+      (() => { var ov = overLimitCount(d.items);
+        return ov ? '，<b style="color:#fbbf24">' + ov + ' 条超字数规格</b>（标题≤20/副标题≤40，卡片上有红标——改短或弃选，入库后超限会被截断）' : '';
+      })() + '。' +
+      (d.grounding && d.grounding.corpus
+        ? '<br>📎 语料出处：' + d.grounding.attached + '/' + d.grounding.corpus + ' 条语料库参与匹配（悬停卡片 📎 徽章看出处原文）'
+        : '<br>📎 语料库为空——本批创意无可溯源输入。回第 1 步展开「创意语料库」收割赢家素材或录入评论，产出会更贴买家语言');
+    renderItemCards();
+    $('selAll').checked = true;
+    updateSelCount();
+    S.maxStep = Math.max(S.maxStep, 3);
+  } catch (e) {
+    $('gen_msg').textContent = '生成失败：' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+function fmtLabel(f){ return f === 'rewarded' ? '激励视频脚本' : (f === 'banner' ? '横幅' : '原生图文'); }
+
+// 字数规格校验（投递规格：标题 ≤20 字 / 副标题 ≤40 字——超限会被截断或拒收，
+// 与提示词里的【每条输出】同口径；模型偶尔越界，渲染时兜底标出来）
+function specBadge(label, txt, max){
+  var len = String(txt || '').length, over = len > max;
+  return '<span class="badge' + (over ? ' bad' : '') + '"' + (over ? ' style="color:#fca5a5"' : '') + '>' +
+    esc(label) + ' ' + len + '/' + max + (over ? ' ⚠超限' : '') + '</span>';
+}
+function overLimitCount(items){
+  return (items || []).filter(function(it){
+    return (it.title || '').length > 20 || String(it.subtitle || it.body || '').length > 40;
+  }).length;
+}
+
+function renderItemCards(){
+  var box = $('itemCards');
+  if (!S.items.length) { box.innerHTML = '<div class="hint">还没有文案，点上方「生成创意矩阵」。</div>'; return; }
+  box.innerHTML = S.items.map(function(it){
+    var cmp = it.compliance || {};
+    var cmpBadge = cmp.passed
+      ? '<span class="badge ok">合规通过</span>'
+      : '<span class="badge bad">高危 ' + ((cmp.issues||[]).filter(function(i){return i.level==='high';}).map(function(i){return i.hit;}).join(' / ') || '') + '</span>';
+    return '<div class="card ' + (S.selected[it.id] ? 'sel' : '') + '" id="card_'+esc(it.id)+'">' +
+      '<div class="badges">' +
+        '<span class="badge">' + esc(it.angle_label || it.angle || '') + '</span>' +
+        '<span class="badge">' + esc(it.hook_label || it.hook || '') + '</span>' +
+        '<span class="badge">' + esc(fmtLabel(it.format)) + '</span>' + cmpBadge +
+        specBadge('标题', it.title, 20) +
+        specBadge('副题', it.subtitle || it.body || '', 40) +
+        (it.grounded_from ? '<span class="badge" title="' + esc('出处：' + (it.grounded_from.title || '') + ' ' + (it.grounded_from.snippet || '')) + '">📎 ' + esc(groundKindLabel(it.grounded_from.kind)) + '</span>' : '') +
+      '</div>' +
+      '<div class="t">' + esc(it.title) + '</div>' +
+      '<div class="s">' + esc(it.subtitle || it.body || '') + '</div>' +
+      '<span class="cta">' + esc(it.cta || '了解更多') + '</span>' +
+      '<div class="foot">' +
+        '<label class="chk"><input type="checkbox" ' + (S.selected[it.id] ? 'checked' : '') + ' onchange="onPick(\''+esc(it.id)+'\',this.checked)"> 选中</label>' +
+        '<span class="hint">' + esc(it.id) + '</span>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function onPick(id, on){
+  S.selected[id] = !!on;
+  var c = $('card_'+id); if (c) c.classList.toggle('sel', !!on);
+  updateSelCount();
+}
+function toggleAll(on){
+  S.items.forEach(function(it){ S.selected[it.id] = !!on; });
+  renderItemCards(); updateSelCount();
+}
+function updateSelCount(){
+  var n = selectedIds().length;
+  if ($('sel_count')) $('sel_count').textContent = '已选 ' + n + ' / ' + S.items.length + ' 条';
+}
+
+// ── ③ 配图 ──
+function renderImgCards(){
+  var box = $('imgCards');
+  if (!S.items.length) { box.innerHTML = '<div class="hint">请先生成文案。</div>'; return; }
+  box.innerHTML = S.items.map(function(it){
+    var img = it.image_url ? '<img decoding="async" class="img" src="'+esc(it.image_url)+'" alt="">' : '';
+    var src = it.image_source === 'model' ? '模型生成' : (it.image_source === 'poster' ? '模板海报' : '未配图');
+    return '<div class="card">' +
+      '<div class="badges"><span class="badge">' + esc(it.angle_label||'') + '</span><span class="badge">' + esc(src) + '</span></div>' +
+      '<div class="t" style="font-size:13px">' + esc(it.title) + '</div>' + img +
+      '<div class="foot"><button class="ghost sm" type="button" onclick="genOne(\''+esc(it.id)+'\')">单独配图</button>' +
+      '<span class="hint">' + esc(it.id) + '</span></div>' +
+    '</div>';
+  }).join('');
+}
+
+async function genImages(){
+  var ids = selectedIds();
+  if (!ids.length) { toast('先勾选要配图的创意', 'warn'); return; }
+  var btn = $('btnImgAll'); btn.disabled = true;
+  $('img_summary').textContent = '配图中…（' + ids.length + ' 条）';
+  try {
+    var body = { ids: ids };
+    var st = $('img_style').value; if (st) body.style = st;
+    var r = await admApi('/api/advertiser/creative-task/' + S.task.id + '/images', body);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    applyImages(d.images || []);
+    $('img_summary').innerHTML = '完成 <b>' + (d.images||[]).length + '</b> 条，引擎：<b>' + (d.engine === 'model' ? '文生图模型' : '模板海报（确定性 SVG）') + '</b>。';
+    renderImgCards();
+    S.maxStep = Math.max(S.maxStep, 4);
+  } catch (e) {
+    $('img_summary').textContent = '配图失败：' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+async function genOne(id){
+  try {
+    var body = { ids: [id] };
+    var st = $('img_style').value; if (st) body.style = st;
+    var r = await admApi('/api/advertiser/creative-task/' + S.task.id + '/images', body);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    applyImages(d.images || []);
+    renderImgCards();
+    toast('已为 ' + id + ' 配图', 'ok');
+  } catch (e) { toast('配图失败：' + e.message, 'err'); }
+}
+
+function applyImages(list){
+  list.forEach(function(x){
+    for (var i=0;i<S.items.length;i++){
+      if (S.items[i].id === x.id){
+        S.items[i].image_url = x.url;
+        S.items[i].image_source = x.source;
+        S.items[i].image_style = x.style;
+        S.items[i].image_w = 1080; S.items[i].image_h = 1350;
+        break;
+      }
+    }
+  });
+}
+
+// ── ④ 入库 & 建计划 ──
+async function ingestItems(){
+  var ids = selectedIds();
+  if (!ids.length) { toast('先勾选要入库的创意', 'warn'); return; }
+  var btn = $('btnIngest'); btn.disabled = true;
+  $('step4_msg').textContent = '入库中…';
+  try {
+    var r = await admApi('/api/advertiser/creative-task/' + S.task.id + '/ingest', { ids: ids });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    (d.items || []).forEach(function(x){
+      S.ingested[x.item_id] = x.creative_id;
+      for (var i=0;i<S.items.length;i++){ if (S.items[i].id === x.item_id) { S.items[i].creative_id = x.creative_id; break; } }
+    });
+    $('step4_msg').textContent = '';
+    $('ingest_summary').innerHTML = '已入库 <b>' + d.created + '</b> 条素材（状态：已通过）' +
+      (d.errors && d.errors.length ? '；<b style="color:#fca5a5">' + d.errors.length + ' 条失败</b>：' + esc(d.errors.slice(0,3).join('；')) : '') +
+      '。<a class="link" href="/adv-media.html">去素材库查看 →</a>';
+    $('btnPlan').disabled = false;
+    renderGroups();
+    S.maxStep = Math.max(S.maxStep, 5);
+  } catch (e) {
+    $('step4_msg').textContent = '入库失败：' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+function buildGroups(){
+  var map = {};
+  S.items.forEach(function(it){
+    if (!S.selected[it.id]) return;
+    var k = it.angle_label || it.angle || '其他';
+    (map[k] = map[k] || []).push(it);
+  });
+  var groups = Object.keys(map).map(function(k){ return { label: k, items: map[k] }; });
+  groups.sort(function(a,b){ return b.items.length - a.items.length; });
+  while (groups.length > 3){
+    // 平衡合并：每次把最小的两组并在一起，避免出现 9/3/3 这种一边倒的分组。
+    groups.sort(function(a,b){ return b.items.length - a.items.length; });
+    var last = groups.pop();
+    var host = groups[groups.length - 1];
+    host.items = host.items.concat(last.items);
+    host.label = host.label + ' / ' + last.label;
+  }
+  return groups;
+}
+
+function renderGroups(){
+  var box = $('groupBox');
+  if (!box) return;
+  var groups = buildGroups();
+  S.groups = groups;
+  if (!groups.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="hint" style="margin-bottom:8px">分组建计划预览（最多 3 条计划；同角度合并，避免计划过碎）</div>' +
+    groups.map(function(g, idx){
+      var cids = g.items.map(function(it){ return S.ingested[it.id]; }).filter(Boolean);
+      return '<div class="group">' +
+        '<div class="gh"><b>计划 ' + (idx+1) + '：' + esc((S.task ? S.task.name : '任务') + ' · ' + g.label) + '</b>' +
+        '<span class="badge ' + (cids.length ? 'ok' : '') + '">' + (cids.length ? ('已入库 ' + cids.length + ' 条') : ('待入库 ' + g.items.length + ' 条')) + '</span></div>' +
+        '<div class="kv"><span>角度：<b>' + esc(g.label) + '</b></span><span>文案：<b>' + g.items.length + '</b> 条</span>' +
+        '<span>素材 ID：<b>' + (cids.join(', ') || '—') + '</b></span></div>' +
+        '<div class="hint" style="margin-top:6px">' + g.items.slice(0,3).map(function(it){ return esc(it.title); }).join(' ／ ') + (g.items.length>3?' …':'') + '</div>' +
+      '</div>';
+    }).join('');
+}
+
+function goalMapping(){
+  var g = $('t_goal').value;
+  if (g === 'install') return { goal_type:'CPI', conversion_event:'install' };
+  if (g === 'purchase') return { goal_type:'CPA', conversion_event:'purchase' };
+  if (g === 'registration') return { goal_type:'CPA', conversion_event:'registration' };
+  if (g === 'roe') return { goal_type:'ROAS', conversion_event:'roe' };
+  return { goal_type:'CPA', conversion_event:'retention' };
+}
+
+async function createPlans(){
+  if (!S.task) { toast('请先创建任务', 'err'); return; }
+  var groups = buildGroups();
+  if (!groups.length) { toast('没有可建计划的创意', 'warn'); return; }
+  for (var i=0;i<groups.length;i++){
+    var cids = groups[i].items.map(function(it){ return S.ingested[it.id]; }).filter(Boolean);
+    if (!cids.length) { toast('计划 ' + (i+1) + ' 还没有入库素材，请先点「入库选中素材」', 'warn'); return; }
+  }
+  var btn = $('btnPlan'); btn.disabled = true;
+  var gm = goalMapping();
+  var budget = Number($('c_budget').value) || 500;
+  var cpm = Number($('c_cpm').value) || 12;
+  var daily = Number($('c_daily').value) || 0;
+  var cpa = Number($('c_cpa').value) || 0;
+  var interest = $('c_interest').value.trim();
+  var geo = $('c_geo').value.trim() || 'CN';
+  var device = $('t_device').value || 'mobile';
+  var created = [], failed = [];
+  for (var j=0;j<groups.length;j++){
+    var g = groups[j];
+    var ids = g.items.map(function(it){ return S.ingested[it.id]; }).filter(Boolean);
+    $('step4_msg').textContent = '正在建计划 ' + (j+1) + '/' + groups.length + '：' + g.label + '…';
+    try {
+      var payload = {
+        name: (S.task.name + ' · ' + g.label).slice(0, 190),
+        budget_cny: budget,
+        daily_cap_cny: daily,
+        country: geo,
+        geo_country: geo,
+        app_category: '',
+        landing_url: S.task.landing_url || '',
+        target_cpm_cny: cpm,
+        goal_type: gm.goal_type,
+        conversion_event: gm.conversion_event,
+        target_cpa_cny: cpa,
+        device_type: device,
+        interest_target: interest,
+        creative_ids: ids,
+        is_test: 0,
+        sandbox: 0
+      };
+      var r = await admApi('/api/campaign', payload);
+      var d = await r.json().catch(function(){ return {}; });
+      if (!r.ok || (!d.ok && !d.duplicate)) throw new Error(d.error || ('HTTP ' + r.status));
+      var cid = d.id;
+      // 绑定一次以触发自动审核（素材已就绪 → 低风险计划自动通过）
+      try {
+        var br = await admApi('/api/campaign/' + cid + '/creatives', { creative_ids: ids });
+        var bd = await br.json().catch(function(){ return {}; });
+        if (!bd.ok) failed.push({ label:g.label, error:'绑定失败：' + (bd.error||'') });
+      } catch (e2) { failed.push({ label:g.label, error:'绑定失败：' + e2.message }); }
+      created.push({ id: cid, name: payload.name, label: g.label, creatives: ids.length, status: '待启动' });
+    } catch (e) {
+      failed.push({ label:g.label, error: e.message });
+    }
+  }
+  S.camps = created;
+  $('step4_msg').textContent = '';
+  renderLaunchTable();
+  $('ingest_summary').innerHTML += '<br>已建计划 <b>' + created.length + '</b> 条' +
+    (failed.length ? '；<b style="color:#fca5a5">失败 ' + failed.length + ' 条</b>：' + esc(failed.map(function(f){return f.label+'（'+f.error+'）';}).join('；')) : '') + '。';
+  if (created.length) {
+    $('step5').hidden = false;
+    S.maxStep = Math.max(S.maxStep, 5);
+    go(5);
+  }
+  btn.disabled = created.length > 0;
+}
+
+// ── ⑤ 启动 ──
+function renderLaunchTable(){
+  var tbl = $('launchTbl'); if (!tbl) return;
+  if (!S.camps.length) { tbl.innerHTML = ''; return; }
+  tbl.innerHTML = '<thead><tr><th>计划 ID</th><th>名称</th><th>素材</th><th>状态</th><th></th></tr></thead><tbody>' +
+    S.camps.map(function(c){
+      return '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + (c.creatives||'—') + ' 条</td>' +
+        '<td>' + esc(c.status || '待启动') + '</td>' +
+        '<td><a class="link" href="/analytics.html?dim=campaign&amp;days=30&amp;cid=' + c.id + '">报表</a></td></tr>';
+    }).join('') + '</tbody>';
+}
+
+async function launchAll(){
+  if (!S.camps.length) { toast('还没有可启动的计划', 'warn'); return; }
+  var btn = $('btnLaunch'); btn.disabled = true;
+  var ok = 0, fail = [];
+  for (var i=0;i<S.camps.length;i++){
+    $('launch_summary').textContent = '启动中 ' + (i+1) + '/' + S.camps.length + '…';
+    try {
+      var r = await admApi('/api/campaign/' + S.camps[i].id + '/resume', {});
+      var d = await r.json().catch(function(){ return {}; });
+      if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+      S.camps[i].status = '投放中';
+      ok++;
+    } catch (e) {
+      S.camps[i].status = '启动失败';
+      fail.push(S.camps[i].id + '：' + e.message);
+    }
+    renderLaunchTable();
+  }
+  try {
+    await admApi('/api/advertiser/creative-task/' + S.task.id + '/launched', {
+      campaign_ids: S.camps.map(function(c){ return c.id; })
+    });
+  } catch (e) {}
+  $('launch_summary').innerHTML = '已启动 <b>' + ok + '</b> 条计划' +
+    (fail.length ? '；<b style="color:#fca5a5">失败 ' + fail.length + ' 条</b>：' + esc(fail.join('；')) : '') +
+    '。<a class="link" href="/campaigns.html">去广告系列查看 →</a>';
+  btn.disabled = false;   // 允许重试失败项；resume 幂等，重复启动不会产生副作用
+  toast('已启动 ' + ok + ' 条计划', ok ? 'ok' : 'err');
+  loadTasks();
+}
+
+// ── 任务历史 ──
+async function loadTasks(){
+  try {
+    var r = await admApi('/api/advertiser/creative-task');
+    var d = await r.json();
+    var rows = d.tasks || [];
+    var tb = document.querySelector('#taskTbl tbody');
+    if (!tb) return;
+    if (!rows.length) { tb.innerHTML = '<tr><td colspan="9" class="hint">还没有任务，从上面「① 新建任务」开始。</td></tr>'; return; }
+    var ST = { draft:'草稿', generated:'已生成', imaged:'已配图', ingested:'已入库', launched:'已投放' };
+    tb.innerHTML = rows.map(function(t){
+      return '<tr>' +
+        '<td>' + t.id + '</td>' +
+        '<td>' + esc(t.name) + '<div class="hint">' + esc(t.product||'').slice(0,40) + '</div></td>' +
+        '<td>' + esc(t.vertical) + '</td>' +
+        '<td>' + esc(ST[t.status] || t.status) + '</td>' +
+        '<td>' + (t.item_count||0) + '</td>' +
+        '<td>' + (t.creative_count||0) + '</td>' +
+        '<td>' + (t.campaign_count||0) + '</td>' +
+        '<td class="hint">' + esc(String(t.created_at||'').slice(0,19).replace('T',' ')) + '</td>' +
+        '<td><button class="ghost sm" type="button" onclick="openTask(' + t.id + ')">打开</button> ' +
+            '<button class="ghost sm" type="button" onclick="copyTask(' + t.id + ')">复制配置</button></td>' +
+      '</tr>';
+    }).join('');
+  } catch (e) { /* 未登录时静默 */ }
+}
+
+async function openTask(id){
+  try {
+    var r = await admApi('/api/advertiser/creative-task/' + id);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || '任务不存在');
+    var t = d.task;
+    S.task = Object.assign({}, t.config || {}, { id: t.id, name: t.name, landing_url: t.landing_url, product: t.product });
+    S.items = t.items || [];
+    S.selected = {};
+    S.items.forEach(function(it){ S.selected[it.id] = true; });
+    S.ingested = {};
+    S.items.forEach(function(it){ if (it.creative_id) S.ingested[it.id] = it.creative_id; });
+    S.camps = (t.campaign_ids || []).map(function(cid){ return { id: cid, name: '计划 #' + cid, status: '已记录' }; });
+    // 回填表单
+    $('t_name').value = t.name || '';
+    $('t_vertical').value = (t.config && t.config.vertical) || t.vertical || 'astrology';
+    onVerticalChange();
+    $('t_goal').value = (t.config && t.config.goal) || t.goal || 'deep_unlock';
+    $('t_product').value = t.product || '';
+    $('t_url').value = t.landing_url || '';
+    $('t_count').value = (t.config && t.config.count) || 12;
+    var fmt = (t.config && t.config.formats) || null;
+    if (fmt) {
+      $('t_f_native').value = fmt.native || 0;
+      $('t_f_banner').value = fmt.banner || 0;
+      $('t_f_rewarded').value = fmt.rewarded || 0;
+    }
+    updateFormatSum();
+    renderPrompt();
+    if (S.camps.length) { S.maxStep = 5; renderLaunchTable(); go(5); }
+    else if (S.items.length) { S.maxStep = 4; renderItemCards(); renderImgCards(); renderGroups(); go(2); }
+    else go(1);
+    toast('已打开任务 #' + id, 'ok');
+  } catch (e) { toast('打开失败：' + e.message, 'err'); }
+}
+
+async function copyTask(id){
+  try {
+    var r = await admApi('/api/advertiser/creative-task/' + id);
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || '任务不存在');
+    var t = d.task, cfg = t.config || {};
+    S.task = null;   // 复制配置不继承旧任务：必须重新创建，避免误写入上一条任务
+    $('t_name').value = (t.name + '_copy').slice(0, 180);
+    $('t_vertical').value = cfg.vertical || t.vertical || 'astrology';
+    onVerticalChange();
+    $('t_goal').value = cfg.goal || t.goal || 'deep_unlock';
+    $('t_product').value = t.product || '';
+    $('t_url').value = t.landing_url || '';
+    $('t_count').value = cfg.count || 12;
+    var fmt = cfg.formats || null;
+    if (fmt) {
+      $('t_f_native').value = fmt.native || 0;
+      $('t_f_banner').value = fmt.banner || 0;
+      $('t_f_rewarded').value = fmt.rewarded || 0;
+    }
+    updateFormatSum();
+    renderPrompt();
+    go(1);
+    toast('已复制配置，确认后创建新任务', 'ok');
+  } catch (e) { toast('复制失败：' + e.message, 'err'); }
+}
+</script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

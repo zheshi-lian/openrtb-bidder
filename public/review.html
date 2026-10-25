@@ -5,79 +5,129 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=5d68229b76"></script><title>审核台 · 平台运营</title>
+<script src="/admin.js?v=a98bd7132d"></script><title>审核台 · 平台运营</title>
 <style>button.bad{background:#c0392b}
 pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:auto;background:#0f172a;color:#9ae6b4;padding:6px;border-radius:5px;font-size:11px}
 #ktbl tbody tr{cursor:pointer}
-#ktbl tbody tr:hover{background:#1b2848}</style><link rel="stylesheet" href="/design.css?v=13b4f3c046">
+#ktbl tbody tr:hover{background:#1b2848}
+/* ── 审核台信息架构（2026-10-25 重构，对标 AppLovin Ad Review / GAM 创意审核的队列式工作台）──
+   痛点（运营反馈）：内容平铺无折叠、容易漏审；素材与规则/配置混在一屏；三级审核没有全局待办视图。
+   原则：
+     ① 待办队列优先：三个 pending 队列放最上、默认展开，配置类（规则引擎）默认收起；
+     ② 每个分组头部带实时待审计数徽标 + 顶部总览条，漏审一眼可见；
+     ③ 计划/单元补齐批量操作（原来只有素材有）；
+     ④ 用原生 <details>：无 JS 也能折叠，状态刷新不丢。 */
+.rv-group{border:1px solid var(--line);border-radius:10px;margin:14px 0;background:var(--card,#0d1730)}
+.rv-group>summary{cursor:pointer;padding:12px 16px;font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;user-select:none}
+.rv-group>summary .sub{font-weight:400;font-size:12px;color:#93a3c4}
+.rv-group[open]>summary{border-bottom:1px solid var(--line)}
+.rv-body{padding:12px 16px}
+.rv-badge{display:inline-block;min-width:26px;text-align:center;padding:2px 9px;border-radius:12px;font-size:12.5px;font-weight:700}
+.rv-badge.zero{background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.35)}
+.rv-badge.n{background:rgba(251,191,36,.14);color:#fbbf24;border:1px solid rgba(251,191,36,.4)}
+.rv-overview{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0 2px}
+.rv-ov{flex:1;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#0d1730;cursor:pointer}
+.rv-ov b{font-size:24px;display:block;line-height:1.2}
+.rv-ov span{font-size:12px;color:#93a3c4}
+.rv-ov.warn b{color:#fbbf24}
+.rv-ov.ok b{color:#34d399}
+.rv-linked{font-size:11.5px;color:#7fd1ff;margin-left:6px}</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="ctop"></div>
 <header><b>审核台</b><span class="hint">计划 / 广告单元 / 素材三级审核。驳回必须填原因——原因会显示在对应后台，是对方据此修改的依据。</span></header>
 <div class="wrap">
-  
 
-  <div class="card">
-    <h3>① 计划审核</h3>
-    <select id="st" onchange="loadCamp()">
-      <option value="pending">待审核</option><option value="rejected">已驳回</option><option value="approved">已通过</option>
-    </select>
-    <div class="tablewrap"><table id="ctbl"><thead><tr><th>id</th><th>名称</th><th>广告主</th><th>品类</th><th>落地页</th><th>目标CPM</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+  <!-- ═══ 顶部待办总览：三个数字 + 一键展开/收起。漏审是因为"不知道还有多少没看"，先把它变成一个数字 ═══ -->
+  <div class="rv-overview" id="ov">
+    <div class="rv-ov" onclick="jumpG('g-camp')" id="ov-camp"><b>…</b><span>计划待审</span></div>
+    <div class="rv-ov" onclick="jumpG('g-unit')" id="ov-unit"><b>…</b><span>广告单元待审</span></div>
+    <div class="rv-ov" onclick="jumpG('g-crea')" id="ov-crea"><b>…</b><span>素材待审</span></div>
+    <div class="rv-ov" onclick="toggleAll()" id="ov-all"><b style="font-size:16px;padding-top:6px">展开 / 收起</b><span>全部分组</span></div>
   </div>
 
-  <div class="card">
-    <h3>② 广告单元审核</h3>
-    <div class="hint">新单元默认 <b>pending（待审核）</b>，pending 仍可正常投放；<b>rejected 会立即在 /ssp/bid 停售</b>并返回 nbr=3 + AD_UNIT_REJECTED。驳回必须填原因，媒体在「应用与版位」和「审核 / 品牌安全」都能看到。</div>
-    <div style="display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap">
-      <select id="ust" onchange="loadUnitReview()">
-        <option value="pending">待审核</option><option value="rejected">已驳回</option><option value="approved">已通过</option><option value="all">全部</option>
-      </select>
-      <button onclick="loadUnitReview()" style="background:#3b82f6">刷新</button>
-      <span class="hint">来源 self_serve=媒体自建；admin=运营内部单元（默认不在媒体后台展示）</span>
+  <!-- ═══ 待办队列（默认展开）═══ -->
+  <details class="rv-group" id="g-camp" open>
+    <summary>① 计划审核 <span class="rv-badge" id="bd-camp">…</span><span class="sub">投放准入 · 批量通过需逐条二次确认</span></summary>
+    <div class="rv-body">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <select id="st" onchange="loadCamp()">
+          <option value="pending">待审核</option><option value="rejected">已驳回</option><option value="approved">已通过</option>
+        </select>
+        <button onclick="loadCamp()">刷新</button>
+        <span style="flex:1"></span>
+        <label><input type="checkbox" id="campSelAll" onchange="campSelAll(this)"> 全选本页</label>
+        <button onclick="campBatchApprove()">批量通过</button>
+      </div>
+      <div class="tablewrap"><table id="ctbl"><thead><tr><th></th><th>id</th><th>名称</th><th>广告主</th><th>品类</th><th>落地页</th><th>目标CPM</th><th>同主体素材</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     </div>
-    <div class="tablewrap"><table id="utbl"><thead><tr><th>id</th><th>广告单元</th><th>名称</th><th>媒体</th><th>应用</th><th>形态</th><th>底价</th><th>来源</th><th>审核</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h3>③ 素材审核</h3>
-    <div class="hint">素材审核通过后才参与投放。驳回必须填原因——广告主会看到原因并据此修改。支持：勾选多行批量操作；点击某行选中后可用快捷键 <b>A</b>=通过 / <b>R</b>=驳回 / <b>↑↓</b>=切换。</div>
-    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-      <select id="kst" onchange="loadCr()">
-        <option value="">全部</option><option value="draft">草稿</option><option value="pending">待审核</option><option value="approved">已通过</option>
-        <option value="rejected">已驳回</option><option value="paused">已暂停</option><option value="expired">已过期</option>
-      </select>
-      <button onclick="loadCr()" style="background:#3b82f6">刷新</button>
-      <span style="flex:1"></span>
-      <label><input type="checkbox" id="selAll" onchange="selAll(this)"> 全选</label>
-      <button onclick="batchApprove()">批量通过</button>
-      <button class="bad" onclick="batchReject()">批量驳回</button>
+  <details class="rv-group" id="g-unit" open>
+    <summary>② 广告单元审核 <span class="rv-badge" id="bd-unit">…</span><span class="sub">pending 仍可投放；rejected 立即停售（/ssp/bid 返回 nbr=3 + AD_UNIT_REJECTED）</span></summary>
+    <div class="rv-body">
+      <div class="hint">新单元默认 <b>pending（待审核）</b>。驳回必须填原因，媒体在「应用与版位」和「审核 / 品牌安全」都能看到。</div>
+      <div style="display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap">
+        <select id="ust" onchange="loadUnitReview()">
+          <option value="pending">待审核</option><option value="rejected">已驳回</option><option value="approved">已通过</option><option value="all">全部</option>
+        </select>
+        <button onclick="loadUnitReview()" style="background:#3b82f6">刷新</button>
+        <span style="flex:1"></span>
+        <label><input type="checkbox" id="unitSelAll" onchange="unitSelAll(this)"> 全选本页</label>
+        <button onclick="unitBatchApprove()">批量通过</button>
+        <span class="hint">来源 self_serve=媒体自建；admin=运营内部单元（默认不在媒体后台展示）</span>
+      </div>
+      <div class="tablewrap"><table id="utbl"><thead><tr><th></th><th>id</th><th>广告单元</th><th>名称</th><th>媒体</th><th>应用</th><th>形态</th><th>底价</th><th>来源</th><th>审核</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     </div>
-    <div class="tablewrap"><table id="ktbl"><thead><tr><th></th><th>id</th><th>计划</th><th>广告主</th><th>形态</th><th>标题</th><th>内容</th><th>投放</th><th>审核</th><th>驳回原因</th><th>操作/留痕</th></tr></thead><tbody></tbody></table></div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h3>④ 审核规则引擎（关键词 / 敏感词 / 落地域名 / 图片MD5 + 人工兜底）</h3>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-      <input id="r-name" placeholder="规则名" style="width:150px">
-      <select id="r-type">
-        <option value="keyword">关键词</option>
-        <option value="sensitive_word">敏感词</option>
-        <option value="landing_domain">落地域名</option>
-        <option value="image_hash">图片MD5</option>
-      </select>
-      <input id="r-pattern" placeholder="匹配值（逗号分隔多值）" style="flex:1;min-width:200px">
-      <select id="r-action">
-        <option value="auto_reject">自动驳回</option>
-        <option value="auto_approve">自动通过</option>
-        <option value="flag">标记人工</option>
-      </select>
-      <button onclick="addRule()">添加</button>
+  <details class="rv-group" id="g-crea" open>
+    <summary>③ 素材审核 <span class="rv-badge" id="bd-crea">…</span><span class="sub">通过后才参与投放 · 支持 A=通过 / R=驳回 / ↑↓ 切换</span></summary>
+    <div class="rv-body">
+      <div class="hint">驳回必须填原因——广告主会看到原因并据此修改。支持：勾选多行批量操作；点击某行选中后可用快捷键 <b>A</b>=通过 / <b>R</b>=驳回 / <b>↑↓</b>=切换。</div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <select id="kst" onchange="loadCr()">
+          <option value="pending">待审核</option><option value="">全部</option><option value="draft">草稿</option><option value="approved">已通过</option>
+          <option value="rejected">已驳回</option><option value="paused">已暂停</option><option value="expired">已过期</option>
+        </select>
+        <button onclick="loadCr()" style="background:#3b82f6">刷新</button>
+        <span style="flex:1"></span>
+        <label><input type="checkbox" id="selAll" onchange="selAll(this)"> 全选本页</label>
+        <button onclick="batchApprove()">批量通过</button>
+        <button class="bad" onclick="batchReject()">批量驳回</button>
+      </div>
+      <div class="tablewrap"><table id="ktbl"><thead><tr><th></th><th>id</th><th>计划</th><th>广告主</th><th>形态</th><th>标题</th><th>内容</th><th>投放</th><th>审核</th><th>驳回原因</th><th>操作/留痕</th></tr></thead><tbody></tbody></table></div>
     </div>
-    <div class="tablewrap"><table id="rtbl"><thead><tr><th>id</th><th>名称</th><th>类型</th><th>匹配</th><th>动作</th><th>启用</th><th>操作</th></tr></thead><tbody></tbody></table></div>
-    <div class="hint">图片MD5：填写创意图片的 MD5（已知违规素材），命中即按动作处理（MD5 在素材上报时自动计算）。无命中 → 保持人工审核。</div>
-    <div style="margin-top:8px"><button onclick="autoAll()">对全部待审素材跑一次规则引擎</button></div>
-  </div>
+  </details>
 
+  <!-- ═══ 配置区（默认收起）：规则是"怎么自动判"，和"现在要审什么"是两件事，不该抢队列的屏幕 ═══ -->
+  <details class="rv-group" id="g-rule">
+    <summary>④ 审核规则引擎 <span class="sub">关键词 / 敏感词 / 落地域名 / 图片MD5 + 人工兜底 —— 配置项，改完对后续提交生效</span></summary>
+    <div class="rv-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <input id="r-name" placeholder="规则名" style="width:150px">
+        <select id="r-type">
+          <option value="keyword">关键词</option>
+          <option value="sensitive_word">敏感词</option>
+          <option value="landing_domain">落地域名</option>
+          <option value="image_hash">图片MD5</option>
+        </select>
+        <input id="r-pattern" placeholder="匹配值（逗号分隔多值）" style="flex:1;min-width:200px">
+        <select id="r-action">
+          <option value="auto_reject">自动驳回</option>
+          <option value="auto_approve">自动通过</option>
+          <option value="flag">标记人工</option>
+        </select>
+        <button onclick="addRule()">添加</button>
+      </div>
+      <div class="tablewrap"><table id="rtbl"><thead><tr><th>id</th><th>名称</th><th>类型</th><th>匹配</th><th>动作</th><th>启用</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+      <div class="hint">图片MD5：填写创意图片的 MD5（已知违规素材），命中即按动作处理（MD5 在素材上报时自动计算）。无命中 → 保持人工审核。</div>
+      <div style="margin-top:8px"><button onclick="autoAll()">对全部待审素材跑一次规则引擎</button></div>
+    </div>
+  </details>
+
+  <!-- ═══ 留痕：按需弹出 ═══ -->
   <div class="card" id="audit-card" style="display:none">
     <h3>⑤ 审核留痕 · <span id="audit-target"></span></h3>
     <div class="tablewrap"><table id="atbl"><thead><tr><th>时间</th><th>对象</th><th>动作</th><th>操作人</th><th>说明</th></tr></thead><tbody></tbody></table></div>
@@ -92,21 +142,72 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
     const RS = { draft:'草稿', pending:'待审核', approved:'已通过', rejected:'已驳回', paused:'已暂停', expired:'已过期' };
     const RSColor = { pending:'#fbbf24', approved:'#34d399', rejected:'#f87171' };
     let selId = null;
+    // 跨表关联数据：素材按广告主聚合（计划审核行内提示"同主体还有 N 条素材待审"——
+    // 计划与素材分属两张表是数据模型的事，不该让运营在脑子里 join）
+    let creaByAdv = {};
+
+    // ── 待办计数与总览 ──
+    function setBadge(id, n){
+      const b = document.getElementById(id);
+      b.textContent = n;
+      b.className = 'rv-badge ' + (n > 0 ? 'n' : 'zero');
+    }
+    function setOv(id, n){
+      const el = document.getElementById(id);
+      el.querySelector('b').textContent = n;
+      el.classList.toggle('warn', n > 0);
+      el.classList.toggle('ok', n === 0);
+    }
+    function refreshCounts(campN, unitN, creaN){
+      setBadge('bd-camp', campN); setOv('ov-camp', campN);
+      setBadge('bd-unit', unitN); setOv('ov-unit', unitN);
+      setBadge('bd-crea', creaN); setOv('ov-crea', creaN);
+    }
+    function jumpG(id){ const el = document.getElementById(id); el.open = true; el.scrollIntoView({behavior:'smooth', block:'start'}); }
+    function toggleAll(){
+      const groups = ['g-camp','g-unit','g-crea','g-rule'];
+      const anyClosed = groups.some(g => !document.getElementById(g).open);
+      groups.forEach(g => document.getElementById(g).open = anyClosed);
+    }
 
     async function loadCamp(){
       const st = document.getElementById('st').value;
       const rows = await (await fetch('/api/campaigns/review?status=' + st)).json().catch(()=>([]));
       const tb = document.querySelector('#ctbl tbody'); tb.innerHTML = '';
-      if (rows && rows.error) { tb.innerHTML = '<tr><td colspan="8">' + rows.error + '（需平台运营账号）</td></tr>'; return; }
+      if (rows && rows.error) { tb.innerHTML = '<tr><td colspan="10">' + rows.error + '（需平台运营账号）</td></tr>'; return; }
+      if (st === 'pending') { setBadge('bd-camp', (rows||[]).length); setOv('ov-camp', (rows||[]).length); }
       (rows||[]).forEach(c=>{
+        const pendingCrea = (creaByAdv[c.advertiser] || 0);
         const tr=document.createElement('tr');
-        tr.innerHTML = '<td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.advertiser)+'</td><td>'+esc(c.app_category||'*')+'</td>'+
+        tr.innerHTML = '<td>'+(st==='pending'?'<input type="checkbox" class="campck" value="'+c.id+'">':'')+'</td>'+
+          '<td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.advertiser)+
+          (pendingCrea ? '<span class="rv-linked" title="该广告主体名下还有待审素材，审完计划顺手处理">↳ '+pendingCrea+' 条素材待审 ↓</span>' : '')+'</td><td>'+esc(c.app_category||'*')+'</td>'+
           '<td style="max-width:200px;word-break:break-all">'+esc(c.landing_url||'')+'</td><td>'+(Number(c.target_cpm_micros)/1e6).toFixed(2)+'</td>'+
+          '<td>'+(pendingCrea ? '<button class="ghost" onclick="filterCreaByAdv(\''+esc(c.advertiser).replace(/'/g,'')+'\')">看素材</button>' : '—')+'</td>'+
           '<td>'+esc(c.review_note||'')+'</td>'+
           '<td>'+(st==='approved'?'—':('<button onclick="approve('+c.id+')">通过</button> <button class="bad" onclick="reject('+c.id+')">驳回</button>'))+'</td>';
         tb.appendChild(tr);
       });
-      if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="8">暂无</td></tr>';
+      if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="10">暂无</td></tr>';
+    }
+    function campSelAll(b){ document.querySelectorAll('#ctbl .campck').forEach(c=>c.checked=b.checked); }
+    async function campBatchApprove(){
+      const ids = Array.from(document.querySelectorAll('#ctbl .campck:checked')).map(c=>+c.value);
+      if(!ids.length) return UI.toast('请先勾选','err');
+      if(!confirm('确认批量通过 '+ids.length+' 条计划？\n\n通过后即可开投（还需计划自身开启投放），此操作会逐条留痕。')) return;
+      let ok=0, bad=0;
+      for(const id of ids){
+        const r = await fetch('/api/campaign/'+id+'/approve',{method:'PUT'}).catch(()=>null);
+        if(r && r.ok) ok++; else bad++;
+      }
+      UI.toast('批量通过完成：成功 '+ok+' 条'+(bad?('，失败 '+bad+' 条'):''), bad?'err':'ok');
+      loadCamp();
+    }
+    function filterCreaByAdv(adv){
+      const g = document.getElementById('g-crea'); g.open = true;
+      document.getElementById('kst').value = 'pending';
+      loadCr(adv);
+      g.scrollIntoView({behavior:'smooth', block:'start'});
     }
     async function approve(id){ await fetch('/api/campaign/'+id+'/approve',{method:'PUT'}); loadCamp(); }
     async function reject(id){
@@ -122,7 +223,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
       const st = document.getElementById('ust').value;
       const rows = await (await fetch('/api/admin/ad-units?status=' + encodeURIComponent(st))).json().catch(()=>([]));
       const tb = document.querySelector('#utbl tbody'); tb.innerHTML = '';
-      if (rows && rows.error) { tb.innerHTML = '<tr><td colspan="11">' + esc(rows.error) + '（需平台运营账号）</td></tr>'; return; }
+      if (rows && rows.error) { tb.innerHTML = '<tr><td colspan="12">' + esc(rows.error) + '（需平台运营账号）</td></tr>'; return; }
+      if (st === 'pending') { setBadge('bd-unit', (rows||[]).length); setOv('ov-unit', (rows||[]).length); }
       (rows||[]).forEach(u=>{
         const rv = u.review_status || 'pending';
         const badge = rv === 'approved'
@@ -130,8 +232,10 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
           : (rv === 'rejected'
             ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d">已驳回</span>'
             : '<span class="tag" style="color:#fbbf24;border-color:#7c5a12">待审核</span>');
+        const canBatch = rv === 'pending';
         const tr = document.createElement('tr');
-        tr.innerHTML = '<td>'+u.id+'</td><td><code>'+esc(u.ad_unit_id)+'</code></td><td>'+esc(u.name||'')+'</td>'+
+        tr.innerHTML = '<td>'+(canBatch?'<input type="checkbox" class="unitck" value="'+u.id+'">':'')+'</td>'+
+          '<td>'+u.id+'</td><td><code>'+esc(u.ad_unit_id)+'</code></td><td>'+esc(u.name||'')+'</td>'+
           '<td>'+esc(u.publisher||'')+'</td><td>'+esc(u.app_name||('#'+(u.app_id||0)))+'</td>'+
           '<td>'+esc(u.format||'')+'</td><td>'+(Number(u.floor_cny||0)).toFixed(2)+'</td>'+
           '<td>'+esc(u.source||'')+(Number(u.visible)===1?'':' · <span style="color:#fbbf24">隐藏</span>')+'</td>'+
@@ -140,7 +244,20 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
           '<button class="ghost" onclick="showAudit(\'ad_unit\','+u.id+')">留痕</button></td>';
         tb.appendChild(tr);
       });
-      if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="11">暂无</td></tr>';
+      if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="12">暂无</td></tr>';
+    }
+    function unitSelAll(b){ document.querySelectorAll('#utbl .unitck').forEach(c=>c.checked=b.checked); }
+    async function unitBatchApprove(){
+      const ids = Array.from(document.querySelectorAll('#utbl .unitck:checked')).map(c=>+c.value);
+      if(!ids.length) return UI.toast('请先勾选','err');
+      if(!confirm('确认批量通过 '+ids.length+' 个广告单元？\n\n单元 pending 本就可投，通过仅表示正式认可；驳回才会停售。')) return;
+      let ok=0, bad=0;
+      for(const id of ids){
+        const r = await fetch('/api/admin/ad-units/'+id+'/review',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({review_status:'approved',review_note:''})}).catch(()=>null);
+        if(r && r.ok) ok++; else bad++;
+      }
+      UI.toast('批量通过完成：成功 '+ok+' 个'+(bad?('，失败 '+bad+' 个'):''), bad?'err':'ok');
+      loadUnitReview();
     }
     async function reviewUnit(id,status,note){
       const r = await fetch('/api/admin/ad-units/'+id+'/review',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({review_status:status,review_note:note||''})});
@@ -156,10 +273,19 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
       await reviewUnit(id,'rejected',note.trim());
     }
 
-    async function loadCr(){
+    async function loadCr(onlyAdv){
       const st = document.getElementById('kst').value;
       const rows = await (await fetch('/api/creatives')).json().catch(()=>([]));
-      const filtered = st ? (rows||[]).filter(k => (k.creative_status || 'pending') === st) : (rows||[]);
+      // 素材按广告主聚合（供计划审核行内提示跨表关联）
+      creaByAdv = {};
+      (rows||[]).forEach(k => {
+        if ((k.creative_status || 'pending') === 'pending') creaByAdv[k.advertiser] = (creaByAdv[k.advertiser] || 0) + 1;
+      });
+      const all = rows || [];
+      const pendingN = all.filter(k => (k.creative_status || 'pending') === 'pending').length;
+      setBadge('bd-crea', pendingN); setOv('ov-crea', pendingN);
+      let filtered = st ? all.filter(k => (k.creative_status || 'pending') === st) : all;
+      if (onlyAdv) filtered = filtered.filter(k => k.advertiser === onlyAdv);
       const tb = document.querySelector('#ktbl tbody'); tb.innerHTML='';
       filtered.forEach(k=>{
         const on = (k.creative_status || 'pending') === 'approved';
@@ -173,11 +299,17 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
           '<td>'+esc(k.title)+'</td><td style="max-width:200px"><pre>'+esc(String(k.content||'').slice(0,180))+'</pre></td>'+
           '<td><span class="tag '+(on?'ok':'no')+'">'+(on?'启用':'停用')+'</span></td>'+
           '<td><span class="tag" style="background:'+RSColor[rs]+'20;color:'+RSColor[rs]+';border-color:'+RSColor[rs]+'40">'+(RS[rs]||rs)+'</span></td>'+
-          '<td style="max-width:160px;color:#f87171">'+esc(k.review_note||'')+(k.review_flagged?' <span class="tag" style="color:#fbbf24;border-color:#fbbf2440">⚑规则</span>':'')+'</td>'+
+          '<td style="max-width:160px;color:#f87171">'+esc(k.review_note||'')+(k.review_flagged?' <span class="tag" style="color:#fbbf24;border-color:#fbbf2440">⚑规则</span>' : '')+(k.review_flagged?' <button class="ghost" onclick="jumpG(\'g-rule\')" title="查看/调整命中它的审核规则">规则→</button>':'')+'</td>'+
           '<td><button onclick="approveCr('+k.id+')">通过</button> <button class="bad" onclick="rejectCr('+k.id+')">驳回</button> <button class="ghost" onclick="showAudit(\'creative\','+k.id+')">留痕</button></td>';
         tb.appendChild(tr);
       });
       if(!filtered.length) tb.innerHTML='<tr><td colspan="11">暂无素材</td></tr>';
+      // 素材加载完顺手把计划行内的"同主体素材"提示补上（两张表的数据这时才都齐）
+      if (document.getElementById('st').value === 'pending') loadCampHintRefresh();
+    }
+    function loadCampHintRefresh(){
+      // 不重新拉接口：只重渲染计划行的关联列太琐碎，直接重画计划表（接口有内存缓存，代价可忽略）
+      loadCamp();
     }
     function markSel(){ document.querySelectorAll('#ktbl tbody tr').forEach(tr=>{ tr.style.outline = (Number(tr.dataset.id)===selId)?'2px solid #3b82f6':''; }); }
     // 通过也要有反馈：此前只有失败才提示，成功时没有任何反馈（运营无法确认是否真的通过了）
@@ -189,8 +321,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
     async function rejectCr(id){
       const note = await UI.prompt('填写驳回原因（广告主会看到，请写清如何修改）：');
       if(!note||!note.trim()) return;
-      const r = await fetch('/api/creative/'+id+'/reject',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:note.trim()})});
-      const d = await r.json().catch(()=>({}));
+      const r=await fetch('/api/creative/'+id+'/reject',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:note.trim()})});
+      const d=await r.json().catch(()=>({}));
       if(!r.ok) UI.toast('失败：'+(d.error||''),'err');
       loadCr();
     }
@@ -237,7 +369,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
       const tb=document.querySelector('#rtbl tbody'); tb.innerHTML='';
       (rows||[]).forEach(r=>{ const tr=document.createElement('tr');
         tr.innerHTML='<td>'+r.id+'</td><td>'+esc(r.name)+'</td><td>'+r.type+'</td><td style="max-width:220px;word-break:break-all">'+esc(r.pattern)+'</td><td>'+r.action+'</td><td>'+(r.enabled?'是':'否')+'</td>'+
-          '<td><button onclick="toggleRule('+r.id+','+(r.enabled?0:1)+')">'+(r.enabled?'停用':'启用')+'</button> <button class="bad" onclick="delRule('+r.id+')">删</button></td>';
+        '<td><button onclick="toggleRule('+r.id+','+(r.enabled?0:1)+')">'+(r.enabled?'停用':'启用')+'</button> <button class="bad" onclick="delRule('+r.id+')">删</button></td>';
         tb.appendChild(tr); });
       if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="7">暂无规则</td></tr>';
     }
@@ -265,12 +397,12 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
       if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="5">暂无留痕</td></tr>';
     }
 
-    loadCamp(); loadUnitReview(); loadCr(); loadRules();
+    loadCr(); loadCamp(); loadUnitReview(); loadRules();
   </script>
 
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=5d68229b76"></script>
+<script src="/admin.js?v=a98bd7132d"></script>
 <title>总览 Overview · 平台运营</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>.kpis{display:flex;gap:12px;padding:16px 0 0;flex-wrap:wrap}
@@ -20,7 +20,7 @@ input.w{width:220px}
      于是用 .panel.secpanel（特异性 2 类 > design.css 的 .panel）把卡片外观整体去掉，只当容器。 */
 .panel.secpanel{background:transparent;border:0;padding:0;box-shadow:none}
 .panel.secpanel:hover{border-color:transparent;box-shadow:none}</style>
-<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="ctop" class="ctop ct-bar"></div>
@@ -55,6 +55,16 @@ input.w{width:220px}
 
 <div id="sec-overview" class="panel secpanel">
   <div class="kpis" id="kpis"></div>
+  <!-- W6 · Agent 运营日报（M1）：只读巡检——审核队列/没量计划/回传不稳/零消耗客户/工单积压。
+       交互与广告主晨报同一套：严重度徽标 + 一句话 + 证据链接；写操作必须人做。 -->
+  <div class="box" id="opsAgentCard">
+    <h3 style="display:flex;justify-content:space-between;align-items:center">
+      <span>🤖 今日运营日报 · Agent <span class="muted" style="font-weight:400;font-size:12px">（打开即生成 · 只读 · 结论可溯源）</span></span>
+      <span id="opsHealth" style="font-size:12px;font-weight:600"></span>
+    </h3>
+    <div id="opsSummary" class="muted" style="font-size:13.5px;color:#e8eefc;margin:8px 0 4px">生成中…</div>
+    <div id="opsItems"></div>
+  </div>
   <div class="box">
     <h3>怎么用这张台子</h3>
     <div class="muted" style="font-size:12.5px;line-height:1.8">
@@ -238,6 +248,31 @@ var BASE = location.origin;
   load();
   loadReconAlert();
   loadPlatformMode();
+  loadOpsDigest();
+
+  // W6 · Agent 运营日报：/api/agent/ops-digest 只读巡检，与广告主晨报同一套交互
+  // （严重度徽标 + 一句话 + 证据链接）；每 5 分钟随页面轮询刷新一次。
+  function loadOpsDigest() {
+    fetch('/api/agent/ops-digest', { credentials: 'include' }).then(r => r.json()).then(function (d) {
+      const sum = document.getElementById('opsSummary'), hd = document.getElementById('opsHealth'), box = document.getElementById('opsItems');
+      if (!sum || !d || d.error) { if (sum) sum.textContent = '日报生成失败：' + ((d && d.error) || 'unknown'); return; }
+      hd.innerHTML = '<span style="color:' + (d.health === 'warn' ? '#fbbf24' : '#34d399') + '">● ' + (d.health === 'warn' ? '有提醒' : '正常') + '</span>';
+      sum.textContent = d.summary;
+      const SEV = { alert: ['#f87171', '处理'], warn: ['#fbbf24', '提醒'], info: ['#93a3c4', '了解'] };
+      box.innerHTML = d.items.length ? d.items.map(function (it) {
+        const sv = SEV[it.sev] || SEV.info;
+        return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #223052">'
+          + '<span style="flex:0 0 auto;font-size:11px;font-weight:700;color:' + sv[0] + ';border:1px solid ' + sv[0] + '55;border-radius:5px;padding:1px 7px;margin-top:1px">' + sv[1] + '</span>'
+          + '<div style="flex:1"><div style="font-size:13px;color:#e8eefc">' + it.title + '</div>'
+          + (it.detail ? '<div class="muted" style="font-size:12px;margin-top:2px">' + it.detail + '</div>' : '')
+          + '<div class="muted" style="font-size:12px;margin-top:4px">' + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#7fd1ff">' + e2.label + '</a>'; }).join(' · ') + '</div></div></div>';
+      }).join('') : '<div class="muted" style="padding:6px 0">没有待处理事项。</div>';
+    }).catch(function (e) {
+      const sum = document.getElementById('opsSummary');
+      if (sum) sum.textContent = '日报生成失败：' + e.message;
+    });
+  }
+  setInterval(function () { if (!document.hidden) loadOpsDigest(); }, 300000);
   // 轮询节流：页面在后台（切走标签页）时不打接口，回到前台立刻补一次。
   // 此前 5s / 30s / 60s 三个定时器无条件跑，后台标签页也在刷，白白占用连接与数据库。
   setInterval(function () { if (!document.hidden) load(); }, 5000);
@@ -251,10 +286,10 @@ var BASE = location.origin;
 
 
 </div>
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

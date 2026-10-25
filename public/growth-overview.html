@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的概览 · 增长优化</title>
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<style>
+/* 入口索引卡片样式（自 analytics.html 并入，2026-10-25）：标题 + 一句话说明 + 数据来源 */
+.idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:4px}
+.idx a{display:block;text-decoration:none;color:inherit;background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:12px 14px;transition:border-color .16s,transform .16s}
+.idx a:hover{border-color:var(--accent);transform:translateY(-1px)}
+.idx .t{font-size:13.5px;font-weight:700;color:#e8eefc}
+.idx .d{font-size:12px;color:#93a3c4;margin-top:5px;line-height:1.6}
+.idx .g{font-size:11px;color:#64748b;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>我的概览</b><span class="hint">计划 / 曝光 / 花费 / 转化 / GMV / ROAS 一览，按广告主作用域隔离</span></header>
+<div class="wrap">
+  <!-- ① Agent 晨报（2026-10-25 自「实时数据台」上移）：本页是登录落地第一屏，
+       "今天该做什么"不该让用户再点一级导航去找（走查反馈：agent 要点 2 级才看到）。
+       渲染逻辑在 /agent-report.js 唯一实现；本卡为主挂载点，数据台不再重复挂。 -->
+  <div class="panel" id="card-agent">
+    <h3>🤖 今日该做什么 · Agent 晨报 <span class="hint" style="font-weight:400">（打开即生成 · 只读 · 结论可溯源）</span></h3>
+    <div id="agentReport" class="hint">加载中…</div>
+  </div>
+  <!-- ② 今日结论：逻辑与口径在 /conclusion.js（唯一实现），
+       /analytics.html（今日结论）与本页都只是挂载点——不再各维护一份、靠注释互相提醒同步。 -->
+  <div class="panel" id="card-conclusion">
+    <h3>今日结论（一句话）</h3>
+    <div id="landingConclusion" class="concl">加载中…</div>
+    <div class="hint" id="landingConclusion-note" style="margin-top:8px"></div>
+  </div>
+  <div class="panel" data-card="overview" id="card-overview">
+    <h3>我的概览</h3>
+    <div id="overview" class="hint">加载中…</div>
+    <p class="hint" style="margin-top:6px">口径：本行是累计数（开投至今）；按天回看的 CTR / CPA / ROAS 细分在「实时数据台」。</p>
+  </div>
+  <!-- 全域入口索引（2026-10-25 自「今日结论」/analytics.html 并入）：每项一句"看什么 + 数据来自哪个接口"。
+       analytics.html 已变为跳转到本锚点的过渡页——索引只保留这一份，不再两处各改各的。 -->
+  <div class="panel" id="entries">
+    <h3>增长优化全部入口（含数据来源）</h3>
+    <div class="idx">
+      <a href="/advertiser-dashboard.html"><div class="t">实时数据台</div><div class="d">实时 KPI（60 秒自动刷新）+ 多触点归因速览</div><div class="g">/api/advertiser/overview</div></a>
+      <a href="/growth-insights.html"><div class="t">AI 洞察</div><div class="d">异常归因 → 建议动作 → 一句结论</div><div class="g">/api/advertiser/insights</div></a>
+      <a href="/delivery-engine.html"><div class="t">交付引擎</div><div class="d">为什么没量：诊断 + 成本赔付承诺</div><div class="g">/api/advertiser/me</div></a>
+      <a href="/growth-workbench.html"><div class="t">目标工作台</div><div class="d">预算调优预览/执行、自动出价分段、执行回执审计</div><div class="g">/api/advertiser/budget-tune/* · /api/auto-bid/*</div></a>
+      <a href="/creative-experiments.html"><div class="t">创意实验与优选</div><div class="d">A/B 变体判胜出 → 暂停尾部 → 胜出组再生成</div><div class="g">/api/creative-ab/*</div></a>
+      <a href="/growth-cohort.html"><div class="t">LTV / 留存</div><div class="d">按获客日分组的 D1 / D7 / D28 留存与 eCPI / LTV / ROAS</div><div class="g">/api/advertiser/cohort</div></a>
+      <a href="/growth-correlation.html"><div class="t">深度 → 转化</div><div class="d">AI 任务完成深度与广告转化率的相关性</div><div class="g">/api/advertiser/correlation</div></a>
+      <a href="/growth-geo.html"><div class="t">GEO 优化</div><div class="d">落地页对 AI 答案引擎的可引用性打分与建议</div><div class="g">/api/seo-check</div></a>
+      <a href="/adv-report.html"><div class="t">报表 Reports ↗</div><div class="d">分维度交叉、计划明细、竞价监控、竞品对标（另一个二级域）</div><div class="g">/api/advertiser/performance</div></a>
+    </div>
+    <p class="hint" style="margin-top:8px">曝光为 0 时先看 <a href="/growth-checklist.html" style="color:#7fd1ff">投放检查</a>（计划审核 / 余额 / 素材审核）；维度交叉 / 下钻 / 导出统一在「报表 Reports」。</p>
+  </div>
+  <div class="panel">
+    <h3>免费工具</h3>
+    <div class="hint" style="line-height:2">
+      · 体检落地页能不能被搜索引擎与 AI 答案引擎读懂 → <a href="/tool/seo-check.html">AI 落地页体检（SEO / GEO）</a>（免费、无需注册）<br>
+      · 先估一下该出多少价 → <a href="/tool/ecpm-score.html">eCPM′ 打分器</a><br>
+      · 查任意 App 接入了哪些广告平台 → <a href="/app-report.html">App 技术栈情报</a>
+    </div>
+    <div class="hint" style="margin-top:8px">这三样都是免登录工具，不属于账户数据，所以放在免费工具里而不是看板里。</div>
+  </div>
+</div>
+<script src="/ui.js?v=1935f027ae"></script>
+<script src="/growth-cards.js?v=a37e38ed4d"></script>
+<script>Growth.boot(['overview']);</script>
+<script src="/conclusion.js?v=180c786728"></script>
+<script>Conclusion.mount('landingConclusion');</script>
+<script src="/agent-report.js?v=9289a1ed5a"></script>
+<script>AgentReport.mount('agentReport');</script>
+<script src="/copilot-widget.js?v=ddfa912b5c"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

@@ -17,6 +17,11 @@ const MIN_IMPR = 100;            // 下结论所需最小曝光
 const MIN_CONV = 20;             // 下结论所需最小转化（与 §4.4 赔付门槛同一把尺子）
 const ANOMALY_PCT = 15;          // 环比跌幅超过 15% 才算异常
 const DIMS = { country: 'w.country', ad_format: 'w.ad_format', hour: 'HOUR(w.created_at)' };
+// 金额事件白名单（2026-10-25 目标感知口径）：只有这类转化事件的计划才用 GMV/ROAS 评判。
+// 免费产品/AI 工具计划的转化事件是产品内深度事件（page_view/deep_unlock/generate_success/t2v_generate…），
+// 天然无金额——用 ROAS 去评判会输出"转化未带来收入"的误导结论（走查实测踩中）。
+// 口径判定 = 计划配置 + 实际金额双保险：配置全是产品内事件 → engagement；配置了金额事件 → monetary。
+const VALUE_EVENTS = new Set(['purchase', 'roe']);
 
 class InsightEngine {
   constructor(pool, llm) {
@@ -37,7 +42,9 @@ class InsightEngine {
               COALESCE(SUM(c.gmv_micros),0) AS gmv_micros
          FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
          LEFT JOIN (SELECT imp_id, SUM(type='click') AS clicks, SUM(type='conversion') AS conversions,
-                           SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) AS gmv_micros
+                           -- conv_log.amount 口径是【元】（列注释与所有写入方一致），换算成 micros 与 price_micros 对齐：
+                           -- 此前直接把元当 micros 再 /1e6，GMV/ROAS 被缩小 100 万倍（2026-10-25 走查实测 ¥26.3 显示为 ¥0）。
+                           SUM(CASE WHEN type='conversion' THEN amount*1000000 ELSE 0 END) AS gmv_micros
                       FROM conv_log GROUP BY imp_id) c ON c.imp_id = w.imp_id
         WHERE a.advertiser = ? AND w.billable = 1
           AND w.created_at < NOW() - INTERVAL ? DAY
@@ -85,6 +92,24 @@ class InsightEngine {
     return +(((cur - prev) / prev) * 100).toFixed(1);
   }
 
+  // 目标感知口径：本广告主（或单计划）的在投计划里，转化事件是金额类还是产品内深度类。
+  // 查询失败不阻塞洞察（回落 unknown，按旧口径处理）。
+  async goalMix(advertiser, campaignId) {
+    try {
+      const [rows] = await this.pool.query(
+        `SELECT conversion_event, COUNT(*) n FROM adv_campaign WHERE advertiser=? AND status=1${campaignId ? ' AND id=?' : ''} GROUP BY conversion_event`,
+        campaignId ? [advertiser, Number(campaignId)] : [advertiser]);
+      let monetary = 0, engagement = 0;
+      (rows || []).forEach(r => {
+        const ev = String(r.conversion_event || '').toLowerCase();
+        if (VALUE_EVENTS.has(ev)) monetary += Number(r.n) || 0;
+        else engagement += Number(r.n) || 0;
+      });
+      return { goal_type: monetary > 0 ? 'monetary' : (engagement > 0 ? 'engagement' : 'unknown'),
+        monetary_campaigns: monetary, engagement_campaigns: engagement };
+    } catch (e) { return { goal_type: 'unknown', monetary_campaigns: 0, engagement_campaigns: 0 }; }
+  }
+
   // 找某个指标下降时，贡献最大的维度值
   async attribute(advertiser, dim, metric, endOffset, startOffset) {
     const [cur, prev] = await Promise.all([
@@ -103,7 +128,7 @@ class InsightEngine {
       .map(x => ({ dim, value: x.value, cur: x.cur, prev: x.prev, delta_pct: this.pct(x.cur, x.prev), contribution_pct: x.contribution_pct }));
   }
 
-  rules(k, cur, prev) {
+  rules(cur, prev, engagement) {
     const d = {
       impressions: this.pct(cur.impressions, prev.impressions),
       clicks: this.pct(cur.clicks, prev.clicks),
@@ -122,7 +147,8 @@ class InsightEngine {
     push('ctr', d.ctr, 'high', '点击率下降（素材疲劳或相关性变差）', '开 A/B 变体并裁掉尾部素材（素材库「效果优选闭环」）');
     push('cvr', d.cvr, 'high', '转化率下降（落地页或受众不匹配）', '检查落地页可达性与加载速度；收紧到高意图受众');
     push('conversions', d.conversions, 'high', '转化量下降', '结合 CTR/CVR 定位：点击掉看出价，点击不掉看落地页');
-    push('roas', d.roas, 'high', '投入产出比下降', '对 ROAS 低于目标的计划降档（预算自动调优每日 03:00 已自动执行）');
+    // ROAS 异常只对金额口径计划生效：产品内深度事件计划 ROAS 恒为 0（无金额回传），不是异常
+    if (!engagement) push('roas', d.roas, 'high', '投入产出比下降', '对 ROAS 低于目标的计划降档（预算自动调优每日 03:00 已自动执行）');
     return { deltas: d, anomalies };
   }
 
@@ -147,7 +173,7 @@ class InsightEngine {
     return L[metric] || ['/growth-insights.html', '查看增长洞察 →'];
   }
 
-  buildSuggestions(cur, prev, anomalies, attribution, cid) {
+  buildSuggestions(cur, prev, anomalies, attribution, cid, engagement) {
     const s = [];
     // apply_action（2026-10-24 写回路）：建议带 apply_action=budget_tune 时，前端可出
     // "预览执行"按钮走 POST /api/advertiser/insights/apply（默认 dry_run + 审计）。
@@ -168,9 +194,15 @@ class InsightEngine {
       const where = attr ? `（主要集中在 ${attr.dim}=${attr.value}，贡献 ${attr.contribution_pct}%）` : '';
       add('P0', a.why, a.fix, `${a.metric} 环比 ${a.delta_pct}%${where}`, `本期 ${cur[a.metric]} vs 上期 ${prev[a.metric]}`, a.metric);
     }
-    // 无异常时给"机会"而非"问题"
+    // 无异常时给"机会"而非"问题"（口径按 goal_type 分流：engagement 计划看转化量，不拿 ROAS 说事）
     if (!anomalies.length) {
-      if (cur.roas >= 1 && cur.impressions > 0) {
+      if (engagement) {
+        if (cur.conversions > 0 || cur.clicks > 0) {
+          add('P1', '深度事件在积累，可以放量', '提高预算或开启自动出价（Auto-bid）', `转化事件 ${cur.conversions} 次、点击 ${cur.clicks} 次，漏斗在转`, `近 ${cur.impressions} 次曝光，转化事件 ${cur.conversions} 次`, 'scale');
+        } else {
+          add('P1', '样本或转化不足', '先积累转化样本（≥20 转化）再谈优化', '样本未达判定门槛，任何调整都可能是噪声', `转化事件 ${cur.conversions} 次`, 'sample');
+        }
+      } else if (cur.roas >= 1 && cur.impressions > 0) {
         add('P1', '表现稳定，可以放量', '提高预算或开启自动出价（Auto-bid）', `ROAS ${cur.roas}，单位经济为正`, `近 ${cur.impressions} 次曝光，ROAS ${cur.roas}`, 'scale');
       } else {
         add('P1', '样本或转化不足', '先积累转化样本（≥20 转化）再谈优化', '样本未达判定门槛，任何调整都可能是噪声', `转化 ${cur.conversions} 次`, 'sample');
@@ -193,8 +225,10 @@ class InsightEngine {
 
     if (cur.impressions < MIN_IMPR) {
       const [insLink, insLinkText] = this.linkOf('sample', cid);
+      const mix0 = await this.goalMix(advertiser, cid);
       return {
         ok: true, advertiser, days, insufficient: true, kpis: cur, deltas: {},
+        goal_type: mix0.goal_type,
         anomalies: [], attribution: {}, suggestions: [{
           priority: 'P2', title: '样本不足，暂不下结论',
           action: `累计曝光达到 ${MIN_IMPR} 后再看洞察`,
@@ -207,7 +241,9 @@ class InsightEngine {
       };
     }
 
-    const { deltas, anomalies } = await this.rules(cur, prev);
+    const mix = await this.goalMix(advertiser, cid);
+    const engagement = mix.goal_type === 'engagement';
+    const { deltas, anomalies } = await this.rules(cur, prev, engagement);
     // 只对真正异常的指标做归因（控制查询量）
     const attribution = {};
     for (const a of anomalies.slice(0, 3)) {
@@ -217,16 +253,24 @@ class InsightEngine {
       for (const d of dims) acc.push(...(await this.attribute(advertiser, d, metric, 0, days)));
       attribution[a.metric] = acc.sort((x, y) => y.contribution_pct - x.contribution_pct).slice(0, 3);
     }
-    const suggestions = this.buildSuggestions(cur, prev, anomalies, attribution, cid);
+    const suggestions = this.buildSuggestions(cur, prev, anomalies, attribution, cid, engagement);
 
     let conclusion = '', source = 'rule';
+    // 口径分流：engagement 计划的结论句不用 ROAS/GMV（它们恒为 0/无意义），
+    // 改用"转化事件量 + 单事件成本"——免费产品的优化语言（走查反馈：别把拉活跃说成没收入）。
     const ruleLine = anomalies.length
       ? `${anomalies.map(a => `${a.metric} 环比 ${a.delta_pct}%`).join('、')}；首要动作：${suggestions[0].action}`
-      : `各项指标稳定（CTR ${cur.ctr}%、CVR ${cur.cvr}%、ROAS ${cur.roas}），建议：${suggestions[0].action}`;
+      : engagement
+        ? `各项指标稳定（CTR ${cur.ctr}%、转化事件 ${cur.conversions} 次${cur.conversions ? '、单事件成本 ¥' + cur.ecpi : ''}），建议：${suggestions[0].action}`
+        : `各项指标稳定（CTR ${cur.ctr}%、CVR ${cur.cvr}%、ROAS ${cur.roas}），建议：${suggestions[0].action}`;
     if (this.llm && this.llm.ENABLED && typeof this.llm.chat === 'function') {
       try {
         const sys = '你是增长分析师，只输出一句中文结论（不超过 60 字），不要解释、不要列表。';
-        const user = `本期: ${JSON.stringify(cur)}；环比: ${JSON.stringify(deltas)}；异常: ${JSON.stringify(anomalies.map(a => a.metric + ' ' + a.delta_pct + '%'))}`;
+        // 口径提示必须进 prompt：engagement 计划（产品内深度事件）拿 ROAS/GMV 说事就是误导
+        const caliberHint = engagement
+          ? '\n注意：该广告主的转化目标是产品内深度事件（无金额），GMV/ROAS 不适用——结论用转化事件量/CTR/单事件成本表述。'
+          : '';
+        const user = `本期: ${JSON.stringify(cur)}；环比: ${JSON.stringify(deltas)}；异常: ${JSON.stringify(anomalies.map(a => a.metric + ' ' + a.delta_pct + '%'))}${caliberHint}`;
         const r = await this.llm.chat(sys, user, false);
         if (r && String(r).trim()) { conclusion = String(r).trim().slice(0, 120); source = 'llm'; }
       } catch (e) { /* 熔断 → 回落规则 */ }
@@ -235,7 +279,17 @@ class InsightEngine {
 
     return {
       ok: true, advertiser, days, campaign_id: cid || null, insufficient: false,
-      kpis: cur, prev_kpis: prev, deltas, anomalies, attribution, suggestions,
+      goal_type: mix.goal_type,
+      goal_mix: { monetary_campaigns: mix.monetary_campaigns, engagement_campaigns: mix.engagement_campaigns },
+      caliber_note: engagement
+        ? '口径：转化目标为产品内深度事件（无金额）——按转化量/CVR/单事件成本评判，GMV/ROAS 不适用'
+        : null,
+      // 事件级回传解释：page_view/深度事件按曝光归因且可多次触发，转化数>点击数是正常现象，不是数据坏了
+      cvr_note: cur.conversions > cur.clicks
+        ? '转化事件按曝光归因且可多次触发（事件级回传），转化数可以大于点击数——CVR(点击口径) 此时可能 >100%'
+        : null,
+      kpis: Object.assign({}, cur, { goal_type: mix.goal_type }),
+      prev_kpis: prev, deltas, anomalies, attribution, suggestions,
       conclusion, rule_conclusion: ruleLine, source,
     };
   }

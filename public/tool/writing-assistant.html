@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 写作助手 · 免费工具 · AppLink</title>
+<meta name="description" content="说出你要写什么，AI 帮你生成标题、正文和行动建议。支持小红书、公众号、商务邮件、短视频口播、正式报告等风格，无需注册，免费使用。">
+<style>
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--line:#233048}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:50px 20px 90px}
+  h1{font-size:30px;margin:0 0 6px}
+  .sub{color:var(--mut);margin:0 0 22px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px;box-shadow:0 14px 38px -22px rgba(0,0,0,.9)}
+  h2{font-size:17px;margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
+  textarea,select,input{width:100%;padding:11px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:14px;font-family:inherit}
+  textarea{min-height:150px;resize:vertical;line-height:1.75}
+  textarea:focus,select:focus,input:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(34,211,238,.14)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}}
+  .btn{width:100%;margin-top:16px;padding:12px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,#2563eb,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.3px;box-shadow:0 10px 26px -12px rgba(59,130,246,.9);transition:transform .15s,opacity .15s}
+  .btn:hover:not(:disabled){transform:translateY(-1px)}
+  .btn:disabled{opacity:.6;cursor:wait}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid #2f4170;background:#0d1730;color:var(--mut);cursor:pointer;transition:.15s}
+  .chip:hover{color:var(--fg);border-color:var(--acc2)}
+  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#0d1730;margin-top:18px}
+  .res.on{display:block}
+  .res-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #2f4170;color:var(--mut)}
+  .badge.ai{color:#7dd3fc;border-color:#2563eb;background:rgba(37,99,235,.12)}
+  .badge.local{color:var(--warn);border-color:#7c5b12;background:rgba(251,191,36,.08)}
+  .copy{margin-left:auto;background:transparent;border:1px solid #2f4170;color:var(--mut);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer}
+  .copy:hover{color:var(--fg);border-color:var(--acc2)}
+  .out{white-space:pre-wrap;line-height:1.95;font-size:14.5px;color:#dbe6ff}
+  .err{display:none;margin-top:14px;border:1px solid #7f2b2b;background:rgba(248,113,113,.08);color:#fca5a5;border-radius:9px;padding:11px 13px;font-size:13px}
+  .err.on{display:block}
+  .note{border-left:3px solid var(--acc2);background:#101a33;padding:11px 13px;border-radius:8px;font-size:13px;color:#cdd8f2;margin-top:14px;line-height:1.8}
+  .small{font-size:12px;color:var(--mut)}
+  .count{float:right;font-size:11px;color:var(--mut)}
+  a{color:var(--acc2)}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <h1>AI 写作助手</h1>
+  <p class="sub">告诉 AI 你要写什么、给谁看、想要什么语气，直接拿到可用的标题、正文和行动建议。无需注册，免费使用。</p>
+
+  <div class="card">
+    <h2>✍️ 今天想写点什么？</h2>
+    <label for="prompt">写作需求 <span class="count" id="count">0 / 2000</span></label>
+    <textarea id="prompt" maxlength="2000" placeholder="例如：帮我写一篇小红书笔记，推荐一款适合通勤族的降噪耳机，语气真实一点，不要太像广告。"></textarea>
+
+    <div class="chips" id="chips">
+      <span class="chip">小红书种草笔记</span>
+      <span class="chip">公众号推文</span>
+      <span class="chip">商务合作邮件</span>
+      <span class="chip">短视频口播脚本</span>
+      <span class="chip">周报 / 复盘</span>
+      <span class="chip">产品卖点文案</span>
+    </div>
+
+    <div class="grid" style="margin-top:14px">
+      <div>
+        <label for="style">风格</label>
+        <select id="style">
+          <option value="通用">通用 · 清楚自然</option>
+          <option value="小红书">小红书 · 真实种草</option>
+          <option value="公众号">公众号 · 有观点有结构</option>
+          <option value="商务邮件">商务邮件 · 简洁专业</option>
+          <option value="短视频口播">短视频口播 · 前 3 秒抓人</option>
+          <option value="正式报告">正式报告 · 客观克制</option>
+        </select>
+      </div>
+      <div>
+        <label for="length">长度</label>
+        <select id="length">
+          <option value="短">短 · 约 300 字</option>
+          <option value="中等" selected>中等 · 约 600 字</option>
+          <option value="长">长 · 约 1000 字</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn" id="go">✨ 开始写作</button>
+    <div class="small" style="margin-top:9px">按 Ctrl / ⌘ + Enter 也可以直接生成。AI 生成内容请自行核对事实后再发布。</div>
+
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <h2>生成结果</h2>
+    <div class="res" id="res">
+      <div class="res-head">
+        <span class="badge" id="meta">AI 写作助手</span>
+        <span class="badge" id="src"></span>
+        <button class="copy" id="copy" type="button">复制全文</button>
+      </div>
+      <div class="out" id="out"></div>
+      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(37,99,235,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
+      <div id="deepOut" style="margin-top:12px"></div>
+    </div>
+    <div class="small" id="empty">结果会显示在这里。先在上面写一句需求，再点「开始写作」。</div>
+  </div>
+
+  <div class="card">
+    <h2>写完之后，还能做什么？</h2>
+    <div class="small" style="line-height:2">
+      · 想做投放素材：到 <a href="/adv-media.html">AI Creative Studio</a> 生成多版本创意并自动 A/B。<br>
+      · 想估投放价格：用 <a href="/tool/ecpm-score.html">eCPM′ 打分器</a> 先算一下该出多少价。<br>
+      · 想看竞品在投什么：用 <a href="/app-report.html">App 情报查询</a> 拉授权关系与素材情报。
+    </div>
+    <div class="note">
+      写作工具不保存你的输入正文；生成结果只在本页面展示。需要团队协作和素材沉淀，请到控制台开通账号。
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var prompt = $('prompt'), style = $('style'), length = $('length');
+  var res = $('res'), out = $('out'), err = $('err'), go = $('go'), empty = $('empty');
+
+  function updateCount() { $('count').textContent = prompt.value.length + ' / 2000'; }
+  prompt.addEventListener('input', updateCount);
+  updateCount();
+
+  Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (chip) {
+    chip.onclick = function () {
+      var map = {
+        '小红书种草笔记': '帮我写一篇小红书种草笔记，推荐一款适合通勤族的降噪耳机。要真实使用感，有具体场景，不要像硬广。',
+        '公众号推文': '帮我写一篇公众号推文，主题是「为什么很多团队做了增长实验却没有增长」，要有观点、有案例、有可执行建议。',
+        '商务合作邮件': '帮我写一封商务合作邮件，对方是一家垂直行业媒体，我们想联合做一期内容合作。语气专业但不生硬，说明合作方式和下一步。',
+        '短视频口播脚本': '帮我写一条 45 秒短视频口播脚本，主题是「3 个被低估的省钱习惯」，开头 3 秒要抓人，结尾引导关注。',
+        '周报 / 复盘': '帮我写一份本周工作周报：完成了 3 个投放实验，其中 1 个显著提升转化；遇到素材审核延迟；下周计划补齐 2 个渠道测试。',
+        '产品卖点文案': '帮我写一段产品卖点文案：一款面向中小团队的 AI 数据分析工具，核心卖点是 10 分钟接入、自动生成洞察、不需要数据科学家。'
+      };
+      prompt.value = map[chip.textContent] || chip.textContent;
+      updateCount();
+      prompt.focus();
+    };
+  });
+
+  function setLoading(on) {
+    go.disabled = on;
+    go.textContent = on ? '正在写作…' : '✨ 开始写作';
+  }
+
+  function showError(msg) {
+    err.textContent = msg;
+    err.classList.add('on');
+  }
+
+  function generate() {
+    var p = prompt.value.trim();
+    if (!p) { showError('先写一句你的写作需求，再点生成。'); prompt.focus(); return; }
+    if (p.length < 4) { showError('需求太短了，多写一点背景，AI 会写得更准。'); prompt.focus(); return; }
+    err.classList.remove('on');
+    res.classList.remove('on');
+    empty.style.display = 'none';
+    setLoading(true);
+    var t0 = Date.now();
+    if (window.alTrack) alTrack('generate_start', { tool: 'writing' });
+
+    fetch('/api/ai-tool', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'writing', content: p, style: style.value, length: length.value })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+    }).then(function (x) {
+      if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
+      $('meta').textContent = style.value + ' · ' + length.value;
+      var src = $('src');
+      if (x.j.source === 'llm') { src.textContent = 'AI 生成'; src.className = 'badge ai'; }
+      else { src.textContent = '本地兜底'; src.className = 'badge local'; }
+      out.textContent = x.j.result || '没有拿到结果，请再试一次。';
+      res.classList.add('on');
+      var db = $('deepBtn');
+      if (db) { db.style.display = 'block'; db.disabled = false; db.textContent = '⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）'; }
+      $('deepOut').innerHTML = '';
+      if (window.alTrack) alTrack('generate_success', { tool: 'writing', ms: Date.now() - t0, source: x.j.source || 'unknown' });
+    }).catch(function (e) {
+      empty.style.display = 'block';
+      showError('生成失败：' + e.message + '（请稍后重试）');
+      if (window.alTrack) alTrack('generate_fail', { tool: 'writing', ms: Date.now() - t0 });
+    }).then(function () { setLoading(false); });
+  }
+
+  go.onclick = generate;
+  prompt.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); generate(); }
+  });
+
+  /* AI 文案引擎（激励解锁）：单元由引擎下发；空拍/异常免费展开，不让空拍硬挡用户 */
+  (function () {
+    var db = $('deepBtn');
+    if (!db) return;
+    function expandDeep() {
+      var content = prompt.value.trim(), st = style.value, len = length.value;
+      db.disabled = true; db.textContent = '正在生成专业投放方案…';
+      fetch('/api/ai-tool', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool: 'writing', mode: 'deep', content: content, style: st, length: len })
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) {
+          if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || '生成失败');
+          $('deepOut').innerHTML = '<div style="border-top:1px solid #233048;margin-top:12px;padding-top:12px;white-space:pre-wrap;line-height:1.9;font-size:14.5px">' +
+            '<b style="color:#9fd4ff">【AI 文案引擎 · 专业投放方案】</b>\n' + String(x.j.result || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>';
+          db.style.display = 'none';
+          if (window.alTrack) alTrack('writing_deep_unlocked', {});
+        }).catch(function (e) {
+          db.disabled = false; db.textContent = '⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）';
+          $('deepOut').innerHTML = '<div class="small" style="color:#fca5a5">' + (e.message || '生成失败') + '</div>';
+        });
+    }
+    db.onclick = function () {
+      trackDeep('unlock_click');
+      var unit = ((window.WRITING_PLACEMENTS || {}).writing_deep_unlock || {}).ad_unit_id;
+      if (!window.平台 || !平台.showRewarded || !unit) { trackDeep('ad_fallback'); expandDeep(); return; }
+      db.disabled = true; db.textContent = '正在加载广告…';
+      平台.showRewarded({ adUnit: unit, placement: 'writing_deep_unlock' }).then(function (r) {
+        if (r && r.granted) { if (window.alTrack) alTrack('rewarded_granted', {}); expandDeep(); return; }
+        var why = (r && r.reason) || 'UNKNOWN';
+        var canFallback = why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING';
+        if (canFallback) { trackDeep('ad_fallback'); expandDeep(); return; }
+        db.disabled = false; db.textContent = '⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）';
+        $('deepOut').innerHTML = '<div class="small">' + (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH' ? '要看完整个视频才能解锁哦。' : '广告未完成（' + why + '）。') + '</div>';
+      }).catch(function () { db.disabled = false; db.textContent = '⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）'; });
+    };
+    function trackDeep(ev) { if (window.alTrack) alTrack('writing_' + ev, {}); }
+  })();
+
+  $('copy').onclick = function () {
+    var t = out.textContent;
+    function done() { $('copy').textContent = '已复制'; setTimeout(function () { $('copy').textContent = '复制全文'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(fallback);
+    else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  };
+})();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+
+<!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div class="al-slot" data-placement="writing_native" data-format="native" data-cat="tools" data-geo="CN"></div>
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/track.js" data-app="writing" defer></script>
+<script src="/pub_sdk.js?v=1ef5eaa26a"></script>
+<script>
+/* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
+(function () {
+  var W = {};
+  function defineSlots() {
+    document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+      var p = W[el.getAttribute('data-placement')];
+      if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+      el.setAttribute('data-defined', '1');
+      平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
+        cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+    });
+    平台.refresh();
+  }
+  try {
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=writing_deep_unlock,writing_native')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        W = d.placements || {};
+        window.WRITING_PLACEMENTS = W;
+        var t = setInterval(function () {
+          if (window.平台 && 平台.configure && 平台.defineSlot) {
+            clearInterval(t);
+            平台.configure({ apiKey: d.publishable_key || '' });
+            defineSlots();
+          }
+        }, 300);
+        setTimeout(function () { clearInterval(t); }, 10000);
+      }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+
+</body>
+</html>

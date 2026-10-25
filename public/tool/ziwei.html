@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 紫微斗数 · 命盘排盘与详批 · AppLink 免费工具</title>
+<meta name="description" content="填写出生年月日与时辰，免费生成紫微斗数命盘概览；可继续免费展开十二宫详批、大限流年与十年大运。无需注册。">
+<style>
+  :root{--bg:#160c12;--card:#22131a;--fg:#f5e6d3;--mut:#a68d8d;--acc:#d4af37;--acc2:#ffdf00;--line:#4a2c2c;--red:#c0392b;--ok:#4ade80}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2d1a1a 0%,var(--bg) 62%);color:var(--fg);font:15px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:34px 20px 90px}
+  h1{font-size:28px;margin:0 0 6px;text-align:center;color:var(--acc);font-weight:600;letter-spacing:2px}
+  .sub{color:var(--mut);margin:0 0 22px;font-size:14px;text-align:center;line-height:1.8}
+  .card{background:linear-gradient(145deg,#241419,#1b0f13);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px;box-shadow:0 12px 34px -18px rgba(0,0,0,.9)}
+  .card-title{display:flex;align-items:center;gap:9px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line);color:var(--acc);font-size:15px}
+  .card-title::before{content:'';width:4px;height:18px;background:linear-gradient(180deg,var(--acc),var(--acc2));border-radius:2px}
+  label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;letter-spacing:1px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.row{grid-template-columns:1fr}}
+  input,select{width:100%;padding:11px;border:1px solid var(--line);background:#170c10;color:var(--fg);border-radius:8px;font-size:14px;font-family:inherit;transition:border .2s}
+  input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(212,175,55,.14)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .chip{padding:7px 13px;border:1px solid var(--line);background:#170c10;color:var(--mut);border-radius:999px;font-size:13px;cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--acc);color:var(--fg)}
+  .chip.on{border-color:var(--acc);background:rgba(212,175,55,.18);color:var(--acc2)}
+  .btn{width:100%;margin-top:20px;padding:14px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#1a0f0f;font-weight:700;font-size:16px;cursor:pointer;letter-spacing:1px;transition:transform .15s,box-shadow .15s}
+  .btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 10px 26px -12px rgba(212,175,55,.8)}
+  .btn:disabled{opacity:.55;cursor:wait;transform:none}
+  .btn.ghost{background:transparent;border:1px solid var(--acc);color:var(--acc2);font-size:14px;margin-top:14px}
+  .btn.ghost:hover:not(:disabled){background:rgba(212,175,55,.1);box-shadow:none}
+  .panel{display:none;border:1px solid var(--line);border-radius:12px;padding:20px;background:#170c10;margin-top:18px;animation:fadeIn .3s ease}
+  .panel.on{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .res-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+  .res-head h2{margin:0;font-size:18px;color:var(--acc2)}
+  .badge{font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut);background:#1e1010}
+  .badge.ai{color:var(--acc2);border-color:var(--acc);background:rgba(212,175,55,.14)}
+  .badge.local{color:#fbbf24;border-color:#7c5b12;background:rgba(251,191,36,.08)}
+  .copy{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer}
+  .copy:hover{color:var(--acc2);border-color:var(--acc)}
+  .basics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  @media(max-width:560px){.basics{grid-template-columns:repeat(2,1fr)}}
+  .basics div{background:rgba(212,175,55,.07);border:1px solid var(--line);border-radius:8px;padding:9px 6px;text-align:center}
+  .basics b{display:block;color:var(--acc2);font-size:15px}
+  .basics span{font-size:11px;color:var(--mut)}
+  .body{white-space:pre-wrap;font-size:14.5px;line-height:1.95;color:#f0e0c0}
+  .deep{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+  .deep .body{font-size:14.5px}
+  .err{display:none;margin-top:14px;padding:11px 13px;border:1px solid #7f2b2b;background:rgba(192,57,43,.1);color:#fca5a5;border-radius:9px;font-size:13px}
+  .err.on{display:block}
+  .note{border-left:3px solid var(--acc);background:rgba(212,175,55,.06);padding:11px 13px;border-radius:8px;font-size:12.5px;color:#cbb9a6;margin-top:14px;line-height:1.8}
+  .hint{font-size:12px;color:var(--mut);margin-top:10px;text-align:center}
+  .sk{height:15px;background:linear-gradient(90deg,#241419,#3a2020,#241419);background-size:200% 100%;animation:sh 1.4s infinite;border-radius:4px;margin:9px 0}
+  .sk.s2{width:62%}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  a{color:var(--acc2)}
+</style>
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <h1>✦ 紫微斗数 · AI 排盘详批</h1>
+  <p class="sub">填出生年月日与时辰，先看命盘概览；想深入可免费展开十二宫详批、大限流年与十年大运。<br>无需注册，完全免费。</p>
+
+  <div class="card">
+    <div class="card-title">📅 出生信息（越准确，排盘越贴合）</div>
+    <div class="row">
+      <div><label for="nick">称呼 / 姓名</label><input id="nick" placeholder="例如：小雅" maxlength="12"></div>
+      <div><label for="gender">性别</label><select id="gender"><option value="男">乾造（男）</option><option value="女">坤造（女）</option><option value="不便透露">不便透露</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="birthDate">出生日期</label><input id="birthDate" type="date"></div>
+      <div><label for="hour">出生时辰</label><select id="hour"></select></div>
+    </div>
+    <div class="row">
+      <div><label for="calendar">历法</label><select id="calendar"><option value="solar">公历（阳历）</option><option value="lunar">农历（阴历）</option></select></div>
+      <div><label for="leapMonth">是否闰月（仅农历）</label><select id="leapMonth"><option value="false">否</option><option value="true">是</option></select></div>
+    </div>
+    <label>最想了解</label>
+    <div class="chips" id="focus"></div>
+    <div class="hint">💡 紫微斗数以「命宫」为核心，需精确到时辰（两小时一辰）。实在不知道可选「不清楚」。</div>
+    <button class="btn" id="goBtn">✦ 起盘 · 生成命盘概览</button>
+  </div>
+
+  <div id="errEl" class="err"></div>
+  <div id="out" class="panel"></div>
+</div>
+
+<script>
+(function () {
+  var HOURS = ['子时', '丑时', '寅时', '卯时', '辰时', '巳时', '午时', '未时', '申时', '酉时', '戌时', '亥时', '不清楚'];
+  var HOUR_RANGE = ['23:00–01:00','01:00–03:00','03:00–05:00','05:00–07:00','07:00–09:00','09:00–11:00','11:00–13:00','13:00–15:00','15:00–17:00','17:00–19:00','19:00–21:00','21:00–23:00','时辰不明'];
+  var FOCUS = ['综合解读', '事业财运', '感情人际', '健康提醒', '当下决策'];
+  var $ = function (id) { return document.getElementById(id); };
+  var out = $('out'), errEl = $('errEl'), goBtn = $('goBtn');
+  var focusSel = '综合解读';
+  var payload = null, overview = '', deep = '', loading = false;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; });
+  }
+  function todayStr() {
+    var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  // 与服务端同口径的确定性部分：年柱干支与生肖（农历且早于立春按上一年计）
+  function basicsOf(pl) {
+    var m = String(pl.birthDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    var y = Number(m[1]), mo = Number(m[2]);
+    if (pl.calendar === 'lunar' && mo < 3) y -= 1;
+    var gan = '甲乙丙丁戊己庚辛壬癸', zhi = '子丑寅卯辰巳午未申酉戌亥', animal = '鼠牛虎兔龙蛇马羊猴鸡狗猪';
+    return { pillar: gan[((y - 4) % 10 + 10) % 10] + zhi[((y - 4) % 12 + 12) % 12], zodiac: animal[((y - 4) % 12 + 12) % 12] };
+  }
+
+  function buildChips() {
+    var box = $('focus');
+    FOCUS.forEach(function (f) {
+      var b = document.createElement('span');
+      b.className = 'chip' + (f === focusSel ? ' on' : '');
+      b.textContent = f;
+      b.onclick = function () {
+        focusSel = f;
+        Array.prototype.forEach.call(box.children, function (c) { c.className = 'chip' + (c.textContent === f ? ' on' : ''); });
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function currentPayload() {
+    return {
+      nick: $('nick').value.trim() || '访客',
+      gender: $('gender').value,
+      birthDate: $('birthDate').value,
+      birthTime: $('birthTime') ? $('birthTime').value : '',
+      hour: $('hour').value,
+      calendar: $('calendar').value,
+      leapMonth: $('leapMonth').value === 'true',
+      focus: focusSel
+    };
+  }
+
+  function render() {
+    if (loading) {
+      out.innerHTML = '<div class="sk"></div><div class="sk s2"></div><div class="sk"></div><div class="sk s2"></div><div class="sk"></div>';
+      out.className = 'panel on';
+      return;
+    }
+    if (!overview) { out.className = 'panel'; out.innerHTML = ''; return; }
+    var b = basicsOf(payload || {});
+    var basics = b ? '<div class="basics"><div><b>' + b.pillar + '</b><span>年柱</span></div>' +
+      '<div><b>属' + b.zodiac + '</b><span>生肖</span></div>' +
+      '<div><b>' + esc(payload.hour) + '</b><span>出生时辰</span></div>' +
+      '<div><b>' + esc(payload.focus) + '</b><span>关注方向</span></div></div>' : '';
+    var html = '<div class="res-head"><h2>' + esc(payload.nick) + ' · 命盘概览</h2>' +
+      '<span class="badge ai" id="src">AI 生成</span>' +
+      '<button class="copy" id="copyBtn">复制</button></div>' + basics +
+      '<div class="body">' + esc(overview) + '</div>';
+    if (!deep) {
+      html += '<button class="btn ghost" id="deepBtn">📜 观看视频解锁完整详批（十二宫 · 大限流年 · 十年大运）</button>';
+    } else {
+      html += '<div class="deep"><div class="res-head" style="border:0;padding:0;margin-bottom:8px"><h2>📜 完整命理详批</h2></div>' +
+        '<div class="body">' + esc(deep) + '</div></div>';
+    }
+    html += '<div class="note">命理风格解读，仅供娱乐与自我觉察，不构成任何决策、投资或医疗建议。</div>';
+    out.innerHTML = html;
+    out.className = 'panel on';
+    $('copyBtn').onclick = function () {
+      var t = overview + (deep ? '\n\n' + deep : '');
+      var done = function () { $('copyBtn').textContent = '已复制'; setTimeout(function () { $('copyBtn').textContent = '复制'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallbackCopy);
+      else fallbackCopy();
+      function fallbackCopy() {
+        var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta); done();
+      }
+    };
+    var db = $('deepBtn');
+    if (db) db.onclick = loadDeep;
+  }
+
+  function call(mode, onDone) {
+    loading = true; errEl.className = 'err'; render();
+    var p = fetch('/api/ai-tool', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'ziwei', mode: mode, content: JSON.stringify(payload) })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+    }).then(function (x) {
+      if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
+      onDone(x.j);
+    }).catch(function (e) {
+      errEl.textContent = '生成失败：' + e.message + '（请稍后重试）';
+      errEl.className = 'err on';
+    }).then(function () { loading = false; render(); });
+    return p;
+  }
+
+  function loadOverview() {
+    if (!$('birthDate').value) {
+      errEl.textContent = '请先选择出生日期';
+      errEl.className = 'err on';
+      return;
+    }
+    payload = currentPayload();
+    overview = ''; deep = '';
+    goBtn.disabled = true; goBtn.textContent = '正在起盘…';
+    call('overview', function (j) {
+      overview = j.result || '没有拿到结果，请再试一次。';
+      var s = $('src');
+      if (s) { s.textContent = j.source === 'llm' ? 'AI 生成' : '本地兜底'; s.className = 'badge ' + (j.source === 'llm' ? 'ai' : 'local'); }
+      try { localStorage.setItem('zw_last', JSON.stringify({ p: payload, o: overview })); } catch (e) {}
+    }).then(function () {
+      goBtn.disabled = false;
+      goBtn.textContent = '✦ 起盘 · 生成命盘概览';
+    });
+  }
+
+  /* ── 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发 ──
+     发奖走同源中继 /api/astro/reward（api_key 只在服务端）；boot 顺带下发 publishable_key 启用行为事件流。 */
+  var ZW = {};   // placements map
+  function zwConfigure(extra) {
+    try { 平台.configure(Object.assign({ rewardUrl: '/api/astro/reward' }, extra || {})); } catch (e) {}
+  }
+  (function bootAds() {
+    try {
+      var want = ['ziwei_deep_unlock', 'ziwei_native'];
+      fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) return;
+          ZW = d.placements || {};
+          var t = setInterval(function () {
+            if (window.平台 && 平台.configure && 平台.defineSlot) {
+              clearInterval(t);
+              zwConfigure();
+              平台.configure({ apiKey: d.publishable_key || '', rewardUrl: '/api/astro/reward' });
+              document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+                var p = ZW[el.getAttribute('data-placement')];
+                if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+                el.setAttribute('data-defined', '1');
+                平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
+                  cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+              });
+              平台.refresh();
+            }
+          }, 300);
+          setTimeout(function () { clearInterval(t); }, 10000);
+        }).catch(function () {});
+    } catch (e) {}
+  })();
+
+  function loadDeep() {
+    var btn = $('deepBtn');
+    function resetBtn() { if (btn) { btn.disabled = false; btn.textContent = '📜 观看视频解锁完整详批（十二宫 · 大限流年 · 十年大运）'; } }
+    function expand() {
+      if (btn) { btn.disabled = true; btn.textContent = '正在生成完整详批…'; }
+      call('deep', function (j) { deep = j.result || ''; });
+    }
+    /* 激励视频解锁；SDK 未加载/无 placement/空拍/网络异常时回落免费展开（体验优先，不让空拍硬挡用户） */
+    var unit = (ZW.ziwei_deep_unlock || {}).ad_unit_id;
+    if (!window.平台 || !平台.showRewarded || !unit) { expand(); return; }
+    if (btn) { btn.disabled = true; btn.textContent = '正在加载广告…'; }
+    平台.showRewarded({ adUnit: unit, placement: 'ziwei_deep_unlock' }).then(function (r) {
+      if (r && r.granted) { expand(); return; }
+      var why = (r && r.reason) || 'UNKNOWN';
+      if (why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING') { expand(); return; }
+      if (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') {
+        resetBtn();
+        errEl.textContent = '要看完整个视频才能解锁哦';
+        errEl.className = 'err on';
+      } else {
+        resetBtn();
+        errEl.textContent = '视频未完成（' + why + '），稍后再试';
+        errEl.className = 'err on';
+      }
+    }).catch(function () { expand(); });
+  }
+
+  (function init() {
+    var sel = $('hour');
+    HOURS.forEach(function (h, i) {
+      var o = document.createElement('option');
+      o.value = h; o.textContent = h + '（' + HOUR_RANGE[i] + '）';
+      if (h === '午时') o.selected = true;
+      sel.appendChild(o);
+    });
+    buildChips();
+    $('birthDate').max = todayStr();
+    goBtn.onclick = loadOverview;
+    try {
+      var last = JSON.parse(localStorage.getItem('zw_last') || 'null');
+      if (last && last.o && last.p) {
+        payload = last.p; overview = last.o;
+        $('nick').value = last.p.nick || '';
+        $('gender').value = last.p.gender || '男';
+        $('birthDate').value = last.p.birthDate || '';
+        $('hour').value = last.p.hour || '午时';
+        $('calendar').value = last.p.calendar || 'solar';
+        $('leapMonth').value = last.p.leapMonth ? 'true' : 'false';
+        focusSel = last.p.focus || '综合解读';
+        buildChips();
+        render();
+      }
+    } catch (e) {}
+  })();
+})();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+
+<!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div class="al-slot" data-placement="ziwei_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/pub_sdk.js?v=1ef5eaa26a"></script>
+
+</body>
+</html>

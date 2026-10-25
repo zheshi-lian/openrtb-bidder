@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<script src="/admin.js"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>归因 / 追踪对接 · 广告主</title>
+<style>
+  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;background:#0b1020;color:#e8eefc}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 22px 60px}
+  h2{font-size:20px;margin:8px 0 2px}
+  h3{margin:18px 0 8px;font-size:14px;color:#cdd8f2}
+  .hint{font-size:12.5px;color:#93a3c4;line-height:1.6}
+  .card{background:#16203a;padding:16px;border-radius:8px;margin:14px 0;border:1px solid #26355c}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .row>div{flex:1;min-width:180px}
+  label{display:block;font-size:12px;color:#93a3c4;margin:8px 0 3px}
+  input,select,textarea{width:100%;padding:7px 9px;border:1px solid #2f4170;border-radius:6px;box-sizing:border-box;font-size:13px;background:#0d1730;color:#e8eefc}
+  button{padding:8px 16px;cursor:pointer;background:#27ae60;color:#fff;border:0;border-radius:6px}
+  .btn2{background:#3b82f6}
+  .btnx{background:#c0392b}
+  pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+  td,th{border:1px solid #26355c;padding:6px 8px;text-align:left}
+  th{background:#132043;color:#93a3c4}
+  code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
+  .seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}
+  .mono{font-family:ui-monospace,Consolas,monospace}
+</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav panel" style="padding:10px 14px"></div>
+<header><b>归因 / 追踪对接</b><span class="hint">本平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接：配置回传地址与归因窗口，并获取监测链接模板与 macro，对齐行业口径。转化回传入账端点：<code>POST/GET /api/track/mmp-postback?impid={impid}</code>。</span></header>
+<div class="wrap">
+  
+
+  <div class="card">
+    <h3>① 已配置的 MMP / 归因平台</h3>
+    <div id="mmpList" class="hint">加载中…</div>
+    <h3 style="margin-top:18px">② 新增归因平台</h3>
+    <div class="row">
+      <div style="flex:2"><label>平台 provider</label>
+        <select id="mprov"><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="singular">Singular</option><option value="kochava">Kochava</option><option value="tenjin">Tenjin</option><option value="branch">Branch</option></select></div>
+      <div style="flex:4"><label>回传 postback_url（点击/转化回传地址）</label><input id="mpb" placeholder="https://example.com/mmp/postback"></div>
+      <div style="flex:1"><button class="btn2" onclick="mmpAdd()">添加</button></div>
+    </div>
+    <div class="hint" id="mmpMsg" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h3>③ 监测链接模板与 macro（填入 MMP / 跟踪后台）</h3>
+    <p class="hint">平台在投放时向以下宏注入实时值；把这些链接填进你的 MMP「跟踪链接」配置即可打通点击/曝光归因。</p>
+    <!-- 监测链接按当前站点域名生成：此前写死 dellai.xyz，自建部署的用户照抄会打错域名、归因全丢 -->
+    <pre id="macroBox">点击监测（Click）： {ORIGIN}/click?impid={impid}&cid={cid}&pub={publisher}&clickid={clickid}
+曝光监测（View） ： {ORIGIN}/imp?impid={impid}&cid={cid}&pub={publisher}
+S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={impid}&clickid={clickid}
+
+宏说明：
+  {impid}   本次曝光的唯一 ID（归因事实源，必填）
+  {clickid}  MMP 下发的点击 ID（点击归因用）
+  {cid}      Campaign ID
+  {publisher} 媒体/流量方域名</pre>
+  </div>
+  <script>
+    (function () {
+      var box = document.getElementById('macroBox');
+      if (box) box.textContent = box.textContent.replace(/\{ORIGIN\}/g, location.origin);
+    })();
+  </script>
+
+  <div class="card" style="border:2px solid #27ae60">
+    <h3>③.1 一键生成测试链接 <span class="seg" style="background:#27ae60;color:#fff">新增</span></h3>
+    <p class="hint">参考竞品（AppsFlyer / Adjust / Singular）实现：点击按钮生成带真实占位符的测试链接，可直接用于端到端联调。支持复制和 cURL 示例。</p>
+    
+    <div style="margin:12px 0;padding:12px;background:#0d1730;border-radius:6px;border:1px solid #2f4170">
+      <div class="row" style="align-items:center">
+        <div style="flex:1">
+          <label>测试 Campaign ID</label>
+          <input id="testCid" class="mono" placeholder="如 99038 或 CTEST001" style="background:#0a0f1d">
+        </div>
+        <div style="flex:1">
+          <label>测试媒体域名</label>
+          <input id="testPub" class="mono" value="demo.dellai.xyz" style="background:#0a0f1d">
+        </div>
+        <div>
+          <button onclick="generateTestLinks()" style="background:#27ae60">生成测试链接</button>
+        </div>
+      </div>
+    </div>
+    
+    <div id="testLinksResult" style="display:none">
+      <h3 style="margin-top:16px">生成的测试链接</h3>
+      <div style="display:grid;gap:10px">
+        <div>
+          <label>点击监测链接（含真实 impid 模板）</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <code id="clickLink" style="flex:1;background:#0a0f1d;padding:8px;border-radius:4px;font-size:12px;word-break:break-all"></code>
+            <button class="btn2" onclick="copyLink('clickLink')">复制</button>
+          </div>
+        </div>
+        <div>
+          <label>曝光监测链接</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <code id="viewLink" style="flex:1;background:#0a0f1d;padding:8px;border-radius:4px;font-size:12px;word-break:break-all"></code>
+            <button class="btn2" onclick="copyLink('viewLink')">复制</button>
+          </div>
+        </div>
+        <div>
+          <label>cURL 测试命令（模拟 MMP 回传）</label>
+          <pre id="curlExample" style="margin:0"></pre>
+          <button class="btn2" onclick="copyLink('curlExample')" style="margin-top:8px">复制 cURL</button>
+        </div>
+        <div>
+          <label>事件流测试（模拟完整归因链路）</label>
+          <button onclick="simulateEventFlow()" style="background:#3b82f6">模拟事件流</button>
+          <span class="hint" id="eventFlowStatus" style="margin-left:8px"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>④ 测试设备 ID（端到端联调）</h3>
+    <p class="hint">填入一台测试设备的 ID（如 IDFA/GAID 或指纹），在演示/联调时可用它绕过频次控制、强制命中，验证归因与回传链路。下方可复制或导出二维码供手机扫码。</p>
+    <div class="row">
+      <div style="flex:5"><label>测试设备 ID</label><input id="testDev" class="mono" placeholder="如 IDFA-TEST-DEVICE-001"></div>
+      <div style="flex:1"><button onclick="saveDev()">保存</button></div>
+      <div style="flex:1"><button class="btn2" onclick="copyDev()">复制</button></div>
+    </div>
+    <div id="qr" class="hint" style="margin-top:10px">保存后将在此生成可扫码的设备二维码（便于手机端联调）。</div>
+  </div>
+
+  <div class="card" style="border:2px solid #3b82f6">
+    <h3>⑤ 多触点归因（Multi-Touch / 概率归因） <span class="seg" style="background:#3b82f6;color:#fff">新增</span></h3>
+    <p class="hint">对标 AppLovin 多触点 + 概率归因：同一转化，不同口径下各媒体的功劳分配不同。可切换 6 种模型（首次/末次/线性/时间衰减/位置加权/数据驱动 Shapley），并开启模型对比，看清「做心智的前链路媒体」被 last-touch 低估了多少。</p>
+    <div class="row">
+      <div style="flex:2"><label>归因模型</label><select id="mtModel">
+        <option value="last_touch">末次归因 last_touch</option>
+        <option value="first_touch">首次归因 first_touch</option>
+        <option value="linear">线性 linear</option>
+        <option value="time_decay" selected>时间衰减 time_decay</option>
+        <option value="position_based">位置加权 position_based (40-20-40)</option>
+        <option value="data_driven">数据驱动 data_driven (Shapley)</option>
+      </select></div>
+      <div style="flex:2"><label>计划 Campaign ID（留空=该广告主最近一条转化）</label><input id="mtCid" class="mono" placeholder="选填"></div>
+      <div style="flex:1"><label>回看天数</label><input id="mtDays" type="number" value="30" min="1" max="90"></div>
+      <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="runAttribution()">分析</button></div>
+    </div>
+    <label style="margin-top:8px"><input type="checkbox" id="mtCompare"> 同时对比 6 种模型</label>
+    <div id="mtResult" class="hint">点击「分析」后展示该广告主最近一次转化的多触点功劳分配。</div>
+  </div>
+</div>
+
+<script>window.AUTH_TITLE='广告主后台';</script>
+<script src="/ui.js"></script>
+<script>
+function api(path, body, method){
+  method = method || (body ? 'POST' : 'GET');
+  const t = (window.Auth && Auth.get && Auth.get()) || {};
+  return fetch(path, { method, headers:{'Content-Type':'application/json', Authorization:'Bearer '+(t.token||'')},
+    body: body ? JSON.stringify(body) : undefined })
+    .then(r=>r.json().catch(()=>({error:'bad json'})));
+}
+function me(){ return (window.Auth && Auth.get())||null; }
+
+async function mmpLoad(){
+  const adv = (me()&&me().scope)||'';
+  const rows = await api('/api/mmp/config'+(adv?('?advertiser='+encodeURIComponent(adv)):''));
+  const box = document.getElementById('mmpList');
+  if(!Array.isArray(rows)||!rows.length){ box.innerHTML='<span class="hint">尚未配置任何 MMP。在上方 ② 新增一个回传地址即可开始归因对接。</span>'; return; }
+  let h='<table><thead><tr><th>id</th><th>平台</th><th>回传地址</th><th>启用</th><th>操作</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    h+='<tr><td>'+r.id+'</td><td><span class="seg">'+r.provider+'</span></td><td class="mono" style="font-size:11.5px">'+r.postback_url+'</td>'+
+       '<td>'+(r.enabled?'✓ 启用':'✗ 停用')+'</td>'+
+       '<td><button class="btn2" onclick="mmpToggle('+r.id+','+(r.enabled?0:1)+')">'+(r.enabled?'停用':'启用')+'</button> '+
+       '<button class="btnx" onclick="mmpDel('+r.id+')">删除</button></td></tr>';
+  });
+  h+='</tbody></table>';
+  box.innerHTML=h;
+}
+async function mmpAdd(){
+  const provider=document.getElementById('mprov').value;
+  const url=document.getElementById('mpb').value.trim();
+  if(!url){ UI.toast('请填写回传 postback_url','err'); return; }
+  const d=await api('/api/mmp/config',{provider,postback_url:url});
+  document.getElementById('mmpMsg').textContent = d.ok? '已添加 '+provider : ('失败：'+(d.error||''));
+  document.getElementById('mpb').value='';
+  mmpLoad();
+}
+async function mmpToggle(id,en){
+  await api('/api/mmp/config/'+id,{enabled:en},'PUT');
+  mmpLoad();
+}
+async function mmpDel(id){
+  await api('/api/mmp/config/'+id,null,'DELETE');
+  mmpLoad();
+}
+
+// 测试设备 ID：存 localStorage，并渲染二维码（用公开 QR 服务；离线时降级为纯文本）
+function saveDev(){
+  const v=document.getElementById('testDev').value.trim();
+  try{ localStorage.setItem('applink_test_device', v); }catch(e){}
+  UI.toast(v? '已保存测试设备 ID':'已清除','ok');
+  renderQR(v);
+}
+function copyDev(){
+  const v=document.getElementById('testDev').value.trim();
+  if(!v) return;
+  if(navigator.clipboard) navigator.clipboard.writeText(v).then(()=>UI.toast('已复制','ok'));
+}
+function renderQR(v){
+  const box=document.getElementById('qr');
+  if(!v){ box.textContent='保存后将在此生成可扫码的设备二维码（便于手机端联调）。'; return; }
+  const u='https://api.qrserver.com/v1/create-qr-code/?size=160x160&data='+encodeURIComponent(v);
+  box.innerHTML='<div class="mono" style="margin-bottom:6px">'+v+'</div>'+
+    '<img src="'+u+'" alt="qr" style="width:160px;height:160px;border-radius:8px;background:#fff;padding:6px" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'block\'">'+
+    '<div style="display:none" class="hint">（离线环境无法渲染二维码，请直接复制上方设备 ID）</div>';
+}
+
+// ===== 测试链接生成（参考竞品 AppsFlyer / Adjust / Singular）=====
+function generateTestLinks(){
+  const cid = document.getElementById('testCid').value.trim() || 'CTEST001';
+  const pub = document.getElementById('testPub').value.trim() || 'demo.dellai.xyz';
+  const impid = 'imp_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  const clickid = 'click_' + Math.random().toString(36).slice(2,10);
+  const base = window.location.origin;
+  
+  // 点击监测链接（含真实 impid，可直接用于测试）
+  const clickLink = `${base}/click?impid=${impid}&cid=${cid}&pub=${pub}&clickid=${clickid}`;
+  // 曝光监测链接
+  const viewLink = `${base}/imp?impid=${impid}&cid=${cid}&pub=${pub}`;
+  // cURL 测试命令（模拟 MMP 回传事件）
+  const curlExample = `# 模拟 MMP 回传安装事件
+curl -X POST "${base}/api/track/mmp-postback" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "impid": "${impid}",
+    "clickid": "${clickid}",
+    "event": "install",
+    "campaign": "${cid}",
+    "revenue": 0,
+    "test": true
+  }'
+
+# 模拟转化事件（如首次付费）
+curl -X POST "${base}/api/track/mmp-postback" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "impid": "${impid}",
+    "event": "purchase",
+    "campaign": "${cid}",
+    "revenue": 9.99,
+    "test": true
+  }'`;
+
+  document.getElementById('clickLink').textContent = clickLink;
+  document.getElementById('viewLink').textContent = viewLink;
+  document.getElementById('curlExample').textContent = curlExample;
+  document.getElementById('testLinksResult').style.display = 'block';
+  
+  // 自动滚动到结果区域
+  document.getElementById('testLinksResult').scrollIntoView({ behavior: 'smooth' });
+  
+  UI.toast('测试链接已生成','ok');
+}
+
+function copyLink(id){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(navigator.clipboard) {
+    navigator.clipboard.writeText(el.textContent).then(()=>UI.toast('已复制','ok'));
+  } else {
+    const range = document.createRange();
+    range.selectNode(el);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    document.execCommand('copy');
+    UI.toast('已复制','ok');
+  }
+}
+
+async function simulateEventFlow(){
+  const statusEl = document.getElementById('eventFlowStatus');
+  const cid = document.getElementById('testCid').value.trim() || 'CTEST001';
+  const pub = document.getElementById('testPub').value.trim() || 'demo.dellai.xyz';
+  const impid = 'imp_flow_' + Date.now().toString(36);
+  const clickid = 'click_flow_' + Math.random().toString(36).slice(2,8);
+  
+  statusEl.innerHTML = '<span style="color:#27ae60">模拟中…</span>';
+  
+  try {
+    // 1. 模拟曝光
+    await new Promise(r => setTimeout(r, 500));
+    statusEl.innerHTML = `<span style="color:#27ae60">① 曝光事件已发送: impid=${impid}</span>`;
+    
+    // 2. 模拟点击
+    await new Promise(r => setTimeout(r, 500));
+    statusEl.innerHTML = `<span style="color:#27ae60">② 点击事件已记录: clickid=${clickid}</span>`;
+    
+    // 3. 模拟 MMP 回传安装事件
+    const resp1 = await fetch('/api/track/mmp-postback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        impid: impid,
+        clickid: clickid,
+        event: 'install',
+        campaign: cid,
+        publisher: pub,
+        revenue: 0,
+        test: true
+        })
+    });
+    const data1 = await resp1.json();
+    await new Promise(r => setTimeout(r, 500));
+    statusEl.innerHTML = `<span style="color:#27ae60">③ 安装事件回传: ${data1.ok ? '✓ 成功' : '✗ 失败'}</span>`;
+    
+    // 4. 模拟转化事件
+    const resp2 = await fetch('/api/track/mmp-postback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        impid: impid,
+        event: 'purchase',
+        campaign: cid,
+        publisher: pub,
+        revenue: 9.99,
+        test: true
+        })
+    });
+    const data2 = await resp2.json();
+    await new Promise(r => setTimeout(r, 500));
+    statusEl.innerHTML = `<span style="color:#27ae60">④ 转化事件回传: ${data2.ok ? '✓ 成功' : '✗ 失败'} | 收入: ¥9.99</span>`;
+    
+    // 5. 完成
+    await new Promise(r => setTimeout(r, 500));
+    statusEl.innerHTML = `<span style="color:#27ae60;font-weight:bold">✓ 完整归因链路测试完成!</span>`;
+    UI.toast('事件流测试完成','ok');
+    
+  } catch(e) {
+    statusEl.innerHTML = `<span style="color:#c0392b">✗ 测试失败: ${e.message}</span>`;
+    UI.toast('测试失败','err');
+  }
+}
+
+// ===== 多触点归因自助分析（对标 AppLovin 概率/多触点归因）=====
+async function runAttribution(){
+  const model=document.getElementById('mtModel').value;
+  const cid=document.getElementById('mtCid').value.trim();
+  const days=document.getElementById('mtDays').value||30;
+  const compare=document.getElementById('mtCompare').checked?'1':'0';
+  const q=new URLSearchParams({model,days,compare}); if(cid) q.set('campaign_id',cid);
+  const box=document.getElementById('mtResult');
+  box.innerHTML='分析中…';
+  try{
+    const d=await api('/api/advertiser/attribution?'+q.toString());
+    if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+    if(!d.rollup || !d.rollup.length){
+      box.innerHTML='<div class="hint">该广告主近 '+days+' 天暂无带转化的触点链，无法归因。请先产生转化后再分析（或到「测试链接」卡片模拟一条事件流）。</div>'; return;
+    }
+    let h='<p class="hint">模型：<b>'+model+'</b> · 触点数：'+d.journey_len+' · 转化时间：'+d.conv_at+' · VTA 折权系数：'+d.vta_factor+'</p>';
+    h+='<table><thead><tr><th>媒体(publisher)</th><th>归因功劳 credit</th><th>占比</th></tr></thead><tbody>';
+    d.rollup.forEach(r=>{ h+='<tr><td>'+r.publisher+'</td><td>'+r.credit.toFixed(4)+'</td><td>'+(r.credit*100).toFixed(1)+'%</td></tr>'; });
+    h+='</tbody></table>';
+    if(d.comparison && Object.keys(d.comparison).length){
+      h+='<h3 style="margin-top:14px">模型对比（同一转化不同口径）</h3><table><thead><tr><th>媒体</th>';
+      const models=Object.keys(d.comparison);
+      models.forEach(m=>h+='<th>'+m+'</th>'); h+='</tr></thead><tbody>';
+      const pubs=new Set(); models.forEach(m=>(d.comparison[m]||[]).forEach(x=>pubs.add(x.publisher)));
+      [...pubs].forEach(p=>{ h+='<tr><td>'+p+'</td>'; models.forEach(m=>{ const r=(d.comparison[m]||[]).find(x=>x.publisher===p); h+='<td>'+(r?r.credit.toFixed(3):'-')+'</td>'; }); h+='</tr>'; });
+      h+='</tbody></table>';
+    }
+    box.innerHTML=h;
+  }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
+}
+
+(function init(){
+  const v=(function(){ try{ return localStorage.getItem('applink_test_device')||''; }catch(e){ return ''; } })();
+  document.getElementById('testDev').value=v;
+  if(v) renderQR(v);
+  mmpLoad();
+})();
+</script>
+
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f8b9ac1345f7',t:'MTc5MTEyNTEzOQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script src="/domainnav.js"></script>
+<script src="/consent.js"></script>
+</body>
+</html>

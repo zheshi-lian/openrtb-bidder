@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开投准备 · 投放检查</title>
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<style>
+/* 开投准备页（原「投放检查」升级）：
+   它承担的职责是【投放前的准备路径】——注册后第一站就该落到这里，
+   而不是直接进 /campaigns.html 建计划（走了旧路径就会跳过素材直接投放）。
+   所以页面的第一屏必须是那三步：验证邮箱 → 生成示例素材 → 进素材库。 */
+.ob2-hero{background:linear-gradient(160deg,#111a2e,#0e1626);border-color:#2b3a5e}
+.ob2-prog{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 14px}
+.ob2-prog .bar{flex:1;min-width:160px;height:6px;border-radius:999px;background:#1b2740;overflow:hidden}
+.ob2-prog .bar i{display:block;height:100%;width:0;background:var(--accent-grad);transition:width .35s var(--ease)}
+.ob2-step{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card-soft);margin-bottom:10px}
+.ob2-step.done{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.05)}
+.ob2-step.active{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.ob2-no{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;background:#1d2b4d;color:#7fd1ff}
+.ob2-step.done .ob2-no{background:#16321f;color:#34d399}
+.ob2-body{flex:1;min-width:0}
+.ob2-t{font-size:13.5px;font-weight:700;color:var(--txt)}
+.ob2-d{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.65}
+.ob2-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.ob2-act input{width:150px}
+.ob2-msg{font-size:12px;color:var(--muted)}
+.ob2-st{flex:none;align-self:center}
+.ob2-samples{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
+.ob2-card{border:1px solid var(--line);border-radius:var(--radius-sm);background:#0d1626;overflow:hidden}
+.ob2-card .hd{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:12px;color:#cfe0ff;border-bottom:1px solid var(--line-soft)}
+.ob2-card iframe{width:100%;height:158px;border:0;background:#0d1730;display:block}
+.ob2-welcome{background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.3);color:#a7f3d0;
+  border-radius:var(--radius-sm);padding:10px 13px;font-size:13px;line-height:1.7;margin-bottom:14px}
+.ob2-group{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.4px;margin:16px 0 8px}
+</style>
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav"></div>
+<header><b>开投准备</b><span class="hint">投放前的完整路径：验证邮箱 → 生成示例素材 → 素材库 → 建计划 → 充值 → 审核。已完成项自动勾选；走完前三步你就有可直接投放的素材。</span></header>
+<div class="wrap">
+
+  <div id="ob2-welcome"></div>
+
+  <!-- ============ 开投准备（三步拿到可投放素材）============ -->
+  <div class="panel ob2-hero" id="ob2-hero">
+    <h3>开投准备 · 三步拿到可投放素材</h3>
+    <p class="hint" style="margin-bottom:12px">先有素材、再建计划。素材库为空时建的计划只能靠兜底 HTML 兜底，等于没有创意可投。</p>
+    <div class="ob2-prog">
+      <span class="pill" id="ob2-prog-pill">检查中…</span>
+      <span class="bar"><i id="ob2-prog-bar"></i></span>
+      <a href="/adv-media.html" class="pill info" id="ob2-lib-link" style="display:none">进入素材库 →</a>
+    </div>
+
+    <div id="ob2-steps">
+      <div class="ob2-step" data-s="verify">
+        <span class="ob2-no">1</span>
+        <div class="ob2-body">
+          <div class="ob2-t">验证邮箱 <span class="ob2-st pill" id="st-verify">检测中</span></div>
+          <div class="ob2-d">验证后解锁<b>充值</b>与敏感操作（不影响登录与建计划）。平台邮件通道未配置时，验证码会直接显示在下方，供你走通链路。</div>
+          <div class="ob2-act">
+            <input id="ob2-code" placeholder="6 位验证码" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+            <button id="ob2-verify-btn" type="button">验证</button>
+            <button id="ob2-resend-btn" type="button" class="ghost">重发验证码</button>
+            <span class="ob2-msg" id="ob2-verify-msg"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ob2-step" data-s="sample">
+        <span class="ob2-no">2</span>
+        <div class="ob2-body">
+          <div class="ob2-t">生成示例素材 <span class="ob2-st pill" id="st-sample">检测中</span></div>
+          <div class="ob2-d">按你的品牌一键生成 3 支可直接投放的启动素材（横幅 320×50 / 激励视频 / 原生），审核状态为已通过，绑定计划即可参拍。<b>不满意可以用 AI 重做</b>。</div>
+          <div class="ob2-act">
+            <button id="ob2-sample-btn" type="button">一键生成示例素材</button>
+            <a href="/creative-auto.html" class="pill">✨ 用 AI 生成专属创意</a>
+            <a href="/creative-batch.html" class="pill">🏭 批量生产（12–50 条）</a>
+            <span class="ob2-msg" id="ob2-sample-msg"></span>
+          </div>
+          <div class="ob2-samples" id="ob2-samples"></div>
+        </div>
+      </div>
+
+      <div class="ob2-step" data-s="library">
+        <span class="ob2-no">3</span>
+        <div class="ob2-body">
+          <div class="ob2-t">进入素材库 <span class="ob2-st pill" id="st-library">检测中</span></div>
+          <div class="ob2-d">在素材库里预览 / 编辑 / 上传真实文件、按计划绑定；之后建计划时直接选这些素材即可投放。</div>
+          <div class="ob2-act">
+            <a href="/adv-media.html" class="btn2" style="text-decoration:none">进入素材库 →</a>
+            <span class="ob2-msg">素材库 = 你的创意资产；AI 批量生成在「创意自动化」/「批量生产」。</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ob2-group">接下来（阶段二 · 开投）</div>
+    <div id="ob2-rest"></div>
+  </div>
+
+  <!-- ============ 投放检查清单（开投前最后一道闸）============ -->
+  <div class="panel" data-card="checklist" id="card-checklist">
+    <h3>投放检查清单（全部通过才算真正开投）</h3>
+    <ul class="checklist" id="checklist"><li class="no">加载中...</li></ul>
+    <p class="hint" style="margin-top:10px">检查项：已建计划 → 计划审核通过 → 素材可用 → 归因/转化事件 → 落地页 → App ID（App 计划）→ 品类匹配 → 账户余额 → 已有曝光。任何一项不过，竞价侧就不会产生真实扣费（平台按三粒度判定：生产模式 + 账号授权 + 计划非沙箱）。Web 推广不需要 App ID / SKAN，但落地页和转化事件仍要配。</p>
+  </div>
+</div>
+
+<script src="/ui.js?v=1935f027ae"></script>
+<script src="/growth-cards.js?v=a37e38ed4d"></script>
+<script>Growth.boot(['delivery']);</script>
+<script>
+/* ============================================================
+   开投准备（Onboarding）—— 广告主注册后的第一站
+   ------------------------------------------------------------
+   设计口径（对标 AppLovin ADVERTISE Onboarding / 汇量「投放前准备」）：
+     ① 三步走完即可投放：验证邮箱 → 生成示例素材 → 素材库；
+        这三步全在前台可见、可就地完成，不做"只提示不给入口"。
+     ② 与「素材库」的关系：本页只负责把素材【准备好】，
+        资产的管理（预览/编辑/上传/绑定）在 /adv-media.html，不在这里重复一遍。
+     ③ 阶段二（建计划 / 充值 / 归因 / 审核）是状态可见的入口清单，
+        状态一律以接口为准，不做"假勾选"。
+   ============================================================ */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function api(p, body, method) {
+    return (window.admApi ? window.admApi(p, body, method) : fetch(p, {
+      method: method || (body !== undefined ? 'POST' : 'GET'),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((window.Auth && Auth.token()) || '') },
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    }));
+  }
+  function get(p) { return api(p).then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; }); }
+  var ST = { verified: false, creatives: [], balance: 0, attrib: '', campaigns: [] };
+
+  function setPill(el, ok, text, level) {
+    if (!el) return;
+    el.className = 'ob2-st pill ' + (ok ? 'ok' : (level || ''));
+    el.textContent = text;
+  }
+
+  function renderSamples() {
+    var host = $('ob2-samples');
+    if (!host) return;
+    var mine = (ST.creatives || []).filter(function (c) { return String(c.advertiser || '') === advScope(); });
+    if (!mine.length) { host.innerHTML = ''; return; }
+    host.innerHTML = mine.slice(0, 6).map(function (c) {
+      return '<div class="ob2-card"><div class="hd"><span class="pill ok">' + esc(c.creative_status || '') + '</span>' +
+        '<span class="tag">' + esc(c.format || '') + '</span>' +
+        '<span style="margin-left:auto;color:var(--muted)">#' + c.id + '</span></div>' +
+        '<iframe sandbox="allow-scripts" title="素材预览" srcdoc="' + esc(c.content || '') + '"></iframe></div>';
+    }).join('');
+  }
+
+  function advScope() {
+    try { return (window.Auth && Auth.scope && Auth.scope()) || ''; } catch (e) { return ''; }
+  }
+
+  function renderRest() {
+    var host = $('ob2-rest');
+    if (!host) return;
+    var hasCreative = (ST.creatives || []).length > 0;
+    var hasCampaign = (ST.campaigns || []).length > 0;
+    var approvedCamp = (ST.campaigns || []).some(function (c) { return c.review_status === 'approved'; });
+    var rows = [
+      { t: '建计划', d: hasCreative ? '选择素材库里的素材，设置预算与出价' : '建议先完成上面第 2 步（有素材才能选到素材）', ok: hasCampaign, href: '/campaigns.html', text: '去建计划' },
+      { t: '账户充值', d: '余额为 0 时计划不会参拍；充值需先完成邮箱验证', ok: Number(ST.balance) > 0, pill: Number(ST.balance) > 0 ? ('余额 ¥' + Number(ST.balance).toFixed(2)) : '当前余额 ¥0.00', href: '/adv-account.html#sec-billing', text: '去充值' },
+      { t: '归因 / 事件接入', d: 'Web 可先用第一方；App 接 AppsFlyer / Adjust / SKAN 后 ROAS 与 oCPI 才有真实口径', ok: !!ST.attrib, pill: ST.attrib ? ('已配置 ' + ST.attrib) : '未配置（可选）', href: '/adv-account.html#sec-attribution', text: '去配置' },
+      { t: '计划与素材通过审核', d: '计划与素材都审核通过后才会真实投放；驳回会显示原因', ok: approvedCamp, href: '/campaigns.html', text: '查看审核状态' }
+    ];
+    host.innerHTML = rows.map(function (r) {
+      return '<div class="ob2-step' + (r.ok ? ' done' : '') + '">' +
+        '<span class="ob2-no">' + (r.ok ? '✓' : '·') + '</span>' +
+        '<div class="ob2-body"><div class="ob2-t">' + esc(r.t) +
+        (r.pill ? ' <span class="ob2-st pill ' + (r.ok ? 'ok' : '') + '">' + esc(r.pill) + '</span>' : '') + '</div>' +
+        '<div class="ob2-d">' + esc(r.d) + '</div></div>' +
+        '<a class="ob2-st" href="' + r.href + '" style="font-size:12px">' + esc(r.text) + ' →</a></div>';
+    }).join('');
+  }
+
+  function render() {
+    var hasCreative = (ST.creatives || []).length > 0;
+    var done = [ST.verified, hasCreative, hasCreative].filter(Boolean).length;
+    var bar = $('ob2-prog-bar'); if (bar) bar.style.width = Math.round(done / 3 * 100) + '%';
+    var p = $('ob2-prog-pill');
+    if (p) { p.className = 'pill ' + (done === 3 ? 'ok' : 'info'); p.textContent = '阶段一进度 ' + done + '/3' + (done === 3 ? ' · 已拿到可投放素材' : ''); }
+    var ll = $('ob2-lib-link'); if (ll) ll.style.display = hasCreative ? '' : 'none';
+
+    setPill($('st-verify'), ST.verified, ST.verified ? '已验证 ✓' : '待验证', ST.verified ? '' : 'warn');
+    setPill($('st-sample'), hasCreative, hasCreative ? ('素材 ' + ST.creatives.length + ' 支（可直接投放）') : '素材库为空', hasCreative ? '' : 'warn');
+    setPill($('st-library'), hasCreative, hasCreative ? '可进入' : '待素材就绪', hasCreative ? '' : '');
+
+    var verifyStep = document.querySelector('.ob2-step[data-s="verify"]');
+    var sampleStep = document.querySelector('.ob2-step[data-s="sample"]');
+    var libStep = document.querySelector('.ob2-step[data-s="library"]');
+    if (verifyStep) verifyStep.className = 'ob2-step' + (ST.verified ? ' done' : ' active');
+    if (sampleStep) sampleStep.className = 'ob2-step' + (hasCreative ? ' done' : (ST.verified ? ' active' : ''));
+    if (libStep) libStep.className = 'ob2-step' + (hasCreative ? ' done' : '');
+    var c = $('ob2-code'); if (c && ST.verified) { var act = c.closest('.ob2-act'); if (act) act.style.display = 'none'; }
+
+    var sb = $('ob2-sample-btn');
+    if (sb) sb.textContent = hasCreative ? '重新获取示例素材' : '一键生成示例素材';
+    var vb = $('ob2-verify-btn'); if (vb) vb.style.display = ST.verified ? 'none' : '';
+    var rb = $('ob2-resend-btn'); if (rb) rb.style.display = ST.verified ? 'none' : '';
+
+    renderSamples();
+    renderRest();
+  }
+
+  function load() {
+    return Promise.all([
+      get('/api/account/me'),
+      get('/api/creatives'),
+      get('/api/advertiser/settings'),
+      get('/api/mmp/config'),
+      get('/api/campaigns')
+    ]).then(function (r) {
+      ST.verified = !!(r[0] && Number(r[0].email_verified) === 1);
+      ST.creatives = Array.isArray(r[1]) ? r[1] : [];
+      ST.balance = (r[2] && r[2].balance_cny) || 0;
+      ST.attrib = (r[3] && (r[3].partner || r[3].provider)) || '';
+      ST.campaigns = Array.isArray(r[4]) ? r[4] : [];
+      render();
+    }).catch(function () { render(); });
+  }
+
+  function wire() {
+    var vb = $('ob2-verify-btn');
+    if (vb) vb.onclick = function () {
+      var m = $('ob2-verify-msg'); var code = ($('ob2-code').value || '').trim();
+      if (!/^\d{6}$/.test(code)) { m.style.color = '#f87171'; m.textContent = '请输入 6 位数字验证码'; return; }
+      m.style.color = 'var(--muted)'; m.textContent = '验证中…'; vb.disabled = true;
+      api('/api/signup/verify-email', { username: (window.Auth && Auth.user()) || '', code: code, type: 'advertiser' })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (x) {
+          vb.disabled = false;
+          if (x.ok && x.d && x.d.ok) { m.style.color = '#34d399'; m.textContent = '✓ 邮箱已验证'; load(); }
+          else { m.style.color = '#f87171'; m.textContent = (x.d && (x.d.error || x.d.note)) || '验证失败'; }
+        })
+        .catch(function (e) { vb.disabled = false; m.style.color = '#f87171'; m.textContent = '请求失败：' + e.message; });
+    };
+    var rb = $('ob2-resend-btn');
+    if (rb) rb.onclick = function () {
+      var m = $('ob2-verify-msg'); m.style.color = 'var(--muted)'; m.textContent = '发送中…'; rb.disabled = true;
+      api('/api/signup/resend-verify', { username: (window.Auth && Auth.user()) || '', type: 'advertiser' })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (d) {
+          rb.disabled = false;
+          if (d && d.ok && d.sent_via === 'mail') { m.style.color = '#34d399'; m.textContent = '✓ 已发送至 ' + (d.sent_to || '你的邮箱'); }
+          else { m.style.color = '#fbbf24'; m.textContent = (d && (d.note || d.error)) || '发送失败'; }
+        })
+        .catch(function (e) { rb.disabled = false; m.style.color = '#f87171'; m.textContent = '请求失败：' + e.message; });
+    };
+    var sb = $('ob2-sample-btn');
+    if (sb) sb.onclick = function () {
+      var m = $('ob2-sample-msg'); m.style.color = 'var(--muted)'; m.textContent = '生成中…'; sb.disabled = true;
+      api('/api/advertiser/sample-creatives', {})
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (d) {
+          sb.disabled = false;
+          if (d && d.ok) {
+            m.style.color = '#34d399';
+            // 服务端在已有素材时返回 already=true（避免重复灌素材）——
+            // 这时不要照抄"你已有素材，无需重复获取"（用户会以为按钮坏了），
+            // 直接说明库里现在有几支、在哪看。
+            m.textContent = d.already
+              ? ('✓ 素材库已有 ' + (d.count || 0) + ' 支可投放素材，下面可直接预览')
+              : ('✓ ' + (d.message || ('已生成 ' + d.count + ' 支示例素材')) + ' · 可在下方预览并进入素材库');
+          } else { m.style.color = '#f87171'; m.textContent = (d && d.error) || '生成失败'; }
+          load();
+        })
+        .catch(function (e) { sb.disabled = false; m.style.color = '#f87171'; m.textContent = '请求失败：' + e.message; });
+    };
+  }
+
+  // 欢迎条：两种情况 —— 注册完成（from=signup）/ 登录后还没开投（from=login）
+  (function welcome() {
+    var host = $('ob2-welcome'); if (!host) return;
+    var q = String(location.search || '');
+    if (q.indexOf('from=signup') >= 0) {
+      host.innerHTML = '<div class="ob2-welcome">🎉 账号已开通。下一步不是直接建计划，而是按下面三步先拿到<b>可投放素材</b>（约 1 分钟），再去建计划。</div>';
+    } else if (q.indexOf('from=login') >= 0) {
+      host.innerHTML = '<div class="ob2-welcome">👋 欢迎回来。系统检测到还没有可投放的计划 / 素材，先按下面三步走完就能开投（每步都能单独点开）；' +
+        '<b>已经开投的账号</b>请直接去 <a href="/growth-overview.html" style="color:#7fd1ff">我的概览</a> 或 ' +
+        '<a href="/campaigns.html" style="color:#7fd1ff">广告系列</a>。</div>';
+    }
+  })();
+
+  function boot() { wire(); load(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

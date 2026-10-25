@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开发者演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM′ 排序 · 收益可视化</title>
+<style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.fcard{position:relative;overflow:hidden;
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.028));
+    border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:120px;
+    box-shadow:0 16px 38px -26px rgba(0,0,0,.75);
+    transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.fcard::before{content:'';position:absolute;inset:0 0 auto 0;height:2px;
+    background:linear-gradient(92deg,#38bdf8,#22d3ee 45%,#7c3aed 80%,transparent)}
+.fcard:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.34);box-shadow:0 26px 52px -26px rgba(0,0,0,.85),0 0 0 1px rgba(56,189,248,.25),0 0 44px -8px rgba(56,189,248,.22)}
+.fcard h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:center;letter-spacing:-.01em}
+.render{flex:1;background:#070b16;border:1px dashed var(--line-hi);border-radius:10px;padding:10px;overflow:auto;min-height:90px;font-size:12px;color:var(--muted)}
+.render video{width:100%;border-radius:8px;background:#000}
+button.ghost:hover{background:rgba(255,255,255,.09);border-color:rgba(56,189,248,.4);box-shadow:none}
+a.btn-link{display:inline-block;background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:10px;
+    padding:9px 15px;cursor:pointer;font-size:13px;font-weight:700;text-decoration:none;
+    box-shadow:0 8px 20px -12px rgba(34,211,238,.65);transition:transform .16s ease,box-shadow .16s ease}
+a.btn-link:hover{transform:translateY(-1px);box-shadow:0 12px 26px -12px rgba(34,211,238,.8),0 0 0 1px rgba(56,189,248,.3);color:#04122a}
+code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px 6px;border-radius:6px;color:#cbe6ff;font-size:12px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.log{background:#060a14;border:1px solid var(--line);border-radius:12px;height:200px;overflow:auto;padding:12px;
+    font:12px/1.5 ui-monospace,Consolas,monospace;color:#9fb3d1}
+.log .t{color:#5b6b86}
+.log .g{color:var(--ok)}
+.log .r{color:var(--bad)}
+.log .y{color:var(--warn)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px}
+.kv b{color:var(--muted);font-weight:600}
+.push{position:fixed;right:18px;top:74px;width:290px;background:rgba(20,28,52,.97);backdrop-filter:blur(14px);
+    border:1px solid var(--line-hi);border-radius:16px;padding:13px;box-shadow:0 24px 50px -18px rgba(0,0,0,.75);display:none;z-index:99}
+.push img{width:40px;height:40px;border-radius:10px;vertical-align:middle;margin-right:8px}
+.attrib{font-size:11px;color:var(--muted);margin-top:6px;padding:6px 8px;background:rgba(255,255,255,.03);
+    border-radius:8px;border:1px solid var(--line)}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.wrap{padding:16px}}
+/* 广告形态演示：用户侧真实效果的舞台容器与动效（开屏/插屏/浮标/应用内View） */
+.ad-stage{position:relative;overflow:hidden}
+@keyframes fx-fade{from{opacity:0}to{opacity:1}}
+@keyframes fx-pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes fx-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes fx-slide{from{transform:translateX(140%);opacity:0}to{transform:translateX(0);opacity:1}}</style>
+<link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="applink-nav" style="min-height:56px"></div>
+<header>
+  <h1>开发者演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM′ 排序 · 收益可视化</h1>
+  <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
+</header>
+
+<div class="wrap">
+  <!-- 路线图：三条链路导览 -->
+  <div class="panel" id="linkNav" style="border-color:#1e3a5f;background:linear-gradient(180deg,rgba(56,189,248,.08),transparent)">
+    <h3 style="margin:0 0 6px">路线图：这一页在演示什么 <span class="tag">按链路看</span></h3>
+    <div class="sub" style="font-size:12px">
+      整个平台只有三条链路：<b>① 广告主链路</b>（花钱买用户）、<b>② 开发者链路</b>（把流量卖钱）、<b>③ 运营管理链路</b>（把两边的钱和数对平）。
+      点下面的按钮，只高亮该链路涉及的模块；每个模块的标题后面标了它在链路里的位置。
+    </div>
+    <div class="row" style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <button data-filter="all">全部</button>
+      <button class="ghost" data-filter="dev">① 开发者链路 · 把流量卖钱</button>
+      <button class="ghost" data-filter="adv">② 广告主链路 · 花钱买用户</button>
+      <button class="ghost" data-filter="ops">③ 运营管理链路 · 把账算平</button>
+    </div>
+    <div id="linkDesc" class="sub" style="font-size:12px"></div>
+  </div>
+
+  <!-- 配置 -->
+  <div class="panel" data-link="dev">
+    <h3 style="margin:0 0 6px">⓪ 接入与注册 <span class="tag">开发者链路 · 第 1 步</span></h3>
+    <div class="row" style="margin-bottom:10px">
+      <label>平台地址</label><input id="platform" placeholder="默认=当前域名" value="">
+      <label>媒体服务端</label><input id="ms" placeholder="默认=当前域名/ms" value="">
+      <label>媒体域名(publisher)</label><input id="pub" value="zheshi-lian.github.io" style="width:160px">
+      <a class="btn-link" href="/register.html#publisher">① 开发者入驻</a>
+      <button class="ghost" id="rejoin" title="仅演示用：重新获取沙箱密钥跑通本页形态演示">重取沙箱密钥</button>
+      <button class="ghost" id="runall">▶ 一次性跑完 16 种形态</button>
+      <label style="margin-left:8px"><input type="checkbox" id="sim"> 模拟完播(跳过看视频)</label>
+    </div>
+    <div class="kv" id="envbox">
+      <b>api_key</b><span id="apikey" class="muted">— 未注册 —</span>
+      <b>设备指纹</b><span id="fp" class="muted">— 计算中 —</span>
+      <b>指纹置信度</b><span id="fpconf" class="muted">—</span>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">上方「① 开发者入驻」会跳到 <a href="/register.html#publisher" style="color:#7fd1ff">统一登录 / 注册页</a> 开通<b>可登录的开发者账号</b>；本页展示用的「沙箱密钥」已自动获取（仅供形态演示，无法登录后台）。</div>
+  </div>
+
+  <!-- ① 你的收入怎么来的（媒体价值主线） -->
+  <div class="panel" data-link="dev" style="margin-bottom:14px;border-color:#2f6d4d;background:linear-gradient(180deg,rgba(52,211,153,.06),transparent)">
+    <h3 style="margin:0 0 6px">① 你的收入怎么来的：收入 = 展示次数 × 填充率 × eCPM <span class="tag">媒体价值主线</span> <span class="tag">开发者链路 · 结果口径</span></h3>
+    <div class="sub" style="font-size:12px">
+      作为开发者（媒体），你只需要关心两个数：<b>每一千次曝光能卖多少钱（eCPM）</b>、<b>有多少曝光卖得出去（填充率）</b>。
+      <b>收入 = 展示次数 × 填充率 × eCPM ÷ 1000。</b>
+      <br>本平台抬升你收入的两条路径：
+      <b>① 让更多买方同场竞价</b>——Prebid 头部竞价 + 外部需求方接入，买方越多、出价越高（见「②」「⑤」）；
+      <b>② 让排序选出真正值钱的广告</b>——eCPM′ 排序机制，把成交价抬上去（见「③」）。
+      你能提供的库存越丰富（16 种广告形态，见「④」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见「⑥」）决定这些收入是否<b>稳定、可信、能到账</b>。
+    </div>
+  </div>
+
+  <!-- ② Prebid.js 头部竞价（开发者侧）：把同一广告位同时卖给多家，抬高出价 -->
+  <div class="panel" data-link="dev">
+    <h3 style="margin:0 0 8px">② Prebid.js 头部竞价 <span class="tag">开发者侧 · 抬高出价</span> <span class="tag">开发者链路 · 第 3 步（多买方竞价）</span> <span id="hbStatus" class="badge">Prebid.js 未加载</span></h3>
+    <div class="sub" style="font-size:12px">开发者在页面 / App WebView 接入 <b>Prebid.js</b>，把同一广告位同时发给多个需求方——<b>本平台 ADX 作为其中一个 bidder</b> 参与竞价，谁出价高谁胜出（与「⑤ 外部需求方接入」方向相反：那里买方注册进我们拍卖；这里是我们作为买方 bidder 去参与开发者的 Header Bidding）。<b>买方越多 → 竞价越充分 → 你的 eCPM 越高。</b>点击运行，看本平台 ADX 与其他参拍方同场比价。</div>
+    <div class="row" style="margin:10px 0">
+      <button id="hbRun" style="padding:10px 18px;background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:10px;font-weight:700;cursor:pointer">▶ 运行 Header Bidding 拍卖</button>
+      <span class="note" style="font-size:11px;color:var(--dim)">（本平台 ADX 经 Prebid.js 真实出价；其余参拍座席取本次 <code>/openrtb2/bid</code> 真实回传，其中本地 sim 座席会如实标注）</span>
+    </div>
+    <div id="hbOut"><div class="note">尚未运行。</div></div>
+  </div>
+
+  <!-- ③ eCPM′ 排序机制：决定谁赢得你的广告位 -->
+  <div class="panel" data-link="dev adv">
+    <h3 style="margin:0 0 8px">③ eCPM′ 排序机制 <span class="tag">决定你的广告位卖给谁</span> <span class="tag">开发者链路 · 第 4 步（排序选谁）</span> <span class="tag">广告主链路 · 第 3 步（出价怎么算）</span></h3>
+    <div class="sub" style="font-size:12px">这一节回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。同一广告位，多个广告主带着「命中意图程度 + 素材亮点 + 一键动作」同场竞价，排序分数由 <b>效果预测（pCTR / pCVR）× 价值预测（LTV / 预测 GMV）× 出价</b> 共同决定，<b>权重按广告主的出价目标（CPM / oCPI / ROAS）与所在行业自适应</b>；再叠加品牌安全、频控、素材疲劳度等约束与降权项。<b>排序越靠前、成交价越高，你每一千次曝光拿到手的钱（eCPM）就越高</b>——这正是把流量卖出更高价格的机制本身。下方为完整演示（复用 <code>/api/ecpm/*</code> 真实引擎）。</div>
+    <div class="kv" style="margin-top:10px">
+      <b>排序通式</b><span><b>eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价</b>（单位：每一千次曝光能挣多少钱）</span>
+      <b>① 质量度 · 效果预测</b><span>pCTR / pCVR / 意图匹配度 / 素材体验分 —— 模型实时预估（贝叶斯融合评测先验 + 行为回流）</span>
+      <b>② 价值预测</b><span>按广告主出价目标与行业取值：<b>CPM</b>=出价（品牌价值=1）；<b>oCPI / CPA</b>＝目标 CPA × pCVR；<b>ROAS</b>＝预测 GMV ÷ 目标 ROAS；游戏看 LTV、电商看即时 GMV</span>
+      <b>③ 服务可信度（约束项，≤1 只降不升）</b><span>品牌安全、频控与素材疲劳度、投诉率、SLA 履约 —— 是<b>降权项</b>，不是可以买排名的加分项</span>
+    </div>
+    <div class="note" style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.7">
+      <b>为什么这样设计，而不是"效果×LTV×出价×服务承诺"相乘：</b>
+      ① 相乘式里 <b>LTV 被算了两遍</b>（效果本身已含 LTV），且量纲会变成"元的三次方"，不再是 eCPM；
+      ② 固定四因子无法表达不同行业 —— 游戏看 <b>LTV / ROAS</b>，电商看 <b>即时 GMV</b>，<b>品牌曝光没有转化</b>必须走独立的 CPM 分支，否则会被算成 0，白白丢掉品牌预算这块收入；
+      ③ 权重与分支<b>按出价目标与行业自适应</b>，后续加入频控、疲劳度、预算平滑时也不用推翻公式。
+      <br>完整交互式模拟器（含逐因子拆解）见 <a href="/ecpm_demo.html" style="color:#7fd1ff">eCPM′ 演示</a>；本页只讲它与你收入的关系。
+    </div>
+  </div>
+
+  <!-- ④ 广告形式（开发者 / 媒体方渲染） -->
+  <div class="panel" data-link="dev" style="margin-bottom:14px">
+    <h3 style="margin:0 0 6px">④ 广告形式（你的库存：16 种形态，激励广告只是其中一种） <span class="tag">开发者链路 · 第 2 步（广告位/库存）</span></h3>
+    <div class="sub" style="font-size:12px"><b>聚合长尾流量</b> = 把大量长尾 App 开发者的广告位聚合起来，以不同<b>形态</b>呈现；下方用"假想媒体"代表被聚合的一家长尾流量，把形态跑一遍：竞价 → 渲染 →（激励视频）S2S 结算 + OMID + 设备指纹。形态 ≠ 平台，真正的"外部需求方(DSP)接入"见「外部 DSP 接入」页。<br>
+      形态清单：<b>16 种</b> = 横幅 banner · 激励视频 · 插屏 · 开屏 · 原生 · 浮标 · 互动 · 应用内 View · 图标 · 推送 · 试玩广告（11 种通用）+ <b>AI 结果页内嵌 / 对话流内嵌 / 追问建议位 / 生成赞助提示位 / 任务完成激励位（5 种 AI 原生）</b>。</div>
+  </div>
+  <div class="grid" id="cards"></div>
+
+  <!-- ④-B AI 应用原生广告：意图识别驱动（AI 应用媒体最关心的部分） -->
+  <div class="panel" data-link="dev" style="margin:16px 0 14px">
+    <h3 style="margin:0 0 6px">④-B AI 应用原生广告 · 由「实时意图 + 交互特征」决定推什么、何时推 <span class="tag">意图识别优势</span> <span class="tag">开发者链路 · 第 2 步（AI 场景库存）</span></h3>
+    <div class="sub" style="font-size:12px">
+      通用广告只能按「广告位」推；AI 应用里，用户<b>正在说什么、做到哪一步</b>才是最强的信号。
+      下面这个案例：用户在 AI 助手里问考勤系统选型 —— 平台据此推出<b>考勤 SaaS 的推荐与试用</b>，
+      并按任务阶段选形态（生成中给内容旁提示、回答完给结果页内嵌、任务完成给自愿激励位）。
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <!-- 左：对话场景 -->
+      <div>
+        <div style="background:#0f172a;border:1px solid #1f2a44;border-radius:10px;padding:10px">
+          <div style="font-size:11px;color:#8a93a6;margin-bottom:6px">AI 助手 App · 会话 <code id="aiSid">—</code></div>
+          <div style="background:#eff6ff;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12.5px;color:#0f172a;margin-left:26px">
+            我们公司 50 人，考勤一直用 Excel 记，想上一套考勤系统，有推荐吗？</div>
+          <div style="background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:12.5px;color:#0f172a;margin-right:26px">
+            选型看三点：考勤方式（GPS/门禁/WiFi）、排班复杂度、与钉钉/企微/飞书打通。你们 50 人、排班简单的场景，优先看轻量化 SaaS……</div>
+          <div id="aiHintSlot" style="margin-top:8px"></div>
+          <div style="background:#f8fafc;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12.5px;color:#0f172a;margin-right:26px">
+            已按上面三点整理一份选型清单。<b>（任务完成）</b></div>
+          <div id="aiResultSlot" style="margin-top:8px"></div>
+          <div id="aiRewardSlot" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <!-- 右：推理过程 -->
+      <div>
+        <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="aiInferBtn">① 解析这段对话的意图</button>
+          <button class="ghost" id="aiBidBtn">② 用这个意图去竞价</button>
+          <button class="ghost" id="aiDemoBtn">③ 渲染意图匹配的推荐样例</button>
+        </div>
+        <div class="kv" style="margin-top:10px">
+          <b>端侧抽取</b><span>对话原文<b>不出设备</b>，端侧只抽出标签再上报：<code>attendance</code>、<code>hr-saas</code>、<code>sme-50</code>、<code>trial</code></span>
+          <b>意图结果</b><span id="aiTags">—</span>
+          <b>意图强度 / 阶段</b><span id="aiStage">—</span>
+          <b>真实竞价结果</b><span id="aiBid">—</span>
+        </div>
+        <div style="font-size:11.5px;color:#8a93a6;margin-top:8px">
+          演示说明：下方推荐卡是<b>标注为「演示素材」的样例</b>（真实库存里未必正好有一条考勤广告），
+          用于说明"意图 → 推荐与试用"的呈现方式；真实的竞价结果见上方「真实竞价结果」一栏。<br>
+          想逐项调交互特征（对话轮次 / 任务深度 / 生成参与度）看形态怎么变 →
+          <a href="/ai-native-demo.html" style="color:#7fd1ff">AI 原生位详细演示台</a>。<br>
+          <b>激励广告变现（看完广告得积分 → 换大模型额度，含服务端完播结算与积分流水）</b> →
+          <a href="/reward-demo.html" style="color:#7fd1ff">激励广告变现演示</a>；
+          <b>真实客户示例：家庭作业本（MCP 接钉钉班级群 → 家庭日历 → 角色任务）</b> →
+          <a href="/family-homework.html" style="color:#7fd1ff">家庭作业本</a>；
+          <b>广告主 × 开发者全链路实跑控制台（含一键回归）</b> →
+          <a href="/demo-console.html" style="color:#7fd1ff">演示控制台</a>。<br>
+          <b>全部演示的入口与推荐路线（先总览 → 按角色 → 用户视角）</b> →
+          <a href="/demo.html" style="color:#7fd1ff">演示中心</a>。
+        </div>
+        <div style="margin-top:10px;font-size:12px">
+          <b>实测：同一出价（¥20 CPM）、同一素材，只因交互阶段不同 → 完整对照见下方整表</b>
+        </div>
+      </div>
+    </div>
+    <!-- 实测对照表放到整宽：5 列在右栏会被挤扁，数字也对不齐 -->
+    <div class="tablewrap" style="margin-top:12px">
+      <div id="aiTable" class="muted" style="font-size:12px">加载中…</div>
+    </div>
+  </div>
+
+  <!-- 明细面板 -->
+  <div class="grid" style="margin-top:16px">
+    <div class="panel" data-link="ops">
+      <h3 style="margin:0 0 8px">🛡 设备指纹层（反"多设备农场化"） <span class="tag">运营链路 · 反作弊</span></h3>
+      <div class="kv">
+        <b>device_fp</b><span id="fp2">—</span>
+        <b>令牌绑定</b><span>rw_token.device_fp 与结算设备必须一致，跨设备重放 → <code>DEVICE_FP_MISMATCH</code></span>
+        <b>设备级风控</b><span>单指纹 10 分钟内结算 &gt; <code id="fpmax">30</code> 次 → <code>DEVICE_FP_RATE_LIMIT</code></span>
+        <b>上次裁决</b><span id="fplast">—</span>
+      </div>
+    </div>
+    <div class="panel" data-link="ops">
+      <h3 style="margin:0 0 8px">👁 OMID / 可见性测量（VAST 4.0 标配） <span class="tag">运营链路 · 计量</span></h3>
+      <div class="kv">
+        <b>VAST 节点</b><span><code>&lt;AdVerifications&gt;&lt;Verification&gt;</code> 指向 <code>omid-session.js</code></span>
+        <b>测量方式</b><span>几何可见性（≥50% 像素连续可见 ≥1s = 可见曝光）</span>
+        <b>回传端点</b><span><code>GET /vast/omid</code></span>
+        <b>本次可见性</b><span id="omidlast">—</span>
+      </div>
+    </div>
+    <div class="panel" data-link="ops">
+      <h3 style="margin:0 0 8px">📋 完整体验汇总 <span class="tag">运营链路 · 全链路留痕</span></h3>
+      <table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <!-- ⑤ 外部需求方(DSP)接入：谁在买你的流量 -->
+  <div class="panel" data-link="adv">
+    <h3 style="margin:0 0 8px">⑤ 外部需求方(DSP)接入 <span class="tag">谁在买你的流量</span> <span class="tag">广告主链路 · 买方进场</span></h3>
+    <div class="sub" style="font-size:12px">
+      把外部买方（其他 DSP、广告网络、或代理商自有竞价端）的 <b>OpenRTB 出价端点</b>注册进本平台拍卖，
+      它就会在每次竞价时收到我们的 bid request 并出价，买走开发者（媒体）的广告位。
+      <b>这里我们是卖方，注册进来的是买方。</b><br>
+      买方越多 → 竞争越充分 → 开发者 eCPM 越高 → 平台毛利越高。真实需求方对接属商务动作，
+      操作入口见 <a href="/dsp.html" style="color:#7fd1ff">「外部 DSP 接入」</a>。<br>
+      <b>注意方向</b>：代理去外部平台（短视频 / 社交平台等）花钱投放是<b>相反方向</b>（我们是买方），
+      由投放中台处理，不在本平台范围内。
+    </div>
+  </div>
+
+  <!-- ⑥ 风控 / 品牌安全 / 结算可信度：决定收入是否稳定、可信、能到账 -->
+  <div class="panel" data-link="ops">
+    <h3 style="margin:0 0 8px">⑥ 能力矩阵 · 风控与结算可信度 <span class="tag">收入是否稳定可信</span> <span class="tag">运营链路 · 结算与对账</span></h3>
+    <div class="sub" style="font-size:12px">前面五节解决「<b>能卖多少钱</b>」，这一节解决「<b>这笔钱是否稳定、可信、真能到账</b>」：反作弊（设备指纹防多设备农场化）、OMID 可见性度量、品牌安全分层，以及 <b>S2S HMAC 签收回执 + 双端账本逐笔对账</b>——每一笔消耗可追溯，客户端不可伪造。下表为能力对照（✓ 具备 / △ 部分或待补 / ✗ 无）。</div>
+    <!-- 表格样式统一走 design.css（不再内联硬编码色板）：表头/边框/hover/圆角全站一致 -->
+    <div class="tablewrap">
+      <table class="tbl-zebra">
+        <thead><tr>
+          <th>能力维度</th>
+          <th style="text-align:center">dellai.xyz 平台（我们）</th>
+          <th style="text-align:center">常见平台水平</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>实时竞价 RTB 引擎（毫秒级）</td><td style="text-align:center">✓ 自研</td><td style="text-align:center">✓ 行业标配</td></tr>
+          <tr><td>意图 Agent 智能出价</td><td style="text-align:center">✓ LLM 相关性/出价</td><td style="text-align:center">△ 规则/传统算法</td></tr>
+          <tr><td>VAST 4.0 + OMID 可见性测量</td><td style="text-align:center">✓</td><td style="text-align:center">△ 部分</td></tr>
+          <tr><td>设备指纹风控 + 跨设备重放拦截</td><td style="text-align:center">✓</td><td style="text-align:center">△</td></tr>
+          <tr><td>S2S 服务端结算 + HMAC 防伪造</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
+          <tr><td>外部需求方(DSP)接入（OpenRTB 出价端点）</td><td style="text-align:center">✓ 可注册接入</td><td style="text-align:center">△ 以聚合为主</td></tr>
+          <tr><td>长尾流量聚合（SSP 核心）</td><td style="text-align:center">✓ 核心能力</td><td style="text-align:center">✓</td></tr>
+          <tr><td>开户与结算灵活性</td><td style="text-align:center">✓ 不设最低充值</td><td style="text-align:center">✓ 类似</td></tr>
+          <tr><td>多形态广告（banner/激励/插屏/开屏/原生/浮标/互动/View/icon/push/试玩 + 5 种 AI 原生）</td><td style="text-align:center">✓ 16 种</td><td style="text-align:center">✓</td></tr>
+          <tr><td>反作弊 / 数据安全体系</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 事件日志 -->
+  <div class="panel" data-link="ops">
+    <h3 style="margin:0 0 8px">📜 事件日志 <span class="tag">运营链路 · 每一笔可追溯</span></h3>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<div class="push" id="push"><img id="pushimg" src=""><div><b id="pushtitle"></b><div id="pushbody" style="font-size:12px;color:var(--muted)"></div></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+// 地址默认按"当前打开页面域名"推导：本地=127.0.0.1:8080，公网隧道=隧道域名，媒体服务端统一走 /ms 代理（单端口）
+const PLATFORM = () => $('#platform').value.trim() || location.origin;
+const MS  = () => $('#ms').value.trim() || (location.origin + '/ms');
+const PUB = () => $('#pub').value.trim();
+let API_KEY = '', FP = '', FP_CONF = 0.93;
+// AI 原生形态按"会话"记忆用户关过哪个位：同一 session_id 内，关闭过的位不再下发
+const SESSION_ID = 'demo-' + Date.now().toString(36);
+
+/* ===== 设备指纹：canvas + 环境信号，FNV-1a 稳定哈希 ===== */
+function computeFP(){
+  let px='no-canvas';
+  try{ const c=document.createElement('canvas'); const x=c.getContext('2d');
+    x.textBaseline='top'; x.font="16px 'Arial'"; x.fillStyle='#f60'; x.fillRect(2,2,120,20);
+    x.fillStyle='#0a0'; x.fillText('applink-fp',4,4); x.fillStyle='rgba(0,0,255,.4)'; x.fillText('applink-fp',6,6);
+    px=c.toDataURL();
+  }catch(e){}
+  const s=[navigator.userAgent,navigator.language,screen.width+'x'+screen.height+'x'+screen.colorDepth,
+    new Date().getTimezoneOffset(),navigator.hardwareConcurrency||0,navigator.deviceMemory||0,
+    (navigator.languages||[]).join(','),px.length+px.slice(-24)].join('§');
+  const fnv=(str,seed)=>{let h=seed>>>0;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193);}return h>>>0;};
+  const a=fnv(s,0x811c9dc5),b=fnv(s,0x12345678);
+  return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
+}
+FP = computeFP();
+$('#fp').textContent = FP; $('#fp2').textContent = FP; $('#fpconf').textContent = FP_CONF;
+
+/* ===== 日志 ===== */
+function log(msg,cls){
+  const d=$('#log'); const t=new Date().toLocaleTimeString();
+  const el=document.createElement('div'); el.innerHTML=`<span class="t">[${t}]</span> <span class="${cls||''}">${msg}</span>`;
+  d.appendChild(el); d.scrollTop=d.scrollHeight;
+}
+window.__OMID_LOG__ = (ev,viewable,dur)=>{ $('#omidlast').textContent = ev + (viewable?'(可见)':(ev==='viewable'?'':'') ); log('OMID ▸ '+ev+(viewable?' viewable':'')+(dur?(' '+dur+'ms'):''), viewable?'g':'y'); };
+
+/* ===== 工具 ===== */
+const fire = u => { try{ new Image().src=u; }catch(e){} };
+async function post(path,body){ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); return r; }
+function durToMs(s){ if(!s||s.indexOf(':')<0) return 52000; const p=s.split(':').map(Number); return (p[0]*3600+p[1]*60+p[2])*1000; }
+
+/* ===== 竞价 ===== */
+async function bid(format, extraExt){
+  const id='demo_'+format+'_'+Date.now();
+  // device 必须带 ua/os/w/h：反作弊据此判 bot 信号，缺字段会被整单拦截（演示页"6 形态不显示"的真实根因）
+  // session_id：AI 原生形态按会话记忆"用户关过哪个位"，关闭后本会话不再下发
+  const extExt = Object.assign({ cat:'game', ad_type:format, device_fp:FP, session_id: SESSION_ID }, extraExt||{});
+  const body={ id, site:{domain:PUB(),keywords:'休闲游戏,激励视频,'+format},
+    imp:[{ id, bidfloor:2.0, ext:extExt }],
+    device:{ ua:navigator.userAgent||'', os:(navigator.platform||'web'), w:screen.width||0, h:screen.height||0, geo:{country:'CN'} } };
+  const r=await post(PLATFORM()+'/ssp/bid',body); const j=await r.json();
+  const seat=j.seatbid&&j.seatbid[0]; const b=seat&&seat.bid&&seat.bid[0];
+  return {id,bid:b,crid:b&&b.crid,ext:b&&b.ext,raw:j};
+}
+
+/* ===== 解析 VAST 4.0 ===== */
+function parseVast(xml){
+  const p=new DOMParser().parseFromString(xml,'text/xml');
+  let mediaUrl='',duration=''; const tracking={};
+  const imp=p.querySelector('Impression'); if(imp&&imp.textContent) tracking.impression=imp.textContent.trim();
+  const mfs=p.getElementsByTagName('MediaFile'); for(let i=0;i<mfs.length;i++){const t=(mfs[i].textContent||'').trim(); if(t&&!mediaUrl) mediaUrl=t;}
+  const ds=p.getElementsByTagName('Duration'); if(ds[0]) duration=(ds[0].textContent||'').trim();
+  const trs=p.getElementsByTagName('Tracking'); for(let j=0;j<trs.length;j++){const ev=trs[j].getAttribute('event'); const u=(trs[j].textContent||'').trim(); if(ev&&u) tracking[ev]=u;}
+  const av=p.getElementsByTagName('AdVerifications'); const omid = av && av.length ? '有(AdVerifications)' : '无';
+  return {mediaUrl,duration,tracking,omid,ver:/<VAST[^>]*version="4\.0"/.test(xml)?'4.0':'?'};
+}
+
+/* ===== 渲染各形态 ===== */
+function renderCard(fmt, render){
+  const card=document.querySelector(`.fcard[data-fmt="${fmt}"] .render`);
+  card.innerHTML=''; render(card);
+}
+// 用 iframe 承载 HTML 创意：position:fixed 等全屏样式被限制在 iframe 视口内，不再溢出卡片/遮盖整页
+function renderHtmlAd(box, html){
+  box.innerHTML='';
+  const f=document.createElement('iframe');
+  f.setAttribute('sandbox','allow-scripts allow-same-origin');
+  f.style.cssText='width:100%;height:260px;border:0;background:#fff;border-radius:6px';
+  f.srcdoc=html;
+  box.appendChild(f);
+}
+function fireImp(impid){ fire(PLATFORM()+'/ssp/imp?pub='+encodeURIComponent(PUB())+'&imp='+encodeURIComponent(impid)); }
+
+/* ===== 用户侧真实效果渲染（开屏 / 插屏 / 浮标 / 应用内 View）=====
+ * 这些形态服务端返回的是 position:fixed 全屏 HTML；直接 innerHTML 注入整页会把全屏遮罩撑到整页
+ * （之前 view 形态"布局乱掉"的根因）。这里统一改为：在相对定位的舞台容器内渲染，并把任何
+ * position:fixed 收束为 absolute，彻底限制在卡片内；同时为开屏加倒计时、插屏加模态、浮标加浮动动效，
+ * 让三种形态在用户侧的可区分度与真实感显著提升。 */
+const AD_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif";
+const AD_ICON = '<div style="width:56px;height:56px;border-radius:14px;flex:none;background:linear-gradient(135deg,#1e3a8a,#0ea5e9);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.3)">AD</div>';
+const AD_ICON_BIG = '<div style="width:88px;height:88px;border-radius:22px;flex:none;background:linear-gradient(135deg,#1e3a8a,#0ea5e9);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;box-shadow:0 14px 34px rgba(0,0,0,.4)">AD</div>';
+function safeContain(html){ return String(html||'').replace(/position\s*:\s*fixed/gi,'position:absolute'); }
+function closeFx(box,msg){
+  if(!box) return;
+  if(box._t){ clearInterval(box._t); box._t=null; }
+  box.classList.remove('ad-stage'); box.style.minHeight='';
+  box.innerHTML='<div style="height:100%;min-height:120px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px">'+msg+'</div>';
+}
+function renderSplash(box,ext){
+  if(box._t){ clearInterval(box._t); box._t=null; }
+  var adv=(ext&&ext.advertiser)||'AppLink ADX', title=(ext&&ext.title)||'开屏广告', body=(ext&&ext.body)||'由 AppLink ADX 下发';
+  box.innerHTML='<div class="fx-stage" style="position:absolute;inset:0;color:#fff;font-family:'+AD_FONT+';background:linear-gradient(165deg,#0b1020 0%,#1e3a8a 55%,#0ea5e9 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;animation:fx-fade .4s ease">'+
+    '<div id="fx-skip" onclick="closeFx(this.closest(\'.fx-stage\').parentNode,\'已跳过开屏\')" style="position:absolute;right:12px;top:12px;cursor:pointer;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:5px 11px;font-size:12px;backdrop-filter:blur(6px)">跳过 3</div>'+
+    AD_ICON_BIG+
+    '<div style="font-size:20px;font-weight:800;letter-spacing:-.01em">'+title+'</div>'+
+    '<div style="font-size:12.5px;opacity:.75">'+body+'</div>'+
+    '<div style="position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:10.5px;opacity:.5">广告 · AppLink ADX</div></div>';
+  var n=3, skip=box.querySelector('#fx-skip');
+  box._t=setInterval(function(){ n--; if(n>0){ skip.textContent='跳过 '+n; } else { clearInterval(box._t); box._t=null; closeFx(box,'开屏展示完成'); } },1000);
+}
+function renderInterstitial(box,ext){
+  var adv=(ext&&ext.advertiser)||'AppLink ADX', title=(ext&&ext.title)||'插屏广告', body=(ext&&ext.body)||'全屏展示，可随时关闭';
+  box.innerHTML='<div class="fx-stage" style="position:absolute;inset:0;background:rgba(3,8,20,.82);display:flex;align-items:center;justify-content:center;font-family:'+AD_FONT+';color:#fff">'+
+    '<div style="width:300px;max-width:92%;border-radius:18px;overflow:hidden;position:relative;background:linear-gradient(150deg,#1e3a8a 0%,#0b1020 55%,#0ea5e9 160%);box-shadow:0 20px 50px rgba(0,0,0,.5);animation:fx-pop .35s ease">'+
+    '<button onclick="closeFx(this.closest(\'.fx-stage\').parentNode,\'已关闭插屏广告\')" style="position:absolute;right:10px;top:10px;border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:28px;height:28px;cursor:pointer;line-height:1">×</button>'+
+    '<div style="padding:20px 18px 16px"><span style="display:inline-block;background:linear-gradient(92deg,#f59e0b,#ef4444);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px">限时优惠</span>'+
+    '<div style="display:flex;align-items:center;gap:12px;margin-top:12px">'+AD_ICON+'<div style="min-width:0"><div style="font-size:18px;font-weight:800;line-height:1.25">'+title+'</div><div style="font-size:12px;opacity:.72;margin-top:3px">'+body+'</div></div></div>'+
+    '<div style="font-size:11.5px;opacity:.7;margin-top:12px"><span style="color:#fbbf24">★★★★★</span> 4.9 · 高质量广告主</div>'+
+    '<a href="#" onclick="event.preventDefault();closeFx(this.closest(\'.fx-stage\').parentNode,\'已点击 CTA 了解详情\')" style="display:block;margin-top:14px;background:linear-gradient(92deg,#22d3ee,#a7f3d0);color:#04122a;text-align:center;padding:11px;border-radius:14px;text-decoration:none;font-size:14.5px;font-weight:800">立即了解 →</a>'+
+    '<div style="margin-top:9px;font-size:10.5px;opacity:.5;text-align:center">广告 · AppLink ADX</div></div></div></div>';
+}
+function renderFloat(box,ext){
+  if(box._t){ clearInterval(box._t); box._t=null; }
+  var adv=(ext&&ext.advertiser)||'AppLink ADX', title=(ext&&ext.title)||'浮标广告', body=(ext&&ext.body)||'限时活动';
+  box.innerHTML='<div class="fx-stage" style="position:absolute;inset:0;font-family:'+AD_FONT+';">'+
+    '<div style="position:absolute;right:12px;bottom:12px;width:200px;animation:fx-slide .5s ease, fx-bob 3s ease-in-out infinite">'+
+    '<div style="position:relative;background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(37,99,235,.45);color:#fff">'+
+    '<button onclick="closeFx(this.closest(\'.fx-stage\').parentNode,\'已关闭浮标广告\')" style="position:absolute;right:8px;top:8px;border:0;background:rgba(255,255,255,.25);width:22px;height:22px;border-radius:50%;color:#fff;font-size:14px;line-height:22px;cursor:pointer;padding:0">×</button>'+
+    '<div style="display:flex;align-items:center;gap:10px">'+AD_ICON+'<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+title+'</div><div style="font-size:11px;opacity:.85;margin-top:2px">'+body+'</div></div></div>'+
+    '<a href="#" onclick="event.preventDefault();closeFx(this.closest(\'.fx-stage\').parentNode,\'已点击浮标 CTA\')" style="display:block;text-align:center;margin-top:10px;background:#fff;color:#2563eb;font-size:12px;font-weight:700;padding:6px 0;border-radius:6px;text-decoration:none">立即体验</a>'+
+    '</div></div></div>';
+}
+function viewFallback(ext){
+  var adv=(ext&&ext.advertiser)||'AppLink ADX';
+  return '<div style="position:relative;width:300px;max-width:94%;height:140px;margin:14px auto;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border-radius:8px;display:flex;align-items:center;padding:12px;gap:12px;box-shadow:0 4px 12px rgba(99,102,241,.3)"><div style="font-size:14px;font-weight:700">'+adv+' 应用内 View 广告</div></div>';
+}
+
+const FORMATS=[
+  {fmt:'rewarded',name:'激励视频',desc:'VAST4 + 完播结算 + OMID',seo:'/rewarded-video.html'},
+  {fmt:'interstitial',name:'插屏',desc:'全屏 HTML',seo:'/interstitial-ad.html'},
+  {fmt:'splash',name:'开屏',desc:'启动页全屏（带跳过倒计时）',seo:'/app-open-ad.html'},
+  {fmt:'native',name:'原生',desc:'结构化 JSON 自渲染',seo:'/native-ad.html'},
+  {fmt:'float',name:'浮标广告',desc:'右下角悬浮小窗（浮动动效·可关闭）'},
+  {fmt:'interactive',name:'互动广告',desc:'富媒体（转盘/抽奖/游戏化）'},
+  {fmt:'view',name:'应用内 View',desc:'Activity + 像素坐标 → addView 到视图树'},
+  {fmt:'icon',name:'图标/下载',desc:'小图 + 落地'},
+  {fmt:'push',name:'推送',desc:'服务端下发'},
+  {fmt:'playable',name:'试玩广告',desc:'可玩 HTML5（无素材时模板兜底生成）'},
+  // ── AI 应用原生形态（由交互特征与实时意图决定何时出、出哪个）──
+  {fmt:'ai_result',name:'AI 结果页内嵌',desc:'AI 应用 · 答案下方 ≤96px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_inline',name:'AI 对话流内嵌',desc:'AI 应用 · 消息之间 ≤60px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_followup',name:'AI 追问建议位',desc:'AI 应用 · ≤44px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_hint',name:'AI 生成赞助提示位',desc:'AI 应用 · 内容旁 ≤40px（生成中）',seo:'/ai-native-ad.html'},
+  {fmt:'ai_reward',name:'AI 任务完成激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）',seo:'/ai-native-ad.html'}
+];
+
+function buildCards(){
+  const wrap=$('#cards'); wrap.innerHTML='';
+  FORMATS.forEach(f=>{
+    const el=document.createElement('div'); el.className='fcard'; el.dataset.fmt=f.fmt;
+    // view 格式：附带 Activity + 像素坐标(x,y,w,h) 输入，模拟 SDK 里往 Activity 视图树 addView 的入参
+    const viewFields = f.fmt==='view' ? `
+      <div class="viewcfg" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0;font-size:11px">
+        <label style="grid-column:1/-1;color:#8a93a6">SDK addView 入参（Activity + 像素坐标）</label>
+        <input data-v="activity" value="com.dellai.game.GameActivity" style="grid-column:1/4;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #243152;border-radius:4px;font-family:monospace">
+        <input data-v="x" type="number" value="40" style="grid-column:4/5;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #243152;border-radius:4px;font-family:monospace">
+        <input data-v="y" type="number" value="160" style="grid-column:5/6;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #243152;border-radius:4px;font-family:monospace">
+        <input data-v="w" type="number" value="300" style="grid-column:1/3;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #243152;border-radius:4px;font-family:monospace">
+        <input data-v="h" type="number" value="140" style="grid-column:3/4;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #243152;border-radius:4px;font-family:monospace">
+        <span style="grid-column:4/6;color:#8a93a6;align-self:center">x,y,w,h（像素）</span>
+      </div>` : '';
+    el.innerHTML=`<h3>${f.name}<span class="badge">${f.desc}</span></h3>
+      ${viewFields}
+      <div class="render" style="${f.fmt==='view'?'position:relative;min-height:220px;background:linear-gradient(180deg,#0f172a 0%,#111a2e 100%);border:1px solid #1f2a44;box-sizing:border-box;overflow:hidden':''}">${f.fmt==='view'?'<div style="padding:8px;color:#64748b;font-size:12px">Activity 视图树预览 — 点击右侧按钮请求创意，广告 View 会按 x,y 坐标 addView 到此处</div>':'点击右侧按钮请求创意'}</div>
+      <div class="attrib" data-attrib>— 尚未请求 —</div>
+      <div class="row"><button data-act="req">请求创意</button><span class="badge" data-st>待命</span>${f.seo?'<a href="'+f.seo+'" target="_blank" style="margin-left:auto;font-size:11px;color:#38bdf8;text-decoration:none;align-self:center">独立说明页 →</a>':''}</div>`;
+    el.querySelector('[data-act="req"]').onclick=()=>runOne(f.fmt,false);
+    wrap.appendChild(el);
+  });
+}
+
+/* ===== 单个形态：竞价 + 渲染 ===== */
+async function runOne(fmt, simulate){
+  const card=document.querySelector(`.fcard[data-fmt="${fmt}"]`);
+  const st=card.querySelector('[data-st]'); const render=card.querySelector('.render');
+  st.textContent='竞价中…'; st.className='badge';
+  log(`[${fmt}] 请求平台竞价 (publisher=${PUB()}, device_fp=${FP.slice(0,8)}…)`);
+  // view 格式：把卡片上的 Activity + 像素坐标输入作为额外 ext 传给平台（SDK addView 入参）
+  let viewExt=null;
+  if(fmt==='view'){
+    const g=k=>{ const el=card.querySelector(`[data-v="${k}"]`); return el?el.value:k; };
+    viewExt={ activity:g('activity'), x:Number(g('x')), y:Number(g('y')), w:Number(g('w')), h:Number(g('h')) };
+    log(`[${fmt}] addView 入参: Activity=${viewExt.activity} @(${viewExt.x},${viewExt.y}) ${viewExt.w}×${viewExt.h}px`,'y');
+  }
+  let r; try{ r=await bid(fmt, viewExt); }catch(e){ st.textContent='竞价失败'; st.className='badge bad'; log('['+fmt+'] 竞价异常: '+e.message,'r'); return false; }
+  if(!r.bid){ const why=(r.raw&&r.raw.ext&&r.raw.ext.anticheat)||''; st.textContent='NO_FILL'; st.className='badge bad'; log('['+fmt+'] 无填充'+(why?('（反作弊：'+why+'）'):''),'r'); return false; }
+  const adm=String(r.bid.adm||''); const ext=r.ext||{};
+  st.textContent=(ext.adm_type||'-')+' · '+(ext.ad_format||'-'); st.className='badge ok';
+  addSummary(fmt,(ext.adm_type||'-'),'展示成功');
+  log(`[${fmt}] 命中: 广告主=${ext.advertiser} cid=${ext.cid} crid=${r.crid} price=${r.bid.price} adm_type=${ext.adm_type} len=${adm.length}`);
+  fireImp(r.id);
+  // 创意归因：明确"本素材由哪家广告主在 adv-media 生产"，呼应审核/投放链路可追溯（cid=计划，crid=素材）
+  const attr=card.querySelector('[data-attrib]');
+  if(attr) attr.innerHTML=`🏷 本素材由广告主 <b style="color:#7fd1ff">${ext.advertiser||'—'}</b> 在 adv-media 生产 · 计划#${ext.cid} · 素材#${r.crid||'—'}`;
+
+  if(fmt==='rewarded'){ return await renderRewarded(render,r,simulate); }
+
+  if(fmt==='native'){
+    try{ const n=JSON.parse(adm);
+      fire(n.impTrackers&&n.impTrackers[0]||'');
+      const d=document.createElement('div'); d.style.cssText='padding:6px';
+      d.innerHTML=`<img src="${n.icon}" width="48" height="48" style="border-radius:8px"><b>${n.title}</b><div style="color:#8a93a6;font-size:12px">${n.body}</div><a href="${n.clickUrl||'#'}" target="_blank" style="display:inline-block;margin-top:6px;background:#3b82f6;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none">${n.cta||'查看'}</a>`;
+      render.innerHTML=''; render.appendChild(d);
+    }catch(e){
+      renderHtmlAd(render, adm);
+      log('['+fmt+'] 原生素材为 HTML 形态，按 HTML 渲染','y');
+    }
+  } else if(fmt==='push'){
+    const p=(ext.push)||{};
+    const pn=$('#push'); $('#pushimg').src=p.icon||''; $('#pushtitle').textContent=p.title||'推送'; $('#pushbody').textContent=p.body||'';
+    pn.style.display='block'; setTimeout(()=>pn.style.display='none',6000);
+    fire(p.impUrl||'');
+    render.innerHTML=`<div class="tag">push</div> 已以系统推送样式下发（右上方 toast），不经 SDK 渲染，由媒体推送系统投递。`;
+  } else if(fmt==='view'){
+    // 应用内 View：SDK 把返回的完整 HTML 文档 addView 到 Activity 视图树的指定像素坐标。
+    // 关键修复：adm 内含一整份 <!doctype html><html>…<style>… 文档；若用 innerHTML 注入，
+    // 内嵌 <style> 会泄漏到整页 → 布局/样式全乱（即"乱码/页码全乱"）。必须用 iframe(srcdoc)
+    // 在独立文档上下文渲染，样式不外泄；再按 (x,y,w,h) 坐标摆放并叠加坐标标注，体现真实 addView 效果。
+    render.classList.add('ad-stage'); render.style.minHeight='260px';
+    const box=document.createElement('div');
+    box.style.cssText='position:absolute;left:'+(ext.x||40)+'px;top:'+(ext.y||120)+'px;width:'+(ext.w||300)+'px;height:'+(ext.h||200)+'px;overflow:hidden;border-radius:8px;box-shadow:0 8px 26px rgba(56,189,248,.25)';
+    const f=document.createElement('iframe');
+    f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    f.style.cssText='width:100%;height:100%;border:0;background:#fff;display:block';
+    f.srcdoc = adm || viewFallback(ext);
+    box.appendChild(f);
+    render.appendChild(box);
+    coordMarks(render, ext);
+    log('['+fmt+'] addView 完成: 已按坐标 ('+(ext.x||40)+','+(ext.y||120)+') '+(ext.w||300)+'×'+(ext.h||200)+' 插入 Activity 视图树 (iframe 隔离渲染，样式不外泄)');
+  } else if(fmt==='splash' || fmt==='interstitial' || fmt==='float'){
+    // 开屏 / 插屏 / 浮标：渲染"用户侧真实效果"——全屏/浮窗形态 + 动效，三种互相区分明显。
+    render.classList.add('ad-stage');
+    render.style.minHeight = (fmt==='float') ? '190px' : '210px';
+    if(fmt==='splash') renderSplash(render, ext);
+    else if(fmt==='interstitial') renderInterstitial(render, ext);
+    else renderFloat(render, ext);
+  } else { // interactive / banner / icon / app_open / mrec (HTML) → iframe 承载，避免 position:fixed 溢出卡片
+    renderHtmlAd(render, adm);
+  }
+  return true;
+}
+
+/* ===== 激励视频：播放 + tracking + OMID + 结算 ===== */
+async function renderRewarded(render,r,simulate){
+  const v=r.bid.adm? parseVast(r.bid.adm):null;
+  if(!v||!v.mediaUrl){ render.textContent='VAST 解析失败'; return false; }
+  log(`[rewarded] VAST ${v.ver} · AdVerifications=${v.omid} · 时长 ${v.duration} · media=${v.mediaUrl.slice(0,40)}…`);
+  const video=document.createElement('video'); video.controls=true; video.src=v.mediaUrl; video.style.width='100%';
+  render.appendChild(video);
+  const fired={};
+  const track=ev=>{ const u=v.tracking[ev]; if(u&&!fired[ev]){ fired[ev]=1; fire(u); log('[rewarded] tracking ▸ '+ev,'y'); } };
+  track('impression');
+  video.addEventListener('timeupdate',()=>{ const r2=video.duration?video.currentTime/video.duration:0;
+    if(r2>=0.25)track('firstQuartile'); if(r2>=0.5)track('midpoint'); if(r2>=0.75)track('thirdQuartile'); });
+  video.addEventListener('play',()=>track('start'));
+
+  const impid=r.id, cid=r.ext.cid, dur=durToMs(v.duration);
+  // OMID 可见性：注入会话上下文 + 加载 shim
+  window.__OMID__={impid,cid,base:PLATFORM(),el:video};
+  const s=document.createElement('script'); s.src=PLATFORM()+'/omid-session.js'; document.body.appendChild(s);
+
+  if(simulate){
+    track('complete');
+    return await settle(impid,cid,dur,dur,true);
+  }
+  video.addEventListener('ended',()=>{ track('complete'); settle(impid,cid,Math.round(video.duration*1000),dur,false); });
+  render.insertAdjacentHTML('beforeend','<div style="margin-top:6px;font-size:12px;color:#8a93a6">播放至结束将自动触发结算（默认模拟完播可跳过）。</div>');
+  return true;
+}
+
+/* ===== 结算：优先走媒体服务端 S2S，失败回退客户端直结 ===== */
+async function settle(impid,cid,watched,duration,simulate){
+  const fp=FP;
+  let res, path;
+  try{
+    const r=await post(MS()+'/api/reward',{impid,cid,watchedMs:watched,durationMs:duration,userId:'demo_user',device_fp:fp});
+    res=await r.json(); path='媒体服务端 S2S';
+  }catch(e){
+    try{ const r=await post(PLATFORM()+'/ssp/reward',{impid,cid,publisher:PUB(),watchedMs:watched,durationMs:duration,device_fp:fp});
+      res=await r.json(); path='客户端直结 /ssp/reward';
+    }catch(e2){ log('[rewarded] 结算请求失败: '+e2.message,'r'); return false; }
+  }
+  const ok=res&&res.ok&&res.granted;
+  log(`[rewarded] 结算(${path}) → ${ok?'GRANTED ✓':('REJECT: '+res.why)}`+(res.deviceFpCount?(' 设备计数='+res.deviceFpCount):''), ok?'g':'r');
+  $('#fplast').textContent = (ok?'GRANTED':'REJECT:'+(res.why||'')) + (res.deviceFpCount?(' · 设备计数='+res.deviceFpCount):'');
+  addSummary('rewarded', 'vast4', ok?'GRANTED ✓':'REJECT:'+res.why);
+  return ok;
+}
+
+/* ===== 汇总表 ===== */
+function addSummary(fmt,type,result){
+  const tb=$('#summary tbody'); let tr=[...tb.children].find(x=>x.dataset.f===fmt);
+  if(!tr){ tr=document.createElement('tr'); tr.dataset.f=fmt; tb.appendChild(tr); }
+  tr.innerHTML=`<td>${fmt}</td><td>${type}</td><td>${result}</td>`;
+}
+
+/* ===== 注册 ===== */
+async function join(){
+  const r=await post(PLATFORM()+'/api/publisher',{domain:PUB(),name:'假想媒体',payout_rate:0.7,cat:'game',geo:'CN',keywords:'休闲游戏,激励视频'});
+  const j=await r.json(); API_KEY=j.api_key||'';
+  $('#apikey').textContent = API_KEY? (API_KEY.slice(0,16)+'…'):'(空)';
+  log('① 开发者入驻 '+PUB()+' → api_key='+(API_KEY?API_KEY.slice(0,16)+'…':'(空)'), API_KEY?'g':'r');
+}
+
+/* ===== 一次性跑完 ===== */
+async function runAll(){
+  $('#sim')||0; const sim=$('#sim').checked;
+  log('▶ 开始一次性跑完 '+FORMATS.length+' 种形态（含 5 种 AI 原生）'+(sim?'（模拟完播）':''),'y');
+  for(const f of FORMATS){ await runOne(f.fmt,sim); await new Promise(r=>setTimeout(r,250)); }
+  log('▶ '+FORMATS.length+' 种形态演示结束，详见汇总表','g');
+}
+
+/* ===== 初始化 ===== */
+buildCards();
+$('#fpmax').textContent='30';
+$('#rejoin').onclick=join;
+$('#runall').onclick=runAll;
+/* ===== ④-B AI 应用原生广告：意图识别驱动 ===== */
+// 交互特征（端侧抽取后的数值，原文不出设备）：第 4 轮、任务过半、正在产出选型清单
+const AI_SIG = { session_turn_count:4, task_completion_depth:0.55, content_generation_engagement:0.70, generated_units_bucket:2, modality:'text' };
+// 端侧从对话里抽出的意图标签（只有标签上网，对话原文留在设备里）
+const AI_TAGS = ['attendance','hr-saas','sme-50','trial'];
+let AI_RES = null;
+
+async function aiInfer(){
+  const btn=$('#aiInferBtn'); if(btn) btn.disabled=true;
+  try{
+    const r = await fetch('/api/intent-rt/infer',{method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ publisher: PUB(), app_bundle:'com.demo.aiassistant',
+        signals:{ dialog_topic:'attendance system selection', app_category:'productivity', geo_region:'CN', hour:new Date().getHours() }, ttl_sec:60 })
+    }).then(x=>x.json());
+    const a = await fetch('/api/ai-interaction/analyze',{method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ signals: AI_SIG })}).then(x=>x.json());
+    AI_RES = r;
+    const tags = (r && r.tags && r.tags.length) ? r.tags : AI_TAGS;
+    $('#aiTags').innerHTML = tags.map(t=>'<code>'+t+'</code>').join(' ')
+      + ' <span style="color:#8a93a6">（端侧标签：'+AI_TAGS.map(t=>'<code>'+t+'</code>').join(' ')+' · TTL '+(r.expires_in_sec||60)+'s · 来源 '+(r.source||'-')+'）</span>';
+    $('#aiStage').innerHTML = (a && a.ok)
+      ? '<b>'+a.moment_label+'</b> · 意图强度 '+a.intent_strength+' · 打断成本 '+a.interruption_cost+' · 建议形态 <code>'+a.slot+'</code>'
+      : '—';
+    log('[ai] 意图解析 → tags='+JSON.stringify(tags)+' 阶段='+(a&&a.moment),'g');
+  }catch(e){ log('[ai] 意图解析异常: '+e.message,'r'); }
+  if(btn) btn.disabled=false;
+}
+
+async function aiBid(){
+  const btn=$('#aiBidBtn'); if(btn) btn.disabled=true;
+  $('#aiBid').textContent='竞价中…';
+  try{
+    // 带上意图 token 与交互特征，走真实竞价链路（品类按 AI 应用上下文给 productivity）
+    const r = await bid('ai_result', { cat:'productivity', intent_token:(AI_RES&&AI_RES.token)||'', ai_signals: AI_SIG });
+    if(!r.bid){ $('#aiBid').innerHTML='NO_FILL（真实库存里当前没有与该意图匹配的广告 → 这正是下面演示样例要说明的"如果有一条会怎么呈现"）'; log('[ai] 意图竞价 NO_FILL','r'); }
+    else{
+      const ext=r.ext||{};
+      $('#aiBid').innerHTML='命中：广告主 <b>'+(ext.advertiser||'-')+'</b> · cid '+(ext.cid||'-')+' · 形态 '+(ext.aiNative||ext.ad_format||'-')
+        +' · eCPM′ '+(((ext.ecpm_prime_micros||0)/1e6).toFixed(2))+' 元'
+        +(ext.ai_interaction?(' · 阶段 '+ext.ai_interaction.moment_label):'')
+        +(ext.intent_rt?(' · 意图 '+(ext.intent_rt.tags||[]).join(',')):'');
+      log('[ai] 意图竞价命中 cid='+(ext.cid||'-')+' 阶段='+(ext.ai_interaction&&ext.ai_interaction.moment),'g');
+    }
+  }catch(e){ $('#aiBid').textContent='竞价异常：'+e.message; log('[ai] 竞价异常 '+e.message,'r'); }
+  if(btn) btn.disabled=false;
+}
+
+async function aiDemoAds(){
+  const btn=$('#aiDemoBtn'); if(btn) btn.disabled=true;
+  // 演示素材：意图匹配的"考勤 SaaS 推荐与试用"，按 3 个阶段形态呈现
+  const cases=[
+    { slot:'ai_hint',   box:'aiHintSlot',   h:40,  body:{ hintLabel:'你可能需要', title:'把这份选型清单导出为 Excel（考勤云支持一键导入排班）', cta:'试用' } },
+    { slot:'ai_result', box:'aiResultSlot', h:96,  body:{ title:'考勤云 · 打卡 + 排班 + 工时统计', body:'50 人以内免费试用 30 天，支持钉钉 / 企微 / 飞书', cta:'免费试用' } },
+    { slot:'ai_reward', box:'aiRewardSlot', h:132, body:{ reward:'🎁 看一条广告，换 1 个月高级版（含排班与加班自动核算）', body:'选型清单已生成 · 奖励即时到账', cta:'领奖励' } }
+  ];
+  for(const c of cases){
+    try{
+      const r = await fetch('/api/ai-native/demo-ad',{method:'POST',headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(Object.assign({ slot:c.slot }, c.body))}).then(x=>x.json());
+      const box=$('#'+c.box);
+      if(!r.ok || !r.adm){ if(box) box.innerHTML='<div style="font-size:11.5px;color:#8a93a6">渲染失败</div>'; continue; }
+      if(box){
+        box.innerHTML='<div style="font-size:10.5px;color:#64748b;margin-bottom:3px">'+c.slot+'（演示素材）</div>';
+        const f=document.createElement('iframe'); f.style.width='100%'; f.style.height=c.h+'px'; f.style.border='0'; f.srcdoc=r.adm; box.appendChild(f);
+      }
+    }catch(e){ log('[ai] 演示素材渲染失败 '+c.slot+'：'+e.message,'r'); }
+  }
+  log('[ai] 已渲染 3 个阶段的意图匹配推荐样例（演示素材）','g');
+  if(btn) btn.disabled=false;
+}
+
+async function aiLoadTable(){
+  try{
+    const d = await fetch('/api/ai-interaction/demo').then(x=>x.json());
+    // 阶段用语义色 pill，数字列右对齐（等宽数字），表格样式统一交给 design.css
+    const momentPill = (m)=>{
+      const map={ cold_start:'info', exploring:'info', generating:'warn', deep_work:'bad', task_completed:'ok', frustrated:'bad' };
+      return '<span class="pill '+(map[m.moment]||'')+'">'+m.moment_label+'</span>';
+    };
+    const rows=(d.cases||[]).map(c=>
+      '<tr><td>'+c.name+'</td>'+
+      '<td>'+momentPill(c.analysis)+'</td>'+
+      '<td><code>'+(c.analysis.slot==='none'?'不出广告':c.analysis.slot)+
+        ((c.analysis.alt_slots&&c.analysis.alt_slots.length)?(' <span class="muted">（可选 '+c.analysis.alt_slots.join('/')+'）</span>'):'')+'</code></td>'+
+      '<td class="num">'+c.analysis.interruption_cost+'</td>'+
+      '<td class="num">'+c.analysis.intent_strength+'</td>'+
+      '<td class="num">'+(((c.ecpm_with_ai_micros||0)/1e6).toFixed(2))+' 元</td>'+
+      '<td class="num">'+(c.drop_pct>0?('-'+c.drop_pct+'%'):'0%')+'</td></tr>').join('');
+    $('#aiTable').innerHTML='<table class="tbl-sm tbl-zebra"><thead><tr>'+
+      '<th>场景</th><th>判定阶段</th><th>推荐形态</th>'+
+      '<th class="num">打断成本</th><th class="num">意图强度</th>'+
+      '<th class="num">eCPM′（元/千次）</th><th class="num">较不计交互特征</th>'+
+      '</tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<div style="margin-top:6px">同为 ¥20 CPM 出价、同一素材、同一合规等级；<b>不计交互特征时 eCPM′ = 15.45 元</b>。'+
+      '打断成本越高 → 排序分扣得越多（深度工作/卡顿时几乎不出）；任务完成则回到最高，这才是 AI 应用该等的窗口。</div>';
+  }catch(e){ $('#aiTable').textContent='加载失败：'+e.message; }
+}
+
+$('#aiSid') && ($('#aiSid').textContent = SESSION_ID);
+$('#aiInferBtn') && ($('#aiInferBtn').onclick = aiInfer);
+$('#aiBidBtn') && ($('#aiBidBtn').onclick = aiBid);
+$('#aiDemoBtn') && ($('#aiDemoBtn').onclick = aiDemoAds);
+aiLoadTable();
+
+join().then(()=>log('页面就绪：① 点单个「请求创意」或「一次性跑完 16 种形态」；② ④-B 区可演示 AI 意图识别与 5 种 AI 原生形态；③ 外部需求方(DSP)接入见 /dsp.html','g'));
+
+/* ===== ②' eCPM′ 价值竞价（广告主侧）：iframe 自适应高度 ===== */
+window.addEventListener('message',e=>{ if(e.data&&e.data.__ecpmHeight){ const f=$('#ecpmFrame'); if(f) f.style.height=e.data.__ecpmHeight+'px'; } });
+
+/* ===== ③' Prebid.js 头部竞价（开发者侧）：本平台 ADX 作为 bidder 参与 ===== */
+function loadPrebid(){
+  return new Promise((res,rej)=>{
+    let n=0;
+    (function tick(){
+      if(window.pbjs && window.pbjs.requestBids){ $('#hbStatus').textContent='Prebid.js 已加载'; $('#hbStatus').className='badge ok'; return res(window.pbjs); }
+      if(n++>60) return rej(new Error('pbjs 未就绪(超时)'));
+      setTimeout(tick,50);
+    })();
+    if(!window.pbjs){
+      const s=document.createElement('script'); s.async=true; s.src='/vendor/prebid.js?v=11.38.0';
+      s.onerror=()=>rej(new Error('prebid.js 加载失败'));
+      document.head.appendChild(s);
+    }
+  });
+}
+function setupAdxAdapter(pbjs){
+  if(window.__adxAdapterSet) return;
+  pbjs.registerBidder({
+    code:'applink',
+    supportedMediaTypes:['banner'],
+    spec:{
+      buildRequests(bidRequests){
+        const imp=bidRequests.map(b=>({id:b.bidId, tagid:b.adUnitCode||'hb-div',
+          banner:{w:(b.sizes&&b.sizes[0]&&b.sizes[0][0])||320, h:(b.sizes&&b.sizes[0]&&b.sizes[0][1])||50},
+          ext:{cat:'game', ad_type:'banner', device_fp:FP}}));
+        return {method:'POST', url:PLATFORM()+'/ssp/bid',
+          data:{id:'pb_'+Date.now(), site:{domain:PUB(), keywords:'header bidding,prebid'}, imp,
+            device:{ua:navigator.userAgent||'', os:navigator.platform||'web', w:screen.width||0, h:screen.height||0, geo:{country:'CN'}}}};
+      },
+      interpretResponse(resp){
+        const seat=(resp&&resp.body&&resp.body.seatbid&&resp.body.seatbid[0])||{};
+        return (seat.bid||[]).map(b=>({requestId:b.impid, cpm:(Number(b.price)||0)/1e6, currency:'CNY',
+          width:320, height:50, creativeId:b.crid||'', netRevenue:true, ttl:60,
+          ad:b.adm||'', meta:{advertiser:(b.ext&&b.ext.advertiser)||'AppLink ADX', mediaType:'banner'}}));
+      }
+    }
+  });
+  window.__adxAdapterSet=true;
+}
+async function directAdxBid(){
+  const id='hb_'+Date.now();
+  const body={id, site:{domain:PUB(), keywords:'header bidding'}, imp:[{id, bidfloor:2, ext:{cat:'game', ad_type:'banner', device_fp:FP}}],
+    device:{ua:navigator.userAgent||'', os:navigator.platform||'web', w:screen.width||0, h:screen.height||0, geo:{country:'CN'}}};
+  const r=await post(PLATFORM()+'/ssp/bid', body); const j=await r.json();
+  const seat=j.seatbid&&j.seatbid[0]; const b=seat&&seat.bid&&seat.bid[0];
+  return b?(Number(b.price)||0)/1e6:0;
+}
+async function runHeaderBidding(){
+  const out=$('#hbOut'); out.innerHTML='<div class="note">运行中…</div>';
+  // 看门狗：无论如何 8s 后不允许停留在「运行中…」，避免请求异常时界面卡死
+  const wd=setTimeout(()=>{ if(out.innerHTML.indexOf('运行中')>=0){ out.innerHTML='<div class="note">⚠ 本次竞价未能在预期时间内返回结果。请确认本页「平台地址」指向的服务 /ssp/bid 可访问（生产环境需登录态 / 真实计划已审核通过才会参拍）。可重试。</div>'; } }, 8000);
+  log('[Prebid] 启动 Header Bidding 拍卖：本平台 ADX 作为 bidder 参与，与演示对手比价','y');
+  let adxPrice=0, adxNoFill=false, usedPrebid=false;
+  try{
+    const pbjs=await loadPrebid();
+    setupAdxAdapter(pbjs);
+    const unit={code:'hb-div', mediaTypes:{banner:{sizes:[[320,50]]}}, bids:[{bidder:'applink', params:{}}]};
+    if(!window.__hbUnitAdded){ pbjs.addAdUnits([unit]); window.__hbUnitAdded=true; }
+    await new Promise(res=>{ pbjs.requestBids({bidsBackHandler:()=>res()}); setTimeout(res,2500); });
+    const resp=pbjs.getBidResponses()['hb-div'];
+    const b=(resp&&resp.bids||[]).find(x=>x.bidder==='applink');
+    if(b&&b.cpm>0){ adxPrice=b.cpm; usedPrebid=true; } else { adxNoFill=true; }
+    log('[Prebid] pbjs 竞价完成，ADX 出价='+(b?(b.cpm+' '+(b.currency||'CNY')):'NO_FILL'), usedPrebid?'g':'y');
+  }catch(e){
+    log('[Prebid] pbjs 不可用，回退直连 ADX：'+e.message,'r');
+    try{ adxPrice=await directAdxBid(); usedPrebid=false; log('[Prebid] 直连 ADX 出价='+adxPrice,'g'); }
+    catch(e2){ log('[Prebid] 直连 ADX 失败：'+e2.message,'r'); adxNoFill=true; }
+  }
+  // 真实多方参拍：取自 /openrtb2/bid 的 ext.waterfall（座席自带 simulated 标记）。
+  // 此前对手出价是 "ADX 出价 × 系数" 伪造的，无填充时还回落硬编码 8.40 / 11.20 ——
+  // 那属于把编造数字当成竞价结果展示，现改为只展示接口真实回传的参拍明细。
+  let wf=null;
+  try{
+    const wfb={id:'hb_wf_'+Date.now(), site:{domain:PUB(), keywords:'header bidding'},
+      imp:[{id:'wf1', bidfloor:2, ext:{cat:'game', ad_type:'banner'}}],
+      device:{ua:navigator.userAgent||'', os:navigator.platform||'web', w:screen.width||0, h:screen.height||0, geo:{country:'CN'}}};
+    const wj=await (await post(PLATFORM()+'/openrtb2/bid', wfb)).json();
+    wf=(wj && wj.ext && wj.ext.waterfall) || null;
+  }catch(e){ wf=null; }
+
+  let rows;
+  if(wf && (wf.seats||[]).length){
+    rows = wf.seats.map(s=>{
+      const sim=!!s.simulated;
+      return { name:s.seat + (s.isOwn ? '（自有真实 DSP）' : (sim ? '（本地 sim 演示）' : '（外部真实需求方）')),
+               cpm:+((s.bid_micros||0)/1e6).toFixed(2), noFill:false,
+               note: (s.isOwn && adxPrice>0) ? ((usedPrebid?'Prebid 通道实测 ¥':'直连实测 ¥') + adxPrice.toFixed(2)) : '' };
+    });
+  } else {
+    rows=[{name:'本平台 ADX'+(usedPrebid?'（Prebid bidder）':'（直连回退）'), cpm:adxPrice, noFill:adxNoFill,
+           note: usedPrebid?'经 Prebid.js 真实竞价':'未走 Prebid'}];
+  }
+  const max=Math.max.apply(null, rows.map(r=>r.cpm||0));
+  // 表格样式统一走 design.css（不再内联硬编码），只保留必要的对齐与等宽数字
+  let html='<table><thead><tr><th>买方（bidder）</th><th class="num">出价 (¥/CPM)</th><th style="text-align:center">结果</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    const win = !r.noFill && r.cpm>0 && r.cpm>=max;
+    html+='<tr><td>'+r.name+(r.note?' <span class="muted" style="font-size:11px">（'+r.note+'）</span>':'')+'</td>'+
+      '<td class="num mono">'+(r.noFill?'NO_FILL':r.cpm.toFixed(2))+'</td>'+
+      '<td style="text-align:center">'+(win?'<b style="color:var(--ok)">★ 胜出</b>':'—')+'</td></tr>';
+  });
+  html+='</tbody></table>';
+  html += '<div class="note" style="margin-top:8px">' +
+    (wf
+      ? ('本表为本次 <code>/openrtb2/bid</code> <b>真实回传</b>的参拍座席：共 ' + (wf.participant_count||rows.length) + ' 家，' +
+         (wf.auction==='second_price'?'二价清算（次高价 ¥'+((wf.second_price_micros||0)/1e6).toFixed(2)+'）':'一价清算') + '。' +
+         '出价越高越可能胜出——这正是开发者侧「头部竞价」把流量卖出更高 eCPM 的机制。' +
+         '<b style="color:#fbbf24">标注「本地 sim 演示」的座席为本地模拟出价，不出外网、不产生真实外部成交。</b>')
+      : '未能取得本次真实参拍明细（接口未返回 waterfall），表中仅 ADX 实测出价，<b>不展示任何编造的对手数字</b>。') +
+    '</div>';
+  clearTimeout(wd);
+  out.innerHTML=html;
+}
+if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
+
+/* ===== 链路导览：按「广告主 / 开发者 / 运营管理」三条链路过滤 ===== */
+const LINK_DESC = {
+  all: '全部模块。第一次看建议按「开发者链路」从头走一遍：接入 → 广告位 → 多买方竞价 → 排序 → 展示计量 → 结算；再切到「广告主链路」看买方怎么出价，最后切「运营管理链路」看账怎么对平。',
+  dev: '<b>开发者链路（把流量卖钱）：</b>接 SDK → 用户触发广告位 → 一次请求多家买方同时竞价 → eCPM′ 最高者胜出 → 展示与可见性计量 → 月结分成 70–80% → 收益可 1:1.2 转为投放额度。<b>人话：</b>一次请求让所有买家抢，谁给得多谁上，月底分账。<b>本页对应：</b>⓪ 接入与注册、① 收入公式、④/④-B 广告位与形态、② 头部竞价、③ 排序。',
+  adv: '<b>广告主链路（花钱买用户）：</b>充值 → 建计划定目标价 → 竞价（模型判断「这个人值不值」）→ eCPM′ 最高者胜出、只按第二名扣钱（二价）→ 归因回传 → 报表对账 → 越投越准。<b>人话：</b>你给预算和目标，我们帮你买到人，只按第二名扣钱，每一笔都能查。<b>本页对应：</b>③ 排序（出价怎么算）、⑤ 外部买方进场。',
+  ops: '<b>运营管理链路（把账算平）：</b>准入与合规 → 反作弊 → 模型门禁 → 双端账本 → 增量证明 → 结算风控。<b>人话：</b>广告生意最容易扯皮的是「数对不上」——我们用两个账本 + 三种增量实验把数和钱都对平。<b>本页对应：</b>设备指纹、OMID 可见性、⑥ 风控与结算可信度、事件日志。'
+};
+function setLinkFilter(k){
+  var nodes = document.querySelectorAll('[data-link]');
+  for (var i=0;i<nodes.length;i++){
+    var el = nodes[i];
+    var tags = (el.getAttribute('data-link')||'').split(/\s+/);
+    var on = (k === 'all') || (tags.indexOf(k) >= 0);
+    el.style.transition = 'opacity .18s';
+    el.style.opacity = on ? '1' : '0.25';
+  }
+  var d = document.getElementById('linkDesc');
+  if (d) d.innerHTML = LINK_DESC[k] || '';
+  var btns = document.querySelectorAll('#linkNav [data-filter]');
+  for (var j=0;j<btns.length;j++){
+    var b = btns[j];
+    if (b.getAttribute('data-filter') === k) { b.classList.remove('ghost'); }
+    else { b.classList.add('ghost'); }
+  }
+}
+(function(){
+  var btns = document.querySelectorAll('#linkNav [data-filter]');
+  for (var i=0;i<btns.length;i++){
+    btns[i].onclick = function(){ setLinkFilter(this.getAttribute('data-filter')); };
+  }
+  setLinkFilter('all');
+})();
+</script>
+
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/demo-map.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45cd5087efe53dd',t:'MTc5MTIwNzU2Mw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
+<!-- 全站共享页脚（兼站点地图） -->
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+</body>
+</html>

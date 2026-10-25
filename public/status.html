@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>服务状态 · AppLink</title>
+<meta name="description" content="AppLink 平台实时状态：数据库、缓存、大模型供应商、近 24 小时真实竞价量与最近告警。">
+<style>.lead{color:var(--mut);font-size:13.5px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:20px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd"></head>
+<body><div id="applink-nav"></div>
+<div class="wrap">
+<section style="padding-top:20px">
+<span class="pill info" id="overall">检测中</span>
+<h1>服务状态</h1>
+<p class="lead">本页数字全部来自服务端实时查询（数据库行数、探活结果、告警流），<b>查不到就显示"暂无数据"，不用占位数字糊弄</b>。每 30 秒自动刷新。</p>
+<div class="grid" id="kpis"></div>
+</section>
+
+<section><h2>组件</h2>
+<div class="card"><div class="tablewrap"><table><thead><tr><th style="width:26%">组件</th><th style="width:14%">状态</th><th>说明</th></tr></thead><tbody id="comps"></tbody></table></div>
+<p class="hint">缓存显示"内存回落"时服务仍可运行，但重启后热数据（如频控计数）会丢失，属降级而非故障。</p></div></section>
+
+<section><h2>最近告警</h2>
+<div class="card" id="incidents"><p class="hint">加载中…</p></div></section>
+
+<section><h2>口径说明</h2>
+<div class="card">
+<ul style="color:var(--mut);font-size:13px;padding-left:20px;margin:0">
+<li>本页"竞价请求/胜出/成交"统计的是服务端真实落库行，测试流量（is_test=1）不计入。</li>
+<li>延迟对外承诺分两个口径：<b>本地引擎</b>（竞价计算本身，毫秒级）与<b>公网端到端</b>（含 CDN/回源，随网络波动），请勿混用。</li>
+<li>第三方审计状态（如 SOC2）以 <a href="/compliance.html">合规与测试说明</a> 为准，本页不重复声明。</li>
+</ul></div></section>
+
+<footer>AppLink · <a href="/compliance.html">合规说明</a> · <a href="/privacy.html">隐私政策</a> · <a href="/help.html">帮助中心</a> · 状态异常请<a href="/help.html">提工单</a>。</footer>
+</div>
+<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/nav.js?v=e3d06d5492"></script>
+<script>
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function pill(st){ return '<span class="pill '+(st==='ok'?'ok':st==='degraded'?'warn':st==='down'?'bad':'info')+'">'+(st==='ok'?'正常':st==='degraded'?'降级':st==='down'?'故障':'未知')+'</span>'; }
+function dash(v){ return (v===null||v===undefined)?'<span class="hint">暂无数据</span>':esc(v); }
+async function load(){
+  let d=null;
+  try{ d=await (await fetch('/api/status',{cache:'no-store'})).json(); }catch(e){}
+  if(!d){ document.getElementById('overall').textContent='状态获取失败'; document.getElementById('overall').className='pill bad'; return; }
+  const allOk=(d.components||[]).every(c=>c.status==='ok');
+  const anyDown=(d.components||[]).some(c=>c.status==='down');
+  document.getElementById('overall').textContent=anyDown?'存在故障':(allOk?'全部正常':'部分降级');
+  document.getElementById('overall').className='pill '+(anyDown?'bad':allOk?'ok':'warn');
+  const m=d.metrics||{};
+  document.getElementById('kpis').innerHTML=
+    '<div class="kpi"><b>'+dash(m.requests_24h)+'</b><span>近 24h 竞价请求</span></div>'+
+    '<div class="kpi"><b>'+dash(m.wins_24h)+'</b><span>近 24h 真实胜出</span></div>'+
+    '<div class="kpi"><b>'+(m.gmv_24h_cny==null?'<span class="hint">暂无数据</span>':'¥'+m.gmv_24h_cny)+'</b><span>近 24h 成交金额</span></div>'+
+    '<div class="kpi"><b>'+dash(m.active_campaigns)+'</b><span>在投计划</span></div>'+
+    '<div class="kpi"><b>'+dash(m.publishers)+'</b><span>已接入媒体</span></div>';
+  const tb=document.getElementById('comps');
+  tb.innerHTML=(d.components||[]).map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+pill(c.status)+'</td><td class="hint">'+esc(c.detail||'')+(c.latency_ms!=null?('（'+c.latency_ms+'ms）'):'')+'</td></tr>').join('')||'<tr><td colspan="3" class="hint">暂无数据</td></tr>';
+  const box=document.getElementById('incidents');
+  box.innerHTML=(d.incidents||[]).length
+    ? '<div class="tablewrap"><table><thead><tr><th>级别</th><th>类型</th><th>内容</th><th>时间</th></tr></thead><tbody>'+d.incidents.map(i=>'<tr><td>'+pill(i.level==='warn'?'degraded':'bad')+'</td><td class="mono">'+esc(i.kind)+'</td><td class="hint">'+esc(i.msg)+'</td><td>'+esc(String(i.at||'').slice(0,16))+'</td></tr>').join('')+'</tbody></table></div>'
+    : '<p class="hint">近期待处理告警为空。告警只记录真实触发过的事件，不预置演示条目。</p>';
+}
+load(); setInterval(load,30000);
+</script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body></html>

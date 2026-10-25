@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<script src="/admin.js"></script>
+<title>AI 应用原生广告位 · 预览</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/design.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b1220;color:#e5e7eb;font-family:'Microsoft YaHei',system-ui,sans-serif}
+  header{padding:16px 22px;border-bottom:1px solid #1f2937}
+  h1{font-size:17px;margin:0}.sub{color:#94a3b8;font-size:12px;margin-top:4px}
+  .box{background:#111827;border:1px solid #1f2937;border-radius:10px;margin:14px 22px;padding:14px}
+  .box h3{margin:0 0 10px;font-size:14px}
+  .phone{width:390px;max-width:100%;background:#0f172a;border:1px solid #334155;border-radius:22px;padding:10px;margin:0 auto}
+  .screen{background:#fff;border-radius:16px;overflow:hidden;min-height:420px;padding:12px}
+  .msg{font-size:13px;line-height:1.6;color:#1f2937;margin-bottom:8px}
+  .msg.me{background:#eff6ff;border-radius:12px;padding:8px 10px;margin-left:34px}
+  .msg.ai{background:#f8fafc;border-radius:12px;padding:8px 10px;margin-right:34px}
+  .avatar{width:22px;height:22px;border-radius:50%;background:#cbd5e1;display:inline-block;margin-right:6px;vertical-align:top}
+  .slot{margin:10px 0}
+  .slot-label{font-size:10.5px;color:#64748b;background:#f1f5f9;border-radius:4px;padding:2px 6px;display:inline-block;margin-bottom:4px}
+  .muted{color:#64748b}
+  button{background:#f59e0b;color:#111827;border:0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+  button.gh{background:#374151;color:#e5e7eb}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  .card{background:#0f172a;border:1px solid #1f2937;border-radius:8px;padding:10px;font-size:12px}
+  .card b{color:#e5e7eb}.card .m{color:#94a3b8;font-size:11px;margin-top:3px}
+  iframe{border:0;width:100%;display:block}
+</style>
+</head>
+<body><div id="ctop" class="ctop bar"></div>
+<header>
+  <div>
+    <h1>AI 应用原生广告位 · 预览（5 个形态 × 6 个交互阶段）</h1>
+    <div class="sub">五个位都不遮挡答案、可关闭、明示广告，并由「AI 交互特征」决定此刻该出哪一个。用真实 bid 响应渲染，不是静态图片。形态说明 → <a href="/ai-native-ad.html" style="color:#7dd3ff">AI 原生广告位</a>。</div>
+  </div>
+</header>
+
+<div class="box">
+  <div class="grid" id="tplList"></div>
+</div>
+
+<div class="box">
+  <h3>AI 应用专属交互特征：决定「此刻该不该出广告」</h3>
+  <div class="muted" style="font-size:12px;margin-bottom:10px">
+    AI 应用的用户在<b>执行任务</b>，不是在刷内容。同一条广告：在"刚开场"几乎无成本，在"改到第 3 版"会直接赶走人。
+    平台因此额外读一组交互特征（<code>session_turn_count</code> / <code>task_completion_depth</code> /
+    <code>content_generation_engagement</code> …），判定任务阶段、算出<b>打断成本</b>，并把它计入 eCPM′ 的 UX_cost。
+    选一个典型场景，或自己拖动滑杆看结果。
+  </div>
+  <div class="filter" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+    <select id="caseSel" onchange="applyCase()" style="background:#0f172a;color:#e5e7eb;border:1px solid #334155;border-radius:6px;padding:5px 8px;font-size:12px"></select>
+    <button class="gh" onclick="renderAll()">用这组特征重新竞价</button>
+    <span class="muted" style="font-size:11.5px">红线：只接受数值/分档；带原文（对话/生成文本/提示词）的请求被整包拒绝</span>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card">
+      <div style="margin-bottom:6px">对话轮次数 session_turn_count：<b id="vTurn">0</b></div>
+      <input type="range" id="sTurn" min="0" max="40" step="1" oninput="sync()" style="width:100%;margin-bottom:8px">
+      <div style="margin-bottom:6px">任务完成深度 task_completion_depth：<b id="vDepth">0</b></div>
+      <input type="range" id="sDepth" min="0" max="100" step="1" oninput="sync()" style="width:100%;margin-bottom:8px">
+      <div style="margin-bottom:6px">内容生成参与度 content_generation_engagement：<b id="vCge">0</b></div>
+      <input type="range" id="sCge" min="0" max="100" step="1" oninput="sync()" style="width:100%;margin-bottom:8px">
+      <div style="margin-bottom:6px">重试/追问次数 retry_count：<b id="vRetry">0</b></div>
+      <input type="range" id="sRetry" min="0" max="10" step="1" oninput="sync()" style="width:100%;margin-bottom:8px">
+      <div style="margin-bottom:6px">生成内容量分档 generated_units_bucket：<b id="vUnits">0</b></div>
+      <input type="range" id="sUnits" min="0" max="4" step="1" oninput="sync()" style="width:100%">
+    </div>
+    <div class="card">
+      <div style="font-size:13px;margin-bottom:6px">阶段判定：<b id="mMoment" style="color:#fbbf24">—</b></div>
+      <div style="font-size:13px;margin-bottom:6px">建议形态：<b id="mSlot" style="color:#38bdf8">—</b></div>
+      <div style="font-size:13px;margin-bottom:6px">打断成本 interruption_cost：<b id="mInt">—</b></div>
+      <div style="font-size:13px;margin-bottom:6px">意图强度 intent_strength：<b id="mIntent">—</b></div>
+      <div class="m" id="mReason" style="margin-top:8px">—</div>
+      <div class="m" id="mUx" style="margin-top:6px;color:#38bdf8">—</div>
+    </div>
+  </div>
+  <div id="cmpBox" class="muted" style="font-size:12px;margin-top:10px"></div>
+</div>
+
+<div class="box">
+  <h3>模拟一个 AI 助手 App</h3>
+  <div class="filter" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button onclick="renderAll()">重新拉取真实广告</button>
+    <button class="gh" onclick="resetClose()">清除本会话的关闭记录</button>
+    <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:5px">
+      <input type="checkbox" id="respectMoment" onchange="renderAll()" style="width:auto">
+      尊重阶段判定（服务端 <code>AI_AD_RESPECT_MOMENT=1</code> 的行为；<b>默认下发</b>，勾上后只保留当前阶段建议的形态）
+    </label>
+    <span class="muted" style="font-size:12px">sessionId = <b id="sid">—</b></span>
+  </div>
+  <div class="phone">
+    <div class="screen" id="screen"></div>
+  </div>
+  <p class="muted" style="font-size:12px;margin-top:10px">
+    点广告右上角 ✕ 会调 <code>/ai-native/close</code>，本会话内该位不再出现——刷新也不会复活。
+  </p>
+</div>
+
+<script src="/sitemap.js"></script>
+<script>
+var BASE = location.origin;
+var SESSION = 'demo-' + Date.now().toString(36);
+// 当前这组「AI 交互特征」：会随请求一起送到竞价引擎，决定阶段判定与打断成本
+var AI_SIG = { session_turn_count:1, task_completion_depth:0.1, content_generation_engagement:0, retry_count:0, generated_units_bucket:0, modality:'text' };
+var AI_RES = null, CASES = [];
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+async function fetchAd(slot){
+  // 走真实竞价链路：ad_type 决定广告位形态，服务端渲染对应模板
+  var body = { id:'ai-'+slot+'-'+Date.now(), at:2, tmax:3000,
+    app:{ bundle:'com.demo.aiassistant', name:'AI 助手', ext:{ session_id: SESSION } },
+    site:{ domain:'ai-demo.cn', page:'https://ai-demo.cn/', name:'AI助手' },
+    device:{ ua:navigator.userAgent, ip:'91.207.44.10', geo:{country:'CN'}, devicetype:1, os:'ios', ifa:'aidemo-1', ext:{ session_id: SESSION } },
+    imp:[{ id:'imp-'+slot, bidfloor:1.0, banner:{w:360,h:96},
+      // ai_signals：AI 应用专属交互特征（端侧抽取的数值，不含任何对话内容）
+      ext:{ ad_type: slot, cat:'SaaS', publisher:'ai-demo.cn', session_id: SESSION, ai_signals: AI_SIG } }] };
+  try{
+    var r = await fetch(BASE+'/openrtb2/bid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var j = await r.json();
+    var b = j && j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0];
+    return b ? {adm:b.adm, price:b.price, crid:b.crid, ext:b.ext} : null;
+  }catch(e){ return null; }
+}
+
+async function renderAll(){
+  document.getElementById('sid').textContent = SESSION;
+  AI_SIG = sig();
+  var screen = document.getElementById('screen');
+  var alt = (AI_RES && AI_RES.alt_slots && AI_RES.alt_slots.length) ? '（可选：' + AI_RES.alt_slots.join(' / ') + '）' : '';
+  var badge = AI_RES
+    ? '<div class="msg" style="background:#f1f5f9;border-radius:8px;padding:6px 8px;font-size:11.5px;color:#475569">' +
+      '本会话交互特征 → 阶段：<b>' + esc(AI_RES.moment_label) + '</b>　打断成本：<b>' + AI_RES.interruption_cost +
+      '</b>　意图强度：<b>' + AI_RES.intent_strength + '</b><br>' +
+      '建议形态：<b>' + esc(AI_RES.slot === 'none' ? '不出广告' : AI_RES.slot) + '</b> ' + esc(alt) +
+      '<br><span style="color:#94a3b8">' + esc((AI_RES.reasons||[]).join('；')) + '</span></div>'
+    : '';
+  screen.innerHTML = badge + '<div class="msg ai"><span class="avatar"></span>正在生成…</div>';
+
+  // 5 个 AI 原生位全部真实竞价拉取（ad_type 决定形态）
+  var SLOTS = ['ai_result','ai_inline','ai_followup','ai_hint','ai_reward'];
+  var ads = {};
+  for (var i=0;i<SLOTS.length;i++) ads[SLOTS[i]] = await fetchAd(SLOTS[i]);
+
+  screen.innerHTML = badge +
+    '<div class="msg me">帮我写一段产品发布文案，面向中小企业主</div>' +
+    '<div class="msg ai"><span class="avatar"></span>好的，这是一版强调"降本增效"的文案：<br><br>' +
+    '<b>标题：让每一分预算都看得见回报</b><br>' +
+    '面向中小企业主，聚焦三个痛点：获客成本高、效果难衡量、团队人手少。文案主线建议用' +
+    '"先试后买"，降低决策门槛……</div>' +
+    '<div class="slot"><div class="slot-label">位 1 · AI 结果页内嵌 ai_result（答案下方，≤96px）</div><div id="s1"></div></div>' +
+    '<div class="msg ai"><span class="avatar"></span>需要我改成更口语化的版本吗？</div>' +
+    '<div class="slot"><div class="slot-label">位 2 · AI 对话流内嵌 ai_inline（消息之间，≤60px）</div><div id="s2"></div></div>' +
+    '<div class="msg me">再给三个标题备选</div>' +
+    '<div class="slot"><div class="slot-label">位 3 · AI 追问建议位 ai_followup（"你可能还想问"旁，≤44px）</div><div id="s3"></div></div>' +
+    '<div class="slot"><div class="slot-label">位 4 · AI 生成赞助提示位 ai_hint（内容旁一行建议，≤40px）</div><div id="s4"></div></div>' +
+    '<div class="msg ai"><span class="avatar"></span>已完成，要不要导出为 PDF？</div>' +
+    '<div class="slot"><div class="slot-label">位 5 · AI 任务完成激励位 ai_reward（看广告换奖励，≤132px）</div><div id="s5"></div></div>';
+
+  var ids = ['s1','s2','s3','s4','s5'];
+  for (var k=0;k<SLOTS.length;k++){
+    inject(ids[k], ads[SLOTS[k]], SLOTS[k], !allowed(SLOTS[k]));
+  }
+}
+
+// 是否允许该形态下发：仅在勾选"尊重阶段判定"时过滤（服务端对应开关 AI_AD_RESPECT_MOMENT=1，默认下发）
+function allowed(slot){
+  var respect = document.getElementById('respectMoment') && document.getElementById('respectMoment').checked;
+  if (!respect || !AI_RES) return true;
+  if (AI_RES.slot === slot) return true;
+  return (AI_RES.alt_slots || []).indexOf(slot) >= 0;
+}
+
+function inject(id, ad, slot, blocked){
+  var el = document.getElementById(id);
+  if(!el) return;
+  if(blocked){ el.innerHTML = '<div style="font-size:11.5px;color:#f59e0b;padding:6px;border:1px dashed #78350f;border-radius:8px">'
+    + '已勾选「尊重阶段判定」：当前阶段（'+esc(AI_RES?AI_RES.moment_label:'—')+'）不建议该形态，服务端开启 AI_AD_RESPECT_MOMENT=1 时不下发。</div>'; return; }
+  if(!ad || !ad.adm){ el.innerHTML = '<div style="font-size:11.5px;color:#94a3b8;padding:6px;border:1px dashed #334155;border-radius:8px">该位暂无广告'+(ad&&ad.ext&&ad.ext.closed?'（你刚关闭过本会话的这个位）':'')+'</div>'; return; }
+  var H = { ai_result:'96', ai_inline:'60', ai_followup:'44', ai_hint:'40', ai_reward:'132' };
+  var f = document.createElement('iframe');
+  f.style.height = (H[slot]||'96')+'px';
+  f.srcdoc = ad.adm;
+  el.appendChild(f);
+}
+
+async function loadTemplates(){
+  try{
+    var d = await (await fetch(BASE+'/ai-native/templates')).json();
+    document.getElementById('tplList').innerHTML = (d.templates||[]).map(function(t){
+      return '<div class="card"><b>'+esc(t.name)+'</b> <span class="muted">('+esc(t.id)+')</span>' +
+        '<div class="m">最大高度 '+t.maxHeight+'px</div><div class="m">'+esc(t.desc)+'</div></div>';
+    }).join('');
+  }catch(e){}
+}
+async function resetClose(){
+  SESSION = 'demo-' + Date.now().toString(36);
+  renderAll();
+}
+// ── AI 交互特征面板 ──────────────────────────────────────────────
+async function loadCases(){
+  try{
+    var d = await (await fetch(BASE+'/api/ai-interaction/demo')).json();
+    CASES = d.cases || [];
+    document.getElementById('caseSel').innerHTML = CASES.map(function(c){
+      return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>';
+    }).join('');
+    applyCase();
+    // 同一出价在不同阶段的 eCPM′ 对比（打断成本真的会被扣掉）
+    document.getElementById('cmpBox').innerHTML = '<b>同一出价 ¥20 CPM / 同一素材，只因阶段不同：</b><br>' +
+      CASES.map(function(c){
+        return '· '+esc(c.name)+' → eCPM′ '+((c.ecpm_with_ai_micros||0)/1e6).toFixed(2)+
+          ' 元（未计交互特征 '+((c.ecpm_without_ai_micros||0)/1e6).toFixed(2)+' 元，'+
+          (c.drop_pct>=0?'-':'+')+Math.abs(c.drop_pct)+'%　UX 扣减 '+((c.ux_cost_micros||0)/1e6).toFixed(2)+' 元）';
+      }).join('<br>');
+  }catch(e){}
+}
+function applyCase(){
+  var id = document.getElementById('caseSel').value;
+  var c = null;
+  for (var i=0;i<CASES.length;i++) if (CASES[i].id === id) c = CASES[i];
+  if (!c) return;
+  var s = c.signals || {};
+  document.getElementById('sTurn').value = s.session_turn_count || 0;
+  document.getElementById('sDepth').value = Math.round((s.task_completion_depth||0)*100);
+  document.getElementById('sCge').value = Math.round((s.content_generation_engagement||0)*100);
+  document.getElementById('sRetry').value = s.retry_count || 0;
+  document.getElementById('sUnits').value = s.generated_units_bucket || 0;
+  sync();
+}
+function sig(){
+  return {
+    session_turn_count: +document.getElementById('sTurn').value,
+    task_completion_depth: +document.getElementById('sDepth').value/100,
+    content_generation_engagement: +document.getElementById('sCge').value/100,
+    retry_count: +document.getElementById('sRetry').value,
+    generated_units_bucket: +document.getElementById('sUnits').value,
+    modality: 'text'
+  };
+}
+async function sync(){
+  var s = sig();
+  document.getElementById('vTurn').textContent = s.session_turn_count;
+  document.getElementById('vDepth').textContent = s.task_completion_depth.toFixed(2);
+  document.getElementById('vCge').textContent = s.content_generation_engagement.toFixed(2);
+  document.getElementById('vRetry').textContent = s.retry_count;
+  document.getElementById('vUnits').textContent = s.generated_units_bucket;
+  try{
+    var r = await fetch(BASE+'/api/ai-interaction/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({signals:s})});
+    var j = await r.json();
+    if (j && j.ok){
+      AI_RES = j;
+      document.getElementById('mMoment').textContent = j.moment_label + '（'+j.moment+'）';
+      document.getElementById('mSlot').textContent = j.slot === 'none' ? '不出广告' : j.slot;
+      document.getElementById('mInt').textContent = j.interruption_cost;
+      document.getElementById('mIntent').textContent = j.intent_strength;
+      document.getElementById('mReason').textContent = (j.reasons||[]).join('；');
+      document.getElementById('mUx').textContent = '计入 eCPM′ 的体验成本 ≈ ' + (j.interruption_cost*30).toFixed(1) + '% 的排序分扣减';
+    } else if (j && j.reason === 'AI_SIGNAL_RED_LINE'){
+      document.getElementById('mReason').textContent = '被红线拦截：' + esc(j.note||'');
+    }
+  }catch(e){}
+}
+loadTemplates();
+loadCases();
+renderAll();
+</script>
+<script src="/console_top.js"></script>
+<script src="/demo-map.js"></script>
+<!-- 全站共享页脚（兼站点地图） -->
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+<script src="/domainnav.js"></script>
+</body></html>

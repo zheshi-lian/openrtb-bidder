@@ -127,9 +127,23 @@ async function log(entityType, entityId, ctx, impId = '') {
 // 标签回流：点时间正确——标签只能来自"该曝光之后"的行为
 async function attachLabel(impId, { click, conv, valueMicros }) {
   if (!pool || !impId) return;
-  await pool.query(
+  const [r] = await pool.query(
     `UPDATE ml_feature_log SET label_click=?, label_conv=?, label_value_micros=? WHERE imp_id=?`,
-    [click == null ? null : (click ? 1 : 0), conv == null ? null : (conv ? 1 : 0), conv ? (valueMicros || 0) : 0, String(impId)]).catch(() => {});
+    [click == null ? null : (click ? 1 : 0), conv == null ? null : (conv ? 1 : 0), conv ? (valueMicros || 0) : 0, String(impId)]).catch(() => [{}]);
+  // 闭环补漏：曝光特征按采样率落库（默认 20%），未采中的曝光被点击/转化时 UPDATE 匹配不到行，
+  // 标签就此丢失（约 80% 的正样本进不了训练集）。bid_win_log.feat 保存了胜出时的同一套特征向量
+  // （在线 compute() 写入，无 skew），这里用它回填一条带标签的完整样本。
+  if (r && r.affectedRows === 0) {
+    try {
+      const [[w]] = await pool.query('SELECT campaign_id, feat FROM bid_win_log WHERE imp_id=? LIMIT 1', [String(impId)]);
+      if (w && w.feat && safeJson(w.feat) && Array.isArray(safeJson(w.feat)) && safeJson(w.feat).length === DIM) {
+        await pool.query(
+          `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features,label_click,label_conv,label_value_micros) VALUES ('campaign',?,?,?,?,?,?,?)`,
+          [String(w.campaign_id || 0), String(impId), FEATURE_VERSION, w.feat,
+           click == null ? null : (click ? 1 : 0), conv == null ? null : (conv ? 1 : 0), conv ? (valueMicros || 0) : 0]).catch(() => {});
+      }
+    } catch (e) { /* 回填失败不影响主链路 */ }
+  }
 }
 async function trainingSet({ sinceDays = 7, limit = 50000, objective = 'conv' } = {}) {
   if (!pool) return [];

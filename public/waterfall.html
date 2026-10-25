@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=5d68229b76"></script>
+<script src="/admin.js?v=a98bd7132d"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Waterfall 配置 · 开发者侧</title>
 <style>#ctop{margin-bottom:16px}
@@ -16,7 +16,7 @@
 
 tr:hover{background:#1a2744}
 .tag.info{background:rgba(56,189,248,.15);color:#7fd1ff}</style>
-<link rel="stylesheet" href="/design.css?v=13b4f3c046">
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
 <div id="ctop"></div>
@@ -24,8 +24,6 @@ tr:hover{background:#1a2744}
 <div class="container">
 
 
-<!-- 口径说明：2026-10-18 前本页是"写死数字 + alert 按钮"的原型，容易被客户当 bug 上报；
-     现在改成对 /api/waterfall 的真实读写，无数据时显示空态，不再编造数字。 -->
 <div style="border:1px solid #1e40af;background:#0f1e3d;color:#c7d6f5;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-bottom:14px">
   <b>ℹ 数据来源</b>：本页直接读写 <code>/api/waterfall</code>（管理员鉴权），与运营后台
   <a href="/strategy.html" style="color:#7fd1ff">strategy.html</a> 是同一份配置。<br>
@@ -68,7 +66,10 @@ tr:hover{background:#1a2744}
     · 想抬 eCPM：用 <b>parallel</b> 让多个需求方同时竞价（二价清算下价高者胜、只付次高价）。<br>
     · 想保填充：用 <b>sequential</b> 把兜底 Network 放在末层，前面的层拿不到量时它接住。<br>
     · 底价（floor）别设太高：设高了前面层级拿不到量，整体填充率会掉——底价的作用是保护 eCPM，不是抬高 eCPM。<br>
-    · 平台自有需求方与其他 Network 走<b>同一条拍卖、同一套 eCPM′ 排序</b>，不享受默认置顶或底价优待。
+    · 平台自有需求方与其他 Network 走<b>同一条拍卖、同一套 eCPM′ 排序</b>，不享受默认置顶或底价优待。<br>
+    · <b>中立聚合，不锁定</b>：与 MAX / TopOn 等绑定式聚合不同——这里 Waterfall ↔ Bidding 随时切换、不设排他条款、
+      不要求独家接入；你的流量你做主，随时可以把任一 Network 移出或加回。<br>
+    · 多 Network eCPM / 填充率 / 延迟同屏对比（见下方真实报价），切换前先看数据再动手。
   </p>
 </div>
 
@@ -189,9 +190,9 @@ async function loadCompare(){
 loadWf();
 loadCompare();
 </script>
-<script src="/sitemap.js?v=94358a5638"></script>
+<script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

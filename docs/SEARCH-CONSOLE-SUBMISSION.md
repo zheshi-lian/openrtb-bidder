@@ -1,0 +1,254 @@
+# 搜索资源平台提交（Google / Bing / 百度）
+
+更新时间：2026-10-21
+
+## 0. 先看结论
+
+| 平台 | 现在状态 | 还需要做什么 |
+|---|---|---|
+| IndexNow（Bing / Yandex / Seznam） | **已提交，HTTP 202 Accepted，43 个 URL** | 无需登录；以后有新内容重跑脚本 |
+| Google | 未提交 | 必须登录 Google Search Console 验证站点、提交 sitemap |
+| Bing Webmaster | 未登录提交 | 可用 Google 导入，或单独验证；IndexNow 已在工作 |
+| 百度搜索资源平台 | 未提交 | 登录 `ziyuan.baidu.com` 验证站点、提交 sitemap；有 token 后可用 API |
+
+两个 sitemap：
+
+- `https://dellai.xyz/sitemap.xml`（30 个 URL）
+- `https://dellai.xyz/astro/sitemap.xml`（13 个 URL）
+
+IndexNow key 文件：
+
+- `https://dellai.xyz/18cc7714426ceed049aff467f82db344.txt`
+
+以后发新文章 / 新页面，在项目根目录执行：
+
+```powershell
+node scripts/submit_search.js
+```
+
+如果已经从百度搜索资源平台拿到 token：
+
+```powershell
+$env:BAIDU_TOKEN="你的token"
+node scripts/submit_search.js
+```
+
+> Google 没有面向普通网页的公开“即时收录 API”（Indexing API 只适用于招聘 / 直播等特定页面）。Google 只能走 Search Console。
+
+---
+
+## 1. Google Search Console
+
+入口：<https://search.google.com/search-console>
+
+### 1.1 添加资源
+
+推荐添加 **“域名”资源**：`dellai.xyz`。
+
+- 域名资源会覆盖 `https://dellai.xyz`、`http://dellai.xyz`、`www.dellai.xyz` 等所有子域和协议。
+- 需要一条 DNS TXT 记录。域名在 Cloudflare 的话：
+  1. Cloudflare Dashboard → 选择 `dellai.xyz` → DNS → Records → Add record
+  2. Type: `TXT`
+  3. Name: `@`
+  4. Content: Google 给出的 `google-site-verification=...`
+  5. TTL: Auto
+  6. 保存后回 Search Console 点“验证”
+
+如果不想动 DNS，也可以选 **“网址前缀”**：`https://dellai.xyz/`，用 HTML 标记验证：
+
+```html
+<meta name="google-site-verification" content="Google 给你的字符串">
+```
+
+把这一行放到 `public/home.html` 的 `<head>` 里（以及 `public/astro/index.html`，如果 Google 抓取的是 `/astro/`）。改完后需要部署 / 等 Node 静态文件生效，再回 Search Console 验证。
+
+### 1.2 提交 sitemap
+
+左侧 **索引 → Sitemaps**，依次添加：
+
+```text
+sitemap.xml
+astro/sitemap.xml
+```
+
+完整地址分别是：
+
+```text
+https://dellai.xyz/sitemap.xml
+https://dellai.xyz/astro/sitemap.xml
+```
+
+提交后状态一般先显示“已提交 / 正在处理”，24–72 小时后看“已发现网址”和“已编入索引”。
+
+### 1.3 请求收录重点页面
+
+顶部 **网址检查**，逐个输入：
+
+```text
+https://dellai.xyz/free-tools.html
+https://dellai.xyz/astro/
+https://dellai.xyz/astro/aries.html
+https://dellai.xyz/tool/astrology.html
+```
+
+点 **测试实际网址** → 通过后点 **请求编入索引**。每天不要超过几十条，先把目录页和 12 星座首页做掉。
+
+### 1.4 看什么
+
+- “网页”报告：已编入索引 / 已发现但尚未编入索引
+- “体验”→ Core Web Vitals
+- “增强功能”→ 检查 FAQ / ItemList 结构化数据是否被识别
+- “链接”报告：看哪些页面开始拿到外链
+
+---
+
+## 2. Bing Webmaster Tools
+
+入口：<https://www.bing.com/webmasters/>
+
+### 最快路径：从 Google 导入
+
+1. 登录 Bing Webmaster Tools
+2. 选择 **Import from Google Search Console**
+3. 授权 Google 账号
+4. 选择 `dellai.xyz`
+5. 导入完成后，左侧 **Sitemaps** 添加：
+
+```text
+https://dellai.xyz/sitemap.xml
+https://dellai.xyz/astro/sitemap.xml
+```
+
+### 或者手动验证
+
+添加站点 `https://dellai.xyz/`，可用：
+
+- DNS TXT（推荐，和 Google 类似）
+- 导入 GSC
+- HTML meta：
+
+```html
+<meta name="msvalidate.01" content="Bing 给你的字符串">
+```
+
+### IndexNow
+
+Bing 已经通过 IndexNow 收到 43 个 URL。Bing Webmaster 后台的 **IndexNow** 页面可以看到提交记录。以后跑：
+
+```powershell
+node scripts/submit_search.js
+```
+
+---
+
+## 3. 百度搜索资源平台
+
+入口：<https://ziyuan.baidu.com/>
+
+### 3.1 添加网站
+
+1. 登录后进入 **用户中心 → 站点管理 → 添加网站**
+2. 填写 `https://dellai.xyz`
+3. 选择验证方式：
+   - **HTML 标记**：百度给一行
+     ```html
+     <meta name="baidu-site-verification" content="code-xxxxxxxx">
+     ```
+     放到 `public/home.html` 的 `<head>`。
+   - **DNS**：在 Cloudflare 加一条 TXT / CNAME（按百度提示）
+   - **文件验证**：下载百度给的文件，放到 `public/` 根目录
+4. 回百度点“完成验证”
+
+> 如果百度提示站点不合规 / 无法验证，先检查域名是否完成 **ICP 备案**、网站是否有明显空壳页。国内广告平台（百度联盟、穿山甲、优量汇）对备案和内容合规的要求比搜索收录更严。
+
+### 3.2 提交 sitemap
+
+**普通收录 → sitemap**，提交：
+
+```text
+https://dellai.xyz/sitemap.xml
+https://dellai.xyz/astro/sitemap.xml
+```
+
+百度 sitemap 提交后不会立刻全部抓取，通常 1–7 天开始有“抓取成功 / 索引量”变化。
+
+### 3.3 API 推送（可选，拿到 token 后）
+
+百度 **普通收录 → API 提交** 页面会给一个 token。不要把它写进代码仓库，只放环境变量：
+
+```powershell
+$env:BAIDU_TOKEN="你的token"
+node scripts/submit_search.js
+```
+
+脚本会读取两个 sitemap，向：
+
+```text
+http://data.zz.baidu.com/urls?site=dellai.xyz&token=***
+```
+
+推送 URL 列表。百度返回 JSON，重点看 `success`、`remain`、`not_same_site`。
+
+### 3.4 抓取诊断
+
+**普通收录 → 抓取诊断**，输入：
+
+```text
+https://dellai.xyz/free-tools.html
+https://dellai.xyz/astro/
+```
+
+看百度蜘蛛是否能拿到 200、页面标题 / 正文是否正常。如果显示“抓取失败”，优先检查：
+
+- Cloudflare 是否对百度蜘蛛触发挑战
+- Node / Vercel 是否有地区限制
+- `/astro/` 是否被正确路由到 Node 8080
+
+---
+
+## 4. 验证标签怎么加
+
+如果用户在三个平台拿到了验证码，可以把三行一起加到 `public/home.html` 的 `<head>`：
+
+```html
+<meta name="google-site-verification" content="...">
+<meta name="msvalidate.01" content="...">
+<meta name="baidu-site-verification" content="code-...">
+```
+
+同时加到 `public/astro/index.html`（如果验证的是 `/astro/` 路径）。加完需要：
+
+1. 确认 Node 静态页已更新（`https://dellai.xyz/home.html` 查看源代码能看到 meta）
+2. 回平台点验证
+3. 验证通过后再提交 sitemap
+
+不要编造验证码；没有验证码时，只能由账号持有人登录后台操作。
+
+---
+
+## 5. 建议的执行顺序
+
+1. **今天**：Google Search Console 加域名资源 + DNS 验证；提交两个 sitemap；对 `free-tools.html`、`/astro/` 请求收录。
+2. **今天**：Bing Webmaster 从 GSC 导入；确认 IndexNow 记录。
+3. **今天**：百度搜索资源平台加站点；能 DNS 验证就 DNS，不能就 HTML meta；提交两个 sitemap。
+4. **明天开始**：每天发 1 篇星座内容，链到对应 `/astro/<sign>.html`；发完跑一次 `node scripts/submit_search.js`。
+5. **第 3 天**：看 Google“已发现 / 已编入索引”、百度“索引量”、Bing“已编入索引”；没收录的页面用 URL 检查补提交。
+6. **第 7 天**：看 `page_view → generate_success → share_success → product_click`，再决定是否加邮件 / Web Push 留存。
+
+---
+
+## 6. 当前不能替用户完成的部分
+
+以下步骤必须登录账号，当前环境没有 Google / Bing / 百度的账号 Cookie 或验证码：
+
+- Google Search Console 添加资源、DNS / HTML 验证
+- Bing Webmaster 登录、导入 GSC
+- 百度搜索资源平台登录、站点验证、token 获取
+
+可以替用户完成的部分已经完成：
+
+- 两个 sitemap 可公开访问
+- IndexNow key 文件可公开访问
+- IndexNow 已提交 43 个 URL，返回 202
+- 提交脚本 `scripts/submit_search.js` 已写好
+- 页面没有假的验证 meta，避免平台验证失败

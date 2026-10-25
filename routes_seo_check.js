@@ -1,0 +1,225 @@
+/* routes_seo_check.js —— 免费工具：AI 落地页体检（SEO / GEO）
+ *
+ * 为什么外置：与 routes_creative_auto.js / routes_ltv.js 同一纪律 ——
+ *   不再往 755KB 的 server.js 里插路由（历史上插路由插出过"整站 404"的事故）。
+ *
+ * 为什么要有它：/tool/seo-check.html 与增长优化页此前都在调 /api/seo-check，
+ *   但服务端【从来没有这条路由】（实测 404）→ 那个"AI 增长服务"卡片是个点了必报错的假功能。
+ *   把它挪到官网免费工具区之前必须让它真的能算，否则只是把坏东西放得更加显眼。
+ *
+ * 安全（必须，别删）：本接口会去抓【用户任意指定的 URL】，是典型 SSRF 面：
+ *   ① 只允许 http / https；
+ *   ② 域名先 DNS 解析，解析出的 IP 落在私有网段 / 回环 / 链路本地 / 云元数据地址 → 拒绝；
+ *   ③ 只 GET、不跟随自动重定向（要跟随就逐跳重新做一遍上面的校验，最多 2 跳）；
+ *   ④ 超时 8s、响应体截断 512KB；
+ *   ⑤ 结果按 URL 内存缓存 5 分钟（防止同一个 URL 被反复抓取，也防止被当成打别人的放大器）。
+ *
+ * 口径：只读、不写库、不需要登录（免费工具）；拿不到就明说拿不到，不编造分数。
+ */
+'use strict';
+const dns = require('dns');
+const lookup = dns.promises.lookup;
+
+const TIMEOUT_MS = 8000;
+const MAX_BYTES = 512 * 1024;
+const MAX_HOPS = 2;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const UA = 'AppLinkBot/1.0 (+https://dellai.xyz/tool/seo-check.html)';
+
+const cache = new Map();
+
+function ipBlocked(ip) {
+  const v4 = ip.includes(':') === false;
+  if (!v4) {
+    const s = ip.toLowerCase();
+    if (s === '::1' || s === '::' || s.startsWith('fe80') || s.startsWith('fc') || s.startsWith('fd')) return true;
+    return false;
+  }
+  const p = ip.split('.').map(Number);
+  if (p.length !== 4 || p.some((n) => Number.isNaN(n))) return true;
+  if (p[0] === 10 || p[0] === 127 || p[0] === 0) return true;
+  if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
+  if (p[0] === 192 && p[1] === 168) return true;
+  if (p[0] === 169 && p[1] === 254) return true;            // link-local / 云元数据 169.254.169.254
+  if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true; // CGNAT
+  return false;
+}
+
+async function hostAllowed(host) {
+  if (!host) return false;
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.endsWith('.local')) return false;
+  let addrs;
+  try {
+    addrs = await lookup(h, { all: true });
+  } catch (e) {
+    return false; // 解析不出来就别去碰
+  }
+  if (!addrs || !addrs.length) return false;
+  return !addrs.some((a) => ipBlocked(a.address));
+}
+
+function safeUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch (e) { return null; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (u.username || u.password) return null;
+  return u;
+}
+
+async function grab(u) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
+  const t0 = Date.now();
+  try {
+    const r = await fetch(u.href, {
+      method: 'GET', redirect: 'manual', signal: ac.signal,
+      headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml' },
+      size: MAX_BYTES
+    });
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
+      return { redirect: r.headers.get('location'), status: r.status };
+    }
+    const buf = Buffer.from(await r.arrayBuffer());
+    const body = buf.slice(0, MAX_BYTES).toString('utf8');
+    return {
+      status: r.status, ms: Date.now() - t0, body,
+      contentType: r.headers.get('content-type') || ''
+    };
+  } catch (e) {
+    return { error: String(e && e.message || e), ms: Date.now() - t0 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function pick(html, re) {
+  const m = html.match(re);
+  return m ? String(m[1] || '').trim() : '';
+}
+function countOf(html, re) {
+  const m = html.match(re);
+  return m ? m.length : 0;
+}
+
+// 体检项：每项 0~100 分，权重不同；拿不到就是 0 并给一条可执行建议 —— 不编造
+function audit(url, res) {
+  const html = res.body || '';
+  const checks = [];
+  const add = (name, pass, weight, okMsg, badMsg) => {
+    checks.push({ name, pass, weight, score: pass ? 100 : 0, msg: pass ? okMsg : badMsg });
+  };
+
+  add('页面可达', res.status >= 200 && res.status < 300, 15,
+    'HTTP ' + res.status + '，' + res.ms + 'ms',
+    'HTTP ' + res.status + '（不是 200，抓取/体检结果可能不完整）');
+
+  const title = pick(html, /<title[^>]*>([\s\S]*?)<\/title>/i);
+  add('标题 title', title.length >= 10 && title.length <= 70, 12,
+    'title ' + title.length + ' 字：' + title.slice(0, 60),
+    'title 缺失或长度不合适（建议 10~70 字）；搜索引擎与 AI 摘要都先看它');
+
+  const desc = pick(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) ||
+    pick(html, /<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i);
+  add('描述 description', desc.length >= 50 && desc.length <= 170, 10,
+    'description ' + desc.length + ' 字',
+    'description 缺失或过短/过长（建议 50~170 字）；AI 答案引擎主要引用这段');
+
+  const lang = pick(html, /<html[^>]+lang=["']([^"']+)["']/i);
+  add('语言声明 lang', !!lang, 5, 'lang=' + lang, 'html 缺 lang 属性，多语种收录与朗读都会受影响');
+
+  const viewport = /<meta[^>]+name=["']viewport["']/i.test(html);
+  add('移动端 viewport', viewport, 8, '已声明 viewport', '缺 viewport meta，移动端收录与体验都会扣分');
+
+  const h1 = countOf(html, /<h1[\s>]/gi);
+  add('H1 唯一且有内容', h1 === 1, 8, 'H1 数量 = 1', 'H1 数量 = ' + h1 + '（建议恰好 1 个，AI 靠它判断页面主题）');
+
+  const ld = /application\/ld\+json/i.test(html) || /itemtype=["']?https?:\/\/schema\.org/i.test(html);
+  add('结构化数据 Schema.org', ld, 12, '检测到 JSON-LD / schema.org 标记',
+    '未检测到结构化数据；加上 Organization/Product/FAQ 的 JSON-LD，AI 更容易引用你的内容');
+
+  const imgs = html.match(/<img\b[^>]*>/gi) || [];
+  const withAlt = imgs.filter((t) => /\balt=["'][^"']+["']/i.test(t)).length;
+  add('图片 alt', imgs.length === 0 || withAlt / imgs.length >= 0.8, 6,
+    imgs.length ? ('图片 ' + imgs.length + ' 张，带 alt ' + withAlt + ' 张') : '无图片',
+    '图片 ' + imgs.length + ' 张，仅 ' + withAlt + ' 张带 alt（建议 ≥80%）');
+
+  const scriptBytes = (html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || [])
+    .reduce((s, x) => s + x.length, 0);
+  const ratio = html.length ? scriptBytes / html.length : 0;
+  add('正文占比（AI 可读性）', ratio <= 0.5, 8,
+    '脚本占 HTML ' + (ratio * 100).toFixed(0) + '%',
+    '脚本占 HTML ' + (ratio * 100).toFixed(0) + '%（>50% 时抓取器容易只看到脚本，读不到正文）');
+
+  const canonical = pick(html, /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
+  add('canonical 规范链接', !!canonical, 6, canonical.slice(0, 80), '未声明 canonical，重复内容容易分散权重');
+
+  const noindex = /<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(html);
+  add('未被 noindex 屏蔽', !noindex, 10, '允许收录', '页面带 noindex，搜索引擎不会收录（确认这不是误配）');
+
+  const total = checks.reduce((s, c) => s + c.weight, 0);
+  const got = checks.reduce((s, c) => s + c.weight * (c.score / 100), 0);
+  const finalScore = total ? Math.round((got / total) * 100) : 0;
+
+  const suggestions = checks.filter((c) => !c.pass).map((c) => c.name + '：' + c.msg);
+  if (!suggestions.length) suggestions.push('各项检查均通过；想再提升就往"结构化数据 + 可被直接引用的段落式正文"上加。');
+
+  return { url, finalScore, suggestions, checks, status: res.status, ms: res.ms };
+}
+
+module.exports = function (ctx) {
+  const { app } = ctx;
+
+  app.get('/api/seo-check', async (req, res) => {
+    const raw = String(req.query.url || '').trim();
+    if (!raw) return res.status(400).json({ error: 'url 必填' });
+    const u = safeUrl(/^https?:\/\//i.test(raw) ? raw : ('https://' + raw));
+    if (!u) return res.status(400).json({ error: '只支持 http/https，且不能带用户名密码' });
+    if (!(await hostAllowed(u.hostname))) {
+      return res.status(400).json({ error: '该域名解析到内网/保留地址，不予抓取（防 SSRF）' });
+    }
+
+    const key = u.href;
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
+      return res.json(Object.assign({ ok: true, cached: true }, hit.data));
+    }
+
+    let cur = u, out = null;
+    for (let hop = 0; hop <= MAX_HOPS; hop++) {
+      const r = await grab(cur);
+      if (r.error) return res.json({ ok: false, error: '抓取失败：' + r.error });
+      if (r.redirect) {
+        const nxt = safeUrl(new URL(r.redirect, cur).href);
+        if (!nxt || !(await hostAllowed(nxt.hostname))) {
+          return res.status(400).json({ error: '重定向目标不合法（内网/非 http），已中止' });
+        }
+        cur = nxt; continue;
+      }
+      out = { res: r, finalUrl: cur.href };
+      break;
+    }
+    if (!out) return res.json({ ok: false, error: '重定向次数过多' });
+
+    const data = audit(out.finalUrl, out.res);
+    // llms.txt / robots.txt：给 AI 答案引擎与抓取器的两个"门户文件"，探测失败不算错误
+    const probe = async (p) => {
+      try {
+        const ac = new AbortController();
+        const t = setTimeout(() => ac.abort(), 4000);
+        const r = await fetch(new URL(p, out.finalUrl).href, {
+          method: 'GET', redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA }
+        });
+        clearTimeout(t);
+        return r.status === 200;
+      } catch (e) { return false; }
+    };
+    data.hasLlmsTxt = await probe('/llms.txt');
+    data.hasRobotsTxt = await probe('/robots.txt');
+    if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
+    if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+
+    cache.set(key, { at: Date.now(), data });
+    res.json(Object.assign({ ok: true, cached: false }, data));
+  });
+};

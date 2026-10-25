@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<script src="/admin.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>交付诊断 · 报表 · AppLink</title>
+<style>
+  :root{--bg:#0b1020;--card:#16203a;--line:#26355c;--accent:#3b82f6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--txt:#e8eefc;--muted:#93a3c4}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 'Microsoft YaHei',system-ui,sans-serif}
+  #ctop{display:block}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);background:#101830;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  header b{font-size:15px}
+  .wrap{padding:18px 22px;max-width:1200px;margin:0 auto}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+  h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
+  .hint{font-size:12px;color:var(--muted);line-height:1.7}
+  label{font-size:12px;color:var(--muted);display:block;margin:6px 0 2px}
+  input,select{background:#0d1730;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 9px;font-size:13px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:13px}
+  button.ghost{background:#1f2942;color:var(--txt);border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+  th{background:#132043;color:var(--muted)}
+  code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
+  a{color:#7fd1ff}
+  .formula{background:#0a0f1d;border:1px solid var(--line);border-radius:8px;padding:14px;font-size:15px;color:#9fd8ff;text-align:center;letter-spacing:.5px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .row>div{flex:1;min-width:170px}
+  .factor{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;text-align:center}
+  .factor div{background:#101a33;border:1px solid var(--line);border-radius:8px;padding:10px}
+  .factor b{display:block;font-size:20px;color:#7fd1ff}
+  .factor span{font-size:11.5px;color:var(--muted)}
+  .pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:12px;background:#162847;color:#9fb3d1;border:1px solid var(--line);text-decoration:none}
+  .pill.ok{background:#0f3d2e;color:#34d399;border-color:#234a35}
+  .pill.warn{background:#2a2410;color:#fbbf24;border-color:#4a3f1a}
+  .pill.bad{background:#4a1720;color:#f87171;border-color:#4a2630}
+  pre{background:#0a0f1d;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:12px;color:#cdd8f2}
+  @media(max-width:820px){.factor{grid-template-columns:repeat(2,1fr)}}
+</style><link rel="stylesheet" href="/design.css">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="dirnav panel" style="padding:10px 14px"></div>
+<header><b>交付诊断 · eCPM′ 交付引擎</b><span class="hint">看计划为什么没量、哪些因子在拖后腿；eCPM′ 当前为影子评估，不参与真实排序。</span></header>
+<div class="wrap">
+
+  <div class="panel" id="modePanel" style="border-color:#4a3f1a;background:#1d1a10">
+    <div class="hint" id="modeLine">当前排序模式：读取中…</div>
+  </div>
+
+  <div class="panel">
+    <h3>排序口径</h3>
+    <div class="formula">eCPM′ = Bid × pCTR × pCVR × 1000 × Q × D × C − UX<sub>cost</sub></div>
+    <div class="hint" style="margin-top:8px">本页用于解释“为什么没量 / 被降权”和做试算。真实赢家当前仍按出价排序（<code>ECPM_PRIME_RANK=0</code>）；只有显式开闸后 eCPM′ 才参与真实排序，届时本页会自动显示为 active。</div>
+  </div>
+
+  <div class="panel">
+    <h3>因子说明（诊断口径）</h3>
+    <table>
+      <thead><tr><th>因子</th><th>含义</th><th>状态</th><th>诊断口径</th></tr></thead>
+      <tbody>
+        <tr><td><code>Bid × pCTR × pCVR × 1000</code></td><td>CPM / CPC / oCPI / oCPA 统一折算到千次展示价值</td><td><span class="pill warn">影子评估</span></td><td>按出价目标折算为千次期望价值；不是最终成交价</td></tr>
+        <tr><td><code>Q</code> 质量度</td><td>素材相关性、历史效果、疲劳度</td><td><span class="pill warn">影子评估</span></td><td>综合相关性 / 效果 / 疲劳，做区间保护，避免单因子把排序推到极端</td></tr>
+        <tr><td><code>D</code> 交付系数</td><td>预算消耗进度、成本达标、归因回传完整度</td><td><span class="pill warn">影子评估</span></td><td>反映“能不能按预算稳定交付”，用于诊断 pacing / 成本 / 归因问题</td></tr>
+        <tr><td><code>C</code> 合规系数</td><td>品牌安全 GARM 分层 + 授权状态</td><td><span class="pill warn">影子评估</span></td><td>合规是准入问题：未授权 / 高风险会限制投放资格</td></tr>
+        <tr><td><code>UX_cost</code></td><td>频次、打扰度、素材疲劳</td><td><span class="pill warn">影子评估</span></td><td>频次超额、强打扰形态、疲劳会拉低诊断分</td></tr>
+      </tbody>
+    </table>
+    <div class="hint" style="margin-top:8px">具体权重与准入阈值属于平台策略，不在广告主侧展开；这里只解释影响方向与自己的因子状态。</div>
+  </div>
+
+  <div class="panel">
+    <h3>① 沙箱试算（不影响线上竞价）</h3>
+    <div class="row">
+      <div><label>出价类型</label><select id="bType"><option value="CPM">CPM</option><option value="CPC">CPC</option><option value="CPA">CPA / oCPI</option></select></div>
+      <div><label>出价（元）</label><input id="bVal" type="number" value="20" step="0.1"></div>
+      <div><label>pCTR</label><input id="bCtr" type="number" value="0.025" step="0.001"></div>
+      <div><label>pCVR</label><input id="bCvr" type="number" value="0.06" step="0.001"></div>
+      <div><label>广告形态</label><select id="bFmt"><option value="native">原生</option><option value="banner">Banner</option><option value="interstitial">插屏（高打扰）</option><option value="rewarded">激励视频</option></select></div>
+      <div><label>24h 内同计划已看次数</label><input id="bFreq" type="number" value="1"></div>
+      <div style="flex:0 0 auto"><button onclick="score()">计算 eCPM′</button></div>
+    </div>
+    <div class="row">
+      <div><label>已消耗预算比例（0–1，参与 D 的 pacing 计算）</label><input id="bPace" type="number" value="0.5" step="0.05"></div>
+      <div><label>目标 CPA（元，oCPI/oCPA 填）</label><input id="bTgt" type="number" value="18" step="1"></div>
+      <div><label>实测 CPA（元）</label><input id="bAct" type="number" value="16" step="1"></div>
+      <div><label>GARM 分层（4=最低风险）</label><select id="bGarm"><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></div>
+      <div><label>授权状态</label><select id="bAuth"><option value="authorized">已授权</option><option value="partial">部分</option><option value="unauthorized">未授权</option></select></div>
+    </div>
+    <div class="factor" id="facBox" style="margin-top:12px"></div>
+    <pre id="scoreOut" style="margin-top:10px">—</pre>
+  </div>
+
+  <div class="panel">
+    <h3>② 我的计划：为什么它没量？</h3>
+    <div class="hint">只允许查询当前账号下的计划；输入计划 ID 查看因子诊断。</div>
+    <div class="row">
+      <div><label>计划 ID</label><input id="campId" type="number" placeholder="如 12"></div>
+      <div style="flex:0 0 auto"><button onclick="explain()">查看因子</button></div>
+    </div>
+    <pre id="expOut" style="margin-top:10px">—</pre>
+  </div>
+
+  <div class="panel">
+    <h3>③ 交付承诺（oCPI / oCPA）</h3>
+    <div class="hint">达到最低转化量后，实际 CPA 超出目标 1.2 倍的部分按规则返还，用于投放额度。赔付由平台审核发放：广告主侧只读，如需申请请联系 CSM。</div>
+    <div class="row" style="margin-top:8px">
+      <div id="gIdWrap"><label>计划 ID</label><input id="gId" type="number" placeholder="如 12"></div>
+      <div id="claimWrap" style="flex:0 0 auto;display:none"><button onclick="claim()">申请赔付（运营）</button></div>
+      <div style="flex:0 0 auto"><button class="ghost" onclick="guarantees()">刷新保障记录</button></div>
+      <div style="flex:0 0 auto"><a class="pill" href="/csm.html">联系 CSM / 申请</a></div>
+    </div>
+    <div class="hint" id="gMsg" style="margin-top:8px"></div>
+    <table><thead><tr><th>#</th><th>计划</th><th>目标 CPA</th><th>实测 CPA</th><th>转化数</th><th>赔付（元）</th><th>时间</th></tr></thead><tbody id="gBody"></tbody></table>
+  </div>
+</div>
+
+<script>
+var TOKEN = (window.Auth && Auth.token) ? Auth.token() : '';
+var IS_ADMIN = !!(window.Auth && Auth.role && Auth.role() === 'admin');
+function api(path, method, body){
+  var opt = { method: method||'GET', headers: { 'Authorization': 'Bearer '+TOKEN } };
+  if (body) { opt.headers['Content-Type']='application/json'; opt.body = JSON.stringify(body); }
+  return fetch(path, opt).then(function(r){
+    if (r.status===401){ window.location.href='/login.html'; throw new Error('未登录'); }
+    return r.json().catch(function(){ return {}; });
+  });
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function numv(id, d){ var v=Number(document.getElementById(id).value); return isFinite(v)?v:d; }
+
+function loadStatus(){
+  var el = document.getElementById('modeLine');
+  if (!TOKEN) { el.textContent = '未登录：请先登录后查看排序模式。'; return; }
+  api('/api/delivery/status').then(function(s){
+    if (!s || s.error) { el.textContent = '无法读取排序模式：' + ((s && s.error) || '未知错误'); return; }
+    var rank = !!(s.on && s.on.rank);
+    el.innerHTML = rank
+      ? '当前：<b style="color:#34d399">eCPM′ 已开启排序（active）</b>。本页因子参与真实赢家选择，请以诊断结果为准。'
+      : '当前：<b style="color:#fbbf24">eCPM′ 影子评估（只算不选）</b>。真实赢家仍按出价排序；本页仅用于诊断与试算。';
+  }).catch(function(e){ el.textContent = '读取失败：' + e.message; });
+}
+
+function score(){
+  var body = {
+    sku: { bidMicros: Math.round(numv('bVal',20)*1e6), bidType: document.getElementById('bType').value,
+      pctr: numv('bCtr',0.025), pcvr: numv('bCvr',0.06), quality: 1.0 },
+    slot: { ctr: numv('bCtr',0.025), leadRate: numv('bCvr',0.06) },
+    ctx: {
+      format: document.getElementById('bFmt').value, freq24h: numv('bFreq',1),
+      budgetMicros: 100*1e6, spentMicros: numv('bPace',0.5)*100*1e6, elapsedFrac: 0.5,
+      targetCpaMicros: Math.round(numv('bTgt',18)*1e6), actualCpaMicros: Math.round(numv('bAct',16)*1e6),
+      impressions: 10000, conversions: 30, hasMmp: true, attribRate: 0.8,
+      garmTier: Number(document.getElementById('bGarm').value), authStatus: document.getElementById('bAuth').value,
+    }
+  };
+  api('/api/delivery/score','POST', body).then(function(r){
+    if (r.error) throw new Error(r.error);
+    document.getElementById('facBox').innerHTML =
+      '<div><b>'+((Number(r.basis_micros)||0)/1e6).toFixed(2)+'</b><span>折算基准 Basis（元/千次）</span></div>' +
+      '<div><b>'+esc(r.q)+'</b><span>Q 质量度</span></div>' +
+      '<div><b>'+esc(r.d)+'</b><span>D 交付系数</span></div>' +
+      '<div><b>'+esc(r.c)+'</b><span>C 合规系数</span></div>' +
+      '<div><b>-'+((Number(r.ux_micros)||0)/1e6).toFixed(2)+'</b><span>UX 体验成本（元）</span></div>' +
+      '<div style="grid-column:1/-1"><b style="color:#34d399">'+((Number(r.ecpm_prime_micros)||0)/1e6).toFixed(2)+'</b><span>eCPM′（元 / 千次曝光，仅试算）</span></div>';
+    document.getElementById('scoreOut').textContent = JSON.stringify(r.parts, null, 2);
+  }).catch(function(e){ document.getElementById('scoreOut').textContent = e.message; });
+}
+function explain(){
+  api('/api/delivery/factors/'+Number(document.getElementById('campId').value||0)).then(function(r){
+    document.getElementById('expOut').textContent = r.error ? esc(r.error) : JSON.stringify(r, null, 2);
+  }).catch(function(e){ document.getElementById('expOut').textContent = e.message; });
+}
+function claim(){
+  api('/api/delivery/guarantee/claim/'+Number(document.getElementById('gId').value||0),'POST',{}).then(function(j){
+    if (j.error) throw new Error(j.error);
+    document.getElementById('gMsg').innerHTML = j.ok
+      ? (j.claimed_micros>0 ? '✅ 赔付已发放：¥'+((j.claimed_micros)/1e6).toFixed(2)+'（已充入投放余额）' : '无需赔付：'+esc(j.note||j.evaluation.reason))
+      : '不满足赔付条件：'+esc(j.reason||'')+(j.need_conversions?'（还需 '+j.need_conversions+' 个转化）':'');
+    guarantees();
+  }).catch(function(e){ document.getElementById('gMsg').textContent = e.message; });
+}
+function guarantees(){
+  api('/api/delivery/guarantees').then(function(rows){
+    document.getElementById('gBody').innerHTML = (rows||[]).map(function(g){
+      return '<tr><td>'+g.id+'</td><td>#'+g.campaign_id+'</td><td>¥'+(((Number(g.target_micros)||0)/1e6).toFixed(2))+'</td>'+
+        '<td>¥'+(((Number(g.actual_cpa_micros)||0)/1e6).toFixed(2))+'</td><td>'+esc(g.conversions)+'</td>'+
+        '<td><b style="color:#34d399">'+(((Number(g.compensation_micros)||0)/1e6).toFixed(2))+'</b></td><td>'+esc(g.claimed_at||g.created_at)+'</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="hint">暂无赔付记录</td></tr>';
+  }).catch(function(e){ document.getElementById('gBody').innerHTML='<tr><td colspan="7">'+e.message+'</td></tr>'; });
+}
+
+if (IS_ADMIN) {
+  document.getElementById('claimWrap').style.display = '';
+} else {
+  var gi = document.getElementById('gIdWrap'); if (gi) gi.style.display = 'none';
+}
+loadStatus();
+guarantees();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/console_top.js"></script>
+<script src="/domainnav.js"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/consent.js"></script>
+</body>
+</html>
