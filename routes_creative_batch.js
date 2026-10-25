@@ -86,6 +86,25 @@ module.exports = function register(ctx) {
   const GROUND_KINDS = ['winning_ad', 'review', 'comment'];
   function groundSnippet(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
 
+  // ── 语料录入防刷（2026-10-25 走查整改 §9.4）──
+  // 写接口按「广告主 + IP」双维度限频：正常使用一天也就录入十几条；
+  // 被盗号/脚本刷语料会污染生成输入（attachGrounding 按关键词采样挂到每条创意上）。
+  const groundBuckets = new Map();
+  function groundRateOk(key, max, windowMs) {
+    const now = Date.now();
+    let b = groundBuckets.get(key);
+    if (!b || b.reset <= now) { b = { n: 0, reset: now + windowMs }; groundBuckets.set(key, b); }
+    if (groundBuckets.size > 5000) {
+      for (const [k, v] of groundBuckets) if (v.reset <= now) groundBuckets.delete(k);
+    }
+    b.n += 1;
+    return b.n <= max;
+  }
+  function groundIp(req) {
+    return String((req.headers && req.headers['x-forwarded-for']) || req.ip || '')
+      .split(',')[0].trim().slice(0, 64) || 'unknown';
+  }
+
   async function groundList(adv, limit) {
     const [rows] = await pool.query(
       "SELECT id, kind, title, content, source_url, meta_json, created_at FROM creative_ground_input WHERE advertiser=? AND status='active' ORDER BY id DESC LIMIT ?",
@@ -138,16 +157,21 @@ module.exports = function register(ctx) {
   app.post('/api/advertiser/ground-inputs', security.requireAuth('admin', 'advertiser'), async function (req, res) {
     await ensureGroundTable();
     const adv = advOf(req);
+    const ip = groundIp(req);
+    // 双维度限频：单广告主 20 条/10 分钟、单 IP 60 条/10 分钟（管理员代多账号录入也够用）
+    if (!groundRateOk('adv:' + adv, 20, 10 * 60 * 1000) || !groundRateOk('ip:' + ip, 60, 10 * 60 * 1000)) {
+      return res.status(429).json({ error: '录入过于频繁（20 条/10 分钟），稍后再试；批量导入请联系运营' });
+    }
     const b = req.body || {};
     const kind = GROUND_KINDS.indexOf(b.kind) >= 0 ? b.kind : 'comment';
     const content = String(b.content || '').trim();
     if (!content) return res.status(400).json({ error: 'content 必填（评论/评价贴原文，赢家素材贴钩子与文案）' });
     try {
       const [r] = await pool.query(
-        'INSERT INTO creative_ground_input (advertiser,kind,title,content,source_url) VALUES (?,?,?,?,?)',
+        'INSERT INTO creative_ground_input (advertiser,kind,title,content,source_url,meta_json) VALUES (?,?,?,?,?,?)',
         [adv, kind, String(b.title || '').trim().slice(0, 190), content.slice(0, 4000),
-          String(b.source_url || '').trim().slice(0, 500)]);
-      await security.logAudit(req, 'ground_input:create', '#' + r.insertId, kind).catch(function () {});
+          String(b.source_url || '').trim().slice(0, 500), JSON.stringify({ ip: ip })]);
+      await security.logAudit(req, 'ground_input:create', '#' + r.insertId, kind + ' ip=' + ip).catch(function () {});
       res.json({ ok: true, id: r.insertId,
         hint: '评论里的异议（"但它对 X 有用吗？"）往往是最值钱的输入——直接变成 FAQ 卡或异议处理素材的钩子' });
     } catch (e) { res.status(500).json({ error: e.message }); }

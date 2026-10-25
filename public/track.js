@@ -27,6 +27,43 @@
     } catch (e) { return ''; }
   }
 
+  // ── 广告点击归因（P0-NEW-07 生成成本闭环）──────────────────────────────
+  // 点击广告跳到落地页时，URL 会带 imp/cid/pub（服务端 /ssp/click 302 与
+  // pub_sdk.js trk() 两条路径统一口径）。落地页的深度转化事件（generate_success、
+  // *_deep_unlocked 等）除进运营统计外，还要回传 /api/track/conversion 归因到计划，
+  // 广告主报表才能看到「生成成本 CPA」。去重与归因窗口由服务端裁决（attribDup）。
+  var ATTR = null;
+  try {
+    var aq = new URLSearchParams(location.search);
+    var impIn = aq.get('imp') || '';
+    if (impIn) {
+      ATTR = { imp: impIn, cid: aq.get('cid') || '', pub: aq.get('pub') || '' };
+      sessionStorage.setItem('al_attr', JSON.stringify(ATTR));
+    } else {
+      ATTR = JSON.parse(sessionStorage.getItem('al_attr') || 'null');
+    }
+  } catch (e) { ATTR = null; }
+  var CONV_EVENTS = { generate_success: 1, t2v_generate: 1, signup: 1, purchase: 1 };
+  function isConvEvent(name) {
+    return !!CONV_EVENTS[name] || /_deep_unlocked$/.test(String(name || ''));
+  }
+  var convSent = {};
+  try { convSent = JSON.parse(sessionStorage.getItem('al_conv_sent') || '{}') || {}; } catch (e) {}
+  function postConversion(event) {
+    if (!ATTR || !ATTR.imp) return;
+    var key = ATTR.imp + '|' + event;
+    if (convSent[key]) return;                 // 同一 imp 同一事件会话内只发一次
+    convSent[key] = 1;
+    try { sessionStorage.setItem('al_conv_sent', JSON.stringify(convSent)); } catch (e) {}
+    try {
+      var body = JSON.stringify({ impid: ATTR.imp, cid: ATTR.cid, publisher: ATTR.pub || 'unknown', event: event });
+      fetch('/api/track/conversion', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: body, keepalive: true
+      }).catch(function () {});
+    } catch (e) { /* 回传失败不影响页面 */ }
+  }
+
   function track(event, props) {
     try {
       var payload = JSON.stringify({
@@ -45,6 +82,8 @@
           body: payload, keepalive: true
         }).catch(function () {});
       }
+      // 深度转化事件：带归因上下文时同步回传转化（生成成本/深度解锁成本可归因到计划）
+      if (isConvEvent(event)) postConversion(event);
     } catch (e) { /* 埋点失败不影响页面 */ }
   }
 

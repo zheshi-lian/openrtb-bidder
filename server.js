@@ -5245,12 +5245,14 @@ async function ensureRuankaoLeadTable() {
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX(imp_id), INDEX(campaign_id), INDEX(created_at))`);
   // 线索跟进（运营闭环：新线索→已联系→成交/流失）
+  // operator：原名 by 是 MySQL 保留字 → 建表即语法错误（此前 // 注释还被写进 SQL 串里，
+  // 同样导致建表失败、留资接口整体 500 —— MySQL 只认 # / -- / /* */ 注释）。
   await pool.query(`CREATE TABLE IF NOT EXISTS ruankao_followup (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     lead_id BIGINT NOT NULL,
     stage VARCHAR(32) DEFAULT '',
     note VARCHAR(512) DEFAULT '',
-    operator VARCHAR(64) DEFAULT '',   // 原名 by 是 MySQL 保留字 → 建表语法错误（该表目前无其它引用，直接改名）
+    operator VARCHAR(64) DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX(lead_id))`);
   _ruankaoLeadReady = true;

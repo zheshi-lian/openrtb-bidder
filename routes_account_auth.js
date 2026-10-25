@@ -10,6 +10,12 @@ const { genAccountCode, isEmail, isDomain, isPhone, normalizeDomain, inferOsFrom
   normalizeDeviceHints, versionLt, ECHO_VERIFY_CODE, ROLE_CN } = require('./account_shared');
 
 let app, pool, clientIp, acctSecNow;
+
+// 广告主 API key 生成：与 server.js 的 /api/advertiser/key/rotate 同一格式（ak_ + 32 hex）。
+// 域拆分（2026-10-25）时 signup 从 server.js 搬过来，但 helper 留在了原文件——
+// 开户 INSERT 里的 newAdvKey() 变成未定义引用，广告主注册整体 500。
+function newAdvKey() { return 'ak_' + crypto.randomBytes(16).toString('hex'); }
+
 function mount(c) {
   app = c.app; pool = c.pool; clientIp = c.clientIp; acctSecNow = c.acctSecNow;
 // 管理员登录：交换 httpOnly cookie，使现有 dashboard 页面无需改造即可通过鉴权
@@ -295,15 +301,19 @@ app.get('/api/account/me', security.requireAuth(), async (req, res) => {
   // email_verified：前端"邮箱验证 soft gate"的真源（campaigns 横幅 / adv-account ③-A 区块）。
   // 管理员默认已验证（无邮箱验证环节）。查不到按未验证处理（前端只做提示，真闸门在服务端）。
   let emailVerified = req.account.t === 'admin';
-  if (!emailVerified) {
+  let producingMode = req.account.t === 'admin' ? 1 : 0;   // 管理员不受生产授权约束
+  if (!emailVerified || req.account.t === 'advertiser') {
     try {
-      const [[a]] = await pool.query('SELECT email_verified FROM accounts WHERE username=? AND type=? LIMIT 1', [req.account.u, req.account.t]).catch(() => [[]]);
-      emailVerified = Number(a && a.email_verified) === 1;
+      const [[a]] = await pool.query('SELECT email_verified, producing_mode FROM accounts WHERE username=? AND type=? LIMIT 1', [req.account.u, req.account.t]).catch(() => [[]]);
+      emailVerified = req.account.t === 'admin' || Number(a && a.email_verified) === 1;
+      // producing_mode：adv-account「生产授权」面板与 campaigns 页横幅的状态真源
+      //（旧库无该列时查询失败按 0，别让 me 接口整体挂掉）。
+      if (req.account.t === 'advertiser') producingMode = Number(a && a.producing_mode) === 1 ? 1 : 0;
     } catch (e) {}
   }
   res.json({ username: req.account.u, type: req.account.t, scope: req.account.s, role,
     role_name: role ? (security.ROLE_CN[role] || role) : '',
-    email_verified: emailVerified });
+    email_verified: emailVerified, producing_mode: producingMode });
 });
 
 // 当前登录账号自助改密（凭登录态即可改，无需管理员）。

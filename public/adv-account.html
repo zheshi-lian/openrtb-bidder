@@ -133,6 +133,16 @@
   <div id="ev_msg" class="hint" style="margin-top:8px"></div>
   </div>
 
+  <div class="panel"><h3 id="sec-producing" style="scroll-margin-top:76px">③-D 生产授权（真实扣费）</h3>
+  <p class="hint">未开通时，你的计划都按<b>测试模式</b>跑：不扣真实预算/余额，数据仅供链路验证。
+    开通条件（自助，分钟级生效）：① 邮箱已验证；② 管理员已把平台切到生产模式。开通后新计划默认真实投放、真实扣费，人工只做抽检。</p>
+  <div id="pm_summary" class="hint">加载中…</div>
+  <div class="row" style="margin-top:10px;align-items:end">
+    <div style="flex:0"><label>&nbsp;</label><button id="pm_btn" onclick="applyProducing()">申请开通生产模式</button></div>
+  </div>
+  <div id="pm_msg" class="hint" style="margin-top:8px"></div>
+  </div>
+
   <div class="panel"><h3 id="sec-security" style="scroll-margin-top:76px">③-B 账号安全</h3>
   <div id="sec_summary" class="hint">加载中…</div>
   <div class="tablewrap"><table><thead><tr><th>项目</th><th>状态</th><th>操作</th></tr></thead><tbody id="sec_rows"><tr><td colspan="3" class="hint">加载中…</td></tr></tbody></table></div>
@@ -608,6 +618,37 @@ async function resendEmailVerify(){
   }catch(e){ m.style.color='#f87171'; m.textContent='请求失败：'+e.message; }
 }
 
+// ===== ③-D 生产授权（P0-NEW-01 自助开通：邮箱已验证 → 一键开通，人工只抽检）=====
+let _pmPlatformMode = '';
+async function loadProducing(){
+  const sum=document.getElementById('pm_summary'), btn=document.getElementById('pm_btn'); if(!sum) return;
+  try{
+    const me=await (await Auth.api('/api/account/me')).json().catch(()=>({}));
+    if(me.type!=='advertiser'){ sum.innerHTML='仅广告主账号需要生产授权（管理员/媒体方不受此约束）。'; if(btn) btn.style.display='none'; return; }
+    try{ const pm=await (await fetch('/api/platform/mode',{cache:'no-store'})).json().catch(()=>({})); _pmPlatformMode=pm.mode||''; }catch(e){}
+    if(Number(me.producing_mode)===1){
+      sum.innerHTML='状态：<span class="tag ok">已开通</span> —— 新计划默认真实投放、真实扣费。'
+        +(_pmPlatformMode==='test'?' <span style="color:#fbbf24">注意：平台当前处于测试模式（管理员未切换），扣费仍按测试口径。</span>':'');
+      if(btn) btn.style.display='none';
+      return;
+    }
+    sum.innerHTML='状态：<span class="tag warn">测试模式（未授权）</span> —— 计划不扣真实预算。'
+      +(me.email_verified?'邮箱已验证，点击下方按钮即可开通。':'前置条件：请先完成 <a href="#sec-email-verify" style="color:#8ab4ff">③-A 邮箱验证</a>。');
+    if(btn){ btn.style.display=''; btn.disabled=!me.email_verified; btn.title=me.email_verified?'':'需先完成邮箱验证'; }
+  }catch(e){ sum.textContent='加载失败：'+e.message; }
+}
+async function applyProducing(){
+  const m=document.getElementById('pm_msg'); if(!m) return;
+  m.style.color='#94a3b8'; m.textContent='提交中…';
+  try{
+    const r=await Auth.api('/api/advertiser/producing/apply',{},'POST');
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.ok){ m.style.color='#34d399'; m.textContent='✓ '+(d.note||'生产模式已开通')+'。新计划将默认真实投放。'; loadProducing(); }
+    else if(d.need==='email_verification'){ m.style.color='#f87171'; m.textContent='请先完成 ③-A 邮箱验证，再回来开通。'; location.hash='#sec-email-verify'; }
+    else { m.style.color='#f87171'; m.textContent=(d.error||'开通失败'); }
+  }catch(e){ m.style.color='#f87171'; m.textContent='请求失败：'+e.message; }
+}
+
 // ===== ③-B 账号安全：两步验证 + 备用码 + 登录设备 =====
 async function loadSecurity(){
   const rows=document.getElementById('sec_rows'), sum=document.getElementById('sec_summary');
@@ -856,7 +897,7 @@ async function loadCompliance(){
 }
 loadProfile();loadSettings();loadKeys();loadQrConfig();loadQrOrders();loadMmp();loadCompliance();
 loadRechargeInfo();loadRechargeRequests();
-loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();
+loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 </script>
 <script src="/sitemap.js?v=9e19f3d203"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
