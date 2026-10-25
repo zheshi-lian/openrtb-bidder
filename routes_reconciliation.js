@@ -1,0 +1,484 @@
+/* routes_reconciliation.js —— 对账/结算/报表 API（三方差对账 · 孤儿账本修复 · 漏记补账 · 结算单 · 媒体报表 · 每日 02:10 自动对账+CSV）
+ * 2026-10-25 从 server.js 拆出。行为不变：块体逐字节搬运，原位置 mount（Express 注册顺序不变）。 */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const billing = require('./billing');
+const metrics = require('./metrics');
+const security = require('./security');
+let app, pool, PERF_DIMS, S2S_ENFORCE, notifyCore, publisherOrApiKey, rate, requireSecretKey, _runScheduler;
+function mount(c) {
+  app = c.app; pool = c.pool; PERF_DIMS = c.PERF_DIMS; S2S_ENFORCE = c.S2S_ENFORCE; notifyCore = c.notifyCore;
+  publisherOrApiKey = c.publisherOrApiKey; rate = c.rate; requireSecretKey = c.requireSecretKey; _runScheduler = c._runScheduler;
+// ===== 结算 / 报表闭环（⑤ 对标多客户分账）=====
+// SSP 全局结算（由 bid_win_log 聚合，含媒体方分成与 SSP 毛利）
+// 广告主侧对账：应收(adv_ledger) vs 已投放(bid_win_log)，diff≠0 需人工核查
+app.get('/api/reports/reconciliation', security.requireScope('reconciliation:read'), async (req, res) => {
+  try {
+    // ── Fix-03 根因：此前把「全部账本行」与「胜出行」直接按 campaign 聚合 ──
+    // 于是「有扣费、但没有对应胜出记录」的孤儿账本行被算进 charged，
+    // 表现为 win_n=309 / ledger_n=922（差 3 倍）与 AMOUNT_MISMATCH ¥1900 —— 差异被凭空放大。
+    // 现在：只有能 JOIN 到真实胜出记录 (imp_id, req_id) 的账本行才计入 charged；
+    // 孤儿行单独归为 ORPHAN_LEDGER 并给出金额，可经 /reconciliation/repair 标记为不可计费。
+    // 同时对胜出行按 (imp_id, req_id) 去重，避免重复埋点把 served 也放大。
+    // 【P0 修复：对账口径】两处根因：
+    // ① insufficient=1 的账本行「已记账但未实际扣预算/余额」（预算或余额不足），
+    //    原实现仍把其 charge_micros 计入 charged → 应收被虚增，账面凭空多出钱。
+    //    现将其单独归为 unpayable，不计入 charged，与 /reconciliation/repair 口径一致。
+    // ② 测试链路胜出行（is_test=1）此前与真实行混算，污染平台级 wins/served。现显式排除。
+    // 【P0 性能】孤儿检测用 NOT EXISTS 而非 LEFT JOIN 物化子查询：实测 2629×17661 行下
+    //   LEFT JOIN 版会超时（>30s），NOT EXISTS 版 157ms（走 idx_imp_req 复合索引）。
+    // 【P1 覆盖索引】idx_cover_wins / idx_cover_ledger 让 GROUP BY 走索引扫描，消除回表。
+    // 【P1 EXISTS 消除】ledger 行与 wins 行一一对应（(imp_id, req_id) UNIQUE），EXISTS 恒真，直接移除。
+    const [wins] = await pool.query(
+      `SELECT campaign_id, COUNT(*) n, SUM(price_micros) served FROM (
+         SELECT campaign_id, imp_id, req_id, MAX(price_micros) price_micros
+         FROM bid_win_log WHERE campaign_id > 0 AND billable=1 AND is_test=0
+         GROUP BY campaign_id, imp_id, req_id
+       ) t GROUP BY campaign_id`);
+    const [ledger] = await pool.query(
+      `SELECT l.campaign_id, COUNT(*) n, SUM(l.charge_micros) charged, SUM(l.insufficient) bad
+       FROM adv_ledger l FORCE INDEX (idx_cover_ledger)
+       WHERE l.billable=1 AND l.insufficient=0
+         AND l.campaign_id > 0
+       GROUP BY l.campaign_id`);
+    // ③ 不可偿付（预算/余额不足）行：单独计量，不计入 charged，避免应收虚增
+    const [unpayable] = await pool.query(
+      `SELECT l.campaign_id, COUNT(*) n, COALESCE(SUM(l.charge_micros),0) amount
+       FROM adv_ledger l WHERE l.insufficient=1 AND l.billable=1 GROUP BY l.campaign_id`);
+    // 孤儿账本：扣了费但从未有胜出记录（测试回调 / 手工 curl / 日志丢行 / 重复投递）
+    const [orphan] = await pool.query(
+      `SELECT l.campaign_id, COUNT(*) n, COALESCE(SUM(l.charge_micros),0) charged
+       FROM adv_ledger l FORCE INDEX (idx_cover_ledger)
+       WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id > 0
+         AND NOT EXISTS (SELECT 1 FROM bid_win_log w FORCE INDEX (idx_cover_wins)
+                        WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id
+                          AND w.is_test=0)
+       GROUP BY l.campaign_id`);
+    const [[nb]] = await pool.query('SELECT COUNT(*) n FROM bid_win_log WHERE billable=0');
+    const [[nb2]] = await pool.query('SELECT COUNT(*) n FROM adv_ledger WHERE billable=0');
+
+    const lMap = new Map(ledger.map(l => [Number(l.campaign_id), l]));
+    const oMap = new Map(orphan.map(o => [Number(o.campaign_id), o]));
+    const uMap = new Map(unpayable.map(u => [Number(u.campaign_id), u]));
+    const ids = new Set([...wins.map(w => Number(w.campaign_id)), ...ledger.map(l => Number(l.campaign_id)), ...orphan.map(o => Number(o.campaign_id)), ...unpayable.map(u => Number(u.campaign_id))]);
+    const rows = [];
+    let tUnpayable = 0;
+    for (const id of ids) {
+      const w = wins.find(x => Number(x.campaign_id) === id);
+      const l = lMap.get(id);
+      const o = oMap.get(id);
+      const u = uMap.get(id);
+      const served = Number(w && w.served) || 0;
+      const charged = l ? (Number(l.charged) || 0) : 0;
+      const unpayableN = u ? Number(u.n) : 0;
+      const unpayableMicros = u ? (Number(u.amount) || 0) : 0;
+      tUnpayable += unpayableMicros;
+      const orphanN = o ? Number(o.n) : 0;
+      const orphanMicros = o ? (Number(o.charged) || 0) : 0;
+      const issues = [];
+      // 【P0 兜底：漏斗不变量】转化数不可能超过点击数，点击数不可能超过曝光数。
+      // 走查发现平台级 53 转化 / 11 点击 = 481.8%，物理不可能。此处按计划做不变量校验并显式告警，
+      // 让数据可信度问题在报表层就被拦下，而不是等广告主看到离谱 CPA 才发现。
+      const winN = w ? Number(w.n) : 0;
+      if (l && unpayableN > 0 && charged === 0 && served > 0) issues.push('UNPAYABLE_ONLY');
+      if (orphanN > 0) issues.push('ORPHAN_LEDGER');
+      if (!l && !w) issues.push('NO_DATA');
+      // 仅「实质性偏差」才报账实不符：1 分钱级四舍五入不再误报。并区分方向——
+      //   served 明显大于 charged（WINS_WITHOUT_LEDGER）：有胜出但账本没记 = 真金白银收入漏记（Critical 收入泄漏）；
+      //   charged 明显大于 served（OVERCHARGED）：账本记了无对应胜出，多属重复投递/外部伪造，已由 ORPHAN 隔离覆盖。
+      const diff = served - charged;
+      if (Math.abs(diff) > Math.max(1, served * 0.05)) {
+        if (diff > 0) issues.push('WINS_WITHOUT_LEDGER');
+        else issues.push('OVERCHARGED');
+      }
+      rows.push({
+        campaign_id: id, win_n: winN, ledger_n: l ? Number(l.n) : 0,
+        served_micros: served, charged_micros: charged, diff_micros: charged - served,
+        insufficient: l ? (Number(l.bad) || 0) : 0,
+        unpayable_n: unpayableN, unpayable_micros: unpayableMicros,
+        orphan_ledger_n: orphanN, orphan_ledger_micros: orphanMicros,
+        issue: issues.join('+'),
+      });
+    }
+    const tCharged = rows.reduce((s, r) => s + r.charged_micros, 0);
+    const tServed = rows.reduce((s, r) => s + r.served_micros, 0);
+    const tOrphan = rows.reduce((s, r) => s + r.orphan_ledger_micros, 0);
+    const bad = rows.filter(r => r.issue && r.issue !== 'NO_DATA');
+    // 【P0 兜底：数据可信度闸门】孤儿占应收比例过高时把整份报表标记为不可用，
+    // 防止广告主基于被污染的合计做预算/ROI 决策（走查发现孤儿 ¥175,929 = 总额 3.27 倍）。
+    const orphanRatio = tServed > 0 ? tOrphan / (tServed + tOrphan) : (tOrphan > 0 ? 1 : 0);
+    const trustGate = orphanRatio > 0.1 ? 'BLOCKED' : (tOrphan > 0 ? 'WARNING' : 'OK');
+    res.json({
+      rows: rows.sort((a, b) => Math.abs(b.diff_micros) - Math.abs(a.diff_micros)),
+      total: { charged_micros: tCharged, served_micros: tServed, diff_micros: tCharged - tServed, orphan_micros: tOrphan, unpayable_micros: tUnpayable },
+      summary: {
+        campaigns: rows.length,
+        wins_without_ledger: bad.filter(r => /WINS_WITHOUT_LEDGER/.test(r.issue)).length,
+        overcharged: bad.filter(r => /OVERCHARGED/.test(r.issue)).length,
+        orphan_ledger: bad.filter(r => /ORPHAN_LEDGER/.test(r.issue)).length,
+        diff_cny: +((tCharged - tServed) / 1e6).toFixed(2),
+        orphan_cny: +(tOrphan / 1e6).toFixed(2),
+        unpayable_cny: +(tUnpayable / 1e6).toFixed(2),
+      },
+      trust_gate: {
+        status: trustGate, orphan_ratio: +orphanRatio.toFixed(4),
+        note: trustGate === 'BLOCKED'
+          ? '孤儿账本占应收/投放合计 >10%，本份对账数据不可用于经营决策；请先执行 POST /api/reports/reconciliation/repair?apply=1 隔离后复核。'
+          : (trustGate === 'WARNING' ? '存在少量孤儿账本，已在 orphan_ledger_micros 单列，不计入 diff_micros。' : '账实一致。'),
+      },
+      non_billable_rows: { bid_win_log: Number(nb && nb.n) || 0, adv_ledger: Number(nb2 && nb2.n) || 0 },
+      hint: bad.length ? ('存在 ' + bad.length + ' 条计划账实不符；ORPHAN_LEDGER 可用 POST /api/reports/reconciliation/repair 隔离，WINS_WITHOUT_LEDGER 可用 POST /api/reports/reconciliation/repair-wins 补记漏记收入') : '',
+      note: 'charged 仅统计能匹配到胜出记录(imp_id,req_id)、且非 insufficient、非测试链路的账本行；' +
+        '孤儿扣费单独计入 orphan_ledger_micros，不可偿付行单独计入 unpayable_micros；' +
+        '实质性偏差(>5%)才报 WINS_WITHOUT_LEDGER(收入漏记) 或 OVERCHARGED(超额计费)。',
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 补记「有胜出但账本无对应行」的漏记收入（关闭 Critical 收入泄漏）：
+// 方向正好与 repair 相反 —— repair 是把"无胜出的孤儿账本"隔离；这里是把"有胜出却没记账"的赢价补建账本并补扣广告主余额。
+// 两步都走 DB 事务 + NOT EXISTS 幂等（重复调用不重复扣费），大额需 ?confirm=big 闸口。
+app.post('/api/reports/reconciliation/repair-wins', security.requireAuth('admin'), async (req, res) => {
+  const apply = String(req.query.apply || req.body?.apply || '') === '1';
+  try {
+    const missingSql = `SELECT w.campaign_id, w.imp_id, w.req_id, w.price_micros
+      FROM bid_win_log w FORCE INDEX (idx_cover_wins)
+      WHERE w.billable=1 AND w.is_test=0
+        AND NOT EXISTS (SELECT 1 FROM adv_ledger l FORCE INDEX (idx_cover_ledger)
+                        WHERE l.imp_id=w.imp_id AND l.req_id=w.req_id AND l.billable=1)`;
+    const [missing] = await pool.query(missingSql).catch(() => [[]]);
+    const n = missing.length;
+    const totalMicros = missing.reduce((s, r) => s + (Number(r.price_micros) || 0), 0);
+    if (!apply) {
+      return res.json({ ok: true, dry_run: true, would_backfill: n, micros: totalMicros,
+        note: '带 ?apply=1 真实补记漏记账本行并向广告主补扣对应消耗；单批超总投放 50% 需 ?confirm=big' });
+    }
+    // 防误补闸门：单批补记金额超过平台级总投放 50% 时要求 ?confirm=big
+    if (totalMicros > 0) {
+      const [[tot]] = await pool.query('SELECT COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE billable=1 AND is_test=0').catch(() => [{ s: 0 }]);
+      const totServed = Number(tot && tot.s) || 0;
+      if (totServed > 0 && totalMicros > totServed * 0.5 && String(req.query.confirm || '') !== 'big') {
+        return res.status(409).json({ ok: false, error: 'backfill exceeds 50% of total served; refuse without ?confirm=big', micros: totalMicros, served_micros: totServed });
+      }
+    }
+    const billing = require('./billing');
+    let backfilled = 0, failed = 0;
+    for (const m of missing) {
+      const price = Number(m.price_micros) || 0;
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [ins] = await conn.query(
+          'INSERT IGNORE INTO adv_ledger (campaign_id,imp_id,req_id,charge_micros,insufficient) VALUES (?,?,?,?,0)',
+          [m.campaign_id, m.imp_id, m.req_id, price]);
+        if (Number(ins.affectedRows)) {
+          backfilled++;
+          const [[cr]] = await conn.query('SELECT advertiser FROM adv_campaign WHERE id=?', [m.campaign_id]);
+          const adv = cr && cr.advertiser;
+          if (adv) {
+            const r = await billing.chargeAdvertiser('advertiser', adv, price, 'recon-backfill:' + m.imp_id).catch(() => ({ ok: false }));
+            if (!r || !r.ok) {
+              // 余额不足：标记 insufficient（与 notifyCore 口径一致），不强行扣成负数
+              await conn.query('UPDATE adv_ledger SET insufficient=1 WHERE imp_id=? AND req_id=?', [m.imp_id, m.req_id]).catch(() => {});
+            }
+          }
+        }
+        await conn.commit();
+      } catch (e) { await conn.rollback().catch(() => {}); failed++; }
+      finally { conn.release(); }
+    }
+    await security.logAudit(req, 'reconciliation:repair_wins', 'adv_ledger', 'backfilled=' + backfilled + ' failed=' + failed);
+    res.json({ ok: true, backfilled, failed, micros: totalMicros, note: '已补记漏记账本并向广告主补扣消耗，关闭收入漏记' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 修复孤儿账本：把「有扣费、无胜出记录」的账本行标记为不可计费（保留流水，不物理删除）
+// 【P0 修复】排除 insufficient=1 的行（它们从未实际扣费，不应被当作孤儿隔离）；
+// 排除测试链路胜出行（is_test=1）导致的账本行（它们本身就不该计入真实应收）。
+app.post('/api/reports/reconciliation/repair', security.requireAuth('admin'), security.requireScope('reconciliation:read'), async (req, res) => {
+  const apply = String(req.query.apply || req.body?.apply || '') === '1';
+  try {
+    const orphanSql = `SELECT COUNT(*) n, COALESCE(SUM(l.charge_micros),0) micros FROM adv_ledger l FORCE INDEX (idx_cover_ledger)
+        WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id > 0
+          AND NOT EXISTS (SELECT 1 FROM bid_win_log w FORCE INDEX (idx_cover_wins)                          WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id
+                            AND w.is_test=0)`;
+    const [[cnt]] = await pool.query(orphanSql);
+    if (!apply) {
+      return res.json({ ok: true, dry_run: true, would_mark: Number(cnt.n) || 0, micros: Number(cnt.micros) || 0,
+        hint: '带 ?apply=1 真正执行；只会把 adv_ledger.billable 置 0，不删除流水' });
+    }
+    // 【P0 兜底：防误隔离闸门】单次隔离金额超过平台级总投放的 50% 时要求 ?confirm=big，
+    // 防止一次误操作把整份账本标成不可计费（走查发现孤儿 ¥175,929，占比极高）。
+    const guardMicros = Number(cnt.micros) || 0;
+    if (guardMicros > 0) {
+      const [[tot]] = await pool.query(
+        `SELECT COALESCE(SUM(price_micros),0) s FROM bid_win_log FORCE INDEX (idx_cover_wins) WHERE billable=1 AND is_test=0`).catch(() => [{ s: 0 }]);
+      const totServed = Number(tot && tot.s) || 0;
+      if (totServed > 0 && guardMicros > totServed * 0.5 && String(req.query.confirm || '') !== 'big') {
+        return res.status(409).json({
+          ok: false, error: 'orphan amount exceeds 50% of total served; refuse to quarantine in one shot',
+          orphan_micros: guardMicros, served_micros: totServed,
+          hint: '请人工复核孤儿来源（日志丢行 / 重复投递 / 外部伪造 /notify）后加 ?apply=1&confirm=big 执行',
+        });
+      }
+    }
+    // 【P0 性能】用 WHERE NOT EXISTS 而非 UPDATE...LEFT JOIN：后者在真实数据量下会超时。
+    const [r] = await pool.query(
+      `UPDATE adv_ledger l FORCE INDEX (idx_cover_ledger)
+        SET l.billable=0
+        WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id > 0
+          AND NOT EXISTS (SELECT 1 FROM bid_win_log w FORCE INDEX (idx_cover_wins)                          WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id
+                            AND w.is_test=0)`);
+    await security.logAudit(req, 'reconciliation:repair', 'adv_ledger', 'marked_non_billable=' + (Number(r.affectedRows) || 0));
+    try { metrics.incr('reconciliation_repair'); } catch (e2) {}
+    res.json({ ok: true, marked: Number(r.affectedRows) || 0, note: '已标记为不可计费；请重新拉取 /api/reports/reconciliation 复核' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Fix-02：结算金额只对"有结算权限"的管理员开放（财务/超管），只读管理员看不到
+app.get('/api/reports/settlement', security.requireScope('reports:settlement'), async (_, res) => {
+  try {
+    const [rows] = await pool.query('SELECT publisher, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log GROUP BY publisher');
+    const [pubs] = await pool.query('SELECT domain, payout_rate FROM publishers');
+    const rateMap = {}; pubs.forEach(p => rateMap[p.domain] = Number(p.payout_rate) || 0.7);
+    let grossAll = 0, payoutAll = 0;
+    const list = rows.map(r => {
+      const rate = rateMap[r.publisher] || 0.7; const gross = Number(r.gross);
+      const payout = Math.round(gross * rate); grossAll += gross; payoutAll += payout;
+      return { publisher: r.publisher, wins: Number(r.wins), gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6 };
+    });
+    const margin = grossAll - payoutAll;
+    res.json({ ssp: { wins: list.reduce((a, b) => a + b.wins, 0), gross_cny: grossAll / 1e6, payout_cny: payoutAll / 1e6, ssp_margin_cny: margin / 1e6, margin_rate: grossAll ? margin / grossAll : 0 }, publishers: list });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 需求 v1 · C1：媒体报表维度下钻。此前只有「按广告单元」一种固定拆分，
+// 想看"投到了哪个媒体域"或"什么时候投的"（day/hour）只能导出后自己 pivot。
+// 命名与广告主侧 PERF_DIMS 对齐（ad_unit / site / day / hour），
+// 但只登记 bid_req_log / bid_win_log 真实存在的列 —— 不为了"维度多"编造字段。
+const PUB_REPORT_DIMS = {
+  ad_unit: { col: 'ad_unit_id', label: '广告位' },
+  unit: { col: 'ad_unit_id', label: '广告位' },
+  site: { col: 'publisher', label: '媒体域' },
+  hour: { col: 'HOUR(created_at)', expr: true, label: '时段' },
+  day: { col: 'DATE(created_at)', expr: true, label: '日期' },
+};
+// 媒体方自助报表（凭 api_key 或 domain/作用域令牌 查看自己的胜出/分成/完播/转化）——抽成公共函数
+async function publisherReport(key, opts) {
+  // key 可能是 api_key，也可能是媒体账号令牌的作用域(=域名)，两者都支持
+  const [[p]] = await pool.query('SELECT domain,name,payout_rate,review_status,review_note FROM publishers WHERE api_key=? OR domain=?', [String(key || ''), String(key || '')]);
+  if (!p) { const e = new Error('invalid api_key or domain'); e.status = 403; throw e; }
+  const domain = p.domain; const rate = Number(p.payout_rate) || 0.7;
+  // 可提余额（P2 自助出款）：已计提应付 - 已出款 - 在途申请
+  let withdrawableMicros = 0;
+  try {
+    const acc = await billing.getAccount('publisher', domain).catch(() => null);
+    const accrued = Number((acc && (acc.balance_micros !== undefined ? acc.balance_micros : acc.balance)) || 0);
+    const [[pend]] = await pool.query("SELECT COALESCE(SUM(amount_micros),0) amt FROM payout_request WHERE publisher=? AND status IN ('pending','approved')", [domain]).catch(() => [[{ amt: 0 }]]);
+    withdrawableMicros = Math.max(0, accrued - Number(pend && pend.amt || 0));
+  } catch (e) {}
+  const [[w]] = await pool.query('SELECT COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL)', [domain]);
+  const [[rw]] = await pool.query("SELECT COALESCE(SUM(status='GRANTED'),0) granted, COUNT(*) total FROM reward_log WHERE publisher=?", [domain]);
+  const [[ck]] = await pool.query("SELECT COUNT(*) clicks FROM conv_log WHERE type='click' AND publisher=?", [domain]);
+  const [[cv]] = await pool.query("SELECT COUNT(*) conversions, COALESCE(SUM(amount),0) gmv FROM conv_log WHERE type='conversion' AND publisher=?", [domain]);
+  const gross = Number(w.gross) || 0; const payout = Math.round(gross * rate);
+  // 按广告单元拆解（对标 AppLovin Advanced Reporting 的「广告资源表现」）
+  let adUnits = [];
+  try {
+    const [defs] = await pool.query('SELECT ad_unit_id,name,format,floor_cny,status,review_status FROM ad_units WHERE publisher=? AND visible=1 ORDER BY id DESC', [domain]);
+    const [stat] = await pool.query('SELECT ad_unit_id, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL) GROUP BY ad_unit_id', [domain]);
+    const map = {}; stat.forEach(function (s) { map[String(s.ad_unit_id || '')] = s; });
+    adUnits = defs.map(function (d) {
+      const s = map[d.ad_unit_id] || { wins: 0, gross: 0 };
+      const g = Number(s.gross) || 0;
+      return { ad_unit_id: d.ad_unit_id, name: d.name, format: d.format, status: Number(d.status) === 1 ? 'active' : 'paused',
+        review_status: String(d.review_status || 'approved'),
+        wins: Number(s.wins) || 0, gross_cny: g / 1e6, payout_cny: Math.round(g * rate) / 1e6 };
+    });
+    // 未挂广告单元的裸埋点曝光单独归一行，避免历史数据凭空消失
+    const bare = map[''];
+    if (bare && Number(bare.wins) > 0) {
+      adUnits.push({ ad_unit_id: '', name: '（未标注广告单元）', format: '-', status: 'active',
+        wins: Number(bare.wins), gross_cny: Number(bare.gross) / 1e6, payout_cny: Math.round(Number(bare.gross) * rate) / 1e6 });
+    }
+  } catch (e) { adUnits = []; }
+  // 回执状态：reward_log 中该媒体的结算裁决分布（GRANTED / 待S2S回执 / 各类拒绝）——即媒体对账的"回执"维度
+  let receipts = { granted: 0, pending: 0, rejected: 0, byStatus: {} };
+  try {
+    const [stat] = await pool.query('SELECT status, COUNT(*) n FROM reward_log WHERE publisher=? GROUP BY status', [domain]);
+    (stat || []).forEach(function (r) {
+      const n = Number(r.n) || 0; const st = String(r.status || '');
+      receipts.byStatus[st] = n;
+      if (/GRANTED/.test(st)) receipts.granted += n;
+      else if (/AWAITING_S2S|PENDING/.test(st)) receipts.pending += n;
+      else receipts.rejected += n;
+    });
+  } catch (e) {}
+  // 需求 v1 · C1：维度下钻。分子 = bid_win_log（胜出即曝光+收入），分母 = bid_req_log（请求数）。
+  // 两侧都排除 is_test=1 —— 测试请求不许污染媒体的真实填充率（与 /api/reports/fillrate 同口径）。
+  // ★ 填充率分母缺失时返回 null 而不是 0：0 会被报表读成"这个位子 0% 填充、真实故障"，
+  //   而实际是"该维度在窗口内没有请求样本"。没有数据就说没有，不许编一个 0。
+  // ★ 有请求无胜出的行也要出（wins=0）：这正是"哪个广告位在漏量"的诊断入口，只出胜出行就永远看不到它。
+  let repRows = [], repDims = ['ad_unit'], repUnsupported = [], repDays = 7;
+  try {
+    const o = opts || {};
+    const rawDims = String(o.dims || o.dim || 'ad_unit').split(',').map(s => String(s).trim()).filter(Boolean);
+    repUnsupported = rawDims.filter(s => !PUB_REPORT_DIMS[s]);
+    const ds = rawDims.filter(s => PUB_REPORT_DIMS[s]);
+    repDims = ds.length ? ds : ['ad_unit'];
+    repDays = Math.min(90, Math.max(1, Number(o.days) || 7));
+    // 含 '(' 的是表达式（HOUR/DATE），不能加表别名前缀（w.HOUR(...) 会被 MySQL 当成 schema 限定的存储函数）
+    const winExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('w.' + PUB_REPORT_DIMS[k].col));
+    const reqExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('r.' + PUB_REPORT_DIMS[k].col));
+    const [winRows] = await pool.query(
+      'SELECT ' + winExprs.map((e, i) => e + ' AS dk' + i).join(',') +
+      ', COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross FROM bid_win_log w' +
+      ' WHERE w.publisher=? AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at > NOW() - INTERVAL ? DAY' +
+      ' GROUP BY ' + winExprs.join(',') + ' LIMIT 500', [domain, repDays]);
+    const [reqRows] = await pool.query(
+      'SELECT ' + reqExprs.map((e, i) => e + ' AS dk' + i).join(',') +
+      ', COUNT(*) requests FROM bid_req_log r' +
+      ' WHERE r.publisher=? AND (r.is_test=0 OR r.is_test IS NULL) AND r.created_at > NOW() - INTERVAL ? DAY' +
+      ' GROUP BY ' + reqExprs.join(',') + ' LIMIT 500', [domain, repDays]);
+    const SEP = '';
+    const keyOf = function (r) { return repDims.map(function (_, i) { return String(r['dk' + i] == null ? '' : r['dk' + i]); }).join(SEP); };
+    const winMap = {}, reqMap = {};
+    (winRows || []).forEach(function (r) { winMap[keyOf(r)] = r; });
+    (reqRows || []).forEach(function (r) { reqMap[keyOf(r)] = Number(r.requests) || 0; });
+    repRows = Object.keys(Object.assign({}, reqMap, winMap)).map(function (k) {
+      const wr = winMap[k] || null;
+      const reqs = reqMap[k] || 0;
+      const wins = wr ? (Number(wr.wins) || 0) : 0;
+      const gross = wr ? (Number(wr.gross) || 0) : 0;
+      const vals = k.split(SEP);
+      return {
+        key: vals.map(function (v) { return v === '' ? '(未知)' : v; }).join(' / '),
+        dims: Object.fromEntries(repDims.map(function (dk, i) { return [dk, vals[i] === '' ? '(未知)' : vals[i]]; })),
+        requests: reqs, wins: wins,
+        fill_rate: reqs > 0 ? +(wins / reqs).toFixed(4) : null,
+        gross_cny: +(gross / 1e6).toFixed(4),
+        payout_cny: +(Math.round(gross * rate) / 1e6).toFixed(4),
+        // 请求侧 eCPM（每千次请求的收益）——媒体判断"这个位子值多少钱"的真实口径，
+        // 与广告主侧"每千次曝光的花费"不是一回事，接口上分别命名避免混读。
+        ecpm_cny: reqs > 0 ? +(gross / 1e6 / (reqs / 1000)).toFixed(4) : null,
+      };
+    }).sort(function (a, b) { return (b.requests - a.requests) || (b.wins - a.wins); });
+  } catch (e) { repRows = []; }
+  return {
+    publisher: {
+      domain, name: p.name, payout_rate: rate,
+      review_status: String(p.review_status || 'approved'), review_note: String(p.review_note || ''),
+    },
+    wins: Number(w.wins), gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6,
+    rewarded_granted: Number(rw.granted) || 0, rewarded_total: Number(rw.total) || 0,
+    clicks: Number(ck.clicks) || 0, conversions: Number(cv.conversions) || 0, gmv: Number(cv.gmv) || 0,
+    receipts, s2s_enforce: process.env.S2S_ENFORCE === '1',
+    // 可申请出款余额（已计提应付 - 在途申请）
+    withdrawable_cny: withdrawableMicros / 1e6,
+    ad_units: adUnits,
+    // 需求 v1 · C1：维度下钻结果。dims 默认 ad_unit（与历史 ad_units 拆分一致，存量页面行为不变），
+    // 传 ?dims=day,hour 等即拿到交叉拆分。非法维度回显到 unsupported_dims 而不静默丢弃 ——
+    // 静默丢弃会让调用方拿着"ad_unit 的数据"以为自己要的是 day，报表直接读错。
+    dims: repDims, dim_label: repDims.map(k => PUB_REPORT_DIMS[k].label).join('×'),
+    days: repDays, supported_dims: Object.keys(PUB_REPORT_DIMS), unsupported_dims: repUnsupported,
+    rows: repRows
+  };
+}
+// 媒体收益报表：三种鉴权都通（Fix-05）
+//   ① 媒体账号令牌（Bearer）→ 取自己作用域域名，永远只看自己的数据
+//   ② 媒体 X-Api-Key 头 或 ?api_key= → 取该 key 对应域名
+//   ③ 管理员令牌 → 必须显式指定 domain / api_key / publisher，否则 400（不允许"拉全站"模糊查询）
+app.get('/api/reports/publisher', publisherOrApiKey, requireSecretKey, async (req, res) => {
+  try {
+    const acc = req.account || {};
+    let key = '';
+    if (acc.t === 'publisher') {
+      key = String(acc.s || '');
+    } else {
+      key = String(req.query.domain || req.query.api_key || req.query.publisher || '').trim();
+      if (!key) return res.status(400).json({ error: '管理员查询需指定 domain 或 api_key（或 publisher）参数' });
+    }
+    res.json(await publisherReport(key, { dims: req.query.dims || req.query.dim, days: req.query.days }));
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+// 供给方自助（公开，仅 api_key 鉴权，不要求管理员令牌）——真正的「媒体后台」入口，规避管理员网关
+app.get('/api/publisher/report', (req, res, next) => {
+  // P0-5：可公开的 pk_ 钥匙不得读取收益（只能用服务端密钥 pub_ 或登录令牌）
+  if (/^pk_/i.test(String(req.query.api_key || ''))) {
+    return res.status(403).json({ error: 'SECRET_KEY_REQUIRED', code: 'SECRET_KEY_REQUIRED',
+      hint: '收益报表需要服务端密钥 api_key（pub_），浏览器请使用 publishable_key（pk_）做 SDK 埋点。' });
+  }
+  const a = security.accountFromReq(req);
+  if (a && a.t === 'publisher') { req.pubScope = a.s; return next(); }
+  if (req.query.api_key) return next();
+  return res.status(401).json({ error: 'unauthorized', hint: '请登录媒体账号或携带 api_key' });
+}, async (req, res) => {
+  try { res.json(await publisherReport(req.pubScope || req.query.api_key, { dims: req.query.dims || req.query.dim, days: req.query.days })); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+// ===== ⑥ 每日对账自动出账（Point 6）=====
+const RECON_DIR = path.join(__dirname, 'reports');
+try { fs.mkdirSync(RECON_DIR, { recursive: true }); } catch (e) {}
+// 应收(adv_ledger) vs 已投放(bid_win_log) 按计划聚合，diff≠0 即账实不符
+async function buildReconciliation(dateStr) {
+  const [ledger] = await pool.query('SELECT campaign_id, COUNT(*) n, SUM(charge_micros) charged FROM adv_ledger WHERE DATE(created_at)=? GROUP BY campaign_id', [dateStr]);
+  const [wins] = await pool.query("SELECT campaign_id, COUNT(*) n, SUM(price_micros) served FROM bid_win_log WHERE DATE(created_at)=? AND billable=1 GROUP BY campaign_id", [dateStr]);
+  const wMap = new Map(wins.map(w => [Number(w.campaign_id), w]));
+  const rows = []; let totalServed = 0, totalCharged = 0;
+  const allIds = new Set([...ledger.map(l => Number(l.campaign_id)), ...wins.map(w => Number(w.campaign_id))]);
+  for (const id of allIds) {
+    const l = ledger.find(x => Number(x.campaign_id) === id);
+    const w = wMap.get(id);
+    const served = w ? Number(w.served) : 0, charged = l ? Number(l.charged) : 0;
+    totalServed += served; totalCharged += charged;
+    rows.push({ campaign_id: id, win_n: w ? Number(w.n) : 0, ledger_n: l ? Number(l.n) : 0, served_micros: served, charged_micros: charged, diff_micros: charged - served });
+  }
+  return { rows, totalServed, totalCharged, totalDiff: totalCharged - totalServed };
+}
+function reconToCsv(dateStr, data) {
+  const head = 'date,campaign_id,win_n,ledger_n,served_micros,charged_micros,diff_micros,served_cny,charged_cny,diff_cny\n';
+  const body = data.rows.map(r => [dateStr, r.campaign_id, r.win_n, r.ledger_n, r.served_micros, r.charged_micros, r.diff_micros,
+    (r.served_micros / 1e6).toFixed(2), (r.charged_micros / 1e6).toFixed(2), (r.diff_micros / 1e6).toFixed(2)].join(',')).join('\n');
+  return head + body + '\n';
+}
+// 邮件：优先 nodemailer（需安装 + SMTP_* 环境变量）；未配置则仅落盘 CSV 并在控制台提示
+async function emailReconCsv(dateStr, csv) {
+  let nodemailer; try { nodemailer = require('nodemailer'); } catch { nodemailer = null; }
+  const host = process.env.SMTP_HOST, user = process.env.SMTP_USER, pass = process.env.SMTP_PASS, to = process.env.OPS_EMAIL;
+  if (!nodemailer || !host || !to) { console.log('[recon] 未配置 SMTP，跳过邮件；CSV 已落盘'); return false; }
+  try {
+    const t = nodemailer.createTransport({ host, port: Number(process.env.SMTP_PORT || 465), secure: true, auth: { user, pass } });
+    await t.sendMail({ from: user, to, subject: '[ADX 每日对账] ' + dateStr, text: '附件为 ' + dateStr + ' 对账明细 CSV。', attachments: [{ filename: 'recon-' + dateStr + '.csv', content: csv }] });
+    return true;
+  } catch (e) { console.error('[recon] 邮件发送失败', e.message); return false; }
+}
+async function runDailyReconciliation() {
+  const d = new Date(Date.now() - 86400000); const ds = d.toISOString().slice(0, 10);
+  try {
+    const data = await buildReconciliation(ds);
+    const csv = reconToCsv(ds, data);
+    const fp = path.join(RECON_DIR, 'recon-' + ds + '.csv');
+    fs.writeFileSync(fp, csv);
+    const emailed = await emailReconCsv(ds, csv);
+    await pool.query('INSERT INTO reconciliation_runs (run_date,rows,total_served_micros,total_charged_micros,total_diff_micros,csv_path,emailed) VALUES (?,?,?,?,?,?,?)',
+      [ds, data.rows.length, data.totalServed, data.totalCharged, data.totalDiff, fp, emailed ? 1 : 0]).catch(() => {});
+    console.log('[recon] ' + ds + ' 完成 rows=' + data.rows.length + ' diff=' + (data.totalDiff / 1e6).toFixed(2) + ' email=' + emailed);
+  } catch (e) { console.error('[recon] 失败', e.message); }
+}
+// 手动触发 / 后台下载 CSV
+app.get('/api/reports/reconciliation/csv', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const ds = String(req.query.date || new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+    const data = await buildReconciliation(ds);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="recon-' + ds + '.csv"');
+    res.send(reconToCsv(ds, data));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 每日 02:10 跑对账（仅 leader worker）；到点后转长期 24h 定时器
+if (_runScheduler) {
+  const ms = (function () { const now = new Date(), next = new Date(now); next.setHours(2, 10, 0, 0); if (next <= now) next.setDate(next.getDate() + 1); return next - now; })();
+  setTimeout(function () { runDailyReconciliation().catch(() => {}); setInterval(runDailyReconciliation, 86400000).unref(); }, ms).unref();
+}
+
+}
+module.exports = { mount };
