@@ -28,7 +28,7 @@
     <input id="apikey" placeholder="pub_xxx"> <button onclick="load()">查询</button>
     <div class="hint">
       <b>登录状态下这里留空即可</b>——后端按你的登录身份只返回<b>你自己站点</b>的数据；
-      <b>留空不等于"看全局"</b>（旧文案写错了）：全局 SSP 视图只有管理员令牌能看，媒体看不到。<br>
+      <b>留空 = 只看你自己站点的数据；全局视图仅管理员可见。<br>
       两把钥匙分工：<b>publishable_key（pk_）</b>给浏览器 SDK 埋点，泄露也不等于泄露收入；<b>api_key（pub_）</b>只留在服务端，用于报表与发奖签名。
       两者都能在 <a href="/pub-account.html" style="color:#7fd1ff">账户与结算 · 接入密钥</a> 随时查看（不存在"只出现一次、找不回来"）。
       需要<b>轮换</b>时自己换不了——轮换会让旧 key 立即失效、必须改埋点，所以由运营在
@@ -56,7 +56,7 @@
 
   <div class="card" id="liveCard">
     <h3 style="font-size:14px;margin:0 0 6px">实时看板（服务端推送 SSE）</h3>
-    <div class="hint">由服务端每 5 秒主动推送近 30 分钟快照，告警触发时即时弹到此处（不再是前端整表轮询）。</div>
+    <div class="hint">由服务端每 5 秒主动推送近 30 分钟快照，告警触发时即时弹到此处。</div>
     <div class="kpi" id="live" style="margin-top:8px">未连接</div>
     <div id="liveMsgs" style="margin-top:8px"></div>
     <button onclick="toggleLive()" id="liveBtn" style="margin-top:8px">开启实时推送</button>
@@ -76,7 +76,8 @@
   </div>
   <script>
     function fillKpi(d){
-      kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>SSP收入 <b>${d.gross_cny.toFixed(4)}</b></div><div>媒体分成 <b>${d.payout_cny.toFixed(4)}</b></div><div>SSP毛利 <b>${d.ssp_margin_cny.toFixed(4)}</b></div>`;
+      const fillRate = d.impressions ? '' : '';
+kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成） <b>${d.payout_cny.toFixed(4)}</b> 元</div><div>平台结算流水 <b>${d.gross_cny.toFixed(4)}</b> 元</div><div>点击 <b>${d.clicks||0}</b></div>`;
     }
     function renderReceipts(d){
       const rc = d.receipts;
@@ -84,8 +85,13 @@
       receiptCard.style.display='block';
       let h = `<div class="kpi" style="margin-top:8px"><div>已发放 <b>${rc.granted||0}</b></div><div>待S2S回执 <b>${rc.pending||0}</b></div><div>已拒绝 <b>${rc.rejected||0}</b></div><div>完播发奖 <b>${d.rewarded_granted||0}/${d.rewarded_total||0}</b></div></div>`;
       const bs = rc.byStatus||{}; const keys = Object.keys(bs);
-      if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thead><tr><th>裁决状态</th><th>次数</th></tr></thead><tbody>'; keys.forEach(k=>{ h+=`<tr><td>${k}</td><td>${bs[k]}</td></tr>`; }); h+='</tbody></table></div>'; }
-      if(d.s2s_enforce) h+='<div class="hint" style="margin-top:8px">S2S_ENFORCE=1：客户端领奖仅为信号，须媒体服务端持密钥回执(/s2s/reward)后才真正结算（二次防刷）。</div>';
+      const VERDICT = { S2S_GRANTED:'回执结算成功', CLIENT_CLAIM_AWAITING_S2S:'等待媒体服务端回执', REJECT_BAD_SIGNATURE:'签名验证失败（检查 api_key）', REJECT_TOKEN_REPLAYED:'令牌重复使用', REJECT_INCOMPLETE_WATCH:'未看完激励视频', REJECT_NO_IMPRESSION:'无对应曝光记录', REJECT_MISSING_TOKEN:'回执缺少令牌', S2S_REJECT_TOKEN_ALREADY_SETTLED:'令牌已结算过（重复回执）', S2S_REJECT_DEVICE_FP_MISMATCH:'设备指纹不匹配', S2S_REJECT_NO_REWARD_TOKEN:'回执无奖励令牌', REJECT_TOKEN_CID_MISMATCH:'令牌与计划不匹配' };
+const tot = keys.reduce((a,k)=>a+bs[k],0) || 1;
+if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thead><tr><th>裁决状态</th><th>次数</th><th>占比</th></tr></thead><tbody>';
+  keys.sort((a,b)=>bs[b]-bs[a]).forEach(k=>{ const pct=Math.round(bs[k]/tot*100); const bar='<span style="display:inline-block;height:8px;background:#2b3a5e;border-radius:4px;width:'+Math.max(2,pct)+'px;vertical-align:middle"></span>';
+    h+=`<tr><td>${VERDICT[k]||k}<span class="muted" style="font-size:11px"> ${k}</span></td><td>${bs[k]}</td><td>${pct}% ${bar}</td></tr>`; });
+  h+='</tbody></table></div>'; }
+      if(d.s2s_enforce) h+='<div class="hint" style="margin-top:8px">当前开启服务端结算校验：客户端领奖只是信号，必须由你的服务端持 api_key 调回执接口确认后才真正入账（二次防刷，保护你的收益不被冒领）。</div>';
       receipts.innerHTML = h;
     }
     // R7（2026-10-26）：api_key 不再进页面 URL——历史版本支持 /publisher_report.html?api_key=pub_xxx，
@@ -245,7 +251,7 @@ if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
   <div class="muted" style="font-size:12px;color:#94a3b8;line-height:1.8">
     这一页只回答<b>广告变现</b>："我的广告位赚了多少、什么时候结算"。<br>
     "订阅 + 广告两条漏斗怎么互相影响"属于<b>混合变现</b>，需要你先接入订阅/内购数据——
-    平台当前<b>还没有</b>这个数据源，所以不放一张空表在这里占位（空表比没有表更糟，会被当成 bug）。<br>
+    平台当前<b>还没有</b>这个数据源，所以此处不放空表占位。<br>
     运营侧的同类分析当前在 <a href="/ops-lab.html" style="color:#7fd1ff">研究台 → 混合变现漏斗</a>；
     你的订阅数据一接入，媒体侧这里会给出真实漏斗与"广告是否蚕食订阅"的结论。
   </div>
