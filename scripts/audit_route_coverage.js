@@ -62,6 +62,7 @@ function collectRoutes(file, out, retired) {
 const routeSet = new Set();
 const retiredSet = new Set();
 collectRoutes(path.join(ROOT, 'server.js'), routeSet, retiredSet);
+collectRoutes(path.join(ROOT, 'billing_chain.js'), routeSet, retiredSet); // 计费链路模块（2026-10-27 拆出，注册 /notify 等 9 条）
 const routeFiles = fs.readdirSync(ROOT).filter((f) => /^routes_.*\.js$/.test(f));
 routeFiles.forEach((f) => collectRoutes(path.join(ROOT, f), routeSet, retiredSet));
 const routeRes = Array.from(routeSet).map((p) => [p, pathToRe(p)]);

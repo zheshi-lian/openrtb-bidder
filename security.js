@@ -35,7 +35,11 @@ function stableSecret(name) {
     console.warn(`[INFO] ${name} 未配置，已写入本地 .rtb_secret 以便重启后稳定（生产请改用环境变量）。`);
   } else if (map[name] && String(map[name]).length >= 16) {
     // 生产环境允许沿用已持久化（600 权限）的 .rtb_secret，避免重启即宕机；但告警提示应改用环境变量
+    // 【修复 2026-10-27】此前这里打完警告却落到函数末尾的 return gen（当次随机值）——生产档每次重启
+    // 秘钥都换新，.rtb_secret 形同虚设，外部 /notify 的 HMAC 永远验不过（内部调用恰好在同进程内
+    // 自签自验，掩盖了此 bug）。现返回文件里的稳定值：秘钥跨重启不变，外部回调方可按文档验签。
     console.warn(`[SECURITY] 生产环境 ${name} 取自 .rtb_secret 文件（非环境变量）。建议改为环境变量注入以提高安全性。`);
+    return map[name];
   } else {
     console.error(`[FATAL] 生产环境缺少 ${name}（长度需 ≥16，且环境变量优先）。请设置环境变量或预置 .rtb_secret 后重启。`);
     process.exit(1);
