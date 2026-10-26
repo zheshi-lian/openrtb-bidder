@@ -634,6 +634,7 @@ const scoreOwnDemand = require('./bid_kernel').makeKernel({
   crypto,
   dayElapsedFrac,
   deliveryEngine,
+  landingHealth: require('./landing_health'),
   deviceTargetMatch,
   ensureClickableAdm,
   eventDict,
@@ -1053,12 +1054,12 @@ const OMID_JS = process.env.OMID_JS || 'http://127.0.0.1:8080/omid-session.js';
 // ⑦ 补齐移动端常用容器：mrec(300×250 暂停/中插) 与 app_open(开屏，App 冷启动首屏)
 // ⑧ 试玩广告 playable（对标 AppLovin Playable）：HTML5 可交互试玩包，走素材库单独形态，
 //    与 interactive（轻量互动浮层）区分：playable 是全屏完整 HTML 文档，interactive 是页内嵌片。
-// 13 种传统形态 + 5 种 AI 原生形态（ai_native.js 的 TEMPLATES）。
+// 13 种传统形态 + 6 种 AI 原生形态（ai_native.js 的 TEMPLATES；ai_task=任务奖励·真互动）。
 // 此前 AI 形态只存在于"请求侧 imp.ext.ad_type"，建广告位时会被 validateAdUnit 拒掉 ——
 // 结果是：AI 应用开发者根本没法为「结果卡 / 生成中提示」这类位置建版位、设底价、看报表，
 // 平台对外宣称的 16 种形态在开发者后台只有 11 种可用。现已补齐。
 const AD_FORMATS = ['banner', 'mrec', 'rewarded', 'interstitial', 'splash', 'app_open', 'native', 'icon', 'push', 'float', 'interactive', 'playable', 'view',
-  'ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward'];
+  'ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task'];
 
 // 合成创意的统一字体栈（避免各形态字体不一致、像不同人做的）
 const AD_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif";
@@ -1414,10 +1415,26 @@ function buildFormatAd(format, o) {
     case 'ai_inline':
     case 'ai_followup':
     case 'ai_hint':
-    case 'ai_reward': {
+    case 'ai_reward':
+    case 'ai_task': {
       const f = String(format).toLowerCase();
       if (o.sessionId && aiNative.isClosed(o.sessionId, f)) return { adm: '', admType: 'empty', closed: true };
       try {
+        // ai_task：题干/选项必须来自广告主素材的合法任务 JSON（routes_ssp 侧已解析好 o.task）。
+        // 没有可交互题目就不成交 —— 一张不能点的"任务卡"等于占位模板，按 10-26 口径不计费。
+        if (f === 'ai_task') {
+          const t = o.task;
+          if (!t || !t.question || !Array.isArray(t.options) || t.options.filter(Boolean).length < 2) return null;
+          return {
+            adm: aiNative.render('ai_task', {
+              task: t,
+              clickUrl: o.clickUrl, landingUrl: o.landingUrl, impressionUrl: o.impressionUrl,
+              closeUrl: o.closeUrl,
+              reward: o.reward || t.reward || '奖励由页面发放',
+            }),
+            admType: 'html', aiNative: 'ai_task',
+          };
+        }
         // 上下文动态文案：按「交互阶段 × 形态 × 语种」改写标题/正文/CTA/引导语。
         // 同一句文案在"生成中"和"已完成"两个阶段不该长得一样 —— 前者要软、后者才要转化。
         let title = o.title, body = o.body || o.subtitle, cta = o.cta, hintLabel = o.hintLabel, reward = o.reward;
@@ -3343,6 +3360,9 @@ app.post('/openrtb2/bid', async (req, res) => {
     // 空拍时把自有 DSP 的"每个候选被哪条规则挡下"回传给调用方：
     // 媒体/广告主据此自查（品类？地域？设备？底价？），而不是只看到一句"检查底价/品类/地域与预算"。
     if (body.ext && body.ext.no_bid_reasons) extResp.no_bid_reasons = body.ext.no_bid_reasons;
+    // P1-5（2026-10-27 排期）：intent_rt 回显（ai_context / intent_token / sdk_event 的解析结果），
+    // AI 应用据此自检"我声明的上下文平台收到了没有"。
+    if (body.ext && body.ext.intent_rt) extResp.intent_rt = body.ext.intent_rt;
     return res.json(Object.assign({}, body, { ext: extResp }));
   }
   const win = cands[0];
@@ -5590,6 +5610,16 @@ app.get('/api/publisher/stream', publisherOrApiKey, requireSecretKey, async (req
 const _runScheduler = process.env.MODE !== 'worker' || process.env.WORKER_INDEX === '0';
 if (_runScheduler) setInterval(checkAlerts, 60000).unref();
 
+// R1 落地页健康巡检：每 30 分钟一轮，补检 stale>24h 的在投落地页（每轮限 10 个 URL，复用 seo-check 的
+// SSRF 防护与 5 分钟缓存）。结果落 landing_check 时间序列，供 pageQuality 因子与健康页消费。
+if (_runScheduler) (function () {
+  const _lh = require('./landing_health');
+  const _runPatrol = () => _lh.patrolTick(pool, require('./routes_seo_check').runSeoCheck, { limit: 10 })
+    .then(r => { if (r && r.checked) console.log('[landing-health] patrol checked ' + r.checked + ' stale, scanned ' + r.scanned); })
+    .catch(() => {});
+  setTimeout(function () { _runPatrol(); setInterval(_runPatrol, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
+})();
+
 // （「⑥ 每日对账自动出账」段已并入 routes_reconciliation.js——同域的两段合一次 mount）
 // ===== 模型漂移巡检（影子流量回放）=====
 // 每天把"带真实标签"的留出样本重新送一遍在线链路，用真实 click/conv 评估在线预估的 AUC：
@@ -6797,6 +6827,7 @@ require('./routes_ltv')({ app, pool, security, ltvModel });
 //   且不在 ROLE_PREFIXES 的受保护前缀里，匿名可用。路由内自带 SSRF 防护（见文件头）。
 //   此前前端一直在调这条接口而服务端从未注册（404），那个体检卡片点了必报错。
 require('./routes_seo_check')({ app, pool, security });
+require('./routes_landing_health')({ app, pool, security, resolveAdvScope }); // R1 落地页健康：广告主侧体检历史 + 手动体检
 // 免费 AI 小工具（星座运势 / AI 写作 / 家庭作业 / AI 美图）
 // 首页“免费增长小工具”入口；无需登录、不扣费，失败时走本地兜底，保证页面有结果。
 require('./routes_ai_tool')({ app, security, llm });
@@ -6824,7 +6855,7 @@ try {
 // 并把 diagnose 传给 copilot.chat 的 ctx（copilot 检测到"为什么没量/没转化"意图时调用规则诊断树）。
 const AgentOpsModule = require('./routes_agent');
 // register 返回 { diagnose, agentLog }——diagnose 必须从返回值取（agent=W3 意图路由的来源）
-const AgentOps = (typeof AgentOpsModule.register === 'function' ? AgentOpsModule.register : AgentOpsModule)({ app, pool, security, resolveAdvScope, insights });
+const AgentOps = (typeof AgentOpsModule.register === 'function' ? AgentOpsModule.register : AgentOpsModule)({ app, pool, security, resolveAdvScope, insights, landingHealth: require('./landing_health') });
 require('./routes_growth')({ app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate, budgetTuner, breakerState: () => ({ local: localBreaker, partner: partnerBreaker }),
   publisherOrApiKey, pubMetaCache: sspMod.pubMetaCache, diagnose: AgentOps && AgentOps.diagnose });
 // 数据管线可观测 / 对账（需求 v1 · EPIC A~E）：只新增路由，不改任何既有路径的形状。

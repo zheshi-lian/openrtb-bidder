@@ -14,11 +14,14 @@
  *   ④ 超时 8s、响应体截断 512KB；
  *   ⑤ 结果按 URL 内存缓存 5 分钟（防止同一个 URL 被反复抓取，也防止被当成打别人的放大器）。
  *
- * 口径：只读、不写库、不需要登录（免费工具）；拿不到就明说拿不到，不编造分数。
+ * 口径：只读、不需要登录（免费工具）；拿不到就明说拿不到，不编造分数。
+ * R1 落地页健康：成功体检落 landing_check（source=public-tool，append 时间序列）——
+ *   落库失败静默（不阻塞免费工具响应）；同时暴露 runSeoCheck 供巡检/控制台复用（含 SSRF 防护）。
  */
 'use strict';
 const dns = require('dns');
 const lookup = dns.promises.lookup;
+const landingHealth = require('./landing_health');
 
 const TIMEOUT_MS = 8000;
 const MAX_BYTES = 512 * 1024;
@@ -168,7 +171,7 @@ function audit(url, res) {
 }
 
 module.exports = function (ctx) {
-  const { app } = ctx;
+  const { app, pool } = ctx;
 
   app.get('/api/seo-check', async (req, res) => {
     const raw = String(req.query.url || '').trim();
@@ -220,6 +223,52 @@ module.exports = function (ctx) {
     if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
 
     cache.set(key, { at: Date.now(), data });
+    // R1：成功体检落 landing_check（时间序列）；失败静默，不阻塞免费工具
+    if (pool) landingHealth.recordCheck(pool, { url: out.finalUrl, score: data.finalScore, findings: data, source: 'public-tool' }).catch(() => {});
     res.json(Object.assign({ ok: true, cached: false }, data));
   });
+};
+
+// 供巡检（landing_health.patrolTick）与控制台体检复用：完整跑一次体检并返回结果。
+// 含全部 SSRF 防护（safeUrl/hostAllowed/限跳），且复用 5 分钟 URL 缓存——巡检不会变成打站放大器。
+module.exports.runSeoCheck = async function (raw) {
+  const u = safeUrl(/^https?:\/\//i.test(raw) ? raw : ('https://' + String(raw || '').trim()));
+  if (!u) throw new Error('只支持 http/https');
+  if (!(await hostAllowed(u.hostname))) throw new Error('该域名解析到内网/保留地址，不予抓取');
+  const key = u.href;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
+
+  let cur = u, out = null;
+  for (let hop = 0; hop <= MAX_HOPS; hop++) {
+    const r = await grab(cur);
+    if (r.error) throw new Error('抓取失败：' + r.error);
+    if (r.redirect) {
+      const nxt = safeUrl(new URL(r.redirect, cur).href);
+      if (!nxt || !(await hostAllowed(nxt.hostname))) throw new Error('重定向目标不合法');
+      cur = nxt; continue;
+    }
+    out = { res: r, finalUrl: cur.href };
+    break;
+  }
+  if (!out) throw new Error('重定向次数过多');
+
+  const data = audit(out.finalUrl, out.res);
+  const probe = async (p) => {
+    try {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 4000);
+      const r = await fetch(new URL(p, out.finalUrl).href, {
+        method: 'GET', redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA }
+      });
+      clearTimeout(t);
+      return r.status === 200;
+    } catch (e) { return false; }
+  };
+  data.hasLlmsTxt = await probe('/llms.txt');
+  data.hasRobotsTxt = await probe('/robots.txt');
+  if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
+  if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+  cache.set(key, { at: Date.now(), data });
+  return data;
 };

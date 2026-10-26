@@ -20,7 +20,7 @@
  */
 
 module.exports = function register(ctx) {
-  const { app, pool, security, resolveAdvScope, insights } = ctx || {};
+  const { app, pool, security, resolveAdvScope, insights, landingHealth } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_agent] missing ctx: app/pool/security');
 
   const ADV = security.requireAuth('admin', 'advertiser');
@@ -76,14 +76,14 @@ module.exports = function register(ctx) {
     let camp = null;
     if (campaignId) {
       const [rows] = await pool.query(
-        'SELECT id,name,status,review_status,budget_micros,app_category,bid_strategy,bid_value,target_cpm_micros,attribution_partner FROM adv_campaign WHERE id=? AND advertiser=?',
+        'SELECT id,name,status,review_status,budget_micros,app_category,bid_strategy,bid_value,target_cpm_micros,attribution_partner,landing_url FROM adv_campaign WHERE id=? AND advertiser=?',
         [campaignId, advertiser]);
       camp = rows && rows[0] || null;
       if (!camp) return null;
     } else {
       // 未指定计划：取"最该被诊断"的一条——在投但 7 天没量，否则取最新一条
       const [rows] = await pool.query(
-        `SELECT a.id,a.name,a.status,a.review_status,a.budget_micros,a.app_category,a.bid_strategy,a.bid_value,a.target_cpm_micros,a.attribution_partner
+        `SELECT a.id,a.name,a.status,a.review_status,a.budget_micros,a.app_category,a.bid_strategy,a.bid_value,a.target_cpm_micros,a.attribution_partner,a.landing_url
            FROM adv_campaign a LEFT JOIN (SELECT campaign_id, COUNT(*) AS wins FROM bid_win_log
              WHERE created_at >= NOW() - INTERVAL 7 DAY AND billable=1 GROUP BY campaign_id) w ON w.campaign_id=a.id
           WHERE a.advertiser = ? ORDER BY (w.wins IS NULL) DESC, (a.status=1) DESC, a.id DESC LIMIT 1`, [advertiser]);
@@ -104,6 +104,17 @@ module.exports = function register(ctx) {
     }
     if (fmtCny(camp.budget_micros) <= 0) {
       findings.push({ code: 'NO_BUDGET', sev: 'alert', text: '计划预算已耗尽（剩余 ¥0.00）。充值或上调预算后恢复参拍。', evidence: [ev('计划详情', '/campaigns.html?edit=' + camp.id)] });
+    }
+
+    // R1 落地页健康：在投计划落地页体检分低 → 转化与 eCPM′ 都受损（缺数据不出条目，不吓唬人）
+    if (landingHealth && Number(camp.status) === 1 && camp.landing_url) {
+      const lh = await landingHealth.latestOf(pool, camp.landing_url).catch(() => null);
+      const lhScore = lh ? Number(lh.score) : null;
+      if (lhScore != null && lhScore < 40) {
+        findings.push({ code: 'LANDING_HEALTH', sev: 'warn',
+          text: '落地页健康分 ' + lhScore + '/100（' + camp.landing_url + '）：页面可读性差会同时拉低转化率和 eCPM′ 质量度（本计划已按 0.9 档微调）。按体检建议整改后，分数与排序都会回来。',
+          evidence: [ev('落地页健康', '/growth-geo.html'), ev('免费体检工具', '/tool/seo-check.html')] });
+      }
     }
 
     if (s.impressions === 0) {

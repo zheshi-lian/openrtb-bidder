@@ -44,11 +44,13 @@ function makeKernel(__K) {
     identity,
     intentPrivacy,
     interestTargetMatch,
+    landingHealth,
     isTestAdUnit,
     lrRelevance,
     metrics,
     mintegralDSP,
     ml,
+    mmpAttrib,
     neuralBridge,
     oeDSP,
     osTargetMatch,
@@ -67,6 +69,29 @@ function makeKernel(__K) {
     sspMod,
     trust
   } = __K;
+
+  // ── P1-5（2026-10-27 排期）：imp.ext.ai_context → 实时意图 ─────────────
+  // 字段：{ task_type, moment, completion_stage, query_intent_hash }
+  //   task_type  写作/出图/翻译/代码/摘要…（自由串，归一化后作相关性关键词）
+  //   moment     browsing/generating/task_completed/reviewing（对齐 ai_interaction 的时刻枚举）
+  //   completion_stage  0~1，任务完成度
+  //   query_intent_hash 查询意图哈希（媒体侧已哈希，平台不接触原文）
+  // 只影响当下这次竞价的相关性（ctx.keywords），不写长期画像、不落库——意图不留痕。
+  function aiContextIntentOf(impArg) {
+    const ac = (impArg.ext && impArg.ext.ai_context) || null;
+    if (!ac || typeof ac !== 'object') return null;
+    const _norm = (v, n) => String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, n || 24);
+    const task = _norm(ac.task_type), moment = _norm(ac.moment);
+    if (!task && !moment) return null;
+    const tags = [];
+    if (task) { tags.push('ai_task:' + task); tags.push(task); }   // 裸词进关键词匹配，前缀便于响应里溯源
+    if (moment) tags.push('ai_moment:' + moment);
+    if (ac.completion_stage != null && isFinite(Number(ac.completion_stage))) {
+      tags.push('ai_stage:' + Math.max(0, Math.min(1, Number(ac.completion_stage))).toFixed(1));
+    }
+    cache.incr('ai_context_hit');
+    return { source: 'ai_context', tags: tags.slice(0, 8) };
+  }
 
 async function scoreOwnDemand(brArg, opts = {}) {
   const br = brArg || {};
@@ -93,12 +118,43 @@ async function scoreOwnDemand(brArg, opts = {}) {
   // 或逗号分隔）。家庭日历既是"教育"也是"AI 工具"——单品类标签本来就会把一半本可成交的
   // 库存挡在外面。媒体自身登记的 cat 也并入上下文。
   const ctxCats = new Set();
-  // 必须是【函数声明】而不是命名函数表达式：IIFE 的名字只在自身作用域可见，
-  // 后面再调用会 ReferenceError（踩过：直接打崩 worker，全站竞价 500/no-bid）。
+  // R1（2026-10-26）IAB 2.x taxonomy 映射：标准 OpenRTB 接入方上报的是 IAB 枚举（IAB19-5 这类），
+  // 而计划侧品类是内部枚举（tools/game/education…）。此前 IAB 只用于品牌安全 bcat，竞价匹配
+  // 不认识它 → 标准接入方全部 cat_mismatch_skip。这里在归一层把 IAB 翻译成内部品类（保留原值），
+  // 与 CATEGORY_GRAPH 邻接降级互补：映射管"标准枚举→内部枚举"，图谱管"内部品类之间的邻接"。
+  const IAB_CAT_MAP = {
+    iab1:  ['entertainment', 'music'],       // Arts & Entertainment
+    iab2:  ['auto'],                          // Automotive
+    iab3:  ['productivity'],                  // Business
+    iab4:  ['education'],                     // Careers
+    iab5:  ['education'],                     // Education
+    iab6:  ['lifestyle'],                     // Family & Parenting
+    iab7:  ['health'],                        // Health & Fitness
+    iab8:  ['lifestyle'],                     // Food & Drink
+    iab9:  ['entertainment', 'lifestyle'],    // Hobbies & Interests
+    iab10: ['lifestyle'],                     // Home & Garden
+    iab11: ['news'],                          // Law/Gov't/Politics
+    iab12: ['news'],                          // News
+    iab13: ['finance'],                       // Personal Finance
+    iab14: ['news', 'lifestyle'],             // Society
+    iab15: ['education'],                     // Science
+    iab16: ['lifestyle'],                     // Pets
+    iab17: ['sports'],                        // Sports
+    iab18: ['lifestyle'],                     // Style & Fashion
+    iab19: ['tools', 'productivity'],         // Technology & Computing
+    iab20: ['travel'],                        // Travel
+    iab21: ['real_estate'],                   // Real Estate
+    iab22: ['ecommerce'],                     // Shopping
+    iab23: ['lifestyle'],                     // Religion & Spirituality
+  };
   function _pushCat(v) {
     if (v == null) return;
     if (Array.isArray(v)) { v.forEach(_pushCat); return; }
-    String(v).toLowerCase().split(',').map(s => s.trim()).filter(Boolean).forEach(s => ctxCats.add(s));
+    String(v).toLowerCase().split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
+      ctxCats.add(s);
+      const m = /^iab(\d+)(-\d+)?$/.exec(s);
+      if (m) (IAB_CAT_MAP['iab' + m[1]] || []).forEach(c => ctxCats.add(c));
+    });
   }
   _pushCat(br.app && (br.app.cats || br.app.cat));
   _pushCat(imp.ext && (imp.ext.cats || imp.ext.cat));
@@ -139,6 +195,10 @@ async function scoreOwnDemand(brArg, opts = {}) {
   }
   // 需求 v1 · E3：没有 intent_token（绝大多数媒体并不接意图推断）时，改从
   // SDK 行为事件取意图 —— 详见 sdkIntentOf 的注释。
+  // P1-5（2026-10-27 排期）：AI 应用上下文协议 imp.ext.ai_context —— LLM 应用侧
+  // 显式声明任务类型/时刻/完成度（只收结构化字段，不收对话原文，"理解不留痕"同一纪律）。
+  // 优先级：intent_token（一次性）> ai_context（媒体显式声明）> sdk_event（端侧推断）。
+  if (!rtIntent) rtIntent = aiContextIntentOf(imp);
   if (!rtIntent) rtIntent = await sdkIntentOf(br);
   if (rtIntent && rtIntent.tags && rtIntent.tags.length) {
     if (rtIntent.source === 'sdk_event') cache.incr('sdk_intent_hit');
@@ -268,6 +328,15 @@ async function scoreOwnDemand(brArg, opts = {}) {
       if (!deviceTargetMatch(c.device_type, reqDeviceType(br))) { _skip('device_target_skip'); continue; }
       // 定向 OS（iOS/Android，自动采集）：campaign 限定 OS 但与本次请求不符 → 不参竞
       if (!osTargetMatch(c.os, reqOs(br))) { _skip('os_target_skip'); continue; }
+      // P0-3（2026-10-27 排期）：计划级形态定向 ad_formats（逗号分隔，空=不限）。
+      // AI 原生位试点：广告主建计划时显式声明投哪些形态（如只投 ai_result/ai_hint）。
+      // 请求侧 imp.ext.ad_type 是广告位形态；单素材多形态适配仍由 buildFormatAd 兜底，
+      // 这里只拦"广告主明确说不投的形态"。
+      if (String(c.ad_formats || '').trim()) {
+        const _fmtReq = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
+        const _fmtOk = String(c.ad_formats).toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+        if (!_fmtOk.includes(_fmtReq) && !_fmtOk.includes('any')) { _skip('format_target_skip'); continue; }
+      }
       // 排除受众（2026-10-24 闭环补断）：installed=排除已安装该广告主 App 的设备；
       // converted=排除已转化设备；both=两者。设备集合由转化回传链路实时维护
       // （/api/track/conversion、/api/track/mmp-postback、/api/public/conv → retarget.observeConverted）。
@@ -420,7 +489,14 @@ async function scoreOwnDemand(brArg, opts = {}) {
       const _goalUp = String(c.goal_type || '').toUpperCase();
       const _tgtRoas = Number(c.target_roas) || 0;
       const _perf = Number(campaignStore.perfOf(c.id)) || 1;
+      const _mmpQ = (await mmpAttrib(pool, c.advertiser).catch(() => null))
+        || { hasMmp: !!c.attribution_partner, attribRate: c.attribution_partner ? 0.8 : 0.6 };
+      // R1 落地页健康：campaign 落地页最新体检分 → pageQuality 微调因子（landing_health 内 5 分钟缓存，
+      // 缺数据=1.0 中性不惩罚；异常静默回落，绝不影响出价主流程）
+      const _pq = (landingHealth && c.landing_url)
+        ? await landingHealth.pageQualityFor(pool, c.landing_url).catch(() => null) : null;
       const _primeInput = deliveryEngine.primeScoreOf({ c, bidMicros, score, pctr: pred.pctr, pcvr: pred.pcvr }, {
+        pageQuality: _pq ? _pq.pageQuality : undefined,
         budgetMicros: _dayBudget, spentMicros: spent, elapsedFrac: dayElapsedFrac(),
         targetCpaMicros: _tgtCpa,
         actualCpaMicros: (_tgtCpa > 0 && _gm > 0) ? Math.round(_tgtCpa / _gm) : 0,
@@ -429,7 +505,10 @@ async function scoreOwnDemand(brArg, opts = {}) {
         // 回落中性 0.75，避免把冷启动 ROAS 计划误判成"刚好达标"(0.5) 而系统性降权。
         targetRoas: (_goalUp === 'ROAS' && _tgtRoas > 0) ? _tgtRoas : 0,
         actualRoas: (_goalUp === 'ROAS' && _tgtRoas > 0 && _gm !== 1) ? +(_gm * _tgtRoas).toFixed(4) : 0,
-        hasMmp: !!c.attribution_partner, attribRate: c.attribution_partner ? 0.8 : 0.6,
+        // P0-1（2026-10-27 排期）：D 因子归因完整度真实化 —— 此前硬编码 0.8/0.6，
+        // BP 承诺"回传完整度进排序"未兑现。mmpAttrib(mmp_hub.attribOf) 按广告主算
+        // 近 7 天 inbound 回传匹配率（5min 缓存）；异常回落计划级 attribution_partner 旧兜底。
+        hasMmp: (_mmpQ.hasMmp || !!c.attribution_partner), attribRate: _mmpQ.attribRate,
         format: (imp.ext && imp.ext.ad_type) || 'banner',
         garmTier: (bpol && bpol.garmMaxTier) || 4, authStatus: 'unknown', bsBlocked: false,
         vertical: c.app_category,                                  // 垂类决定 D/C/UX 的参考参数

@@ -372,6 +372,8 @@ function primeScoreOf(cand, ctx = {}) {
       svcFactor: clamp(num(ctx.svcFactor, 1.0), 0.9, 1.1),
       ltvFactor: clamp(num(ctx.ltvFactor, 1.0), 0.5, 2.0),
       gmvFactor: clamp(num(ctx.gmvFactor, 1.0), 0.5, 2.0),
+      // R1 落地页健康：体检分映射的微调因子（landing_health.pageQualityOf），缺省 undefined=中性 1.0
+      pageQuality: (typeof ctx.pageQuality === 'number') ? ctx.pageQuality : undefined,
     };
     const slot = { ctr: pctr, leadRate: pcvr };
     const qBase = ecpm.qualityScore(sku, slot);                    // 质量度（沿用既有内核）
@@ -388,6 +390,7 @@ function primeScoreOf(cand, ctx = {}) {
       score, degraded: false, vertical: v.key,
       detail: {
         quality: +Q.toFixed(4), quality_base: +qBase.toFixed(4), rel_mul: +relMul.toFixed(3),
+        page_quality: (typeof ctx.pageQuality === 'number') ? +ctx.pageQuality.toFixed(3) : 1.0,
         unified_per_impression_yuan: +perImpYuan.toFixed(6), basis_micros: basisMicros,
         d: DF.d, c: CF.c, ux_micros: UX.micros, ux_ratio: +UX.ratio.toFixed(4),
         ecpm_prime_micros: score, vertical: v.key, vertical_label: v.label,

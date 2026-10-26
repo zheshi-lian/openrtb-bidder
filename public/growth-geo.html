@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GEO 优化 · 增长优化 Growth · AppLink</title>
+<title>落地页健康 · 增长优化 Growth · AppLink</title>
 <link rel="stylesheet" href="/growth.css?v=8aa3df0707">
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
 <style>
@@ -13,26 +13,29 @@
   .geo-row .u{flex:1;min-width:240px;font-size:12.5px;word-break:break-all}
   .geo-row .sc{font-size:20px;font-weight:800;min-width:74px;text-align:right}
   .sug{font-size:12px;color:var(--muted);line-height:1.9;padding-left:14px;border-left:2px solid var(--line);margin-top:6px}
+  .trend{display:flex;gap:3px;align-items:flex-end;height:22px}
+  .trend i{display:block;width:9px;background:#2b3a5e;border-radius:2px 2px 0 0}
+  .diff-up{color:#34d399;font-weight:700} .diff-dn{color:#f87171;font-weight:700} .diff-fl{color:#8a96b4}
 </style>
 </head>
 <body>
 <div id="ctop"></div>
 <div id="dirnav" class="dirnav"></div>
-<header><b>GEO 优化</b><span class="hint">Generative Engine Optimization：让你的落地页能被 ChatGPT / Perplexity / AI 概览直接引用。这里体检的是【你自己素材里的落地页】，自动批量跑，不是手填 URL。</span></header>
+<header><b>落地页健康（GEO）</b><span class="hint">你在投计划的落地页会被自动巡检（约每 30 分钟补检一次超过 24h 未检的页面），健康分直接进入 eCPM′ 质量度（0.9–1.05 微调，缺数据=中性）。想体检任意 URL（含竞品官网）用免费工具 <a href="/tool/seo-check.html">AI 落地页体检</a>。</span></header>
 <div class="wrap">
 
   <div class="panel">
-    <h3>① 我的落地页体检（真实计算）</h3>
+    <h3>① 我的落地页健康（时间序列，自动累计）</h3>
     <div class="hint" style="margin-bottom:10px">
-      数据来源：<code>/api/creatives</code> 取你素材里登记的落地页 URL（去重）→ 逐个走
-      <code>/api/seo-check</code> 真实抓取页面后打分。想体检任意 URL（含竞品官网）请用免费工具
-      <a href="/tool/seo-check.html">AI 落地页体检</a>（免登录）。
+      数据来源：你计划里登记的 landing_url（去重）→ 每次体检结果都追加到 <code>landing_check</code>；
+      差异列 = 最近两次体检的分差（页面被改动或 AI 抓取行为变化都会体现）。健康分映射质量度因子：
+      ≥80 → 1.05 · 60–79 → 1.00 · 40–59 → 0.95 · &lt;40 → 0.90。
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-      <button id="btnRun">体检全部落地页</button>
-      <span class="hint" id="status">—</span>
+      <button id="btnRun">立即体检全部</button>
+      <span class="hint" id="status">加载中…</span>
     </div>
-    <div id="list"><div class="hint">点击上方按钮开始体检（最多并发 5 个，避免把自己站点打挂）。</div></div>
+    <div id="list"><div class="hint">加载中…</div></div>
   </div>
 
   <div class="panel">
@@ -41,7 +44,8 @@
       · <b>SEO</b> 优化的是"在搜索结果里排第几"——关键词、外链、收录。<br>
       · <b>GEO</b> 优化的是"AI 答案里引不引用你"——结构化数据能不能被机器读懂、有没有 llms.txt、
         正文是不是能被整段摘走的段落式表达。<br>
-      · 落到投放上：落地页被 AI 读懂 → 自然量与被引用率上升 → 同样的买量预算摊薄获客成本。
+      · 落到投放上：落地页被 AI 读懂 → 自然量与被引用率上升 → 同样的买量预算摊薄获客成本；
+        而且健康分已经真实进入竞价排序（page_quality 因子，详见计划详情的 eCPM′ 拆解）。
     </div>
   </div>
 
@@ -54,6 +58,7 @@
         <tr><td>结构化数据 Schema.org</td><td><span class="tag ok">已可算</span></td><td>JSON-LD / itemtype 检测</td></tr>
         <tr><td>llms.txt / robots.txt</td><td><span class="tag ok">已可算</span></td><td>真实探测，缺失会明确提示</td></tr>
         <tr><td>脚本占比（AI 可读性）</td><td><span class="tag ok">已可算</span></td><td>脚本占 HTML 过高时抓取器读不到正文</td></tr>
+        <tr><td>健康分 → 投放排序（pageQuality）</td><td><span class="tag ok">已上线</span></td><td>每次竞价实时取最新体检分映射 0.9–1.05 微调因子</td></tr>
         <tr><td>可被整段引用的段落式正文</td><td><span class="tag warn">规划中</span></td><td>需正文抽取模型，当前只给脚本占比这类代理指标</td></tr>
         <tr><td>被 AI 答案引擎引用的次数</td><td><span class="tag warn">规划中</span></td><td>需外部引用监测源，当前不编造数字</td></tr>
       </tbody>
@@ -73,8 +78,14 @@ async function jget(u){
   if (!r.ok || !d) throw new Error('HTTP ' + r.status);
   return d;
 }
+async function jpost(u, body){
+  const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const d = await r.json().catch(()=>null);
+  if (!r.ok || !d) throw new Error((d && d.error) || ('HTTP ' + r.status));
+  return d;
+}
 
-// 一次最多并发 5 个：体检要去真实抓对方页面，并发太高既慢又容易把源站打挂
+// 一次最多并发 3 个：体检要去真实抓对方页面，并发太高既慢又容易把源站打挂
 async function mapLimit(list, limit, fn){
   const out = new Array(list.length);
   let i = 0;
@@ -87,46 +98,72 @@ async function mapLimit(list, limit, fn){
   return out;
 }
 
-async function run(){
-  const btn = $('btnRun'), st = $('status'), box = $('list');
-  btn.disabled = true; st.textContent = '正在取落地页…';
-  box.innerHTML = '<div class="hint">加载中…</div>';
+function scoreColor(sc){ return sc >= 80 ? '#34d399' : (sc >= 60 ? '#fbbf24' : '#f87171'); }
+function trendBars(trend){
+  if (!trend || trend.length < 2) return '';
+  const mx = Math.max.apply(null, trend), mn = Math.min.apply(null, trend), rg = Math.max(1, mx - mn);
+  return '<div class="trend">' + trend.slice(-8).map(v =>
+    '<i style="height:' + Math.max(4, Math.round(4 + 18 * (v - mn) / rg)) + 'px;background:' + scoreColor(v) + '"></i>').join('') + '</div>';
+}
+function diffBadge(d){
+  if (d == null) return '';
+  if (d > 0) return '<span class="diff-up">▲' + d + '</span>';
+  if (d < 0) return '<span class="diff-dn">▼' + Math.abs(d) + '</span>';
+  return '<span class="diff-fl">持平</span>';
+}
+
+function renderPages(pages){
+  if (!pages.length) {
+    return '<div class="hint">计划里还没有登记落地页 URL。建计划/编辑计划时填 landing_url 后，这里会自动累计体检历史；' +
+      '也可以先用 <a href="/tool/seo-check.html">免费体检工具</a> 体检任意 URL。</div>';
+  }
+  return pages.map(p => {
+    const head = '<div class="geo-row"><div class="u">' + esc(p.url) + '</div>' +
+      (p.score != null
+        ? '<div style="text-align:right">' + trendBars(p.trend) + '</div>' +
+          '<div class="sc" style="color:' + scoreColor(p.score) + '">' + p.score + '</div>' +
+          '<div style="min-width:64px;font-size:12px">' + diffBadge(p.diff) +
+          '<div class="hint" style="margin:0">质量度×' + (p.pageQuality || 1).toFixed(2) + '</div></div>'
+        : '<div class="hint bad">未体检</div>') + '</div>';
+    if (p.score == null) return head;
+    const sug = (p.suggestions || []).slice(0, 5).map(s => '• ' + esc(s)).join('<br>');
+    return head +
+      '<div class="sug">' + (sug || '各项检查均通过') +
+      ' <span class="hint" style="margin-left:6px">（' + esc(p.source || '—') + ' · ' + esc(String(p.checked_at || '').slice(0, 16).replace('T', ' ')) + '）</span></div>';
+  }).join('');
+}
+
+async function loadHealth(){
+  const st = $('status'), box = $('list');
   try {
-    const cs = await jget('/api/creatives');
-    const urls = Array.from(new Set((cs.creatives || cs || [])
-      .map(c => String(c.landing_url || '').trim())
-      .filter(u => /^https?:\/\//i.test(u))));
-    if (!urls.length) {
-      box.innerHTML = '<div class="hint">素材库里还没有登记落地页 URL。建素材时填 landing_url 后这里会自动体检；' +
-        '也可以先用 <a href="/tool/seo-check.html">免费体检工具</a> 手动体检任意 URL。</div>';
-      st.textContent = '无落地页'; btn.disabled = false; return;
-    }
-    st.textContent = '共 ' + urls.length + ' 个落地页，体检中…';
-    const res = await mapLimit(urls.slice(0, 10), 5, u => jget('/api/seo-check?url=' + encodeURIComponent(u)));
-    box.innerHTML = res.map((r, i) => {
-      const u = urls[i];
-      if (!r || r.error || r.ok === false) {
-        return '<div class="geo-row"><div class="u">' + esc(u) + '</div><div class="hint bad">体检失败：' + esc((r && r.error) || '未知错误') + '</div></div>';
-      }
-      const sc = Number(r.finalScore || 0);
-      const cls = sc >= 80 ? 'ok' : (sc >= 60 ? 'warn' : 'bad');
-      const c = sc >= 80 ? '#34d399' : (sc >= 60 ? '#fbbf24' : '#f87171');
-      const sug = (r.suggestions || []).slice(0, 5).map(s => '• ' + esc(s)).join('<br>');
-      return '<div class="geo-row"><div class="u">' + esc(u) + '</div><div class="sc" style="color:' + c + '">' + sc + '</div></div>' +
-        '<div class="sug">' + (sug || '各项检查均通过') +
-        (r.hasLlmsTxt ? '' : '<br>• 缺 /llms.txt') + (r.hasRobotsTxt ? '' : '<br>• 缺 /robots.txt') + '</div>';
-    }).join('');
-    st.textContent = '体检完成 · ' + new Date().toLocaleTimeString();
+    const d = await jget('/api/advertiser/landing-health');
+    box.innerHTML = renderPages(d.pages || []);
+    st.textContent = (d.total ? (d.checked + '/' + d.total + ' 已体检') : '无落地页') +
+      (d.avg_score != null ? (' · 平均 ' + d.avg_score + ' 分') : '');
   } catch(e){
     box.innerHTML = '<div class="hint bad">加载失败：' + esc(e.message) + '</div>';
     st.textContent = '失败';
-  } finally {
-    btn.disabled = false;
   }
 }
 
-$('btnRun').onclick = run;
-function boot(){ /* 首屏不自动抓：体检要抓外部站点，等用户点按钮再跑 */ }
+async function runAll(){
+  const btn = $('btnRun'), st = $('status'), box = $('list');
+  btn.disabled = true;
+  try {
+    const d = await jget('/api/advertiser/landing-health');
+    const urls = (d.pages || []).map(p => p.url);
+    if (!urls.length) { st.textContent = '无落地页'; btn.disabled = false; return; }
+    st.textContent = '共 ' + urls.length + ' 个，体检中…';
+    const res = await mapLimit(urls.slice(0, 10), 3, u => jpost('/api/advertiser/landing-check', { url: u }));
+    const fail = res.filter(r => r.error || r.ok === false).length;
+    st.textContent = '体检完成' + (fail ? ('（' + fail + ' 个失败）') : '') + ' · ' + new Date().toLocaleTimeString();
+  } catch(e){ st.textContent = '失败：' + e.message; }
+  btn.disabled = false;
+  loadHealth();
+}
+
+$('btnRun').onclick = runAll;
+function boot(){ loadHealth(); } // 首屏自动加载历史（不触发抓外部站点）；抓取只在点「立即体检全部」时发生
 if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 </script>

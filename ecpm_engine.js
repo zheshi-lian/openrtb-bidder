@@ -84,12 +84,22 @@ function trustFactor(sku) {
   return clamp(svc, 0.9, 1.1);
 }
 
+// ── 落地页质量（R1 投放联动）：体检分映射的微调因子（0.9~1.05）─────────
+// sku.pageQuality 由调用方从 landing_check 最新体检分映射（landing_health.pageQualityOf）。
+// 纪律：缺数据=1.0 中性（绝不惩罚没体检过的页面）；因子范围收紧，只做微调不扭曲量纲。
+function pageQualityFactor(sku) {
+  const pq = typeof sku.pageQuality === 'number' ? sku.pageQuality : null;
+  if (pq == null) return 1.0;
+  return clamp(pq, 0.9, 1.05);
+}
+
 // ── 自适应质量度（无量纲）──────────────────────────────────────────
 function qualityScore(sku, slot) {
   const effect = predictEffect(sku);   // 效果预测（贝叶斯融合：评测先验 + 行为回流）
   const value = valueFactor(sku);      // 价值预测（按目标 / 行业，只取一次）
   const trust = trustFactor(sku);      // 服务可信度（微调，不扭曲量纲）
-  return effect * value * trust;
+  const page = pageQualityFactor(sku); // 落地页健康（微调；缺数据中性）
+  return effect * value * trust * page;
 }
 
 // ── eCPM' 主排序分（元 / 千次曝光）────────────────────────────────────
@@ -105,6 +115,7 @@ function rankCandidates(demand, candidates, slot, opts = {}) {
     quality: +qualityScore(sku, slot).toFixed(4),
     value: +valueFactor(sku).toFixed(4),
     trust: +trustFactor(sku).toFixed(4),
+    pageQuality: +pageQualityFactor(sku).toFixed(3),
     unifiedEcpm: +unifiedEcpm(sku, slot).toFixed(4),
     ecpmPrime: +ecpmPrime(sku, slot).toFixed(4),
     cold: (sku.nSamples || 0) < N0, // 冷启动标记
@@ -155,6 +166,6 @@ function selectWinner(demand, candidates, slot, opts = {}) {
 module.exports = {
   N0, EVAL_WEIGHTS, composeEvalScore, evalScoreOf, alpha, clamp,
   predictEffect, unifiedEcpm, ecpmPrime,
-  valueFactor, trustFactor, qualityScore, rankCandidates,
+  valueFactor, trustFactor, pageQualityFactor, qualityScore, rankCandidates,
   selectWinner, sampleBeta, thompsonPick,
 };
