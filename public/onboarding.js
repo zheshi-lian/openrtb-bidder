@@ -148,7 +148,7 @@ window.Onboarding = (function () {
             '<button id="ob-testad-btn" type="button" class="ob-linkbtn">发一次真实竞价</button>' +
             '<span id="ob-check-msg" class="ob-inlinemsg"></span></div>';
         } },
-      { id: 'pay', title: '收款与结算', desc: '补全收款方式后，收益才会进入结算打款流程；余额与出款单都在「账户 / 结算」查看。',
+      { id: 'pay', title: '收款与结算', desc: '补全收款方式后，收益才会进入结算打款流程；余额与出款单都在「账户 / 结算」查看。发起提现前账号需完成邮箱验证（账号设置 → 邮箱验证）——这是防冒领的硬门槛，建议顺手一起办了。',
         link: '/pub-account.html#pay', linkText: '去补全', manual: true }
     ]
   };

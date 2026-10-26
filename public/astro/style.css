@@ -178,3 +178,30 @@ details p { color: var(--muted); margin: 8px 0 0; }
 /* 原生广告位容器：位置由站点决定，内容由平台数据引擎按 placement 下发 */
 .astro-ad{margin:16px 0 4px;padding:10px;border:1px solid rgba(127,209,255,.18);border-radius:10px;background:rgba(13,23,48,.55);min-height:120px}
 .astro-ad .al-slot{min-height:100px;display:flex;align-items:center;justify-content:center}
+
+/* ── 今日签 · 命运推演（2026-10-27 神秘版玩法）────────────────────────── */
+.qian-panel{position:relative;overflow:hidden}
+.qian-panel::before{content:'✦';position:absolute;right:18px;top:14px;font-size:13px;color:rgba(243,217,139,.35)}
+.qian-card{position:relative;width:min(280px,100%);height:190px;margin:14px auto 4px;cursor:pointer;
+  perspective:800px;border:0;background:transparent;font:inherit;text-align:center}
+.qian-card .qian-front,.qian-card .qian-back{position:absolute;inset:0;border-radius:14px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  backface-visibility:hidden;transition:transform .65s cubic-bezier(.4,.1,.2,1.1)}
+.qian-card .qian-front{background:linear-gradient(165deg,#1d1636,#120d24);border:1px solid rgba(243,217,139,.3)}
+.qian-card .qian-front span{font-size:34px;color:#f3d98b}
+.qian-card .qian-front small{margin-top:10px;font-size:11px;letter-spacing:.3em;color:#a78bfa}
+.qian-card .qian-back{transform:rotateY(180deg);padding:16px 14px;justify-content:flex-start;gap:7px}
+.qian-card.flip .qian-front{transform:rotateY(180deg)}
+.qian-card.flip .qian-back{transform:rotateY(0)}
+.qian-card.great .qian-back{background:linear-gradient(165deg,#2a1f0e,#171030);border:1px solid rgba(243,217,139,.55)}
+.qian-card.mid .qian-back{background:linear-gradient(165deg,#1c1738,#141028);border:1px solid rgba(167,139,250,.4)}
+.qian-card.warn .qian-back{background:linear-gradient(165deg,#311a2e,#180f26);border:1px solid rgba(229,154,168,.45)}
+.qian-card.move .qian-back{background:linear-gradient(165deg,#12283a,#101528);border:1px solid rgba(96,165,250,.4)}
+.qian-lv{font-size:16px;font-weight:700;color:#f3d98b}
+.qian-card.mid .qian-lv{color:#c4b5fd}.qian-card.warn .qian-lv{color:#e59aa8}.qian-card.move .qian-lv{color:#7dd3fc}
+.qian-text{font-size:15px;line-height:1.55;color:#f2ecff;font-weight:600}
+.qian-do{font-size:12px;color:#86efac}
+.qian-dont{font-size:12px;color:#fda4af}
+.qian-share{margin-top:auto;border:1px solid rgba(243,217,139,.4);background:transparent;color:#f3d98b;
+  border-radius:999px;padding:7px 16px;font-size:12px;cursor:pointer}
+.qian-share:hover{background:rgba(243,217,139,.12)}

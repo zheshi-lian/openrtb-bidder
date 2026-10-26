@@ -473,6 +473,102 @@
     });
   });
 
+  /* ── 今日签文 · 命运推演 / 吉凶指引（2026-10-27 神秘版玩法）───────────────
+     每天一签、同设备同天同签（与"每日运势"同逻辑，制造明日回访钩子）。
+     点签筒 → 签牌翻转 → 签文（吉凶等级 + 签文 + 宜/忌 + 一条今日指引）→ 可分享。
+     纯前端确定性随机，不耗 AI 成本。28 支签，覆盖吉凶动变慎五档。 */
+  var QIAN = [
+    ['上上', '✨', '云开月正明，好事近人前', ['主动出击', '见想见的人'], '犹豫'],
+    ['上上', '🌟', '东风已至，扬帆即行', ['签约启动', '表白邀约'], '观望'],
+    ['上吉', '🏮', '灯火之处，有贵人之意', ['请教前辈', '整理旧物'], '熬夜'],
+    ['上吉', '🍀', '小确幸连成线的一天', ['记录灵感', '请客破费'], '抠细节'],
+    ['上', '🌅', '破晓之光，先照勤快人', ['早起半小时', '推进搁置事'], '赖床'],
+    ['上', '🔔', '消息将至，铃声要开', ['回复消息', '核对日程'], '失联'],
+    ['上', '🧭', '方向对了，慢也是快', ['写三行计划', '散步想事'], '急转弯'],
+    ['中平', '☕', '平顺之中藏一口甜', ['认真吃早饭', '整理桌面'], '比较'],
+    ['中平', '🌧', '细雨润物，宜静不宜躁', ['读十页书', '复盘一次'], '硬碰硬'],
+    ['中平', '🪞', '照见自己，是今日课题', ['写下情绪', '独处十分钟'], '扎堆'],
+    ['中平', '🎲', '小赌怡情，见好就收', ['试个小改变', '清理订阅'], 'all in'],
+    ['中吉', '🌱', '新芽冒头，值得浇灌', ['学一点新东西', '浇花'], '拔苗'],
+    ['中吉', '🎈', '有人惦记你，回个消息', ['主动联系', '说句谢谢'], '冷战'],
+    ['中吉', '🍵', '慢火煮茶，滋味更长', ['深度工作一小时', '早点吃饭'], '赶工'],
+    ['吉', '🍬', '甜头在下午，撑住上午', ['午休二十分钟', '列明日清单'], '空腹决策'],
+    ['吉', '📚', '翻到哪页，哪页有用', ['随手翻书', '清收藏夹'], '胡思乱想'],
+    ['吉', '🛶', '顺水推舟，借势而为', ['答应邀约', '跟进进度'], '逆流硬撑'],
+    ['平', '🌫', '雾里看花，宜等风向', ['收集信息', '先问一句'], '拍板'],
+    ['平', '🕰', '旧事回头，处理即可', ['还一笔小债', '回个旧邮件'], '翻旧账'],
+    ['平', '🧦', '小麻烦别放大，先穿好袜子', ['检查细节', '备份文件'], '脑补'],
+    ['动', '🌀', '风起于青萍之末', ['换条路走', '起身动一动'], '久坐'],
+    ['动', '⚡', '今日宜破局，不宜守成', ['说一直不敢说的话', '删掉一个借口'], '拖延'],
+    ['变', '🦋', '变化不是坏事，是换幕', ['换个环境', '试条新路线'], '抗拒'],
+    ['慎', '🧊', '大事缓一缓，冰面化冻需要时间', ['只做小事', '多听少说'], '催促'],
+    ['慎', '🔇', '沉默是今日的铠甲', ['少表态', '存草稿'], '争论'],
+    ['凶转吉', '🌦', '午后云开，早间避争执', ['上午少表态', '下午行动'], '上午硬刚'],
+    ['吉', '💎', '打磨自己，是最稳的投资', ['练一项技能', '早睡一次'], '熬夜刷手机'],
+    ['上上', '🌙', '月圆宜许愿，写在纸上', ['写下愿望', '睡前复盘'], '敷衍自己']
+  ];
+  function qianOf() {
+    var salt = '';
+    try { salt = localStorage.getItem('al_sid') || ''; } catch (e) {}
+    var s = day + '|' + (sign || 'astro') + '|' + salt;
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return QIAN[h % QIAN.length];
+  }
+  var qianDrawn = false;
+  function drawQian() {
+    var box = document.getElementById('qianBox');
+    if (!box || qianDrawn) return;
+    qianDrawn = true;
+    var q = qianOf();
+    var lv = q[0], emoji = q[1], text = q[2], doArr = q[3], dont = q[4];
+    var cls = lv.indexOf('上') === 0 ? 'great' : (lv === '慎' || lv.indexOf('凶') === 0) ? 'warn' : (lv === '动' || lv === '变') ? 'move' : 'mid';
+    var inner = document.getElementById('qianCard');
+    if (!inner) return;
+    inner.className = 'qian-card flip ' + cls;
+    inner.innerHTML =
+      '<div class="qian-front"><span>✦</span><small>点 击 求 签</small></div>' +
+      '<div class="qian-back">' +
+      '<div class="qian-lv">' + emoji + ' ' + lv + '签</div>' +
+      '<div class="qian-text">' + esc(text) + '</div>' +
+      '<div class="qian-do">宜 · ' + esc(doArr[0]) + ' ／ ' + esc(doArr[1]) + '</div>' +
+      '<div class="qian-dont">忌 · ' + esc(dont) + '</div>' +
+      '<button class="qian-share">把这支签分享给朋友</button>' +
+      '</div>';
+    track('generate_start', { tool: 'qianwen', lv: lv });
+    setTimeout(function () {
+      var sh = inner.querySelector('.qian-share');
+      if (!sh) return;
+      sh.onclick = function (ev) {
+        ev.stopPropagation();
+        var t = '我的今日签【' + lv + '】' + text + ' —— 宜' + doArr[0] + '，忌' + dont + '。求一支你的签 👉 ' + location.origin + '/astro/';
+        track('share_click', { tool: 'qianwen' });
+        if (navigator.share) navigator.share({ title: '今日签', text: t, url: location.origin + '/astro/' })
+          .then(function () { track('share_success', { tool: 'qianwen', method: 'native' }); }, function () {});
+        else if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(t).then(function () {
+            sh.textContent = '已复制，去粘贴吧 ✓';
+            track('share_success', { tool: 'qianwen', method: 'copy' });
+          });
+      };
+    }, 50);
+  }
+  (function mountQian() {
+    var anchor = document.getElementById('compatBox') || document.getElementById('historyBox') || out;
+    if (!anchor) return;
+    var sec = document.createElement('section');
+    sec.className = 'panel qian-panel';
+    sec.id = 'qianBox';
+    sec.innerHTML =
+      '<h2 class="section-title">今日签 · 命运推演</h2>' +
+      '<p class="muted">每天一签。吉凶不是判决，是提醒——重点看「宜」里那条，今天就做。</p>' +
+      '<div class="qian-card" id="qianCard" role="button" tabindex="0" aria-label="求签">' +
+      '<div class="qian-front"><span>✦</span><small>点 击 求 签</small></div></div>';
+    if (anchor.parentNode) anchor.parentNode.insertBefore(sec, anchor);
+    sec.addEventListener('click', drawQian);
+    sec.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') drawQian(); });
+  })();
+
   if (!sign) sign = sel ? sel.value : 'libra';
   if (sel) sel.value = sign;
   document.querySelectorAll('.sign[data-sign]').forEach(function (a) {

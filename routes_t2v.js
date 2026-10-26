@@ -160,6 +160,48 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ ok: false, error: 'BOOT_ERROR', message: e.message }); }
   });
 
+  /* ── 灵感墙（2026-10-27）：广告主已审核视频创意 → 文生视频产品的内容供给与激励闸门素材 ──
+   * 只回「已审核 + 真视频」的创意，字段裁剪到可公开的范围（不给 landing_url / 广告主身份）。
+   * 页面侧：预览卡免费看缩略；「看完整版 +1 次生成」走 平台.showRewarded 真实竞价——
+   * 激励位素材本身就是广告主创意（rw_media_source=advertiser_vast/media），曝光计费走 dellai 正常链路，
+   * 绝不在这里做绕过竞价的免费完整播放。 */
+  let inspCache = { ts: 0, items: [] };
+  app.get('/api/t2v/inspiration', async (req, res) => {
+    try {
+      if (Date.now() - inspCache.ts > 60000) {
+        // 两路来源：① 广告主已审核视频创意（type='ad'）② 全站网友成功生成作品（type='user'，
+        // 匿名展示 prompt 首句，作品墙性质）。合让灵感墙永远有内容，不再只剩演示占位片。
+        const [rows] = await pool.query(
+          "SELECT id, title, media_url, duration_sec FROM creatives " +
+          "WHERE creative_status='approved' AND media_url <> '' AND (type='vast' OR media_url REGEXP '[.](mp4|m3u8|webm|mov)$') " +
+          "ORDER BY id DESC LIMIT 6").catch(() => [[]]);
+        const [jobs] = await pool.query(
+          "SELECT prompt, video_url, ratio FROM t2v_job " +
+          "WHERE status='succeeded' AND video_url <> '' " +
+          "ORDER BY id DESC LIMIT 10").catch(() => [[]]);
+        const ads = (rows || []).map(r => ({
+          id: 'ad' + r.id, type: 'ad', title: String(r.title || '广告主创意').slice(0, 30),
+          media_url: String(r.media_url || ''), duration: Number(r.duration_sec) || 0,
+        }));
+        const works = (jobs || []).map((r, i) => ({
+          id: 'w' + i, type: 'user', title: String(r.prompt || '').split(/[，。,]/)[0].slice(0, 24) || '网友作品',
+          media_url: String(r.video_url || ''), duration: 0,
+        }));
+        // 按 media_url 去重：广告主素材优先展示（网友作品同片不重复占位）
+        const seen = new Set();
+        const merged = [];
+        for (const x of ads.concat(works)) {
+          if (!x.media_url || seen.has(x.media_url)) continue;
+          seen.add(x.media_url);
+          merged.push(x);
+        }
+        inspCache = { ts: Date.now(), items: merged.slice(0, 12) };
+      }
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json({ ok: true, items: inspCache.items });
+    } catch (e) { res.status(500).json({ ok: false, error: 'INSPIRATION_ERROR', message: e.message }); }
+  });
+
   /* ── 生成：原子扣额度 → 提交 wan3 任务 ──────────────────────────── */
   app.post('/api/t2v/generate', async (req, res) => {
     try {

@@ -86,7 +86,10 @@ async function refresh() {
       "COALESCE(audience_id,0) audience_id," +
       // 计划级单元定向：逗号分隔 au_xxx 白名单，空=不限（热路径内存过滤，见 getCandidates）
       "COALESCE(target_units,'') target_units," +
-      "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name FROM adv_campaign " +
+      "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name," +
+      // P0-1/P0-3（2026-10-27 排期）：D 因子归因完整度与计划级形态定向。此前 attribution_partner
+      // 根本不在快照里，bid_kernel 的 hasMmp 兜底读到的恒是 undefined —— 补上才真正可用。
+      "COALESCE(attribution_partner,'') attribution_partner,COALESCE(ad_formats,'') ad_formats FROM adv_campaign " +
       "WHERE status=1 AND (review_status IS NULL OR review_status='approved') " +
       "AND (advertiser='' OR advertiser IN (SELECT advertiser FROM adv_balance WHERE balance_micros>0))"
     );

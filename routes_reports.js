@@ -125,6 +125,21 @@ module.exports = function register(ctx) {
         buckets, by_ad_unit: byAdUnit,
         note: '填充率 = 成交拍卖数(bid_win_log,is_test=0,billable=1,按 req_id 去重) / 竞价请求数(bid_req_log,is_test=0,按 req_id 去重)；同一场拍卖的重试/重放只算一次，重放行以 billable=0 留痕不计入分子。填充率封顶 100%，真实比值见 fill_rate_raw，胜出>请求时标 anomaly=WINS_EXCEED_REQUESTS。告警口径：近5分钟请求≥20 且填充率<5%',
       };
+      // R5（2026-10-26）产品维度分组：product_key 从请求/单元透传落库后，媒体可按产品
+      // 精确对账（一个域名多款产品不再共享"(未标注)"）。历史行 product_key='' 显示为"(未标注)"。
+      const [prq] = await pool.query(
+        `SELECT COALESCE(NULLIF(product_key,''),'(未标注)') pk, COUNT(DISTINCT req_id) n
+           FROM bid_req_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL)${where}
+          GROUP BY pk ORDER BY n DESC LIMIT 30`, [hours, ...args]);
+      const [prw] = await pool.query(
+        `SELECT COALESCE(NULLIF(product_key,''),'(未标注)') pk, COUNT(DISTINCT req_id) n
+           FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL) AND billable=1${where}
+          GROUP BY pk ORDER BY n DESC LIMIT 30`, [hours, ...args]);
+      const _pwMap = new Map((prw || []).map(x => [String(x.pk), Number(x.n) || 0]));
+      out.by_product = (prq || []).map(x => {
+        const r = Number(x.n) || 0, w = _pwMap.get(String(x.pk)) || 0;
+        return { product_key: x.pk, requests: r, wins: w, fill_rate: fillRate(w, r) };
+      });
       // 管理员不带域名时附全站 top 媒体（媒体账号永远拿不到别家数据）
       if (!domain) {
         const [bd] = await pool.query(

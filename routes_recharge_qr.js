@@ -115,7 +115,7 @@ module.exports = function register(ctx) {
     if (buf.length > 4 * 1024 * 1024) return res.status(400).json({ error: '截图过大（上限 4MB），请压缩后重试' });
     if (!isImage(buf)) return res.status(400).json({ error: '仅支持 PNG / JPG 截图' });
     try {
-      const [[o]] = await pool.query('SELECT id,status,advertiser FROM recharge_order WHERE order_no=?', [no]).catch(() => [[]]);
+      const [[o]] = await pool.query('SELECT id,status,advertiser,amount_cny FROM recharge_order WHERE order_no=?', [no]).catch(() => [[]]);
       if (!o || (req.account.t === 'advertiser' && o.advertiser !== req.account.s)) return res.status(404).json({ error: '订单不存在' });
       if (['approved', 'rejected', 'expired'].indexOf(o.status) >= 0) return res.status(400).json({ error: '该订单已' + o.status + '，不能上传凭证' });
       const dir = path.join(__dirname, 'public', 'uploads', 'recharge');
@@ -126,7 +126,31 @@ module.exports = function register(ctx) {
       await pool.query('UPDATE recharge_order SET status="paid_confirming", payer_ref=?, screenshot=?, proof_note=?, paid_at=NOW() WHERE id=?',
         [payerRef.slice(0, 128), '/uploads/recharge/' + fname, String(b.note || '').slice(0, 200), o.id]);
       await security.logAudit(req, 'advertiser:recharge_proof', req.account.s, 'no=' + no + ' ref=' + payerRef.slice(0, 40));
-      res.json({ ok: true, order_no: no, status: 'paid_confirming', hint: '凭证已提交，运营核对到账后入账（通常 1 个工作日内）' });
+      // ── R3（2026-10-26）小额自动入账：≤¥10 且当日未自动入过 → 凭证上传即自动核账入账 ──
+      // 目的：开发者端到端验证"充值→余额→真实扣费"不再等人工 1 个工作日。
+      // 防滥用三道闸：单笔 ≤¥10（env AUTO_CREDIT_MAX_CNY 可调）、每账号每日 1 单、
+      // 事后运营抽检（订单标 verify_note，运营侧列表仍可见；异常可走 admin handle 驳回并扣回）。
+      const AUTO_CREDIT_MAX = Number(process.env.AUTO_CREDIT_MAX_CNY || 10);
+      let status = 'paid_confirming', hint = '凭证已提交，运营核对到账后入账（通常 1 个工作日内）';
+      if (Number(o.amount_cny) > 0 && Number(o.amount_cny) <= AUTO_CREDIT_MAX) {
+        const [[dc]] = await pool.query(
+          "SELECT COUNT(*) n FROM recharge_order WHERE advertiser=? AND verify_note LIKE '小额自动入账%' AND handled_at > NOW() - INTERVAL 24 HOUR",
+          [o.advertiser]).catch(() => [[{ n: 1 }]]);
+        if (Number(dc && dc.n) === 0) {
+          const micros = Math.round(Number(o.amount_cny) * 1e6);
+          await creditAdvertiserTx(o.advertiser, micros, 'system:auto_credit',
+            ('小额充值自动入账 ' + o.order_no + ' · ' + o.channel + ' · 交易单号[' + payerRef.slice(0, 40) + ']'), 'qr_recharge');
+          await pool.query('UPDATE recharge_order SET status="approved", handler="system:auto_credit", verify_note=?, handled_at=NOW() WHERE id=?',
+            ['小额自动入账（≤¥' + AUTO_CREDIT_MAX + '，每日 1 单，事后抽检）', o.id]);
+          await pool.query('INSERT INTO notification (recipient_type, recipient, kind, title, body) VALUES (?,?,?,?,?)',
+            ['advertiser', o.advertiser, 'recharge', '小额充值已自动入账 ¥' + Number(o.amount_cny),
+              ('订单号 ' + o.order_no + '。小额充值（≤¥' + AUTO_CREDIT_MAX + '，每日 1 单）凭证上传即自动核账；如凭证与实际付款不符，平台会在抽检后冻结账户。')]).catch(() => {});
+          try { if (emitWebhook) emitWebhook('advertiser', o.advertiser, 'recharge.credited', { order_no: o.order_no, amount_cny: Number(o.amount_cny), via: 'auto_credit' }); } catch (e) {}
+          await security.logAudit(req, 'advertiser:recharge_auto_credit', o.advertiser, 'no=' + no + ' amount=' + o.amount_cny);
+          status = 'approved'; hint = '小额充值已自动入账 ¥' + Number(o.amount_cny) + '（每日 1 单免核账，事后抽检），余额已到账，可直接试投真实扣费';
+        }
+      }
+      res.json({ ok: true, order_no: no, status: status, hint: hint });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

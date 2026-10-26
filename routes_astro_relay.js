@@ -16,15 +16,48 @@ function mountReward(c) {
 // 背景：以前 /astro/app.js 里直接放 api_key 做 rewardDemo，等于把服务端密钥交给全网。
 // 现在浏览器只调用本端点；密钥从 publishers 表读取，签名与 /s2s/reward 完全同一套。
 // 只允许「本站域名 + 真实存在的 imp_id」：避免被别站拿来当免费签名机。
+// R2（2026-10-26）中继升级为全媒体官方联调通道：
+//   · 来源校验泛化——不再只认 dellai.xyz 自营页；Origin/Referer 必须是「该 publisher 自己
+//     的已入驻域名」（或就是 dellai.xyz 本站），冒用别家 publisher 的第三方页面仍然 403；
+//   · 加 CORS 回显（仅放行校验通过的来源）——第三方页面跨域调用才能拿到 JSON 响应；
+//   · 防滥用锚点不变：imp_id 必须是【该 publisher 自己的真实成交】，伪造/转借 imp_id 仍被拒。
+// CORS 预检：第三方页面的跨域 POST 会先发 OPTIONS，必须应答否则 fetch 直接失败
+app.options('/api/astro/reward', (req, res) => {
+  const origin = String(req.headers.origin || '');
+  const host = normalizeDomain(req.headers['x-forwarded-host'] || req.headers.host || '');
+  const o = normalizeDomain(origin.replace(/^https?:\/\//i, '').split(/[/:?#]/)[0] || '');
+  const pub = normalizeDomain(((req.query && req.query.publisher) || '') || host);
+  const ok = !o || o === host || (pub && (o === pub || o.endsWith('.' + pub)));
+  if (origin && ok) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Vary', 'Origin');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.set('Access-Control-Max-Age', '86400');
+  }
+  res.status(204).end();
+});
 app.post('/api/astro/reward', async (req, res) => {
   try {
     const b = req.body || {};
     const host = normalizeDomain(req.headers['x-forwarded-host'] || req.headers.host || '');
     const pub = normalizeDomain(b.publisher || host);
+    // 跨站调用必须声明 publisher，且调用来源（Origin/Referer）必须是该 publisher 自己的域名
+    const _originRaw = String(req.headers.origin || req.headers.referer || '');
+    const origin = normalizeDomain(_originRaw.replace(/^https?:\/\//i, '').split(/[/:?#]/)[0] || '');
+    const originOk = !origin || origin === host || origin === pub ||
+      origin.endsWith('.' + pub) || pub.endsWith('.' + origin) || origin === ('www.' + pub);
     const impid = String(b.impid || '').trim();
     if (!pub || !impid) return res.status(400).json({ ok: false, granted: false, reason: 'MISSING_FIELDS' });
-    // 跨站调用必须显式声明本站域名，且该域名必须已入驻；不允许替任意 publisher 签名
-    if (host && pub !== host) return res.status(403).json({ ok: false, granted: false, reason: 'DOMAIN_MISMATCH' });
+    if (!originOk) return res.status(403).json({ ok: false, granted: false, reason: 'DOMAIN_MISMATCH' });
+    if (host && pub !== host && pub !== origin) return res.status(403).json({ ok: false, granted: false, reason: 'DOMAIN_MISMATCH' });
+    // CORS：只给通过来源校验的调用方回显（否则第三方页面的 fetch 读不到响应 JSON）
+    if (origin && req.headers.origin) {
+      res.set('Access-Control-Allow-Origin', req.headers.origin);
+      res.set('Vary', 'Origin');
+      res.set('Access-Control-Allow-Headers', 'Content-Type');
+      res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    }
     const [[p]] = await pool.query('SELECT api_key FROM publishers WHERE domain=?', [pub]);
     if (!p || !p.api_key) return res.status(404).json({ ok: false, granted: false, reason: 'UNKNOWN_PUBLISHER' });
     const [[win]] = await pool.query('SELECT campaign_id FROM bid_win_log WHERE imp_id=? AND publisher=? LIMIT 1', [impid, pub]).catch(() => [[]]);
@@ -61,24 +94,42 @@ function mountBoot(c) {
 // 页面只报「placement 名」，绝不持单元 ID；单元由平台按 placement→(名称,形态) 解析下发。
 // 换单元/重建单元只动平台侧，页面零改动——杜绝页面硬编码假 ID 造成的对账黑洞。
 // hint 必须是单元名的唯一子串（用全名最稳）。
+// pk（R5 2026-10-26）：产品键，与 /free-tools.html 的 data-product 对齐——boot 下发给页面，
+// 页面/SDK 透传进竞价请求 imp.ext.product_key，胜出流水按它归因，彻底取代"单元名称模糊匹配"。
 const PLACEMENTS = {
-  astro_deep_unlock:    { hint: '星座互动版-激励位', format: 'rewarded' },
-  astro_native:         { hint: '星座互动版-原生位', format: 'native' },
-  mystic_deep_unlock:   { hint: '星座站-激励位',     format: 'rewarded' },
-  mystic_compat_unlock: { hint: '速配激励位',        format: 'rewarded' },
-  mystic_native:        { hint: '星座站-原生位',     format: 'native' },
-  ziwei_deep_unlock:    { hint: '紫微斗数-激励位',   format: 'rewarded' },
-  ziwei_native:         { hint: '紫微斗数-原生位',   format: 'native' },
-  t2v_credit:           { hint: '美图工具-激励位',   format: 'rewarded' },
-  t2v_native:           { hint: '美图工具-原生位',   format: 'native' },
-  writing_deep_unlock:  { hint: '写作助手-激励位',   format: 'rewarded' },
-  writing_native:       { hint: '写作助手-原生位',   format: 'native' },
-  homework_tutor_unlock:{ hint: '家庭作业本-激励位', format: 'rewarded' },
-  homework_banner:      { hint: '家庭作业本-横幅位', format: 'banner' },
-  seochk_deep_unlock:   { hint: '落地页体检-激励位', format: 'rewarded' },
-  seochk_native:        { hint: '落地页体检-原生位', format: 'native' },
-  appreport_banner:     { hint: 'App情报-横幅位',    format: 'banner' },
-  ecpm_mrec:            { hint: 'eCPM打分器-中矩形', format: 'mrec' },
+  // ── AI 原生位（2026-10-27）：答案赞助 / 生成提示 / 任务奖励 ──
+  // ai_result：AI 结果尾部"赞助推荐"卡（答案下方、可关闭、明示广告）——LLM 应用最黄金的位；
+  // ai_hint：生成等待页的一行赞助提示（不遮挡进度，阶段触发 generating）；
+  // ai_task：任务奖励位——广告主 1 道轻互动题，点选即结算发奖（S2S 令牌，与激励视频同一权威）。
+  astro_ai_result:      { hint: '星座互动版-AI答案赞助位', format: 'ai_result', pk: 'astrology' },
+  ziwei_ai_result:      { hint: '紫微-AI答案赞助位',       format: 'ai_result', pk: 'ziwei' },
+  ziwei_task:           { hint: '紫微-任务奖励位',         format: 'ai_task',   pk: 'ziwei' },
+  tarot_ai_result:      { hint: '塔罗-AI答案赞助位',       format: 'ai_result', pk: 'tarot' },
+  tarot_task:           { hint: '塔罗-任务奖励位',         format: 'ai_task',   pk: 'tarot' },
+  writing_ai_result:    { hint: '写作助手-AI答案赞助位',   format: 'ai_result', pk: 'writing' },
+  writing_task:         { hint: '写作助手-任务奖励位',     format: 'ai_task',   pk: 'writing' },
+  homework_ai_result:   { hint: '家庭作业本-AI答案赞助位', format: 'ai_result', pk: 'homework' },
+  t2v_ai_hint:          { hint: '文生视频-AI生成提示位',   format: 'ai_hint',   pk: 'image' },
+  t2v_task:             { hint: '文生视频-任务奖励位',     format: 'ai_task',   pk: 'image' },
+  astro_deep_unlock:    { hint: '星座互动版-激励位', format: 'rewarded', pk: 'astrology' },
+  astro_native:         { hint: '星座互动版-原生位', format: 'native',    pk: 'astrology' },
+  mystic_deep_unlock:   { hint: '星座站-激励位',     format: 'rewarded', pk: 'astrology' },
+  mystic_compat_unlock: { hint: '速配激励位',        format: 'rewarded', pk: 'astrology' },
+  mystic_native:        { hint: '星座站-原生位',     format: 'native',    pk: 'astrology' },
+  ziwei_deep_unlock:    { hint: '紫微斗数-激励位',   format: 'rewarded', pk: 'ziwei' },
+  ziwei_native:         { hint: '紫微斗数-原生位',   format: 'native',    pk: 'ziwei' },
+  tarot_deep_unlock:    { hint: '塔罗-激励位',       format: 'rewarded', pk: 'tarot' },
+  tarot_native:         { hint: '塔罗-原生位',       format: 'native',    pk: 'tarot' },
+  t2v_credit:           { hint: '美图工具-激励位',   format: 'rewarded', pk: 'image' },
+  t2v_native:           { hint: '美图工具-原生位',   format: 'native',    pk: 'image' },
+  writing_deep_unlock:  { hint: '写作助手-激励位',   format: 'rewarded', pk: 'writing' },
+  writing_native:       { hint: '写作助手-原生位',   format: 'native',    pk: 'writing' },
+  homework_tutor_unlock:{ hint: '家庭作业本-激励位', format: 'rewarded', pk: 'homework' },
+  homework_banner:      { hint: '家庭作业本-横幅位', format: 'banner',    pk: 'homework' },
+  seochk_deep_unlock:   { hint: '落地页体检-激励位', format: 'rewarded', pk: 'seo-check' },
+  seochk_native:        { hint: '落地页体检-原生位', format: 'native',    pk: 'seo-check' },
+  appreport_banner:     { hint: 'App情报-横幅位',    format: 'banner',    pk: 'app-report' },
+  ecpm_mrec:            { hint: 'eCPM打分器-中矩形', format: 'mrec',      pk: 'ecpm' },
 };
 app.get('/api/publisher/boot', async (req, res) => {
   try {
@@ -86,7 +137,7 @@ app.get('/api/publisher/boot', async (req, res) => {
     if (!dom) return res.status(400).json({ error: 'domain required' });
     const [[p]] = await pool.query('SELECT domain,name,publishable_key,review_status,review_note FROM publishers WHERE domain=?', [dom]);
     if (!p) return res.status(404).json({ error: 'publisher not found', domain: dom, hint: '先到 /register.html#publisher 入驻' });
-    const [units] = await pool.query("SELECT ad_unit_id,name,format,floor_cny,size,app_id,review_status FROM ad_units WHERE publisher=? AND status=1 AND visible=1 AND review_status<>'rejected' ORDER BY id DESC", [dom]);
+    const [units] = await pool.query("SELECT ad_unit_id,name,format,floor_cny,size,app_id,product_key,review_status FROM ad_units WHERE publisher=? AND status=1 AND visible=1 AND review_status<>'rejected' ORDER BY id DESC", [dom]);
     // 每种格式取一个，供页面免硬编码。默认“最新创建”；但一个域名下挂多款产品时
     // （dellai.xyz 站群：星座/紫微/美图/写作…各一个原生位），按“最新”会把紫微的位
     // 发给星座页 → 曝光归因到错误的产品。因此支持 ?unit_name= 提示：带提示时优先取
@@ -98,7 +149,7 @@ app.get('/api/publisher/boot', async (req, res) => {
       if (hint) { const m = list.find(u => String(u.name || '').indexOf(hint) >= 0); if (m) return m; }
       return list[0];
     };
-    for (const f of ['native', 'rewarded', 'banner', 'mrec', 'interstitial']) {
+    for (const f of ['native', 'rewarded', 'banner', 'mrec', 'interstitial', 'ai_result', 'ai_hint', 'ai_task']) {
       const u = pick(units.filter(x => String(x.format) === f));
       if (u) byFormat[f] = u;
     }
@@ -110,7 +161,8 @@ app.get('/api/publisher/boot', async (req, res) => {
       if (!def) continue;
       const u = units.find(x => String(x.format) === def.format && String(x.name || '').indexOf(def.hint) >= 0);
       if (u) placements[key] = { ad_unit_id: u.ad_unit_id, format: u.format, name: u.name,
-        floor_cny: Number(u.floor_cny) || 0, app_id: u.app_id || 0 };
+        floor_cny: Number(u.floor_cny) || 0, app_id: u.app_id || 0,
+        product_key: def.pk || String(u.product_key || '') };   // R5：产品键随 placement 下发，SDK 透传进竞价请求
     }
     res.set('Cache-Control', 'public, max-age=30');
     res.json({
@@ -118,9 +170,10 @@ app.get('/api/publisher/boot', async (req, res) => {
       publishable_key: p.publishable_key || '',
       review_status: p.review_status || 'approved',
       review_note: (p.review_status === 'rejected') ? (p.review_note || '') : '',
-      sdk: { version: '2.1.2', min_version: '2.1.2', url: '/pub_sdk.js?v=2.1.2' },
+      sdk: { version: '2.2.0', min_version: '2.1.2', url: '/pub_sdk.js?v=2.2.0' },
       units: units.map(u => ({ ad_unit_id: u.ad_unit_id, name: u.name, format: u.format,
         floor_cny: Number(u.floor_cny) || 0, size: u.size || '', app_id: u.app_id || 0,
+        product_key: String(u.product_key || ''),   // R5：单元级产品键（媒体后台可绑定），未绑定为 ''
         review_status: String(u.review_status || 'approved') })),
       by_format: byFormat,
       placements,

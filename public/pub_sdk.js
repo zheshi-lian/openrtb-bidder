@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.1.4';
+  var VERSION = '2.2.0';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -338,7 +338,30 @@
       g.textBaseline = 'top'; g.font = '13px Arial'; g.fillText('平台', 2, 2);
       var parts = [navigator.userAgent, screen.width + 'x' + screen.height, navigator.language,
         String(new Date().getTimezoneOffset()), c.toDataURL().length];
-      if (personalizeAllowed) parts.push(String(navigator.hardwareConcurrency || 0));
+      if (personalizeAllowed) {
+        // P1-6（2026-10-27 排期）：指纹加厚 —— WebGL 渲染器 / 常见字体探测 / deviceMemory。
+        // 全部只进哈希、原始值不出设备；personalizeAllowed=false（CCPA opt-out / 未同意）时
+        // 一律不加，coarse 指纹只服务反作弊与频控。不引入任何额外权限请求。
+        parts.push(String(navigator.hardwareConcurrency || 0));
+        try { if (navigator.deviceMemory != null) parts.push(String(navigator.deviceMemory)); } catch (e) {}
+        try {
+          var gc = doc.createElement('canvas');
+          var gl = gc.getContext('webgl') || gc.getContext('experimental-webgl');
+          if (gl) {
+            var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+            parts.push(dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER)));
+          }
+        } catch (e) {}
+        try {
+          var fonts = ['Arial', 'Helvetica', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Segoe UI',
+            'SimSun', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB'];
+          var fp = [];
+          for (var fi = 0; fi < fonts.length; fi++) {
+            fp.push(doc.fonts && doc.fonts.check ? (doc.fonts.check('12px "' + fonts[fi] + '"') ? '1' : '0') : '-');
+          }
+          parts.push(fp.join(''));
+        } catch (e) {}
+      }
       var s = parts.join('|');
       var h = 0;
       for (var i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
@@ -370,6 +393,14 @@
       return { w: w, h: h };
     } catch (e) { return { w: 0, h: 0 }; }
   }
+  // R8（2026-10-26）移动端判定：激励视频在窄屏/竖屏下走全屏 overlay（声明式海报也升级为全屏），
+  // 桌面保持原布局。以视口宽度 ≤ 520px 或移动 UA 为准——与 defineSlot 的场景无关，只看设备。
+  function isMobileViewport() {
+    try {
+      if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '')) return true;
+      return (global.innerWidth || 0) > 0 && (global.innerWidth || 0) <= 520;
+    } catch (e) { return false; }
+  }
 
   // ───────── OpenRTB 2.6 请求构造 ─────────
   function buildRequest(slot, c) {
@@ -386,6 +417,10 @@
     if (st.aiSignals && typeof st.aiSignals === 'object') imp.ext.ai_signals = st.aiSignals;
     // 广告单元归因：带上 data-ad-unit，服务端据此把曝光/收益归到具体广告单元
     if (st.adUnit) imp.ext.ad_unit_id = String(st.adUnit).slice(0, 32);
+    // R5（2026-10-26）产品维度归因：spec.productKey 来自 boot 下发的 placements[].product_key，
+    // 服务端按它把曝光写到流水 product_key 列（一个域名多款产品不再串归因）
+    var _pk = st.productKey || st.product_key || '';
+    if (_pk) imp.ext.product_key = String(_pk).slice(0, 64);
     if (st.format === 'rewarded' || st.format === 'interstitial' || st.format === 'splash') {
       imp.video = { mimes: ['video/mp4'], minduration: 5, maxduration: 60, w: st.w || 0, h: st.h || 0, linearity: 1, skip: 0 };
       imp.ext.reward = st.format === 'rewarded' ? 1 : 0;
@@ -602,11 +637,48 @@
     f.srcdoc = inner;
     el.innerHTML = ''; el.appendChild(f);
 
-    // 点击：走 平台 点击域（可统计/可风控），再跳转落地页（白名单校验）。
-    // 两条入口共用这一个出口：①iframe 内点击 → postMessage（__lkClick）；②容器自身点击（无 iframe 场景）。
-    // 优先级：创意自带 href（如 <a href>）> 出价响应里的 ext.landing；两者都要过 landingAllow 白名单。
+    // ── ai_task 任务奖励（2026-10-27，v2.2.0）：选项点击不导航，走结算 ──
+    // 一次性任务令牌在 ai_task 竞价胜出时由服务端签发（ext.rw，设备绑定）。
+    // 点击桥从 iframe postMessage 收到 #al-task-N → POST 媒体 rewardUrl 中继 →
+    // /s2s/reward 用同一结算权威核销令牌（防重放）→ granted 后：
+    //   ① postMessage 回 iframe 做视觉反馈（选中项变绿、其余置灰）
+    //   ② 在广告位容器上派发 'al-task-granted' 事件，页面用它解锁内容/发积分
+    // 奖励内容由媒体定义（解锁深度内容 / +1 生成额度 / 积分），平台只管结算可信。
+    function completeTask(answer) {
+      if (slot._taskDone) return;
+      var ext2 = bid.ext || {};
+      var cid2 = ext2.cid || bid.cid || 0;
+      var fp2 = (ext2.rw && ext2.rw.fp) || cfg.deviceFp || '';
+      if (!cfg.rewardUrl) {
+        try { slot.el.dispatchEvent(new CustomEvent('al-task-granted', { detail: { impid: bid.impid, answer: answer, granted: false, reason: 'REWARD_URL_MISSING' } })); } catch (e) {}
+        return;
+      }
+      trackAd('task_submit', bid, br);
+      fetch(cfg.rewardUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          impid: bid.impid, cid: cid2, publisher: br.site.domain,
+          watchedMs: 1000, durationMs: 1000,   // 任务无视频时长：1:1 比例通过 /s2s/reward 完播闸
+          device_fp: fp2, ts: Date.now(), task: { answer: answer },
+        }),
+      }).then(function (r) { return r.json().catch(function () { return null; }); })
+        .then(function (j) {
+          var granted = !!(j && (j.granted === true || j.ok === true));
+          slot._taskDone = granted;
+          trackAd(granted ? 'task_complete' : 'task_fail', bid, br);
+          try { if (f.contentWindow) f.contentWindow.postMessage({ alTaskDone: granted ? answer : -1 }, '*'); } catch (e) {}
+          try {
+            slot.el.dispatchEvent(new CustomEvent('al-task-granted', {
+              detail: { impid: bid.impid, answer: answer, granted: granted, reason: (j && (j.reason || j.why)) || (granted ? 'GRANTED' : 'REJECTED') },
+            }));
+          } catch (e) {}
+        })
+        .catch(function () { trackAd('task_fail', bid, br); });
+    }
     var clickHandler = function (e) {
       var href = (e && e.__href) || '';
+      var tm = /^#al-task-(\d+)$/.exec(String(href || ''));
+      if (tm) { completeTask(Number(tm[1])); return; }
       var target = href ? safeUrl(href, cfg.landingAllow) : landing;
       beacon(clickUrl);
       trackAd('ad_click', bid, br);
@@ -666,7 +738,12 @@
     function start() {
       if (started) return; started = true;
       btn.disabled = true; btn.textContent = '播放中…';
-      playVideoTracked(bid, br, vast, el, { fit: 'cover' }).then(function (w) {
+      // R8（2026-10-26）：移动端声明式激励也升级为全屏 overlay（竖版裁切+滚动锁定+44px 关闭钮），
+      // 不再在 slot 卡片里内嵌小窗播放——小窗在竖屏下既看不清也点不到关闭。
+      var playP = isMobileViewport()
+        ? playRewardedOverlay(slot, bid, br, vast)
+        : playVideoTracked(bid, br, vast, el, { fit: 'cover' });
+      playP.then(function (w) {
         return settleReward(slot, bid, br, w);
       }).then(function (out) {
         btn.style.display = 'none';
@@ -1128,6 +1205,8 @@
 
   // 全屏激励视频 overlay：用户已点击（有手势），muted 自动播放合规；
   // 关闭按钮 = 主动放弃（rewardResult:'abandoned'，服务端同样不会发奖）。
+  // R8（2026-10-26）竖屏适配：竖屏把舞台改为 3:4 竖版裁切（视频 cover 填充），横屏 16:9；
+  // 播放期间锁定背景滚动；关闭按钮 44px 触区；orientationchange/resize 时按当前方向重排。
   function playRewardedOverlay(slot, bid, br, vast) {
     return new Promise(function (resolve) {
       var root = doc.createElement('div');
@@ -1143,7 +1222,9 @@
       closeBtn.type = 'button';
       closeBtn.textContent = '✕';
       closeBtn.setAttribute('aria-label', '关闭');
-      closeBtn.style.cssText = 'border:0;background:rgba(148,163,184,.16);color:#e2e8f0;border-radius:8px;width:32px;height:32px;font-size:14px;cursor:pointer';
+      // 44×44：Apple HIG 最小触区；手机上误触率显著低于 32px
+      closeBtn.style.cssText = 'border:0;background:rgba(148,163,184,.16);color:#e2e8f0;border-radius:10px;' +
+        'width:44px;height:44px;font-size:16px;cursor:pointer';
       bar.appendChild(tag); bar.appendChild(closeBtn);
       var stage = doc.createElement('div');
       stage.style.cssText = 'width:100%;max-width:720px;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;position:relative';
@@ -1152,9 +1233,26 @@
       hint.textContent = '播放完成后由服务端校验发奖；中途关闭不会发放';
       root.appendChild(bar); root.appendChild(stage); root.appendChild(hint);
       doc.body.appendChild(root);
+      // 方向感知：竖屏 3:4（视频 cover 填充、避免小窗+大片留白），横屏 16:9
+      function layoutForOrientation() {
+        var s = screenSize();
+        var portrait = s.h > s.w;
+        stage.style.aspectRatio = portrait ? '3/4' : '16/9';
+        stage.style.maxWidth = portrait ? '480px' : '720px';
+      }
+      layoutForOrientation();
+      var _onOrient = function () { layoutForOrientation(); };
+      global.addEventListener('orientationchange', _onOrient);
+      global.addEventListener('resize', _onOrient);
+      // 背景滚动锁定（激励播放期间页面不应跟着滚）
+      var _prevOverflow = '';
+      try { _prevOverflow = doc.body.style.overflow || ''; doc.body.style.overflow = 'hidden'; } catch (e) {}
       var closed = false;
       function finish(w) {
         if (closed) return; closed = true;
+        global.removeEventListener('orientationchange', _onOrient);
+        global.removeEventListener('resize', _onOrient);
+        try { doc.body.style.overflow = _prevOverflow; } catch (e) {}
         try { doc.body.removeChild(root); } catch (e) {}
         resolve(w);
       }
@@ -1162,7 +1260,7 @@
         finish({ completed: false, watchedMs: 0, durationMs: 0, rewardResult: 'abandoned' });
       });
       playVideoTracked(bid, br, vast, stage, {
-        fit: 'contain',
+        fit: 'cover',
         onProgress: function (r) { hint.textContent = '已观看 ' + Math.round(r * 100) + '%'; },
       }).then(finish);
     });

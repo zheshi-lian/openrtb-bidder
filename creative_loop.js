@@ -32,7 +32,7 @@
 const crypto = require('crypto');
 
 const DEFAULT_CFG = {
-  enabled: 0, mode: 'dry_run', min_impressions: 200, min_age_minutes: 60,
+  enabled: 0, mode: 'dry_run', min_impressions: 200, min_age_minutes: 60, relative_gate: 1, image_mutations: 0,
   max_mutations_per_run: 2, tone_mutations: 1, copy_mutations: 1, z_score: 1.96,
   interval_minutes: 15,
 };
@@ -96,6 +96,8 @@ async function ensureTables(pool) {
     enabled TINYINT DEFAULT 0,
     mode VARCHAR(16) DEFAULT 'dry_run',
     min_impressions INT DEFAULT 200,
+    relative_gate TINYINT DEFAULT 1,
+    image_mutations TINYINT DEFAULT 0,
     min_age_minutes INT DEFAULT 60,
     max_mutations_per_run INT DEFAULT 2,
     tone_mutations TINYINT DEFAULT 1,
@@ -131,6 +133,18 @@ async function ensureTables(pool) {
     INDEX idx_campaign (campaign_id, palette),
     INDEX idx_parent (parent_id)
   )`).catch(e => { if (!/already exists/i.test(e.message)) throw e; });
+  // P1-7（2026-10-27 排期）：relative_gate 老库补列（幂等）
+  await pool.query('ALTER TABLE creative_loop_cfg ADD COLUMN relative_gate TINYINT DEFAULT 1').catch(e => { if (!/duplicate|exists/i.test(e.message)) throw e; });
+  // P2-8（2026-10-27 排期）：image_mutations 老库补列 + 语料记忆表
+  await pool.query('ALTER TABLE creative_loop_cfg ADD COLUMN image_mutations TINYINT DEFAULT 0').catch(e => { if (!/duplicate|exists/i.test(e.message)) throw e; });
+  await pool.query(`CREATE TABLE IF NOT EXISTS creative_corpus (
+    creative_id INT PRIMARY KEY,
+    advertiser VARCHAR(128) DEFAULT '', campaign_id INT DEFAULT 0,
+    title VARCHAR(200) DEFAULT '', ctr DECIMAL(8,5) DEFAULT 0, impressions INT DEFAULT 0, clicks INT DEFAULT 0,
+    features TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_adv_ctr (advertiser, ctr DESC)
+  )`).catch(e => { if (!/already exists/i.test(e.message)) throw e; });
   tablesEnsured = true;
 }
 
@@ -141,6 +155,8 @@ async function getCfg(pool, advertiser) {
   return Object.assign({}, DEFAULT_CFG, row ? {
     enabled: Number(row.enabled) || 0, mode: row.mode || 'dry_run',
     min_impressions: Number(row.min_impressions) || DEFAULT_CFG.min_impressions,
+    relative_gate: row.relative_gate == null ? DEFAULT_CFG.relative_gate : Number(row.relative_gate) ? 1 : 0,
+    image_mutations: Number(row.image_mutations) || 0,
     min_age_minutes: Number(row.min_age_minutes) || 0,
     max_mutations_per_run: Math.max(1, Math.min(6, Number(row.max_mutations_per_run) || 2)),
     tone_mutations: Number(row.tone_mutations) ? 1 : 0,
@@ -160,13 +176,15 @@ async function setCfg(pool, advertiser, patch) {
     next.tone_mutations ? 1 : 0, next.copy_mutations ? 1 : 0,
     Math.max(1, Math.min(3, Number(next.z_score) || 1.96)),
     Math.max(5, Math.min(1440, Number(next.interval_minutes) || 15)),
+    next.relative_gate == null ? DEFAULT_CFG.relative_gate : (Number(next.relative_gate) ? 1 : 0),
+    Math.max(0, Math.min(3, Number(next.image_mutations) || 0)),
   ];
   await pool.query(
-    `INSERT INTO creative_loop_cfg (advertiser,enabled,mode,min_impressions,min_age_minutes,max_mutations_per_run,tone_mutations,copy_mutations,z_score,interval_minutes)
-     VALUES (?,?,?,?,?,?,?,?,?,?)
+    `INSERT INTO creative_loop_cfg (advertiser,enabled,mode,min_impressions,min_age_minutes,max_mutations_per_run,tone_mutations,copy_mutations,z_score,interval_minutes,relative_gate,image_mutations)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
      ON DUPLICATE KEY UPDATE enabled=VALUES(enabled),mode=VALUES(mode),min_impressions=VALUES(min_impressions),min_age_minutes=VALUES(min_age_minutes),
        max_mutations_per_run=VALUES(max_mutations_per_run),tone_mutations=VALUES(tone_mutations),copy_mutations=VALUES(copy_mutations),
-       z_score=VALUES(z_score),interval_minutes=VALUES(interval_minutes)`,
+       z_score=VALUES(z_score),interval_minutes=VALUES(interval_minutes),relative_gate=VALUES(relative_gate),image_mutations=VALUES(image_mutations)`,
     [advertiser].concat(vals));
   return getCfg(pool, advertiser);
 }
@@ -264,6 +282,26 @@ async function runCycle(deps, opts) {
     [campaignId]).catch(() => [[]]);
 
   // 2) 统计判定：Wilson 下界选胜者，置信上界 < 胜者下界 判"被支配"
+  // P1-7（2026-10-27 排期）：判胜门槛自适应。绝对门槛（200/500 曝光）对小广告主永远够不着
+  // ——走查证实 6 次运行全部 insufficient。relative_gate=1 时改为相对口径：
+  //   effMin = clamp(该广告主近 3 天日均曝光 ×5 ÷ 在跑素材数, 50, cfg.min_impressions)
+  //   （日均×5 是"统计上够算 Wilson"的下限；摊到在跑素材数是因为曝光天然均摊到多素材；
+  //     上限仍尊重广告主自己设的绝对门槛，最小 50 防 0/1 曝光的伪判胜）
+  //   effAge = max(cfg.min_age_minutes, 72h)——小样本下不满 72h 的素材波动太大，不值得判。
+  let effMin = cfg.min_impressions, effAge = cfg.min_age_minutes, gateBasis = 'absolute';
+  if (cfg.relative_gate) {
+    try {
+      const [[dv]] = await pool.query(
+        'SELECT COUNT(*) n FROM bid_win_log b JOIN adv_campaign a ON a.id=b.campaign_id WHERE a.advertiser=? AND b.created_at > NOW() - INTERVAL 3 DAY', [camp.advertiser]).catch(() => [[{ n: 0 }]]);
+      const [[dc]] = await pool.query(
+        "SELECT COUNT(*) n FROM creatives WHERE campaign_id=? AND creative_status='approved'", [campaignId]).catch(() => [[{ n: 0 }]]);
+      const daily = (Number(dv && dv.n) || 0) / 3;
+      const spread = Math.max(1, Number(dc && dc.n) || 1);
+      effMin = Math.max(50, Math.min(cfg.min_impressions, Math.ceil(daily * 5 / spread)));
+      effAge = Math.max(cfg.min_age_minutes, 4320);
+      gateBasis = 'relative(adv_daily=' + daily.toFixed(1) + ',spread=' + spread + ')';
+    } catch (e) { /* 查询失败回落绝对门槛 */ }
+  }
   const eligible = [];
   for (const v of variants || []) {
     const imps = Number(v.impressions) || 0, clicks = Number(v.clicks) || 0;
@@ -274,15 +312,15 @@ async function runCycle(deps, opts) {
       age_minutes: Number(v.age_minutes) || 0,
       ctr: imps > 0 ? clicks / imps : 0,
       wilson_lower: +b.lower.toFixed(6), wilson_upper: +b.upper.toFixed(6),
-      sufficient: imps >= cfg.min_impressions && Number(v.age_minutes) >= cfg.min_age_minutes,
+      sufficient: imps >= effMin && Number(v.age_minutes) >= effAge,
     });
   }
   const enough = eligible.filter(v => v.sufficient);
   // 学习回写（任何运行都做：信息先于决策）
-  const learning = await syncLearnings(pool, campaignId, cfg.min_impressions);
+  const learning = await syncLearnings(pool, campaignId, effMin);
 
   const detail = {
-    cfg: { min_impressions: cfg.min_impressions, min_age_minutes: cfg.min_age_minutes, z, mode: cfg.mode },
+    cfg: { min_impressions: effMin, min_age_minutes: effAge, z, mode: cfg.mode, relative_gate: !!cfg.relative_gate, gate_basis: gateBasis },
     variants_total: eligible.length, variants_sufficient: enough.length,
     learning,
   };
@@ -301,7 +339,7 @@ async function runCycle(deps, opts) {
   if (enough.length < 2) {
     const runId = await record('insufficient', {
       note: enough.length === 0
-        ? '没有同时满足「曝光 ≥ ' + cfg.min_impressions + ' 且上线 ≥ ' + cfg.min_age_minutes + ' 分钟」的已审素材'
+        ? '没有同时满足「曝光 ≥ ' + effMin + ' 且上线 ≥ ' + effAge + ' 分钟」的已审素材（门槛口径：' + gateBasis + '）'
         : '仅 1 个素材达标：无对比基线，不做胜者判定（先补素材或多等样本）',
     });
     return { ok: true, status: 'insufficient', campaign_id: campaignId, dry_run: dryRun, run_id: runId, variants: enough, detail };
@@ -355,7 +393,7 @@ async function runCycle(deps, opts) {
     if (content) {
       mutations.push({
         kind: 'tone', palette: pal.key,
-        title: '[CL' + nextN + '-T] ' + String(winner.title || '').replace(/^(\[CL[^\]]*\]\s*|\[AB-G\d+\]\s*)/, '').slice(0, 140) + ' · ' + pal.label,
+        title: '[CL' + nextN + '-T] ' + String(winner.title || '').replace(/^(\[CL[^\]]*\]\s*|\[AB-G\d+\]\s*)/, '').slice(0, 100) + ' · ' + pal.label,
         content, type: 'html', format: winner.format || 'banner',
         media_url: winner.media_url, landing_url: '', width: 320, height: 50,
       });
@@ -368,16 +406,68 @@ async function runCycle(deps, opts) {
     const seedDesc = [String(winner.title || '').replace(/^\[[^\]]*\]\s*/, ''), String(winner.content || '').replace(/<[^>]*>/g, ' ').slice(0, 120)]
       .filter(Boolean).join(' ').slice(0, 300);
     try {
-      const ideas = await llm.generateAbVariants(seedDesc || ('campaign ' + campaignId), [winner.format || 'banner'], 1, { goal: 'creative_loop_next_gen' });
+      // P2-8：语料记忆回写消费端——把该广告主历史胜出文案（按 CTR 取 top3）显式喂给生成器，
+      // "哪类改动有效"的记忆从 palette 扩展到文案本身；corpus 空则行为与原来完全一致。
+      let corpusHint = '';
+      try {
+        const [ctop] = await pool.query(
+          'SELECT title, ctr FROM creative_corpus WHERE advertiser=? AND creative_id<>? ORDER BY ctr DESC, impressions DESC LIMIT 3',
+          [advertiserName, winner.id]).catch(() => [[]]);
+        if (ctop && ctop.length) {
+          corpusHint = '。参考该广告主历史胜出文案（按真实 CTR 排序）：' +
+            ctop.map((t, i) => (i + 1) + ') ' + String(t.title || '').slice(0, 60) + '（CTR ' + (Number(t.ctr) * 100).toFixed(1) + '%）').join('；');
+        }
+      } catch (e) {}
+      const ideas = await llm.generateAbVariants((seedDesc || ('campaign ' + campaignId)) + corpusHint, [winner.format || 'banner'], 1, { goal: 'creative_loop_next_gen' });
       const idea = (ideas && ideas[0]) || {};
       mutations.push({
         kind: 'copy', palette: '',
-        title: '[CL' + nextN + '-C] ' + String(idea.title || ((seedDesc || '变体').slice(0, 24) + ' · 文案变体')).slice(0, 160),
+        title: '[CL' + nextN + '-C] ' + String(idea.title || ((seedDesc || '变体').slice(0, 24) + ' · 文案变体')).slice(0, 100),
         content: String((idea.subtitle || '') + ' | CTA: ' + (idea.cta || '')).slice(0, 2000) || seedDesc.slice(0, 200),
         type: (winner.format === 'video_outstream' || winner.format === 'rewarded') ? 'vast' : 'image',
         format: winner.format || 'banner', media_url: '', landing_url: idea.landing_url || '', width: 320, height: 50,
       });
     } catch (e) { detail.copy_error = e.message; }
+  }
+
+  // ── P2-8（2026-10-27 排期）：语料记忆回写——胜者进 creative_corpus，下轮文案变异带参考 ──
+  // 与 creative_learning（palette 血缘）互补：corpus 存"什么文案赢过"，变异时显式喂给 LLM。
+  if (winner && !dryRun) {
+    try {
+      await pool.query(
+        'INSERT INTO creative_corpus (creative_id,advertiser,campaign_id,title,ctr,impressions,clicks) VALUES (?,?,?,?,?,?,?) ' +
+        'ON DUPLICATE KEY UPDATE ctr=VALUES(ctr),impressions=VALUES(impressions),clicks=VALUES(clicks)',
+        [winner.id, advertiserName, campaignId, String(winner.title || '').slice(0, 200), winner.ctr || 0, winner.impressions || 0, winner.clicks || 0]).catch(() => {});
+    } catch (e) { detail.corpus_error = e.message; }
+  }
+
+  // ── P2-8：生成式改图 v2——真·重绘变异（第三类变异器，默认关）──────────
+  // 开启条件：cfg.image_mutations>0 且 CREATIVE_IMAGE_GEN!=0 且胜者带图片素材。
+  // 生成走平台已有的 creative/genClient（/images/generations，管理后台「生成模型配置」配 Key）。
+  // 成本护栏：单轮 ≤ cfg.image_mutations 张 + 15min 节流；生成失败静默回落（本轮只有色调/文案变异）。
+  if (winner && !dryRun && Number(cfg.image_mutations) > 0 && String(process.env.CREATIVE_IMAGE_GEN || '') !== '0'
+      && winner.media_url && /\.(png|jpe?g|webp)(\?|$)/i.test(String(winner.media_url))) {
+    try {
+      const creativeAuto = require('./creative');   // 惰性加载（避免启动环）；池已在 server.js CAP_MODULES 挂好
+      const gen = await Promise.race([
+        creativeAuto.generateImage(
+          '重绘一条广告图片。主题：' + String(winner.title || '').replace(/^\[[^\]]*\]\s*/, '').slice(0, 80) +
+          '。描述：' + String(winner.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 120) +
+          '。要求：主体突出、构图简洁、留出文案区域，商业广告风格，不要出现文字乱码。', { size: '1024x1024' }),
+        new Promise(resolve => setTimeout(() => resolve({ ok: false, reason: 'TIMEOUT' }), 90000)),
+      ]);
+      if (gen && gen.ok && gen.url) {
+        mutations.push({
+          kind: 'imagegen', palette: '',
+          title: ('[CL' + nextN + '-G] ' + String(winner.title || '').replace(/^\[[^\]]*\]\s*/, '')).slice(0, 100),
+          content: winner.content || '', type: 'image', format: winner.format || 'banner',
+          media_url: gen.url, landing_url: '', width: 320, height: 50,
+        });
+        detail.imagegen = { ok: true, url: gen.url };
+      } else {
+        detail.imagegen = { ok: false, reason: (gen && gen.reason) || 'unknown' };
+      }
+    } catch (e) { detail.imagegen = { ok: false, reason: 'ERROR', error: e.message }; }
   }
 
   for (const m of mutations.slice(0, cfg.max_mutations_per_run)) {

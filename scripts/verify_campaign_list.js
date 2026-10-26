@@ -48,8 +48,9 @@ ok('兜底 HTML 降级为可选（不再要求粘贴）', /一般不用改/.test
 ok('存在按真实数据打勾的投放就绪清单 renderReadyBar()', /function renderReadyBar\(/.test(src));
 
 // ── 1) 抽出源码片段真跑（不是副本，改了页面这里就会跟着变）────────────────
-const start = src.indexOf('  let ENV = null;');
-const end = src.indexOf('  // 自助启停投放');
+// 锚点不带缩进匹配（2026-10-27）：带前导空格的字面量会被纯缩进调整打断（formatter 一改就假红）
+const start = src.indexOf('let ENV = null;');
+const end = src.indexOf('// 自助启停投放');
 if (start < 0 || end < 0) { console.log('  FAIL 无法定位渲染函数片段'); process.exit(1); }
 const code = src.slice(start, end);
 let api;

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 塔罗 · 每日一抽与三牌阵，免费免注册</title>
+<meta name="description" content="每天一张塔罗牌：点击翻牌看今日牌义与可执行建议；AI 解读过去-现在-未来三牌阵，看完视频免费解锁。免注册，打开即用。">
+<meta name="keywords" content="塔罗牌,每日塔罗,塔罗占卜,免费塔罗,AI塔罗,三牌阵">
+<link rel="canonical" href="https://dellai.xyz/tool/tarot.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 塔罗 · 每日一抽">
+<meta property="og:description" content="每天一张塔罗牌 + AI 三牌阵解读。免注册，打开即用。">
+<meta property="og:image" content="https://dellai.xyz/free-tools-og.png">
+<meta property="og:url" content="https://dellai.xyz/tool/tarot.html">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"AI 塔罗","applicationCategory":"EntertainmentApplication","operatingSystem":"Web","description":"每日一抽塔罗牌 + AI 三牌阵解读，免注册；看完视频免费解锁完整解读。","url":"https://dellai.xyz/tool/tarot.html","offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},"featureList":["每日一抽","三牌阵","AI解读","正逆位","免注册"]}
+</script>
+<style>
+  :root{--bg:#0b0916;--card:#151027;--fg:#ece7f6;--mut:#9a8fb8;--acc:#a78bfa;--acc2:#f3d98b;--line:#2b2350;--danger:#f87171}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,"Microsoft YaHei",-apple-system,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  .wrap{max-width:720px;width:100%;margin:0 auto;padding:34px 18px 90px;flex:1}
+  header{text-align:center;margin-bottom:22px}
+  h1{font-size:clamp(26px,6vw,38px);font-weight:800;margin:0 0 10px;background:linear-gradient(92deg,#fff 15%,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--mut);font-size:14px;margin:0 auto;max-width:34em}
+  .sub b{color:var(--acc2);font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 20px 50px -34px rgba(0,0,0,.7)}
+  .err{display:none;margin-top:12px;padding:11px 14px;background:rgba(244,83,106,.1);border:1px solid rgba(244,83,106,.4);color:#ef8fa0;border-radius:10px;font-size:13px}
+  .err.on{display:block}
+  /* 牌桌 */
+  .table{display:flex;gap:14px;justify-content:center;margin:14px 0 6px;min-height:220px;align-items:center}
+  .tcard{width:118px;height:190px;border-radius:14px;position:relative;cursor:pointer;perspective:700px;flex:none}
+  .tcard .inner{position:absolute;inset:0;transition:transform .6s cubic-bezier(.4,.1,.2,1.2);transform-style:preserve-3d}
+  .tcard.flip .inner{transform:rotateY(180deg)}
+  .tcard .face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;text-align:center;border:1px solid var(--line)}
+  .tcard .back{background:linear-gradient(160deg,#1d1636,#120d24);color:var(--mut);font-size:34px}
+  .tcard .back small{font-size:10.5px;letter-spacing:.2em;margin-top:10px;color:var(--acc)}
+  .tcard .front{background:linear-gradient(165deg,#241a44,#171030);transform:rotateY(180deg);justify-content:space-between;padding:14px 8px}
+  .tcard .front.reved{background:linear-gradient(165deg,#3a2144,#1d1028)}
+  .tcard .sym{font-size:34px;line-height:1}
+  .tcard .nm{font-size:14px;font-weight:700}
+  .tcard .pos{font-size:10.5px;color:var(--mut)}
+  .tcard .pos.rev{color:#e59aa8}
+  .tcard .slotlab{position:absolute;top:-22px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut);letter-spacing:.12em}
+  .spread{display:flex;gap:8px;justify-content:center;margin-top:4px}
+  .spread button{padding:9px 18px;border:1px solid var(--line);background:#0e1626;color:var(--mut);border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:.15s}
+  .spread button.on{border-color:var(--acc);color:var(--acc);background:rgba(167,139,250,.12)}
+  .qrow{margin-top:14px}
+  .qrow input{width:100%;background:#0e1626;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:11px 14px}
+  .qrow input:focus{outline:none;border-color:var(--acc)}
+  .cta{width:100%;margin-top:16px;padding:15px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--acc),#7c5cf0);color:#160c33;font-weight:800;font-size:16px;cursor:pointer;transition:transform .15s}
+  .cta:hover:not(:disabled){transform:translateY(-2px)}
+  .cta:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .cta.ad{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
+  /* 结果 */
+  .res{display:none}
+  .res.on{display:block;animation:fadeUp .35s ease}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .reading{white-space:pre-wrap;font-size:14.5px;line-height:1.9;color:#ded5f2}
+  .racts{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .ghost{flex:1;min-width:110px;padding:11px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:11px;font-size:13.5px;cursor:pointer;transition:.2s;text-align:center;text-decoration:none}
+  .ghost:hover{border-color:var(--acc);color:var(--acc)}
+  .ghost.primary{background:linear-gradient(135deg,var(--acc),#7c5cf0);color:#160c33;border:0;font-weight:700}
+  h2.sec{font-size:15px;margin:2px 0 10px;display:flex;align-items:center;gap:8px}
+  h2.sec::before{content:'';width:6px;height:6px;background:var(--acc);border-radius:50%}
+  details{border-bottom:1px solid var(--line);padding:11px 2px}
+  details summary{cursor:pointer;font-size:14px;font-weight:600;list-style:none}
+  details summary::before{content:'＋';color:var(--acc);margin-right:8px;font-weight:700}
+  details[open] summary::before{content:'－'}
+  details p{color:var(--mut);font-size:13px;margin:8px 0 2px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#1c1536;color:#fff;border:1px solid var(--line);padding:11px 22px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .note{font-size:11.5px;color:var(--mut);text-align:center;margin-top:10px}
+  @media(max-width:620px){.wrap{padding:22px 12px 70px}.tcard{width:100px;height:162px}}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <header>
+    <h1>今天，牌想对你说什么</h1>
+    <p class="sub">每天一张牌，翻面即解读。</p>
+  </header>
+
+  <div class="card">
+    <div class="spread" id="spreadSel">
+      <button data-s="daily" class="on">☀ 每日一抽</button>
+      <button data-s="three">☷ 三牌阵 · 过去/现在/未来</button>
+    </div>
+    <div class="qrow"><input id="question" maxlength="60" placeholder="想问什么？（可不填，例如：这周的工作节奏该怎么安排）"></div>
+    <div class="table" id="table"></div>
+    <button class="cta" id="go">🔮 抽牌</button>
+    <div class="note" id="daynote"></div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card res" id="resCard">
+    <h2 class="sec" id="resTitle">解读</h2>
+    <div class="reading" id="reading"></div>
+    <div class="racts">
+      <button class="ghost primary" id="share">🔗 分享今日牌</button>
+      <button class="ghost" id="again">✨ 再抽一次阵型</button>
+    </div>
+    <div class="note">解读仅供娱乐与自我觉察，不构成任何决策建议。</div>
+    <div id="ai-native-zone" style="display:none;margin-top:12px">
+      <div class="al-slot" data-placement="tarot_ai_result" data-format="ai_result" data-cat="astrology" data-geo="CN"></div>
+      <div style="font-size:11px;color:var(--mut);margin-top:8px">或回答赞助商一道小题，直接解锁完整三牌阵故事：</div>
+      <div class="al-slot" data-placement="tarot_task" data-format="ai_task" data-cat="astrology" data-geo="CN"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="sec">常见问题</h2>
+    <details open><summary>每天抽到的牌会变吗？</summary><p>会。每天固定一张「今日牌」，同一台设备当天重复打开看到同一张——这是给你的一天定一个主题，而不是随机洗牌。</p></details>
+    <details><summary>三牌阵为什么要点「解锁」？</summary><p>三牌阵的 AI 完整解读（过去-现在-未来的连贯故事 + 行动建议）生成成本较高，看完一段赞助视频即免费解锁，不用付费也不用注册。视频加载失败时会自动降级为免费展开。</p></details>
+    <details><summary>塔罗解读准吗？</summary><p>塔罗是自我觉察的镜子，不是预测。解读基于牌面象征与正逆位含义，仅供娱乐，重大决定请结合现实信息自己判断。</p></details>
+  </div>
+</div>
+
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=n20261027"></script>
+<script src="/footer.js?v=55d5f70604"></script>
+<script src="/play-next.js?v=2" defer></script>
+<script src="/track.js?v=plat1" data-app="tarot" defer></script>
+<script src="/ambience.js?v=1" defer></script>
+
+<!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
+<div class="al-ad" style="max-width:720px;margin:22px auto 0;padding:0 4px">
+  <div class="al-slot" data-placement="tarot_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/pub_sdk.js?v=2.2.0"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var tableEl = $('table'), goBtn = $('go'), errEl = $('err'), qEl = $('question');
+  var resCard = $('resCard'), reading = $('reading'), resTitle = $('resTitle'), daynote = $('daynote');
+
+  function track(ev, props) { try { if (window.alTrack) window.alTrack(ev, props || {}); } catch (e) {} }
+  function toast(msg) {
+    var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    requestAnimationFrame(function () { t.classList.add('on'); });
+    setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 300); }, 2600);
+  }
+  function showErr(m) { errEl.textContent = m; errEl.className = 'err on'; }
+  function hideErr() { errEl.className = 'err'; }
+
+  /* ── 22 大阿卡纳：牌名 / 象征符号 / 正位一句 / 逆位一句 ── */
+  var ARCANA = [
+    ['愚人', '🃏', '新的开始，轻装上路', '冲动冒险，先看清脚下'],
+    ['魔术师', '🎩', '资源齐备，主动创造', '才能空转，聚焦一件事'],
+    ['女祭司', '🌙', '直觉敏锐，静观其变', '忽视内心，被情绪带跑'],
+    ['皇后', '🌷', '丰饶滋养，善待自己', '过度付出，先补自己'],
+    ['皇帝', '👑', '建立秩序，立好边界', '控制过紧，学点弹性'],
+    ['教皇', '🗝️', '寻求经验与传统智慧', '教条束缚，敢走自己的路'],
+    ['恋人', '💞', '重要选择，心之所向', '价值观冲突，先对齐再决定'],
+    ['战车', '🏇', '势头正好，全力推进', '方向漂移，先定目标'],
+    ['力量', '🦁', '以柔克刚，耐心驯服', '自我怀疑，你比想象中稳'],
+    ['隐士', '🏮', '独处复盘，答案在静里', '过度封闭，找人聊聊'],
+    ['命运之轮', '🎡', '转折点，顺势而为', '抗拒变化，松手反而顺'],
+    ['正义', '⚖️', '权衡利弊，客观裁决', '偏袒失准，把事实摆平'],
+    ['倒吊人', '🙃', '换视角，暂停也是进展', '无谓牺牲，及时止损'],
+    ['死神', '🦋', '阶段性结束，为新生让路', '拖着不放，旧的占着新的位'],
+    ['节制', '🏺', '调和平衡，细水长流', '失衡内耗，砍掉一件'],
+    ['恶魔', '⛓️', '识别欲望背后的绑定', '惯性依赖，破一个习惯'],
+    ['高塔', '🗼', '意外打破假象，快刀清理', '余震未平，先稳地基'],
+    ['星星', '⭐', '希望与灵感，慢慢来', '信心低迷，从小胜利养起'],
+    ['月亮', '🌗', '模糊与不安，别急着下结论', '迷雾散去，事实开始清晰'],
+    ['太阳', '☀️', '明亮顺利，大方晒出来', '快乐打折，允许自己高兴'],
+    ['审判', '📯', '复盘觉醒，做出关键决定', '自我苛责，宽恕再出发'],
+    ['世界', '🌍', '阶段完成，庆祝并收尾', '差最后一口气，把尾收了']
+  ];
+
+  var spread = 'daily';
+  var drawn = [];          // [{name, reversed, sym}]
+  var deepUnlocked = false;
+  var lastReading = '';
+
+  function todayStr() {
+    var d = new Date(); var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  /* 每日牌：日期 + 设备盐 → 确定性选牌（同设备当天同牌） */
+  function dailyPick() {
+    var salt = '';
+    try { salt = localStorage.getItem('al_sid') || ''; } catch (e) {}
+    var h = 0, s = todayStr() + '|' + salt;
+    for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+    var idx = h % ARCANA.length;
+    var rev = ((h >>> 7) % 10) < 4;    // 约 40% 逆位
+    return { name: ARCANA[idx][0], sym: ARCANA[idx][1], up: ARCANA[idx][2], re: ARCANA[idx][3], reversed: rev };
+  }
+
+  function renderTable() {
+    tableEl.innerHTML = '';
+    var n = spread === 'daily' ? 1 : 3;
+    var slots = spread === 'daily' ? ['今日牌'] : ['过去', '现在', '未来'];
+    for (var i = 0; i < n; i++) {
+      var d = document.createElement('div'); d.className = 'tcard'; d.setAttribute('data-i', i);
+      d.innerHTML = '<div class="slotlab">' + slots[i] + '</div><div class="inner">' +
+        '<div class="face back">✦<small>TAROT</small></div>' +
+        '<div class="face front"><div class="sym"></div><div><div class="nm"></div><div class="pos"></div></div></div></div>';
+      d.onclick = (function (card, el) {
+        return function () {
+          if (el.classList.contains('flip') || !card) return;
+          el.querySelector('.sym').textContent = card.sym;
+          el.querySelector('.nm').textContent = card.name;
+          var pos = el.querySelector('.pos');
+          pos.textContent = card.reversed ? '逆位 · ' + card.re : '正位 · ' + card.up;
+          pos.className = 'pos' + (card.reversed ? ' rev' : '');
+          el.querySelector('.front').className = 'face front' + (card.reversed ? ' reved' : '');
+          el.classList.add('flip');
+        };
+      })(drawn[i], d);
+      tableEl.appendChild(d);
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#spreadSel button'), function (b) {
+    b.onclick = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#spreadSel button'), function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      spread = b.getAttribute('data-s');
+      drawn = []; hideErr(); resetRes(); renderTable(); resetBtn();
+    };
+  });
+
+  function resetRes() { resCard.classList.remove('on'); }
+  function resetBtn() {
+    goBtn.disabled = false; goBtn.className = 'cta'; goBtn.textContent = '🔮 抽牌';
+  }
+
+  function pickCards() {
+    if (spread === 'daily') return [dailyPick()];
+    var pool = ARCANA.slice(), out = [];
+    for (var i = 0; i < 3; i++) {
+      var j = Math.floor(Math.random() * pool.length);
+      var a = pool.splice(j, 1)[0];
+      out.push({ name: a[0], sym: a[1], up: a[2], re: a[3], reversed: Math.random() < 0.4 });
+    }
+    return out;
+  }
+
+  function callAi(mode, onDone) {
+    var body = {
+      tool: 'tarot', mode: mode, spread: spread,
+      cards: drawn.map(function (c) { return { name: c.name, reversed: c.reversed }; }),
+      question: qEl.value.trim()
+    };
+    return fetch('/api/ai-tool', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) throw new Error((j && (j.message || j.error)) || '解读服务暂时不可用');
+      onDone(j.result || '');
+    });
+  }
+
+  goBtn.onclick = function () {
+    hideErr(); resetRes();
+    drawn = pickCards();
+    renderTable();
+    track('generate_start', { tool: 'tarot', spread: spread, q: qEl.value.trim() ? 1 : 0 });
+    goBtn.disabled = true; goBtn.textContent = '洗牌中…';
+    var flips = 0;
+    Array.prototype.forEach.call(tableEl.children, function (el, i) {
+      setTimeout(function () { el.click(); flips++; if (flips === tableEl.children.length) afterFlip(); }, 350 + i * 420);
+    });
+    function afterFlip() {
+      try { if (typeof window.__tarotMarkSeen === 'function') window.__tarotMarkSeen(drawn[0] ? drawn[0].name : ''); } catch (e) {}
+      resTitle.textContent = spread === 'daily' ? '今日牌 · ' + drawn[0].name + (drawn[0].reversed ? '（逆位）' : '') : '三牌阵解读';
+      reading.textContent = '正在解读…';
+      resCard.classList.add('on');
+      callAi('overview', function (t) {
+        lastReading = t; reading.textContent = t;
+        var zone = document.getElementById('ai-native-zone');
+        if (zone) {
+          zone.style.display = '';
+          try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
+        }
+        if (spread === 'three') showDeepUnlock();
+        resetBtn();
+      }).catch(function (e) {
+        reading.textContent = e.message;
+        resetBtn();
+        track('generate_fail', { tool: 'tarot', spread: spread });
+      });
+    }
+  };
+
+  /* ── 三牌阵完整解读：激励视频解锁（空拍/异常回落免费展开，不让空拍挡用户）── */
+  var TR = {};    // placements map
+  var deepBtn = null;
+  function showDeepUnlock() {
+    if (deepBtn) deepBtn.remove();
+    deepBtn = document.createElement('button');
+    deepBtn.className = 'ghost'; deepBtn.style.cssText = 'width:100%;margin-top:12px;padding:13px';
+    deepBtn.textContent = '📜 观看视频解锁完整三牌阵故事（牌与牌的对话 + 行动清单）';
+    deepBtn.onclick = loadDeep;
+    reading.parentNode.insertBefore(deepBtn, reading.nextSibling);
+  }
+  function resetDeepBtn() { if (deepBtn) { deepBtn.disabled = false; deepBtn.textContent = '📜 观看视频解锁完整三牌阵故事（牌与牌的对话 + 行动清单）'; } }
+  function loadDeep() {
+    track('unlock_click', { tool: 'tarot', spread: spread, method: 'rewarded' });
+    var unit = (TR.tarot_deep_unlock || {}).ad_unit_id;
+    var via = 'fallback';
+    window.__tarotExpandDeep = function () { via = 'task'; expand(); };  // ai_task 答对入口
+    function expand() {
+      deepUnlocked = true;
+      if (deepBtn) { deepBtn.disabled = true; deepBtn.textContent = '正在生成完整解读…'; }
+      try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
+      callAi('deep', function (t) { lastReading = t; reading.textContent = t; if (deepBtn) deepBtn.remove(); })
+        .catch(function (e) { if (deepBtn) { deepBtn.remove(); } toast('完整解读生成失败：' + e.message); });
+      track('tarot_deep_unlocked', { via: via, spread: spread });
+    }
+    if (!window.平台 || !平台.showRewarded || !unit) { track('astro_ad_fallback', { tool: 'tarot', reason: 'no_sdk_or_unit' }); expand(); return; }
+    if (deepBtn) { deepBtn.disabled = true; deepBtn.textContent = '正在加载广告…'; }
+    via = 'rewarded';
+    平台.showRewarded({ adUnit: unit, placement: 'tarot_deep_unlock' }).then(function (r) {
+      if (r && r.granted) { track('rewarded_granted', { tool: 'tarot', impid: (r && r.impid) || '' }); expand(); return; }
+      var why = (r && r.reason) || 'UNKNOWN';
+      track('rewarded_denied', { tool: 'tarot', reason: why });
+      if (why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING') { via = 'fallback'; expand(); return; }
+      if (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') { resetDeepBtn(); showErr('要看完整个视频才能解锁哦'); }
+      else { resetDeepBtn(); showErr('视频未完成（' + why + '），稍后再试'); }
+    }).catch(function () { via = 'fallback'; expand(); });
+  }
+
+  /* ── 分享 ── */
+  $('share').onclick = function () {
+    track('share_open', { tool: 'tarot', spread: spread });
+    var names = drawn.map(function (c) { return c.name + (c.reversed ? '（逆位）' : ''); }).join(' · ');
+    var text = '我的今日塔罗：' + names + '——抽你的 👉 ';
+    var url = location.href;
+    var full = text + url;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(full).then(function () { toast('已复制，去粘贴给朋友吧'); track('share_success', { tool: 'tarot', method: 'copy' }); },
+        function () { toast('复制失败，请手动复制地址栏链接'); track('share', { tool: 'tarot', method: 'manual' }); });
+    } else {
+      window.prompt('复制链接分享：', full);
+      track('share', { tool: 'tarot', method: 'manual' });
+    }
+  };
+  $('again').onclick = function () {
+    drawn = []; hideErr(); resetRes(); renderTable(); resetBtn();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  (function listenTask() {
+    var zone = document.getElementById('ai-native-zone');
+    if (!zone) return;
+    zone.addEventListener('al-task-granted', function (e) {
+      if (!e || !e.detail || !e.detail.granted || zone.__done) return;
+      zone.__done = true;
+      track('rewarded_granted', { tool: 'tarot', via: 'task', impid: e.detail.impid || '' });
+      if (typeof window.__tarotExpandDeep === 'function') window.__tarotExpandDeep();
+    });
+  })();
+
+  /* ── 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发 ── */
+  (function bootAds() {
+    try {
+      var want = ['tarot_deep_unlock', 'tarot_native', 'tarot_ai_result', 'tarot_task'];
+      fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) return;
+          TR = d.placements || {};
+          var t = setInterval(function () {
+            if (window.平台 && 平台.configure && 平台.defineSlot) {
+              clearInterval(t);
+              平台.configure({ apiKey: d.publishable_key || '', rewardUrl: '/api/astro/reward' });
+              var nativeIds = [], otherIds = [];
+              document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+                var p = TR[el.getAttribute('data-placement')];
+                if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+                el.setAttribute('data-defined', '1');
+                var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
+                  cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+                  productKey: p.product_key || '' });
+                if (s && s.id) {
+                  var _pf = p.format || 'native';
+                  if (_pf === 'native' || _pf === 'ai_result' || _pf === 'ai_task') nativeIds.push(s.id);
+                  else otherIds.push(s.id);
+                }
+              });
+              if (otherIds.length) 平台.refresh(otherIds);
+              window.__alNativeRefresh = function () {
+                if (nativeIds.length && window.平台 && 平台.refresh) 平台.refresh(nativeIds);
+              };
+            }
+          }, 300);
+          setTimeout(function () { clearInterval(t); }, 10000);
+        }).catch(function () {});
+    } catch (e) {}
+  })();
+
+  /* ── 启动：今日牌就位 ── */
+  (function init() {
+    var dp = dailyPick();
+    // 连续求签 streak + 昨日之牌（回访钩子：断签会清零，明天再来）
+    var streak = 0, yesterday = '';
+    try {
+      var st = JSON.parse(localStorage.getItem('tarot_streak') || 'null');
+      var today = todayStr();
+      var yesterdayDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      if (st && st.last === yesterdayDate) { streak = st.n || 0; yesterday = st.card || ''; }
+      else if (st && st.last === today) { streak = st.n || 0; }
+    } catch (e) {}
+    function markSeen(cardName) {
+      try {
+        var today = todayStr();
+        var st = JSON.parse(localStorage.getItem('tarot_streak') || 'null');
+        if (st && st.last === today) { st.n = st.n || 1; st.card = cardName || st.card; }
+        else {
+          var yesterdayDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+          var n = (st && st.last === yesterdayDate) ? (st.n || 0) + 1 : 1;
+          st = { last: today, n: n, card: cardName || '' };
+        }
+        localStorage.setItem('tarot_streak', JSON.stringify(st));
+      } catch (e) {}
+    }
+    var note = todayStr() + ' · 今日牌已就位';
+    if (yesterday) note += ' · 昨天你抽到「' + yesterday + '」';
+    if (streak >= 2) note += ' · 已连续求签 ' + streak + ' 天，别断哦';
+    daynote.textContent = note;
+    window.__tarotMarkSeen = markSeen;
+    renderTable();
+  })();
+})();
+</script>
+</body>
+</html>

@@ -27,7 +27,8 @@ $env:LLM_HOT_PATH = if ($env:LLM_HOT_PATH) { $env:LLM_HOT_PATH } else {
 # 与首页"多 DSP 同场二价清算"的承诺不一致。现改为独立开关，默认值=原来的 ENABLE_DEMO_ACCOUNTS 取值以保持行为一致。
 $env:ENABLE_EXTERNAL_DSP = if ($env:ENABLE_EXTERNAL_DSP) { $env:ENABLE_EXTERNAL_DSP } else { '1' }
 # 演示账号（demobrand/demomedia）：生产默认关闭；置 1 才会被开通，口令对齐 DEMO_PASSWORD。
-$env:ENABLE_DEMO_ACCOUNTS = if ($env:ENABLE_DEMO_ACCOUNTS) { $env:ENABLE_DEMO_ACCOUNTS } else { '1' }
+# 2026-10-27 真实运营切换：演示账号种子默认关闭（模拟数据已全量清理；演示库存媒体=专用 demo.dellai.xyz 账号）
+$env:ENABLE_DEMO_ACCOUNTS = if ($env:ENABLE_DEMO_ACCOUNTS) { $env:ENABLE_DEMO_ACCOUNTS } else { '0' }
 # 进程入口：node server.js 单进程监听 8080（原 cluster.js 多 worker 编排已移除，仓库内已无此文件；
 #            多实例需求请改用 deploy/ecosystem.config.js 经 PM2 拉起）
 $env:WORKERS = if ($env:WORKERS) { $env:WORKERS } else { '4' }

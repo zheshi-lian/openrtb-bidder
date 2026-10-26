@@ -131,6 +131,35 @@ const MAX_CACHE = 50000;
 const _hit = new Map();      // fp|publisher -> {ts, val}
 const _pubGate = new Map();  // publisher -> {ts, has}
 
+// ── P1 补遗（2026-10-27）：设备行为特征（喂 ml/feature_store，不新建管线）────────
+// 此前 sdk_event 只有两个消费口：intent_rt（本模块 recentIntent）与受众规则（matchAudience）。
+// 特征平台（ml/feature_store.js v3）的注册表里没有任何行为特征——"采了没喂"在模型层同样成立。
+// 本查询供 bid_kernel 每请求取一次（设备级），60s 进程内缓存；只数事件，不碰内容。
+const _behCache = new Map();   // fp|pub -> { v, exp }
+async function deviceBehaviorOf(fp, publisher) {
+  const key = String(fp || '') + '|' + String(publisher || '');
+  if (!key.trim()) return null;
+  const hit = _behCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.v;
+  let v = null;
+  try {
+    const [rows] = await _pool.query(
+      'SELECT event, COUNT(*) n, COUNT(DISTINCT DATE(created_at)) days, ' +
+      "TIMESTAMPDIFF(MINUTE, MAX(CASE WHEN event='purchase_intent' THEN created_at END), NOW()) pi_age_min " +
+      'FROM sdk_event WHERE fp=? AND created_at > NOW() - INTERVAL 7 DAY GROUP BY event LIMIT 40', [String(fp || '')]).catch(() => [[]]);
+    let ev7d = 0, days = 0, piRecent = 0;
+    for (const r of rows || []) {
+      ev7d += Number(r.n) || 0;
+      days = Math.max(days, Number(r.days) || 0);
+      if (String(r.event) === 'purchase_intent') piRecent = (Number(r.pi_age_min) <= 1440 && r.pi_age_min != null) ? 1 : 0;
+    }
+    v = { ev7d, days_active: days, pi_recent: piRecent };
+  } catch (e) { v = null; }
+  if (_behCache.size > 20000) _behCache.clear();   // 同 _set 的防膨胀纪律
+  _behCache.set(key, { v, exp: Date.now() + 60000 });
+  return v;
+}
+
 function _get(map, key, ttl) {
   const h = map.get(key);
   if (h && Date.now() - h.ts < ttl) return h.val;
@@ -312,7 +341,7 @@ function invalidateAudience(audId) {
 module.exports = {
   EVENT_DICT, EVENT_NAMES, GROUP_LABEL,
   fpHash, isKnown, defOf, tagsOf, intentScoreOf, topicOf, describe,
-  attachPool, initTables, recentIntent, pubHasEvents, notePubEvents,
+  attachPool, initTables, recentIntent, pubHasEvents, notePubEvents, deviceBehaviorOf,
   validateRules, ruleSql, evalRules, OPS,
   matchAudience, invalidateAudience,
   get feedOn() { return FEED_ON; },

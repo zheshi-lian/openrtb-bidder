@@ -108,7 +108,12 @@ function variant(id, impressions, clicks, title, html) {
   ok('routes_creative_loop.js 导出 register 函数', typeof require('./routes_creative_loop') === 'function');
   const serverSrc = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   has('server.js 挂载 routes_creative_loop', serverSrc, "require('./routes_creative_loop')");
-  has('server.js 登记演示控制台闭环脚本（cloop）', serverSrc, 'cloop:');
+  // 演示控制台的脚本白名单曾被重构外置（server.js → routes_demo.js），两处都要找，
+  // 否则"登记还在、只是换了文件"会被误判成丢失（2026-10-27 实测踩到）。
+  const demoRouteSrc = (function () {
+    try { return fs.readFileSync(path.join(__dirname, 'routes_demo.js'), 'utf8'); } catch (e) { return ''; }
+  })();
+  has('server.js/routes_demo.js 登记演示控制台闭环脚本（cloop）', serverSrc + demoRouteSrc, 'cloop:');
   has('adv-media.html 有闭环面板（loop/status）', fs.readFileSync(path.join(__dirname, 'public', 'adv-media.html'), 'utf8'), '/api/creative-auto/loop/');
   has('demo-console.html 有闭环验证按钮（data-v="cloop"）', fs.readFileSync(path.join(__dirname, 'public', 'demo-console.html'), 'utf8'), 'data-v="cloop"');
   eq('默认模式 dry_run（自动化先预演，不是默认改库）', cl.DEFAULT_CFG.mode, 'dry_run');
@@ -259,8 +264,12 @@ function variant(id, impressions, clicks, title, html) {
           database: process.env.DB_NAME || 'zhuque', connectionLimit: 4,
         });
         const advEnc = encodeURIComponent(realAdv);
-        // 门槛：把 min_impressions 降到远低于注入样本量，确保两个素材都"达标"
-        await call('PUT', '/api/creative-auto/loop/config', { advertiser: realAdv, mode: 'dry_run', min_impressions: 500, min_age_minutes: 0 });
+        // 门槛：把 min_impressions 降到远低于注入样本量，确保两个素材都"达标"。
+        // 必须显式 relative_gate=0：2026-10-27 起默认开相对门槛，会把最小素材年龄抬到 72h
+        // （effAge = max(min_age_minutes, 4320)），本次注入的是 3 小时前的素材，一律被判不达标
+        // → 结果永远是 insufficient、选不出胜者。端到端要的是确定性，所以走绝对门槛。
+        await call('PUT', '/api/creative-auto/loop/config',
+          { advertiser: realAdv, mode: 'dry_run', min_impressions: 500, min_age_minutes: 0, relative_gate: 0 });
         await pool.query('DELETE FROM creatives WHERE campaign_id=? AND title LIKE ?', [realCamp, TITLE_TAG + '%']);
         const ins = async (tag, impressions, clicks) => {
           const [r] = await pool.query(

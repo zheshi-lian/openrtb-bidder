@@ -12,7 +12,9 @@
 
 const crypto = require('crypto');
 
-const FEATURE_VERSION = 'v3';
+// v4（2026-10-27）：设备行为特征三列（sdk_event 派生，见 event_dict.deviceBehaviorOf）。
+// 只扩注册表不动管线；v3 权重短维度默认 0，不会破坏线上打分。
+const FEATURE_VERSION = 'v4';
 const HASH_BUCKETS = 64;
 
 let pool = null;
@@ -74,6 +76,10 @@ const FEATURES = [
   { name: 'freq_norm', dim: 1, fn: c => clamp01(Number(c.freq || 0) / 10) },
   // 隐私：无个性化同意时只能用上下文，模型需要知道这条样本"信息量更低"
   { name: 'no_personalization', dim: 1, fn: c => c.noPersonalization ? 1 : 0 },
+  // ── v4 行为特征（sdk_event 派生；ctx.behavior 缺失时全 0，冷启动中性）──
+  { name: 'dev_ev7d_norm', dim: 1, fn: c => clamp01(Math.log1p(Number((c.behavior && c.behavior.ev7d) || 0)) / 5) },
+  { name: 'dev_days_active', dim: 1, fn: c => clamp01(Number((c.behavior && c.behavior.days_active) || 0) / 7) },
+  { name: 'dev_pi_recent', dim: 1, fn: c => ((c.behavior && c.behavior.pi_recent) || 0) ? 1 : 0 },
   // 类目哈希（hashing trick）：避免维护巨大 one-hot 词表
   { name: 'cat_hash', dim: 1, fn: c => h(c.cat || 'unknown', 32) / 32 },
   { name: 'pub_hash', dim: 1, fn: c => h(c.publisher || 'unknown', 64) / 64 },
@@ -104,6 +110,7 @@ function normalize(ctx = {}) {
     noPersonalization: !!ctx.noPersonalization,
     publisher: ctx.publisher || '',
     creativeId: ctx.creativeId || '0',
+    behavior: ctx.behavior || null,   // v4：设备行为特征（sdk_event 派生）
   };
 }
 // 在线打分与离线训练共用的唯一实现

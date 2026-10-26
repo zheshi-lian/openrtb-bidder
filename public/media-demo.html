@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>开发者演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM′ 排序 · 收益可视化</title>
+<title>开发者演示 · 19 种广告形态（含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</title>
 <style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .fcard{position:relative;overflow:hidden;
@@ -52,7 +52,8 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
-  <h1>开发者演示 · 16 种广告形态（含 5 种 AI 原生）· eCPM′ 排序 · 收益可视化</h1>
+  <h1>开发者演示 · 19 种广告形态（含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</h1>
+  <div class="sub" style="font-size:13px;margin-bottom:10px">主线按 <b>① 接入 → ② 收入公式 → ③ 库存 → ④⑤ 排序 → ⑦ 汇总</b> 走完约 10 分钟；⑥⑧⑨⑩ 为进阶面板，按需展开。</div>
   <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
 </header>
 
@@ -75,14 +76,14 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- 配置 -->
   <div class="panel" data-link="dev">
-    <h3 style="margin:0 0 6px">⓪ 接入与注册 <span class="tag">开发者链路 · 第 1 步</span></h3>
+    <h3 style="margin:0 0 6px">① 接入与注册 <span class="tag">开发者链路 · 第 1 步</span></h3>
     <div class="row" style="margin-bottom:10px">
       <label>平台地址</label><input id="platform" placeholder="默认=当前域名" value="">
       <label>媒体服务端</label><input id="ms" placeholder="默认=当前域名/ms" value="">
-      <label>媒体域名(publisher)</label><input id="pub" value="zheshi-lian.github.io" style="width:160px">
+      <label>媒体域名(publisher)</label><input id="pub" value="demo.dellai.xyz" style="width:160px">
       <a class="btn-link" href="/register.html#publisher">① 开发者入驻</a>
       <button class="ghost" id="rejoin" title="仅演示用：重新获取沙箱密钥跑通本页形态演示">重取沙箱密钥</button>
-      <button class="ghost" id="runall">▶ 一次性跑完 16 种形态</button>
+      <button class="ghost" id="runall">▶ 一次性跑完 19 种形态</button>
       <label style="margin-left:8px"><input type="checkbox" id="sim"> 模拟完播(跳过看视频)</label>
     </div>
     <div class="kv" id="envbox">
@@ -95,20 +96,20 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ① 你的收入怎么来的（媒体价值主线） -->
   <div class="panel" data-link="dev" style="margin-bottom:14px;border-color:#2f6d4d;background:linear-gradient(180deg,rgba(52,211,153,.06),transparent)">
-    <h3 style="margin:0 0 6px">① 你的收入怎么来的：收入 = 展示次数 × 填充率 × eCPM <span class="tag">媒体价值主线</span> <span class="tag">开发者链路 · 结果口径</span></h3>
+    <h3 style="margin:0 0 6px">② 你的收入怎么来的：收入 = 展示次数 × 填充率 × eCPM <span class="tag">开发者链路 · 结果口径</span></h3>
     <div class="sub" style="font-size:12px">
       作为开发者（媒体），你只需要关心两个数：<b>每一千次曝光能卖多少钱（eCPM）</b>、<b>有多少曝光卖得出去（填充率）</b>。
       <b>收入 = 展示次数 × 填充率 × eCPM ÷ 1000。</b>
       <br>本平台抬升你收入的两条路径：
       <b>① 让更多买方同场竞价</b>——Prebid 头部竞价 + 外部需求方接入，买方越多、出价越高（见「②」「⑤」）；
       <b>② 让排序选出真正值钱的广告</b>——eCPM′ 排序机制，把成交价抬上去（见「③」）。
-      你能提供的库存越丰富（16 种广告形态，见「④」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见「⑥」）决定这些收入是否<b>稳定、可信、能到账</b>。
+      你能提供的库存越丰富（19 种广告形态，见「⑤」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见「⑥」）决定这些收入是否<b>稳定、可信、能到账</b>。
     </div>
   </div>
 
   <!-- ② Prebid.js 头部竞价（开发者侧）：把同一广告位同时卖给多家，抬高出价 -->
   <div class="panel" data-link="dev">
-    <h3 style="margin:0 0 8px">② Prebid.js 头部竞价 <span class="tag">开发者侧 · 抬高出价</span> <span class="tag">开发者链路 · 第 3 步（多买方竞价）</span> <span id="hbStatus" class="badge">Prebid.js 未加载</span></h3>
+    <h3 style="margin:0 0 8px">④ 多买方竞价 · Prebid.js <span class="tag">开发者链路 · 第 3 步</span> <span id="hbStatus" class="badge">Prebid.js 未加载</span></h3>
     <div class="sub" style="font-size:12px">开发者在页面 / App WebView 接入 <b>Prebid.js</b>，把同一广告位同时发给多个需求方——<b>本平台 ADX 作为其中一个 bidder</b> 参与竞价，谁出价高谁胜出（与「⑤ 外部需求方接入」方向相反：那里买方注册进我们拍卖；这里是我们作为买方 bidder 去参与开发者的 Header Bidding）。<b>买方越多 → 竞价越充分 → 你的 eCPM 越高。</b>点击运行，看本平台 ADX 与其他参拍方同场比价。</div>
     <div class="row" style="margin:10px 0">
       <button id="hbRun" style="padding:10px 18px;background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;border:0;border-radius:10px;font-weight:700;cursor:pointer">▶ 运行 Header Bidding 拍卖</button>
@@ -119,7 +120,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ③ eCPM′ 排序机制：决定谁赢得你的广告位 -->
   <div class="panel" data-link="dev adv">
-    <h3 style="margin:0 0 8px">③ eCPM′ 排序机制 <span class="tag">决定你的广告位卖给谁</span> <span class="tag">开发者链路 · 第 4 步（排序选谁）</span> <span class="tag">广告主链路 · 第 3 步（出价怎么算）</span></h3>
+    <h3 style="margin:0 0 8px">⑤ LinkOS 排序机制 <span class="tag">开发者链路 · 第 4 步 · 决定谁赢</span></h3>
     <div class="sub" style="font-size:12px">这一节回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。同一广告位，多个广告主带着「命中意图程度 + 素材亮点 + 一键动作」同场竞价，排序分数由 <b>效果预测（pCTR / pCVR）× 价值预测（LTV / 预测 GMV）× 出价</b> 共同决定，<b>权重按广告主的出价目标（CPM / oCPI / ROAS）与所在行业自适应</b>；再叠加品牌安全、频控、素材疲劳度等约束与降权项。<b>排序越靠前、成交价越高，你每一千次曝光拿到手的钱（eCPM）就越高</b>——这正是把流量卖出更高价格的机制本身。下方为完整演示（复用 <code>/api/ecpm/*</code> 真实引擎）。</div>
     <div class="kv" style="margin-top:10px">
       <b>排序通式</b><span><b>eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价</b>（单位：每一千次曝光能挣多少钱）</span>
@@ -138,15 +139,15 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ④ 广告形式（开发者 / 媒体方渲染） -->
   <div class="panel" data-link="dev" style="margin-bottom:14px">
-    <h3 style="margin:0 0 6px">④ 广告形式（你的库存：16 种形态，激励广告只是其中一种） <span class="tag">开发者链路 · 第 2 步（广告位/库存）</span></h3>
+    <h3 style="margin:0 0 6px">③ 你的库存 · 19 种形态 <span class="tag">开发者链路 · 第 2 步</span></h3>
     <div class="sub" style="font-size:12px"><b>聚合长尾流量</b> = 把大量长尾 App 开发者的广告位聚合起来，以不同<b>形态</b>呈现；下方用"假想媒体"代表被聚合的一家长尾流量，把形态跑一遍：竞价 → 渲染 →（激励视频）S2S 结算 + OMID + 设备指纹。形态 ≠ 平台，真正的"外部需求方(DSP)接入"见「外部 DSP 接入」页。<br>
-      形态清单：<b>16 种</b> = 横幅 banner · 激励视频 · 插屏 · 开屏 · 原生 · 浮标 · 互动 · 应用内 View · 图标 · 推送 · 试玩广告（11 种通用）+ <b>AI 结果页内嵌 / 对话流内嵌 / 追问建议位 / 生成赞助提示位 / 任务完成激励位（5 种 AI 原生）</b>。</div>
+      形态清单：<b>19 种</b> = 横幅 banner · 激励视频 · 插屏 · 开屏 · 原生 · 浮标 · 互动 · 应用内 View · 图标 · 推送 · 试玩 · View（13 种通用）+ <b>AI 结果页内嵌 / 对话流内嵌 / 追问建议位 / 生成赞助提示位 / 自愿激励位 / 任务奖励·真互动（6 种 AI 原生）</b>。</div>
   </div>
   <div class="grid" id="cards"></div>
 
   <!-- ④-B AI 应用原生广告：意图识别驱动（AI 应用媒体最关心的部分） -->
   <div class="panel" data-link="dev" style="margin:16px 0 14px">
-    <h3 style="margin:0 0 6px">④-B AI 应用原生广告 · 由「实时意图 + 交互特征」决定推什么、何时推 <span class="tag">意图识别优势</span> <span class="tag">开发者链路 · 第 2 步（AI 场景库存）</span></h3>
+    <h3 style="margin:0 0 6px">⑥ AI 原生位演示 · 由「实时意图 + 交互特征」决定推什么、何时推 <span class="tag">开发者链路 · 第 2 步（AI 场景库存）</span></h3>
     <div class="sub" style="font-size:12px">
       通用广告只能按「广告位」推；AI 应用里，用户<b>正在说什么、做到哪一步</b>才是最强的信号。
       下面这个案例：用户在 AI 助手里问考勤系统选型 —— 平台据此推出<b>考勤 SaaS 的推荐与试用</b>，
@@ -189,7 +190,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
           <b>激励广告变现（看完广告得积分 → 换大模型额度，含服务端完播结算与积分流水）</b> →
           <a href="/reward-demo.html" style="color:#7fd1ff">激励广告变现演示</a>；
           <b>真实客户示例：家庭作业本（MCP 接钉钉班级群 → 家庭日历 → 角色任务）</b> →
-          <a href="/family-homework.html" style="color:#7fd1ff">家庭作业本</a>；
+          <a href="/tool/homework.html" style="color:#7fd1ff">家庭作业本（真实产品）</a>；
           <b>广告主 × 开发者全链路实跑控制台（含一键回归）</b> →
           <a href="/demo-console.html" style="color:#7fd1ff">演示控制台</a>。<br>
           <b>全部演示的入口与推荐路线（先总览 → 按角色 → 用户视角）</b> →
@@ -227,14 +228,14 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       </div>
     </div>
     <div class="panel" data-link="ops">
-      <h3 style="margin:0 0 8px">📋 完整体验汇总 <span class="tag">运营链路 · 全链路留痕</span></h3>
+      <h3 style="margin:0 0 8px">⑦ 完整体验汇总 <span class="tag">全链路留痕</span></h3>
       <div class="tablewrap"><table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 
   <!-- ⑤ 外部需求方(DSP)接入：谁在买你的流量 -->
   <div class="panel" data-link="adv">
-    <h3 style="margin:0 0 8px">⑤ 外部需求方(DSP)接入 <span class="tag">谁在买你的流量</span> <span class="tag">广告主链路 · 买方进场</span></h3>
+    <h3 style="margin:0 0 8px">⑧ 外部需求方 (DSP) 接入 <span class="tag">谁在买你的流量</span></h3>
     <div class="sub" style="font-size:12px">
       把外部买方（其他 DSP、广告网络、或代理商自有竞价端）的 <b>OpenRTB 出价端点</b>注册进本平台拍卖，
       它就会在每次竞价时收到我们的 bid request 并出价，买走开发者（媒体）的广告位。
@@ -248,7 +249,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ⑥ 风控 / 品牌安全 / 结算可信度：决定收入是否稳定、可信、能到账 -->
   <div class="panel" data-link="ops">
-    <h3 style="margin:0 0 8px">⑥ 能力矩阵 · 风控与结算可信度 <span class="tag">收入是否稳定可信</span> <span class="tag">运营链路 · 结算与对账</span></h3>
+    <h3 style="margin:0 0 8px">⑨ 风控与结算可信度 <span class="tag">收入是否稳定可信</span></h3>
     <div class="sub" style="font-size:12px">前面五节解决「<b>能卖多少钱</b>」，这一节解决「<b>这笔钱是否稳定、可信、真能到账</b>」：反作弊（设备指纹防多设备农场化）、OMID 可见性度量、品牌安全分层，以及 <b>S2S HMAC 签收回执 + 双端账本逐笔对账</b>——每一笔消耗可追溯，客户端不可伪造。下表为能力对照（✓ 具备 / △ 部分或待补 / ✗ 无）。</div>
     <!-- 表格样式统一走 design.css（不再内联硬编码色板）：表头/边框/hover/圆角全站一致 -->
     <div class="tablewrap">
@@ -267,7 +268,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
           <tr><td>外部需求方(DSP)接入（OpenRTB 出价端点）</td><td style="text-align:center">✓ 可注册接入</td><td style="text-align:center">△ 以聚合为主</td></tr>
           <tr><td>长尾流量聚合（SSP 核心）</td><td style="text-align:center">✓ 核心能力</td><td style="text-align:center">✓</td></tr>
           <tr><td>开户与结算灵活性</td><td style="text-align:center">✓ 不设最低充值</td><td style="text-align:center">✓ 类似</td></tr>
-          <tr><td>多形态广告（banner/激励/插屏/开屏/原生/浮标/互动/View/icon/push/试玩 + 5 种 AI 原生）</td><td style="text-align:center">✓ 16 种</td><td style="text-align:center">✓</td></tr>
+          <tr><td>多形态广告（13 种传统 + 6 种 AI 原生）</td><td style="text-align:center">✓ 19 种</td><td style="text-align:center">✓</td></tr>
           <tr><td>反作弊 / 数据安全体系</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
         </tbody>
       </table>
@@ -276,7 +277,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- 事件日志 -->
   <div class="panel" data-link="ops">
-    <h3 style="margin:0 0 8px">📜 事件日志 <span class="tag">运营链路 · 每一笔可追溯</span></h3>
+    <h3 style="margin:0 0 8px">⑩ 事件日志 <span class="tag">每一笔可追溯</span></h3>
     <div class="log" id="log"></div>
   </div>
 </div>
@@ -329,8 +330,8 @@ async function bid(format, extraExt){
   const id='demo_'+format+'_'+Date.now();
   // device 必须带 ua/os/w/h：反作弊据此判 bot 信号，缺字段会被整单拦截（演示页"6 形态不显示"的真实根因）
   // session_id：AI 原生形态按会话记忆"用户关过哪个位"，关闭后本会话不再下发
-  const extExt = Object.assign({ cat:'game', ad_type:format, device_fp:FP, session_id: SESSION_ID }, extraExt||{});
-  const body={ id, site:{domain:PUB(),keywords:'休闲游戏,激励视频,'+format},
+  const extExt = Object.assign({ cat:'astrology', ad_type:format, device_fp:FP, session_id: SESSION_ID }, extraExt||{});
+  const body={ id, site:{domain:PUB(),keywords:'星座,塔罗,紫微,'+format},
     imp:[{ id, bidfloor:2.0, ext:extExt }],
     device:{ ua:navigator.userAgent||'', os:(navigator.platform||'web'), w:screen.width||0, h:screen.height||0, geo:{country:'CN'} } };
   const r=await post(PLATFORM()+'/ssp/bid',body); const j=await r.json();
@@ -421,10 +422,13 @@ function viewFallback(ext){
 }
 
 const FORMATS=[
-  {fmt:'rewarded',name:'激励视频',desc:'VAST4 + 完播结算 + OMID',seo:'/rewarded-video.html'},
-  {fmt:'interstitial',name:'插屏',desc:'全屏 HTML',seo:'/interstitial-ad.html'},
+  {fmt:'rewarded',name:'激励视频',desc:'VAST4 + 完播结算 + OMID',prio:1,seo:'/rewarded-video.html'},
+  {fmt:'banner',name:'横幅',desc:'320×50 / 自适应',prio:1},
+  {fmt:'mrec',name:'中矩形',desc:'300×250',prio:1},
+  {fmt:'interstitial',name:'插屏',desc:'全屏 HTML',prio:1,seo:'/interstitial-ad.html'},
   {fmt:'splash',name:'开屏',desc:'启动页全屏（带跳过倒计时）',seo:'/app-open-ad.html'},
-  {fmt:'native',name:'原生',desc:'结构化 JSON 自渲染',seo:'/native-ad.html'},
+  {fmt:'app_open',name:'应用开屏',desc:'冷启动首屏 · 5s 内可跳过'},
+  {fmt:'native',name:'原生',desc:'结构化 JSON 自渲染',prio:1,seo:'/native-ad.html'},
   {fmt:'float',name:'浮标广告',desc:'右下角悬浮小窗（浮动动效·可关闭）'},
   {fmt:'interactive',name:'互动广告',desc:'富媒体（转盘/抽奖/游戏化）'},
   {fmt:'view',name:'应用内 View',desc:'Activity + 像素坐标 → addView 到视图树'},
@@ -432,11 +436,12 @@ const FORMATS=[
   {fmt:'push',name:'推送',desc:'服务端下发'},
   {fmt:'playable',name:'试玩广告',desc:'可玩 HTML5（无素材时模板兜底生成）'},
   // ── AI 应用原生形态（由交互特征与实时意图决定何时出、出哪个）──
-  {fmt:'ai_result',name:'AI 结果页内嵌',desc:'AI 应用 · 答案下方 ≤96px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_result',name:'AI 结果页内嵌（答案赞助）',desc:'AI 应用 · 答案下方 ≤96px',prio:1,seo:'/ai-native-ad.html'},
   {fmt:'ai_inline',name:'AI 对话流内嵌',desc:'AI 应用 · 消息之间 ≤60px',seo:'/ai-native-ad.html'},
   {fmt:'ai_followup',name:'AI 追问建议位',desc:'AI 应用 · ≤44px',seo:'/ai-native-ad.html'},
-  {fmt:'ai_hint',name:'AI 生成赞助提示位',desc:'AI 应用 · 内容旁 ≤40px（生成中）',seo:'/ai-native-ad.html'},
-  {fmt:'ai_reward',name:'AI 任务完成激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）',seo:'/ai-native-ad.html'}
+  {fmt:'ai_hint',name:'AI 生成赞助提示位',desc:'AI 应用 · 内容旁 ≤40px（生成中）',prio:1,seo:'/ai-native-ad.html'},
+  {fmt:'ai_reward',name:'AI 自愿激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）',seo:'/ai-native-ad.html'},
+  {fmt:'ai_task',name:'AI 任务奖励 · 真互动',desc:'答一题解锁 · 服务端发奖',prio:1}
 ];
 
 function buildCards(){
@@ -454,7 +459,7 @@ function buildCards(){
         <input data-v="h" type="number" value="140" style="grid-column:3/4;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #243152;border-radius:4px;font-family:monospace">
         <span style="grid-column:4/6;color:#8a93a6;align-self:center">x,y,w,h（像素）</span>
       </div>` : '';
-    el.innerHTML=`<h3>${f.name}<span class="badge">${f.desc}</span></h3>
+    el.innerHTML=`<h3>${f.name}${f.prio?'<span class="badge" style="background:rgba(52,211,153,.15);color:#34d399">优先接入</span>':''}<span class="badge">${f.desc}</span></h3>
       ${viewFields}
       <div class="render" style="${f.fmt==='view'?'position:relative;min-height:220px;background:linear-gradient(180deg,#0f172a 0%,#111a2e 100%);border:1px solid #1f2a44;box-sizing:border-box;overflow:hidden':''}">${f.fmt==='view'?'<div style="padding:8px;color:#64748b;font-size:12px">Activity 视图树预览 — 点击右侧按钮请求创意，广告 View 会按 x,y 坐标 addView 到此处</div>':'点击右侧按钮请求创意'}</div>
       <div class="attrib" data-attrib>— 尚未请求 —</div>
@@ -591,16 +596,16 @@ function addSummary(fmt,type,result){
 
 /* ===== 注册 ===== */
 async function join(){
-  const r=await post(PLATFORM()+'/api/publisher',{domain:PUB(),name:'假想媒体',payout_rate:0.7,cat:'game',geo:'CN',keywords:'休闲游戏,激励视频'});
-  const j=await r.json(); API_KEY=j.api_key||'';
-  $('#apikey').textContent = API_KEY? (API_KEY.slice(0,16)+'…'):'(空)';
-  log('① 开发者入驻 '+PUB()+' → api_key='+(API_KEY?API_KEY.slice(0,16)+'…':'(空)'), API_KEY?'g':'r');
+  // 2026-10-27 归一：演示库存媒体=demo.dellai.xyz（专用账号），演示密钥内嵌——不再页面自注册假想媒体
+  API_KEY='pub_6a5833d60dee21238cd9f8cffc5710bf';
+  $('#apikey').textContent = API_KEY.slice(0,16)+'…（演示库存密钥）';
+  log('① 演示库存媒体 '+PUB()+' → api_key='+API_KEY.slice(0,16)+'…','g');
 }
 
 /* ===== 一次性跑完 ===== */
 async function runAll(){
   $('#sim')||0; const sim=$('#sim').checked;
-  log('▶ 开始一次性跑完 '+FORMATS.length+' 种形态（含 5 种 AI 原生）'+(sim?'（模拟完播）':''),'y');
+  log('▶ 开始一次性跑完 '+FORMATS.length+' 种形态（含 6 种 AI 原生）'+(sim?'（模拟完播）':''),'y');
   for(const f of FORMATS){ await runOne(f.fmt,sim); await new Promise(r=>setTimeout(r,250)); }
   log('▶ '+FORMATS.length+' 种形态演示结束，详见汇总表','g');
 }
@@ -714,7 +719,7 @@ $('#aiBidBtn') && ($('#aiBidBtn').onclick = aiBid);
 $('#aiDemoBtn') && ($('#aiDemoBtn').onclick = aiDemoAds);
 aiLoadTable();
 
-join().then(()=>log('页面就绪：① 点单个「请求创意」或「一次性跑完 16 种形态」；② ④-B 区可演示 AI 意图识别与 5 种 AI 原生形态；③ 外部需求方(DSP)接入见 /dsp.html','g'));
+join().then(()=>log('页面就绪：① 点单个「请求创意」或「一次性跑完 19 种形态」；② ⑥ 区可演示 AI 意图识别与 6 种 AI 原生形态；⑧ 外部需求方(DSP)接入见 /dsp.html','g'));
 
 /* ===== ②' eCPM′ 价值竞价（广告主侧）：iframe 自适应高度 ===== */
 window.addEventListener('message',e=>{ if(e.data&&e.data.__ecpmHeight){ const f=$('#ecpmFrame'); if(f) f.style.height=e.data.__ecpmHeight+'px'; } });
@@ -869,8 +874,8 @@ function setLinkFilter(k){
 })();
 </script>
 
-<script src="/sitemap.js?v=8bea7dff2e"></script>
-<script src="/nav.js?v=e3d06d5492"></script>
+<script src="/sitemap.js?v=c3a1e2038f"></script>
+<script src="/nav.js?v=n20261027"></script>
 <script src="/demo-map.js?v=92931185"></script>
 
 <!-- 全站共享页脚（兼站点地图） -->

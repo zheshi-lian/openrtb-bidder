@@ -292,4 +292,34 @@ async function postbackLog(pool, opts) {
   return rows || [];
 }
 
-module.exports = { PROVIDERS, providerList, ensureTables, provision, tokenLookup, health, postbackLog, buildPostbackUrl, buildSelfTestUrl, newToken, DEFAULT_BASE };
+// ── P0-1（2026-10-27 排期）：D 因子归因完整度真实化 ─────────────────────────
+// 此前 bid_kernel 写死 attribRate=0.8/0.6（配了 MMP 就算 0.8），BP 承诺的
+// "回传完整度直接进排序公式"没有兑现。现在按广告主滚动计算：近 7 天 inbound
+// 回传中 ok=1 的比例（UNKNOWN_IMPRESSION / 验签失败都算不完整）。
+// 口径：有配置且 7 天零回传 = 0.55（"配了没通"略差于无配置中性 0.6）；
+// 无配置 = 0.6 兜底；结果 clamp(0.3~1) 与 deliveryFactor.attrib 的取值域一致。
+// 进程内缓存 5 分钟：竞价热路径只查 Map，绝不做每请求 SQL。
+const ATTRIB_TTL_MS = 5 * 60 * 1000;
+const _attribCache = new Map();   // advertiser -> { v: {hasMmp, attribRate}, exp }
+async function attribOf(pool, advertiser) {
+  const adv = String(advertiser || '').trim();
+  if (!adv) return { hasMmp: false, attribRate: 0.6 };
+  const hit = _attribCache.get(adv);
+  if (hit && hit.exp > Date.now()) return hit.v;
+  let v = { hasMmp: false, attribRate: 0.6 };
+  try {
+    const [[cfg]] = await pool.query('SELECT COUNT(*) n FROM mmp_configs WHERE advertiser=? AND enabled=1', [adv]).catch(() => [[{ n: 0 }]]);
+    const hasMmp = Number(cfg && cfg.n) > 0;
+    if (hasMmp) {
+      const [[r]] = await pool.query(
+        'SELECT COUNT(*) total, COALESCE(SUM(ok=1),0) ok FROM mmp_postback_log WHERE advertiser=? AND inbound=1 AND created_at >= NOW() - INTERVAL 7 DAY', [adv]).catch(() => [[{ total: 0, ok: 0 }]]);
+      const total = Number(r && r.total) || 0, ok = Number(r && r.ok) || 0;
+      const rate = total > 0 ? (ok / total) : 0.55;
+      v = { hasMmp, attribRate: Math.max(0.3, Math.min(1, +rate.toFixed(4))) };
+    }
+  } catch (e) { /* 查询失败保持兜底值，热路径绝不能挂 */ }
+  _attribCache.set(adv, { v, exp: Date.now() + ATTRIB_TTL_MS });
+  return v;
+}
+
+module.exports = { PROVIDERS, providerList, ensureTables, provision, tokenLookup, health, postbackLog, attribOf, buildPostbackUrl, buildSelfTestUrl, newToken, DEFAULT_BASE };

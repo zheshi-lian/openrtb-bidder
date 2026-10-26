@@ -1,3 +1,31 @@
+/* ============================================================================
+ * demo-catalog · 演示目录（2026-10-27 归一为单一真源）
+ * ----------------------------------------------------------------------------
+ * 此前演示入口有三处独立清单（nav.js Demo 组 / demo-map.js PILLS / demo.html 卡片），
+ * 加页面要三处同步 = 杂乱的结构性原因。现在：
+ *   nav.js 在所有页面加载，本对象即为唯一真源；
+ *   demo-map.js 的胶囊、demo.html 的路线/进阶卡片都从 window.__APPLINK_DEMO 消费。
+ * 加/删演示页只改这里（或用 grep 'APPLINK_DEMO' 检查还有没有别处硬编码）。
+ * ==========================================================================*/
+window.__APPLINK_DEMO = {
+  line: [
+    { href:'/demo.html#live', label:'① 平台实景 · 9 产品闭环', title:'平台实景 · 9 产品闭环', min:'约 3 分钟',
+      desc:'9 个免费产品正在真实跑「开发者变现 × 广告主投放 × 平台运营」，每一分钱、每一次竞价都可对账。' },
+    { href:'/advertiser-demo.html', label:'② 广告主 · 30 秒全自动投放', title:'广告主 · 30 秒全自动投放', min:'约 5 分钟',
+      desc:'输入目标与预算 → AI 建计划/做素材/出价调优 → 30 秒看 ROAS；「引擎内部」可验证 eCPM′ 与逐笔对账。' },
+    { href:'/media-demo.html', label:'③ 开发者 · 变现全景', title:'开发者 · 变现全景', min:'约 5 分钟',
+      desc:'19 种广告形态（含 6 种 AI 原生位）、一次请求谁赢、开发者赚多少——当场可验证。' },
+    { href:'/tool/astro/', label:'④ 体验真实免费产品', title:'体验真实免费产品', min:'约 3 分钟',
+      desc:'星座 / 塔罗 / 紫微……广告就长在这些真实产品里——你看到的每一次曝光都是平台在结算。' },
+  ],
+  special: [
+    { href:'/reward-demo.html', title:'激励广告 · 积分闭环', desc:'看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。' },
+    { href:'/ecpm_demo.html', title:'eCPM′ 价值竞价', desc:'质量度 × 折算出价的完整计算：为什么它赢、差在哪——每一轮排序都能逐因子拆开看。（演示示例估算，页面已标注）' },
+    { href:'/ai-native-demo.html', title:'AI 原生广告演示台', desc:'AI 应用里的 6 种原生位：拖动交互特征，实时看形态与阶段判定。' },
+    { href:'/prebid-demo.html', title:'Prebid.js 端到端竞价', desc:'浏览器端 Header Bidding 实跑：AppLink 以 Bidder 身份接入，多需求方同场竞价。' },
+    { href:'/demo-console.html', title:'全链路回归控制台', desc:'广告主 × 开发者全链路一键实跑（内部验证工具，写操作需管理员登录）。' },
+  ],
+};
 /* nav.js —— AppLink 全站唯一顶部导航（v2：按角色分组，替代各页散落的旧 header 导航）
  * 用法：页面 </body> 前引入 <script src="/nav.js?v=内容哈希（md5前10位）"></script>
  * 架构：广告主 · 投放（买量） / 开发者 · 变现（流量） / 平台运营 / 演示与示例
@@ -148,8 +176,9 @@
     //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
     { label: 'Resources · 免费产品', items: [
       { href: '/free-tools.html', label: '免费产品目录（全部）', en: 'All Free Products' },
-      { href: '/astro/', label: 'AI 星座运势 · 12 星座站', en: '12 Sign Site' },
-      { href: '/tool/astrology.html', label: 'AI 星座运势 · 互动版', en: 'Interactive' },
+      { href: '/tool/astro/', label: 'AI 星座运势 · 12 星座站', en: '12 Sign Site' },
+      { href: '/tool/astrology.html', label: 'AI 星座运势 · 心理版', en: 'Interactive' },
+      { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽', en: 'AI Tarot' },
       { href: '/tool/ziwei.html', label: 'AI 紫微斗数', en: 'Zi Wei Dou Shu' },
       { href: '/tool/image-tool.html', label: 'AI 文生视频', en: 'Text to Video' },
       { href: '/tool/homework.html', label: '家庭作业本 · 家庭日历', en: 'Family Calendar' },
@@ -169,15 +198,13 @@
     //   = ①～④ + 专项（两处同步）。
     //   归位到控制台三级目录的页面（tickets / contracts / ops_console / activity_admin /
     //   advertiser-dashboard / applink-activity，均需登录）与免费工具（app-report）不在此重复。
+    // Demo 组（2026-10-27 归一）：条目来自 window.__APPLINK_DEMO（本文件顶部的单一真源）。
     { label: 'Demo · 演示与示例', home: '/demo.html',
-      desc: '演示中心：推荐路线 + 专项演示索引；全部免登录，数据来自真实接口。',
-      items: [
-      { href: '/demo.html#live', label: '① 平台实景 · 9 产品闭环' },
-      { href: '/advertiser-demo.html', label: '② 广告主演示平台' },
-      { href: '/media-demo.html', label: '③ 开发者演示平台' },
-      // ④ 家庭作业本（用户视角）不进一级菜单：只在演示地图 / 演示中心出现。
+      desc: '演示中心：一条主线（实景 → 广告主 → 开发者 → 真实产品）+ 进阶专区索引；全部免登录，数据来自真实接口。',
+      items: (window.__APPLINK_DEMO.line.map(function (x) { return { href: x.href, label: x.label }; }))
+        .concat([{ href: '/demo.html#special', label: '⑤ 进阶专区 · 机制专项演示' }]),
       // 归位记录（2026-10-19）：6 个需登录的后台页已移去控制台三级目录，见 sitemap.js 底部注释。
-    ]},
+    },
   ];
   function lockTip(flow) {
     if (!myType) return '';
@@ -415,7 +442,7 @@
     var grp = GROUPS[g];
     var grpOn = false, locked = 0;
     for (var j = 0; j < grp.items.length; j++) {
-      if (path === grp.items[j].href || (grp.items[j].href === '/media-demo.html' && path === '/')) grpOn = true;
+      if (path === grp.items[j].href) grpOn = true;
       if (!allowed(grp.items[j])) locked++;
     }
     // 整组都被当前角色锁住 → 组标签也降亮度并给出原因；部分锁住则只锁对应项。
@@ -427,7 +454,7 @@
       '<div class="menu"><div class="gdesc">' + (grp.desc || '') + '</div>';
     for (var i = 0; i < grp.items.length; i++) {
       var it = grp.items[i];
-      var on = path === it.href || (it.href === '/media-demo.html' && path === '/');
+      var on = path === it.href;
       // 检查是否有子菜单（三级目录）
       if (it.children) {
         // 渲染二级菜单项（有子菜单的）

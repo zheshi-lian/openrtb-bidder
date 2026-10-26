@@ -302,18 +302,26 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
     _isTestVal = 1;
   }
   const _convEvent = String(conversion_event || (_promo.promotion_type === 'web' ? 'page_view' : 'install')).trim().toLowerCase();
+  // P0-3（2026-10-27 排期）：计划级形态定向 ad_formats。显式 ad_formats 接受全部合法形态；
+  // 旧 ad_type 下拉里的 rewarded/native 等历史上表达的是"素材类型"而非定向——为不改变既有
+  // 计划的行为，只有 ai_* 五个值会把 ad_type 转成形态定向，其余传统值忽略（空=不限）。
+  const _KNOWN_FORMATS = ['banner', 'mrec', 'rewarded', 'interstitial', 'splash', 'app_open', 'native', 'icon', 'push', 'float', 'interactive', 'playable', 'view', 'ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task'];
+  const _fmtSrc = String((req.body && (req.body.ad_formats != null ? req.body.ad_formats : req.body.ad_type)) || '').toLowerCase();
+  const _adFormats = _fmtSrc.split(',').map(x => x.trim()).filter(x => _KNOWN_FORMATS.includes(x) && (req.body && req.body.ad_formats != null ? true : /^ai_/.test(x))).join(',');
   // 【2026-10-25 修复】VALUES 占位符必须与列数一致（39 列 = 39 个 ?）——此前 41 个 ? 对 39 列，
   // 每次建计划都 MySQL 语法报错；该 rejection 被 async handler 吞掉 → 请求挂起、计划永远建不出来。
-  const [r] = await pool.query('INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,review_status,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,is_test,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,target_units) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+  const [r] = await pool.query('INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,review_status,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,is_test,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,target_units,ad_formats) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [name, advertiser || '', budget_micros, country || '', _cat, creativeHtml || '', landing_url || '', target_cpm_micros, intent_tags || '', 'pending', goal, target_cpa_micros, roas, daily_cap_micros, geo_country || '', lockCreative, String(device_type || '').trim(), String(os || '').trim().toLowerCase(), bid_floor_micros, Number(retarget) ? 1 : 0, Math.max(1, Number(retarget_window_days) || 7), String(interest_target || '').trim().toLowerCase(), Number(lookalike) ? 1 : 0,
      _promo.app_id, _convEvent, _attrPartner, _attrKey, startMs, endMs, strategy, bv, exclAud, _isTestVal,
      _promo.promotion_type, _promo.platform, _promo.ios_app_store_id, _promo.ios_bundle_id, _promo.android_package_name,
-     _normTargetUnits(req.body ? req.body.target_units : '')]);
+     _normTargetUnits(req.body ? req.body.target_units : ''), _adFormats]);
   // ↑ 2026-10-25 修复：此处此前写成 _normTargetUnits(b.target_units)，但本作用域没有变量 b ——
   //   ReferenceError 在 async handler 里被全局 unhandledRejection 兜底吞掉，Express 4 不会把
   //   异步拒绝转成 500 → 每一次建计划请求都无响应挂起（growth_loop ② 起全链路假死）。
   // 确保 is_test 列存在（兼容尚未执行 ALTER 的老库；幂等）
   try { await pool.query('ALTER TABLE adv_campaign ADD COLUMN is_test TINYINT DEFAULT 0'); } catch (e) {}
+  // P0-3：ad_formats 列兜底（幂等）
+  try { await pool.query("ALTER TABLE adv_campaign ADD COLUMN ad_formats VARCHAR(255) DEFAULT ''"); } catch (e) {}
   if (_isTestVal === 1) {
     try { await pool.query('UPDATE adv_campaign SET is_test=1 WHERE id=?', [r.insertId]); } catch (e) {}
   }
@@ -325,6 +333,11 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   // 计划↔素材库 强关联：把所选创意绑定到本计划（campaign_id），bidder 只取素材库
   const bindIds = cids.length ? cids : (cid > 0 ? [cid] : []);
   for (const one of bindIds) await pool.query('UPDATE creatives SET campaign_id=? WHERE id=? AND advertiser=?', [r.insertId, one, advertiser]).catch(() => {});
+  // P2 补缺（2026-10-27）：多素材绑定此前只 UPDATE creatives.campaign_id，从不写 campaign_creative
+  // 关联表 —— 竞价快照（campaign_store.creativeOf）以关联表为源，纯 creative_ids 建的计划全部
+  // CREATIVE_EMPTY（115 号计划首次暴露）。现与 UPDATE 同步写关联表（幂等）。
+  for (const one of bindIds) await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id,creative_id,advertiser) VALUES (?,?,?)',
+    [r.insertId, one, advertiser]).catch(() => {});
   // ── 兜底创意入库（2026-10-25 修复 P0-2）───────────────────────────────
   // 事故：用 creative_html 兜底建计划时，HTML 只写进 adv_campaign.creative_html，
   // 素材库没有对应行 → pickCreative() 取不到素材 → 竞价侧 creative_empty_precheck 出局；

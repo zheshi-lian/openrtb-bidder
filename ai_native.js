@@ -127,7 +127,36 @@ const AI_REWARD = {
 </div>`,
 };
 
-const TEMPLATES = { ai_result: AI_RESULT, ai_inline: AI_INLINE, ai_followup: AI_FOLLOWUP, ai_hint: AI_HINT, ai_reward: AI_REWARD };
+// ── 模板 6：AI 任务奖励位（真交互版）────────────────────────────────
+// 与 ai_reward（CTA 卡）的区别：广告主出 1 道轻互动题（品牌召回 / 偏好选择），
+// 用户点选即完成"任务"→ SDK 捕获 #al-task-N 点击 → 走媒体 rewardUrl 中继 →
+// /s2s/reward 用 ai_task 一次性令牌结算（与激励视频同一结算权威，防重放）。
+// 广告主按"完成互动"计费，比曝光真实、比看视频轻；用户 3 秒完成、不跳出、不下载。
+// 选项是 <a href="#al-task-N">：SDK 点击桥 postMessage 上报，iframe 内不需要任何权限。
+const AI_TASK = {
+  id: 'ai_task', name: 'AI 任务奖励位（答题解锁）', maxHeight: 190,
+  desc: '广告主 1 道轻互动题，点选即完成任务并发放媒体定义的奖励；S2S 结算，防重放。',
+  html: (v) => `<div class="al-ad" style="position:relative;padding:12px 30px 12px 12px;min-height:88px">
+  <span class="al-tag">广告 · 任务</span>
+  <span class="al-x" data-al-close="1">✕</span>
+  <div style="font-size:13px;font-weight:600;line-height:1.4;color:#111827">\${QUESTION}</div>
+  <div class="al-opts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+    <a class="al-opt" href="#al-task-0" style="\${OPTCSS}"><b>A</b>&nbsp;\${OPT0}</a>
+    <a class="al-opt" href="#al-task-1" style="\${OPTCSS}"><b>B</b>&nbsp;\${OPT1}</a>
+    <a class="al-opt" href="#al-task-2" style="\${OPTCSS}"><b>C</b>&nbsp;\${OPT2}</a>
+    <a class="al-opt" href="#al-task-3" style="\${OPTCSS}"><b>D</b>&nbsp;\${OPT3}</a>
+  </div>
+  <div style="font-size:10.5px;color:#9ca3af;margin-top:7px">完成即视为任务达成，\${REWARD}</div>
+</div>
+<style>.al-opt:empty{display:none}.al-opt{cursor:pointer}
+.al-opt.done{border-color:#16a34a;background:#f0fdf4;color:#166534}
+.al-opt.dim{opacity:.45;pointer-events:none}</style>
+<script>(function(){window.addEventListener('message',function(e){var d=e&&e.data;if(!d||d.alTaskDone==null)return;
+ var n=Number(d.alTaskDone)||0,i=0,as=document.querySelectorAll('.al-opt');
+ for(i=0;i<as.length;i++){if(i===n)as[i].classList.add('done');else as[i].classList.add('dim');}});})();<\/script>`,
+};
+
+const TEMPLATES = { ai_result: AI_RESULT, ai_inline: AI_INLINE, ai_followup: AI_FOLLOWUP, ai_hint: AI_HINT, ai_reward: AI_REWARD, ai_task: AI_TASK };
 const AI_FORMATS = Object.keys(TEMPLATES);
 // 各形态适合的交互阶段（供 ai_interaction 推荐与演示页展示）
 const SLOT_MOMENTS = {
@@ -176,6 +205,13 @@ function render(slot, o = {}) {
     HINT_LABEL: o.hintLabel || '你可能需要',
     // 任务完成激励位的奖励说明（由媒体/AI 应用定义：高级版天数 / 积分 / 生成额度）
     REWARD: o.reward || '🎁 看一条广告，解锁 1 天高级版',
+    // ai_task：题干 + 选项（fill() 会逐个 esc，选项文本安全；空选项靠 :empty 隐藏）
+    QUESTION: (o.task && o.task.question) || o.title || '',
+    OPTCSS: 'text-decoration:none;font-size:12px;color:#1e293b;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;padding:6px 10px;font-weight:500',
+    OPT0: (o.task && o.task.options && o.task.options[0]) || '',
+    OPT1: (o.task && o.task.options && o.task.options[1]) || '',
+    OPT2: (o.task && o.task.options && o.task.options[2]) || '',
+    OPT3: (o.task && o.task.options && o.task.options[3]) || '',
   };
   // 曝光回执放在一个不可见的 1x1 上：关闭按钮只在视觉上移除，回照常发出，
   // 否则"关闭"会被当成"没曝光"，账实会对不上。

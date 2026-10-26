@@ -23,7 +23,7 @@ const crypto = require('crypto');
 
 const SIGNS = ['白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座', '摩羯座', '水瓶座', '双鱼座'];
 const PERIODS = { daily: '今日', weekly: '本周', monthly: '本月' };
-const TOOLS = ['astrology', 'writing', 'homework', 'image', 'ziwei', 'seocheck'];
+const TOOLS = ['astrology', 'writing', 'homework', 'image', 'ziwei', 'seocheck', 'tarot'];
 // 紫微斗数：出生时辰（十二时辰）与性别（顺逆行运）是解读的两个关键输入
 const ZIWEI_HOURS = ['子时', '丑时', '寅时', '卯时', '辰时', '巳时', '午时', '未时', '申时', '酉时', '戌时', '亥时', '不清楚'];
 const ZIWEI_GENDERS = ['男', '女', '不便透露'];
@@ -667,6 +667,9 @@ function buildPrompt(tool, b, mode) {
     const sign = SIGNS.indexOf(b.sign) >= 0 ? b.sign : (SIGNS.indexOf(content) >= 0 ? content : '白羊座');
     const period = PERIODS[b.type] ? b.type : 'daily';
     const name = clean(b.name, 20);
+    // 2026-10-27 心理版议题聚焦：前端选「人际/决策/情绪/成长」后，解读围绕议题展开（趣味互动的一部分）
+    const focus = clean(b.focus, 12);
+    const focusLine = focus ? ('（用户此刻最关心的议题：' + focus + ' —— 相位解读与建议全部围绕它展开，不要泛泛而谈）\n') : '';
     // 版本口吻：psych=心理版（默认，/tool/astrology.html 破局报告）；mystic=神秘版（/astro/ 吉凶预警→命盘详批）
     const mystic = clean(b.style, 12) === 'mystic';
     // 星座速配：signA×signB 合盘，第一行必须是机器可解析的「配对指数：NN/100」
@@ -707,7 +710,7 @@ function buildPrompt(tool, b, mode) {
         return {
           content, sign, period, mode, style: 'mystic',
           system: '你是一位精通传统占星的命理宗师，写「命运详批」：权威、宿命感、判断精准，绝不模棱两可。只输出中文正文，不要 Markdown 代码块，不编造投资/医疗建议，不制造恐慌但敢于下判断。',
-          user: '请为「' + sign + '」写一份' + PERIODS[period] + '【命运星盘详批】（600–800 字）' + (name ? '，称呼对方为「' + name + '」' : '') + '。\n' +
+          user: focusLine + '请为「' + sign + '」写一份' + PERIODS[period] + '【命运星盘详批】（600–800 字）' + (name ? '，称呼对方为「' + name + '」' : '') + '。\n' +
             '严格按五段输出，小标题用【一、…】中文编号：\n' +
             '一、格局定性：以守护星与元素定' + sign + '的命局基调（2–3 句，敢下定性）\n' +
             '二、吉凶详解：当前行运中吉星（木/金）与凶星（土/火）的交战结果，谁赢、赢在哪\n' +
@@ -720,7 +723,7 @@ function buildPrompt(tool, b, mode) {
       return {
         content, sign, period, mode, style: 'psych',
         system: '你是一位资深心理占星师，写「相位破局报告」：把天象翻译成潜意识机制，再落到具体动作，心理学导向、有力量感，严禁模棱两可。只输出中文正文，不要 Markdown 代码块，不编造投资/医疗建议。',
-        user: '请为「' + sign + '」生成【心理相位破局报告】（' + PERIODS[period] + '，600–800 字）' + (name ? '，称呼对方为「' + name + '」' : '') + '。\n' +
+        user: focusLine + '请为「' + sign + '」生成【心理相位破局报告】（' + PERIODS[period] + '，600–800 字）' + (name ? '，称呼对方为「' + name + '」' : '') + '。\n' +
           '严格按四段输出，小标题用【一、…】中文编号：\n' +
           '一、相位深挖：指出 1–2 个当下关键行运相位（写法如「火星刑土星」），不仅说好坏，要解释【为什么】会有这种感受与卡点\n' +
           '二、三大维度解析：事业/财富——给出具体到「哪一天做什么」的行为指令（如：建议在周三下午处理重要合同）；情感/人际——点出潜意识里的冲突点与化解法；身心/能量——指出压力藏在身体哪个部位，给具体调节方法\n' +
@@ -733,7 +736,7 @@ function buildPrompt(tool, b, mode) {
       return {
         content, sign, period, mode, style: 'mystic',
         system: '你是一位精通传统占星的命理大师。只输出中文正文，不要 Markdown 代码块，判断干脆，不带「可能也许」，不编造投资/医疗建议。',
-        user: '请为「' + sign + '」写一份' + PERIODS[period] + '命盘指引（120–180 字，宁短勿水）。\n' +
+        user: focusLine + '请为「' + sign + '」写一份' + PERIODS[period] + '命盘指引（120–180 字，宁短勿水）。\n' +
           '结构（带【】小标题）：\n' +
           '①【吉凶定调】直接给等级：大吉 / 小吉 / 平 / 小凶 / 大凶，并一句话说明\n' +
           '②【天象预警】点出一个具体星象（写法如「水星逆行入你的财帛宫」）及它动的哪件事\n' +
@@ -819,6 +822,42 @@ function buildPrompt(tool, b, mode) {
         '四、七天整改清单：按天列出 7 个具体动作，每天一条，做完能复测'
     };
   }
+  if (tool === 'tarot') {
+    // 塔罗：b.cards = 数组（牌名+正逆位），b.question = 求问者问题（可空），b.spread = 'daily'|'three'
+    let cards = Array.isArray(b.cards) ? b.cards : null;
+    try { if (!cards && b.content && b.content.trim().startsWith('[')) cards = JSON.parse(b.content); } catch (e) {}
+    cards = (cards || []).slice(0, 3).map(c => ({
+      name: clean(c && c.name, 12) || '愚人',
+      reversed: !!(c && c.reversed),
+    }));
+    if (!cards.length) cards = [{ name: '愚人', reversed: false }];
+    const q = clean(b.question, 60);
+    const cardDesc = cards.map((c, i) => (i + 1) + '. ' + c.name + (c.reversed ? '（逆位）' : '（正位）')).join('、');
+    const sys = '你是一位表达克制的塔罗解读师。只输出中文正文，不要 Markdown 代码块。' +
+      '解读基于牌面象征与逆位含义，具体、可执行，不许制造焦虑，不许预测死亡/疾病/确定性灾祸，不给投资与医疗建议。';
+    if (mode === 'deep') {
+      return {
+        content: q, mode, cards,
+        system: sys,
+        user: '塔罗阵型：' + (String(b.spread) === 'three' ? '三牌阵（过去-现在-未来）' : '每日一抽') +
+          '。抽到的牌：' + cardDesc + '。' + (q ? '求问者的问题：' + q : '求问者没有说具体问题。') + '\n\n' +
+          '请写一份完整的塔罗解读（500–800 字，中文），严格按四段，小标题用【一、…】：\n' +
+          '一、牌面信息：每张牌的象征要素与正/逆位在这个位置的含义（逐张 2–3 句）\n' +
+          '二、牌与牌的对话：几张牌连起来讲了一个什么故事，核心矛盾或推动力是什么\n' +
+          '三、给你的行动建议：结合问题给出 2–3 条本周内可执行的具体动作\n' +
+          '四、一句提醒：抽牌者此刻最需要记住的一句话\n\n' +
+          '结尾必须附一行：「塔罗解读是自我觉察的镜子，仅供娱乐，不构成任何决策建议。」'
+      };
+    }
+    return {
+      content: q, mode, cards,
+      system: sys,
+      user: '塔罗阵型：' + (String(b.spread) === 'three' ? '三牌阵（过去-现在-未来）' : '每日一抽') +
+        '。抽到的牌：' + cardDesc + '。' + (q ? '求问者的问题：' + q : '') + '\n\n' +
+        '请写一段塔罗解读（约 200 字，中文）：先逐张一句话点出牌义，再给一条今天/本周可执行的建议。' +
+        '结尾附一行：「塔罗解读仅供娱乐，不构成任何决策建议。」'
+    };
+  }
   if (tool === 'writing') {
     const style = clean(b.style, 20) || '通用';
     const length = clean(b.length, 20) || '中等';
@@ -886,7 +925,7 @@ module.exports = function register(ctx) {
     let p;
     try { p = buildPrompt(tool, b, mode); } catch (e) { return res.status(400).json({ ok: false, error: 'BAD_REQUEST' }); }
     if (tool === 'homework' && !p.content) return res.status(400).json({ ok: false, error: 'EMPTY_TEXT' });
-    if (tool !== 'astrology' && tool !== 'ziwei' && !p.content) return res.status(400).json({ ok: false, error: 'EMPTY_TEXT' });
+    if (tool !== 'astrology' && tool !== 'ziwei' && tool !== 'tarot' && !p.content) return res.status(400).json({ ok: false, error: 'EMPTY_TEXT' });
     // 紫微斗数：出生日期是主输入（缺它/格式不对就没有意义的结果），必填且校验格式
     if (tool === 'ziwei' && !/^\d{4}-\d{2}-\d{2}$/.test(p.pl.birth || '')) {
       return res.status(400).json({ ok: false, error: 'BAD_BIRTH', message: '请填写有效的出生日期（年-月-日）' });
@@ -897,8 +936,9 @@ module.exports = function register(ctx) {
     const cacheKey = crypto.createHash('sha1').update([
       tool, mode, p.content,
       clean(b.style, 20), clean(b.length, 20), clean(b.type, 20), clean(b.ratio, 10),
-      clean(b.sign, 20), clean(b.name, 20),
-      tool === 'ziwei' ? JSON.stringify(p.pl) : ''
+      clean(b.sign, 20), clean(b.name, 20), clean(b.focus, 12),
+      tool === 'ziwei' ? JSON.stringify(p.pl) : '',
+      tool === 'tarot' ? JSON.stringify(p.cards || []) + '|' + String(b.spread || '') : ''
     ].join('|')).digest('hex');
     const hit = cacheGet(cacheKey);
     if (hit) {
@@ -948,6 +988,20 @@ module.exports = function register(ctx) {
     } else if (tool === 'ziwei') {
       if (!out) { source = 'fallback'; result = fallbackZiwei(p.pl, mode); }
       else result = out;
+    } else if (tool === 'tarot') {
+      if (!out) {
+        source = 'fallback';
+        const cs = (p.cards || []).map(c => c.name + (c.reversed ? '（逆位）' : '（正位）')).join('、');
+        result = (mode === 'deep'
+          ? '【塔罗解读 · 完整版（离线兜底）】\n\n抽到的牌：' + cs + '。\n\n'
+          : '') +
+          '一、牌面信息：' + (p.cards || []).map(c =>
+            c.name + (c.reversed ? '逆位' : '正位') + '——能量受阻或内收，提醒你放慢节奏、先处理内在。').join('；') + '。\n' +
+          '二、整体信息：这几张牌连起来，指向「当下适合复盘与整理，而不是强行推进」。\n' +
+          '三、行动建议：本周选一件拖了很久的小事把它做完，胜过开三个新头。\n' +
+          '四、一句提醒：牌面给的是视角，选择权始终在你手里。\n\n' +
+          '塔罗解读仅供娱乐，不构成任何决策建议。（当前为离线兜底文案，AI 解读稍后恢复）';
+      } else result = out;
     } else if (tool === 'seocheck') {
       if (!out) { source = 'fallback'; result = fallbackSeoDeep(); }
       else result = out;

@@ -102,7 +102,11 @@ function live(name, res, extra) {
   }
   ok("server.js 回传端点支持 router_token（cfgByToken）", serverSrc.indexOf('cfgByToken') >= 0);
   ok("server.js 回传端点记录 BAD_ROUTER_TOKEN 诊断日志", serverSrc.indexOf('BAD_ROUTER_TOKEN') >= 0);
-  ok('server.js 演示控制台已登记 v5growth', serverSrc.indexOf('v5growth') >= 0);
+  // 演示控制台脚本白名单已被重构外置到 routes_demo.js（2026-10-27 实测：只在 server.js 找会误判丢失）
+  const demoRouteSrc = (function () {
+    try { return fs.readFileSync(path.join(__dirname, 'routes_demo.js'), 'utf8'); } catch (e) { return ''; }
+  })();
+  ok('server.js/routes_demo.js 演示控制台已登记 v5growth', (serverSrc + demoRouteSrc).indexOf('v5growth') >= 0);
   ok("security.js OPEN_CORS 放行 /api/sdk/", fs.readFileSync(path.join(__dirname, 'security.js'), 'utf8').indexOf("'/api/sdk/'") >= 0);
   ok('app-report.html 调 /api/public/growth/lead', fs.readFileSync(path.join(__dirname, 'public', 'app-report.html'), 'utf8').indexOf('/api/public/growth/lead') >= 0);
   const advAcc = fs.readFileSync(path.join(__dirname, 'public', 'adv-account.html'), 'utf8');
@@ -115,7 +119,10 @@ function live(name, res, extra) {
     fs.existsSync(path.join(__dirname, 'case_study.js'))
     && ['caseFacts', 'buildCases', 'overview'].every(k => typeof require('./case_study')[k] === 'function'));
   ok('scripts/case_study_data.js 存在（可离线复算同一份口径）', fs.existsSync(path.join(__dirname, 'scripts', 'case_study_data.js')));
-  ok('server.js 挂载 routes_case_study', serverSrc.indexOf("require('./routes_case_study')") >= 0);
+  // 同上：路由挂载点也可能被重构外置，server.js 与 routes_demo.js 一并查找
+  ok('server.js/routes_demo.js 挂载 routes_case_study',
+    serverSrc.indexOf("require('./routes_case_study')") >= 0
+    || demoRouteSrc.indexOf("require('./routes_case_study')") >= 0);
   const homeHtml = fs.existsSync(path.join(__dirname, 'public', 'home.html')) ? fs.readFileSync(path.join(__dirname, 'public', 'home.html'), 'utf8') : '';
   ok('home.html 有案例区块 #cases', homeHtml.indexOf('id="cases"') >= 0);
   ok('home.html 拉 /api/public/case-study', homeHtml.indexOf('/api/public/case-study') >= 0);

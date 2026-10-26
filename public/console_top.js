@@ -153,11 +153,23 @@ window.ConsoleTop = (function () {
     //   ④ 账号设置项只来自 ACCT（唯一真源），杜绝同一页面两个"账号安全"。
     // 菜单只剩：身份头 + 数据作用域 + [跨链路提示] + 账号设置 + 登出。
 
+    // R4（2026-10-26）：工具先行入口统一进顶栏。此前增长看板/创意工作台/免费工具散落在
+    // home/login/dashboard 各处，控制台公共导航（本文件）一个都没有——"不投放也能先用起来"
+    // 的冷启动路径找不着门。现固定在链路 tab 右侧一组"工具箱"入口，任何控制台页都可达。
+    var toolLinks = [
+      ['growth-overview.html', '增长看板'],
+      ['creative-auto.html', '创意工作台'],
+      ['free-tools.html', '免费产品'],
+    ].map(function (t) {
+      return '<a href="/' + t[0] + '" class="ct-tab" title="工具先行 · 不投放也能用">' + t[1] + '</a>';
+    }).join('');
+
     h.innerHTML =
       '<div class="ct-in">' +
         '<a class="ct-brand" href="/home.html" title="回到官网首页">◀ AppLink</a>' +
         '<span class="ct-tabs">' + tabs + '</span>' +
         '<span class="ct-sp"></span>' +
+        '<span class="ct-tabs ct-tools">' + toolLinks + '</span>' +
         '<a class="ct-home" href="/home.html" title="回到官网首页">官网首页</a>' +
         '<button class="ct-acc-btn" title="账号与权限">' +
           '<span class="ct-dot" style="background:' + ident.tone + '"></span>' +

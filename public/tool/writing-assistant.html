@@ -41,6 +41,15 @@
   .small{font-size:12px;color:var(--mut)}
   .count{float:right;font-size:11px;color:var(--mut)}
   a{color:var(--acc2)}
+
+  /* 场景 emoji 卡（2026-10-27 C 端重构） */
+  .scene-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+  @media(max-width:640px){.scene-grid{grid-template-columns:repeat(3,1fr)}}
+  .scene{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px;
+    border:1px solid var(--line);background:#0e1626;border-radius:13px;color:var(--fg);
+    font:inherit;font-size:12px;cursor:pointer;transition:.15s}
+  .scene .e{font-size:22px}
+  .scene:hover{border-color:var(--acc);transform:translateY(-2px);color:var(--acc2)}
 </style>
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
@@ -48,20 +57,20 @@
 <div id="applink-nav" style="min-height:56px"></div>
 <div class="wrap">
   <h1>AI 写作助手</h1>
-  <p class="sub">告诉 AI 你要写什么、给谁看、想要什么语气，直接拿到可用的标题、正文和行动建议。无需注册，免费使用。</p>
+  <p class="sub">给需求，直接拿成稿。</p>
 
   <div class="card">
     <h2>✍️ 今天想写点什么？</h2>
     <label for="prompt">写作需求 <span class="count" id="count">0 / 2000</span></label>
     <textarea id="prompt" maxlength="2000" placeholder="例如：帮我写一篇小红书笔记，推荐一款适合通勤族的降噪耳机，语气真实一点，不要太像广告。"></textarea>
 
-    <div class="chips" id="chips">
-      <span class="chip">小红书种草笔记</span>
-      <span class="chip">公众号推文</span>
-      <span class="chip">商务合作邮件</span>
-      <span class="chip">短视频口播脚本</span>
-      <span class="chip">周报 / 复盘</span>
-      <span class="chip">产品卖点文案</span>
+    <div class="scene-grid" id="chips">
+      <button type="button" class="scene" data-scene="xhs"><span class="e">📕</span><span>小红书笔记</span></button>
+      <button type="button" class="scene" data-scene="gzh"><span class="e">📰</span><span>公众号推文</span></button>
+      <button type="button" class="scene" data-scene="mail"><span class="e">📧</span><span>合作邮件</span></button>
+      <button type="button" class="scene" data-scene="video"><span class="e">🎬</span><span>口播脚本</span></button>
+      <button type="button" class="scene" data-scene="week"><span class="e">📋</span><span>周报复盘</span></button>
+      <button type="button" class="scene" data-scene="sell"><span class="e">🎯</span><span>卖点文案</span></button>
     </div>
 
     <div class="grid" style="margin-top:14px">
@@ -135,19 +144,20 @@
   prompt.addEventListener('input', updateCount);
   updateCount();
 
-  Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (chip) {
+  Array.prototype.forEach.call(document.querySelectorAll('#chips .scene'), function (chip) {
     chip.onclick = function () {
       var map = {
-        '小红书种草笔记': '帮我写一篇小红书种草笔记，推荐一款适合通勤族的降噪耳机。要真实使用感，有具体场景，不要像硬广。',
-        '公众号推文': '帮我写一篇公众号推文，主题是「为什么很多团队做了增长实验却没有增长」，要有观点、有案例、有可执行建议。',
-        '商务合作邮件': '帮我写一封商务合作邮件，对方是一家垂直行业媒体，我们想联合做一期内容合作。语气专业但不生硬，说明合作方式和下一步。',
-        '短视频口播脚本': '帮我写一条 45 秒短视频口播脚本，主题是「3 个被低估的省钱习惯」，开头 3 秒要抓人，结尾引导关注。',
-        '周报 / 复盘': '帮我写一份本周工作周报：完成了 3 个投放实验，其中 1 个显著提升转化；遇到素材审核延迟；下周计划补齐 2 个渠道测试。',
-        '产品卖点文案': '帮我写一段产品卖点文案：一款面向中小团队的 AI 数据分析工具，核心卖点是 10 分钟接入、自动生成洞察、不需要数据科学家。'
+        xhs: '帮我写一篇小红书种草笔记，推荐一款适合通勤族的降噪耳机。要真实使用感，有具体场景，不要像硬广。',
+        gzh: '帮我写一篇公众号推文，主题是「为什么很多团队做了增长实验却没有增长」，要有观点、有案例、有可执行建议。',
+        mail: '帮我写一封商务合作邮件，对方是一家垂直行业媒体，我们想联合做一期内容合作。语气专业但不生硬，说明合作方式和下一步。',
+        video: '帮我写一条 45 秒短视频口播脚本，主题是「3 个被低估的省钱习惯」，开头 3 秒要抓人，结尾引导关注。',
+        week: '帮我写一份本周工作周报：完成了 3 个投放实验，其中 1 个显著提升转化；遇到素材审核延迟；下周计划补齐 2 个渠道测试。',
+        sell: '帮我写一段产品卖点文案：一款面向中小团队的 AI 数据分析工具，核心卖点是 10 分钟接入、自动生成洞察、不需要数据科学家。'
       };
-      prompt.value = map[chip.textContent] || chip.textContent;
+      prompt.value = map[chip.getAttribute('data-scene')] || '';
       updateCount();
       prompt.focus();
+      try { if (window.alTrack) window.alTrack('cta_click', { tool: 'writing', scene: chip.getAttribute('data-scene') }); } catch (e) {}
     };
   });
 

@@ -1,0 +1,53 @@
+{
+ "SID": "advcraft_mvpt6fm6",
+ "jobs": [
+  {
+   "task_id": "task_Kxe08QmaKgFS7b4X5UYt92206vcQO4g1",
+   "prompt": "深邃的午夜星空下，黄道十二宫的金色符号依次缓缓亮起并连成光环，镜头缓慢环绕，深蓝紫天幕，电影质感，画面干净无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_dedcfb0872d0c729.mp4"
+  },
+  {
+   "task_id": "task_wztVmBhIOElfbTEZk1BYEirqiuzRRZBH",
+   "prompt": "一张金色塔罗牌在深红丝绒桌面上缓缓翻面立起，烛光摇曳，神秘紫金色调，浅景深特写，电影质感，无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_67db5aff3b620530.mp4"
+  },
+  {
+   "task_id": "task_9SV0zUaysyj30AaR2xRHI8Ob2Lp9HvYd",
+   "prompt": "中国古代星官图卷轴徐徐展开，金色线描星官在深蓝绢布上依次亮起连线，微尘漂浮，镜头缓推，无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_c4efb2ee2339da48.mp4"
+  },
+  {
+   "task_id": "task_5X8HVOzNE9SYlTgyTddPu0LCg34P0Gyq",
+   "prompt": "一支钢笔尖落在米白纸面写下发光的字迹，墨水在纸上晕开化作星河，暖光特写，浅景深，无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_efc68a858376da88.mp4"
+  },
+  {
+   "task_id": "task_viVW9f6V63nCpHkJJCnQPtgYD5N3qCmf",
+   "prompt": "纯黑空间中一束光炸开成万千星辰，镜头径直穿越星云粒子，史诗感，蓝金色调，无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_699f6846db46d9e9.mp4"
+  },
+  {
+   "task_id": "task_CCyIH2zpfZLP7H3i1T1r5NUUJeljAk2e",
+   "prompt": "清晨咖啡杯里升起的热气在空中化作星座连线图形，暖光特写，浅景深，治愈感，无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_8fe9c69bcccc0e40.mp4"
+  },
+  {
+   "task_id": "task_enunRiZk6U1BkiVLZAkaMGpAlT8XCRkm",
+   "prompt": "深邃的午夜星空下，黄道十二宫的金色符号依次缓缓亮起并连成光环，镜头缓慢环绕，深蓝紫天幕，电影质感，画面干净无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_9b733f6e76a58882.mp4"
+  },
+  {
+   "task_id": "task_bileLGU0BNHozg32j2gvLmRCLUV62qqK",
+   "prompt": "一张金色塔罗牌在深红丝绒桌面上缓缓翻面立起，烛光摇曳，神秘紫金色调，浅景深特写，电影质感，无文字",
+   "ratio": "9:16",
+   "video_url": "/uploads/gen_c4390973729e17b7.mp4"
+  }
+ ]
+}

@@ -49,12 +49,15 @@ app.post('/api/ad-units', publisherOrApiKey, requireSecretKey, async (req, res) 
       ? String(b.review_status) : 'pending';
     const createdBy = String(req.account.u || (req.account.viaApiKey ? 'api_key' : req.account.s) || '').slice(0, 64);
     // ④⑦ 频控 / 刷新 / 尺寸一并落库：这些是 SDK 侧执行策略，必须随广告单元一起配置。
-    await pool.query('INSERT INTO ad_units (ad_unit_id,publisher,app_id,name,format,floor_cny,status,freq_cap,freq_window_hours,refresh_interval,size,network,geo,bid_strategy,waterfall_priority,review_status,source,visible,created_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?)',
+    // R5（2026-10-26）：product_key 显式绑定——一个域名多款产品时，曝光/收益按产品精确归因，
+    // 不再依赖单元名称模糊匹配。留空 = 归到"(未标注)"，宁可缺失也不猜。
+    const pk = String(b.product_key || '').trim().slice(0, 64);
+    await pool.query('INSERT INTO ad_units (ad_unit_id,publisher,app_id,name,format,floor_cny,status,freq_cap,freq_window_hours,refresh_interval,size,network,geo,bid_strategy,waterfall_priority,review_status,source,visible,created_by,product_key) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [adUnitId, pub, appId, rawName, fmt, (Number.isFinite(floor) && floor >= 0 ? floor : 0),
        Number(b.freq_cap) || 0, Number(b.freq_window_hours) || 24, Number(b.refresh_interval) || 0, String(b.size || '').slice(0, 16),
        String(b.network || 'bidding').toLowerCase().slice(0, 64), String(b.geo || '').slice(0, 64),
        String(b.bid_strategy || 'bidding').toLowerCase().slice(0, 16), Number(b.waterfall_priority) || 1,
-       reviewStatus, source, visible, createdBy]);
+       reviewStatus, source, visible, createdBy, pk]);
     // 埋点代码分形态生成：激励视频是【指令式】（用户点按钮→弹全屏视频→看完→服务端裁决发奖→解锁）；
     // banner/信息流/原生是【声明式】（div 放在哪，广告就显示在哪）。两套代码不再混用。
     // 关键修复：SDK 是 async 加载，代码必须先入 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError。
@@ -110,8 +113,10 @@ function buildAdUnitSnippet(u) {
 <script>
   // SDK 异步加载：必须先把回调塞进 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError
   平台.cmd.push(function () {
-    // ① 先配置发奖中继：你的服务端持 api_key 做 HMAC，回调平台 /s2s/reward（唯一发奖权威）
-    平台.configure({ rewardUrl: 'https://你的服务端/reward' });
+    // ① 发奖通道（R2 2026-10-26，三步接入第 1 步）：默认走平台同源中继 /api/astro/reward——
+    //    api_key 由平台服务端代持代签，你的页面【零后端】即可跑通发奖联调；
+    //    上生产流量前，请按 PUBLISHER-GUIDE「迁移到自建」章节换成你的服务端 HMAC 回调（第 3 步）。
+    平台.configure({ rewardUrl: '${PUBLIC_BASE}/api/astro/reward' });
     // ② 再创建广告对象（floor 已按你的底价填入；0 = 不设底价）
     var rwAd = 平台.createRewardedAd({ adUnit: '${adUnitId}', floor: ${floor}, placement: 'unlock' });
     rwAd.load().then(function (ready) { document.getElementById('unlockBtn').disabled = !ready; });
@@ -124,7 +129,7 @@ function buildAdUnitSnippet(u) {
     };
   });
 </script>
-<!-- 没配 rewardUrl 时 SDK 只返回 granted:false，不会假装发奖。联调可接同源中继，但绝不要把 api_key 带到生产。 -->`;
+<!-- 没配 rewardUrl 时 SDK 只返回 granted:false，不会假装发奖。默认 rewardUrl 是平台同源中继（联调零后端）；生产请迁移到自建 HMAC 服务（见 PUBLISHER-GUIDE §三步接入），绝不要把 api_key 带到浏览器。 -->`;
   }
   return `<!-- 声明式接入：广告就渲染在这个 div 的位置（banner / 信息流 / 原生） -->
 <div class="ad-slot" data-ad-unit="${adUnitId}" data-format="${fmt}" data-floor="${floor}"></div>
@@ -207,6 +212,7 @@ app.put('/api/ad-units/:id', publisherOrApiKey, requireSecretKey, async (req, re
     if (b.freq_window_hours != null) { set.push('freq_window_hours=?'); val.push(Number(b.freq_window_hours)); }
     if (b.refresh_interval != null) { set.push('refresh_interval=?'); val.push(Number(b.refresh_interval)); }
     if (b.size != null) { set.push('size=?'); val.push(String(b.size).slice(0, 16)); }
+    if (b.product_key != null) { set.push('product_key=?'); val.push(String(b.product_key).trim().slice(0, 64)); }   // R5：产品键显式绑定/修改
     if (b.network != null) { set.push('network=?'); val.push(String(b.network).toLowerCase().slice(0, 64)); }
     if (b.geo != null) { set.push('geo=?'); val.push(String(b.geo).slice(0, 64)); }
     if (b.bid_strategy != null) { set.push('bid_strategy=?'); val.push(String(b.bid_strategy).toLowerCase().slice(0, 16)); }

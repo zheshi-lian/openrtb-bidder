@@ -45,7 +45,10 @@ module.exports = function register(ctx) {
     try {
       const b = req.body || {};
       const patch = {};
-      ['enabled', 'mode', 'min_impressions', 'min_age_minutes', 'max_mutations_per_run', 'tone_mutations', 'copy_mutations', 'z_score', 'interval_minutes']
+      // 白名单必须与 creative_loop 的配置字段保持一致：2026-10-27 新增的 relative_gate /
+      // image_mutations 曾漏在这里，导致 PUT 传了却静默丢弃（前端以为改了，实际没改）。
+      // 新增配置字段时同步补这里，否则就是一个"能读不能写"的开关。
+      ['enabled', 'mode', 'min_impressions', 'min_age_minutes', 'max_mutations_per_run', 'tone_mutations', 'copy_mutations', 'z_score', 'interval_minutes', 'relative_gate', 'image_mutations']
         .forEach(k => { if (b[k] !== undefined) patch[k] = b[k]; });
       if (patch.mode !== undefined && ['dry_run', 'live'].indexOf(String(patch.mode)) < 0) return res.status(400).json({ error: 'mode 需为 dry_run / live' });
       const cfg = await loop.setCfg(pool, adv, patch);

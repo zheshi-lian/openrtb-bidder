@@ -11,7 +11,7 @@
 <!-- 演示中心（2026-10-25 演示链路升级）：平台不再是"模拟演示"，9 个免费产品本身就是闭环的实证。
      结构 = 实景区（本页，真实数据）→ 推荐路线（按角色）→ 专项演示（机制拆解）。
      定位口径与 home.html v10.2 一致：AI 驱动的全自动增长平台（广告主输入目标，AI 全自动投放调优）。
-     加演示页须三处同步 —— 本页卡片 / nav.js 的 Demo 组清单 / demo-map.js 的 PILLS。 -->
+     2026-10-27 归一：演示目录唯一真源 = nav.js 顶部的 window.__APPLINK_DEMO，本页路线卡/进阶卡片由它渲染，加页只改 nav.js。 -->
 <style><!--token-fix-->:root{--gray:#8a96b4;--panel:#111a2e;--pri:#3b82f6;--panel2:#0e1626}.sub{color:var(--gray);line-height:1.8;margin:0 0 6px;max-width:920px}
 .sec-h{display:flex;align-items:baseline;gap:10px;margin:24px 0 12px}
 .sec-h b{font-size:16px}
@@ -68,6 +68,10 @@
     AppLink 是 <b>AI 驱动的全自动增长平台</b>：广告主输入目标与预算，AI 全自动建计划、做素材、出价调优；开发者流量自动卖出更高 eCPM。演示分两层：<b>实景</b>——平台自己的 9 个免费产品已经在真实跑「开发者变现 × 广告主投放 × 平台运营」的完整闭环，数字来自真实接口；
     <b>角色与机制演示</b>——带你按角色走一遍流程、把引擎算法拆开看。
   </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px">
+    <a href="/advertiser-demo.html" style="padding:11px 22px;border-radius:11px;background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122A;font-weight:800;font-size:13.5px;text-decoration:none">▶ 30 秒看全自动投放（从这里开始）</a>
+    <a href="/media-demo.html" style="padding:11px 22px;border-radius:11px;border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:13.5px;text-decoration:none">我是开发者，看变现</a>
+  </div>
 
   <!-- ══ 实景区：9 个免费产品的真实闭环（/api/demo/showcase，数字可溯源）══ -->
   <div class="sec-h" id="live" style="scroll-margin-top:96px"><b>平台实景 · 9 个免费产品的真实闭环</b><span>免登录 · 数据来自平台真实接口</span></div>
@@ -77,45 +81,16 @@
   <div class="live-note" id="liveNote"></div>
 
   <div class="sec-h"><b>推荐路线</b><span>先看上面的实景，再按角色走流程，最后回到用户</span></div>
-  <div class="route">
-    <a class="stop" href="/advertiser-demo.html">
-      <div class="no">1</div>
-      <div class="t">广告主演示平台<span class="min">约 5 分钟</span></div>
-      <div class="d">买方视角（对标 AppLovin）：输入目标与预算 → AI 全自动建计划/做素材/出价调优 → 30 秒看 ROAS。点开「引擎内部」可验证 eCPM′ 竞价与 S2S 逐笔对账。</div>
-      <div class="tags"><span>广告主 · 买量</span></div>
-    </a>
-    <a class="stop" href="/media-demo.html">
-      <div class="no">2</div>
-      <div class="t">开发者演示平台<span class="min">约 5 分钟</span></div>
-      <div class="d">变现视角全景：16 种广告形态（含 5 种 AI 原生位）→ eCPM′ 排序 → 收益可视化。一次请求谁赢、开发者赚多少，当场可验证。</div>
-      <div class="tags"><span>开发者 · 变现</span></div>
-    </a>
-    <a class="stop" href="/family-homework.html">
-      <div class="no">3</div>
-      <div class="t">家庭作业本 · 用户视角<span class="min">约 3 分钟</span></div>
-      <div class="d">一个普通开发者的产品故事：MCP 接钉钉班级群，作业自动变家庭日历；任务完成时才请求广告位，用户看激励视频换额度——广告不打断，而是服务的一部分。</div>
-      <div class="tags"><span>用户视角</span></div>
-    </a>
+  <div class="route" id="routeBody">
+    <div class="sub">加载中…（演示目录）</div>
   </div>
 
-  <div class="sec-h" id="special" style="scroll-margin-top:96px"><b>专项演示</b><span>按你关心的问题直接看</span></div>
-  <div class="clusters">
-    <div class="cluster">
-      <div class="ct">机制拆解</div>
-      <a class="dcard" href="/ai-app-demo.html"><b>平台价值链 · 接入前后对照</b><span>一次竞价、两边一起增长：广告主出钱 → 平台撮合（eCPM′ 排序）→ 开发者收钱 → 用户得额度；两个真实 App 的「接入前 / 接入后」对照。</span></a>
-      <a class="dcard" href="/ecpm_demo.html"><b>eCPM′ 价值竞价演示</b><span>质量度 × 折算出价的完整计算：为什么它赢、差在哪——每一轮排序都能逐因子拆开看。</span></a>
-      <a class="dcard" href="/reward-demo.html"><b>激励广告 · 积分闭环</b><span>看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。</span></a>
-    </div>
-    <div class="cluster">
-      <div class="ct">形态与技术</div>
-      <a class="dcard" href="/ai-native-demo.html"><b>AI 原生广告演示台</b><span>AI 应用里的 5 种原生位：结果页 / 对话流 / 追问建议 / 生成赞助提示 / 任务完成激励；拖动交互特征，实时看形态与阶段判定。</span></a>
-      <a class="dcard" href="/index.html"><b>Prebid.js 端到端竞价</b><span>浏览器端 Header Bidding 实跑：AppLink 以 Bidder 身份接入，多需求方同场竞价、聚合抬价。</span></a>
-    </div>
-    <div class="cluster">
-      <div class="ct">全链路验证</div>
-      <a class="dcard" href="/demo-console.html"><b>全链路回归控制台</b><span>广告主 × 开发者全链路一键实跑：每一步显示平台真实状态，五套回归一键跑全绿（写操作需管理员登录）。</span></a>
-    </div>
+  <div class="sec-h" id="special" style="scroll-margin-top:96px"><b>进阶专区</b><span>想拆开引擎看机制再看——正常看完主线不需要这里</span></div>
+  <details><summary style="cursor:pointer;color:#7dd3fc;font-size:13px;font-weight:700;padding:8px 0">展开 6 个机制专项演示（激励闭环 / eCPM′ / AI 原生位 / Prebid / 价值链对照 / 回归控制台）</summary>
+  <div id="specialBody">
+    <div class="sub">加载中…（演示目录）</div>
   </div>
+    </details>
 
   <div class="note">
     <b>数据口径</b>：所有数字来自平台真实接口（记账口径，无支付网关）；平台默认处于演示 / 测试模式（TEST MODE），说明见 <a href="/compliance.html">合规与测试说明</a>。
@@ -123,6 +98,28 @@
   </div>
 </div>
 <script>
+/* 演示目录渲染：路线卡与进阶卡片来自 nav.js 顶部的 window.__APPLINK_DEMO（单一真源，2026-10-27 归一） */
+(function () {
+  function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var cat = window.__APPLINK_DEMO; if (!cat) return;
+  var route = cat.line.map(function (x, i) {
+    return '<a class="stop" href="' + esc(x.href) + '">'
+      + '<div class="no">' + (i + 1) + '</div>'
+      + '<div class="t">' + esc(x.title) + '<span class="min">' + esc(x.min || '') + '</span></div>'
+      + '<div class="d">' + esc(x.desc) + '</div>'
+      + (i === 0 ? '<div class="tags"><span>从这里开始</span></div>' : '')
+      + '</a>';
+  }).join('');
+  var rb = document.getElementById('routeBody');
+  if (rb) rb.outerHTML = '<div class="route">' + route + '</div>';
+  var clusters = '<div class="cluster"><div class="ct">机制与形态</div>'
+    + cat.special.slice(0, 3).map(function (x) { return '<a class="dcard" href="' + esc(x.href) + '"><b>' + esc(x.title) + '</b><span>' + esc(x.desc) + '</span></a>'; }).join('')
+    + '</div><div class="cluster"><div class="ct">工程与验证</div>'
+    + cat.special.slice(3).map(function (x) { return '<a class="dcard" href="' + esc(x.href) + '"><b>' + esc(x.title) + '</b><span>' + esc(x.desc) + '</span></a>'; }).join('')
+    + '</div>';
+  var sb = document.getElementById('specialBody');
+  if (sb) sb.outerHTML = '<div class="clusters">' + clusters + '</div>';
+})();
 /* 实景区渲染：/api/demo/showcase 只读公开端点，每个数字的 SQL 口径在响应 caliber 里，页面原样展示不加工 */
 (function () {
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -165,8 +162,8 @@
   });
 })();
 </script>
-<script src="/sitemap.js?v=8bea7dff2e"></script>
-<script src="/nav.js?v=e3d06d5492"></script>
+<script src="/sitemap.js?v=c3a1e2038f"></script>
+<script src="/nav.js?v=n20261027"></script>
 <script src="/demo-map.js?v=92931185"></script>
 <script src="/footer.js?v=55d5f70604"></script>
 <script src="/consent.js?v=09b3634a6e"></script>

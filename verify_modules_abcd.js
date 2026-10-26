@@ -191,8 +191,11 @@ async function post(p, body) {
     sigKeys.includes('session_turn_count') && sigKeys.includes('task_completion_depth') && sigKeys.includes('content_generation_engagement'), sigKeys);
   ok('阶段字典覆盖 6 种任务阶段（含"生成中"）', Object.keys(sig.moments || {}).length === 6, sig.moments && Object.keys(sig.moments));
   const tpls = await get('/ai-native/templates');
-  ok('AI 原生形态扩到 5 个（含生成赞助提示位 / 任务完成激励位）',
-    (tpls.templates || []).length === 5
+  // 形态数量会随产品演进增加（2026-10-27 新增 ai_task 任务奖励位 → 已是 6 个），
+  // 所以断言"至少 5 个 + 必含生成赞助提示位与任务完成激励位"，而不是写死 ===5
+  // ——写死数量的后果是每加一种形态都要改一次断言，否则把正确的新功能判成失败。
+  ok('AI 原生形态 ≥5 个（含生成赞助提示位 / 任务完成激励位）',
+    (tpls.templates || []).length >= 5
     && (tpls.templates || []).some(t => t.id === 'ai_hint') && (tpls.templates || []).some(t => t.id === 'ai_reward'),
     (tpls.templates || []).map(t => t.id));
   const gen = await post('/api/ai-interaction/analyze', { signals: { session_turn_count: 5, task_completion_depth: 0.5, content_generation_engagement: 0.82 } });
