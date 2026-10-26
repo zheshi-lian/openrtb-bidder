@@ -91,8 +91,14 @@
         sel.addEventListener('change', async function(){
           var id=sel.getAttribute('data-id');
           sel.disabled=true;
+          var body={status:sel.value};
+          if(sel.value==='dismissed'){
+            var reason=prompt('dismissed 原因（必填，进跟进手册纪律：offer 不对 / 时机不对 / 非目标客户…）：');
+            if(!reason){ load(); return; }
+            body.note='dismissed: '+reason;
+          }
           try{
-            var rr=await fetch('/api/leads/growth/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:sel.value})});
+            var rr=await fetch('/api/leads/growth/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
             var dd=await rr.json();
             if(!rr.ok||!dd.ok) throw new Error(dd.error||('HTTP '+rr.status));
             sel.className='st-'+sel.value;

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客户月报 · 落地页健康 · AppLink 增长服务</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--line:#233048}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.8 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 18px 70px}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+  button,input{padding:8px 14px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:13px}
+  .btn{border:0;border-radius:8px;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;cursor:pointer}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:14px}
+  h1{font-size:22px;margin:0} h2{font-size:15px;margin:0 0 10px;color:#7fd1ff}
+  .muted{color:var(--mut);font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--mut);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-weight:600}
+  td{padding:7px 10px;border-top:1px solid #1b2947}
+  .big{font-size:44px;font-weight:800;line-height:1.1}
+  .trend{display:flex;gap:4px;align-items:flex-end;height:60px;margin:10px 0}
+  .trend i{display:block;width:26px;background:#2b3a5e;border-radius:3px 3px 0 0;position:relative}
+  .trend i span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--mut)}
+  .wo{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13px}
+  .wo input{margin-top:4px}
+  .done{color:var(--ok)} .open{color:var(--warn)}
+  a{color:var(--acc2)}
+  @media print{
+    body{background:#fff;color:#111}
+    .bar,.noprint{display:none!important}
+    .panel{border:1px solid #ddd;background:#fff;break-inside:avoid}
+    .muted{color:#666}
+  }
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div class="wrap">
+  <div class="bar noprint">
+    <input id="domain" placeholder="客户域名 example.com" style="width:220px">
+    <button class="btn" id="btnLoad">生成报告</button>
+    <button class="btn" id="btnWo" style="background:linear-gradient(92deg,#a78bfa,#7fd1ff)">从建议生成整改工单</button>
+    <button class="btn" id="btnMail" style="background:linear-gradient(92deg,#34d399,#7fd1ff)">邮件发给客户</button>
+    <button id="btnPrint">🖨 打印 / 存 PDF</button>
+    <span class="muted" id="st"></span>
+  </div>
+  <div id="report">
+    <div class="panel" style="text-align:center;padding:40px">
+      <h1>加载中…</h1>
+      <p class="muted">输入客户域名后生成（或在交付台点「月报」直达）。</p>
+    </div>
+  </div>
+</div>
+<script src="/admin.js?v=a98bd7132d"></script>
+<script>
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const scColor=s=>s>=80?'#34d399':(s>=60?'#fbbf24':'#f87171');
+  const fmtDT=s=>s?String(s).slice(0,16).replace('T',' '):'—';
+  let LAST=null;
+
+  function scoreOf(s){ return s==null?0:Number(s); }
+
+  function render(d){
+    LAST=d;
+    const max=Math.max.apply(null,[100].concat(d.checks.map(c=>c.score)));
+    const head='<div class="panel" style="text-align:center">'
+      +'<div class="muted">AppLink · 增长服务交付报告</div>'
+      +'<h1 style="margin:6px 0">'+esc(d.domain)+'</h1>'
+      +'<div class="big" style="color:'+(d.latest?scColor(d.latest.score):'var(--mut)')+'">'+(d.latest?d.latest.score:'—')+'<span style="font-size:18px;color:var(--mut)"> /100</span></div>'
+      +(d.diff!=null?'<div style="font-weight:700;color:'+(d.diff>0?'#34d399':(d.diff<0?'#f87171':'var(--mut)'))+'">较上次 '+(d.diff>0?'▲ +':(d.diff<0?'▼ ':'')) + d.diff + '</div>':'<div class="muted">首次检查</div>')
+      +(d.checks.length>1?'<div class="muted">周期净变化：'+(d.latest.score-d.checks[0].score>=0?'+':'')+(d.latest.score-d.checks[0].score)+'（'+d.checks.length+' 次自动检查）</div>':'')
+      +'<div class="muted">生成时间 '+fmtDT(d.generated_at)+' · 客户 '+(esc(d.advertiser)||'—')+'</div></div>';
+    const trend='<div class="panel"><h2>健康分轨迹（自动巡检留痕）</h2><div class="trend">'
+      +d.checks.map(c=>'<i style="height:'+Math.max(6,Math.round(60*c.score/max))+'px;background:'+scColor(c.score)+'"><span>'+c.score+'</span></i>').join('')
+      +'</div><table><thead><tr><th>时间</th><th>分数</th><th>来源</th></tr></thead><tbody>'
+      +d.checks.slice().reverse().map(c=>'<tr><td>'+fmtDT(c.checked_at)+'</td><td style="color:'+scColor(c.score)+';font-weight:700">'+c.score+'</td><td class="muted">'+esc(c.source||'')+'</td></tr>').join('')
+      +'</tbody></table></div>';
+    const sug='<div class="panel"><h2>本期待整改（按体检建议）</h2>'
+      +(d.suggestions.length?d.suggestions.map((s,i)=>'<div class="wo">• <span>'+esc(s)+'</span></div>').join(''):'<div class="muted">各项检查均通过，无待整改项。</div>')
+      +'<div class="muted" style="margin-top:8px">整改完成后重跑体检，分数高于基线即自动验收；工单状态见下。</div></div>';
+    const wo=d.workorders.length?'<div class="panel"><h2>整改工单跟踪</h2><table><thead><tr><th>事项</th><th>负责人</th><th>开单分</th><th>结单分</th><th>状态</th></tr></thead><tbody>'
+      +d.workorders.map(w=>{
+        const st=w.status==='verified'?'<span class="done">已验证</span>':(w.status==='done'?'<span class="done">已完成</span>':(w.status==='dropped'?'<span class="muted">已放弃</span>':'<span class="open">进行中</span>'));
+        const act=(w.status==='open')?' <button class="noprint" style="padding:2px 8px;font-size:11px" data-wo="'+w.id+'">标记完成</button>':'';
+        return '<tr><td>'+esc(w.item)+'</td><td>'+(w.owner==='team'?'本团队':'客户')+'</td><td>'+w.score_at_open+'</td><td>'+(w.score_at_close==null?'—':w.score_at_close)+'</td><td>'+st+act+'</td></tr>';
+      }).join('')+'</tbody></table></div>':'';
+    const vis='<div class="panel"><h2>AI 答案可见性（积累中）</h2><div class="muted">已跑 '+d.visibility.runs+' 次 prompt 监测，提及 '+d.visibility.mentions+' 次。口径：LLM 提及度（模拟答案引擎），非真实引擎引用率；时序基线满 3 个月后此节升级为正式引用份额报告。</div></div>';
+    const foot='<div class="panel"><div class="muted">'+esc(d.disclaimer)+'<br>健康分定义：Schema.org 结构化数据、llms.txt / robots.txt、页面可读性等 15 项机器可读性检查的综合分。</div></div>';
+    $('report').innerHTML=head+trend+sug+wo+vis+foot;
+  }
+
+  async function load(domain){
+    if(!domain){ $('st').textContent='请填域名'; return; }
+    $('st').textContent='生成中…';
+    try{
+      const r=await fetch('/api/admin/geo/report?domain='+encodeURIComponent(domain));
+      const d=await r.json();
+      if(!r.ok||!d.ok) throw new Error(d.error||('HTTP '+r.status));
+      render(d); $('st').textContent='完成 '+new Date().toLocaleTimeString();
+    }catch(e){ $('st').textContent='失败：'+e.message; }
+  }
+  $('btnLoad').onclick=()=>load($('domain').value.trim());
+  $('btnPrint').onclick=()=>window.print();
+  $('btnWo').onclick=async()=>{
+    if(!LAST||!LAST.suggestions.length){ $('st').textContent='没有可转工单的建议（先体检）'; return; }
+    try{
+      const r=await fetch('/api/admin/geo/workorders',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({domain:LAST.domain,advertiser:LAST.advertiser,items:LAST.suggestions,owner:'client'})});
+      const d=await r.json();
+      if(!r.ok||!d.ok) throw new Error(d.error||'失败');
+      $('st').textContent='已生成 '+d.created+' 条工单（开单分 '+d.score_at_open+'）'; load(LAST.domain);
+    }catch(e){ $('st').textContent='失败：'+e.message; }
+  };
+  $('btnMail').onclick=async()=>{
+    const to=prompt('发送月报到客户邮箱：'); if(!to) return;
+    try{
+      const r=await fetch('/api/admin/geo/report/email',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({domain:LAST.domain,to})});
+      const d=await r.json();
+      $('st').textContent=(d.ok?('已发送至 '+d.sent_to):('失败：'+d.error));
+    }catch(e){ $('st').textContent='失败：'+e.message; }
+  };
+  document.body.addEventListener('click',async e=>{
+    const id=e.target.getAttribute&&e.target.getAttribute('data-wo');
+    if(!id) return;
+    await fetch('/api/admin/geo/workorders/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'done'})});
+    load(LAST.domain);
+  });
+  const q=new URLSearchParams(location.search).get('domain');
+  if(q){ $('domain').value=q; load(q); }
+</script>
+</body>
+</html>

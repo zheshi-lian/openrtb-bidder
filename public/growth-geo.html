@@ -174,7 +174,7 @@ async function runAll(){
     const d = await jget('/api/advertiser/landing-health');
     const urls = (d.pages || []).map(p => p.url);
     if (!urls.length) { st.textContent = '无落地页'; btn.disabled = false; return; }
-    st.textContent = '共 ' + urls.length + ' 个，体检中…';
+    st.textContent = '共 ' + urls.length + ' 个' + (urls.length > 10 ? '（本次体检前 10 个，其余由每 30 分钟自动巡检覆盖）' : '') + '，体检中…';
     const res = await mapLimit(urls.slice(0, 10), 3, u => jpost('/api/advertiser/landing-check', { url: u }));
     const fail = res.filter(r => r.error || r.ok === false).length;
     st.textContent = '体检完成' + (fail ? ('（' + fail + ' 个失败）') : '') + ' · ' + new Date().toLocaleTimeString();

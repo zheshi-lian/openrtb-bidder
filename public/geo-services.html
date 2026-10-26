@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>增长服务交付台 · SOP · AppLink 运营</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--line:#233048}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 18px 70px}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 16px}
+  h2{font-size:16px;margin:22px 0 10px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card .k{font-size:12px;color:var(--mut)} .card .v{font-size:22px;font-weight:700;margin-top:2px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--mut);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+  td{padding:8px 10px;border-top:1px solid #1b2947;vertical-align:top}
+  .sc{font-weight:800;font-size:16px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid #2b3a5e;font-size:11px;white-space:nowrap}
+  .tag-ok{color:var(--ok);border-color:#1e4d3a} .tag-warn{color:var(--warn);border-color:#4d3a12} .tag-bad{color:var(--bad);border-color:#5c2020} .tag-mut{color:var(--mut)}
+  .step{display:flex;gap:12px;margin:12px 0}
+  .step .n{flex:0 0 28px;height:28px;border-radius:50%;background:#12315a;color:#7fd1ff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+  .step b{color:#7fd1ff}
+  .tpl{background:#0d1730;border:1px dashed #2f4170;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#cdd8f2;margin:8px 0;white-space:pre-wrap}
+  button{padding:7px 14px;border:0;border-radius:8px;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;font-size:13px;cursor:pointer}
+  input,select{padding:7px 10px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:13px}
+  a{color:var(--acc2)} .muted{color:var(--mut);font-size:12px}
+  .empty{padding:20px;text-align:center;color:var(--mut)}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div class="wrap">
+  <h1>增长服务 · 交付台</h1>
+  <p class="sub">GEO 服务的交付底座：服务费走线下合同，平台负责让交付变简单——档案、月报、工单、到期提醒全部自动化，交付人只投策略与沟通。</p>
+
+  <div class="cards" id="cards">加载中…</div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">⚡ 今日待办</h2>
+    <div id="todo" class="muted">加载中…</div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">📁 客户与服务档案</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <input id="bAdv" placeholder="客户（广告主名）" style="width:180px">
+      <input id="bDomain" placeholder="客户域名 example.com" style="width:200px">
+      <select id="bRole"><option value="own">自有域名</option><option value="competitor">竞品对照</option></select>
+      <input id="bEmail" placeholder="月报邮箱（选填）" style="width:180px">
+      <button id="btnBind">代客户绑定并首检</button>
+      <span class="muted" id="bOut"></span>
+    </div>
+    <table>
+      <thead><tr><th>客户</th><th>域名</th><th>角色</th><th>档位</th><th>最新分</th><th>上次检查</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="empty">加载中…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">📋 服务 SOP（六步循环 · 每客户每月）</h2>
+    <div class="step"><div class="n">1</div><div><b>接入建档</b>：上面表单代客户绑定自有域名 + 竞品域名，填月报邮箱；绑定即自动首检出基线分。合同与报价走线下（模板见 <a href="/contracts.html">合同与电子签 › 广告主服务协议</a>）。</div></div>
+    <div class="step"><div class="n">2</div><div><b>基线与目标</b>：首检分即服务起点。和客户约定目标（例如 3 个月内 60→85 分），写进合同附件。</div></div>
+    <div class="step"><div class="n">3</div><div><b>月度检查</b>：自动发生（Pro 周检 / 免费月检），无需人工。异常（断检、分数骤降）出现在「今日待办」。</div></div>
+    <div class="step"><div class="n">4</div><div><b>整改建议与工单</b>：打开 <a href="/geo-report.html">客户月报</a> 选域名 → 从建议生成整改清单（指派客户或本团队）→ 客户改完重跑体检，分数高于开单分即自动验收。</div></div>
+    <div class="step"><div class="n">5</div><div><b>客户月报（交付凭证）</b>：月报页一键打印 PDF 或邮件发送。话术模板：</div></div>
+    <div class="tpl">本期贵司落地页健康分 {分数}/100（较上期 {▲+N/▼-N}）。已完成整改：{项}。待贵司配合：{项}。
+健康分已通过竞价质量度因子影响投放成本——页面可读性提升会直接反映在获客成本上。
+完整趋势与整改清单：https://dellai.xyz/geo-report.html?domain={域名}</div>
+    <div class="step"><div class="n">6</div><div><b>续约</b>：Pro 到期前 7 天系统自动推飞书提醒；用服务档案的 before/after 曲线谈续约。话术：</div></div>
+    <div class="tpl">本期服务周期内，贵司落地页健康分从 {起点} 提升至 {最新}（+{N}），同期每次体检都自动复检留痕。
+下周期建议：① 继续监控与月报；② 将竞品对照扩展到 {竞品}；③ 配合投放看获客成本变化。续约确认后我们安排 next 周期。</div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">🔗 快捷入口</h2>
+    <a href="/leads-admin.html">线索面板</a> · <a href="/lead-runbook.html">跟进手册</a> · <a href="/visibility-admin.html">LLM 提及度看板</a> · <a href="/geo-report.html">客户月报</a> · <a href="/contracts.html">合同与电子签</a>
+  </div>
+</div>
+<script src="/admin.js?v=a98bd7132d"></script>
+<script>
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const scColor=s=>s>=80?'#34d399':(s>=60?'#fbbf24':'#f87171');
+  const fmtD=s=>s?String(s).slice(0,10):'—';
+
+  async function load(){
+    try{
+      const r=await fetch('/api/admin/geo/services'), d=await r.json();
+      if(!r.ok||!d.ok) throw new Error(d.error||('HTTP '+r.status));
+      $('cards').innerHTML=
+        '<div class="card"><div class="k">服务客户</div><div class="v">'+new Set(d.services.map(s=>s.advertiser)).size+'</div><div class="k">家（绑定域名 '+d.services.length+' 个）</div></div>'+
+        '<div class="card"><div class="k">Pro 在约</div><div class="v">'+d.services.filter(s=>s.plan==='pro').length+'</div><div class="k">7 天内到期 '+d.todo.expiring_pro.length+'</div></div>'+
+        '<div class="card"><div class="k">待检域名</div><div class="v" style="color:'+(d.todo.stale_domains.length?'#fbbf24':'#34d399')+'">'+d.todo.stale_domains.length+'</div><div class="k">超出档位间隔</div></div>'+
+        '<div class="card"><div class="k">线索积压</div><div class="v" style="color:'+(d.todo.leads_backlog?'#fbbf24':'#34d399')+'">'+d.todo.leads_backlog+'</div><div class="k">超 48h 未跟</div></div>';
+      const t=d.todo;
+      $('todo').innerHTML=[
+        t.leads_backlog?('<div>⚠ 线索积压 '+t.leads_backlog+' 条超 48h → <a href="/leads-admin.html">去线索面板处理</a></div>'):'',
+        t.expiring_pro.length?('<div>⚠ Pro 临期：'+t.expiring_pro.map(x=>esc(x.advertiser)+'（'+fmtD(x.expires_at)+'）').join('、')+' —— 系统已自动推飞书，用 before/after 曲线谈续约</div>'):'',
+        t.stale_domains.length?('<div>⚠ 断检域名：'+t.stale_domains.map(x=>esc(x.domain)).join('、')+' —— 通常下个 tick 自动补检；持续断检检查目标站可访问性</div>'):'',
+        (!t.leads_backlog&&!t.expiring_pro.length&&!t.stale_domains.length)?'<div style="color:#34d399">✓ 今日无需处理。</div>':''
+      ].join('')||'—';
+      if(!d.services.length){ $('rows').innerHTML='<tr><td colspan="8" class="empty">还没有客户。用上方表单代第一个客户绑定域名开始交付。</td></tr>'; return; }
+      $('rows').innerHTML=d.services.map(s=>{
+        const status = s.score==null ? '<span class="tag tag-bad">待首检</span>'
+          : s.stale ? '<span class="tag tag-warn">断检</span>'
+          : '<span class="tag tag-ok">巡检正常</span>' +
+            (s.plan==='pro'&&s.expires_at?' <span class="tag tag-mut">Pro 至 '+fmtD(s.expires_at)+'</span>':'');
+        return '<tr><td>'+esc(s.advertiser)+'</td><td><b>'+esc(s.domain)+'</b>'+(s.report_email?'<br><span class="muted">月报→'+esc(s.report_email)+'</span>':'')+'</td>'+
+          '<td>'+(s.role==='competitor'?'竞品':'自有')+'</td><td>'+(s.plan==='pro'?'<span class="tag" style="color:#a78bfa">Pro</span>':'免费')+'</td>'+
+          '<td class="sc" style="color:'+(s.score==null?'var(--mut)':scColor(s.score))+'">'+(s.score==null?'—':s.score)+'</td>'+
+          '<td>'+fmtD(s.checked_at)+'</td><td>'+status+'</td>'+
+          '<td><a href="/geo-report.html?domain='+encodeURIComponent(s.domain)+'">月报</a> · <button style="padding:3px 8px;font-size:11px;background:#26304a;color:#cbd5e1" data-un="'+esc(s.domain)+'">解绑</button></td></tr>';
+      }).join('');
+      document.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{
+        if(!confirm('解绑 '+b.getAttribute('data-un')+'？'))return;
+        await fetch('/api/admin/geo/unbind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:b.getAttribute('data-un')})});
+        load();
+      });
+    }catch(e){ $('rows').innerHTML='<tr><td colspan="8" class="empty">加载失败：'+esc(e.message)+'（401 请先登录 admin）</td></tr>'; $('todo').textContent=''; }
+  }
+  $('btnBind').onclick=async()=>{
+    const adv=$('bAdv').value.trim(), domain=$('bDomain').value.trim();
+    if(!adv||!domain){ $('bOut').textContent='客户名与域名必填'; return; }
+    $('bOut').textContent='绑定中…';
+    try{
+      const r=await fetch('/api/admin/geo/bind',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({advertiser:adv,domain,role:$('bRole').value,report_email:$('bEmail').value.trim()})});
+      const d=await r.json();
+      if(!r.ok||!d.ok){ $('bOut').textContent=d.error||'失败'; return; }
+      $('bOut').textContent='已绑定，首检进行中…'; $('bAdv').value='';$('bDomain').value='';$('bEmail').value='';
+      setTimeout(load,12000);
+    }catch(e){ $('bOut').textContent=e.message; }
+  };
+  load();
+</script>
+</body>
+</html>

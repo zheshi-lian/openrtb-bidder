@@ -49,6 +49,7 @@ async function ensureTables(pool) {
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_adv (advertiser, expires_at)
   )`).catch(e => { if (!/already exists/i.test(e.message)) throw e; });
+  await pool.query("ALTER TABLE monitor_subscriptions ADD COLUMN reminded_at DATETIME NULL").catch(() => {});
 }
 
 function hostOf(v) {
@@ -69,6 +70,19 @@ async function monitorTick(pool, runCheck, opts) {
   const o = opts || {};
   try {
     await ensureTables(pool);
+    // Pro 到期前 7 天提醒（reminded_at 去重：每天最多一次），推给交付团队——续约是收入动作
+    if (typeof o.notify === 'function') {
+      const [exp] = await pool.query(
+        "SELECT advertiser, expires_at FROM monitor_subscriptions WHERE status='active' AND expires_at IS NOT NULL " +
+        "AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL 7 DAY AND (reminded_at IS NULL OR reminded_at < NOW() - INTERVAL 20 HOUR)").catch(() => [[]]);
+      for (const r of (exp || [])) {
+        try {
+          o.notify({ level: 'warn', kind: 'monitor_expiry',
+            msg: 'Pro 订阅 7 天内到期：' + r.advertiser + '（' + new Date(r.expires_at).toLocaleDateString() + '）——续约跟进，证据用服务台 before/after 曲线' });
+          await pool.query('UPDATE monitor_subscriptions SET reminded_at=NOW() WHERE advertiser=? AND expires_at=?', [r.advertiser, r.expires_at]);
+        } catch (e) { /* 提醒失败不影响巡检 */ }
+      }
+    }
     const [doms] = await pool.query(
       "SELECT advertiser, domain, role, report_email FROM monitor_domains WHERE status='active'").catch(() => [[]]);
     if (!doms || !doms.length) return { ok: true, checked: 0 };
@@ -192,8 +206,15 @@ module.exports = function register(ctx) {
         `INSERT INTO monitor_domains (advertiser,domain,role,report_email) VALUES (?,?,?,?)
          ON DUPLICATE KEY UPDATE status='active', role=VALUES(role), report_email=VALUES(report_email)`,
         [adv, domain, role, reportEmail]);
+      // 绑定即首检（fire-and-forget）：意愿最高的时刻立刻拿到基线分，不等巡检 tick
+      (async () => {
+        try {
+          const data = await seoCheckMod.runSeoCheck('https://' + domain);
+          await landingHealth.recordCheck(pool, { url: 'https://' + domain, score: data.finalScore, findings: data, source: 'monitor', advertiser: adv });
+        } catch (e) { /* 首检失败留给巡检补 */ }
+      })();
       res.json({ ok: true, domain, role, report_email: reportEmail, plan: sub.plan,
-        note: '已绑定。下一次巡检 tick（≤30 分钟）会立即补第一次体检，之后按档位间隔自动复检。' });
+        note: '已绑定，正在立即首检（约 10 秒后刷新可见基线分），之后按档位间隔自动复检。' });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 

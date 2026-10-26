@@ -375,7 +375,7 @@
   <label>落地页（点击广告后去哪）</label><input id="url" value="https://example.com" oninput="updatePreflight()">
   <div style="display:flex;gap:10px;align-items:center;margin:-4px 0 6px;flex-wrap:wrap">
     <button type="button" class="ghost" id="seoBtn" onclick="seoCheckLander()" style="font-size:12px;padding:5px 12px">🔍 落地页 AI 体检</button>
-    <a href="/tool/ecpm-score.html" target="_blank" rel="noopener" class="ghost" style="font-size:12px;padding:5px 12px;text-decoration:none">💰 先估出价（eCPM′ 打分器）</a>
+    <button type="button" class="ghost" onclick="openEcpmScore()" style="font-size:12px;padding:5px 12px">💰 先估出价（eCPM′ 打分器）</button>
     <span class="hint" id="seoOut"></span>
   </div>
   <div class="hint" style="margin:-4px 0 10px">广告按 <b>CPM 曝光</b> 计费，但效果数据来自「点击」：这里留空或素材没带链接 → 点了不跳转、点击不计数，CTR 与转化全为 0，优化没有输入。<b>一定要填真实可访问的 http(s) 地址</b>。</div>
@@ -1751,6 +1751,11 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
   }
   // ── 落地页 AI 体检：复用免费工具同一条 /api/seo-check（免登录、5 分钟缓存、防 SSRF），
   //    建计划时就发现 noindex / 缺 schema / 纯 JS 渲染这些「投了也没转化」的硬伤 ──
+  function openEcpmScore(){
+    const fmt = (document.querySelector('input[name="promotion_type"]:checked')||{}).value === 'app' ? 'native' : 'banner';
+    const bid = parseFloat((document.getElementById('bidvalue')||{}).value) || 6;
+    window.open('/tool/ecpm-score.html?format=' + fmt + '&bid=' + bid + '&bidType=CPM', '_blank', 'noopener');
+  }
   async function seoCheckLander(){
     const out = document.getElementById('seoOut');
     const btn = document.getElementById('seoBtn');
@@ -1759,7 +1764,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
     btn.disabled = true; btn.textContent = '体检中…';
     out.innerHTML = '<span style="color:#93a3c4">正在抓取并体检（约 8 秒内）…</span>';
     try{
-      const d = await (await fetch('/api/seo-check?url=' + encodeURIComponent(url))).json().catch(()=>({}));
+      // 体检走广告主归属端点：结果落 landing_check 并归属本账户（与落地页健康页同一条时间线）
+      const d = await (await fetch('/api/advertiser/landing-check', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ url: url }) })).json().catch(()=>({}));
       if (!d.ok) { out.innerHTML = '<span style="color:#f87171">' + escAi((d && d.error) || '体检失败') + '</span>'; return; }
       const s = d.finalScore|0;
       const col = s >= 80 ? '#34d399' : (s >= 60 ? '#fbbf24' : '#f87171');

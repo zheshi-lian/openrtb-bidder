@@ -233,12 +233,19 @@
       out.textContent=' 已记录（#'+b.id+'），运营会按邮箱跟进'; out.style.color='#34d399';
     }catch(e){ out.textContent=' 网络错误：'+e.message; out.style.color='#f87171'; }
   }
+  // ?format=&bid=&bidType= 预填（建计划页「先估出价」直达，免重填）
+  (function(){ try{
+    var q=new URLSearchParams(location.search);
+    var f=q.get('format'); if(f&&FMT[f]) format.value=f;
+    var b=parseFloat(q.get('bid')); if(b>0) bid.value=b;
+    var bt=q.get('bidType'); if(bt&&['CPM','CPC','CPA'].indexOf(bt)>=0){ bidType.value=bt; syncObj(); }
+  }catch(e){} })();
   format.addEventListener('change', function(){ ctr.value=FMT[format.value]||0.05; });
   function syncObj(){ objective.value=(bidType.value==='CPM')?'brand':'performance'; }
   bidType.addEventListener('change', syncObj); syncObj();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/nav.js?v=n20261027"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=55d5f70604"></script>
 
@@ -246,14 +253,14 @@
 <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/track.js" data-app="site" defer></script>
+<script src="/track.js?v=plat1" data-app="site" defer></script>
 
 <!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因（2026-10-25 补齐 6/8 页面） -->
 <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
   <div class="al-slot" data-placement="ecpm_mrec" data-format="mrec" data-cat="tools" data-geo="CN" style="min-height:250px"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/pub_sdk.js?v=2.1.4"></script>
+<script src="/pub_sdk.js?v=2.2.0"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {

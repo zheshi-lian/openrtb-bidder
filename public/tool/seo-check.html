@@ -93,7 +93,11 @@
       const data = await r.json();
       if (data.error) throw new Error(data.error);
 
-      scoreDiv.textContent = '综合健康分: ' + data.finalScore + ' / 100';
+      const diffTxt = (data.score_diff != null)
+        ? (data.score_diff > 0 ? '（较上次 ▲+' + data.score_diff + '，整改见效了）' : data.score_diff < 0 ? '（较上次 ▼' + data.score_diff + '）' : '（与上次持平）')
+        : '';
+      scoreDiv.innerHTML = '综合健康分: ' + data.finalScore + ' / 100 <span style="font-size:14px;color:' + (data.score_diff > 0 ? '#34d399' : '#8a96b4') + '">' + diffTxt + '</span>'
+        + (data.score_diff != null ? '<div style="font-size:12px;color:#8a96b4;font-weight:400">想让这个对比每周自动追踪？<a href="/growth-geo.html" style="color:#7fd1ff">绑定域名持续监控</a></div>' : '');
       sugDiv.innerHTML = (data.suggestions || []).map(s => '• ' + s).join('<br>');
       resDiv.style.display = 'block';
       window.__SEO_LAST = data;
@@ -173,7 +177,7 @@
   })();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/nav.js?v=n20261027"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=55d5f70604"></script>
 

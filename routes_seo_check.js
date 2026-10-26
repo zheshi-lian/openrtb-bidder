@@ -222,6 +222,15 @@ module.exports = function (ctx) {
     if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
     if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
 
+    // R3.5：同一 URL 再次查询带出与上次分差——"看到自己的进步"是免费→注册的最强转化时刻
+    // diff 字段必须在 cache.set 之前写入，否则 5 分钟缓存内的重复查询拿不到
+    let prevScore = null;
+    if (pool) {
+      const prev = await landingHealth.latestOf(pool, out.finalUrl).catch(() => null);
+      prevScore = prev ? Number(prev.score) : null;
+      if (prevScore != null) { data.prev_score = prevScore; data.score_diff = data.finalScore - prevScore; }
+    }
+
     cache.set(key, { at: Date.now(), data });
     // R1：成功体检落 landing_check（时间序列）；失败静默，不阻塞免费工具
     if (pool) landingHealth.recordCheck(pool, { url: out.finalUrl, score: data.finalScore, findings: data, source: 'public-tool' }).catch(() => {});

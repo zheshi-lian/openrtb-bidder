@@ -155,7 +155,7 @@ window.AppLinkSite = (function () {
         // 用"直接影响自然量与买量摊薄后的获客成本 —— 这属于增长优化，不是报表。
         // 且它是【真能算】的：/api/creatives 取自己的落地页 → /api/seo-check 真实抓取打分，
         // 不是概念页；算不出来的项（被引用次数等）页面里明确标"规划中"，不冒充。
-        { href: '/growth-geo.html',             label: 'GEO 优化' }
+        { href: '/growth-geo.html',             label: '落地页健康' }
       ] },
 
     // ★ 报表域：只承载"数据查询 / 明细下钻 / 导出"，与「增长优化」职责分离。
@@ -321,6 +321,16 @@ window.AppLinkSite = (function () {
         // ⚠ public:true = 不进 console_top 的角色门禁：它是发给终端用户的页面，
         //   被门禁挡在登录页外就废了；运营只是从这里进去预览/排查自己建的活动。
         { href: '/applink-activity.html', label: '运营活动领奖（终端用户）', public: true }
+      ] },
+    // 增长服务 GEO Services（2026-10-27）：与广告投放并行的服务业务线——线索/交付/月报/SOP。
+    // 服务费走线下合同（平台不碰资金），本组是交付工具箱与证据链。
+    { key: 'geosvc', role: 'admin', parent: '/geo-services.html', label: '增长服务 GEO Services', sections: [],
+      links: [
+        { href: '/geo-services.html',    label: '服务台 · SOP' },
+        { href: '/geo-report.html',      label: '客户月报' },
+        { href: '/leads-admin.html',     label: '线索面板' },
+        { href: '/lead-runbook.html',    label: '跟进手册' },
+        { href: '/visibility-admin.html', label: 'LLM 提及度' }
       ] },
 
     // ③ 审核与风控 = 什么能上、什么被拦。审核是独立能力（AppLovin Ad Review 同理），不挂在别处。
