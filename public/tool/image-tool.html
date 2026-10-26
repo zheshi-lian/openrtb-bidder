@@ -105,6 +105,13 @@
   .earnrow .lbl small{display:block;color:var(--mut);font-size:11.5px;margin-top:3px}
   .adbtn{padding:11px 20px;border:0;border-radius:11px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
   .adbtn:disabled{opacity:.5;cursor:not-allowed}
+  /* UX-06：竖屏 / 窄屏（≤620px）——比例按钮纵向堆叠不挤压，收紧留白 */
+  @media(max-width:620px){
+    .wrap{padding:22px 12px 70px}
+    textarea{min-height:88px}
+    .ratio button{min-width:0;flex-basis:44%}
+    .sh-svcs button,.sh-svcs a{min-width:0}
+  }
 </style>
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>

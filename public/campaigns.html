@@ -893,6 +893,38 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
     inp.style.display = isCustom ? '' : 'none';
     updatePreflight();
   }
+  // ── 商店链接自动解析（DSP-02）：粘贴 App Store / Google Play 链接，自动填对应 ID 字段 ──
+  // 平台选择跟随链接解析结果自动切换（iOS 链接 → ios，Play 链接 → android），
+  // 免去"先选平台再手抄 ID"两步，也避免 iOS ID 抄进 Android 包名字段的低级错误。
+  function parseStoreUrl(){
+    const raw = (document.getElementById('store_url') || {}).value || '';
+    const mEl = document.getElementById('store_parse_msg');
+    const u = raw.trim();
+    if (!u) return;
+    let hit = '';
+    // iOS：apps.apple.com（或 itunes.apple.com）路径里的 /id{数字} 或 ?id{数字}
+    const iosM = /(?:apps\.apple\.com|itunes\.apple\.com)\/[^\s]*\/id(\d{6,15})/i.exec(u) || /apps\.apple\.com\/[^\s]*\?id(\d{6,15})/i.exec(u);
+    if (iosM) {
+      hit = 'ios';
+      document.getElementById('ios_app_store_id').value = iosM[1];
+      const pl = document.getElementById('platform');
+      if (pl && pl.value !== 'ios') { pl.value = 'ios'; if (typeof onPlatformChange === 'function') onPlatformChange(); }
+      mEl.textContent = '✓ 已解析出 App Store ID：' + iosM[1] + '（平台已切到 iOS，可继续补 Bundle ID）';
+    } else {
+      // Android：play.google.com/store/apps/details?id=<package>
+      const andM = /play\.google\.com\/store\/apps\/details\?[^>]*?\bid=([\w.]+)/i.exec(u.replace(/&amp;/g, '&'));
+      if (andM && /^[a-z][\w.]*\.[\w.]+/i.test(andM[1])) {
+        hit = 'android';
+        document.getElementById('android_package_name').value = andM[1];
+        const pl = document.getElementById('platform');
+        if (pl && pl.value !== 'android') { pl.value = 'android'; if (typeof onPlatformChange === 'function') onPlatformChange(); }
+        mEl.textContent = '✓ 已解析出 Android 包名：' + andM[1] + '（平台已切到 Android）';
+      }
+    }
+    if (!hit) { mEl.textContent = '⚠ 未识别出商店链接：请确认是 apps.apple.com（含 /id数字）或 play.google.com/store/apps/details?id=包名 形态，或改用手动填写。'; return; }
+    if (typeof syncCanonicalAppId === 'function') syncCanonicalAppId();
+    if (typeof updatePreflight === 'function') updatePreflight();
+  }
   function syncCanonicalAppId(){
     const out = document.getElementById('appid');
     if(!out) return '';
