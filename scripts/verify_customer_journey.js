@@ -44,8 +44,13 @@ ok(src('login.html').indexOf('/forgot.html') >= 0, '登录页「忘记密码」�
 ok(src('login.html').indexOf('暂无自助邮件找回') < 0, '登录页不再写"暂无自助邮件找回"（与事实不符的对外陈述）');
 
 console.log(' ④ 真实扣费授权');
-ok(src('adv-account.html').indexOf('producing/apply') >= 0 || src('adv-account.html').indexOf('applyProducing') >= 0,
+// 2026-10-27：旧的 /api/advertiser/producing/apply 已在孤儿分诊里下线，统一走 /api/campaign/authorize
+ok(src('adv-account.html').indexOf('/api/campaign/authorize') >= 0 || src('adv-account.html').indexOf('applyProducing') >= 0,
   '账户页有生产授权自助开通入口（否则"写了生产却零扣费"）');
+// 唯一自助路径 = 唯一资金闸门：邮箱验证必须是 blocking，否则这里就成了绕过验证开通真扣费的旁路
+const envSrc = (function () { try { return fs.readFileSync(path.join(ROOT, 'routes_campaign_env.js'), 'utf8'); } catch (e) { return ''; } })();
+ok(/email_verified[\s\S]{0,240}?blocking:\s*true/.test(envSrc),
+  '生产授权把「邮箱已验证」设为 blocking（唯一自助路径，不能成为旁路）');
 
 console.log(' ⑤ 充值');
 ok(src('adv-account.html').indexOf('recharge') >= 0, '账户页有充值入口（扫码 / 线下转账）');

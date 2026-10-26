@@ -36,20 +36,34 @@ function pathToRe(p) {
   return new RegExp('^' + esc + '$');
 }
 
-function collectRoutes(file, out) {
+function collectRoutes(file, out, retired) {
   let src;
   try { src = fs.readFileSync(file, 'utf8'); } catch (e) { return; }
   // all/patch 也算注册：/api/track/mmp-postback 就是用 app.all 挂的（此前只认 get/post/put/delete，
   // 会把它误报成"未注册"）。
   const re = /app\.(get|post|put|delete|patch|all)\(\s*['"`](\/api\/[^'"`]*)['"`]/g;
   let m;
-  while ((m = re.exec(src))) out.add(m[2]);
+  while ((m = re.exec(src))) {
+    out.add(m[2]);
+    // 410 桩 = 已下线端点的退役位（带迁移指引，先例 routes_ops.js）：不算孤儿、不算退役回归。
+    // 内联写法看注册点后 320 字符；共享 handler 常量（const xxxGone = ... 在注册行之前）回搜定义处。
+    let is410 = /status\(410\)/.test(src.slice(m.index, m.index + 320));
+    if (!is410) {
+      const hm = /^\s*,\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(src.slice(m.index + m[0].length));
+      if (hm) {
+        const def = src.lastIndexOf(hm[1] + ' =', m.index);
+        if (def >= 0 && /status\(410\)/.test(src.slice(def, def + 400))) is410 = true;
+      }
+    }
+    if (is410) retired.add(m[2]);
+  }
 }
 
 const routeSet = new Set();
-collectRoutes(path.join(ROOT, 'server.js'), routeSet);
+const retiredSet = new Set();
+collectRoutes(path.join(ROOT, 'server.js'), routeSet, retiredSet);
 const routeFiles = fs.readdirSync(ROOT).filter((f) => /^routes_.*\.js$/.test(f));
-routeFiles.forEach((f) => collectRoutes(path.join(ROOT, f), routeSet));
+routeFiles.forEach((f) => collectRoutes(path.join(ROOT, f), routeSet, retiredSet));
 const routeRes = Array.from(routeSet).map((p) => [p, pathToRe(p)]);
 
 // ── 方向 A：回归脚本调用但未注册 ──────────────────────────────
@@ -84,7 +98,10 @@ function collectRefs() {
     let src;
     try { src = fs.readFileSync(p, 'utf8'); } catch (err) { return; }
     src = src.replace(/app\.(get|post|put|delete|patch|all)\(\s*['"`][^'"`]*['"`]/g, '');
-    const re = /['"`](\/api\/[A-Za-z0-9\-_/]*)['"`]/g;
+    // 2026-10-27 盲区修复①：不再要求闭合引号紧跟路径——fetch('/api/x?days='+n) 这类
+    // 「查询串写在同一字面量里」的引用此前整条丢失（捕获在 '?' 断掉后又要求引号 → 不匹配）。
+    // 仍要求有起始引号：裸散文（"调 POST /api/x 现场校验"这类文档行）不算引用。
+    const re = /['"`](\/api\/[A-Za-z0-9\-_/]*)/g;
     let m;
     while ((m = re.exec(src))) refs.add(m[1].split('?')[0].replace(/\/$/, ''));
   };
@@ -105,8 +122,25 @@ function collectRefs() {
   return refs;
 }
 const refs = collectRefs();
+// 2026-10-27 盲区修复②：前缀引用算「宽松已接线」。页面大量使用 fetch('/api/x/'+id) 拼接，
+// 字面量只有前缀 '/api/x/'，精确匹配把已接线的端点误报成孤儿（10-26 分诊实测 219 条里 104 条属此类）。
+// 宽松档规则（防止超宽前缀把真孤儿也"覆盖"掉）：
+//   · 引用至少 2 段（如 /api/admin/review 可覆盖 /api/admin/review/batch）；
+//   · 只有 1 段且带尾斜杠（如 /api/tickets/，来自 '/api/tickets/'+id 拼接）时，
+//     仅当路由剩余首段是 :param 才覆盖（/api/tickets/:id ✓，/api/admin/bid-snapshot ✗）；
+//   · /api、/api/ 永不作为宽松前缀。
+function _segs(p) { return p.replace(/^\/api\/?/, '').split('/').filter(Boolean); }
+const looseWired = routeRes
+  .filter(([p]) => Array.from(refs).some((r) => {
+    if (r === '/api' || r === '/api/' || r.length < 6 || p === r || !p.startsWith(r)) return false;
+    if (!(r.endsWith('/') || p.charAt(r.length) === '/')) return false;
+    const n = _segs(r).length;
+    if (n >= 2) return true;
+    return r.endsWith('/') && p.slice(r.length).split('/')[0].startsWith(':');
+  }))
+  .map(([p]) => p);
 const orphans = routeRes
-  .filter(([p, re]) => !Array.from(refs).some((r) => re.test(r)))
+  .filter(([p, re]) => !Array.from(refs).some((r) => re.test(r)) && !looseWired.includes(p) && !retiredSet.has(p))
   .map(([p]) => p)
   .sort();
 
@@ -116,6 +150,24 @@ const allow = new Set(baseline.allow || []);
 
 const fresh = orphans.filter((p) => !allow.has(p));   // 新增孤儿：必须处理
 const fixed = Array.from(allow).filter((p) => !orphans.includes(p)); // 存量已接线
+
+// ── 分诊结论可执行化（2026-10-27）──────────────────────────────────
+// 背景：分诊文档 docs/orphan_triage_2026-10-26.md 给 219 条孤儿逐条定了 action，
+// 但那份结论是"文档"，不与代码联动 —— 宽松档上线后，被判 WIRE（待接线）的端点
+// 反而因为前缀匹配被算成"已接线"，从报警里消失，分诊白做了。
+// 现在：审计读 orphan_routes_triage.json，把 WIRE/FIX/PLAN 当作可跟踪 backlog，
+// 每次报告进度；新增端点必须接线**或**在 triage 里登记 action，否则 FAIL。
+let triage = { items: [] };
+try { triage = JSON.parse(fs.readFileSync(path.join(__dirname, 'orphan_routes_triage.json'), 'utf8')); } catch (e) {}
+const tri = new Map();
+(triage.items || []).forEach((i) => { if (i && i.path) tri.set(i.path, i); });
+const ACTION_BACKLOG = ['WIRE', 'FIX', 'PLAN'];
+const backlog = (triage.items || []).filter((i) => ACTION_BACKLOG.indexOf(i.action) >= 0);
+const backlogLoose = backlog.filter((i) => looseWired.indexOf(i.path) >= 0);
+const backlogOrphan = backlog.filter((i) => orphans.indexOf(i.path) >= 0);
+const backlogDone = backlog.filter((i) => orphans.indexOf(i.path) < 0 && looseWired.indexOf(i.path) < 0);
+const freshUntriaged = fresh.filter((p) => !tri.has(p));   // 新增且没登记 → FAIL
+const freshTriaged = fresh.filter((p) => tri.has(p));      // 新增但已登记 → 转跟踪
 
 console.log('═'.repeat(66));
 console.log('路由覆盖审计（双向 · 精确匹配）');
@@ -134,7 +186,12 @@ if (loose.length) {
 console.log('');
 
 console.log('[B] 孤儿端点（已注册、全仓无引用）：%d 条', orphans.length);
-console.log('    基线存量: %d 条 · 本次新增: %d 条 · 基线中已接线: %d 条', allow.size, fresh.length, fixed.length);
+console.log('    基线存量: %d 条 · 本次新增: %d 条 · 基线中已接线: %d 条 · 410 退役桩: %d 条',
+  allow.size, fresh.length, fixed.length, retiredSet.size);
+if (looseWired.length) {
+  console.log('  · 以下 %d 条为拼接/前缀引用（宽松已接线，不算孤儿；若属于误判请改成完整路径引用）：', looseWired.length);
+  looseWired.forEach((p) => console.log('      %s', p));
+}
 if (INIT) {
   fs.writeFileSync(BASELINE, JSON.stringify({
     generated_at: new Date().toISOString(),
@@ -143,20 +200,40 @@ if (INIT) {
   }, null, 2), 'utf8');
   console.log('    → 已重建基线（%d 条写入 orphan_routes_baseline.json）', orphans.length);
 } else {
-  if (fresh.length) {
-    console.log('    ✗ 新增孤儿（必须接线，或写进基线 allow 并注明原因）：');
-    fresh.forEach((p) => console.log('       %s', p));
+  if (freshUntriaged.length) {
+    console.log('    ✗ 新增孤儿且未登记分诊（必须接线，或在 orphan_routes_triage.json 登记 action）：');
+    freshUntriaged.forEach((p) => console.log('       %s', p));
+  }
+  if (freshTriaged.length) {
+    console.log('    · 新增但已登记分诊（转为跟踪项，不阻断）：');
+    freshTriaged.forEach((p) => console.log('       %s  [%s] %s', p, tri.get(p).action, tri.get(p).target || ''));
   }
   if (fixed.length) {
     console.log('    ✓ 已接线（可从基线移除）：');
     fixed.forEach((p) => console.log('       %s', p));
   }
 }
+
+// [C] 分诊 backlog 进度：把"文档里的结论"变成每次都能看到进度条
+console.log('');
+console.log('[C] 分诊 backlog（orphan_routes_triage.json：WIRE/FIX/PLAN）');
+console.log('    待办 %d 条：仍为孤儿 %d · 被宽松档覆盖（需人工确认）%d · 已接线 %d',
+  backlog.length, backlogOrphan.length, backlogLoose.length, backlogDone.length);
+if (backlogLoose.length) {
+  console.log('    ⚠ 以下被宽松档当作已接线，但分诊判定仍待接线 —— 请人工确认是真接线还是误判：');
+  backlogLoose.forEach((i) => console.log('       %s  → %s', i.path, i.target || ''));
+}
+if (backlogOrphan.length) {
+  const show = backlogOrphan.slice(0, 30);
+  console.log('    待接线清单（前 %d 条）：', show.length);
+  show.forEach((i) => console.log('       [%s] %s  → %s', i.priority || '-', i.path, i.target || ''));
+  if (backlogOrphan.length > show.length) console.log('       …另有 %d 条', backlogOrphan.length - show.length);
+}
 console.log('═'.repeat(66));
 
-const fail = missing.length > 0 || (!INIT && fresh.length > 0);
+const fail = missing.length > 0 || (!INIT && freshUntriaged.length > 0);
 if (fail) {
-  console.log('结果: FAIL（方向 A 缺失 %d / 新增孤儿 %d）', missing.length, fresh.length);
+  console.log('结果: FAIL（方向 A 缺失 %d / 新增未登记孤儿 %d）', missing.length, freshUntriaged.length);
   process.exit(1);
 }
-console.log('结果: PASS');
+console.log('结果: PASS（分诊 backlog %d 条，其中已接线 %d）', backlog.length, backlogDone.length);

@@ -3,6 +3,10 @@
  * _lastShadowDrift 是 server.js 的可变 let（引擎巡检写入），此处经 lastShadowDrift() getter 实时读取。 */
 'use strict';
 
+// 2026-10-27 补鉴权：本模块全部是引擎运维面（改策略/黑名单/模型），读开放、写必须 admin。
+// 此前 POST /api/ml/model、/api/ml/calibrate 等裸注册可匿名变更模型状态（孤儿端点分诊发现）。
+const security = require('./security');
+
 let app, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift;
 function mount(c) {
   app = c.app; brandSafety = c.brandSafety; anticheat = c.anticheat; ml = c.ml;
@@ -12,7 +16,7 @@ app.get('/api/brand-safety/:cid', async (req, res) => {
   try { res.json(await brandSafety.policy(Number(req.params.cid))); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.put('/api/brand-safety/:cid', async (req, res) => {
+app.put('/api/brand-safety/:cid', security.requireAuth('admin'), async (req, res) => {
   try { res.json(await brandSafety.savePolicy(Number(req.params.cid), req.body || {})); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -42,13 +46,13 @@ app.get('/api/anticheat/events', async (req, res) => {
 app.get('/api/anticheat/blacklist', async (_, res) => {
   try { res.json(await anticheat.blacklistList()); } catch (e) { res.status(500).json({ error: e.message, items: [] }); }
 });
-app.post('/api/anticheat/blacklist', async (req, res) => {
+app.post('/api/anticheat/blacklist', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   const createdBy = (req.account && req.account.u) || 'api';
   try { res.json(await anticheat.blacklistAdd(b.kind, b.value, b.reason, b.auto === true, createdBy)); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.delete('/api/anticheat/blacklist', async (req, res) => {
+app.delete('/api/anticheat/blacklist', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   try { res.json(await anticheat.blacklistRemove(b.kind, b.value)); }
   catch (e) { res.status(500).json({ error: e.message }); }
@@ -56,7 +60,7 @@ app.delete('/api/anticheat/blacklist', async (req, res) => {
 app.get('/api/anticheat/config', async (_, res) => {
   try { res.json(await anticheat.getConfig()); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.put('/api/anticheat/config', async (req, res) => {
+app.put('/api/anticheat/config', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   try {
     if (b.key) {
@@ -74,7 +78,7 @@ app.put('/api/anticheat/config', async (req, res) => {
 
 // ===== ML 平台：快照 / 校准 / 漂移 / 健康度 / 模型注册 =====
 app.get('/api/ml/snapshot', (_, res) => res.json(ml.snapshot()));
-app.post('/api/ml/calibrate', async (_, res) => { try { res.json(await ml.refitCalibration()); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.post('/api/ml/calibrate', security.requireAuth('admin'), async (_, res) => { try { res.json(await ml.refitCalibration()); } catch (e) { res.status(500).json({ error: e.message }); } });
 // 模型漂移巡检（影子流量回放）：机器人/控制台可手动触发与查看最近一次结果
 app.get('/api/ml/shadow-drift', (_, res) => res.json({
   enabled: process.env.SHADOW_DRIFT === '1',
@@ -83,7 +87,7 @@ app.get('/api/ml/shadow-drift', (_, res) => res.json({
     limit: Number(process.env.SHADOW_LIMIT || 500), gate_auc: Number(process.env.SHADOW_GATE_AUC || 0.60) },
   last: lastShadowDrift(),
 }));
-app.post('/api/ml/shadow-drift', async (req, res) => {
+app.post('/api/ml/shadow-drift', security.requireAuth('admin'), async (req, res) => {
   try {
     const b = req.body || {};
     res.json(await runShadowDrift({ offset: b.offset, limit: b.limit, gate: b.gate, file: b.file }));
@@ -91,7 +95,7 @@ app.post('/api/ml/shadow-drift', async (req, res) => {
 });
 app.get('/api/ml/drift', async (_, res) => { try { res.json(await ml.fs.driftReport()); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.get('/api/ml/health', async (_, res) => { try { res.json(await ml.registry.health()); } catch (e) { res.status(500).json({ error: e.message }); } });
-app.post('/api/ml/model', async (req, res) => {
+app.post('/api/ml/model', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   try {
     if (b.action === 'promote') return res.json(await ml.registry.promote(b.modelId, b.status, b.trafficPct));

@@ -88,6 +88,23 @@
       if(d.s2s_enforce) h+='<div class="hint" style="margin-top:8px">S2S_ENFORCE=1：客户端领奖仅为信号，须媒体服务端持密钥回执(/s2s/reward)后才真正结算（二次防刷）。</div>';
       receipts.innerHTML = h;
     }
+    // R7（2026-10-26）：api_key 不再进页面 URL——历史版本支持 /publisher_report.html?api_key=pub_xxx，
+    // 密钥会留在浏览器历史/分享链接里。现在 URL 带 key 时立刻搬进 sessionStorage 并用
+    // history.replaceState 抹掉，本会话内自动填入输入框；刷新/分享出去的 URL 不再含密钥。
+    (function migrateApiKeyFromUrl(){
+      try {
+        var qs = new URLSearchParams(location.search);
+        var k = qs.get('api_key');
+        if (k) {
+          sessionStorage.setItem('lk_pub_apikey', k);
+          qs.delete('api_key');
+          var rest = qs.toString();
+          history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+        }
+        var saved = sessionStorage.getItem('lk_pub_apikey');
+        if (saved && !document.getElementById('apikey').value.trim()) document.getElementById('apikey').value = saved;
+      } catch (e) {}
+    })();
     async function load(){
       const k = apikey.value.trim();
       // 有 api_key 用它；没填但已登录媒体账号时，不带 key 直接请求——后端按 token 作用域只返回自己的数据。
@@ -211,7 +228,7 @@
 
 
 </div>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/onboarding.js?v=090dacf7b9"></script>
 <script>Onboarding.mount('publisher','onb');

@@ -23,6 +23,17 @@
   <div class="row"><div><label>应用品类</label><select id="p_cat"><option value="">待定</option><option value="tools">工具</option><option value="puzzle">益智</option><option value="casual">休闲</option><option value="game">游戏</option><option value="social">社交</option><option value="ecommerce">电商</option><option value="finance">金融</option></select></div><div><label>默认落地页</label><input id="p_land" placeholder="https://..."></div></div>
   <div class="row"><div><label>目标 CPM（元）</label><input id="p_cpm" type="number" step="0.1" value="6"></div><div><label>公司官网</label><input id="p_website" placeholder="https://yourcompany.com"></div></div>
   <button onclick="saveProfile()">保存账户信息</button><span class="hint" id="p_msg"></span>
+
+  <div style="margin-top:14px;border-top:1px solid var(--line,#24304d);padding-top:12px">
+    <h3 style="font-size:13px">修改登录密码（当前账号自助改密，无需管理员）</h3>
+    <div class="row" style="align-items:end">
+      <div><label>原密码</label><input id="pw-old" type="password" autocomplete="current-password"></div>
+      <div><label>新密码（≥6 位）</label><input id="pw-new" type="password" autocomplete="new-password"></div>
+      <div><label>确认新密码</label><input id="pw-new2" type="password" autocomplete="new-password"></div>
+      <div><label>&nbsp;</label><button onclick="changePassword()">修改密码</button></div>
+    </div>
+    <div class="hint" id="pw-msg">忘记密码可用登录页「忘记密码」走邮箱重置；此处适合已登录时主动换密。</div>
+  </div>
   </div>
 
   <div class="panel"><h3 id="sec-billing" style="scroll-margin-top:76px">② 计费与支付</h3>
@@ -99,6 +110,16 @@
     <div><label>&nbsp;</label><button onclick="submitInvoice()">提交开票申请</button></div>
   </div>
   <div id="iv_list" class="hint" style="margin-top:8px">加载中…</div></div>
+  </div>
+
+  <div class="panel"><h3 id="sec-settlement" style="scroll-margin-top:76px">②-B 结算对账 Settlement</h3>
+  <div class="hint" style="margin-bottom:8px">按计划拆分的真实消耗 / GMV / 转化（服务端账本口径，与媒体侧结算相互独立；争议以账本为准）。</div>
+  <div class="grid3" id="st_stats">
+    <div class="stat"><div class="val" id="st_spent">¥0</div><div class="lbl">总消耗</div></div>
+    <div class="stat"><div class="val" id="st_gmv">¥0</div><div class="lbl">总 GMV</div></div>
+    <div class="stat"><div class="val" id="st_roas">—</div><div class="lbl">整体 ROAS</div></div>
+  </div>
+  <div class="tablewrap" style="margin-top:10px"><table id="st_tbl"><thead><tr><th>计划</th><th>状态</th><th>花费(元)</th><th>曝光</th><th>点击</th><th>转化</th><th>CPA(元)</th><th>GMV(元)</th><th>ROAS</th></tr></thead><tbody id="st_body"><tr><td colspan="9" class="hint">加载中…</td></tr></tbody></table></div>
   </div>
 
   <div class="panel"><h3 id="sec-notice" style="scroll-margin-top:76px">③-C 通知</h3>
@@ -290,6 +311,19 @@ if(p.tax_id)document.getElementById("p_tax").value=p.tax_id;
 if(p.app_category)document.getElementById("p_cat").value=p.app_category;
 if(p.landing_url)document.getElementById("p_land").value=p.landing_url;
 if(p.target_cpm_cny)document.getElementById("p_cpm").value=p.target_cpm_cny;}catch(e){}}
+// 自助改密：POST /api/account/password 早已实现，2026-10-27 才接上入口（孤儿端点分诊 P1）
+async function changePassword(){
+const o=document.getElementById("pw-old").value,n=document.getElementById("pw-new").value,n2=document.getElementById("pw-new2").value,msg=document.getElementById("pw-msg");
+if(!o||!n){msg.textContent="请填写原密码与新密码";return;}
+if(n.length<6){msg.textContent="新密码至少 6 位";return;}
+if(n!==n2){msg.textContent="两次输入的新密码不一致";return;}
+const btn=document.querySelector("button[onclick=\"changePassword()\"]");
+UI.withLoading(btn,async()=>{
+const r=await Auth.api("/api/account/password",{oldPassword:o,newPassword:n});
+const d=await r.json().catch(()=>({}));
+if(d.ok){msg.textContent="密码已修改 ✓ 下次登录请用新密码";document.getElementById("pw-old").value=document.getElementById("pw-new").value=document.getElementById("pw-new2").value="";UI.toast("密码已修改","ok");}
+else{msg.textContent="修改失败: "+(d.error||"");UI.toast("修改失败: "+(d.error||""),"err");}});}
+
 async function saveProfile(){
 const btn=document.querySelector("button[onclick=\"saveProfile()\"]");
 UI.withLoading(btn,async()=>{
@@ -944,11 +978,29 @@ async function loadCompliance(){
     document.getElementById('compliance_alert_anom').checked = d.alert_anomaly !== 0;
   } catch(e) {}
 }
+// 结算对账：GET /api/advertiser/settlement（逐计划消耗/GMV/转化，账本口径）。端点早已实现，2026-10-27 接上入口（孤儿分诊 P1）
+async function loadSettlement(){
+const tb=document.getElementById("st_body");if(!tb)return;
+try{
+const r=await Auth.api("/api/advertiser/settlement");
+const d=await r.json().catch(()=>({}));
+if(!r.ok||d.error){tb.innerHTML='<tr><td colspan="9" class="hint">加载失败：'+(d.error||r.status)+'</td></tr>';return;}
+document.getElementById("st_spent").textContent="¥"+(Number(d.total_spent_cny)||0).toFixed(2);
+document.getElementById("st_gmv").textContent="¥"+(Number(d.total_gmv)||0).toFixed(2);
+document.getElementById("st_roas").textContent=(Number(d.total_spent_cny)>0)?(d.total_gmv/d.total_spent_cny).toFixed(2):"—";
+const list=d.campaigns||[];
+if(!list.length){tb.innerHTML='<tr><td colspan="9" class="hint">还没有计划消耗记录</td></tr>';return;}
+tb.innerHTML=list.map(c=>'<tr><td>#'+c.id+' '+String(c.name||"").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]))+'</td><td>'+String(c.status||"")+'</td>'+
+'<td>'+(Number(c.spent_cny)||0).toFixed(2)+'</td><td>'+(c.impressions||0)+'</td><td>'+(c.clicks||0)+'</td><td>'+(c.conversions||0)+'</td>'+
+'<td>'+(Number(c.cpa_cny)||0).toFixed(2)+'</td><td>'+(Number(c.gmv)||0).toFixed(2)+'</td><td>'+(Number(c.roas)||0).toFixed(2)+'</td></tr>').join("");
+}catch(e){tb.innerHTML='<tr><td colspan="9" class="hint">网络错误：'+e.message+'</td></tr>';}
+}
 loadProfile();loadSettings();loadKeys();loadQrConfig();loadQrOrders();loadMmp();loadCompliance();
 loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
+loadSettlement();
 </script>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>

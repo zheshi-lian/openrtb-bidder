@@ -9,7 +9,9 @@ let app;
 function mount(c) {
   app = c.app;
 // ===== 计费闭环：账户 / 充值 / 开票 / 收款 / 账龄 =====
-app.post('/api/billing/account', async (req, res) => {
+// 2026-10-27 补鉴权：资金变更端点此前裸注册（孤儿端点分诊发现），匿名可充值/开票/核销。
+// 读侧与 /api/billing/invoices 同口径（登录后按主体收窄），写侧一律 admin。
+app.post('/api/billing/account', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   if (!b.party) return res.status(400).json({ error: 'party required' });
   try { res.json(await billing.ensureAccount(b.partyType || 'advertiser', b.party, b)); }
@@ -19,18 +21,18 @@ app.get('/api/billing/accounts', async (req, res) => {
   try { res.json(await billing.listAccounts(req.query.partyType || 'advertiser')); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.post('/api/billing/topup', async (req, res) => {
+app.post('/api/billing/topup', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   try { res.json(await billing.topUp(b.partyType || 'advertiser', b.party, b.micros || 0, b.ref || '')); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.post('/api/billing/invoice', async (req, res) => {
+app.post('/api/billing/invoice', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   if (!b.party || !b.start || !b.end) return res.status(400).json({ error: 'party,start,end required' });
   try { res.json(await billing.issueInvoice(b.partyType || 'advertiser', b.party, b.start, b.end, b)); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.post('/api/billing/close-period', async (req, res) => {
+app.post('/api/billing/close-period', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   if (!b.start || !b.end) return res.status(400).json({ error: 'start,end required' });
   try { res.json(await billing.closePeriod(b.start, b.end, b)); }
@@ -47,14 +49,16 @@ app.get('/api/billing/invoices', security.requireAuth(), async (req, res) => {
   try { res.json(await billing.listInvoices(q)); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.get('/api/billing/invoice/:no', async (req, res) => {
+app.get('/api/billing/invoice/:no', security.requireAuth(), async (req, res) => {
   try {
     const inv = await billing.getInvoice(req.params.no);
     if (!inv) return res.status(404).json({ error: 'not found' });
+    const t = req.account.t;
+    if (t !== 'admin' && inv.party !== req.account.s) return res.status(403).json({ error: 'forbidden' });
     res.json(inv);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.post('/api/billing/pay', async (req, res) => {
+app.post('/api/billing/pay', security.requireAuth('admin'), async (req, res) => {
   const b = req.body || {};
   try { res.json(await billing.pay(b.invoice_no, b.micros, b.method || 'transfer', b.ref || '')); }
   catch (e) { res.status(500).json({ error: e.message }); }

@@ -109,6 +109,19 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     <div class="tablewrap" style="margin-top:10px"><table id="iv-tbl"><thead><tr><th>邀请码</th><th>授予角色</th><th>备注</th><th>状态</th><th>使用者</th><th>创建时间</th></tr></thead><tbody></tbody></table></div>
     <div class="hint" style="margin-top:8px">对方使用：注册页 <a href="/register.html#admin" style="color:#7fd1ff">/register.html#admin</a> 选「平台运营」填码开通；或直接 <code>POST /api/account/register-admin</code>（code / username / password，密码≥8位）。</div>
   </div>
+
+  <!-- ⑦ 自助改密：POST /api/account/password 早已实现，③ 的文案一直承诺"登录后可在「修改密码」自助改"，
+       入口 2026-10-27 才接上（孤儿端点分诊 P1：文案虚假承诺）。凭登录态即可，无需管理员。 -->
+  <div class="card">
+    <h3>⑦ 修改我的登录密码（当前登录账号自助）</h3>
+    <div class="row">
+      <div><label>原密码</label><input id="pw-old" type="password" autocomplete="current-password"></div>
+      <div><label>新密码（≥6 位）</label><input id="pw-new" type="password" autocomplete="new-password"></div>
+      <div><label>确认新密码</label><input id="pw-new2" type="password" autocomplete="new-password"></div>
+    </div>
+    <div style="margin-top:8px"><button onclick="myChangePassword()">修改密码</button></div>
+    <div class="msg" id="pw-msg"></div>
+  </div>
 </div>
 
   <script>window.AUTH_TITLE='平台运营';</script>
@@ -309,6 +322,18 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
         say('pk-msg', '轮换失败（HTTP ' + r.status + '）：' + (r.data.error || JSON.stringify(r.data)), false);
       }
     }
+    // ── ⑦ 自助改密（补 ③ 文案承诺的入口；凭登录态，无需管理员）──
+    async function myChangePassword(){
+      var o = document.getElementById('pw-old').value, n = document.getElementById('pw-new').value, n2 = document.getElementById('pw-new2').value;
+      if (!o || !n) { say('pw-msg','原密码与新密码必填', false); return; }
+      if (n.length < 6) { say('pw-msg','新密码至少 6 位', false); return; }
+      if (n !== n2) { say('pw-msg','两次输入的新密码不一致', false); return; }
+      try {
+        var r = await api('/api/account/password', { method:'POST', body: JSON.stringify({ oldPassword: o, newPassword: n }) });
+        if (r.ok) { say('pw-msg','密码已修改 ✓ 下次登录请用新密码', true); document.getElementById('pw-old').value = document.getElementById('pw-new').value = document.getElementById('pw-new2').value = ''; }
+        else say('pw-msg','修改失败（HTTP '+r.status+'）：'+(r.data.error||JSON.stringify(r.data)), false);
+      } catch(e){ say('pw-msg','网络错误：'+e.message, false); }
+    }
     // ── ⑥ 运营邀请码：生成一次性管理员邀请码（仅超级管理员可生成）──
     var IV_ROLE_CN = { admin_ops: '运营管理员', admin_finance: '财务管理员', admin_sales: '销售管理员', admin_viewonly: '只读管理员' };
     async function loadInviteMeta(){
@@ -391,7 +416,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     loadInvites();
   </script>
 
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>

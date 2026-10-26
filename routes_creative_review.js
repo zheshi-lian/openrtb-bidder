@@ -409,10 +409,14 @@ app.delete('/api/admin/review-rules/:id', security.requireAuth('admin'), async (
   try { await pool.query('DELETE FROM creative_review_rules WHERE id=?', [+req.params.id]); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-// 单条重新跑规则引擎
-app.post('/api/creative/:id/auto-review', security.requireAuth('admin'), async (req, res) => {
-  try { res.json(await autoReviewCreative(+req.params.id)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
+// 单条重跑规则引擎 POST /api/creative/:id/auto-review 已下线（2026-10-27 孤儿分诊）：
+// review.html 的批量入口 /api/admin/review/auto-all 调同一 autoReviewCreative。410 桩带迁移指引。
+app.post('/api/creative/:id/auto-review', (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'CREATIVE_AUTO_REVIEW_REMOVED',
+    message: '单条重跑已下线，请对全部待审素材跑规则引擎（同一 autoReviewCreative）。',
+    see: ['/api/admin/review/auto-all'],
+  });
 });
 // 批量对 pending/draft 素材跑规则引擎
 app.post('/api/admin/review/auto-all', security.requireAuth('admin'), async (req, res) => {
@@ -423,43 +427,19 @@ app.post('/api/admin/review/auto-all', security.requireAuth('admin'), async (req
     res.json({ ok: true, scanned: done });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
-// ===== 批量审核中心（P0 补齐）：单条 + 批量 + 待审列表 =====
-app.post('/api/admin/review', security.requireAuth('admin'), async (req, res) => {
-  const b = req.body || {};
-  const kind = String(b.kind || '').toLowerCase();
-  const id = +b.id;
-  const action = String(b.action || '').toLowerCase();
-  const note = String(b.note || '').trim();
-  if (!['campaign', 'creative'].includes(kind)) return res.status(400).json({ error: 'kind 必须是 campaign 或 creative' });
-  if (!id) return res.status(400).json({ error: 'id 必填' });
-  if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: 'action 必须是 approve 或 reject' });
-  try {
-    if (kind === 'campaign') {
-      const [[c]] = await pool.query('SELECT id,advertiser,review_status FROM adv_campaign WHERE id=?', [id]);
-      if (!c) return res.status(404).json({ error: 'campaign not found' });
-      const nextStatus = (action === 'approve') ? 'approved' : 'rejected';
-      if (c.review_status === nextStatus) {
-        return res.json({ ok: true, id, kind, already: true, review_status: c.review_status, advertiser: c.advertiser });
-      }
-      await pool.query("UPDATE adv_campaign SET review_status=?, review_note=? WHERE id=?", [nextStatus, note.slice(0, 255), id]);
-      await pool.query("INSERT INTO review_audit_log (target_type,target_id,action,actor,note,created_at) VALUES (?,?,?,?,?,NOW())",
-        ['campaign', id, action, _auditActor(req), note.slice(0, 255)]).catch(() => {});
-      res.json({ ok: true, id, kind, action, affected: 1, actor: _auditActor(req) });
-    } else {
-      const [[cc]] = await pool.query('SELECT id,campaign_id,creative_status FROM creatives WHERE id=?', [id]);
-      if (!cc) return res.status(404).json({ error: 'creative not found' });
-      const nextStatus = (action === 'approve') ? 'approved' : 'rejected';
-      if (cc.creative_status === nextStatus) {
-        return res.json({ ok: true, id, kind, already: true, creative_status: cc.creative_status, campaign_id: cc.campaign_id });
-      }
-      await pool.query("UPDATE creatives SET creative_status=? WHERE id=?", [nextStatus, id]);
-      await pool.query("INSERT INTO review_audit_log (target_type,target_id,action,actor,note,created_at) VALUES (?,?,?,?,?,NOW())",
-        ['creative', id, action, _auditActor(req), note.slice(0, 255)]).catch(() => {});
-      res.json({ ok: true, id, kind, action, affected: 1, actor: _auditActor(req) });
-    }
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
+// ===== 批量审核中心（P0 补齐）：批量过审 + 留痕查询 =====
+// 单条审核 POST /api/admin/review 与待审列表 GET /api/admin/review/pending 已下线（2026-10-27 孤儿分诊）：
+// 单条过审/驳回走 /api/campaign/:id/approve|reject、/api/creative/:id/approve|reject（review.html 在用），
+// 待审列表走 /api/campaigns/review 与 /api/creatives——三处均为双份维护的第二入口。410 桩带迁移指引。
+const _singleReviewGone = (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'ADMIN_SINGLE_REVIEW_REMOVED',
+    message: '单条审核与待审列表已下线：审核走计划/素材各自的 approve|reject，待审列表走 /api/campaigns/review 与 /api/creatives。',
+    see: ['/api/campaigns/review', '/api/creatives', '/api/campaign/:id/approve', '/api/creative/:id/approve'],
+  });
+};
+app.post('/api/admin/review', _singleReviewGone);
+app.get('/api/admin/review/pending', _singleReviewGone);
 // 审核留痕（Point 11）
 app.get('/api/admin/review-audit', security.requireAuth('admin'), async (req, res) => {
   try {
@@ -468,25 +448,6 @@ app.get('/api/admin/review-audit', security.requireAuth('admin'), async (req, re
     if (req.query.target_id) { w.push('target_id=?'); v.push(+req.query.target_id); }
     const [rows] = await pool.query('SELECT * FROM review_audit_log ' + (w.length ? 'WHERE ' + w.join(' AND ') : '') + ' ORDER BY id DESC LIMIT 200', v);
     res.json(rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// 待审列表：?kind=campaign → adv_campaign 中 review_status='pending'；?kind=creative → creatives 中 creative_status IN ('draft','pending')
-app.get('/api/admin/review/pending', security.requireAuth('admin'), async (req, res) => {
-  const kind = String(req.query.kind || 'campaign').toLowerCase();
-  const limit = Math.min(500, Number(req.query.limit) || 100);
-  try {
-    if (kind === 'creative') {
-      const [rows] = await pool.query(
-        "SELECT id,campaign_id,advertiser,creative_status,format,title FROM creatives WHERE creative_status IN ('draft','pending') ORDER BY id DESC LIMIT ?",
-        [limit]);
-      res.json(rows);
-    } else {
-      const [rows] = await pool.query(
-        "SELECT id,name,advertiser,app_category,review_status,review_note,status FROM adv_campaign WHERE review_status='pending' ORDER BY id DESC LIMIT ?",
-        [limit]);
-      res.json(rows);
-    }
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

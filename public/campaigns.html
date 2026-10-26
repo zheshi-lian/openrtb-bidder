@@ -211,6 +211,13 @@
       <option value="interactive">互动广告（Interactive）</option>
       <option value="interstitial">插屏（Interstitial）</option>
       <option value="native">原生（Native）</option>
+      <optgroup label="AI 原生形态（LLM 应用位 · 试点）">
+        <option value="ai_result">AI 结果页内嵌（ai_result）</option>
+        <option value="ai_hint">AI 生成中赞助提示（ai_hint）</option>
+        <option value="ai_reward">AI 自愿激励位（ai_reward）</option>
+        <option value="ai_inline">AI 对话流内嵌（ai_inline）</option>
+        <option value="ai_followup">AI 追问建议位（ai_followup）</option>
+      </optgroup>
     </select></div>
     <div><label>⭐ 营销目标</label><select id="goal" onchange="onGoalChange()">
       <option value="CPM">曝光 CPM</option><option value="CPA">转化 CPA</option><option value="OCPI">安装 oCPI（目标单次安装成本）</option><option value="ROAS">回收 ROAS（Target ROAS）</option>
@@ -219,6 +226,9 @@
          用户会以为账户里设的目标 CPM 会被回填，实际不会。 -->
     <div><label id="bidlabel">目标 CPM(元)</label><input id="bidvalue" type="number" value="6" oninput="updateBudgetForecast(); updatePreflight()"></div>
     <div><label>底价(元/千次, 0=不限)</label><input id="bidfloor" type="number" min="0" step="0.1" placeholder="低于此价不参拍" oninput="updatePreflight()"></div>
+  </div>
+  <div id="aiFormatHint" class="hint" style="display:none;padding:10px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;margin-bottom:12px">
+    💡 <b>AI 原生形态说明</b>：专为 LLM 应用设计的五个不打扰位（结果页内嵌 / 生成中赞助提示 / 自愿激励 / 对话流 / 追问建议）。选择后本计划<b>只投这些形态的广告位</b>（其余形态不参竞）。试点期建议配合「转化 CPA」目标 + 生成完成事件（generate_success）跑首批数据。
   </div>
   <div id="playableHint" class="hint" style="display:none;padding:10px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;margin-bottom:12px">
     💡 <b>试玩广告说明</b>：用户上传 HTML5 试玩素材（ZIP 包），用户在广告位内直接试玩游戏片段。建议文件大小 ≤ 2MB（与素材库后端强制上限一致），首屏加载 ≤ 3 秒。适合游戏、电商、工具类 App 的转化场景（实际效果以 A/B 实测为准）。
@@ -752,6 +762,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
     const adType = document.getElementById('ad_type').value;
     const hint = document.getElementById('playableHint');
     if(hint) hint.style.display = (adType === 'playable' || adType === 'interactive') ? 'block' : 'none';
+    const aiHint = document.getElementById('aiFormatHint');
+    if(aiHint) aiHint.style.display = adType.indexOf('ai_') === 0 ? 'block' : 'none';
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -2640,7 +2652,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>

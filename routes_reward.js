@@ -324,7 +324,8 @@ app.post('/ssp/reward', async (req, res) => {
 });
 
 // 激励视频审计日志：既看发放成功，也看每一次被拒绝的原因（反作弊可追溯）
-app.get('/api/reward/log', async (req, res) => {
+// 全平台发放流水属运营数据，2026-10-27 补管理员鉴权（此前裸注册可匿名拉取）
+app.get('/api/reward/log', security.requireAuth('admin'), async (req, res) => {
   const limit = Math.min(100, Number(req.query.limit) || 20);
   try {
     const [rows] = await pool.query('SELECT imp_id,campaign_id,publisher,watched_ms,duration_ms,ratio,status,created_at FROM reward_log ORDER BY id DESC LIMIT ' + limit);

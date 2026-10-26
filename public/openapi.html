@@ -37,6 +37,28 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <p class="hint">设备 IP 需为公网地址；回环/保留段会被反作弊判定为无效流量（这是正确的生产行为）。</p>
 </div>
 <div class="card">
+<h2 style="margin-top:0">AI 应用接入 · AI 原生广告位（现已可用）</h2>
+<p class="hint" style="margin:0 0 8px">LLM 应用不必接完整 SDK，在 <code>/openrtb2/bid</code> 请求里声明两个扩展即可跑通 AI 原生位：<code>imp.ext.ad_type</code> 选形态、<code>imp.ext.ai_context</code> 声明"此刻在做什么"。平台只收结构化字段与哈希，<b>不收对话原文</b>（理解不留痕，结果留账）。</p>
+<pre>POST /openrtb2/bid
+{ "id":"req-ai-1",
+  "imp":[{"id":"1","banner":{"w":320,"h":50},
+          "ext":{ "ad_type":"ai_hint",            // 形态：ai_result / ai_inline / ai_followup / ai_hint / ai_reward
+                  "ai_context":{
+                    "task_type":"writing",         // 此刻任务类型（自由词，作相关性关键词）
+                    "moment":"generating",         // browsing / generating / task_completed / reviewing
+                    "completion_stage":0.4,        // 0~1 任务完成度
+                    "query_intent_hash":"a3f8…c2"  // 查询意图哈希（媒体侧先哈希，平台不见原文）
+                  }}}],
+  "app":{"bundle":"com.your.llmapp","name":"YourLLMApp"},
+  "device":{"ua":"…","ip":"203.0.113.9"} }</pre>
+<ul style="color:var(--mut);font-size:13px;padding-left:20px;margin:0">
+<li><b>ai_result</b> 结果页内嵌（≤96px，任务完成后的黄金时刻）｜<b>ai_hint</b> 生成中赞助提示（≤40px，不打断生成）｜<b>ai_reward</b> 自愿激励位｜<b>ai_inline</b> 对话流内嵌｜<b>ai_followup</b> 追问建议位。</li>
+<li>响应 <code>ext.intent_rt</code> 回显平台据此解析的实时意图（<code>source:"ai_context"</code>）；无成交时该字段也会返回，便于接入自检。</li>
+<li>更深的端侧交互特征（对话轮次/任务深度）可选接 <code>imp.ext.ai_signals</code>，打断成本会真实进排序（UX_cost）。</li>
+<li><b>优先级</b>：<code>ext.intent_token</code>（一次性）&gt; <code>ai_context</code>（媒体声明）&gt; SDK 行为事件（端侧推断）。</li>
+</ul>
+</div>
+<div class="card">
 <h2 style="margin-top:0">Agent / MCP 接入（规划中 · 2027）</h2>
 <p class="hint" style="margin:0 0 8px">平台正在把撮合层向 <b>AI agent 开放</b>：买方 agent（带预算自动竞价）与卖方 agent（媒体侧自动定价库存）将作为一等交易参与方，进入与人工投放<b>同一套</b> OpenRTB 拍卖、eCPM′ 排序、二价清算与 S2S HMAC 双端账本——平台不下场当买方，做的是「所有 agent 的交易所」；授权、限额、频控与结算由平台裁决。</p>
 <ul style="color:var(--mut);font-size:13px;padding-left:20px;margin:0">
@@ -50,7 +72,7 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <div id="groups"></div>
 <footer>AppLink API · 目录来源 <code>/api/openapi/routes</code> · <a href="/docs.html">接入文档</a> · <a href="/help.html">帮助中心</a></footer>
 </div>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/nav.js?v=e3d06d5492"></script>
 <script>
 var ALL=[];

@@ -211,6 +211,71 @@ app.put('/api/publisher/:domain/review', security.requireAdmin('pubreview'), asy
     res.json({ ok: true, domain, review_status: st });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// ══════════════ R6（2026-10-26）域名 DNS TXT 自动验证 ══════════════
+// 背景：域名归属此前只能靠人工审核确认。现在媒体在控制台生成一条 TXT 记录
+//   `dellai-verify=<token>`（token = HMAC(域名, 服务端密钥) 截断，换 token = 重新验证），
+// 平台实时 resolveTxt 校验，通过即 domain_verified=1——人工审核仍保留，但域名环节零等待。
+const dnsPromises = require('dns').promises;
+function domainVerifyToken(domain) {
+  return crypto.createHmac('sha256', String(process.env.SESSION_SECRET || 'dellai-domain-verify'))
+    .update('dellai-verify:' + String(domain || '').toLowerCase()).digest('hex').slice(0, 24);
+}
+// 生成/轮换验证记录（返回要配置的 TXT 值）
+app.post('/api/publisher/domain-verify/init', publisherOrApiKey, async (req, res) => {
+  try {
+    const dom = (req.account && req.account.t === 'publisher') ? req.account.s : normalizeDomain((req.body || {}).domain);
+    if (!dom) return res.status(400).json({ error: 'domain required' });
+    const [[p]] = await pool.query('SELECT domain FROM publishers WHERE domain=?', [dom]);
+    if (!p) return res.status(404).json({ error: 'publisher not found: ' + dom });
+    const token = domainVerifyToken(dom);
+    await pool.query('UPDATE publishers SET verify_token=?, domain_verified_at=0 WHERE domain=?', [token, dom]);
+    await security.logAudit(req, 'publisher:domain_verify_init', dom, '');
+    res.json({ ok: true, domain: dom, record: { name: dom, type: 'TXT', value: 'dellai-verify=' + token },
+      hint: '在你的 DNS 服务商为根域添加这条 TXT 记录（主机记录 @），生效后点「验证」（DNS 生效可能需要几分钟到数小时）' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 实时校验：resolveTxt 找到 dellai-verify=<当前 token> → domain_verified=1
+app.post('/api/publisher/domain-verify/check', publisherOrApiKey, async (req, res) => {
+  try {
+    const dom = (req.account && req.account.t === 'publisher') ? req.account.s : normalizeDomain((req.body || {}).domain);
+    if (!dom) return res.status(400).json({ error: 'domain required' });
+    const [[p]] = await pool.query('SELECT domain,verify_token,domain_verified FROM publishers WHERE domain=?', [dom]);
+    if (!p) return res.status(404).json({ error: 'publisher not found: ' + dom });
+    const token = p.verify_token || domainVerifyToken(dom);
+    const expected = 'dellai-verify=' + token;
+    let found = false, records = [];
+    try {
+      const [txt] = await dnsPromises.resolveTxt(dom);
+      records = (txt || []).map(a => Array.isArray(a) ? a.join('') : String(a));
+      found = records.indexOf(expected) >= 0;
+    } catch (e) {
+      return res.json({ ok: false, domain: dom, verified: false, reason: 'DNS_LOOKUP_FAILED', detail: e.code || e.message,
+        hint: '域名暂时解析不到 TXT 记录（记录未配置或 DNS 未生效）', record: { name: dom, type: 'TXT', value: expected } });
+    }
+    if (found) {
+      await pool.query('UPDATE publishers SET verify_token=?, domain_verified=1, domain_verified_at=? WHERE domain=?',
+        [token, Date.now(), dom]);
+      await security.logAudit(req, 'publisher:domain_verify_ok', dom, '');
+    }
+    res.json({ ok: true, domain: dom, verified: !!found || !!Number(p.domain_verified), matched: found,
+      txt_records: records.map(r => r.length > 60 ? r.slice(0, 60) + '…' : r),
+      record: { name: dom, type: 'TXT', value: expected },
+      hint: found ? '域名验证通过' : '未找到匹配记录，请核对 DNS 配置或稍后重试（DNS 生效有延迟）' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 状态查询（boot/控制台用）
+app.get('/api/publisher/domain-verify/status', publisherOrApiKey, async (req, res) => {
+  try {
+    const dom = (req.account && req.account.t === 'publisher') ? req.account.s : normalizeDomain(req.query.domain || '');
+    if (!dom) return res.status(400).json({ error: 'domain required' });
+    const [[p]] = await pool.query('SELECT domain,verify_token,domain_verified,domain_verified_at FROM publishers WHERE domain=?', [dom]);
+    if (!p) return res.status(404).json({ error: 'publisher not found: ' + dom });
+    const token = p.verify_token || domainVerifyToken(dom);
+    res.json({ ok: true, domain: dom, verified: !!Number(p.domain_verified),
+      verified_at: Number(p.domain_verified_at) || null,
+      record: { name: dom, type: 'TXT', value: 'dellai-verify=' + token } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 // ══════════════ App SDK 指纹情报（namespace → 广告网络）══════════
 // 三种使用方：
 //   媒体(路径②自助申报)：POST /api/publisher/sdk-intel        GET /api/publisher/sdk-intel
@@ -482,7 +547,8 @@ app.get('/api/publisher/:domain/key', security.requireAdmin('pubkey'), async (re
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/publishers', security.requireAdmin('publist'), async (_, res) => {
-  try { const [rows] = await pool.query('SELECT domain,name,contact,payout_rate,site_url,cat,geo,keywords,status FROM publishers'); res.json(rows); }
+  // 2026-10-27 review.html 媒体准入审核 tab 接线：补 review_status/review_note（additive，原调用方不受影响）
+  try { const [rows] = await pool.query('SELECT domain,name,contact,payout_rate,site_url,cat,geo,keywords,status,review_status,review_note FROM publishers'); res.json(rows); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 // 合规供给爬虫：抓取媒体方自己声明的 site_url，LLM 提取 cat/geo/keywords 回填（限流+冷却由调用方控制）

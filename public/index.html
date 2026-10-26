@@ -54,7 +54,7 @@
   <div class="grid">
     <div class="card">
       <h3>① 广告位实时竞价</h3>
-      <div class="d">Prebid.js 注册 AppLink adapter → 调 <code>/openrtb2/bid</code> → 渲染胜出创意。仅演示渲染，不触发真实扣费。</div>
+      <div class="d">Prebid.js 注册 AppLink adapter → 调 <code>/openrtb2/bid</code> → 渲染胜出创意。仅演示渲染，不触发真实扣费——<b>真实扣费</b>走 <code>/ssp/bid</code>（SSP 托管链路，媒体 SDK/服务端接入）或 <code>/notify</code>（持 HMAC 密钥的胜出通知）。</div>
       <div id="slot" class="slot">加载中…</div>
       <button onclick="requestAd(1500)">重新竞价</button>
     </div>
@@ -251,7 +251,7 @@
 
   requestAd(25000);   // 首屏：直连秒出；Prebid 后台加载完（最多等 25s）自动升级为 Prebid.js 竞价
 </script>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/nav.js?v=e3d06d5492"></script>
 <script src="/demo-map.js?v=92931185"></script>
 <script src="/consent.js?v=09b3634a6e"></script>

@@ -323,7 +323,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
         var cb = document.getElementById('au-snip-copy'); if (cb) cb.style.display = 'block';
         m.innerHTML = '<span style="color:#34d399">✓ 已创建 ' + esc(d.ad_unit_id) + ' · ' +
           (d.format === 'rewarded'
-            ? '已生成<b>指令式</b>埋点代码（用户点按钮 → 弹全屏视频 → 看完 → 服务端裁决 → 解锁）；贴到页面后把 <code>rewardUrl</code> 改成你的服务端地址'
+            ? '已生成<b>指令式</b>埋点代码（用户点按钮 → 弹全屏视频 → 看完 → 服务端裁决 → 解锁）；默认 rewardUrl 是平台同源中继，<b>贴到页面即可联调发奖</b>；上生产前请按 <a href="/docs/PUBLISHER-GUIDE.md" target="_blank">PUBLISHER-GUIDE 三步接入</a> 迁移到自建 HMAC 服务'
             : '点右上角「⧉ 复制」把代码贴到页面即可（SDK 会自动带上 data-ad-unit）') + '</span>' +
           '<div class="hint" style="margin-top:4px">审核状态 <b>' + esc(d.review_status || 'pending') + '</b>（pending 仍可正常投放；运营通过后结算更顺）。约 3 秒内生效（竞价候选快照 TTL≈3s）；贴完到 <a href="/integrity.html">集成自检</a> 验证有没有真的收到请求。</div>';
         // 新单元要立刻出现在「集成自检」的下拉里，否则用户点“触发一次测试广告”测到的还是旧单元。
@@ -583,7 +583,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     }
   </script>
 
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 
 <script src="/domainnav.js?v=e3d06d5492"></script><script src="/consent.js?v=09b3634a6e"></script>

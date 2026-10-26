@@ -109,6 +109,29 @@ input.w{width:220px}
   </div>
 </div>
 
+<!-- 对账逐行明细（2026-10-27 接线 /api/reports/reconciliation/lines，孤儿端点分诊 P1）：
+     逐笔对齐三本账（胜出应收 / 广告主实扣 / 媒体计提），异常行带问题标签；
+     修复动作（隔离孤儿 / 补记漏记）默认 dry-run，点"执行"才真正落库，全部留审计。 -->
+<div id="sec-recon" class="panel secpanel" style="display:none">
+  <div class="box">
+    <h3>对账逐行明细 <span class="muted" style="font-size:12px;font-weight:400">（served=胜出应收 · charged=广告主实扣 · payout=媒体计提，同 imp_id+req_id 三账对齐）</span></h3>
+    <div class="filter" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <select id="reconDays"><option value="1">近 1 天</option><option value="7" selected>近 7 天</option><option value="30">近 30 天</option></select>
+      <label style="font-size:12.5px"><input type="checkbox" id="reconOnlyBad" checked> 只看异常行</label>
+      <button onclick="loadReconLines()">刷新明细</button>
+      <button class="ghost" onclick="location.href='/api/reports/reconciliation/csv'">导出 CSV</button>
+      <span style="flex:1"></span>
+      <button class="ghost" onclick="reconRepair('repair')">孤儿隔离（先干跑）</button>
+      <button class="ghost" onclick="reconRepair('repair-wins')">补记漏记（先干跑）</button>
+    </div>
+    <div id="reconSummary" class="muted" style="font-size:12.5px;margin-bottom:8px">加载中…</div>
+    <div class="tablewrap">
+      <table id="reconTable"><thead><tr><th>时间</th><th>imp_id</th><th>计划</th><th>媒体</th><th>应收(元)</th><th>实扣(元)</th><th>计提(元)</th><th>应计提(元)</th><th>状态</th></tr></thead><tbody><tr><td colspan="9" class="muted">加载中…</td></tr></tbody></table>
+    </div>
+    <div id="reconOrphans" style="margin-top:10px"></div>
+  </div>
+</div>
+
 <script>
 var BASE = location.origin;
   function yuan(micros) { return (Number(micros || 0) / 1e6).toFixed(2); }
@@ -249,6 +272,67 @@ var BASE = location.origin;
   loadReconAlert();
   loadPlatformMode();
   loadOpsDigest();
+  // 对账逐行明细不进 5s 轮询（查询重）：切到该分区时拉取一次，之后按钮手动刷新
+  var secObserver = new MutationObserver(function () {
+    var p = document.getElementById('sec-recon');
+    if (p && p.style.display !== 'none' && !p.dataset.loaded) { p.dataset.loaded = '1'; loadReconLines(); }
+  });
+  var reconPanel = document.getElementById('sec-recon');
+  if (reconPanel) secObserver.observe(reconPanel, { attributes: true, attributeFilter: ['style'] });
+
+  // ── 对账逐行明细（2026-10-27 接线 /api/reports/reconciliation/lines；repair/repair-wins 默认 dry-run）──
+  function micros(v) { return (Number(v || 0) / 1e6).toFixed(4); }
+  function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function loadReconLines() {
+    var days = document.getElementById('reconDays').value;
+    var only = document.getElementById('reconOnlyBad').checked ? '&only=mismatch' : '';
+    var tb = document.querySelector('#reconTable tbody');
+    fetch('/api/reports/reconciliation/lines?days=' + days + '&limit=200' + only, { credentials: 'include' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || d.error) { document.getElementById('reconSummary').textContent = '加载失败：' + ((d && d.error) || 'unknown'); return; }
+        var s = d.summary || {};
+        document.getElementById('reconSummary').innerHTML =
+          '窗口 ' + s.lines + ' 行 · OK ' + s.ok + ' · <span style="color:#fbbf24">重复拍卖 ' + s.duplicate_auction + '</span>' +
+          ' · 无账本 ' + s.no_ledger + ' · 金额不符 ' + s.amount_mismatch + ' · 分成不符 ' + s.payout_mismatch +
+          ' · 孤儿账本 <span style="color:#f87171">' + s.orphan_ledger_rows + ' 行 / ¥' + s.orphan_ledger_cny + '</span>' +
+          '（应收 ¥' + micros(s.served_cny) + ' · 实扣 ¥' + micros(s.charged_cny) + ' · 计提 ¥' + micros(s.payout_cny) + '）';
+        var rows = d.rows || [];
+        tb.innerHTML = rows.length ? rows.map(function (x) {
+          var bad = x.status !== 'OK';
+          return '<tr><td>' + escHtml(String(x.created_at || '').slice(0, 19)) + '</td><td style="max-width:140px;word-break:break-all">' + escHtml(x.imp_id) + '</td>' +
+            '<td>' + x.campaign_id + '</td><td>' + escHtml(x.publisher) + '</td>' +
+            '<td>' + micros(x.served_micros) + '</td><td>' + micros(x.charged_micros) + '</td><td>' + micros(x.payout_micros) + '</td><td>' + micros(x.expected_payout_micros) + '</td>' +
+            '<td style="color:' + (bad ? '#fbbf24' : '#34d399') + ';font-size:12px">' + escHtml(x.status) + '</td></tr>';
+        }).join('') : '<tr><td colspan="9" class="muted">该窗口没有异常行</td></tr>';
+        var orph = d.orphan_ledger || [];
+        document.getElementById('reconOrphans').innerHTML = orph.length
+          ? '<b style="font-size:13px">孤儿账本（扣了钱但没有胜出行）</b><div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>imp_id</th><th>req_id</th><th>计划</th><th>金额(元)</th><th>时间</th></tr></thead><tbody>' +
+            orph.slice(0, 50).map(function (o) {
+              return '<tr><td style="max-width:140px;word-break:break-all">' + escHtml(o.imp_id) + '</td><td>' + escHtml(o.req_id) + '</td><td>' + o.campaign_id + '</td><td>' + micros(o.charge_micros) + '</td><td>' + escHtml(String(o.created_at || '').slice(0, 19)) + '</td></tr>';
+            }).join('') + '</tbody></table></div>'
+          : '';
+      })
+      .catch(function (e) { document.getElementById('reconSummary').textContent = '加载失败：' + e.message; });
+  }
+  // 修复动作：先干跑（不带 apply=1），把影响面展示给运营确认；确认后才带 apply=1 真正执行（服务端还有 50% 闸门+审计）
+  function reconRepair(kind) {
+    fetch('/api/reports/reconciliation/' + kind, { method: 'POST', credentials: 'include' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || d.error) { alert('干跑失败：' + ((d && d.error) || 'unknown')); return; }
+        var n = d.would_mark != null ? d.would_mark : d.would_backfill;
+        var amt = micros(d.micros);
+        if (!confirm('干跑结果：将' + (kind === 'repair' ? '隔离' : '补记') + ' ' + n + ' 行，金额 ¥' + amt + '\n\n确认真正执行？（动作会写审计日志；超过总投放 50% 需人工复核）')) return;
+        fetch('/api/reports/reconciliation/' + kind + '?apply=1', { method: 'POST', credentials: 'include' })
+          .then(function (r2) { return r2.json(); })
+          .then(function (d2) {
+            alert(d2.ok ? ('已执行 ✓ ' + (d2.marked != null ? ('隔离 ' + d2.marked + ' 行') : ('补记 ' + (d2.backfilled || 0) + ' 行'))) : ('执行被拒：' + (d2.error || 'unknown') + '\n' + (d2.hint || '')));
+            loadReconLines();
+          });
+      })
+      .catch(function (e) { alert('干跑失败：' + e.message); });
+  }
 
   // W6 · Agent 运营日报：/api/agent/ops-digest 只读巡检，与广告主晨报同一套交互
   // （严重度徽标 + 一句话 + 证据链接）；每 5 分钟随页面轮询刷新一次。
@@ -286,7 +370,7 @@ var BASE = location.origin;
 
 
 </div>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 
 <script src="/domainnav.js?v=e3d06d5492"></script>

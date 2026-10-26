@@ -76,6 +76,14 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     <p class="hint">完整收益 / 对账 / 回执裁决明细见 <a href="/publisher_report.html" style="color:#7fd1ff">概览/报表</a>。</p>
   </div>
 
+  <div class="card">
+    <h3>激励视频奖励漏斗（看完有没有拿到钱）</h3>
+    <div class="hint">发放/拒绝的实时分布，用于排查"用户看完了视频但没拿到奖励"的体验问题。端点 2026-10-26 上线，2026-10-27 接上本页入口。</div>
+    <div id="rw-sum" class="hint" style="margin:8px 0">加载中…</div>
+    <button class="ghost" onclick="loadRewardSummary()">刷新漏斗</button>
+    <div id="rw-reasons" class="hint" style="margin-top:6px"></div>
+  </div>
+
   <div class="card" id="sec-email">
     <h3>邮箱验证（提现前置）</h3>
     <div class="hint">未验证不影响接 SDK 与看收益；<b>发起提现前必须完成</b>（与广告主侧真实扣费授权同一安全级别）。</div>
@@ -203,6 +211,20 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
           tax_form_url: document.getElementById('p-taxform-url').value.trim() }) });
       var d = await r.json().catch(function(){ return {}; });
       m.textContent = r.ok ? '已保存收款信息 ✓' : ('失败：' + (d.error || JSON.stringify(d)));
+    }
+    // 激励漏斗（2026-10-27 接线 /api/reward/summary）：发放/拒绝分布，排查"看完没拿到奖励"
+    async function loadRewardSummary(){
+      if (!whoami()) return;
+      var el = document.getElementById('rw-sum'), rs = document.getElementById('rw-reasons');
+      el.textContent = '加载中…'; rs.textContent = '';
+      var d = await (await fetch('/api/reward/summary')).json().catch(function(){ return {}; });
+      if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
+      var total = Number(d.total || 0), granted = Number(d.granted || 0), rejected = Number(d.rejected || 0);
+      var rate = total ? (granted / total * 100).toFixed(1) + '%' : '—';
+      el.innerHTML = '总观看 <b>' + total + '</b> · 已发放 <b style="color:#34d399">' + granted + '</b> · 被拒 <b style="color:#f87171">' + rejected + '</b> · 发放率 <b>' + rate + '</b>';
+      rs.innerHTML = (d.by_status || []).slice(0, 8).map(function(x){
+        return '<span class="tag" style="margin:2px 4px 2px 0">' + String(x.status).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }) + ' × ' + x.n + '</span>';
+      }).join('') || '暂无明细';
     }
     async function loadSettle(){
       if (!whoami()) return;
@@ -386,10 +408,10 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
           ' · 与「结算概览」的应付现金口径一致，可用于逐条比对</div>'
         : '<span class="hint">这些曝光尚未落到 bid_win_log（还没计胜），收入明细为空。</span>';
     }
-    whoami(); loadKey(); loadPay(); loadSettle(); loadPayout(); loadWinNotices(); loadAlerts();
+    whoami(); loadKey(); loadPay(); loadSettle(); loadPayout(); loadWinNotices(); loadAlerts(); loadRewardSummary();
   </script>
 
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 
 <script src="/domainnav.js?v=e3d06d5492"></script><script src="/consent.js?v=09b3634a6e"></script>

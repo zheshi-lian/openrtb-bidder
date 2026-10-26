@@ -31,6 +31,11 @@ code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
     <div class="hint" id="mmpMsg" style="margin-top:8px"></div>
   </div>
 
+  <div class="card" style="border:2px solid #3b82f6">
+    <h3>①.1 回传健康度（近 7 天） <span class="seg" style="background:#3b82f6;color:#fff">新增</span></h3>
+    <div id="mmpHealth" class="hint">加载中…</div>
+  </div>
+
   <div class="card">
     <h3>③ 监测链接模板与 macro（填入 MMP / 跟踪后台）</h3>
     <p class="hint">平台在投放时向以下宏注入实时值；把这些链接填进你的 MMP「跟踪链接」配置即可打通点击/曝光归因。</p>
@@ -220,8 +225,31 @@ function api(path, body, method){
 }
 function me(){ return (window.Auth && Auth.get())||null; }
 
+  // P1-4（2026-10-27 排期）：回传健康度卡 —— 匹配率 / 验签失败 / 未知曝光占比 / 近期事件
+  async function loadMmpHealth(){
+    const el = document.getElementById('mmpHealth');
+    if(!el) return;
+    try{
+      const d = await api('/api/mmp/health');
+      if(!d || d.ok === false){ el.textContent = '加载失败：' + ((d && d.error) || '未知错误'); return; }
+      const i = d.inbound || {};
+      const fmtR = r => (r == null ? '—' : (r * 100).toFixed(1) + '%');
+      const esc2 = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const evs = (d.last_events || []).slice(0, 5).map(e =>
+        '<div>' + esc2(e.created_at || '') + ' · ' + esc2(e.provider) + ' · ' + esc2(e.event) + ' · ' + (e.ok ? '✅' : '❌') + '</div>').join('');
+      el.innerHTML =
+        '状态：<b>' + esc2(d.status) + '</b>（' + (d.configs || []).length + ' 个配置）'
+        + '<br>7 天回传：<b>' + (i.d7 || 0) + '</b> 条，成功 <b>' + (i.ok_d7 || 0) + '</b> 条，匹配率 <b>' + fmtR(i.match_rate_d7) + '</b>'
+        + '<br>24h 回传：' + (i.h24 || 0) + ' 条，匹配率 ' + fmtR(i.match_rate_h24)
+        + '<br>7 天归因转化：<b>' + ((d.attributed && d.attributed.conv_d7) || 0) + '</b> 笔 / 回传金额 ¥' + ((d.attributed && d.attributed.revenue_d7_cny) || 0)
+        + (evs ? '<div style="margin-top:6px">近期事件：</div>' + evs : '<div style="margin-top:6px">近期事件：暂无（7 天内没有收到任何回传）</div>')
+        + ((d.checklist || []).length ? '<div style="margin-top:6px">接入清单：' + (d.checklist.map(c => (c.ok ? '✅ ' : '⬜ ') + esc2(c.label)).join(' · ')) + '</div>' : '');
+    }catch(e){ el.textContent = '加载失败：' + e.message; }
+  }
+
 async function mmpLoad(){
   const adv = (me()&&me().scope)||'';
+  loadMmpHealth();
   const rows = await api('/api/mmp/config'+(adv?('?advertiser='+encodeURIComponent(adv)):''));
   const box = document.getElementById('mmpList');
   if(!Array.isArray(rows)||!rows.length){ box.innerHTML='<span class="hint">尚未配置任何 MMP。在上方 ② 新增一个回传地址即可开始归因对接。</span>'; return; }
@@ -540,7 +568,7 @@ async function loadFunnel(){
 })();
 </script>
 
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>

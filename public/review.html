@@ -44,6 +44,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
     <div class="rv-ov" onclick="jumpG('g-camp')" id="ov-camp"><b>…</b><span>计划待审</span></div>
     <div class="rv-ov" onclick="jumpG('g-unit')" id="ov-unit"><b>…</b><span>广告单元待审</span></div>
     <div class="rv-ov" onclick="jumpG('g-crea')" id="ov-crea"><b>…</b><span>素材待审</span></div>
+    <div class="rv-ov" onclick="jumpG('g-pub')" id="ov-pub"><b>…</b><span>媒体待审</span></div>
     <div class="rv-ov" onclick="toggleAll()" id="ov-all"><b style="font-size:16px;padding-top:6px">展开 / 收起</b><span>全部分组</span></div>
   </div>
 
@@ -101,9 +102,24 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
     </div>
   </details>
 
+  <!-- ═══ 媒体准入（默认收起）：驳回后媒体停售，是唯一恢复入口 ═══ -->
+  <details class="rv-group" id="g-pub">
+    <summary>④ 媒体准入审核 <span class="rv-badge" id="bd-pub">…</span><span class="sub">pending/rejected 停售 · approved 正常售卖 · 写 Redis，竞价 worker 实时生效</span></summary>
+    <div class="rv-body">
+      <div class="hint">驳回必须填原因——媒体在「结算」页能看到原因并据此整改。此前该开关无任何运营入口，驳回后媒体会永久卡死。</div>
+      <div style="display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap">
+        <select id="pst" onchange="loadPub()">
+          <option value="all">全部</option><option value="pending">待审核</option><option value="approved">已通过</option><option value="rejected">已驳回</option>
+        </select>
+        <button onclick="loadPub()" style="background:#3b82f6">刷新</button>
+      </div>
+      <div class="tablewrap"><table id="ptbl"><thead><tr><th>域名</th><th>名称</th><th>联系</th><th>分成</th><th>品类/地域</th><th>审核状态</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </details>
+
   <!-- ═══ 配置区（默认收起）：规则是"怎么自动判"，和"现在要审什么"是两件事，不该抢队列的屏幕 ═══ -->
   <details class="rv-group" id="g-rule">
-    <summary>④ 审核规则引擎 <span class="sub">关键词 / 敏感词 / 落地域名 / 图片MD5 + 人工兜底 —— 配置项，改完对后续提交生效</span></summary>
+    <summary>⑤ 审核规则引擎 <span class="sub">关键词 / 敏感词 / 落地域名 / 图片MD5 + 人工兜底 —— 配置项，改完对后续提交生效</span></summary>
     <div class="rv-body">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
         <input id="r-name" placeholder="规则名" style="width:150px">
@@ -129,7 +145,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
 
   <!-- ═══ 留痕：按需弹出 ═══ -->
   <div class="card" id="audit-card" style="display:none">
-    <h3>⑤ 审核留痕 · <span id="audit-target"></span></h3>
+    <h3>⑥ 审核留痕 · <span id="audit-target"></span></h3>
     <div class="tablewrap"><table id="atbl"><thead><tr><th>时间</th><th>对象</th><th>动作</th><th>操作人</th><th>说明</th></tr></thead><tbody></tbody></table></div>
     <button class="ghost" onclick="document.getElementById('audit-card').style.display='none'">关闭</button>
   </div>
@@ -165,7 +181,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
     }
     function jumpG(id){ const el = document.getElementById(id); el.open = true; el.scrollIntoView({behavior:'smooth', block:'start'}); }
     function toggleAll(){
-      const groups = ['g-camp','g-unit','g-crea','g-rule'];
+      const groups = ['g-camp','g-unit','g-crea','g-pub','g-rule'];
       const anyClosed = groups.some(g => !document.getElementById(g).open);
       groups.forEach(g => document.getElementById(g).open = anyClosed);
     }
@@ -363,6 +379,45 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
       }
     });
 
+    // ── 媒体准入审核（2026-10-27 接线：PUT /api/publisher/:domain/review 此前无任何页面入口，
+    //    驳回后媒体永久卡死；清单复用 /api/publishers，已补 review_status/review_note 字段）──
+    async function loadPub(){
+      const st = document.getElementById('pst').value;
+      const rows = await (await fetch('/api/publishers')).json().catch(()=>[]);
+      const tb = document.querySelector('#ptbl tbody'); tb.innerHTML='';
+      if (rows && rows.error) { tb.innerHTML = '<tr><td colspan="8">' + esc(rows.error) + '（需平台运营账号）</td></tr>'; return; }
+      const all = rows || [];
+      const pendingN = all.filter(p => (p.review_status || 'pending') === 'pending').length;
+      setBadge('bd-pub', pendingN); setOv('ov-pub', pendingN);
+      const filtered = st === 'all' ? all : all.filter(p => (p.review_status || 'pending') === st);
+      filtered.forEach(p=>{
+        const rv = p.review_status || 'pending';
+        const badge = rv==='approved' ? '<span class="tag" style="color:#34d399;border-color:#234a35">已通过</span>'
+          : (rv==='rejected' ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d">已驳回</span>'
+          : '<span class="tag" style="color:#fbbf24;border-color:#7c5a12">待审核</span>');
+        const tr=document.createElement('tr');
+        tr.innerHTML='<td><code>'+esc(p.domain)+'</code></td><td>'+esc(p.name||'')+'</td><td>'+esc(p.contact||'')+'</td>'+
+          '<td>'+((Number(p.payout_rate)||0)*100).toFixed(0)+'%</td><td>'+esc(p.cat||'*')+' / '+esc(p.geo||'*')+'</td>'+
+          '<td>'+badge+'</td><td style="max-width:200px;word-break:break-all;color:#f87171">'+esc(p.review_note||'')+'</td>'+
+          '<td>'+(rv!=='approved'?'<button onclick="reviewPub(\''+esc(p.domain)+'\',\'approved\')">通过</button> ':'')+
+          (rv!=='rejected'?'<button class="bad" onclick="rejectPub(\''+esc(p.domain)+'\')">驳回</button> ':'')+
+          (rv!=='pending'?'<button class="ghost" onclick="reviewPub(\''+esc(p.domain)+'\',\'pending\')">退回待审</button>':'')+'</td>';
+        tb.appendChild(tr);
+      });
+      if(!filtered.length) tb.innerHTML='<tr><td colspan="8">暂无</td></tr>';
+    }
+    async function reviewPub(domain,status,note){
+      const r = await fetch('/api/publisher/'+encodeURIComponent(domain)+'/review',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status,note:note||''})});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) UI.toast('失败：'+(d.error||''),'err'); else UI.toast(domain+' → '+status,'ok');
+      loadPub();
+    }
+    async function rejectPub(domain){
+      const note = await UI.prompt('填写驳回原因（媒体后台会看到，请写清如何整改）：');
+      if(!note||!note.trim()) return;
+      await reviewPub(domain,'rejected',note.trim());
+    }
+
     // 规则引擎
     async function loadRules(){
       const rows=await (await fetch('/api/admin/review-rules')).json().catch(()=>[]);
@@ -397,10 +452,10 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
       if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="5">暂无留痕</td></tr>';
     }
 
-    loadCr(); loadCamp(); loadUnitReview(); loadRules();
+    loadCr(); loadCamp(); loadUnitReview(); loadRules(); loadPub();
   </script>
 
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>

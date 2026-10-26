@@ -92,8 +92,37 @@
       <b style="color:#34d399">为什么 eCPM′ 更好？</b> 纯出价排序忽略广告质量与转化效果；黑盒 AI 排序不可解释。eCPM′ 用「质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价」统一衡量：质量度无量纲，乘折算出价后单位才是"元/千次"；出价高但效果差排不上去，效果好自然拿到更低成本。<b>取值按出价目标（CPM / oCPI / ROAS）与行业自适应</b>——品牌曝光走 CPM 分支不会归零，游戏看 LTV/ROAS，电商看即时 GMV；每个 bid 可解释、可审计。
     </div>
   </div>
+
+  <!-- ⑦ 竞价快照诊断：GET /api/admin/bid-snapshot 早已实现（admin 只读），2026-10-27 接上入口。
+       排障"为什么没广告"的第一站：快照不就绪 / 品类桶缺计划 / 地域桶对不上都会表现为全站 no-bid。 -->
+  <div class="panel">
+    <h3 style="margin:0 0 8px">⑦ 竞价快照诊断 <span class="hint" style="font-weight:400">（排障 no-bid：看计划的品类/地域桶里到底有没有候选）</span></h3>
+    <div class="row" style="align-items:flex-end">
+      <button onclick="loadBidSnapshot()">刷新快照</button>
+      <span class="small" id="snap-status">未加载</span>
+    </div>
+    <div class="small" id="snap-out" style="margin-top:8px;padding:10px;background:#101a33;border-radius:8px;border:1px solid var(--line);white-space:pre-wrap;max-height:260px;overflow:auto">点击「刷新快照」加载。</div>
+  </div>
 </div>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script>
+// 竞价快照诊断（2026-10-27 接线 /api/admin/bid-snapshot）：no-bid 时直接看桶内容
+async function loadBidSnapshot(){
+  const st=document.getElementById('snap-status'), out=document.getElementById('snap-out');
+  st.textContent='加载中…';
+  try{
+    const r=await Auth.api('/api/admin/bid-snapshot');
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||d.error){ st.textContent='加载失败'; out.textContent=(d.error||('HTTP '+r.status))+'（需平台运营账号）'; return; }
+    st.textContent=d.ok?('快照就绪 · '+d.campaigns+' 条计划 · 刷新于 '+Math.round((d.refreshed_ms_ago||0)/1000)+'s 前'):'快照未就绪';
+    st.style.color=d.ok?'#34d399':'#f87171';
+    const cats=Object.entries(d.by_cat||{}).map(([k,v])=>k+'('+v.length+')').join(' ')||'（空）';
+    const geos=Object.entries(d.by_geo||{}).map(([k,v])=>k+'('+v.length+')').join(' ')||'（空）';
+    const ids=(d.ids||[]).slice(0,40).join(', ')+((d.ids||[]).length>40?(' …共 '+d.ids.length):'');
+    out.textContent='【提示】'+(d.hint||'')+'\n\n品类桶 by_cat：'+cats+'\n地域桶 by_geo：'+geos+'\n候选池计划 ids：'+(ids||'（空）');
+  }catch(e){ st.textContent='网络错误'; out.textContent=e.message; }
+}
+</script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script>
 function log(msg,cls){const d=document.querySelector('#log');const t=new Date().toLocaleTimeString();const el=document.createElement('div');el.innerHTML=`<span class="t">[${t}]</span> <span class="${cls||''}">${msg}</span>`;d.appendChild(el);d.scrollTop=d.scrollHeight;}

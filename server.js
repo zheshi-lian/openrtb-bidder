@@ -249,19 +249,15 @@ async function setPlatformMode(mode, byUser) {
   _platformModeCache = mode;
   return mode;
 }
-// ===== 生产授权自助申请（P0）=====
-// 邮箱已验证 → 自动开通生产模式（人工只抽检）；未验证 → 返回需要验证邮箱
-app.post('/api/advertiser/producing/apply', security.requireAuth(), async (req, res) => {
-  try {
-    if (req.account.t !== 'advertiser') return res.status(403).json({ error: '仅广告主可申请' });
-    const [[acc]] = await pool.query('SELECT id,email_verified,producing_mode FROM accounts WHERE username=? AND type=?', [req.account.u, 'advertiser']);
-    if (!acc) return res.status(404).json({ error: '账号不存在' });
-    if (Number(acc.producing_mode) === 1) return res.json({ ok: true, producing_mode: 1, note: '已开通生产模式' });
-    if (Number(acc.email_verified) !== 1) return res.status(400).json({ error: '请先完成邮箱验证', need: 'email_verification' });
-    await pool.query('UPDATE accounts SET producing_mode=1 WHERE id=?', [acc.id]);
-    await security.logAudit(req, 'account:producing_apply', req.account.u, 'self_service').catch(() => {});
-    res.json({ ok: true, producing_mode: 1, note: '生产模式已开通' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+// 生产授权自助申请：旧版 POST /api/advertiser/producing/apply 已下线（2026-10-27 孤儿分诊），
+// 统一走 /api/campaign/authorize（readiness 检查 + 设 producing_mode=1 + 顺带把沙箱计划切回生产）。
+// 保留 410 桩带迁移指引：?v= 静态资源 immutable 缓存一年，旧前端/脚本仍可能打到旧路径，不能静默 404。
+app.post('/api/advertiser/producing/apply', (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'PRODUCING_APPLY_REMOVED',
+    message: '生产授权已统一走 /api/campaign/authorize：含 readiness 检查（余额/风控/邮箱验证为 blocking），通过即开通并把沙箱计划切回生产。',
+    see: ['/api/campaign/authorize', '/api/campaign/env'],
+  });
 });
 
 async function getAccountProducingMode(advertiser) {
@@ -651,6 +647,7 @@ const scoreOwnDemand = require('./bid_kernel').makeKernel({
   metrics,
   mintegralDSP,
   ml,
+  mmpAttrib: require('./mmp_hub').attribOf,
   neuralBridge,
   oeDSP,
   osTargetMatch,
@@ -2049,6 +2046,9 @@ async function init() {
     await pool.query("ALTER TABLE mmp_postback_log ADD COLUMN amount_cny DECIMAL(14,2) DEFAULT 0").catch(() => {});
     await pool.query("ALTER TABLE mmp_postback_log ADD COLUMN sig_ok TINYINT DEFAULT 0").catch(() => {});
     await pool.query("ALTER TABLE mmp_postback_log ADD COLUMN inbound TINYINT DEFAULT 0").catch(() => {});
+    // P0-3（2026-10-27 排期）：计划级形态定向——空=不限；"ai_result,ai_hint"=只投这些形态。
+    // 服务端候选过滤在 bid_kernel（format_target_skip）。
+    await pool.query("ALTER TABLE adv_campaign ADD COLUMN ad_formats VARCHAR(255) DEFAULT ''").catch(() => {});
     // ── LTV 塔的数据管道（BP §5.6 第二步的前置）─────────────────────────
     // 此前全库没有任何「用户级付费 / 续费」表：只有 B 端的 adv_recharge（平台与广告主之间的充值），
     // 那是合同的钱不是用户的钱。没有这张表，LTV 塔永远无米下锅，第一批客户来了也没地方落数据。
@@ -4468,12 +4468,14 @@ app.get('/api/advertiser/cohort', security.requireAuth('admin', 'advertiser'), a
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.put('/api/campaign/:id/tags', security.requireAdmin('tags'), async (req, res) => {
-  try {
-    const { intent_tags } = req.body || {};
-    await pool.query('UPDATE adv_campaign SET intent_tags=? WHERE id=?', [intent_tags || '', +req.params.id]);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+// 意图标签 PUT /api/campaign/:id/tags 已下线（2026-10-27 孤儿分诊）：
+// campaigns.html 计划创建/编辑直接写 intent_tags 字段，本端点是第二份写入口。410 桩带迁移指引。
+app.put('/api/campaign/:id/tags', (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'CAMPAIGN_TAGS_REMOVED',
+    message: '意图标签统一走计划编辑 PUT /api/campaign/:id 的 intent_tags 字段（campaigns.html 编辑弹窗）。',
+    see: ['/api/campaign/:id'],
+  });
 });
 // 素材审核通过（只有通过 approved 的素材才参拍）
 app.put('/api/campaign/:id/approve', security.requireAuth('admin', 'advertiser'), async (req, res) => {
@@ -4510,35 +4512,27 @@ app.put('/api/campaign/:id/resubmit', security.requireAuth('admin', 'advertiser'
 });
 // 计划编辑：广告主可改自己的计划；被驳回的计划修改后自动重新进入审核（pending）。
 // 此前没有通用编辑接口，计划被驳回只能整条重建（需求侧漏斗断点）。
-// ===== 频控（Freq Cap）设置：广告主可自助设置「同一设备 N 小时内最多看 M 次」=====
-// 数据结构与判定逻辑都在 pacing.js（campaign_delivery.freq_cap + gate/freqAllow），
-// 这里只补「带归属校验的读写入口」——原 /api/pacing/:cid 无鉴权，任何人可改任意计划节奏，属数据越权面。
+// 计划归属校验（多端点共用）：素材绑定/creatives/pacing 编辑等都靠它拦跨租户
+// 注意：这里必须带 review_status —— /api/campaign/:id/creatives 的「素材就绪自动审核」
+// 依赖 own.c.review_status，此前 SELECT 漏了该列导致自动审核永远不触发（review_status 一直是 pending）。
 async function assertCampaignOwner(req, cid) {
-  // 注意：这里必须带 review_status —— /api/campaign/:id/creatives 的「素材就绪自动审核」
-  // 依赖 own.c.review_status，此前 SELECT 漏了该列导致自动审核永远不触发（review_status 一直是 pending）。
   const [[c]] = await pool.query('SELECT id,advertiser,review_status FROM adv_campaign WHERE id=?', [cid]);
   if (!c) return { ok: false, code: 404, msg: 'campaign not found' };
   if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return { ok: false, code: 403, msg: '无权操作他人计划' };
   return { ok: true, c };
 }
-app.get('/api/campaign/:id/freqcap', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const cid = +req.params.id;
-  const own = await assertCampaignOwner(req, cid);
-  if (!own.ok) return res.status(own.code).json({ error: own.msg });
-  const d = await pacing.delivery(cid);
-  res.json({ campaign_id: cid, freq_cap: d.freqCap || null, daypart: d.daypart, mode: d.mode, timezone: d.timezone || '' });
-});
-app.post('/api/campaign/:id/freqcap', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const cid = +req.params.id;
-  const own = await assertCampaignOwner(req, cid);
-  if (!own.ok) return res.status(own.code).json({ error: own.msg });
-  const b = req.body || {};
-  // 传 {count:0} 或 {enabled:false} 表示关闭频控
-  const fc = (b.enabled === false || Number(b.count) <= 0) ? null : normalizeFreqCap(b);
-  const out = await pacing.save(cid, { freqCap: fc });
-  await security.logAudit(req, 'campaign:freqcap', 'campaign#' + cid, JSON.stringify(b).slice(0, 120));
-  res.json({ ok: true, campaign_id: cid, freq_cap: out.freqCap || null });
-});
+// 频控读写 GET/POST /api/campaign/:id/freqcap 已下线（2026-10-27 孤儿分诊）：
+// 页面统一走 /api/pacing/:cid（读）与计划编辑的 freq_cap 字段（写）。410 桩带迁移指引。
+// 数据结构与判定逻辑在 pacing.js（campaign_delivery.freq_cap + gate/freqAllow）。
+const freqcapGone = (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'CAMPAIGN_FREQCAP_REMOVED',
+    message: '频控统一走 /api/pacing/:cid（读）与计划编辑 PUT /api/campaign/:id 的 freq_cap 字段（写）。',
+    see: ['/api/pacing/:cid', '/api/campaign/:id'],
+  });
+};
+app.get('/api/campaign/:id/freqcap', freqcapGone);
+app.post('/api/campaign/:id/freqcap', freqcapGone);
 
 // ===== 多素材 A/B 管理（单计划 → 多素材，Thompson 自动优选 + 疲劳度）=====
 // GET  返回该计划挂着的素材 + 实时疲劳度（供广告主看"哪条素材开始疲劳"）
@@ -4616,34 +4610,14 @@ app.post('/api/campaign/:id/creatives', security.requireAuth('admin', 'advertise
   res.json({ ok: true, campaign_id: cid, attached: okIds, ab_mode: okIds.length !== 1, auto_review: autoReview });
 });
 
-// 运维/初始化：给「剩余未绑定素材的计划」自动补一支已审素材。
-// 背景：开户即送的示例素材 campaign_id=0，被计划 creative_id 指向后，pickCreative 的 pinned 回退要求
-// campaign_id 匹配，导致取不到 → 计划实际投不出去。本接口为仍缺「计划级已审素材」的计划补一条（幂等）。
-app.post('/api/admin/bind-remaining-creatives', security.requireAuth('admin'), async (req, res) => {
-  try {
-    const [unbound] = await pool.query(`
-      SELECT c.id, c.name, c.advertiser, c.landing_url, c.creative_html
-      FROM adv_campaign c
-      WHERE NOT EXISTS (
-        SELECT 1 FROM creatives cr WHERE cr.campaign_id=c.id AND cr.creative_status='approved'
-      )`);
-    const bound = [];
-    for (const c of unbound) {
-      const landing = String(c.landing_url || '');
-      const safeName = String(c.name || ('计划#' + c.id)).replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const html = (c.creative_html && String(c.creative_html).trim())
-        ? c.creative_html
-        : '<div style="padding:16px;background:#3b82f6;color:#fff;border-radius:10px;font-size:15px">' + safeName + ' · 点击了解更多</div>';
-      const title = '自动绑定·' + safeName;
-      const [r] = await pool.query(
-        "INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,landing_url,width,height,creative_status) VALUES (?,?,'any','html',?,?,?,0,0,'approved')",
-        [c.advertiser, c.id, title, html, landing]);
-      await pool.query('UPDATE adv_campaign SET creative_id=? WHERE id=?', [r.insertId, c.id]);
-      bound.push({ id: c.id, creative_id: r.insertId });
-    }
-    await security.logAudit(req, 'admin:bind_remaining_creatives', '*', 'bound=' + bound.length);
-    res.json({ ok: true, total: unbound.length, bound });
-  } catch (e) { res.status(500).json({ error: e.message }); }
+// 运维/初始化回填 POST /api/admin/bind-remaining-creatives 已下线（2026-10-27 孤儿分诊）：
+// 一次性修复脚本，同逻辑保留在 scripts/bind_remaining_creatives.js；兜底走 campaigns/auto-review。410 桩带指引。
+app.post('/api/admin/bind-remaining-creatives', (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'BIND_REMAINING_REMOVED',
+    message: '一次性回填已下线：同逻辑在 scripts/bind_remaining_creatives.js；运行期兜底走批量自动过审。',
+    see: ['/api/admin/campaigns/auto-review'],
+  });
 });
 
 // 再营销受众池规模（内存 + 落库），广告主后台展示「我的可再营销受众」
@@ -6826,8 +6800,11 @@ require('./routes_seo_check')({ app, pool, security });
 // 免费 AI 小工具（星座运势 / AI 写作 / 家庭作业 / AI 美图）
 // 首页“免费增长小工具”入口；无需登录、不扣费，失败时走本地兜底，保证页面有结果。
 require('./routes_ai_tool')({ app, security, llm });
-// 第一方匿名埋点：page_view / generate / share / unlock（JSONL 按天分片，无 PII）
+// 第一方匿名埋点：旧 JSONL 通道已下线（保留 410 提示，防旧缓存页面静默丢数）
 require('./routes_ops')({ app });
+// 产品埋点平台化（2026-10-27）：应用注册 → pk_ 鉴权上报 → app_event 主库 → 漏斗×收入报表。
+// 与 /api/apps、ad_units.app_id、product_key 同一套媒体身份，后台 /pub-apps.html 可视化。
+require('./routes_product_events')({ app, pool, security, publisherOrApiKey, requireSecretKey, normalizeDomain });
 // 增长套件（AI 洞察 / 垂直增长模板 / 多 Network eCPM 对比 / Auto-bid 出价侧）
 const insights = new InsightEngine(pool, llm);
 // pLTV 价值档接入（2026-10-24 闭环补断）：ltvModel 注入 AutoBid —— learn() 时按
@@ -7036,6 +7013,23 @@ app.use(express.static('public', {
 // worker 模式下监听独立端口（由 cluster.js 编排），否则监听 PORT；保证单进程直接 node server.js 仍可用
 const LISTEN_PORT = process.env.MODE === 'worker' ? (parseInt(process.env.WORKER_PORT) || 8090) : PORT;
 let srv;
+// ── 端口独占预检（2026-10-27，Windows 专项）──
+// libuv 在 Windows 上的 SO_REUSEADDR 语义允许第二个进程对同端口 bind"成功"：新旧进程同时
+// accept、随机服务——10-27 重启事故的根因（杀 master 留下的旧进程还活着，删除的端点"仍能访问"，
+// 且杀完 master 后新实例 bind 不报 EADDRINUSE，fail-fast 形同虚设）。listen 前先真连一次本机端口：
+// 已有人接受连接 → 立即退出，绝不双活。重启一律走 _launch8080.bat（先 taskkill /T 监听进程树）。
+{
+  const _net = require('net');
+  const _probe = _net.createConnection({ host: '127.0.0.1', port: LISTEN_PORT, timeout: 800 });
+  _probe.on('connect', () => {
+    _probe.destroy();
+    console.error('[boot] 端口 ' + LISTEN_PORT + ' 已有进程在接受连接（并发双活风险）。拒绝启动；' +
+      '请用 _launch8080.bat 重启（自动 taskkill /T 旧监听进程树并等端口真空）。');
+    process.exit(1);
+  });
+  _probe.on('error', () => {});   // ECONNREFUSED = 端口空闲，正常继续
+  _probe.on('timeout', () => _probe.destroy());
+}
 init().then(async () => {
   // 账号安全（会话 / 备用恢复码 / 子账号）：必须等建表完成后再挂路由，
   // 否则路由注册早于模块初始化，接口会对每个请求报同一个错。

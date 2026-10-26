@@ -109,6 +109,8 @@
     </div>
     <button class="go" id="p-btn" onclick="regPub()">提交入驻 →</button>
     <div class="msg" id="p-msg"></div>
+    <!-- R6：GitHub 快速通道——命中已入驻邮箱=一键登录；未命中=带邮箱回本页，仍需补域名（域名归属无法由 GitHub 证明） -->
+    <a id="p-github" class="hint" href="/api/auth/github/start?role=publisher" style="display:none;margin-top:6px;text-align:center">或用 GitHub 一键登录已入驻账号 →</a>
     <div id="p-key" class="key-box"></div>
     <div id="p-account" class="key-box"></div>
   </div>
@@ -467,8 +469,34 @@ async function regAdmin(){
     } else { m.className='msg err'; m.textContent=(d.error||('开通失败 HTTP '+r.status)); $('ad-btn').disabled=false; }
   }catch(e){ m.className='msg err'; m.textContent='请求失败：'+e.message; $('ad-btn').disabled=false; }
 }
+// ── R6（2026-10-26）GitHub 快速注册/登录 ──────────────────────────
+// 服务端配置了 GITHUB_CLIENT_ID/SECRET 时显示按钮；未配置（404）自动隐藏，与 OIDC 同一门控哲学。
+// URL 带 gh_email（GitHub 回调未命中账号被引回）时自动预填邮箱并切到对应表单。
+(async function githubQuick() {
+  try {
+    var st = await (await fetch('/api/auth/github/status')).json().catch(function(){ return null; });
+    if (!st || !st.enabled) return;
+    var m = document.getElementById('p-msg');
+    var a = document.createElement('a');
+    a.href = '/api/auth/github/start?role=advertiser';
+    a.className = 'hint';
+    a.style.cssText = 'display:block;margin-top:6px;color:#34d399';
+    a.textContent = '或用 GitHub 一键注册（免密码，自动开户）→';
+    var ab = document.getElementById('a-btn');
+    if (ab && ab.parentNode) ab.parentNode.insertBefore(a, ab.nextSibling);
+    var pg = document.getElementById('p-github');
+    if (pg) { pg.style.display = 'block'; }
+    var qs = new URLSearchParams(location.search);
+    var ghe = qs.get('gh_email');
+    if (ghe) {
+      var r = (location.hash || '').indexOf('publisher') >= 0 ? 'publisher' : 'advertiser';
+      var inp = document.getElementById(r === 'publisher' ? 'p-email' : 'a-email');
+      if (inp) { inp.value = ghe; if (m) { m.className = 'msg'; m.textContent = 'GitHub 邮箱已填入（' + ghe + '）：请补齐其余字段完成入驻'; } }
+    }
+  } catch (e) {}
+})();
 </script>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=55d5f70604"></script>

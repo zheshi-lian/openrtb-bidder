@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=a98bd7132d"></script><title>应用数据 App Analytics · 开发者后台</title>
+<!-- 导航三件套：本页已登记进 sitemap 的 units 域，但此前只引了 admin.js —— #ctop / #dirnav
+     两个容器都在，却没有脚本去渲染它们，进到这一屏是"没有顶栏、没有三级目录"的裸页
+     （verify_nav_ssot 报 sitemap/domainnav/order 全 false）。新增页面必须同批挂三件套。 -->
+<script src="/sitemap.js?v=8bea7dff2e"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<style>
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}
+td b{color:#7fd1ff}
+.funnel i{font-style:normal;color:var(--mut);margin:0 4px}
+.kpi{display:flex;gap:12px;flex-wrap:wrap}
+.kpi div{background:#0a0f1d;border:1px solid #26304a;border-radius:8px;padding:10px 14px;min-width:130px}
+.kpi b{display:block;font-size:20px;color:#e5e9f2}
+.kpi span{color:var(--mut);font-size:11.5px}
+input,select{background:#0e1626;border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:8px 10px;font:inherit}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div id="ctop"></div>
+<div id="dirnav" class="panel dirnav" style="padding:10px 14px"></div>
+<header><b>应用数据 App Analytics</b><span class="hint">应用注册 → 产品埋点 → 漏斗 × 广告收入：验证「打开 → 生成 → 解锁 → 分享 → 回访 → 收入」的闭环</span></header>
+<div class="wrap">
+  <div class="card" style="border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.05);font-size:12.5px;line-height:1.8">
+    <b>数据从哪来：</b>你的产品页引入 <code>/track.js?v=plat1</code>（data-app=应用名）后，
+    事件经 <code>publishable_key（pk_）</code> 鉴权写入平台主库（app_event 表），
+    广告收入按 product_key 从胜出流水（bid_win_log）聚合。<b>全部数据都在平台上，可逐条审计。</b>
+    旧的产品自有埋点（JSONL）已于 2026-10-27 下线。
+  </div>
+
+  <div class="kpi" id="kpi" style="margin:14px 0">加载中…</div>
+
+  <div class="card">
+    <h3 style="margin-top:0">漏斗 × 收入（近 7 天）</h3>
+    <div style="overflow-x:auto">
+    <table id="tbl">
+      <thead><tr>
+        <th>应用</th><th>PV</th><th>会话</th><th>生成发起</th><th>生成成功</th>
+        <th>解锁点击</th><th>解锁成功</th><th>解锁率</th><th>分享成功</th>
+        <th>广告收入 ¥</th><th>单会话收入 ¥</th>
+      </tr></thead>
+      <tbody><tr><td colspan="11" class="hint">加载中…</td></tr></tbody>
+    </table>
+    </div>
+    <p class="hint" style="margin-bottom:0">解锁率 = 解锁成功 ÷ 解锁点击；单会话收入 = 该应用 product_key 的广告收入 ÷ 去重会话。收入为媒体毛收入（分成前）。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">注册新应用</h3>
+    <p class="hint">页面埋点用 data-app=应用名；首次上报的应用会自动登记到这里（status=1），建议主动注册并补全 bundle 以便对齐 AppLovin 式应用管理。</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="appName" placeholder="应用名（如 tarot / ziwei / t2v，小写字母数字）" style="min-width:260px">
+      <input id="appBundle" placeholder="bundle / 包名（可选，站点型默认域名）" style="min-width:220px">
+      <button class="b" onclick="regApp()">注册应用</button>
+      <span id="regmsg" class="hint"></span>
+    </div>
+    <div id="applist" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">日级趋势（会话 / 生成成功）</h3>
+    <div style="overflow-x:auto">
+    <table id="dtab">
+      <thead><tr><th>日期</th><th>应用</th><th>会话</th><th>生成成功</th></tr></thead>
+      <tbody><tr><td colspan="4" class="hint">加载中…</td></tr></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];});}
+function fmtN(n){return (Number(n)||0).toLocaleString('zh-CN');}
+function fmtC(n){n=Number(n)||0;return n===0?'0':n.toFixed(2);}
+
+async function loadReport(){
+  try{
+    const r = await window.Auth.api('/api/apps/telemetry/report?days=7');
+    const d = await r.json();
+    if(!d.ok) throw new Error(d.error||'report failed');
+    const rows = d.rows||[];
+    const tot = rows.reduce((a,x)=>({pv:a.pv+x.pv,sess:a.sess+x.sessions,rev:a.rev+x.ad_revenue_cny}),{pv:0,sess:0,rev:0});
+    document.getElementById('kpi').innerHTML =
+      '<div><b>'+fmtN(tot.pv)+'</b><span>7 日 PV（全部应用）</span></div>'+
+      '<div><b>'+fmtN(tot.sess)+'</b><span>7 日会话</span></div>'+
+      '<div><b>'+fmtC(tot.rev)+'</b><span>7 日广告收入 ¥（毛收入）</span></div>'+
+      '<div><b>'+fmtN((d.apps||[]).length)+'</b><span>注册应用数</span></div>';
+    const tb = document.querySelector('#tbl tbody');
+    tb.innerHTML = rows.length ? rows.map(x=>{
+      const rate = x.unlock_click ? Math.round(x.unlock_ok/x.unlock_click*100)+'%' : '—';
+      return '<tr><td><b>'+esc(x.app)+'</b></td><td>'+fmtN(x.pv)+'</td><td>'+fmtN(x.sessions)+'</td>'+
+        '<td>'+fmtN(x.gen_start)+'</td><td>'+fmtN(x.gen_ok)+'</td>'+
+        '<td>'+fmtN(x.unlock_click)+'</td><td>'+fmtN(x.unlock_ok)+'</td><td>'+rate+'</td><td>'+fmtN(x.share_ok)+'</td>'+
+        '<td>'+fmtC(x.ad_revenue_cny)+'</td><td>'+fmtC(x.rev_per_session_cny)+'</td></tr>';
+    }).join('') : '<tr><td colspan="11" class="hint">还没有事件：确认产品页已引入 /track.js?v=plat1 且 data-app 正确</td></tr>';
+    const db = (d.daily||[]).slice(0,40);
+    document.querySelector('#dtab tbody').innerHTML = db.length ? db.map(x=>
+      '<tr><td>'+esc(String(x.day).slice(0,10))+'</td><td>'+esc(x.app)+'</td><td>'+fmtN(x.sessions)+'</td><td>'+fmtN(x.gen_ok)+'</td></tr>'
+    ).join('') : '<tr><td colspan="4" class="hint">暂无日级数据</td></tr>';
+  }catch(e){
+    document.getElementById('kpi').textContent = '加载失败：'+e.message+'（需要开发者身份登录）';
+  }
+}
+async function loadApps(){
+  try{
+    const r = await window.Auth.api('/api/apps');
+    const list = await r.json();
+    const arr = Array.isArray(list)?list:(Array.isArray(list&&list.value)?list.value:[]);
+    document.getElementById('applist').innerHTML = arr.length
+      ? '<table><thead><tr><th>ID</th><th>应用名</th><th>平台</th><th>bundle</th><th>状态</th></tr></thead><tbody>'+
+        arr.map(a=>'<tr><td>'+(a.id||'')+'</td><td><b>'+esc(a.name)+'</b></td><td>'+esc(a.platform)+'</td><td>'+esc(a.bundle)+'</td><td>'+((a.status===1||a.status==='1')?'✅ 启用':'停用')+'</td></tr>').join('')+'</tbody></table>'
+      : '<span class="hint">还没有注册应用</span>';
+  }catch(e){ document.getElementById('applist').textContent = '应用列表加载失败：'+e.message; }
+}
+async function regApp(){
+  const name = document.getElementById('appName').value.trim().toLowerCase();
+  const bundle = document.getElementById('appBundle').value.trim();
+  const msg = document.getElementById('regmsg');
+  if(!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(name)){ msg.textContent = '应用名不合法（小写字母数字开头，2–48 位）'; return; }
+  try{
+    const r = await window.Auth.api('/api/apps', { name: name, bundle: bundle||undefined, platform: 'web' });
+    const d = await r.json();
+    msg.textContent = d.ok ? ('✅ 已注册，id='+d.id+' — 页面 data-app="'+name+'" 即可上报') : ('失败：'+(d.error||'unknown'));
+    if(d.ok) loadApps();
+  }catch(e){ msg.textContent = '失败：'+e.message; }
+}
+loadReport(); loadApps();
+</script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
+<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

@@ -58,13 +58,28 @@
   <script src="/ui.js?v=1935f027ae"></script>
   <script>
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+    // P1-NEW-04（2026-10-27）首响 SLA 标红：与 routes_agent 文案同口径（SLA 48h）。
+    // 规则：未完结（open/pending）且平台侧尚未首响（first_reply_at 为空）的工单，
+    //   距创建超过 48h → 红标「首响超时」；24~48h → 黄标「首响临近」；已有首响不标。
+    // 不做计时器/告警系统（二审决议：砍真 SLA，只做最小可视）。
+    var REPLY_SLA_HOURS = 48;
+    function replyAging(t){
+      if (t.status === 'resolved' || t.status === 'closed') return null;
+      if (t.first_reply_at) return null;
+      var created = Date.parse(String(t.created_at || '').replace(' ', 'T') + (/(?:Z|[+-]\d{2}:?\d{2})$/.test(String(t.created_at||'')) ? '' : 'Z'));
+      if (!isFinite(created)) return null;
+      var hrs = (Date.now() - created) / 3600000;
+      if (hrs >= REPLY_SLA_HOURS) return '<br><span class="tag" style="background:#5b2333;color:#fecaca">首响超时 ' + Math.floor(hrs/24) + 'd</span>';
+      if (hrs >= REPLY_SLA_HOURS / 2) return '<br><span class="tag" style="background:#4a3a12;color:#fde68a">首响临近 ' + Math.floor(hrs) + 'h</span>';
+      return null;
+    }
     async function loadTickets(){
       const rows=await (await fetch('/api/tickets')).json().catch(()=>[]);
       const tb=document.querySelector('#ttbl tbody'); tb.innerHTML='';
       (rows||[]).forEach(t=>{
         const tr=document.createElement('tr');
         tr.innerHTML='<td>'+t.id+'</td><td><span class="tag">'+t.scope+'</span><br>'+esc(t.scope_id)+'</td><td>'+esc(t.category)+'</td><td>'+esc(t.priority)+'</td>'+
-          '<td>'+esc(t.subject)+'</td><td><span class="tag '+t.status+'">'+t.status+'</span></td><td>'+esc(t.assignee||'—')+'</td>'+
+          '<td>'+esc(t.subject)+'</td><td><span class="tag '+t.status+'">'+t.status+'</span>'+(replyAging(t)||'')+'</td><td>'+esc(t.assignee||'—')+'</td>'+
           '<td><button onclick="openTicket('+t.id+')">打开</button></td>';
         tb.appendChild(tr);
       });
@@ -101,7 +116,7 @@
     }
     loadTickets();
   </script>
-<script src="/sitemap.js?v=9e19f3d203"></script>
+<script src="/sitemap.js?v=8bea7dff2e"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>

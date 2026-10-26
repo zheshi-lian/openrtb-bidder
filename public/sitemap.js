@@ -235,6 +235,7 @@ window.AppLinkSite = (function () {
       //   「接入引导」紧随其后，依然是新开发者进来的第二步。
       links: [
         { href: '/ad_units.html',  label: '应用 / 广告单元' },
+        { href: '/pub-apps.html',  label: '应用数据 App Analytics' },
         { href: '/publisher.html', label: '接入引导', public: true },
         { href: '/sdk-intel.html', label: 'App 情报申报' },
         { href: '/sdk-guide.html', label: 'SDK 接入', public: true },
@@ -300,7 +301,8 @@ window.AppLinkSite = (function () {
         { id: 'sec-overview', label: '平台 KPI',   level: null, tip: '今日与累计的核心指标；下方卡片说明这一页能改什么、不能改什么。' },
         { id: 'sec-adv',      label: '广告主与计划', level: null, tip: '全部广告主与计划，支持关键词筛选；只有「充值」在本页，其余账号操作去「客户与服务 › 账号与权限」。' },
         { id: 'sec-pub',      label: '媒体方',     level: null, tip: '供给侧媒体清单与分成比例；实时列来自内存账本（重启归零），历史数据看计划表。' },
-        { id: 'sec-rw',       label: '激励审计',   level: null, tip: '激励视频的发放成功 / 被拒绝 / 总请求；拒绝原因在 reward_log 表，演示页「反作弊验证」面板可复现。' }
+        { id: 'sec-rw',       label: '激励审计',   level: null, tip: '激励视频的发放成功 / 被拒绝 / 总请求；拒绝原因在 reward_log 表，演示页「反作弊验证」面板可复现。' },
+        { id: 'sec-recon',    label: '对账明细',   level: null, tip: '逐笔对齐三本账（胜出应收/广告主实扣/媒体计提），异常行带标签；孤儿隔离与补记默认先干跑。' }
       ],
       links: [{ href: '/dashboard.html', label: '实时大盘' }] },
 
