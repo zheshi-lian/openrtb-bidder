@@ -6873,7 +6873,7 @@ require('./routes_verify_queue')({ app, pool, security, cache });
 //    /api/leads/* 仅 admin（线索是运营资产）。
 const growthLead = require('./growth_lead');
 growthLead.ensureTables(pool).catch(e => console.warn('[growth_lead] initTables:', e.message));
-require('./routes_growth_lead')({ app, pool, security, rateOk: pubProbeOk, clientIp });
+require('./routes_growth_lead')({ app, pool, security, rateOk: pubProbeOk, clientIp, notify: pushAlertWebhook });
 // ① MMP 接入向导：生成 router_token 接入包（可粘贴 URL 模板）+ 健康检查 + 自检 + 回传日志。
 //    回传端点 /api/track/mmp-postback 本体仍在 server.js（它挂着模型/素材的在线回流），
 //    本模块负责"接入"这一段（provision/health/self-test），两者共用 mmp_hub 的 token 反查。

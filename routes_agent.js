@@ -477,6 +477,16 @@ module.exports = function register(ctx) {
         detail: tk[0] && tk[0].oldest ? '最早：' + new Date(tk[0].oldest).toLocaleString() : '',
         evidence: [ev('工单', '/tickets.html')] });
 
+      // ⑥ 免费工具线索（查询→留资→跟进闭环）：新线索飞书已即时推送（growth_lead notify），
+      //    日报兜底看积压——status 仍为 new 且超 48h 是 warn，跟进口径见 lead-runbook。
+      const ldNew = await q('SELECT COUNT(*) AS n FROM growth_leads WHERE created_at >= CURDATE()');
+      const ldBacklog = await q("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM growth_leads WHERE status='new' AND created_at < NOW() - INTERVAL 2 DAY");
+      const ldN = Number(ldNew[0] && ldNew[0].n) || 0, lbN = Number(ldBacklog[0] && ldBacklog[0].n) || 0;
+      if (ldN || lbN) items.push({ sev: lbN ? 'warn' : 'info', type: 'LEADS',
+        title: '免费工具线索：今日新增 ' + ldN + ' 条' + (lbN ? '，' + lbN + ' 条超 48h 未跟进' : ''),
+        detail: lbN && ldBacklog[0].oldest ? '最早一条：' + new Date(ldBacklog[0].oldest).toLocaleString() + '——回什么见跟进手册' : '今日无积压',
+        evidence: [ev('线索面板', '/leads-admin.html'), ev('跟进手册', '/lead-runbook.html')] });
+
       const alert = items.filter(i => i.sev === 'alert').length, warn = items.filter(i => i.sev === 'warn').length;
       const summary = alert ? alert + ' 件紧急、' + warn + ' 件需要今天看。'
         : warn ? warn + ' 件事值得今天处理——从没量和回传开始。'

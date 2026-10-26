@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>线索跟进手册 · 免费工具留资闭环 · AppLink 运营</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--line:#233048}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.8 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:880px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:26px;margin:0 0 6px}
+  h2{font-size:17px;margin:26px 0 10px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{color:var(--mut);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+  td{padding:8px 10px;border-top:1px solid #1b2947;vertical-align:top}
+  .rule{display:flex;gap:12px;margin:10px 0}
+  .rule b{color:#7fd1ff;white-space:nowrap}
+  .small{font-size:12px;color:var(--mut)}
+  .note{border-left:3px solid var(--acc2);background:#101a33;padding:11px 13px;border-radius:8px;font-size:13px;color:#cdd8f2;margin-top:12px}
+  a{color:var(--acc2)}
+  .ok{color:var(--ok)} .warn{color:var(--warn)}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div class="wrap">
+  <h1>线索跟进手册</h1>
+  <p class="sub">免费工具留资的消费闭环就靠这一页。链路：工具查询 → 留资落 <code>growth_leads</code> → 飞书即时推送 + <a href="/leads-admin.html">线索面板</a> → 按 SLA 回应 → 7 天内到终态。</p>
+
+  <div class="card">
+    <h2>四条规则（写下来的才算数）</h2>
+    <div class="rule"><b>① Owner</b><span>线索只有一个人负责：站群运营本人。不设第二负责人，交接时改这一页。</span></div>
+    <div class="rule"><b>② 时限</b><span>广告主线索（ecpm-score / seo-check）<b class="warn">48h</b> 内回；开发者线索（app-report）<b class="warn">72h</b> 内回。执行方式：每天固定一个 15 分钟批处理时刻，打开<a href="/leads-admin.html">线索面板</a>清一遍 new。</span></div>
+    <div class="rule"><b>③ 终态纪律</b><span>每条线索 7 天内必须到 <code>converted</code> 或 <code>dismissed</code>，不允许长期挂 <code>new</code>。<b>dismissed 必须留原因</b>（offer 不对 / 时机不对 / 非目标客户）——被拒绝的线索是产品信号，比转化更有信息量。</span></div>
+    <div class="rule"><b>④ 回应时给什么</b><span>每类线索必须能说清「回复后对方拿到什么、下一步点哪」。说不清回应内容的线索类型，就不该有留资入口。</span></div>
+  </div>
+
+  <div class="card">
+    <h2>分线索类型回应手册</h2>
+    <table>
+      <thead><tr><th>来源</th><th>谁是这个人</th><th>回应给什么</th><th>下一步动作</th><th>SLA</th></tr></thead>
+      <tbody>
+        <tr><td><b>ecpm-score</b></td><td>广告主（买量，正估出价）</td><td>基于 note 里的形态/出价/基准分位，给 2–3 句出价建议 + 质量度提升点</td><td><a href="/register.html#advertiser">注册广告主</a> → <a href="/campaigns.html">建计划</a>，让真实竞价校准</td><td class="warn">48h</td></tr>
+        <tr><td><b>seo-check</b></td><td>广告主 / 站长（改落地页）</td><td>同类落地页整改前后对比案例（分数 + 结构变化）</td><td>改完重跑体检对比 → 投放时用体检过的落地页</td><td class="warn">48h</td></tr>
+        <tr><td><b>app-report</b>（开发者）</td><td>媒体开发者（变现侧）</td><td>该 App 的接入清单 + 申报产品线的操作路径</td><td><a href="/register.html#publisher">注册媒体</a> → <a href="/sdk-intel.html">申报产品线</a></td><td class="warn">72h</td></tr>
+        <tr><td><b>app-report</b>（广告主）</td><td>买量方（找供给）</td><td>该品类可投媒体清单（从 app-ads.txt 授权数据整理）</td><td><a href="/register.html#advertiser">注册广告主</a> → 按品类定向</td><td class="warn">72h</td></tr>
+      </tbody>
+    </table>
+    <div class="note">回应模板只有一条纪律：<b>不承诺接入即有收入</b>（收入取决于需求方与流量质量，目前都在验证中）；只承诺能持续做的事（监控授权变化、真实竞价校准、整改案例）。</div>
+  </div>
+
+  <div class="card">
+    <h2>KPI 分阶段（现在别定错）</h2>
+    <table>
+      <thead><tr><th>阶段</th><th>考什么</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr><td>现阶段（周线索 &lt; 5）</td><td><span class="ok">响应纪律</span>：100% 在 SLA 内回复；0 条挂 new 超 7 天</td><td>线索量还是 vanity 指标，过程纪律才可控</td></tr>
+        <tr><td>有量后（周线索 ≥ 5）</td><td>捕捉率（查询 → 留资）+ 响应率</td><td>漏斗中间段开始有信息量</td></tr>
+        <tr><td>稳定期</td><td>线索 → 注册 → 首动作（建计划 / 申报产品线）转化率</td><td>n 够了才看得见真实转化</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>这个闭环里什么是代码、什么是人</h2>
+    <table>
+      <tbody>
+        <tr><td>捕捉 / 上下文 / 去重</td><td>代码：各工具页 → <code>/api/public/growth/lead</code>（note 服务端重建，7 天柔性去重）</td></tr>
+        <tr><td>触达（pull → push）</td><td>代码：落库即推飞书（growth_lead notify）；<a href="/leads-admin.html">线索面板</a> 看积压；W6 运营日报第 ⑥ 条兜底</td></tr>
+        <tr><td>回应与判断</td><td><b>人</b>：只有这一步是代码替代不了的——按手册回应、给终态、写 dismissed 原因</td></tr>
+      </tbody>
+    </table>
+    <p class="small" style="margin-bottom:0">相关：入口流量（工具页 SEO/GEO 分发）是独立战役，不在这页的范围内；入口不解决，本页只是空转的准备。</p>
+  </div>
+</div>
+</body>
+</html>

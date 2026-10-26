@@ -2,7 +2,7 @@
  * routes_growth_lead.js —— 需求⑤「AI 增长工作台」路由
  * ---------------------------------------------------------------
  * 挂载方式（server.js，一行）：
- *   require('./routes_growth_lead')({ app, pool, security, rateOk: pubProbeOk, clientIp });
+ *   require('./routes_growth_lead')({ app, pool, security, rateOk: pubProbeOk, clientIp, notify: pushAlertWebhook });
  *
  * 权限口径：
  *   - POST /api/public/growth/lead   匿名 + 按 IP 限流（免费工具查完即留资，先登录等于把
@@ -11,9 +11,11 @@
  *
  * 与 /api/public/app-report 的关系：留存资的粘性来自"查询 → 看到提升区间 → 留资 → 有人跟进"，
  * 所以线索必须带上下文（bundle/网络数/评分/预估区间），运营跟进时才有一致口径。
+ * 触达自动化：线索落库后经 notify（pushAlertWebhook）推飞书——"谁定期看端点"被 push 消灭掉；
+ *   推送失败/未配置静默跳过，绝不阻塞留资主流程。
  */
 module.exports = function register(ctx) {
-  const { app, pool, security, rateOk, clientIp } = ctx || {};
+  const { app, pool, security, rateOk, clientIp, notify } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_growth_lead] missing ctx: app/pool/security');
   const growthLead = require('./growth_lead');
 
@@ -66,6 +68,15 @@ module.exports = function register(ctx) {
       ip, ua: String(req.headers['user-agent'] || '').slice(0, 255),
     });
     if (!r.ok) return res.status(400).json(r);
+    // 新线索/更新即时推飞书（谁负责跟进的人在群里，而不是在端点前）
+    if (typeof notify === 'function') {
+      try {
+        notify({ level: 'info', kind: 'growth_lead',
+          msg: (r.updated ? '线索更新' : '新线索') + ' #' + r.id + ' [' + src + '] ' + b.contact +
+            '｜' + String(note || '').slice(0, 140),
+          metric: { id: r.id, source: src, contact: b.contact, bundle: b.bundle || '', domain: domain || '' } });
+      } catch (e) { /* 推送失败不阻塞留资 */ }
+    }
     if (!next) {
       next = [
         { label: '注册并申报产品线', url: '/register.html#publisher' },
