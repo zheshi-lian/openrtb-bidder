@@ -51,6 +51,15 @@
       </div>
       <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(37,99,235,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">🚀 看视频解锁「AI 深度整改方案」（七天整改清单 + llms.txt 草稿）</button>
       <div id="deepOut" style="margin-top:12px;white-space:pre-wrap;line-height:1.9;font-size:14.5px"></div>
+      <div class="note" style="margin-top:16px">
+        <b>把「整改前后对比案例」发给我</b>：留下邮箱，运营会把同类落地页整改前后的分数与结构变化发给你，供对照整改。
+        <div class="row" style="margin-top:8px">
+          <input id="seoLeadEmail" type="email" placeholder="you@company.com" style="min-width:200px">
+          <button class="btn" id="seoLeadBtn" onclick="seoLeadSubmit()">发送</button>
+        </div>
+        <span class="small" id="seoLeadOut"></span>
+      </div>
+      <div class="small" style="margin-top:10px">这是你的<b>投放落地页</b>？<a href="/register.html#advertiser">注册广告主</a>后，建计划流程里可一键体检——落地页质量直接影响转化与 eCPM′。</div>
     </div>
   </div>
 
@@ -97,6 +106,24 @@
       btn.disabled = false; btn.textContent = 'AI 体检';
     }
   };
+  /* 留资：整改前后对比案例（source=seo-check，note 由服务端按 url+分数重建） */
+  async function seoLeadSubmit(){
+    const em = (document.getElementById('seoLeadEmail').value || '').trim();
+    const out = document.getElementById('seoLeadOut');
+    const btn = document.getElementById('seoLeadBtn');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ out.textContent=' 请填写有效邮箱'; out.style.color='#f87171'; return; }
+    const d = window.__SEO_LAST || {};
+    btn.disabled = true; out.textContent=' 提交中…'; out.style.color='#8a96b4';
+    try{
+      const r = await fetch('/api/public/growth/lead', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ contact: em, source: 'seo-check', url: d.url || document.getElementById('seo-check-url').value.trim(),
+          finalScore: d.finalScore == null ? '' : d.finalScore, bundle: 'seo-check-tool' }) });
+      const b = await r.json();
+      if(!r.ok || !b.ok){ out.textContent=' 提交失败：'+(b.error||'请稍后重试'); out.style.color='#f87171'; btn.disabled=false; return; }
+      out.textContent=' 已记录（#'+b.id+'），运营会按邮箱跟进'; out.style.color='#34d399';
+      if(window.alTrack) alTrack('seo_lead_submitted', {});
+    }catch(e){ out.textContent=' 网络错误：'+e.message; out.style.color='#f87171'; btn.disabled=false; }
+  }
   /* AI 深度整改方案（激励解锁）：单元由引擎下发；空拍/异常免费展开 */
   (function () {
     const db = document.getElementById('deepBtn');

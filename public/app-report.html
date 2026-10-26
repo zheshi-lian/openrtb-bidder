@@ -173,7 +173,9 @@ function render(b){
     '· 用 SDK 接入自检工具验证请求结构，避免"看不到广告"却不知道原因<br>' +
     '<span style="color:#93a3c4">不承诺接入即有收入；收入取决于需求方与流量质量，这两项目前都在验证中。</span><br>' +
     '<a href="/register.html#publisher" style="color:#7fd1ff">注册媒体开发者 →</a>　' +
-    '<a href="/sdk-intel.html" style="color:#7fd1ff">申报我的产品线 →</a></div></div>';
+    '<a href="/sdk-intel.html" style="color:#7fd1ff">申报我的产品线 →</a><br>' +
+    '<span style="color:#93a3c4">广告主视角：这个 App（或它所在品类）的流量要买？</span>' +
+    '<a href="/register.html#advertiser" style="color:#7fd1ff">注册广告主，按品类拿可投媒体清单 →</a></div></div>';
   return h;
 }
 // 增长机会块：区间来自服务端（b.growth，服务端重算为唯一口径），前端只负责展示与留资
@@ -200,6 +202,9 @@ function growthBlock(b){
     '<div class="field" style="min-width:260px"><label>留个联系方式，拿接入清单 + 有人跟进（邮箱 / 手机 / 微信）</label>' +
     '<input id="fGrowth" placeholder="you@example.com 或微信/手机号"></div>' +
     '<button class="btn" id="btnGrowth" onclick="submitGrowth()">领取接入清单</button>' +
+    '</div>' +
+    '<div style="font-size:11.5px;color:#93a3c4;margin-top:10px">广告主视角：该 App 所在品类的流量要买？' +
+    '<a href="/register.html#advertiser" style="color:#7fd1ff">注册广告主，按品类拿可投媒体清单 →</a></div>' +
     '</div><div id="growthOut"></div></div>';
   return h;
 }

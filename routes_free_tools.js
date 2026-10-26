@@ -6,8 +6,9 @@
  */
 'use strict';
 const ecpm = require('./ecpm_engine'); // 与平台同款 eCPM' 引擎（Node 模块缓存保证同实例）
+const growthLead = require('./growth_lead');
 
-function mount({ app }) {
+function mount({ app, pool }) {
 app.get('/api/public/ecpm-score', async (req, res) => {
   const q = req.query || {};
   const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
@@ -46,6 +47,18 @@ app.get('/api/public/ecpm-score', async (req, res) => {
     estRange: [+(unified * 0.8).toFixed(3), +(unified * 1.25).toFixed(3)],
     note: "eCPM' = 质量度(效果预测×价值预测×服务可信度) × 折算出价；质量度按出价目标与行业自适应（与平台同款引擎，纯预估，非收益承诺）。",
   });
+});
+
+// 真实胜出价分位（打分器结果页的"同品类分位"钩子）：公开只读，来自 bid_win_log 真实竞胜记录。
+// 样本不足时 thin=true，页面不得显示分位对比——拿不到的数据明说，不编造。
+app.get('/api/public/ecpm-benchmark', async (req, res) => {
+  try {
+    const b = await growthLead.formatBenchmark(pool, (req.query || {}).format);
+    res.json({ ok: true, ...b,
+      disclaimer: (b && b.thin)
+        ? '该形态近 ' + (b.window_days || 90) + ' 天竞胜样本不足，暂不提供分位对比。'
+        : '来自平台近 ' + (b.window_days || 90) + ' 天真实竞胜记录（不含测试流量）；样本仍在积累，仅供参考，不是收益承诺。' });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 }
 

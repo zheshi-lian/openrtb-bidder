@@ -160,7 +160,7 @@
           <option value="real_estate">real_estate · 房产</option>
         </optgroup>
       </select>
-      <div class="hint" style="margin-top:3px;line-height:1.7">默认<b>不限</b>＝所有品类的库存都能投，先跑起来再说。<br>选定某一品类后，只会投<b>同品类</b>的媒体库存——收窄会减少曝光；若该品类暂时没有对应库存，曝光会明显变少甚至为 0。不确定就保持「不限」。</div>
+      <div class="hint" style="margin-top:3px;line-height:1.7">默认<b>不限</b>＝所有品类的库存都能投，先跑起来再说。<br>选定某一品类后，只会投<b>同品类</b>的媒体库存——收窄会减少曝光；若该品类暂时没有对应库存，曝光会明显变少甚至为 0。不确定就保持「不限」。<br><span id="catIabHint" style="color:#34d399"></span></div>
     </div>
   </div>
   <div class="row">
@@ -365,6 +365,7 @@
   <label>落地页（点击广告后去哪）</label><input id="url" value="https://example.com" oninput="updatePreflight()">
   <div style="display:flex;gap:10px;align-items:center;margin:-4px 0 6px;flex-wrap:wrap">
     <button type="button" class="ghost" id="seoBtn" onclick="seoCheckLander()" style="font-size:12px;padding:5px 12px">🔍 落地页 AI 体检</button>
+    <a href="/tool/ecpm-score.html" target="_blank" rel="noopener" class="ghost" style="font-size:12px;padding:5px 12px;text-decoration:none">💰 先估出价（eCPM′ 打分器）</a>
     <span class="hint" id="seoOut"></span>
   </div>
   <div class="hint" style="margin:-4px 0 10px">广告按 <b>CPM 曝光</b> 计费，但效果数据来自「点击」：这里留空或素材没带链接 → 点了不跳转、点击不计数，CTR 与转化全为 0，优化没有输入。<b>一定要填真实可访问的 http(s) 地址</b>。</div>
@@ -964,9 +965,26 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
       }
     }
   }
+  // R1（2026-10-26）：选定品类时展示对应的 IAB 2.x 编号——标准 OpenRTB 媒体上报的是 IAB 枚举，
+  // 广告主知道自己的品类对应哪些 IAB 编号，才能判断"媒体上报 IAB19 时我的计划能不能投出去"。
+  const CAT_IAB_HINT = {
+    tools: 'IAB19', productivity: 'IAB19', education: 'IAB5 / IAB4 / IAB15', entertainment: 'IAB1',
+    lifestyle: 'IAB6 / IAB8 / IAB10 / IAB18', news: 'IAB12 / IAB11', health: 'IAB7',
+    finance: 'IAB13', ecommerce: 'IAB22', game: '（IAB 无游戏一级类，游戏媒体常报 IAB9-18）',
+    puzzle: '（同 game）', casual: '（同 game）', social: 'IAB14', music: 'IAB1-4',
+    sports: 'IAB17', travel: 'IAB20', auto: 'IAB2', real_estate: 'IAB21', astrology: '（无直接对应，媒体多报 IAB9/IAB19）',
+    photo_video: 'IAB19-8', virtual_goods: 'IAB22-9',
+  };
   function onCatChange(){
     const sel = document.getElementById('cat');
     if(sel) applyCatSurface(sel, getPromotionType(), false);
+    const hintEl = document.getElementById('catIabHint');
+    if (hintEl) {
+      const v = sel ? sel.value : '';
+      hintEl.textContent = (v && v !== 'all' && CAT_IAB_HINT[v])
+        ? ('对应 IAB 编号：' + CAT_IAB_HINT[v] + '——媒体侧上报这些 IAB 枚举时，竞价侧会自动翻译并匹配本计划')
+        : '';
+    }
     updatePreflight();
   }
   function onPromotionChange(){

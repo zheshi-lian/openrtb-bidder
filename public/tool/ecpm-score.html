@@ -109,7 +109,7 @@
       <div><label>已回流归因样本数（T+30）</label><input id="nSamples" type="number" step="1" min="0" value="8"></div>
     </div>
     <button class="btn" onclick="score()">算出 eCPM′</button>
-    <div class="small" style="margin-top:10px">留邮箱获取完整拆解 + 同品类分位（会真实提交给运营跟进）：<input id="email" placeholder="you@company.com" style="margin-left:8px;width:auto;flex:1">
+    <div class="small" style="margin-top:10px">留邮箱获取完整拆解 + 出价建议（会真实提交给运营跟进；同形态分位已在下方结果区实时展示）：<input id="email" placeholder="you@company.com" style="margin-left:8px;width:auto;flex:1">
       <button class="btn" style="margin-left:8px" onclick="submitEmail()">发送报告</button>
       <span id="emailOut"></span></div>
   </div>
@@ -117,6 +117,7 @@
   <div class="card" style="margin-top:14px">
     <h2>③ 结果</h2>
     <div id="result">填好上面的参数点"算出 eCPM′"。</div>
+    <div id="bench" style="margin-top:12px"></div>
   </div>
 
   <div class="card" id="detailCard" style="margin-top:14px">
@@ -129,7 +130,7 @@
     <p class="small">下面就是你刚点的那次请求。任何人都能 curl 到同样的结果——引擎是真实的，没有黑箱。</p>
     <pre id="curl">GET /api/public/ecpm-score?…</pre>
     <div class="small" style="margin-top:10px">
-      下一步：<a href="/register.html">免费注册</a> · <a href="/docs.html">OpenRTB 接入文档</a> · <a href="/pricing.html">定价</a> · <a href="/index.html">看真实竞价演示</a>
+      下一步：<a href="/register.html#advertiser">注册广告主，让真实竞价替你出这个价</a> · <a href="/docs.html">OpenRTB 接入文档</a> · <a href="/pricing.html">定价</a> · <a href="/index.html">看真实竞价演示</a>
     </div>
   </div>
 </div>
@@ -162,8 +163,36 @@
         + '<div class="l">'+(d.coldStart?'⚠ 冷启动：评测分主导':'✓ 行为数据已接管')+'</div></div>'
         + '</div>'
         + '<div class="note">'+d.note+'</div>';
+      LAST = { d: d, p: p };
       renderDetail(d, p);
+      renderBenchmark(p.format, d.unifiedEcpm);
     }catch(e){ r.innerHTML='请求失败：'+e.message; if(window.alTrack) alTrack('generate_fail',{tool:'ecpm-score',ms:Date.now()-t0}); }
+  }
+  // 平台真实胜出价分位（bid_win_log 服务端重算）：样本不足时如实说明，不硬造对比
+  async function renderBenchmark(fmt, unified){
+    var el=document.getElementById('bench'); if(!el) return;
+    el.innerHTML='<div class="small">正在对比平台真实胜出价…</div>';
+    try{
+      var r=await fetch('/api/public/ecpm-benchmark?format='+encodeURIComponent(fmt)), b=await r.json();
+      if(!b || !b.ok){ el.innerHTML=''; return; }
+      var h='';
+      if(b.thin){
+        h='<div class="note" style="border-color:#64748b">该形态（'+fmt+'）近 '+(b.window_days||90)+' 天还没有足够的真实竞胜记录，暂无平台分位对比。'
+          +'按你算出的 '+fmtMoney(unified)+' 元/千次参拍，真实竞价会替你校准。</div>';
+      }else{
+        var pos, tip;
+        if(unified < b.p50){ pos='低于真实胜出价 P50'; tip='竞胜概率不足——先把折算出价抬到 P50 以上，同时用 L2 评测与归因样本抬质量度（出价高≠排得上，质量度是乘数）。'; }
+        else if(unified < b.p75){ pos='处于 P50–P75'; tip='有真实竞胜机会。想更稳：抬质量度，或把出价微抬 5–10%。'; }
+        else { pos='达到 P75 以上'; tip='出价竞争力充足，重点转向抬质量度与价值预测，别再单纯堆出价。'; }
+        h='<div class="rows">'
+          +'<div class="kv"><div class="k">你的折算出价</div><div class="v">'+fmtMoney(unified)+'</div><div class="l">'+pos+'</div></div>'
+          +'<div class="kv"><div class="k">平台真实胜出价 P50</div><div class="v">'+fmtMoney(b.p50)+'</div><div class="l">近 '+(b.window_days||90)+' 天 · n='+b.n+'</div></div>'
+          +'<div class="kv"><div class="k">平台真实胜出价 P75</div><div class="v">'+fmtMoney(b.p75)+'</div><div class="l">'+(b.unit||'CPM 元/千次曝光')+'</div></div>'
+          +'</div>'
+          +'<div class="note">'+tip+'<br><span class="small">'+(b.disclaimer||'')+'</span></div>';
+      }
+      el.innerHTML=h;
+    }catch(e){ el.innerHTML=''; }
   }
   function renderDetail(d, p){
     var un=Number(d.unifiedEcpm)||0, pe=Number(d.pEffect)||0;
@@ -182,8 +211,8 @@
         : '样本已足够，排序由真实效果接管——把出价往 eCPM′ 上抬 5–10% 即可扩大胜出率。') + '</p>'
       + '<p class="small">要放大胜出率：① 抬质量度（补 L2 效果评测、攒归因样本）；② 抬价值预测（提供复购/留存或 GMV 数据，让 oCPI / ROAS 目标更可兑现）；③ 别让服务可信度拖后腿（品牌安全、频控与素材疲劳度、SLA 履约 —— 只降不升）。'
       + '出价只是其中一项——<b>效果差的服务商出价再高也排不上</b>。</p>'
-      + '<div class="note">填邮箱并点「发送报告」，运营会把完整对比（同品类分位、出价建议、预估胜出率）发给你；'
-      + '需要实际参拍可直接 <a href="/register.html">免费注册</a>。</div>';
+      + '<div class="note">填邮箱并点「发送报告」，运营会把完整对比（出价建议、预估胜出率）发给你；'
+      + '需要实际参拍可直接 <a href="/register.html#advertiser">注册广告主</a>。</div>';
     var el=document.getElementById('detail');
     el.innerHTML=html;
     el.classList.remove('lock'); // 拆解本身不锁：锁住公式只会降低可信度，留邮箱换的是人工报告
@@ -195,8 +224,10 @@
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ out.textContent=' 请填写有效邮箱'; out.style.color='#f87171'; return; }
     out.textContent=' 提交中…'; out.style.color='#8a96b4';
     try{
+      var ctx = LAST || {};
       var r=await fetch('/api/public/growth/lead',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({contact:em,source:'ecpm-score',note:'eCPM′ 打分器留资',bundle:'ecpm-score-tool'})});
+        body:JSON.stringify({contact:em,source:'ecpm-score',bundle:'ecpm-score-tool',
+          format:(ctx.p||{}).format, bidType:(ctx.p||{}).bidType, bid:(ctx.p||{}).bid, unifiedEcpm:(ctx.d||{}).unifiedEcpm})});
       var b=await r.json();
       if(!r.ok||!b.ok){ out.textContent=' 提交失败：'+(b.error||'请稍后重试'); out.style.color='#f87171'; return; }
       out.textContent=' 已记录（#'+b.id+'），运营会按邮箱跟进'; out.style.color='#34d399';

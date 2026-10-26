@@ -82,6 +82,46 @@ function estimateUplift(input) {
   };
 }
 
+// ── eCPM′ 打分器：按广告形态的真实胜出价分位 ────────────────────
+// 数据源=bid_win_log 真实竞胜记录（is_test=0 且 billable=1），不是编造的"行业基准"。
+// 诚实纪律：样本不足（<20 条）如实返回 thin=true，页面不得显示分位对比。
+// 单位：price_micros/1e6 = 元/次曝光 → ×1000 = CPM 元/千次曝光（与打分器口径一致）。
+const BENCH_WINDOW_DAYS = 90;
+const BENCH_CACHE = { at: 0, data: null, inflight: null };
+async function formatBenchmark(pool, format) {
+  const fmt = String(format || '').toLowerCase().slice(0, 16);
+  if (!pool) return { format: fmt, n: 0, thin: true, reason: '数据源不可用' };
+  if (BENCH_CACHE.data && Date.now() - BENCH_CACHE.at < 10 * 60 * 1000) {
+    return BENCH_CACHE.data[fmt] || { format: fmt, n: 0, thin: true, reason: '该形态近期无真实竞胜记录' };
+  }
+  if (!BENCH_CACHE.inflight) {
+    BENCH_CACHE.inflight = pool.query(
+      `SELECT ad_format, price_micros FROM bid_win_log
+       WHERE is_test=0 AND billable=1 AND price_micros>0
+         AND created_at >= NOW() - INTERVAL ${BENCH_WINDOW_DAYS} DAY`)
+      .then(([rows]) => {
+        const byFmt = {};
+        for (const r of rows || []) {
+          const k = String(r.ad_format || '').toLowerCase();
+          (byFmt[k] = byFmt[k] || []).push(Number(r.price_micros) / 1000);
+        }
+        const out = {};
+        for (const k of Object.keys(byFmt)) {
+          const arr = byFmt[k].sort((a, b) => a - b);
+          const q = (p) => arr[Math.min(arr.length - 1, Math.floor(p * (arr.length - 1)))];
+          out[k] = { format: k, n: arr.length, p50: +q(0.5).toFixed(3), p75: +q(0.75).toFixed(3),
+            thin: arr.length < 20, window_days: BENCH_WINDOW_DAYS, unit: 'CPM 元/千次曝光' };
+        }
+        BENCH_CACHE.data = out; BENCH_CACHE.at = Date.now();
+        return out;
+      })
+      .catch(() => ({}))
+      .finally(() => { BENCH_CACHE.inflight = null; });
+  }
+  const out = await BENCH_CACHE.inflight;
+  return out[fmt] || { format: fmt, n: 0, thin: true, reason: '该形态近期无真实竞胜记录' };
+}
+
 // ── 线索入库 ──────────────────────────────────────────────────────
 async function ensureTables(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS growth_leads (
@@ -217,4 +257,4 @@ function toCsv(rows) {
   return '\ufeff' + lines.join('\r\n');
 }
 
-module.exports = { estimateUplift, ensureTables, recordGrowthLead, leadsList, leadStats, updateLeadStatus, toCsv, validContact, categoryFactor };
+module.exports = { estimateUplift, ensureTables, recordGrowthLead, leadsList, leadStats, updateLeadStatus, toCsv, validContact, categoryFactor, formatBenchmark };

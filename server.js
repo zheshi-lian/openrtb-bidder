@@ -570,6 +570,9 @@ require('./routes_account_auth').mount({
 // OIDC 单点登录路由（/api/auth/oidc/*）。未配置 OIDC_* 时相关端点返回 404，前端自动隐藏 SSO 按钮。
 oidc.initOidc({ app, pool, cache, security, genAccountCode });
 
+// GitHub OAuth 快速注册/登录（/api/auth/github/*，R6 2026-10-26）。未配置 GITHUB_* 时 404，按钮隐藏。
+require('./routes_oauth_github').initGithubOauth({ app, pool, cache, security, genAccountCode });
+
 const AUCTION = { secondPrice: true }; // 二价拍卖：胜出者付次高价+0.01元
 
 // ── Fix-06：eCPM' 评测库的「广告库存品类」目录 ──
@@ -945,10 +948,11 @@ function flushLog(kind) {
   const t = kind === 'req' ? 'bid_req_log' : 'bid_win_log';
   // req 行第 4 列 is_test：测试请求单独计数，不进入生产填充率分母（媒体自检仍可看到）。
   // billable：0 = 本条是重放/审计留痕，不计入报表分子、不参与分成；报表统一用 billable=1 过滤。
-  const ph = kind === 'req' ? '(?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+  // product_key（2026-10-26）：产品维度归因列，SSP 请求/胜出行各带一份（详见 schema 处注释）。
+  const ph = kind === 'req' ? '(?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
   const sql = 'INSERT INTO ' + t + ' ' +
-    (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test)'
-                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable)') +
+    (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test,product_key)'
+                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key)') +
     ' VALUES ' + rows.map(() => ph).join(',');
   // 【P0 修复：日志可靠性】原实现 `.catch(() => {})` 静默吞掉落库失败，导致"已扣费但无胜出行"
   // 的永久孤儿账本（走查发现孤儿 ¥175,929 = 平台级总额 3.27 倍）。现改为记录失败并暴露指标，
@@ -1788,6 +1792,15 @@ async function init() {
     // 使 bid_win_log 可按「唯一设备」聚合出 reach（去重设备数）与 frequency（人均曝光），支撑跨 worker 持久化频次分析。
     await pool.query('ALTER TABLE bid_win_log ADD COLUMN device_id VARCHAR(80) DEFAULT \'\'').catch(() => {});
     await pool.query('ALTER TABLE bid_win_log ADD INDEX idx_device (device_id, campaign_id)').catch(() => {});
+    // ── product_key 产品维度归因（2026-10-26 走查 P0）────────────────────
+    // 此前流水只有 campaign/ad_unit/publisher 三个维度，一个域名多款产品（星座/紫微/美图…）时
+    // 只能靠单元名称模糊匹配猜产品，代码注释自认会归错产品。现在三层都带 product_key：
+    //   请求/胜出/通知留痕 + ad_units 显式绑定列（媒体后台可编辑，boot 原样下发）。
+    // 历史行保持 ''（报表显示"(未标注)"），禁止用名称猜测回填——宁缺勿错。
+    await pool.query("ALTER TABLE bid_win_log ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
+    await pool.query("ALTER TABLE bid_req_log ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
+    await pool.query("ALTER TABLE win_notice ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
+    await pool.query("ALTER TABLE ad_units ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
     // ── AI 交互特征落库（数据飞轮原料）───────────────────────────────────
     // 背景：9 个 AI 交互信号在 ranking 侧早已生效（imp.ext.ai_signals → categoryBoost 进相关性、
     // interruption_cost 进 UX_cost），但只落了「app × 阶段」的聚合计数，一次曝光级的特征从未持久化。
@@ -2119,6 +2132,11 @@ async function init() {
     await pool.query("ALTER TABLE publishers ADD COLUMN review_status VARCHAR(16) DEFAULT 'approved'").catch(() => {});
     await pool.query('ALTER TABLE publishers ADD COLUMN review_note VARCHAR(255) DEFAULT \'\'').catch(() => {});
     await pool.query('ALTER TABLE publishers ADD COLUMN reviewed_at BIGINT DEFAULT 0').catch(() => {});
+    // R6（2026-10-26）域名自动验证：DNS TXT（dellai-verify=<token>）校验通过即 domain_verified=1，
+    // 替代"只能等人工审核确认域名归属"。token 由服务端 HMAC 签发，换 token 重新验证即可。
+    await pool.query("ALTER TABLE publishers ADD COLUMN domain_verified TINYINT DEFAULT 0").catch(() => {});
+    await pool.query("ALTER TABLE publishers ADD COLUMN verify_token VARCHAR(64) DEFAULT ''").catch(() => {});
+    await pool.query('ALTER TABLE publishers ADD COLUMN domain_verified_at BIGINT DEFAULT 0').catch(() => {});
     // 【P0-5 密钥分层】publishable_key = 可公开 key（浏览器 SDK 用，泄露也不等于泄露收入数据）；
     // api_key = 服务端密钥（报表、S2S 发奖签名）。存量媒体自动补发 pk_，不影响旧 api_key。
     await pool.query("ALTER TABLE publishers ADD COLUMN publishable_key VARCHAR(64) DEFAULT ''").catch(() => {});
@@ -3310,6 +3328,9 @@ app.post('/openrtb2/bid', async (req, res) => {
   };
   // 响应 ext：显式 is_test / test_reason / external_simulated / test_owns_only / test_device_id，供 SDK 端区分测试链路
   const extResp = { waterfall };
+  // R3.3（2026-10-26）：本端点是 DSP 报价端点，全程不产生扣费（真实扣费只有 SSP 进程内直调与
+  // 持 HMAC 密钥的 /notify）。在响应里显式说明计费路径，消除"报价≠扣费"的认知摩擦。
+  extResp.billing_note = '本端点为报价端点（quote-only，不扣预算/余额）。真实扣费路径：SSP 托管链路 /ssp/bid（媒体 SDK/服务端接入）或胜出通知 /notify（持 HMAC 密钥）。';
   if (_impTest) {
     extResp.is_test = true;
     extResp.test_reason = _testReason;   // 使用原始触发来源（test_ad_unit_id / test_device_id / ext.test / ext.prebid.test / header）
@@ -3401,10 +3422,11 @@ app.get('/win', async (req, res) => {
   const cpm = macro ? 0 : Number(priceRaw);
   const micros = Number.isFinite(cpm) ? Math.round(cpm * 1e6 / 1000) : 0;
   try {
-    await pool.query('INSERT IGNORE INTO win_notice (imp_id,req_id,bid_id,kind,seat,cid,crid,publisher,ad_unit_id,price_micros) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    await pool.query('INSERT IGNORE INTO win_notice (imp_id,req_id,bid_id,kind,seat,cid,crid,publisher,ad_unit_id,price_micros,product_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
       [impid, String(q.reqid || '').slice(0, 64), String(q.bidid || '').slice(0, 64), kind,
        String(q.seat || '').slice(0, 64), Number(q.cid) || 0, Number(q.crid) || 0,
-       String(q.pub || '').slice(0, 128), String(q.au || '').slice(0, 32), micros]);
+       String(q.pub || '').slice(0, 128), String(q.au || '').slice(0, 32), micros,
+       String(q.pk || '').slice(0, 64)]);
     cache.incr('win_notice_' + kind);
   } catch (e) { /* 留痕失败不影响广告展示 */ }
   if (String(q.fmt) === 'gif') {
@@ -4842,7 +4864,7 @@ app.get('/ssp/report', publisherOrApiKey, async (req, res) => {
 // ===== 公共（免登录）接口：营销漏斗 / 免费工具 / 演示可信度 =====
 // eCPM' 免费打分器（工具钩子）：复用与平台同款的 ecpm_engine，纯计算、不读敏感数据、无鉴权
 // eCPM' 免费打分器（工具钩子）——已拆至 routes_free_tools.js
-freeToolsMod.mount({ app });
+freeToolsMod.mount({ app, pool });
 
 // Prebid 演示页数据源 + 保底填充——已拆至 routes_demo.js（mountDemoPages）
 demoMod.mountDemoPages({ app, pool, enqueueLog, impressionMicros });
@@ -6058,7 +6080,7 @@ app.post('/api/publisher/test-win', publisherOrApiKey, async (req, res) => {
       });
     }
     const auid = String(req.body.ad_unit_id || '').trim();
-    enqueueLog('win', [1, 1, 'test-' + Date.now(), 'test-req-' + Date.now(), impressionMicros(1000000), dom, '', '', auid || '', '', '', 'banner', '', '', '', 1, 1]); // 媒体自检测试胜出：显式 is_test=1（billable=1 但报表按 is_test 排除）
+    enqueueLog('win', [1, 1, 'test-' + Date.now(), 'test-req-' + Date.now(), impressionMicros(1000000), dom, '', '', auid || '', '', '', 'banner', '', '', '', 1, 1, String(req.body.product_key || '').slice(0, 64)]); // 媒体自检测试胜出：显式 is_test=1（billable=1 但报表按 is_test 排除）
     res.json({ ok: true, fake: true, note: '这是一条 is_test=1 的测试胜出，不参与真实结算；仅用于验证报表链路是否连通。' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
