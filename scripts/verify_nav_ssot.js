@@ -14,13 +14,18 @@
  *   C. 无双顶栏：同一页面不同时引入 nav.js 与 console_top.js
  *
  * 用法：node scripts/verify_nav_ssot.js [baseUrl]  默认 http://127.0.0.1:8080
+ *
+ * 2026-10-27 假红治理：重启后 server.js 的 init()（建表 DDL + 60 个路由模块）要跑几十秒才 listen，
+ * 在这个窗口跑本脚本，所有三级页 GET 都是 ECONNREFUSED → 50 页集体假红（"依赖服务热身"）。
+ * 对策：开跑前先等 BASE 就绪（默认最多 90s）；页检查中 status=0（拒连/超时）自动重试两次。
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
 
-const BASE = process.argv[2] || 'http://127.0.0.1:8080';
+const BASE = process.argv.filter((a) => !a.startsWith('--'))[2] || 'http://127.0.0.1:8080';
+const WAIT_MS = Number((process.argv.find((a) => a.startsWith('--wait=')) || '').split('=')[1]) || 90000;
 const PUB = path.join(__dirname, '..', 'public');
 const VALID_ROLES = ['admin', 'advertiser', 'publisher'];
 
@@ -41,6 +46,27 @@ function get(url) {
   });
 }
 
+// status=0 = 连接层失败（拒连/超时），不是页面问题：短暂退避后重试，仍失败才如实计红。
+async function getStable(url, tries) {
+  let r = await get(url);
+  for (let i = 1; r.status === 0 && i < (tries || 3); i++) {
+    await new Promise((res) => setTimeout(res, 2000));
+    r = await get(url);
+  }
+  return r;
+}
+
+// 服务就绪门：重启后 init() 未完成时端口还没 listen，此时跑回归只会得到一屏连接拒绝假红。
+async function waitReady() {
+  const t0 = Date.now();
+  for (;;) {
+    const r = await get(BASE + '/');
+    if (r.status === 200) return true;
+    if (Date.now() - t0 > WAIT_MS) return false;
+    await new Promise((res) => setTimeout(res, 1500));
+  }
+}
+
 // 在 Node 里跑一遍 sitemap.js（它只挂 window），拿到 DOMAINS
 function loadSitemap() {
   const src = fs.readFileSync(path.join(PUB, 'sitemap.js'), 'utf8');
@@ -54,6 +80,14 @@ function loadSitemap() {
   console.log('═'.repeat(64));
   console.log('全站导航目录一致性回归  base=' + BASE);
   console.log('═'.repeat(64));
+
+  console.log('\n[0] 服务就绪检查（最多等 ' + Math.round(WAIT_MS / 1000) + 's，覆盖重启 init() 窗口）');
+  if (!(await waitReady())) {
+    bad('BASE ' + BASE + ' 在 ' + Math.round(WAIT_MS / 1000) + 's 内未就绪 —— 服务没起来或地址不对，本次结果无效');
+    console.log('\n结果: %d PASS / %d FAIL', pass, fail);
+    process.exit(1);
+  }
+  ok('服务已就绪（HTTP 200）');
 
   // ── A. 数据自洽 ────────────────────────────────────────────
   console.log('\n[A] sitemap.js 数据自洽');
@@ -134,7 +168,7 @@ function loadSitemap() {
     const smIdx = smSolo ? html.search(/src="(?:[^"]*\/)?sitemap\.js(?:\?[^"]*)?"/) : -1;
     const orderOk = hasBundle ? true : (hasSitemap && navIdx >= 0 && smIdx >= 0 && smIdx < navIdx);
 
-    const res = await get(BASE + '/' + page);
+    const res = await getStable(BASE + '/' + page);
     // public 页只需能打开（200），不要求挂导航三件套
     const allGood = res.status === 200 && hasSitemap && hasDomainNav && orderOk;
     if (allGood) ok(page);

@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
 <body>
+<div id="ctop"></div>
 <div class="wrap">
   <div class="bar noprint">
     <input id="domain" placeholder="客户域名 example.com" style="width:220px">
@@ -132,5 +133,8 @@
   const q=new URLSearchParams(location.search).get('domain');
   if(q){ $('domain').value=q; load(q); }
 </script>
+<script src="/sitemap.js?v=7a6babaddd"></script>
+<script src="/console_top.js?v=e5a0a76f88"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
 </body>
 </html>
