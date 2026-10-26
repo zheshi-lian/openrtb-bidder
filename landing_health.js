@@ -97,21 +97,26 @@ async function pageQualityFor(pool, url) {
   } catch (e) { return { score: null, pageQuality: 1.0, checked_at: null }; }
 }
 
-/** 某账户落地页的健康视图：urls=[{url}] → 每条 {url, latest, trend[], diff} */
+/** 某账户落地页的健康视图：urls=[{url}] → 每条 {url, latest, trend[], diff}
+ *  去重纪律：带 UTM 等参数变体的同一页面按规范化 url_hash 合并为一行（aliases 记变体数），
+ *  否则同一落地页会显示多行、每行同一条时间线，误导"我有多个页面"。 */
 async function healthView(pool, urls) {
   await ensureTable(pool);
   const out = [];
+  const seen = {};
   for (const raw of (urls || [])) {
     const u = String(raw || '').trim();
     if (!u) continue;
     const h = hashOf(u);
+    if (seen[h]) { seen[h].aliases.push(u); continue; }
     const [rows] = await pool.query(
       'SELECT score, source, checked_at, findings FROM landing_check WHERE url_hash=? ORDER BY id DESC LIMIT 8', [h]).catch(() => [[]]);
     const list = rows || [];
     const latest = list[0] || null;
     const prev = list[1] || null;
-    out.push({
+    const entry = {
       url: u,
+      aliases: [],
       score: latest ? Number(latest.score) : null,
       pageQuality: pageQualityOf(latest ? Number(latest.score) : null),
       checked_at: latest ? latest.checked_at : null,
@@ -119,8 +124,10 @@ async function healthView(pool, urls) {
       diff: (latest && prev) ? Number(latest.score) - Number(prev.score) : null,
       trend: list.map(r => Number(r.score)).reverse(),
       suggestions: latest && latest.findings ? (JSON.parse(latest.findings).suggestions || []) : [],
-    });
+    };
+    seen[h] = entry; out.push(entry);
   }
+  for (const e of out) e.alias_count = e.aliases.length;
   return out;
 }
 

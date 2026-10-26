@@ -139,7 +139,8 @@ function renderPages(pages){
       '也可以先用 <a href="/tool/seo-check.html">免费体检工具</a> 体检任意 URL。</div>';
   }
   return pages.map(p => {
-    const head = '<div class="geo-row"><div class="u">' + esc(p.url) + '</div>' +
+    const aliasHint = p.alias_count > 0 ? ' <span class="hint">（另有 ' + p.alias_count + ' 个带 UTM 参数的投放变体，已合并展示）</span>' : '';
+    const head = '<div class="geo-row"><div class="u">' + esc(p.url) + aliasHint + '</div>' +
       (p.score != null
         ? '<div style="text-align:right">' + trendBars(p.trend) + '</div>' +
           '<div class="sc" style="color:' + scoreColor(p.score) + '">' + p.score + '</div>' +
