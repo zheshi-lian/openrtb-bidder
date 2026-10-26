@@ -39,7 +39,28 @@
   </div>
 
   <div class="panel">
-    <h3>② GEO 与 SEO 的差别（为什么要单独一页）</h3>
+    <h3>② 持续监控（绑定域名，自动盯分数）</h3>
+    <div class="hint" style="margin-bottom:10px">
+      免费档：1 个自有域名 · 每 30 天自动复检 · 控制台 diff 报告；
+      Pro ¥99/月（余额扣费，<b>不自动续费</b>）：3 个自有 + 2 个竞品域名 · 每 7 天复检 · 每次报告可发邮件。<br>
+      绑定后下一次巡检（≤30 分钟）会立即出第一份体检，之后按档位间隔自动盯。
+    </div>
+    <div id="monStatus" class="hint" style="margin-bottom:8px">加载中…</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <input id="monDomain" placeholder="example.com" style="background:#0d1730;border:1px solid #2f4170;color:var(--fg);border-radius:8px;padding:7px 10px;width:220px">
+      <select id="monRole" style="background:#0d1730;border:1px solid #2f4170;color:var(--fg);border-radius:8px;padding:7px 10px">
+        <option value="own">自有域名</option><option value="competitor">竞品对照</option>
+      </select>
+      <input id="monEmail" placeholder="报告邮箱（留空用账户告警邮箱）" style="background:#0d1730;border:1px solid #2f4170;color:var(--fg);border-radius:8px;padding:7px 10px;width:260px">
+      <button id="btnBind">绑定</button>
+      <button id="btnPro" style="background:linear-gradient(92deg,#a78bfa,#7fd1ff)">升级 Pro ¥99/月</button>
+    </div>
+    <div id="monList"></div>
+    <div id="monReport"></div>
+  </div>
+
+  <div class="panel">
+    <h3>③ GEO 与 SEO 的差别（为什么要单独一页）</h3>
     <div class="hint" style="line-height:2">
       · <b>SEO</b> 优化的是"在搜索结果里排第几"——关键词、外链、收录。<br>
       · <b>GEO</b> 优化的是"AI 答案里引不引用你"——结构化数据能不能被机器读懂、有没有 llms.txt、
@@ -50,7 +71,7 @@
   </div>
 
   <div class="panel">
-    <h3>③ 检查项与状态（不把没做的说成已上线）</h3>
+    <h3>④ 检查项与状态（不把没做的说成已上线）</h3>
     <div class="tablewrap"><table>
       <thead><tr><th>检查项</th><th>状态</th><th>说明</th></tr></thead>
       <tbody>
@@ -163,7 +184,64 @@ async function runAll(){
 }
 
 $('btnRun').onclick = runAll;
-function boot(){ loadHealth(); } // 首屏自动加载历史（不触发抓外部站点）；抓取只在点「立即体检全部」时发生
+
+// ── R2 持续监控面板 ──────────────────────────────────────────────
+async function loadMonitor(){
+  const st=$('monStatus'), list=$('monList');
+  try {
+    const d = await jget('/api/advertiser/monitor');
+    st.innerHTML = '当前档位：<b style="color:' + (d.plan==='pro'?'#a78bfa':'#8a96b4') + '">' + (d.plan==='pro'?'Pro':'免费') + '</b>' +
+      (d.expires_at ? (' · 到期 ' + esc(String(d.expires_at).slice(0,10))) : '') +
+      ' · 档位限额：自有 ' + d.limits.own + ' / 竞品 ' + d.limits.comp + ' · 每 ' + d.limits.intervalDays + ' 天一检';
+    if (!(d.domains||[]).length){ list.innerHTML = '<div class="hint">还没有绑定域名。绑定后自动按档位间隔复检，历史分与 R1 体检同一条时间线。</div>'; return; }
+    list.innerHTML = d.domains.map(x =>
+      '<div class="geo-row"><div class="u"><b>' + esc(x.domain) + '</b>' +
+      (x.role==='competitor' ? ' <span class="hint">（竞品对照）</span>' : '') +
+      (x.report_email ? '<br><span class="hint">报告 → ' + esc(x.report_email) + '</span>' : '') + '</div>' +
+      (x.score != null
+        ? '<div class="sc" style="color:' + scoreColor(x.score) + '">' + x.score + '</div>' +
+          '<div class="hint" style="min-width:150px;margin:0">上次 ' + esc(String(x.checked_at||'').slice(0,10)) +
+          ' · 下次 ≤ ' + esc(String(x.next_check_due||'').slice(0,10)) + '</div>'
+        : '<div class="hint bad" style="margin:0">待首次体检（≤30 分钟）</div>') +
+      '<button style="padding:5px 10px;font-size:12px;background:#26304a;color:#cbd5e1" data-unbind="' + esc(x.domain) + '">解绑</button>' +
+      (x.score != null ? '<button style="padding:5px 10px;font-size:12px" data-report="' + esc(x.domain) + '">diff 报告</button>' : '') +
+      '</div>').join('');
+    list.querySelectorAll('[data-unbind]').forEach(b => b.onclick = async () => {
+      if (!confirm('解绑 ' + b.getAttribute('data-unbind') + '？')) return;
+      await jpost('/api/advertiser/monitor/unbind', { domain: b.getAttribute('data-unbind') });
+      loadMonitor();
+    });
+    list.querySelectorAll('[data-report]').forEach(b => b.onclick = () => showReport(b.getAttribute('data-report')));
+  } catch(e){ st.textContent = '监控加载失败：' + e.message; }
+}
+async function showReport(domain){
+  const box = $('monReport');
+  try {
+    const d = await jget('/api/advertiser/monitor/report?domain=' + encodeURIComponent(domain));
+    const seg = (title, arr, color) => arr.length ? ('<div style="margin:4px 0"><b style="color:' + color + '">' + title + '</b><br>' + arr.map(s=>'• '+esc(s)).join('<br>') + '</div>') : '';
+    box.innerHTML = '<div class="sug" style="margin-top:8px"><b>diff 报告 · ' + esc(domain) + '</b>' +
+      (d.latest ? ('　最新 ' + d.latest.score + ' 分（' + esc(String(d.latest.checked_at).slice(0,10)) + '）') : '　还没有检查记录') +
+      (d.diff != null ? '　<span class="' + (d.diff>0?'diff-up':(d.diff<0?'diff-dn':'diff-fl')) + '">' + (d.diff>0?'▲+':(d.diff<0?'▼':'持平 ')) + d.diff + '</span>' : '　（首次检查，暂无对比）') +
+      seg('新问题', d.new_issues, '#f87171') + seg('已解决', d.resolved_issues, '#34d399') + seg('仍待整改', d.remaining_issues, '#fbbf24') +
+      '</div>';
+  } catch(e){ box.innerHTML = '<div class="hint bad">报告失败：' + esc(e.message) + '</div>'; }
+}
+$('btnBind').onclick = async () => {
+  try {
+    const d = await jpost('/api/advertiser/monitor/bind', { domain: $('monDomain').value.trim(), role: $('monRole').value, report_email: $('monEmail').value.trim() });
+    $('monDomain').value=''; $('monEmail').value='';
+    $('monStatus').textContent = d.note || '已绑定'; loadMonitor();
+  } catch(e){ alert(e.message); }
+};
+$('btnPro').onclick = async () => {
+  if (!confirm('升级 Pro：¥99/月，从账户余额扣费（到期自动回落免费档，不自动续费）。确认？')) return;
+  try {
+    const d = await jpost('/api/advertiser/monitor/subscribe', {});
+    alert(d.note || ('已开通，到期 ' + d.expires_at)); loadMonitor();
+  } catch(e){ alert(e.message); }
+};
+
+function boot(){ loadHealth(); loadMonitor(); } // 首屏自动加载历史（不触发抓外部站点）；抓取只在点「立即体检全部」时发生
 if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 </script>

@@ -1,0 +1,285 @@
+/**
+ * routes_monitor.js —— R2 注册制持续监控（订阅制）
+ * ---------------------------------------------------------------
+ * 挂载（server.js，一行）：
+ *   require('./routes_monitor')({ app, pool, security, resolveAdvScope });
+ *
+ * 产品口径（与产品阶梯一致，不虚报）：
+ *   free 档：绑定 1 个自有域名，每 30 天自动复检一次，控制台看 diff 报告；
+ *   pro  档：¥99/月（从 adv_balance 扣费），3 个自有域名 + 最多 2 个竞品域名，每 7 天复检，
+ *            每次 diff 报告可发邮件（配置了 SMTP 才发；发不了不阻塞，报告永远在控制台可看）。
+ *
+ * 纪律：
+ *   - 体检结果统一落 landing_check（source=monitor，与 R1 同一时间序列），不另建平行表；
+ *   - 订阅不做自动扣费：到期即回落 free 档，续费 = 手动再点一次（诚实，不偷偷扣钱）；
+ *   - 扣费走 adv_balance SELECT FOR UPDATE 同款事务纪律，余额不足直接拒绝；
+ *   - 巡检节拍由 server.js 的 30 分钟 tick 驱动，本模块只判断 stale 与档位间隔。
+ */
+'use strict';
+const landingHealth = require('./landing_health');
+
+const PRO_PRICE_YUAN = 99;
+const PRO_PRICE_MICROS = PRO_PRICE_YUAN * 1e6;
+const PLAN = {
+  free: { own: 1, comp: 0, intervalDays: 30 },
+  pro:  { own: 3, comp: 2, intervalDays: 7 },
+};
+
+async function ensureTables(pool) {
+  await pool.query(`CREATE TABLE IF NOT EXISTS monitor_domains (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    advertiser VARCHAR(128) NOT NULL,
+    domain VARCHAR(255) NOT NULL,
+    role VARCHAR(16) DEFAULT 'own',
+    report_email VARCHAR(128) DEFAULT '',
+    status VARCHAR(16) DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_adv_domain (advertiser, domain),
+    INDEX idx_adv (advertiser)
+  )`).catch(e => { if (!/already exists/i.test(e.message)) throw e; });
+  await pool.query(`CREATE TABLE IF NOT EXISTS monitor_subscriptions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    advertiser VARCHAR(128) NOT NULL,
+    plan VARCHAR(16) DEFAULT 'pro',
+    price_micros BIGINT DEFAULT 0,
+    starts_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NULL,
+    status VARCHAR(16) DEFAULT 'active',
+    note VARCHAR(255) DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_adv (advertiser, expires_at)
+  )`).catch(e => { if (!/already exists/i.test(e.message)) throw e; });
+}
+
+function hostOf(v) {
+  let s = String(v || '').trim().toLowerCase();
+  s = s.replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(s) ? s : '';
+}
+function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(v || '').trim()); }
+
+async function activePlan(pool, adv) {
+  const [[row]] = await pool.query(
+    "SELECT id, expires_at FROM monitor_subscriptions WHERE advertiser=? AND status='active' AND expires_at > NOW() ORDER BY id DESC LIMIT 1", [adv]).catch(() => [[null]]);
+  return row ? { plan: 'pro', expires_at: row.expires_at } : { plan: 'free', expires_at: null };
+}
+
+/** 监控巡检一轮：按档位间隔补检绑定域名（own+competitor），出 diff，能发邮件就发 */
+async function monitorTick(pool, runCheck, opts) {
+  const o = opts || {};
+  try {
+    await ensureTables(pool);
+    const [doms] = await pool.query(
+      "SELECT advertiser, domain, role, report_email FROM monitor_domains WHERE status='active'").catch(() => [[]]);
+    if (!doms || !doms.length) return { ok: true, checked: 0 };
+    // 按 advertiser 聚合（竞品域名跟随其主人的档位）
+    const byAdv = {};
+    for (const d of doms) (byAdv[d.advertiser] = byAdv[d.advertiser] || []).push(d);
+    let checked = 0, mailed = 0;
+    for (const adv of Object.keys(byAdv)) {
+      const plan = (await activePlan(pool, adv)).plan;
+      const intervalMs = PLAN[plan].intervalDays * 86400 * 1000;
+      for (const d of byAdv[adv]) {
+        const url = 'https://' + d.domain;
+        const latest = await landingHealth.latestOf(pool, url).catch(() => null);
+        if (latest && (Date.now() - new Date(latest.checked_at).getTime()) < intervalMs) continue;
+        let res;
+        try { res = await runCheck(url); } catch (e) { continue; }
+        if (!res || typeof res.finalScore !== 'number') continue;
+        await landingHealth.recordCheck(pool, { url, score: res.finalScore, findings: res, source: 'monitor', advertiser: adv });
+        checked++;
+        // diff 报告（最近两次对比）；邮箱可用且配置了 SMTP 才发
+        const [hist] = await pool.query(
+          'SELECT score, findings, checked_at FROM landing_check WHERE url_hash=? ORDER BY id DESC LIMIT 2',
+          [landingHealth.hashOf(url)]).catch(() => [[]]);
+        const cur = hist && hist[0], prev = hist && hist[1];
+        const diff = (cur && prev) ? Number(cur.score) - Number(prev.score) : null;
+        if (d.report_email && process.env.SMTP_HOST && process.env.SMTP_USER) {
+          try {
+            const nodemailer = require('nodemailer');
+            const transporter = nodemailer.createTransport({
+              host: process.env.SMTP_HOST,
+              port: Number(process.env.SMTP_PORT) || 587,
+              secure: Number(process.env.SMTP_PORT) === 465,
+              auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+            });
+            const lines = [
+              '落地页健康监控报告（' + d.domain + '，' + (plan === 'pro' ? 'Pro 周检' : '免费月检') + '）',
+              '最新健康分：' + res.finalScore + '/100' + (diff != null ? ('（较上次 ' + (diff >= 0 ? '+' : '') + diff + '）') : '（首次检查）'),
+              '',
+              '本次建议：',
+              ...(res.suggestions || []).slice(0, 6).map(s => '· ' + s),
+              '',
+              '在控制台查看完整趋势：https://dellai.xyz/growth-geo.html',
+              '（本邮件由系统自动发送；健康分已进入 eCPM′ 质量度微调因子）',
+            ];
+            await transporter.sendMail({
+              from: process.env.SMTP_FROM || 'no-reply@applink.demo',
+              to: d.report_email,
+              subject: '【AppLink】落地页健康报告 · ' + d.domain + ' · ' + res.finalScore + ' 分' + (diff != null ? ('（' + (diff >= 0 ? '+' : '') + diff + '）') : ''),
+              text: lines.join('\n'),
+            });
+            mailed++;
+          } catch (e) { /* 邮件失败不阻塞巡检 */ }
+        }
+      }
+    }
+    return { ok: true, checked, mailed };
+  } catch (e) { return { ok: false, error: e.message, checked: 0 }; }
+}
+
+module.exports = function register(ctx) {
+  const { app, pool, security, resolveAdvScope } = ctx || {};
+  if (!app || !pool || !security) throw new Error('[routes_monitor] missing ctx: app/pool/security');
+  const seoCheckMod = require('./routes_seo_check');
+  const ADV = security.requireAuth('admin', 'advertiser');
+
+  // ── 监控总览：订阅状态 + 绑定域名（最新分/档位间隔/下次检查预估）──────
+  app.get('/api/advertiser/monitor', ADV, async (req, res) => {
+    try {
+      await ensureTables(pool);
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ ok: false, error: '当前账户没有广告主计划' });
+      const sub = await activePlan(pool, adv);
+      const [doms] = await pool.query(
+        'SELECT domain, role, report_email, created_at FROM monitor_domains WHERE advertiser=? AND status=\'active\' ORDER BY role, id', [adv]).catch(() => [[]]);
+      const list = [];
+      for (const d of (doms || [])) {
+        const url = 'https://' + d.domain;
+        const latest = await landingHealth.latestOf(pool, url).catch(() => null);
+        const intervalDays = PLAN[sub.plan].intervalDays;
+        list.push({
+          domain: d.domain, role: d.role, report_email: d.report_email,
+          score: latest ? Number(latest.score) : null,
+          checked_at: latest ? latest.checked_at : null,
+          next_check_due: latest ? new Date(new Date(latest.checked_at).getTime() + intervalDays * 86400 * 1000) : null,
+        });
+      }
+      res.json({
+        ok: true, advertiser: adv, plan: sub.plan, expires_at: sub.expires_at,
+        limits: PLAN[sub.plan], price_yuan: PRO_PRICE_YUAN, domains: list,
+        note: '免费档：1 个自有域名 · 30 天一检；Pro ¥' + PRO_PRICE_YUAN + '/月：3 个自有域名 + 2 个竞品 · 7 天一检 + 邮件报告。到期自动回落免费档，续费手动。',
+      });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+  // ── 绑定域名（own=自有 / competitor=竞品；限额随档位）────────────────
+  app.post('/api/advertiser/monitor/bind', ADV, async (req, res) => {
+    try {
+      await ensureTables(pool);
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ ok: false, error: '当前账户没有广告主计划' });
+      const b = req.body || {};
+      const domain = hostOf(b.domain);
+      if (!domain) return res.status(400).json({ ok: false, error: '请填有效域名（如 example.com）' });
+      const role = b.role === 'competitor' ? 'competitor' : 'own';
+      const email = String(b.report_email || '').trim();
+      if (email && !validEmail(email)) return res.status(400).json({ ok: false, error: '报告邮箱格式不对' });
+      let reportEmail = email;
+      if (!reportEmail) {
+        const [[pf]] = await pool.query('SELECT alert_email FROM advertiser_profile WHERE advertiser=?', [adv]).catch(() => [[null]]);
+        reportEmail = (pf && pf.alert_email) || '';
+      }
+      const sub = await activePlan(pool, adv);
+      const lim = PLAN[sub.plan];
+      const [rows] = await pool.query('SELECT role, COUNT(*) n FROM monitor_domains WHERE advertiser=? AND status=\'active\' GROUP BY role', [adv]).catch(() => [[]]);
+      const byRole = {}; for (const r of (rows || [])) byRole[r.role] = Number(r.n) || 0;
+      if ((byRole[role] || 0) >= lim[role === 'own' ? 'own' : 'comp']) {
+        return res.status(400).json({ ok: false,
+          error: (sub.plan === 'free' ? '免费档限 1 个自有域名。升级 Pro（¥' + PRO_PRICE_YUAN + '/月）可绑 3 个自有 + 2 个竞品。' : 'Pro 档' + (role === 'own' ? '自有域名' : '竞品域名') + '上限 ' + lim[role === 'own' ? 'own' : 'comp'] + ' 个已满。') });
+      }
+      await pool.query(
+        `INSERT INTO monitor_domains (advertiser,domain,role,report_email) VALUES (?,?,?,?)
+         ON DUPLICATE KEY UPDATE status='active', role=VALUES(role), report_email=VALUES(report_email)`,
+        [adv, domain, role, reportEmail]);
+      res.json({ ok: true, domain, role, report_email: reportEmail, plan: sub.plan,
+        note: '已绑定。下一次巡检 tick（≤30 分钟）会立即补第一次体检，之后按档位间隔自动复检。' });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+  // ── 解绑 ────────────────────────────────────────────────────────────
+  app.post('/api/advertiser/monitor/unbind', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ ok: false, error: '当前账户没有广告主计划' });
+      const domain = hostOf((req.body || {}).domain);
+      if (!domain) return res.status(400).json({ ok: false, error: 'domain 必填' });
+      await pool.query("UPDATE monitor_domains SET status='inactive' WHERE advertiser=? AND domain=?", [adv, domain]);
+      res.json({ ok: true, domain });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+  // ── 订阅 Pro：¥99/月，从 adv_balance 扣费（不做自动续费扣款）──────────
+  app.post('/api/advertiser/monitor/subscribe', ADV, async (req, res) => {
+    const conn = await pool.getConnection();
+    try {
+      await ensureTables(pool);
+      const adv = await resolveAdvScope(req);
+      if (!adv) { conn.release(); return res.status(400).json({ ok: false, error: '当前账户没有广告主计划' }); }
+      await conn.beginTransaction();
+      const [[bal]] = await conn.query('SELECT balance_micros FROM adv_balance WHERE advertiser=? FOR UPDATE', [adv]);
+      const cur = bal ? Number(bal.balance_micros) : 0;
+      if (cur < PRO_PRICE_MICROS) {
+        await conn.commit();
+        conn.release();
+        return res.status(400).json({ ok: false, error: '余额不足（需 ¥' + PRO_PRICE_YUAN + '，当前 ¥' + (cur / 1e6).toFixed(2) + '）。先到「财务」充值。', need_recharge: true });
+      }
+      await conn.query('UPDATE adv_balance SET balance_micros=balance_micros-? WHERE advertiser=?', [PRO_PRICE_MICROS, adv]);
+      const expires = new Date(Date.now() + 30 * 86400 * 1000);
+      // 已有未到期 Pro → 续费顺延 30 天，否则新开 30 天
+      const [[cur2]] = await conn.query("SELECT id, expires_at FROM monitor_subscriptions WHERE advertiser=? AND status='active' AND expires_at > NOW() ORDER BY id DESC LIMIT 1", [adv]);
+      let finalExpiry = expires;
+      if (cur2 && cur2.expires_at) {
+        finalExpiry = new Date(new Date(cur2.expires_at).getTime() + 30 * 86400 * 1000);
+        await conn.query('UPDATE monitor_subscriptions SET expires_at=? WHERE id=?', [finalExpiry, cur2.id]);
+      } else {
+        await conn.query("INSERT INTO monitor_subscriptions (advertiser,plan,price_micros,expires_at,note) VALUES (?,'pro',?,?,?)",
+          [adv, PRO_PRICE_MICROS, finalExpiry, '落地页健康 Pro：周检+竞品对照+邮件报告']);
+      }
+      await conn.commit();
+      conn.release();
+      res.json({ ok: true, plan: 'pro', expires_at: finalExpiry, charged_yuan: PRO_PRICE_YUAN,
+        note: '已开通/顺延 30 天。未做自动续费扣款——到期前我们会提醒，续费需手动确认。' });
+    } catch (e) {
+      await conn.rollback().catch(() => {});
+      conn.release();
+      res.status(500).json({ ok: false, error: e.message });
+    }
+  });
+
+  // ── diff 报告：某域名最近两次体检对比 ─────────────────────────────────
+  app.get('/api/advertiser/monitor/report', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      if (!adv) return res.status(400).json({ ok: false, error: '当前账户没有广告主计划' });
+      const domain = hostOf(req.query.domain);
+      if (!domain) return res.status(400).json({ ok: false, error: 'domain 必填' });
+      const [[owned]] = await pool.query('SELECT id FROM monitor_domains WHERE advertiser=? AND domain=? AND status=\'active\'', [adv, domain]).catch(() => [[null]]);
+      if (!owned) return res.status(403).json({ ok: false, error: '该域名未绑定到当前账户' });
+      const [hist] = await pool.query(
+        'SELECT score, findings, source, checked_at FROM landing_check WHERE url_hash=? ORDER BY id DESC LIMIT 2',
+        [landingHealth.hashOf('https://' + domain)]).catch(() => [[]]);
+      const cur = hist && hist[0] || null, prev = hist && hist[1] || null;
+      const parse = (r) => { try { return JSON.parse(r.findings || '{}'); } catch (e) { return {}; } };
+      const curF = cur ? parse(cur) : {}, prevF = prev ? parse(prev) : {};
+      const curSug = curF.suggestions || [], prevSug = prevF.suggestions || [];
+      res.json({
+        ok: true, domain,
+        latest: cur ? { score: Number(cur.score), checked_at: cur.checked_at, source: cur.source } : null,
+        previous: prev ? { score: Number(prev.score), checked_at: prev.checked_at } : null,
+        diff: (cur && prev) ? Number(cur.score) - Number(prev.score) : null,
+        new_issues: curSug.filter(s => prevSug.indexOf(s) < 0).slice(0, 8),
+        resolved_issues: prevSug.filter(s => curSug.indexOf(s) < 0).slice(0, 8),
+        remaining_issues: curSug.slice(0, 8),
+      });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+};
+
+// 导出放模块层（勿放 register 内）：server.js 巡检 IIFE 在 mount 之前就 require 本模块，
+// 属性必须加载即可用，不依赖 register 何时被调。
+module.exports.monitorTick = monitorTick;
+module.exports.activePlan = activePlan;
+module.exports.PLAN = PLAN;
+module.exports.ensureTables = ensureTables;

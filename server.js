@@ -2066,6 +2066,8 @@ async function init() {
     // P0-3（2026-10-27 排期）：计划级形态定向——空=不限；"ai_result,ai_hint"=只投这些形态。
     // 服务端候选过滤在 bid_kernel（format_target_skip）。
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN ad_formats VARCHAR(255) DEFAULT ''").catch(() => {});
+    // P2-9（2026-10-27 排期）：AI 形态 CPA 延迟计费——cpm=逐曝光扣；cpa_pending=胜出不扣、等转化；cpa_charged/cpa_insufficient=转化结算终态。
+    await pool.query("ALTER TABLE adv_ledger ADD COLUMN billing_mode VARCHAR(16) DEFAULT 'cpm'").catch(() => {});
     // ── LTV 塔的数据管道（BP §5.6 第二步的前置）─────────────────────────
     // 此前全库没有任何「用户级付费 / 续费」表：只有 B 端的 adv_recharge（平台与广告主之间的充值），
     // 那是合同的钱不是用户的钱。没有这张表，LTV 塔永远无米下锅，第一批客户来了也没地方落数据。
@@ -3680,6 +3682,10 @@ app.post('/api/track/conversion', convAuth, async (req, res) => {
 
   try {
     await pool.query('INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,event_name) VALUES (?,?,?,?,?,?)', ['conversion', cid ? +cid : null, pub, imp, amt, trackEventName]);
+    // P2-9：AI 形态 CPA 计划在站内转化到达时同样结算（与 MMP 回传同一钩子，幂等）
+    cpaChargeHook(imp, 'track:' + trackEventName).then(function (r) {
+      if (r && r.charged) { try { metrics.incr('cpa_charged'); } catch (e2) {} }
+    }).catch(function () {});
     // 排除受众集合回填（2026-10-24 闭环补断）：转化设备进"已转化"集合；该计划的转化事件为
     // install 类时同时进"已安装"。这是 campaigns.html「排除受众」唯一的数据来源——
     // 不回填，广告主配了 exclude_converted / exclude_installed 也拦不住已转化用户。
@@ -3865,6 +3871,17 @@ async function notifyCore(b, res, opts) {
         account_producing: tier.accountProducing, campaign_is_test: tier.campaignIsTest,
         note: '测试链路：已记账，但不扣预算与余额（触发原因：' + tier.reason + '）' });
     }
+    // P2-9（2026-10-27 排期）：AI 形态 CPA 延迟计费——goal_type=CPA 且计划定向 AI 原生形态时，
+    // 胜出不按曝光扣费（billing_mode=cpa_pending, charge_micros=0），等真实转化到达时按
+    // target_cpa_micros 一次性结算（cpaChargeHook，MMP 回传/站内转化两个写点都会触发）。
+    // 这是「答案赞助按效果计费」的落点：LLM 应用位点击意图强，CPM 计费低估其价值。
+    if (String(crow.goal_type || '').toUpperCase() === 'CPA' && /ai_/.test(String(crow.ad_formats || ''))) {
+      await conn.query("UPDATE adv_ledger SET billing_mode='cpa_pending', charge_micros=0 WHERE imp_id=? AND req_id=?", [imp, reqId]);
+      await conn.commit();
+      cache.incr('cpa_pending_win');
+      return res.json({ ok: true, counted: true, charged: 0, billing_mode: 'cpa_pending',
+        note: 'AI 形态 CPA 计划：胜出暂不扣费，转化到达后按 target_cpa 结算。' });
+    }
     // 生产扣费路径：全部三粒度均为生产态
     let account = null;
     if (crow.advertiser) {
@@ -3893,6 +3910,57 @@ async function notifyCore(b, res, opts) {
   } catch (e) {
     if (conn) await conn.rollback().catch(() => {});
     res.status(500).json({ error: e.message });
+  } finally {
+    if (conn) conn.release();
+  }
+}
+// P2-9：AI 形态 CPA 延迟结算——转化到达（MMP 回传 / 站内 track/conversion）时触发。
+// 幂等三重：① UPDATE ... WHERE billing_mode='cpa_pending' 的 affectedRows 闸门（并发只放行一个）；
+// ② 同 imp 已有 cpa_charged 行直接跳过；③ 事务内 FOR UPDATE 锁余额。失败终态 cpa_insufficient 不再重试
+// （转化已发生但没钱可扣——与曝光 insufficient 同一口径：宁少扣不误扣）。
+async function cpaChargeHook(imp, convRef) {
+  const [[pend]] = await pool.query("SELECT campaign_id FROM adv_ledger WHERE imp_id=? AND billing_mode='cpa_pending' LIMIT 1", [String(imp || '')]).catch(() => [[]]);
+  if (!pend) return { ok: true, skipped: 'no_pending' };
+  const [[done]] = await pool.query("SELECT COUNT(*) n FROM adv_ledger WHERE imp_id=? AND billing_mode='cpa_charged'", [String(imp)]).catch(() => [{ n: 0 }]);
+  if (Number(done && done.n)) return { ok: true, skipped: 'already_charged' };
+  const id = Number(pend.campaign_id) || 0;
+  const [[crow]] = await pool.query('SELECT advertiser,budget_micros,target_cpa_micros FROM adv_campaign WHERE id=?', [id]).catch(() => [[]]);
+  if (!crow) return { ok: true, skipped: 'no_campaign' };
+  const charge = Math.max(0, Math.min(Number(crow.target_cpa_micros) || 0, Number(crow.budget_micros) || 0));
+  if (!charge) return { ok: true, skipped: 'no_target_cpa' };
+  let conn;
+  try {
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+    const [gate] = await conn.query(
+      "UPDATE adv_ledger SET charge_micros=?, billing_mode='cpa_charged' WHERE imp_id=? AND billing_mode='cpa_pending'",
+      [charge, String(imp)]);
+    if (!Number(gate.affectedRows)) { await conn.rollback(); return { ok: true, skipped: 'race_lost' }; }
+    let account = null;
+    if (crow.advertiser) {
+      [[account]] = await conn.query('SELECT balance_micros FROM adv_balance WHERE advertiser=? FOR UPDATE', [crow.advertiser]);
+    }
+    const insufficient = Number(crow.budget_micros) < charge ||
+      (crow.advertiser && (!account || Number(account.balance_micros) < charge));
+    if (insufficient) {
+      await conn.query("UPDATE adv_ledger SET charge_micros=0, billing_mode='cpa_insufficient' WHERE imp_id=? AND billing_mode='cpa_charged'", [String(imp)]);
+      await conn.commit();
+      cache.incr('cpa_charge_insufficient');
+      return { ok: true, charged: 0, insufficient: true };
+    }
+    await conn.query('UPDATE adv_campaign SET budget_micros=budget_micros-? WHERE id=?', [charge, id]);
+    if (crow.advertiser) {
+      await conn.query('UPDATE adv_balance SET balance_micros=balance_micros-? WHERE advertiser=?', [charge, crow.advertiser]);
+    }
+    await conn.query('INSERT INTO daily_spend (campaign_id,d,micros) VALUES (?,CURDATE(),?) ON DUPLICATE KEY UPDATE micros=micros+VALUES(micros)', [id, charge]);
+    await conn.commit();
+    bustPace(id);
+    try { console.log('[cpa-charge] imp=' + String(imp).slice(0, 40) + ' ref=' + String(convRef || '').slice(0, 40) + ' charged=' + charge); } catch (e2) {}
+    return { ok: true, charged: charge };
+  } catch (e) {
+    if (conn) await conn.rollback().catch(() => {});
+    try { console.error('[cpa-charge] error', e.message); } catch (e2) {}
+    return { ok: false, error: e.message };
   } finally {
     if (conn) conn.release();
   }
@@ -5614,10 +5682,16 @@ if (_runScheduler) setInterval(checkAlerts, 60000).unref();
 // SSRF 防护与 5 分钟缓存）。结果落 landing_check 时间序列，供 pageQuality 因子与健康页消费。
 if (_runScheduler) (function () {
   const _lh = require('./landing_health');
-  const _runPatrol = () => _lh.patrolTick(pool, require('./routes_seo_check').runSeoCheck, { limit: 10 })
+  const _mon = require('./routes_monitor');
+  const _seo = require('./routes_seo_check');
+  const _runPatrol = () => _lh.patrolTick(pool, _seo.runSeoCheck, { limit: 10 })
     .then(r => { if (r && r.checked) console.log('[landing-health] patrol checked ' + r.checked + ' stale, scanned ' + r.scanned); })
     .catch(() => {});
-  setTimeout(function () { _runPatrol(); setInterval(_runPatrol, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
+  // R2 持续监控：同节拍跑（stale 门控决定实际工作量；free 30d / pro 7d），diff 报告能发邮件就发
+  const _runMonitor = () => _mon.monitorTick(pool, _seo.runSeoCheck)
+    .then(r => { if (r && (r.checked || r.mailed)) console.log('[monitor] checked ' + r.checked + ' domains, mailed ' + r.mailed); })
+    .catch(() => {});
+  setTimeout(function () { _runPatrol(); _runMonitor(); setInterval(() => { _runPatrol(); _runMonitor(); }, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
 })();
 
 // （「⑥ 每日对账自动出账」段已并入 routes_reconciliation.js——同域的两段合一次 mount）
@@ -6376,6 +6450,10 @@ app.all('/api/track/mmp-postback', async (req, res) => {
     // ④ 入账：金额 / 事件名 / 来源一起落，ROAS 才可能算出来
     await pool.query("INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,provider,event_name) VALUES ('conversion',?,'',?,?,?,?)",
       [Number(win.campaign_id) || 0, imp, amountCny, provider, eventName]);
+    // P2-9：AI 形态 CPA 计划在此结算（MMP 回传 = 广告主侧最权威的转化事实）
+    cpaChargeHook(imp, 'mmp:' + provider + ':' + eventName).then(function (r) {
+      if (r && r.charged) { try { metrics.incr('cpa_charged'); } catch (e2) {} }
+    }).catch(function () {});
     // 排除受众集合回填（2026-10-24）：MMP 回传是广告主侧最权威的转化事实，
     // install 类事件同时标记"已安装"，供 exclude_audience 竞价侧过滤（与站内回传同一口径）。
     try {
@@ -6828,6 +6906,7 @@ require('./routes_ltv')({ app, pool, security, ltvModel });
 //   此前前端一直在调这条接口而服务端从未注册（404），那个体检卡片点了必报错。
 require('./routes_seo_check')({ app, pool, security });
 require('./routes_landing_health')({ app, pool, security, resolveAdvScope }); // R1 落地页健康：广告主侧体检历史 + 手动体检
+require('./routes_monitor')({ app, pool, security, resolveAdvScope }); // R2 持续监控：域名绑定/订阅/diff 报告
 // 免费 AI 小工具（星座运势 / AI 写作 / 家庭作业 / AI 美图）
 // 首页“免费增长小工具”入口；无需登录、不扣费，失败时走本地兜底，保证页面有结果。
 require('./routes_ai_tool')({ app, security, llm });
@@ -6888,6 +6967,8 @@ require('./routes_growth_lead')({ app, pool, security, rateOk: pubProbeOk, clien
 const mmpHub = require('./mmp_hub');
 mmpHub.ensureTables(pool).catch(e => console.warn('[mmp_hub] ensureTables:', e.message));
 require('./routes_mmp')({ app, pool, security, hub: mmpHub });
+// P2-10（2026-10-27 排期）：数据主体删除权（GDPR/PIPL）+ SDK 版本检查通道
+require('./routes_privacy').mount({ app, pool, security, eventDict, identity, publisherOrApiKey });
 // ② 轻量 SDK 数据采集：设备指纹（加盐哈希）+ 行为事件，媒体 api_key 鉴权，隐私最小化。
 require('./routes_sdk_collect')({ app, pool, security, publisherOrApiKey });
 // ② c 需求 v1 · E3：业务事件字典 + 按事件建受众（GET /api/event-dict、/api/advertiser/audience/*）。
