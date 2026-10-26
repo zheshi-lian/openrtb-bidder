@@ -322,16 +322,6 @@ window.AppLinkSite = (function () {
         //   被门禁挡在登录页外就废了；运营只是从这里进去预览/排查自己建的活动。
         { href: '/applink-activity.html', label: '运营活动领奖（终端用户）', public: true }
       ] },
-    // 增长服务 GEO Services（2026-10-27）：与广告投放并行的服务业务线——线索/交付/月报/SOP。
-    // 服务费走线下合同（平台不碰资金），本组是交付工具箱与证据链。
-    { key: 'geosvc', role: 'admin', parent: '/geo-services.html', label: '增长服务 GEO Services', sections: [],
-      links: [
-        { href: '/geo-services.html',    label: '服务台 · SOP' },
-        { href: '/geo-report.html',      label: '客户月报' },
-        { href: '/leads-admin.html',     label: '线索面板' },
-        { href: '/lead-runbook.html',    label: '跟进手册' },
-        { href: '/visibility-admin.html', label: 'LLM 提及度' }
-      ] },
 
     // ③ 审核与风控 = 什么能上、什么被拦。审核是独立能力（AppLovin Ad Review 同理），不挂在别处。
     //    ops_console.html（原名「运营与信任控制台」）本质是信任与合规：审计日志、管理员邀请码、
@@ -380,7 +370,17 @@ window.AppLinkSite = (function () {
     // ◆ 隔离区：示例 / 演示 —— 它是做出来的【样例】，不是平台能力，
     //   不回答上面六个问题中的任何一个，因此单独放一边，不参与运营面六个模块的比较。
     //   （同上：它也不进官网的能力清单，避免被误读成"已上线功能"。）
-    { key: 'sandbox', role: 'admin', parent: '/smb-growth.html', label: '示例 · SMB 增长工作台', sections: [], links: [] }
+    // 增长服务 GEO Services（2026-10-27）：与广告投放并行的服务业务线——线索/交付/月报/SOP。
+    // 服务费走线下合同（平台不碰资金），本组是交付工具箱与证据链；SMB 工作台作为示例归入本组。
+    { key: 'geosvc', role: 'admin', parent: '/geo-services.html', label: '增长服务 GEO Services', sections: [],
+      links: [
+        { href: '/geo-services.html',    label: '服务台 · SOP' },
+        { href: '/geo-report.html',      label: '客户月报' },
+        { href: '/leads-admin.html',     label: '线索面板' },
+        { href: '/lead-runbook.html',    label: '跟进手册' },
+        { href: '/visibility-admin.html', label: 'LLM 提及度' },
+        { href: '/smb-growth.html',      label: '示例 · SMB 增长工作台' }
+      ] }
   ];
 
   // ── 待归置 PENDING：已从导航移出 / 尚未决定归属的页面（寄放区，只登记不渲染）──────

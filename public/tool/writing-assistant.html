@@ -103,6 +103,11 @@
       <div class="out" id="out"></div>
       <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(37,99,235,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
       <div id="deepOut" style="margin-top:12px"></div>
+      <div id="ai-native-zone" style="display:none">
+        <div class="al-slot" data-placement="writing_ai_result" data-format="ai_result" data-cat="tools" data-geo="CN" data-defer="1"></div>
+        <div style="font-size:11px;color:#8496b3;margin-top:8px">或回答赞助商一道小题，直接解锁「AI 文案引擎」：</div>
+        <div class="al-slot" data-placement="writing_task" data-format="ai_task" data-cat="tools" data-geo="CN" data-defer="1"></div>
+      </div>
     </div>
     <div class="small" id="empty">结果会显示在这里。先在上面写一句需求，再点「开始写作」。</div>
   </div>
@@ -184,6 +189,9 @@
       var db = $('deepBtn');
       if (db) { db.style.display = 'block'; db.disabled = false; db.textContent = '⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）'; }
       $('deepOut').innerHTML = '';
+      // 结果就位 = 黄金广告时机：亮出答案赞助位 + 任务奖励位并请求素材（R9 同款）
+      var zone = document.getElementById('ai-native-zone');
+      if (zone) { zone.style.display = ''; try { if (typeof window.__writingAIRefresh === 'function') window.__writingAIRefresh(); } catch (e) {} }
       if (window.alTrack) alTrack('generate_success', { tool: 'writing', ms: Date.now() - t0, source: x.j.source || 'unknown' });
     }).catch(function (e) {
       empty.style.display = 'block';
@@ -219,6 +227,7 @@
           $('deepOut').innerHTML = '<div class="small" style="color:#fca5a5">' + (e.message || '生成失败') + '</div>';
         });
     }
+    window.__writingExpandDeep = expandDeep;   // ai_task 答对后的解锁入口
     db.onclick = function () {
       trackDeep('unlock_click');
       var unit = ((window.WRITING_PLACEMENTS || {}).writing_deep_unlock || {}).ad_unit_id;
@@ -250,7 +259,7 @@
 })();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/nav.js?v=n20261027"></script>
 <script src="/footer.js?v=55d5f70604"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
@@ -258,24 +267,43 @@
   <div class="al-slot" data-placement="writing_native" data-format="native" data-cat="tools" data-geo="CN"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/track.js" data-app="writing" defer></script>
-<script src="/pub_sdk.js?v=2.1.4"></script>
+<script>
+// ai_task 答对 → 直接解锁「AI 文案引擎」（与激励视频同一条 expand 路径）
+(function () {
+  var zone = document.getElementById('ai-native-zone');
+  if (!zone) return;
+  zone.addEventListener('al-task-granted', function (e) {
+    if (!e || !e.detail || !e.detail.granted || zone.__done) return;
+    zone.__done = true;
+    if (window.alTrack) window.alTrack('rewarded_granted', { tool: 'writing', via: 'task', impid: e.detail.impid || '' });
+    if (typeof window.__writingExpandDeep === 'function') window.__writingExpandDeep();
+  });
+})();
+</script>
+<script src="/play-next.js?v=2" defer></script>
+<script src="/track.js?v=plat1" data-app="writing" defer></script>
+<script src="/pub_sdk.js?v=2.2.0"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {
   var W = {};
   function defineSlots() {
+    var deferred = [];
     document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
       var p = W[el.getAttribute('data-placement')];
       if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
       el.setAttribute('data-defined', '1');
-      平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
+      var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
         cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+      if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id);  // AI 原生位：结果出来才请求
     });
-    平台.refresh();
+    if (deferred.length) {
+      window.__writingAIRefresh = function () { try { 平台.refresh(deferred); } catch (e) {} };
+      平台.refresh();   // 其余位立即请求
+    } else 平台.refresh();
   }
   try {
-    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=writing_deep_unlock,writing_native')
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=writing_deep_unlock,writing_native,writing_ai_result,writing_task')
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d || !d.ok) return;

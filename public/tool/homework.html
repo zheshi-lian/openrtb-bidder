@@ -131,6 +131,9 @@
         </div>
         <div class="roles examples" id="agentExamples"></div>
         <div id="agentOut"></div>
+        <div id="ai-native-zone" style="display:none">
+          <div class="al-slot" data-placement="homework_ai_result" data-format="ai_result" data-cat="tools" data-geo="CN" data-defer="1"></div>
+        </div>
       </div>
     </div>
 
@@ -648,6 +651,9 @@
         if (window.alTrack && ((j.understood && j.understood.length) || j.result)) {
           alTrack('generate_success', { tool: 'homework', ms: Date.now() - t0, items: (j.understood || []).length });
         }
+        // 结果就位 = 黄金广告时机：亮出 AI 答案赞助位并请求素材
+        var zone = document.getElementById('ai-native-zone');
+        if (zone) { zone.style.display = ''; try { if (typeof window.__homeworkAIRefresh === 'function') window.__homeworkAIRefresh(); } catch (e) {} }
       })
       .catch(function (e) { if (e.message === 'NEED_LOGIN') needLogin('Agent 写入'); else { $('agentHint').textContent = '请求失败：' + e.message; if (window.alTrack) alTrack('generate_fail', { tool: 'homework', ms: Date.now() - t0 }); } });
   }
@@ -698,7 +704,7 @@
 })();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/nav.js?v=n20261027"></script>
 <script src="/demo-map.js"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=55d5f70604"></script>
@@ -709,14 +715,15 @@
   <div class="al-slot" data-placement="homework_banner" data-format="banner" data-cat="tools" data-geo="CN" style="min-height:60px"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/track.js" data-app="homework" defer></script>
-<script src="/pub_sdk.js?v=2.1.4"></script>
+<script src="/play-next.js?v=2" defer></script>
+<script src="/track.js?v=plat1" data-app="homework" defer></script>
+<script src="/pub_sdk.js?v=2.2.0"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {
   var HW = {};
   try {
-    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=homework_tutor_unlock,homework_banner')
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=homework_tutor_unlock,homework_banner,homework_ai_result')
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d || !d.ok) return;
@@ -726,14 +733,19 @@
           if (window.平台 && 平台.configure && 平台.defineSlot) {
             clearInterval(t);
             平台.configure({ apiKey: d.publishable_key || '' });
+            var deferred = [];
             document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
               var p = HW[el.getAttribute('data-placement')];
               if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
               el.setAttribute('data-defined', '1');
-              平台.defineSlot(el, { format: p.format || 'banner', adUnit: p.ad_unit_id,
+              var s = 平台.defineSlot(el, { format: p.format || 'banner', adUnit: p.ad_unit_id,
                 cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+              if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id);  // AI 原生位：结果出来才请求
             });
-            平台.refresh();
+            if (deferred.length) {
+              window.__homeworkAIRefresh = function () { try { 平台.refresh(deferred); } catch (e) {} };
+              平台.refresh();
+            } else 平台.refresh();
           }
         }, 300);
         setTimeout(function () { clearInterval(t); }, 10000);

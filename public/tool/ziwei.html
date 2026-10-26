@@ -55,13 +55,51 @@
   .sk.s2{width:62%}
   @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
   a{color:var(--acc2)}
+
+  /* ── 2026-10-27 C端视觉重构 · 极简神秘（override 层，只覆盖观感不动逻辑）── */
+  body{background:
+    radial-gradient(1100px 500px at 50% -10%,rgba(167,139,250,.14),transparent 60%),
+    radial-gradient(700px 380px at 88% 8%,rgba(243,217,139,.07),transparent 55%),
+    #0b0916}
+  .wrap{max-width:680px}
+  h1{font-size:clamp(24px,6vw,34px);letter-spacing:.06em;font-weight:700;
+     background:linear-gradient(92deg,#f6f1e4 30%,#f3d98b 65%,#a78bfa);-webkit-background-clip:text;
+     -webkit-text-fill-color:transparent;margin-bottom:8px}
+  .sub{font-size:13.5px;max-width:30em}
+  .card{border-radius:20px;border:1px solid rgba(167,139,250,.18);background:rgba(21,16,39,.72);
+     backdrop-filter:blur(6px);box-shadow:0 24px 60px -36px rgba(0,0,0,.85)}
+  label{font-size:11px;letter-spacing:.18em;color:#9a8fb8}
+  input,select{background:#0e0b1e!important;border:1px solid #2b2350!important;border-radius:11px!important;color:#ece7f6!important}
+  input:focus,select:focus{border-color:#a78bfa!important;box-shadow:0 0 0 3px rgba(167,139,250,.14)}
+  .btn.primary,.primary,#goBtn{background:linear-gradient(135deg,#f3d98b,#e9c25f)!important;color:#241a05!important;
+     font-weight:800;letter-spacing:.1em;border:0;border-radius:13px!important}
+  .btn.primary:hover,.primary:hover,#goBtn:hover{transform:translateY(-1px);box-shadow:0 12px 30px -12px rgba(243,217,139,.45)}
+  .btn.ghost{border-color:#2b2350;color:#cfc4ee;border-radius:11px}
+  .btn.ghost:hover{border-color:#a78bfa;color:#e9defc}
+  .chips .chip{border-radius:999px}
+  .chips .chip.on{border-color:#f3d98b;color:#f3d98b;background:rgba(243,217,139,.08)}
+  .panel{background:#100c22!important;border:1px solid rgba(167,139,250,.16)!important;border-radius:18px;
+     animation:zwFadeUp .45s ease}
+  @keyframes zwFadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .basics div{background:linear-gradient(160deg,rgba(243,217,139,.08),rgba(167,139,250,.05));
+     border:1px solid rgba(243,217,139,.22);border-radius:13px;padding:12px 6px}
+  .basics b{font-size:16px;color:#f3d98b;letter-spacing:.04em}
+  .basics span{font-size:10px;letter-spacing:.14em;color:#9a8fb8}
+  .badge.ai{background:rgba(167,139,250,.14);color:#c4b5fd;border:1px solid rgba(167,139,250,.35)}
+  .badge.local{background:rgba(154,143,184,.12);color:#9a8fb8}
+  .err{background:rgba(229,154,168,.08);border-color:rgba(229,154,168,.35);color:#ef9fb0}
+  /* 起盘按钮专属动画 */
+  #goBtn{position:relative;overflow:hidden}
+  #goBtn::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);
+     transform:translateX(-120%);animation:zwSheen 3.2s ease infinite}
+  @keyframes zwSheen{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 </style>
 </head>
 <body data-consumer="1">
 <div id="applink-nav" style="min-height:56px"></div>
 <div class="wrap">
-  <h1>✦ 紫微斗数 · AI 排盘详批</h1>
-  <p class="sub">填出生年月日与时辰，先看命盘概览；想深入可免费展开十二宫详批、大限流年与十年大运。<br>无需注册，完全免费。</p>
+  <h1>✦ 紫微斗数 · 你的命盘推演</h1>
+  <p class="sub">填一次生日，AI 为你起出命盘：主星性格 → 流年大势 → 十年大运。<br>同一天只推演一次，第二天来看新盘。</p>
 
   <div class="card">
     <div class="card-title">📅 出生信息（越准确，排盘越贴合）</div>
@@ -85,6 +123,11 @@
 
   <div id="errEl" class="err"></div>
   <div id="out" class="panel"></div>
+  <div id="ai-native-zone" style="display:none;margin-top:12px">
+    <div class="al-slot" data-placement="ziwei_ai_result" data-format="ai_result" data-cat="astrology" data-geo="CN"></div>
+    <div style="font-size:11px;color:#8496b3;margin-top:8px">或答对下面赞助商的一道小题，直接解锁完整详批：</div>
+    <div class="al-slot" data-placement="ziwei_task" data-format="ai_task" data-cat="astrology" data-geo="CN"></div>
+  </div>
 </div>
 
 <script>
@@ -181,7 +224,11 @@
     if (db) db.onclick = loadDeep;
   }
 
+  /* 平台埋点（track.js ?v=plat1）：page_view 自动上报，业务事件走 window.alTrack */
+  function track(ev, props) { try { if (window.alTrack) window.alTrack(ev, props || {}); } catch (e) {} }
+
   function call(mode, onDone) {
+    if (mode === 'overview') track('generate_start', { tool: 'ziwei', focus: focusSel });
     loading = true; errEl.className = 'err'; render();
     var p = fetch('/api/ai-tool', {
       method: 'POST',
@@ -191,8 +238,10 @@
       return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
     }).then(function (x) {
       if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
+      if (mode === 'overview') track('generate_success', { tool: 'ziwei', source: x.j.source || '' });
       onDone(x.j);
     }).catch(function (e) {
+      if (mode === 'overview') track('generate_fail', { tool: 'ziwei', msg: String(e.message || '').slice(0, 80) });
       errEl.textContent = '生成失败：' + e.message + '（请稍后重试）';
       errEl.className = 'err on';
     }).then(function () { loading = false; render(); });
@@ -213,6 +262,12 @@
       var s = $('src');
       if (s) { s.textContent = j.source === 'llm' ? 'AI 生成' : '本地兜底'; s.className = 'badge ' + (j.source === 'llm' ? 'ai' : 'local'); }
       try { localStorage.setItem('zw_last', JSON.stringify({ p: payload, o: overview })); } catch (e) {}
+      // 概览就位 = 第一个黄金广告时机：亮出答案赞助位与任务奖励位并请求素材
+      var zone = document.getElementById('ai-native-zone');
+      if (zone) {
+        zone.style.display = '';
+        try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
+      }
     }).then(function () {
       goBtn.disabled = false;
       goBtn.textContent = '✦ 起盘 · 生成命盘概览';
@@ -227,7 +282,7 @@
   }
   (function bootAds() {
     try {
-      var want = ['ziwei_deep_unlock', 'ziwei_native'];
+      var want = ['ziwei_deep_unlock', 'ziwei_native', 'ziwei_ai_result', 'ziwei_task'];
       fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
         .then(function (r) { return r.json(); })
         .then(function (d) {
@@ -238,14 +293,25 @@
               clearInterval(t);
               zwConfigure();
               平台.configure({ apiKey: d.publishable_key || '', rewardUrl: '/api/astro/reward' });
+              var nativeIds = [], otherIds = [];
               document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
                 var p = ZW[el.getAttribute('data-placement')];
                 if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
                 el.setAttribute('data-defined', '1');
-                平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
-                  cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+                var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
+                  cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+                  productKey: p.product_key || '' });   // R5：产品键随请求透传，流水按产品归因
+                if (s && s.id) {
+                  var _pf = p.format || 'native';
+                  if (_pf === 'native' || _pf === 'ai_result' || _pf === 'ai_task') nativeIds.push(s.id);
+                  else otherIds.push(s.id);
+                }
               });
-              平台.refresh();
+              // R9（2026-10-26）：原生位改「任务完成后请求」（详见 astrology.html 同款注释）
+              if (otherIds.length) 平台.refresh(otherIds);
+              window.__alNativeRefresh = function () {
+                if (nativeIds.length && window.平台 && 平台.refresh) 平台.refresh(nativeIds);
+              };
             }
           }, 300);
           setTimeout(function () { clearInterval(t); }, 10000);
@@ -258,16 +324,24 @@
     function resetBtn() { if (btn) { btn.disabled = false; btn.textContent = '📜 观看视频解锁完整详批（十二宫 · 大限流年 · 十年大运）'; } }
     function expand() {
       if (btn) { btn.disabled = true; btn.textContent = '正在生成完整详批…'; }
+      // R9：任务完成才首次请求原生位（任务完成 = 黄金广告时机）
+      try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
+      track('ziwei_deep_unlocked', { via: unlockedVia });
       call('deep', function (j) { deep = j.result || ''; });
     }
+    window.__ziweiExpandDeep = expand;   // ai_task 答对后的解锁入口（SDK 派发 al-task-granted）
+    var unlockedVia = 'fallback';
     /* 激励视频解锁；SDK 未加载/无 placement/空拍/网络异常时回落免费展开（体验优先，不让空拍硬挡用户） */
     var unit = (ZW.ziwei_deep_unlock || {}).ad_unit_id;
-    if (!window.平台 || !平台.showRewarded || !unit) { expand(); return; }
+    track('unlock_click', { tool: 'ziwei', method: unit ? 'rewarded' : 'none' });
+    if (!window.平台 || !平台.showRewarded || !unit) { unlockedVia = 'fallback'; track('astro_ad_fallback', { tool: 'ziwei', reason: 'no_sdk_or_unit' }); expand(); return; }
     if (btn) { btn.disabled = true; btn.textContent = '正在加载广告…'; }
+    unlockedVia = 'rewarded';
     平台.showRewarded({ adUnit: unit, placement: 'ziwei_deep_unlock' }).then(function (r) {
-      if (r && r.granted) { expand(); return; }
+      if (r && r.granted) { track('rewarded_granted', { tool: 'ziwei', impid: (r && r.impid) || '' }); expand(); return; }
       var why = (r && r.reason) || 'UNKNOWN';
-      if (why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING') { expand(); return; }
+      track('rewarded_denied', { tool: 'ziwei', reason: why });
+      if (why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING') { unlockedVia = 'fallback'; expand(); return; }
       if (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') {
         resetBtn();
         errEl.textContent = '要看完整个视频才能解锁哦';
@@ -277,7 +351,7 @@
         errEl.textContent = '视频未完成（' + why + '），稍后再试';
         errEl.className = 'err on';
       }
-    }).catch(function () { expand(); });
+    }).catch(function () { unlockedVia = 'fallback'; expand(); });
   }
 
   (function init() {
@@ -310,15 +384,30 @@
 })();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=72da6e3bd6"></script>
+<script src="/nav.js?v=n20261027"></script>
 <script src="/footer.js?v=55d5f70604"></script>
+<script src="/play-next.js?v=2" defer></script>
+<script src="/track.js?v=plat1" data-app="ziwei" defer></script>
 
+<script>
+// ai_task 答对 → 直接展开完整详批（与激励视频解锁同一条 expand 路径，事件 via=task）
+(function () {
+  var zone = document.getElementById('ai-native-zone');
+  if (!zone) return;
+  zone.addEventListener('al-task-granted', function (e) {
+    if (!e || !e.detail || !e.detail.granted || zone.__done) return;
+    zone.__done = true;
+    if (window.alTrack) window.alTrack('rewarded_granted', { tool: 'ziwei', via: 'task', impid: e.detail.impid || '' });
+    if (typeof window.__ziweiExpandDeep === 'function') window.__ziweiExpandDeep();
+  });
+})();
+</script>
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
 <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
   <div class="al-slot" data-placement="ziwei_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/pub_sdk.js?v=2.1.4"></script>
+<script src="/pub_sdk.js?v=2.2.0"></script>
 
 </body>
 </html>
