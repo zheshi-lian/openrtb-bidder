@@ -525,7 +525,8 @@ app.get('/api/metrics', security.requireAuth('admin'), (req, res) => {
 
 // SDK 失败遥测：pub_sdk.js 用 new Image() beacon 上报（GET /sdk/error?slot=..&pub=..）。
 // 后端此前根本没有这条路由 → 404 被 beacon 静默吞掉，SDK 失败率数据全丢且无人知晓。
-app.get('/sdk/error', (req, res) => {
+// app.all：beacon() 走 sendBeacon → POST；只注册 GET 时失败遥测实际全是 404（2026-10-26 修正）
+app.all('/sdk/error', (req, res) => {
   try { console.error('[sdk-error]', 'slot=' + String(req.query.slot || ''), 'pub=' + String(req.query.pub || '')); } catch (e) {}
   res.setHeader('Content-Type', 'image/gif');
   res.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
@@ -943,10 +944,11 @@ function flushLog(kind) {
   if (kind === 'win') flushAiFeature(rows);   // 特征随胜出行一起落，不额外占用热路径
   const t = kind === 'req' ? 'bid_req_log' : 'bid_win_log';
   // req 行第 4 列 is_test：测试请求单独计数，不进入生产填充率分母（媒体自检仍可看到）。
-  const ph = kind === 'req' ? '(?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+  // billable：0 = 本条是重放/审计留痕，不计入报表分子、不参与分成；报表统一用 billable=1 过滤。
+  const ph = kind === 'req' ? '(?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
   const sql = 'INSERT INTO ' + t + ' ' +
     (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test)'
-                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test)') +
+                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable)') +
     ' VALUES ' + rows.map(() => ph).join(',');
   // 【P0 修复：日志可靠性】原实现 `.catch(() => {})` 静默吞掉落库失败，导致"已扣费但无胜出行"
   // 的永久孤儿账本（走查发现孤儿 ¥175,929 = 平台级总额 3.27 倍）。现改为记录失败并暴露指标，
@@ -956,6 +958,45 @@ function flushLog(kind) {
     console.error('[log-flush] ' + t + ' 批量落库失败 rows=' + rows.length + ': ' + (e && e.message));
     try { metrics.incr('log_flush_failed'); } catch (e2) {}
   });
+}
+
+// ── 拍卖级幂等 claim（2026-10-26）───────────────────────────────
+// 一场拍卖 = 一个 (publisher, req_id)。胜出与扣费都必须以它为幂等基石：
+//   · 只按 imp_id 幂等 → 重试拿到新 imp_id，聊天能重复成交（实测 7 次胜出/3 次扣费）；
+//   · 只按 req_id 但只在内存去重 → 重启/多 worker 下失效；
+// 所以落一张小表 + INSERT IGNORE 做原子占位，两个工作进程并发也能只有一个成功。
+// fail-open 原则：claim 表住处不可用时不能阻断竞价，退回账本 (imp_id, req_id) 唯一键兜底。
+const AUCTION_KEY_MAX = 191;
+function auctionKey(publisher, reqId) {
+  return (String(publisher || '').slice(0, 96) + '|' + String(reqId || '')).slice(0, AUCTION_KEY_MAX);
+}
+async function claimAuction(publisher, reqId, impId, campaignId) {
+  const req = String(reqId || '');
+  if (!req) return { ok: true, dup: false, key: '' };   // 无请求 ID 无法幂等，保持旧行为
+  const k = auctionKey(publisher, req);
+  try {
+    const [r] = await pool.query(
+      'INSERT IGNORE INTO auction_claim (akey,publisher,req_id,imp_id,campaign_id) VALUES (?,?,?,?,?)',
+      [k, String(publisher || '').slice(0, 128), req.slice(0, 64), String(impId || '').slice(0, 64), Number(campaignId) || 0]);
+    if (Number(r.affectedRows) === 0) {
+      cache.incr('auction_replay_blocked');
+      try { metrics.incr('auction_replay_blocked'); } catch (e) {}
+      return { ok: false, dup: true, key: k };
+    }
+    // claim 只在短窗口内需要：清理成本低的概率清理（2 天后无幂等价值）
+    if (Math.random() < 0.01) pool.query('DELETE FROM auction_claim WHERE created_at < NOW() - INTERVAL 2 DAY').catch(() => {});
+    return { ok: true, dup: false, key: k };
+  } catch (e) {
+    console.error('[auction-claim] ' + (e && e.message));
+    return { ok: true, dup: false, key: '', failOpen: true };
+  }
+}
+// 未真正扣费（余额不足 / 孤儿拦截 / 计费服务异常）时释放占位：否则一次失败会永久占住这场拍卖，
+// 让媒体后续重试永远拿不到可计费成交（少收钱同样是账实不符）。
+async function releaseAuction(publisher, reqId) {
+  const req = String(reqId || '');
+  if (!req) return;
+  await pool.query('DELETE FROM auction_claim WHERE akey=?', [auctionKey(publisher, req)]).catch(() => {});
 }
 
 // ===== 反作弊：内存限流 + 回传校验工具 =====
@@ -1227,11 +1268,17 @@ async function pickCreative(campaignId, format, ctx, pinnedId) {
       rows = r2 || [];
     }
     if (rows.length) {
-      // P1 创意 A/B：按轮播选择（多版本均匀轮播），归因到具体创意用于效果对比
-      const n = rows.length;
+      // P1 创意 A/B：按轮播选择（多版本均匀轮播），归因到具体创意用于效果对比。
+      // ★ 轮播只在【同形态】的素材之间做（2026-10-26）：SQL 的 ORDER BY (format=f) DESC 只影响顺序，
+      //   而轮播是在整个结果集上取的 → format='any' 的通用兜底素材会和原生素材平权轮播。
+      //   轮到它时 creativeFits 判 false → 出平台占位模板「赞助推广 #cid」，广告主投的是占位符。
+      //   正确口径：有精确形态素材就只在这些之间轮播；一个都没有时才用 'any' 兜底集。
+      const exact = rows.filter(r => String(r.format) === f);
+      const pool = exact.length ? exact : rows;
+      const n = pool.length;
       const idxKey = `ab:${campaignId}:${f}`;
       const cur = (await cache.get(idxKey)) || 0;
-      const pick = rows[cur % n];
+      const pick = pool[cur % n];
       cache.set(idxKey, (cur + 1) % n, 0).catch(() => {});
       // 上下文动态文案变量：广告主可在素材标题/正文/落地页里写 ${MOMENT_LABEL}、${DAY_PART}、
       // ${CATEGORY}、${LANG}…（此前只支持 PUBLISHER/KEYWORD/CID 三个）。未知变量原样保留，
@@ -1416,12 +1463,52 @@ function buildFormatAd(format, o) {
   }
 }
 
+// ── 素材「有没有可投放的真实文案」（2026-10-26 走查修复）─────────────────
+// 真实事故：计划 61 绑了两支素材（#88 native 真实标题 + #93 format='any' 通用文本），
+// A/B 轮播轮到 #93 时 creativeFits 对 'any' 一律判 false，跨格式兜底又只认含 '<' 的 HTML，
+// 于是页面出平台占位模板「赞助推广 #61 / 由 ADX 下发的 native 广告」，广告主照常扣费
+// ——花钱投出去的是平台占位符（本轮 43 次胜出中 20 次属占位或不可见）。
+// 判定标准：有真实 HTML(>30 字符含标签) 或 真实标题 或 5~200 字纯文本正文 → 可投放。
+// 平台自己生成的占位标题（赞助推广 #N / 通用形态素材 / 未命名）不算「真实文案」。
+const PLACEHOLDER_TITLE_RE = /^(赞助推广|通用形态素材|未命名|无标题|广告|ad|creative)\s*#?\s*\d*$/i;
+function creativeCopy(cr) {
+  if (!cr) return null;
+  const title = String(cr.title || '').trim();
+  const body = String(cr.content || '').trim();
+  const landingUrl = String(cr.landingUrl || cr.landing_url || '').trim();
+  const isHtml = body.indexOf('<') >= 0 && body.length > 30;
+  if (isHtml) return { html: true, title, body, landingUrl };
+  const goodTitle = title.length >= 2 && !PLACEHOLDER_TITLE_RE.test(title);
+  const goodBody = body.length >= 5 && body.length <= 200;
+  if (!goodTitle && !goodBody) return null;
+  return { html: false, title: goodTitle ? title : '', body: goodBody ? body : '', landingUrl };
+}
+// 计划的全部过审素材（多对多关联表优先，关联表为空回退 creatives.campaign_id 单值旧逻辑）
+async function approvedCreativesOf(campaignId) {
+  const cid = Number(campaignId) || 0;
+  if (!cid) return [];
+  try {
+    const [r] = await pool.query(
+      "SELECT c.id,c.title,c.type,c.content,c.media_url,c.landing_url,c.width,c.height,c.format FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' ORDER BY c.id DESC",
+      [cid]);
+    if (r && r.length) return r;
+  } catch (e) {}
+  try {
+    const [r2] = await pool.query(
+      "SELECT id,title,type,content,media_url,landing_url,width,height,format FROM creatives WHERE campaign_id=? AND creative_status='approved' ORDER BY id DESC",
+      [cid]);
+    return r2 || [];
+  } catch (e) { return []; }
+}
+
 // 创意与请求形态是否匹配：native 必须 native 类创意、push 必须 push 类，否则回落到按形态合成
 // （避免 'any'/html 创意被当成原生/推送，导致前端 JSON.parse 失败或拿不到 push 载荷）
 function creativeFits(cr, fmt) {
   if (!cr) return false;
   if (cr.type === 'vast') return true;
-  if (cr.format === 'any') return false; // 'any' 是兜底占位，优先按形态合成（带点击/落地），避免裸占位 div 点了无反应
+  // 'any' 是"任意形态都能投"的兜底素材：有真实文案就按形态合成（带点击/落地），
+  // 没文案才判 false —— 直接 false 会落到平台占位模板，比广告主自己的文案更糟。
+  if (cr.format === 'any') return !!creativeCopy(cr);
   // AI 原生位：必须走 ai_native 模板（带关闭按钮/高度受限/明示广告），
   // 不能用广告主自带的 creative_html —— 否则会拿到一个裸 div 塞进答案下方，既突兀又不可关闭。
   if (aiNative.TEMPLATES[fmt]) return false;
@@ -2158,6 +2245,9 @@ async function init() {
     // 【P0 性能】notifyCore 新增的「扣费前校验胜出行存在」与对账孤儿查询都需要按 (imp_id, req_id) 定位，
     // 原 idx_imp 只覆盖 imp_id 单列 → 17k 行全表扫描。补复合索引让孤儿检测与扣费校验都是索引命中。
     await pool.query('ALTER TABLE bid_win_log ADD INDEX idx_imp_req (imp_id, req_id)').catch(() => {});
+    // 曝光可见性（2026-10-26）：SDK 按 MRC 口径（展示面积≥50% 且持续≥1s）确认后才置 1。
+    // 先把"有没有被看见"度量出来，再谈计费口径 —— 没有度量就改计费等于拍脑袋扣/退钱。
+    await pool.query('ALTER TABLE bid_win_log ADD COLUMN viewable TINYINT DEFAULT NULL').catch(() => {});
     // 性能修复：报表 / 对账高频查询的复合索引
     // ① /api/report/advertiser 子查询：WHERE billable=1 AND is_test=0 AND campaign_id>0 GROUP BY campaign_id
     await pool.query('ALTER TABLE bid_win_log ADD INDEX idx_camp_test_billable (campaign_id, is_test, billable)').catch(() => {});
@@ -2171,6 +2261,23 @@ async function init() {
     await pool.query('ALTER TABLE bid_win_log ADD INDEX idx_cover_wins (campaign_id, imp_id, req_id, price_micros, billable, is_test)').catch(() => {});
     // ⑥ 覆盖索引：对账 ledger 聚合 + orphan 检测走 (billable, insufficient, campaign_id, imp_id, req_id, charge_micros)
     await pool.query('ALTER TABLE adv_ledger ADD INDEX idx_cover_ledger (billable, insufficient, campaign_id, imp_id, req_id, charge_micros)').catch(() => {});
+    // ── 拍卖级幂等（2026-10-26 走查修复）────────────────────────────────
+    // 账本唯一键是 (imp_id, req_id)，而重试/重放每次都会拿到新的 imp_id → 同一场拍卖被
+    // 重复扣费（实测同一 req_id 出现 7 次胜出、3 次扣费，7 天多扣 ¥0.1841）。
+    // 幂等键必须是「拍卖身份」= (publisher, req_id)：首笔成交写 claim，后续同键一律视为重放。
+    await pool.query(`CREATE TABLE IF NOT EXISTS auction_claim (
+      akey VARCHAR(191) PRIMARY KEY,
+      publisher VARCHAR(128) DEFAULT '',
+      req_id VARCHAR(64) DEFAULT '',
+      imp_id VARCHAR(64) DEFAULT '',
+      campaign_id BIGINT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_req (req_id), KEY idx_created (created_at))`).catch(() => {});
+    // 填充率/胜出报表按 (publisher, req_id) 去重与定位，缺索引会退化成全表扫描
+    await pool.query('ALTER TABLE bid_win_log ADD INDEX idx_pub_req_billable (publisher, req_id, billable)').catch(() => {});
+    // 同一拍卖三本账（胜出/扣费/分成）逐笔核对时按 req_id 定位
+    await pool.query('ALTER TABLE adv_ledger ADD INDEX idx_req (req_id)').catch(() => {});
+    await pool.query('ALTER TABLE billing_txn ADD INDEX idx_ref (ref)').catch(() => {});
     await pool.query(`CREATE TABLE IF NOT EXISTS admin_audit (
       id BIGINT AUTO_INCREMENT PRIMARY KEY, actor VARCHAR(64), action VARCHAR(64),
       target VARCHAR(255), detail VARCHAR(255), ip VARCHAR(64),
@@ -2789,11 +2896,32 @@ function reqSessionId(br) {
   return String(raw || '').trim().slice(0, 64);
 }
 // 广告主设备定向是否命中（''/空 = 不限）
+// ── 设备类型归一化（2026-10-26 修复）──────────────────────────────────
+// 与 OS 同一类事故：控制台 / AI 增长工具建计划写的是 'mobile,desktop'，
+// 而请求侧归一后是 '1'（移动/平板）/ '2'（桌面）。原实现直接字符串比对，
+// 于是每条「移动+桌面」的计划在两端都 DEVICE_MISMATCH —— 计划在投、预算充足、
+// 素材过审，却永远 0 曝光、0 扣费，广告主只能看到"审核通过但没量"。
+// 纪律同 OS：认不出的取值一律当作"没有设备信号"放行并计数，绝不拿陌生字符串静默否决整条计划。
+const DEVICE_ALIAS = [
+  [/^(1|mobile|phone|smartphone|handheld|tablet|pad|ipad|iphone|ipod|android|ios)$/, '1'],
+  [/^(2|desktop|pc|computer|laptop|notebook|mac|macbook|windows|linux|chromeos)$/, '2'],
+  [/^(3|ctv|tv|ott|smarttv|connectedtv|console)$/, '3'],
+];
+function normalizeDeviceType(raw) {
+  const s = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (!s) return '';
+  for (const pair of DEVICE_ALIAS) if (pair[0].test(s)) return pair[1];
+  return '';
+}
 function deviceTargetMatch(campaignDeviceType, reqType) {
   const want = String(campaignDeviceType || '').trim().toLowerCase();
   // 'all'/'*' 是显式通配（API 口径）；此前被当字面设备类型 → API 建的 'all' 计划被静默过滤，0 曝光
-  if (!want || !reqType || want === 'all' || want === '*') return true;
-  return want.split(',').map(x => x.trim()).filter(Boolean).indexOf(String(reqType)) >= 0;
+  if (!want || want === 'all' || want === '*') return true;
+  const got = normalizeDeviceType(reqType);
+  if (!got) { cache.incr('device_unknown_pass'); return true; }
+  const wants = want.split(',').map(normalizeDeviceType).filter(Boolean);
+  if (!wants.length) { cache.incr('device_unknown_pass'); return true; }
+  return wants.indexOf(got) >= 0;
 }
 // ── OS 归一化词表（2026-10-25 修复）──────────────────────────────────
 // 真实事故：/tool/homework.html 把桌面端写成 device.os='desktop'（不是 OpenRTB 合法值），
@@ -2923,11 +3051,15 @@ async function blockedAdvertisersOf(pub) {
 // 取其任意有真实 HTML 的过审创意（关联表优先）。没有这一步，banner-only 计划在原生位
 // 会在候选阶段被 creative_empty_precheck 整个毙掉（实测 cid19：有 banner #72 却永不参竞）。
 // 60s 进程内缓存：正负结果都缓存 —— 该查询只该在"快照/creativeAb 都空"的罕见路径上花钱。
-const _anyCrCache = new Map();   // cid -> { ts, val }
-function anyHtmlCreativeOf(cid) {
+const _anyCrCache = new Map();   // cid|allowText -> { ts, val }
+// allowText=true：允许返回「只有真实文案（标题/短正文）、没有 HTML」的创意。
+// 原生位完全不需要 HTML（SSP 会拼 native JSON），但候选层的空素材预检原先只认含标签的 HTML，
+// 纯文本计划在候选阶段就被 CREATIVE_EMPTY 毙掉 —— 本次实测：文本素材计划根本没有参竞机会。
+function anyHtmlCreativeOf(cid, allowText) {
   const key = Number(cid) || 0;
   if (!key) return Promise.resolve(null);
-  const hit = _anyCrCache.get(key);
+  const ck = key + (allowText ? '|t' : '');
+  const hit = _anyCrCache.get(ck);
   const now = Date.now();
   if (hit && now - hit.ts < 60000) return Promise.resolve(hit.val);
   return pool.query(
@@ -2935,12 +3067,22 @@ function anyHtmlCreativeOf(cid) {
     + "JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' "
     + "AND IFNULL(c.content,'')<>'' AND c.content LIKE '%<%' AND LENGTH(c.content)>30 AND c.format IN ('banner','any') "
     + "ORDER BY (c.format='banner') DESC, c.id DESC LIMIT 1", [key]
-  ).then(([rows]) => {
-    const val = (rows && rows[0]) || null;
-    _anyCrCache.set(key, { ts: now, val });
+  ).then(async ([rows]) => {
+    let val = (rows && rows[0]) || null;
+    if (!val && allowText) {
+      // 退一步：真实文案（标题 2~40 字且非占位 / 正文 5~200 字）—— 与 SSP 侧 creativeCopy 同一判据
+      const [tr] = await pool.query(
+        "SELECT c.id,c.title,c.type,c.format,c.content,c.landing_url FROM campaign_creative cc "
+        + "JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' "
+        + "AND (IFNULL(c.title,'')<>'' OR IFNULL(c.content,'')<>'') ORDER BY c.id DESC LIMIT 20", [key]).catch(() => [[]]);
+      for (const c of (tr || [])) {
+        if (creativeCopy({ title: c.title, content: c.content })) { val = Object.assign({}, c, { textOnly: true }); break; }
+      }
+    }
+    _anyCrCache.set(ck, { ts: now, val });
     return val;
   }).catch(() => {
-    _anyCrCache.set(key, { ts: now, val: null });
+    _anyCrCache.set(ck, { ts: now, val: null });
     return null;
   });
 }
@@ -3303,17 +3445,32 @@ sspMod.mount({ app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DE
   ensureClickableAdm, buildFormatAd, creativeFits, RW_MEDIA, RW_DURATION, buildVast, rwIssue, bidFpRisk,
   parseUA, reqDeviceType, anticheatHint, reqDeviceId, reqOs, ingestSdkIntel, winNoticeId, winNoticeUrls,
   notifyInternal, rate,
+  // 拍卖级幂等（req_id）：胜出与扣费共用同一个占位
+  claimAuction, releaseAuction,
+  // 原生素材判定：占位模板不算素材（没有真实文案就该 no-bid，而不是收费发占位符）
+  creativeCopy, approvedCreativesOf,
   // 需求 v1 · E3：/ssp/bid 也要把事件意图回给媒体（ext.intent_rt），与 /openrtb2/bid 同一实现
   sdkIntentOf, eventDict, sdkFpHashOf });
 // 媒体方曝光上报（由 pub_sdk.js 自动调用）
+// ★ POST 兼容（2026-10-26 走查修复）：SDK 的 beacon() 走 navigator.sendBeacon(url)，
+//   不带 body 也是 **POST**；这里原先只注册了 GET → 实测 POST /ssp/imp = 404，
+//   原生位的曝光与点击确认全部丢失。改为 app.all 后线上已缓存的旧 SDK 也立刻恢复。
 const pubImpr = {};
-app.get('/ssp/imp', (req, res) => {
+app.all('/ssp/imp', (req, res) => {
   const pub = req.query.pub || 'unknown';
   pubImpr[pub] = (pubImpr[pub] || 0) + 1;
+  // 可见性留痕：?vw=1 表示 SDK 已按 MRC 口径确认该曝光被看见（0 = 渲染了但从未可见）。
+  const imp = String(req.query.imp || '').slice(0, 64);
+  if (imp) {
+    const vw = Number(req.query.vw) >= 1 ? 1 : 0;
+    if (vw) cache.incr('imp_viewable'); else cache.incr('imp_not_viewable');
+    pool.query('UPDATE bid_win_log SET viewable=? WHERE imp_id=? AND (viewable IS NULL OR viewable=0)',
+      [vw, imp]).catch(() => {});
+  }
   res.status(204).end();
 });
 // 媒体方点击上报（pub_sdk 在创意被点击时调用）→ 转化漏斗 + 媒体方点击数
-app.get('/ssp/click', async (req, res) => {
+app.all('/ssp/click', async (req, res) => {
   if (rateHit(String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim())) return res.status(429).json({ error: 'rate limited' });
   const pub = req.query.pub || 'unknown';
   const cid = req.query.cid ? +req.query.cid : null;
@@ -3377,8 +3534,10 @@ app.get('/ssp/click', async (req, res) => {
   // 「素材库落地页 > 计划落地页」；信标请求（empty/image）保持 204，行为不变。
   // 安全：只跳 DB 里配置过的落地页（绝不接受 ?u= 之类请求参数），且过 redirectAllowed 白名单；
   // 无落地页时保持 204 —— 宁可不跳，也不跳到空地址。
+  // POST 只可能是 SDK 信标（sendBeacon 不传 body 也发 POST），绝不能 302 ——
+  // 信标拿到的 302 不会被浏览器跳转，白白浪费一次点击记账还丢落地页到达。
   const sfd = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
-  if (!sfd || sfd === 'document') {
+  if (req.method === 'GET' && (!sfd || sfd === 'document')) {
     let target = '';
     try {
       // 落地页解析顺序：关联表绑定素材 > 旧列素材 > 计划落地页。
@@ -3524,28 +3683,41 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
              COALESCE(k.clicks,0) AS clicks,
              COALESCE(v.conversions,0) AS conversions
       FROM adv_campaign c
-      LEFT JOIN (SELECT campaign_id, SUM(price_micros) filled_micros, COUNT(*) impressions FROM bid_win_log GROUP BY campaign_id) t ON t.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, SUM(p) filled_micros, COUNT(*) impressions FROM (
+                   SELECT campaign_id, req_id, MAX(price_micros) p FROM bid_win_log
+                    WHERE billable=1 AND is_test=0 GROUP BY campaign_id, req_id) x GROUP BY campaign_id) t ON t.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, COUNT(*) clicks FROM conv_log WHERE type='click' GROUP BY campaign_id) k ON k.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, COUNT(*) conversions FROM conv_log WHERE type='conversion' GROUP BY campaign_id) v ON v.campaign_id=c.id
       ORDER BY c.id DESC LIMIT 50`);
-    const [[tot]] = await pool.query('SELECT COALESCE(SUM(price_micros),0) AS gross_micros, COUNT(*) AS impressions FROM bid_win_log');
+    // 曝光/应收按拍卖（req_id）去重：重试重放会换 imp_id，按行计数会把一场拍卖算成多次
+    const [[tot]] = await pool.query(
+      `SELECT COALESCE(SUM(p),0) AS gross_micros, COUNT(*) AS impressions FROM (
+         SELECT req_id, MAX(price_micros) p FROM bid_win_log WHERE billable=1 AND is_test=0 GROUP BY req_id) t`);
     const [[conv]] = await pool.query("SELECT COALESCE(SUM(type='conversion'),0) AS conversions, COALESCE(SUM(type='click'),0) AS clicks FROM conv_log");
-    const [[rw]] = await pool.query("SELECT COALESCE(SUM(status='GRANTED'),0) AS granted, COALESCE(SUM(status LIKE 'REJECT%'),0) AS rejected, COUNT(*) AS total FROM reward_log");
+    // S2S_GRANTED / GRANTED / CLIENT_CLAIM_... 都算数：旧写法只等值匹配 'GRANTED'，报表恒为 0
+    const [[rw]] = await pool.query("SELECT COALESCE(SUM(status LIKE '%GRANTED%'),0) AS granted, COALESCE(SUM(status LIKE 'REJECT%'),0) AS rejected, COUNT(*) AS total FROM reward_log");
     const [pubRows] = await pool.query('SELECT domain,name,payout_rate,cat,geo FROM publishers ORDER BY domain DESC LIMIT 50');
-    const [todayRows] = await pool.query('SELECT COUNT(*) AS impressions, COALESCE(SUM(price_micros),0) AS gross_micros FROM bid_win_log WHERE DATE(created_at)=CURDATE()');
+    const [todayRows] = await pool.query(
+      `SELECT COUNT(*) AS impressions, COALESCE(SUM(p),0) AS gross_micros FROM (
+         SELECT req_id, MAX(price_micros) p FROM bid_win_log
+          WHERE billable=1 AND is_test=0 AND DATE(created_at)=CURDATE() GROUP BY req_id) t`);
     // SSP 全局账本 + 分媒体账本：改为从 DB 实时聚合。
     // 原先用进程内对象 sspLedger/pubLedger —— 重启即清零、与 DB 数字对不上，本质是"内存假账"。
     const [sspAgg] = await pool.query(`
       SELECT COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross,
              COALESCE(SUM(ROUND(w.price_micros * COALESCE(p.payout_rate,0.7))),0) payout
-      FROM bid_win_log w LEFT JOIN publishers p ON p.domain=w.publisher`);
+      FROM (SELECT publisher AS pub, req_id, MAX(price_micros) price_micros FROM bid_win_log
+             WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) w
+      LEFT JOIN publishers p ON p.domain=w.pub`);
     const ssp = { wins: Number(sspAgg[0].wins) || 0, grossMicros: Number(sspAgg[0].gross) || 0, payoutMicros: Number(sspAgg[0].payout) || 0 };
     const [pubAgg] = await pool.query(`
-      SELECT w.publisher domain, COUNT(DISTINCT w.imp_id) wins,
+      SELECT w.publisher domain, COUNT(*) wins,
              COALESCE(SUM(w.price_micros),0) gross,
              COALESCE(SUM(ROUND(w.price_micros * COALESCE(p.payout_rate,0.7))),0) payout,
              COALESCE(k.clicks,0) clicks, COALESCE(v.conversions,0) conversions
-      FROM bid_win_log w FORCE INDEX (idx_cover_wins)      LEFT JOIN publishers p ON p.domain=w.publisher
+      FROM (SELECT publisher, req_id, MAX(price_micros) price_micros FROM bid_win_log
+             WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) w
+      LEFT JOIN publishers p ON p.domain=w.publisher
       LEFT JOIN (SELECT w2.publisher publisher, COUNT(*) clicks FROM conv_log c JOIN bid_win_log w2 ON w2.imp_id=c.imp_id WHERE c.type='click' GROUP BY w2.publisher) k ON k.publisher=w.publisher
       LEFT JOIN (SELECT w3.publisher publisher, COUNT(*) conversions FROM conv_log c3 JOIN bid_win_log w3 ON w3.imp_id=c3.imp_id WHERE c3.type='conversion' GROUP BY w3.publisher) v ON v.publisher=w.publisher
       GROUP BY w.publisher, k.clicks, v.conversions`);
@@ -4029,9 +4201,14 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
       res.setHeader('Content-Disposition', `attachment; filename="perf_${adv}_${dims.join('-')}_${days}d.csv"`);
       return res.send('\uFEFF' + lines.join('\n'));
     }
+    // 数据时效（与 /api/advertiser/overview 同口径）：竞价/账务日志按批异步落库，最长延迟约 60s。
+    // 此前只有 overview 带 data_as_of、报表主接口不带 → 广告主对着报表问"刚投的钱怎么没动静"，
+    // 页面上也只能靠一句静态文案解释，不随数据刷新。现在由服务端给出时间戳，前端直接显示。
     res.json({ advertiser: adv, dim: dims[0], dims, dim_label: dims.map(k => PERF_DIMS[k].label).join('×'), days,
       unsupported_dims: unsupportedDims, supported_dims: Object.keys(PERF_DIMS),
       tz: tzOff ? String(req.query.tz) : '', campaign_id: cid, total: sum, items,
+      data_as_of: new Date().toISOString(),
+      data_latency_note: '实时累计口径；竞价/账务日志批量落库，最长延迟约 60 秒。转化回传窗口与去重见 /compliance.html。',
       frequency: Array.isArray(freq) ? freq.map(f => ({ freq: Number(f.freq), users: Number(f.users) })) : [] });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -4601,7 +4778,10 @@ app.post('/api/ecpm/rank', async (req, res) => {
 app.get('/report', async (_, res) => {
   try {
     const [rows] = await pool.query('SELECT id,name,budget_micros,status FROM adv_campaign');
-    const [[agg]] = await pool.query('SELECT COUNT(*) wins, COALESCE(SUM(price_micros),0) spent FROM bid_win_log');
+    const [[agg]] = await pool.query(
+      `SELECT COUNT(*) wins, COALESCE(SUM(p),0) spent FROM (
+         SELECT req_id, MAX(price_micros) p FROM bid_win_log
+          WHERE billable=1 AND is_test=0 GROUP BY req_id) t`);
     res.json({ campaigns: rows.map(c => ({ ...c, budget_cny: c.budget_micros / 1e6 })), wins: agg.wins, spent_cny: Number(agg.spent) / 1e6 });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -4620,8 +4800,9 @@ app.get('/api/report/advertiser', security.requireAuth('admin'), async (_, res) 
         COALESCE(c.gmv,0) gmv
       FROM adv_campaign a
       LEFT JOIN (
-        SELECT campaign_id, COUNT(DISTINCT imp_id) impressions, COALESCE(SUM(price_micros),0) spent_micros
-        FROM bid_win_log FORCE INDEX (idx_cover_wins) WHERE billable=1 AND is_test=0 AND campaign_id > 0
+        SELECT campaign_id, COUNT(*) impressions, COALESCE(SUM(p),0) spent_micros FROM (
+          SELECT campaign_id, req_id, MAX(price_micros) p FROM bid_win_log
+           WHERE billable=1 AND is_test=0 AND campaign_id > 0 GROUP BY campaign_id, req_id) x
         GROUP BY campaign_id
       ) b ON b.campaign_id=a.id
       LEFT JOIN (
@@ -4641,8 +4822,9 @@ app.get('/ssp/report', publisherOrApiKey, async (req, res) => {
   const myDomain = req.account.s;
   try {
     const [rows] = await pool.query(
-      isPub ? 'SELECT publisher, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? GROUP BY publisher'
-            : 'SELECT publisher, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log GROUP BY publisher',
+      isPub
+        ? 'SELECT publisher, COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (SELECT publisher, req_id, MAX(price_micros) p FROM bid_win_log WHERE billable=1 AND is_test=0 AND publisher=? GROUP BY publisher, req_id) t GROUP BY publisher'
+        : 'SELECT publisher, COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (SELECT publisher, req_id, MAX(price_micros) p FROM bid_win_log WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) t GROUP BY publisher',
       isPub ? [myDomain] : []);
     const [pubs] = await pool.query('SELECT domain, payout_rate FROM publishers');
     const rateMap = {}; pubs.forEach(p => rateMap[p.domain] = Number(p.payout_rate) || 0.7);
@@ -5065,13 +5247,17 @@ app.get('/api/reports/supply-quality', publisherOrApiKey, async (req, res) => {
     const acc = req.account;
     const w = ' WHERE (is_test=0 OR is_test IS NULL)' + ((acc.t === 'publisher') ? ' AND publisher=?' : '');
     const args = (acc.t === 'publisher') ? [acc.s] : [];
-    const [reqs] = await pool.query('SELECT publisher, ad_unit_id, COUNT(*) reqs, MAX(created_at) last_req FROM bid_req_log' + w + ' GROUP BY publisher, ad_unit_id', args);
-    const [wins] = await pool.query('SELECT publisher, ad_unit_id, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log' + w + ' GROUP BY publisher, ad_unit_id', args);
+    // 填充率按拍卖（req_id）去重：重试重放会换 imp_id，按行计数会把同一场拍卖算成多次胜出（>100%）。
+    // 分子只算 billable=1（重放行以 billable=0 留痕），分母是真实请求数。
+    const [reqs] = await pool.query('SELECT publisher, ad_unit_id, COUNT(DISTINCT req_id) reqs, MAX(created_at) last_req FROM bid_req_log' + w + ' GROUP BY publisher, ad_unit_id', args);
+    const [wins] = await pool.query('SELECT publisher, ad_unit_id, COUNT(DISTINCT req_id) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log' + w + ' AND billable=1 GROUP BY publisher, ad_unit_id', args);
     const map = {}; wins.forEach(x => { map[x.publisher + '|' + (x.ad_unit_id || '')] = x; });
     res.json(reqs.map(r => {
       const x = map[r.publisher + '|' + (r.ad_unit_id || '')] || { wins: 0, gross: 0 };
-      return { publisher: r.publisher, ad_unit_id: r.ad_unit_id, requests: Number(r.reqs),
-        wins: Number(x.wins), fill_rate: rate(Number(x.wins), Number(r.reqs)),
+      const rq = Number(r.reqs), wn = Number(x.wins);
+      return { publisher: r.publisher, ad_unit_id: r.ad_unit_id, requests: rq,
+        wins: wn, fill_rate: rq > 0 ? +Math.min(1, wn / rq).toFixed(4) : null,
+        fill_rate_raw: rate(wn, rq), anomaly: (rq > 0 && wn > rq) ? 'WINS_EXCEED_REQUESTS' : undefined,
         gross_cny: Number(x.gross) / 1e6, last_request_at: r.last_req };
     }));
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -5093,7 +5279,7 @@ app.get('/api/console/report/attribution', publisherOrApiKey, async (req, res) =
     if (req.account && req.account.t === 'publisher') pub = req.account.s;
     const cond = pub ? ' WHERE publisher=? AND created_at > NOW()-INTERVAL ? DAY' : ' WHERE created_at > NOW()-INTERVAL ? DAY';
     const params = pub ? [pub, days] : [days];
-    const [imp] = await pool.query('SELECT DATE(created_at) d, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log' + cond + ' GROUP BY DATE(created_at) ORDER BY d', params);
+    const [imp] = await pool.query('SELECT DATE(created_at) d, COUNT(DISTINCT req_id) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log' + cond + ' AND billable=1 GROUP BY DATE(created_at) ORDER BY d', params);
     const [clk] = await pool.query("SELECT DATE(created_at) d, COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='conversion'),0) conv, COALESCE(SUM(amount),0) amt FROM conv_log" + cond + ' GROUP BY DATE(created_at) ORDER BY d', params);
     res.json({ days, publisher: pub || 'all', impressions: imp, conversions: clk });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -5872,7 +6058,7 @@ app.post('/api/publisher/test-win', publisherOrApiKey, async (req, res) => {
       });
     }
     const auid = String(req.body.ad_unit_id || '').trim();
-    enqueueLog('win', [1, 1, 'test-' + Date.now(), 'test-req-' + Date.now(), impressionMicros(1000000), dom, '', '', auid || '', '', '', 'banner', '', '', '', 1]); // 媒体自检测试胜出：显式 is_test=1
+    enqueueLog('win', [1, 1, 'test-' + Date.now(), 'test-req-' + Date.now(), impressionMicros(1000000), dom, '', '', auid || '', '', '', 'banner', '', '', '', 1, 1]); // 媒体自检测试胜出：显式 is_test=1（billable=1 但报表按 is_test 排除）
     res.json({ ok: true, fake: true, note: '这是一条 is_test=1 的测试胜出，不参与真实结算；仅用于验证报表链路是否连通。' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

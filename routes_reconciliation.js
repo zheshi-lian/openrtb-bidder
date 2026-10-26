@@ -6,6 +6,7 @@ const path = require('path');
 const billing = require('./billing');
 const metrics = require('./metrics');
 const security = require('./security');
+const { cachedJson } = require('./response_cache');
 let app, pool, PERF_DIMS, S2S_ENFORCE, notifyCore, publisherOrApiKey, rate, requireSecretKey, _runScheduler;
 function mount(c) {
   app = c.app; pool = c.pool; PERF_DIMS = c.PERF_DIMS; S2S_ENFORCE = c.S2S_ENFORCE; notifyCore = c.notifyCore;
@@ -13,7 +14,7 @@ function mount(c) {
 // ===== 结算 / 报表闭环（⑤ 对标多客户分账）=====
 // SSP 全局结算（由 bid_win_log 聚合，含媒体方分成与 SSP 毛利）
 // 广告主侧对账：应收(adv_ledger) vs 已投放(bid_win_log)，diff≠0 需人工核查
-app.get('/api/reports/reconciliation', security.requireScope('reconciliation:read'), async (req, res) => {
+app.get('/api/reports/reconciliation', security.requireScope('reconciliation:read'), cachedJson(60000), async (req, res) => {
   try {
     // ── Fix-03 根因：此前把「全部账本行」与「胜出行」直接按 campaign 聚合 ──
     // 于是「有扣费、但没有对应胜出记录」的孤儿账本行被算进 charged，
@@ -30,12 +31,20 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
     //   LEFT JOIN 版会超时（>30s），NOT EXISTS 版 157ms（走 idx_imp_req 复合索引）。
     // 【P1 覆盖索引】idx_cover_wins / idx_cover_ledger 让 GROUP BY 走索引扫描，消除回表。
     // 【P1 EXISTS 消除】ledger 行与 wins 行一一对应（(imp_id, req_id) UNIQUE），EXISTS 恒真，直接移除。
+    // served 以「拍卖」为单位：同一 req_id 重试重放会拿到新 imp_id，
+    // 旧写法按 (campaign_id, imp_id, req_id) 分组，同一场拍卖会被算成多份应收 → 对账差异凭空放大。
     const [wins] = await pool.query(
       `SELECT campaign_id, COUNT(*) n, SUM(price_micros) served FROM (
-         SELECT campaign_id, imp_id, req_id, MAX(price_micros) price_micros
+         SELECT campaign_id, req_id, MAX(price_micros) price_micros
          FROM bid_win_log WHERE campaign_id > 0 AND billable=1 AND is_test=0
-         GROUP BY campaign_id, imp_id, req_id
+         GROUP BY campaign_id, req_id
        ) t GROUP BY campaign_id`);
+    // 重放重计数的拍卖数（同一 campaign+req 出现多个 imp）——直接进 issues，不让它藏在汇总里
+    const [dups] = await pool.query(
+      `SELECT campaign_id, COUNT(*) n FROM (
+         SELECT campaign_id, req_id FROM bid_win_log
+          WHERE campaign_id > 0 AND is_test=0 AND created_at > NOW() - INTERVAL 30 DAY
+          GROUP BY campaign_id, req_id HAVING COUNT(DISTINCT imp_id) > 1) t GROUP BY campaign_id`).catch(() => [[]]);
     const [ledger] = await pool.query(
       `SELECT l.campaign_id, COUNT(*) n, SUM(l.charge_micros) charged, SUM(l.insufficient) bad
        FROM adv_ledger l FORCE INDEX (idx_cover_ledger)
@@ -59,6 +68,7 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
     const [[nb2]] = await pool.query('SELECT COUNT(*) n FROM adv_ledger WHERE billable=0');
 
     const lMap = new Map(ledger.map(l => [Number(l.campaign_id), l]));
+    const dMap = new Map((dups || []).map(d => [Number(d.campaign_id), Number(d.n) || 0]));
     const oMap = new Map(orphan.map(o => [Number(o.campaign_id), o]));
     const uMap = new Map(unpayable.map(u => [Number(u.campaign_id), u]));
     const ids = new Set([...wins.map(w => Number(w.campaign_id)), ...ledger.map(l => Number(l.campaign_id)), ...orphan.map(o => Number(o.campaign_id)), ...unpayable.map(u => Number(u.campaign_id))]);
@@ -83,6 +93,8 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
       const winN = w ? Number(w.n) : 0;
       if (l && unpayableN > 0 && charged === 0 && served > 0) issues.push('UNPAYABLE_ONLY');
       if (orphanN > 0) issues.push('ORPHAN_LEDGER');
+      const dupAuc = dMap.get(id) || 0;
+      if (dupAuc > 0) issues.push('DUPLICATE_AUCTION');
       if (!l && !w) issues.push('NO_DATA');
       // 仅「实质性偏差」才报账实不符：1 分钱级四舍五入不再误报。并区分方向——
       //   served 明显大于 charged（WINS_WITHOUT_LEDGER）：有胜出但账本没记 = 真金白银收入漏记（Critical 收入泄漏）；
@@ -98,6 +110,7 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
         insufficient: l ? (Number(l.bad) || 0) : 0,
         unpayable_n: unpayableN, unpayable_micros: unpayableMicros,
         orphan_ledger_n: orphanN, orphan_ledger_micros: orphanMicros,
+        duplicate_auctions_30d: dupAuc,
         issue: issues.join('+'),
       });
     }
@@ -117,6 +130,7 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
         wins_without_ledger: bad.filter(r => /WINS_WITHOUT_LEDGER/.test(r.issue)).length,
         overcharged: bad.filter(r => /OVERCHARGED/.test(r.issue)).length,
         orphan_ledger: bad.filter(r => /ORPHAN_LEDGER/.test(r.issue)).length,
+        duplicate_auction: bad.filter(r => /DUPLICATE_AUCTION/.test(r.issue)).length,
         diff_cny: +((tCharged - tServed) / 1e6).toFixed(2),
         orphan_cny: +(tOrphan / 1e6).toFixed(2),
         unpayable_cny: +(tUnpayable / 1e6).toFixed(2),
@@ -132,6 +146,95 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
       note: 'charged 仅统计能匹配到胜出记录(imp_id,req_id)、且非 insufficient、非测试链路的账本行；' +
         '孤儿扣费单独计入 orphan_ledger_micros，不可偿付行单独计入 unpayable_micros；' +
         '实质性偏差(>5%)才报 WINS_WITHOUT_LEDGER(收入漏记) 或 OVERCHARGED(超额计费)。',
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// ── 逐笔三方对账（胜出/广告主扣费/媒体分成）2026-10-26 ─────────────────
+// 计划级汇总只能告诉你「差多少」，不能告诉你「差在哪一笔」。这里按 imp_id 逐行对齐三本账：
+//   ① 胜出：bid_win_log.price_micros（本次曝光应收）
+//   ② 扣费：adv_ledger.charge_micros（广告主实扣，insufficient 为 0 才算钱）
+//   ③ 分成：billing_txn(ref='WIN:<req_id>', kind=ACCRUE) 的金额（媒体应得）
+// 同行附上「同 req_id 的胜出行数」以便直接看见重放，以及按媒体费率算的应得分成。
+app.get('/api/reports/reconciliation/lines', security.requireScope('reconciliation:read'), cachedJson(60000), async (req, res) => {
+  try {
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
+    const cid = Number(req.query.campaign_id) || 0;
+    const pub = String(req.query.publisher || '').trim();
+    const only = String(req.query.only || '').trim();   // mismatch = 只看有问题的行
+    const f = ['w.created_at > NOW() - INTERVAL ? DAY'];
+    const a = [days];
+    if (cid) { f.push('w.campaign_id=?'); a.push(cid); }
+    if (pub) { f.push('w.publisher=?'); a.push(pub); }
+    const [rows] = await pool.query(
+      `SELECT w.imp_id, w.req_id, w.campaign_id, w.publisher, w.ad_unit_id, w.price_micros,
+              w.billable AS win_billable, w.is_test, w.viewable, w.created_at,
+              l.charge_micros, l.billable AS ledger_billable, l.insufficient,
+              IFNULL(p.payout_rate, 0.7) AS payout_rate,
+              (SELECT COUNT(DISTINCT w2.imp_id) FROM bid_win_log w2
+                WHERE w2.req_id=w.req_id AND w2.publisher=w.publisher AND w2.billable=1) AS same_req_rows,
+              (SELECT COALESCE(SUM(t.amount_micros),0) FROM billing_txn t
+                WHERE t.party_type='publisher' AND t.kind='ACCRUE'
+                  AND t.party=w.publisher AND t.ref=CONCAT('WIN:', w.req_id)) AS payout_micros
+         FROM bid_win_log w
+         LEFT JOIN adv_ledger l ON l.imp_id=w.imp_id AND l.req_id=w.req_id
+         LEFT JOIN publishers p ON p.domain=w.publisher
+        WHERE ${f.join(' AND ')}
+        ORDER BY w.id DESC LIMIT ?`, a.concat([limit]));
+    const lines = (rows || []).map(function (r) {
+      const served = Number(r.price_micros) || 0;
+      const charged = (Number(r.ledger_billable) === 0 || Number(r.insufficient) === 1) ? 0 : (Number(r.charge_micros) || 0);
+      const paid = Number(r.payout_micros) || 0;
+      const expectedPay = Math.round(served * Number(r.payout_rate || 0.7));
+      const issues = [];
+      if (Number(r.win_billable) === 0) issues.push('REPLAY_ROW');
+      if (Number(r.is_test) === 1) issues.push('TEST_ROW');
+      if (Number(r.same_req_rows) > 1) issues.push('DUPLICATE_AUCTION');
+      if (r.charge_micros == null) issues.push('NO_LEDGER');
+      else if (Number(r.insufficient) === 1) issues.push('INSUFFICIENT');
+      else if (Number(r.ledger_billable) === 0) issues.push('LEDGER_NON_BILLABLE');
+      else if (Math.abs(charged - served) > 1) issues.push(charged > served ? 'OVERCHARGED' : 'UNDERCHARGED');
+      if (Number(r.win_billable) !== 0 && Math.abs(paid - expectedPay) > Math.max(1, Math.round(expectedPay * 0.02))) {
+        issues.push(paid > expectedPay ? 'PAYOUT_OVER' : 'PAYOUT_SHORT');
+      }
+      return {
+        imp_id: r.imp_id, req_id: r.req_id, campaign_id: Number(r.campaign_id) || 0,
+        publisher: r.publisher, ad_unit_id: r.ad_unit_id,
+        served_micros: served, charged_micros: charged, payout_micros: paid,
+        expected_payout_micros: expectedPay, ledger_found: r.charge_micros != null,
+        win_billable: Number(r.win_billable) === 1, is_test: Number(r.is_test) === 1,
+        viewable: r.viewable == null ? null : Number(r.viewable) === 1,
+        same_req_rows: Number(r.same_req_rows) || 0,
+        status: issues.length ? issues.join('+') : 'OK',
+        created_at: r.created_at,
+      };
+    });
+    // 孤儿账本：扣了钱但没有任何胜出行（外部重放 / 日志丢行）——汇总表里已计量，这里给出明细
+    const [orphans] = await pool.query(
+      `SELECT l.imp_id, l.req_id, l.campaign_id, l.charge_micros, l.created_at FROM adv_ledger l
+        WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id>0
+          AND NOT EXISTS (SELECT 1 FROM bid_win_log w WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id)
+        ORDER BY l.id DESC LIMIT ?`, [limit]);
+    const out = only === 'mismatch' ? lines.filter(x => x.status !== 'OK') : lines;
+    const cnt = (k) => lines.filter(x => x.status.split('+').indexOf(k) >= 0).length;
+    res.json({
+      ok: true, window_days: days, limit,
+      summary: {
+        lines: lines.length, ok: lines.filter(x => x.status === 'OK').length,
+        duplicate_auction: cnt('DUPLICATE_AUCTION'), replay_row: cnt('REPLAY_ROW'),
+        no_ledger: cnt('NO_LEDGER'), insufficient: cnt('INSUFFICIENT'),
+        amount_mismatch: cnt('OVERCHARGED') + cnt('UNDERCHARGED'),
+        payout_mismatch: cnt('PAYOUT_OVER') + cnt('PAYOUT_SHORT'),
+        served_cny: +(lines.reduce((s, x) => s + x.served_micros, 0) / 1e6).toFixed(6),
+        charged_cny: +(lines.reduce((s, x) => s + x.charged_micros, 0) / 1e6).toFixed(6),
+        payout_cny: +(lines.reduce((s, x) => s + x.payout_micros, 0) / 1e6).toFixed(6),
+        orphan_ledger_rows: (orphans || []).length,
+        orphan_ledger_cny: +((orphans || []).reduce((s, o) => s + (Number(o.charge_micros) || 0), 0) / 1e6).toFixed(6),
+      },
+      rows: out,
+      orphan_ledger: orphans || [],
+      note: '逐笔口径：served=bid_win_log.price_micros（单次曝光应收）；charged=adv_ledger.charge_micros（insufficient/billable=0 记 0）；' +
+        'payout=billing_txn ref=WIN:<req_id> 的实计提，expected=round(served×媒体费率)；同一 imp_id+req_id 对齐三本账。status=OK 表示三本账一致。',
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -235,9 +338,13 @@ app.post('/api/reports/reconciliation/repair', security.requireAuth('admin'), se
 });
 
 // Fix-02：结算金额只对"有结算权限"的管理员开放（财务/超管），只读管理员看不到
-app.get('/api/reports/settlement', security.requireScope('reports:settlement'), async (_, res) => {
+app.get('/api/reports/settlement', security.requireScope('reports:settlement'), cachedJson(60000), async (_, res) => {
   try {
-    const [rows] = await pool.query('SELECT publisher, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log GROUP BY publisher');
+    // 结算口径：只算生产、可计费、且每场拍卖只算一次（req_id 去重）
+    const [rows] = await pool.query(
+      `SELECT publisher, COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (
+         SELECT publisher, req_id, MAX(price_micros) p FROM bid_win_log
+          WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) t GROUP BY publisher`);
     const [pubs] = await pool.query('SELECT domain, payout_rate FROM publishers');
     const rateMap = {}; pubs.forEach(p => rateMap[p.domain] = Number(p.payout_rate) || 0.7);
     let grossAll = 0, payoutAll = 0;
@@ -275,31 +382,65 @@ async function publisherReport(key, opts) {
     const [[pend]] = await pool.query("SELECT COALESCE(SUM(amount_micros),0) amt FROM payout_request WHERE publisher=? AND status IN ('pending','approved')", [domain]).catch(() => [[{ amt: 0 }]]);
     withdrawableMicros = Math.max(0, accrued - Number(pend && pend.amt || 0));
   } catch (e) {}
-  const [[w]] = await pool.query('SELECT COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL)', [domain]);
-  const [[rw]] = await pool.query("SELECT COALESCE(SUM(status='GRANTED'),0) granted, COUNT(*) total FROM reward_log WHERE publisher=?", [domain]);
+  // 胜出/毛收按「拍卖」去重（req_id）：重试重放会走不同 imp_id 但同一 req_id，
+  // 直接 COUNT(*) 会把一场拍卖算成多次成交（实测同一 req_id 出现 7 次胜出）。
+  // 同时只认 billable=1：重放行以 billable=0 留痕，不进媒体应得。
+  const [[w]] = await pool.query(
+    `SELECT COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (
+       SELECT req_id, MAX(price_micros) p FROM bid_win_log
+        WHERE publisher=? AND (is_test=0 OR is_test IS NULL) AND billable=1
+        GROUP BY req_id) t`, [domain]);
+  // 可见率（2026-10-26）：SDK 按 MRC 口径（≥50% 像素可见且持续 ≥1s）确认后才回传 vw=1。
+  // 分母=“已度量曝光”(viewable 非 NULL)，不是全部曝光——没接入可见性度量的历史行不算可见也不算不可见。
+  const [[vwStat]] = await pool.query(
+    `SELECT COALESCE(SUM(viewable=1),0) v, COUNT(*) m FROM bid_win_log
+      WHERE publisher=? AND (is_test=0 OR is_test IS NULL) AND billable=1 AND viewable IS NOT NULL`, [domain]);
+  const viewRate = (vwStat && Number(vwStat.m) > 0) ? +(Number(vwStat.v) / Number(vwStat.m)).toFixed(4) : null;
+  // 回执口径修正：真实状态是 S2S_GRANTED / GRANTED / CLIENT_CLAIM_AWAITING_S2S …，
+  // 旧写法只等值匹配 'GRANTED'，导致 25 条 S2S_GRANTED 却报表恒为 0。
+  const [[rw]] = await pool.query("SELECT COALESCE(SUM(status LIKE '%GRANTED%'),0) granted, COUNT(*) total FROM reward_log WHERE publisher=?", [domain]);
   const [[ck]] = await pool.query("SELECT COUNT(*) clicks FROM conv_log WHERE type='click' AND publisher=?", [domain]);
   const [[cv]] = await pool.query("SELECT COUNT(*) conversions, COALESCE(SUM(amount),0) gmv FROM conv_log WHERE type='conversion' AND publisher=?", [domain]);
   const gross = Number(w.gross) || 0; const payout = Math.round(gross * rate);
   // 按广告单元拆解（对标 AppLovin Advanced Reporting 的「广告资源表现」）
   let adUnits = [];
+  let adUnitDefs = [];   // 当前可见(未删除/未下线)的单元定义，供维度下钻标记 archived
   try {
     const [defs] = await pool.query('SELECT ad_unit_id,name,format,floor_cny,status,review_status FROM ad_units WHERE publisher=? AND visible=1 ORDER BY id DESC', [domain]);
-    const [stat] = await pool.query('SELECT ad_unit_id, COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL) GROUP BY ad_unit_id', [domain]);
+    adUnitDefs = defs || [];
+    const [stat] = await pool.query(
+      `SELECT ad_unit_id, COUNT(*) wins, COALESCE(SUM(p),0) gross,
+              COALESCE(SUM(viewable=1),0) v, COUNT(CASE WHEN viewable IS NOT NULL THEN 1 END) m
+       FROM (
+         SELECT ad_unit_id, req_id, MAX(price_micros) p, MAX(viewable) viewable FROM bid_win_log
+          WHERE publisher=? AND (is_test=0 OR is_test IS NULL) AND billable=1
+          GROUP BY ad_unit_id, req_id) t GROUP BY ad_unit_id`, [domain]);
     const map = {}; stat.forEach(function (s) { map[String(s.ad_unit_id || '')] = s; });
     adUnits = defs.map(function (d) {
-      const s = map[d.ad_unit_id] || { wins: 0, gross: 0 };
+      const s = map[d.ad_unit_id] || { wins: 0, gross: 0, v: 0, m: 0 };
       const g = Number(s.gross) || 0;
+      const vr = (Number(s.m) > 0) ? +(Number(s.v) / Number(s.m)).toFixed(4) : null;
+      // 版位健康（2026-10-26）：定义却 7 天零胜出 = 疑似不投放/配置错；可见率<50% = 大量不可见曝光。
+      let health = 'healthy';
+      if (Number(s.wins) === 0) health = 'critical';
+      else if (vr != null && vr < 0.5) health = 'warning';
       return { ad_unit_id: d.ad_unit_id, name: d.name, format: d.format, status: Number(d.status) === 1 ? 'active' : 'paused',
         review_status: String(d.review_status || 'approved'),
-        wins: Number(s.wins) || 0, gross_cny: g / 1e6, payout_cny: Math.round(g * rate) / 1e6 };
+        wins: Number(s.wins) || 0, gross_cny: g / 1e6, payout_cny: Math.round(g * rate) / 1e6,
+        view_rate: vr, health: health };
     });
     // 未挂广告单元的裸埋点曝光单独归一行，避免历史数据凭空消失
     const bare = map[''];
     if (bare && Number(bare.wins) > 0) {
+      const bvr = (Number(bare.m) > 0) ? +(Number(bare.v) / Number(bare.m)).toFixed(4) : null;
       adUnits.push({ ad_unit_id: '', name: '（未标注广告单元）', format: '-', status: 'active',
-        wins: Number(bare.wins), gross_cny: Number(bare.gross) / 1e6, payout_cny: Math.round(Number(bare.gross) * rate) / 1e6 });
+        wins: Number(bare.wins), gross_cny: Number(bare.gross) / 1e6, payout_cny: Math.round(Number(bare.gross) * rate) / 1e6,
+        view_rate: bvr, health: (bvr != null && bvr < 0.5) ? 'warning' : 'healthy' });
     }
   } catch (e) { adUnits = []; }
+  // 版位健康报警汇总（2026-10-26）：把 critical/warning 单元单列，便于媒体一眼看到“哪些位子在漏量/漏看”。
+  const adUnitAlerts = adUnits.filter(function (u) { return u.health && u.health !== 'healthy'; })
+    .map(function (u) { return { ad_unit_id: u.ad_unit_id, name: u.name, health: u.health, wins: u.wins, view_rate: u.view_rate }; });
   // 回执状态：reward_log 中该媒体的结算裁决分布（GRANTED / 待S2S回执 / 各类拒绝）——即媒体对账的"回执"维度
   let receipts = { granted: 0, pending: 0, rejected: 0, byStatus: {} };
   try {
@@ -328,14 +469,18 @@ async function publisherReport(key, opts) {
     // 含 '(' 的是表达式（HOUR/DATE），不能加表别名前缀（w.HOUR(...) 会被 MySQL 当成 schema 限定的存储函数）
     const winExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('w.' + PUB_REPORT_DIMS[k].col));
     const reqExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('r.' + PUB_REPORT_DIMS[k].col));
+    // 分子分母都按 req_id 去重（一场拍卖 = 一次请求），分子只算 billable=1；
+    // 否则同一 req_id 的重试重放会被计成多次胜出，填充率能算出 >100%。
     const [winRows] = await pool.query(
       'SELECT ' + winExprs.map((e, i) => e + ' AS dk' + i).join(',') +
-      ', COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross FROM bid_win_log w' +
-      ' WHERE w.publisher=? AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at > NOW() - INTERVAL ? DAY' +
-      ' GROUP BY ' + winExprs.join(',') + ' LIMIT 500', [domain, repDays]);
+      ', COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (' +
+      '  SELECT ' + winExprs.join(',') + ', w.req_id, MAX(w.price_micros) p FROM bid_win_log w' +
+      '   WHERE w.publisher=? AND (w.is_test=0 OR w.is_test IS NULL) AND w.billable=1 AND w.created_at > NOW() - INTERVAL ? DAY' +
+      '   GROUP BY ' + winExprs.join(',') + ', w.req_id) t' +
+      ' GROUP BY ' + repDims.map((_, i) => 't.dk' + i).join(',') + ' LIMIT 500', [domain, repDays]);
     const [reqRows] = await pool.query(
       'SELECT ' + reqExprs.map((e, i) => e + ' AS dk' + i).join(',') +
-      ', COUNT(*) requests FROM bid_req_log r' +
+      ', COUNT(DISTINCT r.req_id) requests FROM bid_req_log r' +
       ' WHERE r.publisher=? AND (r.is_test=0 OR r.is_test IS NULL) AND r.created_at > NOW() - INTERVAL ? DAY' +
       ' GROUP BY ' + reqExprs.join(',') + ' LIMIT 500', [domain, repDays]);
     const SEP = '';
@@ -349,11 +494,21 @@ async function publisherReport(key, opts) {
       const wins = wr ? (Number(wr.wins) || 0) : 0;
       const gross = wr ? (Number(wr.gross) || 0) : 0;
       const vals = k.split(SEP);
+      // 维度下钻含 ad_unit 时，若该单元已被删除/下线（不在当前可见定义里），标记为 archived，
+      // 让前端可折叠——否则历史已删单元会混进 7 天窗口，媒体误以为"这个位子还在出量"。
+      var _archived = false;
+      if (repDims.indexOf('ad_unit') >= 0) {
+        var _au = vals[repDims.indexOf('ad_unit')] || '';
+        if (_au && !adUnitDefs.some(function (d) { return String(d.ad_unit_id) === _au; })) _archived = true;
+      }
       return {
         key: vals.map(function (v) { return v === '' ? '(未知)' : v; }).join(' / '),
         dims: Object.fromEntries(repDims.map(function (dk, i) { return [dk, vals[i] === '' ? '(未知)' : vals[i]]; })),
+        archived: _archived || undefined,
         requests: reqs, wins: wins,
-        fill_rate: reqs > 0 ? +(wins / reqs).toFixed(4) : null,
+        fill_rate: reqs > 0 ? +Math.min(1, wins / reqs).toFixed(4) : null,
+        fill_rate_raw: reqs > 0 ? +(wins / reqs).toFixed(4) : null,
+        anomaly: (reqs > 0 && wins > reqs) ? 'WINS_EXCEED_REQUESTS' : undefined,
         gross_cny: +(gross / 1e6).toFixed(4),
         payout_cny: +(Math.round(gross * rate) / 1e6).toFixed(4),
         // 请求侧 eCPM（每千次请求的收益）——媒体判断"这个位子值多少钱"的真实口径，
@@ -368,12 +523,14 @@ async function publisherReport(key, opts) {
       review_status: String(p.review_status || 'approved'), review_note: String(p.review_note || ''),
     },
     wins: Number(w.wins), gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6,
+    view_rate: viewRate, viewable_measured: Number(vwStat && vwStat.m) || 0,
     rewarded_granted: Number(rw.granted) || 0, rewarded_total: Number(rw.total) || 0,
     clicks: Number(ck.clicks) || 0, conversions: Number(cv.conversions) || 0, gmv: Number(cv.gmv) || 0,
     receipts, s2s_enforce: process.env.S2S_ENFORCE === '1',
     // 可申请出款余额（已计提应付 - 在途申请）
     withdrawable_cny: withdrawableMicros / 1e6,
     ad_units: adUnits,
+    ad_unit_alerts: adUnitAlerts,
     // 需求 v1 · C1：维度下钻结果。dims 默认 ad_unit（与历史 ad_units 拆分一致，存量页面行为不变），
     // 传 ?dims=day,hour 等即拿到交叉拆分。非法维度回显到 unsupported_dims 而不静默丢弃 ——
     // 静默丢弃会让调用方拿着"ad_unit 的数据"以为自己要的是 day，报表直接读错。
@@ -386,7 +543,7 @@ async function publisherReport(key, opts) {
 //   ① 媒体账号令牌（Bearer）→ 取自己作用域域名，永远只看自己的数据
 //   ② 媒体 X-Api-Key 头 或 ?api_key= → 取该 key 对应域名
 //   ③ 管理员令牌 → 必须显式指定 domain / api_key / publisher，否则 400（不允许"拉全站"模糊查询）
-app.get('/api/reports/publisher', publisherOrApiKey, requireSecretKey, async (req, res) => {
+app.get('/api/reports/publisher', publisherOrApiKey, requireSecretKey, cachedJson(60000), async (req, res) => {
   try {
     const acc = req.account || {};
     let key = '';
@@ -400,7 +557,7 @@ app.get('/api/reports/publisher', publisherOrApiKey, requireSecretKey, async (re
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 // 供给方自助（公开，仅 api_key 鉴权，不要求管理员令牌）——真正的「媒体后台」入口，规避管理员网关
-app.get('/api/publisher/report', (req, res, next) => {
+app.get('/api/publisher/report', cachedJson(60000), (req, res, next) => {
   // P0-5：可公开的 pk_ 钥匙不得读取收益（只能用服务端密钥 pub_ 或登录令牌）
   if (/^pk_/i.test(String(req.query.api_key || ''))) {
     return res.status(403).json({ error: 'SECRET_KEY_REQUIRED', code: 'SECRET_KEY_REQUIRED',

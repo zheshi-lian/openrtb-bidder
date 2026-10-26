@@ -211,12 +211,31 @@ app.get('/api/reward/config', (_, res) => res.json({
   credits_per_view: RW_CREDITS_PER_VIEW / 1e6, credits_per_cny: CREDITS_PER_CNY,
   note: '看完一次激励广告得积分，积分按比例兑换大模型使用额度；发放以服务端完播记录为准',
 }));
+// 激励漏斗汇总（媒体侧，2026-10-26）：发放/总数/各类拒绝原因分布 —— 用于排查"看完没拿到奖励"的体验问题
+app.get('/api/reward/summary', publisherOrApiKey, async (req, res) => {
+  const dom = (req.account && req.account.t === 'publisher') ? req.account.s : String(req.query.publisher || '').trim();
+  if (!dom) return res.status(400).json({ error: 'publisher 必填（或由令牌自动推断）' });
+  try {
+    const [[agg]] = await pool.query(
+      "SELECT COUNT(*) total, SUM(status LIKE '%GRANTED%') granted, SUM(status LIKE 'REJECT%' OR status LIKE 'S2S_REJECT%') rejected FROM reward_log WHERE publisher=?", [dom]);
+    const [reasons] = await pool.query(
+      'SELECT status, COUNT(*) n FROM reward_log WHERE publisher=? GROUP BY status ORDER BY n DESC', [dom]);
+    res.json({
+      publisher: dom,
+      total: Number(agg.total) || 0, granted: Number(agg.granted) || 0, rejected: Number(agg.rejected) || 0,
+      by_status: reasons.map(function (r) { return { status: r.status, n: Number(r.n) }; }),
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 // ══ 演示控制台 + 演示账号——已拆至 routes_demo.js ══
 // 注：演示账号挂载点从原 635 区块移到此位置——pool 在其后才创建，原位置传入会 TDZ；
 //     /api/demo/accounts 路径唯一且免鉴权，注册顺序变化无行为影响。
 demoMod.mountConsole({ app, pool, security, publisherOrApiKey, s2sSign });
 // VAST 视频事件上报：曝光/播放进度/完播由播放器按 XML 中的 tracking URL 回调（行业标准度量）
-app.get('/vast/track', async (req, res) => {
+// ★ POST 兼容（2026-10-26）：SDK 的 beaconAll/sendBeacon 统一发 POST，原生位 impTrackers 也是 POST。
+//   原先只注册 GET → 实测 POST /vast/track = 404，曝光与 start/quartile/complete 全部丢失，
+//   动态里只看到“播放器调了打点”，库里一条 vast_event 都没有。
+app.all('/vast/track', async (req, res) => {
   const qy = req.query || {};
   const impid = String(qy.impid || '');
   const cid = qy.cid ? Number(qy.cid) : null;

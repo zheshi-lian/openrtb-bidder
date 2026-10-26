@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>找回密码 · AppLink</title>
+<style>
+  :root{--bg:#0b1220;--card:#131f38;--card2:#0d1730;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--danger:#f87171}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1200px 600px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+  .topbar{display:flex;align-items:center;gap:16px;padding:11px 20px;border-bottom:1px solid #26355c;background:rgba(11,18,32,.72)}
+  .tb-brand{flex:none;font-weight:800;color:#fff;text-decoration:none;font-size:15px}
+  .tb-sp{flex:1}
+  .topbar a.lnk{color:var(--mut);text-decoration:none;font-size:12.5px}
+  .topbar a.lnk:hover{color:var(--fg)}
+  .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:16px}
+  .card{width:100%;max-width:420px;background:var(--card);border:1px solid #26355c;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:26px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .logo{flex:none;width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-weight:800;color:#04122a;font-size:17px}
+  h1{margin:0;font-size:18px}
+  p.sub{margin:5px 0 14px;color:var(--mut);font-size:12.5px}
+  label{display:block;font-size:12px;color:var(--mut);margin:11px 0 5px}
+  input,select{width:100%;padding:11px 12px;border:1px solid #2f4170;border-radius:8px;background:var(--card2);color:var(--fg);font-size:14px}
+  input:focus,select:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(34,211,238,.14)}
+  .hint{font-size:11.5px;color:var(--mut);margin-top:5px}
+  .hide{display:none!important}
+  .go{width:100%;padding:12px;margin-top:14px;border:0;border-radius:9px;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;font-size:15px;cursor:pointer}
+  .go:hover{filter:brightness(1.08)}
+  .go:disabled{opacity:.55;cursor:not-allowed}
+  .msg{margin-top:12px;font-size:13px;min-height:19px;color:var(--danger);line-height:1.5}
+  .msg.ok{color:var(--ok)}.msg.info{color:var(--acc2)}
+  .hint-box{margin-top:14px;background:var(--card2);border:1px solid #26355c;border-radius:9px;padding:12px;font-size:12px;color:var(--mut)}
+  .hint-box b{color:var(--fg)}
+  .back{margin-top:14px;font-size:12.5px;color:var(--mut);text-align:center}
+  .back a{color:var(--acc2);text-decoration:none}
+  .steps{display:flex;gap:8px;font-size:12px;color:var(--mut);margin-bottom:4px}
+  .steps span.on{color:var(--acc2);font-weight:700}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div class="topbar">
+  <a class="tb-brand" href="/home.html" title="回到官网首页">◀ AppLink</a>
+  <span class="tb-sp"></span>
+  <a class="lnk" href="/login.html">登录</a>
+  <a class="lnk" href="/register.html">注册</a>
+  <a class="lnk" href="/home.html">官网首页</a>
+</div>
+<div class="stage">
+<div class="card">
+  <div class="brand">
+    <div class="logo">A</div>
+    <div>
+      <h1>找回密码</h1>
+      <p class="sub">两步完成：申请重置码 → 设置新密码。重置码发到注册邮箱，30 分钟内有效、只能用一次。</p>
+    </div>
+  </div>
+
+  <div class="steps">
+    <span id="sp1" class="on">① 申请重置码</span> · <span id="sp2">② 设置新密码</span>
+  </div>
+
+  <!-- 步骤 1：申请 -->
+  <div id="step1">
+    <label for="u">登录账号</label>
+    <input id="u" placeholder="邮箱 / 手机号 / 账号码" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <div class="hint">填注册时用的邮箱、手机号或账号码。</div>
+
+    <label for="r">账号类型</label>
+    <select id="r">
+      <option value="">不限（推荐）</option>
+      <option value="advertiser">广告主</option>
+      <option value="publisher">开发者 / 媒体</option>
+      <option value="admin">平台运营</option>
+    </select>
+    <div class="hint">同一个邮箱如果同时有广告主与开发者两个身份，选「不限」会各发一封，互不影响。</div>
+
+    <button class="go" id="send" type="button">发送重置邮件</button>
+  </div>
+
+  <!-- 步骤 2：重置 -->
+  <div id="step2" class="hide">
+    <label for="tk">重置码</label>
+    <input id="tk" placeholder="邮件里的重置码（64 位）">
+    <div class="hint">邮件正文里的「重置码」，或直接点邮件里的链接（链接会自动带上它）。</div>
+
+    <label for="np">新密码</label>
+    <input id="np" type="password" placeholder="至少 6 位" autocomplete="new-password">
+
+    <label for="np2">确认新密码</label>
+    <input id="np2" type="password" placeholder="再输入一次" autocomplete="new-password">
+
+    <button class="go" id="reset" type="button">重置密码</button>
+    <div class="back"><a href="#" id="toStep1">← 重新申请一个重置码</a></div>
+  </div>
+
+  <div class="msg" id="m"></div>
+
+  <div class="hint-box">
+    <b>没收到邮件？</b>先看垃圾邮件；仍没有，说明该账号不是用这个邮箱/手机号注册的，或平台邮件服务未开通——
+    请以提交结果里的提示为准（不会假称已发送）。重置成功后，该账号<b>所有已登录会话立即失效</b>，需要用新密码重新登录。
+  </div>
+
+  <div class="back"><a href="/login.html">返回登录</a> · <a href="/register.html">注册新账号</a></div>
+</div>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var pre = String(q.get('reset_token') || q.get('token') || '').trim();
+
+  function show(step){
+    $('step1').classList.toggle('hide', step !== 1);
+    $('step2').classList.toggle('hide', step !== 2);
+    $('sp1').classList.toggle('on', step === 1);
+    $('sp2').classList.toggle('on', step === 2);
+  }
+  function say(text, cls){ $('m').className = 'msg ' + (cls || ''); $('m').textContent = text || ''; }
+
+  if (q.get('u')) $('u').value = q.get('u');
+  if (q.get('r')) $('r').value = q.get('r');
+  if (pre) { $('tk').value = pre; show(2); say('重置码已带入，请设置新密码。', 'info'); }
+
+  $('toStep1').onclick = function(e){
+    e.preventDefault();
+    history.replaceState(null, '', location.pathname);
+    $('tk').value = '';
+    show(1);
+    say('');
+  };
+
+  $('send').onclick = async function(){
+    var u = $('u').value.trim();
+    if (!u) { say('请先填写登录账号'); $('u').focus(); return; }
+    var btn = this; btn.disabled = true; btn.textContent = '发送中…';
+    say('');
+    try {
+      var r = await fetch('/api/account/forgot', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: u, type: $('r').value })
+      });
+      var j = await r.json().catch(function(){ return {}; });
+      if (!r.ok || !j.ok) { say(j.error || '申请失败，请稍后重试'); return; }
+      if (j.sent) {
+        say('已发送：' + (j.note || '请到注册邮箱查收（30 分钟内有效）。'), 'ok');
+        if ($('tk').value === '') { show(2); $('tk').focus(); }
+      } else {
+        // 如实告知：没发出去就是没发出去，不能让客户一直等一封不存在的邮件
+        say(j.note || '未能发出邮件，请联系平台运营人工重置。', '');
+      }
+    } catch (err) {
+      say('网络错误：' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = '发送重置邮件';
+    }
+  };
+
+  $('reset').onclick = async function(){
+    var tk = $('tk').value.trim();
+    var p1 = $('np').value, p2 = $('np2').value;
+    if (!tk) { say('请填写重置码'); $('tk').focus(); return; }
+    if (p1.length < 6) { say('新密码至少 6 位'); $('np').focus(); return; }
+    if (p1 !== p2) { say('两次输入的新密码不一致'); $('np2').focus(); return; }
+    var btn = this; btn.disabled = true; btn.textContent = '提交中…';
+    say('');
+    try {
+      var r = await fetch('/api/account/reset', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: tk, password: p1 })
+      });
+      var j = await r.json().catch(function(){ return {}; });
+      if (!r.ok || !j.ok) { say(j.error || '重置失败'); return; }
+      say('密码已重置，正在跳转登录页…', 'ok');
+      setTimeout(function(){
+        location.href = '/login.html?u=' + encodeURIComponent(j.username || '') + (j.type ? '&r=' + encodeURIComponent(j.type) : '');
+      }, 900);
+    } catch (err) {
+      say('网络错误：' + err.message);
+    } finally {
+      btn.disabled = false; btn.textContent = '重置密码';
+    }
+  };
+})();
+</script>
+</body>
+</html>

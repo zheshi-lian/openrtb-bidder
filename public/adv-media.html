@@ -520,17 +520,20 @@ function crCardHtml(c){
   const on = PICK.has(Number(c.id));
   const pickBtn = isPickMode()
     ? '<button class="'+(on?'ok':'')+'" onclick="togglePick('+c.id+')" style="'+(on?'':'background:#2a3550;color:#e8eefc;')+'">'+(on?'✓ 已选用':'＋ 选用')+'</button>' : '';
-  return '<div class="cr-card'+(on?' on':'')+'">'
+  return '<div class="cr-card'+(on?' on':'')+'" data-id="'+c.id+'" data-st="'+_esc(c.creative_status||'')+'">'
     + '<div class="cr-thumb" onclick="openCreativeDrawer('+c.id+',\'preview\')">'+crThumbHtml(c)+'</div>'
     + '<div class="cr-body">'
     + '<div class="cr-title" onclick="openCreativeDrawer('+c.id+',\'preview\')">'+_esc(c.title || ('素材 #'+c.id))+'</div>'
     + '<div class="cr-meta"><span class="pill">'+_esc(c.format||'—')+'</span>'+stPill+'<span>#'+c.id+'</span>'
     + _useTag(c) + (String(c.tag||'') ? ('<span class="pill">'+_esc(c.tag)+'</span>') : '') + '</div>'
     + '<div class="cr-perf">'+perf+'</div>'
+    // 诊断结果容器：点「🔍 诊断」或素材未过审时自动展开（合规预检实时重跑 + 投放表现）
+    + '<div id="diag-'+c.id+'" style="display:none;margin-top:5px"></div>'
     + '<div class="cr-acts">'+pickBtn
     + (isPickMode() ? '' : '<label style="font-size:11px;color:#93a3c4;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="crck" value="'+c.id+'"'+(SEL.has(Number(c.id)) ? ' checked' : '')+'>选择</label>')
     + '<button class="ghost" onclick="openCreativeDrawer('+c.id+',\'preview\')">预览</button>'
-    + '<button class="ghost" onclick="openCreativeDrawer('+c.id+',\'edit\')">编辑</button></div>'
+    + '<button class="ghost" onclick="openCreativeDrawer('+c.id+',\'edit\')">编辑</button>'
+    + '<button class="ghost" onclick="diagCreative('+c.id+')">🔍 诊断</button></div>'
     + '</div></div>';
 }
 // ── 管理数据：素材被哪些计划引用 + 已用标签（多对多关联表，接口内已兼容旧的单值关系）──
@@ -554,6 +557,57 @@ function _useTag(c){
   if (!u.n) return '<span style="color:#fbbf24">未使用（闲置）</span>';
   if (u.n === 1) return '<span>用于计划 #' + u.campaigns[0] + '</span>';
   return '<span style="color:#7fd1ff" title="被多条计划复用：#' + u.campaigns.join(' #') + '">用于 ' + u.n + ' 条计划（可复用）</span>';
+}
+// ── 素材诊断（常驻）：合规预检实时重跑 + 投放表现 ──
+// 此前 /api/creatives/:id/diagnosis 已实现但全站无任何前端调用，等于只有"保存那一刻"的本地校验。
+// 这里做成卡片内可展开：① 点「🔍 诊断」随时看 ② 未过审/被驳回的素材自动展开。
+// 逐个按需请求（不做全量 N 次），结果按 id 缓存。
+var DIAG_CACHE = {};
+async function diagCreative(id){
+  id = Number(id);
+  var box = document.getElementById('diag-' + id);
+  if (!box) return;
+  if (box.innerHTML){ box.style.display = (box.style.display === 'none' ? '' : 'none'); return; }  // 已加载 → 折叠切换
+  box.style.display = '';
+  box.innerHTML = '<span style="font-size:11.5px;color:#93a3c4">诊断中…</span>';
+  try {
+    var tk = (window.Auth && Auth.token) ? (Auth.token() || '') : '';
+    var r = await fetch('/api/creatives/' + id + '/diagnosis', { credentials:'include', headers: tk ? { Authorization:'Bearer ' + tk } : {} });
+    var j = await r.json().catch(function(){ return null; });
+    if (!r.ok || !j || !j.ok){ box.innerHTML = '<span style="font-size:11.5px;color:#f87171">诊断失败：' + _esc((j && j.error) || ('HTTP ' + r.status)) + '</span>'; return; }
+    DIAG_CACHE[id] = j;
+    box.innerHTML = diagHtml(j);
+  } catch (e) {
+    box.innerHTML = '<span style="font-size:11.5px;color:#f87171">诊断失败：' + _esc(e.message) + '</span>';
+  }
+}
+function diagHtml(j){
+  var c = (j && j.compliance) || {}, d = (j && j.delivery) || {};
+  var ok = !!c.ok;
+  var badge = ok
+    ? '<span class="pill ok">合规通过' + (c.score != null ? (' · ' + c.score + ' 分') : '') + '</span>'
+    : '<span class="pill bad">合规风险' + (c.score != null ? (' · ' + c.score + ' 分') : '') + (c.threshold != null ? ('（拦截线 ' + c.threshold + '）') : '') + '</span>';
+  var issues = (c.issues || []).map(function(i){ return '<li>' + _esc(i.code || '') + '：' + _esc(i.msg || '') + '</li>'; }).join('');
+  return '<div style="border-top:1px solid #26355c;padding-top:6px;font-size:11.5px;line-height:1.6">'
+    + badge
+    + '<div style="color:#93a3c4;margin-top:3px">投放：曝光 ' + (d.impressions||0) + ' · 点击 ' + (d.clicks||0) + ' · 转化 ' + (d.conversions||0) + '</div>'
+    + (issues ? '<ul style="margin:4px 0 0;padding-left:16px;color:#fbbf24">' + issues + '</ul>' : '')
+    + '<div style="color:#93a3c4;margin-top:3px">' + _esc(j.hint || '') + '</div>'
+    + (c.degraded ? '<div style="color:#fbbf24;font-size:11px">（合规引擎降级，结果仅供参考）</div>' : '')
+    + '</div>';
+}
+function autoDiag(){
+  try {
+    var cards = document.querySelectorAll('#crGrid .cr-card');
+    var n = 0;
+    for (var i = 0; i < cards.length && n < 10; i++){
+      var st = cards[i].getAttribute('data-st') || '';
+      if (st === 'approved') continue;                 // 已过审的按需点开，不浪费请求
+      var id = Number(cards[i].getAttribute('data-id') || 0);
+      var box = document.getElementById('diag-' + id);
+      if (id && box && !box.innerHTML){ diagCreative(id); n++; }
+    }
+  } catch (e) {}
 }
 function renderBulkBar(){
   const bar = document.getElementById('bulkBar'); if (!bar) return;
@@ -635,6 +689,7 @@ function renderLib(){
     : '<div class="hint" style="grid-column:1/-1;padding:14px 0">没有符合条件的素材。'
       + '<a href="javascript:void(0)" style="color:#7fd1ff" onclick="document.getElementById(\'crStatus\').value=\'\';document.getElementById(\'crSearch\').value=\'\';document.getElementById(\'crFormat\').value=\'\';renderLib()">清除筛选条件</a></div>';
   LAST_FILTERED = list.map(function(c){ return Number(c.id); });
+  autoDiag();   // 未过审/被驳回的素材进门就把诊断摊开（"为什么不能投"不该让人自己找）
   const cnt = document.getElementById('crCount');
   if (cnt){
     const usable = all.filter(crUsable).length;

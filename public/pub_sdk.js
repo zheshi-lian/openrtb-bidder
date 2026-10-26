@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.1.2';
+  var VERSION = '2.1.4';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -529,6 +529,37 @@
     return api;
   }
 
+  // 曝光上报 + 可见性标记（2026-10-26 走查 P0-5 闭环）：服务端 /ssp/imp 已能按 ?vw= 记录
+  // “该曝光是否被看见”，但此前 SDK 从不发送 vw → 列永远为 NULL，无法度量“不可见曝光”。
+  // 这里按 MRC 展示广告口径（≥50% 像素可见且持续 ≥1 秒）确认后才把 vw=1 上报；
+  // 30s 内从未达到可见标准则上报 vw=0（渲染了但用户没看到，不计为可见曝光）。
+  // cfg.viewable===false 或环境无 IntersectionObserver 时回退为“渲染即可见”(vw=1)，保持旧行为。
+  function fireImpression(slot, bid, br) {
+    var imp = bid.impid || '';
+    var url = BASE + '/ssp/imp?imp=' + encodeURIComponent(imp) +
+      '&pub=' + encodeURIComponent(br.site.domain) +
+      (bid.price != null ? '&price=' + encodeURIComponent(bid.price) : '');
+    var send = function (vw) { beacon(url + '&vw=' + (vw ? 1 : 0)); };
+    if (cfg.viewable === false || typeof global.IntersectionObserver === 'undefined' || !slot || !slot.el) { send(1); return; }
+    var done = false, timer = null, io = null;
+    var finish = function (vw) {
+      if (done) return; done = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (io) { try { io.disconnect(); } catch (e) {} }
+      send(vw);
+    };
+    try {
+      io = new global.IntersectionObserver(function (entries) {
+        var e0 = entries[0]; if (!e0) return;
+        var ratio = e0.intersectionRatio || 0;
+        if (!done && ratio >= 0.5) { if (!timer) timer = setTimeout(function () { finish(1); }, 1000); }
+        else if (timer) { clearTimeout(timer); timer = null; }
+      }, { threshold: [0, 0.5, 1] });
+      io.observe(slot.el);
+    } catch (e) { send(1); return; }
+    setTimeout(function () { finish(0); }, 30000); // 兜底：一直不可见则记为不可见
+  }
+
   // ───────── 渲染 ─────────
   function renderBanner(slot, bid, br) {
     var el = slot.el;
@@ -594,8 +625,8 @@
 
     if (cfg.mraid) slot.mraid = mraidBridge(f, slot, { bid: bid, br: br });
     f.addEventListener('load', function () {
-      // 曝光：渲染完成再发（v1 也是这里发，但 v2 额外要求可见性才算"可结算曝光"）
-      beacon(BASE + '/ssp/imp?imp=' + encodeURIComponent(bid.impid) + '&price=' + encodeURIComponent(bid.price) + '&pub=' + encodeURIComponent(br.site.domain));
+      // 曝光：渲染完成再发；可见性(MRC 50%/1s)由 fireImpression 内部确认后回传 vw
+      fireImpression(slot, bid, br);
       trackAd('ad_impression', bid, br);
       if (cfg.omid) startOmid(slot, f, bid, 'banner');
     });
@@ -619,7 +650,11 @@
       'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;box-sizing:border-box;' +
       'color:#e2e8f0;font-family:inherit;text-align:center';
     var tip = doc.createElement('div');
-    tip.innerHTML = '<div style="font-size:13px;font-weight:600">看一段视频，领取奖励</div>' +
+    // 先说清楚要看多久：用户不知道长度就不敢点（这是激励视频最大的点击流失点）。
+    // 时长取 VAST <Duration>（广告主素材真实时长），取不到就说“一段视频”，不编数字。
+    var rwSec = Math.round((durToMs(vast.duration) || 0) / 1000);
+    tip.innerHTML = '<div style="font-size:13px;font-weight:600">' +
+      (rwSec > 0 ? ('看约 ' + rwSec + ' 秒视频，领取奖励') : '看一段视频，领取奖励') + '</div>' +
       '<div style="font-size:11px;color:#94a3b8;margin-top:4px">看完由服务端校验后才发奖（防刷量）</div>';
     var btn = doc.createElement('button');
     btn.type = 'button';
@@ -635,10 +670,14 @@
         return settleReward(slot, bid, br, w);
       }).then(function (out) {
         btn.style.display = 'none';
-        tip.innerHTML = (out && out.granted)
-          ? '<div style="font-size:13px;font-weight:600;color:#34d399">奖励已发放</div>'
-          : '<div style="font-size:12px;color:#fbbf24">未发放奖励：' + esc((out && out.reason) || 'UNKNOWN') + '</div>' +
+        if (out && out.granted) {
+          tip.innerHTML = '<div style="font-size:13px;font-weight:600;color:#34d399">奖励已发放</div>';
+        } else if (out && (out.pending || out.reason === 'AWAIT_S2S')) {
+          tip.innerHTML = '<div style="font-size:12px;color:#60a5fa">奖励发放中…稍后到账（如长时间未到账请联系开发者）</div>';
+        } else {
+          tip.innerHTML = '<div style="font-size:12px;color:#fbbf24">未发放奖励：' + esc((out && out.reason) || 'UNKNOWN') + '</div>' +
             '<div style="font-size:11px;color:#94a3b8;margin-top:4px">声明式接入需 configure({ rewardUrl }) 才会发奖（推荐服务端中继）</div>';
+        }
       });
     }
     btn.addEventListener('click', start);
@@ -666,8 +705,18 @@
       v.style.cssText = 'width:100%;height:100%;object-fit:' + (opts.fit || 'contain') + ';display:block;background:#000';
       v.src = vast.media ? vast.media.url : '';
       mount.appendChild(v);
+      // 进度条：告诉用户「看到哪了 / 还剩多久」——激励视频最怕“不知道还要多久”，
+      // 只显示百分比时用户会在 80% 处反复确认是否能拿到奖。
+      var badge = doc.createElement('div');
+      badge.style.cssText = 'position:absolute;left:0;right:0;bottom:0;padding:6px 10px;z-index:2;' +
+        'background:linear-gradient(transparent,rgba(0,0,0,.72));color:#e2e8f0;font-size:12px;text-align:center;pointer-events:none';
+      badge.textContent = '广告播放中…';
+      try { if (!mount.style.position) mount.style.position = 'relative'; } catch (e) {}
+      mount.appendChild(badge);
 
       beaconAll(vast.impressions);
+      // 平台曝光回传（此前视频位只发第三方 VAST 曝光，平台 /ssp/imp 从未触发 → 视频曝光漏计、viewable 不落库）
+      beacon(BASE + '/ssp/imp?imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent(br.site.domain) + '&vw=1');
       trackAd('ad_impression', bid, br);
       v.addEventListener('loadedmetadata', function () { if (v.duration) durationMs = v.duration * 1000; });
       v.addEventListener('timeupdate', function () {
@@ -676,7 +725,10 @@
         if (r >= 0.25) fire('firstQuartile');
         if (r >= 0.5) fire('midpoint');
         if (r >= 0.75) fire('thirdQuartile');
-        if (opts.onProgress) { try { opts.onProgress(Math.min(1, r)); } catch (e) {} }
+        var pct = Math.min(1, r);
+        var left = Math.max(0, Math.ceil((durationMs / 1000) - v.currentTime));
+        badge.textContent = pct >= 1 ? '已完成' : ('已观看 ' + Math.round(pct * 100) + '% · 还需 ' + left + ' 秒');
+        if (opts.onProgress) { try { opts.onProgress(pct); } catch (e) {} }
       });
       v.addEventListener('play', function () { fire('start'); });
       v.addEventListener('ended', function () {
@@ -696,7 +748,31 @@
         });
       }
       if (cfg.omid) startOmid(null, v, bid, 'video');
-      v.play().catch(function () { /* 自动播放被浏览器策略拦截：等用户点播放条 */ });
+      // 自动播放被拦（无用户手势/省电模式/旧 WebView）时必须给可点的播放入口：
+      // 只写一句「等用户点播放条」而没有播放按钮，结果是黑屏 + 无进度 + 永远拿不到奖励
+      // （实测后台标签页/WebView 下全部卡在 0 秒）。
+      function showPlayGate() {
+        if (fired.__gate) return; fired.__gate = 1;
+        var g = doc.createElement('button');
+        g.type = 'button';
+        g.textContent = '▶ 点击播放';
+        g.setAttribute('aria-label', '点击播放广告');
+        g.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;' +
+          'border:0;border-radius:10px;padding:12px 22px;background:rgba(37,99,235,.96);color:#fff;' +
+          'font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+        try { if (!mount.style.position) mount.style.position = 'relative'; } catch (e) {}
+        mount.appendChild(g);
+        g.addEventListener('click', function () {
+          try { g.parentNode.removeChild(g); } catch (e) {}
+          var p2 = v.play();
+          // 仍然播不动：退到原生控件，让用户至少能自己点播放（可观测、可完成，不是黑屏）
+          if (p2 && p2.catch) p2.catch(function () { v.controls = true; });
+        });
+      }
+      var _play = v.play();
+      if (_play && _play.catch) _play.catch(showPlayGate);
+      // 兜底：部分 WebView 的 play() 既不 resolve 也不 reject，视频就停在第 0 秒
+      setTimeout(function () { try { if (v.paused && v.currentTime === 0) showPlayGate(); } catch (e) {} }, 1200);
     });
   }
 
@@ -765,7 +841,10 @@
         })).json();
         out.serverVerdict = rd;
         out.granted = !!(rd && (rd.granted === true || rd.ok === true));
-        if (!out.granted) out.reason = (rd && (rd.why || rd.error)) || 'DEMO_SETTLE_REJECTED';
+        if (!out.granted) {
+          if (rd && (rd.pending === 'await_s2s' || rd.verdict === 'await_s2s')) { out.reason = 'AWAIT_S2S'; out.pending = true; }
+          else out.reason = (rd && (rd.why || rd.error)) || 'DEMO_SETTLE_REJECTED';
+        }
         // 平台积分闭环（可选）：配了 subjectHash 就把"看完得积分"一并发了
         if (out.granted && cfg.rewardDemo.subjectHash) {
           try {
@@ -794,7 +873,10 @@
       var j = await r.json().catch(function () { return null; });
       out.serverVerdict = j;
       out.granted = !!(j && (j.granted === true || j.ok === true));
-      if (!out.granted) out.reason = (j && (j.reason || j.why)) || ('HTTP_' + r.status);
+      if (!out.granted) {
+        if (j && (j.pending === 'await_s2s' || j.verdict === 'await_s2s' || j.pending === true)) { out.reason = 'AWAIT_S2S'; out.pending = true; }
+        else out.reason = (j && (j.reason || j.why)) || ('HTTP_' + r.status);
+      }
     } catch (e) { out.reason = 'REWARD_URL_UNREACHABLE'; }
     return finishReward(out);
   }
@@ -806,10 +888,18 @@
 
   function collapse(slot, reason) {
     var el = slot.el;
-    if (slot.spec && slot.spec.collapse !== false) el.style.display = 'none';
+    if (slot.spec && slot.spec.collapse !== false) { el.style.display = 'none'; slot._collapsed = true; }
     if (slot.spec && slot.spec.keepContent !== true) el.innerHTML = '';
     slot.lastError = reason;
     log('collapse', slot.id, reason);
+  }
+  // 回填时必须恢复显示：collapse 只是「本次没填充」的临时状态。
+  // 之前只设 display:none 不恢复，一旦某次 no_fill/频控，后续即使竞价成功也永远看不见
+  // （实测星盘版位 lastBid/impid 都有值、容器仍不可见，本轮 14 次胜出全部如此）。
+  function reveal(slot) {
+    if (!slot || !slot._collapsed) return;
+    slot._collapsed = false;
+    try { slot.el.style.display = ''; } catch (e) {}
   }
 
   // 单次竞价（含重试）：声明式 fill 与指令式 showRewarded 共用同一出口。
@@ -893,6 +983,7 @@
       collapse(slot, (bid.ext && bid.ext.moment_blocked) || 'empty_adm');
       return;
     }
+    reveal(slot);   // 有素材就要可见：先把 collapse 留下的 display:none 恢复
     // 服务端返回 VAST XML（视频）或 HTML/native JSON
     if (adm.indexOf('<VAST') === 0 || adm.indexOf('<?xml') === 0) vast = parseVast(adm);
     try {
@@ -932,7 +1023,7 @@
     wrap.appendChild(img); wrap.appendChild(box); wrap.appendChild(cta);
     el.appendChild(wrap);
     beaconAll(n.impTrackers || []);
-    beacon(BASE + '/ssp/imp?imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent(br.site.domain));
+    fireImpression(slot, bid, br);
     trackAd('ad_impression', bid, br);
   }
 

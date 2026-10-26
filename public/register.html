@@ -227,7 +227,7 @@ function renderSessRule(r){
     +(same?'#34d399':'#f59e0b')+';border-radius:8px;padding:10px 13px;font-size:13px;line-height:1.7;color:#b8c6e2">'
     +'当前已登录 <b style="color:#7fd1ff">'+(CN[s.type]||s.type)+'</b> · '+String(s.username||'')
     +(same
-      ? '<br>该身份已有账号，重复开通不会被覆盖（同邮箱/域名会幂等复用）；如果忘了密码，请在登录页点「忘记密码」，按提示联系运营重置。'
+      ? '<br>该身份已有账号，重复开通不会被覆盖（同邮箱/域名会幂等复用）；如果忘了密码，请到 <a href="/forgot.html" style="color:#7fd1ff">找回密码</a> 自助重置。'
       : '<br>你正在开通的是「'+(CN[r]||r)+'」，与当前登录的「'+(CN[s.type]||s.type)+'」<b>属于两条独立链路</b>：账号、数据与结算各自隔离，不会互看。开通后需用它单独登录，才能进入对应后台。')
     +'</div>';
 }
@@ -386,7 +386,7 @@ async function regPub(){
     tip.id='p-reg-tip';
     tip.style.cssText='margin-top:8px;font-size:12px;color:#94a3b8;line-height:1.7';
     tip.textContent=existingAccount
-      ? '请用该域名的原登录邮箱和密码进入开发者后台；忘记密码请在登录页点「忘记密码」，按提示联系运营重置。'
+      ? '请用该域名的原登录邮箱和密码进入开发者后台；忘记密码请到 /forgot.html 自助重置（重置码发到注册邮箱）。'
       : '提示：验证邮箱后可解锁提现等敏感操作（不影响登录与建应用）——进入后台后到「账户与服务 → 邮箱验证」随时可办。';
     m.parentNode.insertBefore(tip, m.nextSibling);
     var loginEmail=(d.account && d.account.username) || email;
@@ -436,7 +436,7 @@ async function regPub(){
         : '注册接口返回的是「'+(lj.type==='advertiser'?'广告主':lj.type)+'」账号，没有创建开发者账号。请用原开发者账号登录，或联系运营检查该邮箱的角色绑定。';
     }else{
       err.textContent='自动登录未成功：'+(lj.error||('HTTP '+lr.status))+'。'
-        +(existingAccount ? ' 该域名已有账号，请改用原登录邮箱；忘记密码请在登录页点「忘记密码」，按提示联系运营重置。' : '');
+        +(existingAccount ? ' 该域名已有账号，请改用原登录邮箱；忘记密码请到 /forgot.html 自助重置。' : '');
     }
     var link=document.createElement('a');
     link.href='/login.html#publisher'; link.textContent='手动登录 →'; link.style.color='#7fd1ff';

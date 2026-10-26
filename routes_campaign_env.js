@@ -76,9 +76,11 @@ module.exports = function register(ctx) {
     checks.push({ key: 'not_frozen', label: '无风控冻结', ok: !frozen, blocking: true,
       how: '账号存在风控冻结标记，请联系平台运营解冻' });
 
-    // 建议项（不阻塞）：邮箱验证
-    checks.push({ key: 'email_verified', label: '邮箱已验证（建议）', ok: Number(account.email_verified) === 1, blocking: false,
-      how: '未验证不影响开通；完成验证后账户安全事件（异地登录/改密）才能通知到你' });
+    // 邮箱验证（2026-10-26 由建议项升级为 blocking）：本端点开通后会把沙箱计划批量
+    // is_test=0 直接真实扣费——与 /api/advertiser/producing/apply（强制邮箱验证）是同一
+    // 资金闸门，两条路径判据必须一致，否则这里就是绕过邮箱验证开通真实扣费的旁路。
+    checks.push({ key: 'email_verified', label: '邮箱已验证', ok: Number(account.email_verified) === 1, blocking: true,
+      how: '开通真实扣费必须先完成邮箱验证（账号设置 → 邮箱验证）；未验证账号只能使用沙箱模式' });
 
     const blockingFailed = checks.filter(c => c.blocking && !c.ok);
     return {

@@ -45,6 +45,9 @@ const EVENT_DICT = {
   rewarded_start:    { label: '开始看激励',  group: 'monetization', tags: ['rewarded', 'ad_engaged'],  intent: 0.30, value: false, conversion: false },
   rewarded_complete: { label: '看完激励',    group: 'monetization', tags: ['rewarded', 'ad_completed'], intent: 0.30, value: false, conversion: false },
   share:             { label: '分享',        group: 'growth',       tags: ['share', 'viral'],          intent: 0.40, value: false, conversion: false },
+  // return_d1：与 growth_attrib 的转化字典同名同义（此前只在那边有、这边没有 →
+  // 埋点侧不认识这个事件名，建计划侧却允许选它，两侧对不上）。
+  return_d1:         { label: '次日回访',    group: 'growth',       tags: ['returning', 'retained'],    intent: 0.45, value: false, conversion: true },
   signup:            { label: '注册',        group: 'conversion',   tags: ['signup', 'activated'],     intent: 0.60, value: false, conversion: true },
   purchase:          { label: '付费',        group: 'conversion',   tags: ['purchase', 'payer'],       intent: 0.90, value: true,  conversion: true },
   // ── 产品内深度事件（2026-10-25 补录）────────────────────────────────

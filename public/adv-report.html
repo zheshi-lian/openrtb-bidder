@@ -16,7 +16,7 @@
 <body>
 <div id="ctop"></div>
 <div id="dirnav" class="dirnav"></div>
-<header><b>分维度报表</b><span class="hint">分维度交叉分析与计划级明细，支持导出 CSV。整体趋势与洞察请去「AI 增长优化」。数据为实时累计口径，竞价/账务日志批量落库最长延迟约 60 秒。</span></header>
+<header><b>分维度报表</b><span class="hint">分维度交叉分析与计划级明细，支持导出 CSV。整体趋势与洞察请去「AI 增长优化」。<span id="dataAsOf">数据为实时累计口径，竞价/账务日志批量落库最长延迟约 60 秒。</span></span></header>
 <div class="wrap">
 
   <!-- ① 分维度效果看板（维度芯片多选交叉，接口 dims=a,b,c） -->
@@ -118,6 +118,14 @@ async function loadPerf(){
       : '';
     const cidNote = qs('cid') ? ('<span style="color:#7fd1ff"> · 已按计划 #'+qs('cid')+' 过滤</span>') : '';
     const tzNote = (d.tz ? ('<span style="color:#93a3c4"> · 时区 '+d.tz+'</span>') : '');
+    // 数据时效：服务端给出 data_as_of（此前只有 /api/advertiser/overview 有，报表主接口没有）
+    // → 页头显示真实时间戳，而不是一句与数据无关的静态文案。
+    const ao = document.getElementById('dataAsOf');
+    if (ao && d.data_as_of){
+      const t = new Date(d.data_as_of);
+      const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0'), ss = String(t.getSeconds()).padStart(2,'0');
+      ao.innerHTML = '数据截至 ' + hh + ':' + mm + ':' + ss + '（' + (d.data_latency_note || '实时累计口径，最长延迟约 60 秒') + '）';
+    }
     box.innerHTML = '<div class="hint">'+head+cidNote+tzNote+'</div>' +
       '<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>按'+(d.dim_label||dims.join('×'))+'</th><th>曝光</th><th>点击</th><th>转化</th>' +
       '<th>花费</th><th>CTR</th><th>CVR</th><th>CPC</th><th>CPA</th><th>CPM</th><th>ROAS</th></tr></thead><tbody>' +

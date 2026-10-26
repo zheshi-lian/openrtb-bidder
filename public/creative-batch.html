@@ -126,18 +126,54 @@ a.link{color:#7fd1ff;text-decoration:none}
     <div id="t_angles"></div>
     <label>心理钩子（可多选，留空 = 全部）</label>
     <div id="t_hooks"></div>
-    <!-- 创意语料库（2026-10-25 · ad-creative 技能 Grounded Inputs）：
-         赢家素材/评论/评价三类输入，生成时按角度匹配挂出处。评论里的异议最值钱。 -->
+    <!-- 创意语料库（Grounded Inputs）· 2026-10-26 重做
+         原版只有"一条条把评论贴进输入框"：客户不会做，也没有来源 —— 流程看着有、用不起来。
+         现在按来源分三档：① 自动采集平台自有事实（主，零填写）② 批量导入客户自己的数据（主）
+         ③ 单条补录（降为补充）。抓取第三方评论不提供，原因在页内写明。 -->
     <details id="groundPanel" style="margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:10px 12px">
       <summary style="cursor:pointer;font-size:13px"><b>创意语料库（Grounded Inputs）</b> · <span class="hint" id="ground_counts">加载中…</span></summary>
-      <p class="hint" style="margin:8px 0 6px">AI 生成广告多败在<b>输入没根据</b>，不是输出质量：赢家素材带已验证的钩子；评论里的<b>异议</b>（"但它对 X 有用吗？"）直接变成 FAQ / 异议处理素材；评价带买家原话。语料会按角度自动挂到生成的每条创意上（📎 出处徽章），没有语料不硬编。</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0">
-        <select id="g_kind" style="width:110px"><option value="winning_ad">赢家素材</option><option value="review">用户评价</option><option value="comment" selected>广告评论</option></select>
-        <input id="g_title" placeholder="来源/标题（可空）" style="width:170px">
-        <input id="g_content" placeholder="原文粘贴：评论 / 评价 / 赢家钩子文案" style="flex:1;min-width:240px">
-        <button class="ghost" type="button" onclick="groundAdd()">录入</button>
-        <button class="ghost" type="button" onclick="groundHarvest()" title="把本账号近 90 天 CTR 最高、曝光≥500 的素材自动收进语料库">🔄 收割赢家素材</button>
+      <p class="hint" style="margin:8px 0 6px">AI 生成广告多败在<b>输入没根据</b>，不是输出质量：赢家素材带已验证的钩子；评论里的<b>异议</b>（"但它对 X 有用吗？"）直接变成 FAQ / 异议处理素材。语料会按角度自动挂到生成的每条创意上（📎 出处徽章），没有语料不硬编。</p>
+
+      <div style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(59,130,246,.07)">
+        <b style="font-size:12.5px">① 自动采集（平台自有事实 · 先点这个）</b>
+        <div class="hint" style="margin:3px 0 6px">不用你填任何东西：赢家素材（CTR 排名）、素材库整体表现、真实发生过的转化事件、在投落地页 —— 全部来自平台自己的表，可复算。</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="ghost" type="button" id="g_collect_btn" onclick="groundCollect()">🔄 从我的投放数据采集</button>
+          <span class="hint">赢家素材曝光门槛</span>
+          <input id="g_min_imp" type="number" min="0" value="50" style="width:80px" title="素材曝光达到这个数才计入赢家素材；刚起步的账号可以填 0">
+        </div>
+        <div class="hint" id="g_collect_msg" style="margin-top:5px"></div>
       </div>
+
+      <div style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px">
+        <b style="font-size:12.5px">② 批量导入（你自己的评论 / 问卷 / 工单导出）</b>
+        <div class="hint" style="margin:3px 0 6px">从<b>你自己的系统</b>导出后一次导入（客服工单、应用内反馈、问卷、平台后台导出的评论）。每行一条，或 CSV「标题,内容」。外部 Agent / 脚本可直接 POST 这个端点，不需要新协议。</div>
+        <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:6px">
+          <div style="flex:1 1 170px"><label style="margin:0">来源名（会标在每条语料上）</label><input id="g_src" placeholder="如：应用内问卷 2026-10"></div>
+          <div style="flex:0 0 130px"><label style="margin:0">类型</label><select id="g_imp_kind"><option value="comment" selected>广告评论</option><option value="review">用户评价</option><option value="winning_ad">赢家素材</option></select></div>
+        </div>
+        <textarea id="g_text" rows="4" style="width:100%" placeholder="每行一条（或 CSV：标题,内容）&#10;例：但它对小程序也适用吗？&#10;例：导出后才发现要付费，有点意外"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <button class="ghost" type="button" onclick="groundImport()">⬆ 批量导入</button>
+          <span class="hint" id="g_import_msg"></span>
+        </div>
+      </div>
+
+      <details style="margin:8px 0">
+        <summary style="cursor:pointer;font-size:12.5px;color:var(--acc2)">③ 单条补录（偶尔补一两条时用）</summary>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0">
+          <select id="g_kind" style="width:110px"><option value="comment" selected>广告评论</option><option value="review">用户评价</option><option value="winning_ad">赢家素材</option></select>
+          <input id="g_title" placeholder="来源/标题（可空）" style="width:170px">
+          <input id="g_content" placeholder="原文" style="flex:1;min-width:240px">
+          <button class="ghost" type="button" onclick="groundAdd()">录入</button>
+        </div>
+      </details>
+
+      <details style="margin:8px 0">
+        <summary style="cursor:pointer;font-size:12.5px;color:var(--acc2)">为什么这里不提供「帮我抓取某某平台的评论」？</summary>
+        <div class="hint" id="g_sources" style="margin-top:6px;line-height:1.75">加载中…</div>
+      </details>
+
       <div id="ground_list" class="hint"></div>
     </details>
     <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -291,6 +327,11 @@ document.addEventListener('click', function(e){
   // 素材库「📚 创意语料库」入口带 #ground 跳进来：直接展开语料库面板，不用自己找折叠。
   if (location.hash === '#ground') {
     var gp = $('groundPanel'); if (gp) { gp.open = true; gp.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    // 展开后把「① 自动采集」送到眼前：从别处跳进来的第一件事不该是找输入框
+    setTimeout(function () {
+      var b = $('g_collect_btn');
+      if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 500);
   }
   // 支持从「创意自动化 → 批量变体」带着垂类 / 产品跳进来，避免重复填写。
   try {
@@ -325,29 +366,91 @@ async function loadVerticals(){
   }
 }
 
-/* ══ 创意语料库（Grounded Inputs）══ */
-function groundKindLabel(k){ return k === 'winning_ad' ? '赢家素材' : (k === 'review' ? '用户评价' : '广告评论'); }
+/* ══ 创意语料库（Grounded Inputs）══
+   2026-10-26 重做：主路径改为「来源驱动」——① 自动采集平台自有事实（零填写）
+   ② 批量导入客户自己的评论/问卷/工单 ③ 单条补录降级为补充。
+   原因：原版让人一条条把评论贴进输入框，客户不会做、也没有来源，流程等于没有。 */
+var GKIND = {};   // kind → 中文标签，取服务端 kind_label，不在前端再抄一份
+function groundKindLabel(k){ return GKIND[k] || k; }
 async function groundLoad(){
   try {
     var r = await admApi('/api/advertiser/ground-inputs');
     var d = await r.json();
     if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    if (d.kind_label) GKIND = d.kind_label;
     var c = d.counts || {};
-    $('ground_counts').textContent = '赢家 ' + (c.winning_ad || 0) + ' · 评价 ' + (c.review || 0) + ' · 评论 ' + (c.comment || 0) + ' 条';
+    $('ground_counts').textContent = '共 ' + (c.total || 0) + ' 条（赢家 ' + (c.winning_ad || 0) + ' · 评价 ' + (c.review || 0)
+      + ' · 评论 ' + (c.comment || 0) + ' · 平台事实 ' + ((c.perf_fact || 0) + (c.conv_fact || 0) + (c.landing_fact || 0)) + '）';
     var rows = d.rows || [];
     $('ground_list').innerHTML = rows.length
       ? rows.slice(0, 12).map(function (g) {
+          var m = g.meta || {};
+          var from = m.source_name || (m.source_table ? ('平台表 ' + m.source_table) : '');
           return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line)">'
             + '<span class="badge">' + esc(groundKindLabel(g.kind)) + '</span>'
             + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(g.content || '') + '">' + esc(g.content || '') + '</span>'
+            + (from ? '<span class="hint" style="white-space:nowrap">' + esc(String(from).slice(0, 30)) + '</span>' : '')
             + '<button class="ghost sm" type="button" onclick="groundDel(' + g.id + ')">移除</button></div>';
         }).join('') + (rows.length > 12 ? '<div class="hint" style="margin-top:4px">…共 ' + rows.length + ' 条</div>' : '')
-      : '语料库还是空的——录入评论/评价，或点「收割赢家素材」。';
+      : '语料库还是空的：先点「① 从我的投放数据采集」（不用填任何东西），或用「② 批量导入」导入你自己的评论 / 问卷。';
+    groundSources();
   } catch (e) { $('ground_counts').textContent = '读取失败：' + e.message; }
+}
+async function groundSources(){
+  var box = $('g_sources'); if (!box) return;
+  try {
+    var r = await admApi('/api/advertiser/ground-inputs/sources');
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    box.innerHTML = '<b>为什么不做抓取：</b><ul style="margin:4px 0;padding-left:17px">'
+      + (d.why_no_scraping || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+      + '<b style="display:block;margin-top:6px">那客户原声从哪来：</b><ul style="margin:4px 0;padding-left:17px">'
+      + (d.how_to_get_voice || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+      + '<div style="margin-top:4px">自动采集的类型：' + (d.auto || []).map(function (a) { return esc(a.label) + '（' + esc(a.how) + '）'; }).join(' · ') + '</div>'
+      + '<div class="hint" style="margin-top:4px">接口：' + esc(d.import_endpoint || '') + '</div>';
+  } catch (e) { box.textContent = '来源说明读取失败：' + e.message; }
+}
+async function groundCollect(){
+  var btn = $('g_collect_btn'), msg = $('g_collect_msg');
+  if (btn) btn.disabled = true;
+  if (msg) msg.textContent = '采集中…';
+  try {
+    var minImp = Number((($('g_min_imp') || {}).value) || 50);
+    var r = await admApi('/api/advertiser/ground-inputs/harvest', { top: 8, min_impressions: minImp });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    var bk = d.by_kind || {};
+    if (msg) msg.innerHTML = (d.note || '')
+      + (d.created ? ('　明细：赢家 ' + (bk.winning_ad || 0) + ' / 表现 ' + (bk.perf_fact || 0) + ' / 转化 ' + (bk.conv_fact || 0) + ' / 落地页 ' + (bk.landing_fact || 0)
+        + '　来源：' + (d.sources || []).map(function (s) { return esc(s.from); }).join('、')) : '');
+    toast(d.note || '采集完成', 'ok'); groundLoad();
+  } catch (e) {
+    if (msg) msg.textContent = '采集失败：' + e.message;
+    toast('采集失败：' + e.message, 'err');
+  } finally { if (btn) btn.disabled = false; }
+}
+async function groundImport(){
+  var txt = String(($('g_text') || {}).value || '').trim();
+  var src = String(($('g_src') || {}).value || '').trim();
+  var msg = $('g_import_msg');
+  if (!txt) { toast('先把导出的内容贴进来（每行一条）', 'warn'); return; }
+  try {
+    var r = await admApi('/api/advertiser/ground-inputs/import', {
+      kind: $('g_imp_kind').value, source: src || '批量导入', text: txt,
+    });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    $('g_text').value = '';
+    if (msg) msg.textContent = d.note || ('导入 ' + d.created + ' 条');
+    toast(d.note || '导入完成', 'ok'); groundLoad();
+  } catch (e) {
+    if (msg) msg.textContent = '导入失败：' + e.message;
+    toast('导入失败：' + e.message, 'err');
+  }
 }
 async function groundAdd(){
   var content = $('g_content').value.trim();
-  if (!content) { toast('先粘贴评论/评价/钩子原文', 'warn'); return; }
+  if (!content) { toast('先粘贴评论/评价/钩子原文；要导很多条请用上面的批量导入', 'warn'); return; }
   try {
     var r = await admApi('/api/advertiser/ground-inputs', { kind: $('g_kind').value, title: $('g_title').value.trim(), content: content });
     var d = await r.json();
@@ -355,14 +458,6 @@ async function groundAdd(){
     $('g_content').value = ''; $('g_title').value = '';
     toast('已录入语料库', 'ok'); groundLoad();
   } catch (e) { toast('录入失败：' + e.message, 'err'); }
-}
-async function groundHarvest(){
-  try {
-    var r = await admApi('/api/advertiser/ground-inputs/harvest', { top: 8 });
-    var d = await r.json();
-    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
-    toast(d.note || ('新增 ' + d.created + ' 条赢家语料'), 'ok'); groundLoad();
-  } catch (e) { toast('收割失败：' + e.message, 'err'); }
 }
 async function groundDel(id){
   try {

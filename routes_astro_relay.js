@@ -62,8 +62,8 @@ function mountBoot(c) {
 // 换单元/重建单元只动平台侧，页面零改动——杜绝页面硬编码假 ID 造成的对账黑洞。
 // hint 必须是单元名的唯一子串（用全名最稳）。
 const PLACEMENTS = {
-  astro_deep_unlock:    { hint: '星盘相位-激励位',   format: 'rewarded' },
-  astro_native:         { hint: '星盘相位-原生位',   format: 'native' },
+  astro_deep_unlock:    { hint: '星座互动版-激励位', format: 'rewarded' },
+  astro_native:         { hint: '星座互动版-原生位', format: 'native' },
   mystic_deep_unlock:   { hint: '星座站-激励位',     format: 'rewarded' },
   mystic_compat_unlock: { hint: '速配激励位',        format: 'rewarded' },
   mystic_native:        { hint: '星座站-原生位',     format: 'native' },

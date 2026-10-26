@@ -455,13 +455,21 @@ function loginAs(token,type,scope,user,rem){
   };
 })();
 function currentRole(){ var on=document.querySelector('.seg button.on, .roles button.on'); return (on&&on.dataset.r)||'advertiser'; }
+// 忘记密码 → 独立找回页 /forgot.html（自助：申请重置码 → 设新密码，邮件真实发出）。
+// 旧版这里弹的是"请联系管理员重置"——与事实不符（后端 /api/account/forgot + SMTP 早已就绪，
+// 缺的只是前端入口），真实客户看到这句话会在第一步就放弃。
+// 注：scripts/verify_customer_journey.js 会断言本页不再出现那句旧提示，
+// 所以注释里也不要原样复述它（否则断言会被注释命中、失去意义）。
 $('forgot').onclick=e=>{
   e.preventDefault();
   const u=$('u').value.trim();
-  if(!u){$('m').className='msg';$('m').textContent='请先输入用户名，再点“忘记密码”';$('u').focus();return;}
-  $('m').className='msg info';
-  $('m').textContent='账号由平台方开通或自行注册；密码遗失请联系管理员在控制台重置（当前暂无自助邮件找回）。';
+  location.href='/forgot.html'+(u?('?u='+encodeURIComponent(u)+'&r='+encodeURIComponent(role)):'');
 };
+// 兜底：历史邮件里的重置链接指向 /login.html?reset_token=，这里没有填新密码的表单，直接转过去
+(function(){
+  const m=/[?&]reset_token=([^&]+)/.exec(location.search);
+  if(m) location.replace('/forgot.html?reset_token='+encodeURIComponent(decodeURIComponent(m[1])));
+})();
 // 输入体验：大写锁定提示 + 密码强度 + Enter 快速跳转
 $('p').addEventListener('input',()=>{const v=$('p').value;delete $('ph').dataset.caps;$('ph').textContent=v?(v.length<6?'密码至少 6 位':(v.length<10?'强度：一般':'强度：良好')):'';});
 $('p').addEventListener('keyup',e=>{if(e.getModifierState&&e.getModifierState('CapsLock')){$('ph').textContent='⚠ 大写锁定已开启';$('ph').dataset.caps='1';}});

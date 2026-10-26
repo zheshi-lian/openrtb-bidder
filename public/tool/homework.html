@@ -309,13 +309,32 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- 真实竞价（与平台同一套：带端侧特征，平台判定形态）---------- */
+  // OS 名必须是 OpenRTB 合法值（ios/android/windows/macos/linux…）。
+  // 2026-10-25 修复：这里原先写死 os: '...' : 'desktop' —— 'desktop' 不是合法 OS，
+  // 竞价侧 OS 定向把它当作未知值，桌面端 3 个候选全部 OS_MISMATCH，整站桌面 0 填充。
+  function osName() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+    if (/Android/i.test(ua)) return 'Android';
+    if (/Windows/i.test(ua)) return 'Windows';
+    if (/Mac OS X|Macintosh/i.test(ua)) return 'macOS';
+    if (/CrOS/i.test(ua)) return 'ChromeOS';
+    if (/Linux/i.test(ua)) return 'Linux';
+    return '';   // 认不出来就不猜（平台侧按"无 OS 信号"放行，不会静默否决）
+  }
   function requestAd(adType, sig) {
     var impId = 'hw_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    // 广告位标识必须带上，否则曝光落进"未归因"，按版位优化与广告主版位报表全部失效。
+    // 单元 ID 由平台 /api/publisher/boot 下发（页面不硬编码）；兜底用 by_format 同形态单元。
+    var P = window.HOMEWORK_PLACEMENTS || {};
+    var unit = (P.homework_tutor_unlock || {}).ad_unit_id || '';
     var body = {
       id: 'hwreq_' + Date.now(),
       site: { domain: DOMAIN, page: location.origin + location.pathname, keywords: '家庭教育,作业,日历' },
-      imp: [{ id: impId, bidfloor: 2, ext: { cat: 'productivity', ad_type: adType, ai_signals: Object.assign({ retry_count: 0, tool_invocation_count: 2, modality: 'text' }, sig) } }],
-      device: { ua: navigator.userAgent, os: /iPhone|iPad|Android/i.test(navigator.userAgent) ? 'iOS' : 'desktop', w: window.innerWidth, h: window.innerHeight, geo: { country: 'CN' } }
+      imp: [{ id: impId, bidfloor: 2, tagid: unit || undefined,
+        ext: { cat: 'tools', ad_type: adType, ad_unit_id: unit || undefined, placement: 'homework_tutor_unlock',
+               ai_signals: Object.assign({ retry_count: 0, tool_invocation_count: 2, modality: 'text' }, sig) } }],
+      device: { ua: navigator.userAgent, os: osName(), w: window.innerWidth, h: window.innerHeight, geo: { country: 'CN' } }
     };
     return fetch('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
@@ -691,7 +710,7 @@
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
 <script src="/track.js" data-app="homework" defer></script>
-<script src="/pub_sdk.js?v=1ef5eaa26a"></script>
+<script src="/pub_sdk.js?v=2.1.4"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {

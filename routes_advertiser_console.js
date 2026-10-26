@@ -354,6 +354,8 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   // 对标 Meta/AdMob：低风险创意是机器放行，不是排队等人工；过去"预检 100 分仍 pending"
   // 是纯人工闸门造成的，等于把自动化审核白做了一遍。
   let finalReviewStatus = 'pending';
+  let reviewSlaNote = '';   // P0-NEW-02：pending 时给队列位次与预计时长（SLA），不再是一句"等待中"
+  const REVIEW_SLA_HOURS = Number(process.env.REVIEW_SLA_HOURS || 24);
   try {
     const hasPlayable = bindIds.length > 0 || autoCreativeId > 0;
     const scoreOk = !compliance || compliance.ok !== false;
@@ -367,8 +369,15 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
       await security.logAudit(req, 'campaign:auto_approve', 'campaign#' + r.insertId,
         'score=' + (scoreVal == null ? 'n/a' : scoreVal) + ' creatives=' + (bindIds.length || (autoCreativeId ? 1 : 0))).catch(() => {});
     } else {
-      await pool.query("UPDATE adv_campaign SET review_note=? WHERE id=?",
-        [hasPlayable ? '待人工复核（合规预检未达标）' : '待人工复核（没有可投素材）', r.insertId]).catch(() => {});
+      // 队列位次 = 排在本计划之前的 pending 数 + 1；SLA 小时数可用 REVIEW_SLA_HOURS 覆写
+      let queuePos = 1;
+      try {
+        const [[qp]] = await pool.query("SELECT COUNT(*) n FROM adv_campaign WHERE review_status='pending' AND id<?", [r.insertId]);
+        queuePos = (Number(qp && qp.n) || 0) + 1;
+      } catch (e) {}
+      reviewSlaNote = '待人工复核（队列第 ' + queuePos + ' 位 · 预计 ' + REVIEW_SLA_HOURS + ' 小时内出结果 · '
+        + (hasPlayable ? '合规预检未达标' : '没有可投素材') + '）';
+      await pool.query("UPDATE adv_campaign SET review_note=? WHERE id=?", [reviewSlaNote, r.insertId]).catch(() => {});
     }
   } catch (e) { console.error('[campaign] 自动审核失败:', e.message); }
   // 投放时段(daypart) + 频控(freq_cap)：写入 campaign_delivery（空/全天=默认）
@@ -415,7 +424,7 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
     auto_creative_id: autoCreativeId || null, compliance, click_warnings: _clickWarn,
     note: finalReviewStatus === 'approved'
       ? '合规预检通过，计划已自动放行（无需等待人工审核）'
-      : '已进入人工审核队列（合规预检未达标或没有可投素材）' });
+      : (reviewSlaNote || '已进入人工审核队列') });
 });
 app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req, res) => {
   await ensureAdvCampaignPromoColumns();
@@ -699,6 +708,45 @@ app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async 
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// 批量自动审核（运维兜底，2026-10-25）：把「合规预检达标 + 已有可投素材」的 pending 计划一次性放行。
+// 用途：① 清理历史积压 —— 旧版本只在"绑定素材"分支触发自动过审，用 creative_html 兜底建的
+//          计划永远停在 pending（广告主看到"审核中"，其实永远不会有人来处理）；
+//       ② 审核规则调整后重跑队列。逐条留审计，不静默改状态。
+app.post('/api/admin/campaigns/auto-review', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const limit = Math.min(500, Math.max(1, Number((req.body || {}).limit) || 200));
+    const [rows] = await pool.query(
+      "SELECT id,name,advertiser,creative_id,creative_html,landing_url,compliance_score FROM adv_campaign WHERE review_status='pending' ORDER BY id ASC LIMIT ?", [limit]);
+    const done = [], kept = [];
+    for (const c of rows || []) {
+      try {
+        let [[cc]] = await pool.query("SELECT COUNT(*) n FROM creatives WHERE campaign_id=? AND creative_status='approved'", [c.id]);
+        let playable = Number(cc && cc.n) > 0;
+        if (!playable && String(c.creative_html || '').trim()) {
+          const [cr] = await pool.query(
+            "INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,landing_url,width,height,creative_status,review_note) VALUES (?,?,'any','html',?,?,?,0,0,'approved',?)",
+            [c.advertiser, c.id, '兜底创意·' + String(c.name || ('计划#' + c.id)).slice(0, 60), String(c.creative_html), String(c.landing_url || ''), '批量自动审核·兜底创意入库']);
+          await pool.query('UPDATE adv_campaign SET creative_id=? WHERE id=?', [cr.insertId, c.id]).catch(() => {});
+          await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id,creative_id,advertiser) VALUES (?,?,?)', [c.id, cr.insertId, c.advertiser]).catch(() => {});
+          playable = true;
+        }
+        const score = (c.compliance_score != null) ? Number(c.compliance_score) : null;
+        if (playable && (score == null || score >= 60)) {
+          await pool.query("UPDATE adv_campaign SET review_status='approved', review_note=? WHERE id=?",
+            ['自动审核通过（批量复核 · 合规预检 ' + (score == null ? 'n/a' : score) + ' 分 · 素材已就绪）', c.id]);
+          done.push({ id: c.id, score });
+        } else {
+          await pool.query("UPDATE adv_campaign SET review_note=? WHERE id=?",
+            [playable ? '待人工复核（合规预检未达标）' : '待人工复核（没有可投素材）', c.id]).catch(() => {});
+          kept.push({ id: c.id, score, playable });
+        }
+      } catch (e) { kept.push({ id: c.id, error: e.message }); }
+    }
+    await security.logAudit(req, 'admin:campaigns_auto_review', '*', 'approved=' + done.length + ' kept=' + kept.length).catch(() => {});
+    res.json({ ok: true, scanned: (rows || []).length, approved: done.length, kept: kept.length, done, kept });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // 对标 AppLovin：广告主自助启停计划（无需管理员代操作）。
 // 仅计划归属者（advertiser 作用域）或管理员可操作；resume 被驳回(rejected)的计划会被拦截（需先重提审核）。
 async function setCampaignDelivery(id, nextStatus, req, res) {
@@ -718,6 +766,29 @@ async function setCampaignDelivery(id, nextStatus, req, res) {
 }
 app.post('/api/campaign/:id/pause', security.requireAuth('admin', 'advertiser'), (req, res) => setCampaignDelivery(req.params.id, 0, req, res));
 app.post('/api/campaign/:id/resume', security.requireAuth('admin', 'advertiser'), (req, res) => setCampaignDelivery(req.params.id, 1, req, res));
+
+// ── 可定向广告单元清单（建计划页 target_units 选择器的数据源）──────────
+// 为什么补这个端点：adv_campaign.target_units（计划级单元白名单）服务端早就支持，
+// 连竞价热路径的过滤都写了（campaign_store.js），但广告主侧没有任何"能选哪些单元"的接口，
+// 于是 UI 无从下手、这个能力一直没人用得上。单元 ID 是公开标识（会明文出现在页面 HTML 里），
+// 不是密钥，给广告主看没有泄露问题。
+app.get('/api/advertiser/targetable-units', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      "SELECT ad_unit_id, name, format, publisher, floor_cny FROM ad_units "
+      + "WHERE review_status='approved' AND visible=1 ORDER BY publisher ASC, id DESC LIMIT 200"
+    ).catch(() => [[]]);
+    res.json({
+      ok: true,
+      units: (rows || []).map(u => ({
+        ad_unit_id: u.ad_unit_id, name: u.name || '', format: u.format || '',
+        publisher: u.publisher || '', floor_cny: Number(u.floor_cny) || 0,
+      })),
+      limit: 200,
+      note: '只返回已审核通过且未隐藏的单元。选定单元后计划只在这些单元上参竞；不选 = 全域不限。',
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 // ── 出价透视 + 学习期状态（对标 MAX 的 bid insight / learning）──────────
 // 广告主只看得到"目标出价"，引擎实际出价 = target × bidAdjust(节奏) × (1+0.5×相关性) × perf × goalMult × modelMul，

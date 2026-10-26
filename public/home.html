@@ -189,6 +189,12 @@
   .pill{display:inline-block;font-size:10.5px;padding:2px 9px;border-radius:999px;font-weight:700;letter-spacing:.04em;
     background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.32);color:#34d399}
   .pill.dev{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3);color:#fbbf24}
+  /* 口径标签（案例区）：数据性质必须和数字同屏，不能只写在接口里 */
+  .pill.cal{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.34);color:#fca5a5}
+  .calbox{margin:12px 0 2px;font-size:12.5px;color:var(--mut);line-height:1.7}
+  .calbox summary{cursor:pointer;color:var(--acc2);font-size:12px}
+  .calbox ul{margin:8px 0 0;padding-left:17px}
+  .calbox li{margin:4px 0}
   /* 数据链路原理图容器：窄屏可横向滚动，不把图压成一团 */
   .fig{margin-top:6px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));
     border:1px solid var(--line);border-radius:16px;padding:8px 10px;overflow-x:auto}
@@ -453,7 +459,10 @@
 <section id="cases" style="padding-top:10px"><div class="wrap">
   <span class="eyebrow">CASE STUDY · 现场可复现</span>
   <h2>不写"提升 20%"，写你可以自己算一遍的数字</h2>
-  <p class="h2sub">以下每个案例都由平台真实记账数据生成，<b>没有任何手写数</b>：后台报表用的是同一份聚合口径，随时可以复算。每项都标了来源表，欢迎逐条核对。</p>
+  <p class="h2sub">以下每个案例都由平台<b>记账数据</b>生成，<b>没有任何手写数</b>：后台报表用的是同一份聚合口径，随时可以复算。每项都标了来源表，欢迎逐条核对。</p>
+  <!-- 口径标签：由 /api/public/case-study 的 caliber 字段渲染，不是手写文案。
+       此前接口里有 label/notes、前端却不渲染 → 访客看到金额却看不到"这是演示环境记账口径"，属对外陈述风险。 -->
+  <div class="calbox" id="caseCaliber"></div>
   <div class="ovrow" id="caseOv"><span class="small">正在读取真实数据…</span></div>
   <div class="cases" id="caseList"></div>
   
@@ -937,6 +946,17 @@
   fetch('/api/public/case-study?limit=3').then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
     .then(function (j) {
       if (!j || !j.ok) throw new Error((j && j.error) || 'no data');
+      // 口径先于数字：接口返回了 caliber.label/notes 却一直没渲染 → 访客只看到金额、看不到
+      // "这是演示环境记账口径"。任何引用这些数字的人，第一眼必须看到性质说明。
+      var cb = document.getElementById('caseCaliber');
+      if (cb) {
+        var cal = j.caliber || {}, notes = cal.notes || [];
+        cb.innerHTML = (cal.label ? '<span class="pill cal">' + esc(cal.label) + '</span> ' : '')
+          + (notes.length
+            ? '<details><summary>口径说明（' + notes.length + ' 条 · 引用这些数字前请先读）</summary><ul>'
+              + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>'
+            : '');
+      }
       var o = j.overview || {};
       ov.innerHTML = [
         '<span>竞价胜出 <b>' + esc(o.wins) + '</b> 次</span>',
@@ -975,6 +995,7 @@
         + '或到 <a href="/demo-console.html" style="color:var(--acc2)">演示控制台</a> 一键实跑，结果是一样的。';
       list.innerHTML = '';
       ov.innerHTML = '';
+      var cb2 = document.getElementById('caseCaliber'); if (cb2) cb2.innerHTML = '';
     });
 })();
 </script>

@@ -116,6 +116,7 @@ function ymday(s) {
 
 module.exports = function register(ctx) {
   const { app, pool, security, resolveAdvScope, publisherOrApiKey, requireSecretKey } = ctx || {};
+  const cache = require('./cache');
   if (!app || !pool) throw new Error('[data_pipeline] missing ctx: app/pool');
   const auth = (security && security.requireAuth) ? security.requireAuth.bind(security) : (_a, _b, next) => next();
   const q = async (sql, args) => {
@@ -175,6 +176,7 @@ module.exports = function register(ctx) {
     if (vb > cb) {
       anomalies.push({ code: 'FUNNEL_INVARIANT', level: 'P0', message: '转化 ' + vb + ' > 点击 ' + cb + '，漏斗物理不可能', action: '检查 S2S 回传是否绕过 /ssp/click 归因' });
     }
+    const catAdj = Number(await cache.get('cat_adjacent_fallback')) || 0;
     const stages = [
       { n: 1, stage: '竞价请求', ok: requests > 0, value: requests, unit: 'requests', source: 'bid_req_log' },
       { n: 2, stage: '候选筛选', ok: requests > 0, value: requests - wins, unit: 'no-bid', source: 'ext.no_bid_reasons / /api/ops/no-bid-explain', hint: '每一项 no-bid 都必须能说出原因码' },
@@ -200,6 +202,10 @@ module.exports = function register(ctx) {
         viewable_impressions: D(omid1.v), omid_events: D(omid1.n),
         sdk_devices: D(dev1.n),
         test_requests: D(req1.t),
+      },
+      cross_product: {
+        cat_adjacent_fallback_wins: catAdj,
+        note: '跨品类(跨产品)降级成交次数：CATEGORY_GRAPH 邻接边权≥0.55 才允许互投，games↔finance 等永不互投',
       },
       stages, anomalies,
       health_flags: {

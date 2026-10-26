@@ -83,7 +83,16 @@ module.exports = function register(ctx) {
       groundReady = true;
     }
   }
-  const GROUND_KINDS = ['winning_ad', 'review', 'comment'];
+  // 语料类型：前三类是"外部声音"（靠导入），后三类是"平台自有事实"（靠自动采集）。
+  // 为什么要分：靠人一条条粘贴评论是不可行的流程（客户不会做，也没有来源）；
+  // 平台自己就握有素材表现、转化事件、落地页这些已发生的事实 —— 它们才是默认语料。
+  const GROUND_KINDS = ['winning_ad', 'review', 'comment', 'perf_fact', 'conv_fact', 'landing_fact'];
+  const GROUND_KIND_LABEL = {
+    winning_ad: '赢家素材', review: '用户评价', comment: '广告评论',
+    perf_fact: '投放表现事实', conv_fact: '转化事实', landing_fact: '落地页',
+  };
+  // 哪些类型允许人工录入（事实类只能由平台从库里采集，手填就是编数据）
+  const GROUND_MANUAL_KINDS = ['winning_ad', 'review', 'comment'];
   function groundSnippet(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
 
   // ── 语料录入防刷（2026-10-25 走查整改 §9.4）──
@@ -146,11 +155,15 @@ module.exports = function register(ctx) {
     try {
       const rows = await groundList(adv, 200);
       res.json({ ok: true, advertiser: adv, rows: rows,
-        counts: {
-          winning_ad: rows.filter(function (r) { return r.kind === 'winning_ad'; }).length,
-          review: rows.filter(function (r) { return r.kind === 'review'; }).length,
-          comment: rows.filter(function (r) { return r.kind === 'comment'; }).length,
-        } });
+        counts: (function () {
+          const c = {};
+          GROUND_KINDS.forEach(function (k) { c[k] = rows.filter(function (r) { return r.kind === k; }).length; });
+          c.total = rows.length;
+          return c;
+        })(),
+        kind_label: GROUND_KIND_LABEL,
+        manual_kinds: GROUND_MANUAL_KINDS,
+      });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -163,9 +176,13 @@ module.exports = function register(ctx) {
       return res.status(429).json({ error: '录入过于频繁（20 条/10 分钟），稍后再试；批量导入请联系运营' });
     }
     const b = req.body || {};
-    const kind = GROUND_KINDS.indexOf(b.kind) >= 0 ? b.kind : 'comment';
+    // 事实类（perf/conv/landing）只能由平台从库里采集：手填就是编数据，一律拒。
+    if (b.kind && GROUND_MANUAL_KINDS.indexOf(String(b.kind)) < 0) {
+      return res.status(400).json({ error: '该类型不支持手工录入（事实类由自动采集生成，避免手编数据）', manual_kinds: GROUND_MANUAL_KINDS });
+    }
+    const kind = GROUND_MANUAL_KINDS.indexOf(b.kind) >= 0 ? b.kind : 'comment';
     const content = String(b.content || '').trim();
-    if (!content) return res.status(400).json({ error: 'content 必填（评论/评价贴原文，赢家素材贴钩子与文案）' });
+    if (!content) return res.status(400).json({ error: 'content 必填（评论/评价贴原文，赢家素材贴钩子与文案）；一次要导很多条请用批量导入' });
     try {
       const [r] = await pool.query(
         'INSERT INTO creative_ground_input (advertiser,kind,title,content,source_url,meta_json) VALUES (?,?,?,?,?,?)',
@@ -187,35 +204,187 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // ── 赢家素材自动收割（ad-creative 技能：inputs/winning-ads 要随投放滚动更新）──
-  // 口径：本广告主近 90 天有量的素材里 CTR 前若干名（曝光 ≥500），原样入库为 winning_ad；
-  // 幂等：source_url 记 creative:ID，重复收割自动跳过已入库的。
+  // 语料去重：同一 source_url 只入库一次（重复采集/重复导入都靠它）
+  async function groundInsert(adv, kind, title, content, sourceUrl, meta) {
+    const src = String(sourceUrl || '').slice(0, 500);
+    try {
+      const [[dup]] = await pool.query('SELECT id FROM creative_ground_input WHERE advertiser=? AND source_url=? AND status=?', [adv, src, 'active']);
+      if (dup) return { ok: true, dup: true };
+      const [r] = await pool.query(
+        'INSERT INTO creative_ground_input (advertiser,kind,title,content,source_url,meta_json) VALUES (?,?,?,?,?,?)',
+        [adv, kind, String(title || '').slice(0, 190), String(content || '').slice(0, 4000), src, JSON.stringify(meta || {})]);
+      return { ok: true, id: r.insertId };
+    } catch (e) { return { ok: false, error: e.message }; }
+  }
+  async function safeQuery(sql, params) {
+    try { const [rows] = await pool.query(sql, params); return rows || []; }
+    catch (e) { return []; }   // 表/列缺失不该让采集整条失败
+  }
+
+  // ── 自动采集（2026-10-26 重做）─────────────────────────────────────
+  // 原实现只收割"曝光 ≥500 的赢家素材"：新客户 / 小客户永远 0 条，面板常年空着，
+  // 流程看着有、实际用不起来 —— 用户原话"粘贴流程完全无用"。
+  // 现在一次采集四类【平台自有事实】（门槛可配，默认 50 曝光），并如实回报每类来源表。
+  // 纪律：只陈述已发生的事实并标注来源表，不做任何推断、不给"提升 X%"。
   app.post('/api/advertiser/ground-inputs/harvest', security.requireAuth('admin', 'advertiser'), async function (req, res) {
     await ensureGroundTable();
     const adv = advOf(req);
-    const top = Math.max(1, Math.min(20, Number((req.body || {}).top) || 5));
-    try {
-      const [rows] = await pool.query(
-        `SELECT id, title, content, impressions, clicks,
-                (clicks / GREATEST(impressions,1)) AS ctr
-           FROM creatives WHERE advertiser=? AND creative_status='approved' AND impressions >= 500
-           ORDER BY ctr DESC LIMIT ?`, [adv, top]);
-      let created = 0, skipped = 0;
-      for (const c of (rows || [])) {
-        const src = 'creative:' + c.id;
-        const [[dup]] = await pool.query('SELECT id FROM creative_ground_input WHERE advertiser=? AND source_url=? AND status=?', [adv, src, 'active']);
-        if (dup) { skipped++; continue; }
-        const hook = groundSnippet((c.title || '') + '。' + (c.content || '').replace(/<[^>]+>/g, ' '), 300);
-        await pool.query(
-          'INSERT INTO creative_ground_input (advertiser,kind,title,content,source_url,meta_json) VALUES (?,?,?,?,?,?)',
-          [adv, 'winning_ad', String(c.title || '').slice(0, 190), hook, src,
-            JSON.stringify({ creative_id: c.id, impressions: Number(c.impressions) || 0, clicks: Number(c.clicks) || 0, ctr: +(Number(c.ctr) * 100 || 0).toFixed(2) })]);
-        created++;
-      }
-      res.json({ ok: true, created: created, skipped: skipped,
-        candidates: (rows || []).length,
-        note: created ? '已入库为 winning_ad 语料，下次生成会优先沿用这些已验证钩子' : (skipped ? '候选都已入库，无需重复收割' : '没有曝光 ≥500 的素材可收割——先投放积累，或手工录入评论/评价') });
-    } catch (e) { res.status(500).json({ error: e.message }); }
+    const b = req.body || {};
+    const top = Math.max(1, Math.min(20, Number(b.top) || 5));
+    const minImps = Math.max(0, Math.min(100000, Number(b.min_impressions) === 0 ? 0 : (Number(b.min_impressions) || 50)));
+    const out = { winning_ad: 0, perf_fact: 0, conv_fact: 0, landing_fact: 0 };
+    const cand = { winning_ad: 0, perf_fact: 0, conv_fact: 0, landing_fact: 0 };
+    const errors = [];
+
+    // ① 赢家素材：CTR 前 N（曝光达门槛的已审素材）
+    const winners = await safeQuery(
+      `SELECT id, title, content, impressions, clicks, conversions,
+              (clicks / GREATEST(impressions,1)) AS ctr
+         FROM creatives WHERE advertiser=? AND creative_status='approved' AND impressions >= ?
+         ORDER BY ctr DESC LIMIT ?`, [adv, minImps, top]);
+    cand.winning_ad = winners.length;
+    for (const c of winners) {
+      const hook = groundSnippet((c.title || '') + '。' + String(c.content || '').replace(/<[^>]+>/g, ' '), 300);
+      const r = await groundInsert(adv, 'winning_ad', String(c.title || ('素材 #' + c.id)), hook, 'creative:' + c.id,
+        { creative_id: c.id, impressions: Number(c.impressions) || 0, clicks: Number(c.clicks) || 0,
+          ctr_pct: +(Number(c.ctr) * 100 || 0).toFixed(2), source_table: 'creatives' });
+      if (r.ok && !r.dup) out.winning_ad++; else if (!r.ok) errors.push('winning_ad:' + r.error);
+    }
+
+    // ② 表现事实：素材库整体量级（按天幂等，天天采集也只有一条）
+    const agg = await safeQuery(
+      `SELECT COUNT(*) n, COALESCE(SUM(impressions),0) imps, COALESCE(SUM(clicks),0) clicks, COALESCE(SUM(conversions),0) convs
+         FROM creatives WHERE advertiser=?`, [adv]);
+    const a = agg[0] || {};
+    const imps = Number(a.imps) || 0, clicks = Number(a.clicks) || 0, convs = Number(a.convs) || 0;
+    cand.perf_fact = imps > 0 ? 1 : 0;
+    if (imps > 0) {
+      const day = new Date().toISOString().slice(0, 10);
+      const r = await groundInsert(adv, 'perf_fact', '素材库整体表现（' + day + '）',
+        '素材 ' + (Number(a.n) || 0) + ' 支 · 累计曝光 ' + imps + ' · 点击 ' + clicks + ' · 转化 ' + convs
+        + ' · 整体 CTR ' + (imps ? (clicks / imps * 100).toFixed(2) : '0.00') + '%'
+        + ' · CVR ' + (clicks ? (convs / clicks * 100).toFixed(2) : '0.00') + '%（平台记账口径）',
+        'fact:perf:' + day, { impressions: imps, clicks: clicks, conversions: convs, source_table: 'creatives' });
+      if (r.ok && !r.dup) out.perf_fact++;
+    }
+
+    // ③ 转化事实：真实发生过的转化事件分布（创意要呼应"用户实际完成了什么"）
+    const convs2 = await safeQuery(
+      `SELECT type, COUNT(*) n FROM conv_log
+        WHERE campaign_id IN (SELECT id FROM adv_campaign WHERE advertiser=?)
+        GROUP BY type ORDER BY n DESC LIMIT 8`, [adv]);
+    cand.conv_fact = convs2.length;
+    for (const c of convs2) {
+      const t = String(c.type || '').trim();
+      if (!t) continue;
+      const r = await groundInsert(adv, 'conv_fact', '转化事件：' + t,
+        '已发生转化事件 ' + t + ' 共 ' + (Number(c.n) || 0) + ' 次（平台记账口径，去重后）',
+        'fact:conv:' + t, { event: t, n: Number(c.n) || 0, source_table: 'conv_log' });
+      if (r.ok && !r.dup) out.conv_fact++;
+    }
+
+    // ④ 落地页：创意要指向真实落地页，不能编 URL
+    const lands = await safeQuery(
+      `SELECT DISTINCT landing_url FROM creatives WHERE advertiser=? AND landing_url<>'' LIMIT 5`, [adv]);
+    cand.landing_fact = lands.length;
+    for (const l of lands) {
+      const u = String(l.landing_url || '').trim();
+      if (!u) continue;
+      const r = await groundInsert(adv, 'landing_fact', '落地页：' + u.slice(0, 60), '本账号在投落地页：' + u,
+        'fact:landing:' + crypto.createHash('sha1').update(u).digest('hex').slice(0, 16),
+        { landing_url: u, source_table: 'creatives' });
+      if (r.ok && !r.dup) out.landing_fact++;
+    }
+
+    const created = out.winning_ad + out.perf_fact + out.conv_fact + out.landing_fact;
+    const skippedTotal = (cand.winning_ad + cand.perf_fact + cand.conv_fact + cand.landing_fact) - created;
+    res.json({
+      ok: true, created: created, skipped: skippedTotal, by_kind: out, candidates: cand,
+      min_impressions: minImps,
+      sources: [
+        { kind: 'winning_ad', label: '赢家素材', from: 'creatives（CTR 排名，曝光≥' + minImps + '）' },
+        { kind: 'perf_fact', label: '投放表现事实', from: 'creatives 聚合（曝光/点击/转化）' },
+        { kind: 'conv_fact', label: '转化事实', from: 'conv_log（本账号计划的转化事件分布）' },
+        { kind: 'landing_fact', label: '落地页', from: 'creatives.landing_url' },
+      ],
+      note: created
+        ? ('已采集 ' + created + ' 条平台自有事实（赢家素材 ' + out.winning_ad + ' / 表现 ' + out.perf_fact + ' / 转化 ' + out.conv_fact + ' / 落地页 ' + out.landing_fact + '），生成时会按角度挂出处')
+        : (skippedTotal ? '这些事实都已入库，无需重复采集' : '本账号还没有可采集的投放数据：先建计划跑出曝光，或用下方「批量导入」导入你自己的评论/问卷'),
+    });
+  });
+
+  // ── 批量导入（评论/评价/问卷/工单的主路径）────────────────────────────
+  // 为什么必须有它：让客户一条条把评论贴进输入框是不可能的流程（走查原话：
+  // "不可能将评论贴进来"）。真实用法是从【客户自己的系统】导出后一次导入 —— 客服工单、
+  // 应用内反馈、问卷、已授权的评论导出，CSV 或每行一条。这也是 MCP / 脚本的落点：
+  // 外部 Agent 直接 POST 这个端点即可，不需要新协议。
+  // 合规：只接第一方数据（自有系统导出）与已授权数据；平台不代爬第三方评论（见 /sources）。
+  app.post('/api/advertiser/ground-inputs/import', security.requireAuth('admin', 'advertiser'), async function (req, res) {
+    await ensureGroundTable();
+    const adv = advOf(req);
+    const ip = groundIp(req);
+    const b = req.body || {};
+    const kind = GROUND_MANUAL_KINDS.indexOf(b.kind) >= 0 ? b.kind : 'comment';
+    const sourceName = String(b.source || b.source_name || '').trim().slice(0, 120) || '批量导入';
+    // 支持两种输入：items 数组（{title, content}）或 text 文本块（每行一条，CSV 可用逗号分首列标题）
+    let items = [];
+    if (Array.isArray(b.items)) {
+      items = b.items.map(function (x) {
+        return { title: String((x && x.title) || '').trim(), content: String((x && x.content) || (typeof x === 'string' ? x : '')).trim() };
+      });
+    } else {
+      items = String(b.text || '').split(/\r?\n/).map(function (line) {
+        const s = line.trim();
+        if (!s) return null;
+        const m = s.match(/^([^,\t]{0,60})[,\t]\s*(.+)$/);   // "标题,内容" 也算
+        return m ? { title: m[1].trim(), content: m[2].trim() } : { title: '', content: s };
+      }).filter(Boolean);
+    }
+    items = items.filter(function (x) { return x.content; }).slice(0, 200);
+    if (!items.length) return res.status(400).json({ error: '没有可导入的内容（每行一条，或 CSV「标题,内容」；单次最多 200 条）' });
+    if (!groundRateOk('imp:' + adv, 6, 10 * 60 * 1000)) {
+      return res.status(429).json({ error: '批量导入过于频繁（6 次/10 分钟）' });
+    }
+    let created = 0, skipped = 0;
+    const failed = [];
+    for (const it of items) {
+      const dedup = 'imp:' + crypto.createHash('sha1').update(kind + '|' + it.content).digest('hex').slice(0, 16);
+      const r = await groundInsert(adv, kind, it.title || (sourceName + ' #' + (created + 1)), it.content, dedup,
+        { source_name: sourceName, imported: 1, ip: ip });
+      if (r.ok && !r.dup) created++;
+      else if (r.ok) skipped++;
+      else failed.push(r.error);
+    }
+    await security.logAudit(req, 'ground_input:import', adv, 'source=' + sourceName + ' created=' + created + ' skipped=' + skipped).catch(function () {});
+    res.json({ ok: true, kind: kind, source: sourceName, total: items.length, created: created, skipped: skipped,
+      note: created ? ('已导入 ' + created + ' 条' + (skipped ? '（重复跳过 ' + skipped + ' 条）' : '') + '，来源标注为「' + sourceName + '」')
+        : '全部已存在（按内容去重），没有新增' });
+  });
+
+  // ── 语料来源说明（合规边界写在这儿，前端直接渲染，不靠口头解释）────────
+  app.get('/api/advertiser/ground-inputs/sources', security.requireAuth('admin', 'advertiser'), function (req, res) {
+    res.json({
+      ok: true,
+      auto: [
+        { kind: 'winning_ad', label: '赢家素材', how: '自动（本账号 CTR 排名素材）' },
+        { kind: 'perf_fact', label: '投放表现事实', how: '自动（素材库聚合）' },
+        { kind: 'conv_fact', label: '转化事实', how: '自动（conv_log 事件分布）' },
+        { kind: 'landing_fact', label: '落地页', how: '自动（在投落地页）' },
+      ],
+      manual: ['winning_ad', 'review', 'comment'],
+      import_endpoint: 'POST /api/advertiser/ground-inputs/import（items 数组或 text 每行一条；MCP/脚本可直接调）',
+      // 合规边界：为什么这里没有"帮我抓取某某平台的评论"
+      why_no_scraping: [
+        '第三方平台 ToS 明确禁止抓取用户评论 —— 合同责任，且实践中极易被风控封禁。',
+        '爬来的评论无法证明授权链路，进创意生成会把合规风险转成广告主的对外陈述风险。',
+        '平台 VOC 净室同样拒绝 crawled_reviews 渠道（见 voc_cleanroom.js）：只接第一方与已授权数据。',
+      ],
+      how_to_get_voice: [
+        '从你自己的系统导出：客服工单、应用内反馈、问卷、售后记录 → 批量导入（CSV / 每行一条）。',
+        '评论平台官方后台的导出功能 / 开放 API（你自己的账号）→ 批量导入。',
+        '想自动化：让 Agent 或脚本直接 POST 导入端点，不用新协议。',
+      ],
+    });
   });
   function parseJson(s, dflt) {
     try { return s ? JSON.parse(s) : dflt; } catch (e) { return dflt; }

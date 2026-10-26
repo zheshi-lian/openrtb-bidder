@@ -115,6 +115,12 @@
   </div>
 
   <div class="row" id="appIdRow" style="display:none">
+    <div style="grid-column:1 / -1"><label>🔗 商店链接自动解析（DSP-02：粘贴链接即可，免手抄 ID）</label>
+      <div style="display:flex;gap:6px">
+        <input id="store_url" placeholder="如 https://apps.apple.com/cn/app/id1234567890 或 https://play.google.com/store/apps/details?id=com.example.app" style="flex:1" onpaste="setTimeout(parseStoreUrl,0)">
+      </div>
+      <div class="hint" id="store_parse_msg" style="margin-top:3px">支持 App Store / Google Play 链接；解析结果自动填入下方对应字段，可手改。</div>
+    </div>
     <div id="iosStoreWrap"><label>⭐ App Store ID（数字，SKAN 必需）</label><input id="ios_app_store_id" inputmode="numeric" placeholder="如 1234567890" oninput="syncCanonicalAppId()"></div>
     <div id="iosBundleWrap"><label>iOS Bundle ID（可选，用于校验）</label><input id="ios_bundle_id" placeholder="如 com.example.app" oninput="syncCanonicalAppId()"></div>
     <div id="androidPkgWrap" style="display:none"><label>⭐ Android 包名（必填）</label><input id="android_package_name" placeholder="如 com.example.app" oninput="syncCanonicalAppId()"></div>
@@ -288,6 +294,13 @@
         <label style="margin:0;font-weight:400;cursor:pointer"><input type="checkbox" id="la" value="1"> 开启 Lookalike</label>
       </div>
       <div class="hint" style="margin-top:2px">自动投放给「与见过本广告主广告的设备画像相似」的新设备（基于 OS/地域种子画像）</div>
+    </div>
+  </div>
+  <div class="row">
+    <div style="flex:1"><label>⭐ 定向广告单元（可选 · 不选 = 不限）</label>
+      <select id="target_units" multiple size="4" style="min-height:78px"></select>
+      <div class="hint" style="margin-top:2px">Ctrl / Cmd 多选。选定后本计划<b>只在这些广告单元上参竞</b>（对标 AppLovin MAX 的 ad-unit 线条，用来把预算压到实测有效的版位上）；<b>不选 = 全域不限</b>。这是收窄动作：选了之后曝光会明显变少，长时间 0 曝光时先把它清掉再排查。</div>
+      <div id="tuHint" style="margin-top:2px;font-size:12px;color:#93a3c4">正在读取可投单元…</div>
     </div>
   </div>
   <div class="row">
@@ -467,8 +480,11 @@
       <div><label style="display:block;margin-bottom:3px">再营销</label><select id="e_retarget" style="width:100%"><option value="0">关闭</option><option value="1">启用</option></select></div>
       <div><label style="display:block;margin-bottom:3px">Lookalike</label><select id="e_look" style="width:100%"><option value="0">关闭</option><option value="1">启用</option></select></div>
       <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">兴趣定向</label><input id="e_interest" placeholder="如 game,edtech" style="width:100%"></div>
+      <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">⭐ 定向广告单元（多选 · 不选 = 不限）</label><select id="e_target_units" multiple size="4" style="width:100%;min-height:78px"></select></div>
       <div><label style="display:block;margin-bottom:3px">MMP Partner</label><select id="e_mmp" style="width:100%"><option value="">—</option><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="singular">Singular</option><option value="kochava">Kochava</option><option value="tenjin">Tenjin</option><option value="branch">Branch</option><option value="skan">Apple SKAN 4.0</option><option value="none">无第三方</option></select></div>
-      <div><label style="display:block;margin-bottom:3px">转化事件</label><input id="e_conv_event" list="editEventList" placeholder="page_view / install / purchase" style="width:100%"><datalist id="editEventList"><option value="page_view"><option value="generate"><option value="share"><option value="return_d1"><option value="install"><option value="registration"><option value="lead"><option value="purchase"><option value="roe"><option value="ltv7"></datalist></div>
+      <div><label style="display:block;margin-bottom:3px">转化事件</label><input id="e_conv_event" list="editEventList" placeholder="page_view / install / purchase" style="width:100%"><!-- 事件名与服务端字典保持一致（字典加载后会用真实字典重建这份 datalist）：
+     旧的 generate/registration/roe/ltv7 字典里没有，填了会被标 tier=unmapped、不计入 ROAS。 -->
+<datalist id="editEventList"><option value="page_view"><option value="generate_success"><option value="deep_unlock"><option value="return_d1"><option value="share"><option value="signup"><option value="lead"><option value="install"><option value="purchase"></datalist></div>
       <div><label style="display:block;margin-bottom:3px">Pacing 节奏</label><select id="e_pacing" style="width:100%"><option value="SMOOTH">匀速</option><option value="ASAP">尽快</option><option value="EVEN">均速</option></select></div>
       <div><label style="display:block;margin-bottom:3px">⭐ 投放时区（时段定向按此判定）</label><select id="e_tz" style="width:100%">
         <option value="">服务端本地时区</option>
@@ -742,23 +758,91 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
   //  竞品可抄点：Google Ads 的 Promotion type + Review；AppLovin 的 App/Platform 分层；
   //  这里保持原有字段不删除，只做条件显隐与校验，避免打断既有广告主习惯。
   // ══════════════════════════════════════════════════════════════════════
-  const WEB_EVENTS = [
-    ['page_view', 'page_view · 页面访问'],
-    ['generate', 'generate · 生成 / 使用工具'],
-    ['share', 'share · 分享'],
-    ['return_d1', 'return_d1 · 次日回访'],
-    ['registration', 'registration · 注册'],
-    ['lead', 'lead · 留资'],
-    ['purchase', 'purchase · 付费'],
+  // ══ 转化事件选项：唯一真源 = 服务端事件字典 GET /api/attrib/event-dict ══
+  // 此前前端手写了一份 WEB_EVENTS/APP_EVENTS，与服务端字典长期漂移：前端给 'generate' /
+  // 'return_d1' / 'registration'，字典里根本没有 → 事件落 tier='unmapped'，
+  // 不进 ROAS 分子。表现是"报表里有转化、ROAS 却是 0"，而且从界面上完全看不出原因。
+  // 现在改成拉字典；字典里没有的只能走「自定义」，并当场说明它不计入 ROAS。
+  let EVENT_DICT_ROWS = null;
+  // 兜底只在字典接口拿不到时用（离线/未登录），名字必须与字典一致，不许再另起一套
+  const FALLBACK_EVENTS = [
+    { event: 'page_view',        label: '落地页到达', conversion: true,  roas: false },
+    { event: 'generate_success', label: '生成成功',   conversion: true,  roas: false },
+    { event: 'deep_unlock',      label: '深度解锁',   conversion: true,  roas: false },
+    { event: 'return_d1',        label: '次日回访',   conversion: true,  roas: false },
+    { event: 'share',            label: '分享',       conversion: false, roas: false },
+    { event: 'signup',           label: '注册',       conversion: true,  roas: false },
+    { event: 'lead',             label: '留资',       conversion: true,  roas: false },
+    { event: 'purchase',         label: '付费',       conversion: true,  roas: true  },
+    { event: 'install',          label: 'App 安装',   conversion: true,  roas: false },
   ];
-  const APP_EVENTS = [
-    ['install', 'Install / 激活'],
-    ['purchase', 'Purchase / 付费'],
-    ['registration', 'Registration / 注册'],
-    ['lead', 'Lead / 留资（虚拟商品）'],
-    ['roe', 'ROE / 次日留存'],
-    ['ltv7', 'LTV-7D'],
-  ];
+  function escOpt(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){
+    return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]; }); }
+  async function loadEventDict(){
+    try {
+      const tk = (window.Auth && Auth.token) ? (Auth.token() || '') : '';
+      const r = await fetch('/api/attrib/event-dict', { credentials: 'include', headers: tk ? { Authorization: 'Bearer ' + tk } : {} });
+      const j = await r.json().catch(function(){ return null; });
+      const ev = (j && j.events) || null;
+      if (!ev) return;
+      EVENT_DICT_ROWS = Object.keys(ev).map(function(k){
+        const d = ev[k] || {};
+        return { event: k, label: d.label || k, stage: d.stage || '', conversion: !!d.conversion, roas: !!d.roas };
+      });
+      // 字典到了重渲染一次，用户已选的值由 renderEventOptions 负责保留
+      if (document.getElementById('event_type')) renderEventOptions(getPromotionType());
+      const dl = document.getElementById('editEventList');
+      if (dl) dl.innerHTML = EVENT_DICT_ROWS.map(function(r){
+        return '<option value="' + escOpt(r.event) + '">' + escOpt(r.label || r.event) + '</option>';
+      }).join('');
+    } catch (e) { /* 拿不到就继续用兜底，不打断建计划 */ }
+  }
+  function eventRows(type){
+    const rows = EVENT_DICT_ROWS || FALLBACK_EVENTS;
+    // install 只对 App 推广有意义（Web 落地页投不出安装）
+    return type === 'app' ? rows : rows.filter(function(r){ return r.event !== 'install'; });
+  }
+
+  // ══ 计划级单元定向 target_units（服务端已支持，此前缺 UI，等于没这个能力）══
+  let TARGET_UNITS = [];
+  function fillUnits(id){
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = Array.from(sel.selectedOptions).map(function(o){ return o.value; });
+    sel.innerHTML = TARGET_UNITS.map(function(u){
+      const label = (u.name || u.ad_unit_id) + ' · ' + (u.format || '-') + ' · ' + (u.publisher || '-')
+        + (u.floor_cny ? ' · 底价 ¥' + u.floor_cny : '');
+      return '<option value="' + escOpt(u.ad_unit_id) + '">' + escOpt(label) + '</option>';
+    }).join('');
+    cur.forEach(function(v){
+      Array.prototype.forEach.call(sel.options, function(o){ if (o.value === v) o.selected = true; });
+    });
+  }
+  function targetUnitsValue(id){
+    const sel = document.getElementById(id);
+    return sel ? Array.from(sel.selectedOptions).map(function(o){ return o.value; }).join(',') : '';
+  }
+  function setTargetUnits(id, csv){
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const want = String(csv || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+    Array.prototype.forEach.call(sel.options, function(o){ o.selected = want.indexOf(o.value) >= 0; });
+  }
+  async function loadTargetUnits(){
+    try {
+      const tk = (window.Auth && Auth.token) ? (Auth.token() || '') : '';
+      const r = await fetch('/api/advertiser/targetable-units', { credentials: 'include', headers: tk ? { Authorization: 'Bearer ' + tk } : {} });
+      const j = await r.json().catch(function(){ return null; });
+      if (!j || !j.ok || !Array.isArray(j.units)) return;
+      TARGET_UNITS = j.units;
+      fillUnits('target_units'); fillUnits('e_target_units');
+      const h = document.getElementById('tuHint');
+      if (h) h.textContent = '可投单元 ' + j.units.length + ' 个（均已审核通过）· 不选 = 全域不限';
+    } catch (e) {
+      const h = document.getElementById('tuHint');
+      if (h) h.textContent = '单元列表读取失败：可以先不选（= 不限），不影响建计划。';
+    }
+  }
   function getPromotionType(){
     const el = document.querySelector('input[name="promotion_type"]:checked');
     return el && el.value === 'app' ? 'app' : 'web';
@@ -778,12 +862,16 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
     const sel = document.getElementById('event_type');
     if(!sel) return;
     const cur = sel.value;
-    const list = type === 'app' ? APP_EVENTS : WEB_EVENTS;
+    const list = eventRows(type);
     sel.innerHTML = '<option value="">未配置（仅 CPM 目标可用）</option>' +
-      list.map(function(x){ return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') +
-      '<option value="__custom">自定义事件…</option>';
+      list.map(function(r){
+        const tag = (r.conversion ? '计转化' : '') + (r.roas ? ' · 计金额' : '');
+        return '<option value="' + escOpt(r.event) + '">' + escOpt(r.label || r.event) + ' · ' + escOpt(r.event)
+          + (tag ? '（' + tag + '）' : '') + '</option>';
+      }).join('') +
+      '<option value="__custom">自定义事件…（不在字典里，不计入 ROAS 口径）</option>';
     if (cur === '__custom') sel.value = '__custom';
-    else if (cur && list.some(function(x){ return x[0] === cur; })) sel.value = cur;
+    else if (cur && list.some(function(r){ return r.event === cur; })) sel.value = cur;
     else if (cur === '') sel.value = '';
     else sel.value = (type === 'app' ? 'install' : 'page_view');
     onEventChange();
@@ -1165,6 +1253,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
         daily_cap_cny: Number(document.getElementById('dailylimit').value)||0, geo_country: document.getElementById('geo').value,
         schedule: document.getElementById('sched').value, creative_id: cid, creative_ids: cids,
         device_type: getDeviceType(), os: getOs(),
+        target_units: targetUnitsValue('target_units'),
         bid_floor_cny: Number(document.getElementById('bidfloor').value)||0,
         retarget: document.getElementById('rt').checked ? 1 : 0,
         retarget_window_days: Number(document.getElementById('rtwin').value)||7,
@@ -1399,6 +1488,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
       $('e_retarget').value = c.retarget ? '1' : '0';
       $('e_look').value = c.lookalike ? '1' : '0';
       $('e_interest').value = c.interest_target || '';
+      setTargetUnits('e_target_units', c.target_units || '');
       $('e_mmp').value = c.attribution_partner || '';
       $('e_conv_event').value = c.conversion_event || '';
       onEditPromotionChange();
@@ -1457,6 +1547,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
         retarget_window_days: Number($('e_retarget_win').value) || 30,
         lookalike: Number($('e_look').value),
         interest_target: $('e_interest').value.trim().toLowerCase(),
+        target_units: targetUnitsValue('e_target_units'),
         attribution_partner: $('e_mmp').value,
         conversion_event: $('e_conv_event').value.trim().toLowerCase(),
         exclusion: { exclude_installed: Number($('e_excl_inst').value), exclude_converted: Number($('e_excl_conv').value) },
@@ -1776,6 +1867,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
   }
   async function load(){
     readPickReturn();
+    loadEventDict();         // 转化事件字典（不 await：拿不到就用兜底，不拖慢列表）
+    loadTargetUnits();       // 可定向广告单元清单（target_units 选择器数据源）
     await loadCreatives();   // 就绪清单与预检都依赖素材缓存，先等它填完
     const meta = await fetch('/api/intent-match',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>({}));
     llmhint.textContent = '意图Agent LLM：' + (meta.llm_enabled ? '已接入真实LLM，出价按意图相关性上浮→eCPM更高' : '未配置Key(启发式回落)');

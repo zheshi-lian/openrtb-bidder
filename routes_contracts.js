@@ -111,6 +111,12 @@ app.post('/api/tickets/:id/reply', security.requireAuth('admin', 'advertiser', '
   const id = +req.params.id; const msg = String((req.body || {}).message || '').trim(); if (!msg) return res.status(400).json({ error: 'message required' });
   try {
     await pool.query('INSERT INTO ticket_replies (ticket_id,sender,message) VALUES (?,?,?)', [id, req.account.s, msg]);
+    // P1-NEW-04：first_reply_at = 平台侧首次回复时间（回复 SLA 度量基准）。
+    // 客户自己的补充回复不计；列缺失时先补（幂等），存量工单该列为 NULL 即"从未回复过"。
+    await pool.query('ALTER TABLE tickets ADD COLUMN first_reply_at TIMESTAMP NULL').catch(() => {});
+    if (req.account.t === 'admin') {
+      await pool.query('UPDATE tickets SET first_reply_at=COALESCE(first_reply_at, NOW()) WHERE id=? AND first_reply_at IS NULL', [id]).catch(() => {});
+    }
     await pool.query('UPDATE tickets SET status=?, updated_at=NOW() WHERE id=?', ['pending', id]).catch(() => {});
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }

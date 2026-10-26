@@ -134,11 +134,13 @@
   </div>
 
   <div class="panel"><h3 id="sec-producing" style="scroll-margin-top:76px">③-D 生产授权（真实扣费）</h3>
-  <p class="hint">未开通时，你的计划都按<b>测试模式</b>跑：不扣真实预算/余额，数据仅供链路验证。
-    开通条件（自助，分钟级生效）：① 邮箱已验证；② 管理员已把平台切到生产模式。开通后新计划默认真实投放、真实扣费，人工只做抽检。</p>
+  <p class="hint">「会不会真扣费」由三件事同时决定：<b>平台模式</b>（运营切生产）、<b>账号授权</b>（这里一键开通）、<b>计划开关</b>（计划页关闭「沙箱」）。
+    任一为测试态，曝光只记账不扣钱。账号授权是<b>自助、分钟级</b>的：只要账号正常、余额 &gt; 0、无风控冻结，点一下即可开通，无需提工单。</p>
   <div id="pm_summary" class="hint">加载中…</div>
+  <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>开通条件</th><th>状态</th><th>怎么补</th></tr></thead><tbody id="pm_checks"><tr><td colspan="3" class="hint">加载中…</td></tr></tbody></table></div>
   <div class="row" style="margin-top:10px;align-items:end">
-    <div style="flex:0"><label>&nbsp;</label><button id="pm_btn" onclick="applyProducing()">申请开通生产模式</button></div>
+    <div style="flex:0"><label>&nbsp;</label><button id="pm_btn" onclick="applyProducing()" disabled>开通真实扣费授权</button></div>
+    <div style="flex:0" id="pm_off_wrap" hidden><label>&nbsp;</label><button onclick="revokeProducing()" style="background:#1f2942">切回测试模式</button></div>
   </div>
   <div id="pm_msg" class="hint" style="margin-top:8px"></div>
   </div>
@@ -618,34 +620,81 @@ async function resendEmailVerify(){
   }catch(e){ m.style.color='#f87171'; m.textContent='请求失败：'+e.message; }
 }
 
-// ===== ③-D 生产授权（P0-NEW-01 自助开通：邮箱已验证 → 一键开通，人工只抽检）=====
-let _pmPlatformMode = '';
+// ===== ③-D 生产授权（自助开通：账号正常 + 余额>0 + 无冻结 → 一键开通，分钟级生效）=====
+// 三粒度状态来自 GET /api/campaign/env：platform_mode / account_producing / 逐条 checks。
+// 旧版这里读 /api/account/me 并硬性要求邮箱已验证，且按钮打的是 /api/advertiser/producing/apply
+// （工单口径）—— 结果是"余额已充、邮箱没验"的真实客户永远开不了真实扣费。
+let _pmState = null;
+function pmTag(ok, blocking){
+  if(ok) return '<span class="tag ok">满足</span>';
+  return blocking ? '<span class="tag warn">未满足</span>' : '<span class="tag" style="opacity:.7">建议</span>';
+}
 async function loadProducing(){
-  const sum=document.getElementById('pm_summary'), btn=document.getElementById('pm_btn'); if(!sum) return;
+  const sum=document.getElementById('pm_summary'), btn=document.getElementById('pm_btn'),
+        rows=document.getElementById('pm_checks'), off=document.getElementById('pm_off_wrap');
+  if(!sum) return;
   try{
     const me=await (await Auth.api('/api/account/me')).json().catch(()=>({}));
-    if(me.type!=='advertiser'){ sum.innerHTML='仅广告主账号需要生产授权（管理员/媒体方不受此约束）。'; if(btn) btn.style.display='none'; return; }
-    try{ const pm=await (await fetch('/api/platform/mode',{cache:'no-store'})).json().catch(()=>({})); _pmPlatformMode=pm.mode||''; }catch(e){}
-    if(Number(me.producing_mode)===1){
-      sum.innerHTML='状态：<span class="tag ok">已开通</span> —— 新计划默认真实投放、真实扣费。'
-        +(_pmPlatformMode==='test'?' <span style="color:#fbbf24">注意：平台当前处于测试模式（管理员未切换），扣费仍按测试口径。</span>':'');
+    if(me.type!=='advertiser'){
+      sum.innerHTML='仅广告主账号需要生产授权（管理员 / 媒体方不受此约束）。';
       if(btn) btn.style.display='none';
+      if(rows) rows.innerHTML='<tr><td colspan="3" class="hint">不适用</td></tr>';
+      if(off) off.hidden=true;
       return;
     }
-    sum.innerHTML='状态：<span class="tag warn">测试模式（未授权）</span> —— 计划不扣真实预算。'
-      +(me.email_verified?'邮箱已验证，点击下方按钮即可开通。':'前置条件：请先完成 <a href="#sec-email-verify" style="color:#8ab4ff">③-A 邮箱验证</a>。');
-    if(btn){ btn.style.display=''; btn.disabled=!me.email_verified; btn.title=me.email_verified?'':'需先完成邮箱验证'; }
+    const r=await Auth.api('/api/campaign/env');
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d||d.ok===false){ sum.textContent='加载失败：'+(d.error||('HTTP '+r.status)); return; }
+    _pmState=d;
+    const auth=d.authorization||{};
+    const on=Number(d.account_producing)===1;
+    const prod=d.platform_mode==='production';
+    sum.innerHTML='状态：'+(on?'<span class="tag ok">已开通真实扣费</span>':'<span class="tag warn">测试模式（未授权）</span>')
+      +' · 平台模式：'+(prod?'<span class="tag ok">生产</span>':'<span class="tag warn">测试</span>')
+      +'<div style="margin-top:6px">'+String(d.note||'')+'</div>';
+    if(rows){
+      const cs=auth.checks||[];
+      rows.innerHTML = cs.length ? cs.map(function(c){
+        return '<tr><td>'+c.label+(c.blocking?'':' <span class="hint">（不阻塞）</span>')+'</td>'
+          +'<td>'+pmTag(c.ok,c.blocking)+(c.value_cny!=null?' <span class="hint">¥'+c.value_cny+'</span>':'')+'</td>'
+          +'<td class="hint">'+(c.ok?'—':(c.how||''))+'</td></tr>';
+      }).join('') : '<tr><td colspan="3" class="hint">该账号暂无授权清单（账号可能已被清理）</td></tr>';
+    }
+    if(btn){
+      btn.style.display = on ? 'none' : '';
+      btn.disabled = !auth.can_self_authorize;
+      btn.title = auth.can_self_authorize ? '条件已满足，点击立即开通' : ('还差：'+(auth.blocking_failed||[]).join(', '));
+      btn.textContent = on ? '已开通' : (auth.can_self_authorize ? '开通真实扣费授权' : '暂不满足开通条件');
+    }
+    if(off) off.hidden = !on;
   }catch(e){ sum.textContent='加载失败：'+e.message; }
 }
 async function applyProducing(){
   const m=document.getElementById('pm_msg'); if(!m) return;
   m.style.color='#94a3b8'; m.textContent='提交中…';
   try{
-    const r=await Auth.api('/api/advertiser/producing/apply',{},'POST');
+    const r=await Auth.api('/api/campaign/authorize',{},'POST');
     const d=await r.json().catch(()=>({}));
-    if(r.ok&&d.ok){ m.style.color='#34d399'; m.textContent='✓ '+(d.note||'生产模式已开通')+'。新计划将默认真实投放。'; loadProducing(); }
-    else if(d.need==='email_verification'){ m.style.color='#f87171'; m.textContent='请先完成 ③-A 邮箱验证，再回来开通。'; location.hash='#sec-email-verify'; }
-    else { m.style.color='#f87171'; m.textContent=(d.error||'开通失败'); }
+    if(r.ok&&d.ok){
+      m.style.color='#34d399';
+      m.textContent='✓ '+(d.note||'已开通真实扣费授权')+'（下一次胜出即真实扣费：单次曝光 = CPM ÷ 1000）';
+      loadProducing();
+    } else if(d.code==='AUTHORIZATION_BLOCKED'){
+      m.style.color='#f87171';
+      m.textContent='还有阻塞项未满足：'+((d.blocking_failed||[]).join('、'))+'。请按上方清单补齐后重试。';
+      loadProducing();
+    } else { m.style.color='#f87171'; m.textContent=(d.error||'开通失败'); }
+  }catch(e){ m.style.color='#f87171'; m.textContent='请求失败：'+e.message; }
+}
+async function revokeProducing(){
+  const m=document.getElementById('pm_msg'); if(!m) return;
+  if(!confirm('切回测试模式后，之后的曝光只记账不扣费（已有账本不受影响）。确定继续？')) return;
+  m.style.color='#94a3b8'; m.textContent='提交中…';
+  try{
+    const r=await Auth.api('/api/campaign/deauthorize',{},'POST');
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.ok){ m.style.color='#34d399'; m.textContent='✓ '+(d.note||'已切回测试模式'); loadProducing(); }
+    else { m.style.color='#f87171'; m.textContent=(d.error||'操作失败'); }
   }catch(e){ m.style.color='#f87171'; m.textContent='请求失败：'+e.message; }
 }
 

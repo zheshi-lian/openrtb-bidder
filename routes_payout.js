@@ -37,6 +37,24 @@ app.post('/api/publisher/payment', publisherOrApiKey, requireSecretKey, upsertPu
 
 // ===== P2 媒体自助出款（提现）：媒体发起 → 平台审批/出款，全程留痕 =====
 // 此前媒体只能在报表里"看到赚了多少"，出款全靠线下找运营；现在余额、在途、申请、审批状态全在链路上。
+// ── 提现规则（P1-NEW-01：此前只存在于人的记忆里，代码与页面都没定义）──
+//   ① 最低提现额 ¥100：低于该额度的出款单人工核对成本高于金额本身；
+//   ② 结算节奏：每月 15 日统一出款上月已审批（approved）的出款单；
+//   ③ 前置门禁（SSP-04）：收款信息已填 + 绑定账号邮箱已验证——与广告主侧
+//      producing/apply 的邮箱门禁同一安全级别（资金出口两侧对齐）。
+const PAYOUT_MIN_CNY = Number(process.env.PAYOUT_MIN_CNY || 100);
+const PAYOUT_SETTLE_DAY = 15;   // 每月几号批量出款（人工触发，这里只做口径透出）
+function payoutRules() {
+  return { payout_min_cny: PAYOUT_MIN_CNY, settlement_day_of_month: PAYOUT_SETTLE_DAY,
+    settlement_note: '每月 ' + PAYOUT_SETTLE_DAY + ' 日统一出款上月的已审批出款单；单笔最低 ¥' + PAYOUT_MIN_CNY };
+}
+async function publisherEmailVerified(dom) {
+  // 返回：1=已验证 0=未验证 null=无绑定账号（管理员代建/纯 api_key 的存量媒体，不强拦）
+  try {
+    const [[a]] = await pool.query("SELECT email_verified FROM accounts WHERE type='publisher' AND scope=? LIMIT 1", [dom]);
+    return a ? (Number(a.email_verified) === 1 ? 1 : 0) : null;
+  } catch (e) { return null; }
+}
 async function publisherWithdrawable(domain) {
   const acc = await billing.getAccount('publisher', domain).catch(() => null);
   const accrued = Number((acc && (acc.balance_micros !== undefined ? acc.balance_micros : acc.balance)) || 0);
@@ -79,14 +97,21 @@ app.get('/api/publisher/payout/balance', publisherOrApiKey, requireSecretKey, as
     // 保留 available_cny 原义（账面可提，不动既有字段语义），新增 withdrawable_cny（实际可提）
     // 与 block_reason：前端只要读 withdrawable_cny，就不会再显示一个点了必失败的提现按钮。
     const payeeReady = !!(pay && pay.payee_account);
-    res.json({ publisher: dom, accrued_cny: w.accruedMicros / 1e6, pending_cny: w.pendingMicros / 1e6,
+    const emailOk = await publisherEmailVerified(dom);          // 1/0/null（null=无绑定账号，不强拦）
+    const overMin = w.availableMicros >= PAYOUT_MIN_CNY * 1e6;  // 低于最低提现额时按钮置灰而非点了报错
+    res.json(Object.assign({
+      publisher: dom, accrued_cny: w.accruedMicros / 1e6, pending_cny: w.pendingMicros / 1e6,
       available_cny: w.availableMicros / 1e6,
-      withdrawable_cny: payeeReady ? w.availableMicros / 1e6 : 0,
+      withdrawable_cny: (payeeReady && overMin) ? w.availableMicros / 1e6 : 0,
       payee_ready: payeeReady,
-      block_reason: payeeReady ? '' : 'PAYEE_NOT_READY',
-      block_hint: payeeReady ? '' : '请先填写收款信息（结算页 → 收款账户），否则出款单不会受理',
+      email_verified: emailOk,
+      over_payout_min: overMin,
+      block_reason: !payeeReady ? 'PAYEE_NOT_READY' : (emailOk === 0 ? 'EMAIL_NOT_VERIFIED' : (!overMin ? 'BELOW_PAYOUT_MIN' : '')),
+      block_hint: !payeeReady ? '请先填写收款信息（结算页 → 收款账户），否则出款单不会受理'
+        : (emailOk === 0 ? '请先完成账号邮箱验证（账号设置 → 邮箱验证），再发起提现'
+        : (!overMin ? '可提余额未达最低提现额 ¥' + PAYOUT_MIN_CNY : '')),
       cta: payeeReady ? null : { label: '去填写收款信息', href: '/publisher.html#payout' },
-      payee: pay || {} });
+      payee: pay || {} }, payoutRules()));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.post('/api/publisher/payout-request', publisherOrApiKey, requireSecretKey, async (req, res) => {
@@ -95,6 +120,9 @@ app.post('/api/publisher/payout-request', publisherOrApiKey, requireSecretKey, a
   if (req.account.t === 'publisher' && dom !== req.account.s) return res.status(403).json({ error: '无权代他人发起出款' });
   const amount = Math.round(Number((req.body || {}).amount_cny) * 1e6);
   if (!(amount > 0)) return res.status(400).json({ error: 'amount_cny 必须大于 0' });
+  if (amount < PAYOUT_MIN_CNY * 1e6) {
+    return res.status(400).json({ error: '单笔提现最低 ¥' + PAYOUT_MIN_CNY + '（当前规则见 /api/publisher/payout/balance 的 payout_min_cny）', code: 'BELOW_PAYOUT_MIN' });
+  }
   try {
     const w = await publisherWithdrawable(dom);
     if (amount > w.availableMicros) {
@@ -102,9 +130,14 @@ app.post('/api/publisher/payout-request', publisherOrApiKey, requireSecretKey, a
     }
     const [[pay]] = await pool.query('SELECT payee_account FROM publishers WHERE domain=?', [dom]).catch(() => [[{}]]);
     if (!pay || !pay.payee_account) return res.status(400).json({ error: '请先完善收款信息（结算页 → 收款账户）' });
+    // SSP-04：绑定账号邮箱未验证时拦截（无绑定账号的存量媒体 api_key 链路不强拦）
+    const emailOk = await publisherEmailVerified(dom);
+    if (emailOk === 0) {
+      return res.status(400).json({ error: '请先完成账号邮箱验证，再发起提现（账号设置 → 邮箱验证）', code: 'EMAIL_NOT_VERIFIED' });
+    }
     const [r] = await pool.query('INSERT INTO payout_request (publisher,amount_micros,status,payee_account,note) VALUES (?,?,?,?,?)',
       [dom, amount, 'pending', String(pay.payee_account), String((req.body || {}).note || '').slice(0, 255)]);
-    res.json({ ok: true, id: r.insertId, amount_cny: amount / 1e6, status: 'pending' });
+    res.json(Object.assign({ ok: true, id: r.insertId, amount_cny: amount / 1e6, status: 'pending' }, payoutRules()));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/publisher/payout-requests', publisherOrApiKey, requireSecretKey, async (req, res) => {

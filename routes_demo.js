@@ -336,7 +336,7 @@ app.get('/api/demo/report', async (_, res) => {
   enqueueLog('win', [Number(b.cid) || 1, Number(b.crid) || 1, String(b.impid || ('demo-' + Date.now())),
     String(b.reqid || ('req-' + Date.now())), impressionMicros(b.price_micros || 1000000), 'dellai.xyz',
     String(b.consent || ''), String(b.feat || ''), String(b.ad_unit_id || ''), String(b.device_type || ''),
-    String(b.country || ''), String(b.ad_format || 'banner'), String(b.os || ''), String(b.device_model || ''), String(b.device_id || ''), 1]); // demo 保底填充：显式 is_test=1，不计入真实收入/曝光报表
+    String(b.country || ''), String(b.ad_format || 'banner'), String(b.os || ''), String(b.device_model || ''), String(b.device_id || ''), 1, 1]); // is_test=1 + billable=1：demo 保底填充，不计入真实收入/曝光报表
   res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
   });

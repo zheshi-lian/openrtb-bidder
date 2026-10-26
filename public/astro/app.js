@@ -107,6 +107,14 @@
   }
   function track(event, props) {
     try {
+      // 转化归因：全站埋点统一走 /track.js（window.alTrack）。它除运营统计外，还会对
+      // 转化类事件（generate_success / *_deep_unlocked …）回传 /api/track/conversion，
+      // 把这次生成归因到具体计划 —— 广告主报表里的「生成成本 CPA」就靠这一条。
+      // 本页自建的 track() 只发 /api/track/event，等于星座站的生成永远不计转化。
+      if (window.alTrack && window.alTrack !== track) {
+        if (event !== 'page_view') window.alTrack(event, props);   // page_view 由 track.js 自动上报，别双发
+        return;
+      }
       var payload = JSON.stringify({ app: 'astrology', event: event, path: location.pathname, ref: document.referrer ? document.referrer.slice(0, 180) : '', sid: sid(), props: props || {} });
       if (navigator.sendBeacon) navigator.sendBeacon('/api/track/event', new Blob([payload], { type: 'application/json' }));
       else fetch('/api/track/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function () {});

@@ -307,6 +307,18 @@ const EVENT_DICT = {
     level_up:     { label: '关键行为/关卡', stage: 'retention', conversion: false, roas: false, required: [], optional: ['level'],        mmp: { appsflyer: 'af_level_achieved' } },
     key_action:   { label: '自定义关键行为', stage: 'retention', conversion: false, roas: false, required: [], optional: ['action'],     mmp: {} },
     custom:       { label: '自定义事件', stage: 'other',     conversion: false, roas: false, required: [], optional: [],                  mmp: {} },
+    // ── Web / AI 应用实际在埋的事件（2026-10-26 补录）────────────────────────
+    // 断点：SDK 与免费工具一直在回传 page_view / generate_success / deep_unlock / share / return_d1，
+    // 但这本「转化字典」里没有它们 → 建计划页选到的事件全部判 tier=unmapped，
+    // 不计入转化数也不计入金额，广告主看到"报表有转化、ROAS 为 0"却查不出原因。
+    // 补录后事件名与 event_dict.js（SDK 侧埋点字典）一致，两侧不再各说各话。
+    page_view:        { label: '落地页到达', stage: 'activation', conversion: true,  roas: false, required: [], optional: ['url'],           mmp: {} },
+    generate_success: { label: '生成成功（AI 工具）', stage: 'activation', conversion: true, roas: false, required: [], optional: ['tool'], mmp: {} },
+    t2v_generate:     { label: '视频生成成功', stage: 'activation', conversion: true, roas: false, required: [], optional: ['tool'],      mmp: {} },
+    deep_unlock:      { label: '深度解锁',   stage: 'retention',  conversion: true,  roas: false, required: [], optional: ['feature'],     mmp: {} },
+    share:            { label: '分享',       stage: 'retention',  conversion: false, roas: false, required: [], optional: [],               mmp: {} },
+    return_d1:        { label: '次日回访',   stage: 'retention',  conversion: true,  roas: false, required: [], optional: [],               mmp: {} },
+    lead:             { label: '留资',       stage: 'activation', conversion: true,  roas: false, required: [], optional: ['form'],          mmp: {} },
   },
   // 路由的图片 map 与 appsflyer 事件名需要配套才能在 AF 后台勾选；上表已填各家默认名
   note: '未知事件默认允许入库但标 tier=unmapped（不静默丢弃，也不让它混进 ROAS 口径）；require_dictionary=1 时按 422 拒绝。',

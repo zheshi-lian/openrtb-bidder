@@ -299,7 +299,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
       {
         const _cv0 = campaignStore.creativeOf(c.id);
         if (!String((_cv0 && _cv0.content) || c.creative_html || '').trim()) {
-          const _alt = await anyHtmlCreativeOf(c.id);
+          // allowText：原生位只要求真实文案（标题/短正文），不要求 HTML
+          const _alt = await anyHtmlCreativeOf(c.id, true);
           if (!(_alt && _alt.content)) { _skip('creative_empty_precheck'); continue; }
         }
       }

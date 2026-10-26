@@ -221,7 +221,10 @@ async function sendResetMail(to, token, typeLabel) {
       secure: Number(process.env.SMTP_PORT) === 465,
       auth: { user, pass: process.env.SMTP_PASS },
     });
-    const link = (process.env.PUBLIC_BASE_URL || 'https://dellai.xyz') + '/login.html?reset_token=' + token;
+    // 指向独立找回页（不是登录页）：login.html 只有登录表单，收到 token 也没有填新密码的地方，
+    // 早期把链接指到 /login.html 是"邮件发了但用户还是改不了密码"。旧邮件里的 /login.html?reset_token=
+    // 由 login.html 检测后 302 到本页兜底。
+    const link = (process.env.PUBLIC_BASE_URL || 'https://dellai.xyz') + '/forgot.html?reset_token=' + token;
     await transporter.sendMail({
       from: process.env.SMTP_FROM || user, to,
       subject: 'AppLink 密码重置（30 分钟内有效）',
