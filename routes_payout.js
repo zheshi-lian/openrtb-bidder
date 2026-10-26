@@ -165,14 +165,28 @@ app.put('/api/admin/payout-request/:id', security.requireAdmin('payout'), async 
   try {
     const [[row]] = await pool.query('SELECT publisher,amount_micros,status FROM payout_request WHERE id=?', [id]);
     if (!row) return res.status(404).json({ error: 'not found' });
+    // 状态机闸门（2026-10-27，防重复打款）：pending→approve/reject；approved→paid；paid/rejected 终态。
+    // 此前无校验：同一单重复点 paid 会多次 accruePublisher 负计提（真金白银重复冲减），
+    // 且 paid 之后还能改回 rejected 而已冲减的应付不回滚。
+    const expected = act === 'paid' ? 'approved' : 'pending';
     const next = act === 'approve' ? 'approved' : (act === 'reject' ? 'rejected' : 'paid');
-    await pool.query('UPDATE payout_request SET status=?, admin_note=? WHERE id=?', [next, note, id]);
-    // 出款完成 → 冲减媒体应付（负值计提 = 减少应付）
+    if (row.status !== expected) {
+      return res.status(409).json({ ok: false, error: '状态已变更（当前 ' + row.status + '）', current: row.status,
+        hint: act === 'paid' ? '必须先 approve 再标记 paid；paid/rejected 是终态不可再改' : '该单已处理，请刷新列表' });
+    }
+    // 条件更新（WHERE status=expected）兜底并发双击：两个请求只有一个能改成功
+    const [u] = await pool.query('UPDATE payout_request SET status=?, admin_note=? WHERE id=? AND status=?', [next, note, id, expected]);
+    if (!Number(u.affectedRows)) return res.status(409).json({ ok: false, error: '状态已变更，请刷新' });
+    // 出款完成 → 冲减媒体应付（负值计提 = 减少应付）。失败不再静默：写入响应与审计，人工补账有据可查。
+    let accrueWarn = '';
     if (act === 'paid') {
-      await billing.accruePublisher(row.publisher, -Number(row.amount_micros), 'PAYOUT:' + id).catch(() => {});
+      try {
+        const acc = await billing.accruePublisher(row.publisher, -Number(row.amount_micros), 'PAYOUT:' + id);
+        if (!acc || !acc.ok) accrueWarn = '（警告：应付冲减未确认，请人工核对 billing_account）';
+      } catch (e2) { accrueWarn = '（警告：应付冲减失败 ' + e2.message + '，请人工核对）'; }
     }
     await security.logAudit(req, 'payout:' + act, 'payout#' + id, row.publisher + ' ' + (Number(row.amount_micros) / 1e6).toFixed(2) + '元' + (note ? ' | ' + note : ''));
-    res.json({ ok: true, id, status: next });
+    res.json({ ok: true, id, status: next, warn: accrueWarn || undefined });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

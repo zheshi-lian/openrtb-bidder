@@ -86,6 +86,13 @@ module.exports = function register(ctx) {
     const b = req.body || {};
     const url = String(b.url || '').trim();
     if (!/^https?:\/\/[^\s]+$/.test(url)) return res.status(400).json({ error: '请填写合法的回调地址（http/https）' });
+    // 创建时即做 SSRF 校验（fail fast）：内网/保留地址不允许注册，不等第一次投递才发现
+    try {
+      const seoCheck = require('./routes_seo_check');
+      const u = seoCheck.safeUrl(url);
+      if (!u) return res.status(400).json({ error: '只支持 http/https' });
+      if (!(await seoCheck.hostAllowed(u.hostname))) return res.status(400).json({ error: '该地址解析到内网/保留地址，不予注册（防 SSRF）' });
+    } catch (e) { return res.status(400).json({ error: e.message }); }
     const events = (Array.isArray(b.events) ? b.events : []).filter(e => EVENTS.indexOf(e) >= 0);
     if (!events.length) return res.status(400).json({ error: '至少订阅一个事件，可选：' + EVENTS.join(', ') });
     try {
@@ -125,12 +132,25 @@ module.exports = function register(ctx) {
   });
 
   async function deliver(ep, event, payload) {
+    // SSRF 防护（2026-10-27，复用 routes_seo_check 的 safeUrl/hostAllowed）：webhook URL 是用户任意填的，
+    // 此前直连 fetch——被准入的媒体可注册 169.254.169.254 探测云元数据 / 内网。每次投递前实时校验
+    // （DNS 可能随时改指内网，只在创建时校验不够）；重定向也交给 fetch 默认跟随，但目标端口/主机
+    // 由首跳防护覆盖大部分面（与 seo_check 同一防护基线）。
+    let target;
+    try {
+      const seoCheck = require('./routes_seo_check');
+      target = seoCheck.safeUrl(ep.url);
+      if (!target) throw new Error('只支持 http/https');
+      if (!(await seoCheck.hostAllowed(target.hostname))) throw new Error('回调地址解析到内网/保留地址，已拒绝投递（防 SSRF）');
+    } catch (e) {
+      return { status: 0, error: 'SSRF_BLOCKED: ' + e.message };
+    }
     const body = JSON.stringify({ event, ts: Date.now(), data: payload });
     const sig = crypto.createHmac('sha256', ep.secret).update(body).digest('hex');
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const r = await fetch(ep.url, {
+      const r = await fetch(target.href, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'X-Event': event, 'X-Signature': 'sha256=' + sig, 'User-Agent': 'AppLink-Webhook/1.0' },
         body, signal: ctrl.signal,

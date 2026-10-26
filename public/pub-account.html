@@ -109,8 +109,8 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
   </div>
 
   <div class="card">
-    <h3>域名归属验证（DNS TXT，零等待）</h3>
-    <div class="hint">在你的 DNS 服务商为根域加一条 TXT 记录（主机记录 @），生效后点「立即验证」——通过后域名环节免人工等待。</div>
+    <h3>域名归属验证（DNS TXT）</h3>
+    <div class="hint">在你的 DNS 服务商为根域加一条 TXT 记录（主机记录 @），验证通过后 <code>domain_verified</code> 会被标记，<b>作为人工审核的参考凭据</b>——审核仍需人工，但域名真伪不再靠猜（2026-10-27 文案修正：此前误称"免人工等待"，实际全库无自动过审逻辑）。</div>
     <div id="dv-record" class="hint" style="margin:8px 0">加载中…</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="b" onclick="dvCheck()">立即验证</button>
@@ -267,10 +267,11 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
       var el = document.getElementById('wh-list');
       var d = await (await fetch('/api/webhooks')).json().catch(function(){ return {}; });
       if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
+      window._whEvents = d.events || [];   // 后端要求 events 非空数组，创建时默认订阅全部（列表由后端下发）
       var items = d.items || [];
       el.innerHTML = items.length ? items.map(function(w){
         return '<div style="padding:6px 0;border-bottom:1px solid #1d2b4d;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
-          '<span style="word-break:break-all"><code>' + esc(w.url) + '</code> · ' + (Number(w.enabled)?'<span style="color:#34d399">启用</span>':'停用') +
+          '<span style="word-break:break-all"><code>' + esc(w.url) + '</code> · 订阅 ' + esc(w.events||'') + ' · ' + (Number(w.enabled)?'<span style="color:#34d399">启用</span>':'停用') +
           ' · 投递 ' + ((w.deliveries&&w.deliveries.delivered)||0) + '/' + ((w.deliveries&&w.deliveries.total)||0) +
           (w.last_status?(' · 最近 ' + esc(w.last_status)):'') + '</span>' +
           '<span><button class="ghost" onclick="whTest(' + w.id + ')">测试</button> <button class="ghost" onclick="whDel(' + w.id + ')">删除</button></span></div>';
@@ -285,9 +286,13 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
       if (!whoami()) return;
       var url = document.getElementById('wh-url').value.trim();
       if (!/^https?:\/\//.test(url)) return alert('请填写 http(s):// 开头的完整地址');
-      var r = await fetch('/api/webhooks', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ url: url }) });
+      var evs = window._whEvents || [];
+      if (!evs.length) { try { var e0 = await (await fetch('/api/webhooks')).json(); evs = (e0 && e0.events) || []; } catch (e1) {} }
+      if (!evs.length) return alert('后端未下发可订阅事件列表，请稍后重试');
+      var r = await fetch('/api/webhooks', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ url: url, events: evs }) });
       var d = await r.json().catch(function(){ return {}; });
-      if (d.ok) { alert('已创建 ✓\n\n签名密钥（secret，只显示这一次，请立即保存）：\n' + d.secret + '\n\n回调请求带 X-Signature: sha256=<HMAC(body)>'); document.getElementById('wh-url').value=''; loadWh(); }
+      if (d.ok) { alert('已创建 ✓\n\n签名密钥（secret，只显示这一次，请立即保存）：\n' + d.secret + '\n\n已订阅全部事件：' + evs.join(', ') + '\n回调请求带 X-Signature: sha256=<HMAC(body)>'); document.getElementById('wh-url').value=''; loadWh(); }
       else alert('创建失败：' + (d.error || r.status));
     }
     async function whTest(id){
@@ -300,7 +305,9 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     }
     async function whDel(id){
       if (!confirm('确认删除该回调？')) return;
-      await fetch('/api/webhooks/' + id, { method:'DELETE' });
+      var r = await fetch('/api/webhooks/' + id, { method:'DELETE' });
+      var d = await r.json().catch(function(){ return {}; });
+      if (!d.ok) return alert('删除失败：' + (d.error || r.status));
       loadWh();
     }
     // ── 屏蔽广告主（2026-10-27 接线：竞价真实生效但媒体无自助入口）──
@@ -327,7 +334,9 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     }
     async function baDel(adv){
       if (!confirm('解除对 ' + adv + ' 的屏蔽？（立即恢复参拍）')) return;
-      await fetch('/api/publisher/block-advertiser?advertiser=' + encodeURIComponent(adv), { method:'DELETE' });
+      var r = await fetch('/api/publisher/block-advertiser?advertiser=' + encodeURIComponent(adv), { method:'DELETE' });
+      var d = await r.json().catch(function(){ return {}; });
+      if (!d.ok) return alert('解除失败：' + (d.error || r.status));
       loadBa();
     }
     // ── 域名归属验证（2026-10-27 接线：R6 DNS TXT 三端点此前仅 curl 可用）──

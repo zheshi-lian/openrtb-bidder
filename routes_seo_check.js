@@ -231,6 +231,10 @@ module.exports = function (ctx) {
 
 // 供巡检（landing_health.patrolTick）与控制台体检复用：完整跑一次体检并返回结果。
 // 含全部 SSRF 防护（safeUrl/hostAllowed/限跳），且复用 5 分钟 URL 缓存——巡检不会变成打站放大器。
+// 2026-10-27：防护原语同时导出，供其他「抓用户任意 URL」的端点复用（webhook test 等）——
+// 防护逻辑只允许有一份，复制一份就会出现某个新端点忘带护栏。
+module.exports.safeUrl = safeUrl;
+module.exports.hostAllowed = hostAllowed;
 module.exports.runSeoCheck = async function (raw) {
   const u = safeUrl(/^https?:\/\//i.test(raw) ? raw : ('https://' + String(raw || '').trim()));
   if (!u) throw new Error('只支持 http/https');

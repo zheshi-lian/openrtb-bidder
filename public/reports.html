@@ -58,7 +58,7 @@ li{margin:6px 0}
 
   <div class="card">
     <h3>媒体填充明细（媒体 × 广告单元）</h3>
-    <div class="hint" style="margin-bottom:6px">填充率按拍卖去重；<span class="tag" style="color:#f87171">WINS_EXCEED_REQUESTS</span> 行是账实不符信号（胜出数 &gt; 请求数），应立即走对账。</div>
+    <div class="hint" style="margin-bottom:6px">数据源 /api/reports/supply-quality（2026-10-27 改接：此前误接 console/report/attribution——那是按天聚合的时间序列，字段对不上）。填充率按拍卖去重；<span class="tag" style="color:#f87171">WINS_EXCEED_REQUESTS</span> 行是账实不符信号（胜出数 &gt; 请求数），应立即走对账。</div>
     <div class="tablewrap"><table id="dq-attrib">
       <thead><tr><th>媒体</th><th>广告单元</th><th>请求</th><th>胜出</th><th>填充率</th><th>收益(CNY)</th><th>最近请求</th><th>异常</th></tr></thead>
       <tbody><tr><td colspan="8" class="muted">加载中…</td></tr></tbody>
@@ -133,34 +133,34 @@ li{margin:6px 0}
         return '<tr><td>#' + r.id + ' ' + esc(r.name) + '</td><td>' + esc(r.advertiser) + '</td><td>' + esc(r.status) + '</td><td>' + r.impressions +
           '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + Number(r.spend_cny).toFixed(2) + '</td><td>' + (r.cpa_cny == null ? '—' : r.cpa_cny.toFixed(2)) + '</td><td>' + sug + '</td></tr>';
       }).join(''), 9);
-    }).catch(function () { fill('dq-campaigns', null, 9); });
+    }).catch(function () { fill('dq-campaigns', '<tr><td colspan="9" class="muted">加载失败（网络错误）</td></tr>', 9); });
     fetch('/api/reports/demand-quality', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!Array.isArray(d)) { fill('dq-demand', '<tr><td colspan="5" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 5); return; }
       fill('dq-demand', d.map(function (r) {
         var wr = r.bids ? (r.wins / r.bids * 100).toFixed(1) + '%' : '—';
         return '<tr><td>' + esc(r.partner) + '</td><td>' + r.bids + '</td><td>' + r.wins + '</td><td>' + wr + '</td><td>' + Number(r.avg_cpm_cny || 0).toFixed(4) + '</td></tr>';
       }).join(''), 5);
-    }).catch(function () { fill('dq-demand', null, 5); });
-    fetch('/api/console/report/attribution', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+    }).catch(function () { fill('dq-demand', '<tr><td colspan="5" class="muted">加载失败（网络错误）</td></tr>', 5); });
+    fetch('/api/reports/supply-quality', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!Array.isArray(d)) { fill('dq-attrib', '<tr><td colspan="8" class="muted">加载失败：' + esc((d && d.error) || '需登录') + '</td></tr>', 8); return; }
       fill('dq-attrib', d.map(function (r) {
         return '<tr><td>' + esc(r.publisher) + '</td><td>' + esc(r.ad_unit_id || '-') + '</td><td>' + r.requests + '</td><td>' + r.wins + '</td><td>' +
           (r.fill_rate == null ? '—' : (r.fill_rate * 100).toFixed(1) + '%') + '</td><td>' + Number(r.gross_cny || 0).toFixed(4) + '</td><td class="muted">' + esc(String(r.last_request_at || '').slice(0, 19)) + '</td><td>' +
           (r.anomaly ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d">' + esc(r.anomaly) + '</span>' : '<span class="muted">—</span>') + '</td></tr>';
       }).join(''), 8);
-    }).catch(function () { fill('dq-attrib', null, 8); });
+    }).catch(function (e) { fill('dq-attrib', '<tr><td colspan="8" class="muted">加载失败：' + esc(e && e.message || '网络错误') + '</td></tr>', 8); });
     fetch('/api/console/report/ab', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!Array.isArray(d)) { fill('dq-ab', '<tr><td colspan="6" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 6); return; }
       fill('dq-ab', d.map(function (r) {
         return '<tr><td>#' + r.exp_id + ' ' + esc(r.name) + '</td><td>' + esc(r.kind || '') + '</td><td>' + esc(r.variant_key || '(基线)') + '</td><td>' + Number(r.exposures || 0) + '</td><td>' + Number(r.wins || 0) + '</td><td>' + (Number(r.gross || 0) / 1e6).toFixed(4) + '</td></tr>';
       }).join(''), 6);
-    }).catch(function () { fill('dq-ab', null, 6); });
+    }).catch(function () { fill('dq-ab', '<tr><td colspan="6" class="muted">加载失败（网络错误）</td></tr>', 6); });
     fetch('/api/console/report/creatives', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!Array.isArray(d)) { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败：' + esc((d && d.error) || '需管理员/广告主登录') + '</td></tr>', 8); return; }
       fill('dq-creatives', d.map(function (r) {
         return '<tr><td style="max-width:260px;word-break:break-all">' + esc(r.title) + '</td><td>#' + r.campaign_id + '</td><td>' + esc(r.format) + '</td><td>' + r.impressions + '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + (r.impressions ? (r.ctr * 100).toFixed(2) + '%' : '—') + '</td><td>' + (r.cvr == null ? '—' : (r.cvr * 100).toFixed(2) + '%') + '</td></tr>';
       }).join(''), 8);
-    }).catch(function () { fill('dq-creatives', null, 8); });
+    }).catch(function () { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败（网络错误）</td></tr>', 8); });
   })();
 </script>
 <script src="/domainnav.js?v=e3d06d5492"></script>

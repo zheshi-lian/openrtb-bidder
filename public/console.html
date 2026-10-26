@@ -363,14 +363,22 @@ var BASE = location.origin;
   }
   setInterval(function () { if (!document.hidden) loadOpsDigest(); }, 300000);
   // 业务告警 + SLO（2026-10-27 接线 /api/console/alerts + /api/console/slo）：60s 轮询，后台标签页不打
+  // SLO 响应没有 ok 字段：判定用 status（'ok'|'breached'）+ breaches 数组；阈值在 targets、实测在 current
   function loadConsoleHealth() {
     fetch('/api/console/slo', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
       var el = document.getElementById('sloBox'); if (!el) return;
       if (!d || d.error) { el.textContent = 'SLO 加载失败：' + ((d && d.error) || 'unknown'); return; }
-      var ok = !!d.ok;
-      el.innerHTML = 'SLO ' + (ok ? '<span style="color:#34d399">达标 ✓</span>' : '<span style="color:#f87171">未达标 ✗</span>') +
-        ' · ' + Object.entries(d).filter(function (e2) { return typeof e2[1] !== 'object'; }).slice(0, 8)
-          .map(function (e2) { return '<span style="margin-right:12px">' + escHtml(e2[0]) + '=' + escHtml(String(e2[1])) + '</span>'; }).join('');
+      var ok = d.status === 'ok';
+      var cur = d.current || {}, tg = d.targets || {};
+      var parts = [
+        'fill_5m=' + (cur.fill_rate_5m != null ? (cur.fill_rate_5m * 100).toFixed(1) + '%' : '—') + '（门槛 ' + (tg.fill_rate_min != null ? (tg.fill_rate_min * 100).toFixed(1) + '%' : '—') + '）',
+        'bid_p99=' + (cur.bid_p99_ms != null ? cur.bid_p99_ms + 'ms' : '—') + '（上限 ' + (tg.bid_p99_ms != null ? tg.bid_p99_ms + 'ms' : '—') + '）',
+        'req_5m=' + (cur.bid_req_5m != null ? cur.bid_req_5m.toLocaleString() : '—'),
+        '节流=' + (cur.throttled_5m != null ? cur.throttled_5m.toLocaleString() : '—')
+      ];
+      el.innerHTML = 'SLO ' + (ok ? '<span style="color:#34d399">达标 ✓</span>' : '<span style="color:#f87171">未达标 ✗（' + escHtml((d.breaches || []).join(', ')) + '）</span>') +
+        ' · ' + parts.map(function (p) { return '<span style="margin-right:12px">' + p + '</span>'; }).join('') +
+        ' · <span class="muted">5 分钟窗口</span>';
     }).catch(function () {});
     fetch('/api/console/alerts', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
       var el = document.getElementById('alertsBox'); if (!el) return;

@@ -1,0 +1,274 @@
+/* routes_product_events.js —— 免费产品埋点平台化（2026-10-27）
+ *
+ * 为什么替换 routes_ops.js 的 JSONL 方案：
+ *   旧方案（/api/track/event → data/analytics/*.jsonl）是"产品自己的账本"，
+ *   平台后台看不到、开发者后台看不到，无法验证"注册应用 → 创建版位 → 变现 → 产品数据"的闭环。
+ *   新方案把产品事件并入平台主库（MySQL app_event 表），与应用注册（/api/apps）、
+ *   版位（ad_units.app_id）、产品键（product_key）挂在同一套媒体身份下：
+ *   页面用 publishable_key（pk_，本就设计为"只可埋点"的公开钥匙）上报，
+ *   开发者与管理员在平台报表里直接看 漏斗 × 收入。
+ *
+ * 端点：
+ *   GET  /api/apps/telemetry/config?domain=&app=   公开：下发 publishable_key + 应用解析/自动注册
+ *   POST /api/apps/telemetry/events                批量上报（X-Api-Key: pk_）
+ *   GET  /api/apps/telemetry/report?days=7         媒体（Bearer/服务端密钥）与管理员的漏斗×收入报表
+ *
+ * 事件口径（funnel 分类，跨产品统一）：
+ *   view     page_view / return_visit / *_boot / *_open
+ *   generate generate_* / t2v_generate / *_submitted
+ *   unlock   unlock_* / rewarded_* / *_deep_unlocked / *_ad_* / ad_fallback
+ *   share    share*
+ *   outbound outbound_click / product_click / cta_click
+ *   other    其余
+ *
+ * 隐私：不存原始 IP（sha256 前 16 位），props 只收扁平字符串/数字，单值截断 200 字符。
+ */
+'use strict';
+
+const crypto = require('crypto');
+
+const APP_RE = /^[a-z0-9][a-z0-9_-]{1,47}$/;
+const EVENT_RE = /^[a-z0-9_]{1,48}$/;
+const MAX_BATCH = 40;
+const MAX_BODY = 16 * 1024;
+const WINDOW = 60 * 1000;
+const MAX_PER_WINDOW = 240;
+
+// 产品键 → 应用名（与 routes_astro_relay.js 的 PLACEMENTS pk 对齐；pk=image 即文生视频）
+const PK_TO_APP = {
+  image: 't2v', astrology: 'astrology', astrology_seo: 'astrology-seo',
+  ziwei: 'ziwei', tarot: 'tarot', writing: 'writing', homework: 'homework',
+  'seo-check': 'seo-check', 'app-report': 'app-report', ecpm: 'ecpm-score',
+};
+
+function funnelOf(event) {
+  const e = String(event || '');
+  if (e === 'page_view' || e === 'return_visit' || /_boot$|_open$/.test(e)) return 'view';
+  if (/^generate_|^t2v_generate|_submitted$/.test(e)) return 'generate';
+  if (/^unlock|_deep_unlocked$|^rewarded_|_ad_fallback$|^t2v_ad_|^seochk_unlock|^homework_unlock|^writing_unlock|^compat_/.test(e)) return 'unlock';
+  if (/^share/.test(e)) return 'share';
+  if (e === 'outbound_click' || e === 'product_click' || e === 'cta_click') return 'outbound';
+  return 'other';
+}
+
+function ipOf(req) {
+  const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xf || req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function deviceOf(ua) {
+  const s = String(ua || '').toLowerCase();
+  const mobile = /iphone|android|ipad|mobile/.test(s);
+  const browser = /edg\//.test(s) ? 'edge' : /chrome\//.test(s) ? 'chrome'
+    : /safari\//.test(s) ? 'safari' : /firefox\//.test(s) ? 'firefox' : 'other';
+  return { device: mobile ? 'mobile' : 'desktop', browser };
+}
+
+function cleanProps(p) {
+  const out = {};
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return out;
+  let n = 0;
+  for (const k of Object.keys(p)) {
+    if (n >= 20) break;
+    if (!/^[a-zA-Z0-9_]{1,32}$/.test(k)) continue;
+    const v = p[k];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'boolean') out[k] = v;
+    else if (typeof v === 'string') out[k] = v.slice(0, 200);
+    else continue;
+    n += 1;
+  }
+  return out;
+}
+
+function dayStr(d) { return new Date(d || Date.now()).toISOString().slice(0, 10); }
+
+module.exports = function register(ctx) {
+  const { app, pool, security, publisherOrApiKey, requireSecretKey, normalizeDomain } = ctx || {};
+  if (!app || !pool) throw new Error('[routes_product_events] missing ctx');
+
+  let tableReady = null;
+  function ensureTable() {
+    if (!tableReady) {
+      tableReady = pool.query(`CREATE TABLE IF NOT EXISTS app_event (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        publisher VARCHAR(128) NOT NULL DEFAULT '',
+        app VARCHAR(64) NOT NULL DEFAULT '',
+        app_id INT NOT NULL DEFAULT 0,
+        event VARCHAR(48) NOT NULL DEFAULT '',
+        funnel VARCHAR(16) NOT NULL DEFAULT '',
+        sid VARCHAR(48) NOT NULL DEFAULT '',
+        path VARCHAR(200) NOT NULL DEFAULT '',
+        ref VARCHAR(200) NOT NULL DEFAULT '',
+        device VARCHAR(12) NOT NULL DEFAULT '',
+        browser VARCHAR(12) NOT NULL DEFAULT '',
+        ip16 CHAR(16) NOT NULL DEFAULT '',
+        props JSON NULL,
+        day DATE NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_pe_pub_day (publisher, day),
+        INDEX idx_pe_pub_app_day (publisher, app, day),
+        INDEX idx_pe_sid (sid)
+      )`).then(() => {}).catch(e => { tableReady = null; throw e; });
+    }
+    return tableReady;
+  }
+  ensureTable().catch(e => console.warn('[product_events] init table:', e.message));
+
+  // ── 应用解析：注册过的直接用；没注册的自动落一行（status=1，platform=web），
+  //    保证页面先上线也不会丢数据；开发者后台 /pub-apps.html 里能看到并补全信息。
+  async function resolveApp(pub, appName) {
+    const [[row]] = await pool.query('SELECT id,name,status FROM apps WHERE publisher=? AND name=? LIMIT 1', [pub, appName]);
+    if (row) return row;
+    try {
+      const [r] = await pool.query("INSERT INTO apps (publisher,platform,bundle,name,status) VALUES (?,'web',?, ?,1)",
+        [pub, pub + ':' + appName, appName]);
+      return { id: r.insertId, name: appName, status: 1 };
+    } catch (e) {
+      const [[again]] = await pool.query('SELECT id,name,status FROM apps WHERE publisher=? AND name=? LIMIT 1', [pub, appName]);
+      if (again) return again;
+      throw e;
+    }
+  }
+
+  // ── ① 公开配置：页面拿 publishable_key（只可埋点），顺带确认应用归属 ──
+  app.get('/api/apps/telemetry/config', async (req, res) => {
+    try {
+      const dom = normalizeDomain(req.query.domain || req.headers['x-forwarded-host'] || req.headers.host || '');
+      const appName = String(req.query.app || '').toLowerCase();
+      if (!dom) return res.status(400).json({ ok: false, error: 'domain required' });
+      if (!APP_RE.test(appName)) return res.status(400).json({ ok: false, error: 'bad app name' });
+      const [[p]] = await pool.query('SELECT domain,publishable_key FROM publishers WHERE domain=?', [dom]);
+      if (!p) return res.status(404).json({ ok: false, error: 'publisher not found', domain: dom });
+      const a = await resolveApp(p.domain, appName);
+      res.set('Cache-Control', 'public, max-age=60');
+      res.json({ ok: true, domain: p.domain, app: appName, app_id: a.id, publishable_key: p.publishable_key || '' });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+  // ── ② 批量上报：pk_ 鉴权（publishable_key 本就出现在页面里，泄露无害）──
+  const buckets = new Map();
+  function rateOk(ip) {
+    const now = Date.now();
+    let b = buckets.get(ip);
+    if (!b || b.reset <= now) { b = { n: 0, reset: now + WINDOW }; buckets.set(ip, b); }
+    b.n += 1;
+    if (buckets.size > 20000) for (const [k, v] of buckets) if (v.reset <= now) buckets.delete(k);
+    return b.n <= MAX_PER_WINDOW;
+  }
+
+  app.post('/api/apps/telemetry/events', async (req, res) => {
+    try {
+      const key = String(req.headers['x-api-key'] || req.query.key || '').trim();
+      if (!/^pk_/.test(key)) return res.status(401).json({ ok: false, error: 'publishable_key required (pk_)' });
+      const ip = ipOf(req);
+      if (!rateOk(ip)) return res.status(429).json({ ok: false, error: 'too many requests' });
+
+      const b = req.body || {};
+      if (Buffer.byteLength(JSON.stringify(b)) > MAX_BODY) return res.status(413).json({ ok: false, error: 'body too large' });
+      const appName = String(b.app || '').toLowerCase();
+      if (!APP_RE.test(appName)) return res.status(400).json({ ok: false, error: 'bad app name' });
+      const events = Array.isArray(b.events) ? b.events.slice(0, MAX_BATCH) : [];
+      if (!events.length) return res.status(400).json({ ok: false, error: 'empty batch' });
+
+      const [[p]] = await pool.query('SELECT domain FROM publishers WHERE publishable_key=? LIMIT 1', [key]);
+      if (!p) return res.status(401).json({ ok: false, error: 'unknown publishable_key' });
+      const a = await resolveApp(p.domain, appName);
+
+      const dev = deviceOf(req.headers['user-agent']);
+      const ip16 = crypto.createHash('sha256').update((process.env.TRACK_SALT || 'applink-ops-v1') + '|' + ip).digest('hex').slice(0, 16);
+      const sid = String(b.sid || '').slice(0, 48);
+      const today = dayStr();
+      const rows = [];
+      for (const ev of events) {
+        const name = String((ev && ev.event) || '').toLowerCase();
+        if (!EVENT_RE.test(name)) continue;
+        rows.push([p.domain, appName, a.id, name, funnelOf(name), sid,
+          String((ev && ev.path) || '').slice(0, 200),
+          String((ev && ev.ref) || '').slice(0, 200),
+          dev.device, dev.browser, ip16,
+          JSON.stringify(cleanProps(ev && ev.props)), today]);
+      }
+      if (!rows.length) return res.json({ ok: true, accepted: 0 });
+      await ensureTable();
+      await pool.query(
+        'INSERT INTO app_event (publisher,app,app_id,event,funnel,sid,path,ref,device,browser,ip16,props,day) VALUES ?',
+        [rows]);
+      res.json({ ok: true, accepted: rows.length });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+  // ── ③ 报表：媒体看自己（Bearer / 服务端密钥），管理员可带 ?publisher= 看任意媒体 ──
+  app.get('/api/apps/telemetry/report', publisherOrApiKey, requireSecretKey, async (req, res) => {
+    try {
+      const isAdmin = req.account && req.account.t === 'admin';
+      const pub = isAdmin
+        ? String(req.query.publisher || '').trim()
+        : (req.account.t === 'publisher' ? req.account.s : String(req.query.publisher || '').trim());
+      if (!pub) return res.status(400).json({ ok: false, error: 'publisher required' });
+      const days = Math.min(90, Math.max(1, parseInt(req.query.days, 10) || 7));
+      const appFilter = String(req.query.app || '').toLowerCase();
+
+      const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+      const cond = appFilter
+        ? 'WHERE publisher=? AND day>=? AND app=?'
+        : 'WHERE publisher=? AND day>=?';
+      const args = appFilter ? [pub, since, appFilter] : [pub, since];
+
+      // 漏斗：按应用聚合。除 PV 外全部按「去重会话」计数——一次解锁会同时产生
+      // rewarded_granted 与 *_deep_unlocked 两条事件，按事件数会把解锁率算成 >100%。
+      const [funnel] = await pool.query(`
+        SELECT app,
+          SUM(event='page_view') pv,
+          COUNT(DISTINCT CASE WHEN event='page_view' THEN sid END) sessions,
+          COUNT(DISTINCT CASE WHEN funnel='generate' THEN sid END) gen_start,
+          COUNT(DISTINCT CASE WHEN funnel='generate' AND (event='generate_success' OR event='t2v_generate_success') THEN sid END) gen_ok,
+          -- 2026-10-27 修：报表统计字面量 unlock_click，而页面真实埋点是 seochk_unlock_click/homework_unlock_click
+          -- → 解锁率恒为空。三个字面量都计入（保留裸 unlock_click 兼容潜在旧埋点）。
+          COUNT(DISTINCT CASE WHEN event IN ('unlock_click','seochk_unlock_click','homework_unlock_click') THEN sid END) unlock_click,
+          COUNT(DISTINCT CASE WHEN event='rewarded_granted' OR event='unlock_success' OR event LIKE '%\\_deep\\_unlocked' THEN sid END) unlock_ok,
+          COUNT(DISTINCT CASE WHEN funnel='share' THEN sid END) share_click,
+          COUNT(DISTINCT CASE WHEN funnel='share' AND (event='share_success' OR event='share') THEN sid END) share_ok,
+          COUNT(*) events
+        FROM app_event ${cond} GROUP BY app ORDER BY pv DESC`, args);
+
+      // 日级活跃（趋势）
+      const [daily] = await pool.query(`
+        SELECT day, app, COUNT(DISTINCT CASE WHEN event='page_view' THEN sid END) sessions,
+          SUM(funnel='generate' AND (event='generate_success' OR event='t2v_generate_success')) gen_ok
+        FROM app_event ${cond} GROUP BY day, app ORDER BY day DESC, app`, args).catch(() => [[]]);
+
+      // 广告收入：按产品键（bid_win_log）→ 映射回应用名
+      const [rev] = await pool.query(`
+        SELECT product_key, SUM(price_micros) micros, COUNT(*) wins
+        FROM bid_win_log
+        WHERE publisher=? AND billable=1 AND product_key<>'' AND created_at>=?
+        GROUP BY product_key`, [pub, since + ' 00:00:00']);
+      const revByApp = {};
+      for (const r of rev) {
+        const appName2 = PK_TO_APP[String(r.product_key)] || String(r.product_key);
+        revByApp[appName2] = (revByApp[appName2] || 0) + Number(r.micros || 0);
+      }
+
+      // 应用清单（注册状态）
+      const [apps] = await pool.query('SELECT id,name,platform,bundle,status,created_at FROM apps WHERE publisher=? ORDER BY id', [pub]);
+
+      const rows = funnel.map(f => {
+        const micros = revByApp[f.app] || 0;
+        const cny = micros / 1e6;
+        const sessions = Number(f.sessions) || 0;
+        return {
+          app: f.app, pv: Number(f.pv) || 0, sessions,
+          gen_start: Number(f.gen_start) || 0, gen_ok: Number(f.gen_ok) || 0,
+          unlock_click: Number(f.unlock_click) || 0, unlock_ok: Number(f.unlock_ok) || 0,
+          share_click: Number(f.share_click) || 0, share_ok: Number(f.share_ok) || 0,
+          events: Number(f.events) || 0,
+          ad_revenue_cny: Math.round(cny * 10000) / 10000,
+          rev_per_session_cny: sessions ? Math.round(cny / sessions * 10000) / 10000 : 0,
+        };
+      });
+      res.json({ ok: true, publisher: pub, days, since, apps, rows,
+        daily: (daily || []).map(d => ({ day: d.day, app: d.app, sessions: Number(d.sessions) || 0, gen_ok: Number(d.gen_ok) || 0 })) });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+};

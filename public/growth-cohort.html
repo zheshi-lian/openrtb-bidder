@@ -22,7 +22,7 @@
         <option value="impression">首次曝光日（D0=获客日）</option>
         <option value="ltv">首次付费日（LTV 视角 · 需接入 /api/ltv/revenue-event）</option>
       </select>
-      <button onclick="loadCohort()">刷新</button>
+      <button onclick="Growth.loadCohort()">刷新</button>
       <span class="hint" id="cohortHint"></span>
     </div>
     <div class="tablewrap"><table id="cohortTbl"><thead><tr><th>获客日(cohort)</th><th>规模</th><th>D1</th><th>D7</th><th>D28</th><th>eCPI(¥)</th><th>LTV(¥)</th><th>ROAS</th></tr></thead><tbody><tr><td colspan="8" class="hint">加载中…</td></tr></tbody></table></div>

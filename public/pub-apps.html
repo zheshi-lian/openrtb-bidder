@@ -86,7 +86,17 @@ function fmtC(n){n=Number(n)||0;return n===0?'0':n.toFixed(2);}
 
 async function loadReport(){
   try{
-    const r = await window.Auth.api('/api/apps/telemetry/report?days=7');
+    // admin 无 publisher 作用域：后端 admin 分支强制要求 ?publisher=（2026-10-27 走查），不传必 400。
+    // 管理员进入时引导填一次域名（记 sessionStorage，本会话内不再问）；媒体登录走自身作用域不受影响。
+    var q = 'days=7';
+    if (window.Auth && Auth.role && Auth.role() === 'admin') {
+      var dom = sessionStorage.getItem('pubapps_admin_publisher') || '';
+      if (!dom) dom = (prompt('管理员视角：请输入要查看的媒体域名（如 dellai.xyz）：') || '').trim();
+      if (!dom) { document.getElementById('kpi').innerHTML = '<div class="hint">管理员需指定媒体域名才能查看应用数据。</div>'; return; }
+      sessionStorage.setItem('pubapps_admin_publisher', dom);
+      q += '&publisher=' + encodeURIComponent(dom);
+    }
+    const r = await window.Auth.api('/api/apps/telemetry/report?' + q);
     const d = await r.json();
     if(!d.ok) throw new Error(d.error||'report failed');
     const rows = d.rows||[];

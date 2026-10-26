@@ -98,6 +98,9 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.post('/api/admin/invoice-requests/:id/handle', security.requireAuth('admin'), async (req, res) => {
+    // 审计 actor：auditSink 只认 req.admin（由 requireAdmin 设置），requireAuth 不设 → 此前开票留痕 actor=anonymous。
+    // 这里把登录账号补进 req.admin，审计能查到是谁开的票。
+    req.admin = (req.account && req.account.u) || 'admin';
     const id = Number(req.params.id) || 0;
     const b = req.body || {};
     const action = String(b.action || '') === 'reject' ? 'rejected' : 'issued';
