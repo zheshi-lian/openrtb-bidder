@@ -66,6 +66,11 @@ input.w{width:220px}
     <div id="opsItems"></div>
   </div>
   <div class="box">
+    <h3>业务告警与 SLO <span class="muted" style="font-size:12px;font-weight:400">（2026-10-27 接线：alerts 表与 SLO 断言此前无任何运营入口）</span></h3>
+    <div id="sloBox" class="muted" style="font-size:12.5px;margin-bottom:8px">SLO 加载中…</div>
+    <div id="alertsBox" class="muted">告警加载中…</div>
+  </div>
+  <div class="box">
     <h3>怎么用这张台子</h3>
     <div class="muted" style="font-size:12.5px;line-height:1.8">
       ① <b>模式</b>：只有「平台运行模式」卡片能改投放是否真实扣费；切到生产会校验账本可信度（对账告警 > 0 会被拒绝）。<br>
@@ -357,6 +362,32 @@ var BASE = location.origin;
     });
   }
   setInterval(function () { if (!document.hidden) loadOpsDigest(); }, 300000);
+  // 业务告警 + SLO（2026-10-27 接线 /api/console/alerts + /api/console/slo）：60s 轮询，后台标签页不打
+  function loadConsoleHealth() {
+    fetch('/api/console/slo', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+      var el = document.getElementById('sloBox'); if (!el) return;
+      if (!d || d.error) { el.textContent = 'SLO 加载失败：' + ((d && d.error) || 'unknown'); return; }
+      var ok = !!d.ok;
+      el.innerHTML = 'SLO ' + (ok ? '<span style="color:#34d399">达标 ✓</span>' : '<span style="color:#f87171">未达标 ✗</span>') +
+        ' · ' + Object.entries(d).filter(function (e2) { return typeof e2[1] !== 'object'; }).slice(0, 8)
+          .map(function (e2) { return '<span style="margin-right:12px">' + escHtml(e2[0]) + '=' + escHtml(String(e2[1])) + '</span>'; }).join('');
+    }).catch(function () {});
+    fetch('/api/console/alerts', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+      var el = document.getElementById('alertsBox'); if (!el) return;
+      if (!Array.isArray(d)) { el.textContent = '告警加载失败'; return; }
+      if (!d.length) { el.innerHTML = '<span style="color:#34d399">● 无告警</span>'; return; }
+      var COLOR = { error: '#f87171', warn: '#fbbf24', info: '#93a3c4', critical: '#f87171' };
+      el.innerHTML = d.slice(0, 20).map(function (a) {
+        var c = COLOR[a.level] || '#93a3c4';
+        return '<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid #223052;font-size:12.5px">' +
+          '<span style="color:' + c + ';flex:0 0 auto;font-weight:700">' + escHtml(a.level || 'info') + '</span>' +
+          '<span style="flex:1">' + escHtml(a.msg || '') + '</span>' +
+          '<span class="muted" style="flex:0 0 auto">' + escHtml(String(a.created_at || '').slice(0, 16)) + '</span></div>';
+      }).join('') + '<div class="muted" style="margin-top:4px">共 ' + d.length + ' 条（最多显示 20）</div>';
+    }).catch(function () {});
+  }
+  loadConsoleHealth();
+  setInterval(function () { if (!document.hidden) loadConsoleHealth(); }, 60000);
   // 轮询节流：页面在后台（切走标签页）时不打接口，回到前台立刻补一次。
   // 此前 5s / 30s / 60s 三个定时器无条件跑，后台标签页也在刷，白白占用连接与数据库。
   setInterval(function () { if (!document.hidden) load(); }, 5000);

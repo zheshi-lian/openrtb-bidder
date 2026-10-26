@@ -60,6 +60,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
         <span style="flex:1"></span>
         <label><input type="checkbox" id="campSelAll" onchange="campSelAll(this)"> 全选本页</label>
         <button onclick="campBatchApprove()">批量通过</button>
+        <button class="ghost" onclick="campAutoReview()" title="合规分门槛+留审计：给缺素材的计划兜底入库并过审，积压清理用">批量自动过审</button>
       </div>
       <div class="tablewrap"><table id="ctbl"><thead><tr><th></th><th>id</th><th>名称</th><th>广告主</th><th>品类</th><th>落地页</th><th>目标CPM</th><th>同主体素材</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     </div>
@@ -217,6 +218,15 @@ pre{margin:0;white-space:pre-wrap;word-break:break-all;max-height:90px;overflow:
         if(r && r.ok) ok++; else bad++;
       }
       UI.toast('批量通过完成：成功 '+ok+' 条'+(bad?('，失败 '+bad+' 条'):''), bad?'err':'ok');
+      loadCamp();
+    }
+    // 批量自动过审（2026-10-27 接线 /api/admin/campaigns/auto-review）：合规分门槛，缺素材自动兜底入库
+    async function campAutoReview(){
+      if(!confirm('对全部 pending 计划跑一次自动过审？\n\n合规分达标才放行；缺可投素材的计划会自动兜底入库一支已审素材。操作留审计。')) return;
+      const r = await fetch('/api/admin/campaigns/auto-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({limit:200})});
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok||d.error) return UI.toast('失败：'+(d.error||r.status),'err');
+      UI.toast('扫描 '+d.scanned+' 条：自动过审 '+d.approved+' 条，保留人工 '+d.kept+' 条', d.approved?'ok':'');
       loadCamp();
     }
     function filterCreaByAdv(adv){

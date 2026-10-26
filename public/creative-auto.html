@@ -574,11 +574,25 @@ async function clLoad(){
       const stMap = { dry_run:'预演', applied:'已执行', insufficient:'样本不足' };
       return '<tr><td>'+String(r.created_at||'').slice(0,16)+'</td><td>'+(stMap[r.status]||r.status)+'</td><td>#'+r.campaign_id+'</td><td>'+w+'</td><td>'+(r.losers_paused||0)+'</td><td>'+(r.mutated||0)+'</td></tr>';
     }).join('');
+    // 沉淀经验（2026-10-27 接线 /api/creative-auto/loop/learnings：runs 已展示而 learnings 无入口，闭环缺一环）
+    let lr = { ok:false };
+    try { lr = await (await admApi('/api/creative-auto/loop/learnings?limit=12&advertiser='+encodeURIComponent(adv))).json(); } catch(e) {}
+    const VMAP = { promoted:'<span style="color:#34d399">有效 ✓</span>', rejected:'<span style="color:#f87171">判负</span>', pending:'<span style="color:#fbbf24">观察中</span>' };
+    const lrs = (lr.learnings||[]).map(l=>{
+      const delta = Number(l.delta||0);
+      return '<tr><td>'+String(l.created_at||'').slice(0,16)+'</td><td>'+(l.kind||'')+(l.palette?(' · '+l.palette):'')+'</td>'+
+        '<td>#'+(l.creative_id||0)+' '+String(l.title||'').slice(0,28)+'</td>'+
+        '<td>曝光 '+(l.impressions||0)+' / CTR '+(Number(l.ctr||0)*100).toFixed(2)+'%</td>'+
+        '<td>'+(delta>=0?'+':'')+(delta*100).toFixed(2)+'% vs 父代</td><td>'+(VMAP[l.verdict]||l.verdict)+'</td></tr>';
+    }).join('');
     out.innerHTML =
       '<b style="font-size:12.5px">最近运行</b>' +
       '<div class="tablewrap"><table style="margin-top:6px"><thead><tr><th>时间</th><th>结果</th><th>计划</th><th>胜者</th><th>暂停</th><th>新变体</th></tr></thead><tbody>' +
       (trs || '<tr><td colspan="6" class="hint">还没有运行记录：选好计划点「跑一轮闭环」（建议先 dry_run）</td></tr>') + '</tbody></table></div>' +
-      '<div class="hint" style="margin-top:6px">学习计数：运行 '+(st.counts&&st.counts.runs||0)+' 次 · 色调变体 '+(st.counts&&st.counts.tone_variants||0)+' 个 · 被验证有效 '+(st.counts&&st.counts.promoted||0)+' · 判负 '+(st.counts&&st.counts.rejected||0)+'</div>';
+      '<div class="hint" style="margin-top:6px">学习计数：运行 '+(st.counts&&st.counts.runs||0)+' 次 · 色调变体 '+(st.counts&&st.counts.tone_variants||0)+' 个 · 被验证有效 '+(st.counts&&st.counts.promoted||0)+' · 判负 '+(st.counts&&st.counts.rejected||0)+'</div>' +
+      '<div style="margin-top:12px"><b style="font-size:12.5px">沉淀经验（变体 vs 父代）</b>' +
+      '<div class="tablewrap"><table style="margin-top:6px"><thead><tr><th>时间</th><th>类型/色板</th><th>变体素材</th><th>表现</th><th>Δ CTR</th><th>结论</th></tr></thead><tbody>' +
+      (lrs || '<tr><td colspan="6" class="hint">还没有沉淀：跑闭环产生变体后，样本达标会自动记录结论</td></tr>') + '</tbody></table></div></div>';
   }catch(e){ out.innerHTML = '<span class="hint">加载失败：'+String(e&&e.message||e)+'</span>'; }
 }
 async function clSaveCfg(){

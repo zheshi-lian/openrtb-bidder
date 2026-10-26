@@ -137,10 +137,10 @@
   },
   {
    "path": "/api/admin/invoice-requests/:id/handle",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "ops_console.html 财务卡加开票审批（通过填发票号/驳回）",
-   "reason": "开票涉及真金白银却无 UI"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：ops_console 开票审批（issued 填发票号/reject）"
   },
   {
    "path": "/api/admin/llm/usage",
@@ -172,10 +172,10 @@
   },
   {
    "path": "/api/admin/payout-request/:id",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "ops_console.html 财务卡加出款审批（approve/reject/paid）",
-   "reason": "媒体出款审批涉及真实付款却无 UI"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：ops_console 财务审批 tab（approve/paid/reject）"
   },
   {
    "path": "/api/admin/recharge-orders/:id/handle",
@@ -228,10 +228,10 @@
   },
   {
    "path": "/api/admin/campaigns/auto-review",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "review.html 待审计划卡加\"批量自动过审\"按钮",
-   "reason": "10-26 新增积压清理兜底，有合规门槛+审计，尚无入口"
+   "target": "-",
+   "reason": "2026-10-27 接线：review.html 批量自动过审按钮"
   },
   {
    "path": "/api/ab/experiments/:id",
@@ -368,10 +368,10 @@
   },
   {
    "path": "/api/creative-auto/loop/learnings",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "creative-auto.html\"最近运行\"表旁加沉淀经验卡",
-   "reason": "真查 creative_learning 表；runs 已展示 learnings 无入口，闭环缺一环"
+   "target": "-",
+   "reason": "2026-10-27 接线：creative-auto.html 沉淀经验表"
   },
   {
    "path": "/api/creative-auto/loop/runs",
@@ -760,24 +760,24 @@
   },
   {
    "path": "/api/anticheat/blacklist",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "anti-fraud.html 新增黑名单管理卡",
-   "reason": "黑名单竞价真实生效，页面全静态无任何 API"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：anti-fraud.html 黑名单管理卡"
   },
   {
    "path": "/api/anticheat/config",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "anti-fraud.html 新增阈值配置卡",
-   "reason": "引擎配置真实可读写，运营无入口"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：anti-fraud.html 阈值配置卡"
   },
   {
    "path": "/api/anticheat/events",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "anti-fraud.html 新增事件流表格",
-   "reason": "反作弊事件真实入库，页面无数据面"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：anti-fraud.html 事件流表格"
   },
   {
    "path": "/api/billing/account",
@@ -949,10 +949,10 @@
   },
   {
    "path": "/api/publisher/block-advertiser",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "pub-account.html 新增屏蔽广告主卡",
-   "reason": "竞价真实生效（server.js:3050）但媒体无自助入口"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 屏蔽广告主卡（增删）"
   },
   {
    "path": "/api/publisher/boot",
@@ -1292,17 +1292,17 @@
   },
   {
    "path": "/api/webhooks/:id/test",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "pub-account.html AppLink 回调列表行加\"测试\"按钮",
-   "reason": "回调配置界面已存在（创建/列表），连通性测试按钮缺失"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account Webhook 管理卡测试按钮"
   },
   {
    "path": "/api/console/alerts",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "console.html 总览区加告警面板",
-   "reason": "后端真实查 alerts 表，运营台无任何告警入口"
+   "target": "-",
+   "reason": "2026-10-27 档二接线：console.html 总览告警面板（60s 轮询）"
   },
   {
    "path": "/api/console/report/ab",
@@ -1313,17 +1313,17 @@
   },
   {
    "path": "/api/console/report/attribution",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "reports.html 加归因日报卡",
-   "reason": "真库聚合曝光/点击/转化，媒体域自动收窄"
+   "target": "-",
+   "reason": "2026-10-27 档二接线：reports.html 媒体填充明细卡"
   },
   {
    "path": "/api/console/report/campaigns",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "reports.html 加计划表现表",
-   "reason": "真库计划级表现，支持广告主自见作用域"
+   "target": "-",
+   "reason": "2026-10-27 档二接线：reports.html 计划表现与建议卡"
   },
   {
    "path": "/api/console/report/creatives",
@@ -1334,10 +1334,10 @@
   },
   {
    "path": "/api/console/slo",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "console.html 总览区加 SLO 卡片",
-   "reason": "真实 fill/p99 断言，控制台看不到 SLO 状态"
+   "target": "-",
+   "reason": "2026-10-27 档二接线：console.html 总览 SLO 卡"
   },
   {
    "path": "/api/family-live/pull",
@@ -1404,10 +1404,10 @@
   },
   {
    "path": "/api/reports/demand-quality",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "reports.html 加需求方质量表",
-   "reason": "真库出价/胜率/CPM 聚合，报表中心缺需求侧视图"
+   "target": "-",
+   "reason": "2026-10-27 档二接线：reports.html 需求方质量卡"
   },
   {
    "path": "/api/reports/publisher",
@@ -1558,24 +1558,24 @@
   },
   {
    "path": "/api/publisher/domain-verify/init",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "pub-account.html 接入向导加\"域名 DNS TXT 验证\"步",
-   "reason": "R6 域名归属自动验证，人工审核仍保留但域名环节可零等待"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
   },
   {
    "path": "/api/publisher/domain-verify/check",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "pub-account.html 接入向导加\"域名 DNS TXT 验证\"步",
-   "reason": "R6 域名归属自动验证，人工审核仍保留但域名环节可零等待"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
   },
   {
    "path": "/api/publisher/domain-verify/status",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "pub-account.html 接入向导加\"域名 DNS TXT 验证\"步",
-   "reason": "R6 域名归属自动验证，人工审核仍保留但域名环节可零等待"
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
   },
   {
    "path": "/api/apps/telemetry/report",
@@ -1590,6 +1590,27 @@
    "priority": "P2",
    "target": "tool/image-tool.html 生成页加\"灵感库\"侧栏（点击即填入 prompt）",
    "reason": "2026-10-27 图生视频灵感素材接口，无入口"
+  },
+  {
+   "path": "/api/webhooks",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 接线：pub-account Webhook 管理卡（列表+创建）"
+  },
+  {
+   "path": "/api/webhooks/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 接线：pub-account Webhook 管理卡（删除）"
+  },
+  {
+   "path": "/api/webhooks/deliveries",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 接线：pub-account Webhook 管理卡（最近投递）"
   }
  ],
  "updated_at": "2026-10-26"

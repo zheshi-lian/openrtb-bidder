@@ -84,6 +84,41 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     <div id="rw-reasons" class="hint" style="margin-top:6px"></div>
   </div>
 
+  <div class="card">
+    <h3>事件回调（Webhook）</h3>
+    <div class="hint">平台把关键事件 POST 到你填的地址，带 <code>X-Signature: sha256=&lt;HMAC&gt;</code> 签名（secret 建号时只回显一次，请妥善保存）。先「测试」验证地址可达再上线。2026-10-27 接上入口（此前整套端点无 UI）。</div>
+    <div style="display:flex;gap:6px;align-items:end;margin:8px 0;flex-wrap:wrap">
+      <input id="wh-url" placeholder="https://你的服务/webhook" style="flex:1;min-width:220px">
+      <button class="ghost" onclick="whCreate()">添加回调</button>
+      <button class="ghost" onclick="loadWh()">刷新</button>
+    </div>
+    <div id="wh-list" class="hint">加载中…</div>
+    <div style="margin-top:8px"><b style="font-size:13px">最近投递（50 条）</b><div id="wh-deliv" class="hint">—</div></div>
+  </div>
+
+  <div class="card">
+    <h3>屏蔽广告主（我的流量不给谁投）</h3>
+    <div class="hint">屏蔽在竞价里真实生效：被屏蔽广告主的出价不参与你域名的拍卖（server.js 竞价热路径过滤）。</div>
+    <div style="display:flex;gap:6px;align-items:end;margin:8px 0;flex-wrap:wrap">
+      <input id="ba-adv" placeholder="广告主名称（作用域口径）" style="width:200px">
+      <input id="ba-reason" placeholder="原因（选填）" style="width:160px">
+      <button class="ghost" onclick="baAdd()">屏蔽</button>
+      <button class="ghost" onclick="loadBa()">刷新</button>
+    </div>
+    <div id="ba-list" class="hint">加载中…</div>
+  </div>
+
+  <div class="card">
+    <h3>域名归属验证（DNS TXT，零等待）</h3>
+    <div class="hint">在你的 DNS 服务商为根域加一条 TXT 记录（主机记录 @），生效后点「立即验证」——通过后域名环节免人工等待。</div>
+    <div id="dv-record" class="hint" style="margin:8px 0">加载中…</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="b" onclick="dvCheck()">立即验证</button>
+      <button class="ghost" onclick="dvInit()">重新生成验证记录</button>
+      <span class="hint" id="dv-msg"></span>
+    </div>
+  </div>
+
   <div class="card" id="sec-email">
     <h3>邮箱验证（提现前置）</h3>
     <div class="hint">未验证不影响接 SDK 与看收益；<b>发起提现前必须完成</b>（与广告主侧真实扣费授权同一安全级别）。</div>
@@ -225,6 +260,99 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
       rs.innerHTML = (d.by_status || []).slice(0, 8).map(function(x){
         return '<span class="tag" style="margin:2px 4px 2px 0">' + String(x.status).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }) + ' × ' + x.n + '</span>';
       }).join('') || '暂无明细';
+    }
+    // ── 事件回调 Webhook（2026-10-27 接线：list/create/test/delete/deliveries 此前无任何 UI）──
+    async function loadWh(){
+      if (!whoami()) return;
+      var el = document.getElementById('wh-list');
+      var d = await (await fetch('/api/webhooks')).json().catch(function(){ return {}; });
+      if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
+      var items = d.items || [];
+      el.innerHTML = items.length ? items.map(function(w){
+        return '<div style="padding:6px 0;border-bottom:1px solid #1d2b4d;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<span style="word-break:break-all"><code>' + esc(w.url) + '</code> · ' + (Number(w.enabled)?'<span style="color:#34d399">启用</span>':'停用') +
+          ' · 投递 ' + ((w.deliveries&&w.deliveries.delivered)||0) + '/' + ((w.deliveries&&w.deliveries.total)||0) +
+          (w.last_status?(' · 最近 ' + esc(w.last_status)):'') + '</span>' +
+          '<span><button class="ghost" onclick="whTest(' + w.id + ')">测试</button> <button class="ghost" onclick="whDel(' + w.id + ')">删除</button></span></div>';
+      }).join('') : '<div class="hint">还没有回调，填上方地址添加</div>';
+      var dv = await (await fetch('/api/webhooks/deliveries')).json().catch(function(){ return {}; });
+      var di = (dv.items || []).slice(0, 50);
+      document.getElementById('wh-deliv').innerHTML = di.length ? di.map(function(x){
+        return '<div class="hint">· ' + esc(String(x.created_at||'').slice(0,19)) + ' [' + esc(x.event) + '] ' + esc(x.status) + (x.last_error?(' · ' + esc(x.last_error)):'') + ' → ' + esc(x.url||'') + '</div>';
+      }).join('') : '暂无投递记录';
+    }
+    async function whCreate(){
+      if (!whoami()) return;
+      var url = document.getElementById('wh-url').value.trim();
+      if (!/^https?:\/\//.test(url)) return alert('请填写 http(s):// 开头的完整地址');
+      var r = await fetch('/api/webhooks', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ url: url }) });
+      var d = await r.json().catch(function(){ return {}; });
+      if (d.ok) { alert('已创建 ✓\n\n签名密钥（secret，只显示这一次，请立即保存）：\n' + d.secret + '\n\n回调请求带 X-Signature: sha256=<HMAC(body)>'); document.getElementById('wh-url').value=''; loadWh(); }
+      else alert('创建失败：' + (d.error || r.status));
+    }
+    async function whTest(id){
+      var el = document.getElementById('wh-deliv'); el.textContent = '发送测试事件中（真实 POST 到你的地址，5 秒超时）…';
+      var d = await (await fetch('/api/webhooks/' + id + '/test', { method:'POST' })).json().catch(function(){ return {}; });
+      el.innerHTML = d.ok
+        ? '<span style="color:#34d399">测试通过 ✓（HTTP ' + d.status + '，地址可达且签名校验通过路径已发出）</span>'
+        : '<span style="color:#f87171">测试失败：HTTP ' + d.status + (d.error?(' · ' + esc(d.error)):'') + '——请确认地址可达、能收 POST</span>';
+      setTimeout(loadWh, 1500);
+    }
+    async function whDel(id){
+      if (!confirm('确认删除该回调？')) return;
+      await fetch('/api/webhooks/' + id, { method:'DELETE' });
+      loadWh();
+    }
+    // ── 屏蔽广告主（2026-10-27 接线：竞价真实生效但媒体无自助入口）──
+    async function loadBa(){
+      if (!whoami()) return;
+      var d = await (await fetch('/api/publisher/block-advertiser')).json().catch(function(){ return {}; });
+      var el = document.getElementById('ba-list');
+      if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
+      var list = d.blocked || [];
+      el.innerHTML = list.length ? list.map(function(a){
+        return '<span class="tag" style="margin:2px 4px 2px 0">' + esc(a) +
+          ' <button class="ghost" style="padding:0 6px" onclick="baDel(\'' + esc(String(a).replace(/'/g,'')) + '\')">×移除</button></span>';
+      }).join('') : '没有屏蔽任何广告主';
+    }
+    async function baAdd(){
+      if (!whoami()) return;
+      var adv = document.getElementById('ba-adv').value.trim();
+      if (!adv) return alert('请填广告主名称');
+      var r = await fetch('/api/publisher/block-advertiser', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ advertiser: adv, reason: document.getElementById('ba-reason').value.trim() }) });
+      var d = await r.json().catch(function(){ return {}; });
+      if (!d.ok) return alert('失败：' + (d.error || r.status));
+      document.getElementById('ba-adv').value=''; loadBa();
+    }
+    async function baDel(adv){
+      if (!confirm('解除对 ' + adv + ' 的屏蔽？（立即恢复参拍）')) return;
+      await fetch('/api/publisher/block-advertiser?advertiser=' + encodeURIComponent(adv), { method:'DELETE' });
+      loadBa();
+    }
+    // ── 域名归属验证（2026-10-27 接线：R6 DNS TXT 三端点此前仅 curl 可用）──
+    function _dvRecordHtml(rec){
+      return '请在 DNS 添加：类型 <b>TXT</b> · 主机记录 <b>@</b> · 记录值 <code>' + esc(rec.value) + '</code>';
+    }
+    async function loadDv(){
+      if (!whoami()) return;
+      var d = await (await fetch('/api/publisher/domain-verify/status')).json().catch(function(){ return {}; });
+      var el = document.getElementById('dv-record');
+      if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
+      el.innerHTML = _dvRecordHtml(d.record || {}) + (d.verified ? ' · <span style="color:#34d399">已验证 ✓（' + esc(String(d.verified_at?new Date(Number(d.verified_at)).toISOString().slice(0,10):'')) + '）</span>' : ' · <span style="color:#fbbf24">未验证</span>');
+    }
+    async function dvCheck(){
+      var m = document.getElementById('dv-msg'); m.textContent = 'DNS 实时查询中…';
+      var d = await (await fetch('/api/publisher/domain-verify/check', { method:'POST' })).json().catch(function(){ return {}; });
+      m.textContent = d.hint || (d.verified ? '验证通过' : '未通过');
+      loadDv();
+    }
+    async function dvInit(){
+      if (!confirm('重新生成验证记录？旧 TXT 记录将失效（域名已验证的不受影响）。')) return;
+      var d = await (await fetch('/api/publisher/domain-verify/init', { method:'POST' })).json().catch(function(){ return {}; });
+      if (!d.ok) return alert('失败：' + (d.error || 'unknown'));
+      document.getElementById('dv-record').innerHTML = _dvRecordHtml(d.record || {});
+      document.getElementById('dv-msg').textContent = '已生成新记录';
     }
     async function loadSettle(){
       if (!whoami()) return;
@@ -409,6 +537,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
         : '<span class="hint">这些曝光尚未落到 bid_win_log（还没计胜），收入明细为空。</span>';
     }
     whoami(); loadKey(); loadPay(); loadSettle(); loadPayout(); loadWinNotices(); loadAlerts(); loadRewardSummary();
+    loadWh(); loadBa(); loadDv();
   </script>
 
 <script src="/sitemap.js?v=8bea7dff2e"></script>

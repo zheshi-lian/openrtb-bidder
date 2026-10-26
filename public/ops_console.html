@@ -44,6 +44,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
       <button data-t="bs" class="tab">品牌安全</button>
       <button data-t="recharge" class="tab">充值核验</button>
       <button data-t="llm" class="tab">平台 AI 能力</button>
+      <button data-t="finance" class="tab">财务审批</button>
     </div>
 
     <!-- 审计日志 -->
@@ -224,6 +225,25 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
         <span class="msg" id="gxMsg"></span>
       </div>
     </div>
+
+    <!-- 财务审批（2026-10-27 接线：出款/开票此前只有后端端点，真金白银审批靠 curl） -->
+    <div id="t-finance" class="card hide">
+      <div style="margin-bottom:14px">
+        <h3 style="margin-top:0">出款审批（媒体提现）</h3>
+        <p class="hint" style="margin:0 0 8px">approve=批准待汇款 · paid=已汇款（自动冲减媒体应付，负值计提） · reject=驳回（须填原因）。全流程写审计日志。</p>
+        <div class="row"><select id="paySt"><option value="">全部状态</option><option value="pending">待审 pending</option><option value="approved">已批 approved</option><option value="paid">已出款 paid</option><option value="rejected">已驳回 rejected</option></select>
+          <button class="go" onclick="loadPayouts()">刷新</button><span class="msg" id="payMsg"></span></div>
+        <div style="overflow:auto"><div class="tablewrap"><table id="payTable">
+          <thead><tr><th>id</th><th>媒体</th><th>金额(元)</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+      <div style="border-top:1px dashed #2f4170;padding-top:14px">
+        <h3 style="margin-top:0">开票审批（广告主申请）</h3>
+        <p class="hint" style="margin:0 0 8px">开票=通过并填发票号（会站内通知广告主）；驳回=填原因。列表含全部广告主申请（admin 视角）。</p>
+        <button class="go" onclick="loadInvReq()">刷新申请列表</button><span class="msg" id="invMsg"></span>
+        <div style="overflow:auto;margin-top:8px"><div class="tablewrap"><table id="invTable">
+          <thead><tr><th>id</th><th>广告主</th><th>抬头</th><th>税号</th><th>金额(元)</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+    </div>
   </div>
 </div>
 <script>
@@ -238,12 +258,66 @@ async function boot(){
     const r=await fetch('/api/admin/audit?limit=1',{headers:H()});
     if(r.status===401||r.status===403){ $('gateMsg').textContent='当前令牌无管理员权限，无法打开运营控制台。'; return; }
     $('gate').classList.add('hide'); $('main').classList.remove('hide');
-    loadAudit(); loadInvites(); loadBS(); loadLlmConfig(); loadGenCfgOps(); loadQrCfg(); loadQrOrders();
+    // ── 财务审批（2026-10-27 接线：payout/invoice 审批此前无 UI，真金白银靠 curl）──
+function _finTag(st){
+  const c={pending:'#fbbf24',approved:'#7fd1ff',paid:'#34d399',rejected:'#f87171'}[st]||'#93a3c4';
+  return '<span class="tag" style="color:'+c+';border-color:'+c+'55">'+esc(st||'-')+'</span>';
+}
+async function loadPayouts(){
+  const st=$('paySt').value, m=$('payMsg');
+  try{
+    const r=await fetch('/api/admin/payout-requests'+(st?('?status='+st):''),{headers:H()}); const j=await r.json();
+    const tb=$('payTable').querySelector('tbody'); tb.innerHTML='';
+    (j.items||[]).forEach(x=>{ const tr=document.createElement('tr');
+      const ops=x.status==='pending'
+        ? '<button class="go" onclick="payoutAct('+x.id+',\'approve\')">批准</button> <button onclick="payoutAct('+x.id+',\'paid\')">已汇款</button> <button class="bad" onclick="payoutAct('+x.id+',\'reject\')">驳回</button>'
+        : '<span class="hint">'+esc(x.admin_note||'-')+'</span>';
+      tr.innerHTML='<td>'+x.id+'</td><td>'+esc(x.publisher)+'</td><td><b>'+(Number(x.amount_cny)||0).toFixed(2)+'</b></td><td>'+_finTag(x.status)+'</td><td class="hint">'+esc(x.note||'')+'</td><td>'+ops+'</td>';
+      tb.appendChild(tr); });
+    if(!(j.items||[]).length) tb.innerHTML='<tr><td colspan="6" class="hint">暂无出款申请</td></tr>';
+    m.className='msg ok'; m.textContent='共 '+((j.items||[]).length)+' 条';
+  }catch(e){ m.className='msg err'; m.textContent='加载失败：'+e.message; }
+}
+async function payoutAct(id,action){
+  const note=action==='reject'?(prompt('驳回原因（媒体会看到）：')||''):(prompt('备注（可选）：')||'');
+  if(action==='reject'&&!note.trim()) return;
+  if(action==='paid'&&!confirm('确认已向媒体完成汇款？\n\n标记 paid 会自动冲减该媒体的应付分成（负值计提），并写审计日志。')) return;
+  const r=await fetch('/api/admin/payout-request/'+id,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},H()),body:JSON.stringify({action,note})});
+  const j=await r.json().catch(()=>({}));
+  const m=$('payMsg'); m.className='msg '+(j.ok?'ok':'err'); m.textContent=j.ok?('已'+(action==='paid'?'标记出款':action==='approve'?'批准':'驳回')+' #'+id):(j.error||'操作失败');
+  loadPayouts();
+}
+async function loadInvReq(){
+  const m=$('invMsg');
+  try{
+    const r=await fetch('/api/advertiser/invoice-requests',{headers:H()}); const j=await r.json();
+    const tb=$('invTable').querySelector('tbody'); tb.innerHTML='';
+    (j.items||[]).forEach(x=>{ const tr=document.createElement('tr');
+      const ops=x.status==='pending'
+        ? '<button class="go" onclick="invAct('+x.id+',\'issued\')">开票</button> <button class="bad" onclick="invAct('+x.id+',\'reject\')">驳回</button>'
+        : '<span class="hint">'+esc(x.invoice_no||x.handle_note||'-')+'</span>';
+      tr.innerHTML='<td>'+x.id+'</td><td>'+esc(x.advertiser)+'</td><td>'+esc(x.title)+'</td><td class="mono">'+esc(x.tax_no||'-')+'</td><td><b>'+(Number(x.amount_cny)||0).toFixed(2)+'</b></td><td>'+_finTag(x.status)+'</td><td>'+ops+'</td>';
+      tb.appendChild(tr); });
+    if(!(j.items||[]).length) tb.innerHTML='<tr><td colspan="7" class="hint">暂无开票申请</td></tr>';
+    m.className='msg ok'; m.textContent='共 '+((j.items||[]).length)+' 条';
+  }catch(e){ m.className='msg err'; m.textContent='加载失败：'+e.message; }
+}
+async function invAct(id,action){
+  let invoiceNo='',note='';
+  if(action==='issued'){ invoiceNo=(prompt('发票号（必填）：')||'').trim(); if(!invoiceNo) return; note=prompt('备注（可选，会通知广告主）：')||''; }
+  else { note=(prompt('驳回原因（必填，会通知广告主）：')||'').trim(); if(!note) return; }
+  const r=await fetch('/api/admin/invoice-requests/'+id+'/handle',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H()),body:JSON.stringify({action,invoice_no:invoiceNo,note})});
+  const j=await r.json().catch(()=>({}));
+  const m=$('invMsg'); m.className='msg '+(j.ok?'ok':'err'); m.textContent=j.ok?(action==='issued'?'已开票并通知广告主':'已驳回并通知广告主'):(j.error||'操作失败');
+  loadInvReq();
+}
+
+loadAudit(); loadInvites(); loadBS(); loadLlmConfig(); loadGenCfgOps(); loadQrCfg(); loadQrOrders();
   }catch(e){ $('gateMsg').textContent='校验失败：'+e.message; }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['audit','invite','trust','bs','recharge','llm'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  ['audit','invite','trust','bs','recharge','llm','finance'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
 });
 
 async function loadAudit(){
