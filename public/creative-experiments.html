@@ -214,7 +214,13 @@ function expLoad(){
         +'<td>'+esc(x.status)+'</td>'
         +'<td>'+(x.result?('<span style="color:'+(x.result==='winner'?'#34d399':(x.result==='loser'?'#f87171':'#fbbf24'))+'">'+esc(x.result)+'</span>'+(x.result_note?'<div class="hint">'+esc(x.result_note)+'</div>':'')):'—')+'</td>'
         +'<td style="white-space:nowrap">';
-      if(x.status==='backlog') h+='<button class="ghost" onclick="expStart('+x.id+')">开始</button> <button class="ghost" onclick="expSet('+x.id+',\'archived\')">归档</button>';
+      if(x.status==='backlog') h+='<button class="ghost" onclick="expStart('+x.id+')">开始</button> <button class="ghost" onclick="expSet('+x.id+',\'archived\')">归档</button>'
+        // ICE 评分编辑（2026-10-27 接线 PUT /api/advertiser/experiments/:id：打分真实落库，此前 backlog 行只有开始/归档）
+        +'<div style="margin-top:4px;display:flex;gap:3px;align-items:center;flex-wrap:wrap">'
+        +' I<input id="exp_i_'+x.id+'" type="number" min="0" max="10" value="'+(x.impact!=null?x.impact:5)+'" style="width:44px">'
+        +' C<input id="exp_c_'+x.id+'" type="number" min="0" max="10" value="'+(x.confidence!=null?x.confidence:5)+'" style="width:44px">'
+        +' E<input id="exp_e_'+x.id+'" type="number" min="0" max="10" value="'+(x.ease!=null?x.ease:5)+'" style="width:44px">'
+        +' <button class="ghost" onclick="expIce('+x.id+')">存评分</button></div>';
       else if(x.status==='running') h+='<select id="exp_res_'+x.id+'" style="width:90px"><option value="winner">胜出</option><option value="loser">落败</option><option value="inconclusive" selected>不确定</option></select> '
         +'<input id="exp_note_'+x.id+'" placeholder="归因一句话" style="width:130px"> <button class="ghost" onclick="expFinish('+x.id+')">归档结论</button>';
       else h+='<span class="hint">'+(x.decided_at?String(x.decided_at).slice(0,10):'')+'</span>';
@@ -223,6 +229,16 @@ function expLoad(){
     h+='</tbody></table></div>';
     document.getElementById('expList').innerHTML=h;
   }).catch(function(){ document.getElementById('expSummary').textContent='实验库读取失败'; });
+}
+// ICE 评分落库（2026-10-27 接线）：impact/confidence/ease 各 0-10，后端算 ice_score 排序用
+function expIce(id){
+  var b = { impact: +document.getElementById('exp_i_'+id).value || 0,
+            confidence: +document.getElementById('exp_c_'+id).value || 0,
+            ease: +document.getElementById('exp_e_'+id).value || 0 };
+  api('/api/advertiser/experiments/'+id,{method:'PUT',body:JSON.stringify(b)}).then(function(r){ return r.json(); }).then(function(d){
+    if(d.error){ alert('保存失败：'+d.error); return; }
+    expLoad();
+  });
 }
 function expAdd(){
   var t=document.getElementById('exp_title').value.trim();

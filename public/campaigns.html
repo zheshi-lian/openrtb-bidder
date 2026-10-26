@@ -471,7 +471,9 @@
       <div><label style="display:block;margin-bottom:3px">日预算(元)</label><input id="e_dcap" type="number" step="0.01" min="0" style="width:100%"></div>
       <!-- 与创建表单统一为 OCPI：此前这里是 OCPV，编辑一个 oCPI 计划时值不在选项里 → 下拉静默回落成 CPM → 保存后出价目标被改掉 -->
       <div><label style="display:block;margin-bottom:3px">投放目标</label><select id="e_goal" style="width:100%"><option value="CPM">CPM</option><option value="CPA">CPA</option><option value="OCPI">oCPI（目标单次安装成本）</option><option value="ROAS">ROAS</option></select></div>
-      <div><label style="display:block;margin-bottom:3px" id="e_bvl">目标 CPM(元)</label><input id="e_bv" type="number" step="0.1" min="0" style="width:100%"></div>
+      <div><label style="display:block;margin-bottom:3px" id="e_bvl">目标 CPM(元)</label><input id="e_bv" type="number" step="0.1" min="0" style="width:100%">
+        <button type="button" class="ghost" style="margin-top:4px" onclick="showBidLandscape()">查竞价环境</button>
+        <div id="e_blout" class="hint" style="margin-top:4px;max-width:260px"></div></div>
       <div><label style="display:block;margin-bottom:3px">底价(元)</label><input id="e_bf" type="number" step="0.01" min="0" style="width:100%"></div>
       <div><label style="display:block;margin-bottom:3px">竞价策略</label><select id="e_bs" style="width:100%"><option value="MAX">最大化消耗</option><option value="TARGET_CPM">目标 CPM</option><option value="TARGET_CPA">目标 CPA</option><option value="AUTO">自动</option></select></div>
       <div><label style="display:block;margin-bottom:3px">国家</label><input id="e_country" placeholder="CN" style="width:100%"></div>
@@ -1502,6 +1504,23 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
       el.addEventListener('change', () => { editPromoDirty = true; });
       el.addEventListener('input', () => { editPromoDirty = true; });
     });
+  }
+  // 竞价环境（2026-10-27 接线 /api/advertiser/bid-landscape）：同品类清盘价分布 → 不同出价的估算胜率
+  async function showBidLandscape(){
+    const out = document.getElementById('e_blout'); if(!out) return;
+    const cid = (typeof editCache !== 'undefined' && editCache && editCache.id) ? editCache.id : 0;
+    out.textContent = '加载中…';
+    try{
+      const r = await fetch('/api/advertiser/bid-landscape' + (cid ? ('?campaign_id=' + cid + '&days=14') : '?days=14'));
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok || d.error){ out.textContent = '加载失败：' + (d.error || r.status); return; }
+      const curve = (d.curve || []).filter(x => x.est_win_rate != null).slice(0, 6);
+      const own = d.own || {}; const sug = d.suggested || {};
+      out.innerHTML = '<div>品类 <b>' + (d.category || '全站') + '</b> 近 ' + (d.days || 14) + ' 天（样本 ' + (d.sample_size || 0) + '）：</div>' +
+        '<div style="margin-top:3px">胜率 50% ↔ 出价 ¥' + (sug.win_rate_50_bid_cny ?? '—') + ' · 70% ↔ ¥' + (sug.win_rate_70_bid_cny ?? '—') + ' · 90% ↔ ¥' + (sug.win_rate_90_bid_cny ?? '—') + '</div>' +
+        (own.wins != null ? '<div style="margin-top:3px">本计划：胜出 ' + own.wins + ' 次，平均清盘 ¥' + own.avg_clear_cny + '</div>' : '') +
+        (d.insufficient ? '<div style="color:#fbbf24;margin-top:3px">样本不足 20，仅供参考</div>' : '');
+    }catch(e){ out.textContent = '网络错误：' + e.message; }
   }
   async function editCampaign(cid){
     try{

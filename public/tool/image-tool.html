@@ -40,6 +40,12 @@
   .cta:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 32px -12px rgba(34,211,238,.5)}
   .cta:disabled{opacity:.45;cursor:not-allowed;transform:none}
   .cta.ad{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
+  .stylechips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .stylechips .chip.on{border-color:var(--acc2);color:var(--acc2);background:rgba(34,211,238,.08)}
+  .wheelbtn{display:block;margin:12px auto 0;padding:9px 20px;border:1px dashed rgba(34,211,238,.4);
+    background:transparent;color:var(--acc2);border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:.18s}
+  .wheelbtn:hover{background:rgba(34,211,238,.07);border-style:solid}
+  .wheelbtn:disabled{opacity:.6;cursor:wait}
   .credithint{margin-top:10px;text-align:center;font-size:12.5px;color:var(--mut)}
   .credithint b{color:var(--acc)}
   .err{display:none;margin-top:12px;padding:11px 14px;background:rgba(244,83,106,.1);border:1px solid rgba(244,83,106,.4);color:#ef8fa0;border-radius:10px;font-size:13px}
@@ -133,10 +139,18 @@
       <span class="chip">🚀 火箭发射</span>
       <span class="chip">🌸 樱花飘落</span>
     </div>
+    <button class="wheelbtn" id="wheelbtn" type="button">🎲 没灵感？转一下</button>
     <div class="ratio" id="ratio">
       <button data-r="9:16" class="on">竖屏<em>9:16 · 手机全屏</em></button>
       <button data-r="16:9">横屏<em>16:9 · 视频平台</em></button>
       <button data-r="1:1">方形<em>1:1 · 朋友圈</em></button>
+    </div>
+    <div class="stylechips" id="stylechips">
+      <span class="chip" data-suffix="，电影感运镜，浅景深，35mm 胶片质感">🎬 电影感</span>
+      <span class="chip" data-suffix="，日系动漫风格，赛璐璐上色，柔和光线">🎎 日系动漫</span>
+      <span class="chip" data-suffix="，赛博朋克霓虹夜景，湿润反光">🌃 赛博朋克</span>
+      <span class="chip" data-suffix="，黏土定格动画质感，微缩景深">🧸 定格动画</span>
+      <span class="chip" data-suffix="，水墨晕染风格，留白构图">🖌 水墨</span>
     </div>
     <button class="cta" id="go">🎬 生成视频</button>
     <div class="credithint" id="chint">剩余额度 <b id="credits">–</b> 次</div>
@@ -150,6 +164,7 @@
       <div class="t2" id="staget2">通常 1–3 分钟，生成完自动播放</div>
       <div class="bar"><i id="bar"></i></div>
       <div class="t2" style="margin-top:10px">可以离开页面，生成完成后回来点「我的生成」查看</div>
+      <div class="al-slot" data-placement="t2v_ai_hint" data-format="ai_hint" data-cat="tools" data-geo="CN" data-defer="1" style="margin-top:14px"></div>
     </div>
     <div class="res" id="res">
       <div class="vframe"><video id="video" controls loop muted playsinline></video></div>
@@ -174,6 +189,19 @@
       <button class="adbtn" id="adbtn">▶ 看广告 +1 次</button>
     </div>
   </div>
+  <div class="card">
+    <div class="earnrow">
+      <div class="lbl">不想看视频？回答赞助商一道小题也行<small>答完即到账，同样计入当日广告上限</small></div>
+    </div>
+    <div class="al-slot" data-placement="t2v_task" data-format="ai_task" data-cat="tools" data-geo="CN" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2 class="sec">灵感墙 · 来自广告主的真实创意</h2>
+    <div class="grid" id="insp" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))"></div>
+    <div class="empty" id="inspempty">灵感墙还在准备中…</div>
+    <div class="credithint">点一张灵感卡，看完赞助视频即解锁完整创意 +1 次生成额度 · 也可分享给朋友</div>
+  </div>
 
   <div class="card">
     <h2 class="sec">常见问题</h2>
@@ -192,8 +220,9 @@
   <div class="al-slot" data-placement="t2v_native" data-format="native" data-cat="tools" data-geo="CN"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/track.js" data-app="t2v" defer></script>
-<script async src="/pub_sdk.js?v=2.1.4"></script>
+<script src="/play-next.js?v=1" defer></script>
+<script src="/track.js?v=plat1" data-app="t2v" defer></script>
+<script async src="/pub_sdk.js?v=2.2.0"></script>
 <script defer src="/qrcode.min.js"></script>
 <script>
 (function () {
@@ -250,6 +279,45 @@
     c.onclick = function () { prompt.value = examples[c.textContent] || c.textContent; hideErr(); renderCredits(); prompt.focus(); };
   });
 
+  /* ── 风格 chips：给 prompt 追加风格后缀（可叠加可取消）────────────── */
+  var styleSuffix = '';
+  Array.prototype.forEach.call(document.querySelectorAll('#stylechips .chip'), function (c) {
+    c.onclick = function () {
+      var on = c.classList.contains('on');
+      Array.prototype.forEach.call(document.querySelectorAll('#stylechips .chip'), function (x) { x.classList.remove('on'); });
+      if (on) { styleSuffix = ''; return; }
+      c.classList.add('on');
+      styleSuffix = c.getAttribute('data-suffix') || '';
+    };
+  });
+
+  /* ── 灵感转盘：滚动画题×画风组合填入 prompt（等待动画本身就是小游戏）── */
+  var WHEEL = [
+    ['一只柯基在草地上飞奔', '电影感'], ['深夜拉面店的蒸汽', '日系动漫'], ['太空站舷窗外的极光', '赛博朋克'],
+    ['蒲公英种子乘风起飞', '水墨'], ['小机器人修理自己', '定格动画'], ['暴雨中的红伞', '电影感'],
+    ['萤火虫掠过竹林', '水墨'], ['冲浪者钻进浪管', '电影感'], ['纸飞机穿过云层', '日系动漫'],
+    ['猫爪按下钢琴键', '定格动画'], ['热气球掠过峡谷', '电影感'], ['雪夜里的一盏灯笼', '水墨']
+  ];
+  $('wheelbtn').onclick = function () {
+    var btn = this;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var rolls = 14, i = 0;
+    var timer = setInterval(function () {
+      var pair = WHEEL[Math.floor(Math.random() * WHEEL.length)];
+      prompt.value = pair[0] + '，' + pair[1] + '质感';
+      i++;
+      if (i >= rolls) {
+        clearInterval(timer);
+        var pick = WHEEL[Math.floor(Math.random() * WHEEL.length)];
+        prompt.value = pick[0] + '。镜头语言：中景缓慢推近，光线自然，' + pick[1] + '质感，画面干净无文字。';
+        if (window.alTrack) alTrack('wheel_spin', { tool: 't2v' });
+        btn.disabled = false;
+        hideErr(); renderCredits(); prompt.focus();
+      }
+    }, 70);
+  };
+
   /* ── 画幅选择 ──────────────────────────────────────────────────── */
   var ratio = '9:16';
   Array.prototype.forEach.call(document.querySelectorAll('#ratio button'), function (b) {
@@ -273,6 +341,7 @@
     var t0 = Date.now();
     var i = 0, pct = 8;
     stage.classList.add('on'); res.classList.remove('on');
+    try { if (typeof window.__t2vHintRefresh === 'function') window.__t2vHintRefresh(); } catch (e) {}   // 生成中 → 亮出赞助提示位
     elapsedTimer = setInterval(function () {
       var s = Math.round((Date.now() - t0) / 1000);
       staget2.textContent = '已进行 ' + Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒 · 通常 1–3 分钟';
@@ -348,8 +417,8 @@
   go.onclick = function () {
     hideErr();
     if (credits <= 0) { earnByAd(); return; }
-    var p = prompt.value.trim();
-    if (p.length < 2) { showErr('先写一句你想看到的画面（至少 2 个字）'); prompt.focus(); return; }
+    var p = (prompt.value.trim() + (styleSuffix || '')).trim();
+    if (prompt.value.trim().length < 2) { showErr('先写一句你想看到的画面（至少 2 个字）'); prompt.focus(); return; }
     if (p.length > 500) { showErr('描述请控制在 500 字以内'); return; }
     setBusy(true);
     fetch('/api/t2v/generate', {
@@ -478,18 +547,21 @@
      绝不发无 ad_unit_id 的请求（对账黑洞）。激励空拍时降级插屏，再不行如实报缺库存。 */
   var T2V = {};   // placements map
   function t2vDefineSlots() {
+    var deferred = [];
     document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
       var p = T2V[el.getAttribute('data-placement')];
       if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
       el.setAttribute('data-defined', '1');
-      平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
+      var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
         cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+      if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id);  // ai_hint：生成开始才请求
     });
+    if (deferred.length) window.__t2vHintRefresh = function () { try { 平台.refresh(deferred); } catch (e) {} };
     平台.refresh();
   }
   function bootAds() {
     try {
-      var want = ['t2v_credit', 't2v_native'];
+      var want = ['t2v_credit', 't2v_native', 't2v_ai_hint', 't2v_task'];
       fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
         .then(function (r) { return r.json(); })
         .then(function (d) {
@@ -516,14 +588,122 @@
   /* 插屏兜底形态已按产品口径下线（激励位空拍 → 如实报缺库存，不再做插屏特例）。 */
   adbtn.onclick = earnByAd;
 
+  /* ── 灵感墙（2026-10-27）：广告主已审核创意 → 内容供给 + 激励闸门 ──
+     完整观看必须走 平台.showRewarded 真实竞价（激励位素材本身就来自广告主创意，
+     rw_media_source=advertiser_vast/media），绝不绕过拍卖免费播完整条。
+     解锁成功 = 服务端 +1 额度 + 打开该创意完整播放与分享。 */
+  function loadInspiration() {
+    var box = $('insp'), empty = $('inspempty');
+    fetch('/api/t2v/inspiration').then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok || !(j.items || []).length) return;
+      empty.style.display = 'none';
+      box.innerHTML = '';
+      j.items.forEach(function (it) {
+        if (!it.media_url) return;
+        var d = document.createElement('div'); d.className = 'thumb'; d.style.aspectRatio = '9/12';
+        var v = document.createElement('video');
+        v.src = it.media_url; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
+        var s = document.createElement('span'); s.textContent = (it.title || '创意').slice(0, 20);
+        d.appendChild(v); d.appendChild(s);
+        d.onclick = function () { unlockInspiration(it); };
+        d.onmouseenter = function () { v.play().catch(function () {}); };
+        d.onmouseleave = function () { v.pause(); };
+        box.appendChild(d);
+      });
+      track('inspiration_view', { count: j.items.length });
+    }).catch(function () {});
+  }
+
+  var inspModal = null;
+  function unlockInspiration(it) {
+    if (inspModal) return;
+    var unit = (T2V.t2v_credit || {}).ad_unit_id;
+    if (!window.平台 || !平台.showRewarded || !unit) { toast('广告组件还没加载好，稍等几秒再点'); return; }
+    track('inspiration_unlock_click', { id: it.id });
+    adbtn.disabled = true;
+    平台.showRewarded({ adUnit: unit, placement: 't2v_earn_credit' }).then(function (r) {
+      if (r && r.granted) {
+        if (r.credits != null) credits = r.credits; else credits += 1;
+        adEarned += 1; renderCredits();
+        track('inspiration_unlocked', { id: it.id, impid: (r && r.impid) || '' });
+        openInspModal(it);
+      } else {
+        var why = (r && r.reason) || '';
+        track('inspiration_unlock_fail', { id: it.id, reason: why });
+        toast(why === 'ABANDONED' || why === 'INCOMPLETE_WATCH' ? '要看完整个视频才能解锁灵感哦' : '广告暂不可用（' + why + '），稍后再试');
+      }
+    }).catch(function () { toast('广告播放失败，请稍后再试'); })
+      .then(function () { adbtn.disabled = false; });
+  }
+
+  function openInspModal(it) {
+    var ov = document.createElement('div'); ov.className = 'sh-ov';
+    ov.innerHTML =
+      '<div class="sh-card" role="dialog" aria-label="灵感创意" style="max-width:420px;text-align:left">'
+      + '<button class="sh-x" aria-label="关闭">✕</button>'
+      + '<h3>💡 灵感 · ' + (it.title || '广告主创意').replace(/</g, '&lt;') + '</h3>'
+      + '<div class="sh-sub">已解锁完整观看 · 额度 +1 已到账</div>'
+      + '<div style="border-radius:12px;overflow:hidden;background:#000"><video id="inspv" controls playsinline style="width:100%;max-height:52vh;display:block"></video></div>'
+      + '<div class="sh-svcs" style="justify-content:stretch">'
+      + '<button id="inspshare">🔗 分享这条灵感</button>'
+      + '<button id="inspuse" style="background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;border:0">✍ 用这个感觉生成</button>'
+      + '</div></div>';
+    document.body.appendChild(ov);
+    inspModal = ov;
+    var pv = ov.querySelector('#inspv'); pv.src = it.media_url;
+    pv.play().catch(function () {});
+    requestAnimationFrame(function () { ov.classList.add('on'); });
+    setTimeout(function () { ov.classList.add('on'); }, 60);
+    function close() { ov.classList.remove('on'); try { pv.pause(); } catch (e) {} setTimeout(function () { ov.remove(); inspModal = null; }, 200); }
+    ov.querySelector('.sh-x').onclick = close;
+    ov.onclick = function (ev) { if (ev.target === ov) close(); };
+    ov.querySelector('#inspshare').onclick = function () {
+      var text = '「' + (it.title || '一条很棒的 AI 视频创意') + '」——来生成你自己的版本 👉 ' + location.href;
+      track('share_click', { what: 'inspiration', id: it.id });
+      if (navigator.share) navigator.share({ title: 'AI 文生视频灵感', text: text, url: location.href })
+        .then(function () { track('share_success', { what: 'inspiration', id: it.id, method: 'native' }); }, function () {});
+      else if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(text).then(function () { toast('已复制，去粘贴给朋友吧'); track('share_success', { what: 'inspiration', id: it.id, method: 'copy' }); });
+    };
+    ov.querySelector('#inspuse').onclick = function () {
+      prompt.value = (it.title || '') + '，' + prompt.value.trim();
+      close(); hideErr(); renderCredits();
+      window.scrollTo({ top: 0, behavior: 'smooth' }); prompt.focus();
+    };
+  }
+
+  // ai_task 答对：中继 /api/t2v/reward?sid= 已在服务端 +1 额度（与激励视频同账本），
+  // 这里只负责拉一次权威余额刷新 UI，不让前端自己加数字。
+  (function listenTask() {
+    var el = document.querySelector('[data-placement="t2v_task"]');
+    if (!el) return;
+    el.addEventListener('al-task-granted', function (e) {
+      if (!e || !e.detail || !e.detail.granted) return;
+      track('t2v_ad_rewarded', { via: 'task', impid: e.detail.impid || '' });
+      fetch('/api/t2v/boot?sid=' + encodeURIComponent(sid)).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok) { credits = j.credits || 0; adEarned = j.ad_earned_today || 0; renderCredits(); toast('✅ 任务完成，额度 +1'); }
+      }).catch(function () {});
+    });
+  })();
+
   /* ── 启动 ──────────────────────────────────────────────────────── */
   fetch('/api/t2v/boot?sid=' + encodeURIComponent(sid))
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.ok) throw new Error('boot failed');
       credits = j.credits || 0; adCap = j.ad_daily_cap || 10; adEarned = j.ad_earned_today || 0;
-      renderCredits(); loadHistory(); bootAds();
+      renderCredits(); loadHistory(); loadInspiration(); bootAds();
       track('t2v_boot', { credits: credits });
+      // 生成服务健康状态条（2026-10-27 接线 /api/t2v/health：模型/通道就绪态此前用户不可见）
+      fetch('/api/t2v/health').then(function (r) { return r.json(); }).then(function (h) {
+        if (!h || !h.ok) return;
+        var bar = document.createElement('div');
+        bar.style.cssText = 'margin:6px 0;font-size:12px;color:#94a3b8;text-align:center';
+        bar.textContent = '生成通道：' + (h.provider || '未知') + (h.model ? (' · ' + h.model) : '') +
+          (h.video_ready ? ' · 视频就绪 ✓' : ' · 视频通道未配置（仅图片）');
+        var anchor = creditsEl && creditsEl.parentNode;
+        if (anchor) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+      }).catch(function () {});
     })
     .catch(function () { creditsEl.textContent = '0'; });
 

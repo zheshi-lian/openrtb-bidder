@@ -213,8 +213,19 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
       return okd;
     }
     function copyUnitId(id, btn){ copyText(id, btn); }
-    function copyUnitCode(id, fmt, floor, btn){
+    // 复制接入代码（2026-10-27 改调后端 /api/ad-units/:adunit/snippet：buildAdUnitSnippet 是权威口径，
+    // 此前前端 PubKit.snippet 重复实现一份容易漂移；拉取失败再兜底本地生成）
+    async function copyUnitCode(id, fmt, floor, btn){
       if (!window.PubKit) return copyText('', btn);
+      try {
+        const r = await fetch('/api/ad-units/' + encodeURIComponent(id) + '/snippet');
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.snippet) {
+          copyText(d.snippet, btn);
+          if (d.preview_url) console.log('单元预览：' + d.preview_url);
+          return;
+        }
+      } catch (e) { /* 网络失败 → 本地兜底 */ }
       PubKit.copy(PubKit.snippet({ ad_unit_id: id, format: fmt, floor_cny: floor }), btn);
     }
     function copySnippet(){

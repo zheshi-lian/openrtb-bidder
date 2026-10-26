@@ -242,10 +242,10 @@
   },
   {
    "path": "/api/ad-units/:adunit/snippet",
-   "action": "WIRE",
-   "priority": "P3",
-   "target": "ad_units.html 单元行\"复制代码\"改调此端点",
-   "reason": "后端 snippet 权威口径，前端 PubKit 重复实现易漂移"
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：ad_units.html 复制代码改调后端权威 snippet"
   },
   {
    "path": "/api/ad-units/:id",
@@ -452,10 +452,10 @@
   },
   {
    "path": "/api/advertiser/bid-landscape",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "campaigns.html 计划出价区加\"竞价环境\"参考",
-   "reason": "真实库计算带越权校验，全站无入口"
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：campaigns.html 编辑弹窗\"查竞价环境\"（品类清盘价分布→出价建议）"
   },
   {
    "path": "/api/advertiser/cohort",
@@ -501,10 +501,10 @@
   },
   {
    "path": "/api/advertiser/experiments/:id",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "growth-workbench.html 实验卡加 ICE 评分编辑",
-   "reason": "ICE 打分真实落库，但全站无实验管理 UI"
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：creative-experiments.html backlog 行 ICE 评分编辑"
   },
   {
    "path": "/api/advertiser/insights/apply/log",
@@ -557,17 +557,17 @@
   },
   {
    "path": "/api/analytics/reach",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "analytics.html 加\"触达&频次\"卡",
-   "reason": "reachFrequency 真实计算带越权校验，无前端入口"
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：adv-report.html 触达&频次卡（计划ID可选）"
   },
   {
    "path": "/api/attrib/events",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "adv-attribution.html 加\"事件明细\"卡",
-   "reason": "事件流水查询，页面只调了漏斗/对账/用量"
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：adv-attribution.html 归因事件明细表"
   },
   {
    "path": "/api/attrib/funnel",
@@ -627,10 +627,10 @@
   },
   {
    "path": "/api/ltv/revenue-summary",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P2",
-   "target": "growth-cohort.html LTV 视角加付费汇总卡",
-   "reason": "付费用户/流水真实聚合，仅 revenue-event 被调"
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：growth-cohort.html 付费汇总卡"
   },
   {
    "path": "/api/ml/calibrate",
@@ -1306,10 +1306,10 @@
   },
   {
    "path": "/api/console/report/ab",
-   "action": "WIRE",
-   "priority": "P3",
-   "target": "reports.html 加 A/B 实验报表区",
-   "reason": "DB 实时聚合 ab_experiments，仅缺页面入口"
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：reports.html A/B 实验曝光表"
   },
   {
    "path": "/api/console/report/attribution",
@@ -1327,10 +1327,10 @@
   },
   {
    "path": "/api/console/report/creatives",
-   "action": "WIRE",
-   "priority": "P3",
-   "target": "reports.html 创意表现表",
-   "reason": "真库创意级表现 TOP100，仅缺入口"
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：reports.html 创意表现 TOP100"
   },
   {
    "path": "/api/console/slo",
@@ -1502,10 +1502,10 @@
   },
   {
    "path": "/api/t2v/health",
-   "action": "WIRE",
-   "priority": "P3",
-   "target": "tool/image-tool.html boot 后展示模型就绪/额度",
-   "reason": "返回模型/provider/wan3 就绪态，页面未用可做状态条"
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：tool/image-tool.html 生成通道健康状态条"
   },
   {
    "path": "/api/t2v/history",
@@ -1611,6 +1611,27 @@
    "priority": "P3",
    "target": "-",
    "reason": "2026-10-27 接线：pub-account Webhook 管理卡（最近投递）"
+  },
+  {
+   "path": "/api/privacy/delete-device",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "接线目标 privacy.html 或账号页\"删除我的设备数据\"入口",
+   "reason": "并行会话新增（隐私合规删除）：接线目标 privacy.html 或账号页\"删除我的设备数据\"入口"
+  },
+  {
+   "path": "/api/privacy/delete-log",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "同上，与 delete-device 同一入口",
+   "reason": "并行会话新增（隐私合规删除）：同上，与 delete-device 同一入口"
+  },
+  {
+   "path": "/api/sdk/version",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "接线目标 sdk-guide.html 版本查询区或 tool boot 状态条",
+   "reason": "并行会话新增：接线目标 sdk-guide.html 版本查询区或 tool boot 状态条"
   }
  ],
  "updated_at": "2026-10-26"

@@ -45,6 +45,19 @@
     「计划明细」已拆为独立三级页 <a href="/campaign-report.html">/campaign-report.html</a>
     —— 本页只负责维度交叉分析，计划级明细去那边看。
   </div>
+
+  <!-- 触达 & 频次（2026-10-27 接线 /api/analytics/reach：reachFrequency 真实计算带越权校验，此前无入口） -->
+  <div class="panel" data-card="reach" id="card-reach">
+    <div class="sec-head"><b>触达 &amp; 频次</b><span class="hint">去重设备数（reach）与人均曝光（frequency）；频次过高 = 疲劳信号，过低 = 覆盖不足。</span></div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <div><label>计划 ID（留空看全部）</label><input id="reachCid" type="number" placeholder="如 7" style="width:120px"></div>
+      <div><label>时间范围</label><select id="reachDays">
+        <option value="1">今天</option><option value="7" selected>近 7 天</option>
+        <option value="30">近 30 天</option></select></div>
+      <div><label>&nbsp;</label><button onclick="loadReach()">刷新</button></div>
+    </div>
+    <div id="reachBox" class="hint" style="margin-top:10px">—</div>
+  </div>
 </div>
 
 <script src="/ui.js?v=1935f027ae"></script>
@@ -83,7 +96,24 @@ function toggleDim(k){
   if (cur.includes(k)) cur = cur.filter(x => x !== k);
   else { if (cur.length >= MAX_DIMS) { if (window.UI && UI.toast) UI.toast('最多交叉 ' + MAX_DIMS + ' 个维度，已移除最早一个','warn'); cur.shift(); } cur.push(k); }
   try { localStorage.setItem('adv_dims_' + (Auth.scope()||''), JSON.stringify(cur)); } catch(e){}
-  renderDimChips(); loadPerf();
+  // 触达 & 频次（2026-10-27 接线）：reach=去重设备、frequency=人均曝光、dist=频次分桶
+  async function loadReach(){
+    const box = document.getElementById('reachBox'); if(!box) return;
+    box.innerHTML = '加载中…';
+    const cid = document.getElementById('reachCid').value.trim();
+    const q = new URLSearchParams({ days: document.getElementById('reachDays').value });
+    if(cid) q.set('campaign_id', cid);
+    try{
+      const r = await fetch('/api/analytics/reach?' + q);
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok || d.error){ box.innerHTML = '加载失败：' + (d.error || r.status); return; }
+      const dist = d.dist || {};
+      box.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">曝光 ' + (d.impressions||0).toLocaleString() +
+        ' · 触达 <span style="color:#7fd1ff">' + (d.reach||0).toLocaleString() + '</span> 设备 · 人均频次 ' + Number(d.frequency||0).toFixed(2) + '</div>' +
+        '<div class="hint">频次分布：看 1 次 ' + (dist['1']||0) + ' · 2-3 次 ' + (dist['2-3']||0) + ' · 4-5 次 ' + (dist['4-5']||0) + ' · 6+ 次 ' + (dist['6+']||0) + '</div>';
+    }catch(e){ box.textContent = '网络错误：' + e.message; }
+  }
+  renderDimChips(); loadPerf(); loadReach();
 }
 // 计划级下钻：从其它页带 ?cid=N 进来时只看该计划
 function qs(k){ try { return new URLSearchParams(location.search).get(k) || ''; } catch(e){ return ''; } }

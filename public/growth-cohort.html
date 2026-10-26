@@ -30,6 +30,12 @@
     <p class="hint" style="margin-top:10px">口径：D1=激活后第 1 日仍活跃占比；eCPI=获客成本/用户；LTV=该批用户贡献 GMV/用户；ROAS=LTV÷eCPI。无数据时会说明是"没接事件"还是"真的没量"，不拿空表冒充故障。</p>
   </div>
 
+  <!-- 付费汇总（2026-10-27 接线 /api/ltv/revenue-summary：付费用户/流水真实聚合，此前仅 revenue-event 被调） -->
+  <div class="panel" data-card="revenue" id="card-revenue">
+    <h3>付费汇总（revenue 视角 · 近 90 天）</h3>
+    <div id="revBox" class="hint">加载中…</div>
+  </div>
+
   <!-- 再营销受众池（2026-10-24 五刀·③ P0）：建计划勾"再营销/Lookalike"前，
        先在这里看池子有多大——池子不可见，广告主不敢开开关。数据与
        /api/advertiser/retarget-pool 同源（内存 + 持久化两口径）。 -->
@@ -68,6 +74,25 @@
   if (window.Auth && Auth.ready && Auth.ready()) loadPool();
   else if (typeof Auth.onAuth === 'function') Auth.onAuth(loadPool);
   setInterval(loadPool, 60000);
+})();
+// ── 付费汇总（2026-10-27 接线 /api/ltv/revenue-summary：付费用户/订阅/续费/流水 + LTV 模型外推）──
+(function () {
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function loadRev() {
+    var box = document.getElementById('revBox'); if (!box) return;
+    fetch('/api/ltv/revenue-summary?days=90').then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.error) { box.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
+      var ltvs = Object.entries(d).filter(function (e2) { return /ltv/i.test(e2[0]) && typeof e2[1] === 'number'; });
+      box.innerHTML = '<div style="display:flex;gap:26px;flex-wrap:wrap;align-items:baseline">'
+        + '<span>付费用户 <b style="font-size:22px;color:#34d399">' + Number(d.paying_users || 0).toLocaleString() + '</b></span>'
+        + '<span class="hint">订阅/购买事件 <b>' + Number(d.subscribe_events || 0).toLocaleString() + '</b> · 续费 <b>' + Number(d.renewal_events || 0).toLocaleString() + '</b></span>'
+        + '<span class="hint">流水 <b style="color:#93c5fd">¥' + Number(d.gross_cny || 0).toFixed(2) + '</b> · 周期均值 ' + Number(d.period_days || 30).toFixed(0) + ' 天</span>'
+        + (ltvs.length ? '<span class="hint">' + ltvs.map(function (e2) { return esc(e2[0]) + '=' + Number(e2[1]).toFixed(2); }).join(' · ') + '</span>' : '')
+        + '</div>' + (Number(d.paying_users || 0) === 0 ? '<div class="hint" style="margin-top:6px;color:#fbbf24">90 天内没有付费事件：确认 MMP/服务端已按 /api/ltv/revenue-event 回传（事件没接 ≠ 没人付费）。</div>' : '');
+    }).catch(function () { box.textContent = '读取失败'; });
+  }
+  if (window.Auth && Auth.ready && Auth.ready()) loadRev();
+  else if (typeof Auth.onAuth === 'function') Auth.onAuth(loadRev);
 })();
 </script>
 <script src="/sitemap.js?v=8bea7dff2e"></script>

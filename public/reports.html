@@ -66,6 +66,23 @@ li{margin:6px 0}
   </div>
 
   <div class="card">
+    <h3>A/B 实验曝光与胜出（按变体）</h3>
+    <div class="hint" style="margin-bottom:6px">ab_experiments × ab_exposure 聚合：每个变体的曝光量、胜出次数与成交额。</div>
+    <div class="tablewrap"><table id="dq-ab">
+      <thead><tr><th>实验</th><th>类型</th><th>变体</th><th>曝光</th><th>胜出</th><th>成交(CNY)</th></tr></thead>
+      <tbody><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h3>创意表现 TOP100</h3>
+    <div class="tablewrap"><table id="dq-creatives">
+      <thead><tr><th>素材</th><th>计划</th><th>形态</th><th>曝光</th><th>点击</th><th>转化</th><th>CTR</th><th>CVR</th></tr></thead>
+      <tbody><tr><td colspan="8" class="muted">加载中…</td></tr></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
     <h3>结算口径与说明</h3>
     <ul>
       <li>平台赚<b>差价（spread）</b>：广告主侧按二价清算计费，媒体侧按约定分成比例 payout，二者之差即平台毛利。</li>
@@ -132,6 +149,18 @@ li{margin:6px 0}
           (r.anomaly ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d">' + esc(r.anomaly) + '</span>' : '<span class="muted">—</span>') + '</td></tr>';
       }).join(''), 8);
     }).catch(function () { fill('dq-attrib', null, 8); });
+    fetch('/api/console/report/ab', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!Array.isArray(d)) { fill('dq-ab', '<tr><td colspan="6" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 6); return; }
+      fill('dq-ab', d.map(function (r) {
+        return '<tr><td>#' + r.exp_id + ' ' + esc(r.name) + '</td><td>' + esc(r.kind || '') + '</td><td>' + esc(r.variant_key || '(基线)') + '</td><td>' + Number(r.exposures || 0) + '</td><td>' + Number(r.wins || 0) + '</td><td>' + (Number(r.gross || 0) / 1e6).toFixed(4) + '</td></tr>';
+      }).join(''), 6);
+    }).catch(function () { fill('dq-ab', null, 6); });
+    fetch('/api/console/report/creatives', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!Array.isArray(d)) { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败：' + esc((d && d.error) || '需管理员/广告主登录') + '</td></tr>', 8); return; }
+      fill('dq-creatives', d.map(function (r) {
+        return '<tr><td style="max-width:260px;word-break:break-all">' + esc(r.title) + '</td><td>#' + r.campaign_id + '</td><td>' + esc(r.format) + '</td><td>' + r.impressions + '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + (r.impressions ? (r.ctr * 100).toFixed(2) + '%' : '—') + '</td><td>' + (r.cvr == null ? '—' : (r.cvr * 100).toFixed(2) + '%') + '</td></tr>';
+      }).join(''), 8);
+    }).catch(function () { fill('dq-creatives', null, 8); });
   })();
 </script>
 <script src="/domainnav.js?v=e3d06d5492"></script>

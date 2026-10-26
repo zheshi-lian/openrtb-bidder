@@ -365,8 +365,14 @@ const PUB_REPORT_DIMS = {
   ad_unit: { col: 'ad_unit_id', label: '广告位' },
   unit: { col: 'ad_unit_id', label: '广告位' },
   site: { col: 'publisher', label: '媒体域' },
+  // R5（2026-10-26）：产品维度下钻——dims=product 或 product,ad_unit 组合，按产品精确对账；
+  // 空值统一显示"(未标注)"，与 fillrate 的 by_product 同口径。
+  product: { col: "COALESCE(NULLIF(product_key,''),'(未标注)')", expr: true, label: '产品' },
   hour: { col: 'HOUR(created_at)', expr: true, label: '时段' },
   day: { col: 'DATE(created_at)', expr: true, label: '日期' },
+  // 2026-10-27：国家维度（bid_win_log/bid_req_log 均有 country 列，竞价热路径从 device.geo.country 落值，
+  // adv_campaign.geo_country 定向过滤也在用同一口径）——媒体可看 dims=country 的分地域填充/收益。
+  country: { col: 'country', label: '国家/地区' },
 };
 // 媒体方自助报表（凭 api_key 或 domain/作用域令牌 查看自己的胜出/分成/完播/转化）——抽成公共函数
 async function publisherReport(key, opts) {
@@ -466,18 +472,21 @@ async function publisherReport(key, opts) {
     const ds = rawDims.filter(s => PUB_REPORT_DIMS[s]);
     repDims = ds.length ? ds : ['ad_unit'];
     repDays = Math.min(90, Math.max(1, Number(o.days) || 7));
-    // 含 '(' 的是表达式（HOUR/DATE），不能加表别名前缀（w.HOUR(...) 会被 MySQL 当成 schema 限定的存储函数）
+    // 含 '(' 的是表达式（HOUR/DATE/product），不能加表别名前缀（w.HOUR(...) 会被 MySQL 当成 schema 限定的存储函数）
     const winExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('w.' + PUB_REPORT_DIMS[k].col));
     const reqExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('r.' + PUB_REPORT_DIMS[k].col));
+    // 内层 SELECT 必须给表达式起别名（wdk<i>）：外层是「FROM (内层) t GROUP BY t.dk<i>」的派生表，
+    // 无别名的表达式列在外层没有所属列，曾致 dims=product 直接 500 进 catch（rows 恒空）。
+    const winInnerSel = repDims.map((k, i) => '(' + winExprs[i] + ') AS wdk' + i);
     // 分子分母都按 req_id 去重（一场拍卖 = 一次请求），分子只算 billable=1；
     // 否则同一 req_id 的重试重放会被计成多次胜出，填充率能算出 >100%。
     const [winRows] = await pool.query(
-      'SELECT ' + winExprs.map((e, i) => e + ' AS dk' + i).join(',') +
+      'SELECT ' + winInnerSel.map((e, i) => 't.wdk' + i + ' AS dk' + i).join(',') +
       ', COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (' +
-      '  SELECT ' + winExprs.join(',') + ', w.req_id, MAX(w.price_micros) p FROM bid_win_log w' +
+      '  SELECT ' + winInnerSel.join(',') + ', w.req_id, MAX(w.price_micros) p FROM bid_win_log w' +
       '   WHERE w.publisher=? AND (w.is_test=0 OR w.is_test IS NULL) AND w.billable=1 AND w.created_at > NOW() - INTERVAL ? DAY' +
       '   GROUP BY ' + winExprs.join(',') + ', w.req_id) t' +
-      ' GROUP BY ' + repDims.map((_, i) => 't.dk' + i).join(',') + ' LIMIT 500', [domain, repDays]);
+      ' GROUP BY ' + repDims.map((_, i) => 't.wdk' + i).join(',') + ' LIMIT 500', [domain, repDays]);
     const [reqRows] = await pool.query(
       'SELECT ' + reqExprs.map((e, i) => e + ' AS dk' + i).join(',') +
       ', COUNT(DISTINCT r.req_id) requests FROM bid_req_log r' +

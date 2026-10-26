@@ -37,6 +37,20 @@ code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#7fd1ff}
   </div>
 
   <div class="card">
+    <h3>①.2 归因事件明细 <span class="seg" style="background:#3b82f6;color:#fff">2026-10-27 接线</span></h3>
+    <div class="hint">站内归因事件流水（attrib_event，最近 50 条）：事件/层级/价值/ROAS 逐条可查，排查"回传了但报表没数"用这里。</div>
+    <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">
+      <select id="evFilter"><option value="">全部事件</option><option value="subscribe">subscribe</option><option value="purchase">purchase</option><option value="renewal">renewal</option><option value="trial">trial</option></select>
+      <button onclick="loadAttribEvents()">刷新</button>
+      <span class="hint" id="evMsg"></span>
+    </div>
+    <div class="tablewrap"><table id="evTable">
+      <thead><tr><th>时间</th><th>事件</th><th>层级</th><th>计划</th><th>媒体</th><th>价值(CNY)</th><th>ROAS</th><th>来源</th></tr></thead>
+      <tbody><tr><td colspan="8" class="hint">加载中…</td></tr></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
     <h3>③ 监测链接模板与 macro（填入 MMP / 跟踪后台）</h3>
     <p class="hint">平台在投放时向以下宏注入实时值；把这些链接填进你的 MMP「跟踪链接」配置即可打通点击/曝光归因。</p>
     <!-- 监测链接按当前站点域名生成：此前写死 dellai.xyz，自建部署的用户照抄会打错域名、归因全丢 -->
@@ -226,6 +240,24 @@ function api(path, body, method){
 function me(){ return (window.Auth && Auth.get())||null; }
 
   // P1-4（2026-10-27 排期）：回传健康度卡 —— 匹配率 / 验签失败 / 未知曝光占比 / 近期事件
+  // 归因事件明细（2026-10-27 接线 /api/attrib/events）
+  async function loadAttribEvents(){
+    const tb = document.querySelector('#evTable tbody'); if(!tb) return;
+    const msg = document.getElementById('evMsg');
+    tb.innerHTML = '<tr><td colspan="8" class="hint">加载中…</td></tr>';
+    try{
+      const ev = document.getElementById('evFilter').value;
+      const d = await api('/api/attrib/events?limit=50' + (ev ? ('&event=' + encodeURIComponent(ev)) : ''));
+      if(!d || d.ok === false){ msg.textContent = '加载失败：' + ((d && d.error) || ''); tb.innerHTML = ''; return; }
+      const rows = d.rows || [];
+      tb.innerHTML = rows.length ? rows.map(r =>
+        '<tr><td class="hint">' + String(r.occurred_at || r.created_at || '').slice(0,19) + '</td><td>' + (r.event||'') + '</td><td>' + (r.tier||'') + '</td>' +
+        '<td>#' + (r.campaign_id||0) + '</td><td>' + (r.publisher||'') + '</td><td>' + Number(r.value_cny||0).toFixed(2) + '</td>' +
+        '<td>' + (r.roas != null ? Number(r.roas).toFixed(2) : '—') + '</td><td class="hint">' + (r.source||'') + '</td></tr>').join('')
+        : '<tr><td colspan="8" class="hint">暂无事件——' + (d.hint || '先生成测试链接跑一次端到端') + '</td></tr>';
+      msg.textContent = '共 ' + (d.count || rows.length) + ' 条';
+    }catch(e){ msg.textContent = '加载失败：' + e.message; tb.innerHTML = ''; }
+  }
   async function loadMmpHealth(){
     const el = document.getElementById('mmpHealth');
     if(!el) return;
@@ -250,6 +282,7 @@ function me(){ return (window.Auth && Auth.get())||null; }
 async function mmpLoad(){
   const adv = (me()&&me().scope)||'';
   loadMmpHealth();
+  loadAttribEvents();
   const rows = await api('/api/mmp/config'+(adv?('?advertiser='+encodeURIComponent(adv)):''));
   const box = document.getElementById('mmpList');
   if(!Array.isArray(rows)||!rows.length){ box.innerHTML='<span class="hint">尚未配置任何 MMP。在上方 ② 新增一个回传地址即可开始归因对接。</span>'; return; }
