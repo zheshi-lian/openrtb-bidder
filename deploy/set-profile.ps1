@@ -72,14 +72,14 @@ if ($Restart) {
   Start-Sleep -Seconds 6
 }
 
-# 4) 回读校验：sim 座席是否真的关了、参拍方有哪些
+# 4) 回读校验：参拍方有哪些（sim 座席已于 2026-10-27 整体删除，external_simulated_count 应恒为 0）
 try {
   $d = Invoke-RestMethod -Uri ($BaseUrl + '/api/dsp/active') -TimeoutSec 8
-  Write-Host ("  参拍方 count=" + $d.count + " real=" + $d.real_count + " sim座席数=" + $d.external_simulated_count + " sim开关=" + $d.external_sim_enabled)
+  Write-Host ("  参拍方 count=" + $d.count + " real=" + $d.real_count + " sim座席数=" + $d.external_simulated_count)
   $e = Invoke-RestMethod -Uri ($BaseUrl + '/api/env') -TimeoutSec 8
   Write-Host ("  platform_mode=" + $e.platform_mode + "  is_prod=" + $e.is_prod + "  ecpm_prime_rank=" + $e.ecpm_prime_rank)
-  if ($Profile -ne 'local' -and $d.external_simulated_count -gt 0) {
-    Write-Host '  [WARN] 本档位不允许 sim 参拍，但仍有 sim 座席 —— 检查 ENABLE_EXTERNAL_DSP_SIM 与进程是否已重启'
+  if ($d.external_simulated_count -gt 0) {
+    Write-Host '  [WARN] sim 座席已删除但仍有非 local/http 座席参拍 —— 说明有人往 DEMAND_PARTNERS 塞了新类型，立即排查'
   }
 } catch { Write-Host ('  [warn] 回读校验失败：' + $_.Exception.Message) }
 Write-Host '=== DONE ==='

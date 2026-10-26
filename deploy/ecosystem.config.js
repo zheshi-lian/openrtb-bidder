@@ -21,9 +21,9 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         PORT: 8080,
-        // 三档环境（详见 deploy/env_profiles.js）：PM2 默认跑生产档 —— sim 座席一律不参拍。
+        // 三档环境（详见 deploy/env_profiles.js）：PM2 默认跑生产档。
+        // 2026-10-27：sim 座席已删除，ENABLE_EXTERNAL_DSP_SIM 开关不复存在（注入也无效果）。
         ENABLE_EXTERNAL_DSP: '1',
-        ENABLE_EXTERNAL_DSP_SIM: '0',
         ENABLE_DEMO_ACCOUNTS: '0',
         ALLOW_SELF_RECHARGE: '0',
         ECPM_PRIME_RANK: '0',
@@ -37,7 +37,6 @@ module.exports = {
         NODE_ENV: 'production',
         PORT: 8080,
         ENABLE_EXTERNAL_DSP: '1',
-        ENABLE_EXTERNAL_DSP_SIM: '0',
         ENABLE_DEMO_ACCOUNTS: '0',
         ALLOW_SELF_RECHARGE: '1',
         ECPM_PRIME_RANK: '0',

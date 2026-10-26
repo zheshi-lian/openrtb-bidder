@@ -106,11 +106,11 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <p style="color:var(--mut);font-size:13.5px">当前 <code>NODE_ENV = development</code>（非生产）。在此环境下：</p>
 <ul>
 <li><b>所有账号默认测试身份</b>：新注册的账号落 <code>adv_campaign.is_test=1</code>；<code>/notify</code> 按"测试流量"记账（<code>charge_micros=0</code>）。</li>
-<li><b>外部 DSP 为本地 sim</b>：oceanengine / mintegral / adcolony / generic-dsp 不出外网、不真实成交；响应 <code>ext.waterfall.simulated_dsp_note</code> 明示。</li>
+<li><b>无本地 sim 需求方</b>：sim 座席已于 2026-10-27 整体删除；外部需求方只有 type=http 的真实 OpenRTB 询价，参拍列表见 <code>/api/dsp/active</code>。</li>
 <li><b>邮箱验证</b>：新账号生成 6 位验证码（演示模式明文返回；配置 <code>SMTP_HOST / SMTP_USER</code> 后自动切换为真实邮件）。</li>
 <li><b>切换生产</b>：设 <code>NODE_ENV=production</code> + <code>SOC2_STATUS</code> + 真实 <code>SUPPLY_PARTNERS / DEMAND_PARTNERS</code>，则所有演示行为自动关闭。</li>
 </ul>
-<p class="hint">接口真源：<code>GET /api/env</code> 返回 <code>test_mode</code> / <code>external_dsp_simulated</code> / <code>all_accounts_test</code> / <code>soc2_status</code>，前端与 SDK 集成方均以此为准。</p>
+<p class="hint">接口真源：<code>GET /api/env</code> 返回 <code>test_mode</code> / <code>external_dsp_enabled</code> / <code>all_accounts_test</code> / <code>soc2_status</code>，前端与 SDK 集成方均以此为准。</p>
 </div>
 </section>
 
@@ -150,8 +150,8 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <span><a href="/home.html">← 返回首页</a> · <a href="/docs.html">接入文档</a></span>
 </p>
 </div>
-<script src="/sitemap.js?v=8bea7dff2e"></script>
-<script src="/nav.js?v=e3d06d5492"></script>
+<script src="/sitemap.js?v=c3a1e2038f"></script>
+<script src="/nav.js?v=n20261027"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=55d5f70604"></script>
 <script src="/consent.js?v=09b3634a6e"></script>

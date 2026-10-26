@@ -3,14 +3,17 @@
  *
  * 为什么要有这个东西：
  *   同一份代码在不同档位下必须是不同的行为，否则"真实数据闭环"永远验不了 ——
- *   sim 座席（本地造价的假需求方）只要还在参拍，成交里就混着假需求，
- *   媒体分成、大盘 eCPM/CTR 基准、对账都会被污染（历史对账差异约 -¥1100 即由此而来）。
- *   但一刀切关掉又会让本地联调没有对手方、演示页空掉 —— 所以必须按档位管理，而不是全局开关。
+ *   假需求（演示账号、自助充值、test 平台模式）只要和生产混在同一档，成交里就混着假数据，
+ *   媒体分成、大盘 eCPM/CTR 基准、对账都会被污染。
+ *
+ * 2026-10-27：本地 sim 座席（oceanengine/generic/mintegral/adcolony）已整体删除，
+ * ENABLE_EXTERNAL_DSP_SIM 开关不复存在 —— 外部需求方只剩 type='http' 真实询价。
+ * 三档差异收敛为：平台模式 / 演示账号 / 自助充值 / 双跑与影子巡检。
  *
  * 三档定义：
- *   local    本地开发/联调  —— sim 可开（有对手方）、演示账号可开、不切生产、自测可自助充值
- *   staging  预发/真实闭环  —— sim 必须关、只留自有 DSP + 真实充值账户、平台生产模式、因子日志开（为切正赛攒对照）
- *   prod     生产对外      —— sim 必须关、外部需求方只允许 type='http' 真实询价、演示账号关、禁止自助充值
+ *   local    本地开发/联调  —— 演示账号可开、不切生产、自测可自助充值
+ *   staging  预发/真实闭环  —— 只留自有 DSP + 真实充值账户、平台生产模式、因子日志开（为切正赛攒对照）
+ *   prod     生产对外      —— 外部需求方只允许 type='http' 真实询价、演示账号关、禁止自助充值
  *
  * 用法：
  *   node deploy/env_profiles.js                 # 打印三档对照表
@@ -20,11 +23,10 @@
 const PROFILES = {
   local: {
     label: '本地开发 / 联调',
-    desc: 'sim 座席可开（有对手方，便于压测与联调）；演示账号可开；平台保持 test；自助充值开放',
+    desc: '演示账号可开（自带对手方与演示数据）；平台保持 test；自助充值开放',
     env: {
       NODE_ENV: 'development',
-      ENABLE_EXTERNAL_DSP: '1',      // 允许外部需求方参拍（含 sim）
-      ENABLE_EXTERNAL_DSP_SIM: '1',  // 本地联调需要对手方
+      ENABLE_EXTERNAL_DSP: '1',      // 允许外部需求方参拍（现仅 type=http 真实询价）
       ENABLE_DEMO_ACCOUNTS: '1',
       ALLOW_SELF_RECHARGE: '1',      // 自己给自己充值，方便跑通漏斗
       ECPM_PRIME_RANK: '0',          // 双跑
@@ -32,16 +34,15 @@ const PROFILES = {
       SHADOW_DRIFT: '0',
       NEURAL_ENGINE: '1',
       platform_mode: 'test',
-      sim_allowed: true,
+      sim_allowed: false,            // sim 链路已删除，字段仅为兼容历史对照表
     },
   },
   staging: {
     label: '预发 / 真实闭环验证',
-    desc: 'sim 座席强制关闭，只留自有 DSP + 真实充值账户；平台 production；因子日志开，为 eCPM′ 切正赛攒对照',
+    desc: '只留自有 DSP + 真实充值账户；平台 production；因子日志开，为 eCPM′ 切正赛攒对照',
     env: {
       NODE_ENV: 'production',
       ENABLE_EXTERNAL_DSP: '1',
-      ENABLE_EXTERNAL_DSP_SIM: '0',  // ★ 关键：sim 一律不参拍
       ENABLE_DEMO_ACCOUNTS: '0',
       ALLOW_SELF_RECHARGE: '1',      // 预发仍允许自助入账（否则自己都没法充值验证闭环）
       ECPM_PRIME_RANK: '0',          // 仍双跑，等因子日志攒够再按垂类切 1
@@ -54,11 +55,10 @@ const PROFILES = {
   },
   prod: {
     label: '生产对外',
-    desc: 'sim 强制关闭；外部需求方只允许 type=http 真实询价（EXTERNAL_DSP_HTTP）；演示账号关；禁止自助充值',
+    desc: '外部需求方只允许 type=http 真实询价（EXTERNAL_DSP_HTTP）；演示账号关；禁止自助充值',
     env: {
       NODE_ENV: 'production',
       ENABLE_EXTERNAL_DSP: '1',
-      ENABLE_EXTERNAL_DSP_SIM: '0',  // ★ 生产绝不允许 sim 参拍
       ENABLE_DEMO_ACCOUNTS: '0',
       ALLOW_SELF_RECHARGE: '0',      // 必须走「申请充值 → 运营核验 → 批准入账」
       ECPM_PRIME_RANK: '0',          // 默认双跑；按垂类验证通过后再逐类置 1
@@ -82,7 +82,7 @@ if (require.main === module) {
   const which = process.argv[2];
   if (!which) {
     console.log('可用档位：local / staging / prod\n');
-    const keys = ['NODE_ENV', 'ENABLE_EXTERNAL_DSP_SIM', 'ENABLE_DEMO_ACCOUNTS', 'ALLOW_SELF_RECHARGE', 'ECPM_PRIME_RANK', 'ECPM_FACTOR_LOG', 'platform_mode'];
+    const keys = ['NODE_ENV', 'ENABLE_EXTERNAL_DSP', 'ENABLE_DEMO_ACCOUNTS', 'ALLOW_SELF_RECHARGE', 'ECPM_PRIME_RANK', 'ECPM_FACTOR_LOG', 'platform_mode'];
     console.log(['档位'.padEnd(10), ...keys.map(k => k.padEnd(24))].join(''));
     for (const [k, p] of Object.entries(PROFILES)) {
       console.log([k.padEnd(10), ...keys.map(key => String(p.env[key]).padEnd(24))].join(''));

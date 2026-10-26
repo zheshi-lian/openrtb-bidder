@@ -20,7 +20,6 @@ function makeKernel(__K) {
   const {
     AUCTION,
     _adjacentCatsOf,
-    adcolonyDSP,
     aiInteraction,
     anyHtmlCreativeOf,
     bidEng,
@@ -40,7 +39,6 @@ function makeKernel(__K) {
     ensureClickableAdm,
     eventDict,
     extractTestDeviceHit,
-    genericDSP,
     identity,
     intentPrivacy,
     interestTargetMatch,
@@ -48,11 +46,9 @@ function makeKernel(__K) {
     isTestAdUnit,
     lrRelevance,
     metrics,
-    mintegralDSP,
     ml,
     mmpAttrib,
     neuralBridge,
-    oeDSP,
     osTargetMatch,
     pacing,
     parseUA,
@@ -208,9 +204,19 @@ async function scoreOwnDemand(brArg, opts = {}) {
   const _sdkFp = sdkFpHashOf(br);
   const _sdkPub = String((br.site && br.site.domain)
     || (br.app && br.app.publisher && br.app.publisher.domain) || '').toLowerCase();
+  // P1 补遗（2026-10-27）：设备行为特征（sdk_event 派生）——喂 ml/feature_store v4。
+  // 每请求一次（设备级，60s 缓存在 event_dict 内），复用现有特征平台注册表，不新建管线。
+  let _beh = null;
+  try { _beh = (_sdkFp && eventDict.deviceBehaviorOf) ? await eventDict.deviceBehaviorOf(_sdkFp, _sdkPub) : null; } catch (e) { _beh = null; }
   // ── AI 应用专属交互特征（对话轮次 / 任务完成深度 / 内容生成参与度 …）──
   // 媒体/SDK 把端侧抽取的交互特征放在 imp.ext.ai_signals（或 app.ext.ai_signals）。
   // 只用它们判断"此刻处于任务哪个阶段、打断要付多大代价"，不接触任何对话内容。
+  // 曝光 ID 必须在这里就生成（唯一、每次胜出不同），不能等到拼装响应时：
+  //   bid_win_ai_feature 是按【胜出行的 imp_id】写入的（flushAiFeature 用 imp_id 取缓冲），
+  //   而请求侧的 imp.id 是 SDK 的 slot id（固定值，如 'slot-1'），两者不是一回事。
+  //   此前 recordAiFeature 用请求 id 记缓冲、胜出后按生成的 impid 取 → 永远取不到，
+  //   表现为"AI 特征在线上算了，库里一行都没有"（2026-10-27 修复）。
+  const _impid = 'imp' + crypto.randomBytes(9).toString('hex');
   const _aiRaw = (imp.ext && imp.ext.ai_signals) || (br.app && br.app.ext && br.app.ext.ai_signals)
     || (br.ext && br.ext.ai_signals) || null;
   let _ai = null;
@@ -222,7 +228,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
       aiInteraction.observe((br.app && br.app.bundle) || '', _ai.moment, _ai.should_serve);
       // ★ 数据飞轮：一次曝光级的交互特征落库（随胜出行同批写入 bid_win_ai_feature）。
       //   此前只在 ranking 侧用一次就丢，训练样本里永远没有这一列 —— 线上算了、模型学不到。
-      recordAiFeature(imp.id, _ai);
+      //   键必须用【引擎生成的 _impid】，与胜出行 imp_id 对齐，否则对不上。
+      recordAiFeature(_impid, _ai);
     } else { cache.incr('ai_signal_red_line'); _ai = null; }
   }
   // ── 品牌安全 pre-bid（供给侧上下文）：命中 GARM Floor 直接不参竞 ──
@@ -416,6 +423,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
         publisher: bsCtx.publisher, creativeId: 0,
         noPersonalization: !!(br.ext && br.ext.no_personalization),
         stats: { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 },
+        behavior: _beh,                                   // v4 行为特征（缺失=全 0，冷启动中性）
         hour: new Date().getHours(),
       };
       const pred = ml.mo.predict(c.id, ml.fs.compute(mlCtx));
@@ -602,7 +610,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
     // 曝光 ID 必须每次胜出唯一：此前直接回传请求里的 imp.id（SDK slot id 固定，如 'slot-1'），
     // 所有胜出行共享同一个 imp_id → 点击/转化去重、发奖防重放全部互相误伤，闭环数据被全局去重挡死。
     // 现在引擎生成唯一 impid（SDK/SSP 下游全部以 bid.impid 为准），请求侧原始 id 放 ext.req_imp_id 供 SSP 反查 imp。
-    const _impid = 'imp' + crypto.randomBytes(9).toString('hex');
+    // ⚠ _impid 已在上面（AI 特征落库之前）生成，这里直接用 —— 两处各生成一次会导致
+    //   特征缓冲的键与胜出行 imp_id 不一致，特征一行都落不了库。
     // 出价透视：把本次胜出的出价明细快照给计划（内存），/api/campaign/:id/bid-insight 读取
     campaignStore.noteBid(best.c.id, {
       bid_micros: best.bidMicros, basis: best.basis, shade: best.shade, p_win: best.pWin,

@@ -11,10 +11,8 @@
 const crypto = require('crypto');
 const cache = require('./cache');
 const creativeAb = require('./creative_ab');
-const oeDSP = require('./sdk/oceanengine-dsp/adapter');
-const genericDSP = require('./sdk/generic-dsp/adapter');
-const mintegralDSP = require('./sdk/mintegral-dsp/adapter');
-const adcolonyDSP = require('./sdk/adcolony-dsp/adapter');
+// 2026-10-27：sim 需求方（oceanengine/generic/mintegral/adcolony）已退出参拍链路，
+// callPartner 只剩 mock/local/http 三种形态，不再 require 各 sim adapter。
 const security = require('./security');
 const retarget = require('./retarget');
 const billing = require('./billing');
@@ -31,6 +29,31 @@ let app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DEMAND_PARTNE
 let sdkIntentOf, eventDict, sdkFpHashOf;   // 需求 v1 · E3：SDK 事件意图 + 事件受众
 let claimAuction, releaseAuction;          // 拍卖级幂等（req_id）
 let creativeCopy, approvedCreativesOf;     // 原生素材：真实文案判定 + 计划的过审素材清单
+// AI 原生形态判定（与 server.js AD_FORMATS 的 aiNative.TEMPLATES 集合保持一致）
+function isAiNativeFmt(f) { return ['ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task'].indexOf(String(f || '')) >= 0; }
+// HTML 文案剥标签取纯文本（AI 卡正文只收纯文本，双行截断由模板负责）
+function stripHtmlText(s) { return String(s || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+// ai_task 创意校验：content 必须是 {question, options[2..6]} JSON（option 为非空字符串）
+function validTaskJson(content) {
+  try {
+    const j = typeof content === 'string' ? JSON.parse(content) : content;
+    if (!j || typeof j.question !== 'string' || !j.question.trim()) return false;
+    if (!Array.isArray(j.options)) return false;
+    const opts = j.options.filter(o => typeof o === 'string' && o.trim());
+    return opts.length >= 2 && opts.length <= 6;
+  } catch (e) { return false; }
+}
+function parseTaskJson(content) {
+  try {
+    const j = JSON.parse(String(content || ''));
+    if (!validTaskJson(content)) return null;
+    return {
+      question: String(j.question).trim().slice(0, 80),
+      options: j.options.filter(o => typeof o === 'string' && o.trim()).map(o => o.trim().slice(0, 24)),
+      reward: j.reward ? String(j.reward).trim().slice(0, 40) : '',
+    };
+  } catch (e) { return null; }
+}
 let partnerBreaker, localBreaker, LOCAL_DSP_TIMEOUT_MS, _nobidWarnAt, pubFloor, FALLBACK_PCTR, contextualEstimate, impressionMicros;
 let recordSsp, enqueueLog, _aiMomentBuf, aiMomentOf, flushLog, rateHit, RW_TTL_MS, RW_MIN_RATIO;
 let buildNative, wrapViewAd, safeJson, pickCreative, ensureClickableAdm, buildFormatAd, creativeFits, RW_MEDIA;
@@ -151,9 +174,14 @@ app.post('/ssp/bid', async (req, res) => {
   // 标准接入方通常只发 tagid；此前不认 tagid，这类曝光会静默归到"空版位"，
   // 本次实测中未归因曝光一度占到媒体报表收入的 34%。
   const _auIdReq = String(_impExt0.ad_unit_id || _impExt0.adUnitId || _imp0.tagid || '').trim();
+  // R5（2026-10-26）产品维度归因：请求侧优先（SDK 从 boot placements 透传 imp.ext.product_key），
+  // SDK 未带时回落 ad_units.product_key（媒体后台显式绑定列）——不再靠单元名称模糊匹配。
+  const _pkReq = String(_impExt0.product_key || '').slice(0, 64);
+  let _auPk = '';
   if (_auIdReq && /^au_/i.test(_auIdReq) && !/^au_test_/i.test(_auIdReq)) {
     try {
-      const [[_owner]] = await pool.query('SELECT publisher,review_status,review_note FROM ad_units WHERE ad_unit_id=? LIMIT 1', [_auIdReq]);
+      const [[_owner]] = await pool.query('SELECT publisher,review_status,review_note,product_key FROM ad_units WHERE ad_unit_id=? LIMIT 1', [_auIdReq]);
+      _auPk = String((_owner && _owner.product_key) || '').slice(0, 64);
       const [[_ownCnt]] = await pool.query('SELECT COUNT(*) n FROM ad_units WHERE publisher=?', [publisher]);
       if (_owner && String(_owner.publisher) !== String(publisher)) {
         return res.json({ id: br.id, seatbid: [], nbr: 9,
@@ -206,7 +234,7 @@ app.post('/ssp/bid', async (req, res) => {
   // ① 竞价请求留痕（填充率的分母）：无论最终有无填充，请求都要计数，否则算不出填充率。
   // 测试请求也落库（媒体自检要看「确实发到了 /ssp/bid」），但带 is_test=1，生产报表/填充率分母会排除。
   const _reqIsTest = (resolveTestMode(br) || req.headers['x-test-mode'] === '1' || req.headers['x-sandbox-mode'] === '1') ? 1 : 0;
-  enqueueLog('req', [String(br.id || ''), String(publisher), _auIdReq.slice(0, 32), _reqIsTest]);
+  enqueueLog('req', [String(br.id || ''), String(publisher), _auIdReq.slice(0, 32), _reqIsTest, (_pkReq || _auPk || '')]);
   // ⑤ 品牌安全黑名单：命中即不参拍（pre-bid 屏蔽），而不是"先曝光再下架"
   // （媒体屏蔽广告主名单已在 scoreOwnDemand 内读取并过滤，两个竞价入口共用同一处逻辑）
   try {
@@ -394,26 +422,12 @@ app.post('/ssp/bid', async (req, res) => {
     }
   } catch (e) {}
   // 单个需求方询价（抽成函数：多级瀑布流要按层重复调用，且每层可带自己的底价）
+  // 2026-10-27：sim 座席分支（oceanengine/generic/mintegral/adcolony）已删，
+  // 剩余形态 = mock（演示占位）/ local（自有 zhuque-dsp）/ http（真实 OpenRTB 询价）。
   const callPartner = async (p, body) => {
     if (p.type === 'mock') {
       const imp = (body.imp && body.imp[0]) || {};
       return { seatbid: [{ seat: p.name, bid: [{ id: 'b-mock', impid: imp.id, price: p.priceMicros, adm: p.adm, crid: p.crid, cid: 0, ext: { cid: 0 } }] }] };
-    }
-    if (p.type === 'oceanengine') {
-      try { return await oeDSP.bid(body); }   // 巨量引擎买量：sim 模拟出价；real 走开放平台
-      catch (e) { console.error('oceanengine dsp err', e.message); return null; }
-    }
-    if (p.type === 'generic') {
-      try { return await genericDSP.bid(body); }   // 通用 OpenRTB 需求方：基于估值模型实时出价
-      catch (e) { console.error('generic dsp err', e.message); return null; }
-    }
-    if (p.type === 'mintegral') {
-      try { cache.incr('demand_mintegral'); return await mintegralDSP.bid(body); } // Mintegral 外部 Bidding 网络
-      catch (e) { console.error('mintegral dsp err', e.message); return null; }
-    }
-    if (p.type === 'adcolony') {
-      try { cache.incr('demand_adcolony'); return await adcolonyDSP.bid(body); }   // AdColony 外部 Bidding 网络
-      catch (e) { console.error('adcolony dsp err', e.message); return null; }
     }
     if (p.type === 'local' && typeof p.bid === 'function') {
       // 进程内自有 DSP：去自回环 HTTP，省一次往返 + 并发翻倍。
@@ -668,6 +682,8 @@ app.post('/ssp/bid', async (req, res) => {
   const winFormat = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
   const _ua = parseUA(br.device && br.device.ua);
   const winDeviceId = idResS && idResS.canonicalId ? idResS.canonicalId : '';
+  // R5：胜出行产品键——请求侧 ext.product_key 优先，回落 ad_units.product_key（_auPk 在入口处已查）
+  const winProductKey = String(((winImp && winImp.ext) ? winImp.ext.product_key : '') || _auPk || '').slice(0, 64);
   // ── 空 adm 预检（2026-10-24 账务完整性：计费无展示）────────────────────
   // 真实事故：计划 #18 的胜出引用素材 #18，但素材库里该行已被删（素材删除不自动解绑计划），
   // campaign.creative_html 也是空 → adm='' 照样写胜出行 + 扣广告主 + 计提媒体分成，
@@ -700,7 +716,7 @@ app.post('/ssp/bid', async (req, res) => {
     // 实测计划 61/66 只有文本或通用素材时，页面会出平台占位模板「赞助推广 #cid」，广告主照常扣费
     // ——本轮 43 次胜出中 20 次属占位或不可见。占位模板不是广告：没有可渲染文案就直接 no-bid，
     // 宁可不成交也不收“放了个占位符”的钱。
-    if (winFormat === 'native') {
+    if (winFormat === 'native' || isAiNativeFmt(winFormat)) {
       let hasCopy = false;
       try {
         const _crList = await approvedCreativesOf(Number(bestCid) || 0).catch(() => []);
@@ -712,8 +728,24 @@ app.post('/ssp/bid', async (req, res) => {
         cache.incr('win_no_renderable_creative_nobid');
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { code: 'NO_RENDERABLE_CREATIVE', no_bid_reasons: { no_creative: { campaigns: [Number(bestCid) || 0],
-            reason: '原生位需要可渲染文案（真实标题/正文/HTML），平台占位模板不计费' } } },
+            reason: '原生/AI 原生位需要可渲染文案（真实标题/正文/HTML），平台占位模板不计费' } } },
           note: '胜出计划没有可渲染的原生素材：占位模板不成交、不计费，请上传原生素材或在计划里补充标题/正文' });
+      }
+    }
+    // ai_task（任务奖励·真互动）：胜出计划必须至少有一条 content 为合法任务 JSON 的过审创意
+    // （{question, options[≥2]}）。点不了的"任务卡"就是占位模板 —— 不成交、不计费。
+    if (winFormat === 'ai_task') {
+      let hasTask = false;
+      try {
+        const _crList = await approvedCreativesOf(Number(bestCid) || 0).catch(() => []);
+        hasTask = (_crList || []).some(function (c) { return validTaskJson(c.content); });
+      } catch (e) {}
+      if (!hasTask) {
+        cache.incr('win_no_task_creative_nobid');
+        return res.json({ id: br.id, seatbid: [], nbr: 2,
+          ext: { code: 'NO_TASK_CREATIVE', no_bid_reasons: { no_task: { campaigns: [Number(bestCid) || 0],
+            reason: '任务奖励位需要 content 为 {question, options[≥2]} JSON 的过审创意，占位不成交不计费' } } },
+          note: '胜出计划没有可交互的任务素材：请在素材库上传任务 JSON（question + options），或改投 ai_result 等形态' });
       }
     }
   }
@@ -726,7 +758,7 @@ app.post('/ssp/bid', async (req, res) => {
     const _claim = await claimAuction(publisher, String(br.id || ''), String(best.bid.impid), Number(bestCid) || 0);
     _dupAuction = !_claim.ok; _claimKey = _claim.key || '';
     // billable=0 的重放行保留审计轨迹（报表/对账统一只认 billable=1）
-    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, 0, _dupAuction ? 0 : 1]); // is_test=0（!testMode 守卫）
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, 0, _dupAuction ? 0 : 1, winProductKey]); // is_test=0（!testMode 守卫）
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;
@@ -883,7 +915,43 @@ app.post('/ssp/bid', async (req, res) => {
       w: (imp.ext && (imp.ext.w || imp.ext.width)) || 300,
       h: (imp.ext && (imp.ext.h || imp.ext.height)) || 140,
     };
-    if (creativeFits(cr, fmt)) {
+    // ai_task（任务奖励·真互动）：独立装配 —— 从胜出计划的过审素材里取合法任务 JSON
+    // （候选层已在胜出前 no-bid 保证至少一条），签发一次性任务令牌：
+    // 与激励视频同一条 /s2s/reward 结算权威（设备绑定 + 防重放），广告主按"完成互动"计费。
+    // 页面侧：SDK 点击桥捕获 #al-task-N → 走媒体 rewardUrl 中继 → granted → 发放媒体定义的奖励。
+    if (fmt === 'ai_task') {
+      let _task = null, _taskCr = null;
+      try {
+        const _tList = await approvedCreativesOf(Number(bestCid) || 0).catch(() => []);
+        for (let _i = 0; _i < (_tList || []).length; _i++) {
+          const _t = parseTaskJson(_tList[_i] && _tList[_i].content);
+          if (_t) { _task = _t; _taskCr = _tList[_i]; break; }
+        }
+      } catch (e) {}
+      if (_task && _taskCr) {
+        const rw = rwIssue(best.bid.impid, bestCid, publisher, rwFp);
+        await pool.query('INSERT IGNORE INTO rw_token (imp_id,campaign_id,publisher,device_fp) VALUES (?,?,?,?)',
+          [rw.impid, rw.cid, publisher, rw.fp || '']).catch(() => {});
+        const fa = buildFormatAd('ai_task', {
+          impid: best.bid.impid, cid: bestCid, publisher, task: _task,
+          landingUrl: String(_taskCr.landing_url || ''),
+          adUnitId: String((winImp && winImp.ext && winImp.ext.ad_unit_id) || ''),
+        });
+        if (fa && fa.adm) {
+          winBid.crid = String(_taskCr.id);
+          winBid.adm = fa.adm;
+          winBid.ext = Object.assign({}, best.bid.ext, {
+            ad_format: 'ai_task', adm_type: 'html',
+            rw, rw_ttl_ms: RW_TTL_MS,
+            landing: String(_taskCr.landing_url || ''),
+          });
+        }
+      }
+      if (!winBid.adm) {   // 双保险：候选层已 no-bid，理论上不可达；真到了就按空处理不计呈现
+        winBid.adm = '';
+        winBid.ext = Object.assign({}, best.bid.ext, { moment_blocked: 'no_task_creative' });
+      }
+    } else if (creativeFits(cr, fmt)) {
       winBid.crid = String(cr.id); // A/B 归因到具体创意（而非仅 campaign）
       if (cr.type === 'vast') {
         winBid.adm = cr.content;
@@ -970,7 +1038,7 @@ app.post('/ssp/bid', async (req, res) => {
       // 广告主花了钱、用户看到的是平台占位符（本轮 43 次胜出中 20 次属占位或不可见）。
       // 真文案 > 占位模板；只有完全无文案时才会走到下面（且已在胜出前被 no-bid 拦下）。
       let textCr = null;
-      if (fmt === 'native') {
+      if (fmt === 'native' || isAiNativeFmt(fmt)) {
         try {
           const _cands = await approvedCreativesOf(Number(bestCid) || 0).catch(() => []);
           for (let _i = 0; _i < (_cands || []).length; _i++) {
@@ -983,7 +1051,21 @@ app.post('/ssp/bid', async (req, res) => {
       if (textCr) {
         const _cp = textCr.cp;
         winBid.crid = String(textCr.id);
-        if (_cp.html) {
+        if (isAiNativeFmt(fmt)) {
+          // AI 原生位：即使素材是 HTML，也只用其标题/正文走 ai_native 模板 —— 裸 div 没有广告标识、
+          // 不可关闭、高度失控，塞进答案下方是体验与合规双重事故（creativeFits 同一口径）。
+          const _fa = buildFormatAd(fmt, {
+            impid: best.bid.impid, cid: bestCid, publisher,
+            title: _cp.title || ('赞助推荐 #' + bestCid),
+            body: (_cp.html ? (stripHtmlText(_cp.body) || _cp.title || '') : (_cp.body || _cp.title || '')).slice(0, 120),
+            landingUrl: _cp.landingUrl || '',
+            adUnitId: String((winImp && winImp.ext && winImp.ext.ad_unit_id) || ''),
+          });
+          winBid.crid = String(textCr.id);
+          winBid.adm = (_fa && _fa.adm) || '';
+          winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: (_fa && _fa.admType) || 'html',
+            landing: _cp.landingUrl || '', text_creative: String(textCr.id) });
+        } else if (_cp.html) {
           const _xu2 = { impid: String(best.bid.impid || ''), cid: Number(bestCid) || 0, publisher,
             adUnitId: String(((winImp && winImp.ext && winImp.ext.ad_unit_id) || '')), landingUrl: _cp.landingUrl || '' };
           const _xRw2 = ensureClickableAdm(String(_cp.body), _xu2);
@@ -1053,7 +1135,8 @@ app.post('/ssp/bid', async (req, res) => {
         freq_cap: Number(au2.freq_cap) || 0,
         freq_window_hours: Number(au2.freq_window_hours) || 24,
         refresh_interval: Number(au2.refresh_interval) || 0,
-        size: au2.size || ''
+        size: au2.size || '',
+        product_key: winProductKey || ''   // R5：媒体可在响应里核对本次曝光归到了哪个产品
       });
     }
   } catch (e) {}

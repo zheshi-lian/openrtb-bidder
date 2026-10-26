@@ -22,11 +22,9 @@ const cache = require('./cache'); // 可降级缓存(Redis可选) + 指标采集
 const ecpm = require('./ecpm_engine'); // eCPM' 引擎（对齐 BP_v7 §2.6）
 const bidModel = require('./bid_model'); // 在线转化预测（数据驱动出价）
 const creativeAb = require('./creative_ab'); // P1 创意 A/B 多版本 + Thompson Sampling 自动优选
-const ksDSP = require('./sdk/kuaishou-dsp/adapter'); // 快手磁力引擎 开放平台 · DSP/买量侧 适配脚手架
-const oeDSP = require('./sdk/oceanengine-dsp/adapter'); // 巨量引擎(OceanEngine/抖音) 开放平台 · DSP/买量侧 适配脚手架
-const genericDSP = require('./sdk/generic-dsp/adapter'); // 通用 OpenRTB 需求方（自包含，可持续出价）
-const mintegralDSP = require('./sdk/mintegral-dsp/adapter'); // Mintegral 外部 Bidding 网络（简化版 Waterfall）
-const adcolonyDSP = require('./sdk/adcolony-dsp/adapter');   // AdColony 外部 Bidding 网络（简化版 Waterfall）
+// 2026-10-27：本地 sim 需求方（oceanengine/generic/mintegral/adcolony）已整体退出参拍链路
+// （对平台无真实价值：不出外网、不真实成交，还污染真实账务与对账）。
+// adapter 文件保留：买量中台演示 /api/demand/{kuaishou,oceanengine}/* 仍由 routes_dsp 自行 require。
 const security = require('./security'); // 生产化安全基线：密钥/鉴权/审计/CORS
 const sspMod = require('./routes_ssp');               // SSP 竞价引擎（热路径）
 const publisherMod = require('./routes_publisher');   // 媒体方（供给）API
@@ -417,8 +415,6 @@ app.get('/api/accounts/real', security.requireAdmin('account:list'), async (req,
 // ===== /api/env：环境信息端点（公开，无敏感数据）=====
 app.get('/api/env', async (_, res) => {
   const SOC2_STATUS = process.env.SOC2_STATUS || 'in_progress';  // in_progress / attested / certified
-  // 与 DEMAND_PARTNERS 注册处同一开关（运行时求值，此处可安全引用后面的 const）
-  const EXTERNAL_DSP_SIMULATED = !!(typeof EXTERNAL_DSP_SIM_ON !== 'undefined' && EXTERNAL_DSP_SIM_ON);
   const SMTP_CONFIGURED = !!(process.env.SMTP_HOST && process.env.SMTP_USER);
   const platformMode = await getPlatformMode();
   res.json({
@@ -432,12 +428,9 @@ app.get('/api/env', async (_, res) => {
       : (SOC2_STATUS === 'attested'
         ? '已完成 SOC2 自评估（Attestation），正式 Type I/II 审计排期中'
         : 'SOC2 Type I 审计进行中；当前控制措施已落地：HMAC 签名 / 双端账本 / 审计日志 / 密钥轮换 / 访问控制 / 数据加密'),
-    external_dsp_simulated: EXTERNAL_DSP_SIMULATED,
-    external_dsp_note: EXTERNAL_DSP_SIMULATED
-      ? '外部需求方（oceanengine/mintegral/adcolony/generic-dsp）为本地 sim 演示实现，不出外网；仅 zhuque-dsp 为自有真实 DSP'
-      : '外部需求方关闭',
+    // 2026-10-27：sim 需求方已删除，external_dsp_simulated/sim_enabled 字段随之移除
+    // （nav.js 等前端对缺字段按 falsy 处理，不会报错）。外部需求方只剩 type=http 真实询价一种形态。
     external_dsp_enabled: !!(typeof EXTERNAL_DSP_ON !== 'undefined' && EXTERNAL_DSP_ON),
-    external_dsp_sim_enabled: EXTERNAL_DSP_SIMULATED,
     external_dsp_http_count: (typeof DEMAND_PARTNERS !== 'undefined' ? DEMAND_PARTNERS.filter(p => p.type === 'http').length : 0),
     ecpm_prime_rank: process.env.ECPM_PRIME_RANK === '1',
     supply_real: false,   // 当前供给端（媒体流量）与需求端（广告主预算）均为演示/测试数据
@@ -618,7 +611,6 @@ security.attachAccountLookup(async (username, type) => {
 const scoreOwnDemand = require('./bid_kernel').makeKernel({
   AUCTION,
   _adjacentCatsOf,
-  adcolonyDSP,
   aiInteraction,
   anyHtmlCreativeOf,
   bidEng,
@@ -639,18 +631,15 @@ const scoreOwnDemand = require('./bid_kernel').makeKernel({
   ensureClickableAdm,
   eventDict,
   extractTestDeviceHit,
-  genericDSP,
   identity,
   intentPrivacy,
   interestTargetMatch,
   isTestAdUnit,
   lrRelevance,
   metrics,
-  mintegralDSP,
   ml,
   mmpAttrib: require('./mmp_hub').attribOf,
   neuralBridge,
-  oeDSP,
   osTargetMatch,
   pacing,
   parseUA,
@@ -770,27 +759,13 @@ function resolveTestMode(br) {
 }
 // Fix-04：外部需求方参拍此前被绑在 ENABLE_DEMO_ACCOUNTS 上（且生产恒不开），
 // 结果实际参拍永远只有自有 zhuque-dsp 一家，首页"4 家同场"当场验证不了。
-// 改为独立开关 ENABLE_EXTERNAL_DSP：非生产默认开（这四个适配器是本地 sim 实现，不发外网请求、不拖 p99），
-// 生产需显式置 1；置 0 可随时关闭。实际参拍方以 GET /api/dsp/active 为准，首页按它渲染文案。
+// 改为独立开关 ENABLE_EXTERNAL_DSP：非生产默认开；生产需显式置 1；置 0 可随时关闭。
+// 实际参拍方以 GET /api/dsp/active 为准，首页按它渲染文案。
+// 2026-10-27：本地 sim 需求方（oceanengine/generic/mintegral/adcolony 四个座席）已整体删除——
+// 它们不出外网、按公式造价，胜出会照记媒体分成却没有 adv_ledger 账本行（历史对账差异约 -¥1100 的来源），
+// 且历史上一度因环境变量被并发进程覆盖而混入生产档。外部需求方此后只有 type='http' 真实询价一种形态，
+// ENABLE_EXTERNAL_DSP_SIM 开关不复存在：任何环境注入 SIM=1 都不会再让假需求参拍。
 const EXTERNAL_DSP_ON = process.env.ENABLE_EXTERNAL_DSP === '1' || (!security.IS_PROD && process.env.ENABLE_EXTERNAL_DSP !== '0');
-// ── 【三档环境】sim 座席独立开关（真实数据闭环的前提）─────────────────────
-// 背景：上面四个适配器是本地 sim 实现（不出外网、按公式造价）。它们胜出会照记媒体分成、
-// 照进大盘 eCPM/CTR 基准，且没有对应的 adv_ledger 账本行（历史对账差异约 -¥1100 即由此而来）。
-// 也就是说：只要 sim 在，平台看到的"成交"就有相当比例不是真实需求 —— 真实闭环永远验不了。
-// 现把 sim 与"真实外部需求方"彻底拆成两个开关：
-//   ENABLE_EXTERNAL_DSP_SIM=1 → 允许 sim 座席参拍（仅本地开发 / 联调）
-//   ENABLE_EXTERNAL_DSP_SIM=0 → 无论 ENABLE_EXTERNAL_DSP 如何，sim 一律不参拍（预发 / 生产）
-// 生产即使 ENABLE_EXTERNAL_DSP=1，也只有 type='http' 的真实外部需求方能参拍。
-const EXTERNAL_DSP_SIM_ON = process.env.ENABLE_EXTERNAL_DSP_SIM === '1'
-  || (!security.IS_PROD && process.env.ENABLE_EXTERNAL_DSP_SIM !== '0' && EXTERNAL_DSP_ON);
-if (EXTERNAL_DSP_ON && EXTERNAL_DSP_SIM_ON) {
-  DEMAND_PARTNERS.push(
-    { name: 'oceanengine-dsp', type: 'oceanengine', payoutRate: 0.60, isOwn: false },
-    { name: 'generic-dsp', type: 'generic', payoutRate: 0.58, isOwn: false },
-    { name: 'mintegral-dsp', type: 'mintegral', payoutRate: 0.55, isOwn: false },
-    { name: 'adcolony-dsp', type: 'adcolony', payoutRate: 0.56, isOwn: false }
-  );
-}
 // 真实外部需求方（type='http'）：生产档位接入的唯一合法形态。
 // 配置：EXTERNAL_DSP_HTTP="name=url,name2=url2"，逗号分隔；不配则生产只剩自有 DSP（正常）。
 // 每次调用受 bidEng.deadlineAll 的 deadline 约束 + partnerBreaker 熔断，慢/死链不会拖垮 p99。
@@ -3191,12 +3166,7 @@ async function gatherExternalBids(br, budgetMs) {
   const budget = Number(budgetMs) || 0;
   const resps = await bidEng.deadlineAll(partners.map(async (p) => {
     try {
-      if (p.type === 'oceanengine') return await oeDSP.bid(br);   // 巨量引擎：sim 模拟 / real 开放平台
-      if (p.type === 'generic') return await genericDSP.bid(br);  // 通用 OpenRTB 需求方
-      if (p.type === 'mintegral') { cache.incr('demand_mintegral'); return await mintegralDSP.bid(br); } // Mintegral 外部 Bidding 网络
-      if (p.type === 'adcolony') { cache.incr('demand_adcolony'); return await adcolonyDSP.bid(br); }   // AdColony 外部 Bidding 网络
-      // 真实外部需求方（生产档位唯一允许的形态）：标准 OpenRTB POST，超时 120ms 内由 deadlineAll 兜底。
-      // 与 sim 的区别：sim 是本地造价，http 是真实询价 —— 胜出即真实成交，账本与对账都能对上。
+      // 2026-10-27 sim 座席分支已删：外部询价只剩 type='http'（真实 OpenRTB POST）一种形态。
       if (p.type === 'http') {
         if (!p.url) return null;   // 只有名字没有 endpoint 的占位座席不询价（此前会 fetch(undefined) 抛错被 catch 吞掉）
         // tmax 预算优先：还剩的时间不够，就【干脆不发】，而不是发一个注定被 abort 的请求。
@@ -3299,8 +3269,9 @@ app.post('/openrtb2/bid', async (req, res) => {
   const own = (body.seatbid && body.seatbid[0] && body.seatbid[0].bid && body.seatbid[0].bid[0]) || null;
   // Fix-04：把所有参拍方（自有 + 外部）汇成一张候选表，再决定赢家。
   // 此前只把「自有 vs 外部最高价」二选一返回单个 seat，且根本不暴露参拍方 →
-  // 首页承诺"4 家 DSP 同场二价拍卖"，用户调用后只看到 1 个 seat，无法当场验证（走查报告 N-P0-6）。
-  // Fix-P0：当自有 DSP 有有效 campaign（cid > 0）时，自有 DSP 优先胜出；外部模拟出价仅作参考展示。
+  // 首页承诺"多 DSP 同场二价拍卖"，用户调用后只看到 1 个 seat，无法当场验证（走查报告 N-P0-6）。
+  // Fix-P0：当自有 DSP 有有效 campaign（cid > 0）时，自有 DSP 优先胜出。
+  // 2026-10-27：外部候选只剩 type='http' 真实询价（sim 座席已删），不再有 simulated 标记。
   const cands = [];
   const hasValidOwnBid = own && Number(own.cid) > 0;
   if (own) cands.push({ seat: (body.seatbid[0] && body.seatbid[0].seat) || 'zhuque-dsp', bid: own, micros: Number(own.price) || 0, isOwn: true });
@@ -3313,11 +3284,11 @@ app.post('/openrtb2/bid', async (req, res) => {
       console.warn('[bid] tmax 预算耗尽，跳过外部询价 tmax=' + _tmaxMs + 'ms 已用=' + (Date.now() - _recvAt) + 'ms');
     } else {
       const _budget = _tmaxMs ? Math.max(0, _remainMs() - _reserve) : 0;
-      (await gatherExternalBids(br, _budget)).forEach((e) => cands.push({ seat: e.seat, bid: e.bid, micros: e.micros, isOwn: false, simulated: true }));
+      (await gatherExternalBids(br, _budget)).forEach((e) => cands.push({ seat: e.seat, bid: e.bid, micros: e.micros, isOwn: false }));
     }
   } catch (e) { /* 外部需求方失败不阻塞自有出价 */ }
   // Fix-P0：当自有 DSP 有有效 campaign 时，自有 DSP 优先胜出（保证 cid 有效）
-  // 无有效 campaign 时，按价格排序（外部模拟出价胜出，但标记为 simulated）
+  // 无有效 campaign 时，按价格排序
   if (hasValidOwnBid) {
     // 自有 DSP 优先：按价格排序，但自有 DSP 出价提升到最高
     cands.sort((a, b) => {
@@ -3329,21 +3300,18 @@ app.post('/openrtb2/bid', async (req, res) => {
     // 无有效自有 campaign：按价格排序
     cands.sort((a, b) => b.micros - a.micros);
   }
-  const seats = cands.map((c) => ({ seat: c.seat, bid_micros: c.micros, isOwn: c.isOwn, simulated: c.simulated }));
+  const seats = cands.map((c) => ({ seat: c.seat, bid_micros: c.micros, isOwn: c.isOwn }));
   const waterfall = {
     participants: seats.map((s) => s.seat), participant_count: seats.length,
     seats, winner: cands.length ? cands[0].seat : '',
     second_price_micros: cands.length > 1 ? cands[1].micros : 0,
     auction: AUCTION.secondPrice ? 'second_price' : 'first_price',
     has_valid_campaign: hasValidOwnBid,
-    // 【P1 明示】外部需求方（oceanengine/mintegral/adcolony/generic-dsp）当前为本地 sim 实现，
-    // 不出外网、不真实询价；只有 zhuque-dsp 是自有真实 DSP。
-    // 首页对比表 / 文档 / 走查报告均据此如实说明，避免"多 DSP 聚合竞价"误解为 N 家同场真实竞价。
-    simulated_dsp_note: '外部需求方（oceanengine/mintegral/adcolony/generic-dsp）为本地 sim 演示实现，' +
-      '不出外网、不产生真实外部成交；zhuque-dsp 为自有真实 DSP。详见 /api/dsp/active 与 /compliance.html。',
-    note: hasValidOwnBid 
-      ? '自有 DSP 有有效 campaign，优先胜出；外部模拟出价仅作参考展示'
-      : '无有效自有 campaign，外部模拟出价胜出（标记 simulated，真实成交走自有 DSP）',
+    // 2026-10-27：sim_dsp_note 已随 sim 座席删除。当前参拍方 = 自有 zhuque-dsp +
+    // EXTERNAL_DSP_HTTP 配置的真实 OpenRTB 需求方（见 /api/dsp/active）。
+    note: hasValidOwnBid
+      ? '自有 DSP 有有效 campaign，优先胜出；外部真实需求方出价作对比参考'
+      : '无有效自有 campaign，按价格排序胜出',
   };
   // 响应 ext：显式 is_test / test_reason / external_simulated / test_owns_only / test_device_id，供 SDK 端区分测试链路
   const extResp = { waterfall };
@@ -6492,11 +6460,10 @@ app.all('/api/track/mmp-postback', async (req, res) => {
 });
 
 // ===== 需求方（DSP）域：座席状态 / 三方买量适配器 / 需求方注册 / 需求源编排 =====
-// 2026-10-25 拆出 → routes_dsp.js（21 条路由）。挂载点刻意放在原最后一块的位
-// 置：ksDSP/oeDSP/mintegralDSP/adcolonyDSP 等依赖在此处才全部声明完毕。
+// 2026-10-25 拆出 → routes_dsp.js（21 条路由）。买量中台演示用的 ksDSP/oeDSP 由 routes_dsp
+// 自行 require（2026-10-27 起 sim 座席退出参拍链路，不再经 ctx 注入）。
 require('./routes_dsp').mount({ app, pool, security, publisherOrApiKey,
-  AUCTION, EXTERNAL_DSP_ON, EXTERNAL_DSP_SIM_ON, TEST_AD_UNIT_IDS, TEST_DEVICE_IDS,
-  ksDSP, oeDSP, genericDSP, mintegralDSP, adcolonyDSP,
+  AUCTION, EXTERNAL_DSP_ON, TEST_AD_UNIT_IDS, TEST_DEVICE_IDS,
   // DEMAND_PARTNERS 是 server.js 的 let 数组：整体重赋值时 routes_ssp 那份引用
   // 不会跟着变，必须经下面的回调重赋值 + sspMod.syncDemand，否则删掉的需求方仍在参拍。
   listPartners: () => DEMAND_PARTNERS,

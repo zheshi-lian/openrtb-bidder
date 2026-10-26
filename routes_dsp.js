@@ -3,11 +3,13 @@
  * ---------------------------------------------------------------------------
  * 挂载方式（server.js，一行）：
  *   require('./routes_dsp').mount({ app, pool, security, publisherOrApiKey,
- *     AUCTION, EXTERNAL_DSP_ON, EXTERNAL_DSP_SIM_ON, TEST_AD_UNIT_IDS, TEST_DEVICE_IDS,
- *     ksDSP, oeDSP, genericDSP, mintegralDSP, adcolonyDSP,
+ *     AUCTION, EXTERNAL_DSP_ON, TEST_AD_UNIT_IDS, TEST_DEVICE_IDS,
  *     listPartners, addPartner, removePartner });
  *
  * 2026-10-25 从 server.js 拆出（21 条路由）。行为不变：块体逐字搬运。
+ * 2026-10-27：本地 sim 座席退出参拍链路（server.js 不再注入 adapter 与 EXTERNAL_DSP_SIM_ON）；
+ * 买量中台演示（/api/demand/*）仍用这些 adapter，改为本文件自行 require。
+ * EXTERNAL_DSP_SIM_ON 开关不复存在：ENABLE_EXTERNAL_DSP_SIM=1 注入也不再生效。
  *
  * ⚠ DEMAND_PARTNERS 联动（本域唯一的真陷阱，必须按下面的方式处理）：
  *   DEMAND_PARTNERS 是 server.js 的 `let` 数组，而 routes_ssp.js 持有一份引用。
@@ -19,6 +21,14 @@
  *   removePartner 内部由 server.js 负责重赋值 + syncDemand。
  */
 'use strict';
+
+// 买量中台演示用 adapter（只服务 /api/demand/* 演示端点，不参拍——参拍列表只认
+// server.js 的 DEMAND_PARTNERS，sim 座席已从其中删除）
+const ksDSP = require('./sdk/kuaishou-dsp/adapter');
+const oeDSP = require('./sdk/oceanengine-dsp/adapter');
+const genericDSP = require('./sdk/generic-dsp/adapter');
+const mintegralDSP = require('./sdk/mintegral-dsp/adapter');
+const adcolonyDSP = require('./sdk/adcolony-dsp/adapter');
 
 // 【P2 第三方 Network 接入模板】注册能力本来就有（dsp_partners 持久化 + 重启自动加载），
 // 缺的是"怎么接"：主流聚合网络各自的参数约定不同，媒体照抄文档才接得进去。
@@ -46,10 +56,8 @@ function normWfMode(m) {
 
 function mount(c) {
   const app = c.app, pool = c.pool, security = c.security, publisherOrApiKey = c.publisherOrApiKey;
-  const AUCTION = c.AUCTION, EXTERNAL_DSP_ON = c.EXTERNAL_DSP_ON, EXTERNAL_DSP_SIM_ON = c.EXTERNAL_DSP_SIM_ON;
+  const AUCTION = c.AUCTION, EXTERNAL_DSP_ON = c.EXTERNAL_DSP_ON;
   const TEST_AD_UNIT_IDS = c.TEST_AD_UNIT_IDS || {}, TEST_DEVICE_IDS = c.TEST_DEVICE_IDS || [];
-  const ksDSP = c.ksDSP, oeDSP = c.oeDSP, genericDSP = c.genericDSP,
-    mintegralDSP = c.mintegralDSP, adcolonyDSP = c.adcolonyDSP;
   const listPartners = c.listPartners || (() => []),
     addPartner = c.addPartner || (() => {}),
     removePartner = c.removePartner || (() => {});
@@ -58,8 +66,8 @@ function mount(c) {
   }
 
   // Fix-04：首页文案的实时真源 —— 实际接入并参拍的需求方列表（不是写死在 HTML 里的营销话术）
-  // P1 强化：partner 上显式带 simulated:true，前端与 SDK 集成方可如实说明"多 DSP 竞价"中
-  // 哪些是同场真实参拍、哪些是本地 sim 演示
+  // 2026-10-27：sim 座席已删。external_simulated_count/simulated 字段保留为【通用守卫】——
+  // 恒为 0/false；verify_real_loop ① 以它为断言，将来谁再把非 local/http 座席塞进参拍表会立刻红。
   app.get('/api/dsp/active', (_, res) => {
     const PS = listPartners();
     res.json({
@@ -68,17 +76,14 @@ function mount(c) {
       real_count: PS.filter((p) => p.isOwn || p.type === 'http').length,
       external_count: PS.filter((p) => !p.isOwn).length,
       external_simulated_count: PS.filter((p) => !p.isOwn && p.type !== 'http').length,
-      external_simulated: !EXTERNAL_DSP_ON ? false : PS.some((p) => !p.isOwn && p.type !== 'http'),
-      // 三档环境：sim 座席是否允许参拍（预发/生产必须 false，否则"成交"里有假需求）
-      external_sim_enabled: !!EXTERNAL_DSP_SIM_ON,
+      external_simulated: PS.some((p) => !p.isOwn && p.type !== 'http'),
       http_partners: PS.filter((p) => p.type === 'http').map((p) => p.name),
       partners: PS.map((p) => ({
         name: p.name, type: p.type, isOwn: !!p.isOwn, payoutRate: p.payoutRate,
-        // 明示：本地 sim 类型（oceanengine/mintegral/adcolony/generic）不出外网、不真实询价
         simulated: !p.isOwn && p.type !== 'http',
         note: p.isOwn ? '自有真实 DSP（进程内评分）' :
               (p.type === 'http' ? '外部真实 OpenRTB 需求方（HTTP 询价）' :
-               '本地 sim 演示实现（不出外网，用于走查/联调）'),
+               '未识别座席类型（sim 已删除，若是新类型请补充其询价实现）'),
       })),
       test_ad_unit_ids: Object.keys(TEST_AD_UNIT_IDS),
       test_ad_unit_prefix: 'au_test_',

@@ -16,8 +16,12 @@ while ($true) {
   $up = $false
   try { if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) { $up = $true } } catch {}
   if (-not $up) {
-    # 是否已有 server.js 正在拉起（避免重复启动产生双主）
-    $launching = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*server.js*' }
+    # 是否已有 server.js 正在拉起（避免重复启动产生双主）。
+    # 2026-10-27 修复盲区：此前只要存在任何 server.js 进程就等待 —— 一个挂在其他端口的
+    # 残留实例（如冒烟测试忘了杀的 8094）会让 8080 真挂时永远不重拉。现在只把
+    # 【3 分钟内新起】的 server.js 视为"正在拉起"；更老的进程视为残留，不阻塞重启。
+    $launching = Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
+      Where-Object { $_.CommandLine -like '*server.js*' -and $_.CreationDate -gt (Get-Date).AddMinutes(-3) }
     if (-not $launching) {
       Write-Host ("[watchdog $(Get-Date -Format 'HH:mm:ss')] 8080 down & no server.js -> restart stack")
       & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $stack

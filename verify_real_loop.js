@@ -1,7 +1,8 @@
 'use strict';
 /* verify_real_loop.js —— 真实数据闭环回归（10 组断言）
  * 用法：node verify_real_loop.js
- * 前提：服务已按预发档启动（ENABLE_EXTERNAL_DSP_SIM=0），且跑过 scripts/build_real_accounts.js --apply
+ * 前提：服务已按预发档启动。2026-10-27 起 sim 座席链路已整体删除（ENABLE_EXTERNAL_DSP_SIM
+ *       开关不复存在），断言 ① 保留作为守卫：谁再往参拍表塞非 local/http 座席会立刻红。
  */
 const fs = require('fs');
 const path = require('path');
@@ -67,11 +68,17 @@ async function call(p, method, body, token) {
   const bid = sb[0] && sb[0].bid && sb[0].bid[0];
   ok('有胜出且非 sim 座席', !!bid && !(bid.ext && bid.ext.sim), 'seat=' + (sb[0] && sb[0].seat));
   if (!bid) console.log('  ③ 原始响应 | status=' + bidR.status + ' body=' + JSON.stringify(bidR.json || {}).slice(0, 400));
+  // ⚠ 平台的 imp_id 是【服务端生成的】，不沿用请求里传的 imp.id（请求 id 只保留在 req_id 里）。
+  //   原先拿 'vimp_'+stamp 去查 bid_win_log / adv_ledger / bid_win_ai_feature，
+  //   会一条都查不到 —— 看起来像"没计费、没落特征"，实际钱已经扣了（Δ 对得上）。
+  //   所以后面一律用响应里的权威 impid（bid.impid）。
+  const IMPID = String((bid && bid.impid) || '');
+  if (!IMPID) console.log('  ⚠ 响应没有返回 impid，后续按 imp_id 的查询都会落空');
 
   console.log('=== ④ 真扣费：余额减少 + 账本有金额 ===');
   await new Promise(r => setTimeout(r, 1500));
-  const [[w]] = await pool.query('SELECT campaign_id,price_micros,billable,is_test FROM bid_win_log WHERE imp_id=?', ['vimp_' + stamp]);
-  const [[lg]] = await pool.query('SELECT charge_micros,billable,insufficient FROM adv_ledger WHERE imp_id=?', ['vimp_' + stamp]);
+  const [[w]] = await pool.query('SELECT campaign_id,price_micros,billable,is_test FROM bid_win_log WHERE imp_id=?', [IMPID]);
+  const [[lg]] = await pool.query('SELECT charge_micros,billable,insufficient FROM adv_ledger WHERE imp_id=?', [IMPID]);
   // 赢家 = 本场真正被扣费的广告主（来自竞价响应 ext.advertiser）
   const winAdv = String((bid && bid.ext && bid.ext.advertiser) || A_ADV);
   const [[balAfter]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [winAdv]);
@@ -85,18 +92,23 @@ async function call(p, method, body, token) {
     'Δ=' + (Number(balBefore.balance_micros) - Number(balAfter.balance_micros)));
 
   console.log('=== ⑤ AI 交互特征落库（数据飞轮原料）===');
-  const [[af]] = await pool.query('SELECT moment,session_turn_count,task_completion_depth,interruption_cost,intent_strength FROM bid_win_ai_feature WHERE imp_id=?', ['vimp_' + stamp]);
+  const [[af]] = await pool.query('SELECT moment,session_turn_count,task_completion_depth,interruption_cost,intent_strength FROM bid_win_ai_feature WHERE imp_id=?', [IMPID]);
   ok('bid_win_ai_feature 有该曝光', !!af, af ? JSON.stringify(af) : '');
   ok('阶段判定为 task_completed（深度 0.86）', !!af && af.moment === 'task_completed', 'moment=' + (af && af.moment));
 
   console.log('=== ⑥ MMP 入向回传：验签 + 金额 + 事件名 ===');
-  const impid = 'vimp_' + stamp;
+  // MMP 回传必须带【平台生成的 imp_id】：服务端按 imp_id → campaign → advertiser 反查，
+  // 拿请求里的 'vimp_xxx' 去回传会被判孤儿/查不到，验签自然也不通过。
+  const impid = IMPID;
   // 先清空该广告主的 MMP 配置再建唯一一条：否则历史上可能残留多个 provider 行，
   // 服务端取到的不是我们设了 secret 的那条 → 验签用例会误判为"放行"。
   // ⚠ 必须是【这次曝光的赢家】：服务端按 imp_id → campaign → advertiser 取配置，
   //    给 A_ADV 建而赢家是别人时，取不到 secret 就会报 bad signature（不是验签坏了）。
   await pool.query('DELETE FROM mmp_configs WHERE advertiser=?', [winAdv]).catch(() => {});
-  await pool.query("INSERT INTO mmp_configs (advertiser,provider,postback_url,app_id,api_key,secret,enabled) VALUES (?,'appsflyer','','','','test_secret_abc',1)", [winAdv]);
+  // router_token 必须显式生成：该列有 UNIQUE KEY 且默认 ''，不生成会撞库里已有的空令牌行
+  // （server.js 的 /api/mmp/config 已修成自动生成；这里直连 SQL，所以自己带上）。
+  const rtToken = 'rt_' + require('crypto').randomBytes(16).toString('hex');
+  await pool.query("INSERT INTO mmp_configs (advertiser,provider,postback_url,app_id,api_key,secret,router_token,enabled) VALUES (?,'appsflyer','','','','test_secret_abc',?,1)", [winAdv, rtToken]);
   const noSig = await call('/api/track/mmp-postback', 'POST', { provider: 'appsflyer', impid, event_name: 'purchase', event_revenue: 12.5 });
   ok('无签名 → 401', noSig.status === 401, 'status=' + noSig.status);
   const ts = Math.floor(Date.now() / 1000);

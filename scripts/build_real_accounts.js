@@ -98,7 +98,14 @@ async function main() {
   say('=== 3. A 类：真实充值 ¥' + RECHARGE_CNY + '（写 adv_recharge + adv_balance，二者缺一不参拍）===');
   if (APPLY) {
     const adminToken = security.issueToken({ username: 'admin', type: 'admin', scope: '*' });
-    const r = await call('/api/advertiser/recharge', 'POST', { advertiser: A_ADV.scope, amount_cny: RECHARGE_CNY, note: 'A 类自有账户真实入账' }, adminToken);
+    // payment_ref 是必填的线下凭证号（2026-10 起的资金安全校验）：不传会被 400 拒绝，
+    // 于是"充值这一步静默失败 → 余额仍为 0 → 计划建了也投不出去"，且脚本看不出异常。
+    // 这里是平台自有账户的记账入账，凭证号显式标注用途，便于日后对账时一眼分辨。
+    const r = await call('/api/advertiser/recharge', 'POST', {
+      advertiser: A_ADV.scope, amount_cny: RECHARGE_CNY,
+      payment_ref: 'INTERNAL-SELF-' + new Date().toISOString().slice(0, 10).replace(/-/g, ''),
+      note: 'A 类自有账户记账入账（平台无支付网关，非真实资金）',
+    }, adminToken);
     say('  充值 ' + r.status + ' ' + JSON.stringify(r.json).slice(0, 160));
     const [[b]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [A_ADV.scope]);
     say('  余额 = ¥' + (Number((b && b.balance_micros) || 0) / 1e6).toFixed(2));
@@ -115,6 +122,11 @@ async function main() {
     const r = await call('/api/campaign', 'POST', {
       name: 'A类自营-真实闭环计划-' + STAMP, bid_value: 8, budget_micros: 500000000, app_category: 'productivity',
       target_cpm_micros: 6000000, creative: { title: 'AppLink 自营', desc: '真实闭环验证', img: '', click_url: 'https://dellai.xyz' },
+      // 兜底创意 HTML 必填：新广告主没有素材库时，不带这段会被 400 拒（"请在素材库选择创意…"），
+      // 于是计划建不出来、第 7 步竞价赢家变成别人的计划，闭环验证等于没验到自营账号。
+      creative_html: '<div style="padding:12px;font:14px/1.6 system-ui;color:#e5e7eb">'
+        + '<b>AppLink 自营投放</b><br>真实闭环验证素材（记账口径）<br>'
+        + '<a href="https://dellai.xyz" style="color:#60a5fa">了解 AppLink</a></div>',
       is_test: 0,
     }, advToken);
     campId = r.json && r.json.id;
@@ -184,7 +196,7 @@ async function main() {
   } else { say('（预演）发一次真实竞价 + /notify 计费 + 校验账本与 AI 特征落库'); }
 
   say('\n=== 提示 ===');
-  say('· 关闭 sim 座席需重启进程：ENABLE_EXTERNAL_DSP_SIM=0（见 deploy/set-profile.ps1 -Profile staging -Restart）');
+  say('· sim 座席已于 2026-10-27 整体删除；外部需求方仅 type=http 真实询价（EXTERNAL_DSP_HTTP）');
   say('· 真实客户开户后归类：POST /api/account/class/:id {class:"B_external"}');
   say('· 回滚：node scripts/build_real_accounts.js --reset --apply');
   await pool.end();
