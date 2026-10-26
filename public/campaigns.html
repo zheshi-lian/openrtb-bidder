@@ -117,7 +117,7 @@
   <div class="row" id="appIdRow" style="display:none">
     <div style="grid-column:1 / -1"><label>🔗 商店链接自动解析（DSP-02：粘贴链接即可，免手抄 ID）</label>
       <div style="display:flex;gap:6px">
-        <input id="store_url" placeholder="如 https://apps.apple.com/cn/app/id1234567890 或 https://play.google.com/store/apps/details?id=com.example.app" style="flex:1" onpaste="setTimeout(parseStoreUrl,0)">
+        <input id="store_url" placeholder="如 https://apps.apple.com/cn/app/id1234567890 或 https://play.google.com/store/apps/details?id=com.example.app" style="flex:1" onpaste="setTimeout(parseStoreUrl,0)" onchange="parseStoreUrl()" oninput="if(this.value.trim()==='')document.getElementById('store_parse_msg').textContent='支持 App Store / Google Play 链接；解析结果自动填入下方对应字段，可手改。'">
       </div>
       <div class="hint" id="store_parse_msg" style="margin-top:3px">支持 App Store / Google Play 链接；解析结果自动填入下方对应字段，可手改。</div>
     </div>
