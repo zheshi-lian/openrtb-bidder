@@ -25,62 +25,62 @@ tr:hover{background:#1a2744}
 <div class="container">
 
 <div class="panel" style="padding:10px 14px;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)">
-  <div style="font-size:12.5px;color:#fbbf24;line-height:1.7">⚠ 本页当前展示的是<b>静态示例数据</b>（尚未接入实时统计接口），用于说明检测口径与处置方式；真实拦截量请以<a href="/bid-monitor.html" style="color:#7fd1ff">竞价监控</a>与报表页的实时数据为准。</div>
+ <div style="font-size:12.5px;color:#fbbf24;line-height:1.7">⚠ 本页当前展示的是<b>静态示例数据</b>（尚未接入实时统计接口），用于说明检测口径与处置方式；真实拦截量请以<a href="/bid-monitor.html" style="color:#7fd1ff">竞价监控</a>与报表页的实时数据为准。</div>
 </div>
 
 <div class="panel">
 <h3>⓪ 引擎实时面板（真实数据 · 2026-10-27 接线）</h3>
 <p class="hint" style="margin-top:0">下面接的是反作弊引擎的真实数据面（anticheat 事件/黑名单/阈值配置，admin 鉴权）。下方 ①②③ 为口径说明的静态示例。</p>
 <div class="grid" id="afStats">
-  <div class="stat"><div class="lbl">24h 拦截</div><div class="val" id="afBlocked">—</div></div>
-  <div class="stat"><div class="lbl">24h 警告</div><div class="val" id="afWarned">—</div></div>
-  <div class="stat"><div class="lbl">黑名单条目</div><div class="val" id="afBlCount">—</div></div>
-  <div class="stat"><div class="lbl">数据后端</div><div class="val" id="afBackend" style="font-size:15px">—</div></div>
+ <div class="stat"><div class="lbl">24h 拦截</div><div class="val" id="afBlocked">—</div></div>
+ <div class="stat"><div class="lbl">24h 警告</div><div class="val" id="afWarned">—</div></div>
+ <div class="stat"><div class="lbl">黑名单条目</div><div class="val" id="afBlCount">—</div></div>
+ <div class="stat"><div class="lbl">数据后端</div><div class="val" id="afBackend" style="font-size:15px">—</div></div>
 </div>
 <div class="tablewrap" style="margin-top:10px"><table id="afReasons">
-  <thead><tr><th>拦截原因（24h）</th><th>次数</th><th>最近一次</th></tr></thead>
-  <tbody><tr><td colspan="3" class="hint">加载中…</td></tr></tbody>
+ <thead><tr><th>拦截原因（24h）</th><th>次数</th><th>最近一次</th></tr></thead>
+ <tbody><tr><td colspan="3" class="hint">加载中…</td></tr></tbody>
 </table></div>
 
 <div style="margin-top:14px"><b style="font-size:13.5px">拦截事件流</b>
-  <div style="display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap">
-    <select id="afAction"><option value="">全部动作</option><option value="block">block 拦截</option><option value="warn">warn 警告</option></select>
-    <input id="afReason" placeholder="按原因过滤，如 device_farm" style="width:180px">
-    <button class="btn ghost" onclick="loadAfEvents()">刷新事件</button>
-    <span class="hint" id="afEvMsg"></span>
-  </div>
-  <div class="tablewrap"><table id="afEvents">
-    <thead><tr><th>时间</th><th>动作</th><th>原因</th><th>设备/IP</th><th>说明</th></tr></thead>
-    <tbody><tr><td colspan="5" class="hint">加载中…</td></tr></tbody>
-  </table></div>
+ <div style="display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap">
+ <select id="afAction"><option value="">全部动作</option><option value="block">block 拦截</option><option value="warn">warn 警告</option></select>
+ <input id="afReason" placeholder="按原因过滤，如 device_farm" style="width:180px">
+ <button class="btn ghost" onclick="loadAfEvents()">刷新事件</button>
+ <span class="hint" id="afEvMsg"></span>
+ </div>
+ <div class="tablewrap"><table id="afEvents">
+ <thead><tr><th>时间</th><th>动作</th><th>原因</th><th>设备/IP</th><th>说明</th></tr></thead>
+ <tbody><tr><td colspan="5" class="hint">加载中…</td></tr></tbody>
+ </table></div>
 </div>
 
 <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start">
-  <div>
-    <b style="font-size:13.5px">黑名单（竞价真实生效）</b>
-    <div style="display:flex;gap:6px;align-items:end;margin:6px 0;flex-wrap:wrap">
-      <select id="afBlKind" style="width:110px"><option value="device">device</option><option value="ip">ip</option></select>
-      <input id="afBlValue" placeholder="值" style="width:150px">
-      <input id="afBlReason" placeholder="原因（选填）" style="width:140px">
-      <button class="btn primary" onclick="afBlAdd()">加入黑名单</button>
-      <span class="hint">后端仅支持 device / ip 两类（设备指纹与 IP），无媒体维度黑名单</span>
-    </div>
-    <div class="tablewrap"><table id="afBlTable">
-      <thead><tr><th>类型</th><th>值</th><th>原因</th><th>操作</th></tr></thead>
-      <tbody><tr><td colspan="4" class="hint">加载中…</td></tr></tbody>
-    </table></div>
-  </div>
-  <div>
-    <b style="font-size:13.5px">引擎阈值配置</b>
-    <div class="hint" style="margin:4px 0">读写引擎运行时配置（key-value）。<b>key 必须是引擎实际读取的键</b>（后端不校验键名，写错不报错但也不生效）——改前先在上方列表确认键名，改后在事件流/拦截量上观察效果。</div>
-    <div id="afCfg" class="hint">加载中…</div>
-    <div style="display:flex;gap:6px;align-items:end;margin-top:6px;flex-wrap:wrap">
-      <input id="afCfgKey" placeholder="key（照抄上方列表）" style="width:160px">
-      <input id="afCfgVal" placeholder="value" style="width:120px">
-      <button class="btn primary" onclick="afCfgSave()">保存</button>
-      <span class="hint" id="afCfgMsg"></span>
-    </div>
-  </div>
+ <div>
+ <b style="font-size:13.5px">黑名单（竞价真实生效）</b>
+ <div style="display:flex;gap:6px;align-items:end;margin:6px 0;flex-wrap:wrap">
+ <select id="afBlKind" style="width:110px"><option value="device">device</option><option value="ip">ip</option></select>
+ <input id="afBlValue" placeholder="值" style="width:150px">
+ <input id="afBlReason" placeholder="原因（选填）" style="width:140px">
+ <button class="btn primary" onclick="afBlAdd()">加入黑名单</button>
+ <span class="hint">后端仅支持 device / ip 两类（设备指纹与 IP），无媒体维度黑名单</span>
+ </div>
+ <div class="tablewrap"><table id="afBlTable">
+ <thead><tr><th>类型</th><th>值</th><th>原因</th><th>操作</th></tr></thead>
+ <tbody><tr><td colspan="4" class="hint">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
+ <div>
+ <b style="font-size:13.5px">引擎阈值配置</b>
+ <div class="hint" style="margin:4px 0">读写引擎运行时配置（key-value）。<b>key 必须是引擎实际读取的键</b>（后端不校验键名，写错不报错但也不生效）——改前先在上方列表确认键名，改后在事件流/拦截量上观察效果。</div>
+ <div id="afCfg" class="hint">加载中…</div>
+ <div style="display:flex;gap:6px;align-items:end;margin-top:6px;flex-wrap:wrap">
+ <input id="afCfgKey" placeholder="key（照抄上方列表）" style="width:160px">
+ <input id="afCfgVal" placeholder="value" style="width:120px">
+ <button class="btn primary" onclick="afCfgSave()">保存</button>
+ <span class="hint" id="afCfgMsg"></span>
+ </div>
+ </div>
 </div>
 </div>
 
@@ -122,9 +122,9 @@ tr:hover{background:#1a2744}
 </tbody>
 </table></div>
 <div style="margin-top:12px">
-  <button class="btn primary" onclick="demoOnly('刷新数据')" title="示例页：未接入实时接口">🔄 刷新数据</button>
-  <button class="btn ghost" onclick="demoOnly('导出报告')" title="示例页：未接入实时接口">📥 导出报告</button>
-  <a class="btn ghost" href="/bid-monitor.html" style="text-decoration:none">看真实的实时拦截 →</a>
+ <button class="btn primary" onclick="demoOnly('刷新数据')" title="示例页：未接入实时接口">🔄 刷新数据</button>
+ <button class="btn ghost" onclick="demoOnly('导出报告')" title="示例页：未接入实时接口">📥 导出报告</button>
+ <a class="btn ghost" href="/bid-monitor.html" style="text-decoration:none">看真实的实时拦截 →</a>
 </div>
 </div>
 </div>
@@ -133,87 +133,88 @@ tr:hover{background:#1a2744}
 // 不再假装"已刷新 / 已导出"（点了数字纹丝不动，是最伤信任的假交互）：
 // 如实说明本页是静态示例，并把人引到有真实数据的页面。
 function demoOnly(what){
-  alert(what + '：本页是静态示例，未接入实时统计接口，暂时无法执行。\n\n' +
-    '要看真实数据：竞价监控 /bid-monitor.html（实时参拍与拦截）、报表 /adv-report.html（投放结果）。\n\n引擎真实数据请用上方「⓪ 引擎实时面板」。');
+ alert(what + '：本页是静态示例，未接入实时统计接口，暂时无法执行。\n\n' +
+ '要看真实数据：竞价监控 /bid-monitor.html（实时参拍与拦截）、报表 /adv-report.html（投放结果）。\n\n引擎真实数据请用上方「⓪ 引擎实时面板」。');
 }
 
-// ── 引擎实时面板（2026-10-27 接线：/api/anticheat/* 三件套此前无任何页面，风控=没风控）──
+// ── 引擎实时面板──
 function _afEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 async function loadAfStats(){
-  try{
-    const r=await Auth.api('/api/anticheat/stats'); const d=await r.json().catch(()=>({}));
-    if(!r.ok||d.error){ document.getElementById('afBlocked').textContent='加载失败'; return; }
-    document.getElementById('afBlocked').textContent=Number(d.blocked24h||0).toLocaleString();
-    document.getElementById('afWarned').textContent=Number(d.warned24h||0).toLocaleString();
-    const bl=Object.values(d.blacklistCount||{}).reduce((s,n)=>s+Number(n||0),0);
-    document.getElementById('afBlCount').textContent=bl;
-    document.getElementById('afBackend').textContent=d.backend==='redis'?'Redis':'内存';
-    const tb=document.querySelector('#afReasons tbody');
-    tb.innerHTML=(d.byReason||[]).length?d.byReason.map(x=>'<tr><td>'+_afEsc(x.reason)+'</td><td>'+Number(x.n).toLocaleString()+'</td><td class="hint">'+_afEsc(String(x.last_seen||'').slice(0,19))+'</td></tr>').join(''):'<tr><td colspan="3" class="hint">24h 内没有拦截</td></tr>';
-  }catch(e){ document.getElementById('afBlocked').textContent='网络错误'; }
+ try{
+ const r=await Auth.api('/api/anticheat/stats'); const d=await r.json().catch(()=>({}));
+ if(!r.ok||d.error){ document.getElementById('afBlocked').textContent='加载失败'; return; }
+ document.getElementById('afBlocked').textContent=Number(d.blocked24h||0).toLocaleString();
+ document.getElementById('afWarned').textContent=Number(d.warned24h||0).toLocaleString();
+ const bl=Object.values(d.blacklistCount||{}).reduce((s,n)=>s+Number(n||0),0);
+ document.getElementById('afBlCount').textContent=bl;
+ document.getElementById('afBackend').textContent=d.backend==='redis'?'Redis':'内存';
+ const tb=document.querySelector('#afReasons tbody');
+ tb.innerHTML=(d.byReason||[]).length?d.byReason.map(x=>'<tr><td>'+_afEsc(x.reason)+'</td><td>'+Number(x.n).toLocaleString()+'</td><td class="hint">'+_afEsc(String(x.last_seen||'').slice(0,19))+'</td></tr>').join(''):'<tr><td colspan="3" class="hint">24h 内没有拦截</td></tr>';
+ }catch(e){ document.getElementById('afBlocked').textContent='网络错误'; }
 }
 async function loadAfEvents(){
-  const q=new URLSearchParams(); const a=document.getElementById('afAction').value; const rs=document.getElementById('afReason').value.trim();
-  if(a) q.set('action',a); if(rs) q.set('reason',rs); q.set('pageSize','30');
-  const tb=document.querySelector('#afEvents tbody'), m=document.getElementById('afEvMsg');
-  try{
-    const r=await Auth.api('/api/anticheat/events?'+q); const d=await r.json().catch(()=>({}));
-    if(!r.ok||d.error){ tb.innerHTML='<tr><td colspan="5" class="hint">加载失败：'+_afEsc(d.error||r.status)+'</td></tr>'; m.textContent=''; return; }
-    const items=d.items||d.events||[];
-    tb.innerHTML=items.length?items.map(x=>'<tr><td class="hint">'+_afEsc(String(x.created_at||'').slice(0,19))+'</td><td>'+_afEsc(x.action)+'</td><td>'+_afEsc(x.reason)+'</td><td class="hint" style="max-width:180px;word-break:break-all">'+_afEsc(x.device_id||x.ip||'')+'</td><td class="hint">'+_afEsc(x.detail||x.msg||'')+'</td></tr>').join(''):'<tr><td colspan="5" class="hint">没有匹配的事件</td></tr>';
-    m.textContent='共 '+(d.total||items.length)+' 条（显示前 30）';
-  }catch(e){ m.textContent='加载失败：'+e.message; }
+ const q=new URLSearchParams(); const a=document.getElementById('afAction').value; const rs=document.getElementById('afReason').value.trim();
+ if(a) q.set('action',a); if(rs) q.set('reason',rs); q.set('pageSize','30');
+ const tb=document.querySelector('#afEvents tbody'), m=document.getElementById('afEvMsg');
+ try{
+ const r=await Auth.api('/api/anticheat/events?'+q); const d=await r.json().catch(()=>({}));
+ if(!r.ok||d.error){ tb.innerHTML='<tr><td colspan="5" class="hint">加载失败：'+_afEsc(d.error||r.status)+'</td></tr>'; m.textContent=''; return; }
+ const items=d.items||d.events||[];
+ tb.innerHTML=items.length?items.map(x=>'<tr><td class="hint">'+_afEsc(String(x.created_at||'').slice(0,19))+'</td><td>'+_afEsc(x.action)+'</td><td>'+_afEsc(x.reason)+'</td><td class="hint" style="max-width:180px;word-break:break-all">'+_afEsc(x.device_id||x.ip||'')+'</td><td class="hint">'+_afEsc(x.detail||x.msg||'')+'</td></tr>').join(''):'<tr><td colspan="5" class="hint">没有匹配的事件</td></tr>';
+ m.textContent='共 '+(d.total||items.length)+' 条（显示前 30）';
+ }catch(e){ m.textContent='加载失败：'+e.message; }
 }
 async function loadAfBlacklist(){
-  const tb=document.querySelector('#afBlTable tbody');
-  try{
-    const r=await Auth.api('/api/anticheat/blacklist'); const d=await r.json().catch(()=>({}));
-    if(!r.ok||d.error){ tb.innerHTML='<tr><td colspan="4" class="hint">加载失败：'+_afEsc(d.error||r.status)+'</td></tr>'; return; }
-    const items=d.items||[];
-    tb.innerHTML=(Array.isArray(items)&&items.length)?items.map(x=>'<tr><td>'+_afEsc(x.kind)+'</td><td class="mono" style="max-width:160px;word-break:break-all">'+_afEsc(x.value)+'</td><td class="hint">'+_afEsc(x.reason||'')+'</td><td><button class="btn ghost" onclick="afBlDel(\''+_afEsc(x.kind)+'\',\''+_afEsc(String(x.value).replace(/'/g,''))+'\')">移除</button></td></tr>').join(''):'<tr><td colspan="4" class="hint">黑名单为空</td></tr>';
-  }catch(e){ tb.innerHTML='<tr><td colspan="4" class="hint">加载失败：'+_afEsc(e.message)+'</td></tr>'; }
+ const tb=document.querySelector('#afBlTable tbody');
+ try{
+ const r=await Auth.api('/api/anticheat/blacklist'); const d=await r.json().catch(()=>({}));
+ if(!r.ok||d.error){ tb.innerHTML='<tr><td colspan="4" class="hint">加载失败：'+_afEsc(d.error||r.status)+'</td></tr>'; return; }
+ const items=d.items||[];
+ tb.innerHTML=(Array.isArray(items)&&items.length)?items.map(x=>'<tr><td>'+_afEsc(x.kind)+'</td><td class="mono" style="max-width:160px;word-break:break-all">'+_afEsc(x.value)+'</td><td class="hint">'+_afEsc(x.reason||'')+'</td><td><button class="btn ghost" onclick="afBlDel(\''+_afEsc(x.kind)+'\',\''+_afEsc(String(x.value).replace(/'/g,''))+'\')">移除</button></td></tr>').join(''):'<tr><td colspan="4" class="hint">黑名单为空</td></tr>';
+ }catch(e){ tb.innerHTML='<tr><td colspan="4" class="hint">加载失败：'+_afEsc(e.message)+'</td></tr>'; }
 }
 async function afBlAdd(){
-  const kind=document.getElementById('afBlKind').value, value=document.getElementById('afBlValue').value.trim(), reason=document.getElementById('afBlReason').value.trim();
-  if(!value) return alert('请填写要拉黑的值');
-  if(!confirm('确认拉黑 '+kind+'='+value+'？\n\n黑名单在竞价里真实生效：该'+(kind==='ip'?' IP':' 设备指纹')+'的请求会被拒。')) return;
-  const r=await Auth.api('/api/anticheat/blacklist',{kind,value,reason});
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok||d.error||d.ok===false) return alert('失败：'+(d.error||('HTTP '+r.status)));
-  document.getElementById('afBlValue').value=''; loadAfBlacklist(); loadAfStats();
+ const kind=document.getElementById('afBlKind').value, value=document.getElementById('afBlValue').value.trim(), reason=document.getElementById('afBlReason').value.trim();
+ if(!value) return alert('请填写要拉黑的值');
+ if(!confirm('确认拉黑 '+kind+'='+value+'？\n\n黑名单在竞价里真实生效：该'+(kind==='ip'?' IP':' 设备指纹')+'的请求会被拒。')) return;
+ const r=await Auth.api('/api/anticheat/blacklist',{kind,value,reason});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok||d.error||d.ok===false) return alert('失败：'+(d.error||('HTTP '+r.status)));
+ document.getElementById('afBlValue').value=''; loadAfBlacklist(); loadAfStats();
 }
 async function afBlDel(kind,value){
-  if(!confirm('确认移除黑名单 '+kind+'='+value+'？（立即恢复参拍资格）')) return;
-  const r=await Auth.api('/api/anticheat/blacklist',{kind,value},'DELETE');
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok||d.error||d.ok===false) return alert('移除失败：'+(d.error||('HTTP '+r.status)));
-  loadAfBlacklist(); loadAfStats();
+ if(!confirm('确认移除黑名单 '+kind+'='+value+'？（立即恢复参拍资格）')) return;
+ const r=await Auth.api('/api/anticheat/blacklist',{kind,value},'DELETE');
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok||d.error||d.ok===false) return alert('移除失败：'+(d.error||('HTTP '+r.status)));
+ loadAfBlacklist(); loadAfStats();
 }
 async function loadAfConfig(){
-  const el=document.getElementById('afCfg');
-  try{
-    const r=await Auth.api('/api/anticheat/config'); const d=await r.json().catch(()=>({}));
-    const cfg=d.config||d||{};
-    el.innerHTML=Object.entries(cfg).length?Object.entries(cfg).map(([k,v])=>'<div style="display:flex;gap:8px;padding:2px 0"><code style="min-width:150px">'+_afEsc(k)+'</code><span class="hint">'+_afEsc(JSON.stringify(v))+'</span></div>').join(''):'空配置';
-  }catch(e){ el.textContent='加载失败：'+e.message; }
+ const el=document.getElementById('afCfg');
+ try{
+ const r=await Auth.api('/api/anticheat/config'); const d=await r.json().catch(()=>({}));
+ const cfg=d.config||d||{};
+ el.innerHTML=Object.entries(cfg).length?Object.entries(cfg).map(([k,v])=>'<div style="display:flex;gap:8px;padding:2px 0"><code style="min-width:150px">'+_afEsc(k)+'</code><span class="hint">'+_afEsc(JSON.stringify(v))+'</span></div>').join(''):'空配置';
+ }catch(e){ el.textContent='加载失败：'+e.message; }
 }
 async function afCfgSave(){
-  const k=document.getElementById('afCfgKey').value.trim(), v=document.getElementById('afCfgVal').value.trim();
-  if(!k||!v) return alert('key 与 value 必填');
-  const known = document.getElementById('afCfg').textContent.indexOf(k) >= 0;
-  if(!known && !confirm('键「'+k+'」不在上方已有配置列表里。\n\n后端不校验键名——写错的键会被保存但引擎不会读取（不生效也不报错）。仍要保存？')) return;
-  const r=await Auth.api('/api/anticheat/config',{key:k,value:v},'PUT');
-  const d=await r.json().catch(()=>({}));
-  const m=document.getElementById('afCfgMsg');
-  if(r.ok&&!d.error){ m.textContent='已写入 ✓（请在事件流/拦截量上确认实际生效）'; document.getElementById('afCfgKey').value=''; document.getElementById('afCfgVal').value=''; loadAfConfig(); }
-  else m.textContent='失败：'+(d.error||r.status);
+ const k=document.getElementById('afCfgKey').value.trim(), v=document.getElementById('afCfgVal').value.trim();
+ if(!k||!v) return alert('key 与 value 必填');
+ const known = document.getElementById('afCfg').textContent.indexOf(k) >= 0;
+ if(!known && !confirm('键「'+k+'」不在上方已有配置列表里。\n\n后端不校验键名——写错的键会被保存但引擎不会读取（不生效也不报错）。仍要保存？')) return;
+ const r=await Auth.api('/api/anticheat/config',{key:k,value:v},'PUT');
+ const d=await r.json().catch(()=>({}));
+ const m=document.getElementById('afCfgMsg');
+ if(r.ok&&!d.error){ m.textContent='已写入 ✓（请在事件流/拦截量上确认实际生效）'; document.getElementById('afCfgKey').value=''; document.getElementById('afCfgVal').value=''; loadAfConfig(); }
+ else m.textContent='失败：'+(d.error||r.status);
 }
 loadAfStats(); loadAfEvents(); loadAfBlacklist(); loadAfConfig();
 </script>
-<script src="/sitemap.js?v=8bea7dff2e"></script>
+<script src="/sitemap.js?v=c3a1e2038f"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/tablepager.js?v=62d754d484"></script>
 </body>
 </html>

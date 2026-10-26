@@ -17,153 +17,154 @@ li{margin:6px 0}
 <div id="dirnav" class="dirnav"></div>
 <header><b>结算报表</b><span class="hint">平台对账口径：平台赚的是广告主 eCPM 与给媒体 payout 之间的差价（spread）；所有账本 S2S 记录 + HMAC 防伪造。</span></header>
 <div class="wrap">
-  
-  <!-- 职责边界（此前与 publisher_report.html 都叫"报表"，两边职责重叠、叫法不一）：
-       本页 = 平台/财务口径（广告主消费 → 媒体分成 → 平台毛利），需管理员权限；
-       媒体看自己的收益与回执请去 publisher_report.html。 -->
-  <div class="card" style="border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.06);font-size:12.5px;line-height:1.8;margin-bottom:14px">
-    <b>这张表看什么：</b>按媒体维度汇总的广告主消费 / 媒体分成 / 平台毛利，用于财务对账（需要管理员权限）。
-    如果你是<b>媒体</b>，想看自己能收多少钱与回执状态，请去 <a href="/publisher_report.html" style="color:#7fd1ff">媒体对账看板</a>；
-    如果你是<b>广告主</b>，看自己的消耗与效果请去 <a href="/growth-overview.html" style="color:#7fd1ff">AI 增长优化</a>。
-  </div>
+ 
+ <!-- 职责边界（此前与 publisher_report.html 都叫"报表"，两边职责重叠、叫法不一）：
+ 本页 = 平台/财务口径（广告主消费 → 媒体分成 → 平台毛利），需管理员权限；
+ 媒体看自己的收益与回执请去 publisher_report.html。 -->
+ <div class="card" style="border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.06);font-size:12.5px;line-height:1.8;margin-bottom:14px">
+ <b>这张表看什么：</b>按媒体维度汇总的广告主消费 / 媒体分成 / 平台毛利，用于财务对账（需要管理员权限）。
+ 如果你是<b>媒体</b>，想看自己能收多少钱与回执状态，请去 <a href="/publisher_report.html" style="color:#7fd1ff">媒体对账看板</a>；
+ 如果你是<b>广告主</b>，看自己的消耗与效果请去 <a href="/growth-overview.html" style="color:#7fd1ff">AI 增长优化</a>。
+ </div>
 
-  <div class="card">
-    <h3>实时结算汇总（按媒体维度）</h3>
-    <div id="settle-summary">加载中…</div>
-    <div class="tablewrap"><table id="settle-table">
-      <thead><tr><th>媒体(publisher)</th><th>赢价次数</th><th>广告主消费(CNY)</th><th>媒体分成(CNY)</th><th>平台毛利(CNY)</th></tr></thead>
-      <tbody></tbody>
-    </table></div>
-  </div>
+ <div class="card">
+ <h3>实时结算汇总（按媒体维度）</h3>
+ <div id="settle-summary">加载中…</div>
+ <div class="tablewrap"><table id="settle-table">
+ <thead><tr><th>媒体(publisher)</th><th>赢价次数</th><th>广告主消费(CNY)</th><th>媒体分成(CNY)</th><th>平台毛利(CNY)</th></tr></thead>
+ <tbody></tbody>
+ </table></div>
+ </div>
 
-  <!-- 2026-10-27 接线：demand-quality / console/report/campaigns / console/report/attribution
-       三个真库聚合端点此前无任何页面入口 -->
-  <div class="card">
-    <h3>计划表现与投放建议（全站）</h3>
-    <div class="hint" style="margin-bottom:6px">按计划汇总曝光/点击/转化/花费，CPA 超预算的行给出一句话建议。管理员看全站，广告主登录只看自己。</div>
-    <div class="tablewrap"><table id="dq-campaigns">
-      <thead><tr><th>计划</th><th>广告主</th><th>状态</th><th>曝光</th><th>点击</th><th>转化</th><th>花费(CNY)</th><th>CPA(CNY)</th><th>建议</th></tr></thead>
-      <tbody><tr><td colspan="9" class="muted">加载中…</td></tr></tbody>
-    </table></div>
-  </div>
+ <!-- 2026-10-27 接线：demand-quality / console/report/campaigns / console/report/attribution
+ 三个真库聚合端点此前无任何页面入口 -->
+ <div class="card">
+ <h3>计划表现与投放建议（全站）</h3>
+ <div class="hint" style="margin-bottom:6px">按计划汇总曝光/点击/转化/花费，CPA 超预算的行给出一句话建议。管理员看全站，广告主登录只看自己。</div>
+ <div class="tablewrap"><table id="dq-campaigns">
+ <thead><tr><th>计划</th><th>广告主</th><th>状态</th><th>曝光</th><th>点击</th><th>转化</th><th>花费(CNY)</th><th>CPA(CNY)</th><th>建议</th></tr></thead>
+ <tbody><tr><td colspan="9" class="muted">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
 
-  <div class="card">
-    <h3>需求方质量（出价 → 胜出）</h3>
-    <div class="hint" style="margin-bottom:6px">各需求方（自有 DSP / 外部席位）的出价量、胜出率与均价——判断哪个需求方在认真出价。</div>
-    <div class="tablewrap"><table id="dq-demand">
-      <thead><tr><th>需求方</th><th>出价次数</th><th>胜出</th><th>胜出率</th><th>平均出价(CPM,CNY)</th></tr></thead>
-      <tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
-    </table></div>
-  </div>
+ <div class="card">
+ <h3>需求方质量（出价 → 胜出）</h3>
+ <div class="hint" style="margin-bottom:6px">各需求方（自有 DSP / 外部席位）的出价量、胜出率与均价——判断哪个需求方在认真出价。</div>
+ <div class="tablewrap"><table id="dq-demand">
+ <thead><tr><th>需求方</th><th>出价次数</th><th>胜出</th><th>胜出率</th><th>平均出价(CPM,CNY)</th></tr></thead>
+ <tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
 
-  <div class="card">
-    <h3>媒体填充明细（媒体 × 广告单元）</h3>
-    <div class="hint" style="margin-bottom:6px">数据源 /api/reports/supply-quality（2026-10-27 改接：此前误接 console/report/attribution——那是按天聚合的时间序列，字段对不上）。填充率按拍卖去重；<span class="tag" style="color:#f87171">WINS_EXCEED_REQUESTS</span> 行是账实不符信号（胜出数 &gt; 请求数），应立即走对账。</div>
-    <div class="tablewrap"><table id="dq-attrib">
-      <thead><tr><th>媒体</th><th>广告单元</th><th>请求</th><th>胜出</th><th>填充率</th><th>收益(CNY)</th><th>最近请求</th><th>异常</th></tr></thead>
-      <tbody><tr><td colspan="8" class="muted">加载中…</td></tr></tbody>
-    </table></div>
-  </div>
+ <div class="card">
+ <h3>媒体填充明细（媒体 × 广告单元）</h3>
+ <div class="hint" style="margin-bottom:6px">数据源 /api/reports/supply-quality。填充率按拍卖去重；<span class="tag" style="color:#f87171">WINS_EXCEED_REQUESTS</span> 行是账实不符信号（胜出数 &gt; 请求数），应立即走对账。</div>
+ <div class="tablewrap"><table id="dq-attrib">
+ <thead><tr><th>媒体</th><th>广告单元</th><th>请求</th><th>胜出</th><th>填充率</th><th>收益(CNY)</th><th>最近请求</th><th>异常</th></tr></thead>
+ <tbody><tr><td colspan="8" class="muted">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
 
-  <div class="card">
-    <h3>A/B 实验曝光与胜出（按变体）</h3>
-    <div class="hint" style="margin-bottom:6px">ab_experiments × ab_exposure 聚合：每个变体的曝光量、胜出次数与成交额。</div>
-    <div class="tablewrap"><table id="dq-ab">
-      <thead><tr><th>实验</th><th>类型</th><th>变体</th><th>曝光</th><th>胜出</th><th>成交(CNY)</th></tr></thead>
-      <tbody><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
-    </table></div>
-  </div>
+ <div class="card">
+ <h3>A/B 实验曝光与胜出（按变体）</h3>
+ <div class="hint" style="margin-bottom:6px">ab_experiments × ab_exposure 聚合：每个变体的曝光量、胜出次数与成交额。</div>
+ <div class="tablewrap"><table id="dq-ab">
+ <thead><tr><th>实验</th><th>类型</th><th>变体</th><th>曝光</th><th>胜出</th><th>成交(CNY)</th></tr></thead>
+ <tbody><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
 
-  <div class="card">
-    <h3>创意表现 TOP100</h3>
-    <div class="tablewrap"><table id="dq-creatives">
-      <thead><tr><th>素材</th><th>计划</th><th>形态</th><th>曝光</th><th>点击</th><th>转化</th><th>CTR</th><th>CVR</th></tr></thead>
-      <tbody><tr><td colspan="8" class="muted">加载中…</td></tr></tbody>
-    </table></div>
-  </div>
+ <div class="card">
+ <h3>创意表现 TOP100</h3>
+ <div class="tablewrap"><table id="dq-creatives">
+ <thead><tr><th>素材</th><th>计划</th><th>形态</th><th>曝光</th><th>点击</th><th>转化</th><th>CTR</th><th>CVR</th></tr></thead>
+ <tbody><tr><td colspan="8" class="muted">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
 
-  <div class="card">
-    <h3>结算口径与说明</h3>
-    <ul>
-      <li>平台赚<b>差价（spread）</b>：广告主侧按二价清算计费，媒体侧按约定分成比例 payout，二者之差即平台毛利。</li>
-      <li>所有赢价/计费通过 S2S 回调落地 <code>bid_win_log</code>，带 HMAC 签名防伪造、可双端对账。</li>
-      <li>实时账本在 <a href="/console.html">运营控制台</a> 展示（赢价次数 / 消耗 / 点击 / 转化 / 平台毛利），5 秒刷新。</li>
-      <li>媒体侧收益历史见 <a href="/publisher_report.html">媒体收益报表</a>；广告主侧消耗见 <a href="/campaigns.html">广告系列</a>。</li>
-    </ul>
-  </div>
+ <div class="card">
+ <h3>结算口径与说明</h3>
+ <ul>
+ <li>平台赚<b>差价（spread）</b>：广告主侧按二价清算计费，媒体侧按约定分成比例 payout，二者之差即平台毛利。</li>
+ <li>所有赢价/计费通过 S2S 回调落地 <code>bid_win_log</code>，带 HMAC 签名防伪造、可双端对账。</li>
+ <li>实时账本在 <a href="/console.html">运营控制台</a> 展示（赢价次数 / 消耗 / 点击 / 转化 / 平台毛利），5 秒刷新。</li>
+ <li>媒体侧收益历史见 <a href="/publisher_report.html">媒体收益报表</a>；广告主侧消耗见 <a href="/campaigns.html">广告系列</a>。</li>
+ </ul>
+ </div>
 
-  <div class="card">
-    <h3>合规与对账</h3>
-    <ul>
-      <li>S2S 结算 + HMAC 防伪造，双端账本可审计对账。</li>
-      <li>设备指纹风控拦截跨设备重放（DEVICE_FP_MISMATCH / RATE_LIMIT）。</li>
-      <li>激励视频奖励下发审计与反作弊校验，拒绝原因可在 reward_log 查看。</li>
-    </ul>
-  </div>
+ <div class="card">
+ <h3>合规与对账</h3>
+ <ul>
+ <li>S2S 结算 + HMAC 防伪造，双端账本可审计对账。</li>
+ <li>设备指纹风控拦截跨设备重放（DEVICE_FP_MISMATCH / RATE_LIMIT）。</li>
+ <li>激励视频奖励下发审计与反作弊校验，拒绝原因可在 reward_log 查看。</li>
+ </ul>
+ </div>
 </div>
 
 <script src="/sitemap.js?v=c3a1e2038f"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script>
-  (function () {
-    fetch('/api/reports/settlement', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      var sum = document.getElementById('settle-summary');
-      if (!d || d.error) { sum.textContent = '加载失败：' + (d && d.error ? d.error : '需管理员权限（请先用管理员登录）'); return; }
-      var s = d.ssp || {};
-      sum.textContent = '总赢价 ' + (s.wins || 0) + ' 次 · 广告主总消费(CNY) ' + (s.gross_cny || 0).toFixed(2) +
-        ' · 媒体总分成(CNY) ' + (s.payout_cny || 0).toFixed(2) + ' · 平台毛利(CNY) ' + (s.ssp_margin_cny || 0).toFixed(2);
-      var rows = (d.publishers || []).map(function (r) {
-        return '<tr><td>' + r.publisher + '</td><td>' + r.wins + '</td><td>' + (r.gross_cny || 0).toFixed(2) +
-          '</td><td>' + (r.payout_cny || 0).toFixed(2) + '</td><td>' + (r.ssp_margin_cny || 0).toFixed(2) + '</td></tr>';
-      }).join('');
-      document.querySelector('#settle-table tbody').innerHTML = rows || '<tr><td colspan="5" class="muted">暂无结算数据</td></tr>';
-    }).catch(function (e) { document.getElementById('settle-summary').textContent = '加载失败：' + e.message; });
-  })();
+ (function () {
+ fetch('/api/reports/settlement', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ var sum = document.getElementById('settle-summary');
+ if (!d || d.error) { sum.textContent = '加载失败：' + (d && d.error ? d.error : '需管理员权限（请先用管理员登录）'); return; }
+ var s = d.ssp || {};
+ sum.textContent = '总赢价 ' + (s.wins || 0) + ' 次 · 广告主总消费(CNY) ' + (s.gross_cny || 0).toFixed(2) +
+ ' · 媒体总分成(CNY) ' + (s.payout_cny || 0).toFixed(2) + ' · 平台毛利(CNY) ' + (s.ssp_margin_cny || 0).toFixed(2);
+ var rows = (d.publishers || []).map(function (r) {
+ return '<tr><td>' + r.publisher + '</td><td>' + r.wins + '</td><td>' + (r.gross_cny || 0).toFixed(2) +
+ '</td><td>' + (r.payout_cny || 0).toFixed(2) + '</td><td>' + (r.ssp_margin_cny || 0).toFixed(2) + '</td></tr>';
+ }).join('');
+ document.querySelector('#settle-table tbody').innerHTML = rows || '<tr><td colspan="5" class="muted">暂无结算数据</td></tr>';
+ }).catch(function (e) { document.getElementById('settle-summary').textContent = '加载失败：' + e.message; });
+ })();
 
-  // ── 三张真库聚合卡（2026-10-27 接线）──
-  (function () {
-    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-    function fill(id, html, cols) { var tb = document.querySelector('#' + id + ' tbody'); tb.innerHTML = html || ('<tr><td colspan="' + cols + '" class="muted">暂无数据</td></tr>'); }
-    fetch('/api/console/report/campaigns', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!Array.isArray(d)) { fill('dq-campaigns', '<tr><td colspan="9" class="muted">加载失败：' + esc((d && d.error) || '需管理员/广告主登录') + '</td></tr>', 9); return; }
-      fill('dq-campaigns', d.map(function (r) {
-        var sug = r.suggestion === '健康' ? '<span style="color:#34d399">健康</span>'
-          : (r.suggestion === '样本不足' ? '<span class="muted">样本不足</span>'
-          : '<span style="color:#fbbf24">' + esc(r.suggestion || '') + '</span>');
-        return '<tr><td>#' + r.id + ' ' + esc(r.name) + '</td><td>' + esc(r.advertiser) + '</td><td>' + esc(r.status) + '</td><td>' + r.impressions +
-          '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + Number(r.spend_cny).toFixed(2) + '</td><td>' + (r.cpa_cny == null ? '—' : r.cpa_cny.toFixed(2)) + '</td><td>' + sug + '</td></tr>';
-      }).join(''), 9);
-    }).catch(function () { fill('dq-campaigns', '<tr><td colspan="9" class="muted">加载失败（网络错误）</td></tr>', 9); });
-    fetch('/api/reports/demand-quality', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!Array.isArray(d)) { fill('dq-demand', '<tr><td colspan="5" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 5); return; }
-      fill('dq-demand', d.map(function (r) {
-        var wr = r.bids ? (r.wins / r.bids * 100).toFixed(1) + '%' : '—';
-        return '<tr><td>' + esc(r.partner) + '</td><td>' + r.bids + '</td><td>' + r.wins + '</td><td>' + wr + '</td><td>' + Number(r.avg_cpm_cny || 0).toFixed(4) + '</td></tr>';
-      }).join(''), 5);
-    }).catch(function () { fill('dq-demand', '<tr><td colspan="5" class="muted">加载失败（网络错误）</td></tr>', 5); });
-    fetch('/api/reports/supply-quality', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!Array.isArray(d)) { fill('dq-attrib', '<tr><td colspan="8" class="muted">加载失败：' + esc((d && d.error) || '需登录') + '</td></tr>', 8); return; }
-      fill('dq-attrib', d.map(function (r) {
-        return '<tr><td>' + esc(r.publisher) + '</td><td>' + esc(r.ad_unit_id || '-') + '</td><td>' + r.requests + '</td><td>' + r.wins + '</td><td>' +
-          (r.fill_rate == null ? '—' : (r.fill_rate * 100).toFixed(1) + '%') + '</td><td>' + Number(r.gross_cny || 0).toFixed(4) + '</td><td class="muted">' + esc(String(r.last_request_at || '').slice(0, 19)) + '</td><td>' +
-          (r.anomaly ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d">' + esc(r.anomaly) + '</span>' : '<span class="muted">—</span>') + '</td></tr>';
-      }).join(''), 8);
-    }).catch(function (e) { fill('dq-attrib', '<tr><td colspan="8" class="muted">加载失败：' + esc(e && e.message || '网络错误') + '</td></tr>', 8); });
-    fetch('/api/console/report/ab', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!Array.isArray(d)) { fill('dq-ab', '<tr><td colspan="6" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 6); return; }
-      fill('dq-ab', d.map(function (r) {
-        return '<tr><td>#' + r.exp_id + ' ' + esc(r.name) + '</td><td>' + esc(r.kind || '') + '</td><td>' + esc(r.variant_key || '(基线)') + '</td><td>' + Number(r.exposures || 0) + '</td><td>' + Number(r.wins || 0) + '</td><td>' + (Number(r.gross || 0) / 1e6).toFixed(4) + '</td></tr>';
-      }).join(''), 6);
-    }).catch(function () { fill('dq-ab', '<tr><td colspan="6" class="muted">加载失败（网络错误）</td></tr>', 6); });
-    fetch('/api/console/report/creatives', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!Array.isArray(d)) { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败：' + esc((d && d.error) || '需管理员/广告主登录') + '</td></tr>', 8); return; }
-      fill('dq-creatives', d.map(function (r) {
-        return '<tr><td style="max-width:260px;word-break:break-all">' + esc(r.title) + '</td><td>#' + r.campaign_id + '</td><td>' + esc(r.format) + '</td><td>' + r.impressions + '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + (r.impressions ? (r.ctr * 100).toFixed(2) + '%' : '—') + '</td><td>' + (r.cvr == null ? '—' : (r.cvr * 100).toFixed(2) + '%') + '</td></tr>';
-      }).join(''), 8);
-    }).catch(function () { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败（网络错误）</td></tr>', 8); });
-  })();
+ // ── 三张真库聚合卡──
+ (function () {
+ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+ function fill(id, html, cols) { var tb = document.querySelector('#' + id + ' tbody'); tb.innerHTML = html || ('<tr><td colspan="' + cols + '" class="muted">暂无数据</td></tr>'); }
+ fetch('/api/console/report/campaigns', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!Array.isArray(d)) { fill('dq-campaigns', '<tr><td colspan="9" class="muted">加载失败：' + esc((d && d.error) || '需管理员/广告主登录') + '</td></tr>', 9); return; }
+ fill('dq-campaigns', d.map(function (r) {
+ var sug = r.suggestion === '健康' ? '<span style="color:#34d399">健康</span>'
+ : (r.suggestion === '样本不足' ? '<span class="muted">样本不足</span>'
+ : '<span style="color:#fbbf24">' + esc(r.suggestion || '') + '</span>');
+ return '<tr><td>#' + r.id + ' ' + esc(r.name) + '</td><td>' + esc(r.advertiser) + '</td><td>' + esc(r.status) + '</td><td>' + r.impressions +
+ '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + Number(r.spend_cny).toFixed(2) + '</td><td>' + (r.cpa_cny == null ? '—' : r.cpa_cny.toFixed(2)) + '</td><td>' + sug + '</td></tr>';
+ }).join(''), 9);
+ }).catch(function () { fill('dq-campaigns', '<tr><td colspan="9" class="muted">加载失败（网络错误）</td></tr>', 9); });
+ fetch('/api/reports/demand-quality', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!Array.isArray(d)) { fill('dq-demand', '<tr><td colspan="5" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 5); return; }
+ fill('dq-demand', d.map(function (r) {
+ var wr = r.bids ? (r.wins / r.bids * 100).toFixed(1) + '%' : '—';
+ return '<tr><td>' + esc(r.partner) + '</td><td>' + r.bids + '</td><td>' + r.wins + '</td><td>' + wr + '</td><td>' + Number(r.avg_cpm_cny || 0).toFixed(4) + '</td></tr>';
+ }).join(''), 5);
+ }).catch(function () { fill('dq-demand', '<tr><td colspan="5" class="muted">加载失败（网络错误）</td></tr>', 5); });
+ fetch('/api/reports/supply-quality', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!Array.isArray(d)) { fill('dq-attrib', '<tr><td colspan="8" class="muted">加载失败：' + esc((d && d.error) || '需登录') + '</td></tr>', 8); return; }
+ fill('dq-attrib', d.map(function (r) {
+ return '<tr><td>' + esc(r.publisher) + '</td><td>' + esc(r.ad_unit_id || '-') + '</td><td>' + r.requests + '</td><td>' + r.wins + '</td><td>' +
+ (r.fill_rate == null ? '—' : (r.fill_rate * 100).toFixed(1) + '%') + '</td><td>' + Number(r.gross_cny || 0).toFixed(4) + '</td><td class="muted">' + esc(String(r.last_request_at || '').slice(0, 19)) + '</td><td>' +
+ (r.anomaly ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d">' + esc(r.anomaly) + '</span>' : '<span class="muted">—</span>') + '</td></tr>';
+ }).join(''), 8);
+ }).catch(function (e) { fill('dq-attrib', '<tr><td colspan="8" class="muted">加载失败：' + esc(e && e.message || '网络错误') + '</td></tr>', 8); });
+ fetch('/api/console/report/ab', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!Array.isArray(d)) { fill('dq-ab', '<tr><td colspan="6" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 6); return; }
+ fill('dq-ab', d.map(function (r) {
+ return '<tr><td>#' + r.exp_id + ' ' + esc(r.name) + '</td><td>' + esc(r.kind || '') + '</td><td>' + esc(r.variant_key || '(基线)') + '</td><td>' + Number(r.exposures || 0) + '</td><td>' + Number(r.wins || 0) + '</td><td>' + (Number(r.gross || 0) / 1e6).toFixed(4) + '</td></tr>';
+ }).join(''), 6);
+ }).catch(function () { fill('dq-ab', '<tr><td colspan="6" class="muted">加载失败（网络错误）</td></tr>', 6); });
+ fetch('/api/console/report/creatives', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!Array.isArray(d)) { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败：' + esc((d && d.error) || '需管理员/广告主登录') + '</td></tr>', 8); return; }
+ fill('dq-creatives', d.map(function (r) {
+ return '<tr><td style="max-width:260px;word-break:break-all">' + esc(r.title) + '</td><td>#' + r.campaign_id + '</td><td>' + esc(r.format) + '</td><td>' + r.impressions + '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + (r.impressions ? (r.ctr * 100).toFixed(2) + '%' : '—') + '</td><td>' + (r.cvr == null ? '—' : (r.cvr * 100).toFixed(2) + '%') + '</td></tr>';
+ }).join(''), 8);
+ }).catch(function () { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败（网络错误）</td></tr>', 8); });
+ })();
 </script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

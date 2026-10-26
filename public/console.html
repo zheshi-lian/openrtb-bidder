@@ -16,8 +16,8 @@
 input.w{width:220px}
 .tag.off{background:#7f1d1d;color:#fee2e2}
 /* 分区容器：全站三级目录（domainnav）通过 .closest('.panel') 识别页内分区，
-     所以这里必须带 .panel；但分区里已经有 .box 自带卡片外观，
-     于是用 .panel.secpanel（特异性 2 类 > design.css 的 .panel）把卡片外观整体去掉，只当容器。 */
+ 所以这里必须带 .panel；但分区里已经有 .box 自带卡片外观，
+ 于是用 .panel.secpanel（特异性 2 类 > design.css 的 .panel）把卡片外观整体去掉，只当容器。 */
 .panel.secpanel{background:transparent;border:0;padding:0;box-shadow:none}
 .panel.secpanel:hover{border-color:transparent;box-shadow:none}</style>
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
@@ -26,385 +26,385 @@ input.w{width:220px}
 <div id="ctop" class="ctop ct-bar"></div>
 <div id="dirnav" class="dirnav"></div>
 <header>
-  <b>总览 Overview</b>
-  <span class="hint">平台经营对象：KPI、广告主与计划、媒体方、激励审计。账号管理在「客户与服务」，情报与实验在「研究台」。</span><span class="hint" id="ts">载入中…（可见时每 5 秒自动刷新）</span>
-  <span class="hint" id="live">—</span>
+ <b>总览 Overview</b>
+ <span class="hint">平台经营对象：KPI、广告主与计划、媒体方、激励审计。账号管理在「客户与服务」，情报与实验在「研究台」。</span><span class="hint" id="ts">载入中…（可见时每 5 秒自动刷新）</span>
+ <span class="hint" id="live">—</span>
 </header>
 <div class="wrap">
 
 <div id="mode-card" class="box" style="margin:14px 0 0;border-color:#3b82f6;background:#0f172a">
-  <h3 style="display:flex;justify-content:space-between;align-items:center">
-    <span>🎯 平台运行模式</span>
-    <span id="mode-status" style="font-size:12px;font-weight:600;color:#94a3b8">加载中…</span>
-  </h3>
-  <div id="mode-content" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-    <div id="mode-desc" style="flex:1;min-width:240px;font-size:13px;color:#e5e7eb;line-height:1.7"></div>
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <button id="btn-mode-test" onclick="switchMode('test')" style="background:#374151;color:#e5e7eb">切换为测试模式</button>
-      <button id="btn-mode-prod" onclick="switchMode('production')" style="background:#dc2626;color:#fff">切换为生产模式</button>
-    </div>
-  </div>
+ <h3 style="display:flex;justify-content:space-between;align-items:center">
+ <span>🎯 平台运行模式</span>
+ <span id="mode-status" style="font-size:12px;font-weight:600;color:#94a3b8">加载中…</span>
+ </h3>
+ <div id="mode-content" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+ <div id="mode-desc" style="flex:1;min-width:240px;font-size:13px;color:#e5e7eb;line-height:1.7"></div>
+ <div style="display:flex;flex-direction:column;gap:8px">
+ <button id="btn-mode-test" onclick="switchMode('test')" style="background:#374151;color:#e5e7eb">切换为测试模式</button>
+ <button id="btn-mode-prod" onclick="switchMode('production')" style="background:#dc2626;color:#fff">切换为生产模式</button>
+ </div>
+ </div>
 </div>
 
 <!-- 对账告警：单个容器，只有一个 id（此前这里重复了一个开标签且外层未闭合，
-     把后面所有数据面板都包进了 display:none 的容器里 —— 表现就是"数据页面都没了"） -->
+ 把后面所有数据面板都包进了 display:none 的容器里 —— 表现就是"数据页面都没了"） -->
 <div id="recon-alert" style="display:none;margin:12px 0 0;background:#7f1d1d;border:1px solid #b91c1c;color:#fee2e2;border-radius:10px;padding:10px 14px;font-size:13px">
-  ⚠ 对账告警：<b id="recon-cnt">0</b> 条广告计划账实不符，金额差异 <b id="recon-diff">0</b> 元（另有 <b id="recon-orphan">0</b> 条无胜出记录的扣费）
-  → <a href="/reports.html" style="color:#fecaca;text-decoration:underline">查看对账详情</a>
+ ⚠ 对账告警：<b id="recon-cnt">0</b> 条广告计划账实不符，金额差异 <b id="recon-diff">0</b> 元（另有 <b id="recon-orphan">0</b> 条无胜出记录的扣费）
+ → <a href="/reports.html" style="color:#fecaca;text-decoration:underline">查看对账详情</a>
 </div>
 
 <div id="sec-overview" class="panel secpanel">
-  <div class="kpis" id="kpis"></div>
-  <!-- W6 · Agent 运营日报（M1）：只读巡检——审核队列/没量计划/回传不稳/零消耗客户/工单积压。
-       交互与广告主晨报同一套：严重度徽标 + 一句话 + 证据链接；写操作必须人做。 -->
-  <div class="box" id="opsAgentCard">
-    <h3 style="display:flex;justify-content:space-between;align-items:center">
-      <span>🤖 今日运营日报 · Agent <span class="muted" style="font-weight:400;font-size:12px">（打开即生成 · 只读 · 结论可溯源）</span></span>
-      <span id="opsHealth" style="font-size:12px;font-weight:600"></span>
-    </h3>
-    <div id="opsSummary" class="muted" style="font-size:13.5px;color:#e8eefc;margin:8px 0 4px">生成中…</div>
-    <div id="opsItems"></div>
-  </div>
-  <div class="box">
-    <h3>业务告警与 SLO <span class="muted" style="font-size:12px;font-weight:400">（2026-10-27 接线：alerts 表与 SLO 断言此前无任何运营入口）</span></h3>
-    <div id="sloBox" class="muted" style="font-size:12.5px;margin-bottom:8px">SLO 加载中…</div>
-    <div id="alertsBox" class="muted">告警加载中…</div>
-  </div>
-  <div class="box">
-    <h3>怎么用这张台子</h3>
-    <div class="muted" style="font-size:12.5px;line-height:1.8">
-      ① <b>模式</b>：只有「平台运行模式」卡片能改投放是否真实扣费；切到生产会校验账本可信度（对账告警 > 0 会被拒绝）。<br>
-      ② <b>看数</b>：概览只留 KPI；广告主 / 媒体方的明细用上面的分区切，都支持关键词筛选，不再一屏铺满。<br>
-      ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#7fd1ff">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#7fd1ff">账号与权限</a>。<br>
-      ④ <b>不在本页的</b>：情报类（App SDK 指纹 / 商店元数据 / 选量 / 跨端关联 / 数据资产）→ <a href="/ops-intel.html" style="color:#7fd1ff">研究台 › 情报台</a>；验证类（变现效率基准 / 意图推荐 / MVP 沙箱）→ <a href="/ops-lab.html" style="color:#7fd1ff">研究台 › 实验台</a>。
-    </div>
-  </div>
+ <div class="kpis" id="kpis"></div>
+ <!-- W6 · Agent 运营日报（M1）：只读巡检——审核队列/没量计划/回传不稳/零消耗客户/工单积压。
+ 交互与广告主晨报同一套：严重度徽标 + 一句话 + 证据链接；写操作必须人做。 -->
+ <div class="box" id="opsAgentCard">
+ <h3 style="display:flex;justify-content:space-between;align-items:center">
+ <span>🤖 今日运营日报 · Agent <span class="muted" style="font-weight:400;font-size:12px">（打开即生成 · 只读 · 结论可溯源）</span></span>
+ <span id="opsHealth" style="font-size:12px;font-weight:600"></span>
+ </h3>
+ <div id="opsSummary" class="muted" style="font-size:13.5px;color:#e8eefc;margin:8px 0 4px">生成中…</div>
+ <div id="opsItems"></div>
+ </div>
+ <div class="box">
+ <h3>业务告警与 SLO <span class="muted" style="font-size:12px;font-weight:400"></span></h3>
+ <div id="sloBox" class="muted" style="font-size:12.5px;margin-bottom:8px">SLO 加载中…</div>
+ <div id="alertsBox" class="muted">告警加载中…</div>
+ </div>
+ <div class="box">
+ <h3>怎么用这张台子</h3>
+ <div class="muted" style="font-size:12.5px;line-height:1.8">
+ ① <b>模式</b>：只有「平台运行模式」卡片能改投放是否真实扣费；切到生产会校验账本可信度（对账告警 > 0 会被拒绝）。<br>
+ ② <b>看数</b>：概览只留 KPI；广告主 / 媒体方的明细用上面的分区切，都支持关键词筛选，不再一屏铺满。<br>
+ ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#7fd1ff">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#7fd1ff">账号与权限</a>。<br>
+ ④ <b>不在本页的</b>：情报类 → <a href="/ops-intel.html" style="color:#7fd1ff">研究台 › 情报台</a>；验证类 → <a href="/ops-lab.html" style="color:#7fd1ff">研究台 › 实验台</a>。
+ </div>
+ </div>
 </div>
 
 <div id="sec-adv" class="panel secpanel" style="display:none">
-  <div class="box">
-    <h3>广告主 / 广告计划 <span class="muted" id="advCnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <input id="advFilter" class="w" placeholder="筛选：计划名 / 广告主" oninput="renderAdv()">
-      <span class="muted" style="font-size:12px">输入即时过滤，只看当前结果</span>
-    </div>
-    <div class="tablewrap">
-      <table id="advTable"><thead><tr><th>ID</th><th>计划</th><th>广告主</th><th>类目</th><th>状态</th><th>计划预算(元)</th><th>已消耗(元)</th><th>曝光</th><th>点击</th><th>转化</th></tr></thead><tbody></tbody></table>
-    </div>
-  </div>
+ <div class="box">
+ <h3>广告主 / 广告计划 <span class="muted" id="advCnt" style="font-size:12px"></span></h3>
+ <div class="filter">
+ <input id="advFilter" class="w" placeholder="筛选：计划名 / 广告主" oninput="renderAdv()">
+ <span class="muted" style="font-size:12px">输入即时过滤，只看当前结果</span>
+ </div>
+ <div class="tablewrap">
+ <table id="advTable"><thead><tr><th>ID</th><th>计划</th><th>广告主</th><th>类目</th><th>状态</th><th>计划预算(元)</th><th>已消耗(元)</th><th>曝光</th><th>点击</th><th>转化</th></tr></thead><tbody></tbody></table>
+ </div>
+ </div>
 </div>
 
 <div id="sec-pub" class="panel secpanel" style="display:none">
-  <div class="box">
-    <h3>媒体方（供给） <span class="muted" id="pubCnt" style="font-size:12px"></span></h3>
-    <div class="filter">
-      <input id="pubFilter" class="w" placeholder="筛选：域名 / 名称" oninput="renderPub()">
-    </div>
-    <div class="tablewrap">
-      <table id="pubTable"><thead><tr><th>域名</th><th>名称</th><th>类目</th><th>地区</th><th>分成比例</th><th class="muted">实时</th></tr></thead><tbody></tbody></table>
-    </div>
-    <p class="muted" style="font-size:12px">实时列来自内存账本（重启归零）；历史数据请看上方计划表。</p>
-  </div>
+ <div class="box">
+ <h3>媒体方（供给） <span class="muted" id="pubCnt" style="font-size:12px"></span></h3>
+ <div class="filter">
+ <input id="pubFilter" class="w" placeholder="筛选：域名 / 名称" oninput="renderPub()">
+ </div>
+ <div class="tablewrap">
+ <table id="pubTable"><thead><tr><th>域名</th><th>名称</th><th>类目</th><th>地区</th><th>分成比例</th><th class="muted">实时</th></tr></thead><tbody></tbody></table>
+ </div>
+ <p class="muted" style="font-size:12px">实时列来自内存账本（重启归零）；历史数据请看上方计划表。</p>
+ </div>
 </div>
 
 <div id="sec-rw" class="panel secpanel" style="display:none">
-  <div class="box">
-    <h3>激励视频奖励审计</h3>
-    <div id="rwBox" class="muted">加载中…</div>
-  </div>
+ <div class="box">
+ <h3>激励视频奖励审计</h3>
+ <div id="rwBox" class="muted">加载中…</div>
+ </div>
 </div>
 
-<!-- 对账逐行明细（2026-10-27 接线 /api/reports/reconciliation/lines，孤儿端点分诊 P1）：
-     逐笔对齐三本账（胜出应收 / 广告主实扣 / 媒体计提），异常行带问题标签；
-     修复动作（隔离孤儿 / 补记漏记）默认 dry-run，点"执行"才真正落库，全部留审计。 -->
+<!-- 对账逐行明细：
+ 逐笔对齐三本账（胜出应收 / 广告主实扣 / 媒体计提），异常行带问题标签；
+ 修复动作（隔离孤儿 / 补记漏记）默认 dry-run，点"执行"才真正落库，全部留审计。 -->
 <div id="sec-recon" class="panel secpanel" style="display:none">
-  <div class="box">
-    <h3>对账逐行明细 <span class="muted" style="font-size:12px;font-weight:400">（served=胜出应收 · charged=广告主实扣 · payout=媒体计提，同 imp_id+req_id 三账对齐）</span></h3>
-    <div class="filter" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-      <select id="reconDays"><option value="1">近 1 天</option><option value="7" selected>近 7 天</option><option value="30">近 30 天</option></select>
-      <label style="font-size:12.5px"><input type="checkbox" id="reconOnlyBad" checked> 只看异常行</label>
-      <button onclick="loadReconLines()">刷新明细</button>
-      <button class="ghost" onclick="location.href='/api/reports/reconciliation/csv'">导出 CSV</button>
-      <span style="flex:1"></span>
-      <button class="ghost" onclick="reconRepair('repair')">孤儿隔离（先干跑）</button>
-      <button class="ghost" onclick="reconRepair('repair-wins')">补记漏记（先干跑）</button>
-    </div>
-    <div id="reconSummary" class="muted" style="font-size:12.5px;margin-bottom:8px">加载中…</div>
-    <div class="tablewrap">
-      <table id="reconTable"><thead><tr><th>时间</th><th>imp_id</th><th>计划</th><th>媒体</th><th>应收(元)</th><th>实扣(元)</th><th>计提(元)</th><th>应计提(元)</th><th>状态</th></tr></thead><tbody><tr><td colspan="9" class="muted">加载中…</td></tr></tbody></table>
-    </div>
-    <div id="reconOrphans" style="margin-top:10px"></div>
-  </div>
+ <div class="box">
+ <h3>对账逐行明细 <span class="muted" style="font-size:12px;font-weight:400">（served=胜出应收 · charged=广告主实扣 · payout=媒体计提，同 imp_id+req_id 三账对齐）</span></h3>
+ <div class="filter" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+ <select id="reconDays"><option value="1">近 1 天</option><option value="7" selected>近 7 天</option><option value="30">近 30 天</option></select>
+ <label style="font-size:12.5px"><input type="checkbox" id="reconOnlyBad" checked> 只看异常行</label>
+ <button onclick="loadReconLines()">刷新明细</button>
+ <button class="ghost" onclick="location.href='/api/reports/reconciliation/csv'">导出 CSV</button>
+ <span style="flex:1"></span>
+ <button class="ghost" onclick="reconRepair('repair')">孤儿隔离（先干跑）</button>
+ <button class="ghost" onclick="reconRepair('repair-wins')">补记漏记（先干跑）</button>
+ </div>
+ <div id="reconSummary" class="muted" style="font-size:12.5px;margin-bottom:8px">加载中…</div>
+ <div class="tablewrap">
+ <table id="reconTable"><thead><tr><th>时间</th><th>imp_id</th><th>计划</th><th>媒体</th><th>应收(元)</th><th>实扣(元)</th><th>计提(元)</th><th>应计提(元)</th><th>状态</th></tr></thead><tbody><tr><td colspan="9" class="muted">加载中…</td></tr></tbody></table>
+ </div>
+ <div id="reconOrphans" style="margin-top:10px"></div>
+ </div>
 </div>
 
 <script>
 var BASE = location.origin;
-  function yuan(micros) { return (Number(micros || 0) / 1e6).toFixed(2); }
-  function kpi(lab, val) { return '<div class="kpi"><div class="lab">' + lab + '</div><div class="val">' + val + '</div></div>'; }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+ function yuan(micros) { return (Number(micros || 0) / 1e6).toFixed(2); }
+ function kpi(lab, val) { return '<div class="kpi"><div class="lab">' + lab + '</div><div class="val">' + val + '</div></div>'; }
+ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  // 明细数据先落内存，筛选只做本地重渲染 —— 不必每敲一个字就打后端
-  var advRows = [], pubRows = [];
+ // 明细数据先落内存，筛选只做本地重渲染 —— 不必每敲一个字就打后端
+ var advRows = [], pubRows = [];
 
-  function rowAdv(c) {
-    return '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.advertiser) + '</td><td>' + esc(c.app_category || '-') +
-      '</td><td><span class="tag' + (String(c.review_status) === 'approved' ? '' : ' off') + '">' + esc(c.review_status) + '</span></td>' +
-      '<td>' + yuan(c.budget_micros) + '</td><td>' + yuan(c.spend_micros) + '</td><td>' + c.impressions + '</td><td>' + c.clicks +
-      '</td><td>' + c.conversions + '</td></tr>';
-  }
-  function renderAdv() {
-    var kw = ((document.getElementById('advFilter') || {}).value || '').trim().toLowerCase();
-    var list = advRows.filter(function (c) {
-      return !kw || (String(c.name) + ' ' + String(c.advertiser)).toLowerCase().indexOf(kw) >= 0;
-    });
-    var cnt = document.getElementById('advCnt');
-    if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + advRows.length + '）';
-    document.querySelector('#advTable tbody').innerHTML = list.map(rowAdv).join('');
-  }
+ function rowAdv(c) {
+ return '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.advertiser) + '</td><td>' + esc(c.app_category || '-') +
+ '</td><td><span class="tag' + (String(c.review_status) === 'approved' ? '' : ' off') + '">' + esc(c.review_status) + '</span></td>' +
+ '<td>' + yuan(c.budget_micros) + '</td><td>' + yuan(c.spend_micros) + '</td><td>' + c.impressions + '</td><td>' + c.clicks +
+ '</td><td>' + c.conversions + '</td></tr>';
+ }
+ function renderAdv() {
+ var kw = ((document.getElementById('advFilter') || {}).value || '').trim().toLowerCase();
+ var list = advRows.filter(function (c) {
+ return !kw || (String(c.name) + ' ' + String(c.advertiser)).toLowerCase().indexOf(kw) >= 0;
+ });
+ var cnt = document.getElementById('advCnt');
+ if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + advRows.length + '）';
+ document.querySelector('#advTable tbody').innerHTML = list.map(rowAdv).join('');
+ }
 
-  function rowPub(u, L) {
-    return '<tr><td>' + esc(u.domain) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.cat || '-') + '</td><td>' + esc(u.geo || '-') +
-      '</td><td>' + Math.round((u.payout_rate || 0) * 100) + '%</td><td class="muted">' +
-      (L ? ('赢价 ' + L.wins + ' / 点击 ' + L.clicks + ' / 转化 ' + L.conversions) : '暂无') + '</td></tr>';
-  }
-  function renderPub() {
-    var kw = ((document.getElementById('pubFilter') || {}).value || '').trim().toLowerCase();
-    var list = pubRows.filter(function (r) {
-      return !kw || (String(r.u.domain) + ' ' + String(r.u.name)).toLowerCase().indexOf(kw) >= 0;
-    });
-    var cnt = document.getElementById('pubCnt');
-    if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + pubRows.length + '）';
-    document.querySelector('#pubTable tbody').innerHTML = list.map(function (r) { return rowPub(r.u, r.L); }).join('');
-  }
+ function rowPub(u, L) {
+ return '<tr><td>' + esc(u.domain) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.cat || '-') + '</td><td>' + esc(u.geo || '-') +
+ '</td><td>' + Math.round((u.payout_rate || 0) * 100) + '%</td><td class="muted">' +
+ (L ? ('赢价 ' + L.wins + ' / 点击 ' + L.clicks + ' / 转化 ' + L.conversions) : '暂无') + '</td></tr>';
+ }
+ function renderPub() {
+ var kw = ((document.getElementById('pubFilter') || {}).value || '').trim().toLowerCase();
+ var list = pubRows.filter(function (r) {
+ return !kw || (String(r.u.domain) + ' ' + String(r.u.name)).toLowerCase().indexOf(kw) >= 0;
+ });
+ var cnt = document.getElementById('pubCnt');
+ if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + pubRows.length + '）';
+ document.querySelector('#pubTable tbody').innerHTML = list.map(function (r) { return rowPub(r.u, r.L); }).join('');
+ }
 
-  function load() {
-    return fetch(BASE + '/api/console/overview', { credentials: 'include' }).then(r => r.json()).then(d => {
-      var p = d.platform || {};
-      document.getElementById('kpis').innerHTML =
-        kpi('今日曝光', p.todayImpressions) + kpi('今日消耗(元)', yuan(p.todayGrossMicros)) +
-        kpi('累计曝光', p.impressions) + kpi('累计消耗(元)', yuan(p.grossMicros)) +
-        kpi('点击', p.clicks) + kpi('转化', p.conversions) +
-        kpi('平台毛利(元)', yuan((p.ssp && p.ssp.grossMicros || 0) - (p.ssp && p.ssp.payoutMicros || 0)));
-      document.getElementById('ts').textContent = '更新时间 ' + new Date().toLocaleTimeString() + '（可见时每 5 秒刷新）';
-      document.getElementById('live').textContent = 'SSP 赢价 ' + (p.ssp ? p.ssp.wins : 0) + ' 次';
+ function load() {
+ return fetch(BASE + '/api/console/overview', { credentials: 'include' }).then(r => r.json()).then(d => {
+ var p = d.platform || {};
+ document.getElementById('kpis').innerHTML =
+ kpi('今日曝光', p.todayImpressions) + kpi('今日消耗(元)', yuan(p.todayGrossMicros)) +
+ kpi('累计曝光', p.impressions) + kpi('累计消耗(元)', yuan(p.grossMicros)) +
+ kpi('点击', p.clicks) + kpi('转化', p.conversions) +
+ kpi('平台毛利(元)', yuan((p.ssp && p.ssp.grossMicros || 0) - (p.ssp && p.ssp.payoutMicros || 0)));
+ document.getElementById('ts').textContent = '更新时间 ' + new Date().toLocaleTimeString() + '（可见时每 5 秒刷新）';
+ document.getElementById('live').textContent = 'SSP 赢价 ' + (p.ssp ? p.ssp.wins : 0) + ' 次';
 
-      advRows = d.advertisers || [];
-      renderAdv();
+ advRows = d.advertisers || [];
+ renderAdv();
 
-      pubRows = (d.publisherList || []).map(function (u) {
-        return { u: u, L: (p.publishers && p.publishers[u.domain]) || null };
-      });
-      renderPub();
+ pubRows = (d.publisherList || []).map(function (u) {
+ return { u: u, L: (p.publishers && p.publishers[u.domain]) || null };
+ });
+ renderPub();
 
-      var r = d.reward || {};
-      document.getElementById('rwBox').innerHTML = '激励发放成功 <b>' + r.granted + '</b> 次 · 被拒绝 <b>' + r.rejected +
-        '</b> 次 · 总请求 <b>' + r.total + '</b>（拒绝原因可在 reward_log 表查看，演示页「反作弊验证」面板可复现）';
-    }).catch(function (e) {
-      document.getElementById('ts').textContent = '加载失败：' + e.message;
-    });
-  }
+ var r = d.reward || {};
+ document.getElementById('rwBox').innerHTML = '激励发放成功 <b>' + r.granted + '</b> 次 · 被拒绝 <b>' + r.rejected +
+ '</b> 次 · 总请求 <b>' + r.total + '</b>（拒绝原因可在 reward_log 表查看，演示页「反作弊验证」面板可复现）';
+ }).catch(function (e) {
+ document.getElementById('ts').textContent = '加载失败：' + e.message;
+ });
+ }
 
 
-  // Fix-03：把对账告警显式暴露给运营。
-  // 此前 /api/reports/reconciliation 已经在返回 AMOUNT_MISMATCH（差 ¥1900），但后台页面上没有任何提示 ——
-  // "平台自己知道账本不一致，运营却看不见"（走查报告 N-P0-5）。
-  function loadReconAlert() {
-    fetch(BASE + '/api/reports/reconciliation', { credentials: 'include' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        var box = document.getElementById('recon-alert');
-        if (!box || !d) return;
-        var s = d.summary || {};
-        var bad = (s.amount_mismatch || 0) + (s.orphan_ledger || 0);
-        if (!bad) { box.style.display = 'none'; return; }
-        document.getElementById('recon-cnt').textContent = bad;
-        document.getElementById('recon-diff').textContent = (s.diff_cny || 0).toFixed(2);
-        document.getElementById('recon-orphan').textContent = s.orphan_ledger || 0;
-        box.style.display = 'block';
-      })
-      .catch(function () {});
-  }
+ // Fix-03：把对账告警显式暴露给运营。
+ // 此前 /api/reports/reconciliation 已经在返回 AMOUNT_MISMATCH（差 ¥1900），但后台页面上没有任何提示 ——
+ // "平台自己知道账本不一致，运营却看不见"（走查报告 N-P0-5）。
+ function loadReconAlert() {
+ fetch(BASE + '/api/reports/reconciliation', { credentials: 'include' })
+ .then(function (r) { return r.ok ? r.json() : null; })
+ .then(function (d) {
+ var box = document.getElementById('recon-alert');
+ if (!box || !d) return;
+ var s = d.summary || {};
+ var bad = (s.amount_mismatch || 0) + (s.orphan_ledger || 0);
+ if (!bad) { box.style.display = 'none'; return; }
+ document.getElementById('recon-cnt').textContent = bad;
+ document.getElementById('recon-diff').textContent = (s.diff_cny || 0).toFixed(2);
+ document.getElementById('recon-orphan').textContent = s.orphan_ledger || 0;
+ box.style.display = 'block';
+ })
+ .catch(function () {});
+ }
 
-  // ===== 平台运行模式 UI =====
-  async function loadPlatformMode() {
-    try {
-      const r = await fetch('/api/platform/mode', { cache: 'no-store' });
-      const d = await r.json();
-      if (!d.ok) return;
-      const isTest = d.mode === 'test';
-      const statusEl = document.getElementById('mode-status');
-      const descEl = document.getElementById('mode-desc');
-      statusEl.textContent = isTest ? '🧪 测试模式' : '🚀 生产模式';
-      statusEl.style.color = isTest ? '#f59e0b' : '#22c55e';
-      descEl.innerHTML = isTest
-        ? '<b style="color:#f59e0b">测试模式</b>：新计划默认沙箱，不扣真实预算/余额。<br>适用于：新客户接入 / 功能验证 / 财务对账期。'
-        : '<b style="color:#22c55e">生产模式</b>：新计划默认真实投放，真实扣费。<br>⚠️ 请确认：已充值广告主账户、已审核通过媒体、已启用真实外部 DSP、SOC2 审计已完成。';
-      // 禁用当前模式的按钮
-      document.getElementById('btn-mode-test').disabled = isTest;
-      document.getElementById('btn-mode-prod').disabled = !isTest;
-      document.getElementById('btn-mode-test').style.opacity = isTest ? '0.4' : '1';
-      document.getElementById('btn-mode-prod').style.opacity = !isTest ? '0.4' : '1';
-    } catch (e) { console.warn('loadPlatformMode failed', e); }
-  }
-  function switchMode(target) {
-    const current = document.getElementById('mode-status').textContent;
-    if (target === 'production' && !current.includes('测试')) return;
-    let pwd = '';
-    if (target === 'production') {
-      pwd = prompt('⚠️ 切换到生产模式需要管理员密码确认\n\n请确认：\n✓ 已充值广告主账户\n✓ 已审核通过媒体\n✓ 已启用真实外部 DSP\n✓ SOC2 审计已完成');
-      if (!pwd) return;
-    } else {
-      if (!confirm('切换到测试模式后，所有新计划将默认沙箱、不扣真实预算/余额。\n\n确定要切换吗？')) return;
-    }
-    fetch('/api/platform/mode', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: target, password: pwd || undefined }),
-      credentials: 'include'
-    }).then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.ok) { alert(d.error || '切换失败'); return; }
-        // 模式变了 → 清掉各页面缓存的 /api/env 结论，TEST MODE 徽标立刻跟上，不用等 5 分钟 TTL
-        try { sessionStorage.removeItem('applink_env_cache'); } catch (e) {}
-        alert(d.note || '已切换');
-        loadPlatformMode();
-        load(); // 刷新数据
-      })
-      .catch(function (e) { alert('切换失败：' + e.message); });
-  }
+ // ===== 平台运行模式 UI =====
+ async function loadPlatformMode() {
+ try {
+ const r = await fetch('/api/platform/mode', { cache: 'no-store' });
+ const d = await r.json();
+ if (!d.ok) return;
+ const isTest = d.mode === 'test';
+ const statusEl = document.getElementById('mode-status');
+ const descEl = document.getElementById('mode-desc');
+ statusEl.textContent = isTest ? '🧪 测试模式' : '🚀 生产模式';
+ statusEl.style.color = isTest ? '#f59e0b' : '#22c55e';
+ descEl.innerHTML = isTest
+ ? '<b style="color:#f59e0b">测试模式</b>：新计划默认沙箱，不扣真实预算/余额。<br>适用于：新客户接入 / 功能验证 / 财务对账期。'
+ : '<b style="color:#22c55e">生产模式</b>：新计划默认真实投放，真实扣费。<br>⚠️ 请确认：已充值广告主账户、已审核通过媒体、已启用真实外部 DSP、SOC2 审计已完成。';
+ // 禁用当前模式的按钮
+ document.getElementById('btn-mode-test').disabled = isTest;
+ document.getElementById('btn-mode-prod').disabled = !isTest;
+ document.getElementById('btn-mode-test').style.opacity = isTest ? '0.4' : '1';
+ document.getElementById('btn-mode-prod').style.opacity = !isTest ? '0.4' : '1';
+ } catch (e) { console.warn('loadPlatformMode failed', e); }
+ }
+ function switchMode(target) {
+ const current = document.getElementById('mode-status').textContent;
+ if (target === 'production' && !current.includes('测试')) return;
+ let pwd = '';
+ if (target === 'production') {
+ pwd = prompt('⚠️ 切换到生产模式需要管理员密码确认\n\n请确认：\n✓ 已充值广告主账户\n✓ 已审核通过媒体\n✓ 已启用真实外部 DSP\n✓ SOC2 审计已完成');
+ if (!pwd) return;
+ } else {
+ if (!confirm('切换到测试模式后，所有新计划将默认沙箱、不扣真实预算/余额。\n\n确定要切换吗？')) return;
+ }
+ fetch('/api/platform/mode', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ mode: target, password: pwd || undefined }),
+ credentials: 'include'
+ }).then(function (r) { return r.json(); })
+ .then(function (d) {
+ if (!d.ok) { alert(d.error || '切换失败'); return; }
+ // 模式变了 → 清掉各页面缓存的 /api/env 结论，TEST MODE 徽标立刻跟上，不用等 5 分钟 TTL
+ try { sessionStorage.removeItem('applink_env_cache'); } catch (e) {}
+ alert(d.note || '已切换');
+ loadPlatformMode();
+ load(); // 刷新数据
+ })
+ .catch(function (e) { alert('切换失败：' + e.message); });
+ }
 
-  load();
-  loadReconAlert();
-  loadPlatformMode();
-  loadOpsDigest();
-  // 对账逐行明细不进 5s 轮询（查询重）：切到该分区时拉取一次，之后按钮手动刷新
-  var secObserver = new MutationObserver(function () {
-    var p = document.getElementById('sec-recon');
-    if (p && p.style.display !== 'none' && !p.dataset.loaded) { p.dataset.loaded = '1'; loadReconLines(); }
-  });
-  var reconPanel = document.getElementById('sec-recon');
-  if (reconPanel) secObserver.observe(reconPanel, { attributes: true, attributeFilter: ['style'] });
+ load();
+ loadReconAlert();
+ loadPlatformMode();
+ loadOpsDigest();
+ // 对账逐行明细不进 5s 轮询（查询重）：切到该分区时拉取一次，之后按钮手动刷新
+ var secObserver = new MutationObserver(function () {
+ var p = document.getElementById('sec-recon');
+ if (p && p.style.display !== 'none' && !p.dataset.loaded) { p.dataset.loaded = '1'; loadReconLines(); }
+ });
+ var reconPanel = document.getElementById('sec-recon');
+ if (reconPanel) secObserver.observe(reconPanel, { attributes: true, attributeFilter: ['style'] });
 
-  // ── 对账逐行明细（2026-10-27 接线 /api/reports/reconciliation/lines；repair/repair-wins 默认 dry-run）──
-  function micros(v) { return (Number(v || 0) / 1e6).toFixed(4); }
-  function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function loadReconLines() {
-    var days = document.getElementById('reconDays').value;
-    var only = document.getElementById('reconOnlyBad').checked ? '&only=mismatch' : '';
-    var tb = document.querySelector('#reconTable tbody');
-    fetch('/api/reports/reconciliation/lines?days=' + days + '&limit=200' + only, { credentials: 'include' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || d.error) { document.getElementById('reconSummary').textContent = '加载失败：' + ((d && d.error) || 'unknown'); return; }
-        var s = d.summary || {};
-        document.getElementById('reconSummary').innerHTML =
-          '窗口 ' + s.lines + ' 行 · OK ' + s.ok + ' · <span style="color:#fbbf24">重复拍卖 ' + s.duplicate_auction + '</span>' +
-          ' · 无账本 ' + s.no_ledger + ' · 金额不符 ' + s.amount_mismatch + ' · 分成不符 ' + s.payout_mismatch +
-          ' · 孤儿账本 <span style="color:#f87171">' + s.orphan_ledger_rows + ' 行 / ¥' + s.orphan_ledger_cny + '</span>' +
-          '（应收 ¥' + micros(s.served_cny) + ' · 实扣 ¥' + micros(s.charged_cny) + ' · 计提 ¥' + micros(s.payout_cny) + '）';
-        var rows = d.rows || [];
-        tb.innerHTML = rows.length ? rows.map(function (x) {
-          var bad = x.status !== 'OK';
-          return '<tr><td>' + escHtml(String(x.created_at || '').slice(0, 19)) + '</td><td style="max-width:140px;word-break:break-all">' + escHtml(x.imp_id) + '</td>' +
-            '<td>' + x.campaign_id + '</td><td>' + escHtml(x.publisher) + '</td>' +
-            '<td>' + micros(x.served_micros) + '</td><td>' + micros(x.charged_micros) + '</td><td>' + micros(x.payout_micros) + '</td><td>' + micros(x.expected_payout_micros) + '</td>' +
-            '<td style="color:' + (bad ? '#fbbf24' : '#34d399') + ';font-size:12px">' + escHtml(x.status) + '</td></tr>';
-        }).join('') : '<tr><td colspan="9" class="muted">该窗口没有异常行</td></tr>';
-        var orph = d.orphan_ledger || [];
-        document.getElementById('reconOrphans').innerHTML = orph.length
-          ? '<b style="font-size:13px">孤儿账本（扣了钱但没有胜出行）</b><div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>imp_id</th><th>req_id</th><th>计划</th><th>金额(元)</th><th>时间</th></tr></thead><tbody>' +
-            orph.slice(0, 50).map(function (o) {
-              return '<tr><td style="max-width:140px;word-break:break-all">' + escHtml(o.imp_id) + '</td><td>' + escHtml(o.req_id) + '</td><td>' + o.campaign_id + '</td><td>' + micros(o.charge_micros) + '</td><td>' + escHtml(String(o.created_at || '').slice(0, 19)) + '</td></tr>';
-            }).join('') + '</tbody></table></div>'
-          : '';
-      })
-      .catch(function (e) { document.getElementById('reconSummary').textContent = '加载失败：' + e.message; });
-  }
-  // 修复动作：先干跑（不带 apply=1），把影响面展示给运营确认；确认后才带 apply=1 真正执行（服务端还有 50% 闸门+审计）
-  function reconRepair(kind) {
-    fetch('/api/reports/reconciliation/' + kind, { method: 'POST', credentials: 'include' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || d.error) { alert('干跑失败：' + ((d && d.error) || 'unknown')); return; }
-        var n = d.would_mark != null ? d.would_mark : d.would_backfill;
-        var amt = micros(d.micros);
-        if (!confirm('干跑结果：将' + (kind === 'repair' ? '隔离' : '补记') + ' ' + n + ' 行，金额 ¥' + amt + '\n\n确认真正执行？（动作会写审计日志；超过总投放 50% 需人工复核）')) return;
-        fetch('/api/reports/reconciliation/' + kind + '?apply=1', { method: 'POST', credentials: 'include' })
-          .then(function (r2) { return r2.json(); })
-          .then(function (d2) {
-            alert(d2.ok ? ('已执行 ✓ ' + (d2.marked != null ? ('隔离 ' + d2.marked + ' 行') : ('补记 ' + (d2.backfilled || 0) + ' 行'))) : ('执行被拒：' + (d2.error || 'unknown') + '\n' + (d2.hint || '')));
-            loadReconLines();
-          });
-      })
-      .catch(function (e) { alert('干跑失败：' + e.message); });
-  }
+ // ── 对账逐行明细──
+ function micros(v) { return (Number(v || 0) / 1e6).toFixed(4); }
+ function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+ function loadReconLines() {
+ var days = document.getElementById('reconDays').value;
+ var only = document.getElementById('reconOnlyBad').checked ? '&only=mismatch' : '';
+ var tb = document.querySelector('#reconTable tbody');
+ fetch('/api/reports/reconciliation/lines?days=' + days + '&limit=200' + only, { credentials: 'include' })
+ .then(function (r) { return r.json(); })
+ .then(function (d) {
+ if (!d || d.error) { document.getElementById('reconSummary').textContent = '加载失败：' + ((d && d.error) || 'unknown'); return; }
+ var s = d.summary || {};
+ document.getElementById('reconSummary').innerHTML =
+ '窗口 ' + s.lines + ' 行 · OK ' + s.ok + ' · <span style="color:#fbbf24">重复拍卖 ' + s.duplicate_auction + '</span>' +
+ ' · 无账本 ' + s.no_ledger + ' · 金额不符 ' + s.amount_mismatch + ' · 分成不符 ' + s.payout_mismatch +
+ ' · 孤儿账本 <span style="color:#f87171">' + s.orphan_ledger_rows + ' 行 / ¥' + s.orphan_ledger_cny + '</span>' +
+ '（应收 ¥' + micros(s.served_cny) + ' · 实扣 ¥' + micros(s.charged_cny) + ' · 计提 ¥' + micros(s.payout_cny) + '）';
+ var rows = d.rows || [];
+ tb.innerHTML = rows.length ? rows.map(function (x) {
+ var bad = x.status !== 'OK';
+ return '<tr><td>' + escHtml(String(x.created_at || '').slice(0, 19)) + '</td><td style="max-width:140px;word-break:break-all">' + escHtml(x.imp_id) + '</td>' +
+ '<td>' + x.campaign_id + '</td><td>' + escHtml(x.publisher) + '</td>' +
+ '<td>' + micros(x.served_micros) + '</td><td>' + micros(x.charged_micros) + '</td><td>' + micros(x.payout_micros) + '</td><td>' + micros(x.expected_payout_micros) + '</td>' +
+ '<td style="color:' + (bad ? '#fbbf24' : '#34d399') + ';font-size:12px">' + escHtml(x.status) + '</td></tr>';
+ }).join('') : '<tr><td colspan="9" class="muted">该窗口没有异常行</td></tr>';
+ var orph = d.orphan_ledger || [];
+ document.getElementById('reconOrphans').innerHTML = orph.length
+ ? '<b style="font-size:13px">孤儿账本（扣了钱但没有胜出行）</b><div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>imp_id</th><th>req_id</th><th>计划</th><th>金额(元)</th><th>时间</th></tr></thead><tbody>' +
+ orph.slice(0, 50).map(function (o) {
+ return '<tr><td style="max-width:140px;word-break:break-all">' + escHtml(o.imp_id) + '</td><td>' + escHtml(o.req_id) + '</td><td>' + o.campaign_id + '</td><td>' + micros(o.charge_micros) + '</td><td>' + escHtml(String(o.created_at || '').slice(0, 19)) + '</td></tr>';
+ }).join('') + '</tbody></table></div>'
+ : '';
+ })
+ .catch(function (e) { document.getElementById('reconSummary').textContent = '加载失败：' + e.message; });
+ }
+ // 修复动作：先干跑（不带 apply=1），把影响面展示给运营确认；确认后才带 apply=1 真正执行（服务端还有 50% 闸门+审计）
+ function reconRepair(kind) {
+ fetch('/api/reports/reconciliation/' + kind, { method: 'POST', credentials: 'include' })
+ .then(function (r) { return r.json(); })
+ .then(function (d) {
+ if (!d || d.error) { alert('干跑失败：' + ((d && d.error) || 'unknown')); return; }
+ var n = d.would_mark != null ? d.would_mark : d.would_backfill;
+ var amt = micros(d.micros);
+ if (!confirm('干跑结果：将' + (kind === 'repair' ? '隔离' : '补记') + ' ' + n + ' 行，金额 ¥' + amt + '\n\n确认真正执行？（动作会写审计日志；超过总投放 50% 需人工复核）')) return;
+ fetch('/api/reports/reconciliation/' + kind + '?apply=1', { method: 'POST', credentials: 'include' })
+ .then(function (r2) { return r2.json(); })
+ .then(function (d2) {
+ alert(d2.ok ? ('已执行 ✓ ' + (d2.marked != null ? ('隔离 ' + d2.marked + ' 行') : ('补记 ' + (d2.backfilled || 0) + ' 行'))) : ('执行被拒：' + (d2.error || 'unknown') + '\n' + (d2.hint || '')));
+ loadReconLines();
+ });
+ })
+ .catch(function (e) { alert('干跑失败：' + e.message); });
+ }
 
-  // W6 · Agent 运营日报：/api/agent/ops-digest 只读巡检，与广告主晨报同一套交互
-  // （严重度徽标 + 一句话 + 证据链接）；每 5 分钟随页面轮询刷新一次。
-  function loadOpsDigest() {
-    fetch('/api/agent/ops-digest', { credentials: 'include' }).then(r => r.json()).then(function (d) {
-      const sum = document.getElementById('opsSummary'), hd = document.getElementById('opsHealth'), box = document.getElementById('opsItems');
-      if (!sum || !d || d.error) { if (sum) sum.textContent = '日报生成失败：' + ((d && d.error) || 'unknown'); return; }
-      hd.innerHTML = '<span style="color:' + (d.health === 'warn' ? '#fbbf24' : '#34d399') + '">● ' + (d.health === 'warn' ? '有提醒' : '正常') + '</span>';
-      sum.textContent = d.summary;
-      const SEV = { alert: ['#f87171', '处理'], warn: ['#fbbf24', '提醒'], info: ['#93a3c4', '了解'] };
-      box.innerHTML = d.items.length ? d.items.map(function (it) {
-        const sv = SEV[it.sev] || SEV.info;
-        return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #223052">'
-          + '<span style="flex:0 0 auto;font-size:11px;font-weight:700;color:' + sv[0] + ';border:1px solid ' + sv[0] + '55;border-radius:5px;padding:1px 7px;margin-top:1px">' + sv[1] + '</span>'
-          + '<div style="flex:1"><div style="font-size:13px;color:#e8eefc">' + it.title + '</div>'
-          + (it.detail ? '<div class="muted" style="font-size:12px;margin-top:2px">' + it.detail + '</div>' : '')
-          + '<div class="muted" style="font-size:12px;margin-top:4px">' + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#7fd1ff">' + e2.label + '</a>'; }).join(' · ') + '</div></div></div>';
-      }).join('') : '<div class="muted" style="padding:6px 0">没有待处理事项。</div>';
-    }).catch(function (e) {
-      const sum = document.getElementById('opsSummary');
-      if (sum) sum.textContent = '日报生成失败：' + e.message;
-    });
-  }
-  setInterval(function () { if (!document.hidden) loadOpsDigest(); }, 300000);
-  // 业务告警 + SLO（2026-10-27 接线 /api/console/alerts + /api/console/slo）：60s 轮询，后台标签页不打
-  // SLO 响应没有 ok 字段：判定用 status（'ok'|'breached'）+ breaches 数组；阈值在 targets、实测在 current
-  function loadConsoleHealth() {
-    fetch('/api/console/slo', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      var el = document.getElementById('sloBox'); if (!el) return;
-      if (!d || d.error) { el.textContent = 'SLO 加载失败：' + ((d && d.error) || 'unknown'); return; }
-      var ok = d.status === 'ok';
-      var cur = d.current || {}, tg = d.targets || {};
-      var parts = [
-        'fill_5m=' + (cur.fill_rate_5m != null ? (cur.fill_rate_5m * 100).toFixed(1) + '%' : '—') + '（门槛 ' + (tg.fill_rate_min != null ? (tg.fill_rate_min * 100).toFixed(1) + '%' : '—') + '）',
-        'bid_p99=' + (cur.bid_p99_ms != null ? cur.bid_p99_ms + 'ms' : '—') + '（上限 ' + (tg.bid_p99_ms != null ? tg.bid_p99_ms + 'ms' : '—') + '）',
-        'req_5m=' + (cur.bid_req_5m != null ? cur.bid_req_5m.toLocaleString() : '—'),
-        '节流=' + (cur.throttled_5m != null ? cur.throttled_5m.toLocaleString() : '—')
-      ];
-      el.innerHTML = 'SLO ' + (ok ? '<span style="color:#34d399">达标 ✓</span>' : '<span style="color:#f87171">未达标 ✗（' + escHtml((d.breaches || []).join(', ')) + '）</span>') +
-        ' · ' + parts.map(function (p) { return '<span style="margin-right:12px">' + p + '</span>'; }).join('') +
-        ' · <span class="muted">5 分钟窗口</span>';
-    }).catch(function () {});
-    fetch('/api/console/alerts', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
-      var el = document.getElementById('alertsBox'); if (!el) return;
-      if (!Array.isArray(d)) { el.textContent = '告警加载失败'; return; }
-      if (!d.length) { el.innerHTML = '<span style="color:#34d399">● 无告警</span>'; return; }
-      var COLOR = { error: '#f87171', warn: '#fbbf24', info: '#93a3c4', critical: '#f87171' };
-      el.innerHTML = d.slice(0, 20).map(function (a) {
-        var c = COLOR[a.level] || '#93a3c4';
-        return '<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid #223052;font-size:12.5px">' +
-          '<span style="color:' + c + ';flex:0 0 auto;font-weight:700">' + escHtml(a.level || 'info') + '</span>' +
-          '<span style="flex:1">' + escHtml(a.msg || '') + '</span>' +
-          '<span class="muted" style="flex:0 0 auto">' + escHtml(String(a.created_at || '').slice(0, 16)) + '</span></div>';
-      }).join('') + '<div class="muted" style="margin-top:4px">共 ' + d.length + ' 条（最多显示 20）</div>';
-    }).catch(function () {});
-  }
-  loadConsoleHealth();
-  setInterval(function () { if (!document.hidden) loadConsoleHealth(); }, 60000);
-  // 轮询节流：页面在后台（切走标签页）时不打接口，回到前台立刻补一次。
-  // 此前 5s / 30s / 60s 三个定时器无条件跑，后台标签页也在刷，白白占用连接与数据库。
-  setInterval(function () { if (!document.hidden) load(); }, 5000);
-  setInterval(function () { if (!document.hidden) loadReconAlert(); }, 60000);
-  setInterval(function () { if (!document.hidden) loadPlatformMode(); }, 30000);
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) return;
-    load(); loadPlatformMode(); loadReconAlert();
-  });
+ // W6 · Agent 运营日报：/api/agent/ops-digest 只读巡检，与广告主晨报同一套交互
+ // （严重度徽标 + 一句话 + 证据链接）；每 5 分钟随页面轮询刷新一次。
+ function loadOpsDigest() {
+ fetch('/api/agent/ops-digest', { credentials: 'include' }).then(r => r.json()).then(function (d) {
+ const sum = document.getElementById('opsSummary'), hd = document.getElementById('opsHealth'), box = document.getElementById('opsItems');
+ if (!sum || !d || d.error) { if (sum) sum.textContent = '日报生成失败：' + ((d && d.error) || 'unknown'); return; }
+ hd.innerHTML = '<span style="color:' + (d.health === 'warn' ? '#fbbf24' : '#34d399') + '">● ' + (d.health === 'warn' ? '有提醒' : '正常') + '</span>';
+ sum.textContent = d.summary;
+ const SEV = { alert: ['#f87171', '处理'], warn: ['#fbbf24', '提醒'], info: ['#93a3c4', '了解'] };
+ box.innerHTML = d.items.length ? d.items.map(function (it) {
+ const sv = SEV[it.sev] || SEV.info;
+ return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #223052">'
+ + '<span style="flex:0 0 auto;font-size:11px;font-weight:700;color:' + sv[0] + ';border:1px solid ' + sv[0] + '55;border-radius:5px;padding:1px 7px;margin-top:1px">' + sv[1] + '</span>'
+ + '<div style="flex:1"><div style="font-size:13px;color:#e8eefc">' + it.title + '</div>'
+ + (it.detail ? '<div class="muted" style="font-size:12px;margin-top:2px">' + it.detail + '</div>' : '')
+ + '<div class="muted" style="font-size:12px;margin-top:4px">' + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#7fd1ff">' + e2.label + '</a>'; }).join(' · ') + '</div></div></div>';
+ }).join('') : '<div class="muted" style="padding:6px 0">没有待处理事项。</div>';
+ }).catch(function (e) {
+ const sum = document.getElementById('opsSummary');
+ if (sum) sum.textContent = '日报生成失败：' + e.message;
+ });
+ }
+ setInterval(function () { if (!document.hidden) loadOpsDigest(); }, 300000);
+ // 业务告警 + SLO：60s 轮询，后台标签页不打
+ // SLO 响应没有 ok 字段：判定用 status（'ok'|'breached'）+ breaches 数组；阈值在 targets、实测在 current
+ function loadConsoleHealth() {
+ fetch('/api/console/slo', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ var el = document.getElementById('sloBox'); if (!el) return;
+ if (!d || d.error) { el.textContent = 'SLO 加载失败：' + ((d && d.error) || 'unknown'); return; }
+ var ok = d.status === 'ok';
+ var cur = d.current || {}, tg = d.targets || {};
+ var parts = [
+ 'fill_5m=' + (cur.fill_rate_5m != null ? (cur.fill_rate_5m * 100).toFixed(1) + '%' : '—') + '（门槛 ' + (tg.fill_rate_min != null ? (tg.fill_rate_min * 100).toFixed(1) + '%' : '—') + '）',
+ 'bid_p99=' + (cur.bid_p99_ms != null ? cur.bid_p99_ms + 'ms' : '—') + '（上限 ' + (tg.bid_p99_ms != null ? tg.bid_p99_ms + 'ms' : '—') + '）',
+ 'req_5m=' + (cur.bid_req_5m != null ? cur.bid_req_5m.toLocaleString() : '—'),
+ '节流=' + (cur.throttled_5m != null ? cur.throttled_5m.toLocaleString() : '—')
+ ];
+ el.innerHTML = 'SLO ' + (ok ? '<span style="color:#34d399">达标 ✓</span>' : '<span style="color:#f87171">未达标 ✗（' + escHtml((d.breaches || []).join(', ')) + '）</span>') +
+ ' · ' + parts.map(function (p) { return '<span style="margin-right:12px">' + p + '</span>'; }).join('') +
+ ' · <span class="muted">5 分钟窗口</span>';
+ }).catch(function () {});
+ fetch('/api/console/alerts', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ var el = document.getElementById('alertsBox'); if (!el) return;
+ if (!Array.isArray(d)) { el.textContent = '告警加载失败'; return; }
+ if (!d.length) { el.innerHTML = '<span style="color:#34d399">● 无告警</span>'; return; }
+ var COLOR = { error: '#f87171', warn: '#fbbf24', info: '#93a3c4', critical: '#f87171' };
+ el.innerHTML = d.slice(0, 20).map(function (a) {
+ var c = COLOR[a.level] || '#93a3c4';
+ return '<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid #223052;font-size:12.5px">' +
+ '<span style="color:' + c + ';flex:0 0 auto;font-weight:700">' + escHtml(a.level || 'info') + '</span>' +
+ '<span style="flex:1">' + escHtml(a.msg || '') + '</span>' +
+ '<span class="muted" style="flex:0 0 auto">' + escHtml(String(a.created_at || '').slice(0, 16)) + '</span></div>';
+ }).join('') + '<div class="muted" style="margin-top:4px">共 ' + d.length + ' 条（最多显示 20）</div>';
+ }).catch(function () {});
+ }
+ loadConsoleHealth();
+ setInterval(function () { if (!document.hidden) loadConsoleHealth(); }, 60000);
+ // 轮询节流：页面在后台（切走标签页）时不打接口，回到前台立刻补一次。
+ // 此前 5s / 30s / 60s 三个定时器无条件跑，后台标签页也在刷，白白占用连接与数据库。
+ setInterval(function () { if (!document.hidden) load(); }, 5000);
+ setInterval(function () { if (!document.hidden) loadReconAlert(); }, 60000);
+ setInterval(function () { if (!document.hidden) loadPlatformMode(); }, 30000);
+ document.addEventListener('visibilitychange', function () {
+ if (document.hidden) return;
+ load(); loadPlatformMode(); loadReconAlert();
+ });
 </script>
 
 
@@ -415,4 +415,5 @@ var BASE = location.origin;
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

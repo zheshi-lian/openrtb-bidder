@@ -19,7 +19,7 @@
     <div class="hint" style="margin-bottom:8px">
       看【单条计划】的预算 / 状态 / 审核结果；要看"哪个素材 / 地域 / 时段更好"请去
       <a href="/adv-report.html">分维度报表</a>（维度多选交叉，可导出 CSV）。
-      两者此前挤在同一个页面里，点三级目录只是滚动锚点，与同域其它"一页一主题"的 tab 体验不一致 —— 现已拆开。
+      分维度交叉与导出在 tab 体验不一致 —— 现已拆开。
     </div>
     <div class="tablewrap"><table id="campTbl"><thead><tr><th>ID</th><th>名称</th><th>预算</th><th>状态</th><th>审核</th><th>学习期</th></tr></thead><tbody></tbody></table></div>
     <div class="hint" id="campsNote" style="margin-top:8px"></div>
@@ -116,11 +116,12 @@ if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 else document.addEventListener('DOMContentLoaded', boot);
 </script>
-<script src="/sitemap.js?v=8bea7dff2e"></script>
+<script src="/sitemap.js?v=c3a1e2038f"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <script src="/footer.js?v=55d5f70604"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/tablepager.js?v=62d754d484"></script>
 </body>
 </html>

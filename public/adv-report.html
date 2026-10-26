@@ -7,9 +7,9 @@
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>分维度报表 · 广告主投放</title>
 <!-- 基础框架（变量 / body / header / .wrap / .panel / h3 / .hint / table / .tag / .chip / button）
-     统一走 /growth.css（唯一实现处）——此前本页把同一套规则复制了一份内联，
-     与竞品对标、竞价监控、计划明细各自漂移，同一域三级页看着不是同一套。
-     本页只保留自己特有的规则；没有特有规则，所以不再内联。 -->
+ 统一走 /growth.css（唯一实现处）——此前本页把同一套规则复制了一份内联，
+ 与竞品对标、竞价监控、计划明细各自漂移，同一域三级页看着不是同一套。
+ 本页只保留自己特有的规则；没有特有规则，所以不再内联。 -->
 <link rel="stylesheet" href="/growth.css?v=8aa3df0707">
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
@@ -19,45 +19,45 @@
 <header><b>分维度报表</b><span class="hint">分维度交叉分析与计划级明细，支持导出 CSV。整体趋势与洞察请去「AI 增长优化」。<span id="dataAsOf">数据为实时累计口径，竞价/账务日志批量落库最长延迟约 60 秒。</span></span></header>
 <div class="wrap">
 
-  <!-- ① 分维度效果看板（维度芯片多选交叉，接口 dims=a,b,c） -->
-  <div class="panel" data-card="perf" id="card-perf">
-    <div class="sec-head"><b>分维度报表</b><span class="hint">维度多选交叉（最多 3 个），回答“哪个素材 / 地域 / 时段更好”；支持导出 CSV。</span></div>
-    <div class="chips" id="dimChips"></div>
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-      <div><label>时间范围</label><select id="perfDays">
-        <option value="1">今天</option><option value="7" selected>近 7 天</option>
-        <option value="30">近 30 天</option><option value="90">近 90 天</option>
-      </select></div>
-      <div><label>时区（时段/日期维度按此切分）</label><select id="perfTz">
-        <option value="Asia/Shanghai" selected>中国 UTC+8</option>
-        <option value="Asia/Tokyo">日本 UTC+9</option><option value="Asia/Seoul">韩国 UTC+9</option>
-        <option value="Asia/Singapore">新加坡 UTC+8</option><option value="Asia/Kolkata">印度 UTC+5:30</option>
-        <option value="Europe/London">英国</option><option value="America/New_York">美东</option>
-        <option value="America/Los_Angeles">美西</option><option value="UTC">UTC ±0</option></select></div>
-      <div><label>&nbsp;</label><button onclick="loadPerf()">刷新</button></div>
-      <div><label>&nbsp;</label><button class="ghost" onclick="exportCsv()">导出 CSV</button></div>
-      <span class="hint" id="dimHint">默认按 素材 × 计划 交叉；最多叠加 3 个维度</span>
-    </div>
-    <div id="perfBox" class="hint" style="margin-top:10px">—</div>
-  </div>
+ <!-- ① 分维度效果看板（维度芯片多选交叉，接口 dims=a,b,c） -->
+ <div class="panel" data-card="perf" id="card-perf">
+ <div class="sec-head"><b>分维度报表</b><span class="hint">维度多选交叉（最多 3 个），回答“哪个素材 / 地域 / 时段更好”；支持导出 CSV。</span></div>
+ <div class="chips" id="dimChips"></div>
+ <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+ <div><label>时间范围</label><select id="perfDays">
+ <option value="1">今天</option><option value="7" selected>近 7 天</option>
+ <option value="30">近 30 天</option><option value="90">近 90 天</option>
+ </select></div>
+ <div><label>时区（时段/日期维度按此切分）</label><select id="perfTz">
+ <option value="Asia/Shanghai" selected>中国 UTC+8</option>
+ <option value="Asia/Tokyo">日本 UTC+9</option><option value="Asia/Seoul">韩国 UTC+9</option>
+ <option value="Asia/Singapore">新加坡 UTC+8</option><option value="Asia/Kolkata">印度 UTC+5:30</option>
+ <option value="Europe/London">英国</option><option value="America/New_York">美东</option>
+ <option value="America/Los_Angeles">美西</option><option value="UTC">UTC ±0</option></select></div>
+ <div><label>&nbsp;</label><button onclick="loadPerf()">刷新</button></div>
+ <div><label>&nbsp;</label><button class="ghost" onclick="exportCsv()">导出 CSV</button></div>
+ <span class="hint" id="dimHint">默认按 素材 × 计划 交叉；最多叠加 3 个维度</span>
+ </div>
+ <div id="perfBox" class="hint" style="margin-top:10px">—</div>
+ </div>
 
-  <div class="hint" style="margin-top:10px">
-    「计划明细」已拆为独立三级页 <a href="/campaign-report.html">/campaign-report.html</a>
-    —— 本页只负责维度交叉分析，计划级明细去那边看。
-  </div>
+ <div class="hint" style="margin-top:10px">
+ 「计划明细」已拆为独立三级页 <a href="/campaign-report.html">/campaign-report.html</a>
+ —— 本页只负责维度交叉分析，计划级明细去那边看。
+ </div>
 
-  <!-- 触达 & 频次（2026-10-27 接线 /api/analytics/reach：reachFrequency 真实计算带越权校验，此前无入口） -->
-  <div class="panel" data-card="reach" id="card-reach">
-    <div class="sec-head"><b>触达 &amp; 频次</b><span class="hint">去重设备数（reach）与人均曝光（frequency）；频次过高 = 疲劳信号，过低 = 覆盖不足。</span></div>
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-      <div><label>计划 ID（留空看全部）</label><input id="reachCid" type="number" placeholder="如 7" style="width:120px"></div>
-      <div><label>时间范围</label><select id="reachDays">
-        <option value="1">今天</option><option value="7" selected>近 7 天</option>
-        <option value="30">近 30 天</option></select></div>
-      <div><label>&nbsp;</label><button onclick="loadReach()">刷新</button></div>
-    </div>
-    <div id="reachBox" class="hint" style="margin-top:10px">—</div>
-  </div>
+ <!-- 触达 & 频次 -->
+ <div class="panel" data-card="reach" id="card-reach">
+ <div class="sec-head"><b>触达 &amp; 频次</b><span class="hint">去重设备数（reach）与人均曝光（frequency）；频次过高 = 疲劳信号，过低 = 覆盖不足。</span></div>
+ <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+ <div><label>计划 ID（留空看全部）</label><input id="reachCid" type="number" placeholder="如 7" style="width:120px"></div>
+ <div><label>时间范围</label><select id="reachDays">
+ <option value="1">今天</option><option value="7" selected>近 7 天</option>
+ <option value="30">近 30 天</option></select></div>
+ <div><label>&nbsp;</label><button onclick="loadReach()">刷新</button></div>
+ </div>
+ <div id="reachBox" class="hint" style="margin-top:10px">—</div>
+ </div>
 </div>
 
 <script src="/ui.js?v=1935f027ae"></script>
@@ -66,126 +66,127 @@ const $ = id => document.getElementById(id);
 
 // ── 维度芯片：与 AI 增长优化共用同一份 localStorage 键，切页面不丢选择 ──
 const DIMS = [
-  { k:'creative', t:'素材' }, { k:'campaign', t:'计划' }, { k:'geo', t:'地域' },
-  { k:'os', t:'系统' }, { k:'device', t:'设备' }, { k:'model', t:'机型' },
-  { k:'format', t:'形态' }, { k:'unit', t:'广告单元' }, { k:'publisher', t:'媒体' },
-  { k:'hour', t:'时段' }, { k:'day', t:'日期' }
+ { k:'creative', t:'素材' }, { k:'campaign', t:'计划' }, { k:'geo', t:'地域' },
+ { k:'os', t:'系统' }, { k:'device', t:'设备' }, { k:'model', t:'机型' },
+ { k:'format', t:'形态' }, { k:'unit', t:'广告单元' }, { k:'publisher', t:'媒体' },
+ { k:'hour', t:'时段' }, { k:'day', t:'日期' }
 ];
 const MAX_DIMS = 3;
 function getSelectedDims(){
-  try {
-    const s = localStorage.getItem('adv_dims_' + (Auth.scope()||''));
-    if (s) { const a = JSON.parse(s); if (Array.isArray(a) && a.length) return a; }
-  } catch(e){}
-  return ['creative','campaign'];
+ try {
+ const s = localStorage.getItem('adv_dims_' + (Auth.scope()||''));
+ if (s) { const a = JSON.parse(s); if (Array.isArray(a) && a.length) return a; }
+ } catch(e){}
+ return ['creative','campaign'];
 }
 function renderDimChips(){
-  const box = document.getElementById('dimChips'); if(!box) return;
-  box.innerHTML = '';
-  const cur = getSelectedDims();
-  DIMS.forEach(d => {
-    const el = document.createElement('span');
-    el.className = 'chip' + (cur.includes(d.k) ? ' on' : '');
-    el.textContent = d.t;
-    el.onclick = () => toggleDim(d.k);
-    box.appendChild(el);
-  });
+ const box = document.getElementById('dimChips'); if(!box) return;
+ box.innerHTML = '';
+ const cur = getSelectedDims();
+ DIMS.forEach(d => {
+ const el = document.createElement('span');
+ el.className = 'chip' + (cur.includes(d.k) ? ' on' : '');
+ el.textContent = d.t;
+ el.onclick = () => toggleDim(d.k);
+ box.appendChild(el);
+ });
 }
 function toggleDim(k){
-  let cur = getSelectedDims();
-  if (cur.includes(k)) cur = cur.filter(x => x !== k);
-  else { if (cur.length >= MAX_DIMS) { if (window.UI && UI.toast) UI.toast('最多交叉 ' + MAX_DIMS + ' 个维度，已移除最早一个','warn'); cur.shift(); } cur.push(k); }
-  try { localStorage.setItem('adv_dims_' + (Auth.scope()||''), JSON.stringify(cur)); } catch(e){}
-  renderDimChips(); loadPerf(); loadReach();
+ let cur = getSelectedDims();
+ if (cur.includes(k)) cur = cur.filter(x => x !== k);
+ else { if (cur.length >= MAX_DIMS) { if (window.UI && UI.toast) UI.toast('最多交叉 ' + MAX_DIMS + ' 个维度，已移除最早一个','warn'); cur.shift(); } cur.push(k); }
+ try { localStorage.setItem('adv_dims_' + (Auth.scope()||''), JSON.stringify(cur)); } catch(e){}
+ renderDimChips(); loadPerf(); loadReach();
 }
-// 触达 & 频次（2026-10-27 接线）：reach=去重设备、frequency=人均曝光、dist=频次分桶
+// 触达 & 频次：reach=去重设备、frequency=人均曝光、dist=频次分桶
 // 顶层定义：内联 onclick 在全局作用域解析，困在其它函数/IIFE 里就是死按钮（本次 6 条阻断里的 #1 同款病）
 window.loadReach = async function loadReach(){
-  const box = document.getElementById('reachBox'); if(!box) return;
-  box.innerHTML = '加载中…';
-  const cid = document.getElementById('reachCid').value.trim();
-  const q = new URLSearchParams({ days: document.getElementById('reachDays').value });
-  if(cid) q.set('campaign_id', cid);
-  try{
-    const r = await fetch('/api/analytics/reach?' + q);
-    const d = await r.json().catch(()=>({}));
-    if(!r.ok || d.error){ box.innerHTML = '加载失败：' + (d.error || r.status); return; }
-    const dist = d.dist || {};
-    box.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">曝光 ' + (d.impressions||0).toLocaleString() +
-      ' · 触达 <span style="color:#7fd1ff">' + (d.reach||0).toLocaleString() + '</span> 设备 · 人均频次 ' + Number(d.frequency||0).toFixed(2) + '</div>' +
-      '<div class="hint">频次分布：看 1 次 ' + (dist['1']||0) + ' · 2-3 次 ' + (dist['2-3']||0) + ' · 4-5 次 ' + (dist['4-5']||0) + ' · 6+ 次 ' + (dist['6+']||0) + '</div>';
-  }catch(e){ box.textContent = '网络错误：' + e.message; }
+ const box = document.getElementById('reachBox'); if(!box) return;
+ box.innerHTML = '加载中…';
+ const cid = document.getElementById('reachCid').value.trim();
+ const q = new URLSearchParams({ days: document.getElementById('reachDays').value });
+ if(cid) q.set('campaign_id', cid);
+ try{
+ const r = await fetch('/api/analytics/reach?' + q);
+ const d = await r.json().catch(()=>({}));
+ if(!r.ok || d.error){ box.innerHTML = '加载失败：' + (d.error || r.status); return; }
+ const dist = d.dist || {};
+ box.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">曝光 ' + (d.impressions||0).toLocaleString() +
+ ' · 触达 <span style="color:#7fd1ff">' + (d.reach||0).toLocaleString() + '</span> 设备 · 人均频次 ' + Number(d.frequency||0).toFixed(2) + '</div>' +
+ '<div class="hint">频次分布：看 1 次 ' + (dist['1']||0) + ' · 2-3 次 ' + (dist['2-3']||0) + ' · 4-5 次 ' + (dist['4-5']||0) + ' · 6+ 次 ' + (dist['6+']||0) + '</div>';
+ }catch(e){ box.textContent = '网络错误：' + e.message; }
 };
 // 计划级下钻：从其它页带 ?cid=N 进来时只看该计划
 function qs(k){ try { return new URLSearchParams(location.search).get(k) || ''; } catch(e){ return ''; } }
 function perfQuery(){
-  const dims = getSelectedDims();
-  const days = ($('perfDays') && $('perfDays').value) || '7';
-  const tz = ($('perfTz') && $('perfTz').value) || '';
-  const cid = qs('cid');
-  return 'dims=' + encodeURIComponent(dims.join(',')) + '&days=' + days +
-    (tz ? ('&tz=' + encodeURIComponent(tz)) : '') + (cid ? ('&campaign_id=' + encodeURIComponent(cid)) : '');
+ const dims = getSelectedDims();
+ const days = ($('perfDays') && $('perfDays').value) || '7';
+ const tz = ($('perfTz') && $('perfTz').value) || '';
+ const cid = qs('cid');
+ return 'dims=' + encodeURIComponent(dims.join(',')) + '&days=' + days +
+ (tz ? ('&tz=' + encodeURIComponent(tz)) : '') + (cid ? ('&campaign_id=' + encodeURIComponent(cid)) : '');
 }
 async function loadPerf(){
-  const box = document.getElementById('perfBox'); if(!box) return;
-  const dims = getSelectedDims();
-  box.innerHTML = '加载中…';
-  try{
-    const r = await fetch('/api/advertiser/performance?'+perfQuery());
-    const d = await r.json().catch(()=>({}));
-    if(!r.ok || d.error){ box.textContent = '加载失败：' + (d.error || ('HTTP '+r.status)); return; }
-    const t = d.total || {};
-    const head = `合计 → 曝光 ${t.impressions}｜花费 ¥${(+(t.spend_cny||0)).toFixed(2)}｜点击 ${t.clicks}｜转化 ${t.conversions}｜GMV ¥${(+(t.gmv_cny||0)).toFixed(2)}｜ROAS ${(t.spend_cny?(+(t.gmv_cny/t.spend_cny)).toFixed(2):'0.00')}`;
-    const rows = (d.items||[]).map(x=>`<tr>
-      <td>${x.key}${x.creative_title?(' <span style="color:#7f8c8d">'+x.creative_title+'</span>'):''}${x.fatigue!=null?(' <span style="color:'+(x.fatigue>0.5?'#e74c3c':'#f0ad4e')+'">疲劳'+((+x.fatigue*100).toFixed(0))+'%</span>'):''}</td><td>${x.impressions}</td><td>${x.clicks}</td>
-      <td>${x.conversions}</td><td>¥${x.spend_cny.toFixed(2)}</td>
-      <td>${x.ctr}%</td><td>${x.cvr}%</td>
-      <td>¥${x.cpc_cny.toFixed(2)}</td><td>¥${x.cpa_cny.toFixed(2)}</td>
-      <td>¥${x.cpm_cny.toFixed(2)}</td>
-      <td><b>${(+x.roas).toFixed(2)}</b></td></tr>`).join('');
-    const freq = (d.frequency||[]).length
-      ? ('<div class="hint" style="margin-top:8px">频次分布（曝光次数 → 用户数）：' +
-         d.frequency.map(f=>f.freq+'次:'+f.users).join(' · ') + '</div>')
-      : '';
-    const cidNote = qs('cid') ? ('<span style="color:#7fd1ff"> · 已按计划 #'+qs('cid')+' 过滤</span>') : '';
-    const tzNote = (d.tz ? ('<span style="color:#93a3c4"> · 时区 '+d.tz+'</span>') : '');
-    // 数据时效：服务端给出 data_as_of（此前只有 /api/advertiser/overview 有，报表主接口没有）
-    // → 页头显示真实时间戳，而不是一句与数据无关的静态文案。
-    const ao = document.getElementById('dataAsOf');
-    if (ao && d.data_as_of){
-      const t = new Date(d.data_as_of);
-      const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0'), ss = String(t.getSeconds()).padStart(2,'0');
-      ao.innerHTML = '数据截至 ' + hh + ':' + mm + ':' + ss + '（' + (d.data_latency_note || '实时累计口径，最长延迟约 60 秒') + '）';
-    }
-    box.innerHTML = '<div class="hint">'+head+cidNote+tzNote+'</div>' +
-      '<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>按'+(d.dim_label||dims.join('×'))+'</th><th>曝光</th><th>点击</th><th>转化</th>' +
-      '<th>花费</th><th>CTR</th><th>CVR</th><th>CPC</th><th>CPA</th><th>CPM</th><th>ROAS</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="11" class="hint">暂无数据（需要有已通过审核的计划 + 账户余额，才会参拍产生曝光）</td></tr>') +
-      '</tbody></table></div>' + freq;
-  }catch(e){ box.textContent = '加载失败：'+e.message; }
+ const box = document.getElementById('perfBox'); if(!box) return;
+ const dims = getSelectedDims();
+ box.innerHTML = '加载中…';
+ try{
+ const r = await fetch('/api/advertiser/performance?'+perfQuery());
+ const d = await r.json().catch(()=>({}));
+ if(!r.ok || d.error){ box.textContent = '加载失败：' + (d.error || ('HTTP '+r.status)); return; }
+ const t = d.total || {};
+ const head = `合计 → 曝光 ${t.impressions}｜花费 ¥${(+(t.spend_cny||0)).toFixed(2)}｜点击 ${t.clicks}｜转化 ${t.conversions}｜GMV ¥${(+(t.gmv_cny||0)).toFixed(2)}｜ROAS ${(t.spend_cny?(+(t.gmv_cny/t.spend_cny)).toFixed(2):'0.00')}`;
+ const rows = (d.items||[]).map(x=>`<tr>
+ <td>${x.key}${x.creative_title?(' <span style="color:#7f8c8d">'+x.creative_title+'</span>'):''}${x.fatigue!=null?(' <span style="color:'+(x.fatigue>0.5?'#e74c3c':'#f0ad4e')+'">疲劳'+((+x.fatigue*100).toFixed(0))+'%</span>'):''}</td><td>${x.impressions}</td><td>${x.clicks}</td>
+ <td>${x.conversions}</td><td>¥${x.spend_cny.toFixed(2)}</td>
+ <td>${x.ctr}%</td><td>${x.cvr}%</td>
+ <td>¥${x.cpc_cny.toFixed(2)}</td><td>¥${x.cpa_cny.toFixed(2)}</td>
+ <td>¥${x.cpm_cny.toFixed(2)}</td>
+ <td><b>${(+x.roas).toFixed(2)}</b></td></tr>`).join('');
+ const freq = (d.frequency||[]).length
+ ? ('<div class="hint" style="margin-top:8px">频次分布（曝光次数 → 用户数）：' +
+ d.frequency.map(f=>f.freq+'次:'+f.users).join(' · ') + '</div>')
+ : '';
+ const cidNote = qs('cid') ? ('<span style="color:#7fd1ff"> · 已按计划 #'+qs('cid')+' 过滤</span>') : '';
+ const tzNote = (d.tz ? ('<span style="color:#93a3c4"> · 时区 '+d.tz+'</span>') : '');
+ // 数据时效：服务端给出 data_as_of（此前只有 /api/advertiser/overview 有，报表主接口没有）
+ // → 页头显示真实时间戳，而不是一句与数据无关的静态文案。
+ const ao = document.getElementById('dataAsOf');
+ if (ao && d.data_as_of){
+ const t = new Date(d.data_as_of);
+ const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0'), ss = String(t.getSeconds()).padStart(2,'0');
+ ao.innerHTML = '数据截至 ' + hh + ':' + mm + ':' + ss + '（' + (d.data_latency_note || '实时累计口径，最长延迟约 60 秒') + '）';
+ }
+ box.innerHTML = '<div class="hint">'+head+cidNote+tzNote+'</div>' +
+ '<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>按'+(d.dim_label||dims.join('×'))+'</th><th>曝光</th><th>点击</th><th>转化</th>' +
+ '<th>花费</th><th>CTR</th><th>CVR</th><th>CPC</th><th>CPA</th><th>CPM</th><th>ROAS</th></tr></thead><tbody>' +
+ (rows || '<tr><td colspan="11" class="hint">暂无数据（需要有已通过审核的计划 + 账户余额，才会参拍产生曝光）</td></tr>') +
+ '</tbody></table></div>' + freq;
+ }catch(e){ box.textContent = '加载失败：'+e.message; }
 }
 function exportCsv(){
-  const url = '/api/advertiser/performance?format=csv&'+perfQuery();
-  const a=document.createElement('a'); a.href=url; a.download=''; document.body.appendChild(a); a.click(); a.remove();
+ const url = '/api/advertiser/performance?format=csv&'+perfQuery();
+ const a=document.createElement('a'); a.href=url; a.download=''; document.body.appendChild(a); a.click(); a.remove();
 }
 
 // 计划明细已拆到独立三级页 /campaign-report.html（2026-10-19）：
 // 本页只保留维度交叉分析，两个主题挤在一页时点三级目录只是滚动锚点，
 // 与同域其它"一页一主题"的 tab 体验不一致。
 function boot(){
-  try { renderDimChips(); } catch(e){}
-  loadPerf();
+ try { renderDimChips(); } catch(e){}
+ loadPerf();
 }
 if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 else document.addEventListener('DOMContentLoaded', boot);
 </script>
-<script src="/sitemap.js?v=8bea7dff2e"></script>
+<script src="/sitemap.js?v=c3a1e2038f"></script>
 <script src="/console_top.js?v=d14e097ae3"></script>
 <script src="/domainnav.js?v=e3d06d5492"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=55d5f70604"></script>
 <script src="/consent.js?v=09b3634a6e"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/tablepager.js?v=62d754d484"></script>
 </body>
 </html>
