@@ -3825,7 +3825,9 @@ async function notifyCore(b, res, opts) {
         charged: Number(existing && existing.charge_micros) || 0,
         insufficient: Number(existing && existing.insufficient) === 1 });
     }
-    const [[crow]] = await conn.query('SELECT advertiser,budget_micros,is_test FROM adv_campaign WHERE id=? FOR UPDATE', [id]);
+    // P2-9：补取 goal_type / ad_formats / target_cpa_micros —— CPA 延迟计费分支依赖这三个字段
+    // （此前漏取导致 CPA-AI 分支永不命中，恒走 CPM 逐曝光扣费）
+    const [[crow]] = await conn.query('SELECT advertiser,budget_micros,is_test,goal_type,ad_formats,target_cpa_micros FROM adv_campaign WHERE id=? FOR UPDATE', [id]);
     if (!crow) {
       await conn.rollback();
       return res.status(404).json({ error: 'campaign not found' });
@@ -5691,7 +5693,11 @@ if (_runScheduler) (function () {
   const _runMonitor = () => _mon.monitorTick(pool, _seo.runSeoCheck)
     .then(r => { if (r && (r.checked || r.mailed)) console.log('[monitor] checked ' + r.checked + ' domains, mailed ' + r.mailed); })
     .catch(() => {});
-  setTimeout(function () { _runPatrol(); _runMonitor(); setInterval(() => { _runPatrol(); _runMonitor(); }, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
+  // R3 AI 答案可见性：月频（30d stale 门控，每轮限 4 条）攒 LLM 提及度时序——LLM 不可用自动跳过
+  const _runVis = () => require('./visibility').visibilityTick(pool, require('./llm').chat)
+    .then(r => { if (r && r.ran) console.log('[visibility] ran ' + r.ran + ' prompts, mentioned ' + r.mentioned); })
+    .catch(() => {});
+  setTimeout(function () { _runPatrol(); _runMonitor(); _runVis(); setInterval(() => { _runPatrol(); _runMonitor(); _runVis(); }, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
 })();
 
 // （「⑥ 每日对账自动出账」段已并入 routes_reconciliation.js——同域的两段合一次 mount）
@@ -6267,10 +6273,16 @@ app.post('/api/mmp/config', security.requireAuth('admin', 'advertiser'), async (
          String(b.secret || '').trim(), String(b.ip_allow || '').trim(), exist.id]);
       return res.json({ ok: true, id: exist.id, updated: true });
     }
-    const [r] = await pool.query('INSERT INTO mmp_configs (advertiser,provider,postback_url,app_id,api_key,skan_source_id,conversion_window_days,skan_bucket,secret,ip_allow,enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    // router_token 必须生成后再插入：mmp_configs 上有 UNIQUE KEY uk_router_token，
+    // 而该列默认 '' —— 不生成的后果是【第二家客户保存 MMP 配置必然报 Duplicate entry ''】
+    // （2026-10-27 实测：库里第一条空令牌行会让之后所有不带令牌的 INSERT 全部失败）。
+    const newToken = (b.router_token && String(b.router_token).trim())
+      ? String(b.router_token).trim().slice(0, 64)
+      : mmpHub.newToken();
+    const [r] = await pool.query('INSERT INTO mmp_configs (advertiser,provider,postback_url,app_id,api_key,skan_source_id,conversion_window_days,skan_bucket,secret,ip_allow,router_token,enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
       [adv, provider, postback_url, String(b.app_id || '').trim(), String(b.api_key || '').trim(),
        Number(b.skan_source_id) || 1, Number(b.conversion_window_days) || 7, Number(b.skan_bucket) || 14,
-       String(b.secret || '').trim(), String(b.ip_allow || '').trim(), 1]);
+       String(b.secret || '').trim(), String(b.ip_allow || '').trim(), newToken, 1]);
     res.json({ ok: true, id: r.insertId });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -6907,6 +6919,7 @@ require('./routes_ltv')({ app, pool, security, ltvModel });
 require('./routes_seo_check')({ app, pool, security });
 require('./routes_landing_health')({ app, pool, security, resolveAdvScope }); // R1 落地页健康：广告主侧体检历史 + 手动体检
 require('./routes_monitor')({ app, pool, security, resolveAdvScope }); // R2 持续监控：域名绑定/订阅/diff 报告
+require('./routes_visibility')({ app, pool, security }); // R3 AI 答案可见性（admin 看板，积累期）
 // 免费 AI 小工具（星座运势 / AI 写作 / 家庭作业 / AI 美图）
 // 首页“免费增长小工具”入口；无需登录、不扣费，失败时走本地兜底，保证页面有结果。
 require('./routes_ai_tool')({ app, security, llm });
@@ -7054,6 +7067,20 @@ app.get('/api/voc/topics', security.requireAuth('admin', 'advertiser', 'publishe
 // /vendor/prebid.js 3.4MB 未压缩回源实测 27s，压缩后回源仅 ~1MB。必须挂在静态路由之前。
 app.use(require('./static_compress'));
 
+// 心理版去 Vercel 化（2026-10-27）：静态心理版落地 /tool/astrology-psych.html。
+// ⚠ /tool/astrology.html 此前被 Cloudflare 规则分流到 Vercel 的 Next 应用（旧版 pub_sdk 2.1.2），
+//   本跳转在 CF 规则删除前不会被线上命中；删除 CF 规则后，旧地址自动 301 到新页，SEO 无损。
+app.get(['/tool/astrology.html', '/tool/astrology-psych.html'], (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.redirect(301, '/tool/astro-psych.html');
+});
+// 星座站迁址（2026-10-27）：/astro/* → /tool/astro/*（7 款 C 端产品地址统一 /tool/*，方便管理）。
+// 301 永久跳转保住 SEO 权重；旧链接（分享/外链/搜索引擎收录）全部自动跟随。
+app.use('/astro', (req, res) => {
+  const to = '/tool/astro' + (req.url === '/' ? '/' : req.url);
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.redirect(301, to);
+});
 app.use('/landing', express.static('landing'));   // 平台自托管落地页：广告主 landing_url 可指向 /landing/<项目>/，不再依赖外部托管
 app.use('/sdk-files', express.static(path.join(__dirname, 'sdk'))); // 原生 SDK 源码可下载（iOS/Android/各 DSP 适配）
 

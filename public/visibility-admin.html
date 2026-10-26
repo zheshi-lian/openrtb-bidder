@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 答案可见性 · LLM 提及度看板 · AppLink 运营</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--line:#233048}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 18px 70px}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 16px;line-height:1.8}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .card .k{font-size:12px;color:var(--mut)}
+  .card .v{font-size:24px;font-weight:700;margin-top:2px}
+  button{padding:7px 14px;border:0;border-radius:8px;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;font-size:13px;cursor:pointer}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12.5px}
+  th{background:#0d1730;color:var(--mut);text-align:left;padding:9px 10px;font-weight:600;white-space:nowrap}
+  td{padding:9px 10px;border-top:1px solid #1b2947;vertical-align:top}
+  .m{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:2px}
+  .m1{background:#34d399} .m0{background:#3a4a6b}
+  .rate{font-weight:700}
+  .empty{padding:26px;text-align:center;color:var(--mut)}
+  .note{border-left:3px solid #fbbf24;background:#241c07;border-radius:8px;padding:10px 14px;font-size:12.5px;color:#fde68a;margin-bottom:14px;line-height:1.8}
+  a{color:var(--acc2)}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body>
+<div class="wrap">
+  <h1>AI 答案可见性 · LLM 提及度看板</h1>
+  <p class="sub">R3 时序资产积累期：月频（30 天门控）用平台接入的 LLM 模拟答案引擎回答推荐类问题，记录 dellai.xyz 是否被提及。<b>这是内部资产，未收费、未对外。</b></p>
+  <div class="note">口径（如实标注）：本页是 <b>LLM 提及度</b>——平台接入 LLM 的模拟答案，<b>不是</b> Perplexity / ChatGPT / AI 概览的实测引用率；LLM 无实时检索，结果含模型固有偏差。engine 字段区分数据段（llm-sim:*），未来接入真实引擎 API 后同表并存、分段统计，届时才可对外销售。</div>
+  <div class="cards" id="cards">加载中…</div>
+  <div style="margin-bottom:12px"><button id="btnRun">手动补跑 3 条（含未跑过的）</button> <span class="sub" id="st"></span></div>
+  <table>
+    <thead><tr><th>Prompt（模拟用户问答案引擎）</th><th>品类</th><th>跑过</th><th>提及率</th><th>近期趋势（旧→新）</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="5" class="empty">加载中…</td></tr></tbody>
+  </table>
+</div>
+<script src="/admin.js?v=a98bd7132d"></script>
+<script>
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  function fmtDate(s){ return s ? String(s).slice(5,10) : ''; }
+  async function load(){
+    try{
+      const r = await fetch('/api/admin/visibility'); const d = await r.json();
+      if(!r.ok||!d.ok) throw new Error(d.error||('HTTP '+r.status));
+      document.getElementById('cards').innerHTML =
+        '<div class="card"><div class="k">监测 Prompt</div><div class="v">'+d.prompts.length+'</div><div class="k">条（种子集）</div></div>'+
+        '<div class="card"><div class="k">累计运行</div><div class="v">'+d.total_runs+'</div><div class="k">次</div></div>'+
+        '<div class="card"><div class="k">总提及率</div><div class="v">'+(d.overall_mention_rate==null?'—':(d.overall_mention_rate*100).toFixed(0)+'%')+'</div><div class="k">llm-sim 口径</div></div>'+
+        '<div class="card"><div class="k">节奏</div><div class="v" style="font-size:16px">月频</div><div class="k">每 30 天自动补跑</div></div>';
+      const rows = d.prompts.map(p =>
+        '<tr><td>'+esc(p.text)+'</td><td>'+esc(p.category||'—')+'</td><td>'+p.runs+'</td>'+
+        '<td class="rate">'+(p.mention_rate==null?'—':(p.mention_rate*100).toFixed(0)+'%')+'</td>'+
+        '<td>'+(p.trend.length?p.trend.map(t=>'<span class="m '+(t.m?'m1':'m0')+'" title="'+fmtDate(t.at)+'"></span>').join(''):'<span class="empty" style="padding:0">未运行</span>')+'</td></tr>');
+      document.getElementById('rows').innerHTML = rows.join('') || '<tr><td colspan="5" class="empty">无数据</td></tr>';
+    }catch(e){ document.getElementById('rows').innerHTML='<tr><td colspan="5" class="empty">加载失败：'+esc(e.message)+'（401 请先登录 admin）</td></tr>'; }
+  }
+  document.getElementById('btnRun').onclick = async function(){
+    const st = document.getElementById('st'); this.disabled = true; st.textContent = '运行中（每条要等 LLM 回答，最多 10 条×20s）…';
+    try{
+      const r = await fetch('/api/admin/visibility/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({limit:3,force:true})});
+      const d = await r.json();
+      st.textContent = (d.ok ? ('本轮跑了 '+d.ran+' 条，其中提及 '+d.mentioned+' 条') : ('失败：'+(d.error||'未知'))) ;
+      load();
+    }catch(e){ st.textContent = '失败：'+e.message; }
+    this.disabled = false;
+  };
+  load();
+</script>
+</body>
+</html>
