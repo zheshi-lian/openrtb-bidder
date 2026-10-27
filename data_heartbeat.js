@@ -19,9 +19,13 @@ const TABLES = [
   { table: 'bid_win_log',   col: 'created_at', after_h: 2,  label: '竞价胜出' },
   { table: 'conv_log',      col: 'created_at', after_h: 72, label: '转化回传' },
   { table: 'app_event',     col: 'created_at', after_h: 24, label: '产品埋点(telemetry)' },
-  { table: 'attrib_event',  col: 'created_at', after_h: 72, label: '归因事件' },
+  // 无 MMP 客户时 attrib_event 合理静默（回传全靠客户配置），阈值放宽到 7 天防常态噪声
+  { table: 'attrib_event',  col: 'created_at', after_h: 168, label: '归因事件（未接 MMP 客户时静默属正常）' },
   { table: 'reward_log',    col: 'created_at', after_h: 72, label: '激励奖励' },
   { table: 'webhook_delivery', col: 'created_at', after_h: 168, label: 'Webhook 投递（有配置才算）' },
+  // 2026-10-28 走查补：这三张无 created_at（用各自的 last_seen），此前心跳覆盖不到
+  { table: 'identity_node', col: 'last_seen',  after_h: 24,  label: '身份图谱（随竞价流量更新）' },
+  { table: 'sdk_device',    col: 'last_seen',  after_h: 168, label: 'SDK 设备（有接入的媒体才更新）' },
 ];
 
 const REPEAT_COOLDOWN_H = 12;   // 同一表告警去重窗口

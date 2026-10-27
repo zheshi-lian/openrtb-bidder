@@ -597,9 +597,12 @@ app.get('/api/ecpm/catalog', (_, res) => res.json({
 }));
 
 // 管理员操作审计管道：鉴权中间件落库（含被拒绝的未授权访问）
+// actor 解析优先级（2026-10-28 数据链路走查修复）：req.admin（requireAdmin 设置）→
+// req.account（requireAuth 设置，15+ 个路由文件的广告主/媒体操作此前全部落成 anonymous）→ anonymous。
 security.attachAudit(async (req, action, target, detail) => {
+  const actor = String(req.admin || (req.account && (req.account.u + ':' + req.account.t)) || 'anonymous').slice(0, 64);
   await pool.query('INSERT INTO admin_audit (actor,action,target,detail,ip) VALUES (?,?,?,?,?)',
-    [String(req.admin || 'anonymous').slice(0, 64), String(action).slice(0, 64), String(target).slice(0, 255), String(detail).slice(0, 255), String(req.ip || '').slice(0, 64)]).catch(() => {});
+    [actor, String(action).slice(0, 64), String(target).slice(0, 255), String(detail).slice(0, 255), String(req.ip || '').slice(0, 64)]).catch(() => {});
 });
 // 账号停用即时生效：令牌在有效期内签名依然有效，必须由中间件查库确认账号状态，
 // 否则后台「停用」只是改了个数字、账号照样能访问（前端假权限）。
