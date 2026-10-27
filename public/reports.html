@@ -9,7 +9,7 @@
 <style>.sub{color:var(--mut);margin:0 0 30px}
 ul{margin:0;padding-left:20px;color:var(--mut)}
 li{margin:6px 0}
-#settle-summary{font-size:13px;color:var(--acc2);font-weight:600}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+#settle-summary{font-size:13px;color:var(--acc2);font-weight:600}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 
@@ -21,10 +21,10 @@ li{margin:6px 0}
  <!-- 职责边界（此前与 publisher_report.html 都叫"报表"，两边职责重叠、叫法不一）：
  本页 = 平台/财务口径（广告主消费 → 媒体分成 → 平台毛利），需管理员权限；
  媒体看自己的收益与回执请去 publisher_report.html。 -->
- <div class="card" style="border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.06);font-size:12.5px;line-height:1.8;margin-bottom:14px">
+ <div class="card" style="border-color:rgba(92,168,255,.35);background:rgba(92,168,255,.06);font-size:12.5px;line-height:1.8;margin-bottom:14px">
  <b>这张表看什么：</b>按媒体维度汇总的广告主消费 / 媒体分成 / 平台毛利，用于财务对账（需要管理员权限）。
- 如果你是<b>媒体</b>，想看自己能收多少钱与回执状态，请去 <a href="/publisher_report.html" style="color:#7fd1ff">媒体对账看板</a>；
- 如果你是<b>广告主</b>，看自己的消耗与效果请去 <a href="/growth-overview.html" style="color:#7fd1ff">AI 增长优化</a>。
+ 如果你是<b>媒体</b>，想看自己能收多少钱与回执状态，请去 <a href="/publisher_report.html" style="color:#8fbcff">媒体对账看板</a>；
+ 如果你是<b>广告主</b>，看自己的消耗与效果请去 <a href="/growth-overview.html" style="color:#8fbcff">AI 增长优化</a>。
  </div>
 
  <div class="card">
@@ -102,8 +102,8 @@ li{margin:6px 0}
  </div>
 </div>
 
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 <script>
  (function () {
  fetch('/api/reports/settlement', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -163,8 +163,8 @@ li{margin:6px 0}
  }).catch(function () { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败（网络错误）</td></tr>', 8); });
  })();
 </script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

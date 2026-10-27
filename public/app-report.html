@@ -6,9 +6,9 @@
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App 广告技术栈情报 · 免费查询</title>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 <style>.hero{margin-bottom:24px}
-.hero h1{font-size:26px;color:#7fd1ff;margin-bottom:8px}
+.hero h1{font-size:26px;color:#8fbcff;margin-bottom:8px}
 .hero p{color:#93a3c4;font-size:13.5px}
 .card h3{font-size:15px;color:#cdd8f2;margin-bottom:14px}
 .field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:200px}
@@ -25,7 +25,7 @@
 tr:hover td{background:#1a2744}
 .src{font-size:11.5px;color:#64748b;margin-top:10px}
 .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px}
-.bar a{color:#7fd1ff;font-size:13px;text-decoration:none}</style>
+.bar a{color:#8fbcff;font-size:13px;text-decoration:none}</style>
 </head>
 <body data-consumer="1">
 <div id="applink-nav" style="min-height:56px"></div>
@@ -165,17 +165,17 @@ function render(b){
   //    不承诺"接入能变现"（我们还没有真实外部需求方，那是虚假承诺），
   //    只承诺能继续做的事：持续监控自己的授权关系变化、把自己产品线纳入管理。
   h += '<div style="border:1px solid #26355c;border-radius:12px;background:#0d1730;padding:16px 18px;margin-top:18px">' +
-    '<div style="font-size:14px;color:#7fd1ff;font-weight:600;margin-bottom:8px">想看变化，而不只是当下？</div>' +
+    '<div style="font-size:14px;color:#8fbcff;font-weight:600;margin-bottom:8px">想看变化，而不只是当下？</div>' +
     '<div style="font-size:12.5px;color:#a8b8d8;line-height:1.9">' +
     '上面是一次性快照。注册媒体后可以：<br>' +
     '· 把自己整条产品线一次申报，平台自动补齐商店与授权数据<br>' +
     '· 追踪授权关系变化（谁新增了、谁撤了）——这是人工盯不过来的<br>' +
     '· 用 SDK 接入自检工具验证请求结构，避免"看不到广告"却不知道原因<br>' +
     '<span style="color:#93a3c4">不承诺接入即有收入；收入取决于需求方与流量质量，这两项目前都在验证中。</span><br>' +
-    '<a href="/register.html#publisher" style="color:#7fd1ff">注册媒体开发者 →</a>　' +
-    '<a href="/sdk-intel.html" style="color:#7fd1ff">申报我的产品线 →</a><br>' +
+    '<a href="/register.html#publisher" style="color:#8fbcff">注册媒体开发者 →</a>　' +
+    '<a href="/sdk-intel.html" style="color:#8fbcff">申报我的产品线 →</a><br>' +
     '<span style="color:#93a3c4">广告主视角：这个 App（或它所在品类）的流量要买？</span>' +
-    '<a href="/register.html#advertiser" style="color:#7fd1ff">注册广告主，按品类拿可投媒体清单 →</a></div></div>';
+    '<a href="/register.html#advertiser" style="color:#8fbcff">注册广告主，按品类拿可投媒体清单 →</a></div></div>';
   return h;
 }
 // 增长机会块：区间来自服务端（b.growth，服务端重算为唯一口径），前端只负责展示与留资
@@ -190,10 +190,10 @@ function growthBlock(b){
   if (g.eligible === false) {
     h += '<div style="font-size:14px;color:#34d399;font-weight:600;margin-bottom:6px">✅ 该 App 已授权本平台（app-ads.txt 已声明）</div>' +
       '<div style="font-size:12.5px;color:#a8b8d8;line-height:1.9">' + esc(g.cta||'') + '<br>' +
-      '<a href="/register.html#publisher" style="color:#7fd1ff">注册媒体 →</a></div></div>';
+      '<a href="/register.html#publisher" style="color:#8fbcff">注册媒体 →</a></div></div>';
     return h;
   }
-  h += '<div style="font-size:14px;color:#7fd1ff;font-weight:600;margin-bottom:6px">📈 增长机会评估：该 App 尚未接入 AppLink</div>' +
+  h += '<div style="font-size:14px;color:#8fbcff;font-weight:600;margin-bottom:6px">📈 增长机会评估：该 App 尚未接入 AppLink</div>' +
     '<div style="font-size:26px;font-weight:700;color:#e8eefc;margin:6px 0 4px">预计可提升 <span style="color:#34d399">' + range + '</span></div>' +
     '<div style="font-size:12px;color:#93a3c4;margin-bottom:10px">基于公开信息的保守区间（依据如下）；实际提升取决于流量质量与需求方竞争。</div>' +
     (basis ? '<ul style="font-size:12px;color:#a8b8d8;padding-left:18px;line-height:1.9;margin-bottom:10px">' + basis + '</ul>' : '') +
@@ -204,7 +204,7 @@ function growthBlock(b){
     '<button class="btn" id="btnGrowth" onclick="submitGrowth()">领取接入清单</button>' +
     '</div>' +
     '<div style="font-size:11.5px;color:#93a3c4;margin-top:10px">广告主视角：该 App 所在品类的流量要买？' +
-    '<a href="/register.html#advertiser" style="color:#7fd1ff">注册广告主，按品类拿可投媒体清单 →</a></div>' +
+    '<a href="/register.html#advertiser" style="color:#8fbcff">注册广告主，按品类拿可投媒体清单 →</a></div>' +
     '</div><div id="growthOut"></div></div>';
   return h;
 }
@@ -219,7 +219,7 @@ async function submitGrowth(){
         network_count: LAST_REPORT._network_count || 0, rating: LAST_REPORT._rating || 0, category: LAST_REPORT._category || '' }) });
     var b = await r.json();
     if (!r.ok || !b.ok) { document.getElementById('growthOut').innerHTML = '<div class="err">' + esc(b.error||'提交失败') + '</div>'; return; }
-    var links = (b.next||[]).map(function(x){ return '<a href="' + esc(x.url) + '" style="color:#7fd1ff;margin-right:12px">' + esc(x.label) + ' →</a>'; }).join('');
+    var links = (b.next||[]).map(function(x){ return '<a href="' + esc(x.url) + '" style="color:#8fbcff;margin-right:12px">' + esc(x.label) + ' →</a>'; }).join('');
     document.getElementById('growthOut').innerHTML = '<div class="ok">已记录（编号 #' + b.id + '，预估区间 ' + b.uplift.pct_low + '–' + b.uplift.pct_high + '%）。' +
       esc(b.note||'') + '<br>' + links + '</div>';
   } catch(e) { document.getElementById('growthOut').innerHTML = '<div class="err">网络错误：' + esc(e.message) + '</div>'; }
@@ -228,11 +228,11 @@ async function submitGrowth(){
 function kv(k,v){ return '<div class="kv"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
 document.getElementById('fBundle').addEventListener('keydown', function(e){ if (e.key==='Enter') run(); });
 </script>
-<script src="/consent.js?v=09b3634a6e"></script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/track.js?v=plat1" data-app="site" defer></script>
+<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/track.js?v=80800af246" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 
 <!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因 -->
@@ -240,7 +240,7 @@ document.getElementById('fBundle').addEventListener('keydown', function(e){ if (
   <div class="al-slot" data-placement="appreport_banner" data-format="banner" data-cat="tools" data-geo="CN" style="min-height:60px"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/pub_sdk.js?v=2.2.0"></script>
+<script src="/pub_sdk.js?v=2c77eb6b01"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {

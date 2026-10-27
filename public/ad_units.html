@@ -12,24 +12,25 @@ pre{background:#0a0f1d;color:#7ee787;padding:10px;border-radius:6px;overflow:aut
 .bad{color:#f87171;font-weight:700}
 code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
 .st a{color:inherit;text-decoration:none}
-.mini-copy{margin-left:6px;padding:2px 8px;font-size:11.5px;border:1px solid #26355c;border-radius:6px;background:transparent;color:#7fd1ff;cursor:pointer;font-family:inherit}
+.mini-copy{margin-left:6px;padding:2px 8px;font-size:11.5px;border:1px solid #26355c;border-radius:6px;background:transparent;color:#8fbcff;cursor:pointer;font-family:inherit}
 .mini-copy:hover{border-color:#3b82f6}
 .mini-copy.done{border-color:#234a35;color:#34d399}
 .snipwrap{position:relative}
-.copy-btn{position:absolute;top:6px;right:6px;padding:3px 10px;font-size:11.5px;border:1px solid #26355c;border-radius:6px;background:#16203a;color:#7fd1ff;cursor:pointer;font-family:inherit}
-.copy-btn.done{border-color:#234a35;color:#86efac}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+.copy-btn{position:absolute;top:6px;right:6px;padding:3px 10px;font-size:11.5px;border:1px solid #26355c;border-radius:6px;background:#16203a;color:#8fbcff;cursor:pointer;font-family:inherit}
+.copy-btn.done{border-color:#234a35;color:#86efac}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
 <header><b>应用 / 广告单元</b><span class="hint">开发者接入主链路只有 6 步：入驻与密钥 → 添加应用 → 创建广告单元 → 接入 SDK/埋点 → 集成自检 → 收款与结算</span></header>
 <div class="wrap">
   <div class="hint" id="who">—</div>
+  <div class="hint" id="catDeclBanner" style="display:none;margin-top:6px;border:1px solid #26355c;border-radius:8px;padding:8px 10px;line-height:1.7"></div>
 
   <div class="card">
     <h3>接入进度 · 当前步骤</h3>
     <div id="pubSteps"></div>
     <div id="pubReview"></div>
-    <div class="hint">完整 6 步清单只在 <a href="/publisher_report.html#onb" style="color:#7fd1ff">概览 · 上手引导</a> 维护；本页只显示当前步骤，不再重复渲染整套。Waterfall、品类模板属于可选优化，不是接入前置条件。</div>
+    <div class="hint">完整 6 步清单只在 <a href="/publisher_report.html#onb" style="color:#8fbcff">概览 · 上手引导</a> 维护；本页只显示当前步骤，不再重复渲染整套。Waterfall、品类模板属于可选优化，不是接入前置条件。</div>
   </div>
 
   <div class="card" id="app">
@@ -346,6 +347,23 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     }
     async function load(){
       if (!whoami()) return;
+      // 品类申报提醒（2026-10-27）：未申报品类的媒体，其流量在广告主收窄品类定向时
+      // 必然 nbr=2（cat_missing_rate 的主要来源）。申报入口=第②步商店链接「自动识别」，或手动改。
+      try {
+        var bt = await (await fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname))).json().catch(function(){ return null; });
+        var banner = document.getElementById('catDeclBanner');
+        if (banner && bt && bt.ok) {
+          if (bt.cat) {
+            banner.style.display = 'block';
+            banner.style.color = '#34d399';
+            banner.textContent = '✓ 已申报媒体品类：' + bt.cat + '——品类匹配、库存覆盖与广告主定向都按它生效。';
+          } else {
+            banner.style.display = 'block';
+            banner.style.color = '#fbbf24';
+            banner.innerHTML = '⚠ 你的媒体<b>尚未申报品类</b>：广告主按品类定向时，你的量会被整段排除（nbr=2）。请在下方「② 添加应用」用商店链接自动识别，或到 <a href="/pub-account.html" style="color:#8fbcff">账户与结算</a> 手动申报。';
+          }
+        }
+      } catch (e) {}
       var rows = await (await fetch('/api/ad-units')).json().catch(function(){ return []; });
       var tb = document.querySelector('#tbl tbody'); tb.innerHTML = '';
       (rows || []).forEach(function (u) {
@@ -366,7 +384,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
           '<td>' + (Number(u.status) === 1 ? '启用' : '暂停') + '</td>' +
           '<td><button class="ghost" onclick="copyUnitCode(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\',' + (Number(u.floor_cny) || 0) + ', this)">复制代码</button> ' +
           '<button class="ghost" onclick="rowSelfTest(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\', this)">自检</button> ' +
-          '<a class="ghost" style="display:inline-block;padding:4px 8px;border:1px solid #26355c;border-radius:6px;color:#7fd1ff;text-decoration:none;font-size:11.5px" href="' + PubKit.previewUrl(u) + '" target="_blank" rel="noopener">预览</a> ' +
+          '<a class="ghost" style="display:inline-block;padding:4px 8px;border:1px solid #26355c;border-radius:6px;color:#8fbcff;text-decoration:none;font-size:11.5px" href="' + PubKit.previewUrl(u) + '" target="_blank" rel="noopener">预览</a> ' +
           '<button class="ghost" onclick="copyUnitId(\'' + u.ad_unit_id + '\', this)">复制 ID</button> ' +
           '<button class="ghost" onclick="toggle(' + u.id + ',' + Number(u.status) + ')">' + (Number(u.status) === 1 ? '暂停' : '启用') + '</button> ' +
           '<button class="bad" onclick="del(' + u.id + ')">删</button></td>';
@@ -594,10 +612,10 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     }
   </script>
 
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 
-<script src="/domainnav.js?v=e3d06d5492"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

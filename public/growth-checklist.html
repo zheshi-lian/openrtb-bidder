@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>开投准备 · 投放检查</title>
-<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 <style>
 /* 开投准备页（原「投放检查」升级）：
    它承担的职责是【投放前的准备路径】——注册后第一站就该落到这里，
@@ -20,7 +20,7 @@
 .ob2-step.done{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.05)}
 .ob2-step.active{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.12)}
 .ob2-no{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:12px;font-weight:700;background:#1d2b4d;color:#7fd1ff}
+  font-size:12px;font-weight:700;background:#1d2b4d;color:#8fbcff}
 .ob2-step.done .ob2-no{background:#16321f;color:#34d399}
 .ob2-body{flex:1;min-width:0}
 .ob2-t{font-size:13.5px;font-weight:700;color:var(--txt)}
@@ -112,7 +112,7 @@
 </div>
 
 <script src="/ui.js?v=1935f027ae"></script>
-<script src="/growth-cards.js?v=a37e38ed4d"></script>
+<script src="/growth-cards.js?v=330221ade4"></script>
 <script>Growth.boot(['delivery']);</script>
 <script>
 /* ============================================================
@@ -287,8 +287,8 @@
       host.innerHTML = '<div class="ob2-welcome">🎉 账号已开通。下一步不是直接建计划，而是按下面三步先拿到<b>可投放素材</b>（约 1 分钟），再去建计划。</div>';
     } else if (q.indexOf('from=login') >= 0) {
       host.innerHTML = '<div class="ob2-welcome">👋 欢迎回来。系统检测到还没有可投放的计划 / 素材，先按下面三步走完就能开投（每步都能单独点开）；' +
-        '<b>已经开投的账号</b>请直接去 <a href="/growth-overview.html" style="color:#7fd1ff">我的概览</a> 或 ' +
-        '<a href="/campaigns.html" style="color:#7fd1ff">广告系列</a>。</div>';
+        '<b>已经开投的账号</b>请直接去 <a href="/growth-overview.html" style="color:#8fbcff">我的概览</a> 或 ' +
+        '<a href="/campaigns.html" style="color:#8fbcff">广告系列</a>。</div>';
     }
   })();
 
@@ -296,10 +296,10 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

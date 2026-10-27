@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>目标工作台 · 预算与出价自动调优</title>
-<link rel="stylesheet" href="/growth.css"><link rel="stylesheet" href="/design.css">
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 <style>
   .wb-zone{margin-bottom:22px}
   .wb-mult{font-size:26px;font-weight:700;color:#34d399}
@@ -73,7 +73,7 @@
 </div>
 
 <script>window.AUTH_TITLE='广告主后台';</script>
-<script src="/ui.js"></script>
+<script src="/ui.js?v=1935f027ae"></script>
 <script>
 function api(path, body, method){
   method = method || (body ? 'POST' : 'GET');
@@ -240,7 +240,7 @@ async function applyLogLoad(){
   const d = await api('/api/advertiser/insights/apply/log?limit=30');
   if (d.error){ box.innerHTML = '<span style="color:#f87171">'+esc(d.error)+'</span>'; return; }
   const rows = d.rows || [];
-  if (!rows.length){ box.innerHTML = '<div class="hint">暂无洞察执行记录——到 <a href="/growth-insights.html" style="color:#7fd1ff">AI 洞察</a> 的建议卡点「⚡预览执行」。</div>'; return; }
+  if (!rows.length){ box.innerHTML = '<div class="hint">暂无洞察执行记录——到 <a href="/growth-insights.html" style="color:#8fbcff">AI 洞察</a> 的建议卡点「⚡预览执行」。</div>'; return; }
   let h = '<div class="tablewrap"><table><thead><tr><th>时间</th><th>广告主</th><th>动作</th><th>计划</th><th>dry_run</th><th>操作账号</th></tr></thead><tbody>';
   rows.forEach(r=>{
     h += '<tr><td>'+esc(String(r.created_at||'').slice(0,19))+'</td><td>'+esc(r.advertiser||'')+'</td>'
@@ -260,12 +260,12 @@ document.getElementById('applyLogBtn').onclick = applyLogLoad;
 if (window.Auth && Auth.ready && Auth.ready()){ tuneLoad(); abInit(); logLoad(); applyLogLoad(); }
 else setTimeout(function(){ tuneLoad(); abInit(); logLoad(); applyLogLoad(); }, 800);
 </script>
-<script src="/sitemap.js"></script>
-<script src="/console_top.js"></script>
-<script src="/domainnav.js"></script>
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js"></script>
-<script src="/perf.js" defer></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/copilot-widget.js?v=ddfa912b5c"></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

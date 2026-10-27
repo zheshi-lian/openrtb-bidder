@@ -9,9 +9,9 @@
 <title>信任与合规 · 平台运营</title>
 <style>p.sub{color:var(--mut);margin:0 0 18px;font-size:12.5px}
 .tabs button{padding:9px 16px;border:1px solid var(--line);background:var(--card2);color:var(--mut);border-radius:9px;cursor:pointer;font-weight:700;font-size:13px}
-.tabs button.on{background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;border-color:transparent}
-button.go{background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
-button.ghost:hover{border-color:var(--acc2);color:#7dd3fc}
+.tabs button.on{background:#f3f5fa;color:#0a0f1c;border-color:transparent}
+button.go{background:#f3f5fa;color:#0a0f1c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+button.ghost:hover{border-color:var(--acc2);color:#8fbcff}
 td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .msg{margin-top:12px;font-size:13px;min-height:19px}
 .msg.ok{color:var(--ok)}
@@ -22,7 +22,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .stat b{display:block;font-size:22px;margin-top:4px}
 .stat span{color:var(--mut);font-size:12px}</style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -64,8 +64,8 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 
  <!-- 邀请码 -->
  <div id="t-invite" class="card hide">
- <div style="background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
- 生成邀请码已迁到账号侧入口：<a href="/account.html" style="color:#7fd1ff;font-weight:700">客户与服务 · 账号与权限 › ⑥ 运营邀请码 →</a><br>
+ <div style="background:rgba(92,168,255,.08);border:1px solid rgba(92,168,255,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
+ 生成邀请码已迁到账号侧入口：<a href="/account.html" style="color:#8fbcff;font-weight:700">客户与服务 · 账号与权限 › ⑥ 运营邀请码 →</a><br>
  注册页一直指路「账号与权限」，入口却藏在本页 tab 里，运营按指路进来找不到（2026-10-24 走查反馈）。同一个动作只保留一个入口，本 tab 保留仅作应急。</div>
  <p class="sub" style="margin:0 0 12px">为每位运营/销售生成<b>一次性邀请码</b>，对方凭码自助开通独立管理员账号（各自强密码 + 各自 2FA），避免共用 root 账号。邀请码不替代根账号强口令——生产请用 <code>ADMIN_PASS</code> 注入随机强口令，禁用默认 <code>admin123</code>。</p>
  <div class="row">
@@ -134,8 +134,8 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  </div>
  <!-- 充值核验 -->
  <div id="t-recharge" class="card hide">
- <div style="background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
- 充值与入账已迁到独立页面：<a href="/admin-recharge.html" style="color:#7fd1ff;font-weight:700">结算与合同 · 充值与入账 →</a><br>
+ <div style="background:rgba(92,168,255,.08);border:1px solid rgba(92,168,255,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
+ 充值与入账已迁到独立页面：<a href="/admin-recharge.html" style="color:#8fbcff;font-weight:700">结算与合同 · 充值与入账 →</a><br>
  新页面用<b>下拉选择广告主主体</b>（避免手打充错），并把申请单审批、扫码凭证核验、收款码配置放在一起。本页保留仅作应急。</div>
  <p class="sub" style="margin:0 0 12px">入账有两条路：① <b>账户直接入账</b>（管理员代充，凭线下合同 / 汇款流水号直接给指定广告主加余额）；② <b>扫码充值订单核验</b>（客户微信扫码付款并上传凭证后，你核对截图金额再入账）。两条都要求留凭证，无凭证 / 回单一律不准入账——与真实账务一致。</p>
 
@@ -268,7 +268,7 @@ loadAudit(); loadInvites(); loadBS(); loadLlmConfig(); loadGenCfgOps(); loadQrCf
 // ── 财务审批──
 // 顶层作用域定义：内联 onclick="loadPayouts()" 必须能在 window 上解析到（教训：写进块作用域=死的）
 function _finTag(st){
- const c={pending:'#fbbf24',approved:'#7fd1ff',paid:'#34d399',rejected:'#f87171'}[st]||'#93a3c4';
+ const c={pending:'#fbbf24',approved:'#8fbcff',paid:'#34d399',rejected:'#f87171'}[st]||'#93a3c4';
  return '<span class="tag" style="color:'+c+';border-color:'+c+'55">'+esc(st||'-')+'</span>';
 }
 async function loadPayouts(){
@@ -550,10 +550,10 @@ async function loadLlmUsage(){
 
 boot();
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body>

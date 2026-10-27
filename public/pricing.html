@@ -8,7 +8,7 @@
 <style>.sub{color:var(--mut);margin:0 0 36px;font-size:16px}
 .pricing-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:36px}
 @media(max-width:680px){.pricing-grid{grid-template-columns:1fr}}
-.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(92deg,var(--acc),var(--acc2))}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:#f3f5fa}
 .card .role{font-size:12px;color:var(--acc2);font-weight:700;letter-spacing:.08em;margin-bottom:8px}
 .card h3{margin:0 0 12px;font-size:20px;letter-spacing:-.01em}
 .card .metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
@@ -20,7 +20,7 @@ ul{margin:0;padding-left:20px;color:var(--mut);font-size:14px}
 li{margin:6px 0}
 li b{color:var(--fg)}
 .cta-row{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
-.btn-p{background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a}
+.btn-p{background:#f3f5fa;color:#0a0f1c}
 .btn-p:hover{transform:translateY(-1px);box-shadow:0 8px 24px -8px rgba(59,130,246,.4)}
 .btn-g{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--fg)}
 .btn-g:hover{background:rgba(255,255,255,.1);border-color:var(--acc2)}
@@ -32,9 +32,9 @@ li b{color:var(--fg)}
 .faq-a{padding:0 18px;max-height:0;overflow:hidden;transition:max-height .25s ease,padding .25s ease;color:var(--mut);font-size:13px;line-height:1.7}
 .faq-item.open .faq-a{max-height:200px;padding:0 18px 14px}
 .faq-item.open .arrow{transform:rotate(90deg)}
-.note{margin-top:24px;padding:14px 18px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.15);border-radius:10px;font-size:13px;color:var(--mut);line-height:1.7}
+.note{margin-top:24px;padding:14px 18px;background:rgba(92,168,255,.06);border:1px solid rgba(92,168,255,.15);border-radius:10px;font-size:13px;color:var(--mut);line-height:1.7}
 .note b{color:var(--acc2)}</style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body><div id="applink-nav"></div>
 <div class="wrap">
@@ -86,16 +86,16 @@ li b{color:var(--fg)}
   <div class="faq">
     <h2>结算与信用</h2>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">账本与对账机制是什么？<span class="arrow">▶</span></div><div class="faq-a">S2S HMAC 双端账本是结算唯一权威：广告主侧逐笔扣费、媒体侧逐笔入账，双向可对、逐笔可溯。月结于每月 5 日生成上月对账单；对账有差异可直接发起申诉（见下）。</div></div>
-    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">对账发现差异怎么申诉？<span class="arrow">▶</span></div><div class="faq-a">在 <a href="/dispute.html" style="color:#7fd1ff">争议申诉</a> 页提交即可：申诉自动创建为高优先级工单送达运营，48 小时内响应。竞价日志与 HMAC 签名证据由平台服务端按 imp_id 逐笔核对，不需要你自己准备材料。合同与电子签（含分成协议）见 <a href="/contracts.html" style="color:#7fd1ff">合同与电子签</a>。</div></div>
+    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">对账发现差异怎么申诉？<span class="arrow">▶</span></div><div class="faq-a">在 <a href="/dispute.html" style="color:#8fbcff">争议申诉</a> 页提交即可：申诉自动创建为高优先级工单送达运营，48 小时内响应。竞价日志与 HMAC 签名证据由平台服务端按 imp_id 逐笔核对，不需要你自己准备材料。合同与电子签（含分成协议）见 <a href="/contracts.html" style="color:#8fbcff">合同与电子签</a>。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">有账期和信用额度吗？<span class="arrow">▶</span></div><div class="faq-a">当前为预付 + 实时扣费、媒体月结。信用体系（账期分级、广告主信用额度）在规划中——真实结算流水跑通后开放，历史对账记录与申诉履约情况将作为信用依据。</div></div>
-    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">支持跨境收款 / 多币种吗？<span class="arrow">▶</span></div><div class="faq-a">开发者侧已支持境外收款配置（SWIFT / IBAN、W-8BEN / W-9 税表），在 <a href="/pub-account.html" style="color:#7fd1ff">收款账户</a> 设置。广告主侧多币种充值与跨境收付通道在规划中（2026 Q4 起），当前以人民币结算。</div></div>
+    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">支持跨境收款 / 多币种吗？<span class="arrow">▶</span></div><div class="faq-a">开发者侧已支持境外收款配置（SWIFT / IBAN、W-8BEN / W-9 税表），在 <a href="/pub-account.html" style="color:#8fbcff">收款账户</a> 设置。广告主侧多币种充值与跨境收付通道在规划中（2026 Q4 起），当前以人民币结算。</div></div>
   </div>
   <div class="faq">
     <h2>常见问题</h2>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">广告主的出价上限是多少？<span class="arrow">▶</span></div><div class="faq-a">AppLink 不设置出价上限。广告主根据预算和目标 ROI 自行设定出价，eCPM′ 排序引擎会确保出价合理转化为效果。实际胜出价格按二价清算，通常低于您的出价。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">媒体的分成比例可以调整吗？<span class="arrow">▶</span></div><div class="faq-a">默认分成比例为 70%。根据媒体流量规模、品类和接入深度，可协商调整分成比例。具体方案请联系运营获取定制报价。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">结算周期是怎样的？<span class="arrow">▶</span></div><div class="faq-a">平台提供实时结算（按实际消耗逐笔扣费/入账）和月结两种方式。实时结算通过 S2S HMAC 签收回执确认，月结于每月 5 日生成上月对账单。</div></div>
-    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">如果我对账发现差异怎么办？<span class="arrow">▶</span></div><div class="faq-a">在 <a href="/dispute.html" style="color:#7fd1ff">争议申诉</a> 页提交：申诉自动创建为工单送达运营，竞价日志 + HMAC 签名证据由平台服务端逐笔核对，运营团队 48 小时内响应。</div></div>
+    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">如果我对账发现差异怎么办？<span class="arrow">▶</span></div><div class="faq-a">在 <a href="/dispute.html" style="color:#8fbcff">争议申诉</a> 页提交：申诉自动创建为工单送达运营，竞价日志 + HMAC 签名证据由平台服务端逐笔核对，运营团队 48 小时内响应。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">支持哪些支付和结算方式？<span class="arrow">▶</span></div><div class="faq-a">支持银行转账、对公账户；出海开发者的境外收款（SWIFT / IBAN）在收款账户页配置。广告主充值后按实际消耗扣费，媒体侧按月结算收益。</div></div>
   </div>
   <div class="note">
@@ -106,10 +106,10 @@ li b{color:var(--fg)}
   </div>
 </div>
 <script>function toggleFaq(el){el.parentElement.classList.toggle('open');}</script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

@@ -20,7 +20,7 @@ input.w{width:220px}
  于是用 .panel.secpanel（特异性 2 类 > design.css 的 .panel）把卡片外观整体去掉，只当容器。 */
 .panel.secpanel{background:transparent;border:0;padding:0;box-shadow:none}
 .panel.secpanel:hover{border-color:transparent;box-shadow:none}</style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop" class="ctop ct-bar"></div>
@@ -75,8 +75,8 @@ input.w{width:220px}
  <div class="muted" style="font-size:12.5px;line-height:1.8">
  ① <b>模式</b>：只有「平台运行模式」卡片能改投放是否真实扣费；切到生产会校验账本可信度（对账告警 > 0 会被拒绝）。<br>
  ② <b>看数</b>：概览只留 KPI；广告主 / 媒体方的明细用上面的分区切，都支持关键词筛选，不再一屏铺满。<br>
- ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#7fd1ff">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#7fd1ff">账号与权限</a>。<br>
- ④ <b>不在本页的</b>：情报类 → <a href="/ops-intel.html" style="color:#7fd1ff">研究台 › 情报台</a>；验证类 → <a href="/ops-lab.html" style="color:#7fd1ff">研究台 › 实验台</a>。
+ ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#8fbcff">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#8fbcff">账号与权限</a>。<br>
+ ④ <b>不在本页的</b>：情报类 → <a href="/ops-intel.html" style="color:#8fbcff">研究台 › 情报台</a>；验证类 → <a href="/ops-lab.html" style="color:#8fbcff">研究台 › 实验台</a>。
  </div>
  </div>
 </div>
@@ -354,7 +354,7 @@ var BASE = location.origin;
  + '<span style="flex:0 0 auto;font-size:11px;font-weight:700;color:' + sv[0] + ';border:1px solid ' + sv[0] + '55;border-radius:5px;padding:1px 7px;margin-top:1px">' + sv[1] + '</span>'
  + '<div style="flex:1"><div style="font-size:13px;color:#e8eefc">' + it.title + '</div>'
  + (it.detail ? '<div class="muted" style="font-size:12px;margin-top:2px">' + it.detail + '</div>' : '')
- + '<div class="muted" style="font-size:12px;margin-top:4px">' + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#7fd1ff">' + e2.label + '</a>'; }).join(' · ') + '</div></div></div>';
+ + '<div class="muted" style="font-size:12px;margin-top:4px">' + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#8fbcff">' + e2.label + '</a>'; }).join(' · ') + '</div></div></div>';
  }).join('') : '<div class="muted" style="padding:6px 0">没有待处理事项。</div>';
  }).catch(function (e) {
  const sum = document.getElementById('opsSummary');
@@ -409,11 +409,11 @@ var BASE = location.origin;
 
 
 </div>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

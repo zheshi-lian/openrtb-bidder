@@ -7,7 +7,7 @@
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>账号与服务 Account & Support · 广告主投放</title>
 <style></style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -241,7 +241,7 @@
   </div>
     <button onclick="saveMmp()">保存归因配置</button>
     <button onclick="testMmp()" class="ghost" style="background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:13px">发送测试事件</button>
-    <a href="/adv-attribution.html" style="color:#7fd1ff;text-decoration:underline;font-size:13px;padding:8px 4px;align-self:center">→ 完整归因分析看板</a>
+    <a href="/adv-attribution.html" style="color:#8fbcff;text-decoration:underline;font-size:13px;padding:8px 4px;align-self:center">→ 完整归因分析看板</a>
   </div>
   <div class="hint" id="mmp_hint" style="margin-top:8px">状态：<span id="mmp_state">未配置</span></div>
   <!-- ⑥b MMP 接入向导（需求①，2026-10-20）：让"接 MMP"从读文档拼 URL 变成 2 分钟复制粘贴 + 自检 -->
@@ -884,7 +884,7 @@ async function mmpProvision(){
       '<div style="background:#0d1730;border:1px solid #2b3a5e;border-radius:8px;padding:12px">' +
       '<div style="font-size:12.5px;color:#93a3c4;margin-bottom:4px">① 把这条 URL 粘贴进 <b>' + mwEsc(d.provider_label) + '</b> 的 Postback / 回传配置：</div>' +
       (d.postback_url
-        ? '<textarea id="mw_url" readonly rows="3" style="width:100%;background:#081020;color:#7fd1ff;border:1px solid #26355c;border-radius:6px;padding:8px;font-size:12px">' + mwEsc(d.postback_url) + '</textarea>' +
+        ? '<textarea id="mw_url" readonly rows="3" style="width:100%;background:#081020;color:#8fbcff;border:1px solid #26355c;border-radius:6px;padding:8px;font-size:12px">' + mwEsc(d.postback_url) + '</textarea>' +
           '<div style="margin-top:6px;display:flex;gap:8px"><button onclick="mwCopy(\'mw_url\')" style="font-size:12px">复制回传 URL</button>' +
           '<button onclick="mwCopy(\'mw_selftest\')" style="font-size:12px;background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">复制自检 URL</button></div>' +
           '<textarea id="mw_selftest" readonly rows="2" style="width:100%;margin-top:6px;background:#081020;color:#93a3c4;border:1px solid #26355c;border-radius:6px;padding:8px;font-size:11.5px">' + mwEsc(d.self_test_url||'') + '</textarea>'
@@ -927,7 +927,7 @@ async function mmpHealth(){
     const rows = (d.checklist||[]).map(x => '<div style="font-size:12.5px;color:' + (x.ok?'#86efac':'#a8b8d8') + '">' + mark(x.ok) + ' ' + mwEsc(x.label) + (x.ok?'':' <span class="hint">（' + mwEsc(x.hint||'') + '）</span>') + '</div>').join('');
     const stTxt = { live:'已接通（近 7 天有回传）', waiting:'已生成接入包，等待 MMP 回传', not_configured:'未配置' }[d.status] || d.status;
     el.innerHTML = '<div style="background:#0d1730;border:1px solid #2b3a5e;border-radius:8px;padding:10px">' +
-      '<div style="font-size:13px;color:#7fd1ff;font-weight:600;margin-bottom:6px">接入健康：' + mwEsc(stTxt) + '</div>' + rows +
+      '<div style="font-size:13px;color:#8fbcff;font-weight:600;margin-bottom:6px">接入健康：' + mwEsc(stTxt) + '</div>' + rows +
       '<div class="hint" style="margin-top:6px">近 24h 回传 ' + d.inbound.h24 + ' 条（命中 ' + d.inbound.ok_h24 + '） · 近 7 天 ' + d.inbound.d7 + ' 条' +
       (d.inbound.match_rate_d7 != null ? ' · 命中率 ' + (d.inbound.match_rate_d7*100).toFixed(0) + '%' : '') +
       ' · 7 天入账转化 ' + d.attributed.conv_d7 + ' 笔 / ¥' + d.attributed.revenue_d7_cny + '</div></div>';
@@ -1000,10 +1000,10 @@ loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 loadSettlement();
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

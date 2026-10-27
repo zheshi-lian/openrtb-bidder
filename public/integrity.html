@@ -12,7 +12,7 @@
 code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
 pre.raw{max-height:260px;overflow:auto;background:#0a0f1d;border:1px solid #22304f;border-radius:6px;padding:10px;font-size:11.5px;line-height:1.6;color:#a9c1e0}
 .slotbox{min-height:250px;display:flex;align-items:center;justify-content:center;border:1px dashed #2f4170;border-radius:8px;background:#0d1730;margin-top:10px;overflow:hidden}
-</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -97,7 +97,7 @@ pre.raw{max-height:260px;overflow:auto;background:#0a0f1d;border:1px solid #2230
           (rv === 'rejected' ? ' · 已驳回' : (rv === 'pending' ? ' · 待审核' : ''));
         sel.appendChild(o);
       });
-      if (!_units.length) document.getElementById('out').innerHTML = '<div class="hint">你还没有广告单元，请先到 <a href="/ad_units.html#create" style="color:#7fd1ff">应用 / 广告单元</a> 创建。</div>';
+      if (!_units.length) document.getElementById('out').innerHTML = '<div class="hint">你还没有广告单元，请先到 <a href="/ad_units.html#create" style="color:#8fbcff">应用 / 广告单元</a> 创建。</div>';
       sel.addEventListener('change', function(){ loadTrend(); loadSdkStats(); });
       nbrGuide();
       loadTrend();
@@ -270,7 +270,7 @@ pre.raw{max-height:260px;overflow:auto;background:#0a0f1d;border:1px solid #2230
               ad.show().then(function(res){
                 document.getElementById('rwResult').innerHTML = '结算结果：<b>' + esc(res.reason || (res.granted ? 'GRANTED' : 'NO_REWARD')) + '</b>' +
                   (res.granted ? ' · 已发奖' : ' · 未发奖') +
-                  '<br><span class="hint">没配 rewardUrl 时 SDK 只返回 granted:false，这是正确行为；生产请按 <a href="/publisher.html#platform" style="color:#7fd1ff">服务端发奖中继</a> 接入。</span>';
+                  '<br><span class="hint">没配 rewardUrl 时 SDK 只返回 granted:false，这是正确行为；生产请按 <a href="/publisher.html#platform" style="color:#8fbcff">服务端发奖中继</a> 接入。</span>';
               });
             };
           } catch (e) {
@@ -316,9 +316,9 @@ pre.raw{max-height:260px;overflow:auto;background:#0a0f1d;border:1px solid #2230
     init();
   </script>
 
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

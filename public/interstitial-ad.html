@@ -20,11 +20,11 @@
   .hero .sub{color:var(--muted);font-size:15.5px;max-width:780px;margin:0 0 20px}
   .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 8px}
   .cta-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;
-    font-size:14px;font-weight:700;text-decoration:none;background:var(--accent-grad);color:#04122a;
+    font-size:14px;font-weight:700;text-decoration:none;background:var(--accent-grad);color:#0a0f1c;
     transition:filter .16s ease,transform .14s ease}
-  .cta-btn:hover{color:#04122a;filter:brightness(1.07);transform:translateY(-1px)}
+  .cta-btn:hover{color:#0a0f1c;filter:brightness(1.07);transform:translateY(-1px)}
   .cta-btn.g{background:transparent;border:1px solid var(--line);color:var(--accent-2)}
-  .cta-btn.g:hover{color:#7dd3fc;border-color:var(--accent)}
+  .cta-btn.g:hover{color:#8fbcff;border-color:var(--accent)}
   .small{color:var(--muted);font-size:12.5px}
   section{padding:26px 0 0}
   .how{margin:0;padding-left:24px;color:#c7d3ec;font-size:14px;line-height:2.05}
@@ -45,7 +45,7 @@
     border-radius:var(--radius);padding:24px;text-align:center;margin-top:8px}
   .final h2{margin-bottom:6px}
 </style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -84,7 +84,7 @@
     <h1>插屏广告</h1>
     <p class="sub">在页面切换、任务间隙出现的一屏全屏推荐——一次露出就是一整屏，传达完整。在 AppLink 上它和其余 15 种形态同场竞价，由 eCPM′ 排序决定出谁，价格按二价清算落地。</p>
     <div class="cta-row">
-      <a class="cta-btn" href="/media-demo.html">▶ 打开实况演示（插屏形态）</a>
+      <a class="cta-btn" href="/publisher-demo.html">▶ 打开实况演示（插屏形态）</a>
       <a class="cta-btn g" href="/advertiser-demo.html">看广告主侧怎么竞价</a>
     </div>
     <p class="small">演示免登录：打开后找到「插屏」卡片点「请求创意」，当场看 竞价 → 渲染 → 结算。</p>
@@ -114,7 +114,7 @@
     <h2>先看演示，再决定要不要接</h2>
     <p class="small" style="margin-bottom:14px">平台把每一步都做成了可交互的实况，而不是 PPT。</p>
     <div class="demo-grid">
-      <a class="demo-card" href="/media-demo.html">
+      <a class="demo-card" href="/publisher-demo.html">
         <b>16 种形态总览 · 开发者演示</b>
         <p>插屏只是其中一种；找到「插屏」卡片点「请求创意」，看全屏模态如何被渲染、如何被关闭，以及同一套竞价链路怎么定价。</p>
         <span class="play">▶ 立即体验</span>
@@ -132,11 +132,11 @@
     <details><summary>插屏广告和开屏广告有什么区别？</summary>
       <p>插屏在应用使用过程中出现（页面切换、任务间隙），带显式关闭按钮，可随时关闭；开屏是启动时的第一屏，带跳过倒计时。两者场景不同，可以同时接入，互不冲突。<a href="/app-open-ad.html">开屏说明页 →</a></p></details>
     <details><summary>插屏会不会打扰用户体验？</summary>
-      <p>建议把创意放进 iframe 沙箱渲染，并挂在页面切换或任务完成的停顿点；<a href="/media-demo.html">演示页</a>里插屏被限制在卡片视口内、右上角可随时关闭，同样的实现可以直接用在生产环境。</p></details>
+      <p>建议把创意放进 iframe 沙箱渲染，并挂在页面切换或任务完成的停顿点；<a href="/publisher-demo.html">演示页</a>里插屏被限制在卡片视口内、右上角可随时关闭，同样的实现可以直接用在生产环境。</p></details>
     <details><summary>插屏的结算口径和其他形态一致吗？</summary>
       <p>一致。所有形态走同一条竞价与结算链路：多买方同场竞价、eCPM′ 排序、二价清算，最终以服务端 S2S HMAC 签收回执记账，双端账本逐笔可对账。口径见 <a href="/compliance.html">合规与测试说明</a>。</p></details>
     <details><summary>接入插屏要多久？</summary>
-      <p>与其余 HTML 创意形态一致：创建一个插屏广告位、一次竞价请求、一次曝光回传即可；完整字段与示例见 <a href="/docs.html">接入文档</a>，<a href="/media-demo.html">演示页</a>内当场可跑。</p></details>
+      <p>与其余 HTML 创意形态一致：创建一个插屏广告位、一次竞价请求、一次曝光回传即可；完整字段与示例见 <a href="/docs.html">接入文档</a>，<a href="/publisher-demo.html">演示页</a>内当场可跑。</p></details>
   </section>
 
   <section>
@@ -148,16 +148,16 @@
         <a class="cta-btn g" href="/docs.html">接入文档</a>
       </div>
       <p class="small" style="margin-top:12px">有疑问也可以直接邮件：<a href="mailto:14363238@qq.com">14363238@qq.com</a></p>
-      <p class="small" style="margin-top:10px">相关形态：<a href="/rewarded-video.html">激励视频</a> · <a href="/native-ad.html">原生</a> · <a href="/app-open-ad.html">开屏</a> · <a href="/ai-native-ad.html">AI 原生位</a> · <a href="/media-demo.html">全部 16 种（含演示）</a></p>
+      <p class="small" style="margin-top:10px">相关形态：<a href="/rewarded-video.html">激励视频</a> · <a href="/native-ad.html">原生</a> · <a href="/app-open-ad.html">开屏</a> · <a href="/ai-native-ad.html">AI 原生位</a> · <a href="/publisher-demo.html">全部 19 种（含演示）</a></p>
     </div>
   </section>
 
 </div>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

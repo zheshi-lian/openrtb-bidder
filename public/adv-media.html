@@ -7,17 +7,17 @@
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Creative Studio · 素材库</title>
 <style>#ctop{display:block}
-a.nav{color:#7fd1ff;text-decoration:none;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+a.nav{color:#8fbcff;text-decoration:none;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
 .sub{font-size:12px;color:var(--muted);margin:-4px 0 10px}
 .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 button.ok{background:var(--ok)}
 button.bad{background:var(--bad)}
 .next{margin-top:6px;font-size:12px}
-.next a{color:#7fd1ff}
+.next a{color:#8fbcff}
 img.prev{max-width:200px;border:1px solid var(--line);border-radius:8px;margin-top:8px}
 pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#9fb3d1;max-height:260px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
 iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:100%;height:360px;margin-top:8px}
-#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 <style>
 /* 修复表单行被长选项下拉（如 playable（试玩广告））挤占：字段设最小宽度并允许换行，
    关联计划 campaign_id 等下拉即可完整显示，不再被压缩到看不清。 */
@@ -171,7 +171,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
       <div class="hint" id="crCount" style="margin:0 0 2px"></div>
       <div id="crGrid" class="cr-grid"></div>
       <details style="margin-top:8px">
-        <summary style="cursor:pointer;color:#7fd1ff;font-size:12px;outline:none">表格视图（全部字段 / 驳回原因）</summary>
+        <summary style="cursor:pointer;color:#8fbcff;font-size:12px;outline:none">表格视图（全部字段 / 驳回原因）</summary>
         <div class="tablewrap" style="margin-top:8px"><table id="tbl"><thead><tr><th>id</th><th>campaign</th><th>广告主</th><th>format</th><th>type</th><th>规范</th><th>title</th><th>状态</th><th>审核</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
       </details>
       <div class="row" style="margin-top:14px;align-items:flex-end">
@@ -180,7 +180,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
         <div><button onclick="loadLibPerf()">刷新素材级报表</button></div>
       </div>
       <div class="tablewrap"><table id="libPerf" style="margin-top:8px"><thead><tr><th>维度</th><th>曝光</th><th>点击</th><th>CTR</th><th>消耗</th><th>CPM</th><th>转化</th><th>ROAS</th></tr></thead><tbody></tbody></table></div>
-      <div class="next">下一步：去 <a href="/creative-auto.html">创意自动化</a> 组装可玩/视频，或去 <a href="/media-demo.html" target="_blank">开发者演示</a> 看真实下发。</div>
+      <div class="next">下一步：去 <a href="/creative-auto.html">创意自动化</a> 组装可玩/视频，或去 <a href="/publisher-demo.html" target="_blank">开发者演示</a> 看真实下发。</div>
     </div>
     <details id="advTools" style="margin:12px 0;background:#13203a;border:1px solid #2f4170;border-radius:10px;padding:2px 14px 14px">
       <summary style="cursor:pointer;padding:12px 0;color:#e8eefc;font-weight:600;outline:none">🔧 高级：多版式派生 / 批量入库 <span class="hint" style="font-weight:400">· 一般用不到</span></summary>
@@ -188,7 +188,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
     <div class="panel" id="advFormPanel">
       <h3>高级 A · 新增 / 编辑创意（手填 HTML / VAST / JSON）</h3>
       <details style="margin:0 0 10px;background:#0e1830;border:1px solid #2f4170;border-radius:8px;padding:6px 10px">
-        <summary style="cursor:pointer;color:#7fd1ff;font-size:12px;outline:none">📋 填写指导：必填 4 项 / 其余可选（附「AI 星座运势」示例）</summary>
+        <summary style="cursor:pointer;color:#8fbcff;font-size:12px;outline:none">📋 填写指导：必填 4 项 / 其余可选（附「AI 星座运势」示例）</summary>
         <div class="hint" style="line-height:1.9;margin-top:6px">
           <b style="color:#34d399">✅ 必填（就 4 个）</b><br>
           · <b>标题 title</b>：给创意起名，如「星座运势 · 今日运势免费查」<br>
@@ -556,7 +556,7 @@ function _useTag(c){
   const u = _useN(c);
   if (!u.n) return '<span style="color:#fbbf24">未使用（闲置）</span>';
   if (u.n === 1) return '<span>用于计划 #' + u.campaigns[0] + '</span>';
-  return '<span style="color:#7fd1ff" title="被多条计划复用：#' + u.campaigns.join(' #') + '">用于 ' + u.n + ' 条计划（可复用）</span>';
+  return '<span style="color:#8fbcff" title="被多条计划复用：#' + u.campaigns.join(' #') + '">用于 ' + u.n + ' 条计划（可复用）</span>';
 }
 // ── 素材诊断（常驻）：合规预检实时重跑 + 投放表现 ──
 // 此前 /api/creatives/:id/diagnosis 已实现但全站无任何前端调用，等于只有"保存那一刻"的本地校验。
@@ -687,7 +687,7 @@ function renderLib(){
   });
   grid.innerHTML = list.length ? list.map(crCardHtml).join('')
     : '<div class="hint" style="grid-column:1/-1;padding:14px 0">没有符合条件的素材。'
-      + '<a href="javascript:void(0)" style="color:#7fd1ff" onclick="document.getElementById(\'crStatus\').value=\'\';document.getElementById(\'crSearch\').value=\'\';document.getElementById(\'crFormat\').value=\'\';renderLib()">清除筛选条件</a></div>';
+      + '<a href="javascript:void(0)" style="color:#8fbcff" onclick="document.getElementById(\'crStatus\').value=\'\';document.getElementById(\'crSearch\').value=\'\';document.getElementById(\'crFormat\').value=\'\';renderLib()">清除筛选条件</a></div>';
   LAST_FILTERED = list.map(function(c){ return Number(c.id); });
   autoDiag();   // 未过审/被驳回的素材进门就把诊断摊开（"为什么不能投"不该让人自己找）
   const cnt = document.getElementById('crCount');
@@ -696,7 +696,7 @@ function renderLib(){
     const idle = all.filter(function(c){ return !Number(c.campaign_id); }).length;
     cnt.innerHTML = '显示 <b>'+list.length+'</b> / 共 '+all.length+' 支（可投放 '+usable+' 支 · 闲置未用 '+idle+' 支）'
       + (st === 'approved' ? ' · 当前只看<b>可投放</b>' : '')
-      + (isPickMode() && list.length ? ' · <a href="javascript:void(0)" style="color:#7fd1ff" onclick="pickAllFiltered()">全选当前 '+list.length+' 支</a>' : '');
+      + (isPickMode() && list.length ? ' · <a href="javascript:void(0)" style="color:#8fbcff" onclick="pickAllFiltered()">全选当前 '+list.length+' 支</a>' : '');
   }
 }
 // 批量选用：挑 A/B 素材组时一支支点太慢（竞品都是勾选一批再一次性挂上）
@@ -730,7 +730,7 @@ function _advCrHtml(c){
   if(!c) return '';
   var t=c.type||'';
   if(c.media_url && t==='image') return '<img decoding="async" src="'+c.media_url+'" style="max-width:100%;max-height:190px;display:block;margin:0 auto">';
-  if(c.media_url && (t==='vast'||c.format==='rewarded'||c.format==='interstitial')) return '<div style="padding:20px;text-align:center;color:#9fb3d9;font-family:system-ui">🎬 视频 / VAST 素材<br><a href="'+c.media_url+'" target="_blank" style="color:#7fd1ff">'+c.media_url+'</a></div>';
+  if(c.media_url && (t==='vast'||c.format==='rewarded'||c.format==='interstitial')) return '<div style="padding:20px;text-align:center;color:#9fb3d9;font-family:system-ui">🎬 视频 / VAST 素材<br><a href="'+c.media_url+'" target="_blank" style="color:#8fbcff">'+c.media_url+'</a></div>';
   if(t==='native'||t==='push') return '<div style="padding:16px;color:#e8eefc;font-family:system-ui"><b>'+String(c.title||'')+'</b><pre style="white-space:pre-wrap;color:#9fb3d9;margin:8px 0 0">'+String(c.content||'')+'</pre></div>';
   return String(c.content||'');
 }
@@ -1010,7 +1010,7 @@ async function clRun(){
     if(!r.ok || d.error){ out.innerHTML = '<span class="hint" style="color:#fca5a5">运行失败：'+String(d.error||r.status)+'</span>'; return; }
     const w = d.winner;
     let h = '<div style="background:#0d1730;border:1px solid #1e4d3a;border-radius:8px;padding:10px">' +
-      '<b style="color:#7fd1ff">' + (d.status==='insufficient'?'样本不足，未出结论':(d.dry_run?'预演完成（未执行任何变更）':'已执行')) + '</b>';
+      '<b style="color:#8fbcff">' + (d.status==='insufficient'?'样本不足，未出结论':(d.dry_run?'预演完成（未执行任何变更）':'已执行')) + '</b>';
     if(w) h += '<div class="hint" style="margin-top:4px">胜者 #'+w.id+'（'+String(w.title||'').slice(0,40)+'）：曝光 '+w.impressions+' · CTR '+(w.ctr*100).toFixed(2)+'% · Wilson 下界 '+(w.wilson_lower*100).toFixed(2)+'%</div>';
     if(d.dominated && d.dominated.length) h += '<div class="hint">被支配素材（将'+(d.dry_run?'建议':'已')+'暂停）：'+d.dominated.map(x=>'#'+x.id).join('、')+'</div>';
     if(d.mutations && d.mutations.length) h += '<div class="hint">本轮变异：'+d.mutations.map(m=>(m.kind==='tone'?('色调·'+m.palette):'文案')+'「'+String(m.title||'').slice(0,40)+'」').join('；')+'</div>';
@@ -1416,12 +1416,12 @@ async function saveFromLast() {
 load(); loadCampaignOptions();
 </script>
 
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 <!-- 高级工具折叠已改为页面内的静态 <details id="advTools">（见 body），
      此前这段脚本会在 tab-lib 末尾再生成一个（可能为空的）折叠容器，现已移除。 -->
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

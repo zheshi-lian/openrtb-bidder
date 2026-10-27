@@ -6,15 +6,15 @@
 <title>客户月报 · 落地页健康 · AppLink 增长服务</title>
 <meta name="robots" content="noindex">
 <style>
-  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--line:#233048}
+  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#2e7cf6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--line:#233048}
   *{box-sizing:border-box}
   body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.8 system-ui,"Microsoft YaHei",sans-serif}
   .wrap{max-width:900px;margin:0 auto;padding:28px 18px 70px}
   .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
   button,input{padding:8px 14px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:13px}
-  .btn{border:0;border-radius:8px;background:linear-gradient(92deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;cursor:pointer}
+  .btn{border:0;border-radius:8px;background:#f3f5fa;color:#0a0f1c;font-weight:700;cursor:pointer}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:14px}
-  h1{font-size:22px;margin:0} h2{font-size:15px;margin:0 0 10px;color:#7fd1ff}
+  h1{font-size:22px;margin:0} h2{font-size:15px;margin:0 0 10px;color:#8fbcff}
   .muted{color:var(--mut);font-size:12px}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
   th{color:var(--mut);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);font-weight:600}
@@ -34,7 +34,7 @@
     .muted{color:#666}
   }
 </style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -42,8 +42,8 @@
   <div class="bar noprint">
     <input id="domain" placeholder="客户域名 example.com" style="width:220px">
     <button class="btn" id="btnLoad">生成报告</button>
-    <button class="btn" id="btnWo" style="background:linear-gradient(92deg,#a78bfa,#7fd1ff)">从建议生成整改工单</button>
-    <button class="btn" id="btnMail" style="background:linear-gradient(92deg,#34d399,#7fd1ff)">邮件发给客户</button>
+    <button class="btn" id="btnWo" style="background:linear-gradient(92deg,#a78bfa,#8fbcff)">从建议生成整改工单</button>
+    <button class="btn" id="btnMail" style="background:linear-gradient(92deg,#34d399,#8fbcff)">邮件发给客户</button>
     <button id="btnPrint">🖨 打印 / 存 PDF</button>
     <span class="muted" id="st"></span>
   </div>
@@ -133,8 +133,8 @@
   const q=new URLSearchParams(location.search).get('domain');
   if(q){ $('domain').value=q; load(q); }
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=e5a0a76f88"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
 </body>
 </html>

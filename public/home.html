@@ -20,7 +20,7 @@
     --line:rgba(255,255,255,.09);
     --line-hi:rgba(255,255,255,.16);
     --fg:#eef3ff;--mut:#9aa7c7;--dim:#74829f;
-    --acc:#38bdf8;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--gold:#f3d98b;
+    --acc:#5ca8ff;--acc2:#2e7cf6;--ok:#34d399;--warn:#fbbf24;--gold:#f3d98b;
     --r:14px;
     --shadow:0 22px 56px -22px rgba(0,0,0,.72),0 2px 8px rgba(0,0,0,.28);
     --ease:cubic-bezier(.2,.7,.2,1);
@@ -31,17 +31,17 @@
   #applink-nav{min-height:56px}
   html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
   body{margin:0;color:var(--fg);
-    font:400 15px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font:400 15px/1.78 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
     background:
       radial-gradient(1200px 620px at 78% -12%,rgba(37,99,235,.28),transparent 60%),
-      radial-gradient(900px 500px at 6% 4%,rgba(34,211,238,.14),transparent 60%),
+      radial-gradient(900px 500px at 6% 4%,rgba(46,124,246,.14),transparent 60%),
       radial-gradient(1000px 720px at 50% 112%,rgba(124,58,237,.13),transparent 65%),
       linear-gradient(180deg,#0a0f22 0%,var(--bg) 48%);
   }
-  ::selection{background:rgba(56,189,248,.3);color:#fff}
+  ::selection{background:rgba(92,168,255,.3);color:#fff}
   a{color:var(--acc2);text-decoration:none;transition:color .16s ease}
-  a:hover{color:#67e8f9}
+  a:hover{color:#8fbcff}
   .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
 
   /* ═══ HERO ═══ */
@@ -56,26 +56,26 @@
             mask-image:radial-gradient(760px 400px at 50% 26%,#000 0%,transparent 76%)}
   .hero::before{content:'';position:absolute;left:50%;top:-170px;transform:translateX(-50%);
     width:900px;height:460px;border-radius:50%;
-    background:radial-gradient(circle,rgba(56,189,248,.20),rgba(56,189,248,0) 62%);
+    background:radial-gradient(circle,rgba(92,168,255,.20),rgba(92,168,255,0) 62%);
     pointer-events:none}
   .hero>.wrap{position:relative;z-index:1}
   .tag{display:inline-flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.12em;color:#a5e9ff;
-    border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.09);
+    border:1px solid rgba(92,168,255,.28);background:rgba(92,168,255,.09);
     padding:7px 18px;border-radius:99px;margin-bottom:28px}
-  .tag i{width:6px;height:6px;border-radius:50%;background:#22d3ee;box-shadow:0 0 10px #22d3ee}
+  .tag i{width:6px;height:6px;border-radius:50%;background:#2e7cf6;box-shadow:0 0 10px #2e7cf6}
   h1{font-size:clamp(32px,5vw,58px);line-height:1.16;margin:0 0 20px;letter-spacing:-.03em;font-weight:800}
-  h1 b{background:linear-gradient(92deg,#60a5fa,#22d3ee 55%,#6ee7b7);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1 b{color:var(--acc)}
   .sub{font-size:clamp(15px,1.4vw,18px);color:var(--mut);max-width:800px;margin:0 auto 38px;line-height:1.9}
   .sub b{color:#dbe9ff;font-weight:700}
   .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 
   .btn{display:inline-block;padding:13px 24px;border-radius:11px;font-weight:700;font-size:14.5px;cursor:pointer;
     border:0;transition:transform .18s var(--ease),box-shadow .18s ease,background .18s ease,border-color .18s ease,color .18s ease}
-  .btn.p{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;box-shadow:0 10px 26px -10px rgba(34,211,238,.6)}
-  .btn.p:hover{transform:translateY(-2px);box-shadow:0 16px 34px -12px rgba(34,211,238,.78);color:#04122a}
+  .btn.p{background:#f3f5fa;color:#0a0f1c;box-shadow:0 10px 26px -14px rgba(0,0,0,.5)}
+  .btn.p:hover{filter:brightness(.94);color:#0a0f1c}
   .btn.g{background:var(--panel);color:var(--fg);border:1px solid var(--line-hi)}
-  .btn.g:hover{transform:translateY(-2px);background:var(--panel-hi);border-color:rgba(56,189,248,.42);color:#fff}
-  .hero-main{padding:15px 32px;font-size:15.5px;box-shadow:0 14px 34px -12px rgba(34,211,238,.85)}
+  .btn.g:hover{transform:translateY(-2px);background:var(--panel-hi);border-color:rgba(92,168,255,.42);color:#fff}
+  .hero-main{padding:15px 32px;font-size:15.5px;box-shadow:0 14px 34px -18px rgba(0,0,0,.55)}
 
   /* 信任条：短、可验证、不吹牛 */
   .hero-facts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:24px}
@@ -84,7 +84,7 @@
   .fact b{color:#cbe6ff;font-weight:600}
   .cta-sub{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;align-items:center;margin-top:18px;font-size:12.5px;color:var(--dim)}
   .cta-sub a{color:var(--mut);border-bottom:1px solid transparent;padding-bottom:1px}
-  .cta-sub a:hover{color:#67e8f9;border-bottom-color:rgba(56,189,248,.5)}
+  .cta-sub a:hover{color:#8fbcff;border-bottom-color:rgba(92,168,255,.5)}
 
   /* ═══ 章节节奏 ═══ */
   section{padding:56px 0}
@@ -98,31 +98,31 @@
   .live{position:relative;overflow:hidden;margin:0 auto;
     background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));
     border:1px solid var(--line);border-radius:18px;padding:24px 26px;
-    box-shadow:var(--shadow),0 0 0 1px rgba(56,189,248,.14),0 34px 80px -46px rgba(56,189,238,.55)}
+    box-shadow:var(--shadow),0 0 0 1px rgba(92,168,255,.14),0 34px 80px -46px rgba(92,168,255,.55)}
   .live::before{content:'';position:absolute;left:22px;right:22px;top:0;height:2px;border-radius:2px;
-    background:linear-gradient(92deg,#38bdf8,#22d3ee 50%,transparent)}
+    background:linear-gradient(92deg,#2e7cf6,#2e7cf6 50%,transparent)}
   .live h3{margin:0;font-size:17px;letter-spacing:-.01em}
   .live .d{font-size:12.5px;color:var(--dim);margin:6px 0 14px}
   .live-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .live-hd .sp{flex:1}
-  .pulse{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.12em;color:#7fd1ff;font-weight:700}
-  .pulse i{width:7px;height:7px;border-radius:50%;background:#22d3ee;animation:pulse 1.9s ease-out infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,211,238,.65)}70%{box-shadow:0 0 0 8px rgba(34,211,238,0)}100%{box-shadow:0 0 0 0 rgba(34,211,238,0)}}
+  .pulse{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.12em;color:#8fbcff;font-weight:700}
+  .pulse i{width:7px;height:7px;border-radius:50%;background:#2e7cf6;animation:pulse 1.9s ease-out infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(46,124,246,.65)}70%{box-shadow:0 0 0 8px rgba(46,124,246,0)}100%{box-shadow:0 0 0 0 rgba(46,124,246,0)}}
   .stage{display:grid;grid-template-columns:236px 1fr;gap:14px;margin:16px 0}
   @media(max-width:820px){.stage{grid-template-columns:1fr}}
   .slot{border:1px dashed var(--line-hi);border-radius:12px;padding:14px;text-align:center;background:rgba(0,0,0,.18)}
   .slot .box{margin:0 auto;width:100%;max-width:180px;height:120px;border-radius:10px;display:flex;align-items:center;
     justify-content:center;font-size:12px;color:var(--dim);border:1px solid var(--line);
-    background:linear-gradient(135deg,rgba(37,99,235,.22),rgba(34,211,238,.14))}
+    background:linear-gradient(135deg,rgba(37,99,235,.22),rgba(46,124,246,.14))}
   .pipe{display:flex;flex-direction:column;gap:6px}
   .pipe-step{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--dim);
     padding:6px 11px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02);
     transition:color .2s,border-color .2s,background .2s}
   .pipe-step .dot{flex:none;width:15px;height:15px;border-radius:50%;border:1px solid var(--line-hi);
     display:flex;align-items:center;justify-content:center;font-size:9px;color:transparent}
-  .pipe-step.on{color:#fff;border-color:rgba(56,189,248,.5);background:rgba(56,189,248,.12)}
+  .pipe-step.on{color:#fff;border-color:rgba(92,168,255,.5);background:rgba(92,168,255,.12)}
   .pipe-step.done{color:#a7f3d0;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.07)}
-  .pipe-step.done .dot{background:#34d399;border-color:#34d399;color:#04122a}
+  .pipe-step.done .dot{background:#34d399;border-color:#34d399;color:#0a0f1c}
   .pipe-step .t{font-weight:600}
   .pipe-step .s{color:var(--dim);font-size:11.5px}
   .live-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
@@ -136,16 +136,16 @@
   .bid .amt{float:right;font-size:12.5px;color:var(--mut)}
   .bid.win .amt{color:#34d399;font-weight:700}
   .track{height:7px;margin-top:7px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden}
-  .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(92deg,#38bdf8,#22d3ee);
+  .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(92deg,#2e7cf6,#2e7cf6);
     transition:width .7s cubic-bezier(.2,.8,.2,1)}
-  .bid.win .fill{background:linear-gradient(92deg,#34d399,#22d3ee)}
+  .bid.win .fill{background:#34d399}
   .tagline{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.7}
   .kv{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:5px 0;border-bottom:1px dashed var(--line)}
   .kv:last-child{border-bottom:0}
   .kv .k{color:var(--dim)}
   .kv .v{font-weight:700;font-variant-numeric:tabular-nums}
-  .explain{font-size:13px;line-height:1.85;color:var(--mut);background:rgba(56,189,248,.07);
-    border:1px solid rgba(56,189,248,.22);border-radius:10px;padding:12px 14px;margin-top:12px}
+  .explain{font-size:13px;line-height:1.85;color:var(--mut);background:rgba(92,168,255,.07);
+    border:1px solid rgba(92,168,255,.22);border-radius:10px;padding:12px 14px;margin-top:12px}
   .explain b{color:var(--fg)}
   pre{background:#060a14;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:11.5px;
     line-height:1.7;color:#9fb3d1;overflow:auto;max-height:220px;margin:0;white-space:pre-wrap;word-break:break-all}
@@ -159,7 +159,7 @@
     background:linear-gradient(180deg,rgba(37,99,235,.05),rgba(255,255,255,.02));position:relative;overflow:hidden}
   .vp-ad::after{content:'';position:absolute;right:-50px;top:-50px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(251,191,36,.10),transparent 65%);pointer-events:none}
   .vp-pub::after{content:'';position:absolute;left:-50px;bottom:-50px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(52,211,153,.10),transparent 65%);pointer-events:none}
-  .vp-badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:10.5px;letter-spacing:.1em;font-weight:700;margin-bottom:14px;border:1px solid rgba(56,189,248,.25);background:rgba(56,189,248,.08);color:#93c5fd}
+  .vp-badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:10.5px;letter-spacing:.1em;font-weight:700;margin-bottom:14px;border:1px solid rgba(92,168,255,.25);background:rgba(92,168,255,.08);color:#93c5fd}
   .vp-pub .vp-badge{border-color:rgba(52,211,153,.25);background:rgba(52,211,153,.08);color:#6ee7b7}
   .vp h3{margin:0 0 4px;font-size:19px;letter-spacing:-.015em}
   .vp .vp-kpi{font-size:12.5px;color:var(--dim);margin-bottom:16px}
@@ -177,15 +177,15 @@
     border:1px solid var(--line);border-radius:16px;padding:22px;
     box-shadow:0 14px 34px -22px rgba(0,0,0,.7);
     transition:transform .2s var(--ease),border-color .2s ease,box-shadow .2s ease}
-  .cap:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.4);box-shadow:0 24px 48px -24px rgba(0,0,0,.8)}
+  .cap:hover{transform:translateY(-3px);border-color:rgba(92,168,255,.4);box-shadow:0 24px 48px -24px rgba(0,0,0,.8)}
   .cap::before{content:'';position:absolute;inset:0 0 auto 0;height:2px;
-    background:linear-gradient(92deg,#38bdf8,#22d3ee 55%,transparent)}
+    background:linear-gradient(92deg,#2e7cf6,#2e7cf6 55%,transparent)}
   .cap .ic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;
-    font-size:20px;margin-bottom:14px;border:1px solid rgba(56,189,248,.22);background:rgba(56,189,248,.08)}
+    font-size:20px;margin-bottom:14px;border:1px solid rgba(92,168,255,.22);background:rgba(92,168,255,.08)}
   .cap h3{margin:0 0 8px;font-size:16px;letter-spacing:-.012em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .cap p{margin:0;color:var(--mut);font-size:13px;line-height:1.75}
   .cap .go{display:inline-block;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--acc2)}
-  .cap .go:hover{color:#67e8f9}
+  .cap .go:hover{color:#8fbcff}
   .pill{display:inline-block;font-size:10.5px;padding:2px 9px;border-radius:999px;font-weight:700;letter-spacing:.04em;
     background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.32);color:#34d399}
   .pill.dev{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3);color:#fbbf24}
@@ -206,7 +206,7 @@
   .path{position:relative;border-radius:16px;padding:26px;border:1px solid var(--line);
     background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.018));
     transition:border-color .2s var(--ease),transform .2s var(--ease)}
-  .path:hover{border-color:rgba(56,189,248,.42);transform:translateY(-2px)}
+  .path:hover{border-color:rgba(92,168,255,.42);transform:translateY(-2px)}
   .path .n{font-size:11.5px;color:var(--acc2);font-weight:700;letter-spacing:.14em;margin-bottom:10px;display:block}
   .path h3{margin:0 0 10px;font-size:18px;letter-spacing:-.015em}
   .path p{margin:0 0 14px;color:var(--mut);font-size:13.5px;line-height:1.8}
@@ -225,9 +225,9 @@
 
   /* ═══ 收尾 CTA / 合规 / 留资 ═══ */
   .endcard{border-radius:18px;padding:40px 32px;text-align:center;position:relative;overflow:hidden;
-    border:1px solid rgba(56,189,248,.22);
+    border:1px solid rgba(92,168,255,.22);
     background:
-      radial-gradient(600px 260px at 50% -20%,rgba(56,189,248,.16),transparent 70%),
+      radial-gradient(600px 260px at 50% -20%,rgba(92,168,255,.16),transparent 70%),
       linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))}
   .endcard h2{margin-top:0}
   .trust{border:1px solid var(--line);border-radius:12px;padding:14px 22px;background:rgba(255,255,255,.02);
@@ -238,7 +238,7 @@
   form input,form select,form textarea{width:100%;margin-top:4px;padding:11px 13px;border-radius:10px;
     border:1px solid var(--line-hi);background:rgba(4,8,20,.55);color:var(--fg);font:inherit;font-size:13.5px;
     transition:border-color .16s ease}
-  form input:focus,form select:focus,form textarea:focus{border-color:rgba(56,189,248,.55);outline:none}
+  form input:focus,form select:focus,form textarea:focus{border-color:rgba(92,168,255,.55);outline:none}
   #lead-msg{font-size:12.5px}
 
   footer{padding:40px 0 64px;color:var(--dim);font-size:13px;border-top:1px solid var(--line);margin-top:20px}
@@ -250,7 +250,7 @@
   .small{font-size:12px;color:var(--dim)}
   #live{scroll-margin-top:84px}
   #demo-request{scroll-margin-top:84px}
-  a:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
+  a:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 
   /* ═══ 进场动效（尊重 reduce-motion）═══ */
   .reveal{opacity:0;transform:translateY(18px)}
@@ -314,7 +314,7 @@
   <div class="cta-sub">
     <a href="#demo-request">预约演示</a>
     <a href="/prebid-demo.html">Prebid.js 端到端渲染</a>
-    <a href="/media-demo.html">16 种广告形态</a>
+    <a href="/publisher-demo.html">19 种广告形态</a>
     <a href="/demo.html">全部演示</a>
   </div>
 </div></div>
@@ -365,7 +365,7 @@
       报价 ≠ 成交：这一页只做<b>报价</b>演示，不产生成交与扣费（成交由服务端 S2S 签收回执确认）。
       想看浏览器端真实 Header Bidding 渲染 → <a href="/prebid-demo.html">Prebid.js 演示</a>；
       想看 eCPM′ 怎么算 → <a href="/ecpm_demo.html">eCPM′ 演示</a>；
-      想看 16 种形态（含 5 种 AI 原生）→ <a href="/media-demo.html">开发者演示</a>；
+      想看 19 种形态（含 6 种 AI 原生）→ <a href="/publisher-demo.html">开发者演示</a>；
       全部演示的路线与索引 → <a href="/demo.html">演示中心</a>。
     </div>
   </div>
@@ -514,10 +514,10 @@
       <defs>
         <linearGradient id="figNode" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1b2a52"/><stop offset="100%" stop-color="#101a33"/></linearGradient>
         <linearGradient id="figNodeHi" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e3a6e"/><stop offset="100%" stop-color="#15274a"/></linearGradient>
-        <linearGradient id="figAcc" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#22d3ee"/></linearGradient>
+        <linearGradient id="figAcc" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#2e7cf6"/><stop offset="100%" stop-color="#2e7cf6"/></linearGradient>
         <linearGradient id="figMoney" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#34d399"/></linearGradient>
-        <linearGradient id="figFb" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#a7f3d0"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>
-        <marker id="figArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L0,10 L10,5 z" fill="#38bdf8"/></marker>
+        <linearGradient id="figFb" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#a7f3d0"/><stop offset="100%" stop-color="#2e7cf6"/></linearGradient>
+        <marker id="figArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L0,10 L10,5 z" fill="#2e7cf6"/></marker>
         <marker id="figArrowG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L0,10 L10,5 z" fill="#34d399"/></marker>
         <filter id="figGlow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
@@ -530,12 +530,12 @@
         <text x="295" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#e8eefc">② SSP 打包请求</text>
         <text x="295" y="98" text-anchor="middle" font-size="10.5" fill="#93a3c4">OpenRTB 2.6：形态 / 底价</text>
         <text x="295" y="114" text-anchor="middle" font-size="10.5" fill="#93a3c4">+ 反作弊 · 品牌安全过滤</text>
-        <rect x="410" y="42" width="180" height="108" rx="12" fill="url(#figNodeHi)" stroke="#38bdf8" stroke-width="2" filter="url(#figGlow)"/>
-        <rect x="414" y="46" width="172" height="18" rx="6" fill="rgba(56,189,248,.1)" stroke="rgba(56,189,248,.25)" stroke-width="1"/>
-        <text x="500" y="59" text-anchor="middle" font-size="9" fill="#22d3ee" font-weight="700" letter-spacing=".1em">LINKOS ENGINE</text>
+        <rect x="410" y="42" width="180" height="108" rx="12" fill="url(#figNodeHi)" stroke="#2e7cf6" stroke-width="2" filter="url(#figGlow)"/>
+        <rect x="414" y="46" width="172" height="18" rx="6" fill="rgba(92,168,255,.1)" stroke="rgba(92,168,255,.25)" stroke-width="1"/>
+        <text x="500" y="59" text-anchor="middle" font-size="9" fill="#2e7cf6" font-weight="700" letter-spacing=".1em">LINKOS ENGINE</text>
         <text x="500" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#e8eefc">③ LinkOS 引擎</text>
         <text x="500" y="104" text-anchor="middle" font-size="10.5" fill="#93a3c4">多买方同场竞价 · eCPM′ 排序</text>
-        <text x="500" y="120" text-anchor="middle" font-size="10.5" fill="#7fd1ff">毫秒级响应（p99）</text>
+        <text x="500" y="120" text-anchor="middle" font-size="10.5" fill="#8fbcff">毫秒级响应（p99）</text>
         <text x="500" y="136" text-anchor="middle" font-size="10" fill="#93a3c4">第二高价清算</text>
         <rect x="630" y="52" width="170" height="88" rx="12" fill="url(#figNode)" stroke="#2b3c66" stroke-width="1.5"/>
         <text x="715" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#e8eefc">④ 二价清算</text>
@@ -581,9 +581,9 @@
       <tr><td>竞价是否真的在跑</td><td>首页演示直接打 <code>/openrtb2/bid</code>，返回真实参拍方与出价</td><td><a href="#live" data-autobid="1">本页演示</a></td></tr>
       <tr><td>排序规则</td><td>eCPM′ 质量度 × 折算出价，排序有依据；权重策略内部调优，以效果数据为准</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
       <tr><td>清算规则</td><td>二价清算（second-price），响应回传 <code>second_price_micros</code></td><td><a href="#live" data-autobid="1">本页演示</a></td></tr>
-      <tr><td>广告形态覆盖</td><td>16 种：11 种通用 + 5 种 AI 原生，含激励视频、VAST 4.0</td><td><a href="/media-demo.html">形态演示</a></td></tr>
-      <tr><td>可见性度量</td><td>OMID 几何可见性 ≥50% 连续 1s，品牌方可验证流量质量</td><td><a href="/media-demo.html">媒体侧渲染</a></td></tr>
-      <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + 实时黑名单，无效流量服务端先拦</td><td><a href="/media-demo.html">风控层</a></td></tr>
+      <tr><td>广告形态覆盖</td><td>19 种：13 种通用 + 6 种 AI 原生，含激励视频、VAST 4.0 与「任务奖励·真互动」</td><td><a href="/publisher-demo.html">形态演示</a></td></tr>
+      <tr><td>可见性度量</td><td>OMID 几何可见性 ≥50% 连续 1s，品牌方可验证流量质量</td><td><a href="/publisher-demo.html">开发者侧渲染</a></td></tr>
+      <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + 实时黑名单，无效流量服务端先拦</td><td><a href="/publisher-demo.html">风控层</a></td></tr>
       <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/reports.html">结算报表</a></td></tr>
       <tr><td>归因与对账</td><td>UTM 规范 + 事件字典 + 站内 / MMP 双通道对账，差异可定位</td><td><a href="/adv-attribution.html">归因工作台</a></td></tr>
       <tr><td>需求方生态开放度</td><td>通用 OpenRTB 2.6 端点开箱参拍，外部 DSP 自助注册</td><td><a href="/dsp.html">DSP 接入</a></td></tr>
@@ -665,7 +665,7 @@
 <footer><div class="wrap">
   <div>AppLink · AI 驱动的全自动增长平台（广告主增长 · 开发者变现 · 实时竞价引擎）</div>
   <div class="fnav" style="margin-top:8px">
-    <div><span class="fk">产品</span><a href="/home.html">首页</a><a href="/demo.html">演示中心</a><a href="/media-demo.html">开发者演示平台</a><a href="/product-spec.html">产品说明书</a><a href="/docs.html">接入文档</a><a href="/pricing.html">定价</a></div>
+    <div><span class="fk">产品</span><a href="/home.html">首页</a><a href="/demo.html">演示中心</a><a href="/publisher-demo.html">开发者演示平台</a><a href="/product-spec.html">产品说明书</a><a href="/docs.html">接入文档</a><a href="/pricing.html">定价</a></div>
     <div><span class="fk">接入</span><a href="/register.html">广告主注册</a><a href="/register.html#publisher">开发者入驻</a><a href="/dsp.html">DSP 接入</a></div>
     <div><span class="fk">信任</span><a href="/ads.txt">ads.txt</a><a href="/app-ads.txt">app-ads.txt</a><a href="/sellers.json">sellers.json</a><a href="/health">健康检查</a></div>
     <div><span class="fk">法务</span><a href="/privacy.html">隐私政策</a><a href="/terms.html">服务条款</a><a href="/compliance.html">合规说明</a><a href="/security.html">安全</a></div>
@@ -1001,9 +1001,9 @@
     });
 })();
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
-<script src="/track.js?v=plat1" data-app="site" defer></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/track.js?v=80800af246" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

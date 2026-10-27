@@ -7,17 +7,17 @@
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>创意自动化 · AI Creative Studio</title>
 <style>#ctop{display:block}
-a.nav{color:#7fd1ff;text-decoration:none;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+a.nav{color:#8fbcff;text-decoration:none;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
 .sub{font-size:12px;color:var(--muted);margin:-4px 0 10px}
 .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 button.ok{background:var(--ok)}
 button.bad{background:var(--bad)}
 .next{margin-top:6px;font-size:12px}
-.next a{color:#7fd1ff}
+.next a{color:#8fbcff}
 img.prev{max-width:200px;border:1px solid var(--line);border-radius:8px;margin-top:8px}
 pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#9fb3d1;max-height:260px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
 iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:100%;height:360px;margin-top:8px}
-#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -33,7 +33,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
  <div class="panel" id="llmBar" style="border-color:#4a3f1a;background:#2a2410">
  <b>能力状态（自动检测）</b>
  <div class="hint" id="llmHint" style="margin-top:4px">检测中…</div>
- <div style="margin-top:6px">📚 生成 / 存入的创意都在「<a href="/adv-media.html" style="color:#7fd1ff;font-weight:600">素材库</a>」查看与管理（含开户下发的启动模板）→ <a href="/adv-media.html" style="color:#7fd1ff">去素材库</a></div>
+ <div style="margin-top:6px">📚 生成 / 存入的创意都在「<a href="/adv-media.html" style="color:#8fbcff;font-weight:600">素材库</a>」查看与管理（含开户下发的启动模板）→ <a href="/adv-media.html" style="color:#8fbcff">去素材库</a></div>
  </div>
 
  <div class="panel" id="mainGen" style="border-color:#2f4170">
@@ -45,7 +45,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
  <span class="hint">任务会保存，可继续加量 / 复制配置</span>
  </div>
  <details style="margin:0 0 10px;background:#0e1830;border:1px solid #2f4170;border-radius:8px;padding:6px 10px">
- <summary style="cursor:pointer;color:#7fd1ff;font-size:12px;outline:none">💡 不会填？以推广「AI 星座运势」为例</summary>
+ <summary style="cursor:pointer;color:#8fbcff;font-size:12px;outline:none">💡 不会填？以推广「AI 星座运势」为例</summary>
  <div class="hint" style="line-height:1.9;margin-top:6px">
  · <b style="color:#e8eefc">产品描述</b>：一款免费的 AI 星座运势工具，今日 / 本周 / 每月运势，无需注册即可生成，可分享<br>
  · <b style="color:#e8eefc">应用品类</b>：工具 / 生活方式（平台暂无"占卜"专属类目，选最接近的即可，对匹配影响不大）<br>
@@ -76,7 +76,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
 
  <div class="panel" id="libBar">
  <h3>存入素材库 · 绑定计划才会被下发</h3>
- <p class="hint">下方 <b>✨ AI 生成</b> 的结果默认只是预览；点每条卡片的「存入素材库」即成为可投放素材。绑定计划通常在 <a href="/adv-media.html" style="color:#7fd1ff">素材库</a> 或 <a href="/campaigns.html" style="color:#7fd1ff">建计划</a> 时完成——这里填 campaign_id 只是为了「存入时顺带绑定」，可留空。</p>
+ <p class="hint">下方 <b>✨ AI 生成</b> 的结果默认只是预览；点每条卡片的「存入素材库」即成为可投放素材。绑定计划通常在 <a href="/adv-media.html" style="color:#8fbcff">素材库</a> 或 <a href="/campaigns.html" style="color:#8fbcff">建计划</a> 时完成——这里填 campaign_id 只是为了「存入时顺带绑定」，可留空。</p>
  <div class="row3">
  <div><label>存入时绑定到的 campaign_id（可留空＝通用素材）</label><input id="lib_cid" type="number" placeholder="留空即可"></div>
  <div><label>广告主</label><input id="lib_adv" value="AutoGen"></div>
@@ -238,7 +238,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
  <span class="hint" id="t2v_msg" style="grid-column:span 4"></span>
  </div>
  <video id="t2v_video" controls style="display:none;max-width:320px;border:1px solid var(--line);border-radius:8px;margin-top:8px"></video>
- <div id="t2v_done" style="display:none;margin-top:8px;color:#34d399;font-size:13px">✓ 出片成功：点上方「存入素材库」保存，或 <a href="/adv-media.html" style="color:#7fd1ff">📚 去素材库查看 / 管理</a></div>
+ <div id="t2v_done" style="display:none;margin-top:8px;color:#34d399;font-size:13px">✓ 出片成功：点上方「存入素材库」保存，或 <a href="/adv-media.html" style="color:#8fbcff">📚 去素材库查看 / 管理</a></div>
  <details style="margin-top:8px"><summary style="cursor:pointer;color:#93a3c4;font-size:12px;outline:none">查看技术输出（task_id / video_url / usage）</summary><pre id="t2v_out" style="margin-top:6px">（出片后显示）</pre></details>
  </div>
 
@@ -620,7 +620,7 @@ async function clRun(){
  if(!r.ok || d.error){ out.innerHTML = '<span class="hint" style="color:#fca5a5">运行失败：'+String(d.error||r.status)+'</span>'; return; }
  const w = d.winner;
  let h = '<div style="background:#0d1730;border:1px solid #1e4d3a;border-radius:8px;padding:10px">' +
- '<b style="color:#7fd1ff">' + (d.status==='insufficient'?'样本不足，未出结论':(d.dry_run?'预演完成（未执行任何变更）':'已执行')) + '</b>';
+ '<b style="color:#8fbcff">' + (d.status==='insufficient'?'样本不足，未出结论':(d.dry_run?'预演完成（未执行任何变更）':'已执行')) + '</b>';
  if(w) h += '<div class="hint" style="margin-top:4px">胜者 #'+w.id+'（'+String(w.title||'').slice(0,40)+'）：曝光 '+w.impressions+' · CTR '+(w.ctr*100).toFixed(2)+'% · Wilson 下界 '+(w.wilson_lower*100).toFixed(2)+'%</div>';
  if(d.dominated && d.dominated.length) h += '<div class="hint">被支配素材（将'+(d.dry_run?'建议':'已')+'暂停）：'+d.dominated.map(x=>'#'+x.id).join('、')+'</div>';
  if(d.mutations && d.mutations.length) h += '<div class="hint">本轮变异：'+d.mutations.map(m=>(m.kind==='tone'?('色调·'+m.palette):'文案')+'「'+String(m.title||'').slice(0,40)+'」').join('；')+'</div>';
@@ -668,7 +668,7 @@ function isQuotaHit(d) { return !!(d && (d.code === 'QUOTA_EXCEEDED' || d.code =
 function quotaTipHtml(d) {
  const t = String((d && (d.error || d.message)) || '额度不足');
  return '<span style="color:#fca5a5">' + t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) +
- '</span> <a href="/adv-ai-usage.html" style="color:#7fd1ff">申请管理员下发额度 →</a>';
+ '</span> <a href="/adv-ai-usage.html" style="color:#8fbcff">申请管理员下发额度 →</a>';
 }
 function showIframe(el, html) { try { el.srcdoc = html || ''; } catch (e) {} }
 function J(s, d) { try { return JSON.parse(s); } catch (e) { return d; } }
@@ -1222,8 +1222,8 @@ async function saveMainCreative(idx){
 loadCampaignOptions();
 </script>
 
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 <script>
  // ── 批量变体 + 合规预审（AI Creative Studio：做素材的是广告主）──
  // 说明：原先此处嵌了一段第三方 Cloudflare challenge 注入脚本（会加载 /cdn-cgi/... 并塞隐藏 iframe），
@@ -1248,7 +1248,7 @@ loadCampaignOptions();
  window._cwVariants = x.variants || [];
  sum.innerHTML = (vertical ? '垂类模式：<b>' + esc(vertical) + '</b> · ' : '手填模式 · ') +
  '共 ' + (x.total || 0) + ' 个变体，其中 <b style="color:#f87171">' + (x.blocked || 0) +
- '</b> 个被合规预审拦下 · 逐条「存入素材库」后即可投放 · <a href="/creative-batch.html" style="color:#7fd1ff">🏭 去批量生产配图 / 建计划 →</a>';
+ '</b> 个被合规预审拦下 · 逐条「存入素材库」后即可投放 · <a href="/creative-batch.html" style="color:#8fbcff">🏭 去批量生产配图 / 建计划 →</a>';
  document.getElementById('cwOut').innerHTML = (x.variants || []).map(function (v) {
  var iss = (v.compliance && v.compliance.issues) || [];
  var ok = v.compliance && v.compliance.passed;
@@ -1318,8 +1318,8 @@ loadCampaignOptions();
  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',collapse); else collapse();
 })();
 </script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

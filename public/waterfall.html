@@ -15,8 +15,8 @@
 
 
 tr:hover{background:#1a2744}
-.tag.info{background:rgba(56,189,248,.15);color:#7fd1ff}</style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+.tag.info{background:rgba(92,168,255,.15);color:#8fbcff}</style>
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -26,7 +26,7 @@ tr:hover{background:#1a2744}
 
 <div style="border:1px solid #1e40af;background:#0f1e3d;color:#c7d6f5;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-bottom:14px">
   <b>ℹ 数据来源</b>：本页直接读写 <code>/api/waterfall</code>（管理员鉴权），与运营后台
-  <a href="/strategy.html" style="color:#7fd1ff">strategy.html</a> 是同一份配置。<br>
+  <a href="/strategy.html" style="color:#8fbcff">strategy.html</a> 是同一份配置。<br>
   <b>模式</b>：<code>parallel</code> = 并行竞价（Bidding，所有需求方同时询价、最高者胜）；
   <code>sequential</code> = 串行瀑布（Waterfall，按层级依次询问）。<br>
   <b>未配置时</b>下面会是空表——这不是加载失败，而是确实还没有规则。
@@ -111,13 +111,13 @@ async function loadWf(){
   let rows=[];
   try {
     const r=await fetch('/api/waterfall',{headers:{'Accept':'application/json'}});
-    if(r.status===401){ tb.innerHTML='<tr><td colspan="11" class="empty">需要管理员登录才能查看配置（401）。<br>请先在运营后台登录，或前往 <a href="/strategy.html" style="color:#7fd1ff">strategy.html</a>。</td></tr>'; return; }
+    if(r.status===401){ tb.innerHTML='<tr><td colspan="11" class="empty">需要管理员登录才能查看配置（401）。<br>请先在运营后台登录，或前往 <a href="/strategy.html" style="color:#8fbcff">strategy.html</a>。</td></tr>'; return; }
     if(!r.ok){ tb.innerHTML='<tr><td colspan="11" class="empty">加载失败：HTTP '+r.status+'</td></tr>'; return; }
     rows=await r.json();
   } catch(e){ tb.innerHTML='<tr><td colspan="11" class="empty">加载失败：'+esc(e.message)+'</td></tr>'; return; }
 
   if(!Array.isArray(rows)||!rows.length){
-    tb.innerHTML='<tr><td colspan="11" class="empty">当前<b>没有任何规则</b>（不是加载失败）。<br>可在上方「② 新增规则」添加，或到 <a href="/strategy.html" style="color:#7fd1ff">运营后台</a> 配置。</td></tr>';
+    tb.innerHTML='<tr><td colspan="11" class="empty">当前<b>没有任何规则</b>（不是加载失败）。<br>可在上方「② 新增规则」添加，或到 <a href="/strategy.html" style="color:#8fbcff">运营后台</a> 配置。</td></tr>';
     return;
   }
   window._wfRows = rows;
@@ -134,7 +134,7 @@ async function loadWf(){
     g.forEach(function(w, i){
       const on = Number(w.enabled);
       html += '<div style="display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid #233048;border-left:4px solid '+(on?'#3b82f6':'#3a4a6b')+';border-radius:8px;background:#0d1730;margin-bottom:6px'+(on?'':' ;opacity:.55')+'">' +
-        '<div style="flex:0 0 34px;text-align:center"><div style="width:26px;height:26px;border-radius:50%;background:#12315a;color:#7fd1ff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">'+i+'</div><div style="font-size:10px;color:#8a96b4">层级 '+w.position+'</div></div>' +
+        '<div style="flex:0 0 34px;text-align:center"><div style="width:26px;height:26px;border-radius:50%;background:#12315a;color:#8fbcff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">'+i+'</div><div style="font-size:10px;color:#8a96b4">层级 '+w.position+'</div></div>' +
         '<div style="flex:1"><span class="tag info">'+esc(w.demand_source)+'</span> ' +
         '<span class="muted">底价 ¥'+w.floor_cny+' · '+(w.timeout_ms||0)+'ms</span>' +
         '<span class="tag '+(on?'ok':'no')+'" style="margin-left:8px">'+(on?'启用':'停用')+'</span></div>' +
@@ -233,10 +233,10 @@ async function loadCompare(){
 loadWf();
 loadCompare();
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>创意实验与优选 · 增长优化</title>
-<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -14,7 +14,7 @@
 <header><b>创意实验与优选</b><span class="hint">A/B 变体按数据判胜出 → 自动暂停尾部 → 胜出组再生成下一代（创意投放中的数据闭环）</span></header>
 <div class="wrap">
  <div class="panel">
- <p class="hint" style="margin:0 0 12px">闭环用法：① 在「<a href="/creative-auto.html" style="color:#7fd1ff">创意自动化</a>」用 A/B 生成多组变体（标题以 <code>[AB-G1] [AB-G2]…</code> 开头）并绑定计划投放；② 积累曝光（每组 ≥200 次）后回本页分析；③ 暂停尾部、让胜出组"繁殖"下一代。样本不足时只给 INSUFFICIENT，不下结论。</p>
+ <p class="hint" style="margin:0 0 12px">闭环用法：① 在「<a href="/creative-auto.html" style="color:#8fbcff">创意自动化</a>」用 A/B 生成多组变体（标题以 <code>[AB-G1] [AB-G2]…</code> 开头）并绑定计划投放；② 积累曝光（每组 ≥200 次）后回本页分析；③ 暂停尾部、让胜出组"繁殖"下一代。样本不足时只给 INSUFFICIENT，不下结论。</p>
  <div class="row">
  <div style="flex:2"><label>选择计划</label><select id="ce_cid"><option value="">加载中…</option></select></div>
  <div style="flex:1"><label>判定最小曝光 min_impr</label><input id="ce_min" type="number" value="200" min="1"></div>
@@ -75,7 +75,7 @@ async function loadCampaigns(){
  }catch(e){ document.getElementById('ce_cid').innerHTML='<option value="">加载失败</option>'; }
 }
 function statusTag(st){
- var m={WINNER:'#34d399',UNDERPERFORMING:'#f87171',INSUFFICIENT:'#fbbf24',SINGLE:'#7fd1ff'};
+ var m={WINNER:'#34d399',UNDERPERFORMING:'#f87171',INSUFFICIENT:'#fbbf24',SINGLE:'#8fbcff'};
  return '<span style="color:'+(m[st]||'#93a3c4')+';font-weight:600">'+esc(st||'-')+'</span>';
 }
 // 实验记录归档（ab-testing 纪律：每个实验都要留下假设/样本/结论/下一步，攒成自己的打法库）
@@ -273,11 +273,11 @@ function expSet(id,st){
  .then(function(r){ return r.json(); }).then(function(d){ if(d.error){ msg('失败：'+d.error,false); return; } expLoad(); });
 }
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

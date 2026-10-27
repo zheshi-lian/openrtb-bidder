@@ -32,7 +32,7 @@ tr:last-child td{border-bottom:0}
 .small{font-size:12px;color:var(--mut)}
 .toc h3{margin:0 0 10px;font-size:14px;color:var(--acc2)}
 @media(max-width:768px){.grid2{grid-template-columns:1fr}}</style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
@@ -331,7 +331,7 @@ tr:last-child td{border-bottom:0}
         <tr><td>① 开发者入驻</td><td><a href="/register.html#publisher">register.html</a></td><td class="ok">✓ 跑通</td><td>提交域名 + 流量信息，审核后开通</td></tr>
         <tr><td>② 创建广告单元</td><td><a href="/ad_units.html">ad_units.html</a></td><td class="ok">✓ 跑通</td><td>管理应用与广告位，获取 API Key</td></tr>
         <tr><td>③ SDK 集成</td><td><a href="/sdk-guide.html">sdk-guide.html</a></td><td class="ok">✓ 跑通</td><td>iOS Swift / Android Kotlin / Web media-server</td></tr>
-        <tr><td>④ 形态演示</td><td><a href="/media-demo.html">media-demo.html</a></td><td class="ok">✓ 跑通</td><td>16 种广告形态实时渲染演示（含 5 种 AI 原生 + 意图识别演示）</td></tr>
+        <tr><td>④ 形态演示</td><td><a href="/publisher-demo.html">media-demo.html</a></td><td class="ok">✓ 跑通</td><td>16 种广告形态实时渲染演示（含 5 种 AI 原生 + 意图识别演示）</td></tr>
         <tr><td>⑤ 实时竞价</td><td><code>/ssp/bid</code> · <code>/openrtb2/bid</code></td><td class="ok">✓ 跑通</td><td>多 DSP 并发询价 + 二价清算</td></tr>
         <tr><td>⑥ 收益报表</td><td><a href="/publisher_report.html">publisher_report.html</a></td><td class="ok">✓ 跑通</td><td>收益/展示/点击/eCPM 实时看板</td></tr>
         <tr><td>⑦ 结算提现</td><td><a href="/pub-account.html">pub-account.html</a></td><td class="ok">✓ 跑通</td><td>账单系统 + 账龄管理</td></tr>
@@ -717,9 +717,9 @@ tr:last-child td{border-bottom:0}
         <tr><td>竞价是否真的在跑</td><td>演示台直接打 <code>/openrtb2/bid</code>，返回真实参拍方与出价</td><td><a href="/home.html#live">首页演示</a></td></tr>
         <tr><td>eCPM′ 排序</td><td>质量度 × 折算出价，排序有依据；权重策略内部调优，以效果数据为准</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
         <tr><td>清算规则</td><td>二价清算（second-price），响应回传 <code>second_price_micros</code></td><td><a href="/home.html#live">首页演示</a></td></tr>
-        <tr><td>广告形态覆盖</td><td>16 种：banner / 激励 / 插屏 / 开屏 / 原生 / 浮标 / 互动 / View / icon / push / 试玩 + 5 种 AI 原生</td><td><a href="/media-demo.html">形态演示</a></td></tr>
-        <tr><td>可见性度量</td><td>VAST 4.0 + OMID 几何可见性 ≥50% 连续 1s</td><td><a href="/media-demo.html">媒体侧渲染</a></td></tr>
-        <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + Redis 实时黑名单</td><td><a href="/media-demo.html">风控层</a></td></tr>
+        <tr><td>广告形态覆盖</td><td>16 种：banner / 激励 / 插屏 / 开屏 / 原生 / 浮标 / 互动 / View / icon / push / 试玩 + 5 种 AI 原生</td><td><a href="/publisher-demo.html">形态演示</a></td></tr>
+        <tr><td>可见性度量</td><td>VAST 4.0 + OMID 几何可见性 ≥50% 连续 1s</td><td><a href="/publisher-demo.html">开发者侧渲染</a></td></tr>
+        <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + Redis 实时黑名单</td><td><a href="/publisher-demo.html">风控层</a></td></tr>
         <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/reports.html">结算报表</a></td></tr>
         <tr><td>需求方生态开放度</td><td>通用 OpenRTB 端点开箱参拍，自助注册</td><td><a href="/dsp.html">DSP 接入</a></td></tr>
         <tr><td>开户与结算灵活性</td><td>不设最低充值门槛，按实际消耗结算</td><td><a href="/pricing.html">定价</a></td></tr>
@@ -729,11 +729,11 @@ tr:last-child td{border-bottom:0}
 
   <!-- 页脚已由 /footer.js 统一注入；此处原有手写页脚与共享页脚重复渲染成两条（2026-10-19 移除）。 -->
 </div>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

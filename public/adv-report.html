@@ -11,7 +11,7 @@
  与竞品对标、竞价监控、计划明细各自漂移，同一域三级页看着不是同一套。
  本页只保留自己特有的规则；没有特有规则，所以不再内联。 -->
 <link rel="stylesheet" href="/growth.css?v=8aa3df0707">
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -112,7 +112,7 @@ window.loadReach = async function loadReach(){
  if(!r.ok || d.error){ box.innerHTML = '加载失败：' + (d.error || r.status); return; }
  const dist = d.dist || {};
  box.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">曝光 ' + (d.impressions||0).toLocaleString() +
- ' · 触达 <span style="color:#7fd1ff">' + (d.reach||0).toLocaleString() + '</span> 设备 · 人均频次 ' + Number(d.frequency||0).toFixed(2) + '</div>' +
+ ' · 触达 <span style="color:#8fbcff">' + (d.reach||0).toLocaleString() + '</span> 设备 · 人均频次 ' + Number(d.frequency||0).toFixed(2) + '</div>' +
  '<div class="hint">频次分布：看 1 次 ' + (dist['1']||0) + ' · 2-3 次 ' + (dist['2-3']||0) + ' · 4-5 次 ' + (dist['4-5']||0) + ' · 6+ 次 ' + (dist['6+']||0) + '</div>';
  }catch(e){ box.textContent = '网络错误：' + e.message; }
 };
@@ -147,7 +147,7 @@ async function loadPerf(){
  ? ('<div class="hint" style="margin-top:8px">频次分布（曝光次数 → 用户数）：' +
  d.frequency.map(f=>f.freq+'次:'+f.users).join(' · ') + '</div>')
  : '';
- const cidNote = qs('cid') ? ('<span style="color:#7fd1ff"> · 已按计划 #'+qs('cid')+' 过滤</span>') : '';
+ const cidNote = qs('cid') ? ('<span style="color:#8fbcff"> · 已按计划 #'+qs('cid')+' 过滤</span>') : '';
  const tzNote = (d.tz ? ('<span style="color:#93a3c4"> · 时区 '+d.tz+'</span>') : '');
  // 数据时效：服务端给出 data_as_of（此前只有 /api/advertiser/overview 有，报表主接口没有）
  // → 页头显示真实时间戳，而不是一句与数据无关的静态文案。
@@ -180,12 +180,12 @@ if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 else document.addEventListener('DOMContentLoaded', boot);
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body>

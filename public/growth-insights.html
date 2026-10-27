@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 洞察 · 增长优化</title>
-<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -38,7 +38,7 @@
     <h3>同簇基准（你 vs 同品类大盘）<span class="hint" style="font-weight:400"> · 数据独占</span></h3>
     <div id="benchBody" class="hint">加载中…</div>
     <p class="hint" style="margin-top:8px"><b>为什么这里才有同簇基准</b>：基准来自本平台真实竞价与转化回传的聚合统计——只有在本平台投放的客户看得到自己所在品类簇的转化率 / eCPM / 填充基准，
-    且只展示聚合比率、不展示任何其他广告主的身份。竞品没有这条数据闭环，也就抄不走这一层。完整对比见 <a href="/competitor-benchmark.html" style="color:#7fd1ff">同簇基准 · 竞品对比</a>。</p>
+    且只展示聚合比率、不展示任何其他广告主的身份。竞品没有这条数据闭环，也就抄不走这一层。完整对比见 <a href="/competitor-benchmark.html" style="color:#8fbcff">同簇基准 · 竞品对比</a>。</p>
   </div>
 
   <!-- 自动受众画像（2026-10-24 五刀·④前台化）：/api/advertiser/audience 此前 0 前端引用。
@@ -62,7 +62,7 @@
   </div>
 </div>
 <script src="/ui.js?v=1935f027ae"></script>
-<script src="/growth-cards.js?v=a37e38ed4d"></script>
+<script src="/growth-cards.js?v=330221ade4"></script>
 <script>Growth.boot(['insights']);</script>
 <script>
 /* 同簇基准卡：数据来自 /api/advertiser/benchmark（与 competitor-benchmark.html 同源）。
@@ -114,7 +114,7 @@
       if (d && d.error) { box.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
       var hasAny = DIMS.some(function (x) { return (d[x[0]] || []).length; });
       if (!hasAny) {
-        box.innerHTML = '<div class="hint">暂无曝光数据——画像随投放自动积累（服务端从成交日志采集，无需埋点）。先到 <a href="/campaigns.html" style="color:#7fd1ff">计划与创意</a> 开投，或到 <a href="/growth-workbench.html#zoneA" style="color:#7fd1ff">目标工作台</a> 预览调优建议。</div>';
+        box.innerHTML = '<div class="hint">暂无曝光数据——画像随投放自动积累（服务端从成交日志采集，无需埋点）。先到 <a href="/campaigns.html" style="color:#8fbcff">计划与创意</a> 开投，或到 <a href="/growth-workbench.html#zoneA" style="color:#8fbcff">目标工作台</a> 预览调优建议。</div>';
         return;
       }
       var h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">';
@@ -127,9 +127,9 @@
           var canTarget = dim[0] === 'geo' || dim[0] === 'os';
           h += '<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px">'
             + '<span style="width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#93a3c4" title="' + esc(r.key) + '">' + esc(r.key) + '</span>'
-            + '<span style="flex:1;height:8px;border-radius:4px;background:#0d1730;overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:linear-gradient(90deg,#38bdf8,#34d399)"></span></span>'
+            + '<span style="flex:1;height:8px;border-radius:4px;background:#0d1730;overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:linear-gradient(90deg,#5ca8ff,#34d399)"></span></span>'
             + '<span style="width:52px;text-align:right;color:#64748b">' + r.count.toLocaleString() + '</span>'
-            + (canTarget ? '<a href="/campaigns.html?audience=' + dim[0] + ':' + encodeURIComponent(r.key) + '" style="color:#7fd1ff;font-size:11px;text-decoration:none" title="把 ' + esc(r.key) + ' 带去建计划表单">定向</a>' : '')
+            + (canTarget ? '<a href="/campaigns.html?audience=' + dim[0] + ':' + encodeURIComponent(r.key) + '" style="color:#8fbcff;font-size:11px;text-decoration:none" title="把 ' + esc(r.key) + ' 带去建计划表单">定向</a>' : '')
             + '</div>';
         });
         h += '</div>';
@@ -145,7 +145,7 @@
 /* 投放体检（TCPL 决策树）：渲染 campaign_doctor 的判决。只读。
    verdict 配色：SCALE 绿 / SCALE_READY·KEEP·LOW_DELIVERY·WATCH 黄蓝 / WAIT 灰黄 / KILL 红。 */
 (function () {
-  var VC = { SCALE: '#34d399', SCALE_READY: '#38bdf8', KEEP: '#7fd1ff', WAIT: '#93a3c4',
+  var VC = { SCALE: '#34d399', SCALE_READY: '#5ca8ff', KEEP: '#8fbcff', WAIT: '#93a3c4',
     WATCH: '#fbbf24', LOW_DELIVERY: '#fbbf24', KILL: '#f87171' };
   var VL = { SCALE: '扩量', SCALE_READY: '可扩·先攒学习期', KEEP: '维持观察', WAIT: '等数据',
     WATCH: '盯回传', LOW_DELIVERY: '送达受阻', KILL: '该杀/换' };
@@ -158,11 +158,11 @@
       .then(function (d) {
         if (d && d.error) { box.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; hint.textContent = ''; return; }
         var cs = d.campaigns || [];
-        if (!cs.length) { box.innerHTML = '<span class="hint">没有在投计划——先到 <a href="/campaigns.html" style="color:#7fd1ff">计划与创意</a> 开投。</span>'; hint.textContent = ''; return; }
+        if (!cs.length) { box.innerHTML = '<span class="hint">没有在投计划——先到 <a href="/campaigns.html" style="color:#8fbcff">计划与创意</a> 开投。</span>'; hint.textContent = ''; return; }
         var s = d.summary || {};
         var h = '<div class="hint" style="margin-bottom:8px">共 ' + s.total + ' 条在投：'
           + '<b style="color:#34d399">' + (s.scale || 0) + '</b> 条可扩 · '
-          + '<b style="color:#7fd1ff">' + (s.keep || 0) + '</b> 条维持 · '
+          + '<b style="color:#8fbcff">' + (s.keep || 0) + '</b> 条维持 · '
           + '<b style="color:#fbbf24">' + (s.wait || 0) + '</b> 条等数据/送达 · '
           + '<b style="color:#f87171">' + (s.kill || 0) + '</b> 条建议杀/换</div>';
         cs.forEach(function (c) {
@@ -176,7 +176,7 @@
             + '</div>'
             + '<div style="font-size:12.5px;margin-top:6px;color:#cdd8f2">' + esc(c.reason || '') + '</div>'
             + '<div class="hint" style="margin-top:4px">→ ' + esc(c.action || '')
-            + (c.link ? ' <a href="' + esc(c.link) + '" style="color:#7fd1ff">' + esc(c.link_text || '去处理 →') + '</a>' : '') + '</div>'
+            + (c.link ? ' <a href="' + esc(c.link) + '" style="color:#8fbcff">' + esc(c.link_text || '去处理 →') + '</a>' : '') + '</div>'
             + '<div class="hint" style="margin-top:4px;font-size:11.5px">14 天窗口：消耗 ¥' + esc(c.window && c.window.spend_cny) + ' · 转化 ' + esc(c.window && c.window.conversions) + ' · CPA ¥' + esc(c.window && c.window.cpa) + ' · 终身 ¥' + esc(c.lifetime_spend_cny) + '</div>';
           (c.flags || []).forEach(function (f) {
             h += '<div class="hint" style="margin-top:4px;color:#fbbf24">⚑ ' + esc(f.msg) + '</div>';
@@ -191,11 +191,11 @@
   window.loadDoctor = loadDoctor;
 })();
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/copilot-widget.js?v=ddfa912b5c"></script>
 <script src="/tablepager.js?v=62d754d484"></script>

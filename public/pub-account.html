@@ -8,7 +8,7 @@
 <script src="/admin.js?v=a98bd7132d"></script><title>账户 / 结算 Payments · 开发者后台</title>
 <style>button.b{background:#4F8EF7}
 code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
-.kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+.kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -27,7 +27,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  <b>publishable_key（pk_）</b>：给浏览器 / 前端 SDK 埋点用，本来就会出现在页面里，泄露不等于泄露收入。<br>
  <b>api_key（pub_）</b>：服务端密钥，用于收益报表、收款接口与 <code>/s2s/reward</code> 发奖签名。<b>绝不要写进前端代码或提交到 Git</b>。<br>
  <b>两把钥匙这页一直看得到</b>，不存在“只出现一次、找不回来”。只有怀疑泄露时才需要轮换：媒体不能自己轮换（会让旧 key 立即失效、所有埋点都要同步改），
- 由运营在「<a href="/account.html" style="color:#7fd1ff">账号与权限</a> → ⑤ 媒体接入密钥」操作并留审计。
+ 由运营在「<a href="/account.html" style="color:#8fbcff">账号与权限</a> → ⑤ 媒体接入密钥」操作并留审计。
  </p>
  </div>
 
@@ -66,14 +66,14 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  </div>
  <button onclick="savePay()">保存收款信息</button>
  <div class="hint" id="p-msg"></div>
- <p class="hint" style="color:#7fd1ff">⭐ 跨境结算必须提供 SWIFT 代码 + W-8BEN/W-8BEN-E/VAT 税表；美国主体按 FATCA 要求必须提交 W-9 或 W-8BEN。</p>
+ <p class="hint" style="color:#8fbcff">⭐ 跨境结算必须提供 SWIFT 代码 + W-8BEN/W-8BEN-E/VAT 税表；美国主体按 FATCA 要求必须提交 W-9 或 W-8BEN。</p>
  </div>
 
  <div class="card">
  <h3>结算概览</h3>
  <div id="settle">点击"刷新结算"</div>
  <button class="b" onclick="loadSettle()">刷新结算</button>
- <p class="hint">完整收益 / 对账 / 回执裁决明细见 <a href="/publisher_report.html" style="color:#7fd1ff">概览/报表</a>。</p>
+ <p class="hint">完整收益 / 对账 / 回执裁决明细见 <a href="/publisher_report.html" style="color:#8fbcff">概览/报表</a>。</p>
  </div>
 
  <div class="card">
@@ -170,7 +170,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
 
  <div class="card">
  <h3>接入引导向导（一次性）</h3>
- <div class="hint">已是老媒体？接入流程只走一次；后续常驻能力都在上方四个域。需要重看引导请点 <a href="/publisher.html" style="color:#7fd1ff">接入引导向导</a>（注册 → 应用 → 广告单元 → 埋码 → 自检 → 看收益）。</div>
+ <div class="hint">已是老媒体？接入流程只走一次；后续常驻能力都在上方四个域。需要重看引导请点 <a href="/publisher.html" style="color:#8fbcff">接入引导向导</a>（注册 → 应用 → 广告单元 → 埋码 → 自检 → 看收益）。</div>
  </div>
 </div>
 
@@ -451,8 +451,8 @@ var _keys = { pk: '', sk: '' };
  var tip = document.getElementById('po-payee-tip');
  if (tip) {
  var blocks = [];
- if (!bal.payee_ready) blocks.push('收款账户还没填完（<a href="#pay" style="color:#7fd1ff">立即补填 →</a>）');
- if (bal.email_verified === 0) blocks.push('账号邮箱未验证（<a href="/pub-account.html#sec-email" style="color:#7fd1ff">去验证 →</a>）');
+ if (!bal.payee_ready) blocks.push('收款账户还没填完（<a href="#pay" style="color:#8fbcff">立即补填 →</a>）');
+ if (bal.email_verified === 0) blocks.push('账号邮箱未验证（<a href="/pub-account.html#sec-email" style="color:#8fbcff">去验证 →</a>）');
  if (bal.over_payout_min === false) blocks.push('可提余额未达最低提现额 ¥' + (bal.payout_min_cny || 100));
  if (blocks.length && Number(bal.available_cny || 0) > 0) {
  tip.style.display = '';
@@ -547,7 +547,7 @@ var _keys = { pk: '', sk: '' };
  window._wn = d.items || [];
  var K = { n: '中标价 nurl', b: '计费 burl', l: '曝光 lurl' };
  var rows = (d.items || []).map(function (x) {
- return '<tr><td>' + esc(x.imp_id) + '</td><td>' + esc(x.seat) + '</td><td><span style="color:#7fd1ff">' +
+ return '<tr><td>' + esc(x.imp_id) + '</td><td>' + esc(x.seat) + '</td><td><span style="color:#8fbcff">' +
  esc(K[x.kind] || x.kind) + '</span></td><td>' + (Number(x.price_micros) / 1e6).toFixed(4) + '</td><td>' +
  esc(String(x.created_at || '').slice(0, 19)) + '</td></tr>';
  }).join('');
@@ -581,10 +581,10 @@ var _keys = { pk: '', sk: '' };
  loadWh(); loadBa(); loadDv();
  </script>
 
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 
-<script src="/domainnav.js?v=e3d06d5492"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

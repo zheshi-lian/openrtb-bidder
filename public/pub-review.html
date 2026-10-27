@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="/admin.js?v=a98bd7132d"></script><title>素材/广告审核 · 开发者后台</title>
 <style>.tag.off{background:#3a1d24;color:#f87171;border-color:#4a2630}
-code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -50,7 +50,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
     <h3>广告主屏蔽申请（<span style="color:#fbbf24">本地草稿：不会自动送达运营</span>）</h3>
     <div class="hint">填写你不想展示其广告的广告主作用域（逗号分隔）。例如：<code>blocked_adv1, blocked_adv2</code><br>
       <b>说明：</b>这里只会保存在你这台浏览器里当作草稿——<b>运营端目前没有入口接收它</b>。要真正生效，请点「复制诉求」后走
-      <a href="/csm.html" style="color:#7fd1ff">CSM 客户成功</a> 或 <a href="/dispute.html" style="color:#7fd1ff">争议申诉</a> 提交，运营会按你的作用域清单处理。</div>
+      <a href="/csm.html" style="color:#8fbcff">CSM 客户成功</a> 或 <a href="/dispute.html" style="color:#8fbcff">争议申诉</a> 提交，运营会按你的作用域清单处理。</div>
     <textarea id="block" placeholder="广告主作用域，逗号分隔"></textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
       <button onclick="saveBlock()">保存到本机</button>
@@ -119,7 +119,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
       try { localStorage.setItem('pub_block_' + (whoami() || 'x'), v); } catch (e) {}
       // 不再说"已提交给运营"：那是假的。保存 = 本机草稿，生效仍需人工渠道。
       document.getElementById('b-msg').innerHTML = '已存到本机草稿 ✓（运营端不会自动收到）→ ' +
-        '<a href="/csm.html" style="color:#7fd1ff">去 CSM 提交</a> 或 <a href="/dispute.html" style="color:#7fd1ff">发起申诉</a>。';
+        '<a href="/csm.html" style="color:#8fbcff">去 CSM 提交</a> 或 <a href="/dispute.html" style="color:#8fbcff">发起申诉</a>。';
     }
     function copyBlock(){
       var v = document.getElementById('block').value.trim();
@@ -178,10 +178,10 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
     try { var sv = localStorage.getItem('pub_block_' + (Auth.get() && Auth.get().scope || 'x')); if (sv) document.getElementById('block').value = sv; } catch (e) {}
   </script>
 
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
 
-<script src="/domainnav.js?v=e3d06d5492"></script><script src="/consent.js?v=09b3634a6e"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=62d754d484"></script>
 </body></html>

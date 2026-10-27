@@ -25,7 +25,7 @@
 <script src="/vendor/prebid.js?v=11.38.0" async
         onload="window.__prebidSrc='自托管 /vendor/prebid.js'"
         onerror="window.__prebidFallback()"></script>
-<style>h1 b{background:linear-gradient(92deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+<style>h1 b{background:#f3f5fa;-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--mut);font-size:15px;max-width:820px;margin:0 0 26px}
 .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}
 @media(max-width:820px){.grid{grid-template-columns:1fr}}
@@ -42,13 +42,14 @@
 .dsp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip b{color:var(--acc2)}
 .note{font-size:12.5px;color:var(--mut);margin-top:16px;border-left:3px solid #2b3c66;padding:4px 0 4px 12px}</style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
 <div class="wrap">
   <span class="tag">Prebid.js × AppLink Bidder · 浏览器端 Header Bidding 真实接入</span>
   <h1>开发者 5 分钟接入。<br>这是<b>Prebid.js 端到端</b>的完整链路。</h1>
+  <p class="sub" style="color:#8fbcff;font-weight:700">本页回答：标准 Prebid 接入 5 分钟内能不能真的跑通——浏览器实时 Header Bidding，多买方同场。</p>
   <p class="sub">下面这块 300×250 广告位，由浏览器里的 <b>Prebid.js</b> 实时发起 Header Bidding，把竞价请求发给 <b>AppLink 自定义 Bidder</b>。Prebid.js → 自定义 Bidder → AppLink SSP → 多 DSP 竞价 → 渲染胜出创意——完整链路当场可验证。</p>
 
   <div class="grid">
@@ -76,7 +77,7 @@
     <div class="vcell"><div class="n">价值 04 · 品牌安全 + 可见性</div><p>IAB/GARM 品牌安全分层 + OMID 可见性度量，品牌方与媒体都能验证流量质量与可见性。</p></div>
   </div>
 
-  <div class="note">想看平台完整价值主张与广告主/开发者收益对比？→ <a href="/home.html">首页</a> ｜ 看“质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价”的可解释排序？→ <a href="/ecpm_demo.html">eCPM′ 演示</a> ｜ 看 16 种广告形态与渲染（含 AI 原生与意图识别）→ <a href="/media-demo.html">开发者演示</a> ｜ 开发者 5 分钟接入 → <a href="/register.html#publisher">注册</a> ｜ 全部演示的路线与索引 → <a href="/demo.html">演示中心</a></div>
+  <div class="note">想看平台完整价值主张与广告主/开发者收益对比？→ <a href="/home.html">首页</a> ｜ 看“质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价”的可解释排序？→ <a href="/ecpm_demo.html">eCPM′ 演示</a> ｜ 看 19 种广告形态与渲染（含 6 种 AI 原生与意图识别）→ <a href="/publisher-demo.html">开发者演示</a> ｜ 开发者 5 分钟接入 → <a href="/register.html#publisher">注册</a> ｜ 全部演示的路线与索引 → <a href="/demo.html">演示中心</a></div>
 </div>
 
 <script>
@@ -251,10 +252,10 @@
 
   requestAd(25000);   // 首屏：直连秒出；Prebid 后台加载完（最多等 25s）自动升级为 Prebid.js 竞价
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
-<script src="/demo-map.js?v=92931185"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
+<script src="/demo-map.js?v=cf75525375"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

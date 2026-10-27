@@ -11,7 +11,7 @@ ol{margin:0;padding-left:20px;color:var(--mut)}
 li{margin:6px 0}
 .btn:hover{filter:brightness(1.1)}
 .msg{margin-top:10px;font-size:13px;min-height:16px;color:var(--acc2)}</style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div><div class="wrap">
@@ -43,8 +43,8 @@ li{margin:6px 0}
     <p style="color:var(--mut);margin-top:10px">所有接口均为真实实现，可用 <a href="/index.html">Prebid 端到端演示</a> 当场验证。</p>
   </div>
 </div>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
 <script>
   function regDsp(){
     var name=document.getElementById('d-name').value.trim();
@@ -52,7 +52,7 @@ li{margin:6px 0}
     var rate=parseFloat(document.getElementById('d-rate').value)||0.6;
     var m=document.getElementById('d-msg');
     if(!name||!url){ m.style.color='#ff8a8a'; m.textContent='请填写名称与端点 URL'; return; }
-    m.style.color='#7fd1ff'; m.textContent='提交中…';
+    m.style.color='#8fbcff'; m.textContent='提交中…';
     fetch('/api/dsp/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,endpoint:url,payout_rate:rate})})
       .then(function(r){return r.json();}).then(function(d){
         if(d.ok){ m.style.color='#7CFFB2'; m.textContent='已注册端点：'+(d.endpoint||url)+' · 分成 '+(d.payout_rate!==undefined?d.payout_rate:rate); }
@@ -61,7 +61,7 @@ li{margin:6px 0}
   }
 </script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="/admin.js?v=a98bd7132d"></script><script src="/pub-kit.js?v=141e8d5171"></script><title>收益报表</title>
-<style>.kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<style>.kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 <div id="ctop"></div>
@@ -16,9 +16,9 @@
   <!-- sec-overview = sitemap.js「概览 / 报表」域登记的页内锚点（三级目录的"收益报表"pill 跳这里）。
        没有它 domainnav 只能降级成普通链接，点了不滚动。 -->
   <div id="sec-overview">
-  <div class="card" style="border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.06);font-size:12.5px;line-height:1.8">
+  <div class="card" style="border-color:rgba(92,168,255,.35);background:rgba(92,168,255,.06);font-size:12.5px;line-height:1.8">
     <b>这张表看什么：</b>媒体自己的收益、S2S 回执状态与分媒体明细（凭 api_key 或登录身份只看自己的数据）。
-    如果你是平台运营 / 要查广告主消费与平台毛利，请去 <a href="/reports.html" style="color:#7fd1ff">结算报表（平台对账口径）</a>。
+    如果你是平台运营 / 要查广告主消费与平台毛利，请去 <a href="/reports.html" style="color:#8fbcff">结算报表（平台对账口径）</a>。
   </div>
   <!-- 上手引导：唯一 6 步（与 /publisher.html、/ad_units.html 同源） -->
   <div id="pubReview"></div>
@@ -30,9 +30,9 @@
       <b>登录状态下这里留空即可</b>——后端按你的登录身份只返回<b>你自己站点</b>的数据；
       <b>留空 = 只看你自己站点的数据；全局视图仅管理员可见。<br>
       两把钥匙分工：<b>publishable_key（pk_）</b>给浏览器 SDK 埋点，泄露也不等于泄露收入；<b>api_key（pub_）</b>只留在服务端，用于报表与发奖签名。
-      两者都能在 <a href="/pub-account.html" style="color:#7fd1ff">账户与结算 · 接入密钥</a> 随时查看（不存在"只出现一次、找不回来"）。
+      两者都能在 <a href="/pub-account.html" style="color:#8fbcff">账户与结算 · 接入密钥</a> 随时查看（不存在"只出现一次、找不回来"）。
       需要<b>轮换</b>时自己换不了——轮换会让旧 key 立即失效、必须改埋点，所以由运营在
-      「账号与权限 → 媒体接入密钥」操作并留审计。<a href="/register.html#publisher" style="color:#7fd1ff">去登录/入驻</a>
+      「账号与权限 → 媒体接入密钥」操作并留审计。<a href="/register.html#publisher" style="color:#8fbcff">去登录/入驻</a>
     </div>
   </div>
   <div class="kpi" id="kpi"></div>
@@ -83,8 +83,8 @@
   <div class="card" id="globalCard">
     <h3 style="font-size:14px;margin:0 0 6px">只看你自己的，不看别人的</h3>
     <div class="hint">本页所有数字都是<b>你的站点</b>口径（按登录身份 / api_key 隔离）。
-      平台全局的「分媒体方结算」在运营后台 <a href="/dashboard.html" style="color:#7fd1ff">实时大盘 → SSP 媒体方结算</a>
-      （需管理员身份）；广告主消费与平台毛利对账在 <a href="/reports.html" style="color:#7fd1ff">结算报表</a>。
+      平台全局的「分媒体方结算」在运营后台 <a href="/dashboard.html" style="color:#8fbcff">实时大盘 → SSP 媒体方结算</a>
+      （需管理员身份）；广告主消费与平台毛利对账在 <a href="/reports.html" style="color:#8fbcff">结算报表</a>。
       你是媒体，这两张表不会开放给你——看不到别人的收益，也是给你的数据边界。</div>
   </div>
   <script>
@@ -127,9 +127,10 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       // ② 维度下钻表
       const dl = (d.dim_label||'广告位');
       let h = '<b style="font-size:13px">维度：'+dl+' · 近 '+d.days+' 天</b><div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>'+dl+'</th><th>请求</th><th>胜出</th><th>填充率</th><th>请求 eCPM</th><th>收益(分成)</th></tr></thead><tbody>';
+      const fmtKey = function(k){ if(document.getElementById('drillDim').value==='day'){ const d=new Date(k); if(!isNaN(d)) return (d.getMonth()+1)+'月'+d.getDate()+'日'; } return k; };
       (d.rows||[]).forEach(function(r){
         const fr = r.fill_rate==null ? '—' : (r.fill_rate*100).toFixed(1)+'%';
-        h += '<tr'+(r.archived?' style="opacity:.5"':'')+'><td>'+r.key+(r.archived?' <span class="muted">(已下线)</span>':'')+(r.anomaly?' <span class="muted" title="胜出数大于请求数，通常是统计口径">⚠</span>':'')+'</td><td>'+r.requests+'</td><td>'+r.wins+'</td><td>'+fr+'</td><td>'+(r.ecpm_cny==null?'—':r.ecpm_cny)+'</td><td>'+(r.payout_cny||0).toFixed(4)+'</td></tr>';
+        h += '<tr'+(r.archived?' style="opacity:.5"':'')+'><td>'+fmtKey(r.key)+(r.archived?' <span class="muted">(已下线)</span>':'')+(r.anomaly?' <span class="muted" title="胜出数大于请求数，通常是统计口径">⚠</span>':'')+'</td><td>'+r.requests+'</td><td>'+r.wins+'</td><td>'+fr+'</td><td>'+(r.ecpm_cny==null?'—':r.ecpm_cny)+'</td><td>'+(r.payout_cny||0).toFixed(4)+'</td></tr>';
       });
       h += '</tbody></table></div>';
       if(!(d.rows||[]).length) h += '<div class="muted">该维度在窗口内没有请求样本。</div>';
@@ -254,7 +255,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
         note.innerHTML = '口径说明：我的数据=你自己站点的真实成交；大盘=全站各需求方近 7 日平均出价（' +
           (rows.length ? (rows.length + ' 个需求方，最高 ¥' + Number(mktMax).toFixed(2)) : '暂无数据') +
           '）。两者品类与流量结构不同，<b>不能直接比较高低</b>，只用来看趋势：我的成交价长期明显低于大盘，先查底价与填充率（去 ' +
-          '<a href="/publisher.html" style="color:#7fd1ff">接入引导 · 底价与填充率</a>）。';
+          '<a href="/publisher.html" style="color:#8fbcff">接入引导 · 底价与填充率</a>）。';
       } catch (e) { note.textContent = '基准加载失败：' + e.message; }
     }
     // ── 跨设备身份图谱（我的流量）──
@@ -277,22 +278,22 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       load(); loadTrend(); loadBench(); setInterval(load, 15000);
       var gc = document.getElementById('globalCard');
       if (gc) gc.insertAdjacentHTML('beforeend',
-        '<div class="hint" style="margin-top:6px;color:#fbbf24">你是管理员：上面是全媒体汇总。分媒体方结算明细在 <a href="/dashboard.html" style="color:#7fd1ff">实时大盘</a>。</div>');
+        '<div class="hint" style="margin-top:6px;color:#fbbf24">你是管理员：上面是全媒体汇总。分媒体方结算明细在 <a href="/dashboard.html" style="color:#8fbcff">实时大盘</a>。</div>');
     } else {
       // 未登录：不自动请求，等用户手动填 API key 或登录
-      kpi.innerHTML = '<div style="color:#f0ad4e;padding:12px 0">未登录。请 <a href="/register.html#publisher" style="color:#7fd1ff">登录媒体账号</a> 后自动加载报表，或填入 api_key 后点「查询」。</div>';
+      kpi.innerHTML = '<div style="color:#f0ad4e;padding:12px 0">未登录。请 <a href="/register.html#publisher" style="color:#8fbcff">登录媒体账号</a> 后自动加载报表，或填入 api_key 后点「查询」。</div>';
     }
   </script>
 
 
 </div>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/onboarding.js?v=090dacf7b9"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/onboarding.js?v=91b17dd3ec"></script>
 <script>Onboarding.mount('publisher','onb');
 if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
 
-<script src="/domainnav.js?v=e3d06d5492"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
 <!-- 「混合变现看板」已从本页移除（2026-10-22 走查反馈）：
      这份是<混合变现漏斗>的空壳副本——页面里只有 #mixedBody 一个空表格，没有任何取数逻辑，
      媒体打开就是一张永远空着的表（还会被当成 bug）。有取数逻辑的那份在运营后台
@@ -304,11 +305,11 @@ if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
     这一页只回答<b>广告变现</b>："我的广告位赚了多少、什么时候结算"。<br>
     "订阅 + 广告两条漏斗怎么互相影响"属于<b>混合变现</b>，需要你先接入订阅/内购数据——
     平台当前<b>还没有</b>这个数据源，所以此处不放空表占位。<br>
-    运营侧的同类分析当前在 <a href="/ops-lab.html" style="color:#7fd1ff">研究台 → 混合变现漏斗</a>；
+    运营侧的同类分析当前在 <a href="/ops-lab.html" style="color:#8fbcff">研究台 → 混合变现漏斗</a>；
     你的订阅数据一接入，媒体侧这里会给出真实漏斗与"广告是否蚕食订阅"的结论。
   </div>
 </div>
   </div><!-- /#sec-overview -->
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

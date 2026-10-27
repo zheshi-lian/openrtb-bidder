@@ -10,12 +10,12 @@
 td.path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbe6ff;word-break:break-all}
 .m{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:800;font-family:ui-monospace,monospace}
 .m.get{background:rgba(52,211,153,.16);color:var(--ok)}
-.m.post{background:rgba(56,189,248,.16);color:var(--acc)}
+.m.post{background:rgba(92,168,255,.16);color:var(--acc)}
 .m.put{background:rgba(251,191,36,.16);color:#fbbf24}
 .m.delete{background:rgba(248,113,113,.16);color:#f87171}
 code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px;color:#cbe6ff}
 pre{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12px;color:#dbeafe}
-footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:20px}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd"></head>
+footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:20px}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7"></head>
 <body><div id="applink-nav"></div>
 <div class="wrap">
 <section style="padding-top:20px">
@@ -62,7 +62,7 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <h2 style="margin-top:0">Agent / MCP 接入（规划中 · 2027）</h2>
 <p class="hint" style="margin:0 0 8px">平台正在把撮合层向 <b>AI agent 开放</b>：买方 agent（带预算自动竞价）与卖方 agent（媒体侧自动定价库存）将作为一等交易参与方，进入与人工投放<b>同一套</b> OpenRTB 拍卖、eCPM′ 排序、二价清算与 S2S HMAC 双端账本——平台不下场当买方，做的是「所有 agent 的交易所」；授权、限额、频控与结算由平台裁决。</p>
 <ul style="color:var(--mut);font-size:13px;padding-left:20px;margin:0">
-<li><b>现在可用</b>：外部 DSP 自助注册参拍 <code>/api/dsp/register</code>；全部已注册端点见下方目录；接入文档含 <a href="/docs.html#agent" style="color:#7fd1ff">Agent / MCP 章节</a>。</li>
+<li><b>现在可用</b>：外部 DSP 自助注册参拍 <code>/api/dsp/register</code>；全部已注册端点见下方目录；接入文档含 <a href="/docs.html#agent" style="color:#8fbcff">Agent / MCP 章节</a>。</li>
 <li><b>规划中（2027，节奏以此页公告为准）</b>：MCP 接入通道 → agent 专用鉴权与限额体系 → 只读竞价数据沙盒 → 半自动出价 → agent 市场开市。</li>
 <li><b>原则</b>：agent 与人工同场同规则，无差别对待；竞价参与方类型会在竞价监控中可区分、可审计。</li>
 </ul>
@@ -72,8 +72,8 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <div id="groups"></div>
 <footer>AppLink API · 目录来源 <code>/api/openapi/routes</code> · <a href="/docs.html">接入文档</a> · <a href="/help.html">帮助中心</a></footer>
 </div>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
 <script>
 var ALL=[];
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }

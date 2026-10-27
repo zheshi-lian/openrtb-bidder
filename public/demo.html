@@ -29,7 +29,7 @@
 .tags span{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:#8fa1c4;margin-right:6px}
 .clusters{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .cluster{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px}
-.cluster .ct{font-weight:700;font-size:13px;color:#7dd3fc;letter-spacing:.04em;margin:2px 0 10px}
+.cluster .ct{font-weight:700;font-size:13px;color:#8fbcff;letter-spacing:.04em;margin:2px 0 10px}
 .dcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
         padding:10px 12px;text-decoration:none;color:var(--txt);margin-bottom:8px;transition:border-color .16s ease}
 .dcard:last-child{margin-bottom:0}
@@ -38,7 +38,7 @@
 .dcard span{color:var(--gray);font-size:12px;line-height:1.7;display:block}
 .note{margin-top:22px;padding:12px 15px;border:1px dashed var(--line);border-radius:11px;color:var(--gray);font-size:12.5px;line-height:1.85}
 .note b{color:var(--txt)}
-.note a{color:#7fd1ff;text-decoration:none}
+.note a{color:#8fbcff;text-decoration:none}
 .note a:hover{text-decoration:underline}
 /* ── 实景区（2026-10-25）：9 个免费产品的真实闭环 ─────────────────── */
 .live-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}
@@ -54,39 +54,40 @@
 .pcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
 .pcard:hover{border-color:var(--pri);transform:translateY(-2px)}
 .pcard .pn{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:6px}
-.pcard .pn .fmt{font-size:10px;color:#7dd3fc;border:1px solid rgba(125,211,252,.35);border-radius:999px;padding:1px 7px;font-weight:400}
+.pcard .pn .fmt{font-size:10px;color:#8fbcff;border:1px solid rgba(125,211,252,.35);border-radius:999px;padding:1px 7px;font-weight:400}
 .pcard .pd{color:var(--gray);font-size:12px;line-height:1.7;margin-top:5px}
-.pcard .pu{color:#7fd1ff;font-size:11.5px;margin-top:7px}
+.pcard .pu{color:#8fbcff;font-size:11.5px;margin-top:7px}
 .live-note{margin-top:12px;color:var(--gray);font-size:11.5px;line-height:1.8}
 </style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body data-consumer="wide">
 <div class="wrap">
-  <h1>演示中心</h1>
+  <div style="color:#8fbcff;font-size:12px;font-weight:800;letter-spacing:.2em;margin-bottom:10px">DEMO CENTER · 演示中心</div>
+  <h1>先看真实数据，<b>再走一遍全流程</b>。</h1>
   <div class="sub">
     AppLink 是 <b>AI 驱动的全自动增长平台</b>：广告主输入目标与预算，AI 全自动建计划、做素材、出价调优；开发者流量自动卖出更高 eCPM。演示分两层：<b>实景</b>——平台自己的 9 个免费产品已经在真实跑「开发者变现 × 广告主投放 × 平台运营」的完整闭环，数字来自真实接口；
     <b>角色与机制演示</b>——带你按角色走一遍流程、把引擎算法拆开看。
   </div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px">
-    <a href="/advertiser-demo.html" style="padding:11px 22px;border-radius:11px;background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122A;font-weight:800;font-size:13.5px;text-decoration:none">▶ 30 秒看全自动投放（从这里开始）</a>
-    <a href="/media-demo.html" style="padding:11px 22px;border-radius:11px;border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:13.5px;text-decoration:none">我是开发者，看变现</a>
+    <a href="/advertiser-demo.html" style="padding:11px 22px;border-radius:11px;background:#f3f5fa;color:#04122A;font-weight:800;font-size:13.5px;text-decoration:none">第 2 站 ▶ 30 秒看全自动投放</a>
+    <a href="/publisher-demo.html" style="padding:11px 22px;border-radius:11px;border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:13.5px;text-decoration:none">第 3 站 · 我是开发者（Publisher）</a>
   </div>
 
   <!-- ══ 实景区：9 个免费产品的真实闭环（/api/demo/showcase，数字可溯源）══ -->
-  <div class="sec-h" id="live" style="scroll-margin-top:96px"><b>平台实景 · 9 个免费产品的真实闭环</b><span>免登录 · 数据来自平台真实接口</span></div>
+  <div class="sec-h" id="live" style="scroll-margin-top:96px"><b>第 1 站 · 平台实景</b><span>9 个免费产品的真实闭环 · 免登录 · 数据来自平台真实接口</span></div>
   <div id="liveBody">
     <div class="sub">加载中…（/api/demo/showcase）</div>
   </div>
   <div class="live-note" id="liveNote"></div>
 
-  <div class="sec-h"><b>推荐路线</b><span>先看上面的实景，再按角色走流程，最后回到用户</span></div>
+  <div class="sec-h"><b>主线 · 第 2–4 站</b><span>按角色走流程，最后进真实产品</span></div>
   <div class="route" id="routeBody">
     <div class="sub">加载中…（演示目录）</div>
   </div>
 
   <div class="sec-h" id="special" style="scroll-margin-top:96px"><b>进阶专区</b><span>想拆开引擎看机制再看——正常看完主线不需要这里</span></div>
-  <details><summary style="cursor:pointer;color:#7dd3fc;font-size:13px;font-weight:700;padding:8px 0">展开 6 个机制专项演示（激励闭环 / eCPM′ / AI 原生位 / Prebid / 价值链对照 / 回归控制台）</summary>
+  <details><summary style="cursor:pointer;color:#8fbcff;font-size:13px;font-weight:700;padding:8px 0">展开 6 个机制专项演示（激励闭环 / eCPM′ / AI 原生位 / Prebid / 价值链对照 / 回归控制台）</summary>
   <div id="specialBody">
     <div class="sub">加载中…（演示目录）</div>
   </div>
@@ -162,11 +163,11 @@
   });
 })();
 </script>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/nav.js?v=n20261027"></script>
-<script src="/demo-map.js?v=92931185"></script>
-<script src="/footer.js?v=55d5f70604"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=bea7345596"></script>
+<script src="/demo-map.js?v=cf75525375"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

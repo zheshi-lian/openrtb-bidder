@@ -40,7 +40,7 @@
 .preflight-list li.info{color:#93a3c4}
 .modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(3,8,20,.62);padding:20px}
 .modal-content{background:#16203a;border:1px solid #2f4170;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);width:100%;max-height:88vh;overflow:auto}
-.modal-content h2{margin-top:0}</style><link rel="stylesheet" href="/design.css?v=a7f73995cd">
+.modal-content h2{margin-top:0}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
 </head>
 <body>
 
@@ -81,7 +81,7 @@
  <div class="panel" style="margin:10px 0;padding:12px 14px">
  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
  <b style="font-size:13px">🧭 距离开始投放还差什么</b>
- <a href="/growth-checklist.html" style="margin-left:auto;color:#7fd1ff;font-size:12px">看完整开投清单 →</a>
+ <a href="/growth-checklist.html" style="margin-left:auto;color:#8fbcff;font-size:12px">看完整开投清单 →</a>
  </div>
  <div id="readySteps" class="hint">读取中…</div>
  </div>
@@ -160,7 +160,7 @@
  <option value="real_estate">real_estate · 房产</option>
  </optgroup>
  </select>
- <div class="hint" style="margin-top:3px;line-height:1.7">默认<b>不限</b>＝所有品类的库存都能投，先跑起来再说。<br>选定某一品类后，只会投<b>同品类</b>的媒体库存——收窄会减少曝光；若该品类暂时没有对应库存，曝光会明显变少甚至为 0。不确定就保持「不限」。<br><span id="catIabHint" style="color:#34d399"></span></div>
+      <div class="hint" style="margin-top:3px;line-height:1.7">默认<b>不限</b>＝所有品类的库存都能投，先跑起来再说。<br>选定某一品类后，只会投<b>同品类</b>的媒体库存——收窄会减少曝光；若该品类暂时没有对应库存，曝光会明显变少甚至为 0。不确定就保持「不限」。<br><span id="catIabHint" style="color:#34d399"></span><br><span id="catCoverage" style="line-height:1.7"></span></div>
  </div>
  </div>
  <div class="row">
@@ -350,7 +350,7 @@
  <div style="border:1px solid #2f4170;border-radius:10px;padding:10px 12px;background:#0d1730;margin:8px 0">
  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
  <label style="margin:0;font-weight:600">⭐ 我的素材（从素材库选择；多选 = A/B 自动优选 + 疲劳度降权）</label>
- <a href="/adv-media.html?pick=1" style="margin-left:auto;color:#7fd1ff;font-size:12px">去素材库挑选（选完带回这里）→</a>
+ <a href="/adv-media.html?pick=1" style="margin-left:auto;color:#8fbcff;font-size:12px">去素材库挑选（选完带回这里）→</a>
  </div>
  <select id="crmulti" multiple size="4" onchange="syncCreativeId()"></select>
  <input type="hidden" id="creative_id" value="0">
@@ -361,7 +361,7 @@
  <span class="hint">投放预览（即将下发的创意）：</span>
  <span id="cp-title" style="color:#e8eefc;font-weight:600;font-size:13px"></span>
  <span id="cp-meta" class="hint"></span>
- <a href="/adv-media.html" style="margin-left:auto;color:#7fd1ff;font-size:12px">去素材库管理 →</a>
+ <a href="/adv-media.html" style="margin-left:auto;color:#8fbcff;font-size:12px">去素材库管理 →</a>
  </div>
  <iframe id="cp-frame" title="创意预览" sandbox="allow-scripts" style="width:100%;height:150px;border:1px solid #2f4170;border-radius:8px;background:#0d1730"></iframe>
  </div>
@@ -380,7 +380,7 @@
  </div>
  <div class="hint" style="margin:-4px 0 10px">广告按 <b>CPM 曝光</b> 计费，但效果数据来自「点击」：这里留空或素材没带链接 → 点了不跳转、点击不计数，CTR 与转化全为 0，优化没有输入。<b>一定要填真实可访问的 http(s) 地址</b>。</div>
  <label>兜底创意 HTML（可选 · 仅当上面没选任何素材时才下发，一般不用改）</label><textarea id="creative" rows="2" oninput="updatePreflight();updateCreativePreview()">&lt;div style="padding:10px;background:#9b59b6;color:#fff;border-radius:6px"&gt;下载即领福利&lt;/div&gt;</textarea>
- <div class="hint" style="margin:-4px 0 10px">它只是技术兜底（流量进来时有东西可渲染），<b>不能当作素材</b>：没有素材的计划不会参拍。试玩素材请先到 <a href="/adv-media.html" style="color:#7fd1ff">素材库 → 创意自动化</a> 生成并存库。</div>
+ <div class="hint" style="margin:-4px 0 10px">它只是技术兜底（流量进来时有东西可渲染），<b>不能当作素材</b>：没有素材的计划不会参拍。试玩素材请先到 <a href="/adv-media.html" style="color:#8fbcff">素材库 → 创意自动化</a> 生成并存库。</div>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:12px;margin:8px 0">
  <div><label style="display:block;margin-bottom:3px">⭐ 自测沙箱（测试链路不扣费）</label>
  <select id="sandbox" style="width:100%">
@@ -704,8 +704,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  el.style.cssText = 'margin:10px 0 14px;padding:10px 14px;border-radius:10px;font-size:12.5px;line-height:1.75;' +
  'border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.08);color:#fbbf24';
  el.innerHTML = '⚠ <b>演示数据</b>：当前未登录，列表里的是示例计划，<b>新建的计划只会存在你自己的浏览器里</b>，' +
- '不会提交到平台、不会进入审核、也不会投放。要真正投放请先 <a href="/login.html" style="color:#7fd1ff">登录广告主账号</a>' +
- '（还没有账号？<a href="/register.html" style="color:#7fd1ff">免费注册</a>）。';
+ '不会提交到平台、不会进入审核、也不会投放。要真正投放请先 <a href="/login.html" style="color:#8fbcff">登录广告主账号</a>' +
+ '（还没有账号？<a href="/register.html" style="color:#8fbcff">免费注册</a>）。';
  var anchor = document.getElementById('ctop');
  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
  else document.body.insertBefore(el, document.body.firstChild);
@@ -999,6 +999,31 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  ? ('对应 IAB 编号：' + CAT_IAB_HINT[v] + '——媒体侧上报这些 IAB 枚举时，竞价侧会自动翻译并匹配本计划')
  : '';
  }
+ // 品类库存覆盖预检（2026-10-27）：预检不再只是前端规则——拉真实库存回答"这个品类有没有量"。
+ // 端点带鉴权（广告主/管理员）；游客或未登录时 401 静默跳过，不影响建计划流程。
+ (function fetchCatCoverage(){
+ const covEl = document.getElementById('catCoverage');
+ if (!covEl) return;
+ const v = sel ? sel.value : '';
+ if (!v || v === 'all') { covEl.textContent = ''; covEl.style.color = ''; return; }
+ covEl.textContent = '正在查询该品类近 7 天真实库存…';
+ covEl.style.color = '';
+ fetch('/api/advertiser/cat-coverage?cat=' + encodeURIComponent(v))
+ .then(function(r){ return r.ok ? r.json() : null; })
+ .then(function(d){
+ if (!d || !d.ok) { covEl.textContent = ''; return; }
+ if (d.verdict === 'empty') {
+ covEl.style.color = '#f87171';
+ covEl.textContent = '⚠ 该品类近 ' + (d.days || 7) + ' 天 0 条竞价请求——收窄到此品类大概率 0 曝光，强烈建议改回「不限」（教育↔效率、工具↔娱乐等邻接组合平台会自动降级参拍）。';
+ } else {
+ covEl.style.color = '';
+ covEl.textContent = '近 ' + (d.days || 7) + ' 天该品类 ' + d.requests_7d + ' 条竞价请求 · 来自 ' + d.publishers_7d + ' 家媒体 · 占全站 ' +
+ (d.share != null ? (d.share * 100).toFixed(1) + '%' : '—') +
+ (d.cat_missing_rate != null ? '（其中 ' + (d.cat_missing_rate * 100).toFixed(1) + '% 的流量未申报品类，收窄后这部分必然无曝光）' : '');
+ }
+ })
+ .catch(function(){ covEl.textContent = ''; });
+ })();
  updatePreflight();
  }
  function onPromotionChange(){
@@ -1715,7 +1740,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  '<div id="cc-list" style="max-height:48vh;overflow:auto">'+items+'</div>'+
  '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">'+
  '<button id="cc-cancel" style="background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit">取消</button>'+
- '<button id="cc-ok" style="background:#34d399;color:#04122a;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit;font-weight:700">保存绑定</button></div>';
+ '<button id="cc-ok" style="background:#34d399;color:#0a0f1c;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit;font-weight:700">保存绑定</button></div>';
  overlay.appendChild(box); document.body.appendChild(overlay);
  function close(){ if(overlay.parentNode) overlay.parentNode.removeChild(overlay); }
  box.querySelector('#cc-cancel').onclick=close;
@@ -1773,7 +1798,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  out.innerHTML = '<span style="color:' + col + ';font-weight:700">AI 可读性 ' + s + '/100</span>' +
  (bad.length
  ? '<span style="color:#93a3c4"> · 待修：' + bad.slice(0,3).map(c => escAi(c.name)).join('、') + (bad.length>3?' 等 '+bad.length+' 项':'') +
- '——<a href="/tool/seo-check.html?url=' + encodeURIComponent(url) + '" target="_blank" style="color:#7fd1ff">看完整报告 →</a></span>'
+ '——<a href="/tool/seo-check.html?url=' + encodeURIComponent(url) + '" target="_blank" style="color:#8fbcff">看完整报告 →</a></span>'
  : '<span style="color:#93a3c4"> · 各项通过，AI 与搜索引擎都读得懂这页</span>');
  }catch(e){ out.innerHTML = '<span style="color:#f87171">体检失败：' + escAi(e.message) + '</span>'; }
  finally { btn.disabled = false; btn.textContent = '🔍 落地页 AI 体检'; }
@@ -1817,7 +1842,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  '<div style="font-size:14px;color:#e8eefc;font-weight:700">'+(i+1)+'. '+escAi(x.title)+'</div>'+
  '<div style="font-size:12px;color:#93a3c4;margin-top:3px">'+escAi(x.subtitle)+' · CTA：'+escAi(x.cta)+' · 可玩玩法：'+escAi(x.playable_mode)+'</div>'+
  '<div style="font-size:11px;color:#7f8c8d;margin-top:3px">关键词：'+escAi((x.keywords||[]).join(', '))+(x.rationale?(' ｜ '+escAi(x.rationale)):'')+'</div>'+
- '<button class="ai-use" data-i="'+i+'" style="margin-top:8px;background:#34d399;color:#04122a;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font:inherit;font-weight:700">采用这条</button>'+
+ '<button class="ai-use" data-i="'+i+'" style="margin-top:8px;background:#34d399;color:#0a0f1c;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font:inherit;font-weight:700">采用这条</button>'+
  '</div>').join('');
  box.innerHTML='<div style="font-size:15px;font-weight:700;color:#e8eefc;margin-bottom:6px">AI 创意建议</div>'+
  '<div class="hint" style="margin-bottom:8px">「采用」= 回填活动名称 + 意图标签；兜底创意 HTML 会按标题/CTA 重建（素材库创意优先）。</div>'+rows+
@@ -1909,7 +1934,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if(!c) return '';
  var t = c.type || '';
  if (c.media_url && t === 'image') return '<img decoding="async" src="'+c.media_url+'" style="max-width:100%;max-height:130px;display:block;margin:0 auto">';
- if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial')) return '<div style="padding:18px;text-align:center;color:#9fb3d9;font-family:system-ui">🎬 视频 / VAST 素材<br><a href="'+c.media_url+'" target="_blank" style="color:#7fd1ff">'+c.media_url+'</a></div>';
+ if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial')) return '<div style="padding:18px;text-align:center;color:#9fb3d9;font-family:system-ui">🎬 视频 / VAST 素材<br><a href="'+c.media_url+'" target="_blank" style="color:#8fbcff">'+c.media_url+'</a></div>';
  if (t === 'native' || t === 'push') return '<div style="padding:16px;color:#e8eefc;font-family:system-ui"><b>'+String(c.title||'')+'</b><div style="color:#9fb3d9;margin-top:6px;white-space:pre-wrap">'+String(c.content||'')+'</div></div>';
  return String(c.content || '');
  }
@@ -1985,7 +2010,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (c.conversion_event) cfgBits.push("转化:" + c.conversion_event);
  if (c.attribution_partner) cfgBits.push("归因:" + c.attribution_partner);
  const cfgCell = cfgBits.length ? cfgBits.join(" · ") : '<span style="color:#7f8c8d">默认（匀速/不限）</span>';
- tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td>${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${stateCell(c)}</td><td>${envCell(c)}</td><td><a href="/adv-report.html?cid=${c.id}#card-perf" style="color:#7fd1ff;text-decoration:none" title="在「报表 Reports → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid=${c.id}" style="color:#7fd1ff;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button></td>`; tr.className = hl ? "camp-new" : "";
+ tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td>${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${stateCell(c)}</td><td>${envCell(c)}</td><td><a href="/adv-report.html?cid=${c.id}#card-perf" style="color:#8fbcff;text-decoration:none" title="在「报表 Reports → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid=${c.id}" style="color:#8fbcff;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button></td>`; tr.className = hl ? "camp-new" : "";
  tb.appendChild(tr); });
  var _cc = document.getElementById('campCount');
  if (_cc) _cc.textContent = '显示 ' + _shown + ' / 共 ' + list.length + ' 条'
@@ -2039,7 +2064,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  let btn = '';
  if (s.btn){
  const st = 'padding:4px 9px;font-size:11.5px;border:0;border-radius:8px;cursor:pointer;font-family:inherit;'
- + (s.btn.primary ? 'background:#34d399;color:#04122a;font-weight:700;'
+ + (s.btn.primary ? 'background:#34d399;color:#0a0f1c;font-weight:700;'
  : (s.btn.danger ? 'background:#c0392b;color:#fff;' : 'background:#2a3550;color:#e8eefc;'));
  btn = '<div style="margin-top:5px"><button style="'+st+'" onclick="'+s.btn.fn+'('+c.id+', this)">'+s.btn.label+'</button></div>';
  }
@@ -2050,7 +2075,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  const n = Number(c.creative_id) || 0;
  const bound = n > 0 || !!c.has_creative;
  const st = 'padding:4px 9px;font-size:11.5px;border:0;border-radius:8px;cursor:pointer;font-family:inherit;'
- + (bound ? 'background:#2a3550;color:#e8eefc;' : 'background:#34d399;color:#04122a;font-weight:700;');
+ + (bound ? 'background:#2a3550;color:#e8eefc;' : 'background:#34d399;color:#0a0f1c;font-weight:700;');
  return (bound ? '<span class="pill ok">'+(n ? ('#'+n) : '已绑多素材')+'</span>' : '<span class="pill bad">⚠ 未绑定</span>')
  + '<div style="margin-top:5px"><button style="'+st+'" onclick="manageCreatives('+c.id+')">'+(bound ? '改绑定' : '绑定素材')+'</button></div>';
  }
@@ -2139,7 +2164,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  box.innerHTML = (left ? ('还差 <b>' + left + '</b> 步就能投出去：') : '<b>✅ 全部就绪</b>：')
  + '<ul style="margin:6px 0 0;padding-left:18px;line-height:1.9">'
  + steps.map(s => '<li>' + (s.done ? '<span style="color:#34d399">✓ ' : '<span style="color:#fbbf24">○ ') + s.text + '</span>'
- + (!s.done ? (s.href ? (' <a href="' + s.href + '" style="color:#7fd1ff">' + s.act + ' →</a>')
+ + (!s.done ? (s.href ? (' <a href="' + s.href + '" style="color:#8fbcff">' + s.act + ' →</a>')
  : (' <span style="color:#93a3c4">' + s.act + '</span>')) : '')
  + '</li>').join('')
  + '</ul>';
@@ -2349,7 +2374,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  // 程序化 click 后事件会冒泡回 drop → 再 click 就死循环，必须阻断
  input.addEventListener('click', function(e){ e.stopPropagation(); });
  input.addEventListener('change', function(){ if (input.files && input.files[0]) impReadFile(input.files[0]); input.value = ''; });
- drop.addEventListener('dragover', function(e){ e.preventDefault(); drop.style.borderColor = '#7fd1ff'; drop.style.background = 'rgba(127,209,255,.06)'; });
+ drop.addEventListener('dragover', function(e){ e.preventDefault(); drop.style.borderColor = '#8fbcff'; drop.style.background = 'rgba(127,209,255,.06)'; });
  drop.addEventListener('dragleave', function(){ drop.style.borderColor = '#2f4170'; drop.style.background = ''; });
  drop.addEventListener('drop', function(e){
  e.preventDefault(); drop.style.borderColor = '#2f4170'; drop.style.background = '';
@@ -2648,7 +2673,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  }
  box.innerHTML = total > 0
  ? '👥 当前受众池：<b style="color:#34d399">' + total.toLocaleString() + '</b> 台设备（内存 ' + mem.toLocaleString() + ' / 已持久化 ' + per.toLocaleString() + '；随投放自动积累，无需上传名单）' + winHtml + lastHtml
- : '👥 当前受众池：<b style="color:#fbbf24">0</b> 台设备——先正常投出门槛曝光积累种子，或到 <a href="/adv-attribution.html" style="color:#7fd1ff">归因 / 回传</a> 接通转化扩大种子池（Lookalike 依赖同一批种子画像）';
+ : '👥 当前受众池：<b style="color:#fbbf24">0</b> 台设备——先正常投出门槛曝光积累种子，或到 <a href="/adv-attribution.html" style="color:#8fbcff">归因 / 回传</a> 接通转化扩大种子池（Lookalike 依赖同一批种子画像）';
  }).catch(function () { box.innerHTML = ''; });
  };
  ['rt','la','excl_installed','excl_converted'].forEach(function (id) {
@@ -2677,10 +2702,10 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=c3a1e2038f"></script>
-<script src="/console_top.js?v=d14e097ae3"></script>
-<script src="/domainnav.js?v=e3d06d5492"></script>
-<script src="/consent.js?v=09b3634a6e"></script>
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/console_top.js?v=736664ba41"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/copilot-widget.js?v=ddfa912b5c"></script>
 <script>
