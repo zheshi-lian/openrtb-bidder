@@ -119,6 +119,16 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  </div>
  </div>
 
+ <div class="card">
+ <h3>隐私删除（GDPR / PIPL 数据主体删除权）</h3>
+ <div class="hint">数据主体要求删除其数据时：填入 SDK 采集时使用的<b>原始设备指纹</b>（未哈希，服务端自行加盐哈希后匹配），平台物理删除该指纹在采集侧（sdk_device / sdk_event，限你自己上报的行）、身份图谱与再营销池中的记录，并写 <code>privacy_delete_log</code> 留痕。<b>不可恢复——操作前与数据主体的请求核对清楚。</b>管理员视角的删除日志接口：GET /api/privacy/delete-log。</div>
+ <div style="display:flex;gap:6px;align-items:end;margin:8px 0;flex-wrap:wrap">
+ <input id="pv-fp" placeholder="原始设备指纹（未哈希）" style="flex:1;min-width:220px">
+ <button class="bad" onclick="pvDelete()">执行删除</button>
+ </div>
+ <div id="pv-out" class="hint" style="margin-top:6px">—</div>
+ </div>
+
  <div class="card" id="sec-email">
  <h3>邮箱验证（提现前置）</h3>
  <div class="hint">未验证不影响接 SDK 与看收益；<b>发起提现前必须完成</b>（与广告主侧真实扣费授权同一安全级别）。</div>
@@ -579,6 +589,23 @@ var _keys = { pk: '', sk: '' };
  }
  whoami(); loadKey(); loadPay(); loadSettle(); loadPayout(); loadWinNotices(); loadAlerts(); loadRewardSummary();
  loadWh(); loadBa(); loadDv();
+ // ── 隐私删除（2026-10-28 接线 POST /api/privacy/delete-device：GDPR/PIPL 数据主体删除权此前仅 curl 可用）──
+ async function pvDelete(){
+ if (!whoami()) return;
+ var fp = document.getElementById('pv-fp').value.trim();
+ if (!fp) return alert('请填原始设备指纹（SDK 采集时的未哈希值）');
+ if (!confirm('确认删除该指纹的全部相关数据？\n\n将物理删除 sdk_device / sdk_event / 身份图谱 / 再营销池中的记录，不可恢复。\n请确认已与数据主体的删除请求核对。')) return;
+ var r = await fetch('/api/privacy/delete-device', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ fp: fp }) });
+ var d = await r.json().catch(function(){ return {}; });
+ var el = document.getElementById('pv-out');
+ if (!d.ok) { el.innerHTML = '<span style="color:#f87171">删除失败：' + esc(d.error || r.status) + '</span>'; return; }
+ var del = d.deleted || {};
+ var parts = Object.keys(del).map(function(k){ return k + ' ' + del[k] + ' 条'; });
+ el.innerHTML = '<span style="color:#34d399">已执行 ✓</span>（指纹 ' + esc(d.fp_hash_prefix || '') + '）' +
+ (parts.length ? '：' + esc(parts.join('，')) : '：该指纹无任何记录') +
+ ((d.scope_note || []).length ? '<div class="hint">' + esc(d.scope_note.join('；')) + '</div>' : '');
+ document.getElementById('pv-fp').value = '';
+ }
  </script>
 
 <script src="/sitemap.js?v=254e16a32d"></script>

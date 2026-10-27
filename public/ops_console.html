@@ -61,6 +61,18 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr></thead>
  <tbody></tbody>
  </table></div></div>
+
+ <!-- 隐私删除日志（2026-10-28 接线 GET /api/privacy/delete-log：GDPR/PIPL 合规留痕，此前仅 curl 可查） -->
+ <div style="margin-top:18px;border-top:1px dashed #2f4170;padding-top:14px">
+ <h3 style="margin-top:0;font-size:14px">隐私删除日志（privacy_delete_log · 最近 100 条）</h3>
+ <p class="hint" style="margin:0 0 8px">GDPR/PIPL 数据主体删除权的执行留痕：谁（requester）对哪个指纹执行了物理删除、删了哪些表多少行。审计/监管检查用。</p>
+ <button class="go" onclick="loadPvLog()">刷新隐私删除日志</button>
+ <span class="msg" id="pvLogMsg"></span>
+ <div style="overflow:auto;margin-top:8px"><div class="tablewrap"><table id="pvLogTable">
+ <thead><tr><th>时间</th><th>请求方</th><th>指纹(SDK侧哈希)</th><th>删除明细</th></tr></thead>
+ <tbody><tr><td colspan="4" class="hint">点击「刷新」加载</td></tr></tbody>
+ </table></div></div>
+ </div>
  </div>
 
  <!-- 邀请码 -->
@@ -269,6 +281,21 @@ const $=id=>document.getElementById(id);
 function tok(){ try{ var l=JSON.parse(localStorage.getItem('applink_admin')||sessionStorage.getItem('applink_admin')||'null'); if(l&&l.token) return l.token; }catch(e){} return localStorage.getItem('auth_token')||sessionStorage.getItem('auth_token')||''; }
 function H(){ return { 'Content-Type':'application/json', 'Authorization':'Bearer '+tok() }; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ── 隐私删除日志（2026-10-28 接线：GDPR/PIPL 合规留痕，顶层作用域——内联 onclick 全局解析）──
+function loadPvLog(){
+  const m=$('pvLogMsg'); m.className='msg info'; m.textContent='加载中…';
+  fetch('/api/privacy/delete-log',{headers:H()}).then(r=>r.json()).then(j=>{
+    const tb=$('pvLogTable').querySelector('tbody'); tb.innerHTML='';
+    if(j.error){ m.className='msg err'; m.textContent='加载失败：'+j.error; return; }
+    (j.rows||[]).forEach(x=>{ const tr=document.createElement('tr');
+      let del=x.deleted_json||''; try{ del=Object.entries(JSON.parse(del)).map(([k,v])=>k+' '+v).join('，'); }catch(e){}
+      tr.innerHTML='<td class="mono">'+esc(x.created_at)+'</td><td>'+esc((x.requester_type||'')+(x.requester?('/'+x.requester):''))+'</td><td class="mono">'+esc(String(x.fp_hash_sdk||'').slice(0,16))+'…</td><td>'+esc(del)+'</td>';
+      tb.appendChild(tr); });
+    if(!(j.rows||[]).length) tb.innerHTML='<tr><td colspan="4" class="hint">还没有隐私删除记录</td></tr>';
+    m.className='msg ok'; m.textContent='共 '+((j.rows||[]).length)+' 条';
+  }).catch(e=>{ m.className='msg err'; m.textContent='加载失败：'+e.message; });
+}
 
 async function boot(){
  if(!tok()){ $('gateMsg').textContent='未检测到登录令牌，请先以管理员身份登录（/login.html）。'; return; }

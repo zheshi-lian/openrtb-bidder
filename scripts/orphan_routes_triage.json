@@ -1,1645 +1,1645 @@
 {
-  "generated_at": "2026-10-27",
-  "note": "孤儿端点逐条分诊（6 个领域 agent 逐条核对源码片段+public 引用）；action: WIRE=接线/OFFLINE=下线/FIX=修复/CALLBACK=外部回调/OPS=内部保留/PLAN=标规划中/WIRED-ALREADY=审计误报已接线 ｜ 2026-10-27 审计新增 2 条已登记；新增端点要么接线、要么在此登记 action，否则回归 FAIL。",
-  "items": [
-    {
-      "path": "/api/admin/ad-units/:id/review",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "review.html 单元审核已调用（拼接），审计误报"
-    },
-    {
-      "path": "/api/admin/ai-quota",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "account.html 账号卡加 AI 额度直接调整入口",
-      "reason": "后端可用；页面只有申请审批流，缺运营直接调额入口"
-    },
-    {
-      "path": "/api/admin/ai-usage",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "account.html 额度卡内展示该广告主用量",
-      "reason": "运营查单广告主 AI 用量无入口，与 ai-quota 一并挂"
-    },
-    {
-      "path": "/api/admin/alert-test",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "告警链路自检，curl 验证飞书推送，无需 UI"
-    },
-    {
-      "path": "/api/admin/app-sdk-intel",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops-intel.html SDK 情报页已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/app-sdk-intel/leads",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops-intel.html BD 线索视图已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/audit",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops_console.html 审计查询已接线（含 CSV 导出）"
-    },
-    {
-      "path": "/api/admin/bid-snapshot",
-      "action": "WIRED-ALREADY",
-      "priority": "P1",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/admin/bind-remaining-creatives",
-      "action": "DELETED",
-      "priority": "P3",
-      "target": "-",
-      "reason": "一次性回填，同逻辑留 scripts/bind_remaining_creatives.js，已删除"
-    },
-    {
-      "path": "/api/admin/budget-tune/log",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "每日03:00 定时调优日志查看口，内部运维保留"
-    },
-    {
-      "path": "/api/admin/budget-tune/run",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "定时任务手动触发/预演（dry_run 护栏），广告主另有自助版"
-    },
-    {
-      "path": "/api/admin/contract-templates/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "contracts.html delTpl 已调用删除"
-    },
-    {
-      "path": "/api/admin/creative-workshop",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "注释明确仅留代客操作/抽查；广告主版已接 creative-auto.html"
-    },
-    {
-      "path": "/api/admin/cross-link",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops-intel.html 跨端关联已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/data-coop/aggregate",
-      "action": "PLAN",
-      "priority": "P3",
-      "target": "-",
-      "reason": "数据合作社默认关闭的原型，UI 展示须标规划中"
-    },
-    {
-      "path": "/api/admin/data-coop/exit",
-      "action": "PLAN",
-      "priority": "P3",
-      "target": "-",
-      "reason": "数据合作社默认关闭的原型，UI 展示须标规划中"
-    },
-    {
-      "path": "/api/admin/data-coop/join",
-      "action": "PLAN",
-      "priority": "P3",
-      "target": "-",
-      "reason": "数据合作社默认关闭的原型，UI 展示须标规划中"
-    },
-    {
-      "path": "/api/admin/disputes/:id",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "tickets.html 申诉工单卡加处理/结论入口",
-      "reason": "申诉后端链路完整但处理端点无 UI；dispute.html 仍是 localStorage 演示"
-    },
-    {
-      "path": "/api/admin/intent-recommend",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops-lab.html 意图匹配实验台已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/invoice-requests/:id/handle",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：ops_console 开票审批（issued 填发票号/reject）"
-    },
-    {
-      "path": "/api/admin/llm/usage",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops_console.html LLM 用量已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/market-intel",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops-intel.html 市场情报已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/monetization/benchmark",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops-lab.html 变现基准已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/mvp-sandbox",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ops-lab.html MVP 沙箱已接线，审计误报"
-    },
-    {
-      "path": "/api/admin/payout-request/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：ops_console 财务审批 tab（approve/paid/reject）"
-    },
-    {
-      "path": "/api/admin/recharge-orders/:id/handle",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "admin-recharge.html/ops_console 凭证审单已调用，审计误报"
-    },
-    {
-      "path": "/api/admin/recharge-requests/:id/handle",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "admin-recharge.html 入账审批已调用，审计误报"
-    },
-    {
-      "path": "/api/admin/review",
-      "action": "DELETED",
-      "priority": "P3",
-      "target": "-",
-      "reason": "被 campaign|creative 的 approve/reject 替代，已删除"
-    },
-    {
-      "path": "/api/admin/review/batch",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/admin/review/pending",
-      "action": "DELETED",
-      "priority": "P3",
-      "target": "-",
-      "reason": "被 /api/campaigns/review 与 /api/creatives 替代，已删除"
-    },
-    {
-      "path": "/api/admin/review-rules/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "review.html 规则启停 toggleRule 已调用，审计误报"
-    },
-    {
-      "path": "/api/admin/verify/resend",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "ops_console.html 账户卡加\"重发验证码\"按钮",
-      "reason": "与人工核销互补，冷却逻辑已处理，只缺按钮"
-    },
-    {
-      "path": "/api/admin/campaigns/auto-review",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 接线：review.html 批量自动过审按钮"
-    },
-    {
-      "path": "/api/ab/experiments/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "strategy.html:123 实验启停已接（真写库），审计误报"
-    },
-    {
-      "path": "/api/ad-units/:adunit/snippet",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：ad_units.html 复制代码改调后端权威 snippet"
-    },
-    {
-      "path": "/api/ad-units/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ad_units.html:366 行内启停已接，审计误报"
-    },
-    {
-      "path": "/api/auto-bid/value-tier",
-      "action": "PLAN",
-      "priority": "P3",
-      "target": "-",
-      "reason": "规则版价值分层原型，自述不参与计费；可挂 bid-monitor 标规划中"
-    },
-    {
-      "path": "/api/campaign/:id/approve",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "review.html 行内+批量、adv-media.html 已接"
-    },
-    {
-      "path": "/api/campaign/:id/bid-insight",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaign-report.html:82 出价透视/学习期进度已接"
-    },
-    {
-      "path": "/api/campaign/:id/creatives",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:1643 等多页绑定素材弹窗已接"
-    },
-    {
-      "path": "/api/campaign/:id/diagnose",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:2174 行内\"参拍诊断\"弹窗已接"
-    },
-    {
-      "path": "/api/campaign/:id/duplicate",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:2205 行内复制（连素材副本）已接"
-    },
-    {
-      "path": "/api/campaign/:id/freqcap",
-      "action": "DELETED",
-      "priority": "P3",
-      "target": "-",
-      "reason": "页面统一走 pacing 端点，第二读写口已删除"
-    },
-    {
-      "path": "/api/campaign/:id/pause",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:2113 行内启停+2149 批量暂停已接"
-    },
-    {
-      "path": "/api/campaign/:id/reject",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "review.html:216 驳回（强制填原因）已接"
-    },
-    {
-      "path": "/api/campaign/:id/resubmit",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:1697 重提审核已接"
-    },
-    {
-      "path": "/api/campaign/:id/resume",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:2113、creative-batch.html:882 批量启动已接"
-    },
-    {
-      "path": "/api/campaign/:id/tags",
-      "action": "DELETED",
-      "priority": "P3",
-      "target": "-",
-      "reason": "intent_tags 由计划编辑直写，第二写入口已删除"
-    },
-    {
-      "path": "/api/campaign/authorize",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "已接线（10-26）"
-    },
-    {
-      "path": "/api/campaign/deauthorize",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "已接线（10-26）"
-    },
-    {
-      "path": "/api/campaigns/import/template",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:2311 下载 CSV 导入模板已接"
-    },
-    {
-      "path": "/api/campaigns/review",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "review.html:175 待审列表已接"
-    },
-    {
-      "path": "/api/creative-auto/loop/learnings",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 接线：creative-auto.html 沉淀经验表"
-    },
-    {
-      "path": "/api/creative-auto/loop/runs",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "creative-auto.html:571、adv-media.html:975 最近运行表已接"
-    },
-    {
-      "path": "/api/creative/:id/approve",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "review.html:317 行内+339 批量已接"
-    },
-    {
-      "path": "/api/creative/:id/auto-review",
-      "action": "DELETED",
-      "priority": "P3",
-      "target": "-",
-      "reason": "被 /api/admin/review/auto-all 替代，已删除"
-    },
-    {
-      "path": "/api/creative/:id/reject",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "review.html:324 行内+348 批量已接"
-    },
-    {
-      "path": "/api/creative/allocation/:campaignId",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "creative-experiments.html:171 目标vs实际份额表已接"
-    },
-    {
-      "path": "/api/creatives/:id/diagnosis",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-media.html:562 素材诊断卡已接（原孤儿已补入口）"
-    },
-    {
-      "path": "/api/delivery/factors/:campaignId",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "delivery-engine.html:148 交付因子解释已接"
-    },
-    {
-      "path": "/api/pacing/:cid",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:1531 编辑弹窗、advanced.html:155 已接"
-    },
-    {
-      "path": "/api/advertiser/attribution",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-attribution.html/晨报卡已调，审计误报"
-    },
-    {
-      "path": "/api/advertiser/audience/:id",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "growth-insights.html 受众卡行点击看详情",
-      "reason": "真实查库含10分钟自动重算，页面只调列表未调详情"
-    },
-    {
-      "path": "/api/advertiser/audience/:id/estimate",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "growth-insights.html 受众卡加\"重估规模\"按钮",
-      "reason": "真实重算并落库 size_est，前台无触发入口"
-    },
-    {
-      "path": "/api/advertiser/bid-landscape",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：campaigns.html 编辑弹窗\"查竞价环境\"（品类清盘价分布→出价建议）"
-    },
-    {
-      "path": "/api/advertiser/cohort",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-overview/growth-cards.js 已调，审计误报"
-    },
-    {
-      "path": "/api/advertiser/correlation",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-overview/growth-cards.js 已调，审计误报"
-    },
-    {
-      "path": "/api/advertiser/creative-task/:id/generate",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "creative-batch.html 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/advertiser/creative-task/:id/images",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "creative-batch.html 拼接接线（两处），审计误报"
-    },
-    {
-      "path": "/api/advertiser/creative-task/:id/ingest",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "creative-batch.html 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/advertiser/creative-task/:id/launched",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "creative-batch.html 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/advertiser/experiments/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：creative-experiments.html backlog 行 ICE 评分编辑"
-    },
-    {
-      "path": "/api/advertiser/insights/apply/log",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-workbench.html 已调，审计误报"
-    },
-    {
-      "path": "/api/advertiser/landing-meta",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "creative-batch.html 已调，审计误报"
-    },
-    {
-      "path": "/api/advertiser/overview",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "晨报卡/adv-report/growth-overview 已调，审计误报"
-    },
-    {
-      "path": "/api/advertiser/payment/status",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "bench_bid/_walkthrough_e2e 脚本在用，保留"
-    },
-    {
-      "path": "/api/advertiser/performance",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-report/adv-media/growth 多页已调，审计误报"
-    },
-    {
-      "path": "/api/advertiser/settlement",
-      "action": "WIRED-ALREADY",
-      "priority": "P1",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/advertiser/statement.csv",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-account.html 账单下载已调，审计误报"
-    },
-    {
-      "path": "/api/analytics/reach",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：adv-report.html 触达&频次卡（计划ID可选）"
-    },
-    {
-      "path": "/api/attrib/events",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：adv-attribution.html 归因事件明细表"
-    },
-    {
-      "path": "/api/attrib/funnel",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-attribution.html 已调，审计误报"
-    },
-    {
-      "path": "/api/attrib/plan-usage",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-attribution.html 已调，审计误报"
-    },
-    {
-      "path": "/api/attrib/reconcile",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-attribution.html 已调，审计误报"
-    },
-    {
-      "path": "/api/audience/overview",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "ops_console.html 加人群资产聚合卡",
-      "reason": "admin 级身份聚合真实数据，管理端无入口"
-    },
-    {
-      "path": "/api/ecpm/catalog",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ecpm_demo.html 已调用（静态 SKU 目录页）"
-    },
-    {
-      "path": "/api/incrementality/:id/analyze",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "advanced.html 增量实验卡加\"分析\"按钮",
-      "reason": "真实 lift 计算，页面仅建/列实验无结果查看"
-    },
-    {
-      "path": "/api/incrementality/:id/record",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "实验单元分组数据回灌，S2S/脚本喂入，无需 UI"
-    },
-    {
-      "path": "/api/incrementality/:id/stop",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "advanced.html 实验卡加\"停止\"按钮",
-      "reason": "实验生命周期管理缺失，后端已就绪"
-    },
-    {
-      "path": "/api/ltv/revenue-summary",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：growth-cohort.html 付费汇总卡"
-    },
-    {
-      "path": "/api/ml/calibrate",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "运维重训触发，无页面；无鉴权需补 requireAdmin"
-    },
-    {
-      "path": "/api/ml/model",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "模型注册/晋升脚本用；无鉴权需补 requireAdmin"
-    },
-    {
-      "path": "/api/ml/models",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "模型清单查询，脚本/运维用；无鉴权需补"
-    },
-    {
-      "path": "/api/ml/shadow-drift",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "每日04:10 漂移巡检+手动触发，控制台/脚本用"
-    },
-    {
-      "path": "/api/mmp/config/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-attribution.html 启停开关已调(PUT)，审计误报"
-    },
-    {
-      "path": "/api/mmp/postback-log",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-account.html 归因区已调，审计误报"
-    },
-    {
-      "path": "/api/skan/aggregate",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "SKAN 聚合对账，无 UI；可并入后续归因对账页"
-    },
-    {
-      "path": "/api/skan/postback",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "Apple SKAdNetwork S2S 回传，ECDSA 验签去重"
-    },
-    {
-      "path": "/api/skan/schema",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "SKAN 转化值 schema 版本管理，脚本配置用"
-    },
-    {
-      "path": "/api/skan/schema/:cid",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "schema 查询，配合 POST /schema 使用"
-    },
-    {
-      "path": "/api/advertiser/producing/apply",
-      "action": "DELETED",
-      "priority": "P3",
-      "target": "-",
-      "reason": "被 /api/campaign/authorize 严格替代，已删除"
-    },
-    {
-      "path": "/api/activity/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "activity_admin.html:107/127 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/activity/:id/grant",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "applink-activity.html:124 拼接调用，真实发奖"
-    },
-    {
-      "path": "/api/activity/:id/public",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "applink-activity.html:97 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/activity/:id/rule",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "activity_admin.html:136 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/activity/:id/rule/:rid",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "activity_admin.html:141 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/activity/:id/s2s/confirm",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "applink-activity.html:134 调用，转发媒体 8081"
-    },
-    {
-      "path": "/api/activity/:id/s2s/settle",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "媒体服务 8081 凭 x-media-token 回调结算，无需 UI"
-    },
-    {
-      "path": "/api/anticheat/blacklist",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：anti-fraud.html 黑名单管理卡"
-    },
-    {
-      "path": "/api/anticheat/config",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：anti-fraud.html 阈值配置卡"
-    },
-    {
-      "path": "/api/anticheat/events",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：anti-fraud.html 事件流表格"
-    },
-    {
-      "path": "/api/billing/account",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "真实 billing 域仅冒烟脚本用，POST 无鉴权需收紧"
-    },
-    {
-      "path": "/api/billing/aging",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "账龄报表仅 smoke_test.js 调用，无 UI"
-    },
-    {
-      "path": "/api/billing/close-period",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "账期结算仅脚本用，无鉴权勿对外暴露"
-    },
-    {
-      "path": "/api/billing/invoice",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "开票真实但无 UI，发票账期 recharge 流程未覆盖"
-    },
-    {
-      "path": "/api/billing/invoice/:no",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "账单查询仅脚本用"
-    },
-    {
-      "path": "/api/billing/pay",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "收款登记仅脚本用"
-    },
-    {
-      "path": "/api/billing/topup",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smoke_test.js 在用；与 admin-recharge 分属两套账，暂留"
-    },
-    {
-      "path": "/api/bs/blacklist/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "strategy.html:138 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/contracts/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "contracts.html:104 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/contracts/:id/sign",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "contracts.html:116 电子签已接"
-    },
-    {
-      "path": "/api/disputes",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "申诉入口保留；与 tickets 的产品合并另议"
-    },
-    {
-      "path": "/api/leads/growth.csv",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "运营 CSV 导出仅 verify_v5_growth.js 用"
-    },
-    {
-      "path": "/api/leads/growth/:id",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "跟进状态更新仅脚本用，无线索列表页"
-    },
-    {
-      "path": "/api/leads/ruankao",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "留资线索查看，运营 curl/群发用"
-    },
-    {
-      "path": "/api/network/ledger",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-network.html:106 已接，审计误报"
-    },
-    {
-      "path": "/api/network/matrix/recommend",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-network.html:135 已接"
-    },
-    {
-      "path": "/api/network/swap/:id/accept",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-network.html:169 接受按钮已接"
-    },
-    {
-      "path": "/api/network/swap/:id/settle",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-network.html:169 结算已接"
-    },
-    {
-      "path": "/api/network/wallet",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "growth-network.html:100 已接"
-    },
-    {
-      "path": "/api/publisher/:domain/crawl",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "pub-review.html 新增 AI 供给画像按钮",
-      "reason": "LLM 供给标签真实回填 DB，现仅管理员 curl"
-    },
-    {
-      "path": "/api/publisher/:domain/key",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "account.html:277 拼接读取密钥，审计误报"
-    },
-    {
-      "path": "/api/publisher/:domain/key/rotate",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "account.html:304 轮换按钮已接"
-    },
-    {
-      "path": "/api/publisher/:domain/review",
-      "action": "WIRED-ALREADY",
-      "priority": "P1",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/publisher/ads-txt/verify",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "pub-review.html ads.txt 卡第二步（GET 生成 → POST verify）",
-      "reason": "ads.txt 自助流程第二步，GET 响应文案明确引导调用"
-    },
-    {
-      "path": "/api/publisher/block-advertiser",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：pub-account 屏蔽广告主卡（增删）"
-    },
-    {
-      "path": "/api/publisher/boot",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tool 站/app-report/pub-kit 广泛调用，审计误报"
-    },
-    {
-      "path": "/api/publisher/identity/overview",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "publisher_report.html:188 已接"
-    },
-    {
-      "path": "/api/publisher/waterfall/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "publisher.html:503 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/publishers",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/reward/balance",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "reward-demo/ai-app-demo 已接，审计误报"
-    },
-    {
-      "path": "/api/reward/log",
-      "action": "FIX",
-      "priority": "P2",
-      "target": "ops_console.html 新增激励监控卡",
-      "reason": "无鉴权暴露全平台奖励日志；先加 requireAuth 再接"
-    },
-    {
-      "path": "/api/seo-check",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tool/seo-check.html、growth-geo 等已接，审计误报"
-    },
-    {
-      "path": "/api/tickets/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tickets.html:98 状态更新已接"
-    },
-    {
-      "path": "/api/tickets/:id/replies",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tickets.html:80、help.html:119 已接"
-    },
-    {
-      "path": "/api/tickets/:id/reply",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tickets.html:92 已接"
-    },
-    {
-      "path": "/api/trust/crawl/:domain",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "pub-review.html:172 已接，审计误报"
-    },
-    {
-      "path": "/api/trust/status/:domain",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "pub-review.html:153 已接"
-    },
-    {
-      "path": "/api/verification/status",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "brandSafety 引擎自检，内部探活用"
-    },
-    {
-      "path": "/api/waterfall/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "waterfall.html:156、strategy.html:98 已接"
-    },
-    {
-      "path": "/api/reward/summary",
-      "action": "WIRED-ALREADY",
-      "priority": "P1",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/account/class/:id",
-      "action": "WIRE",
-      "priority": "P3",
-      "target": "account.html 账号列表操作列加\"分类\"下拉（A/B/demo/test）",
-      "reason": "真实管理能力，仅 build_real_accounts.js 注释提及，无 UI 入口"
-    },
-    {
-      "path": "/api/account/members/:id/status",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "adv-account.html:566 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/account/password",
-      "action": "WIRED-ALREADY",
-      "priority": "P1",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/account/producing/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "account.html:197 拼接 POST 已接线；GET 为冗余读"
-    },
-    {
-      "path": "/api/accounts/:id/password",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "account.html:214 拼接调用（管理员重置密码），审计误报"
-    },
-    {
-      "path": "/api/agent/action-log",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "console.html W6 运营日报旁加\"Agent 动作审计\"列表",
-      "reason": "agent 留痕已落库，admin 无查看入口"
-    },
-    {
-      "path": "/api/agent/diagnose",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "由 copilot 经 ctx.diagnose 内部调用（server.js:6844），HTTP 供外部 agent"
-    },
-    {
-      "path": "/api/agent/tools",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "agent 工具注册表自描述，供 openapi/外部 agent 发现"
-    },
-    {
-      "path": "/api/ai-tool/health",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "AI 工具健康自检，基础设施巡检用途"
-    },
-    {
-      "path": "/api/apps/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "ad_units.html:295 拼接 DELETE，审计误报"
-    },
-    {
-      "path": "/api/config/llm",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "LLM 配置/热路径状态自检，基础设施巡检用途"
-    },
-    {
-      "path": "/api/demand/generic/status",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "DSP 状态自检；聚合 /api/demand/status 已在 index.html 接线"
-    },
-    {
-      "path": "/api/demand/kuaishou/auth",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "real 模式授权跳转入口，运营人工访问，sim 模式返回说明"
-    },
-    {
-      "path": "/api/demand/kuaishou/buy",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "买量联调入口；真实买量由竞价引擎直连 adapter，非 HTTP"
-    },
-    {
-      "path": "/api/demand/kuaishou/status",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "DSP 状态自检，聚合端点已覆盖（同 oceanengine/status）"
-    },
-    {
-      "path": "/api/demand/kuaishou/callback",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "快手转化回传验签接收（real 模式外部调用）"
-    },
-    {
-      "path": "/api/demand/kuaishou/oauth-callback",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "快手 OAuth 重定向回调（KS_REDIRECT_URI 指向），无 UI 正常"
-    },
-    {
-      "path": "/api/demand/oceanengine/auth",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "real 模式授权跳转入口，运营人工访问"
-    },
-    {
-      "path": "/api/demand/oceanengine/buy",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "买量联调入口；真实买量走竞价引擎直连"
-    },
-    {
-      "path": "/api/demand/oceanengine/callback",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "巨量转化回传验签接收"
-    },
-    {
-      "path": "/api/demand/oceanengine/oauth-callback",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "巨量 OAuth 重定向回调（OE_REDIRECT_URI），无 UI 正常"
-    },
-    {
-      "path": "/api/demand/oceanengine/status",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "DSP 状态自检，聚合端点已覆盖"
-    },
-    {
-      "path": "/api/demo/verify/:name",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "demo-console.html:300 拼接调用，审计误报"
-    },
-    {
-      "path": "/api/dsp",
-      "action": "WIRE",
-      "priority": "P3",
-      "target": "console.html 加\"需求方接入\"列表区块（admin）",
-      "reason": "列表端点无 UI；dsp.html 只有 register 表单无列表"
-    },
-    {
-      "path": "/api/dsp/app-sdk-intel",
-      "action": "WIRE",
-      "priority": "P3",
-      "target": "advanced.html 与 identity 调试同区加 bundle 查询框",
-      "reason": "广告主侧 SDK 情报真实可用，admin 版已接 ops-intel"
-    },
-    {
-      "path": "/api/identity/:canonical/apps",
-      "action": "WIRE",
-      "priority": "P3",
-      "target": "advanced.html identity 区加 canonical→apps 查询",
-      "reason": "身份图谱能力真实，advanced.html 已有 resolve/stats 调试框"
-    },
-    {
-      "path": "/api/notify",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "成交扣费 HMAC 回调（docs.html 已文档化）；进程内 notifyInternal 直调"
-    },
-    {
-      "path": "/api/public/advertiser-open",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "410 引导位，指向 /api/signup/advertiser"
-    },
-    {
-      "path": "/api/public/conv",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "落地页转化回传（convAuth 凭据），retarget/受众链路消费"
-    },
-    {
-      "path": "/api/public/landing-view",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "落地页 1x1 GIF 到达打点，<img> 直埋不阻塞渲染"
-    },
-    {
-      "path": "/api/public/verify",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "public/omid_verify.js SDK 可见度验证上报直调"
-    },
-    {
-      "path": "/api/smb-event/ai-usage",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:678 已调用，审计误报"
-    },
-    {
-      "path": "/api/smb-event/events",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:632/645 已调用，审计误报"
-    },
-    {
-      "path": "/api/webhooks/:id/test",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：pub-account Webhook 管理卡测试按钮"
-    },
-    {
-      "path": "/api/console/alerts",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档二接线：console.html 总览告警面板（60s 轮询）"
-    },
-    {
-      "path": "/api/console/report/ab",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：reports.html A/B 实验曝光表"
-    },
-    {
-      "path": "/api/console/report/attribution",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档二接线：reports.html 媒体填充明细卡"
-    },
-    {
-      "path": "/api/console/report/campaigns",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档二接线：reports.html 计划表现与建议卡"
-    },
-    {
-      "path": "/api/console/report/creatives",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：reports.html 创意表现 TOP100"
-    },
-    {
-      "path": "/api/console/slo",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档二接线：console.html 总览 SLO 卡"
-    },
-    {
-      "path": "/api/family-live/pull",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "tool/homework.html 作业列表区加\"同步作业\"按钮",
-      "reason": "pull 无任何调用方，作业事件无刷新入口"
-    },
-    {
-      "path": "/api/intent-extract/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "campaigns.html:1653 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/intent-rt/explain/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "intent-privacy.html:136 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/intent-rt/resolve",
-      "action": "CALLBACK",
-      "priority": "P3",
-      "target": "-",
-      "reason": "意图 token 兑换解析 API，供外部免登录用，verify 已覆盖"
-    },
-    {
-      "path": "/api/launchpad/report/:runId",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "launchpad.html:174 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/osint/fetch-log",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:782 直接调用，审计误报"
-    },
-    {
-      "path": "/api/osint/opportunities",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:422 直接调用，审计误报"
-    },
-    {
-      "path": "/api/osint/zone-brief",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:405 直接调用，审计误报"
-    },
-    {
-      "path": "/api/report/advertiser",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "console.html 广告主聚合卡",
-      "reason": "管理员全站聚合；advertiser/performance 是广告主自看，非替代"
-    },
-    {
-      "path": "/api/reports/demand-quality",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档二接线：reports.html 需求方质量卡"
-    },
-    {
-      "path": "/api/reports/publisher",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "docs.html+PUBLISHER-GUIDE+verify_gap 在用，非孤儿"
-    },
-    {
-      "path": "/api/reports/reconciliation/csv",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/reports/reconciliation/repair",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/reports/reconciliation/repair-wins",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 已接线（页面已调用）"
-    },
-    {
-      "path": "/api/reports/reconciliation/lines",
-      "action": "WIRED-ALREADY",
-      "priority": "P1",
-      "target": "-",
-      "reason": "2026-10-27 已接线 console.html 对账明细分区"
-    },
-    {
-      "path": "/api/reports/supply-quality",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "已接线（10-26）"
-    },
-    {
-      "path": "/api/smb/chain-rank",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:543 直接调用，审计误报"
-    },
-    {
-      "path": "/api/smb/channel-desk",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:448 直接调用，审计误报"
-    },
-    {
-      "path": "/api/smb/channel-score",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:499 直接调用，审计误报"
-    },
-    {
-      "path": "/api/smb/industry-index",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "smb-growth.html 加行业指数面板",
-      "reason": "后端 industryIndex 已实现且注释确认补挂了路由，页面缺入口"
-    },
-    {
-      "path": "/api/smb/peer",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:360 直接调用，审计误报"
-    },
-    {
-      "path": "/api/smb/report",
-      "action": "WIRE",
-      "priority": "P3",
-      "target": "smb-growth.html 报表区按 customer/period 回读",
-      "reason": "生成接口返回体内联，GET 回读可支撑刷新/重开场景"
-    },
-    {
-      "path": "/api/t2v/boot",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tool/image-tool.html:520 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/t2v/health",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 精简批接线：tool/image-tool.html 生成通道健康状态条"
-    },
-    {
-      "path": "/api/t2v/history",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tool/image-tool.html:451 拼接接线，审计误报"
-    },
-    {
-      "path": "/api/t2v/reward",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "image-tool.html:501 rewardUrl 拼接给 SDK s2s，审计误报"
-    },
-    {
-      "path": "/api/t2v/task/:task_id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "tool/image-tool.html:285 拼接轮询，审计误报"
-    },
-    {
-      "path": "/api/voc/topics",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "smb-growth.html:830 直接调用，审计误报"
-    },
-    {
-      "path": "/api/auth/github/start",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "GitHub OAuth（新功能）：start 跳转/exchange 换 token/callback 回调，联调面"
-    },
-    {
-      "path": "/api/auth/github/exchange",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "GitHub OAuth（新功能）：start 跳转/exchange 换 token/callback 回调，联调面"
-    },
-    {
-      "path": "/api/auth/github/callback",
-      "action": "OPS",
-      "priority": "P3",
-      "target": "-",
-      "reason": "GitHub OAuth（新功能）：start 跳转/exchange 换 token/callback 回调，联调面"
-    },
-    {
-      "path": "/api/publisher/domain-verify/init",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
-    },
-    {
-      "path": "/api/publisher/domain-verify/check",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
-    },
-    {
-      "path": "/api/publisher/domain-verify/status",
-      "action": "WIRED-ALREADY",
-      "priority": "P2",
-      "target": "-",
-      "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
-    },
-    {
-      "path": "/api/apps/telemetry/report",
-      "action": "WIRE",
-      "priority": "P1",
-      "target": "app-report.html（媒体侧产品报表）或 publisher 域新增\"产品埋点漏斗×收入\"卡；管理员可带 ?publisher= 看任意媒体",
-      "reason": "2026-10-27 产品埋点平台化新端点：媒体看自己的漏斗与收入，无入口等于埋点白接"
-    },
-    {
-      "path": "/api/t2v/inspiration",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "tool/image-tool.html 生成页加\"灵感库\"侧栏（点击即填入 prompt）",
-      "reason": "2026-10-27 图生视频灵感素材接口，无入口"
-    },
-    {
-      "path": "/api/webhooks",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 接线：pub-account Webhook 管理卡（列表+创建）"
-    },
-    {
-      "path": "/api/webhooks/:id",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 接线：pub-account Webhook 管理卡（删除）"
-    },
-    {
-      "path": "/api/webhooks/deliveries",
-      "action": "WIRED-ALREADY",
-      "priority": "P3",
-      "target": "-",
-      "reason": "2026-10-27 接线：pub-account Webhook 管理卡（最近投递）"
-    },
-    {
-      "path": "/api/privacy/delete-device",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "接线目标 privacy.html 或账号页\"删除我的设备数据\"入口",
-      "reason": "并行会话新增（隐私合规删除）：接线目标 privacy.html 或账号页\"删除我的设备数据\"入口"
-    },
-    {
-      "path": "/api/privacy/delete-log",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "同上，与 delete-device 同一入口",
-      "reason": "并行会话新增（隐私合规删除）：同上，与 delete-device 同一入口"
-    },
-    {
-      "path": "/api/sdk/version",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "接线目标 sdk-guide.html 版本查询区或 tool boot 状态条",
-      "reason": "并行会话新增：接线目标 sdk-guide.html 版本查询区或 tool boot 状态条"
-    },
-    {
-      "path": "/api/family/agent",
-      "action": "WIRE",
-      "priority": "P2",
-      "target": "家庭作业本页（routes_family_homework.js 日历 Agent）",
-      "reason": "2026-10-27 审计新增：routes_family_homework 注册、_family_probe.js 探针调用、无页面接线；归 family 域后续接线"
-    }
-  ],
-  "updated_at": "2026-10-26"
+ "generated_at": "2026-10-27",
+ "note": "孤儿端点逐条分诊（6 个领域 agent 逐条核对源码片段+public 引用）；action: WIRE=接线/OFFLINE=下线/FIX=修复/CALLBACK=外部回调/OPS=内部保留/PLAN=标规划中/WIRED-ALREADY=审计误报已接线 ｜ 2026-10-27 审计新增 2 条已登记；新增端点要么接线、要么在此登记 action，否则回归 FAIL。",
+ "items": [
+  {
+   "path": "/api/admin/ad-units/:id/review",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "review.html 单元审核已调用（拼接），审计误报"
+  },
+  {
+   "path": "/api/admin/ai-quota",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "account.html 账号卡加 AI 额度直接调整入口",
+   "reason": "后端可用；页面只有申请审批流，缺运营直接调额入口"
+  },
+  {
+   "path": "/api/admin/ai-usage",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "account.html 额度卡内展示该广告主用量",
+   "reason": "运营查单广告主 AI 用量无入口，与 ai-quota 一并挂"
+  },
+  {
+   "path": "/api/admin/alert-test",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "告警链路自检，curl 验证飞书推送，无需 UI"
+  },
+  {
+   "path": "/api/admin/app-sdk-intel",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops-intel.html SDK 情报页已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/app-sdk-intel/leads",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops-intel.html BD 线索视图已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/audit",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops_console.html 审计查询已接线（含 CSV 导出）"
+  },
+  {
+   "path": "/api/admin/bid-snapshot",
+   "action": "WIRED-ALREADY",
+   "priority": "P1",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/admin/bind-remaining-creatives",
+   "action": "DELETED",
+   "priority": "P3",
+   "target": "-",
+   "reason": "一次性回填，同逻辑留 scripts/bind_remaining_creatives.js，已删除"
+  },
+  {
+   "path": "/api/admin/budget-tune/log",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "每日03:00 定时调优日志查看口，内部运维保留"
+  },
+  {
+   "path": "/api/admin/budget-tune/run",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "定时任务手动触发/预演（dry_run 护栏），广告主另有自助版"
+  },
+  {
+   "path": "/api/admin/contract-templates/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "contracts.html delTpl 已调用删除"
+  },
+  {
+   "path": "/api/admin/creative-workshop",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "注释明确仅留代客操作/抽查；广告主版已接 creative-auto.html"
+  },
+  {
+   "path": "/api/admin/cross-link",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops-intel.html 跨端关联已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/data-coop/aggregate",
+   "action": "PLAN",
+   "priority": "P3",
+   "target": "-",
+   "reason": "数据合作社默认关闭的原型，UI 展示须标规划中"
+  },
+  {
+   "path": "/api/admin/data-coop/exit",
+   "action": "PLAN",
+   "priority": "P3",
+   "target": "-",
+   "reason": "数据合作社默认关闭的原型，UI 展示须标规划中"
+  },
+  {
+   "path": "/api/admin/data-coop/join",
+   "action": "PLAN",
+   "priority": "P3",
+   "target": "-",
+   "reason": "数据合作社默认关闭的原型，UI 展示须标规划中"
+  },
+  {
+   "path": "/api/admin/disputes/:id",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "tickets.html 申诉工单卡加处理/结论入口",
+   "reason": "申诉后端链路完整但处理端点无 UI；dispute.html 仍是 localStorage 演示"
+  },
+  {
+   "path": "/api/admin/intent-recommend",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops-lab.html 意图匹配实验台已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/invoice-requests/:id/handle",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：ops_console 开票审批（issued 填发票号/reject）"
+  },
+  {
+   "path": "/api/admin/llm/usage",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops_console.html LLM 用量已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/market-intel",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops-intel.html 市场情报已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/monetization/benchmark",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops-lab.html 变现基准已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/mvp-sandbox",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ops-lab.html MVP 沙箱已接线，审计误报"
+  },
+  {
+   "path": "/api/admin/payout-request/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：ops_console 财务审批 tab（approve/paid/reject）"
+  },
+  {
+   "path": "/api/admin/recharge-orders/:id/handle",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "admin-recharge.html/ops_console 凭证审单已调用，审计误报"
+  },
+  {
+   "path": "/api/admin/recharge-requests/:id/handle",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "admin-recharge.html 入账审批已调用，审计误报"
+  },
+  {
+   "path": "/api/admin/review",
+   "action": "DELETED",
+   "priority": "P3",
+   "target": "-",
+   "reason": "被 campaign|creative 的 approve/reject 替代，已删除"
+  },
+  {
+   "path": "/api/admin/review/batch",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/admin/review/pending",
+   "action": "DELETED",
+   "priority": "P3",
+   "target": "-",
+   "reason": "被 /api/campaigns/review 与 /api/creatives 替代，已删除"
+  },
+  {
+   "path": "/api/admin/review-rules/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "review.html 规则启停 toggleRule 已调用，审计误报"
+  },
+  {
+   "path": "/api/admin/verify/resend",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "ops_console.html 账户卡加\"重发验证码\"按钮",
+   "reason": "与人工核销互补，冷却逻辑已处理，只缺按钮"
+  },
+  {
+   "path": "/api/admin/campaigns/auto-review",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 接线：review.html 批量自动过审按钮"
+  },
+  {
+   "path": "/api/ab/experiments/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "strategy.html:123 实验启停已接（真写库），审计误报"
+  },
+  {
+   "path": "/api/ad-units/:adunit/snippet",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：ad_units.html 复制代码改调后端权威 snippet"
+  },
+  {
+   "path": "/api/ad-units/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ad_units.html:366 行内启停已接，审计误报"
+  },
+  {
+   "path": "/api/auto-bid/value-tier",
+   "action": "PLAN",
+   "priority": "P3",
+   "target": "-",
+   "reason": "规则版价值分层原型，自述不参与计费；可挂 bid-monitor 标规划中"
+  },
+  {
+   "path": "/api/campaign/:id/approve",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "review.html 行内+批量、adv-media.html 已接"
+  },
+  {
+   "path": "/api/campaign/:id/bid-insight",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaign-report.html:82 出价透视/学习期进度已接"
+  },
+  {
+   "path": "/api/campaign/:id/creatives",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:1643 等多页绑定素材弹窗已接"
+  },
+  {
+   "path": "/api/campaign/:id/diagnose",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:2174 行内\"参拍诊断\"弹窗已接"
+  },
+  {
+   "path": "/api/campaign/:id/duplicate",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:2205 行内复制（连素材副本）已接"
+  },
+  {
+   "path": "/api/campaign/:id/freqcap",
+   "action": "DELETED",
+   "priority": "P3",
+   "target": "-",
+   "reason": "页面统一走 pacing 端点，第二读写口已删除"
+  },
+  {
+   "path": "/api/campaign/:id/pause",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:2113 行内启停+2149 批量暂停已接"
+  },
+  {
+   "path": "/api/campaign/:id/reject",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "review.html:216 驳回（强制填原因）已接"
+  },
+  {
+   "path": "/api/campaign/:id/resubmit",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:1697 重提审核已接"
+  },
+  {
+   "path": "/api/campaign/:id/resume",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:2113、creative-batch.html:882 批量启动已接"
+  },
+  {
+   "path": "/api/campaign/:id/tags",
+   "action": "DELETED",
+   "priority": "P3",
+   "target": "-",
+   "reason": "intent_tags 由计划编辑直写，第二写入口已删除"
+  },
+  {
+   "path": "/api/campaign/authorize",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "已接线（10-26）"
+  },
+  {
+   "path": "/api/campaign/deauthorize",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "已接线（10-26）"
+  },
+  {
+   "path": "/api/campaigns/import/template",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:2311 下载 CSV 导入模板已接"
+  },
+  {
+   "path": "/api/campaigns/review",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "review.html:175 待审列表已接"
+  },
+  {
+   "path": "/api/creative-auto/loop/learnings",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 接线：creative-auto.html 沉淀经验表"
+  },
+  {
+   "path": "/api/creative-auto/loop/runs",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "creative-auto.html:571、adv-media.html:975 最近运行表已接"
+  },
+  {
+   "path": "/api/creative/:id/approve",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "review.html:317 行内+339 批量已接"
+  },
+  {
+   "path": "/api/creative/:id/auto-review",
+   "action": "DELETED",
+   "priority": "P3",
+   "target": "-",
+   "reason": "被 /api/admin/review/auto-all 替代，已删除"
+  },
+  {
+   "path": "/api/creative/:id/reject",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "review.html:324 行内+348 批量已接"
+  },
+  {
+   "path": "/api/creative/allocation/:campaignId",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "creative-experiments.html:171 目标vs实际份额表已接"
+  },
+  {
+   "path": "/api/creatives/:id/diagnosis",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-media.html:562 素材诊断卡已接（原孤儿已补入口）"
+  },
+  {
+   "path": "/api/delivery/factors/:campaignId",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "delivery-engine.html:148 交付因子解释已接"
+  },
+  {
+   "path": "/api/pacing/:cid",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:1531 编辑弹窗、advanced.html:155 已接"
+  },
+  {
+   "path": "/api/advertiser/attribution",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-attribution.html/晨报卡已调，审计误报"
+  },
+  {
+   "path": "/api/advertiser/audience/:id",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "growth-insights.html 受众卡行点击看详情",
+   "reason": "真实查库含10分钟自动重算，页面只调列表未调详情"
+  },
+  {
+   "path": "/api/advertiser/audience/:id/estimate",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "growth-insights.html 受众卡加\"重估规模\"按钮",
+   "reason": "真实重算并落库 size_est，前台无触发入口"
+  },
+  {
+   "path": "/api/advertiser/bid-landscape",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：campaigns.html 编辑弹窗\"查竞价环境\"（品类清盘价分布→出价建议）"
+  },
+  {
+   "path": "/api/advertiser/cohort",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-overview/growth-cards.js 已调，审计误报"
+  },
+  {
+   "path": "/api/advertiser/correlation",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-overview/growth-cards.js 已调，审计误报"
+  },
+  {
+   "path": "/api/advertiser/creative-task/:id/generate",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "creative-batch.html 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/advertiser/creative-task/:id/images",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "creative-batch.html 拼接接线（两处），审计误报"
+  },
+  {
+   "path": "/api/advertiser/creative-task/:id/ingest",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "creative-batch.html 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/advertiser/creative-task/:id/launched",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "creative-batch.html 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/advertiser/experiments/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：creative-experiments.html backlog 行 ICE 评分编辑"
+  },
+  {
+   "path": "/api/advertiser/insights/apply/log",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-workbench.html 已调，审计误报"
+  },
+  {
+   "path": "/api/advertiser/landing-meta",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "creative-batch.html 已调，审计误报"
+  },
+  {
+   "path": "/api/advertiser/overview",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "晨报卡/adv-report/growth-overview 已调，审计误报"
+  },
+  {
+   "path": "/api/advertiser/payment/status",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "bench_bid/_walkthrough_e2e 脚本在用，保留"
+  },
+  {
+   "path": "/api/advertiser/performance",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-report/adv-media/growth 多页已调，审计误报"
+  },
+  {
+   "path": "/api/advertiser/settlement",
+   "action": "WIRED-ALREADY",
+   "priority": "P1",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/advertiser/statement.csv",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-account.html 账单下载已调，审计误报"
+  },
+  {
+   "path": "/api/analytics/reach",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：adv-report.html 触达&频次卡（计划ID可选）"
+  },
+  {
+   "path": "/api/attrib/events",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：adv-attribution.html 归因事件明细表"
+  },
+  {
+   "path": "/api/attrib/funnel",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-attribution.html 已调，审计误报"
+  },
+  {
+   "path": "/api/attrib/plan-usage",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-attribution.html 已调，审计误报"
+  },
+  {
+   "path": "/api/attrib/reconcile",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-attribution.html 已调，审计误报"
+  },
+  {
+   "path": "/api/audience/overview",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "ops_console.html 加人群资产聚合卡",
+   "reason": "admin 级身份聚合真实数据，管理端无入口"
+  },
+  {
+   "path": "/api/ecpm/catalog",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ecpm_demo.html 已调用（静态 SKU 目录页）"
+  },
+  {
+   "path": "/api/incrementality/:id/analyze",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "advanced.html 增量实验卡加\"分析\"按钮",
+   "reason": "真实 lift 计算，页面仅建/列实验无结果查看"
+  },
+  {
+   "path": "/api/incrementality/:id/record",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "实验单元分组数据回灌，S2S/脚本喂入，无需 UI"
+  },
+  {
+   "path": "/api/incrementality/:id/stop",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "advanced.html 实验卡加\"停止\"按钮",
+   "reason": "实验生命周期管理缺失，后端已就绪"
+  },
+  {
+   "path": "/api/ltv/revenue-summary",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：growth-cohort.html 付费汇总卡"
+  },
+  {
+   "path": "/api/ml/calibrate",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "运维重训触发，无页面；无鉴权需补 requireAdmin"
+  },
+  {
+   "path": "/api/ml/model",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "模型注册/晋升脚本用；无鉴权需补 requireAdmin"
+  },
+  {
+   "path": "/api/ml/models",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "模型清单查询，脚本/运维用；无鉴权需补"
+  },
+  {
+   "path": "/api/ml/shadow-drift",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "每日04:10 漂移巡检+手动触发，控制台/脚本用"
+  },
+  {
+   "path": "/api/mmp/config/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-attribution.html 启停开关已调(PUT)，审计误报"
+  },
+  {
+   "path": "/api/mmp/postback-log",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-account.html 归因区已调，审计误报"
+  },
+  {
+   "path": "/api/skan/aggregate",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "SKAN 聚合对账，无 UI；可并入后续归因对账页"
+  },
+  {
+   "path": "/api/skan/postback",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "Apple SKAdNetwork S2S 回传，ECDSA 验签去重"
+  },
+  {
+   "path": "/api/skan/schema",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "SKAN 转化值 schema 版本管理，脚本配置用"
+  },
+  {
+   "path": "/api/skan/schema/:cid",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "schema 查询，配合 POST /schema 使用"
+  },
+  {
+   "path": "/api/advertiser/producing/apply",
+   "action": "DELETED",
+   "priority": "P3",
+   "target": "-",
+   "reason": "被 /api/campaign/authorize 严格替代，已删除"
+  },
+  {
+   "path": "/api/activity/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "activity_admin.html:107/127 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/activity/:id/grant",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "applink-activity.html:124 拼接调用，真实发奖"
+  },
+  {
+   "path": "/api/activity/:id/public",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "applink-activity.html:97 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/activity/:id/rule",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "activity_admin.html:136 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/activity/:id/rule/:rid",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "activity_admin.html:141 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/activity/:id/s2s/confirm",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "applink-activity.html:134 调用，转发媒体 8081"
+  },
+  {
+   "path": "/api/activity/:id/s2s/settle",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "媒体服务 8081 凭 x-media-token 回调结算，无需 UI"
+  },
+  {
+   "path": "/api/anticheat/blacklist",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：anti-fraud.html 黑名单管理卡"
+  },
+  {
+   "path": "/api/anticheat/config",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：anti-fraud.html 阈值配置卡"
+  },
+  {
+   "path": "/api/anticheat/events",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：anti-fraud.html 事件流表格"
+  },
+  {
+   "path": "/api/billing/account",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "真实 billing 域仅冒烟脚本用，POST 无鉴权需收紧"
+  },
+  {
+   "path": "/api/billing/aging",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "账龄报表仅 smoke_test.js 调用，无 UI"
+  },
+  {
+   "path": "/api/billing/close-period",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "账期结算仅脚本用，无鉴权勿对外暴露"
+  },
+  {
+   "path": "/api/billing/invoice",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "开票真实但无 UI，发票账期 recharge 流程未覆盖"
+  },
+  {
+   "path": "/api/billing/invoice/:no",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "账单查询仅脚本用"
+  },
+  {
+   "path": "/api/billing/pay",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "收款登记仅脚本用"
+  },
+  {
+   "path": "/api/billing/topup",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smoke_test.js 在用；与 admin-recharge 分属两套账，暂留"
+  },
+  {
+   "path": "/api/bs/blacklist/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "strategy.html:138 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/contracts/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "contracts.html:104 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/contracts/:id/sign",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "contracts.html:116 电子签已接"
+  },
+  {
+   "path": "/api/disputes",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "申诉入口保留；与 tickets 的产品合并另议"
+  },
+  {
+   "path": "/api/leads/growth.csv",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "运营 CSV 导出仅 verify_v5_growth.js 用"
+  },
+  {
+   "path": "/api/leads/growth/:id",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "跟进状态更新仅脚本用，无线索列表页"
+  },
+  {
+   "path": "/api/leads/ruankao",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "留资线索查看，运营 curl/群发用"
+  },
+  {
+   "path": "/api/network/ledger",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-network.html:106 已接，审计误报"
+  },
+  {
+   "path": "/api/network/matrix/recommend",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-network.html:135 已接"
+  },
+  {
+   "path": "/api/network/swap/:id/accept",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-network.html:169 接受按钮已接"
+  },
+  {
+   "path": "/api/network/swap/:id/settle",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-network.html:169 结算已接"
+  },
+  {
+   "path": "/api/network/wallet",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "growth-network.html:100 已接"
+  },
+  {
+   "path": "/api/publisher/:domain/crawl",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "pub-review.html 新增 AI 供给画像按钮",
+   "reason": "LLM 供给标签真实回填 DB，现仅管理员 curl"
+  },
+  {
+   "path": "/api/publisher/:domain/key",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "account.html:277 拼接读取密钥，审计误报"
+  },
+  {
+   "path": "/api/publisher/:domain/key/rotate",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "account.html:304 轮换按钮已接"
+  },
+  {
+   "path": "/api/publisher/:domain/review",
+   "action": "WIRED-ALREADY",
+   "priority": "P1",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/publisher/ads-txt/verify",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "pub-review.html ads.txt 卡第二步（GET 生成 → POST verify）",
+   "reason": "ads.txt 自助流程第二步，GET 响应文案明确引导调用"
+  },
+  {
+   "path": "/api/publisher/block-advertiser",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 屏蔽广告主卡（增删）"
+  },
+  {
+   "path": "/api/publisher/boot",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tool 站/app-report/pub-kit 广泛调用，审计误报"
+  },
+  {
+   "path": "/api/publisher/identity/overview",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "publisher_report.html:188 已接"
+  },
+  {
+   "path": "/api/publisher/waterfall/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "publisher.html:503 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/publishers",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/reward/balance",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "reward-demo/ai-app-demo 已接，审计误报"
+  },
+  {
+   "path": "/api/reward/log",
+   "action": "FIX",
+   "priority": "P2",
+   "target": "ops_console.html 新增激励监控卡",
+   "reason": "无鉴权暴露全平台奖励日志；先加 requireAuth 再接"
+  },
+  {
+   "path": "/api/seo-check",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tool/seo-check.html、growth-geo 等已接，审计误报"
+  },
+  {
+   "path": "/api/tickets/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tickets.html:98 状态更新已接"
+  },
+  {
+   "path": "/api/tickets/:id/replies",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tickets.html:80、help.html:119 已接"
+  },
+  {
+   "path": "/api/tickets/:id/reply",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tickets.html:92 已接"
+  },
+  {
+   "path": "/api/trust/crawl/:domain",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "pub-review.html:172 已接，审计误报"
+  },
+  {
+   "path": "/api/trust/status/:domain",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "pub-review.html:153 已接"
+  },
+  {
+   "path": "/api/verification/status",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "brandSafety 引擎自检，内部探活用"
+  },
+  {
+   "path": "/api/waterfall/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "waterfall.html:156、strategy.html:98 已接"
+  },
+  {
+   "path": "/api/reward/summary",
+   "action": "WIRED-ALREADY",
+   "priority": "P1",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/account/class/:id",
+   "action": "WIRE",
+   "priority": "P3",
+   "target": "account.html 账号列表操作列加\"分类\"下拉（A/B/demo/test）",
+   "reason": "真实管理能力，仅 build_real_accounts.js 注释提及，无 UI 入口"
+  },
+  {
+   "path": "/api/account/members/:id/status",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "adv-account.html:566 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/account/password",
+   "action": "WIRED-ALREADY",
+   "priority": "P1",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/account/producing/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "account.html:197 拼接 POST 已接线；GET 为冗余读"
+  },
+  {
+   "path": "/api/accounts/:id/password",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "account.html:214 拼接调用（管理员重置密码），审计误报"
+  },
+  {
+   "path": "/api/agent/action-log",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "console.html W6 运营日报旁加\"Agent 动作审计\"列表",
+   "reason": "agent 留痕已落库，admin 无查看入口"
+  },
+  {
+   "path": "/api/agent/diagnose",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "由 copilot 经 ctx.diagnose 内部调用（server.js:6844），HTTP 供外部 agent"
+  },
+  {
+   "path": "/api/agent/tools",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "agent 工具注册表自描述，供 openapi/外部 agent 发现"
+  },
+  {
+   "path": "/api/ai-tool/health",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "AI 工具健康自检，基础设施巡检用途"
+  },
+  {
+   "path": "/api/apps/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "ad_units.html:295 拼接 DELETE，审计误报"
+  },
+  {
+   "path": "/api/config/llm",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "LLM 配置/热路径状态自检，基础设施巡检用途"
+  },
+  {
+   "path": "/api/demand/generic/status",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "DSP 状态自检；聚合 /api/demand/status 已在 index.html 接线"
+  },
+  {
+   "path": "/api/demand/kuaishou/auth",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "real 模式授权跳转入口，运营人工访问，sim 模式返回说明"
+  },
+  {
+   "path": "/api/demand/kuaishou/buy",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "买量联调入口；真实买量由竞价引擎直连 adapter，非 HTTP"
+  },
+  {
+   "path": "/api/demand/kuaishou/status",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "DSP 状态自检，聚合端点已覆盖（同 oceanengine/status）"
+  },
+  {
+   "path": "/api/demand/kuaishou/callback",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "快手转化回传验签接收（real 模式外部调用）"
+  },
+  {
+   "path": "/api/demand/kuaishou/oauth-callback",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "快手 OAuth 重定向回调（KS_REDIRECT_URI 指向），无 UI 正常"
+  },
+  {
+   "path": "/api/demand/oceanengine/auth",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "real 模式授权跳转入口，运营人工访问"
+  },
+  {
+   "path": "/api/demand/oceanengine/buy",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "买量联调入口；真实买量走竞价引擎直连"
+  },
+  {
+   "path": "/api/demand/oceanengine/callback",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "巨量转化回传验签接收"
+  },
+  {
+   "path": "/api/demand/oceanengine/oauth-callback",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "巨量 OAuth 重定向回调（OE_REDIRECT_URI），无 UI 正常"
+  },
+  {
+   "path": "/api/demand/oceanengine/status",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "DSP 状态自检，聚合端点已覆盖"
+  },
+  {
+   "path": "/api/demo/verify/:name",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "demo-console.html:300 拼接调用，审计误报"
+  },
+  {
+   "path": "/api/dsp",
+   "action": "WIRE",
+   "priority": "P3",
+   "target": "console.html 加\"需求方接入\"列表区块（admin）",
+   "reason": "列表端点无 UI；dsp.html 只有 register 表单无列表"
+  },
+  {
+   "path": "/api/dsp/app-sdk-intel",
+   "action": "WIRE",
+   "priority": "P3",
+   "target": "advanced.html 与 identity 调试同区加 bundle 查询框",
+   "reason": "广告主侧 SDK 情报真实可用，admin 版已接 ops-intel"
+  },
+  {
+   "path": "/api/identity/:canonical/apps",
+   "action": "WIRE",
+   "priority": "P3",
+   "target": "advanced.html identity 区加 canonical→apps 查询",
+   "reason": "身份图谱能力真实，advanced.html 已有 resolve/stats 调试框"
+  },
+  {
+   "path": "/api/notify",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "成交扣费 HMAC 回调（docs.html 已文档化）；进程内 notifyInternal 直调"
+  },
+  {
+   "path": "/api/public/advertiser-open",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "410 引导位，指向 /api/signup/advertiser"
+  },
+  {
+   "path": "/api/public/conv",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "落地页转化回传（convAuth 凭据），retarget/受众链路消费"
+  },
+  {
+   "path": "/api/public/landing-view",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "落地页 1x1 GIF 到达打点，<img> 直埋不阻塞渲染"
+  },
+  {
+   "path": "/api/public/verify",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "public/omid_verify.js SDK 可见度验证上报直调"
+  },
+  {
+   "path": "/api/smb-event/ai-usage",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:678 已调用，审计误报"
+  },
+  {
+   "path": "/api/smb-event/events",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:632/645 已调用，审计误报"
+  },
+  {
+   "path": "/api/webhooks/:id/test",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account Webhook 管理卡测试按钮"
+  },
+  {
+   "path": "/api/console/alerts",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档二接线：console.html 总览告警面板（60s 轮询）"
+  },
+  {
+   "path": "/api/console/report/ab",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：reports.html A/B 实验曝光表"
+  },
+  {
+   "path": "/api/console/report/attribution",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档二接线：reports.html 媒体填充明细卡"
+  },
+  {
+   "path": "/api/console/report/campaigns",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档二接线：reports.html 计划表现与建议卡"
+  },
+  {
+   "path": "/api/console/report/creatives",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：reports.html 创意表现 TOP100"
+  },
+  {
+   "path": "/api/console/slo",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档二接线：console.html 总览 SLO 卡"
+  },
+  {
+   "path": "/api/family-live/pull",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "tool/homework.html 作业列表区加\"同步作业\"按钮",
+   "reason": "pull 无任何调用方，作业事件无刷新入口"
+  },
+  {
+   "path": "/api/intent-extract/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "campaigns.html:1653 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/intent-rt/explain/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "intent-privacy.html:136 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/intent-rt/resolve",
+   "action": "CALLBACK",
+   "priority": "P3",
+   "target": "-",
+   "reason": "意图 token 兑换解析 API，供外部免登录用，verify 已覆盖"
+  },
+  {
+   "path": "/api/launchpad/report/:runId",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "launchpad.html:174 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/osint/fetch-log",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:782 直接调用，审计误报"
+  },
+  {
+   "path": "/api/osint/opportunities",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:422 直接调用，审计误报"
+  },
+  {
+   "path": "/api/osint/zone-brief",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:405 直接调用，审计误报"
+  },
+  {
+   "path": "/api/report/advertiser",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "console.html 广告主聚合卡",
+   "reason": "管理员全站聚合；advertiser/performance 是广告主自看，非替代"
+  },
+  {
+   "path": "/api/reports/demand-quality",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档二接线：reports.html 需求方质量卡"
+  },
+  {
+   "path": "/api/reports/publisher",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "publisher_report 细分下钻已含 country 维度（配合 PUB_REPORT_DIMS 补的 country 注册）"
+  },
+  {
+   "path": "/api/reports/reconciliation/csv",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/reports/reconciliation/repair",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/reports/reconciliation/repair-wins",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 已接线（页面已调用）"
+  },
+  {
+   "path": "/api/reports/reconciliation/lines",
+   "action": "WIRED-ALREADY",
+   "priority": "P1",
+   "target": "-",
+   "reason": "2026-10-27 已接线 console.html 对账明细分区"
+  },
+  {
+   "path": "/api/reports/supply-quality",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "已接线（10-26）"
+  },
+  {
+   "path": "/api/smb/chain-rank",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:543 直接调用，审计误报"
+  },
+  {
+   "path": "/api/smb/channel-desk",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:448 直接调用，审计误报"
+  },
+  {
+   "path": "/api/smb/channel-score",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:499 直接调用，审计误报"
+  },
+  {
+   "path": "/api/smb/industry-index",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "smb-growth.html 加行业指数面板",
+   "reason": "后端 industryIndex 已实现且注释确认补挂了路由，页面缺入口"
+  },
+  {
+   "path": "/api/smb/peer",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:360 直接调用，审计误报"
+  },
+  {
+   "path": "/api/smb/report",
+   "action": "WIRE",
+   "priority": "P3",
+   "target": "smb-growth.html 报表区按 customer/period 回读",
+   "reason": "生成接口返回体内联，GET 回读可支撑刷新/重开场景"
+  },
+  {
+   "path": "/api/t2v/boot",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tool/image-tool.html:520 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/t2v/health",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 精简批接线：tool/image-tool.html 生成通道健康状态条"
+  },
+  {
+   "path": "/api/t2v/history",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tool/image-tool.html:451 拼接接线，审计误报"
+  },
+  {
+   "path": "/api/t2v/reward",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "image-tool.html:501 rewardUrl 拼接给 SDK s2s，审计误报"
+  },
+  {
+   "path": "/api/t2v/task/:task_id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "tool/image-tool.html:285 拼接轮询，审计误报"
+  },
+  {
+   "path": "/api/voc/topics",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "smb-growth.html:830 直接调用，审计误报"
+  },
+  {
+   "path": "/api/auth/github/start",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "GitHub OAuth（新功能）：start 跳转/exchange 换 token/callback 回调，联调面"
+  },
+  {
+   "path": "/api/auth/github/exchange",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "GitHub OAuth（新功能）：start 跳转/exchange 换 token/callback 回调，联调面"
+  },
+  {
+   "path": "/api/auth/github/callback",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "GitHub OAuth（新功能）：start 跳转/exchange 换 token/callback 回调，联调面"
+  },
+  {
+   "path": "/api/publisher/domain-verify/init",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
+  },
+  {
+   "path": "/api/publisher/domain-verify/check",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
+  },
+  {
+   "path": "/api/publisher/domain-verify/status",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-27 档一接线：pub-account 域名验证卡"
+  },
+  {
+   "path": "/api/apps/telemetry/report",
+   "action": "WIRE",
+   "priority": "P1",
+   "target": "app-report.html（媒体侧产品报表）或 publisher 域新增\"产品埋点漏斗×收入\"卡；管理员可带 ?publisher= 看任意媒体",
+   "reason": "2026-10-27 产品埋点平台化新端点：媒体看自己的漏斗与收入，无入口等于埋点白接"
+  },
+  {
+   "path": "/api/t2v/inspiration",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "tool/image-tool.html 生成页加\"灵感库\"侧栏（点击即填入 prompt）",
+   "reason": "2026-10-27 图生视频灵感素材接口，无入口"
+  },
+  {
+   "path": "/api/webhooks",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 接线：pub-account Webhook 管理卡（列表+创建）"
+  },
+  {
+   "path": "/api/webhooks/:id",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 接线：pub-account Webhook 管理卡（删除）"
+  },
+  {
+   "path": "/api/webhooks/deliveries",
+   "action": "WIRED-ALREADY",
+   "priority": "P3",
+   "target": "-",
+   "reason": "2026-10-27 接线：pub-account Webhook 管理卡（最近投递）"
+  },
+  {
+   "path": "/api/privacy/delete-device",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-28 接线：pub-account 隐私删除卡（媒体限自己 scope）"
+  },
+  {
+   "path": "/api/privacy/delete-log",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "2026-10-28 接线：ops_console 审计 tab 隐私删除日志"
+  },
+  {
+   "path": "/api/sdk/version",
+   "action": "WIRED-ALREADY",
+   "priority": "P2",
+   "target": "-",
+   "reason": "并行会话已接 sdk-guide 版本校验卡（SDK_VER_EP）"
+  },
+  {
+   "path": "/api/family/agent",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "家庭作业本页（routes_family_homework.js 日历 Agent）",
+   "reason": "2026-10-27 审计新增：routes_family_homework 注册、_family_probe.js 探针调用、无页面接线；归 family 域后续接线"
+  }
+ ],
+ "updated_at": "2026-10-26"
 }

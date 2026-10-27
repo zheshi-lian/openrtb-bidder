@@ -485,10 +485,10 @@
  });
  ov.querySelector('#shcopy').onclick = function () {
  var btn = this;
- function ok() { btn.textContent = '已复制 ✓'; btn.classList.add('ok'); track('share', { method: 'copy' }); setTimeout(function () { btn.textContent = '复制链接'; btn.classList.remove('ok'); }, 2000); }
+ function ok() { btn.textContent = '已复制 ✓'; btn.classList.add('ok'); track('share_success', { method: 'copy' }); setTimeout(function () { btn.textContent = '复制链接'; btn.classList.remove('ok'); }, 2000); }
  function fallback() {
  urlEl.select();
- try { document.execCommand('copy'); ok(); } catch (e) { toast('复制失败，请手动选中链接复制'); track('share', { method: 'manual' }); }
+ try { document.execCommand('copy'); ok(); } catch (e) { toast('复制失败，请手动选中链接复制'); track('share_success', { method: 'manual' }); }
  }
  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fallback);
  else fallback();
@@ -497,14 +497,14 @@
  var q = ov.querySelector('.sh-qr'); q.classList.add('hl');
  ov.querySelector('#shhint').textContent = '微信不支持网页直接分享——用微信扫这个二维码即可转发';
  setTimeout(function () { q.classList.remove('hl'); }, 2200);
- track('share', { method: 'wechat_qr' });
+ track('share_click', { method: 'wechat_qr' });
  };
  ov.querySelector('#shwb').href = 'https://service.weibo.com/share/share.php?url=' + encodeURIComponent(url) + '&title=' + encodeURIComponent(text);
  ov.querySelector('#shx').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(url);
  var sys = ov.querySelector('#shsys');
  if (sys) sys.onclick = function () {
  navigator.share({ title: 'AI 文生视频', text: text, url: url })
- .then(function () { track('share', { method: 'native' }); }, function () {});
+ .then(function () { track('share_success', { method: 'native' }); }, function () {});
  };
  // 双保险：后台标签页 RAF 会被挂起，补一个 timer 保证面板永远能显示
  requestAnimationFrame(function () { ov.classList.add('on'); });
