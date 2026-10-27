@@ -13,8 +13,13 @@ $others = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-
 if ($others) { Write-Host '[watchdog] another instance already running, exit'; exit 0 }
 
 while ($true) {
-  $up = $false
-  try { if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) { $up = $true } } catch {}
+  $up8080 = $false; $up8081 = $false
+  try { if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) { $up8080 = $true } } catch {}
+  # 2026-10-28 修复盲区：此前只探活 8080，8081（媒体端）挂掉后无人拉起，
+  # 且 8080 正常时 watchdog 根本不会触发 → 媒体端会一直缺失。这里一并纳入探活。
+  try { if (Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue) { $up8081 = $true } } catch {}
+  $up = ($up8080 -and $up8081)
+  $missing = @(); if (-not $up8080) { $missing += '8080' }; if (-not $up8081) { $missing += '8081' }
   if (-not $up) {
     # 是否已有 server.js 正在拉起（避免重复启动产生双主）。
     # 2026-10-27 修复盲区：此前只要存在任何 server.js 进程就等待 —— 一个挂在其他端口的

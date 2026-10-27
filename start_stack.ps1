@@ -9,6 +9,10 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $NODE = 'C:\Program Files\nodejs\node.exe'
 Set-Location $root
+# 重定向日志编码（2026-10-28）：5.1 的 Start-Process 重定向默认按 GBK 解码 node 的 UTF-8 输出，
+# 结果 server_8080.err / media_8081.log 里中文全是乱码，真出故障时看不懂日志。显式指定 UTF-8。
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 # 显式声明生产环境：避免生产护栏（强口令/密钥必填/演示账号禁用）被旁路（见 security.js 启动自检）
 # 语法约束（2026-10-28）：本机只有 PowerShell 5.1（无 pwsh），而计划任务调用的正是 powershell.exe 5.1。
 #   「$env:X = if(...){}else{}」是 PowerShell 7 语法，5.1 解析即失败（Unexpected token '}'）→
@@ -94,13 +98,28 @@ function Start-Node($label, $script, $port, $workdir) {
   $up = $false
   try { $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue; if ($c) { $up = $true } } catch {}
   if ($up) { Write-Host "  [ok] $label already listening on :$port, skip"; return }
+  # 进程兜底判重（2026-10-28）：node 可能仍在初始化（端口尚未 Listen），此时 health-check 的重试会
+  # 再拉一个实例 → 第二个必然 EADDRINUSE 退出，并在 .err 留下误导性报错。这里按命令行特征判重。
+  # 用「分隔符/行首 + 脚本文件名 + 分隔符或行尾」精确匹配，避免 server.js 误匹配 appServer.js。
+  $leaf = [regex]::Escape((Split-Path $script -Leaf))
+  $dup = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+           Where-Object { $_.CommandLine -and ($_.CommandLine -match ('(^|[\s\\/])' + $leaf + '(\s|$)')) })
+  if ($dup.Count -gt 0) { Write-Host "  [ok] $label already running (PID=$($dup[0].ProcessId), 可能仍在初始化), skip"; return }
   Write-Host "  [start] $label -> $script on :$port"
   try {
     $safe = $label -replace '[^a-z0-9]', '_'
     $log = Join-Path $root ($safe + '.log')
     $err = Join-Path $root ($safe + '.err')
-    if (Test-Path $log) { Clear-Content $log }
-    if (Test-Path $err) { Clear-Content $err }
+    # 轮转保留上一次的日志（2026-10-28）：此前直接 Clear-Content，崩溃证据在下次启动时被清空，
+    # 导致"服务反复重启却查不到原因"。改为重命名归档，并只保留最近 3 份避免堆积。
+    foreach ($f in @($log, $err)) {
+      if (Test-Path $f) {
+        Move-Item $f ($f + '.' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.bak') -Force -ErrorAction SilentlyContinue
+        Get-ChildItem ($f + '.*.bak') -ErrorAction SilentlyContinue |
+          Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 |
+          Remove-Item -Force -ErrorAction SilentlyContinue
+      }
+    }
     $p = Start-Process -FilePath $NODE -ArgumentList $script -WorkingDirectory $workdir `
          -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
     Write-Host "    -> PID=$($p.Id)  log=$log"
