@@ -159,12 +159,16 @@ module.exports = function register(ctx) {
 
   app.post('/api/apps/telemetry/events', async (req, res) => {
     try {
-      const key = String(req.headers['x-api-key'] || req.query.key || '').trim();
+      // 2026-10-27 修：track.js（平台化版）把 publishable_key 放在 body.key 批量上报，本端点此前只认
+      // x-api-key 头 / query.key → 每一批发送都被 401，app_event 永远空表且无任何告警。
+      // 三处都收（body 优先级最后，避免与既有调用方冲突）——这是埋点平台化的上线断点。
+      const b0 = req.body || {};
+      const key = String(req.headers['x-api-key'] || req.query.key || b0.key || '').trim();
       if (!/^pk_/.test(key)) return res.status(401).json({ ok: false, error: 'publishable_key required (pk_)' });
       const ip = ipOf(req);
       if (!rateOk(ip)) return res.status(429).json({ ok: false, error: 'too many requests' });
 
-      const b = req.body || {};
+      const b = b0;
       if (Buffer.byteLength(JSON.stringify(b)) > MAX_BODY) return res.status(413).json({ ok: false, error: 'body too large' });
       const appName = String(b.app || '').toLowerCase();
       if (!APP_RE.test(appName)) return res.status(400).json({ ok: false, error: 'bad app name' });

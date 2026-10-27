@@ -501,6 +501,7 @@ async function tick(deps) {
   const { pool } = deps;
   try {
     await ensureTables(pool);
+    await harvestPromotedToGround(pool).catch(e => console.error('[creative_loop] ground harvest', e.message));
     const [cfgs] = await pool.query('SELECT * FROM creative_loop_cfg WHERE enabled=1').catch(() => [[]]);
     for (const cfg of cfgs || []) {
       const adv = String(cfg.advertiser || '');
@@ -517,6 +518,30 @@ async function tick(deps) {
       }
     }
   } catch (e) { console.error('[creative_loop] tick error', e.message); }
+}
+
+// ── 语料自动回流（2026-10-27 数据策略 P1-3）──
+// 被验证有效的变体（verdict='promoted'）自动灌回语料库 creative_ground_input，
+// 让素材库从"人工录入"变成"投放长出来的"——generate 时 attachGrounding 即可引用。
+// 幂等：source_url 带 'creative-auto:promoted:<creative_id>' 指纹，NOT EXISTS 防重。
+async function harvestPromotedToGround(pool) {
+  const [rows] = await pool.query(
+    `SELECT l.advertiser, l.creative_id, l.palette, c.title, c.content
+       FROM creative_learning l JOIN creatives c ON c.id=l.creative_id
+      WHERE l.verdict='promoted' AND c.content IS NOT NULL AND TRIM(c.content)<>''
+        AND NOT EXISTS (SELECT 1 FROM creative_ground_input g WHERE g.source_url=CONCAT('creative-auto:promoted:', l.creative_id))
+      ORDER BY l.id DESC LIMIT 50`).catch(() => [[]]);
+  let n = 0;
+  for (const r of rows || []) {
+    await pool.query(
+      'INSERT INTO creative_ground_input (advertiser,kind,title,content,source_url,meta_json) VALUES (?,?,?,?,?,?)',
+      [r.advertiser, 'winning', '赢家变体·' + String(r.title || ('素材#' + r.creative_id)).slice(0, 60),
+       String(r.content).slice(0, 2000), 'creative-auto:promoted:' + r.creative_id,
+       JSON.stringify({ creative_id: r.creative_id, palette: r.palette || '', origin: 'creative-auto' })]).catch(() => {});
+    n++;
+  }
+  if (n) console.log('[creative_loop] 语料回流：' + n + ' 条 promoted 变体已入 creative_ground_input');
+  return n;
 }
 function startScheduler(deps) {
   if (String(process.env.CREATIVE_LOOP || '') === '0') return { started: false, reason: 'CREATIVE_LOOP=0' };

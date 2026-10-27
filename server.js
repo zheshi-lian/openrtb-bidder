@@ -550,7 +550,9 @@ const pool = mysql.createPool({
   user: process.env.DB_USER || 'test',
   password: process.env.DB_PASSWORD || 'test@fftime',
   database: process.env.DB_NAME || 'zhuque',
-  connectionLimit: 20,
+  // 2026-10-28 压测：20 连接时 50 并发即 p50=12s（每次竞价串行 15-20 条查询排队），
+  // 200 并发直接崩溃。50 与本地 MySQL max_connections 余量匹配，过载点后移一个量级。
+  connectionLimit: Number(process.env.DB_POOL_SIZE || 50),
   charset: 'utf8mb4'
 });
 
@@ -6841,6 +6843,11 @@ if (budgetTuner) {
   }, msToNext03()).unref();
   scheduleNext();
   console.log('[platform] BudgetAutoTuner scheduled (daily 03:00)');
+  // ── 数据链路心跳巡检（2026-10-27 数据策略 P0-1）──
+  // 起因：埋点平台化上线后 app_event 全库 0 条、无任何机制告警（外部走查才发现）。
+  // 核心表"有历史数据但停止写入"→ alerts 表（console 告警面板可见）+ 外推机器人。
+  require('./data_heartbeat').scheduleHeartbeat({ pool, pushAlert: pushAlertWebhook });
+  console.log('[platform] data_heartbeat scheduled (every 10min, 7 tables)');
   // 管理员手动触发 / 预演：?dry_run=1 只看不改（BP §4.10.4b 要求护栏与可解释）
   app.post('/api/admin/budget-tune/run', security.requireAdmin('budgettune'), async (req, res) => {
     try {
