@@ -414,6 +414,12 @@ var BASE = location.origin;
  'req_5m=' + (cur.bid_req_5m != null ? cur.bid_req_5m.toLocaleString() : '—'),
  '节流=' + (cur.throttled_5m != null ? cur.throttled_5m.toLocaleString() : '—')
  ];
+ // 小样本门（2026-10-28 浏览器走查）：5 分钟竞价请求 <10 时 p99 是冷启动噪声，不判红
+ if ((cur.bid_req_5m || 0) < 10) {
+ el.innerHTML = '<span style="color:#93a3c4">SLO 样本不足</span>（5 分钟内仅 ' + (cur.bid_req_5m || 0) + ' 次竞价，p99 判定暂缓） · ' +
+ parts.map(function (p) { return '<span style="margin-right:12px">' + p + '</span>'; }).join('') + ' · <span class="muted">5 分钟窗口</span>';
+ return;
+ }
  el.innerHTML = 'SLO ' + (ok ? '<span style="color:#34d399">达标 ✓</span>' : '<span style="color:#f87171">未达标 ✗（' + escHtml((d.breaches || []).join(', ')) + '）</span>') +
  ' · ' + parts.map(function (p) { return '<span style="margin-right:12px">' + p + '</span>'; }).join('') +
  ' · <span class="muted">5 分钟窗口</span>';
