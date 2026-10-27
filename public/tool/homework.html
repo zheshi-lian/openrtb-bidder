@@ -166,6 +166,12 @@
       <button class="mini" id="agentCalBtn" title="把上面输入的一句话写入家庭日历（需登录）">🤖 写入家庭日历</button>
       <span id="loginZone"></span>
     </div>
+    <!-- 群名解析（2026-10-28 恢复接线）：钉钉直连未通时，按班级群名匹配 openConversationId 再拉取 -->
+    <div class="agentbar" id="resolveBox" style="display:none;margin-bottom:8px">
+      <input id="grpName" placeholder="按群名解析：如 2024级6班(906)" style="flex:1">
+      <button class="go" id="grpResolve" style="padding:0 16px">解析</button>
+    </div>
+    <div class="hint" id="grpCandidates" style="margin-bottom:8px"></div>
     <div id="bindBox" style="display:none">
       <div class="agentbar" style="margin-bottom:8px">
         <input id="bindUrl" placeholder="粘贴你的家庭日历地址（https://….qwenwork.host）" style="flex:1">
@@ -557,17 +563,53 @@
       })
       .catch(function () { if (!silent) chip('warn', '同步失败，稍后再试'); return 0; });
   }
+  // 钉钉直连未通时露出入口：已登录用户可按群名解析出群 ID 再拉取（后端 /api/family/resolve）
+  function showResolveBox() {
+    var box = $('resolveBox');
+    if (box && hasSession()) box.style.display = '';
+  }
+  function renderCandidates(list) {
+    var box = $('grpCandidates');
+    box.innerHTML = '';
+    if (!list || !list.length) return;
+    box.appendChild(document.createTextNode('匹配到多个群，点选：'));
+    list.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'mini';
+      b.textContent = c.label;
+      b.onclick = function () { box.innerHTML = ''; pullDirect({ group: c.id }); };
+      box.appendChild(b);
+    });
+  }
+  function resolveGroupByName() {
+    var name = $('grpName').value.trim();
+    if (!name) { $('grpCandidates').textContent = '先填写班级群名称'; return; }
+    $('grpCandidates').textContent = '解析群名称…';
+    fetch('/api/family/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name }) })
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        if (j.matched) { $('grpCandidates').innerHTML = ''; pullDirect({ group: j.matched.id }); }
+        else {
+          $('grpCandidates').innerHTML = '<span style="color:var(--amber)">' + esc(j.note || '未匹配到班级群') + '</span>';
+          renderCandidates(j.candidates || []);
+        }
+      })
+      .catch(function (e) {
+        if (e.message === 'NEED_LOGIN') needLogin('解析班级群');
+        else $('grpCandidates').textContent = '解析失败，稍后再试';
+      });
+  }
   function loadLive() {
     return fetch('/api/family-live/status')
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j || !j.ok || !j.live) { chip('warn', '班级群暂未连上 · 可手动记录'); return false; }
+        if (!j || !j.ok || !j.live) { chip('warn', '班级群暂未连上 · 可按群名解析或手动记录'); showResolveBox(); return false; }
         LIVE_OK = true; KIDS = j.classes || [];
         if (j.family) { $('famTitle').textContent = j.family + '的作业本'; document.title = j.family + '的作业本 · 家庭作业本 · AppLink'; }
         chip('ok', j.demo ? '✓ 演示数据（' + (j.family || '示例家庭') + '）· 钉钉已连接' : '✓ 班级群已连接（钉钉）');
         return pullLive('', '', true);
       })
-      .catch(function () { chip('warn', '班级群暂未连上 · 可手动记录'); return false; });
+      .catch(function () { chip('warn', '班级群暂未连上 · 可按群名解析或手动记录'); showResolveBox(); return false; });
   }
 
   /* ---------- 直连钉钉（登录用户，主源）---------- */
@@ -757,6 +799,8 @@
   $('copyLink').addEventListener('click', copyShareLink);
   $('agentGo').onclick = agentSubmit;
   $('agentIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') agentSubmit(); });
+  if ($('grpResolve')) $('grpResolve').addEventListener('click', resolveGroupByName);
+  if ($('grpName')) $('grpName').addEventListener('keydown', function (e) { if (e.key === 'Enter') resolveGroupByName(); });
   $('prev').onclick = function () { M--; if (M < 0) { M = 11; Y--; } renderCal(); };
   $('next').onclick = function () { M++; if (M > 11) { M = 0; Y++; } renderCal(); };
   Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function (b) {

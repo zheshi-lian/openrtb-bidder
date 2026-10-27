@@ -52,6 +52,30 @@ if (-not $env:ALERT_WEBHOOK) {
   if ($aw) { $env:ALERT_WEBHOOK = ($aw -split '=', 2)[1].Trim() } else { $env:ALERT_WEBHOOK = '' }
 }
 
+# ── 生产凭据注入（2026-10-28）──
+# 此前 RW_SECRET 走 .rtb_secret 文件、DB 走代码内默认凭据（test/test@fftime），
+# security.js 启动自检会告警「生产环境凭据未用环境变量注入」。
+# 关键约束：RW_SECRET 必须与 .rtb_secret 现值完全一致 —— 它用于 HMAC 签名与账号密钥派生，
+# 一旦变化，已签发的 token / 已加密的备用码会全部失效（用户被锁在门外）。故从文件读出原值后注入。
+if (-not $env:RW_SECRET) {
+  $secPath = Join-Path $root '.rtb_secret'
+  if (Test-Path $secPath) {
+    try {
+      $sec = Get-Content -Raw -Encoding utf8 $secPath | ConvertFrom-Json
+      if ($sec.RW_SECRET) { $env:RW_SECRET = [string]$sec.RW_SECRET }
+    } catch { Write-Host '  [warn] .rtb_secret 解析失败，RW_SECRET 仍回退文件读取' }
+  }
+}
+# DB 凭据：环境变量优先，其次 .env；均未配置则保持原行为（不强行覆盖，避免连不上库）
+foreach ($k in @('DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASSWORD')) {
+  $cur = Get-Item ('Env:' + $k) -ErrorAction SilentlyContinue
+  if (-not $cur) {
+    $line = Get-Content -Encoding utf8 (Join-Path $root '.env') -ErrorAction SilentlyContinue |
+            Where-Object { $_ -match ('^' + $k + '=') } | Select-Object -First 1
+    if ($line) { Set-Item ('Env:' + $k) (($line -split '=', 2)[1].Trim()) }
+  }
+}
+
 # ── 在线神经模型（ESMM pCTR/pCVR）──
 # 默认指向「公开集预训练 → 真实日志微调」产物：provenance=real-db-reallog。
 # 基线对比：微调前 AUC(CTR)=0.428（低于随机）、ECE=0.156；微调+校准后 AUC=0.859 / ECE=0.004。

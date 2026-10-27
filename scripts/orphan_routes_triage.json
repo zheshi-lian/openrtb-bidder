@@ -1642,10 +1642,10 @@
   },
   {
    "path": "/api/family/resolve",
-   "action": "WIRE",
+   "action": "WIRED-ALREADY",
    "priority": "P3",
    "target": "tool/homework.html 群名解析入口（钉钉群名 → openConversationId）",
-   "reason": "2026-10-28 审计新增：routes_family_homework.js 注册；当前 homework.html 改版后改用 /api/family/status 的 classes 直连选班，原「手动填群名 → resolve 解析」入口丢失（该调用仅存于 homework_改前备份_*.html），端点退化为孤儿。待恢复手动解析入口（钉钉未连通时按群名匹配并给候选），或经确认后改 OFFLINE 退役"
+   "reason": "2026-10-28 已接线：homework.html 新增 #resolveBox（群名输入 + 解析按钮 + 候选点选），钉钉直连未通且已登录时露出，解析出群 ID 后走 /api/family/pull，歧义时列候选；改版丢失的入口已恢复"
   }
  ],
  "updated_at": "2026-10-28"
