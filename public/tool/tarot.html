@@ -277,6 +277,10 @@
       reading.textContent = '正在解读…';
       resCard.classList.add('on');
       callAi('overview', function (t) {
+        // 2026-10-28 转化回传修复：免费抽牌成功也要发 generate_success——
+        // track.js 的 CONV_EVENTS 契约（generate_success/*_deep_unlocked → /api/track/conversion）
+        // 靠它把点击归因落给广告主计划；此前主转化不发 → 投放学习期永远没有正样本。
+        track('generate_success', { tool: 'tarot', spread: spread });
         lastReading = t; reading.textContent = t;
         var zone = document.getElementById('ai-native-zone');
         if (zone) {
