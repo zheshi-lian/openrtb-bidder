@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = __dirname;
-const BASE = String(process.env.QWENWORK_BASE || 'https://8tqmc7ak.qwenwork.host').replace(/\/+$/, '');
+const BASE = String(process.env.QWENWORK_BASE || 'https://vs83k6ex.qwenwork.host').replace(/\/+$/, '');
 const DONE_FILE = path.join(ROOT, 'data', 'family_qwenwork_done.json');
 
 // ── 本地完成态记账（qwen 为只读源，勾选完成只存在本机）──

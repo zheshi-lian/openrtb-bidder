@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>家庭作业本 · AI 整理班级群作业 · 免费工具 · AppLink</title>
+<style>
+  :root{ --bg:#0F172A; --panel:#16233D; --panel2:#1B2A47; --line:#243352; --pri:#3B82F6; --amber:#F59E0B;
+         --green:#22C55E; --purple:#8B5CF6; --gray:#94A3B8; --txt:#E6EDF7; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-size:13px;
+       font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 20px 60px}
+  h1{font-size:20px;margin:0 0 4px}
+  h3{margin:0 0 10px;font-size:14px}
+  .sub{color:var(--gray);line-height:1.75;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:340px 1fr 320px;gap:16px}
+  @media(max-width:1180px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px}
+  .card+.card{margin-top:14px}
+  label{display:block;font-size:12px;color:var(--gray);margin:10px 0 4px}
+  textarea,input[type=text],select{width:100%;background:#0B1324;border:1px solid var(--line);color:var(--txt);
+       border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;outline:none}
+  textarea{min-height:120px;resize:vertical;line-height:1.7}
+  button{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:inherit}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--gray)}
+  button.ok{background:var(--green)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .roles{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .role{padding:5px 12px;border-radius:999px;border:1px solid var(--line);color:var(--gray);cursor:pointer;font-size:12px}
+  .role.on{background:var(--pri);border-color:var(--pri);color:#fff}
+  /* 日历 */
+  .calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow{text-align:center;color:var(--gray);font-size:11px;padding:4px 0}
+  .day{background:#0B1324;border:1px solid var(--line);border-radius:8px;min-height:76px;padding:6px;position:relative}
+  .day.out{opacity:.35}
+  .day.today{border-color:var(--amber)}
+  .day .n{font-size:11px;color:var(--gray)}
+  .ev{font-size:11px;border-radius:5px;padding:3px 5px;margin-top:4px;line-height:1.4;cursor:default}
+  .ev .subj{opacity:.75;font-size:10px}
+  .c-home{background:rgba(59,130,246,.16);border-left:2px solid var(--pri)}
+  .c-dad{background:rgba(139,92,246,.16);border-left:2px solid var(--purple)}
+  .c-mom{background:rgba(245,158,11,.16);border-left:2px solid var(--amber)}
+  .c-kid{background:rgba(34,197,94,.16);border-left:2px solid var(--green)}
+  /* 任务 */
+  .task{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:8px;margin-top:8px;background:#0B1324}
+  .task .who{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--gray);white-space:nowrap}
+  .task .txt{flex:1;line-height:1.6}
+  .task.done .txt{text-decoration:line-through;opacity:.55}
+  .task .src{font-size:10px;color:var(--gray);white-space:nowrap}
+  /* 任务看板 */
+  .tgroup{margin-top:12px}
+  .tgroup-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--txt);
+            padding:6px 10px;border-radius:8px 8px 0 0;background:var(--panel2);border:1px solid var(--line);border-bottom:0}
+  .tgroup-c{font-size:11px;color:var(--gray)}
+  .tk{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-top:0;background:#0B1324;cursor:pointer}
+  .tk:last-child{border-radius:0 0 8px 8px}
+  .tk-check{flex:0 0 auto;width:16px;height:16px;margin-top:2px;border:1.5px solid var(--line);border-radius:5px;background:#0B1324}
+  .tk.done .tk-check{background:var(--green);border-color:var(--green)}
+  .tk.done .tk-check::after{content:"✓";color:#06240f;font-size:12px;line-height:14px;text-align:center;display:block}
+  .tk-main{flex:1;min-width:0}
+  .tk-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:2px}
+  .tk-subj{font-size:10px;padding:1px 7px;border-radius:999px;background:var(--panel2);color:var(--pri);border:1px solid var(--line)}
+  .tk-when{font-size:10px;color:var(--gray)}
+  .tk-when.od{color:var(--amber)}
+  .tk-txt{line-height:1.55;font-size:12.5px}
+  .tk.done .tk-txt{text-decoration:line-through;opacity:.5}
+  .tk-note{font-size:10.5px;color:var(--gray);margin-top:2px;line-height:1.5}
+  .tk-open{flex:0 0 auto;font-size:11px;color:var(--pri);text-decoration:none;white-space:nowrap;align-self:center;padding:3px 8px;border:1px solid var(--line);border-radius:7px}
+  .tk-open:hover{background:var(--panel2)}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px dashed #22304d}
+  .kv:last-child{border-bottom:0}
+  .adbox{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0B1324}
+  .adbox .tag{font-size:11px;color:var(--gray);padding:7px 11px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+  .adbox .body{padding:8px 10px;min-height:70px}
+  pre{background:#0B1324;border:1px solid var(--line);border-radius:8px;padding:11px;overflow:auto;font-size:11.5px;line-height:1.65;margin:8px 0 0}
+  code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:11.5px}
+  .tip{font-size:12px;color:var(--gray);line-height:1.75;margin-top:8px}
+  .warn{color:var(--amber)}
+  .ok{color:var(--green)}
+  .empty{color:var(--gray);padding:14px;font-size:12px}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--gray)}
+  .examples .role{font-size:11px}
+</style>
+<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <h1>家庭作业本 📒</h1>
+  <div class="sub">
+    班级群作业自动进日历，点一下标记完成。要说一句话就能记的，找<b>日历 Agent</b>。
+  </div>
+
+  <div class="grid">
+    <!-- 左：数据接入 + 日历 Agent -->
+    <div>
+      <div class="card">
+        <h3>① 班级群作业（直连钉钉为主 · 家庭日历代理兜底）</h3>
+        <div class="kv"><span>数据源</span><b id="chState">检测中…</b></div>
+        <div class="kv"><span>孩子班级</span><b id="disState">—</b></div>
+        <div class="kv"><span>真实作业</span><b id="todayCount">—</b></div>
+        <label>真实班级已自动识别（下方一键加载），也可输入班级名/学校名筛选</label>
+        <div class="row" style="margin-top:0">
+          <input type="text" id="grpName" placeholder="如：滨文中学 / 钱江湾小学 / 哥哥 / 妹妹">
+          <button id="grpResolve">加载作业</button>
+        </div>
+        <div class="row">
+          <button class="ghost" id="pull">加载全部真实作业</button>
+          <button class="ghost" id="liveSync" title="从家庭日历代理同步一次全部作业">⟳ 同步作业</button>
+          <span class="pill" id="pullHint">点下方真实班级按钮一键加载</span>
+        </div>
+        <div class="roles" id="grpCandidates"></div>
+        <div class="tip" id="pullTip">
+          登录后优先走<b>直连钉钉</b>实时通道；未登录或直连暂无数据时，自动由<b>家庭日历代理</b>兜底带出真实班级/作业。点班级按钮只看该孩子，点卡片标记完成。
+          若两者都拉不到，可用下方「日历 Agent」一句话录入。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>③ 日历管理 Agent（文字 / 语音）</h3>
+        <label>说一句话，Agent 拆成家庭日历</label>
+        <div class="row" style="margin-top:0">
+          <input type="text" id="agentIn" placeholder="多个任务用；分隔，如：明天交研学回执；每周三英语日听；周末大扫除">
+          <button class="ghost" id="agentMic" title="语音输入（Chrome / Edge）">🎤</button>
+        </div>
+        <div class="row">
+          <button id="agentGo">交给 Agent</button>
+          <button class="ghost" id="agentCal" title="AI 日历助手：把一句话整理成日程并写入家庭日历（需登录）">🤖 AI 日历助手</button>
+          <span class="pill" id="agentHint">自动识别时间、科目、角色，直接写入日历</span>
+        </div>
+        <div class="roles examples" id="agentExamples"></div>
+        <div id="agentOut"></div>
+        <div id="ai-native-zone" style="display:none">
+          <div class="al-slot" data-placement="homework_ai_result" data-format="ai_result" data-cat="tools" data-geo="CN" data-defer="1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中：日历 + 角色 -->
+    <div>
+      <div class="card">
+        <div class="calhead">
+          <h3 style="margin:0">② 家庭日历</h3>
+          <div class="row" style="margin:0">
+            <button class="ghost" id="prev">上月</button>
+            <b id="ym">—</b>
+            <button class="ghost" id="next">下月</button>
+          </div>
+        </div>
+        <div class="roles" id="roleBar"></div>
+        <div class="cal" id="cal"></div>
+        <div class="tip">点日历里的条目可标记完成；完成后会请求一次「奖励位」广告（真实竞价，见右下角）。</div>
+      </div>
+
+      <div class="card">
+        <h3>④ 任务看板（按家庭成员 · 点卡片标记完成）</h3>
+        <div id="myTasks"></div>
+      </div>
+    </div>
+
+    <!-- 右：广告与诊断 -->
+    <div>
+      <div class="card">
+        <h3>广告位（AI 原生形态）</h3>
+        <div class="adbox">
+          <div class="tag"><span id="adTag">尚未请求</span><span id="adFmt">—</span></div>
+          <div class="body" id="adBody"><div class="empty">浏览日历 / 完成任务时会各请求一次</div></div>
+        </div>
+        <div class="kv"><span>阶段 moment</span><b id="r_moment">—</b></div>
+        <div class="kv"><span>打断成本</span><b id="r_int">—</b></div>
+        <div class="kv"><span>意图强度</span><b id="r_its">—</b></div>
+        <div class="kv"><span>成交价（元 / 千次）</span><b id="r_price">—</b></div>
+        <div class="kv"><span>单次曝光金额（元）</span><b id="r_perimp">—</b></div>
+        <div class="kv"><span>本次开发者收入（元）</span><b id="r_earn" class="ok">—</b></div>
+        <div class="tip">
+          <code>bid.price</code> 单位是 <b>CPM micros</b>（1 元 = 1e6 micros）：
+          ¥8.00/千次 = 单次 ¥0.008 = 开发者收 ¥0.0056（分成 0.70）。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>本次请求</h3>
+        <pre id="log">—</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var DOMAIN = 'familyhw.demo.app';
+  var ROLES = [{ k: 'all', n: '全家' }, { k: 'dad', n: '爸爸' }, { k: 'mom', n: '妈妈' }, { k: 'kid', n: '孩子' }];
+  var curRole = 'all';
+  var Y = new Date().getFullYear(), M = new Date().getMonth();
+  var EVENTS = [];      // {id,date,recurring,subject,text,role,type,done,source}
+  var SERVER_OK = false;   // 是否已登录（能访问 /api/family/*）
+  var WEEK_CN = { 'weekly:1': '每周一', 'weekly:2': '每周二', 'weekly:3': '每周三', 'weekly:4': '每周四', 'weekly:5': '每周五', 'weekly:6': '每周六', 'weekly:0': '每周日' };
+
+  /* ---------- 时间工具（日历渲染用）---------- */
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /* ---------- 渲染 ---------- */
+  function renderRoles() {
+    $('roleBar').innerHTML = '';
+    ROLES.forEach(function (r) {
+      var el = document.createElement('div');
+      el.className = 'role' + (r.k === curRole ? ' on' : '');
+      el.textContent = r.n;
+      el.onclick = function () { curRole = r.k; renderRoles(); renderCal(); renderMy(); };
+      $('roleBar').appendChild(el);
+    });
+  }
+  function vis(e) { return curRole === 'all' || e.role === curRole; }
+  function evOnDay(e, key) {
+    if (e.date === key) return true;
+    if (e.startDate && e.endDate && key >= e.startDate && key <= e.endDate) return true;   // 持续任务（假期作业）按区间渲染
+    if (!e.recurring) return false;
+    var d = new Date(key + 'T00:00:00');
+    if (e.recurring === 'daily') return true;
+    if (e.recurring.indexOf('weekly:') === 0) return String(d.getDay()) === e.recurring.slice(6);
+    if (e.recurring.indexOf('monthly:') === 0) return String(d.getDate()) === e.recurring.slice(7);
+    return false;
+  }
+  function whenText(e) { return e.recurring ? (WEEK_CN[e.recurring] || e.recurring) : (e.date || ''); }
+  function renderCal() {
+    $('ym').textContent = Y + ' 年 ' + (M + 1) + ' 月';
+    var first = new Date(Y, M, 1), start = (first.getDay() + 6) % 7;   // 周一为首列
+    var days = new Date(Y, M + 1, 0).getDate();
+    var today = ymd(new Date());
+    var html = ['一', '二', '三', '四', '五', '六', '日'].map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
+    for (var i = 0; i < start; i++) html += '<div class="day out"></div>';
+    for (var d = 1; d <= days; d++) {
+      var key = Y + '-' + pad(M + 1) + '-' + pad(d);
+      var evs = EVENTS.filter(function (e) { return vis(e) && evOnDay(e, key); });
+      html += '<div class="day' + (key === today ? ' today' : '') + '"><div class="n">' + d + '</div>';
+      evs.slice(0, 3).forEach(function (e) {
+        html += '<div class="ev c-' + e.role + '" data-id="' + esc(e.id) + '" title="点击标记完成">' +
+          '<span class="subj">' + esc(e.subject) + '</span><br>' + esc(e.text) + (e.done ? ' ✓' : '') + '</div>';
+      });
+      if (evs.length > 3) html += '<div class="ev" style="background:none;border:0;color:#94A3B8">+' + (evs.length - 3) + ' 条</div>';
+      html += '</div>';
+    }
+    $('cal').innerHTML = html;
+    Array.prototype.forEach.call($('cal').querySelectorAll('.ev[data-id]'), function (el) {
+      el.onclick = function () {
+        var id = String(el.getAttribute('data-id'));
+        toggleDone(EVENTS.filter(function (x) { return String(x.id) === id; })[0]);
+      };
+    });
+  }
+  function persistDone(id) {
+    id = String(id || '');
+    if (/^qw_/.test(id)) fetch('/api/family-live/event-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) }).catch(function () {});
+    else if (SERVER_OK && /^(srv_|ag_)/.test(id)) fetch('/api/family/event-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) }).catch(function () {});
+  }
+  function toggleDone(e) {
+    if (!e || e.done) return;
+    e.done = true; renderCal(); renderMy();
+    persistDone(e.id);
+    // 任务完成 = 意图最强、打断成本最低的时刻 → 请求「奖励位」（自愿看广告换奖励）
+    requestAd('ai_reward', { session_turn_count: 6, task_completion_depth: 0.95, content_generation_engagement: 0.7, session_duration_sec: 600, generated_units_bucket: 2, edit_ratio: 0.1, modality: 'text' });
+  }
+  function shortNote(n) { n = String(n || '').split('（')[0].trim(); return n.length > 42 ? n.slice(0, 42) + '…' : n; }
+  function groupKeyOf(e) {
+    if (e.groupLabel) return e.groupLabel;
+    return (ROLES.filter(function (r) { return r.k === e.role; })[0] || {}).n || e.role;
+  }
+  function renderMy() {
+    var list = EVENTS.filter(vis);
+    if (!list.length) { $('myTasks').innerHTML = '<div class="empty">暂无任务：点上方「加载全部真实作业」或某个孩子的按钮。</div>'; return; }
+    var today = ymd(new Date());
+    var groups = {};
+    list.forEach(function (e) { var k = groupKeyOf(e); (groups[k] = groups[k] || []).push(e); });
+    var order = Object.keys(groups).sort(function (a, b) {
+      var oa = groups[a].filter(function (x) { return !x.done; }).length, ob = groups[b].filter(function (x) { return !x.done; }).length;
+      return ob - oa;
+    });
+    var html = '';
+    order.forEach(function (k) {
+      var arr = groups[k].slice().sort(function (a, b) { var ae = (a.endDate || a.date || '9999'), be = (b.endDate || b.date || '9999'); return ae < be ? -1 : 1; });
+      var open = arr.filter(function (x) { return !x.done; }).length;
+      html += '<div class="tgroup"><div class="tgroup-h">' + esc(k) + '<span class="tgroup-c">待完成 ' + open + ' / ' + arr.length + '</span></div>';
+      arr.forEach(function (e) {
+        var end = e.endDate || e.date || '';
+        var overdue = !e.done && end && end < today;
+        var when = e.recurring ? (WEEK_CN[e.recurring] || e.recurring)
+          : (e.startDate && e.endDate && e.startDate !== e.endDate ? (e.startDate + ' ~ ' + e.endDate) : (e.date || '—'));
+        html += '<div class="tk' + (e.done ? ' done' : '') + '" data-id="' + esc(e.id) + '">'
+          + '<span class="tk-check"></span>'
+          + '<div class="tk-main">'
+            + '<div class="tk-top"><span class="tk-subj">' + esc(e.subject) + '</span>'
+            + '<span class="tk-when' + (overdue ? ' od' : '') + '">' + esc(when) + (overdue ? ' · 已逾期' : '') + '</span></div>'
+            + '<div class="tk-txt">' + esc(e.text) + '</div>'
+            + (e.notes ? '<div class="tk-note">' + esc(shortNote(e.notes)) + '</div>' : '')
+          + '</div>'
+          + (e.link ? '<a class="tk-open" href="' + esc(e.link) + '" target="_blank" rel="noopener">钉钉家校本 ↗</a>' : '')
+          + '</div>';
+      });
+      html += '</div>';
+    });
+    $('myTasks').innerHTML = html;
+    Array.prototype.forEach.call($('myTasks').querySelectorAll('.tk'), function (el) {
+      el.onclick = function (ev) {
+        if (ev && ev.target && /tk-open/.test(String(ev.target.className))) return;   // 点链接不切换完成
+        var id = String(el.getAttribute('data-id'));
+        toggleDone(EVENTS.filter(function (x) { return String(x.id) === id; })[0]);
+      };
+    });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---------- 真实竞价（与平台同一套：带端侧特征，平台判定形态）---------- */
+  // OS 名必须是 OpenRTB 合法值（ios/android/windows/macos/linux…）。
+  // 2026-10-25 修复：这里原先写死 os: '...' : 'desktop' —— 'desktop' 不是合法 OS，
+  // 竞价侧 OS 定向把它当作未知值，桌面端 3 个候选全部 OS_MISMATCH，整站桌面 0 填充。
+  function osName() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+    if (/Android/i.test(ua)) return 'Android';
+    if (/Windows/i.test(ua)) return 'Windows';
+    if (/Mac OS X|Macintosh/i.test(ua)) return 'macOS';
+    if (/CrOS/i.test(ua)) return 'ChromeOS';
+    if (/Linux/i.test(ua)) return 'Linux';
+    return '';   // 认不出来就不猜（平台侧按"无 OS 信号"放行，不会静默否决）
+  }
+  function requestAd(adType, sig) {
+    var impId = 'hw_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    // 广告位标识必须带上，否则曝光落进"未归因"，按版位优化与广告主版位报表全部失效。
+    // 单元 ID 由平台 /api/publisher/boot 下发（页面不硬编码）；兜底用 by_format 同形态单元。
+    var P = window.HOMEWORK_PLACEMENTS || {};
+    var unit = (P.homework_tutor_unlock || {}).ad_unit_id || '';
+    var body = {
+      id: 'hwreq_' + Date.now(),
+      site: { domain: DOMAIN, page: location.origin + location.pathname, keywords: '家庭教育,作业,日历' },
+      imp: [{ id: impId, bidfloor: 2, tagid: unit || undefined,
+        ext: { cat: 'tools', ad_type: adType, ad_unit_id: unit || undefined, placement: 'homework_tutor_unlock',
+               ai_signals: Object.assign({ retry_count: 0, tool_invocation_count: 2, modality: 'text' }, sig) } }],
+      device: { ua: navigator.userAgent, os: osName(), w: window.innerWidth, h: window.innerHeight, geo: { country: 'CN' } }
+    };
+    return fetch('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var sb = (j.seatbid || [])[0], b = sb && sb.bid && sb.bid[0];
+        $('adFmt').textContent = adType;
+        $('adTag').textContent = adType === 'ai_reward' ? '完成任务 → 奖励位' : '浏览日历 → 结果卡';
+        if (!b) {
+          $('adBody').innerHTML = '<div class="empty">本次无胜出（no-bid）：底价之上没有合格需求。</div>';
+          $('r_price').textContent = '—'; $('r_perimp').textContent = '—'; $('r_earn').textContent = '—';
+          $('log').textContent = JSON.stringify(j, null, 1).slice(0, 900); return;
+        }
+        // 单位：bid.price = CPM micros。1 元 = 1e6 micros；单次曝光 = CPM / 1000
+        var priceMicros = Number(b.price) || 0;
+        var cpm = priceMicros / 1e6, perImp = priceMicros / 1000 / 1e6, earn = perImp * 0.70;
+        $('r_price').textContent = cpm.toFixed(2);
+        $('r_perimp').textContent = perImp.toFixed(6);
+        $('r_earn').textContent = earn.toFixed(6);
+        $('adBody').innerHTML = b.adm || '<div class="empty">（无素材）</div>';
+        var ext = b.ext || {}, ai = ext.ai_interaction || {};
+        $('r_moment').textContent = ai.moment || ext.moment || '—';
+        $('r_int').textContent = fmt(ai.interruption_cost != null ? ai.interruption_cost : ext.interruption_cost);
+        $('r_its').textContent = fmt(ai.intent_strength != null ? ai.intent_strength : ext.intent_strength);
+        $('log').textContent = JSON.stringify({ imp_id: impId, seat: sb.seat, price_cpm_micros: priceMicros, price_cpm_yuan: +cpm.toFixed(4), per_impression_yuan: +perImp.toFixed(6), dev_earning_yuan: +earn.toFixed(6), moment: ai.moment || ext.moment }, null, 1);
+      })
+      .catch(function (e) { $('log').textContent = '请求失败：' + e.message; });
+  }
+  function fmt(v) { return v == null ? '—' : Number(v).toFixed(3); }
+
+  /* ---------- 钉钉实时拉取（放学时间门控）---------- */
+  function needLogin(what) {
+    SERVER_OK = false;
+    $('pullHint').innerHTML = '<span class="warn">' + what + '需要登录（家庭数据，不对匿名开放）</span> <a href="/login.html?next=/tool/homework.html" style="color:var(--pri)">去登录 →</a>';
+  }
+  function fmtWait(min) {
+    if (min >= 60) return Math.floor(min / 60) + ' 小时 ' + (min % 60) + ' 分';
+    return min + ' 分钟';
+  }
+  function hasSession() {
+    try {
+      return !!(localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token') ||
+        localStorage.getItem('applink_admin') || sessionStorage.getItem('applink_admin'));
+    } catch (e) { return false; }
+  }
+  function loadStatus() {
+    if (!hasSession()) {
+      SERVER_OK = false;
+      var hint = $('pullHint');
+      if (hint && !hint.textContent.trim()) {
+        hint.innerHTML = '<span class="warn">登录后可同步班级群作业；不登录也能手动添加。</span> <a href="/login.html?next=/tool/homework.html" style="color:var(--pri)">去登录 →</a>';
+      }
+      return;
+    }
+    fetch('/api/family/status')
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        SERVER_OK = true;
+        var st = j.stream || {};
+        if (SRC_MODE !== 'direct') {
+          if (!j.live) { $('chState').innerHTML = '<span class="warn">未配置（' + esc(j.liveReason || '钉钉凭据') + '），可用下方「日历 Agent」录入</span>'; }
+          else if (st.connected) { $('chState').innerHTML = '<span class="ok">钉钉实时通道 · 已连接</span>'; }
+          else { $('chState').innerHTML = '<span class="warn">通道重连中…（' + esc(st.lastError || '稍候') + '）</span>'; }
+        }
+        var dis = (j.groups || []).map(function (g) {
+          return esc(g.label) + ' ' + g.dismissal + (g.dismissalPassed ? '（已放学）' : '（还有 ' + fmtWait(g.waitMin) + '）');
+        }).join('<br>');
+        $('disState').innerHTML = dis || '—';
+        var total = (j.groups || []).reduce(function (s, g) { return s + (g.todayCount || 0); }, 0);
+        var last = (j.groups || []).reduce(function (mx, g) { return Math.max(mx, g.lastMessageAt || 0); }, 0);
+        $('todayCount').textContent = total + ' 条' + (last ? '（最近 ' + new Date(last).toTimeString().slice(0, 5) + '）' : '');
+      })
+      .catch(function (e) { if (e.message === 'NEED_LOGIN') needLogin('拉取作业'); });
+  }
+  function pullHomework(opts) {
+    opts = opts || {};
+    var done = opts.done || function () {};
+    if (!hasSession()) { needLogin('拉取作业'); done(); return; }
+    $('pullHint').textContent = opts.label ? ('已解析：' + opts.label + '，正在拉取…') : '正在拉取…';
+    fetch('/api/family/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group: opts.group || '' }) })
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        if (!j.ok) { $('pullHint').textContent = j.note || j.error || '拉取失败'; done(); return; }
+        if (j.items && j.items.length) {
+          DIRECT_OK = true;
+          EVENTS = EVENTS.concat(j.items); renderCal(); renderMy(); loadStatus();
+          var byGroup = {};
+          j.items.forEach(function (it) { byGroup[it.groupLabel] = (byGroup[it.groupLabel] || 0) + 1; });
+          var src = Object.keys(byGroup).map(function (k) { return k + ' ' + byGroup[k] + ' 条'; }).join('，');
+          $('pullHint').innerHTML = '<span class="ok">真实拉取 ' + j.items.length + ' 条（' + esc(src) + '）</span>';
+          $('log').textContent = '真实拉取 · ' + new Date().toLocaleString() + '\n' + j.items.map(function (it) {
+            return '· [' + (it.groupLabel || '') + '] ' + (it.pushedAt ? new Date(it.pushedAt).toTimeString().slice(0, 5) : '') + ' ' + (it.senderNick || '') + ' → ' + (it.date || it.recurring) + ' ' + it.subject + '：' + it.text;
+          }).join('\n');
+        } else if (j.beforeDismissal) {
+          var w = (j.waiting || [])[0] || {};
+          var msg = '还没放学（' + esc(w.label || '') + ' ' + esc(w.dismissal || '') + ' 放学，还有 ' + fmtWait(w.waitMin || 0) + '）。老师一般放学后把作业发进群。';
+          if (j.yesterday && j.yesterday.length) msg += ' 昨日作业 ' + j.yesterday.length + ' 条可切到上个月份查看。';
+          $('pullHint').innerHTML = '<span class="warn">' + msg + '</span>';
+        } else {
+          $('pullHint').textContent = j.note || '没有新作业（已是最新）';
+        }
+        done();
+      })
+      .catch(function (e) { if (e.message === 'NEED_LOGIN') needLogin('拉取作业'); else $('pullHint').textContent = '请求失败：' + e.message; done(); });
+  }
+  /* 群名自动解析：填写钉钉群名 → 命中会话 → 拉取该群作业 */
+  function renderCandidates(list) {
+    $('grpCandidates').innerHTML = '';
+    (list || []).forEach(function (g) {
+      var el = document.createElement('div');
+      el.className = 'role';
+      el.textContent = (g.realTitle || g.label) + (g.dismissal ? ' · ' + g.dismissal + '放学' : '');
+      el.title = g.short || '';
+      el.onclick = function () { $('grpName').value = g.realTitle || g.label; resolveAndPull(); };
+      $('grpCandidates').appendChild(el);
+    });
+  }
+  function resolveAndPull() {
+    if (!hasSession()) { needLogin('群名解析'); return; }
+    var name = $('grpName').value.trim();
+    if (!name) { $('pullHint').textContent = '先填写班级群名称'; return; }
+    $('pullHint').textContent = '解析群名称…';
+    fetch('/api/family/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name }) })
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        if (j.matched) {
+          $('grpCandidates').innerHTML = '';
+          pullHomework({ group: j.matched.id, label: j.matched.label });
+        } else {
+          $('pullHint').innerHTML = '<span class="warn">' + esc(j.note || '未匹配到班级群') + '</span>';
+          renderCandidates(j.candidates || []);
+        }
+      })
+      .catch(function (e) { if (e.message === 'NEED_LOGIN') needLogin('群名解析'); else $('pullHint').textContent = '请求失败：' + e.message; });
+  }
+  function loadEvents(cb) {
+    var fin = function () { if (typeof cb === 'function') cb(); };
+    if (!hasSession()) { fin(); return; }
+    fetch('/api/family/events')
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        if (j.events && j.events.length) {
+          DIRECT_OK = true;
+          var mine = {};
+          EVENTS.forEach(function (e) { mine[(e.msgId || '') + '|' + e.date + '|' + e.text] = 1; });
+          j.events.forEach(function (e) { if (!mine[(e.msgId || '') + '|' + e.date + '|' + e.text]) EVENTS.push(e); });
+          renderCal(); renderMy();
+        }
+        fin();
+      })
+      .catch(function () { fin(); });
+  }
+
+  /* ---------- 真实数据源（服务端代理 qwenwork 家庭日历，无需登录）---------- */
+  var LIVE_OK = false;
+  var LIVE_CLASSES = [];
+  var DIRECT_OK = false;   // 直连钉钉是否已产出数据（登录后）
+  var SRC_MODE = '';       // 'direct' 主源 | 'fallback' 兜底 | '' 未定
+  function pullLive(childKey, label) {
+    $('pullHint').textContent = childKey ? ('正在加载：' + (label || childKey) + ' 的作业…') : '正在加载全部真实作业…';
+    var url = '/api/family-live/events' + (childKey ? ('?child=' + encodeURIComponent(childKey)) : '');
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) { $('pullHint').innerHTML = '<span class="warn">' + esc(j.error || '真实数据源不可达') + '</span>'; return; }
+        if (!j.events || !j.events.length) { $('pullHint').innerHTML = '<span class="warn">真实数据源暂无作业</span>'; return; }
+        var mine = {};
+        EVENTS.forEach(function (e) { mine[e.id] = 1; });
+        var added = j.events.filter(function (e) { return !mine[e.id]; });
+        EVENTS = EVENTS.concat(added); renderCal(); renderMy();
+        $('pullHint').innerHTML = '<span class="ok">真实加载 ' + j.events.length + ' 条（来自家庭日历 · 钉钉班级群/通知）</span>';
+        $('log').textContent = '真实数据源 · ' + new Date().toLocaleString() + '\n' + j.events.map(function (it) {
+          return '· [' + (it.groupLabel || '') + '] ' + (it.date || '') + ' ' + (it.subject || '') + '：' + it.text;
+        }).join('\n');
+      })
+      .catch(function (e) { $('pullHint').textContent = '真实数据源请求失败：' + e.message; });
+  }
+  function renderClassChips() {
+    var box = $('grpCandidates'); if (!box) return;
+    box.innerHTML = '';
+    LIVE_CLASSES.forEach(function (c) {
+      var el = document.createElement('div');
+      el.className = 'role';
+      el.textContent = (c.label || c.key) + (c['class'] ? ' ' + c['class'] : '');
+      el.title = c.school || '';
+      el.onclick = function () { $('grpName').value = c.label || c.key; pullLive(c.key, c.label); };
+      box.appendChild(el);
+    });
+    var all = document.createElement('div');
+    all.className = 'role'; all.textContent = '全部'; all.style.borderColor = 'var(--pri)'; all.style.color = 'var(--pri)';
+    all.onclick = function () { pullLive(''); };
+    box.appendChild(all);
+  }
+  function loadLive() {
+    fetch('/api/family-live/status')
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok || !j.live) { return; }   // 无真实源：回落钉钉/手动
+        LIVE_OK = true; LIVE_CLASSES = j.classes || [];
+        $('chState').innerHTML = '<span class="ok">真实班级已接入（家庭日历 · 钉钉）</span>';
+        var kids = LIVE_CLASSES.map(function (c) { return esc(c.label || c.key) + (c['class'] ? ' ' + esc(c['class']) : ''); }).join('<br>');
+        $('disState').innerHTML = kids || '—';
+        $('todayCount').textContent = (j.taskTotal || 0) + ' 条' + (j.openCount ? ('（未完成 ' + j.openCount + '）') : '');
+        renderClassChips();
+        pullLive('');   // 默认加载全部真实作业
+      })
+      .catch(function () { /* 无真实源：回落钉钉/手动 */ });
+  }
+
+  /* ---------- 主源选择：直连钉钉为主，qwenwork 家庭日历兜底 ---------- */
+  function setSourceBadge(mode) {
+    SRC_MODE = mode;
+    var el = $('chState'); if (!el) return;
+    if (mode === 'direct') el.innerHTML = '<span class="ok">直连钉钉 · 实时（主源）</span>';
+    else if (mode === 'connecting') el.innerHTML = '正在连接直连钉钉…';
+  }
+  function bootSource() {
+    if (!hasSession()) { loadLive(); return; }                 // 未登录：走公开兜底源（免登录）
+    setSourceBadge('connecting');
+    var pending = 2, decided = false;
+    var finish = function () { if (pending > 0) pending--; if (pending === 0) decide(); };
+    function decide() {
+      if (decided) return; decided = true;
+      if (DIRECT_OK) setSourceBadge('direct');
+      else if (!LIVE_OK) loadLive();                           // 直连无数据→立即兜底（不等超时）
+    }
+    loadStatus(); loadEvents(finish); pullHomework({ done: finish });
+    setTimeout(decide, 5000);                                  // 网络异常兜底：最多 5s 也决定
+  }
+
+  /* ---------- 日历管理 Agent（文字 / 语音）---------- */
+  var EXAMPLES = ['明天 数学练习册P32，家长签字', '每周三 英语日听', '周末家庭大扫除'];
+  function renderExamples() {
+    $('agentExamples').innerHTML = '';
+    EXAMPLES.forEach(function (t) {
+      var el = document.createElement('div');
+      el.className = 'role'; el.textContent = t;
+      el.onclick = function () { $('agentIn').value = t; agentSubmit(); };
+      $('agentExamples').appendChild(el);
+    });
+  }
+  function renderAgentOut(items) {
+    $('agentOut').innerHTML = items.map(function (e) {
+      var rn = (ROLES.filter(function (r) { return r.k === e.role; })[0] || {}).n || e.role;
+      return '<div class="task"><span class="who">' + rn + '</span><span class="txt"><b>' + esc(whenText(e)) + '</b> · ' + esc(e.subject) + '：' + esc(e.text) + '</span><span class="src">Agent</span></div>';
+    }).join('');
+  }
+  /* AI 导师（激励解锁）：整理出任务后可看视频解锁辅导讲解；空拍/异常免费展开 */
+  function showTutorUnlock(inputText) {
+    var box = $('agentOut');
+    if (!box) return;
+    var old = $('tutorUnlock'); if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = 'tutorUnlock';
+    wrap.style.cssText = 'margin-top:10px';
+    wrap.innerHTML = '<button id="tutorBtn" type="button" style="width:100%;padding:11px 16px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(37,99,235,.10);color:#9fd4ff;font-weight:700;font-size:13.5px;cursor:pointer">🎓 看视频解锁「AI 导师讲解」（知识点 · 易错点 · 引导问法）</button><div id="tutorOut" style="margin-top:10px"></div>';
+    box.insertAdjacentElement('afterend', wrap);
+    $('tutorBtn').onclick = function () {
+      var btn = $('tutorBtn');
+      if (window.alTrack) alTrack('homework_unlock_click', { method: 'rewarded' });
+      var unit = ((window.HOMEWORK_PLACEMENTS || {}).homework_tutor_unlock || {}).ad_unit_id;
+      function expandTutor() {
+        btn.disabled = true; btn.textContent = '正在生成导师讲解…';
+        fetch('/api/ai-tool', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: 'homework', mode: 'deep', content: inputText }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!j.ok) throw new Error(j.message || j.error || '生成失败');
+            $('tutorOut').innerHTML = '<div class="task" style="white-space:pre-wrap;display:block;line-height:1.9">' + esc(j.result || '') + '</div>';
+            btn.style.display = 'none';
+            if (window.alTrack) alTrack('homework_deep_unlocked', {});
+          }).catch(function (e) {
+            btn.disabled = false; btn.textContent = '🎓 看视频解锁「AI 导师讲解」（知识点 · 易错点 · 引导问法）';
+            $('tutorOut').innerHTML = '<div class="empty">' + esc(e.message || '生成失败，请稍后再试') + '</div>';
+          });
+      }
+      if (!window.平台 || !平台.showRewarded || !unit) { expandTutor(); return; }
+      btn.disabled = true; btn.textContent = '正在加载广告…';
+      平台.showRewarded({ adUnit: unit, placement: 'homework_tutor_unlock' }).then(function (r) {
+        if (r && r.granted) { if (window.alTrack) alTrack('rewarded_granted', {}); expandTutor(); return; }
+        var why = (r && r.reason) || 'UNKNOWN';
+        var canFallback = why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING';
+        if (canFallback) { expandTutor(); return; }
+        btn.disabled = false; btn.textContent = '🎓 看视频解锁「AI 导师讲解」（知识点 · 易错点 · 引导问法）';
+        $('tutorOut').innerHTML = '<div class="empty">' + (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH' ? '要看完整个视频才能解锁哦。' : '广告未完成（' + why + '）。') + '</div>';
+      }).catch(function () { btn.disabled = false; btn.textContent = '🎓 看视频解锁「AI 导师讲解」（知识点 · 易错点 · 引导问法）'; });
+    };
+  }
+
+  function agentSubmit() {    var t = $('agentIn').value.trim();
+    if (!t) { $('agentHint').textContent = '先输入一句话'; return; }
+    $('agentHint').textContent = 'Agent 理解中…';
+    var t0 = Date.now();
+    if (window.alTrack) alTrack('generate_start', { tool: 'homework' });
+    fetch('/api/ai-tool', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: 'homework', content: t, text: t }) })
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        if (j.understood && j.understood.length) {
+          EVENTS = EVENTS.concat(j.understood); renderCal(); renderMy();
+          renderAgentOut(j.understood);
+          $('agentHint').innerHTML = '<span class="ok">已整理 ' + j.understood.length + ' 条，点日历条目可标记完成</span>';
+          $('agentIn').value = '';
+          showTutorUnlock(t);
+          // 拆分完成 = 任务完成信号：请求一次奖励位
+          requestAd('ai_reward', { session_turn_count: 4, task_completion_depth: 0.9, content_generation_engagement: 0.6, session_duration_sec: 300, generated_units_bucket: 3, edit_ratio: 0.2, modality: 'text' });
+        } else if (j.result) {
+          $('agentOut').innerHTML = '<div class="task"><span class="txt" style="white-space:pre-wrap">' + esc(j.result) + '</span></div>';
+          $('agentHint').innerHTML = '<span class="ok">AI 已整理</span>';
+          $('agentIn').value = '';
+        } else {
+          $('agentHint').textContent = j.note || j.message || '没理解出条目：请带上时间（今天/明天/周五/10月25日/每周三）';
+        }
+        if (window.alTrack && ((j.understood && j.understood.length) || j.result)) {
+          alTrack('generate_success', { tool: 'homework', ms: Date.now() - t0, items: (j.understood || []).length });
+        }
+        // 结果就位 = 黄金广告时机：亮出 AI 答案赞助位并请求素材
+        var zone = document.getElementById('ai-native-zone');
+        if (zone) { zone.style.display = ''; try { if (typeof window.__homeworkAIRefresh === 'function') window.__homeworkAIRefresh(); } catch (e) {} }
+      })
+      .catch(function (e) { if (e.message === 'NEED_LOGIN') needLogin('Agent 写入'); else { $('agentHint').textContent = '请求失败：' + e.message; if (window.alTrack) alTrack('generate_fail', { tool: 'homework', ms: Date.now() - t0 }); } });
+  }
+  function bindVoice() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      $('agentMic').style.display = 'none';
+      $('agentHint').textContent = '当前浏览器不支持语音输入（Chrome / Edge 可用），请直接输入文字';
+      return;
+    }
+    var rec = new SR();
+    rec.lang = 'zh-CN'; rec.interimResults = false; rec.maxAlternatives = 1;
+    $('agentMic').onclick = function () { try { rec.start(); $('agentMic').textContent = '🎤 聆听中…'; } catch (e) { /* 重复 start 忽略 */ } };
+    rec.onresult = function (e) {
+      var t = (e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
+      if (t) { $('agentIn').value = t; agentSubmit(); }
+    };
+    rec.onerror = function (e) { $('agentHint').textContent = '语音识别失败：' + (e.error || '未知') + '（需 Chrome/Edge 并允许麦克风）'; };
+    rec.onend = function () { $('agentMic').textContent = '🎤'; };
+  }
+
+  /* ---------- 同步作业（POST /api/family-live/pull：家庭日历代理 qwenwork，公开只读）---------- */
+  function syncLivePull() {
+    var btn = $('liveSync');
+    btn.disabled = true;
+    $('pullHint').textContent = '正在同步作业…';
+    fetch('/api/family-live/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (!j || !j.ok) { $('pullHint').innerHTML = '<span class="warn">' + esc((j && j.error) || '同步失败：数据源不可达') + '</span>'; return; }
+        var items = j.items || [];
+        var mine = {};
+        EVENTS.forEach(function (e) { mine[e.id] = 1; });
+        var added = items.filter(function (e) { return !mine[e.id]; });
+        EVENTS = EVENTS.concat(added); renderCal(); renderMy();
+        var t = j.pulledAt ? new Date(j.pulledAt).toTimeString().slice(0, 5) : '';
+        $('pullHint').innerHTML = '<span class="ok">同步完成：新增 ' + added.length + ' 条 · 共 ' + (j.total != null ? j.total : items.length) + ' 条</span>'
+          + (j.source ? '（' + esc(j.source) + (t ? ' · ' + t : '') + '）' : '');
+        $('log').textContent = '同步作业 · ' + new Date().toLocaleString() + '\n' + items.map(function (it) {
+          return '· [' + (it.groupLabel || '') + '] ' + (it.date || '') + ' ' + (it.subject || '') + '：' + it.text;
+        }).join('\n');
+      })
+      .catch(function (e) { btn.disabled = false; $('pullHint').textContent = '同步请求失败：' + e.message; });
+  }
+  /* ---------- AI 日历助手（POST /api/family/agent：一句话 → 结构化日程写入家庭日历，需登录）---------- */
+  function agentCalendar() {
+    var t = $('agentIn').value.trim();
+    if (!t) { $('agentHint').textContent = '先在上方输入一句话，AI 日历助手帮你写进家庭日历'; return; }
+    if (!hasSession()) { needLogin('AI 日历助手写入'); return; }
+    $('agentHint').textContent = 'AI 日历助手理解中…';
+    fetch('/api/family/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, apply: true }) })
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        var items = j.understood || [];
+        if (items.length) {
+          var mine = {};
+          EVENTS.forEach(function (e) { mine[e.id] = 1; });
+          EVENTS = EVENTS.concat(items.filter(function (e) { return !mine[e.id]; }));
+          renderCal(); renderMy();
+          renderAgentOut(items);
+          $('agentIn').value = '';
+        }
+        if (j.ok === false) {
+          $('agentHint').innerHTML = '<span class="warn">' + esc(j.error || '写入失败') + '</span>';
+        } else if (j.applied) {
+          $('agentHint').innerHTML = '<span class="ok">已写入 ' + j.applied + ' 条到家庭日历</span>' + (j.note ? ' · ' + esc(j.note) : '');
+        } else {
+          $('agentHint').innerHTML = '<span class="warn">' + esc(j.note || '没理解出条目：请带上时间（今天/明天/周五/每周三）') + '</span>';
+        }
+      })
+      .catch(function (e) { if (e.message === 'NEED_LOGIN') needLogin('AI 日历助手写入'); else $('agentHint').textContent = '请求失败：' + e.message; });
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  $('liveSync').addEventListener('click', syncLivePull);
+  $('agentCal').addEventListener('click', agentCalendar);
+  $('pull').onclick = function () {
+    if (SRC_MODE === 'direct') pullHomework({});
+    else if (LIVE_OK) pullLive('');
+    else pullHomework({});
+  };
+  $('grpResolve').onclick = function () {
+    var name = $('grpName').value.trim();
+    if (SRC_MODE === 'direct') { resolveAndPull(); return; }
+    if (LIVE_OK) {
+      var hit = LIVE_CLASSES.filter(function (c) {
+        return name && ((c.label || '').indexOf(name) >= 0 || name.indexOf(c.key) >= 0 || (c.school || '').indexOf(name) >= 0 || name.indexOf(c.school || '~') >= 0 || (c.short || '') === name);
+      })[0];
+      pullLive(hit ? hit.key : '', hit ? hit.label : name);
+    } else resolveAndPull();
+  };
+  $('grpName').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('grpResolve').onclick(); });
+  $('agentGo').onclick = agentSubmit;
+  $('agentIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') agentSubmit(); });
+  $('prev').onclick = function () { M--; if (M < 0) { M = 11; Y--; } renderCal(); };
+  $('next').onclick = function () { M++; if (M > 11) { M = 0; Y++; } renderCal(); };
+
+  renderRoles(); renderExamples(); renderCal(); renderMy();
+  bindVoice();
+  bootSource();       // 主源=直连钉钉（登录）；未登录/无数据→qwenwork 家庭日历兜底
+  setInterval(function () { if (SRC_MODE === 'direct') loadStatus(); else if (!LIVE_OK) loadStatus(); }, 60000);
+})();
+</script>
+<script src="/sitemap.js"></script>
+<script src="/nav.js?v=n20261027b"></script>
+<script src="/demo-map.js"></script>
+<!-- 全站共享页脚（兼站点地图） -->
+<script src="/footer.js?v=f20261027b"></script>
+<script src="/consent.js"></script>
+
+<!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
+<div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
+  <div class="al-slot" data-placement="homework_banner" data-format="banner" data-cat="tools" data-geo="CN" style="min-height:60px"></div>
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+</div>
+<script src="/play-next.js?v=2" defer></script>
+<script src="/track.js?v=plat1" data-app="homework" defer></script>
+<script src="/pub_sdk.js?v=2.2.0"></script>
+<script>
+/* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
+(function () {
+  var HW = {};
+  try {
+    fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=homework_tutor_unlock,homework_banner,homework_ai_result')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        HW = d.placements || {};
+        window.HOMEWORK_PLACEMENTS = HW;
+        var t = setInterval(function () {
+          if (window.平台 && 平台.configure && 平台.defineSlot) {
+            clearInterval(t);
+            平台.configure({ apiKey: d.publishable_key || '' });
+            var deferred = [];
+            document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+              var p = HW[el.getAttribute('data-placement')];
+              if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+              el.setAttribute('data-defined', '1');
+              var s = 平台.defineSlot(el, { format: p.format || 'banner', adUnit: p.ad_unit_id,
+                cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+              if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id);  // AI 原生位：结果出来才请求
+            });
+            if (deferred.length) {
+              window.__homeworkAIRefresh = function () { try { 平台.refresh(deferred); } catch (e) {} };
+              平台.refresh();
+            } else 平台.refresh();
+          }
+        }, 300);
+        setTimeout(function () { clearInterval(t); }, 10000);
+      }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+
+</body>
+</html>
