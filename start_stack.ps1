@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  zhuque ADX full-stack auto-start (idempotent, re-runnable)
 #  Designed to run as Task Scheduler "ADX_Stack_AutoStart" under SYSTEM at boot.
 #  - never relies on PATH: node / powershell use absolute paths
@@ -10,54 +10,57 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $NODE = 'C:\Program Files\nodejs\node.exe'
 Set-Location $root
 # 显式声明生产环境：避免生产护栏（强口令/密钥必填/演示账号禁用）被旁路（见 security.js 启动自检）
-$env:NODE_ENV = if ($env:NODE_ENV) { $env:NODE_ENV } else { 'production' }
+# 语法约束（2026-10-28）：本机只有 PowerShell 5.1（无 pwsh），而计划任务调用的正是 powershell.exe 5.1。
+#   「$env:X = if(...){}else{}」是 PowerShell 7 语法，5.1 解析即失败（Unexpected token '}'）→
+#   开机任务 Last Result=1、整个栈拉不起来。以下统一改写为 5.1 兼容的 if (-not $env:X) { ... }。
+if (-not $env:NODE_ENV) { $env:NODE_ENV = 'production' }
 
 # ── 生产就绪环境变量（持久层 / 竞价热路径 / 外部 DSP）──
 # Redis：启用后 /metrics backend 由 memory 切到 redis，热数据跨重启不丢；
 #        若 redisadx 未起，cache.js 会安全降级为内存并持续重连，不会崩溃。
-$env:REDIS_URL = if ($env:REDIS_URL) { $env:REDIS_URL } else { 'redis://127.0.0.1:6379' }
+if (-not $env:REDIS_URL) { $env:REDIS_URL = 'redis://127.0.0.1:6379' }
 # LLM 热路径：与 .env 的 LLM_LIVE_MATCH 保持一致（单一事实来源：=1 开，=0 关）。
 # 开启后竞价相关性同步走真实 LLM 评分（带预算超时，回落启发式）；关闭后竞价走纯启发式评分，p99 最低。
-$env:LLM_HOT_PATH = if ($env:LLM_HOT_PATH) { $env:LLM_HOT_PATH } else {
+if (-not $env:LLM_HOT_PATH) {
   $lm = (Get-Content -Encoding utf8 (Join-Path $root '.env') -ErrorAction SilentlyContinue | Where-Object { $_ -match '^LLM_LIVE_MATCH=' } | Select-Object -First 1)
-  if ($lm -and ($lm -split '=', 2)[1].Trim() -eq '1') { '1' } else { '0' }
+  if ($lm -and ($lm -split '=', 2)[1].Trim() -eq '1') { $env:LLM_HOT_PATH = '1' } else { $env:LLM_HOT_PATH = '0' }
 }
 # 外部 DSP：开放 oceanengine/generic 真实需求方参与拍卖（真实出价/真实参拍）。
 # Fix-04：此前这一开关被绑在 ENABLE_DEMO_ACCOUNTS 上且写法为「非生产才生效」→ 生产实际永远只跑自有 DSP 一家，
 # 与首页"多 DSP 同场二价清算"的承诺不一致。现改为独立开关，默认值=原来的 ENABLE_DEMO_ACCOUNTS 取值以保持行为一致。
-$env:ENABLE_EXTERNAL_DSP = if ($env:ENABLE_EXTERNAL_DSP) { $env:ENABLE_EXTERNAL_DSP } else { '1' }
+if (-not $env:ENABLE_EXTERNAL_DSP) { $env:ENABLE_EXTERNAL_DSP = '1' }
 # 演示账号（demobrand/demomedia）：生产默认关闭；置 1 才会被开通，口令对齐 DEMO_PASSWORD。
 # 2026-10-27 真实运营切换：演示账号种子默认关闭（模拟数据已全量清理；演示库存媒体=专用 demo.dellai.xyz 账号）
-$env:ENABLE_DEMO_ACCOUNTS = if ($env:ENABLE_DEMO_ACCOUNTS) { $env:ENABLE_DEMO_ACCOUNTS } else { '0' }
+if (-not $env:ENABLE_DEMO_ACCOUNTS) { $env:ENABLE_DEMO_ACCOUNTS = '0' }
 # 进程入口：node server.js 单进程监听 8080（原 cluster.js 多 worker 编排已移除，仓库内已无此文件；
 #            多实例需求请改用 deploy/ecosystem.config.js 经 PM2 拉起）
-$env:WORKERS = if ($env:WORKERS) { $env:WORKERS } else { '4' }
+if (-not $env:WORKERS) { $env:WORKERS = '4' }
 # 反向代理跳数：部署在 nginx/CDN 后面时必须设为 1（或实际跳数），
 # 否则竞价链路取到的全是网关那一个 IP，全站用户被算成同一个 IP 触发频控 → 上线即全量拦截。
 # 直连部署（无代理）保持 0，避免任何人伪造 X-Forwarded-For 绕过频控。
-$env:TRUST_PROXY_HOPS = if ($env:TRUST_PROXY_HOPS) { $env:TRUST_PROXY_HOPS } else { '1' }
+if (-not $env:TRUST_PROXY_HOPS) { $env:TRUST_PROXY_HOPS = '1' }
 # 监听端口：server.js 默认 8080；显式声明避免歧义（WORKERS 仅对 PM2 多实例生效，单进程忽略）
-$env:PORT = if ($env:PORT) { $env:PORT } else { '8080' }
+if (-not $env:PORT) { $env:PORT = '8080' }
 # 告警外发（可选）：优先用已注入的环境变量；否则从 .env 读取（与 server.js 内的 .env 加载器共用 ALERT_WEBHOOK 单一事实来源）。
 # 注意：此前这里默认置为 ''，会覆盖 server.js 的 .env 加载器，导致飞书/企微告警在生产始终不生效；现改为从 .env 读取。
-$env:ALERT_WEBHOOK = if ($env:ALERT_WEBHOOK) { $env:ALERT_WEBHOOK } else {
+if (-not $env:ALERT_WEBHOOK) {
   $aw = (Get-Content -Encoding utf8 (Join-Path $root '.env') -ErrorAction SilentlyContinue | Where-Object { $_ -match '^ALERT_WEBHOOK=' } | Select-Object -First 1)
-  if ($aw) { ($aw -split '=', 2)[1].Trim() } else { '' }
+  if ($aw) { $env:ALERT_WEBHOOK = ($aw -split '=', 2)[1].Trim() } else { $env:ALERT_WEBHOOK = '' }
 }
 
 # ── 在线神经模型（ESMM pCTR/pCVR）──
 # 默认指向「公开集预训练 → 真实日志微调」产物：provenance=real-db-reallog。
 # 基线对比：微调前 AUC(CTR)=0.428（低于随机）、ECE=0.156；微调+校准后 AUC=0.859 / ECE=0.004。
 # 该权重仅供 per-campaign LR 的冷启动先验，关闭时完全回落 LR，不影响链路可用性。
-$env:NEURAL_ENGINE = if ($env:NEURAL_ENGINE) { $env:NEURAL_ENGINE } else { '1' }
+if (-not $env:NEURAL_ENGINE) { $env:NEURAL_ENGINE = '1' }
 # ── 模型漂移巡检：每日 04:10 用影子流量回放（真实标签）跑一次，
 #    AUC 低于门槛或在线/离线出现 skew 时走 raiseAlert（落库 + ALERT_WEBHOOK 机器人 + SSE）。
-$env:SHADOW_DRIFT = if ($env:SHADOW_DRIFT) { $env:SHADOW_DRIFT } else { '1' }
+if (-not $env:SHADOW_DRIFT) { $env:SHADOW_DRIFT = '1' }
 # 基准样本：【平台自有真实回流】留出集（data/reallog_real.csv 末 1000 行），不再是公开样本集
-$env:SHADOW_FILE   = if ($env:SHADOW_FILE)   { $env:SHADOW_FILE }   else { 'data/reallog_v6.csv' }
-$env:SHADOW_OFFSET = if ($env:SHADOW_OFFSET) { $env:SHADOW_OFFSET } else { '24000' }
-$env:SHADOW_LIMIT  = if ($env:SHADOW_LIMIT)  { $env:SHADOW_LIMIT }  else { '500' }
-$env:SHADOW_GATE_AUC = if ($env:SHADOW_GATE_AUC) { $env:SHADOW_GATE_AUC } else { '0.65' }
+if (-not $env:SHADOW_FILE) { $env:SHADOW_FILE = 'data/reallog_v6.csv' }
+if (-not $env:SHADOW_OFFSET) { $env:SHADOW_OFFSET = '24000' }
+if (-not $env:SHADOW_LIMIT) { $env:SHADOW_LIMIT = '500' }
+if (-not $env:SHADOW_GATE_AUC) { $env:SHADOW_GATE_AUC = '0.65' }
 
 # 注意：这里用【相对路径】而不是绝对路径。start_stack.ps1 是 UTF-8 无 BOM，PowerShell 按 GBK 读取时
 # 绝对路径里的中文目录（训练数据/AI广告）会被拆成乱码 → ENOENT。相对路径不含中文，规避该问题。
@@ -65,7 +68,7 @@ $env:SHADOW_GATE_AUC = if ($env:SHADOW_GATE_AUC) { $env:SHADOW_GATE_AUC } else {
 # v2 特征空间（行业/目标/渠道/创意 + 广告位 + 操作系统），留出集 AUC(CTR)=0.7574 / CVR=0.6164，
 # 校准后 ECE=0.0256。对照组 models/v1_control.esmm.json（4 维）在同样数据上只有 0.7143。
 # 换模型只需改这一处，并同步重生成 models/production.eval.json 作为漂移巡检基线。
-$env:NEURAL_MODEL = if ($env:NEURAL_MODEL) { $env:NEURAL_MODEL } else { 'models/production.esmm.json' }
+if (-not $env:NEURAL_MODEL) { $env:NEURAL_MODEL = 'models/production.esmm.json' }
 
 function Ensure-Service($name) {
   try {

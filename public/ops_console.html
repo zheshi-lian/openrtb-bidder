@@ -45,6 +45,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  <button data-t="recharge" class="tab">充值核验</button>
  <button data-t="llm" class="tab">平台 AI 能力</button>
  <button data-t="finance" class="tab">财务审批</button>
+ <button data-t="audience" class="tab">人群资产</button>
  </div>
 
  <!-- 审计日志 -->
@@ -158,6 +159,15 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  <button class="ghost" onclick="forceVerifyEmail()">置为已验证</button><span class="msg" id="vfMsg"></span>
  </div>
 
+ <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+ <h4 style="margin:0 0 6px;font-size:13px">代客重发验证码（待验证账户队列）</h4>
+ <p class="sub" style="margin:0 0 10px">客户说「收不到验证码」时，按账户 ID 代客重发（后端会刷新验证码并自动清除 60 秒重发冷却，写审计日志）。未配置 SMTP 时不会真的发信，接口会如实返回，不会用「已发送」冒充。队列不返回验证码本身。</p>
+ <div class="row"><button class="go" onclick="loadPendingVerifications()">刷新待验证队列</button><span class="msg" id="pvMsg" style="margin-top:0"></span></div>
+ <div style="overflow:auto;margin-top:8px"><div class="tablewrap"><table id="pvTable">
+ <thead><tr><th>ID</th><th>账号</th><th>类型</th><th>验证状态</th><th>注册时长</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
+ <div class="msg" id="rvMsg"></div>
+ </div>
+
  <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:12px">
  <h4 style="margin:0 0 6px;font-size:13px">② 扫码充值订单核验（微信收款码）</h4>
  <p class="sub" style="margin:0 0 10px">客户扫码付款后上传凭证（交易单号 + 截图）。<b>只有已上传凭证的订单才允许入账</b>；批准前请核对截图金额与订单金额一致。</p>
@@ -234,7 +244,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  <div class="row"><select id="paySt"><option value="">全部状态</option><option value="pending">待审 pending</option><option value="approved">已批 approved</option><option value="paid">已出款 paid</option><option value="rejected">已驳回 rejected</option></select>
  <button class="go" onclick="loadPayouts()">刷新</button><span class="msg" id="payMsg"></span></div>
  <div style="overflow:auto"><div class="tablewrap"><table id="payTable">
- <thead><tr><th>id</th><th>媒体</th><th>金额(元)</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
+ <thead><tr><th>id</th><th>媒体</th><th>收款账号</th><th>金额(元)</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
  </div>
  <div style="border-top:1px dashed #2f4170;padding-top:14px">
  <h3 style="margin-top:0">开票审批（广告主申请）</h3>
@@ -243,6 +253,14 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  <div style="overflow:auto;margin-top:8px"><div class="tablewrap"><table id="invTable">
  <thead><tr><th>id</th><th>广告主</th><th>抬头</th><th>税号</th><th>金额(元)</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
  </div>
+ </div>
+
+ <!-- 人群资产聚合（admin 级跨设备身份聚合，服务端零打扰采集） -->
+ <div id="t-audience" class="card hide">
+ <p class="sub" style="margin:0 0 12px">跨设备人群资产聚合：OS / 机型 / 兴趣 / 地域均由服务端在竞价上下文中<b>零打扰自动采集</b>落库（无前端埋点），此处为平台级 admin 聚合视图，仅管理员可见。</p>
+ <div class="row"><button class="go" onclick="loadAudience()">刷新聚合数据</button><span class="msg" id="audMsg" style="margin-top:0"></span></div>
+ <div class="grid" id="audStats" style="margin-top:12px"></div>
+ <div id="audDist" style="margin-top:6px"></div>
  </div>
  </div>
 </div>
@@ -262,13 +280,13 @@ async function boot(){
  // 内联 onclick 在全局找不到函数 → 整个财务 tab 点了就 ReferenceError）
  loadPayouts(); loadInvReq();
 
-loadAudit(); loadInvites(); loadBS(); loadLlmConfig(); loadGenCfgOps(); loadQrCfg(); loadQrOrders();
+loadAudit(); loadInvites(); loadBS(); loadLlmConfig(); loadGenCfgOps(); loadQrCfg(); loadQrOrders(); loadPendingVerifications(); loadAudience();
  }catch(e){ $('gateMsg').textContent='校验失败：'+e.message; }
 }
 // ── 财务审批──
 // 顶层作用域定义：内联 onclick="loadPayouts()" 必须能在 window 上解析到（教训：写进块作用域=死的）
 function _finTag(st){
- const c={pending:'#fbbf24',approved:'#8fbcff',paid:'#34d399',rejected:'#f87171'}[st]||'#93a3c4';
+ const c={pending:'#fbbf24',approved:'#8fbcff',paid:'#34d399',issued:'#34d399',rejected:'#f87171'}[st]||'#93a3c4';
  return '<span class="tag" style="color:'+c+';border-color:'+c+'55">'+esc(st||'-')+'</span>';
 }
 async function loadPayouts(){
@@ -280,19 +298,23 @@ async function loadPayouts(){
  const ops=x.status==='pending'
  ? '<button class="go" onclick="payoutAct('+x.id+',\'approve\')">批准</button> <button onclick="payoutAct('+x.id+',\'paid\')">已汇款</button> <button class="bad" onclick="payoutAct('+x.id+',\'reject\')">驳回</button>'
  : '<span class="hint">'+esc(x.admin_note||'-')+'</span>';
- tr.innerHTML='<td>'+x.id+'</td><td>'+esc(x.publisher)+'</td><td><b>'+(Number(x.amount_cny)||0).toFixed(2)+'</b></td><td>'+_finTag(x.status)+'</td><td class="hint">'+esc(x.note||'')+'</td><td>'+ops+'</td>';
- tb.appendChild(tr); });
- if(!(j.items||[]).length) tb.innerHTML='<tr><td colspan="6" class="hint">暂无出款申请</td></tr>';
+ (window._payRows=window._payRows||{})[x.id]=x;
+ tr.innerHTML='<td>'+x.id+'</td><td>'+esc(x.publisher)+'</td><td class="mono">'+esc(x.payee_account||'-')+'</td><td><b>'+(Number(x.amount_cny)||0).toFixed(2)+'</b></td><td>'+_finTag(x.status)+'</td><td class="hint">'+esc(x.note||'')+'</td><td>'+ops+'</td>';
+    tb.appendChild(tr); });
+    if(!(j.items||[]).length) tb.innerHTML='<tr><td colspan="7" class="hint">暂无出款申请</td></tr>';
  m.className='msg ok'; m.textContent='共 '+((j.items||[]).length)+' 条';
  }catch(e){ m.className='msg err'; m.textContent='加载失败：'+e.message; }
 }
 async function payoutAct(id,action){
+ const row=(window._payRows||{})[id]||{};
  const note=action==='reject'?(prompt('驳回原因（媒体会看到）：')||''):(prompt('备注（可选）：')||'');
  if(action==='reject'&&!note.trim()) return;
- if(action==='paid'&&!confirm('确认已向媒体完成汇款？\n\n标记 paid 会自动冲减该媒体的应付分成（负值计提），并写审计日志。')) return;
+ if(action==='paid'&&!confirm('确认已向媒体「'+(row.publisher||('#'+id))+'」汇款 ¥'+(Number(row.amount_cny)||0).toFixed(2)+'？\n收款账号：'+(row.payee_account||'（未取到账号，请先核对媒体收款信息）')+'\n\n标记 paid 会自动冲减该媒体的应付分成（负值计提），并写审计日志。')) return;
  const r=await fetch('/api/admin/payout-request/'+id,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},H()),body:JSON.stringify({action,note})});
  const j=await r.json().catch(()=>({}));
- const m=$('payMsg'); m.className='msg '+(j.ok?'ok':'err');
+ const m=$('payMsg');
+ if(!r.ok){ m.className='msg err'; m.textContent='操作失败：HTTP '+r.status+(j.error?(' · '+j.error):''); return; }
+ m.className='msg '+(j.ok?'ok':'err');
  m.textContent=j.ok?(('已'+(action==='paid'?'标记出款':action==='approve'?'批准':'驳回')+' #'+id)+(j.warn?(' '+j.warn):'')):((j.error||'操作失败')+(j.hint?('（'+j.hint+'）'):''));
  loadPayouts();
 }
@@ -317,12 +339,14 @@ async function invAct(id,action){
  else { note=(prompt('驳回原因（必填，会通知广告主）：')||'').trim(); if(!note) return; }
  const r=await fetch('/api/admin/invoice-requests/'+id+'/handle',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H()),body:JSON.stringify({action,invoice_no:invoiceNo,note})});
  const j=await r.json().catch(()=>({}));
- const m=$('invMsg'); m.className='msg '+(j.ok?'ok':'err'); m.textContent=j.ok?(action==='issued'?'已开票并通知广告主':'已驳回并通知广告主'):(j.error||'操作失败');
+ const m=$('invMsg');
+ if(!r.ok){ m.className='msg err'; m.textContent='操作失败：HTTP '+r.status+(j.error?(' · '+j.error):''); return; }
+ m.className='msg '+(j.ok?'ok':'err'); m.textContent=j.ok?(action==='issued'?'已开票并通知广告主':'已驳回并通知广告主'):(j.error||'操作失败');
  loadInvReq();
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
- ['audit','invite','trust','bs','recharge','llm','finance'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+ ['audit','invite','trust','bs','recharge','llm','finance','audience'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
 });
 
 async function loadAudit(){
@@ -546,6 +570,59 @@ async function loadLlmUsage(){
  h+='</tbody></table></div>';
  el.innerHTML=h;
  }catch(e){ el.textContent='加载失败：'+e.message; }
+}
+// ===== 代客重发验证码（POST /api/admin/verify/resend，运营代客清除 60s 冷却）=====
+// 队列来自 GET /api/admin/pending-verifications（不返回验证码本身，只返回 id/状态）。
+// 顶层作用域定义：内联 onclick="resendVerify(id)" 必须能在 window 上解析到。
+const _PV_STATE={pending:'<span class="pill warn">待验证（有码）</span>',expired:'<span class="pill bad">验证码已过期</span>',no_code:'<span class="pill warn">未生成验证码</span>'};
+async function loadPendingVerifications(){
+ const m=$('pvMsg'); m.className='msg info'; m.textContent='加载中…';
+ try{
+ const r=await fetch('/api/admin/pending-verifications',{headers:H()}); const j=await r.json().catch(()=>({}));
+ if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
+ const tb=$('pvTable').querySelector('tbody'); tb.innerHTML='';
+ const items=j.items||[];
+ items.forEach(v=>{ const tr=document.createElement('tr');
+ tr.innerHTML='<td class="mono">'+esc(v.id)+'</td><td>'+esc(v.username)+'</td><td>'+esc(v.type)+'</td>'
+ +'<td>'+(_PV_STATE[v.state]||('<span class="pill warn">'+esc(v.state)+'</span>'))+'</td>'
+ +'<td>'+(v.age_hours==null?'-':(v.age_hours+' 小时'))+'</td>'
+ +'<td><button class="go" onclick="resendVerify('+esc(v.id)+')">重发验证码</button></td>';
+ tb.appendChild(tr); });
+ if(!items.length) tb.innerHTML='<tr><td colspan="6" class="hint">没有待验证的账户（全部已验证，或队列加载为空）</td></tr>';
+ m.className='msg ok'; m.textContent='待验证 '+(j.counts?j.counts.unverified:items.length)+' 个 · 邮件通道：'+(j.mail_channel==='smtp'?'SMTP 已配置':'未配置 SMTP（重发不发信）');
+ }catch(e){ m.className='msg err'; m.textContent='加载失败：'+e.message; }
+}
+async function resendVerify(id){
+ if(!confirm('确认给账户 #'+id+' 代客重发邮箱验证码？\n\n后端会刷新验证码并清除 60 秒重发冷却，并写审计日志。')) return;
+ const m=$('rvMsg'); m.className='msg info'; m.textContent='处理中…';
+ try{
+ const r=await fetch('/api/admin/verify/resend',{method:'POST',headers:H(),body:JSON.stringify({id:Number(id)||0})});
+ const j=await r.json().catch(()=>({}));
+ if(r.ok&&j.ok){
+ if(j.already_verified){ m.className='msg ok'; m.textContent='账户 #'+id+' 已是已验证状态，无需重发。'; }
+ else{
+ m.className='msg '+(j.mail_sent?'ok':'info');
+ m.textContent='已为 '+j.username+'（'+j.type+'）刷新验证码：'+(j.mail_sent?'验证码邮件已发送':'邮件未发出'+(j.mail_error?('（'+j.mail_error+'）'):'（未配置 SMTP）')+'，库内验证码已刷新，有效期至 '+(j.code_expires_at?new Date(j.code_expires_at).toLocaleString():'-')+'。'+(j.note?(' 说明：'+j.note):''));
+ }
+ loadPendingVerifications();
+ } else { m.className='msg err'; m.textContent=j.error||('失败（HTTP '+r.status+'）'); }
+ }catch(e){ m.className='msg err'; m.textContent='失败：'+e.message; }
+}
+// ===== 人群资产聚合（GET /api/audience/overview，admin 级跨设备身份聚合）=====
+async function loadAudience(){
+ const m=$('audMsg'); m.className='msg info'; m.textContent='加载中…';
+ try{
+ const r=await fetch('/api/audience/overview',{headers:H()}); const j=await r.json().catch(()=>({}));
+ if(!r.ok||j.error) throw new Error(j.error||('HTTP '+r.status));
+ $('audStats').innerHTML=
+ '<div class="stat"><span>设备画像数（canonical_id 去重）</span><b>'+esc(j.devices!=null?j.devices:0)+'</b></div>'+
+ '<div class="stat"><span>累计曝光（画像覆盖曝光）</span><b>'+esc(j.total_imps!=null?j.total_imps:0)+'</b></div>';
+ const dist=(title,rows)=>'<h4 style="margin:14px 0 6px;font-size:13px">'+title+'</h4><div class="tablewrap"><table><thead><tr><th>维度值</th><th>计数</th></tr></thead><tbody>'
+ +(((rows||[]).slice(0,8).map(x=>'<tr><td class="mono">'+esc(x.key||'-')+'</td><td>'+esc(x.count!=null?x.count:0)+'</td></tr>').join(''))||'<tr><td colspan="2" class="hint">暂无数据</td></tr>')
+ +'</tbody></table></div>';
+ $('audDist').innerHTML=dist('操作系统 OS TOP8',j.os)+dist('机型 TOP8',j.model)+dist('兴趣标签 TOP8',j.interest)+dist('地域 TOP8',j.country);
+ m.className='msg ok'; m.textContent='已加载：'+(j.devices!=null?j.devices:0)+' 个设备画像';
+ }catch(e){ m.className='msg err'; m.textContent='加载失败：'+e.message; }
 }
 
 boot();
