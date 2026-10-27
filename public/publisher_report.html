@@ -63,6 +63,11 @@
   </div>
   <div class="card" id="idCard" style="display:none"><h3 style="font-size:14px;margin:0 0 6px">跨设备身份图谱（我的流量）</h3><div id="ident"></div></div>
   <div class="card" id="receiptCard" style="display:none"><h3>回执状态（结算裁决 / 媒体对账）</h3><div id="receipts"></div></div>
+  <div class="card" id="nofillCard" style="display:none">
+    <h3>未填充诊断（填充率低的「为什么」· 近 7 天）</h3>
+    <div class="hint">竞价侧按你的站点×广告位统计的未成交原因 Top 榜。每条原因都附你能做的动作——排障不用找运营。</div>
+    <div id="nofillBody"></div>
+  </div>
   <div class="card" id="drillCard" style="display:none">
     <h3>细分下钻（按维度看填充与收益 · 对标 AppLovin Advanced Reporting）</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
@@ -106,6 +111,56 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
   h+='</tbody></table></div>'; }
       if(d.s2s_enforce) h+='<div class="hint" style="margin-top:8px">当前开启服务端结算校验：客户端领奖只是信号，必须由你的服务端持 api_key 调回执接口确认后才真正入账（二次防刷，保护你的收益不被冒领）。</div>';
       receipts.innerHTML = h;
+    }
+
+    // ── 未填充诊断（no_fill：竞价侧按 站点×版位 聚合的 skip 原因，媒体自助排障）──
+    var NOFILL = {
+      below_floor_precheck: ['出价低于版位底价', '最常见原因。参考本页「基准对照」和应用页的底价建议，适当下调底价即可提升填充。'],
+      cat_mismatch_skip: ['品类定向不符', '检查入驻时登记的 App 品类是否准确（应用/广告单元页可改），品类错了会挡掉一大半需求。'],
+      geo_mismatch: ['计划定向国家与流量不符', '正常现象：需求方按国家投放，小众地区流量填充天然偏低。'],
+      creative_format_mismatch: ['需求方素材格式与版位不符', '平台已自动拦截错配（不会空转计费）。若长期排第一，考虑放宽版位支持的格式。'],
+      creative_empty_precheck: ['需求方暂无可用素材', '需求侧素材准备中，无需处理。'],
+      format_target_skip: ['广告主声明不投此形态', '需求方主动排除该版位形态，无需处理。'],
+      pacing_skip: ['计划预算节奏控制', '广告主当日预算已花完或按流量曲线放缓，次日自动恢复。'],
+      daypart_skip: ['时段定向', '广告主只在特定时段投放，非全天需求。'],
+      freq_cap_skip: ['频次上限', '同一用户短时间看过太多次，属于保护体验的正常拦截。'],
+      freq_cap_session_skip: ['频次上限（单次会话）', '同一次访问内已看过，正常拦截。'],
+      audience_mismatch: ['人群定向不符', '广告主只投特定人群，无该设备画像数据时平台会放行，命中画像但不匹配才拦截。'],
+      exclude_audience_skip: ['排除已安装/已转化用户', '广告主排除了已转化设备，属于精准投放的正常行为。'],
+      retarget_skip: ['再营销定向', '该计划只投「见过其广告」的设备。'],
+      lookalike_skip: ['相似人群定向', '该计划只投与种子人群相似的设备。'],
+      interest_mismatch: ['兴趣定向不符', '广告主按兴趣画像定向，画像未建立时平台放行。'],
+      device_target_skip: ['设备类型定向', '广告主只投移动端或桌面端。'],
+      os_target_skip: ['系统定向', '广告主只投 iOS 或 Android。'],
+      promo_app_vs_web: ['平台不符（App 计划）', '该计划只投 App 流量。'],
+      promo_web_vs_app: ['平台不符（Web 计划）', '该计划只投网页流量。'],
+      brand_safety_skip: ['品牌安全拦截', '需求方的品牌安全策略排除了本次流量内容。'],
+      win_empty_adm: ['胜出计划素材失效（已拦截）', '平台在成交前拦截，不会产生计费纠纷；需求侧修复后自动恢复。'],
+      no_renderable_creative: ['胜出计划无原生素材（已拦截）', '原生/AI 位需要真实文案素材，平台拒绝「占位模板」成交。'],
+      no_task_creative: ['胜出计划无任务素材（已拦截）', '任务奖励位需要可交互任务素材，平台拒绝空转成交。']
+    };
+    function renderNoFill(d){
+      const card = document.getElementById('nofillCard');
+      const nf = d && d.no_fill;
+      if (!nf || !nf.total) { card.style.display = 'none'; return; }
+      card.style.display = 'block';
+      const tot = nf.total || 1;
+      let h = '<div class="tablewrap"><table style="width:100%;font-size:12px"><thead><tr><th>原因</th><th>次数</th><th>占比</th><th>你可以做什么</th></tr></thead><tbody>';
+      (nf.reasons || []).slice(0, 6).forEach(function (r) {
+        const m = NOFILL[r.reason] || [r.reason, ''];
+        const pct = Math.round(r.n / tot * 100);
+        const bar = '<span style="display:inline-block;height:8px;background:#2b3a5e;border-radius:4px;width:' + Math.max(2, pct) + 'px;vertical-align:middle"></span>';
+        h += '<tr><td style="white-space:nowrap">' + m[0] + '</td><td>' + r.n + '</td><td>' + pct + '% ' + bar + '</td><td class="muted">' + m[1] + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      if ((nf.units || []).length > 1) {
+        h += '<div class="hint" style="margin-top:6px">未填充最集中的版位：' + nf.units.slice(0, 3).map(function (u) {
+          const m = NOFILL[u.top_reason] || [u.top_reason || '—'];
+          return '<b>' + (String(u.unit || '').slice(0, 20) || '(未标注)') + '</b>（' + m[0] + '）';
+        }).join('、') + '</div>';
+      }
+      h += '<div class="hint" style="margin-top:6px">口径：近 ' + nf.days + ' 天，按竞价请求的候选出局原因聚合（一个请求可能命中多个原因），只统计真实流量。拦截类原因（标「已拦截」）说明平台在替你挡住无法成交的请求。</div>';
+      document.getElementById('nofillBody').innerHTML = h;
     }
 
     // ── 细分下钻（dims 参数由后端 publisherReport 支持：ad_unit/product/day/hour/country）──
@@ -171,6 +226,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       if (!r.ok || d.error) { kpi.innerHTML = '<div style="color:#c00">'+(d.error||('HTTP '+r.status))+'</div>'; receiptCard.style.display='none'; return; }
       fillKpi(d);
       renderDrill(d);
+      renderNoFill(d);
       kpi.insertAdjacentHTML('beforeend', `<div>完播发奖 <b>${d.rewarded_granted}/${d.rewarded_total}</b></div><div>点击 <b>${d.clicks}</b></div><div>转化 <b>${d.conversions}</b></div><div>GMV <b>${d.gmv}</b></div>`);
       renderReceipts(d);
     }

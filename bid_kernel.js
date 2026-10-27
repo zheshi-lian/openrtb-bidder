@@ -218,6 +218,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
     bundle: (br.app && br.app.bundle) || '', app_category: ctx.app_category, cat: ctxCat,
     keywords: ctx.keywords, title: (br.site && br.site.name) || '', description: (br.site && br.site.keywords) || '',
   };
+  // 无填充诊断的版位维度：请求带 ad_unit_id 用之，否则 tagid（与 win 行落库同一取值顺序）
+  const _skipUnit = String((imp.ext && (imp.ext.ad_unit_id || imp.ext.adUnitId)) || imp.tagid || '');
   const bsSupply = brandSafety.classify(bsCtx);
   try {
     // ① 内存快照 + 倒排索引取候选（按品类/国家预过滤，零 DB / 零逐条 redis）。
@@ -273,6 +275,9 @@ async function scoreOwnDemand(brArg, opts = {}) {
     let _curCid = 0;
     const _skip = (k) => {
       cache.incr(k); _nbr[k] = (_nbr[k] || 0) + 1;
+      // 无填充诊断维度（cache.skipStat 内存累加、30s 批量刷 Redis，热路径零 I/O）：
+      // 媒体台面「未填充诊断」卡的数据源——只有全局计数器时，媒体只知道填充率低，不知道为什么。
+      try { cache.skipStat(bsCtx.publisher, _skipUnit, k); } catch (e) {}
       if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] skip id=' + _curCid + ' reason=' + k);
       // 上限 60 条：响应体不能因为池子大而膨胀（前端按原因分组，不需要全量）
       if (_nbr.by_campaign.length < 60) _nbr.by_campaign.push({ cid: _curCid, reason: NO_BID_REASON_CODE[k] || String(k).toUpperCase() });

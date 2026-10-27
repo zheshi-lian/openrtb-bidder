@@ -30,6 +30,8 @@ const security = require('./security'); // 生产化安全基线：密钥/鉴权
 const sspMod = require('./routes_ssp');               // SSP 竞价引擎（热路径）
 const publisherMod = require('./routes_publisher');   // 媒体方（供给）API
 const advConsoleMod = require('./routes_advertiser_console'); // 广告主控制台 API
+// ⚠ routes_adv_storage 的挂载不能放这里：app/pool 在下方才初始化（TDZ），在此调用启动即崩
+//   （01:07 并发编辑踩坑，01:23 修复移至 demoMod.mountAccounts 之后）
 // ── 低耦合独立模块（2026-10-24 拆出；工厂挂载于原位置，Express 注册顺序不变）──
 // 演示 / 免费工具 / 示例素材与平台主链路低耦合（为验证数据闭环而生的工具），独立成文件便于单独演进；
 // astro 中继是自营演示站 /astro/ 的服务端支撑，同样独立。
@@ -3701,6 +3703,7 @@ app.post('/api/track/conversion', convAuth, async (req, res) => {
 require('./routes_reward').mount({ app, pool, PORT, S2S_ENFORCE, S2S_TTL_MS, RW_MIN_RATIO, RW_MAX_RATIO,
   s2sSign, rwVerify, advertiserOfImp, fpRisk, bidModel, creativeAb, retarget, demoMod, astroRelayMod, publisherOrApiKey, normalizeDomain });
 demoMod.mountAccounts({ app, pool, security, genAccountCode });
+require('./routes_adv_storage')({ app, pool, security }); // 广告主素材存储管理（总览/删除/孤儿清理；须在 app/pool 初始化后挂载）
 // ===== 控制台：广告主充值 + 双边看板 =====
 // 计划预算由广告主自行管理（campaigns.html 建/改计划时设 budget_cny）；管理员只负责账户余额入账（见 /api/advertiser/recharge）。
 // 原「管理员给计划加预算」POST /api/campaign/:id/topup 已按职责分离移除：它越权改广告主的单条计划上限，且易与"真实扣费的账户余额"混淆。
@@ -6651,6 +6654,11 @@ app.use('/astro', (req, res) => {
   const to = '/tool/astro' + (req.url === '/' ? '/' : req.url);
   res.set('Cache-Control', 'public, max-age=86400');
   res.redirect(301, to);
+});
+// 2026-10-28：媒体演示按行业惯例更名 Publisher（媒体→开发者）；旧链接 301 保住权重
+app.use('/media-demo.html', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.redirect(301, '/publisher-demo.html');
 });
 app.use('/landing', express.static('landing'));   // 平台自托管落地页：广告主 landing_url 可指向 /landing/<项目>/，不再依赖外部托管
 app.use('/sdk-files', express.static(path.join(__dirname, 'sdk'))); // 原生 SDK 源码可下载（iOS/Android/各 DSP 适配）

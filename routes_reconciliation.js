@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const billing = require('./billing');
 const metrics = require('./metrics');
+const cache = require('./cache');
 const security = require('./security');
 const { cachedJson } = require('./response_cache');
 let app, pool, PERF_DIMS, S2S_ENFORCE, notifyCore, publisherOrApiKey, rate, requireSecretKey, _runScheduler;
@@ -545,7 +546,11 @@ async function publisherReport(key, opts) {
     // 静默丢弃会让调用方拿着"ad_unit 的数据"以为自己要的是 day，报表直接读错。
     dims: repDims, dim_label: repDims.map(k => PUB_REPORT_DIMS[k].label).join('×'),
     days: repDays, supported_dims: Object.keys(PUB_REPORT_DIMS), unsupported_dims: repUnsupported,
-    rows: repRows
+    rows: repRows,
+    // 未填充诊断（2026-10-28）：竞价内核候选预检 + 成交预检的 skip 原因按「媒体×版位」聚合
+    // （cache.skipStat 内存累加 → 30s 批量 HINCRBY 到 Redis，按天 key）。媒体自助排障：
+    // 不再"填充率低但不知道为什么"——TopOn 填充诊断 / MAX DebugThis 的报表常驻版。
+    no_fill: await cache.skipStatQuery(domain, 7).catch(function () { return null; })
   };
 }
 // 媒体收益报表：三种鉴权都通（Fix-05）

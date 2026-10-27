@@ -140,6 +140,8 @@ function mount(c) {
   // 需求 v1 · E3：事件意图（与 /openrtb2/bid 共用 server.js 的 sdkIntentOf，避免两处漂移）
   sdkIntentOf = c.sdkIntentOf, eventDict = c.eventDict, sdkFpHashOf = c.sdkFpHashOf;
 app.post('/ssp/bid', async (req, res) => {
+  const _dbg = (m) => { if (process.env.SSP_DEBUG === '1') console.log('[ssp-dbg] ' + m); };
+  _dbg('t0 id=' + (req.body || {}).id);
   const _t0 = process.env.SSP_TIMING === '1' ? performance.now() : 0;
   const _tEnd = () => {
     if (!_t0) return;
@@ -165,7 +167,7 @@ app.post('/ssp/bid', async (req, res) => {
   res.json = (body) => { try { metrics.observe('bid', Date.now() - t0); } catch (e) {} return _respJson(body); };
   const br = req.body || {};
   if (!br.id) return res.status(400).json({ error: 'missing id' });
-  normalizeDeviceHints(br);   // P0-3：缺 os/w/h 先按 UA 补全，再进反作弊
+  _dbg('after-normalize'); normalizeDeviceHints(br);   // P0-3：缺 os/w/h 先按 UA 补全，再进反作弊
   const publisher = (br.site && br.site.domain) || 'unknown';
   // P0-4：广告单元归属校验 —— 有单元的媒体，填错/抄错 ID 时返回明确 nbr:9，而不是“静默 0 填充”
   const _imp0 = (br.imp && br.imp[0]) || {};
@@ -220,12 +222,12 @@ app.post('/ssp/bid', async (req, res) => {
         intent: _sdkIntent.intent, window_min: _sdkIntent.window_min } }
     : {};
   let acWarnings = [];
-  const pub = await getPub(publisher);                 // 媒体方画像(含 supply crawler 回填的 cat/geo)
+  _dbg('after-intent'); const pub = await getPub(publisher); _dbg('got-pub');                 // 媒体方画像(含 supply crawler 回填的 cat/geo)
   // P2 准入审核：仅「已驳回」的媒体停止售卖（pending 仍可投放 = 宽进严管），避免把新接入的
   // 媒体直接打成 0 填充。走 Redis（跨 worker 共享 + 审核接口写库后同步失效）而非单 worker
   // 内存 memo，合规结论在任何 worker 都即时生效（详见上方 pubReviewStatus 的注释）。
   try {
-    const rev = await pubReviewStatus(publisher);
+    _dbg('before-rev'); const rev = await pubReviewStatus(publisher); _dbg('after-rev=' + rev);
     if (rev === 'rejected') {
       cache.incr('blocked_publisher_review');
       return res.json({ id: br.id, seatbid: [], nbr: 3, note: '该媒体未通过平台准入审核，已停止售卖其库存' });
@@ -234,7 +236,24 @@ app.post('/ssp/bid', async (req, res) => {
   // ① 竞价请求留痕（填充率的分母）：无论最终有无填充，请求都要计数，否则算不出填充率。
   // 测试请求也落库（媒体自检要看「确实发到了 /ssp/bid」），但带 is_test=1，生产报表/填充率分母会排除。
   const _reqIsTest = (resolveTestMode(br) || req.headers['x-test-mode'] === '1' || req.headers['x-sandbox-mode'] === '1') ? 1 : 0;
-  enqueueLog('req', [String(br.id || ''), String(publisher), _auIdReq.slice(0, 32), _reqIsTest, (_pkReq || _auPk || '')]);
+  // 品类库存覆盖（2026-10-27）：把本次请求"实际生效"的品类并集落库——竞价匹配（bid_kernel）
+  // 用的就是这套并集，落库口径必须一致，否则覆盖报表与真实匹配两张皮。
+  // 来源：imp.ext.cat(s) + site.cat(s) + 媒体申报 publishers.cat；全空 = 未申报（cat_missing_rate 的分子）。
+  // ⚠ 用入口处的 _impExt0/_imp0：`imp` 到 276 行才声明，此处引用是 TDZ ReferenceError
+  //   （已踩：所有 /ssp/bid 请求被 unhandled rejection 打崩 worker，进程反复重启）。
+  // ⚠ 采集函数必须是【函数声明】：具名函数表达式 `(function foo(){})()` 的名字只在自身
+  //   作用域可见，后面再调用 foo 是 ReferenceError（bid_kernel _pushCat 踩过同款，注释在案）。
+  function _collectCats(v) {
+    if (v == null) return;
+    if (Array.isArray(v)) { v.forEach(_collectCats); return; }
+    String(v).toLowerCase().split(',').map(s => s.trim()).filter(Boolean).forEach(s => _catsSet.add(s));
+  }
+  const _catsSet = new Set();
+  _collectCats(_impExt0 && (_impExt0.cats || _impExt0.cat));
+  _collectCats(br.site && (br.site.cats || br.site.cat));
+  _collectCats(pub && pub.cat);
+  const _catsReq = Array.from(_catsSet).slice(0, 12).join(',').slice(0, 160);
+  _dbg('before-enqueue'); enqueueLog('req', [String(br.id || ''), String(publisher), _auIdReq.slice(0, 32), _reqIsTest, (_pkReq || _auPk || ''), _catsReq]);
   // ⑤ 品牌安全黑名单：命中即不参拍（pre-bid 屏蔽），而不是"先曝光再下架"
   // （媒体屏蔽广告主名单已在 scoreOwnDemand 内读取并过滤，两个竞价入口共用同一处逻辑）
   try {
@@ -706,6 +725,7 @@ app.post('/ssp/bid', async (req, res) => {
       const hasHtml = !!(preCamp && String(preCamp.h || '').trim().length > 30);
       if (!(preLegacy && preLegacy.x) && !hasHtml) {
         cache.incr('win_empty_adm_nobid');
+        cache.skipStat(publisher, adUnitId, 'win_empty_adm');   // 胜出后被拒也进未填充诊断（今日 #117 事故同类）
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { no_bid_reasons: { empty_adm: { campaigns: [Number(bestCid) || 0],
             reason: '胜出计划无可渲染素材（素材被删未解绑且无 fallback），拒绝成交不计费' } } },
@@ -726,6 +746,7 @@ app.post('/ssp/bid', async (req, res) => {
       } catch (e) {}
       if (!hasCopy) {
         cache.incr('win_no_renderable_creative_nobid');
+        cache.skipStat(publisher, adUnitId, 'no_renderable_creative');
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { code: 'NO_RENDERABLE_CREATIVE', no_bid_reasons: { no_creative: { campaigns: [Number(bestCid) || 0],
             reason: '原生/AI 原生位需要可渲染文案（真实标题/正文/HTML），平台占位模板不计费' } } },
@@ -742,6 +763,7 @@ app.post('/ssp/bid', async (req, res) => {
       } catch (e) {}
       if (!hasTask) {
         cache.incr('win_no_task_creative_nobid');
+        cache.skipStat(publisher, adUnitId, 'no_task_creative');
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { code: 'NO_TASK_CREATIVE', no_bid_reasons: { no_task: { campaigns: [Number(bestCid) || 0],
             reason: '任务奖励位需要 content 为 {question, options[≥2]} JSON 的过审创意，占位不成交不计费' } } },
