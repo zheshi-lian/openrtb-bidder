@@ -923,9 +923,10 @@ function flushLog(kind) {
   // req 行第 4 列 is_test：测试请求单独计数，不进入生产填充率分母（媒体自检仍可看到）。
   // billable：0 = 本条是重放/审计留痕，不计入报表分子、不参与分成；报表统一用 billable=1 过滤。
   // product_key（2026-10-26）：产品维度归因列，SSP 请求/胜出行各带一份（详见 schema 处注释）。
-  const ph = kind === 'req' ? '(?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+  // cats（2026-10-27）：请求侧生效品类并集（逗号分隔），品类库存覆盖/cat_missing_rate 的数据源。
+  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
   const sql = 'INSERT INTO ' + t + ' ' +
-    (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test,product_key)'
+    (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test,product_key,cats)'
                     : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key)') +
     ' VALUES ' + rows.map(() => ph).join(',');
   // 【P0 修复：日志可靠性】原实现 `.catch(() => {})` 静默吞掉落库失败，导致"已扣费但无胜出行"
@@ -1791,6 +1792,10 @@ async function init() {
     await pool.query("ALTER TABLE bid_req_log ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
     await pool.query("ALTER TABLE win_notice ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
     await pool.query("ALTER TABLE ad_units ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
+    // 品类库存覆盖的数据地基（2026-10-27）：把请求侧生效的品类上下文（imp.ext.cat(s)+site.cat+媒体
+    // 申报 publishers.cat 的归一并集）随请求行落库。没有它，cat_missing_rate（无品类请求占比）与
+    // "该品类近 7 天可投库存"都算不出来——广告主收窄品类时看到的只是前端规则，不是真实库存。
+    await pool.query("ALTER TABLE bid_req_log ADD COLUMN cats VARCHAR(160) DEFAULT ''").catch(() => {});
     // ── AI 交互特征落库（数据飞轮原料）───────────────────────────────────
     // 背景：9 个 AI 交互信号在 ranking 侧早已生效（imp.ext.ai_signals → categoryBoost 进相关性、
     // interruption_cost 进 UX_cost），但只落了「app × 阶段」的聚合计数，一次曝光级的特征从未持久化。
@@ -2370,6 +2375,9 @@ async function init() {
         console.warn('[SECURITY] 初始管理员口令 = ' + _adminPass);
       }
       // Fix-01：演示账号的开关已改为 demoAccountsEnabled()（不再与 ENABLE_DEMO_ACCOUNTS 绑定），日志同步修正，避免误报"已停用"
+      console.warn('[boot-env] ENABLE_DEMO_ACCOUNTS=' + JSON.stringify(process.env.ENABLE_DEMO_ACCOUNTS)
+        + ' DISABLE_DEMO_ACCOUNTS=' + JSON.stringify(process.env.DISABLE_DEMO_ACCOUNTS)
+        + ' NODE_ENV=' + JSON.stringify(process.env.NODE_ENV));
       console.warn(demoMod.demoAccountsEnabled()
         ? '[SEED] 演示账号已启用（demobrand / demomedia，口令对齐 DEMO_PASSWORD）'
         : '[SEED] 演示账号已停用（生产默认关闭；需演示请设 ENABLE_DEMO_ACCOUNTS=1）');
@@ -2504,21 +2512,31 @@ function _queryEncode() { return null; }
 //      且排序分按边权折算（邻得越远，折算越狠），并用 cache 计数暴露降级比例
 // 不相关品类（无边或边权不足）仍然不投：游戏广告不会跑到金融资讯里去。
 const CATEGORY_GRAPH = {
-  game:         { puzzle_game: 0.70, casual_game: 0.80, hybrid_game: 0.85, social: 0.40 },
+  game:         { puzzle_game: 0.70, casual_game: 0.80, hybrid_game: 0.85, social: 0.40, virtual_goods: 0.45 },
   puzzle_game:  { game: 0.70, casual_game: 0.60, hybrid_game: 0.70, education: 0.50, tools: 0.45 },
   casual_game:  { game: 0.80, puzzle_game: 0.60, hybrid_game: 0.75, social: 0.45 },
   hybrid_game:  { game: 0.85, casual_game: 0.75, puzzle_game: 0.70, tools: 0.30 },
-  tools:        { productivity: 0.90, education: 0.60, ecommerce: 0.35, social: 0.30, astrology: 0.55 },
-  productivity: { tools: 0.90, education: 0.65, social: 0.35, ecommerce: 0.30, astrology: 0.50 },
+  tools:        { productivity: 0.90, education: 0.60, ecommerce: 0.35, social: 0.30, astrology: 0.55, photo_video: 0.60 },
+  productivity: { tools: 0.90, education: 0.65, social: 0.35, ecommerce: 0.30, astrology: 0.50, photo_video: 0.55 },
   education:    { productivity: 0.65, tools: 0.60, finance: 0.40, ecommerce: 0.35, puzzle_game: 0.45 },
-  ecommerce:    { tools: 0.35, productivity: 0.30, social: 0.40, education: 0.30 },
-  finance:      { education: 0.40, tools: 0.35, ecommerce: 0.40, productivity: 0.30 },
-  social:       { game: 0.45, casual_game: 0.45, ecommerce: 0.40, tools: 0.30, productivity: 0.35 },
+  ecommerce:    { tools: 0.35, productivity: 0.30, social: 0.40, education: 0.30, virtual_goods: 0.80 },
+  virtual_goods:{ ecommerce: 0.80, game: 0.45, entertainment: 0.40 },
+  finance:      { education: 0.40, tools: 0.35, ecommerce: 0.40, productivity: 0.30, real_estate: 0.65 },
+  real_estate:  { finance: 0.65, lifestyle: 0.55, news: 0.45 },
+  social:       { game: 0.45, casual_game: 0.45, ecommerce: 0.40, tools: 0.30, productivity: 0.35, photo_video: 0.50, music: 0.50 },
   // 星座 / 命理是内容型工具，当前没有独立需求池；用娱乐/生活方式/工具做邻接降级，
   // 避免媒体按 data-cat="astrology" 发请求时被严格的品类隔离直接判 0 填充。
   astrology:    { entertainment: 0.70, lifestyle: 0.65, tools: 0.55 },
-  entertainment:{ astrology: 0.70, lifestyle: 0.60, social: 0.45, game: 0.35 },
-  lifestyle:    { astrology: 0.65, entertainment: 0.60, health: 0.55, tools: 0.35 },
+  entertainment:{ astrology: 0.70, lifestyle: 0.60, social: 0.45, game: 0.35, music: 0.80, photo_video: 0.55, sports: 0.50, travel: 0.50, news: 0.60 },
+  lifestyle:    { astrology: 0.65, entertainment: 0.60, health: 0.55, tools: 0.35, music: 0.55, sports: 0.55, travel: 0.65, real_estate: 0.55, news: 0.50, auto: 0.45 },
+  // 2026-10-27：补齐 campaigns.html 全量品类，避免新品类只能严格匹配、没有邻接降级。
+  photo_video:  { tools: 0.60, productivity: 0.55, entertainment: 0.55, social: 0.50 },
+  music:        { entertainment: 0.80, lifestyle: 0.55, social: 0.50 },
+  sports:       { health: 0.70, lifestyle: 0.55, entertainment: 0.50 },
+  travel:       { lifestyle: 0.65, entertainment: 0.50 },
+  auto:         { news: 0.50, lifestyle: 0.45 },
+  news:         { entertainment: 0.60, lifestyle: 0.50, finance: 0.45, real_estate: 0.45, auto: 0.50 },
+  health:       { lifestyle: 0.55, sports: 0.70 },
 };
 const CAT_ADJACENT_MIN = 0.55;   // 边权低于此值的品类不参与降级（宁可 no-bid 也不错配）
 function catAdjacency(a, b) {
@@ -6680,7 +6698,7 @@ const HOME_HTML = path.join(__dirname, 'public', 'home.html');
 app.get(['/', '/home', '/home.html'], (req, res) => {
   // HTML：浏览器可复用 20s（配合 nav 预取，点目录近乎即时），
   // CDN 边缘缓存 60s；过期后 stale-while-revalidate 先给旧页再后台更新。
-  res.setHeader('Cache-Control', 'public, max-age=20, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'no-cache');  // HTML 必须每次回源校验（ETag 304 秒回）；旧策略 max-age=20+SWR300 曾让用户在部署后最长 5 分钟看到旧界面
   res.removeHeader('Pragma');
   res.removeHeader('Expires');
   res.sendFile(HOME_HTML);
@@ -6693,8 +6711,8 @@ app.use(express.static('public', {
       // 带内容哈希的静态资源：内容变了 URL 就变，可以放心长期缓存
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     } else if (/\.html?$/i.test(filePath)) {
-      // HTML：浏览器可复用 20s，CDN 边缘缓存 60s，回源间隔被拉长
-      res.setHeader('Cache-Control', 'public, max-age=20, s-maxage=60, stale-while-revalidate=300');
+      // HTML：no-cache——每次回源 ETag 校验（304 无 body 依旧快）；带 ?v= 的资源文件才长缓存
+      res.setHeader('Cache-Control', 'no-cache');  // HTML 必须每次回源校验（ETag 304 秒回）；旧策略 max-age=20+SWR300 曾让用户在部署后最长 5 分钟看到旧界面
     }
     if (/[?&]v=[\w.-]+/.test(url) || /\.html?$/i.test(filePath)) {
       res.removeHeader('Pragma');
