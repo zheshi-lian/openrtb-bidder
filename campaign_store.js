@@ -10,7 +10,7 @@ const MIN_RELEVANCE = 0.05;
 
 let _snap = {
   byId: new Map(), byCat: new Map(), byGeo: new Map(),
-  pol: new Map(), spend: new Map(), perf: new Map(), del: new Map(), cv: new Map(), gm: new Map(), cids: new Map(),
+  pol: new Map(), spend: new Map(), perf: new Map(), del: new Map(), cv: new Map(), gm: new Map(), cids: new Map(), cfmt: new Map(),
   ts: 0, ok: false,
 };
 let _timer = null, _opts = null;
@@ -131,16 +131,28 @@ async function refresh() {
       }
     }
     // 计划 → 已过审创意 id 列表（频控 scope=creative 需要真实创意 id；此前热路径硬传 0 导致该档位形同虚设）
-    const cids = new Map();
+    const cids = new Map(), cfmt = new Map();
     try {
       const [crows] = await pool.query(
-        "SELECT campaign_id,id FROM creatives WHERE campaign_id>0 AND creative_status='approved' ORDER BY id ASC");
+        "SELECT campaign_id,id,format FROM creatives WHERE campaign_id>0 AND creative_status='approved' ORDER BY id ASC");
       (crows || []).forEach(r => {
         if (!cids.has(r.campaign_id)) cids.set(r.campaign_id, []);
         cids.get(r.campaign_id).push(r.id);
+        if (!cfmt.has(r.campaign_id)) cfmt.set(r.campaign_id, new Set());
+        if (r.format) cfmt.get(r.campaign_id).add(String(r.format).toLowerCase());
       });
     } catch (e) {}
-    _snap = { byId, byCat, byGeo, pol, spend, perf, del, cv, gm, cids, ts: Date.now(), ok: true };
+    // 关联表绑定（campaign_creative）同样是计划的"素材能力"来源：只认 legacy 直绑会漏掉
+    // 关联表计划（如 #117 经关联表绑 4 条 rewarded），格式能力预检会把可投计划误杀成 0 候选。
+    try {
+      const [jrows] = await pool.query(
+        "SELECT cc.campaign_id campaign_id, c.format format FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE c.creative_status='approved'");
+      (jrows || []).forEach(r => {
+        if (!cfmt.has(r.campaign_id)) cfmt.set(r.campaign_id, new Set());
+        if (r.format) cfmt.get(r.campaign_id).add(String(r.format).toLowerCase());
+      });
+    } catch (e) {}
+    _snap = { byId, byCat, byGeo, pol, spend, perf, del, cv, gm, cids, cfmt, ts: Date.now(), ok: true };
   } catch (e) { console.error('[campaignStore] refresh failed:', e.message); }
 }
 
@@ -197,6 +209,8 @@ const deliveryOf = (id) => _snap.del.get(id);
 const creativeOf = (id) => _snap.cv.get(id);
 // 计划名下已过审创意 id 列表（创意级频控用；空数组 = 无可用创意）
 const creativeIdsOf = (id) => _snap.cids.get(id) || [];
+// 计划名下过审素材的格式集合（legacy 直绑 ∪ 关联表绑定；竞价侧格式能力预检用）
+const formatsOf = (id) => _snap.cfmt.get(id) || null;
 const ready = () => _snap.ok;
 const snapshot = () => _snap;
 
@@ -217,4 +231,4 @@ function start(opts) {
 }
 function stop() { if (_timer) clearInterval(_timer); _timer = null; }
 
-module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, ready, snapshot, MIN_RELEVANCE, noteBid, lastBidOf, normGeo };
+module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, formatsOf, ready, snapshot, MIN_RELEVANCE, noteBid, lastBidOf, normGeo };

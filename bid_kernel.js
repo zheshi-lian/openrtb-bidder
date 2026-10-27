@@ -16,6 +16,8 @@
  */
 'use strict';
 
+const catTax = require('./category_taxonomy');
+
 function makeKernel(__K) {
   const {
     AUCTION,
@@ -118,38 +120,16 @@ async function scoreOwnDemand(brArg, opts = {}) {
   // 而计划侧品类是内部枚举（tools/game/education…）。此前 IAB 只用于品牌安全 bcat，竞价匹配
   // 不认识它 → 标准接入方全部 cat_mismatch_skip。这里在归一层把 IAB 翻译成内部品类（保留原值），
   // 与 CATEGORY_GRAPH 邻接降级互补：映射管"标准枚举→内部枚举"，图谱管"内部品类之间的邻接"。
-  const IAB_CAT_MAP = {
-    iab1:  ['entertainment', 'music'],       // Arts & Entertainment
-    iab2:  ['auto'],                          // Automotive
-    iab3:  ['productivity'],                  // Business
-    iab4:  ['education'],                     // Careers
-    iab5:  ['education'],                     // Education
-    iab6:  ['lifestyle'],                     // Family & Parenting
-    iab7:  ['health'],                        // Health & Fitness
-    iab8:  ['lifestyle'],                     // Food & Drink
-    iab9:  ['entertainment', 'lifestyle'],    // Hobbies & Interests
-    iab10: ['lifestyle'],                     // Home & Garden
-    iab11: ['news'],                          // Law/Gov't/Politics
-    iab12: ['news'],                          // News
-    iab13: ['finance'],                       // Personal Finance
-    iab14: ['news', 'lifestyle'],             // Society
-    iab15: ['education'],                     // Science
-    iab16: ['lifestyle'],                     // Pets
-    iab17: ['sports'],                        // Sports
-    iab18: ['lifestyle'],                     // Style & Fashion
-    iab19: ['tools', 'productivity'],         // Technology & Computing
-    iab20: ['travel'],                        // Travel
-    iab21: ['real_estate'],                   // Real Estate
-    iab22: ['ecommerce'],                     // Shopping
-    iab23: ['lifestyle'],                     // Religion & Spirituality
-  };
+  // 2026-10-27：映射迁到 category_taxonomy.js，与 campaigns.html 的 CAT_IAB_HINT 对齐
+  // （IAB9-18→game、IAB19-8→photo_video、IAB22-9→virtual_goods）。
   function _pushCat(v) {
     if (v == null) return;
     if (Array.isArray(v)) { v.forEach(_pushCat); return; }
     String(v).toLowerCase().split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
-      ctxCats.add(s);
-      const m = /^iab(\d+)(-\d+)?$/.exec(s);
-      if (m) (IAB_CAT_MAP['iab' + m[1]] || []).forEach(c => ctxCats.add(c));
+      const canon = catTax.normalizeCat(s);
+      const val = (canon && canon !== 'all') ? canon : s;   // 旧枚举（puzzle_game）先归一再入集合
+      ctxCats.add(val);
+      if (/^iab(\d+)(-\d+)?$/.test(val)) catTax.iabToCats(val).forEach(c => ctxCats.add(c));
     });
   }
   _pushCat(br.app && (br.app.cats || br.app.cat));
@@ -372,12 +352,28 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 判空口径：计划绑定的过审素材 content，或计划自带的兜底 creative_html；
       // 两者都空时再看跨格式兜底（anyHtmlCreativeOf：banner 创意可服务原生/插屏等 HTML 位）——
       // 三处都空才算"无内容可投"。只毙"真没内容"，不毙"有内容只是格式标签不匹配"的库存。
+      // 2026-10-27 修复：视频/可玩类素材的载体是 media_url（mp4）而非 content——
+      // 此前判空只看 content，导致"广告主上传了视频素材但无 HTML 文案"的计划
+      // 被误判 CREATIVE_EMPTY 踢出全部竞拍（走查实测：激励位 15 条视频素材 0 参战）。
       {
         const _cv0 = campaignStore.creativeOf(c.id);
-        if (!String((_cv0 && _cv0.content) || c.creative_html || '').trim()) {
+        if (!String((_cv0 && (_cv0.content || _cv0.media_url)) || c.creative_html || '').trim()) {
           // allowText：原生位只要求真实文案（标题/短正文），不要求 HTML
           const _alt = await anyHtmlCreativeOf(c.id, true);
-          if (!(_alt && _alt.content)) { _skip('creative_empty_precheck'); continue; }
+          if (!(_alt && (_alt.content || _alt.textOnly || _alt.media_url))) { _skip('creative_empty_precheck'); continue; }
+        }
+      }
+      // ── 格式能力预检（2026-10-28，与 routes_ssp 成交预检同口径）──
+      // 计划声明的 ad_formats 是"想投什么"，名下过审素材的格式才是"能投什么"：
+      // rewarded-only 计划（如 #117，关联表绑 4 条视频）此前能在 ai_result 位一路胜出，
+      // 到成交前才被 empty_adm 拒绝——赢家白算、请求 no-bid，成交率与媒体体验双输。
+      // push 内容在 ext.push、rewarded 有平台兜底视频，均豁免（与成交预检豁免口径一致）。
+      {
+        const _fmtCap = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
+        if (_fmtCap !== 'push' && _fmtCap !== 'rewarded') {
+          const _fmts = campaignStore.formatsOf(c.id);
+          const _hasHtmlFallback = String(c.creative_html || '').trim().length > 30;
+          if (!_hasHtmlFallback && !(_fmts && (_fmts.has(_fmtCap) || _fmts.has('any')))) { _skip('creative_format_mismatch'); continue; }
         }
       }
       // 底价过滤前移：低价计划不做无用的相关性/ML 计算（原 SQL 的 budget_micros>=floor 预裁，改为内存等价）
