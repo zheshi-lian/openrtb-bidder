@@ -36,18 +36,26 @@ function saveDone() {
 
 // ── 抓取 + 缓存 ──
 const TTL = 60 * 1000; // 页面每 5 分钟自动刷新，1 分钟缓存足够
-let cache = { at: 0, data: null, err: '' };
-async function fetchData(force) {
+// 2026-10-28 多家庭：缓存按 base 分桶（默认源=站主家庭；绑定家庭各自一个桶）
+const caches = new Map();   // base -> { at, data, err }
+function bucket(base) {
+  const key = base || BASE;
+  if (!caches.has(key)) caches.set(key, { at: 0, data: null, err: '' });
+  return caches.get(key);
+}
+async function fetchData(force, base) {
+  const b = base || BASE;
+  const cache = bucket(b);
   if (!force && cache.data && Date.now() - cache.at < TTL) return cache.data;
   try {
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), 8000);
-    const r = await fetch(BASE + '/api/data', { signal: ctrl.signal });
+    const r = await fetch(b + '/api/data', { signal: ctrl.signal });
     clearTimeout(to);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     if (!j || typeof j !== 'object') throw new Error('bad json');
-    cache = { at: Date.now(), data: j, err: '' };
+    cache.at = Date.now(); cache.data = j; cache.err = '';
     return j;
   } catch (e) {
     cache.err = String((e && e.message) || e).slice(0, 200);
@@ -106,8 +114,9 @@ function mapEvents(j) {
 }
 
 // ── 对外接口（与 family_dingtalk 风格对齐，供路由层调用）──
-async function status() {
-  const j = await fetchData(false);
+async function status(opts) {
+  const base = (opts && opts.base) || '';
+  const j = await fetchData(false, base);
   const members = (j && j.members) || [];
   const tasks = (j && j.tasks) || [];
   const classes = members.filter(m => m.kind === 'child').map(m => ({
@@ -115,8 +124,8 @@ async function status() {
     color: m.color || '', bg: m.bg || '', device: m.device || '',
   }));
   return {
-    ok: true, live: !!j, source: 'qwenwork', base: BASE,
-    error: j ? '' : ('qwenwork 数据源不可达：' + (cache.err || '未知')),
+    ok: true, live: !!j, source: 'qwenwork', base: base || BASE, demo: !base,
+    error: j ? '' : ('qwenwork 数据源不可达：' + (bucket(base).err || '未知')),
     family: (j && j.family) || '',
     classes,
     members,
@@ -128,15 +137,16 @@ async function status() {
 
 async function pull(opts) {
   opts = opts || {};
-  const j = await fetchData(!!opts.force);
-  if (!j) return { ok: false, error: 'qwenwork 数据源不可达：' + (cache.err || '未知'), items: [] };
+  const base = opts.base || '';
+  const j = await fetchData(!!opts.force, base);
+  if (!j) return { ok: false, error: 'qwenwork 数据源不可达：' + (bucket(base).err || '未知'), items: [] };
   let events = mapEvents(j);
   if (opts.child) events = events.filter(e => e.child === opts.child);
-  return { ok: true, items: events, total: events.length, pulledAt: Date.now(), source: 'qwenwork' };
+  return { ok: true, items: events, total: events.length, pulledAt: Date.now(), source: 'qwenwork', demo: !base };
 }
 
-async function events() {
-  const j = await fetchData(false);
+async function events(opts) {
+  const j = await fetchData(false, (opts && opts.base) || '');
   return j ? mapEvents(j) : [];
 }
 

@@ -44,6 +44,7 @@ const PK_TO_APP = {
 
 function funnelOf(event) {
   const e = String(event || '');
+  if (/^publish_/.test(e)) return 'share';   // 2026-10-28 写作助手发布台：publish_copy/image/open/mail 归分享桶（须先于 _open$ 的 view 规则）
   if (e === 'page_view' || e === 'return_visit' || /_boot$|_open$/.test(e)) return 'view';
   if (/^generate_|^t2v_generate|_submitted$/.test(e)) return 'generate';
   if (/^unlock|_deep_unlocked$|^rewarded_|_ad_fallback$|^t2v_ad_|^seochk_unlock|^homework_unlock|^writing_unlock|^compat_/.test(e)) return 'unlock';

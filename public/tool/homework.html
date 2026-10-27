@@ -155,15 +155,30 @@
     </div>
   </section>
 
-  <!-- 数据来源 -->
-  <p class="srcnote" id="srcNote">
-    作业来自钉钉班级群，自动同步；家庭数据仅自己可见。<br>
-    完成任务后会展示一条来自 AppLink 的广告，这是本工具保持免费的方式。
-  </p>
-  <div class="syncrow">
-    <button class="mini" id="liveSync">⟳ 同步作业</button>
-    <button class="mini" id="agentCalBtn" title="把上面输入的一句话写入家庭日历（需登录）">🤖 写入家庭日历</button>
-    <span id="loginZone"></span>
+  <!-- 数据来源 / 绑定 / 分享 -->
+  <div class="card" id="bindCard" style="padding:14px 16px">
+    <div class="card-h" style="margin-bottom:6px">
+      <div class="avatar" style="background:#8a93a6">?</div>
+      <div class="who"><b id="bindTitle">这是演示家庭的数据</b><div class="meta" id="bindMeta">想管理自己家的作业？三步接入你自己的班级群</div></div>
+    </div>
+    <div class="syncrow" style="justify-content:flex-start;margin:6px 0 10px">
+      <button class="mini" id="liveSync">⟳ 同步作业</button>
+      <button class="mini" id="agentCalBtn" title="把上面输入的一句话写入家庭日历（需登录）">🤖 写入家庭日历</button>
+      <span id="loginZone"></span>
+    </div>
+    <div id="bindBox" style="display:none">
+      <div class="agentbar" style="margin-bottom:8px">
+        <input id="bindUrl" placeholder="粘贴你的家庭日历地址（https://….qwenwork.host）" style="flex:1">
+        <button class="go" id="bindGo" style="padding:0 16px">绑定</button>
+      </div>
+      <div class="hint" id="bindHint">绑定后这里就只显示你家的作业。地址来自你在 qwenwork 部署的「家庭日历」实例（已连好钉钉班级群的那个）。</div>
+    </div>
+    <p class="srcnote" style="text-align:left;margin-top:10px">
+      <b>怎么分享给朋友：</b>① 把本页发给他们（<a href="javascript:void(0)" id="copyLink">复制链接</a>）；
+      ② 朋友登录后点上面「绑定我的家庭」，粘贴<b>他们自己</b>在 qwenwork 部署的家庭日历地址（里面要连好他们自己的钉钉班级群）；
+      ③ 绑定后各看各的作业，互不可见。<br>
+      完成任务后会展示一条来自 AppLink 的广告，这是本工具保持免费的方式。
+    </p>
   </div>
 </div>
 
@@ -464,6 +479,59 @@
     return min + ' 分钟';
   }
 
+  /* ---------- 多家庭：绑定自己的源 / 演示模式标注 ---------- */
+  function authHeader() {
+    try {
+      var t = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token') || '';
+      return t ? { 'Authorization': 'Bearer ' + t } : {};
+    } catch (e) { return {}; }
+  }
+  function loadBindState() {
+    fetch('/api/family-live/config', { headers: authHeader() })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) return;
+        var box = $('bindBox'), title = $('bindTitle'), meta = $('bindMeta');
+        if (j.bound) {
+          title.textContent = '已绑定你自己的家庭' + (j.family ? '：' + j.family : '');
+          meta.textContent = '数据来自你部署的家庭日历（' + j.taskTotal + ' 条任务），仅你家可见';
+          box.style.display = 'none';
+          $('bindCard').querySelector('.avatar').style.background = '#3f9d63';
+          $('bindCard').querySelector('.avatar').textContent = '✓';
+        } else if (j.logged_in) {
+          title.textContent = '这是演示家庭的数据';
+          meta.textContent = '已登录。粘贴你自己的家庭日历地址，接入你家的班级群 →';
+          box.style.display = '';
+        } else {
+          title.textContent = '这是演示家庭的数据';
+          meta.innerHTML = '想管理自己家的作业？<a href="/login.html?next=/tool/homework.html">登录</a>后绑定你自己的班级群源';
+          box.style.display = '';
+        }
+      })
+      .catch(function () {});
+  }
+  function bindSubmit() {
+    var u = $('bindUrl').value.trim();
+    if (!u) { $('bindHint').textContent = '先粘贴你的家庭日历地址'; return; }
+    $('bindGo').disabled = true;
+    $('bindHint').textContent = '正在校验数据源…';
+    fetch('/api/family-live/config', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeader()), body: JSON.stringify({ base: u }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        $('bindGo').disabled = false;
+        if (!j.ok) { $('bindHint').innerHTML = '<span style="color:var(--red)">' + esc(j.error || '绑定失败') + '</span>'; return; }
+        if (window.alTrack) alTrack('actions_done', { tool: 'homework', scope: 'bind_source' });
+        $('bindHint').innerHTML = '<span style="color:var(--green)">绑定成功 ✓ 正在加载你家的作业…</span>';
+        setTimeout(function () { location.reload(); }, 900);
+      })
+      .catch(function (e) { $('bindGo').disabled = false; $('bindHint').textContent = '请求失败：' + e.message; });
+  }
+  function copyShareLink() {
+    var t = location.origin + '/tool/homework.html';
+    function done() { var a = $('copyLink'); a.textContent = '已复制 ✓'; setTimeout(function () { a.textContent = '复制链接'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(function () {});
+  }
+
   /* ---------- qwenwork 公开兜底源（真实班级/作业）---------- */
   function mergeEvents(list) {
     var mine = {};
@@ -496,7 +564,7 @@
         if (!j || !j.ok || !j.live) { chip('warn', '班级群暂未连上 · 可手动记录'); return false; }
         LIVE_OK = true; KIDS = j.classes || [];
         if (j.family) { $('famTitle').textContent = j.family + '的作业本'; document.title = j.family + '的作业本 · 家庭作业本 · AppLink'; }
-        chip('ok', '✓ 班级群已连接（钉钉）');
+        chip('ok', j.demo ? '✓ 演示数据（' + (j.family || '示例家庭') + '）· 钉钉已连接' : '✓ 班级群已连接（钉钉）');
         return pullLive('', '', true);
       })
       .catch(function () { chip('warn', '班级群暂未连上 · 可手动记录'); return false; });
@@ -684,6 +752,9 @@
     else pullDirect({});
   });
   $('agentCalBtn').addEventListener('click', agentCalendar);
+  $('bindGo').onclick = bindSubmit;
+  $('bindUrl').addEventListener('keydown', function (e) { if (e.key === 'Enter') bindSubmit(); });
+  $('copyLink').addEventListener('click', copyShareLink);
   $('agentGo').onclick = agentSubmit;
   $('agentIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') agentSubmit(); });
   $('prev').onclick = function () { M--; if (M < 0) { M = 11; Y--; } renderCal(); };
@@ -702,6 +773,7 @@
   /* ---------- 启动 ---------- */
   $('dateLine').textContent = dateLine();
   bindVoice();
+  loadBindState();
   bootSource();
   setInterval(function () { pullLive('', '', true); }, 5 * 60 * 1000);   // 静默自动刷新
 })();

@@ -6493,7 +6493,7 @@ require('./routes_family_homework')({ app, security });
 // 家庭作业本 · 真实数据源公开代理：/api/family-live/* → 服务端代理 qwenwork 家庭日历。
 // qwenwork 未放开 CORS，浏览器直连被同源策略拦；此源本身已公开只读，故【不挂鉴权】（同 /api/seo-check）。
 // 路径用连字符 family-live，不被上面的 /api/family 前缀匹配（Express 前缀后需紧跟 '/'）。
-require('./routes_family_live')({ app });
+require('./routes_family_live')({ app, security });   // 2026-10-28 多家庭绑定需要可选身份解析（accountFromReq）
 // pLTV 路由（BP §5.6）：2026-10-18 走查发现这四条路由被整段删除且 git 里从未提交过，
 // 已按 ltv_model 的模块接口重写为独立文件，这里同样一行挂载，避免再次被误删。
 require('./routes_ltv')({ app, pool, security, ltvModel });

@@ -50,6 +50,15 @@
     font:inherit;font-size:12px;cursor:pointer;transition:.15s}
   .scene .e{font-size:22px}
   .scene:hover{border-color:var(--acc);transform:translateY(-2px);color:var(--acc2)}
+
+  /* 发布台（2026-10-28）：按媒体分类直接给发布动作 */
+  .pubdesk{display:none;margin-top:14px;border-top:1px solid #233048;padding-top:12px}
+  .pubdesk.on{display:block}
+  .pub-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .pub{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid #2f4170;
+    background:#0e1626;color:#cdd8f2;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
+  .pub:hover{border-color:var(--acc2);color:#fff}
+  .pub.hot{background:rgba(37,99,235,.16);border-color:#2563eb;color:#9fd4ff;font-weight:600}
 </style>
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
@@ -110,6 +119,10 @@
         <button class="copy" id="copy" type="button">复制全文</button>
       </div>
       <div class="out" id="out"></div>
+      <div class="pubdesk" id="pubdesk">
+        <div style="font-size:12px;color:var(--mut)">📤 <b style="color:#cdd8f2">发布台</b> · 复制成平台格式，或直接去发布</div>
+        <div class="pub-row" id="pubBtns"></div>
+      </div>
       <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(37,99,235,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
       <div id="deepOut" style="margin-top:12px"></div>
       <div id="ai-native-zone" style="display:none">
@@ -177,6 +190,7 @@
     if (p.length < 4) { showError('需求太短了，多写一点背景，AI 会写得更准。'); prompt.focus(); return; }
     err.classList.remove('on');
     res.classList.remove('on');
+    $('pubdesk').classList.remove('on');
     empty.style.display = 'none';
     setLoading(true);
     var t0 = Date.now();
@@ -196,6 +210,7 @@
       else { src.textContent = '本地兜底'; src.className = 'badge local'; }
       out.textContent = x.j.result || '没有拿到结果，请再试一次。';
       res.classList.add('on');
+      renderPubdesk();
       var db = $('deepBtn');
       if (db) { db.style.display = 'block'; db.disabled = false; db.textContent = '⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）'; }
       $('deepOut').innerHTML = '';
@@ -255,6 +270,112 @@
     function trackDeep(ev) { if (window.alTrack) alTrack('writing_' + ev, {}); }
   })();
 
+  /* ---------- 发布台：媒体分类 → 发布动作（2026-10-28）---------- */
+  var PUB = {
+    '小红书': { open: 'https://creator.xiaohongshu.com/', label: '小红书创作平台', img: true },
+    '公众号': { open: 'https://mp.weixin.qq.com/', label: '公众号后台' },
+    '商务邮件': { mailFirst: true },
+    '短视频口播': { open: 'https://creator.douyin.com/', label: '抖音创作服务' }
+  };
+  function pubTrack(ev, extra) {
+    if (window.alTrack) alTrack(ev, Object.assign({ tool: 'writing', style: style.value }, extra || {}));
+  }
+  function copyText(t, cb) {
+    function done() { if (cb) cb(); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(fallback);
+    else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  }
+  function titleOf(t) {
+    var first = String(t || '').split('\n').filter(function (l) { return l.trim(); })[0] || '';
+    return first.replace(/^[#\s*【】-]+/, '').slice(0, 40) || '我的文案';
+  }
+  function downloadTxt() {
+    var blob = new Blob([out.textContent], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = titleOf(out.textContent).slice(0, 20) + '.txt';
+    a.click();
+    pubTrack('publish_download', {});
+  }
+  function mailSend() {
+    var t = out.textContent || '';
+    location.href = 'mailto:?subject=' + encodeURIComponent(titleOf(t)) + '&body=' + encodeURIComponent(t.slice(0, 1800));
+    pubTrack('publish_mail', {});
+  }
+  function makeCover() {
+    // 小红书封面：3:4 文字卡（1080×1440），标题大字 + 正文摘录
+    pubTrack('publish_image', {});
+    try {
+      var t = out.textContent || '';
+      var c = document.createElement('canvas');
+      c.width = 1080; c.height = 1440;
+      var x = c.getContext('2d');
+      if (!x) return;
+      var bg = x.createLinearGradient(0, 0, 1080, 1440);
+      bg.addColorStop(0, '#1b2a52'); bg.addColorStop(1, '#0a0e1a');
+      x.fillStyle = bg; x.fillRect(0, 0, 1080, 1440);
+      x.fillStyle = 'rgba(34,211,238,.9)'; x.fillRect(80, 96, 64, 8);
+      x.fillStyle = '#ffffff'; x.font = 'bold 76px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.textBaseline = 'top';
+      var title = titleOf(t), line = '', lines = [];
+      for (var i = 0; i < title.length; i++) {
+        if (x.measureText(line + title[i]).width > 920) { lines.push(line); line = title[i]; if (lines.length >= 4) break; }
+        else line += title[i];
+      }
+      if (lines.length < 4 && line) lines.push(line);
+      lines.forEach(function (l, j) { x.fillText(l, 80, 180 + j * 96); });
+      var body = t.split('\n').filter(function (l) { return l.trim() && l.trim() !== title; }).join('\n').slice(0, 240);
+      x.fillStyle = '#b9c6e4'; x.font = '38px "PingFang SC","Microsoft YaHei",sans-serif';
+      var bline = '', by = 620, blines = [];
+      var paras = body.split('\n');
+      for (var pi = 0; pi < paras.length && blines.length < 12; pi++) {
+        var seg = paras[pi];
+        for (var ci = 0; ci < seg.length; ci++) {
+          if (x.measureText(bline + seg[ci]).width > 900) { blines.push(bline); bline = seg[ci]; if (blines.length >= 12) break; }
+          else bline += seg[ci];
+        }
+        if (blines.length < 12 && bline !== null) { blines.push(bline); bline = ''; }
+      }
+      blines.forEach(function (l, j) { x.fillText(l, 80, by + j * 62); });
+      x.fillStyle = '#5f6f96'; x.font = '30px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('AI 写作助手 · dellai.xyz', 80, 1350);
+      var a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = '封面-' + Date.now() + '.png';
+      a.click();
+    } catch (e) { /* 图片失败不影响主流程 */ }
+  }
+  function renderPubdesk() {
+    var conf = PUB[style.value] || {};
+    var btns = [];
+    btns.push('<button type="button" class="pub hot" data-act="copy">📋 复制文案</button>');
+    if (conf.img) btns.push('<button type="button" class="pub" data-act="img">🖼 生成笔记封面图</button>');
+    if (conf.open) btns.push('<button type="button" class="pub" data-act="open">' + conf.label + ' ↗</button>');
+    if (conf.mailFirst) btns.push('<button type="button" class="pub hot" data-act="mail">✉️ 用邮件发送</button>');
+    else btns.push('<button type="button" class="pub" data-act="mail">✉️ 邮件发送</button>');
+    if (!conf.open && !conf.img) btns.push('<button type="button" class="pub" data-act="txt">⬇️ 下载 .txt</button>');
+    document.getElementById('pubBtns').innerHTML = btns.join('');
+    Array.prototype.forEach.call(document.getElementById('pubBtns').querySelectorAll('.pub'), function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute('data-act');
+        if (act === 'copy') copyText(out.textContent, function () { b.textContent = '✓ 已复制，去粘贴发布'; pubTrack('publish_copy', {}); setTimeout(function () { b.textContent = '📋 复制文案'; }, 2000); });
+        else if (act === 'img') makeCover();
+        else if (act === 'mail') mailSend();
+        else if (act === 'txt') downloadTxt();
+        else if (act === 'open') {
+          pubTrack('publish_open', { platform: style.value });
+          copyText(out.textContent);   // 先复制再跳走，粘贴即发
+          window.open(conf.open, '_blank', 'noopener');
+        }
+      };
+    });
+    document.getElementById('pubdesk').classList.add('on');
+  }
   $('copy').onclick = function () {
     var t = out.textContent;
     function done() { $('copy').textContent = '已复制'; setTimeout(function () { $('copy').textContent = '复制全文'; }, 1500); }
