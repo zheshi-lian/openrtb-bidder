@@ -18,6 +18,7 @@
  *   generate generate_* / t2v_generate / *_submitted
  *   unlock   unlock_* / rewarded_* / *_deep_unlocked / *_ad_* / ad_fallback
  *   share    share*
+ *   engage   card_flip / actions_done / streak_*（互动·完成·回访信号，2026-10-28 星座重构新增）
  *   outbound outbound_click / product_click / cta_click
  *   other    其余
  *
@@ -47,6 +48,7 @@ function funnelOf(event) {
   if (/^generate_|^t2v_generate|_submitted$/.test(e)) return 'generate';
   if (/^unlock|_deep_unlocked$|^rewarded_|_ad_fallback$|^t2v_ad_|^seochk_unlock|^homework_unlock|^writing_unlock|^compat_/.test(e)) return 'unlock';
   if (/^share/.test(e)) return 'share';
+  if (e === 'card_flip' || e === 'actions_done' || /^streak_/.test(e)) return 'engage';
   if (e === 'outbound_click' || e === 'product_click' || e === 'cta_click') return 'outbound';
   return 'other';
 }
@@ -233,6 +235,10 @@ module.exports = function register(ctx) {
           COUNT(DISTINCT CASE WHEN event='rewarded_granted' OR event='unlock_success' OR event LIKE '%\\_deep\\_unlocked' THEN sid END) unlock_ok,
           COUNT(DISTINCT CASE WHEN funnel='share' THEN sid END) share_click,
           COUNT(DISTINCT CASE WHEN funnel='share' AND (event='share_success' OR event='share') THEN sid END) share_ok,
+          -- 2026-10-28 星座重构：互动深度口径（翻牌/行动卡完成/连续打卡），按去重会话
+          COUNT(DISTINCT CASE WHEN event='card_flip' THEN sid END) flip_sess,
+          COUNT(DISTINCT CASE WHEN event='actions_done' THEN sid END) done_sess,
+          COUNT(DISTINCT CASE WHEN event='streak_day' THEN sid END) streak_sess,
           COUNT(*) events
         FROM app_event ${cond} GROUP BY app ORDER BY pv DESC`, args);
 
@@ -266,6 +272,8 @@ module.exports = function register(ctx) {
           gen_start: Number(f.gen_start) || 0, gen_ok: Number(f.gen_ok) || 0,
           unlock_click: Number(f.unlock_click) || 0, unlock_ok: Number(f.unlock_ok) || 0,
           share_click: Number(f.share_click) || 0, share_ok: Number(f.share_ok) || 0,
+          flip_sess: Number(f.flip_sess) || 0, done_sess: Number(f.done_sess) || 0,
+          streak_sess: Number(f.streak_sess) || 0,
           events: Number(f.events) || 0,
           ad_revenue_cny: Math.round(cny * 10000) / 10000,
           rev_per_session_cny: sessions ? Math.round(cny / sessions * 10000) / 10000 : 0,

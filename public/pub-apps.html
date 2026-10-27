@@ -48,9 +48,10 @@ input,select{background:#0e1626;border:1px solid var(--line);color:var(--fg);bor
       <thead><tr>
         <th>应用</th><th>PV</th><th>会话</th><th>生成发起</th><th>生成成功</th>
         <th>解锁点击</th><th>解锁成功</th><th>解锁率</th><th>分享成功</th>
+        <th>翻牌互动</th><th>行动卡完成</th><th>连续打卡</th>
         <th>广告收入 ¥</th><th>单会话收入 ¥</th>
       </tr></thead>
-      <tbody><tr><td colspan="11" class="hint">加载中…</td></tr></tbody>
+      <tbody><tr><td colspan="14" class="hint">加载中…</td></tr></tbody>
     </table>
     </div>
     <p class="hint" style="margin-bottom:0">解锁率 = 解锁成功 ÷ 解锁点击；单会话收入 = 该应用 product_key 的广告收入 ÷ 去重会话。收入为媒体毛收入（分成前）。</p>
@@ -112,8 +113,9 @@ async function loadReport(){
       return '<tr><td><b>'+esc(x.app)+'</b></td><td>'+fmtN(x.pv)+'</td><td>'+fmtN(x.sessions)+'</td>'+
         '<td>'+fmtN(x.gen_start)+'</td><td>'+fmtN(x.gen_ok)+'</td>'+
         '<td>'+fmtN(x.unlock_click)+'</td><td>'+fmtN(x.unlock_ok)+'</td><td>'+rate+'</td><td>'+fmtN(x.share_ok)+'</td>'+
+        '<td>'+fmtN(x.flip_sess)+'</td><td>'+fmtN(x.done_sess)+'</td><td>'+fmtN(x.streak_sess)+'</td>'+
         '<td>'+fmtC(x.ad_revenue_cny)+'</td><td>'+fmtC(x.rev_per_session_cny)+'</td></tr>';
-    }).join('') : '<tr><td colspan="11" class="hint">还没有事件：确认产品页已引入 /track.js?v=plat1 且 data-app 正确</td></tr>';
+    }).join('') : '<tr><td colspan="14" class="hint">还没有事件：确认产品页已引入 /track.js?v=plat1 且 data-app 正确</td></tr>';
     const db = (d.daily||[]).slice(0,40);
     document.querySelector('#dtab tbody').innerHTML = db.length ? db.map(x=>
       '<tr><td>'+esc(String(x.day).slice(0,10))+'</td><td>'+esc(x.app)+'</td><td>'+fmtN(x.sessions)+'</td><td>'+fmtN(x.gen_ok)+'</td></tr>'
@@ -121,7 +123,7 @@ async function loadReport(){
   }catch(e){
     document.getElementById('kpi').textContent = '加载失败：'+e.message+'（需要开发者身份登录）';
     var ftb = document.querySelector('#tbl tbody');
-    if (ftb && /加载中/.test(ftb.innerHTML)) ftb.innerHTML = '<tr><td colspan="11" class="hint">加载失败：'+String(e.message||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];})+'</td></tr>';
+    if (ftb && /加载中/.test(ftb.innerHTML)) ftb.innerHTML = '<tr><td colspan="14" class="hint">加载失败：'+String(e.message||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];})+'</td></tr>';
   }
 }
 async function loadApps(){
