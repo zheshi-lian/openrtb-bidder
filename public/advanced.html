@@ -68,6 +68,18 @@
       <div style="flex:1"><button onclick="idStats()">全局统计</button></div>
     </div>
     <pre id="idout">{ 解析或统计后显示 }</pre>
+    <h3>App SDK 情报（按 bundle 查该 App 接了哪些广告网络）</h3>
+    <div class="row">
+      <div style="flex:3"><label>App bundle（如 com.example.app）</label><input id="sdkq" placeholder="com.example.game"></div>
+      <div style="flex:1"><button onclick="sdkIntel()">查 SDK</button></div>
+    </div>
+    <div id="sdkout" class="hint">{ 输入 bundle 后点击「查 SDK」查看其接入的广告 SDK 与 app-ads.txt 授权 }</div>
+    <h3>跨 App 识别（canonical → 出现过的 App）</h3>
+    <div class="row">
+      <div style="flex:3"><label>canonical 设备 ID（先在上方「解析」，取返回的 canonical_id）</label><input id="idappq" placeholder="如 9f2c…"></div>
+      <div style="flex:1"><button onclick="idApps()">查 App</button></div>
+    </div>
+    <div id="idappout" class="hint">{ 输入 canonical ID 后点击「查 App」查看该设备出现过的 App bundle 列表 }</div>
   </div>
 
   <!-- MMP / 归因 -->
@@ -113,6 +125,14 @@
       <div style="flex:1"><button onclick="incCreate()">创建</button></div>
     </div>
     <pre id="incout">{ 创建或列表后显示 }</pre>
+    <h3>实验管理（lift 分析 / 生命周期）</h3>
+    <div class="hint" id="inclist">点击「增量实验列表」或创建实验后，这里会列出每条实验并附「分析」「停止」按钮。</div>
+    <div class="row">
+      <div style="flex:1"><label>实验 ID（也可直接指定）</label><input id="ianaid" placeholder="如 1"></div>
+      <div style="flex:1"><button onclick="incAnalyze()">分析</button></div>
+      <div style="flex:1"><button class="ghost" onclick="incStop()">停止</button></div>
+    </div>
+    <div id="ianaout" class="hint">{ 点「分析」查看 lift / 显著性 / iROAS；点「停止」提前结束实验（需确认） }</div>
   </div>
 
   <!-- 模型平台 -->
@@ -162,6 +182,36 @@ async function pacSave(){
 }
 async function idResolve(){ try{ const ids=JSON.parse(document.getElementById('idids').value); show('idout', await api('/api/identity/resolve',{ids})); }catch(e){ show('idout','ID JSON 解析失败: '+e.message);} }
 async function idStats(){ show('idout', await api('/api/identity/stats')); }
+async function sdkIntel(){
+  const bundle = (document.getElementById('sdkq').value || '').trim();
+  if(!bundle){ show('sdkout','请输入 App bundle（如 com.example.game）'); return; }
+  show('sdkout','查询中…（正在检索 SDK 情报库）');
+  const r = await api('/api/dsp/app-sdk-intel?bundle=' + encodeURIComponent(bundle));
+  const el = document.getElementById('sdkout');
+  if(r && r.error === 'unauthorized'){ el.innerHTML = '<span class="pill bad">无权限</span> 该查询仅对广告主账号开放（当前登录身份不可用）。'; return; }
+  if(r && r.error){ show('sdkout', r); return; }
+  if(!r || !r.found){ show('sdkout', r && r.ok ? '情报库中暂无 '+bundle+' 的记录（该 App 未被观测到接入广告 SDK）。' : r); return; }
+  const sdks = Array.isArray(r.sdks) ? r.sdks : [];
+  let h = '<div><b>'+(r.name || bundle)+'</b> <span class="seg">'+r.bundle+'</span> '
+    + '<span class="pill '+(sdks.length?'info':'warn')+'">接入广告 SDK '+sdks.length+' 个</span></div>';
+  if(sdks.length) h += '<div style="margin:6px 0">' + sdks.map(function(s){ return '<span class="pill">'+s+'</span>'; }).join(' ') + '</div>';
+  if(r.app_ads_systems) h += '<div class="hint">app-ads.txt 授权系统：'+r.app_ads_systems+'</div>';
+  if(r.last_seen) h += '<div class="hint">最近观测：'+fmtTs(r.last_seen)+'</div>';
+  h += '<pre>'+JSON.stringify(r,null,2)+'</pre>';
+  el.innerHTML = h;
+}
+async function idApps(){
+  const cid = (document.getElementById('idappq').value || '').trim();
+  if(!cid){ show('idappout','请输入 canonical 设备 ID（可先在上方「解析」，取返回的 canonical_id）'); return; }
+  show('idappout','查询中…（正在检索该设备出现过的 App）');
+  const r = await api('/api/identity/' + encodeURIComponent(cid) + '/apps');
+  const el = document.getElementById('idappout');
+  if(!r || r.error){ show('idappout', r || { error: '查询失败' }); return; }
+  const apps = Array.isArray(r.apps) ? r.apps : [];
+  if(!apps.length){ el.innerHTML = 'canonical <b>'+r.canonical_id+'</b> 暂无跨 App 观测记录（该设备只出现在 1 个 App 中）。'; return; }
+  el.innerHTML = '<div>canonical <b>'+r.canonical_id+'</b> 出现过 '+apps.length+' 个 App：</div>'
+    + '<div style="margin:6px 0">' + apps.map(function(a){ return '<span class="pill info">'+a+'</span>'; }).join(' ') + '</div>';
+}
 async function mmpAdd(){
   const adv=document.getElementById('madv').value.trim(); if(!adv){show('mmpout','请填广告主 scope');return;}
   show('mmpout', await api('/api/mmp/config', { advertiser:adv, provider:document.getElementById('mprov').value, postback_url:document.getElementById('mpb').value }));
@@ -194,7 +244,83 @@ async function attrCfgSave(){
   if (d && d.ok) attrCfgLoad();
 }
 attrCfgLoad();
-async function incList(){ show('mmpout', await api('/api/incrementality')); }
+async function incList(){
+  const rows = await api('/api/incrementality');
+  show('mmpout', rows);                       // MMP·归因 tab 里的原始列表保持原样
+  incRenderList(rows);                        // 增量实验 tab：渲染为可操作的实验卡
+}
+function incRenderList(rows){
+  const el = document.getElementById('inclist');
+  if(!el) return;
+  if(!Array.isArray(rows) || !rows.length){ el.textContent = '暂无实验（先在上方创建）'; return; }
+  let h = '<div class="tablewrap"><table><thead><tr><th>id</th><th>实验名</th><th>类型</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    h+='<tr><td>'+(r.id!=null?r.id:'')+'</td><td>'+(r.name||'')+'</td><td><span class="seg">'+(r.type||'-')+'</span></td>'
+      +'<td>'+(r.status==='running'?'<span class="pill ok">running</span>':(r.status?'<span class="pill">'+r.status+'</span>':'-'))+'</td>'
+      +'<td><button class="ghost" data-incact="analyze" data-id="'+(r.id!=null?r.id:'')+'">分析</button> '
+      +'<button class="ghost" data-incact="stop" data-id="'+(r.id!=null?r.id:'')+'">停止</button></td></tr>';
+  });
+  h+='</tbody></table></div>';
+  el.innerHTML = h;
+}
+function fmtTs(v){ const t = Date.parse(v); return isNaN(t) ? String(v||'') : new Date(t).toLocaleString('zh-CN'); }
+function renderIncAnalysis(r){
+  const el = document.getElementById('ianaout');
+  if(!el) return;
+  let h = '<b>'+(r.name||('实验 #'+r.expId))+'</b> <span class="seg">'+(r.type||'')+'</span> '
+    + (r.status==='running' ? '<span class="pill ok">running</span>' : '<span class="pill">'+(r.status||'')+'</span>');
+  h += '<div style="margin:8px 0">'
+    + '<span class="pill info">对照组转化率 '+r.control_rate+'</span> '
+    + '<span class="pill info">实验组转化率 '+r.treat_rate+'</span> '
+    + (r.lift==null ? '' : '<span class="pill '+(r.lift>=0?'ok':'bad')+'">lift '+(r.lift>=0?'+':'')+(r.lift*100).toFixed(2)+'%</span> ')
+    + '<span class="pill info">增量转化 '+r.incremental_conversions+'</span> '
+    + (r.iroas==null ? '' : '<span class="pill info">iROAS '+r.iroas+'</span> ')
+    + '</div>';
+  if(r.test){
+    h += '<div style="margin:8px 0">'
+      + (r.test.significant ? '<span class="pill ok">统计显著（α='+r.test.alpha+'，p='+r.test.pValue+'）</span>'
+                            : '<span class="pill warn">未达显著（α='+r.test.alpha+'，p='+r.test.pValue+'）</span>')
+      + (r.test.ci95 ? '<span class="pill">差异 95% CI ['+r.test.ci95[0]+', '+r.test.ci95[1]+']</span>' : '')
+      + '</div>';
+  }
+  if(r.power){
+    const v = r.power.verdict||'';
+    const vcn = { SIGNIFICANT:'样本充足且显著，可下结论', SIGNIFICANT_BUT_UNDERPOWERED:'显著但样本不足，结论需谨慎',
+      NO_EFFECT:'样本充足但未见效应', INCONCLUSIVE_NEED_MORE_DATA:'样本不足，继续积累数据后再判断' }[v] || v;
+    h += '<div class="hint">每组需要样本约 '+r.power.required_units_per_group+'，当前 对照 '+r.power.have_control+' / 实验 '+r.power.have_treat
+      + ' → '+(r.power.enough?'✓ ':'')+vcn+'</div>';
+  }
+  h += '<pre>'+JSON.stringify(r,null,2)+'</pre>';
+  el.innerHTML = h;
+}
+async function incAnalyze(id){
+  const eid = String(id || document.getElementById('ianaid').value || '').trim();
+  if(!eid){ show('ianaout','请填写实验 ID（或点击实验卡上的「分析」）'); return; }
+  show('ianaout','分析中…（正在汇总对照/实验组数据并计算 lift）');
+  const r = await api('/api/incrementality/' + encodeURIComponent(eid) + '/analyze');
+  if(r && r.ok) renderIncAnalysis(r);
+  else if(r && r.reason === 'NOT_FOUND') show('ianaout','实验不存在：'+eid);
+  else show('ianaout', r);
+}
+async function incStop(id){
+  const eid = String(id || document.getElementById('ianaid').value || '').trim();
+  if(!eid){ show('ianaout','请填写实验 ID（或点击实验卡上的「停止」）'); return; }
+  if(!confirm('确认停止实验 #'+eid+'？停止后不再纳入新分组数据，已有数据仍可分析。')) return;
+  show('ianaout','正在停止实验 #'+eid+' …');
+  const r = await api('/api/incrementality/' + encodeURIComponent(eid) + '/stop', { status: 'stopped' });
+  if(r && r.ok){ show('ianaout','实验 #'+eid+' 已停止\n\n'+JSON.stringify(r,null,2)); incList(); }
+  else show('ianaout', r);
+}
+// 实验卡「分析 / 停止」按钮：事件委托（列表是动态 innerHTML 渲染的）
+(function(){
+  const el = document.getElementById('inclist');
+  if(el) el.addEventListener('click', function(ev){
+    const b = ev.target && ev.target.closest ? ev.target.closest('button[data-incact]') : null;
+    if(!b) return;
+    const act = b.getAttribute('data-incact'), id = b.getAttribute('data-id');
+    if(act === 'analyze') incAnalyze(id); else if(act === 'stop') incStop(id);
+  });
+})();
 async function incCreate(){
   const r = await api('/api/incrementality/create', { name:document.getElementById('iname').value, control_ratio:+document.getElementById('ictrl').value });
   show('incout', r); if(r.ok) incList();

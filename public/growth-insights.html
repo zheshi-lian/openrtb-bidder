@@ -48,6 +48,20 @@
     <h3>自动受众画像（你的广告实际曝给了谁 · 零埋点）</h3>
     <div id="audBody" class="hint">加载中…</div>
     <p class="hint" style="margin-top:8px">口径：每维度 Top15，源自成交日志（bid_win_log）的服务端自动采集字段——无需任何前端埋点，随投放自动积累。「用作定向」把该值带去建计划表单对应项。</p>
+    <!-- 事件受众（adv_audience）：按事件规则建的人群，挂到计划后真拦截。
+         详情 = GET /api/advertiser/audience/:id（真实查库，规模超过 10 分钟自动重算）；
+         重估 = POST /api/advertiser/audience/:id/estimate（强制重算并回填新规模）。 -->
+    <div style="border-top:1px solid #233048;margin-top:14px;padding-top:10px">
+      <div style="font-size:12.5px;color:#cdd8f2;margin-bottom:6px">事件受众详情（按事件规则建的人群 · 规模超 10 分钟自动重算）</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <label style="margin:0;font-size:12px;color:var(--muted)">受众 ID</label>
+        <input id="audId" type="number" min="1" placeholder="如 12" style="width:110px">
+        <button onclick="Growth.loadAudienceDetail()">查看详情</button>
+        <button onclick="Growth.reestimateAudience()" style="background:#1f2942">重估规模</button>
+        <span class="hint" id="audDHint"></span>
+      </div>
+      <div id="audDetail" class="hint">输入受众 ID 后查看定义 / 规模 / 更新时间；「重估规模」强制重算并展示新规模。受众 ID 见建受众时的返回值（或运营侧提供的定向配置）。</div>
+    </div>
   </div>
   <!-- 投放体检（2026-10-25 · TCPL 决策树）：每条在投计划一个 KILL/KEEP/SCALE/WAIT 判决。
        锚点 TCA 解析（deal-math / history×0.8）、3× 数据门、1.5× 成本带、学习期 50 转化/周，
@@ -139,6 +153,63 @@
   }
   if (window.Auth && Auth.ready && Auth.ready()) loadAud();
   else if (typeof Auth.onAuth === 'function') Auth.onAuth(loadAud);
+})();
+</script>
+<script>
+/* 事件受众详情 + 重估规模（挂在 Growth 命名空间，与 Growth.loadInsights 同一套约定）：
+   GET  /api/advertiser/audience/:id           详情（真实查库；规模超 10 分钟服务端自动重算，返回 reestimated=true）
+   POST /api/advertiser/audience/:id/estimate  强制重算规模并回填（返回新 size_est / days / note）
+   fetch 写法与本页受众卡一致：裸 fetch，Authorization 由 admin.js 的全局包裹自动注入 Bearer。 */
+(function () {
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmtTime(t){ if (!t) return '—'; var d = new Date(t); return isNaN(d.getTime()) ? esc(t) : d.toLocaleString(); }
+  function curId(){ var el = document.getElementById('audId'); return Math.max(0, Number(el && el.value) || 0); }
+  function renderAudience(a) {
+    return '<div class="tablewrap"><table><tbody>' +
+      '<tr><td>名称</td><td>' + esc(a.name) + '（#' + esc(a.id) + '）</td></tr>' +
+      '<tr><td>状态</td><td>' + (a.status ? '<span style="color:#34d399">启用</span>' : '<span style="color:#f87171">停用</span>') + '</td></tr>' +
+      '<tr><td>受众定义</td><td>' + esc(a.human || '（无有效规则）') + '</td></tr>' +
+      '<tr><td>匹配方式</td><td>' + (a.match === 'any' ? '任一规则满足（或）' : '全部规则满足（且）') + '</td></tr>' +
+      '<tr><td>作用包名</td><td>' + ((a.bundles || []).length ? esc(a.bundles.join(', ')) : '<span class="hint">未限定（无包名时规模估算返回 0）</span>') + '</td></tr>' +
+      '<tr><td>估算规模</td><td><b style="font-size:15px">' + Number(a.size_est || 0).toLocaleString() + '</b> 人</td></tr>' +
+      '<tr><td>规模更新时间</td><td>' + fmtTime(a.size_at) + (a.reestimated ? ' <span style="color:#fbbf24">· 规模已过期，本次已自动重算</span>' : '') + '</td></tr>' +
+      (a.note ? '<tr><td>说明</td><td>' + esc(a.note) + '</td></tr>' : '') +
+      '</tbody></table></div>';
+  }
+  function loadAudienceDetail() {
+    var box = document.getElementById('audDetail'), hint = document.getElementById('audDHint');
+    var id = curId();
+    if (!id) { box.textContent = '请先填写受众 ID。'; return; }
+    box.textContent = '加载中…'; hint.textContent = '';
+    fetch('/api/advertiser/audience/' + id)
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.d || res.d.ok === false) {
+          box.innerHTML = '<span style="color:#f87171">详情读取失败：' + esc((res.d && res.d.error) || ('HTTP ' + res.status)) + '</span>';
+          return;
+        }
+        box.innerHTML = renderAudience(res.d.audience || {});
+      })
+      .catch(function () { box.textContent = '详情读取失败（网络错误）'; });
+  }
+  function reestimateAudience() {
+    var box = document.getElementById('audDetail'), hint = document.getElementById('audDHint');
+    var id = curId();
+    if (!id) { box.textContent = '请先填写受众 ID。'; return; }
+    hint.textContent = '重估中…';
+    fetch('/api/advertiser/audience/' + id + '/estimate', { method: 'POST' })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { hint.textContent = ''; box.innerHTML = '<span style="color:#f87171">重估失败：' + esc((res.d && res.d.error) || ('HTTP ' + res.status)) + '</span>'; return; }
+        var d = res.d || {};
+        hint.textContent = '已回填新规模：' + Number(d.size_est || 0).toLocaleString() + ' 人 ✓' + (d.note ? '（' + d.note + '）' : '');
+        loadAudienceDetail();  // 拉一次详情，让定义 / 更新时间与新规模同源展示
+      })
+      .catch(function () { hint.textContent = ''; box.textContent = '重估失败（网络错误）'; });
+  }
+  window.Growth = window.Growth || {};
+  window.Growth.loadAudienceDetail = loadAudienceDetail;
+  window.Growth.reestimateAudience = reestimateAudience;
 })();
 </script>
 <script>

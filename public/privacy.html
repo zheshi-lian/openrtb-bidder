@@ -104,6 +104,26 @@ footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <p>请注意：由于设备在链路上以加盐哈希形式存在，若你无法提供可定位的请求标识（如请求 ID / 版位与时间范围），我们客观上无法反查或删除对应记录——这一点我们不做超出能力的承诺。</p>
 <p>撤回同意或删除账号可能影响正在进行的投放与结算；结算争议期内的数据会按本政策第 5 条继续保留。</p>
 
+<div class="card" id="rights-selfservice">
+<h3 style="margin-top:0">权利行使自助入口（媒体 / 管理员）</h3>
+<p class="hint">面向<b>媒体开发者</b>（可删经自己 api_key 上报的设备数据）与<b>平台管理员</b>（可代任意数据主体行使）的自助删除通道，
+  对应 GDPR Art.17 / PIPL 47 的删除权。删除按「原始设备指纹」执行：<b>物理删除且不可恢复</b>，
+  覆盖 SDK 采集（sdk_device / sdk_event）、身份图谱（identity_node 及应用可见记录、再营销池），并对激励链路的设备指纹做去标识化（保留行用于结算对账）。<br>
+  鉴权：媒体账号登录态（Bearer）或服务端密钥 api_key（X-Api-Key）；匿名访客请走上方邮件通道。
+  密钥只用于本次请求，不落库；审计日志只记哈希与行数，不落原始指纹。</p>
+<div class="row">
+  <div style="flex:1 1 280px"><label style="font-size:12px;color:var(--mut)">原始设备指纹 fp（SDK 采集时使用的原值，未哈希）</label>
+    <input id="delFp" placeholder="SDK 采集时传入的原始设备指纹" style="width:100%;box-sizing:border-box;padding:9px 12px;background:#0d1730;border:1px solid #2f4170;color:#e8eefc;border-radius:8px;font-size:13px"></div>
+  <div style="flex:1 1 240px"><label style="font-size:12px;color:var(--mut)">服务端密钥 api_key（已登录可留空）</label>
+    <input id="delKey" type="password" placeholder="pub_…（仅本次请求使用）" style="width:100%;box-sizing:border-box;padding:9px 12px;background:#0d1730;border:1px solid #2f4170;color:#e8eefc;border-radius:8px;font-size:13px"></div>
+</div>
+<div class="row" style="margin-top:12px">
+  <div style="flex:0 0 auto"><button id="btnDelDevice">删除我的设备数据</button></div>
+  <div style="flex:0 0 auto"><button class="ghost" id="btnDelLog">查看删除审计（仅管理员）</button></div>
+</div>
+<div id="delOut" style="margin-top:12px"></div>
+</div>
+
 <h2>9. 跨境</h2>
 <p>跨境投放会在必要范围内将请求的国家/地区、成交与结算数据在处理者与双方之内流动；数据落地以服务器部署地域为准，并遵循所在法域要求。</p>
 
@@ -119,7 +139,93 @@ footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <footer>AppLink · <a href="/terms.html">服务条款</a> · <a href="/compliance.html">合规与测试说明</a> · <a href="/security.html">安全</a> · 本页所有描述对应线上实际行为。</footer>
 </div>
 <script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/nav.js?v=bea7345596"></script>
+<script src="/nav.js?v=ae1e94d7c6"></script>
 <script src="/consent.js?v=94d3b18b62"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+<script>
+/* 权利行使自助入口：
+ *   POST /api/privacy/delete-device —— 数据主体删除（媒体 api_key 限自己作用域 / admin 不限）
+ *   GET  /api/privacy/delete-log     —— 删除审计对账（仅 admin）
+ * 响应（delete-device）：{ ok, fp_hash_prefix, deleted:{sdk_device,sdk_event,identity_node,
+ *   identity_app_seen,campaign_retarget_pool,rw_token_scrubbed,reward_log_scrubbed}, scope_note:[] }
+ * 响应（delete-log）：{ ok, rows:[{id,fp_hash_sdk,fp_hash_identity,requester_type,requester,deleted_json,created_at}] }
+ */
+(function(){
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function setOut(html){ document.getElementById('delOut').innerHTML = html; }
+  function lsToken(){
+    try { var a = JSON.parse(localStorage.getItem('applink_admin')||'{}'); if (a && a.token) return String(a.token); } catch(e){}
+    try { return String(localStorage.getItem('auth_token')||''); } catch(e){ return ''; }
+  }
+  function authHeaders(extra){
+    var h = extra || {};
+    var tk = lsToken(), key = String((document.getElementById('delKey')||{}).value||'').trim();
+    if (tk) h['Authorization'] = 'Bearer ' + tk;
+    else if (key) h['X-Api-Key'] = key;
+    return h;
+  }
+  var btnD = document.getElementById('btnDelDevice');
+  if (btnD) btnD.addEventListener('click', function(){
+    var fp = String((document.getElementById('delFp')||{}).value||'').trim();
+    if (!fp){ setOut('<span class="pill warn">请先填写原始设备指纹 fp</span>'); return; }
+    // 强提示：物理删除、不可恢复
+    var okGo = window.confirm('⚠️ 不可恢复操作确认\n\n即将按该设备指纹物理删除其在平台各存储中的可识别痕迹：\n\n· SDK 采集记录（sdk_device / sdk_event）\n· 身份图谱节点与应用可见记录、再营销池\n· 激励链路设备指纹去标识化\n\n删除不可恢复，且可能影响正在进行的投放与结算。\n\n确认继续执行删除吗？');
+    if (!okGo) return;
+    setOut('<span class="hint">删除执行中…</span>');
+    fetch('/api/privacy/delete-device', { method:'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({ fp: fp }) })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(b){ return { status:r.status, b:b }; }); })
+      .then(function(x){
+        if (x.status===401 || x.status===403){
+          setOut('<span class="pill bad">无权限（HTTP '+x.status+'）</span> <span class="hint">需要媒体账号登录态或服务端密钥 api_key；匿名访客请通过邮件通道行使权利。</span>');
+          return;
+        }
+        var b = x.b || {};
+        if (!b.ok){ setOut('<span class="pill bad">失败：'+esc(b.error||'未知错误')+'</span>'+(b.hint?' <span class="hint">'+esc(b.hint)+'</span>':'')); return; }
+        var d = b.deleted || {};
+        var rows = [
+          ['SDK 设备记录（sdk_device）', d.sdk_device],
+          ['SDK 事件（sdk_event）', d.sdk_event],
+          ['身份图谱节点（identity_node）', d.identity_node],
+          ['应用可见记录（identity_app_seen）', d.identity_app_seen],
+          ['再营销池（campaign_retarget_pool）', d.campaign_retarget_pool],
+          ['激励令牌去标识化（rw_token）', d.rw_token_scrubbed],
+          ['激励流水去标识化（reward_log）', d.reward_log_scrubbed]
+        ];
+        var h = '<div class="pill ok">删除完成 · 指纹哈希 '+esc(b.fp_hash_prefix)+'</div>';
+        h += '<div class="tablewrap"><table><thead><tr><th>存储</th><th>删除 / 去标识化行数</th></tr></thead><tbody>';
+        rows.forEach(function(rw){ h += '<tr><td>'+esc(rw[0])+'</td><td class="mono">'+esc(rw[1]==null?0:rw[1])+'</td></tr>'; });
+        h += '</tbody></table></div>';
+        (b.scope_note||[]).forEach(function(n){ h += '<p class="hint">· '+esc(n)+'</p>'; });
+        setOut(h);
+      })
+      .catch(function(e){ setOut('<span class="pill bad">网络错误：'+esc(e.message)+'</span>'); });
+  });
+  var btnL = document.getElementById('btnDelLog');
+  if (btnL) btnL.addEventListener('click', function(){
+    setOut('<span class="hint">读取删除审计中…</span>');
+    fetch('/api/privacy/delete-log', { headers: authHeaders() })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(b){ return { status:r.status, b:b }; }); })
+      .then(function(x){
+        if (x.status===401 || x.status===403){
+          setOut('<span class="pill bad">该视图仅管理员可见（HTTP '+x.status+'）</span>');
+          return;
+        }
+        var b = x.b || {}, rows = b.rows || [];
+        if (!rows.length){ setOut('<span class="hint">还没有删除记录。</span>'); return; }
+        var h = '<div class="pill ok">最近 '+rows.length+' 条删除审计（对账「某指纹是否已被行使删除权」）</div>';
+        h += '<div class="tablewrap"><table><thead><tr><th>时间</th><th>请求方</th><th>采集侧哈希</th><th>图谱侧哈希</th><th>删除明细</th></tr></thead><tbody>';
+        rows.forEach(function(rw){
+          h += '<tr><td class="mono">'+esc(String(rw.created_at||'').slice(0,19))+'</td>'+
+            '<td>'+esc(rw.requester_type||'')+(rw.requester?'<br><span class="hint">'+esc(rw.requester)+'</span>':'')+'</td>'+
+            '<td class="mono">'+esc(String(rw.fp_hash_sdk||'').slice(0,12))+'…</td>'+
+            '<td class="mono">'+esc(String(rw.fp_hash_identity||'').slice(0,12))+'…</td>'+
+            '<td class="hint mono">'+esc(String(rw.deleted_json||''))+'</td></tr>';
+        });
+        h += '</tbody></table></div>';
+        setOut(h);
+      })
+      .catch(function(e){ setOut('<span class="pill bad">网络错误：'+esc(e.message)+'</span>'); });
+  });
+})();
+</script>
 </body></html>

@@ -65,6 +65,20 @@ input.w{width:220px}
  <div id="opsSummary" class="muted" style="font-size:13.5px;color:#e8eefc;margin:8px 0 4px">生成中…</div>
  <div id="opsItems"></div>
  </div>
+ <!-- T2 · Agent 动作审计：agent 留痕已落 agent_action_log，此前 admin 无查看入口；
+ 与 W6 日报并排放在总览，只读列表，手动刷新（不进轮询）。 -->
+ <div class="box" id="agentAuditCard">
+ <h3 style="display:flex;justify-content:space-between;align-items:center">
+ <span>🧾 Agent 动作审计 <span class="muted" style="font-weight:400;font-size:12px">（copilot 对话 / 诊断 / 建计划全留痕 · 只读）</span></span>
+ <span style="display:flex;gap:8px;align-items:center">
+ <span class="muted" id="agentAuditCnt" style="font-size:12px"></span>
+ <button class="ghost" id="btnAgentAuditRefresh">刷新</button>
+ </span>
+ </h3>
+ <div class="tablewrap">
+ <table id="agentAuditTable"><thead><tr><th>时间</th><th>Agent</th><th>动作</th><th>账号</th><th>摘要</th></tr></thead><tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody></table>
+ </div>
+ </div>
  <div class="box">
  <h3>业务告警与 SLO <span class="muted" style="font-size:12px;font-weight:400"></span></h3>
  <div id="sloBox" class="muted" style="font-size:12.5px;margin-bottom:8px">SLO 加载中…</div>
@@ -91,6 +105,30 @@ input.w{width:220px}
  <div class="tablewrap">
  <table id="advTable"><thead><tr><th>ID</th><th>计划</th><th>广告主</th><th>类目</th><th>状态</th><th>计划预算(元)</th><th>已消耗(元)</th><th>曝光</th><th>点击</th><th>转化</th></tr></thead><tbody></tbody></table>
  </div>
+ </div>
+ <!-- 需求方接入列表：dsp.html 只有 register 表单没有列表，运营在总控台看在拍需求方
+ （GET /api/dsp 仅列 status=1；删除属运营写操作，仍走原接口）。 -->
+ <div class="box">
+ <h3 style="display:flex;justify-content:space-between;align-items:center">
+ <span>需求方接入（DSP） <span class="muted" id="dspCnt" style="font-size:12px"></span></span>
+ <button class="ghost" id="btnDspRefresh">刷新</button>
+ </h3>
+ <div class="tablewrap">
+ <table id="dspTable"><thead><tr><th>名称</th><th>类型</th><th>出价端点</th><th>分成比例</th><th>自有</th></tr></thead><tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody></table>
+ </div>
+ <p class="muted" style="font-size:12px">仅列出在拍（status=1）的需求方；注册走 POST /api/dsp/register，停用/删除属运营写操作，不在此页直接做。</p>
+ </div>
+ <!-- 广告主聚合卡：GET /api/report/advertiser 是管理员全站聚合（按广告主汇总曝光/消耗/GMV），
+ 与广告主自看的 /api/advertiser/performance 不是同一个口径。 -->
+ <div class="box">
+ <h3 style="display:flex;justify-content:space-between;align-items:center">
+ <span>广告主聚合（全站） <span class="muted" id="advAggCnt" style="font-size:12px"></span></span>
+ <button class="ghost" id="btnAdvAggRefresh">刷新</button>
+ </h3>
+ <div class="tablewrap">
+ <table id="advAggTable"><thead><tr><th>广告主</th><th>曝光</th><th>消耗(元)</th><th>GMV(元)</th><th>ROI</th></tr></thead><tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody></table>
+ </div>
+ <p class="muted" style="font-size:12px">口径：billable=1 且排除测试链路，按广告主聚合胜出曝光 / 实扣消耗 / 转化 GMV（ROI = GMV / 消耗）。</p>
  </div>
 </div>
 
@@ -396,6 +434,86 @@ var BASE = location.origin;
  }
  loadConsoleHealth();
  setInterval(function () { if (!document.hidden) loadConsoleHealth(); }, 60000);
+
+ // ── T2 · Agent 动作审计（GET /api/agent/action-log，admin）：
+ // agent_action_log 落库早就有，这里补 admin 的查看入口。只读 + 手动刷新，不进轮询。
+ function loadAgentActionLog() {
+ var tb = document.querySelector('#agentAuditTable tbody');
+ if (!tb) return;
+ fetch('/api/agent/action-log?limit=50', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!d || d.error) { tb.innerHTML = '<tr><td colspan="5" class="muted">加载失败：' + esc((d && d.error) || 'unknown') + '</td></tr>'; return; }
+ var rows = d.rows || [];
+ var cnt = document.getElementById('agentAuditCnt');
+ if (cnt) cnt.textContent = '（最近 ' + rows.length + ' 条）';
+ tb.innerHTML = rows.length ? rows.map(function (x) {
+ return '<tr><td class="muted">' + esc(String(x.created_at || '').slice(0, 19)) + '</td><td>' + esc(x.agent) + '</td>' +
+ '<td><span class="tag">' + esc(x.action) + '</span></td><td>' + esc(x.account) + '</td>' +
+ '<td style="max-width:420px;word-break:break-all">' + esc(x.summary) + '</td></tr>';
+ }).join('') : '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+ }).catch(function (e) { tb.innerHTML = '<tr><td colspan="5" class="muted">加载失败：' + esc(e.message) + '</td></tr>'; });
+ }
+
+ // ── 需求方接入列表（GET /api/dsp，admin）：dsp.html 只有 register 表单没有列表，
+ // 运营在总控台看在拍需求方（服务端只回 status=1）。查询轻，但同样不进轮询。
+ function loadDspPartners() {
+ var tb = document.querySelector('#dspTable tbody');
+ if (!tb) return;
+ fetch('/api/dsp', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!Array.isArray(d)) { tb.innerHTML = '<tr><td colspan="5" class="muted">加载失败：' + esc((d && d.error) || 'unknown') + '</td></tr>'; return; }
+ var cnt = document.getElementById('dspCnt');
+ if (cnt) cnt.textContent = '（在拍 ' + d.length + ' 家）';
+ tb.innerHTML = d.length ? d.map(function (p) {
+ return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.type) + '</td>' +
+ '<td class="muted" style="max-width:320px;word-break:break-all">' + esc(p.url) + '</td>' +
+ '<td>' + Math.round((Number(p.payout_rate) || 0) * 100) + '%</td>' +
+ '<td>' + (Number(p.is_own) ? '<span class="tag">自有</span>' : '<span class="tag">外部</span>') + '</td></tr>';
+ }).join('') : '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+ }).catch(function (e) { tb.innerHTML = '<tr><td colspan="5" class="muted">加载失败：' + esc(e.message) + '</td></tr>'; });
+ }
+
+ // ── 广告主聚合卡（GET /api/report/advertiser，admin 全站聚合）：
+ // 与广告主自看的 /api/advertiser/performance 不是同一个接口/口径。聚合 SQL 较重，
+ // 与对账明细同一策略：切到「广告主」分区才拉一次，之后手动刷新。
+ function loadAdvAggregate() {
+ var tb = document.querySelector('#advAggTable tbody');
+ if (!tb) return;
+ fetch('/api/report/advertiser', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!Array.isArray(d)) { tb.innerHTML = '<tr><td colspan="5" class="muted">加载失败：' + esc((d && d.error) || 'unknown') + '</td></tr>'; return; }
+ var cnt = document.getElementById('advAggCnt');
+ if (cnt) cnt.textContent = '（共 ' + d.length + ' 家）';
+ var tImp = 0, tSpent = 0, tGmv = 0;
+ var body = d.map(function (a) {
+ var imp = Number(a.impressions) || 0, spent = Number(a.spent_cny) || 0, gmv = Number(a.gmv) || 0;
+ tImp += imp; tSpent += spent; tGmv += gmv;
+ return '<tr><td>' + esc(a.advertiser) + '</td><td>' + imp.toLocaleString() + '</td>' +
+ '<td>' + spent.toFixed(2) + '</td><td>' + gmv.toFixed(2) + '</td>' +
+ '<td>' + (spent > 0 ? (gmv / spent).toFixed(2) : '—') + '</td></tr>';
+ });
+ tb.innerHTML = body.length ? body.join('') +
+ '<tr><td><b>合计</b></td><td>' + tImp.toLocaleString() + '</td><td>' + tSpent.toFixed(2) + '</td><td>' + tGmv.toFixed(2) + '</td><td>' + (tSpent > 0 ? (tGmv / tSpent).toFixed(2) : '—') + '</td></tr>'
+ : '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+ }).catch(function (e) { tb.innerHTML = '<tr><td colspan="5" class="muted">加载失败：' + esc(e.message) + '</td></tr>'; });
+ }
+
+ // 接线：总览里的审计卡进场即拉；需求方/聚合在 sec-adv 分区（默认隐藏），与对账明细
+ // 同一套 MutationObserver 懒加载模式 —— 切进分区拉一次，按钮手动刷新。函数全部在
+ // 本内联脚本顶层（不在任何 boot/try 块内），addEventListener 不依赖全局 onclick 解析。
+ (function wireConsoleBlocks() {
+ var btnAudit = document.getElementById('btnAgentAuditRefresh');
+ if (btnAudit) btnAudit.addEventListener('click', loadAgentActionLog);
+ var btnDsp = document.getElementById('btnDspRefresh');
+ if (btnDsp) btnDsp.addEventListener('click', loadDspPartners);
+ var btnAgg = document.getElementById('btnAdvAggRefresh');
+ if (btnAgg) btnAgg.addEventListener('click', loadAdvAggregate);
+ loadAgentActionLog();
+ var advSecObserver = new MutationObserver(function () {
+ var p = document.getElementById('sec-adv');
+ if (p && p.style.display !== 'none' && !p.dataset.loaded) { p.dataset.loaded = '1'; loadDspPartners(); loadAdvAggregate(); }
+ });
+ var advPanel = document.getElementById('sec-adv');
+ if (advPanel) advSecObserver.observe(advPanel, { attributes: true, attributeFilter: ['style'] });
+ })();
+
  // 轮询节流：页面在后台（切走标签页）时不打接口，回到前台立刻补一次。
  // 此前 5s / 30s / 60s 三个定时器无条件跑，后台标签页也在刷，白白占用连接与数据库。
  setInterval(function () { if (!document.hidden) load(); }, 5000);

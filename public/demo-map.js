@@ -48,6 +48,7 @@
 
   function build() {
     var cur = norm(location.pathname);
+    if (cur === norm('/demo.html')) { return null; }   // 演示中心本身即目录：不再挂胶囊条（避免双目录）
     var box = document.createElement('div');
     box.id = 'demo-map';
     var html = '<div class="dm-in"><span class="dm-k">演示地图</span>' +
@@ -56,7 +57,10 @@
       if (p.sep) { html += '<span class="dm-sep">｜</span>'; return; }
       if (p.head) { html += '<span class="dm-h">' + p.head + '</span>'; return; }
       var cls = 'dm' + (p.ghost ? ' dm-b' : '');
-      if (!p.always && norm(p.href) === cur) {
+      var pillHash = String(p.href).split('#')[1] || '';
+      var curHash = String(location.hash).replace('#', '');
+      var hashOk = (pillHash === curHash) || (!pillHash && !curHash);
+      if (!p.always && norm(p.href) === cur && hashOk) {
         html += '<span class="' + cls + ' dm-on" title="当前页面">' + p.label + '</span>';
       } else {
         html += '<a class="' + cls + '" href="' + p.href + '"' +

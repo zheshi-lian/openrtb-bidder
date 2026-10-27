@@ -66,6 +66,39 @@ tr:hover td{background:#1a2744}
   </div>
 
   <div class="card">
+    <h3>媒体回看：产品埋点漏斗 × 收入</h3>
+    <p class="hint">媒体开发者可回看自己产品页埋点（app_event）的漏斗与对应广告收入：曝光 → 会话 → 生成 → 解锁 → 分享。
+      鉴权按后端口径：媒体账号登录态（Bearer）或服务端密钥 <code>api_key</code>（X-Api-Key）二者其一；
+      管理员可传媒体域名查看任意媒体。<b>publishable_key（pk_）只能埋点、不能读报表</b>——密钥只在本页内存中使用，不落库。</p>
+    <div class="row">
+      <div class="field" style="max-width:150px">
+        <label>统计天数</label>
+        <select id="tDays">
+          <option value="7">近 7 天</option><option value="1">近 1 天</option>
+          <option value="14">近 14 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option>
+        </select>
+      </div>
+      <div class="field" style="max-width:250px">
+        <label>服务端密钥 api_key（已登录可留空）</label>
+        <input id="tKey" type="password" placeholder="pub_…（仅本次请求使用）">
+      </div>
+      <div class="field" style="max-width:210px">
+        <label>媒体域名（管理员视角，可留空）</label>
+        <input id="tPub" placeholder="如 dellai.xyz">
+      </div>
+      <div class="field" style="max-width:180px">
+        <label>应用过滤（可选）</label>
+        <input id="tApp" placeholder="如 tarot">
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="btnTele" onclick="loadTelemetry()">查询漏斗报表</button>
+      <span class="hint" id="teleMsg"></span>
+    </div>
+    <div id="teleOut"></div>
+  </div>
+
+  <div class="card">
     <h3>这个数据能用来做什么</h3>
     <ul style="font-size:13px;color:#a8b8d8;padding-left:18px;line-height:2">
       <li><b>BD 线索</b>：一个 App 授权了哪些广告平台，直接说明它的变现成熟度和谈判空间。</li>
@@ -227,10 +260,87 @@ async function submitGrowth(){
 }
 function kv(k,v){ return '<div class="kv"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
 document.getElementById('fBundle').addEventListener('keydown', function(e){ if (e.key==='Enter') run(); });
+
+/* ── 媒体回看：产品埋点漏斗 × 收入（GET /api/apps/telemetry/report）──
+ * 后端鉴权（publisherOrApiKey + requireSecretKey）：
+ *   · Bearer 账号令牌（publisher 看自己作用域 / admin 可带 ?publisher= 看任意媒体）
+ *   · 或 X-Api-Key 携带服务端密钥 api_key（pub_ 开头；pk_ 只可埋点，读报表会被 403）
+ * 响应：{ ok, publisher, days, since, apps, rows:[{app,pv,sessions,gen_start,gen_ok,
+ *   unlock_click,unlock_ok,share_click,share_ok,events,ad_revenue_cny,rev_per_session_cny}], daily:[...] }
+ */
+var TELEMETRY_EP = '/api/apps' + '/telemetry/report';
+async function loadTelemetry(){
+  var btn = document.getElementById('btnTele');
+  btn.disabled = true; btn.textContent = '查询中…';
+  var out = document.getElementById('teleOut'), msg = document.getElementById('teleMsg');
+  out.innerHTML = ''; msg.textContent = '';
+  var q = '?days=' + encodeURIComponent(document.getElementById('tDays').value || '7');
+  var pub = document.getElementById('tPub').value.trim();
+  if (pub) q += '&publisher=' + encodeURIComponent(pub);
+  var app = document.getElementById('tApp').value.trim().toLowerCase();
+  if (app) q += '&app=' + encodeURIComponent(app);
+  var headers = {};
+  var key = document.getElementById('tKey').value.trim();
+  try {
+    if (window.Auth && Auth.ready && Auth.ready()) headers['Authorization'] = 'Bearer ' + Auth.token();
+  } catch (e) {}
+  if (key) { delete headers['Authorization']; headers['X-Api-Key'] = key; }
+  try {
+    var r = await fetch(TELEMETRY_EP + q, { headers: headers });
+    var b = await r.json().catch(function(){ return {}; });
+    if (!r.ok || !b.ok) {
+      out.innerHTML = '<div class="err">加载失败：' + esc(b.error || ('HTTP ' + r.status)) +
+        (b.hint ? '<br><span class="hint">' + esc(b.hint) + '</span>' : '') +
+        '<br><span class="hint">该报表需要媒体身份：用媒体账号登录后再查，或在上方粘贴你的服务端密钥 api_key（pub_ 开头）。</span></div>';
+      return;
+    }
+    out.innerHTML = renderTelemetry(b);
+  } catch (e) { out.innerHTML = '<div class="err">网络错误：' + esc(e.message) + '</div>'; }
+  finally { btn.disabled = false; btn.textContent = '查询漏斗报表'; }
+}
+function renderTelemetry(b){
+  var rows = b.rows || [];
+  var h = '<div class="hint">媒体 <b>' + esc(b.publisher) + '</b> · 近 ' + esc(b.days) + ' 天（自 ' +
+    esc(String(b.since || '').slice(0, 10)) + ' 起）· 口径：除 PV 外按「去重会话」计数，避免同一次解锁的双事件重复计率</div>';
+  if (!rows.length) return h + '<div class="hint" style="margin-top:10px">该范围内还没有埋点数据：确认产品页已引入 /track.js?v=plat1 且 data-app 正确。</div>';
+  var tpv = 0, tsess = 0, trev = 0;
+  rows.forEach(function(x){ tpv += Number(x.pv)||0; tsess += Number(x.sessions)||0; trev += Number(x.ad_revenue_cny)||0; });
+  h += '<div class="grid" style="margin-top:12px">';
+  h += kv('曝光（PV）', tpv.toLocaleString('zh-CN'));
+  h += kv('去重会话', tsess.toLocaleString('zh-CN'));
+  h += kv('广告收入（元）', '¥' + trev.toFixed(2));
+  h += kv('会均收入', tsess ? ('¥' + (trev/tsess).toFixed(4)) : '—');
+  h += '</div>';
+  h += '<div class="tablewrap" style="margin-top:12px"><table><thead><tr>' +
+    '<th>应用</th><th>PV</th><th>会话</th><th>生成发起</th><th>生成成功</th><th>解锁点击</th><th>解锁成功</th><th>分享成功</th><th>事件数</th><th>广告收入 ¥</th><th>会均收入 ¥</th>' +
+    '</tr></thead><tbody>';
+  rows.forEach(function(x){
+    var pct = function(a, c){ return c ? Math.round(Number(c)/Number(a)*100) + '%' : ''; };
+    h += '<tr><td><b>' + esc(x.app) + '</b></td>' +
+      '<td>' + esc(x.pv) + '</td><td>' + esc(x.sessions) + '</td>' +
+      '<td>' + esc(x.gen_start) + (x.gen_start ? '<span class="src"> 转化 ' + pct(x.gen_start, x.gen_ok) + '</span>' : '') + '</td>' +
+      '<td>' + esc(x.gen_ok) + '</td>' +
+      '<td>' + esc(x.unlock_click) + '</td>' +
+      '<td>' + esc(x.unlock_ok) + (x.unlock_click ? '<span class="src"> 转化 ' + pct(x.unlock_click, x.unlock_ok) + '</span>' : '') + '</td>' +
+      '<td>' + esc(x.share_ok) + '</td><td>' + esc(x.events) + '</td>' +
+      '<td><b>' + Number(x.ad_revenue_cny||0).toFixed(2) + '</b></td>' +
+      '<td>' + Number(x.rev_per_session_cny||0).toFixed(4) + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  var daily = (b.daily || []).slice(0, 40);
+  if (daily.length){
+    h += '<h3 style="margin:16px 0 8px">日级趋势（会话 / 生成成功）</h3><div class="tablewrap"><table><thead><tr><th>日期</th><th>应用</th><th>会话</th><th>生成成功</th></tr></thead><tbody>';
+    daily.forEach(function(d){
+      h += '<tr><td>' + esc(String(d.day).slice(0, 10)) + '</td><td>' + esc(d.app) + '</td><td>' + esc(d.sessions) + '</td><td>' + esc(d.gen_ok) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  return h;
+}
 </script>
 <script src="/consent.js?v=94d3b18b62"></script>
 <script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/nav.js?v=bea7345596"></script>
+<script src="/nav.js?v=ae1e94d7c6"></script>
 <script src="/footer.js?v=e4e93f2fc9"></script>
 <script src="/track.js?v=80800af246" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

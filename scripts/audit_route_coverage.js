@@ -94,6 +94,7 @@ called.forEach((fn, p) => {
 // 先抹掉路由定义语句本身（否则 app.get('/api/x') 里的字符串会被当成"引用"，永远查不出孤儿）。
 function collectRefs() {
   const refs = new Set();
+  const refsSlash = new Set();   // 保留尾斜杠原始引用（宽松档要用；见下方 refsSlash 合并）
   const fromFile = (p) => {
     if (/改前备份|_backup|\.min\./.test(path.basename(p))) return;   // 备份不算引用
     let src;
@@ -104,7 +105,7 @@ function collectRefs() {
     // 仍要求有起始引号：裸散文（"调 POST /api/x 现场校验"这类文档行）不算引用。
     const re = /['"`](\/api\/[A-Za-z0-9\-_/]*)/g;
     let m;
-    while ((m = re.exec(src))) refs.add(m[1].split('?')[0].replace(/\/$/, ''));
+    while ((m = re.exec(src))) { const raw = m[1].split('?')[0]; if (raw.endsWith('/')) refsSlash.add(raw); refs.add(raw.replace(/\/$/, '')); }
   };
   const walk = (dir) => {
     let ents;
@@ -120,9 +121,9 @@ function collectRefs() {
   ['public', 'docs', 'scripts'].forEach((d) => walk(path.join(ROOT, d)));
   // 根目录的 verify_*.js（历史原因没进 scripts/，如 verify_modules_abcd.js）也是真实调用方
   fs.readdirSync(ROOT).filter((f) => /^verify_.*\.js$/.test(f)).forEach((f) => fromFile(path.join(ROOT, f)));
-  return refs;
+  return { refs, refsSlash };
 }
-const refs = collectRefs();
+const { refs, refsSlash } = collectRefs();
 // 2026-10-27 盲区修复②：前缀引用算「宽松已接线」。页面大量使用 fetch('/api/x/'+id) 拼接，
 // 字面量只有前缀 '/api/x/'，精确匹配把已接线的端点误报成孤儿（10-26 分诊实测 219 条里 104 条属此类）。
 // 宽松档规则（防止超宽前缀把真孤儿也"覆盖"掉）：
@@ -137,7 +138,9 @@ const looseWired = routeRes
     if (!(r.endsWith('/') || p.charAt(r.length) === '/')) return false;
     const n = _segs(r).length;
     if (n >= 2) return true;
-    return r.endsWith('/') && p.slice(r.length).split('/')[0].startsWith(':');
+    // 1 段前缀：refs 已去尾斜杠，所以这里的 r 必然不带斜杠 —— 用 refsSlash 里带斜杠的
+    // 原始引用补判（'/api/identity/' + id + '/apps' 这类拼接，宽松档注释原本就要求覆盖）。
+    return Array.from(refsSlash || []).some((rs) => rs === r + '/' && p.slice((r + '/').length).split('/')[0].startsWith(':'));
   }))
   .map(([p]) => p);
 const orphans = routeRes

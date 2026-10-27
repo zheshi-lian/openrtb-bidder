@@ -23,7 +23,7 @@
       '仅后台登录态）与浏览器本地存储保存登录令牌；<b>不设置广告追踪 Cookie，不做跨站画像</b>。详见<a href="/privacy.html" style="color:#7dd3fc">隐私政策</a>。';
     var btn = document.createElement('button');
     btn.textContent = '知道了';
-    btn.style.cssText = 'flex:none;background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer';
+    btn.style.cssText = 'flex:none;background:#f3f5fa;color:#0a0f1c;border:0;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer';
     btn.onclick = function () {
       try { localStorage.setItem(KEY, new Date().toISOString()); } catch (e) {}
       if (box.parentNode) box.parentNode.removeChild(box);

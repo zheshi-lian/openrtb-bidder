@@ -140,6 +140,10 @@
  <span class="chip">🌸 樱花飘落</span>
  </div>
  <button class="wheelbtn" id="wheelbtn" type="button">🎲 没灵感？转一下</button>
+ <div id="inspLib" style="display:none;margin-top:10px">
+ <div style="font-size:11.5px;color:var(--mut)">💡 灵感库 · 来自全站作品与广告主创意，点一下直接填进输入框</div>
+ <div class="chips" id="inspChips" style="margin-top:4px;margin-bottom:0"></div>
+ </div>
  <div class="ratio" id="ratio">
  <button data-r="9:16" class="on">竖屏<em>9:16 · 手机全屏</em></button>
  <button data-r="16:9">横屏<em>16:9 · 视频平台</em></button>
@@ -212,8 +216,8 @@
 </div>
 
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=n20261027"></script>
-<script src="/footer.js?v=55d5f70604"></script>
+<script src="/nav.js?v=n20261027b"></script>
+<script src="/footer.js?v=f20261027b"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
 <div class="al-ad" style="max-width:720px;margin:22px auto 0;padding:0 4px">
@@ -636,6 +640,32 @@
  }).catch(function () {});
  }
 
+ /* ── 灵感库横条（GET /api/t2v/inspiration）：生成页内一键取用，点 chip 直接填 prompt ──
+ 与下方「灵感墙」同一数据源（服务端 60s 缓存），这里只做轻量横条：不弹窗、不抢生成流程。 */
+ function loadInspLib() {
+ var box = $('inspChips'); if (!box) return;
+ fetch('/api/t2v/inspiration').then(function (r) { return r.json(); }).then(function (j) {
+ var items = (j.ok && j.items) ? j.items : [];
+ var lib = $('inspLib');
+ if (!items.length) { if (lib) lib.style.display = 'none'; return; }
+ lib.style.display = '';
+ box.innerHTML = '';
+ items.slice(0, 8).forEach(function (it) {
+ var s = document.createElement('span');
+ s.className = 'chip';
+ s.textContent = '💡 ' + String(it.title || '作品').slice(0, 14);
+ s.onclick = function () {
+ var p = String(it.title || '').slice(0, 120);
+ if (!p) return;
+ prompt.value = p;
+ hideErr(); renderCredits(); prompt.focus();
+ track('insp_lib_use', { kind: it.type || '' });
+ };
+ box.appendChild(s);
+ });
+ }).catch(function () { var lib = $('inspLib'); if (lib) lib.style.display = 'none'; });
+ }
+
  var inspModal = null;
  function openInspModal(it) {
  if (inspModal) return;
@@ -681,7 +711,7 @@
  .then(function (j) {
  if (!j.ok) throw new Error('boot failed');
  credits = j.credits || 0; adCap = j.ad_daily_cap || 10; adEarned = j.ad_earned_today || 0;
- renderCredits(); loadHistory(); loadInspiration(); bootAds();
+ renderCredits(); loadHistory(); loadInspiration(); loadInspLib(); bootAds();
  track('t2v_boot', { credits: credits });
  // 生成服务健康状态条
  fetch('/api/t2v/health').then(function (r) { return r.json(); }).then(function (h) {

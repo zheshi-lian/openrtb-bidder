@@ -34,6 +34,23 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
     <div id="tr-out"><span class="hint">加载中…</span></div>
     <button style="background:#1f2942" onclick="crawl()">重新抓取我的 ads.txt / app-ads.txt</button>
     <div id="cr-msg"></div>
+    <div style="border-top:1px solid #233048;margin-top:12px;padding-top:10px">
+      <div style="font-size:12.5px;color:#cdd8f2;margin-bottom:6px">ads.txt 自助（第一步生成片段 → 第二步现场校验）</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button onclick="genAdsTxt()">生成 ads.txt 片段</button>
+        <button onclick="verifyAdsTxt()" style="background:#1f2942">校验授权链</button>
+        <span class="hint" id="ads-verify-hint"></span>
+      </div>
+      <div id="ads-out"><span class="hint">先「生成 ads.txt 片段」拿到应部署的内容，再「校验授权链」看平台实际抓到的结论。</span></div>
+      <div id="ads-verify"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>AI 供给画像（管理员 · LLM 供给标签回填）</h3>
+    <div class="hint">抓取媒体自声明的 site_url，由 LLM 提取品类 / 地域 / 关键词并回填媒体档案（竞价侧随后即可按真实品类出价）。仅管理员可触发；媒体需先在「应用与版位」声明 site_url。</div>
+    <div id="supply-list"><span class="hint">加载中…</span></div>
+    <div id="supply-out"></div>
   </div>
 
   <div class="card">
@@ -174,7 +191,88 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
       document.getElementById('cr-msg').innerHTML = r.ok ? '<span style="color:#34d399">已重新抓取 ✓</span>' : '<span style="color:#f87171">' + esc(d.error || ('失败 ' + r.status)) + '</span>';
       loadTrust();
     }
-    whoami(); loadUnits(); loadPool(); loadReview(); loadTrust();
+    // ── ads.txt 自助：第一步 GET 生成片段（/api/publisher/ads-txt），第二步 POST 现场校验 ──
+    async function genAdsTxt(){
+      var el = document.getElementById('ads-out');
+      if (!whoami()) { el.innerHTML = LOGIN_TIP; return; }
+      el.innerHTML = '<span class="hint">正在生成片段…</span>';
+      var resp = await fetch('/api/publisher/ads-txt').catch(function(){ return null; });
+      var d = resp ? await resp.json().catch(function(){ return {}; }) : {};
+      if (!resp || !resp.ok) { el.innerHTML = '<span style="color:#f87171">生成失败：' + esc(d.error || ('HTTP ' + (resp ? resp.status : '网络错误'))) + '</span>'; return; }
+      var pre = function(t){ return '<pre style="background:#0d1730;border:1px solid #26355c;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-all;color:#9fb3d1;margin:4px 0 10px">' + esc(t) + '</pre>'; };
+      el.innerHTML = '<div style="font-size:12.5px">seller_id：<code>' + esc(d.seller_id) + '</code></div>' +
+        '<div style="font-size:12.5px;margin-top:6px">ads.txt（整段保存到 <code>' + esc((d.ads_txt && d.ads_txt.url) || ('https://' + esc(d.domain) + '/ads.txt')) + '</code>）</div>' +
+        pre((d.ads_txt && d.ads_txt.content) || '') +
+        '<div style="font-size:12.5px">app-ads.txt（App 库存需另放到 <code>/app-ads.txt</code>；第二列是 App Store 数字 ID）</div>' +
+        pre((d.app_ads_txt && d.app_ads_txt.content) || '') +
+        '<div class="hint">部署完成后点上方「校验授权链」，平台会现场抓取并给出结论。</div>';
+    }
+    async function verifyAdsTxt(){
+      var el = document.getElementById('ads-verify'), hint = document.getElementById('ads-verify-hint');
+      var dom = whoami();
+      if (!dom) { el.innerHTML = LOGIN_TIP; return; }
+      el.innerHTML = '<span class="hint">正在现场抓取 ' + esc(dom) + ' 的 ads.txt / app-ads.txt 并交叉校验…</span>';
+      hint.textContent = '';
+      var resp = await fetch('/api/publisher/ads-txt/verify', { method: 'POST' }).catch(function(){ return null; });
+      var d = resp ? await resp.json().catch(function(){ return {}; }) : {};
+      if (!resp || !resp.ok) { el.innerHTML = '<span style="color:#f87171">校验失败：' + esc(d.error || ('HTTP ' + (resp ? resp.status : '网络错误'))) + '</span>'; return; }
+      var ok = d.verdict === 'AUTHORIZED';
+      var h = '<div style="margin-top:10px;font-weight:700;color:' + (ok ? '#34d399' : '#f87171') + '">' +
+        (ok ? '✓ 授权链成立（AUTHORIZED）：中介可正常采买' : '✗ 未授权（NOT_AUTHORIZED）：会被中介过滤') + '</div>';
+      h += '<div class="hint" style="margin-top:4px">域名 ' + esc(d.domain) + ' · seller_id <code>' + esc(d.seller_id) + '</code></div>';
+      if (!ok && d.actions && d.actions.length) {
+        h += '<div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>缺口</th><th>怎么修</th></tr></thead><tbody>';
+        d.actions.forEach(function(a){
+          h += '<tr><td>' + esc(a.gap) + '</td><td>' + esc(a.how) + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+      } else if (ok) {
+        h += '<div class="hint" style="margin-top:4px">ads.txt / app-ads.txt 已能被抓到且声明与我们一致，无需再操作。</div>';
+      }
+      el.innerHTML = h;
+    }
+    // ── AI 供给画像（管理员）：列出媒体 → 每行触发 POST /api/publisher/:domain/crawl → 展示回填结果 ──
+    async function loadSupply(){
+      var el = document.getElementById('supply-list');
+      if (!(window.Auth && Auth.is && Auth.is('admin'))) { el.innerHTML = '<span class="hint">本卡仅管理员可用：请用管理员账号登录后查看媒体列表并触发画像。</span>'; return; }
+      var resp = await fetch('/api/publishers').catch(function(){ return null; });
+      var rows = resp ? await resp.json().catch(function(){ return null; }) : null;
+      if (!resp || !resp.ok || !Array.isArray(rows)) { el.innerHTML = errHtml(resp, rows); return; }
+      if (!rows.length) { el.innerHTML = '<span class="hint">暂无媒体档案。</span>'; return; }
+      var h = '<div class="tablewrap"><table><thead><tr><th>域名</th><th>名称</th><th>品类</th><th>关键词</th><th>site_url</th><th>AI 供给画像</th></tr></thead><tbody>';
+      rows.forEach(function(p){
+        var url = p.site_url ? '<span style="word-break:break-all">' + esc(p.site_url) + '</span>' : '<span class="hint">未声明（无法爬取）</span>';
+        var btn = p.site_url
+          ? '<button data-crawl="' + esc(p.domain) + '" style="background:#1f2942">生成画像</button>'
+          : '<span class="hint">需先填 site_url</span>';
+        h += '<tr><td>' + esc(p.domain) + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.cat || '—') +
+          '</td><td style="max-width:180px;word-break:break-all">' + esc(p.keywords || '—') + '</td><td style="max-width:200px">' + url + '</td><td>' + btn + '</td></tr>';
+      });
+      el.innerHTML = h + '</tbody></table></div>';
+      // 行级按钮用 addEventListener 绑定（域名进 data 属性，不进内联 onclick，避免转义/作用域问题）
+      Array.prototype.forEach.call(el.querySelectorAll('button[data-crawl]'), function(btn){
+        btn.addEventListener('click', function(){ crawlSupply(btn.getAttribute('data-crawl'), btn); });
+      });
+    }
+    async function crawlSupply(domain, btn){
+      var out = document.getElementById('supply-out');
+      if (btn) { btn.disabled = true; btn.textContent = '画像生成中…'; }
+      out.innerHTML = '<span class="hint">正在抓取 ' + esc(domain) + ' 的 site_url 并由 LLM 提取供给标签…（约需数秒）</span>';
+      var resp = await fetch('/api/publisher/' + encodeURIComponent(domain) + '/crawl', { method: 'POST' }).catch(function(){ return null; });
+      var d = resp ? await resp.json().catch(function(){ return {}; }) : {};
+      if (btn) { btn.disabled = false; btn.textContent = '生成画像'; }
+      if (!resp || !resp.ok) { out.innerHTML = '<span style="color:#f87171">画像失败：' + esc(d.error || ('HTTP ' + (resp ? resp.status : '网络错误'))) + '</span>'; return; }
+      if (!d.ok) { out.innerHTML = '<span style="color:#fbbf24">' + esc(d.reason || '本次未返回画像') + '</span>'; return; }
+      out.innerHTML = '<div class="hint" style="margin-top:8px;color:#34d399">✓ 已回填 ' + esc(d.domain) + '（' + (d.llm_enabled ? 'LLM 提取' : '启发式兜底：未配置 LLM Key') + '）</div>' +
+        '<div class="tablewrap"><table><tbody>' +
+        '<tr><td>品类</td><td>' + esc(d.cat || '—') + '</td></tr>' +
+        '<tr><td>地域</td><td>' + esc((d.geo || []).join('、') || '—') + '</td></tr>' +
+        '<tr><td>关键词 / 标签</td><td>' + esc(d.keywords || '—') + '</td></tr>' +
+        '<tr><td>画像摘要</td><td>' + esc(d.summary || '—') + '</td></tr>' +
+        '</tbody></table></div>';
+      loadSupply();  // 回填后刷新列表，让品类/关键词列立即反映真实 DB 值
+    }
+    whoami(); loadUnits(); loadPool(); loadReview(); loadTrust(); loadSupply();
     try { var sv = localStorage.getItem('pub_block_' + (Auth.get() && Auth.get().scope || 'x')); if (sv) document.getElementById('block').value = sv; } catch (e) {}
   </script>
 

@@ -34,10 +34,10 @@
       '.pnx-t{font-size:12px;letter-spacing:.14em;color:#8a96b4;text-align:center;margin-bottom:10px}' +
       '.pnx-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}' +
       '.pnx a{display:flex;align-items:center;gap:9px;min-width:180px;flex:1;max-width:260px;' +
-      'padding:11px 14px;border-radius:13px;border:1px solid rgba(56,189,248,.22);' +
-      'background:linear-gradient(160deg,rgba(56,189,248,.07),rgba(243,217,139,.04));' +
+      'padding:11px 14px;border-radius:13px;border:1px solid rgba(92,168,255,.22);' +
+      'background:linear-gradient(160deg,rgba(92,168,255,.07),rgba(243,217,139,.04));' +
       'color:#e7ecf6;text-decoration:none;transition:.18s}' +
-      '.pnx a:hover{transform:translateY(-2px);border-color:rgba(56,189,248,.55)}' +
+      '.pnx a:hover{transform:translateY(-2px);border-color:rgba(92,168,255,.55)}' +
       '.pnx .i{font-size:19px}.pnx .n{font-size:13px;font-weight:700}.pnx .l{font-size:11px;color:#8a96b4}' +
       '@media(max-width:520px){.pnx a{max-width:none}}';
     document.head.appendChild(st);

@@ -31,7 +31,7 @@
       ['/demo.html', '演示中心'],
       ['/product-spec.html', '产品说明书'],
       ['/pricing.html', '定价'],
-      ['/media-demo.html', '开发者演示平台']
+      ['/publisher-demo.html', '开发者演示平台']
     ]],
     ['接入', [
       ['/register.html', '广告主注册'],

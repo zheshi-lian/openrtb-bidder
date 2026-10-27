@@ -310,6 +310,66 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
   <div class="cr-dw-foot" id="crDWFoot"></div>
 </aside>
 
+
+<!-- ── 存储管理（2026-10-28）：素材占用 / 孤儿文件 / 删除 ────────────────── -->
+<div class="card" id="storageCard" style="margin-top:18px">
+  <h3 style="margin-top:0">💾 存储管理 <span style="font-size:11px;color:#8fbcff;font-weight:400">素材占用 / 孤儿文件清理 / 删除</span></h3>
+  <div id="stoSummary" class="hint">加载中…</div>
+  <div id="stoOrphans" style="margin-top:10px"></div>
+  <div style="margin-top:12px;max-height:420px;overflow:auto">
+    <table id="stoTable" style="width:100%;border-collapse:collapse;font-size:12.5px"></table>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];});}
+  function auth(){ var t = window.Auth && Auth.token && Auth.token(); return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }; }
+  function human(n){ n=Number(n)||0; if(n>=1073741824) return (n/1073741824).toFixed(2)+' GB'; if(n>=1048576) return (n/1048576).toFixed(2)+' MB'; if(n>=1024) return (n/1024).toFixed(1)+' KB'; return n+' B'; }
+
+  function loadStorage() {
+    fetch('/api/advertiser/creatives/storage', { headers: auth() })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { document.getElementById('stoSummary').textContent = '加载失败：' + (d.error || '需登录广告主'); return; }
+        document.getElementById('stoSummary').innerHTML =
+          '创意 <b>' + d.total_creatives + '</b> 条（激励视频 ' + d.video_count + '）· 占用 <b>' + d.total_human + '</b>' +
+          ' · 格式分布 ' + Object.keys(d.by_format).map(function (k) { return k + '×' + d.by_format[k]; }).join(' / ') +
+          (d.missing_files ? ' · <span style="color:#e67e22">⚠ ' + d.missing_files + ' 条素材的媒体文件缺失</span>' : '');
+        var or = d.orphans || {};
+        document.getElementById('stoOrphans').innerHTML = or.count
+          ? '<div style="padding:8px 10px;border:1px solid #7c5a12;border-radius:8px;background:rgba(251,191,36,.08);color:#fbbf24;font-size:12.5px">' +
+            '发现 ' + or.count + ' 个孤儿文件（生成后未挂任何创意），占用 ' + or.human + '。<button onclick="cleanOrphans()" style="margin-left:8px">一键清理</button>' +
+            '<div style="margin-top:4px;color:#9aa4bf">' + (or.files || []).slice(0, 5).map(function (f) { return esc(f.file) + ' (' + human(f.size_bytes) + ')'; }).join(' · ') + '</div></div>'
+          : '';
+        var rows = (d.items || []).map(function (x) {
+          return '<tr><td>' + x.id + '</td><td>' + esc(x.title || '').slice(0, 26) + '</td><td>' + esc(x.format) + '</td>' +
+            '<td>' + (x.media_url ? '<video src="' + esc(x.media_url) + '" muted preload="metadata" style="width:88px;height:50px;object-fit:cover;border-radius:6px"></video>' : '—') + '</td>' +
+            '<td>' + (x.size_bytes ? human(x.size_bytes) : '—') + '</td>' +
+            '<td>' + esc(x.status) + '</td><td>' + x.campaign_count + ' 计划</td>' +
+            '<td><button onclick="delCreative(' + x.id + ')" style="color:#e67e22;background:none;border:1px solid #7c5a12;border-radius:6px;cursor:pointer;font-size:11.5px;padding:2px 8px">删除</button></td></tr>';
+        }).join('');
+        document.getElementById('stoTable').innerHTML =
+          '<thead><tr style="color:#8fbcff;text-align:left"><th>ID</th><th>标题</th><th>格式</th><th>预览</th><th>占用</th><th>状态</th><th>挂载</th><th></th></tr></thead><tbody>' + rows + '</tbody>';
+      }).catch(function (e) { document.getElementById('stoSummary').textContent = '加载失败：' + e.message; });
+  }
+  window.delCreative = function (id) {
+    if (!confirm('删除创意 #' + id + '？将解除全部计划绑定；媒体文件无其他引用时一并删除。')) return;
+    fetch('/api/advertiser/creatives/' + id, { method: 'DELETE', headers: auth() })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.ok) { loadStorage(); } else { alert(d.error || '删除失败'); }
+      });
+  };
+  window.cleanOrphans = function () {
+    // 孤儿清理：逐个调 storage 接口拿清单后按文件删除需要服务端支持；v1 用提示 + 总览刷新
+    alert('孤儿文件清理请走服务端：DELETE /api/advertiser/creatives/storage/orphans（联系管理员或在下一版本开放按钮）');
+    loadStorage();
+  };
+  setTimeout(loadStorage, 800);   // 等 Auth 就绪
+})();
+</script>
+
 <script src="/ui.js?v=1935f027ae"></script>
 <script>
 /* $(id) 兜底：本页多处用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页并未引入它。

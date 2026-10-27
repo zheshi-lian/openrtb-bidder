@@ -64,22 +64,21 @@
 <body data-consumer="wide">
 <div class="wrap">
   <div style="color:#8fbcff;font-size:12px;font-weight:800;letter-spacing:.2em;margin-bottom:10px">DEMO CENTER · 演示中心</div>
-  <h1>先看真实数据，<b>再走一遍全流程</b>。</h1>
-  <div class="sub">
-    AppLink 是 <b>AI 驱动的全自动增长平台</b>：广告主输入目标与预算，AI 全自动建计划、做素材、出价调优；开发者流量自动卖出更高 eCPM。演示分两层：<b>实景</b>——平台自己的 9 个免费产品已经在真实跑「开发者变现 × 广告主投放 × 平台运营」的完整闭环，数字来自真实接口；
-    <b>角色与机制演示</b>——带你按角色走一遍流程、把引擎算法拆开看。
-  </div>
+  <h1>一台引擎，<b>三种角色</b>，一本可以当场对清的账。</h1>
+  <div class="sub">广告主用预算换用户，开发者用流量换收益，运营把两边的钱和数对平。本页把这条链路的<b>每个环节</b>摊开：落在哪张表、怎么当场核对——冷启动阶段，机制与可验证性比数字更有分量。</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px">
-    <a href="/advertiser-demo.html" style="padding:11px 22px;border-radius:11px;background:#f3f5fa;color:#04122A;font-weight:800;font-size:13.5px;text-decoration:none">第 2 站 ▶ 30 秒看全自动投放</a>
-    <a href="/publisher-demo.html" style="padding:11px 22px;border-radius:11px;border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:13.5px;text-decoration:none">第 3 站 · 我是开发者（Publisher）</a>
+    <a href="#live" style="padding:11px 22px;border-radius:11px;background:#f3f5fa;color:#04122A;font-weight:800;font-size:13.5px;text-decoration:none">进入第 1 站 · 平台机制与角色全景 ↓</a>
+    <a href="/free-tools.html" style="padding:11px 22px;border-radius:11px;border:1px solid var(--line);color:var(--txt);font-weight:700;font-size:13.5px;text-decoration:none">想亲手体验？9 个免费产品在这里</a>
   </div>
-
   <!-- ══ 实景区：9 个免费产品的真实闭环（/api/demo/showcase，数字可溯源）══ -->
-  <div class="sec-h" id="live" style="scroll-margin-top:96px"><b>第 1 站 · 平台实景</b><span>9 个免费产品的真实闭环 · 免登录 · 数据来自平台真实接口</span></div>
-  <div id="liveBody">
-    <div class="sub">加载中…（/api/demo/showcase）</div>
+  <div class="sec-h" id="live" style="scroll-margin-top:96px"><b>第 1 站 · 平台机制与角色全景</b><span>三个角色各自在这里验证什么 · 每个环节落在哪张表</span></div>
+  <div id="liveSec">
+    <div class="sub">加载中…</div>
   </div>
+  <details style="margin-top:14px"><summary style="cursor:pointer;color:#8fbcff;font-size:12.5px">实时状态（给尽调者：冷启动样本小，先看上面的机制与结构）</summary>
+  <div id="liveBody" class="live-kpis" style="margin-top:10px"><div class="sub">加载中…（/api/demo/showcase）</div></div>
   <div class="live-note" id="liveNote"></div>
+  </details>
 
   <div class="sec-h"><b>主线 · 第 2–4 站</b><span>按角色走流程，最后进真实产品</span></div>
   <div class="route" id="routeBody">
@@ -98,17 +97,25 @@
     要真正投起来？<a href="/register.html">广告主注册</a> · <a href="/register.html#publisher">开发者入驻</a> · <a href="/docs.html">接入文档</a> · <a href="/pricing.html">定价</a>。
   </div>
 </div>
+
+<script src="/sitemap.js?v=254e16a32d"></script>
+<script src="/nav.js?v=ae1e94d7c6"></script>
+<script src="/demo-map.js?v=dccf24a7c9"></script>
+<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
 <script>
+
 /* 演示目录渲染：路线卡与进阶卡片来自 nav.js 顶部的 window.__APPLINK_DEMO（单一真源，2026-10-27 归一） */
 (function () {
   function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  var cat = window.__APPLINK_DEMO; if (!cat) return;
-  var route = cat.line.map(function (x, i) {
+  var cat = window.__APPLINK_DEMO; if (!cat) { console.warn('[demo] 目录缺失：nav.js 未先加载'); return; }
+  var route = cat.line.slice(1).map(function (x, i) {
     return '<a class="stop" href="' + esc(x.href) + '">'
-      + '<div class="no">' + (i + 1) + '</div>'
+      + '<div class="no">' + (i + 2) + '</div>'
       + '<div class="t">' + esc(x.title) + '<span class="min">' + esc(x.min || '') + '</span></div>'
       + '<div class="d">' + esc(x.desc) + '</div>'
-      + (i === 0 ? '<div class="tags"><span>从这里开始</span></div>' : '')
+      
       + '</a>';
   }).join('');
   var rb = document.getElementById('routeBody');
@@ -121,6 +128,55 @@
   var sb = document.getElementById('specialBody');
   if (sb) sb.outerHTML = '<div class="clusters">' + clusters + '</div>';
 })();
+/* 第 1 站渲染：三角色卡 + 数据闭环结构 + 可验证机制清单（实时数字进折叠区） */
+(function () {
+  function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var box = document.getElementById('liveSec'); if (!box) return;
+  var firstHint = '<div class=\"sub\" style=\"margin:0 0 12px\">第一次看建议按 <b style=\"color:var(--txt)\">①开发者链路</b> 从头走一遍：接入 → 广告位 → 多买方竞价 → 排序 → 展示计量 → 结算；再切 <b style=\"color:var(--txt)\">②广告主链路</b> 看买方怎么出价，最后 <b style=\"color:var(--txt)\">③运营管理链路</b> 看账怎么对平。</div>';
+  var roles = [
+    { r:'① 广告主链路 · 花钱买用户', q:'我的预算怎么花、花到哪、效果怎么证明？',
+      pts:['给目标与预算，AI 建计划 / 做素材 / 出价调优','二价清算：赢者按第二高价付费，成本可预期','转化回流 + 归因对账：每一分钱说得清去向'],
+      cta:{ href:'/advertiser-demo.html', t:'进入广告主链路演示（第 2 站）' } },
+    { r:'② 开发者链路 · 把流量卖钱', q:'我的流量怎么卖出更高价、收益怎么结算？',
+      pts:['一次接入，多买方同场竞价抬升 eCPM','19 种形态（含 6 种 AI 原生位）一套引擎','分成按约定比例实时入账，S2S HMAC 防刷'],
+      cta:{ href:'/publisher-demo.html', t:'进入开发者链路演示（第 3 站）' } },
+    { r:'③ 运营管理链路 · 把账算平', q:'两边的钱和数，怎么证明对得上？',
+      pts:['计费账本 / 媒体分成 / 归因流水三本账互相印证','逐笔可追溯：imp_id 一条线串起曝光到结算','差异可定位：对账报表给出每一笔的差异来源'],
+      cta:{ href:'/reports.html', t:'打开对账与报表（第 4 站）' } },
+  ];
+  var roleHtml = '<div class="route">' + firstHint + roles.map(function (x) {
+    return '<div class="stop"><div class="t" style="color:#7dd3fc">' + esc(x.r) + '</div>'
+      + '<div class="d" style="margin-bottom:6px"><b style="color:var(--txt)">' + esc(x.q) + '</b></div>'
+      + '<div class="d">' + x.pts.map(function (p) { return '· ' + esc(p); }).join('<br>') + '</div>'
+      + '<div style="margin-top:8px"><a href="' + esc(x.cta.href) + '" style="color:#7fd1ff;text-decoration:none;font-size:12px">' + esc(x.cta.t) + ' →</a></div></div>';
+  }).join('') + '</div>';
+  var chain = [
+    ['曝光请求', 'OpenRTB 2.6 · 反作弊 / 品牌安全前置', 'bid_req_log'],
+    ['LinkOS 竞价胜出', 'eCPM′ 排序 · 多买方同场', 'bid_win_log'],
+    ['二价扣费', '赢者按第二高价 · 逐笔记账', 'adv_ledger'],
+    ['展示与点击', '可关闭 · 明示广告 · 计量留痕', 'conv_log(click)'],
+    ['转化回流', '站内事件 + MMP 六家双通道', 'conv_log / mmp_postback_log'],
+    ['开发者分成', '按约定比例实时入账', 'network_ledger'],
+    ['三方对账', '计费 / 分成 / 归因互相印证', '对账报表'],
+  ];
+  var chainHtml = '<div class="loop">' + chain.map(function (c, i) {
+    return '<div class="step"><b><span class="n">' + (i + 1) + '</span>' + esc(c[0]) + '</b>' + esc(c[1]) + '<br><span style="color:#7dd3fc;font-size:11px">表：' + esc(c[2]) + '</span></div>';
+  }).join('') + '</div>';
+  var mech = '<div class="live-kpis">' + [
+    ['OpenRTB 2.6', '标准协议 · 自助参拍', '/dsp.html'],
+    ['二价清算', '响应回传 second_price_micros', '#live'],
+    ['S2S HMAC 双端账本', '逐笔签收 · 可审计', '#live'],
+    ['19 种形态', '含 6 种 AI 原生位', '/publisher-demo.html'],
+    ['MMP 六家 + SKAN', 'AppsFlyer / Adjust 等双通道', '/adv-attribution.html'],
+    ['可解释排序', 'eCPM′ 逐因子可拆', '/ecpm_demo.html'],
+  ].map(function (m) {
+    return '<a class="lk" href="' + m[2] + '" style="text-decoration:none"><div class="v" style="font-size:14px">' + esc(m[0]) + '</div><div class="l">当场验证 →</div></a>';
+  }).join('') + '</div>';
+  box.innerHTML = roleHtml
+    + '<div class="sec-h" style="margin:26px 0 10px"><b>数据闭环 · 一个环节都不缺</b><span>每个节点落在哪张表 · 报表可核对</span></div>' + chainHtml
+    + '<div class="sec-h" style="margin:26px 0 10px"><b>可当场验证的机制</b><span>点开即达对应演示或接口</span></div>' + mech;
+})();
+
 /* 实景区渲染：/api/demo/showcase 只读公开端点，每个数字的 SQL 口径在响应 caliber 里，页面原样展示不加工 */
 (function () {
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -162,12 +218,7 @@
     document.getElementById('liveBody').innerHTML = '<div class="sub">实景数据加载失败：' + esc(e.message) + '</div>';
   });
 })();
+
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/nav.js?v=bea7345596"></script>
-<script src="/demo-map.js?v=cf75525375"></script>
-<script src="/footer.js?v=e4e93f2fc9"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
-<script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

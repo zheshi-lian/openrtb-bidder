@@ -108,6 +108,7 @@
         </div>
         <div class="row">
           <button class="ghost" id="pull">加载全部真实作业</button>
+          <button class="ghost" id="liveSync" title="从家庭日历代理同步一次全部作业">⟳ 同步作业</button>
           <span class="pill" id="pullHint">点下方真实班级按钮一键加载</span>
         </div>
         <div class="roles" id="grpCandidates"></div>
@@ -126,6 +127,7 @@
         </div>
         <div class="row">
           <button id="agentGo">交给 Agent</button>
+          <button class="ghost" id="agentCal" title="AI 日历助手：把一句话整理成日程并写入家庭日历（需登录）">🤖 AI 日历助手</button>
           <span class="pill" id="agentHint">自动识别时间、科目、角色，直接写入日历</span>
         </div>
         <div class="roles examples" id="agentExamples"></div>
@@ -674,7 +676,62 @@
     rec.onend = function () { $('agentMic').textContent = '🎤'; };
   }
 
+  /* ---------- 同步作业（POST /api/family-live/pull：家庭日历代理 qwenwork，公开只读）---------- */
+  function syncLivePull() {
+    var btn = $('liveSync');
+    btn.disabled = true;
+    $('pullHint').textContent = '正在同步作业…';
+    fetch('/api/family-live/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (!j || !j.ok) { $('pullHint').innerHTML = '<span class="warn">' + esc((j && j.error) || '同步失败：数据源不可达') + '</span>'; return; }
+        var items = j.items || [];
+        var mine = {};
+        EVENTS.forEach(function (e) { mine[e.id] = 1; });
+        var added = items.filter(function (e) { return !mine[e.id]; });
+        EVENTS = EVENTS.concat(added); renderCal(); renderMy();
+        var t = j.pulledAt ? new Date(j.pulledAt).toTimeString().slice(0, 5) : '';
+        $('pullHint').innerHTML = '<span class="ok">同步完成：新增 ' + added.length + ' 条 · 共 ' + (j.total != null ? j.total : items.length) + ' 条</span>'
+          + (j.source ? '（' + esc(j.source) + (t ? ' · ' + t : '') + '）' : '');
+        $('log').textContent = '同步作业 · ' + new Date().toLocaleString() + '\n' + items.map(function (it) {
+          return '· [' + (it.groupLabel || '') + '] ' + (it.date || '') + ' ' + (it.subject || '') + '：' + it.text;
+        }).join('\n');
+      })
+      .catch(function (e) { btn.disabled = false; $('pullHint').textContent = '同步请求失败：' + e.message; });
+  }
+  /* ---------- AI 日历助手（POST /api/family/agent：一句话 → 结构化日程写入家庭日历，需登录）---------- */
+  function agentCalendar() {
+    var t = $('agentIn').value.trim();
+    if (!t) { $('agentHint').textContent = '先在上方输入一句话，AI 日历助手帮你写进家庭日历'; return; }
+    if (!hasSession()) { needLogin('AI 日历助手写入'); return; }
+    $('agentHint').textContent = 'AI 日历助手理解中…';
+    fetch('/api/family/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, apply: true }) })
+      .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
+      .then(function (j) {
+        var items = j.understood || [];
+        if (items.length) {
+          var mine = {};
+          EVENTS.forEach(function (e) { mine[e.id] = 1; });
+          EVENTS = EVENTS.concat(items.filter(function (e) { return !mine[e.id]; }));
+          renderCal(); renderMy();
+          renderAgentOut(items);
+          $('agentIn').value = '';
+        }
+        if (j.ok === false) {
+          $('agentHint').innerHTML = '<span class="warn">' + esc(j.error || '写入失败') + '</span>';
+        } else if (j.applied) {
+          $('agentHint').innerHTML = '<span class="ok">已写入 ' + j.applied + ' 条到家庭日历</span>' + (j.note ? ' · ' + esc(j.note) : '');
+        } else {
+          $('agentHint').innerHTML = '<span class="warn">' + esc(j.note || '没理解出条目：请带上时间（今天/明天/周五/每周三）') + '</span>';
+        }
+      })
+      .catch(function (e) { if (e.message === 'NEED_LOGIN') needLogin('AI 日历助手写入'); else $('agentHint').textContent = '请求失败：' + e.message; });
+  }
+
   /* ---------- 事件绑定 ---------- */
+  $('liveSync').addEventListener('click', syncLivePull);
+  $('agentCal').addEventListener('click', agentCalendar);
   $('pull').onclick = function () {
     if (SRC_MODE === 'direct') pullHomework({});
     else if (LIVE_OK) pullLive('');
@@ -703,10 +760,10 @@
 })();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=n20261027"></script>
+<script src="/nav.js?v=n20261027b"></script>
 <script src="/demo-map.js"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=55d5f70604"></script>
+<script src="/footer.js?v=f20261027b"></script>
 <script src="/consent.js"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->

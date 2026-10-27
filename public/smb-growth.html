@@ -77,6 +77,36 @@
       <h3>本月经营月报（客户视角）</h3>
       <div id="repBox"></div>
     </div>
+
+    <div class="card">
+      <h3>行业指数（可订阅情报：业态均值 + 城市排行）</h3>
+      <div class="hint">按周期输出各业态已发布指标（k≥50 的城市×业态单元才发布，宁缺毋滥）与指定指标的城市排行。
+        对外口径只有聚合值与趋势，无门店级下钻——这是行业基准情报，不是线索名单。</div>
+      <div class="row" style="margin-top:10px">
+        <div><label>周期</label><input id="iiPeriod" value="2026-10" class="mono"></div>
+        <div><label>排行指标</label><select id="iiMetric">
+          <option value="night_anomaly_rate">夜间异常率（越低越好）</option>
+          <option value="cashier_anomaly_rate">收银区异常率（越低越好）</option>
+          <option value="visitor_daily">日均客流（越高越好）</option>
+          <option value="device_online_rate">设备在线率（越高越好）</option>
+          <option value="alarm_response_min">告警响应（越低越好）</option>
+        </select></div>
+        <div style="flex:0 0 auto"><button onclick="loadIndustryIndex()">加载行业指数</button></div>
+      </div>
+      <div id="iiBox" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h3>历史报表回读（按客户 / 周期）</h3>
+      <div class="hint">月报生成后按「客户引用号 + 周期」存档；这里按客户与周期回读已生成的历史报表，原样呈现客户视角。</div>
+      <div class="row" style="margin-top:10px">
+        <div><label>客户引用（脱敏）</label><input id="rbCust" value="demo-cust-001" class="mono"></div>
+        <div><label>周期</label><input id="rbPeriod" value="2026-10" class="mono"></div>
+        <div style="flex:0 0 auto"><button class="btn2" onclick="readbackReport()">回读报表</button></div>
+      </div>
+      <div class="hint" id="rbMsg" style="margin-top:8px"></div>
+      <div id="rbBox" style="margin-top:6px"></div>
+    </div>
   </div>
 
   <!-- ② 区域商业情报 -->
@@ -839,6 +869,79 @@ async function vocTopics(){
   });
   document.getElementById('vocBox').innerHTML = html + '</tbody></table></div>'+
     '<div class="hint" style="margin-top:6px">样本量不足 k=50 的主题不输出（k-匿名纪律）——这就是"只卖洞察不卖原文"的技术实现。</div>';
+}
+
+/* ── 行业指数（GET /api/smb/industry-index）── */
+var II_LOWER_BETTER = { night_anomaly_rate:1, cashier_anomaly_rate:1, alarm_response_min:1 };
+async function loadIndustryIndex(){
+  var p = document.getElementById('iiPeriod').value.trim();
+  var m = document.getElementById('iiMetric').value;
+  var box = document.getElementById('iiBox');
+  box.innerHTML = '<span class="hint">加载中…</span>';
+  var r = await api('/api/smb' + '/industry-index?period=' + encodeURIComponent(p) + '&metric=' + encodeURIComponent(m));
+  if (r && r.error){ box.innerHTML = '<span class="pill bad">'+esc(r.error)+'</span>'; return; }
+  var lowerBetter = !!II_LOWER_BETTER[r.rank_metric];
+  var h = '<div class="kpi">'+
+    '<div><b>'+esc(r.period)+'</b><span>本期（上期 '+esc(r.prev_period)+'）</span></div>'+
+    '<div><b>k≥'+esc(r.k_min)+'</b><span>发布门槛（样本不足不发布）</span></div>'+
+    '<div><b>'+esc((r.published||[]).length)+'</b><span>已发布业态</span></div>'+
+    '<div><b>'+esc(r.suppressed_cells)+'</b><span>被抑制的单元（样本不足）</span></div></div>'+
+    '<div class="hint" style="margin-top:8px">'+esc(r.note)+'</div>';
+  h += '<h3 style="margin-top:14px">业态级指标（按样本量加权的均值）</h3><div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>业态</th><th>样本量</th><th>指标</th><th>均值</th></tr></thead><tbody>';
+  var hasPub = false;
+  (r.published||[]).forEach(function(g){
+    Object.keys(g.metrics||{}).forEach(function(k){
+      hasPub = true;
+      var mm = g.metrics[k];
+      h += '<tr><td><b>'+esc(g.industry)+'</b></td><td class="num">'+esc(g.n)+'</td>'+
+        '<td>'+esc(mm.name||k)+'</td><td class="num">'+esc(mm.mean)+(mm.unit?' <span class="hint">'+esc(mm.unit)+'</span>':'')+'</td></tr>';
+    });
+  });
+  if (!hasPub) h += '<tr><td colspan="4" class="hint">本期还没有满足 k≥'+esc(r.k_min)+' 的可发布单元（先在页签①灌入同业样本）</td></tr>';
+  h += '</tbody></table></div>';
+  h += '<h3 style="margin-top:14px">城市排行（按 '+esc(r.rank_metric)+(lowerBetter?'，越低越好':'，越高越好')+'，越好在前）</h3>'+
+    '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>#</th><th>城市</th><th>业态</th><th>样本量</th><th>均值</th><th>环比</th></tr></thead><tbody>';
+  var hasRank = false;
+  (r.city_ranking||[]).forEach(function(c,i){
+    hasRank = true;
+    var good = c.delta_pct!=null && (lowerBetter ? c.delta_pct<=0 : c.delta_pct>=0);
+    h += '<tr><td class="mono">'+(i+1)+'</td><td>'+esc(c.city)+'</td><td>'+esc(c.industry)+'</td>'+
+      '<td class="num">'+esc(c.n)+'</td><td class="num">'+esc(c.mean)+'</td>'+
+      '<td>'+(c.delta_pct==null?'<span class="hint">无上期</span>':'<span class="pill '+(good?'ok':'warn')+'">'+(c.delta_pct>0?'+':'')+esc(c.delta_pct)+'%</span>')+'</td></tr>';
+  });
+  if (!hasRank) h += '<tr><td colspan="6" class="hint">该指标暂无可发布的城市单元</td></tr>';
+  h += '</tbody></table></div><div class="hint" style="margin-top:6px">'+esc(r.withheld||'')+'</div>';
+  box.innerHTML = h;
+}
+
+/* ── 历史报表回读（GET /api/smb/report）── */
+async function readbackReport(){
+  var c = document.getElementById('rbCust').value.trim(), p = document.getElementById('rbPeriod').value.trim();
+  var msg = document.getElementById('rbMsg'), box = document.getElementById('rbBox');
+  if (!c){ msg.innerHTML = '<span class="pill warn">请先填写客户引用号</span>'; return; }
+  msg.innerHTML = '回读中…'; box.innerHTML = '';
+  var r = await api('/api/smb/report?customer=' + encodeURIComponent(c) + '&period=' + encodeURIComponent(p));
+  if (!r || !r.customer_ref){
+    msg.innerHTML = '<span class="pill warn">该客户/周期没有已生成的报表</span> 先点上方「③ 生成本月同业月报」生成一次';
+    return;
+  }
+  msg.innerHTML = '<span class="pill ok">已回读</span> 报表存档于 '+esc(r.period)+'（客户引用 <code>'+esc(r.customer_ref)+'</code>'+(r.created_at?' · 生成时间 '+esc(String(r.created_at).slice(0,19)):'')+'）';
+  var html = '<div class="pill ok">'+esc(r.period)+' · '+esc(r.city)+' · '+esc(r.industry)+'</div>'+
+    '<div class="hint" style="margin:6px 0">基准范围 '+esc(r.scope||'-')+' · 置信度 '+esc(r.confidence||'-')+'</div>'+
+    '<div style="background:#101a33;border:1px solid #26355c;border-radius:8px;padding:12px;margin:8px 0"><b>'+esc(r.headline)+'</b></div>';
+  html += '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>指标</th><th>我的值</th><th>同业态 P25 / 中位 / P75</th><th>定位</th></tr></thead><tbody>';
+  (r.items||[]).forEach(function(it){
+    var cls = it.level==='good'?'ok':(it.level==='bad'?'bad':'');
+    var txt = it.level==='good'?'优于 75% 同行':(it.level==='bad'?'劣于 75% 同行':'中位水平');
+    html += '<tr><td>'+esc(it.name)+'</td><td class="num">'+esc(it.value)+' '+esc(it.unit)+'</td>'+
+      '<td class="num">'+esc(it.p25)+' / '+esc(it.p50)+' / '+esc(it.p75)+'</td><td><span class="pill '+cls+'">'+txt+'</span></td></tr>';
+  });
+  html += '</tbody></table></div>';
+  if ((r.actions||[]).length){
+    html += '<h3 style="margin-top:12px">建议动作</h3>';
+    (r.actions||[]).forEach(function(a){ html += '<div class="pill warn">'+esc(a.urgency)+'</div> '+esc(a.action)+'<br>'; });
+  }
+  box.innerHTML = html;
 }
 </script>
 <script src="/sitemap.js?v=254e16a32d"></script>

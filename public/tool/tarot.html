@@ -121,8 +121,8 @@
 </div>
 
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=n20261027"></script>
-<script src="/footer.js?v=55d5f70604"></script>
+<script src="/nav.js?v=n20261027b"></script>
+<script src="/footer.js?v=f20261027b"></script>
 <script src="/play-next.js?v=2" defer></script>
 <script src="/track.js?v=plat1" data-app="tarot" defer></script>
 <script src="/ambience.js?v=1" defer></script>
@@ -132,6 +132,7 @@
   <div class="al-slot" data-placement="tarot_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
+<script defer src="/qrcode.min.js"></script>
 <script src="/pub_sdk.js?v=2.2.0"></script>
 <script>
 (function () {
@@ -331,17 +332,96 @@
   }
 
   /* ── 分享 ── */
+  /* ── 图片分享卡（2026-10-27）：出圈产品的传播单位是图，不是文本 ──
+     canvas 绘制 1080×1440 深空卡：星点、金框、牌名、一句牌义、二维码（本地生成）。
+     产出即下载 + 系统 share（带图片文件），文本复制只作兜底。 */
+  function drawTarotCard() {
+    var W = 1080, H = 1440;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var x = cv.getContext('2d');
+    // 深空底
+    var g = x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#120d24'); g.addColorStop(0.55, '#1b1534'); g.addColorStop(1, '#0b0916');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    // 星点
+    for (var i = 0; i < 130; i++) {
+      x.globalAlpha = Math.random() * 0.6 + 0.1;
+      x.fillStyle = '#f3ecd8';
+      x.beginPath(); x.arc(Math.random() * W, Math.random() * H, Math.random() * 2.2, 0, 6.29); x.fill();
+    }
+    x.globalAlpha = 1;
+    // 金框
+    x.strokeStyle = 'rgba(243,217,139,.75)'; x.lineWidth = 4;
+    x.strokeRect(40, 40, W - 80, H - 80);
+    x.strokeRect(56, 56, W - 112, H - 112);
+    // 牌名区
+    var names = drawn.map(function (c) { return c.name + (c.reversed ? '（逆位）' : ''); });
+    x.textAlign = 'center';
+    x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
+    x.fillText('AI 塔罗 · 每日一抽', W / 2, 150);
+    x.fillStyle = '#f3d98b'; x.font = '800 72px system-ui';
+    x.fillText(names.length > 1 ? '三牌阵' : (drawn[0] ? drawn[0].name : '塔罗'), W / 2, 260);
+    // 中央符号
+    x.font = '150px system-ui'; x.fillText(drawn[0] ? drawn[0].sym : '🔮', W / 2, 480);
+    // 签文（首段截取）
+    var quote = (lastReading || '翻面即解读').replace(/[【】\n]/g, ' ').slice(0, 90);
+    x.fillStyle = '#ece7f6'; x.font = '400 40px system-ui';
+    wrapText(x, '「' + quote + '」', W / 2, 640, W - 260, 62);
+    // 落款
+    x.fillStyle = '#9a8fb8'; x.font = '400 30px system-ui';
+    x.fillText(new Date().toISOString().slice(0, 10) + ' · dellai.xyz/tool/tarot', W / 2, H - 210);
+    // 二维码（本地 qrcode-generator）
+    try {
+      var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/tarot.html'); qr.make();
+      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(230 / n)), size = cell * n;
+      var qx = (W - size) / 2, qy = H - 190;
+      x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
+      x.fillStyle = '#0b0916';
+      for (var r = 0; r < n; r++) for (var c2 = 0; c2 < n; c2++) if (qr.isDark(r, c2)) x.fillRect(qx + c2 * cell, qy + r * cell, cell, cell);
+    } catch (e) {}
+    return cv;
+  }
+  function wrapText(x, text, cx, y, maxW, lh) {
+    var line = '', yy = y;
+    for (var i = 0; i < text.length; i++) {
+      var test = line + text[i];
+      if (x.measureText(test).width > maxW && line) { x.fillText(line, cx, yy); line = text[i]; yy += lh; }
+      else line = test;
+    }
+    if (line) x.fillText(line, cx, yy);
+  }
   $('share').onclick = function () {
     track('share_open', { tool: 'tarot', spread: spread });
-    var names = drawn.map(function (c) { return c.name + (c.reversed ? '（逆位）' : ''); }).join(' · ');
-    var text = '我的今日塔罗：' + names + '——抽你的 👉 ';
-    var url = location.href;
-    var full = text + url;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(full).then(function () { toast('已复制，去粘贴给朋友吧'); track('share_success', { tool: 'tarot', method: 'copy' }); },
-        function () { toast('复制失败，请手动复制地址栏链接'); track('share', { tool: 'tarot', method: 'manual' }); });
-    } else {
-      window.prompt('复制链接分享：', full);
+    try {
+      var cv = drawTarotCard();
+      cv.toBlob(function (blob) {
+        if (!blob) return;
+        var file = new File([blob], 'tarot-card.png', { type: 'image/png' });
+        var shared = false;
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'AI 塔罗' }).then(function () { track('share_success', { tool: 'tarot', method: 'image_native' }); }, function () {});
+          shared = true;
+        }
+        var ov = document.createElement('div'); ov.className = 'sh-ov';
+        ov.innerHTML = '<div class="sh-card" style="max-width:420px"><button class="sh-x">✕</button>' +
+          '<h3>你的塔罗卡</h3><div style="border-radius:14px;overflow:hidden"><img id="cardimg" style="width:100%;display:block"></div>' +
+          '<div class="sh-svcs" style="margin-top:12px;justify-content:center">' +
+          '<a id="dl" download="tarot-card.png" style="text-decoration:none">⬇ 保存图片</a>' +
+          '<button id="cp">复制链接</button></div>' +
+          '<p style="font-size:11px;color:#9a8fb8;margin:8px 0 0">' + (shared ? '系统分享已唤起' : '长按图片也可保存/转发') + '</p></div>';
+        document.body.appendChild(ov);
+        var url = URL.createObjectURL(blob);
+        ov.querySelector('#cardimg').src = url;
+        ov.querySelector('#dl').href = url;
+        ov.querySelector('.sh-x').onclick = function () { ov.remove(); };
+        ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+        ov.querySelector('#cp').onclick = function () {
+          if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { track('share_success', { tool: 'tarot', method: 'link' }); toast('链接已复制'); });
+        };
+        track('share_success', { tool: 'tarot', method: 'image' });
+      }, 'image/png');
+    } catch (e) {
+      toast('卡片生成失败，试试截图分享');
       track('share', { tool: 'tarot', method: 'manual' });
     }
   };
@@ -365,7 +445,8 @@
   (function bootAds() {
     try {
       var want = ['tarot_deep_unlock', 'tarot_native', 'tarot_ai_result', 'tarot_task'];
-      fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
+      var PUB = new URLSearchParams(location.search).get('pub') || location.hostname;   // ?pub= 多租户覆盖（免费产品矩阵可切媒体账号）
+      fetch('/api/publisher/boot?domain=' + encodeURIComponent(PUB) + '&placements=' + want.join(','))
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (!d || !d.ok) return;

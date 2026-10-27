@@ -65,6 +65,26 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
     <div class="hint" style="margin-bottom:8px">广告主超额后在「AI 能力与用量」提交申请，这里处理。通过即在原额度上<b>叠加</b>（文生视频 = 累计总量，文案 = 本月），留痕在申请行（谁、什么时候、发了多少）。文生图当前不限制，无需申请。</div>
     <div class="msg" id="qr-msg"></div>
     <div class="tablewrap"><table id="qr-tbl"><thead><tr><th>时间</th><th>广告主</th><th>能力</th><th>申请量</th><th>用途</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+
+    <!-- 直调额度：PUT /api/admin/ai-quota 早已实现，此前页面只有申请审批流、没有运营直调入口（孤儿端点接线）。
+         GET /api/admin/ai-usage 同批接上：调额前先看该广告主当前用量，避免盲调。 -->
+    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #2a3550">
+      <b>直调额度（运营直接设置，不经申请流）</b>
+      <div class="hint" style="margin-bottom:8px">广告主 scope 见上方账号清单「作用域」列。三项额度<b>留空 = 保持不变</b>；填 <code>-1</code> = 不限，<code>0</code> = 关闭。
+        文生视频是<b>累计总量</b>，文生图 / 文案按<b>自然月</b>。先「查用量」再调，调完自动刷新用量。</div>
+      <div class="row">
+        <div><label>广告主作用域 scope</label><input id="aq-adv" placeholder="如 软考高项"></div>
+        <div><label>文生视频 · 累计总量</label><input id="aq-video" type="number" placeholder="留空不变"></div>
+        <div><label>文生图 · 每月</label><input id="aq-image" type="number" placeholder="留空不变"></div>
+        <div><label>文案 · 每月</label><input id="aq-text" type="number" placeholder="留空不变"></div>
+      </div>
+      <div style="margin-top:8px">
+        <button onclick="aiQuotaSave()">保存额度</button>
+        <button class="ghost" onclick="aiUsageLoad()">查用量</button>
+      </div>
+      <div class="msg" id="aq-msg"></div>
+      <div id="aq-usage"></div>
+    </div>
   </div>
 
   <!-- ⑤ 媒体接入密钥：此前只有 GET /api/publisher/:domain/key 接口，全站没有任何入口，
@@ -187,6 +207,17 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
             '<button class="'+(on?'ghost':'')+'" onclick="setStatus('+a.id+','+(on?0:1)+')">'+(on?'停用':'启用')+'</button>' +
             (a.type==='advertiser' ? '<button class="ghost" onclick="toggleProducing('+a.id+', '+(producing?0:1)+')">'+(producing?'撤销生产授权':'授权生产扣费')+'</button>' : '') +
             '<button class="ghost" onclick="resetPassword('+a.id+')">重置密码</button>' +
+            // 账户分类（A 自有 / B 外部真实客户 / demo / test）：尽调与看数口径基础。
+            // /api/accounts 清单暂不返回 account_class，故下拉无当前值回显，占位项「分类…」不触发提交。
+            (a.type==='advertiser' || a.type==='publisher'
+              ? '<select onchange="setClass('+a.id+', this)" title="账户分类：尽调与看数的口径基础">'+
+                '<option value="">分类…</option>'+
+                '<option value="A_internal">A · 自有</option>'+
+                '<option value="B_external">B · 外部客户</option>'+
+                '<option value="demo">demo · 演示</option>'+
+                '<option value="test">test · 测试</option>'+
+                '</select>'
+              : '') +
             '<button class="bad" onclick="delAccount('+a.id+')">删除</button>' +
           '</td>';
         tb.appendChild(tr);
@@ -280,6 +311,65 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
       if (r.ok) say('qr-msg','已驳回 #'+id, true);
       else say('qr-msg','驳回失败（HTTP '+r.status+'）：'+(r.data.error||JSON.stringify(r.data)), false);
       loadQuotaReqs();
+    }
+    // ── ④ 补：AI 额度直调 + 用量查看（PUT /api/admin/ai-quota、GET /api/admin/ai-usage）──
+    // 运营不经申请流直接设置额度；setQuota 后端口径：缺省字段保持不变，-1=不限，0=关闭。
+    function aiQuotaAdv(){ return (document.getElementById('aq-adv').value || '').trim(); }
+    var AI_KIND_CN = { video: '文生视频', image: '文生图', text: '文案 / A·B 变体' };
+    async function aiUsageLoad(){
+      var adv = aiQuotaAdv();
+      if (!adv) { say('aq-msg','请先填广告主作用域 scope（账号清单「作用域」列的值）', false); return; }
+      var box = document.getElementById('aq-usage');
+      say('aq-msg','用量查询中…', true);
+      var r;
+      try { r = await api('/api/admin/ai-usage?advertiser=' + encodeURIComponent(adv)); }
+      catch(e){ say('aq-msg','网络错误：' + e.message, false); return; }
+      if (!r.ok) { say('aq-msg','用量查询失败（HTTP '+r.status+'）：'+((r.data && r.data.error) || JSON.stringify(r.data)), false); box.innerHTML=''; return; }
+      var u = (r.data && r.data.usage) || {};
+      function lim(x){ var v = x && x.limit; return (v === null || v === undefined || Number(v) < 0) ? '不限' : v; }
+      box.innerHTML = '<div class="tablewrap"><table><thead><tr><th>能力</th><th>已用</th><th>额度</th><th>口径</th></tr></thead><tbody>' +
+        ['video','image','text'].map(function(k){
+          var x = u[k] || {};
+          return '<tr><td>'+(AI_KIND_CN[k]||k)+'</td><td>'+(x.used||0)+' '+(x.unit||'')+'</td><td>'+lim(x)+'</td><td class="hint">'+(x.reset||'')+'</td></tr>';
+        }).join('') +
+        '</tbody></table></div>' +
+        '<div class="hint">估算成本 ¥'+((r.data && r.data.cost_est_cny) || 0)+'（模型费用由平台承担）</div>';
+      say('aq-msg','已加载 '+adv+' 的 AI 用量 ✓', true);
+    }
+    async function aiQuotaSave(){
+      var adv = aiQuotaAdv();
+      if (!adv) { say('aq-msg','请先填广告主作用域 scope（账号清单「作用域」列的值）', false); return; }
+      var body = { advertiser: adv }, any = false;
+      [['aq-video','video_total'],['aq-image','image_month'],['aq-text','text_month']].forEach(function(p){
+        var el = document.getElementById(p[0]);
+        var raw = el ? (el.value || '').trim() : '';
+        if (raw !== '') { body[p[1]] = Number(raw); any = true; }   // 留空不发该字段 = 后端保持原值
+      });
+      if (!any) { say('aq-msg','三项额度都留空 = 不做任何修改；要调整请至少填一项（-1 = 不限，0 = 关闭）', false); return; }
+      if (!confirm('确认直接调整 '+adv+' 的 AI 额度？（不经广告主申请流，会写审计日志）')) return;
+      var r;
+      try { r = await api('/api/admin/ai-quota', { method: 'PUT', body: JSON.stringify(body) }); }
+      catch(e){ say('aq-msg','网络错误：' + e.message, false); return; }
+      if (r.ok) {
+        var q = (r.data && r.data.quota) || {};
+        say('aq-msg','已保存 ✓ '+adv+'：视频累计 '+(Number(q.video_total)<0?'不限':q.video_total)+
+          ' · 文生图/月 '+(Number(q.image_month)<0?'不限':q.image_month)+
+          ' · 文案/月 '+(Number(q.text_month)<0?'不限':q.text_month), true);
+        aiUsageLoad();
+      } else say('aq-msg','调额失败（HTTP '+r.status+'）：'+((r.data && r.data.error) || JSON.stringify(r.data)), false);
+    }
+    // ── 账户分类（POST /api/account/class/:id）：A 自有 / B 外部真实客户 / demo / test ──
+    var CLASS_CN = { A_internal: 'A · 自有', B_external: 'B · 外部客户', demo: 'demo · 演示', test: 'test · 测试' };
+    async function setClass(id, sel){
+      var v = sel ? sel.value : '';
+      if (!v) return;   // 占位项「分类…」不触发（清单不回显当前分类，避免误清）
+      if (!confirm('将账号 #'+id+' 的分类设为「'+(CLASS_CN[v]||v)+'」？（尽调与看数口径基础，会写审计日志）')) { sel.value = ''; return; }
+      var r;
+      try { r = await api('/api/account/class/'+id, { method: 'POST', body: JSON.stringify({ class: v, note: '' }) }); }
+      catch(e){ say('list-msg','网络错误：' + e.message, false); sel.value=''; return; }
+      if (r.ok) say('list-msg','账号 #'+id+' 分类已设为 '+(CLASS_CN[v]||v)+' ✓', true);
+      else say('list-msg','设置分类失败（HTTP '+r.status+'）：'+((r.data && r.data.error) || JSON.stringify(r.data)), false);
+      sel.value = '';
     }
     // ── ⑤ 媒体接入密钥：读取 / 轮换（运营找回入口）──
     function pkDomain(){ return (document.getElementById('pk-domain').value || '').trim(); }

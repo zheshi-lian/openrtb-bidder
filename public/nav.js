@@ -9,14 +9,14 @@
  * ==========================================================================*/
 window.__APPLINK_DEMO = {
   line: [
-    { href:'/demo.html#live', label:'① 平台实景 · 9 产品闭环', title:'平台实景 · 9 产品闭环', min:'约 3 分钟',
-      desc:'9 个免费产品正在真实跑「开发者变现 × 广告主投放 × 平台运营」，每一分钱、每一次竞价都可对账。' },
+    { href:'/demo.html#live', label:'① 平台机制与角色全景', title:'平台机制与角色全景', min:'约 5 分钟',
+      desc:'三个角色（广告主 / 开发者 / 运营）各自在这里验证什么：一条广告从曝光到分成对账的完整结构，每个环节落在哪张表、怎么当场核对。' },
     { href:'/advertiser-demo.html', label:'② 广告主 · 30 秒全自动投放', title:'广告主 · 30 秒全自动投放', min:'约 5 分钟',
       desc:'输入目标与预算 → AI 建计划/做素材/出价调优 → 30 秒看 ROAS；「引擎内部」可验证 eCPM′ 与逐笔对账。' },
-    { href:'/media-demo.html', label:'③ 开发者 · 变现全景', title:'开发者 · 变现全景', min:'约 5 分钟',
+    { href:'/publisher-demo.html', label:'③ 开发者 (Publisher) · 变现全景', title:'开发者 (Publisher) · 变现全景', min:'约 5 分钟',
       desc:'19 种广告形态（含 6 种 AI 原生位）、一次请求谁赢、开发者赚多少——当场可验证。' },
-    { href:'/tool/astro/', label:'④ 体验真实免费产品', title:'体验真实免费产品', min:'约 3 分钟',
-      desc:'星座 / 塔罗 / 紫微……广告就长在这些真实产品里——你看到的每一次曝光都是平台在结算。' },
+    { href:'/reports.html', label:'④ 运营 · 对账与报表', title:'运营 · 对账与报表', min:'约 5 分钟',
+      desc:'把两边的钱和数对平：计费账本 / 媒体分成 / 归因流水三本账互相印证——平台的差异化就在这里。' },
   ],
   special: [
     { href:'/reward-demo.html', title:'激励广告 · 积分闭环', desc:'看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。' },
@@ -190,7 +190,7 @@ window.__APPLINK_DEMO = {
     // 5️⃣ 演示与示例（非角色主链路，不占一级目录）
     // 一级入口 = 演示中心 /demo.html（推荐路线 + 专项演示的完整索引）；本组标题即链接。
     // ★ 一级菜单只列 ①②③（平台 / 广告主 / 开发者三条演示路线）。
-    //   ④ 家庭作业本 = 用户视角的故事线，与其他三条「平台角色」不同类，只在演示地图与演示中心出现；
+    //   ④ 体验真实免费产品（2026-10-27）：用户视角故事页已下线，主线第 4 步直达 /tool/astro/ 真实产品；
     //   专项演示（激励闭环 / eCPM′ / AI 原生位 / Prebid / 回归控制台）同样只在那两处。
     //   （2026-10-19 用户反馈：一级菜单只保留 123。）
     // ⚠ 加演示页的同步口径：
@@ -229,7 +229,7 @@ window.__APPLINK_DEMO = {
           '买量（广告主投放）与变现（开发者变现）是<b>两套互相隔离的账号体系</b>：各自有独立的账号、数据与结算，' +
           '一个账号只能看到自己链路内的数据（对标 AppLovin ADVERTISE / MAX、汇量 Mintegral）。</div>' +
         '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">' +
-          '<a href="/login.html" style="flex:1;min-width:150px;text-align:center;background:linear-gradient(92deg,#3b82f6,#22d3ee);' +
+          '<a href="/login.html" style="flex:1;min-width:150px;text-align:center;background:#f3f5fa;color:#0a0f1c;' +
             'color:#04122a;border:0;border-radius:8px;padding:9px 14px;font-weight:700;text-decoration:none">切换 / 登录' + wantCn + '账号</a>' +
           '<a href="/register.html#' + want + '" style="flex:1;min-width:150px;text-align:center;background:#1f2942;' +
             'color:#e8eefc;border:1px solid #26355c;border-radius:8px;padding:9px 14px;text-decoration:none">还没有？免费' +
@@ -259,7 +259,7 @@ window.__APPLINK_DEMO = {
     'background:linear-gradient(180deg,rgba(14,20,40,.97),rgba(9,13,28,.92));' +
     'border-bottom:1px solid rgba(255,255,255,.07);' +
     'box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 40px -18px rgba(0,0,0,.8)}' +
-    '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(59,130,246,.55),rgba(34,211,238,.55),transparent)}' +
+    '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(46,124,246,.5),transparent)}' +
     '#applink-nav .brand{color:#fff;font-weight:800;margin-right:18px;letter-spacing:.3px;text-decoration:none;font-size:15.5px;text-shadow:0 0 22px rgba(59,130,246,.4);transition:text-shadow .2s ease,transform .2s ease}' +
     '#applink-nav .brand:hover{text-shadow:0 0 30px rgba(59,130,246,.75);transform:translateY(-.5px)}' +
     '#applink-nav .grp{position:relative}' +
@@ -277,12 +277,12 @@ window.__APPLINK_DEMO = {
     '#applink-nav .grp:hover .menu,#applink-nav .grp.open .menu{display:block}' +
     '#applink-nav .menu a{position:relative;display:block;color:#b6c1da;text-decoration:none;padding:8px 12px 8px 14px;border-radius:9px;white-space:nowrap;' +
     'transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#3b82f6,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#2e7cf6;transition:width .16s ease}' +
     // ⚠ 原本 hover 时 padding-left 从 14px 变 16px，文字会【横向抖动 2px】——
     //    这是"下拉菜单没对齐"最直观的来源。hover 反馈交给左侧 ::before 光条即可，不动文字位置。
     '#applink-nav .menu a:hover{background:rgba(59,130,246,.12);color:#fff}' +
     '#applink-nav .menu a:hover::before{width:3px}' +
-    '#applink-nav .menu a.on{background:linear-gradient(92deg,rgba(59,130,246,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
+    '#applink-nav .menu a.on{background:rgba(243,245,250,.95);color:#0a0f1c;font-weight:700}' +
     /* 下拉项双语：中文在左、英文在右，便于和 AppLovin / Mintegral 的英文导航逐项对标 */
     '#applink-nav .lbl{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;min-width:0}' +
     '#applink-nav .lbl-cn{min-width:0;overflow:hidden;text-overflow:ellipsis}' +
@@ -315,10 +315,10 @@ window.__APPLINK_DEMO = {
     '#applink-nav .sub:hover .sub-menu,#applink-nav .sub.open .sub-menu{display:block}' +
     '#applink-nav .sub-menu a{display:block;color:#b6c1da;text-decoration:none;padding:8px 14px;border-radius:9px;font-size:13px;' +
     'white-space:nowrap;transition:color .16s ease,background .16s ease,padding .16s ease}' +
-    '#applink-nav .sub-menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#3b82f6,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .sub-menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#2e7cf6;transition:width .16s ease}' +
     '#applink-nav .sub-menu a:hover{background:rgba(59,130,246,.12);color:#fff;padding-left:16px}' +
     '#applink-nav .sub-menu a:hover::before{width:3px}' +
-    '#applink-nav .sub-menu a.on{background:linear-gradient(92deg,rgba(59,130,246,.92),rgba(34,211,238,.86));color:#04122a;font-weight:700}' +
+    '#applink-nav .sub-menu a.on{background:rgba(243,245,250,.95);color:#0a0f1c;font-weight:700}' +
     /* 二级菜单项（有下级的域）—— 与普通项【同左缘、同内边距】。
        ⚠ 此前 margin 是 0 6px 4px 10px：10px 左边距让「开投准备」等有下级的域比
        「广告主注册 / 归因·追踪 / 广告系列」等普通项多缩进 10px，看起来就像前一项的下级
@@ -336,7 +336,7 @@ window.__APPLINK_DEMO = {
     '#applink-nav .menu .sub-item.locked .sub-item-label .home{color:inherit;cursor:help}' +
     /* hover 光条提到 label 层（普通项是 .menu a::before）：整行反馈一致；同时屏蔽
        a.home 从 .menu a 继承的同位光条，避免两条相同的光条叠在一起 */
-    '#applink-nav .menu .sub-item-label::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:linear-gradient(180deg,#3b82f6,#22d3ee);transition:width .16s ease}' +
+    '#applink-nav .menu .sub-item-label::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#2e7cf6;transition:width .16s ease}' +
     '#applink-nav .menu .sub-item-label:hover::before{width:3px}' +
     '#applink-nav .menu .sub-item-label .home::before{display:none}' +
     '#applink-nav .menu .sub-item-label .arrow{font-size:10px;opacity:.6;transition:transform .2s ease;cursor:pointer;padding:0 2px}' +
@@ -359,7 +359,7 @@ window.__APPLINK_DEMO = {
     'white-space:nowrap;transition:color .16s ease,background .16s ease}' +
     /* hover 不再改 padding-left：文字横跳 2px 是"没对齐"的另一种来源 */
     '#applink-nav .menu .sub-item-children a:hover{background:rgba(59,130,246,.1);color:#fff}' +
-    '#applink-nav .menu .sub-item-children a.on{background:linear-gradient(92deg,rgba(59,130,246,.85),rgba(34,211,238,.8));color:#04122a;font-weight:600}' +
+    '#applink-nav .menu .sub-item-children a.on{background:rgba(243,245,250,.9);color:#0a0f1c;font-weight:600}' +
     /* ★ 右上角「预约演示」：对标 AppLovin 的 "Book a call" / Pangle 的 "Contact us"。
        用描边而不是实心渐变：实心主按钮的位置留给「登录」与登录后的账号芯片，
        右上角同时出现两个抢注意力的实心按钮，反而两边都被弱化。 */
@@ -371,10 +371,10 @@ window.__APPLINK_DEMO = {
     '#applink-nav .nav-burger{display:none}' +
     /* 右上角账号菜单（切换账号 / 登出）：登录后必须能退出，否则用户被困在当前账号里 */
     '#applink-nav .navm{position:relative}' +
-    '#applink-nav .navm-btn{background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a;border:0;border-radius:9px;' +
+    '#applink-nav .navm-btn{background:#f3f5fa;color:#0a0f1c;color:#04122a;border:0;border-radius:9px;' +
     'padding:7px 13px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;' +
-    'box-shadow:0 6px 18px -6px rgba(34,211,238,.55);transition:transform .16s ease,box-shadow .16s ease}' +
-    '#applink-nav .navm-btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px -6px rgba(34,211,238,.7)}' +
+    'box-shadow:0 6px 18px -8px rgba(0,0,0,.45);transition:transform .16s ease,box-shadow .16s ease}' +
+    '#applink-nav .navm-btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}' +
     '#applink-nav .navm-caret{font-size:10px;opacity:.75}' +
     '#applink-nav .navm-menu{display:none;position:absolute;right:0;top:100%;min-width:216px;padding-top:10px;' +
     'background:rgba(19,26,48,.98);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);' +
@@ -537,7 +537,7 @@ window.__APPLINK_DEMO = {
     '<button class="nav-burger" id="nav-burger" type="button" aria-label="展开导航" aria-expanded="false">☰</button>' +
     '<span id="applink-auth">' +
       '<a href="/register.html" style="color:#9aa6c0;text-decoration:none;padding:4px 11px;white-space:nowrap">注册</a>' +
-      '<a id="平台-login" href="/login.html" style="color:#7fd1ff;text-decoration:none;padding:4px 11px;border:1px solid #3a4358;border-radius:5px;white-space:nowrap">登录</a>' +
+      '<a id="平台-login" href="/login.html" style="color:#8fbcff;text-decoration:none;padding:4px 11px;border:1px solid #3a4358;border-radius:5px;white-space:nowrap">登录</a>' +
     '</span>';
   if (!existing) document.body.insertBefore(nav, document.body.firstChild);
   // 【P1 动态测试模式状态】：徽标是否显示 = 后端真源 /api/env，且以【平台运行模式】为准。

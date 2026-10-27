@@ -8,10 +8,11 @@
  */
 'use strict';
 
-let app, pool, normalizeDomain, s2sSign, PORT;
+let app, pool, normalizeDomain, s2sSign, PORT, cache, metrics;
 
 function mountReward(c) {
   app = c.app; pool = c.pool; normalizeDomain = c.normalizeDomain; s2sSign = c.s2sSign; PORT = c.PORT;
+  cache = c.cache; metrics = c.metrics;
 // ===== 媒体自营站点发奖中继（/astro/ 用）=====
 // 背景：以前 /astro/app.js 里直接放 api_key 做 rewardDemo，等于把服务端密钥交给全网。
 // 现在浏览器只调用本端点；密钥从 publishers 表读取，签名与 /s2s/reward 完全同一套。
@@ -37,18 +38,56 @@ app.options('/api/astro/reward', (req, res) => {
   }
   res.status(204).end();
 });
+// R3b（2026-10-27）中继生产化加固：此前中继只做"来源+真实成交"校验，没有量级防线。
+// 三道闸（env 可调）：
+//   ① 每 publisher 滑动窗限流 RELAY_RPM（默认 30 次/分钟）——防脚本轰击/前端死循环重试；
+//   ② 每 publisher 日发奖配额 RELAY_DAILY_CAP（默认 300 次/日）——防刷量套取平台代签；
+//   ③ 超限计数进 metrics（relay_rate_limited / relay_daily_capped），运营侧可观测、可封禁。
+// 口径结论：加防后中继可支撑中小媒体【直接生产使用】（≤日配额）；放量或需自有风控时，
+// 用 docs/reward-server-template.js 一键迁移自建 HMAC 服务（见 PUBLISHER-GUIDE §2.0）。
+const RELAY_RPM = Number(process.env.RELAY_RPM || 30);
+const RELAY_DAILY_CAP = Number(process.env.RELAY_DAILY_CAP || 300);
+const _relayWin = new Map();   // pub -> 最近 60s 时间戳数组（单 worker 粒度；多 worker 各自限流，总量≈N×worker，可接受）
+function relayRateAllow(pub) {
+  const now = Date.now();
+  const arr = (_relayWin.get(pub) || []).filter(t => now - t < 60000);
+  if (arr.length >= RELAY_RPM) { _relayWin.set(pub, arr); return false; }
+  arr.push(now); _relayWin.set(pub, arr);
+  if (_relayWin.size > 5000) _relayWin.clear();   // 防长期驻留膨胀
+  return true;
+}
+async function relayDailyAllow(pub) {
+  const day = new Date().toISOString().slice(0, 10);
+  const k = 'relay:daily:' + pub + ':' + day;
+  const cur = Number(await cache.get(k)) || 0;
+  if (cur >= RELAY_DAILY_CAP) return false;
+  await cache.set(k, cur + 1, 90000).catch(() => {});
+  return true;
+}
 app.post('/api/astro/reward', async (req, res) => {
   try {
     const b = req.body || {};
     const host = normalizeDomain(req.headers['x-forwarded-host'] || req.headers.host || '');
     const pub = normalizeDomain(b.publisher || host);
+    const impid = String(b.impid || '').trim();
+    if (!pub || !impid) return res.status(400).json({ ok: false, granted: false, reason: 'MISSING_FIELDS' });
+    // 量级防线在最前面：无论后续校验成败，先挡住频次（攻击者最便宜的成本就是重放）
+    if (!relayRateAllow(pub)) {
+      try { metrics.incr('relay_rate_limited'); } catch (e) {}
+      console.warn('[relay] rate-limited publisher=' + pub + ' rpm=' + RELAY_RPM);
+      return res.status(429).json({ ok: false, granted: false, reason: 'RATE_LIMITED', retry_after_ms: 60000 });
+    }
+    if (!(await relayDailyAllow(pub))) {
+      try { metrics.incr('relay_daily_capped'); } catch (e) {}
+      console.warn('[relay] daily cap reached publisher=' + pub + ' cap=' + RELAY_DAILY_CAP + '——请迁移自建 HMAC 服务（docs/reward-server-template.js）');
+      return res.status(429).json({ ok: false, granted: false, reason: 'DAILY_CAP_REACHED',
+        hint: '该媒体当日发奖已达平台代签配额（' + RELAY_DAILY_CAP + ' 次）。放量请迁移自建发奖服务：docs/reward-server-template.js' });
+    }
     // 跨站调用必须声明 publisher，且调用来源（Origin/Referer）必须是该 publisher 自己的域名
     const _originRaw = String(req.headers.origin || req.headers.referer || '');
     const origin = normalizeDomain(_originRaw.replace(/^https?:\/\//i, '').split(/[/:?#]/)[0] || '');
     const originOk = !origin || origin === host || origin === pub ||
       origin.endsWith('.' + pub) || pub.endsWith('.' + origin) || origin === ('www.' + pub);
-    const impid = String(b.impid || '').trim();
-    if (!pub || !impid) return res.status(400).json({ ok: false, granted: false, reason: 'MISSING_FIELDS' });
     if (!originOk) return res.status(403).json({ ok: false, granted: false, reason: 'DOMAIN_MISMATCH' });
     if (host && pub !== host && pub !== origin) return res.status(403).json({ ok: false, granted: false, reason: 'DOMAIN_MISMATCH' });
     // CORS：只给通过来源校验的调用方回显（否则第三方页面的 fetch 读不到响应 JSON）
@@ -111,8 +150,8 @@ const PLACEMENTS = {
   homework_ai_result:   { hint: '家庭作业本-AI答案赞助位', format: 'ai_result', pk: 'homework' },
   t2v_ai_hint:          { hint: '文生视频-AI生成提示位',   format: 'ai_hint',   pk: 'image' },
   t2v_task:             { hint: '文生视频-任务奖励位',     format: 'ai_task',   pk: 'image' },
-  astro_deep_unlock:    { hint: '星座互动版-激励位', format: 'rewarded', pk: 'astrology' },
-  astro_native:         { hint: '星座互动版-原生位', format: 'native',    pk: 'astrology' },
+  astro_deep_unlock:    { hint: '星盘相位-激励位', format: 'rewarded', pk: 'astrology' },
+  astro_native:         { hint: '星盘相位-原生位', format: 'native',    pk: 'astrology' },
   mystic_deep_unlock:   { hint: '星座站-激励位',     format: 'rewarded', pk: 'astrology' },
   mystic_compat_unlock: { hint: '速配激励位',        format: 'rewarded', pk: 'astrology' },
   mystic_native:        { hint: '星座站-原生位',     format: 'native',    pk: 'astrology' },
@@ -135,7 +174,7 @@ app.get('/api/publisher/boot', async (req, res) => {
   try {
     const dom = normalizeDomain(req.query.domain || req.headers['x-forwarded-host'] || req.headers.host || '');
     if (!dom) return res.status(400).json({ error: 'domain required' });
-    const [[p]] = await pool.query('SELECT domain,name,publishable_key,review_status,review_note FROM publishers WHERE domain=?', [dom]);
+    const [[p]] = await pool.query('SELECT domain,name,publishable_key,review_status,review_note,cat FROM publishers WHERE domain=?', [dom]);
     if (!p) return res.status(404).json({ error: 'publisher not found', domain: dom, hint: '先到 /register.html#publisher 入驻' });
     const [units] = await pool.query("SELECT ad_unit_id,name,format,floor_cny,size,app_id,product_key,review_status FROM ad_units WHERE publisher=? AND status=1 AND visible=1 AND review_status<>'rejected' ORDER BY id DESC", [dom]);
     // 每种格式取一个，供页面免硬编码。默认“最新创建”；但一个域名下挂多款产品时
@@ -167,6 +206,7 @@ app.get('/api/publisher/boot', async (req, res) => {
     res.set('Cache-Control', 'public, max-age=30');
     res.json({
       ok: true, domain: p.domain, name: p.name || p.domain,
+      cat: p.cat || '',              // 媒体申报品类：SDK 在页面没写 data-cat 时用它兜底
       publishable_key: p.publishable_key || '',
       review_status: p.review_status || 'approved',
       review_note: (p.review_status === 'rejected') ? (p.review_note || '') : '',

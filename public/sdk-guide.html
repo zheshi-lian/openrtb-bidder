@@ -28,6 +28,16 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
     变现收益可提现，也可按 <b>1:1.2</b> 兑换成投放额度（<a href="/growth-network.html" style="color:#8fbcff">互推网络</a>）。
   </div>
 
+  <div class="card" style="padding:12px 16px">
+    <div class="row" style="align-items:center;gap:10px">
+      <div style="flex:1;min-width:260px">
+        <b style="font-size:13px">SDK 最新版本</b>
+        <div class="hint" id="sdkVerBar" style="margin-top:4px">正在查询最新版本…（版本号以 pub_sdk.js 为唯一真源，SDK 启动握手与 AAR 升级判定同源）</div>
+      </div>
+      <div style="flex:0 0 auto"><button class="ghost" id="btnSdkVer">查最新版本</button></div>
+    </div>
+  </div>
+
 
   <div class="card">
     <h3>① 下载 SDK 源码</h3>
@@ -260,6 +270,29 @@ an.track('level_up', { level: 12 });
     }
   }
   loadTemplates();
+
+  /* SDK 版本查询（GET /api/sdk/version · 公开无需鉴权）
+   * 响应：{ ok, latest, latest_source, min_supported, client, upgrade_required, upgrade_recommended,
+   *         web_stable_url, android_aar:{ name, url, note } } —— SDK「启动时主动检查更新」与页面展示共用一个真源。 */
+  var SDK_VER_EP = '/api/sdk/version';
+  function loadSdkVersion(){
+    var bar = document.getElementById('sdkVerBar');
+    if (bar) bar.textContent = '正在查询最新版本…';
+    fetch(SDK_VER_EP).then(function(r){ return r.json(); }).then(function(v){
+      if (bar && v && v.ok){
+        bar.innerHTML = '当前最新版本 <b style="color:#8fbcff">v' + esc(v.latest) + '</b>（真源 ' + esc(v.latest_source) + '）' +
+          ' · 最低可用 <b>v' + esc(v.min_supported) + '</b>（低于则 SDK 握手判定 upgrade_required）' +
+          ' · Web snippet 稳定指针 <code>' + esc(v.web_stable_url) + '</code>' +
+          ' · Android AAR <code>' + esc((v.android_aar||{}).url || '') + '</code>';
+      } else if (bar) {
+        bar.textContent = '版本查询失败：' + ((v && v.error) || '未知错误');
+      }
+    }).catch(function(e){ if (bar) bar.textContent = '版本查询失败：' + e.message; });
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  var btnVer = document.getElementById('btnSdkVer');
+  if (btnVer) btnVer.addEventListener('click', loadSdkVersion);
+  loadSdkVersion();
 </script>
 </div>
 

@@ -52,6 +52,20 @@
     </div>
     <button class="ghost" onclick="document.getElementById('tk-card').style.display='none'" style="margin-top:8px">关闭</button>
   </div>
+
+  <div class="card" id="dp-card" style="display:none">
+    <h3>申诉处理 · 争议 #<span id="dp-id">-</span></h3>
+    <div id="dp-info" class="hint">加载中…</div>
+    <div class="row" style="margin-top:8px">
+      <select id="dp-status" style="width:190px"><option value="open">open · 待处理</option><option value="processing">processing · 处理中</option><option value="resolved">resolved · 已解决</option><option value="rejected">rejected · 已驳回</option></select>
+      <select id="dp-pri" style="width:120px"><option value="normal">普通</option><option value="high">紧急</option><option value="low">低</option></select>
+    </div>
+    <textarea id="dp-resolution" placeholder="处理结论（客户会在自己的申诉列表看到，必填）" style="margin-top:8px"></textarea>
+    <div style="margin-top:8px">
+      <button onclick="submitDispute()">提交处理结论</button>
+      <button class="ghost" onclick="document.getElementById('dp-card').style.display='none'">关闭</button>
+    </div>
+  </div>
 </div>
 
   <script>window.AUTH_TITLE='平台';</script>
@@ -75,12 +89,15 @@
     }
     async function loadTickets(){
       const rows=await (await fetch('/api/tickets')).json().catch(()=>[]);
+      window._tkRows=rows||[];
       const tb=document.querySelector('#ttbl tbody'); tb.innerHTML='';
       (rows||[]).forEach(t=>{
         const tr=document.createElement('tr');
+        const ops='<button onclick="openTicket('+t.id+')">打开</button>'
+          +(t.channel==='dispute'?' <button class="ghost" onclick="openDispute('+t.id+')">申诉处理</button>':'');
         tr.innerHTML='<td>'+t.id+'</td><td><span class="tag">'+t.scope+'</span><br>'+esc(t.scope_id)+'</td><td>'+esc(t.category)+'</td><td>'+esc(t.priority)+'</td>'+
           '<td>'+esc(t.subject)+'</td><td><span class="tag '+t.status+'">'+t.status+'</span>'+(replyAging(t)||'')+'</td><td>'+esc(t.assignee||'—')+'</td>'+
-          '<td><button onclick="openTicket('+t.id+')">打开</button></td>';
+          '<td>'+ops+'</td>';
         tb.appendChild(tr);
       });
       if(!(rows||[]).length) tb.innerHTML='<tr><td colspan="8">暂无工单</td></tr>';
@@ -113,6 +130,54 @@
       const r=await fetch('/api/tickets/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st})});
       const d=await r.json().catch(()=>({})); if(!r.ok) return UI.toast('失败：'+(d.error||''),'err');
       UI.toast('状态已更新'); openTicket(id); loadTickets();
+    }
+    // ===== 申诉工单处理（后端：GET /api/disputes 拉详情 · PUT /api/admin/disputes/:id 提交状态+结论）=====
+    // 申诉提交时会同步生成 channel='dispute' 的工单（主题带「[申诉] 」前缀）；
+    // 申诉记录与工单通过 scope+scope_id+主题互相匹配。dispute.html 是 localStorage 演示页，与此无关。
+    // 函数全部定义在 <script> 顶层全局作用域，内联 onclick 才能解析到。
+    async function openDispute(ticketId){
+      const t=(window._tkRows||[]).find(function(x){return x.id===ticketId;})||{};
+      window._curDpTicket=ticketId;
+      const card=document.getElementById('dp-card'); card.style.display='block';
+      const info=document.getElementById('dp-info');
+      info.textContent='加载申诉详情…';
+      try{
+        const rows=await (await fetch('/api/disputes')).json().catch(()=>[]);
+        const list=Array.isArray(rows)?rows:[];
+        const d=list.find(function(x){return x.scope===t.scope&&x.scope_id===t.scope_id&&('[申诉] '+x.subject)===t.subject;})
+               ||list.find(function(x){return x.scope===t.scope&&x.scope_id===t.scope_id&&x.subject===t.subject;});
+        window._curDispute=d||null;
+        if(!d){
+          document.getElementById('dp-id').textContent='-';
+          info.innerHTML='未在申诉表中匹配到本工单对应的申诉记录（工单 #'+ticketId+'，主题：'+esc(t.subject||'')+'）。仍可在下方直接填写并提交结论（需知道申诉 ID）。';
+          return;
+        }
+        document.getElementById('dp-id').textContent=d.id;
+        info.innerHTML='<b>申诉人：</b>'+esc(d.scope_id||'-')+'（'+esc(d.scope||'-')+'）'
+          +' · <b>当前状态：</b>'+esc(d.status||'open')
+          +' · <b>优先级：</b>'+esc(d.priority||'normal')
+          +' · <b>提交时间：</b>'+esc(d.created_at||'-')
+          +(d.related_type?(' · <b>关联对象：</b>'+esc(d.related_type)+'#'+esc(d.related_id)):'')
+          +'<br><b>申诉内容：</b>'+esc(d.body||'-')
+          +(d.resolution?('<br><b>已有结论：</b>'+esc(d.resolution)):'<br><b>已有结论：</b>暂无');
+        document.getElementById('dp-status').value=d.status||'open';
+        document.getElementById('dp-pri').value=d.priority||'normal';
+        document.getElementById('dp-resolution').value=d.resolution||'';
+      }catch(e){ info.textContent='加载失败：'+e.message; }
+    }
+    async function submitDispute(){
+      const d=window._curDispute;
+      const status=document.getElementById('dp-status').value;
+      const priority=document.getElementById('dp-pri').value;
+      const resolution=document.getElementById('dp-resolution').value.trim();
+      if(!d) return UI.toast('未定位到申诉记录，无法提交','err');
+      if(!resolution) return UI.toast('请填写处理结论（客户可见）','err');
+      if(!confirm('确认提交申诉 #'+d.id+' 的处理结论？\n\n状态：'+status+' · 优先级：'+priority+'\n客户将在自己的申诉列表看到该结论。')) return;
+      const r=await fetch('/api/admin/disputes/'+d.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status,priority:priority,resolution:resolution})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.ok) return UI.toast('失败：'+(j.error||('HTTP '+r.status)),'err');
+      UI.toast('申诉 #'+d.id+' 已更新（'+status+'），客户侧可见');
+      openDispute(window._curDpTicket);
     }
     loadTickets();
   </script>

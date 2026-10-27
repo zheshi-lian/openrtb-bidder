@@ -249,14 +249,14 @@ window.ConsoleTop = (function () {
       '<div style="max-width:560px;margin:8vh auto;background:#16203a;border:1px solid #26355c;border-radius:14px;padding:24px 26px;box-shadow:0 16px 44px rgba(0,0,0,.5)">' +
         '<div style="font-size:16px;font-weight:800;margin-bottom:10px">当前账号无权访问本页</div>' +
         '<div style="color:#b8c6e2">' +
-          '本页属于 <b style="color:' + (want.tone || '#22d3ee') + '">' + (want.flow || want.label) + '</b> 链路，' +
+          '本页属于 <b style="color:' + (want.tone || '#5ca8ff') + '">' + (want.flow || want.label) + '</b> 链路，' +
           '而你当前以 <b style="color:' + (mine.tone || '#64748b') + '">' + (mine.label || me.type) + '</b>' +
           '（<code style="background:#0d1730;border:1px solid #223358;border-radius:5px;padding:1px 6px">' + esc(me.username || '') + '</code>）身份登录。<br>' +
           '广告主（买量）与开发者（变现）是两套互相隔离的账号与数据体系，一个账号只能看到自己链路内的经营数据' +
           '（对标 AppLovin ADVERTISE / MAX、汇量 Mintegral）。这不是故障，是权限隔离。' +
         '</div>' +
         '<div style="margin-top:18px;display:flex;gap:9px;flex-wrap:wrap">' +
-          '<a href="' + (mine.home || '/home.html') + '" style="flex:1;min-width:160px;text-align:center;background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a;border:0;border-radius:9px;padding:10px 16px;font-weight:800;text-decoration:none">回到我的' + (mine.flow || '工作台') + '</a>' +
+          '<a href="' + (mine.home || '/home.html') + '" style="flex:1;min-width:160px;text-align:center;background:#f3f5fa;color:#0a0f1c;border:0;border-radius:9px;padding:10px 16px;font-weight:800;text-decoration:none">回到我的' + (mine.flow || '工作台') + '</a>' +
           '<a href="/login.html" style="flex:1;min-width:160px;text-align:center;background:#1f2942;color:#e8eefc;border:1px solid #26355c;border-radius:9px;padding:10px 16px;text-decoration:none">切换 / 登录' + (want.label || '') + '账号</a>' +
         '</div>' +
         '<div style="margin-top:10px">' +
@@ -330,7 +330,7 @@ window.ConsoleTop = (function () {
       '.ct-tabs{display:inline-flex;gap:2px;background:var(--ct-chip);border:1px solid var(--ct-bd);border-radius:8px;padding:2px;flex:1 1 auto;min-width:0;max-width:100%;overflow:visible;flex-wrap:wrap;align-content:center;scrollbar-width:none}' +
       '.ct-tab{display:inline-flex;align-items:center;height:30px;padding:0 9px;border-radius:6px;color:var(--ct-mut);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap}' +
       '.ct-tab:hover{color:var(--ct-fg)}' +
-      '.ct-tab.on{background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a}' +
+      '.ct-tab.on{background:#f3f5fa;color:#0a0f1c}' +
       '.ct-tab-en{font-size:10.5px;font-weight:500;opacity:.72;margin-left:4px}' +
       // 1280 及以下：中文目录已能完整表达；隐藏英文对照，7 个 tab 恢复单行，
       // 不再出现 6+1 的折行，也不会把第一个目录挤出可视区。
@@ -356,7 +356,7 @@ window.ConsoleTop = (function () {
       '.ct-menu-it:hover{background:var(--ct-chip);color:#7dd3fc}' +
       '.ct-menu-out{color:#f87171;margin-top:4px;border-top:1px solid var(--ct-bd);border-radius:0 0 7px 7px;padding-top:9px}' +
       '.ct-menu-out:hover{color:#f87171;background:rgba(248,113,113,.12)}' +
-      '.ct-lnk{padding:5px 11px;border-radius:7px;background:linear-gradient(92deg,#3b82f6,#22d3ee);color:#04122a;text-decoration:none;font-weight:700;font-size:12px}' +
+      '.ct-lnk{padding:5px 11px;border-radius:7px;background:#f3f5fa;color:#0a0f1c;text-decoration:none;font-weight:700;font-size:12px}' +
       '@media (max-width:900px){.ct-tabs{display:none}.ct-brand{font-size:12px}}' +
       /* 品牌「◀ AppLink」始终保留：它本身就是回官网的入口，用户明确要求保留。
          右侧的「官网首页」按钮在桌面端隐藏，避免同一目的地出现两个入口、也把空间还给 tab。 */
