@@ -120,6 +120,8 @@ async function loadReport(){
     ).join('') : '<tr><td colspan="4" class="hint">暂无日级数据</td></tr>';
   }catch(e){
     document.getElementById('kpi').textContent = '加载失败：'+e.message+'（需要开发者身份登录）';
+    var ftb = document.querySelector('#tbl tbody');
+    if (ftb && /加载中/.test(ftb.innerHTML)) ftb.innerHTML = '<tr><td colspan="11" class="hint">加载失败：'+String(e.message||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];})+'</td></tr>';
   }
 }
 async function loadApps(){

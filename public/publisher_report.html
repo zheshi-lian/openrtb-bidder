@@ -63,6 +63,19 @@
   </div>
   <div class="card" id="idCard" style="display:none"><h3 style="font-size:14px;margin:0 0 6px">跨设备身份图谱（我的流量）</h3><div id="ident"></div></div>
   <div class="card" id="receiptCard" style="display:none"><h3>回执状态（结算裁决 / 媒体对账）</h3><div id="receipts"></div></div>
+  <div class="card" id="drillCard" style="display:none">
+    <h3>细分下钻（按维度看填充与收益 · 对标 AppLovin Advanced Reporting）</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <span class="muted">维度：</span>
+      <select id="drillDim"><option value="ad_unit">广告位</option><option value="product">产品</option><option value="day">日期</option><option value="hour">时段</option><option value="country">国家/地区</option></select>
+      <span class="muted">窗口：</span>
+      <select id="drillDays"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select>
+      <button class="ghost" onclick="loadDrill()">应用</button>
+      <span class="muted" id="drillMeta"></span>
+    </div>
+    <div id="drillHealth"></div>
+    <div id="drillTable"></div>
+  </div>
   <!-- 「分媒体方明细（SSP 全局）」已从本页移除（2026-10-22 走查反馈）：
        这是平台运营/财务口径的表（所有媒体的收入、分成、平台毛利），媒体看了既无权限也无意义，
        而且与运营后台 /dashboard.html 的「SSP 媒体方结算」是同源同字段的重复实现（同一个 /ssp/report）。
@@ -94,6 +107,44 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       if(d.s2s_enforce) h+='<div class="hint" style="margin-top:8px">当前开启服务端结算校验：客户端领奖只是信号，必须由你的服务端持 api_key 调回执接口确认后才真正入账（二次防刷，保护你的收益不被冒领）。</div>';
       receipts.innerHTML = h;
     }
+
+    // ── 细分下钻（dims 参数由后端 publisherReport 支持：ad_unit/product/day/hour/country）──
+    var HEALTH = { healthy: ['正常', '#34d399'], warning: ['漏量/漏看', '#fbbf24'], critical: ['零胜出', '#f87171'] };
+    function renderDrill(d){
+      const card = document.getElementById('drillCard');
+      if(!d.rows || !d.ad_units){ card.style.display='none'; return; }
+      card.style.display='block';
+      // ① 单元健康表（ad_units：健康度=定义却零胜出 / 可见率<50%）
+      const HB = (h) => { const m = HEALTH[h] || ['未知', '#8a96b4']; return '<span style="color:'+m[1]+';font-weight:700">'+m[0]+'</span>'; };
+      let hh = '<b style="font-size:13px">广告单元健康度</b><div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>单元</th><th>格式</th><th>状态</th><th>胜出</th><th>收益(分成)</th><th>可见率</th><th>健康</th></tr></thead><tbody>';
+      const units = (d.ad_units||[]);
+      units.forEach(function(u){
+        hh += '<tr><td>'+String(u.ad_unit_id||'').slice(0,18)+(u.name?'<br><span class="muted">'+u.name+'</span>':'')+'</td><td>'+u.format+'</td><td>'+(u.status==='active'?'启用':'暂停')+'</td><td>'+u.wins+'</td><td>'+(u.payout_cny||0).toFixed(4)+'</td><td>'+(u.view_rate==null?'—':(u.view_rate*100).toFixed(0)+'%')+'</td><td>'+HB(u.health)+'</td></tr>';
+      });
+      hh += '</tbody></table></div>';
+      if(units.some(u=>u.health!=='healthy')) hh += '<div class="hint" style="margin-top:6px">⚠ 黄/红单元在漏量或漏看：零胜出先查底价与请求是否到达（集成自检），可见率低查广告位布局（是否被折叠/首屏外）。</div>';
+      document.getElementById('drillHealth').innerHTML = hh;
+      // ② 维度下钻表
+      const dl = (d.dim_label||'广告位');
+      let h = '<b style="font-size:13px">维度：'+dl+' · 近 '+d.days+' 天</b><div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>'+dl+'</th><th>请求</th><th>胜出</th><th>填充率</th><th>请求 eCPM</th><th>收益(分成)</th></tr></thead><tbody>';
+      (d.rows||[]).forEach(function(r){
+        const fr = r.fill_rate==null ? '—' : (r.fill_rate*100).toFixed(1)+'%';
+        h += '<tr'+(r.archived?' style="opacity:.5"':'')+'><td>'+r.key+(r.archived?' <span class="muted">(已下线)</span>':'')+(r.anomaly?' <span class="muted" title="胜出数大于请求数，通常是统计口径">⚠</span>':'')+'</td><td>'+r.requests+'</td><td>'+r.wins+'</td><td>'+fr+'</td><td>'+(r.ecpm_cny==null?'—':r.ecpm_cny)+'</td><td>'+(r.payout_cny||0).toFixed(4)+'</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      if(!(d.rows||[]).length) h += '<div class="muted">该维度在窗口内没有请求样本。</div>';
+      document.getElementById('drillTable').innerHTML = h;
+      document.getElementById('drillMeta').textContent = (d.unsupported_dims&&d.unsupported_dims.length)?('不支持的维度已忽略：'+d.unsupported_dims.join(',')):'';
+    }
+    async function loadDrill(){
+      const dim = document.getElementById('drillDim').value;
+      const days = document.getElementById('drillDays').value;
+      const k = (document.getElementById('apikey')||{}).value || '';
+      const r = await fetch('/api/publisher/report?dims='+encodeURIComponent(dim)+'&days='+days+(k?('&api_key='+encodeURIComponent(k)):''));
+      const d = await r.json().catch(function(){ return {}; });
+      if(d.rows) renderDrill(d);
+    }
+
     // R7（2026-10-26）：api_key 不再进页面 URL——历史版本支持 /publisher_report.html?api_key=pub_xxx，
     // 密钥会留在浏览器历史/分享链接里。现在 URL 带 key 时立刻搬进 sessionStorage 并用
     // history.replaceState 抹掉，本会话内自动填入输入框；刷新/分享出去的 URL 不再含密钥。
@@ -118,6 +169,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       const d = await r.json().catch(()=>({}));
       if (!r.ok || d.error) { kpi.innerHTML = '<div style="color:#c00">'+(d.error||('HTTP '+r.status))+'</div>'; receiptCard.style.display='none'; return; }
       fillKpi(d);
+      renderDrill(d);
       kpi.insertAdjacentHTML('beforeend', `<div>完播发奖 <b>${d.rewarded_granted}/${d.rewarded_total}</b></div><div>点击 <b>${d.clicks}</b></div><div>转化 <b>${d.conversions}</b></div><div>GMV <b>${d.gmv}</b></div>`);
       renderReceipts(d);
     }

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh">
 <head>
 <meta charset="utf-8" />
@@ -184,10 +184,20 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去注册</a>';
  return null;
  }
- var _keys = { pk: '', sk: '' };
+ // 读类 loader 统一出口（2026-10-27）：fetch 网络级异常此前未被 .json().catch 捕获，
+// 会导致卡片永久停在"加载中…"。这里把 fetch+json 一起包住，失败时返回 {error}，
+// loader 内部的 if(d.error) 分支即可正常显示"加载失败"。
+async function gfetch(url, opts){
+  try {
+    const r = await fetch(url, opts);
+    const j = await r.json().catch(function(){ return { error: 'HTTP ' + r.status + ' 响应解析失败' }; });
+    return j;
+  } catch (e) { return { error: '网络错误：' + (e && e.message ? e.message : e) }; }
+}
+var _keys = { pk: '', sk: '' };
  async function loadKey(){
  if (!whoami()) return;
- var d = await (await fetch('/api/publisher/key')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/publisher/key');
  var el = document.getElementById('key');
  if (d && (d.publishable_key || d.api_key)) {
  _keys.pk = d.publishable_key || '';
@@ -216,7 +226,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  }
  async function loadPay(){
  if (!whoami()) return;
- var d = await (await fetch('/api/publisher/payment')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/publisher/payment');
  if (d && !d.error) {
  document.getElementById('p-name').value = d.payee_name || '';
  document.getElementById('p-type').value = d.payee_type || '';
@@ -252,7 +262,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  if (!whoami()) return;
  var el = document.getElementById('rw-sum'), rs = document.getElementById('rw-reasons');
  el.textContent = '加载中…'; rs.textContent = '';
- var d = await (await fetch('/api/reward/summary')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/reward/summary');
  if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
  var total = Number(d.total || 0), granted = Number(d.granted || 0), rejected = Number(d.rejected || 0);
  var rate = total ? (granted / total * 100).toFixed(1) + '%' : '—';
@@ -265,7 +275,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  async function loadWh(){
  if (!whoami()) return;
  var el = document.getElementById('wh-list');
- var d = await (await fetch('/api/webhooks')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/webhooks');
  if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
  window._whEvents = d.events || []; // 后端要求 events 非空数组，创建时默认订阅全部（列表由后端下发）
  var items = d.items || [];
@@ -276,7 +286,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  (w.last_status?(' · 最近 ' + esc(w.last_status)):'') + '</span>' +
  '<span><button class="ghost" onclick="whTest(' + w.id + ')">测试</button> <button class="ghost" onclick="whDel(' + w.id + ')">删除</button></span></div>';
  }).join('') : '<div class="hint">还没有回调，填上方地址添加</div>';
- var dv = await (await fetch('/api/webhooks/deliveries')).json().catch(function(){ return {}; });
+ var dv = await gfetch('/api/webhooks/deliveries');
  var di = (dv.items || []).slice(0, 50);
  document.getElementById('wh-deliv').innerHTML = di.length ? di.map(function(x){
  return '<div class="hint">· ' + esc(String(x.created_at||'').slice(0,19)) + ' [' + esc(x.event) + '] ' + esc(x.status) + (x.last_error?(' · ' + esc(x.last_error)):'') + ' → ' + esc(x.url||'') + '</div>';
@@ -287,7 +297,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  var url = document.getElementById('wh-url').value.trim();
  if (!/^https?:\/\//.test(url)) return alert('请填写 http(s):// 开头的完整地址');
  var evs = window._whEvents || [];
- if (!evs.length) { try { var e0 = await (await fetch('/api/webhooks')).json(); evs = (e0 && e0.events) || []; } catch (e1) {} }
+ if (!evs.length) { try { var e0 = await gfetch('/api/webhooks'); evs = (e0 && e0.events) || []; } catch (e1) {} }
  if (!evs.length) return alert('后端未下发可订阅事件列表，请稍后重试');
  var r = await fetch('/api/webhooks', { method:'POST', headers:{'Content-Type':'application/json'},
  body: JSON.stringify({ url: url, events: evs }) });
@@ -297,7 +307,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  }
  async function whTest(id){
  var el = document.getElementById('wh-deliv'); el.textContent = '发送测试事件中（真实 POST 到你的地址，5 秒超时）…';
- var d = await (await fetch('/api/webhooks/' + id + '/test', { method:'POST' })).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/webhooks/' + id + '/test', { method:'POST' });
  el.innerHTML = d.ok
  ? '<span style="color:#34d399">测试通过 ✓（HTTP ' + d.status + '，地址可达且签名校验通过路径已发出）</span>'
  : '<span style="color:#f87171">测试失败：HTTP ' + d.status + (d.error?(' · ' + esc(d.error)):'') + '——请确认地址可达、能收 POST</span>';
@@ -313,7 +323,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  // ── 屏蔽广告主──
  async function loadBa(){
  if (!whoami()) return;
- var d = await (await fetch('/api/publisher/block-advertiser')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/publisher/block-advertiser');
  var el = document.getElementById('ba-list');
  if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
  var list = d.blocked || [];
@@ -345,20 +355,21 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  }
  async function loadDv(){
  if (!whoami()) return;
- var d = await (await fetch('/api/publisher/domain-verify/status')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/publisher/domain-verify/status');
  var el = document.getElementById('dv-record');
  if (d && d.error) { el.textContent = '加载失败：' + d.error; return; }
  el.innerHTML = _dvRecordHtml(d.record || {}) + (d.verified ? ' · <span style="color:#34d399">已验证 ✓（' + esc(String(d.verified_at?new Date(Number(d.verified_at)).toISOString().slice(0,10):'')) + '）</span>' : ' · <span style="color:#fbbf24">未验证</span>');
  }
  async function dvCheck(){
- var m = document.getElementById('dv-msg'); m.textContent = 'DNS 实时查询中…';
- var d = await (await fetch('/api/publisher/domain-verify/check', { method:'POST' })).json().catch(function(){ return {}; });
- m.textContent = d.hint || (d.verified ? '验证通过' : '未通过');
- loadDv();
+   var m = document.getElementById('dv-msg'); m.textContent = 'DNS 实时查询中…';
+   var d = await gfetch('/api/publisher/domain-verify/check', { method:'POST' });
+   if (d && d.error) { m.textContent = '校验失败：' + d.error + '（请重试）'; return; }
+   m.textContent = d.hint || (d.verified ? '验证通过' : '未通过');
+   loadDv();
  }
  async function dvInit(){
  if (!confirm('重新生成验证记录？旧 TXT 记录将失效（域名已验证的不受影响）。')) return;
- var d = await (await fetch('/api/publisher/domain-verify/init', { method:'POST' })).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/publisher/domain-verify/init', { method:'POST' });
  if (!d.ok) return alert('失败：' + (d.error || 'unknown'));
  document.getElementById('dv-record').innerHTML = _dvRecordHtml(d.record || {});
  document.getElementById('dv-msg').textContent = '已生成新记录';
@@ -366,7 +377,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  async function loadSettle(){
  if (!whoami()) return;
  var el = document.getElementById('settle'); el.textContent = '加载中…';
- var d = await (await fetch('/api/publisher/report')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/publisher/report');
  if (d && d.error) { el.textContent = d.error; return; }
  el.innerHTML = '<div class="kpi">' +
  '<div>媒体分成 <b>' + (Number(d.payout_cny || 0)).toFixed(4) + '</b> 元</div>' +
@@ -387,12 +398,12 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  async function loadPubEmail(){
  var sum = document.getElementById('pev-summary'); if (!sum) return;
  try {
- var me = await (await fetch('/api/account/me', { headers: { 'Authorization': 'Bearer ' + (window.Auth && Auth.token && Auth.token()) } })).json().catch(function(){ return {}; });
+ var me = await gfetch('/api/account/me', { headers: { 'Authorization': 'Bearer ' + (window.Auth && Auth.token && Auth.token()) } });
  if (!me || me.error || me.type !== 'publisher') { sum.textContent = '登录后可查看验证状态'; return; }
  window._pevUser = me.username;
  if (me.email_verified) { sum.innerHTML = '状态：<span style="color:#34d399">已验证</span> —— 提现不受限。'; return; }
  var smtp = false;
- try { var env = await (await fetch('/api/env')).json(); smtp = !!(env && env.smtp_configured); } catch (e) {}
+ try { var env = await gfetch('/api/env'); smtp = !!(env && env.smtp_configured); } catch (e) {}
  sum.innerHTML = '状态：<span style="color:#fbbf24">未验证</span> —— 提现前需完成验证。'
  + (smtp ? '' : '<br><span style="color:#fbbf24">平台邮件通道未配置时验证码无法送达：可联系运营人工核验。</span>');
  } catch (e) { sum.textContent = '加载失败：' + e.message; }
@@ -425,7 +436,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  // ── 自助出款 ──
  async function loadPayout(){
  if (!whoami()) return;
- var bal = await (await fetch('/api/publisher/payout/balance')).json().catch(function(){ return {}; });
+ var bal = await gfetch('/api/publisher/payout/balance');
  var el = document.getElementById('po-bal');
  if (bal && bal.error) { el.textContent = bal.error; return; }
  el.innerHTML = '<div>已计提 <b>' + (Number(bal.accrued_cny||0)).toFixed(2) + '</b> 元</div>' +
@@ -449,13 +460,34 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  + blocks.join('；') + '，现在提交出款会被拒绝。';
  } else tip.style.display = 'none';
  }
- var rs = await (await fetch('/api/publisher/payout-requests')).json().catch(function(){ return { items: [] }; });
+ var rs = await gfetch('/api/publisher/payout-requests').catch(function(){ return { items: [] }; });
  var list = document.getElementById('po-list');
  var items = rs.items || [];
  if (!items.length) { list.textContent = '暂无出款单'; return; }
- list.innerHTML = '<div class="tablewrap"><table style="width:100%;font-size:12px"><tr><th>#</th><th>金额</th><th>状态</th><th>时间</th><th>平台备注</th></tr>' +
- items.map(function(x){ return '<tr><td>' + x.id + '</td><td>' + (Number(x.amount_cny||0)).toFixed(2) + ' 元</td><td>' +
- esc(x.status) + '</td><td>' + esc(String(x.created_at||'').slice(0,19)) + '</td><td>' + esc(x.admin_note||'') + '</td></tr>'; }).join('') + '</table></div>';
+ // 提现进度时间线（对标 TopOn 打款状态流）：提交 → 平台审核 → 打款完成；驳回单独标红并附原因
+ const STEPS = [['pending','提交申请'],['approved','平台审核通过'],['paid','打款完成']];
+ list.innerHTML = items.map(function(x){
+   const rejected = x.status === 'rejected';
+   const done = { pending: 1, approved: 2, paid: 3, rejected: 2 }[x.status] || 1;
+   let steps = '<div style="display:flex;gap:0;align-items:center;margin:8px 0 4px">';
+   STEPS.forEach(function(s, i){
+     const reached = !rejected && (i+1) <= done;
+     const isRejectedNode = rejected && i === 1;
+     const color = isRejectedNode ? '#f87171' : (reached ? '#34d399' : '#3a4a6b');
+     const label = isRejectedNode ? '已驳回' : s[1];
+     steps += '<div style="text-align:center;min-width:86px">' +
+       '<div style="width:14px;height:14px;border-radius:50%;background:'+color+';margin:0 auto 4px"></div>' +
+       '<div style="font-size:11px;color:'+(reached||isRejectedNode?'#cdd8f2':'#8a96b4')+'">'+label+'</div></div>';
+     if (i < STEPS.length-1) steps += '<div style="flex:1;height:2px;background:'+(i+1<done?'#34d399':'#3a4a6b')+';margin:0 4px 14px"></div>';
+   });
+   steps += '</div>';
+   const when = esc(String(x.created_at||'').slice(0,19));
+   const note = x.admin_note ? '<div class="hint" style="margin-top:4px">平台备注：'+esc(x.admin_note)+'</div>' : '';
+   const amt = '<b style="font-size:15px">'+(Number(x.amount_cny||0)).toFixed(2)+'</b> 元';
+   return '<div style="border:1px solid #233048;border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#0d1730">' +
+     '<div style="display:flex;justify-content:space-between;align-items:center"><span>出款单 #'+x.id+' · '+amt+'</span>' +
+     '<span class="muted">'+when+'</span></div>' + steps + note + '</div>';
+ }).join('');
  }
  async function submitPayout(){
  var m = document.getElementById('po-msg');
@@ -472,7 +504,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  var AL_LABEL = { fill_rate: '填充率低于', ecpm: 'eCPM 低于', no_fill: '胜出数低于' };
  async function loadAlerts(){
  if (!whoami()) return;
- var d = await (await fetch('/api/publisher/alerts')).json().catch(function(){ return { rules: [], history: [] }; });
+ var d = await gfetch('/api/publisher/alerts').catch(function(){ return { rules: [], history: [] }; });
  window._rules = d.rules || [];
  var el = document.getElementById('al-list');
  var rows = (d.rules || []).map(function(r, i){
@@ -509,7 +541,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  // ── 胜出通知（nurl/burl/lurl 回打记录）+ 收入明细（impression-level 回传）──
  async function loadWinNotices(){
  if (!whoami()) { document.getElementById('wn-list').innerHTML = '<span class="hint">请先 <a href="/login.html">登录开发者账号</a> 后查看胜出通知</span>'; return; }
- var d = await (await fetch('/api/publisher/win-notices')).json().catch(function(){ return {}; });
+ var d = await gfetch('/api/publisher/win-notices');
  var el = document.getElementById('wn-list');
  if (d.error) { el.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
  window._wn = d.items || [];
@@ -531,8 +563,8 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}
  el.innerHTML = '<span class="hint">先刷新上面的「胜出通知」拿到曝光ID，再按曝光粒度回传收入明细。</span>';
  loadWinNotices(); return;
  }
- var d = await (await fetch('/api/publisher/ad-revenue', { method: 'POST', headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ imp_ids: impIds.slice(0, 500) }) })).json().catch(function(){ return {}; });
+ var _advBody = JSON.stringify({ imp_ids: impIds.slice(0, 500) });
+ var d = await gfetch('/api/publisher/ad-revenue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: _advBody });
  if (d.error) { el.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
  var rows = (d.items || []).map(function (x) {
  return '<tr><td>' + esc(x.imp_id) + '</td><td>#' + esc(String(x.campaign_id || '—')) + '</td><td>' +

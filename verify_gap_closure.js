@@ -49,11 +49,18 @@ function section(s) { results.push('\n[' + s + ']'); }
     assert.strictEqual(p.records.length, 1);
     assert.strictEqual(p.errors[0].why, 'BAD_APP_ID');
   });
-  await ta('sellers.json 至少包含自身 INTERMEDIARY 条目', async () => {
+  // 规范口径（trust.js 已按 IAB sellers.json 修正）：卖家数组叫 `sellers`（不是 identifiers），
+  // version 是 "1.0"；自身条目类型与 ads.txt 的 DIRECT 一致（默认 PUBLISHER，
+  // 仅当显式设 EXCHANGE_SELLER_AS_INTERMEDIARY=1 才是 INTERMEDIARY）。旧断言写的是
+  // 修正前的错误字段名（identifiers / INTERMEDIARY / version:"1"），会导致"明明已修正却判失败"。
+  await ta('sellers.json 至少包含自身条目（与 ads.txt DIRECT 一致）', async () => {
     const sj = await trust.sellersJson();
-    assert.ok(Array.isArray(sj.identifiers) && sj.identifiers.length >= 1);
-    assert.strictEqual(sj.identifiers[0].seller_type, 'INTERMEDIARY');
-    assert.strictEqual(sj.version, '1');
+    assert.ok(Array.isArray(sj.sellers) && sj.sellers.length >= 1, 'sellers 应为非空数组');
+    assert.strictEqual(sj.version, '1.0', 'version 应为 "1.0"（部分买方严格校验）');
+    const ourType = String(process.env.EXCHANGE_SELLER_AS_INTERMEDIARY || '') === '1' ? 'INTERMEDIARY' : 'PUBLISHER';
+    const self = sj.sellers.find(s => s.domain === trust.OUR_DOMAIN);
+    assert.ok(self, '必须包含自身条目');
+    assert.strictEqual(self.seller_type, ourType, '自身类型须与 ads.txt DIRECT 一致');
   });
   t('我方 ads.txt 内容含自身 DIRECT 声明', () => {
     assert.ok(trust.adsTxtContent().includes(trust.OUR_DOMAIN));
@@ -63,7 +70,9 @@ function section(s) { results.push('\n[' + s + ']'); }
   // ───────── 2. Pacing ─────────
   section('Tier0 Pacing：时段 + 频控 + 流量曲线');
   t('daypart：掩码可精确控制星期/小时', () => {
-    const mask = pacing.daypartNormalize({ days: [1, 2, 3, 4, 5], hours: [9, 10] }); // 工作日 9-10 点
+    // 注意 daypartNormalize 的 days 是【内部约定 0=周一 … 6=周日】（UI 的 1=周一 由
+    // daypartMaskFromDaysHours 在入口处减 1 转换）。这里直接调归一化函数，必须用内部口径。
+    const mask = pacing.daypartNormalize({ days: [0, 1, 2, 3, 4], hours: [9, 10] }); // 工作日 9-10 点
     assert.strictEqual(mask.length, 42, '42 个 hex = 168 位');
     const mon9 = new Date(2026, 0, 5, 9, 0);  // 2026-01-05 是周一
     const mon11 = new Date(2026, 0, 5, 11, 0);

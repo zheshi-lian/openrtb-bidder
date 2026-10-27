@@ -664,6 +664,10 @@ async function callModel(llm, system, user, opts) {
 function buildPrompt(tool, b, mode) {
   const content = clean(b.content || b.text || b.prompt, MAX_INPUT);
   if (tool === 'astrology') {
+    // ── 英文版（2026-10-27）：/en/horoscope/* 用 lang:'en' 委托独立模块 ──
+    if (String(b.lang || '').toLowerCase() === 'en') {
+      return require('./ai_astro_en').build(b, mode);
+    }
     const sign = SIGNS.indexOf(b.sign) >= 0 ? b.sign : (SIGNS.indexOf(content) >= 0 ? content : '白羊座');
     const period = PERIODS[b.type] ? b.type : 'daily';
     const name = clean(b.name, 20);
@@ -981,7 +985,8 @@ module.exports = function register(ctx) {
     } else if (tool === 'astrology') {
       if (!out) {
         source = 'fallback';
-        if (mode === 'compat') result = fallbackAstrologyCompat(p.signA, p.signB);
+        if (p.lang === 'en') { result = require('./ai_astro_en').fallback(p.sign, p.mode); }
+        else if (mode === 'compat') result = fallbackAstrologyCompat(p.signA, p.signB);
         else result = mode === 'deep' ? fallbackAstrologyDeep(p.sign, clean(b.name, 20), p.style === 'mystic') : fallbackAstrology(p.sign, p.period, clean(b.name, 20), p.style === 'mystic');
       }
       else result = out;

@@ -33,7 +33,8 @@ tr:hover{background:#1a2744}
 </div>
 
 <div class="panel">
-  <h3>① 当前规则</h3>
+  <h3>① 当前规则 · 可视化分层</h3><p class="hint" style="margin-top:6px">同一作用域 + 广告位 + 国家 + 模式的规则为一叠瀑布层，<b>从上到下按层级顺序调用</b>。用 ▲▼ 调整层序，改动即时生效（读写同一份运营配置）。</p>
+  <div id="wf-layers"><div class="empty">加载中…</div></div>
   <div class="tablewrap"><table>
     <thead><tr>
       <th>ID</th><th>作用域</th><th>广告位</th><th>国家</th><th>需求方</th>
@@ -119,17 +120,59 @@ async function loadWf(){
     tb.innerHTML='<tr><td colspan="11" class="empty">当前<b>没有任何规则</b>（不是加载失败）。<br>可在上方「② 新增规则」添加，或到 <a href="/strategy.html" style="color:#7fd1ff">运营后台</a> 配置。</td></tr>';
     return;
   }
-  tb.innerHTML='';
-  rows.forEach(w=>{
-    const tr=document.createElement('tr');
+  window._wfRows = rows;
+  // 可视化分层：按 作用域+广告位+国家+模式 分组，组内按 position 升序渲染成瀑布层栈
+  const groups = {};
+  rows.forEach(function(w){
+    const gk = [w.scope, w.ad_unit_id||'-', w.country, w.mode||'parallel'].join(' | ');
+    (groups[gk] = groups[gk] || []).push(w);
+  });
+  let html = '';
+  Object.keys(groups).forEach(function(gk){
+    const g = groups[gk].slice().sort(function(a,b){ return a.position - b.position; });
+    html += '<div style="margin:14px 0 18px"><div class="hint" style="margin-bottom:8px"><b>作用域 '+esc(gk.split(' | ')[0])+'</b> · 广告位 '+esc(gk.split(' | ')[1])+' · 国家 '+esc(gk.split(' | ')[2])+' · <span class="tag">'+esc(gk.split(' | ')[3])+'</span> · 共 '+g.length+' 层</div>';
+    g.forEach(function(w, i){
+      const on = Number(w.enabled);
+      html += '<div style="display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid #233048;border-left:4px solid '+(on?'#3b82f6':'#3a4a6b')+';border-radius:8px;background:#0d1730;margin-bottom:6px'+(on?'':' ;opacity:.55')+'">' +
+        '<div style="flex:0 0 34px;text-align:center"><div style="width:26px;height:26px;border-radius:50%;background:#12315a;color:#7fd1ff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">'+i+'</div><div style="font-size:10px;color:#8a96b4">层级 '+w.position+'</div></div>' +
+        '<div style="flex:1"><span class="tag info">'+esc(w.demand_source)+'</span> ' +
+        '<span class="muted">底价 ¥'+w.floor_cny+' · '+(w.timeout_ms||0)+'ms</span>' +
+        '<span class="tag '+(on?'ok':'no')+'" style="margin-left:8px">'+(on?'启用':'停用')+'</span></div>' +
+        '<div style="flex:0 0 auto;display:flex;gap:6px">' +
+        '<button class="btn ghost" style="padding:3px 9px;font-size:12px" onclick="moveWf('+w.id+','+(i>0?g[i-1].id:0)+')" '+(i>0?'':'disabled')+'>▲</button>' +
+        '<button class="btn ghost" style="padding:3px 9px;font-size:12px" onclick="moveWf('+w.id+','+(i<g.length-1?g[i+1].id:0)+')" '+(i<g.length-1?'':'disabled')+'>▼</button>' +
+        '<button class="btn ghost" style="padding:3px 9px;font-size:12px" onclick="tglWf('+w.id+','+(on?0:1)+')">'+(on?'停用':'启用')+'</button>' +
+        '<button class="btn danger" style="padding:3px 9px;font-size:12px" onclick="delWf('+w.id+')">删</button></div></div>';
+    });
+    html += '</div>';
+  });
+  html += '<details style="margin-top:8px"><summary class="hint" style="cursor:pointer">表格视图（原始字段）</summary><div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>ID</th><th>作用域</th><th>广告位</th><th>国家</th><th>需求方</th><th>层级</th><th>底价(元)</th><th>模式</th><th>超时(ms)</th><th>状态</th><th>操作</th></tr></thead><tbody id="wtbl-raw"></tbody></table></div></details>';
+  document.getElementById('wf-layers').innerHTML = html;
+  const raw = document.getElementById('wtbl-raw');
+  rows.forEach(function(w){
+    const tr = raw.insertRow();
     tr.innerHTML='<td>'+w.id+'</td><td>'+esc(w.scope)+'</td><td>'+esc(w.ad_unit_id||'-')+'</td><td>'+esc(w.country)+'</td>'+
       '<td><span class="tag info">'+esc(w.demand_source)+'</span></td><td>'+w.position+'</td><td>'+w.floor_cny+'</td>'+
       '<td><span class="tag">'+esc(w.mode||'parallel')+'</span></td><td>'+(w.timeout_ms||0)+'</td>'+
       '<td><span class="tag '+(Number(w.enabled)?'ok':'no')+'">'+(Number(w.enabled)?'启用':'停用')+'</span></td>'+
-      '<td><button class="btn ghost" style="padding:4px 10px;font-size:12px" onclick="tglWf('+w.id+','+(Number(w.enabled)?0:1)+')">'+(Number(w.enabled)?'停用':'启用')+'</button> '+
-      '<button class="btn danger" style="padding:4px 10px;font-size:12px" onclick="delWf('+w.id+')">删</button></td>';
-    tb.appendChild(tr);
+      '<td><button class="btn danger" style="padding:4px 10px;font-size:12px" onclick="delWf('+w.id+')">删</button></td>';
   });
+  document.getElementById('wtbl').closest('.tablewrap').style.display='none';
+}
+
+async function moveWf(id, otherId){
+  if (!otherId) return;
+  const rows = window._wfRows || [];
+  const a = rows.find(function(w){ return w.id === id; });
+  const b = rows.find(function(w){ return w.id === otherId; });
+  if (!a || !b) return;
+  // 两层互换 position（PUT 部分更新），完成后刷新重渲染
+  await Promise.all([
+    fetch('/api/waterfall/'+a.id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ position: b.position }) }),
+    fetch('/api/waterfall/'+b.id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ position: a.position }) })
+  ]);
+  msg('层序已调整');
+  loadWf();
 }
 
 async function addWf(){
