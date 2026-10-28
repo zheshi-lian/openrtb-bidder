@@ -252,6 +252,26 @@ async function scoreOwnDemand(brArg, opts = {}) {
       const set = new Set(pubBlockedAdvs);
       rows = rows.filter(c => !set.has(String(c.advertiser || '').toLowerCase()));
     }
+    // ── 探索流量保底（2026-10-28）：解新计划冷启动死锁 ─────────────────────
+    // 学习期需要 100 条带标签样本，但新计划 perf/goalMult=1 的中性出价永远打不过老计划
+    // 的意图模型加成 → 拿不到曝光 → 永远学不出来（实拍：新计划 8 CPM 输老计划 12 CPM）。
+    // 解法不是抬价（CPM 目标上限是广告主的预算承诺，不可越），而是【分层探索】：
+    // 以 EXPLORE_PROB 概率把本场拍卖变成「探索场」——只有冷启动计划参竞（建单 ≤7 天），
+    // 老计划让位。代价是老计划 ~15%×(冷计划数/总候选) 的曝光让渡，换来平台供给多样性。
+    // ext.cold_start 标记让胜出响应可解释（bid-insight 同口径）。
+    let exploreRound = false;
+    {
+      const EXPLORE_PROB = Number(process.env.EXPLORE_PROB || 0.15);
+      const EXPLORE_MAX_AGE_MS = 7 * 86400000;
+      if (rows && rows.length > 1 && Math.random() < EXPLORE_PROB) {
+        const _now = Date.now();
+        const cold = rows.filter(c => {
+          const ms = Number(c.start_date) || 0;   // start_date 为 ms 纪元；0=未设开始时间 → 视为老计划不给探索加权
+          return ms > 0 && (_now - ms) <= EXPLORE_MAX_AGE_MS;
+        });
+        if (cold.length && cold.length < rows.length) { rows = cold; exploreRound = true; }
+      }
+    }
     let best = null, fallback = null, bestPrime = null;   // best=相关性达标；fallback=相关性不足但其它均合规（保证合法请求都有应答，不空跑库存）；bestPrime=eCPM′ 对照赢家（仅用于 shadow 评估）
     if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] rows=' + rows.length + ' ctxCats=' + JSON.stringify(Array.from(ctxCats)));
     // no-bid 原因收集（2026-10-23）：媒体/广告主只会看到"没有匹配的广告"，无法自助排查。
@@ -639,6 +659,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
           adm: _rwAdm.adm, crid, cid: String(best.c.id),
           ext: {
             req_imp_id: String(imp.id || ''),
+            // 探索场标记：本次胜出发生在"只有冷启动计划参竞"的探索场（保底机制可审计）
+            ...(exploreRound ? { explore: true, cold_start: true } : {}),
             // B1：本条 adm 里被平台补了几个可点链接（不是广告主自己写的）——可自查，不静默
             ...(_rwAdm.rewritten > 0 ? { cta_rewrite: { count: _rwAdm.rewritten, to: '/win?k=l' } } : {}),
             cid: best.c.id, advertiser: best.c.advertiser || '',

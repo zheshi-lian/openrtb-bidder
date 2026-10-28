@@ -89,7 +89,10 @@ async function refresh() {
       "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name," +
       // P0-1/P0-3（2026-10-27 排期）：D 因子归因完整度与计划级形态定向。此前 attribution_partner
       // 根本不在快照里，bid_kernel 的 hasMmp 兜底读到的恒是 undefined —— 补上才真正可用。
-      "COALESCE(attribution_partner,'') attribution_partner,COALESCE(ad_formats,'') ad_formats FROM adv_campaign " +
+      "COALESCE(attribution_partner,'') attribution_partner,COALESCE(ad_formats,'') ad_formats," +
+      // 2026-10-28 探索流量保底：快照带 start_date（ms 纪元），竞价侧识别冷启动计划（≤7 天）。
+      // 注意用 start_date 而非 created_at——adv_campaign 建表就没有 created_at 列（曾致 refresh 空转、全站 0 候选）。
+      "COALESCE(start_date,0) start_date FROM adv_campaign " +
       "WHERE status=1 AND (review_status IS NULL OR review_status='approved') " +
       "AND (advertiser='' OR advertiser IN (SELECT advertiser FROM adv_balance WHERE balance_micros>0))"
     );
