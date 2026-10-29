@@ -50,6 +50,20 @@ async function api(method, path, body, token) {
   log(!!it2 && it2.contributes === 'fields', '?fmt=ai_result → 贡献文案（同一支素材结论不同）', it2 && it2.contributes);
   log(u2.data.judged_by === 'ai_result', '回显判定所用形态 judged_by', String(u2.data.judged_by));
 
+  // ── 激励位徽标同口径（rewarded：视频源=full，纯文案=fields）──
+  // 之前 rewarded 落到 type==='html' 判定，type=video 的激励素材被标「不投放」、
+  // 实际却在激励位有真实曝光/转化 —— 徽标与投放自相矛盾。
+  const rv = await api('POST', '/api/creatives', { advertiser: S, format: 'rewarded', type: 'video', title: '激励视频素材', media_url: 'https://cdn.example.com/rw.mp4', duration_sec: 15, creative_status: 'approved' }, T);
+  const rvId = rv.data && rv.data.id;
+  const u3 = await api('GET', '/api/creative-lib/asset-usage?fmt=rewarded', null, T);
+  const it3 = ((u3.data && u3.data.items) || []).find(x => x.id === rvId);
+  log(!!it3 && it3.contributes === 'full' && it3.reason === 'rewarded_video', '?fmt=rewarded 视频源 → 投放素材本体（与 pickCreative 同口径）', it3 && (it3.contributes + '/' + it3.reason));
+  const rc = await api('POST', '/api/creatives', { advertiser: S, format: 'rewarded', type: 'html', title: '只有文案的激励素材', content: '看完解锁星盘相位', landing_url: 'https://a.com', creative_status: 'approved' }, T);
+  const rcId = rc.data && rc.data.id;
+  const u4 = await api('GET', '/api/creative-lib/asset-usage?fmt=rewarded', null, T);
+  const it4 = ((u4.data && u4.data.items) || []).find(x => x.id === rcId);
+  log(!!it4 && it4.contributes === 'fields' && it4.reason === 'rewarded_copy', '?fmt=rewarded 纯文案 → 贡献文案（兜底视频+标题，仍归因）', it4 && (it4.contributes + '/' + it4.reason));
+
   // ── P2-5 素材组 ──
   const g2 = await api('POST', '/api/creatives', { advertiser: S, format: 'banner', type: 'html', title: '合规banner2', content: '<div style="padding:8px">买它2</div>', landing_url: 'https://a.com', width: 300, height: 250, creative_status: 'approved' }, T);
   const ids = [gid, g2.data.id].filter(Boolean);

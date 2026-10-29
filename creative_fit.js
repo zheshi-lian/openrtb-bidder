@@ -35,6 +35,14 @@ function creativeCopy(cr) {
   return { html: false, title: goodTitle ? title : '', body: goodBody ? body : '', landingUrl };
 }
 
+/** 激励位「有真实视频源」判定（与投放侧激励路径同口径）：
+ *  VAST 内容（投放侧还会再验真伪）或 mp4/m3u8/webm/mov 媒体文件 —— 有才算投放素材本体 */
+function videoSourceOf(cr) {
+  if (!cr) return false;
+  if (/<VAST[\s>]|<InLine[\s>]/i.test(String(cr.content || ''))) return true;
+  return /\.(mp4|m3u8|webm|mov)(\?|$)/i.test(String(cr.media_url || ''));
+}
+
 /**
  * 创意与请求形态是否匹配（native 必须 native 类、push 必须 push 类，否则回落到按形态合成）
  * @returns {boolean} true = 该素材会被真实投放
@@ -42,6 +50,11 @@ function creativeCopy(cr) {
 function creativeFits(cr, fmt) {
   if (!cr) return false;
   if (cr.type === 'vast') return true;
+  // 激励位与投放侧 pickCreative('rewarded') 同口径（routes_ssp.js 激励路径只按 format 匹配、
+  // 不过滤 type，选中即归因 crid）：有真实视频源 → 投放素材本体；只有文案 → 出平台兜底视频
+  // + 素材标题（贡献文案，同样归因）。此前落到末行 type==='html' 判定，type=video 的激励
+  // 素材被标「不投放」，而它在激励位有真实曝光/转化 —— 徽标与投放自相矛盾（#100 实测）。
+  if (fmt === 'rewarded') return videoSourceOf(cr) || !!creativeCopy(cr);
   // 'any' 是"任意形态都能投"的兜底素材：有真实文案就按形态合成（带点击/落地），
   // 没文案才判 false —— 直接 false 会落到平台占位模板，比广告主自己的文案更糟。
   if (cr.format === 'any') return !!creativeCopy(cr);
@@ -59,4 +72,4 @@ function creativeFits(cr, fmt) {
   return cr.type === 'html';
 }
 
-module.exports = { PLACEHOLDER_TITLE_RE, AI_NATIVE_FORMATS, creativeCopy, creativeFits };
+module.exports = { PLACEHOLDER_TITLE_RE, AI_NATIVE_FORMATS, creativeCopy, videoSourceOf, creativeFits };

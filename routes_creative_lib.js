@@ -107,6 +107,21 @@ module.exports = function register(ctx) {
     if (cr.type === 'vast') {
       return { uses_asset: !!ok, reason: 'vast', note: 'VAST 视频：该形态会直接投放你的素材' };
     }
+    if (slot === 'rewarded') {
+      // 与投放侧激励路径同口径（pickCreative('rewarded') 只看 format、选中即归因 crid）：
+      // 有视频源=投放素材本体；只有文案=出平台兜底视频+素材标题（贡献文案，同样归因）。
+      // 此前落到末行 type==='html' 判定，把 type=video 的激励素材误标「不投放」，
+      // 而它在激励位有真实曝光/转化 —— 报表同一行自相矛盾。
+      if (creativeFit.videoSourceOf(cr)) {
+        return { uses_asset: true, reason: 'rewarded_video', note: '激励视频：会播放你的视频素材（mp4/VAST），曝光与转化归因到这条素材' };
+      }
+      const cp = creativeFit.creativeCopy(cr);
+      return cp
+        ? { uses_asset: false, contributes: 'fields', reason: 'rewarded_copy',
+            note: '激励位：这条素材没有可播的视频源，会出平台兜底视频 + 你的标题并归因到这条素材 —— 传一个 mp4/VAST 即可升级为投放素材本体' }
+        : { uses_asset: false, reason: 'rewarded_empty',
+            note: '激励位：既无视频源也无文案，补 mp4/VAST 视频或至少一句标题即可参与' };
+    }
     if (cfmt === 'any') {
       return ok
         ? { uses_asset: true, reason: 'any', note: '通用兜底：有文案就能投，平台按实际形态合成（带点击与落地）' }
@@ -168,7 +183,8 @@ module.exports = function register(ctx) {
       formats: ['banner', 'native', 'interstitial', 'rewarded', 'playable', 'push', 'video', 'vast'],
       uses_asset: true,
       title: '常规形态',
-      why: '会投放你的素材；前提是 type 与形态匹配（例：push 需 type=push，playable 需完整 HTML5 文档）。',
+      why: '会投放你的素材；前提是 type 与形态匹配（例：push 需 type=push，playable 需完整 HTML5 文档，'
+        + 'rewarded 需 mp4/VAST 视频源 —— 只有文案时激励位出平台兜底视频+你的标题并归因到该素材）。',
     },
   };
 
