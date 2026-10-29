@@ -11,11 +11,23 @@
 code{background:#0c0d12;padding:1px 5px;border-radius:4px;color:#c4b5fd}
 .seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#15171f;color:#9aa0ad}
 /* 步骤导航：页面原本是 12 个平铺卡片、编号还是 ①/①.1/③.1 这种打补丁式写法，
-   用户进来不知道先做哪一步。改成「四步 + 锚点」，编号即顺序即路径。 */
+   用户进来不知道先做哪一步。改成「四步 + 锚点」，编号即顺序即路径。
+   2026-10-30 走查再改：步骤1 的 5 张卡同编号导致"到底做哪张"不可读——
+   状态/资料卡去掉步骤前缀，高级备选与资料折叠；并按投放类型分叉（App/MMP 与 Web/第一方）。 */
 .stepbar{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
 .stepbar .step{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:#0e1628;border:1px solid #223154;color:#a5aab5;text-decoration:none;font-size:12.5px}
 .stepbar .step:hover{border-color:#8b5cf6;color:#dce7f7}
 .stepbar .step b{display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;border-radius:50%;background:#1d2b47;color:#c4b5fd;font-size:11px}
+.stepbar .step.done{border-color:#27ae60}
+.stepbar .step.done b{background:#27ae60;color:#fff}
+.stepbar .step.dim{opacity:.35}
+.pathbar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+.pathbar .path{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:14px;background:#0e1628;border:1px solid #223154}
+.pathbar .path.mmp{border-color:#27ae60}
+.pathbar .path.web{border-color:#8b5cf6}
+.pathbar .path b{font-size:14px}
+.pathbar .path .btn2{align-self:flex-start}
+@media(max-width:760px){.pathbar{grid-template-columns:1fr}}
 .stepsec{scroll-margin-top:80px}
 details.card>summary{cursor:pointer;font-weight:600;padding:2px 0}
 details.card>summary::marker{color:#c4b5fd}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
@@ -24,17 +36,32 @@ details.card>summary::marker{color:#c4b5fd}</style><link rel="stylesheet" href="
 
 <div id="ctop"></div>
 <div id="dirnav" class="dirnav"></div>
-<header><b>归因 / 追踪 Attribution</b><span class="hint">按下面四步走完就能收到真实回传：<b>选平台生成接入包 → 把监测链接填进 MMP 后台 → 定事件口径 → 对账验收</b>。平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接。</span></header>
+<header><b>归因 / 追踪 Attribution</b><span class="hint">先选你的投放类型，再按对应步骤走：<b>App / 接 MMP 走 1→2→4；Web / 落地页走 3→4（不需要 MMP）</b>。平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接。</span></header>
 <div class="wrap">
 
+<!-- 路径分叉（2026-10-30 走查）：此前四步全是 MMP 叙事，Web 广告主不知道自己可以只走 3→4 -->
+<div class="pathbar">
+  <div class="path mmp">
+    <b>📱 App / 已采购 MMP</b>
+    <span class="hint">走 <a href="#s1">① 生成接入包</a> → <a href="#s2">② 填进 MMP 后台</a> → <a href="#s4">④ 对账验收</a>（约 10 分钟，不用自己拼 URL）</span>
+    <button class="btn2" onclick="filterPath('mmp')">只看这条路径</button>
+  </div>
+  <div class="path web">
+    <b>🌐 Web / 落地页推广</b>
+    <span class="hint">走 <a href="#s3">③ 生成 UTM 投放链接 + 第一方回传</a> → <a href="#s4">④ 对账验收</a>（约 5 分钟，<b>不需要 MMP</b>）</span>
+    <button class="btn2" onclick="filterPath('web')">只看这条路径</button>
+  </div>
+</div>
+<div id="pathReset" style="display:none;margin:-6px 0 12px"><button class="btn2" onclick="filterPath('all')">显示全部卡片</button> <span class="hint">当前只显示所选路径相关的卡片。</span></div>
+
 <div class="stepbar">
-<a class="step" href="#s1"><b>1</b> 选平台 · 生成接入包</a>
-<a class="step" href="#s2"><b>2</b> 打通监测链路</a>
-<a class="step" href="#s3"><b>3</b> 定事件口径</a>
-<a class="step" href="#s4"><b>4</b> 对账与验收</a>
+<a class="step" id="stepN1" href="#s1"><b>1</b> 选平台 · 生成接入包</a>
+<a class="step" id="stepN2" href="#s2"><b>2</b> 打通监测链路</a>
+<a class="step" id="stepN3" href="#s3"><b>3</b> 定事件口径</a>
+<a class="step" id="stepN4" href="#s4"><b>4</b> 对账与验收</a>
 </div>
 
-<div id="s1" class="card stepsec" style="border:2px solid #27ae60">
+<div id="s1" data-path="mmp" class="card stepsec" style="border:2px solid #27ae60">
 <h3>步骤 1 · 生成 MMP 接入包 <span class="seg" style="background:#27ae60;color:#fff">推荐路径</span></h3>
 <p class="hint">选一家 MMP → 点「生成接入包」→ 把返回的那条回传地址<b>整条</b>粘进对方后台 → 点「自检」确认链路通。不用自己拼 URL，也不用联系我方人员。接入包里带本平台签发的路由令牌（<code>rt</code>），对方回传时凭它验签。</p>
 <div class="row">
@@ -47,11 +74,11 @@ details.card>summary::marker{color:#c4b5fd}</style><link rel="stylesheet" href="
 <div id="pvOut" class="hint" style="margin-top:8px">生成后这里会显示：可粘贴的回传地址、接入清单、自检结论。</div>
 </div>
 
- <div class="card">
- <h3>步骤 1 · 已配置的 MMP / 归因平台</h3>
+ <div class="card" data-path="mmp">
+ <h3>接入状态 · 已配置的回传地址 <span class="seg">不是操作 · 配置在上方生成</span></h3>
  <div id="mmpList" class="hint">加载中…</div>
- <h3 style="margin-top:18px">步骤 1 · 手工填写回传地址 <span class="seg">高级</span></h3>
- <p class="hint">只有在你已经有一条自己的 postback 地址时才用这里（例如对方要求固定域名）。否则请用上方的「生成接入包」——手工填的地址不带验签令牌，对账时无法区分来源。</p>
+ <h3 style="margin-top:18px">备选 · 手工填写回传地址 <span class="seg">高级 · 不推荐</span></h3>
+ <p class="hint">只有在你已经有一条自己的 postback 地址时才用这里（例如对方要求固定域名）。否则请用上方的「生成接入包」——手工填的地址不带验签令牌，对账时无法区分来源。<b>注意：只选平台、不填回传地址的配置收不到任何回传数据</b>。</p>
  <div class="row">
  <div style="flex:2"><label>平台 provider</label>
  <select id="mprov"><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="singular">Singular</option><option value="kochava">Kochava</option><option value="tenjin">Tenjin</option><option value="branch">Branch</option></select></div>
@@ -61,24 +88,24 @@ details.card>summary::marker{color:#c4b5fd}</style><link rel="stylesheet" href="
  <div class="hint" id="mmpMsg" style="margin-top:8px"></div>
  </div>
 
- <div class="card" style="border:2px solid #8b5cf6">
- <h3>步骤 1 · 回传健康度（近 7 天） <span class="seg" style="background:#8b5cf6;color:#fff">看这里判断是否接成功</span></h3>
+ <div class="card" data-path="mmp" style="border:2px solid #8b5cf6">
+ <h3>接入健康度（近 7 天） <span class="seg" style="background:#8b5cf6;color:#fff">看这里判断是否接成功</span></h3>
  <div id="mmpHealth" class="hint">加载中…</div>
  </div>
 
- <div class="card">
- <h3>步骤 1 · MMP 选型参考 <span class="seg">第三方套餐以官方为准</span></h3>
- <p class="hint">MMP 由你自行选择与采购，<b>平台侧对接方式不因套餐而有差异</b>：能力、字段映射、验签都一致。各家功能与计量口径以其官方当期说明为准。</p>
+ <details class="card" data-path="mmp">
+ <summary>MMP 选型参考 <span class="seg">资料阅读 · 第三方套餐以官方为准</span></summary>
+ <p class="hint" style="margin-top:8px">MMP 由你自行选择与采购，<b>平台侧对接方式不因套餐而有差异</b>：能力、字段映射、验签都一致。各家功能与计量口径以其官方当期说明为准。</p>
  <div class="row">
  <div style="flex:2"><label>provider</label><input id="plProv" class="mono" value="appsflyer"></div>
  <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="loadPlan()">查看选型说明</button></div>
  </div>
  <div id="plOut" class="hint" style="margin-top:8px"></div>
- </div>
+ </details>
 
 
 
- <div id="s2" class="card stepsec">
+ <div id="s2" data-path="mmp" class="card stepsec">
  <h3>步骤 2 · 监测链接模板与 macro（填进 MMP 的「跟踪链接」）</h3>
  <p class="hint">平台在投放时向以下宏注入实时值。填进 MMP 后台即可打通点击/曝光归因；<b>如果用了步骤 1 生成的接入包，这里通常不用改</b>——接入包已经带了这些参数。</p>
  <!-- 监测链接按当前站点域名生成：此前写死 dellai.xyz，自建部署的用户照抄会打错域名、归因全丢 -->
@@ -99,15 +126,18 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  })();
  </script>
 
- <h3 style="margin-top:16px">用上面的模板生成一条可点的测试链接</h3>
- <p class="hint">联调用：生成带真实 <code>impid / clickid</code> 的链接，可直接发请求验证端到端链路（不产生真实扣费）。</p>
-
- 
+ <div class="card" data-path="mmp" style="margin-top:14px">
+ <h3>联调工具 · 生成一条可点的测试链接</h3>
+ <p class="hint">生成带真实 <code>impid / clickid</code> 的链接验证端到端链路（不产生真实扣费）。顺序：<b>先在浏览器打开「曝光监测链接」→ 再打开「点击监测链接」→ 最后跑下面的回传模拟</b>，三步全通后回传健康度会出数据。</p>
  <div style="margin:12px 0;padding:12px;background:#12141a;border-radius:6px;border:1px solid #343946">
- <div class="row" style="align-items:center">
+ <div class="row" style="align-items:flex-end">
  <div style="flex:1">
  <label>测试 Campaign ID</label>
- <input id="testCid" class="mono" placeholder="如 99038 或 CTEST001" style="background:#0c0d12">
+ <input id="testCid" class="mono" placeholder="自动带出你的在投计划" style="background:#0c0d12">
+ </div>
+ <div style="flex:2">
+ <label>落地页 URL（点击链接必填，/click 用它跳转）</label>
+ <input id="testLand" class="mono" placeholder="https://your-landing.example.com" style="background:#0c0d12">
  </div>
  <div style="flex:1">
  <label>测试媒体域名</label>
@@ -118,31 +148,31 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
  </div>
  </div>
- 
+
  <div id="testLinksResult" style="display:none">
  <h3 style="margin-top:16px">生成的测试链接</h3>
  <div style="display:grid;gap:10px">
  <div>
- <label>点击监测链接（含真实 impid 模板）</label>
- <div style="display:flex;gap:8px;align-items:center">
- <code id="clickLink" style="flex:1;background:#0c0d12;padding:8px;border-radius:4px;font-size:12px;word-break:break-all"></code>
- <button class="btn2" onclick="copyLink('clickLink')">复制</button>
- </div>
- </div>
- <div>
- <label>曝光监测链接</label>
+ <label>第 1 步 · 曝光监测链接（先在浏览器打开这条）</label>
  <div style="display:flex;gap:8px;align-items:center">
  <code id="viewLink" style="flex:1;background:#0c0d12;padding:8px;border-radius:4px;font-size:12px;word-break:break-all"></code>
  <button class="btn2" onclick="copyLink('viewLink')">复制</button>
  </div>
  </div>
  <div>
- <label>cURL 测试命令（模拟 MMP 回传）</label>
+ <label>第 2 步 · 点击监测链接（再打开这条，应 302 跳到落地页并带 al_click 参数）</label>
+ <div style="display:flex;gap:8px;align-items:center">
+ <code id="clickLink" style="flex:1;background:#0c0d12;padding:8px;border-radius:4px;font-size:12px;word-break:break-all"></code>
+ <button class="btn2" onclick="copyLink('clickLink')">复制</button>
+ </div>
+ </div>
+ <div>
+ <label>第 3 步 · cURL 测试命令（模拟 MMP 回传，impid 用联调豁免前缀，直接入账）</label>
  <pre id="curlExample" style="margin:0"></pre>
  <button class="btn2" onclick="copyLink('curlExample')" style="margin-top:8px">复制 cURL</button>
  </div>
  <div>
- <label>事件流测试（模拟完整归因链路）</label>
+ <label>或一键 · 事件流测试（模拟完整归因链路）</label>
  <button onclick="simulateEventFlow()" style="background:#8b5cf6">模拟事件流</button>
  <span class="hint" id="eventFlowStatus" style="margin-left:8px"></span>
  </div>
@@ -150,7 +180,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
  </div>
 
- <details class="card">
+ <details class="card" data-path="mmp">
  <summary>步骤 2（可选）· 联调工具：测试设备 ID</summary>
  <p class="hint">填入一台测试设备的 ID（如 IDFA/GAID 或指纹），联调时可用它绕过频次控制、强制命中，验证归因与回传链路。下方可复制或导出二维码供手机扫码。</p>
  <div class="row">
@@ -162,8 +192,8 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </details>
 
 
- <div id="s3" class="card stepsec" style="border:2px solid #8b5cf6">
- <h3>步骤 3 · UTM 规范 + 投放链接生成器</h3>
+ <div id="s3" data-path="web mmp" class="card stepsec" style="border:2px solid #8b5cf6">
+ <h3>步骤 3 · UTM 规范 + 投放链接生成器 <span class="seg" style="background:#8b5cf6;color:#fff">Web 推广的主路径</span></h3>
  <p class="hint">为什么必须先做这一步：同一个计划如果被人写成 <code>source=Google / google / Google-Search</code>，报表就会裂成三行 —— 量越小碎得越狠，接了 MMP 也只是把垃圾搬过去。生成器强制必填三项、medium 走受控词表、UTM 里检测到手机号/邮箱直接拒绝。</p>
  <div class="row">
  <div style="flex:3"><label>落地页 URL</label><input id="uTarget" placeholder="https://your.app/landing"></div>
@@ -187,7 +217,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  <div id="lintOut" class="hint"></div>
  </div>
 
- <div class="card" style="border:2px solid #27ae60">
+ <div class="card" data-path="web mmp" style="border:2px solid #27ae60">
  <h3>步骤 3 · 事件字典 + 服务端埋点</h3>
  <p class="hint">没有字典时 <code>purchase / pay / order_paid</code> 会并存，ROAS 口径天然不一致。字典把每个事件声明为「是否计转化数」和「是否计金额」两件事（install 计转化不计金额，purchase 两者都计），并给出各家 MMP 对应的事件名，去 MMP 后台配 postback 时照抄即可。</p>
  <div id="dictBox" class="hint">加载中…</div>
@@ -211,7 +241,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  <pre id="evOut" style="display:none"></pre>
  </div>
 
- <div id="s4" class="card stepsec" style="border:2px solid #f59e0b">
+ <div id="s4" data-path="web mmp" class="card stepsec" style="border:2px solid #f59e0b">
  <h3>步骤 4 · 双通道对账（站内 vs MMP）</h3>
  <p class="hint">接 MMP 之前先看这张表：两个通道按 <code>imp_id</code> 逐条比。<b>差异稳定低于 5% 才说明 MMP 数据可用</b>；&gt;20% 时买任何付费套餐都是在为不准确付费。</p>
  <div class="row">
@@ -236,13 +266,13 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  回传数据回流后，<a href="/growth-insights.html" style="color:#c4b5fd">AI 洞察</a> 与 <a href="/growth-cohort.html" style="color:#c4b5fd">LTV / 留存 Cohort</a> 会用同一批转化数据出分析；同簇基准（仅限本平台投放客户可见）见 <a href="/growth-overview.html" style="color:#c4b5fd">增长总览</a>。</p>
  </div>
 
- <div class="card">
+ <div class="card" data-path="web mmp">
  <h3>步骤 4 · 投放漏斗（按 utm_source 拆）</h3>
  <p class="hint">曝光 → 点击 → 落地到达 → 站内事件 → 收入事件，哪一环掉得厉害就先修哪一环。分组里出现 <code>(空)</code> 说明这批流量的 UTM 没透传到服务端 —— 它的量会被归到"未标记"，报表必然对不上。</p>
  <div id="funnelOut" class="hint"></div>
  </div>
 
- <div class="card">
+ <div class="card" data-path="web mmp">
  <h3>步骤 4 · 归因事件明细</h3>
  <p class="hint">站内归因事件流水（attrib_event，最近 50 条）。排查「回传了但报表没数」先看这里：有事件却不进报表，多半是 <code>tier=unmapped</code>（事件名不在字典里，不计入 ROAS 口径）。</p>
  <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">
@@ -256,7 +286,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </table></div>
  </div>
 
- <details class="card">
+ <details class="card" data-path="web mmp">
  <summary>进阶 · 多触点归因（Multi-Touch / 概率归因）</summary>
  <p class="hint">同一笔转化，不同口径下各媒体的功劳分配不同。可切换 6 种模型（首次/末次/线性/时间衰减/位置加权/数据驱动 Shapley），看清「做心智的前链路媒体」被 last-touch 低估了多少。<b>前提是先有完整触点数据</b>——没有回传时这里的结论不可信。</p>
  <div class="row">
@@ -293,6 +323,26 @@ function api(path, body, method){
  .then(r=>r.json().catch(()=>({error:'bad json'})));
 }
 function me(){ return (window.Auth && Auth.get())||null; }
+
+// ── 路径分叉过滤（2026-10-30 走查）：App/MMP 只看 1→2→4；Web/第一方只看 3→4 ──
+function filterPath(kind){
+ const cards = document.querySelectorAll('[data-path]');
+ let shown = 0;
+ cards.forEach(c => {
+ const p = String(c.getAttribute('data-path')||'').split(/\s+/);
+ const hit = (kind === 'all') || p.indexOf(kind) >= 0;
+ c.style.display = hit ? '' : 'none';
+ if (hit) shown++;
+ });
+ document.getElementById('pathReset').style.display = (kind === 'all') ? 'none' : 'block';
+ // 步骤条：非本路径的步骤置灰
+ const dimMap = { mmp: [], web: ['stepN1','stepN2'] };
+ const dim = dimMap[kind] || [];
+ ['stepN1','stepN2','stepN3','stepN4'].forEach(id => {
+ const el = document.getElementById(id); if (!el) return;
+ el.classList.toggle('dim', dim.indexOf(id) >= 0);
+ });
+}
 
  // P1-4（2026-10-27 排期）：回传健康度卡 —— 匹配率 / 验签失败 / 未知曝光占比 / 近期事件
  // 归因事件明细
@@ -331,25 +381,38 @@ function me(){ return (window.Auth && Auth.get())||null; }
  + '<br>7 天归因转化：<b>' + ((d.attributed && d.attributed.conv_d7) || 0) + '</b> 笔 / 回传金额 ¥' + ((d.attributed && d.attributed.revenue_d7_cny) || 0)
  + (evs ? '<div style="margin-top:6px">近期事件：</div>' + evs : '<div style="margin-top:6px">近期事件：暂无（7 天内没有收到任何回传）</div>')
  + ((d.checklist || []).length ? '<div style="margin-top:6px">接入清单：' + (d.checklist.map(c => (c.ok ? '✅ ' : '⬜ ') + esc2(c.label)).join(' · ')) + '</div>' : '');
+ // 完成态：收到过回传 = 步骤2 已打通
+ updateStepbar({ step2: Number(i.d7 || 0) > 0 });
  }catch(e){ el.textContent = '加载失败：' + e.message; }
  }
+
+// 步骤条完成态（纯前端，数据来自健康度/配置状态；不夸大：步骤3 不自动打勾——事件口径是否"定好"只有用户自己知道）
+function updateStepbar(st){
+ if (st && st.step1 != null) { const el = document.getElementById('stepN1'); if (el) el.classList.toggle('done', !!st.step1); }
+ if (st && st.step2 != null) { const el = document.getElementById('stepN2'); if (el) el.classList.toggle('done', !!st.step2); }
+}
 
 async function mmpLoad(){
  const adv = (me()&&me().scope)||'';
  loadMmpHealth();
  loadAttribEvents();
- const rows = await api('/api/mmp/config'+(adv?('?advertiser='+encodeURIComponent(adv)):''));
+ const rows = await api('/api/mmp/config?all=1');
  const box = document.getElementById('mmpList');
- if(!Array.isArray(rows)||!rows.length){ box.innerHTML='<span class="hint">尚未配置任何 MMP。在上方 ② 新增一个回传地址即可开始归因对接。</span>'; return; }
+ if(!Array.isArray(rows)||!rows.length){ box.innerHTML='<span class="hint">还没有接入任何 MMP。点上方「生成 MMP 接入包」（推荐路径）开始，完成后「接入健康度」会出现真实回传数据。</span>'; updateStepbar({ step1: false }); return; }
  let h='<div class="tablewrap"><table><thead><tr><th>id</th><th>平台</th><th>回传地址</th><th>启用</th><th>操作</th></tr></thead><tbody>';
+ let incomplete = 0, ready = 0;
  rows.forEach(r=>{
- h+='<tr><td>'+r.id+'</td><td><span class="seg">'+r.provider+'</span></td><td class="mono" style="font-size:11.5px">'+r.postback_url+'</td>'+
+ const noUrl = !String(r.postback_url||'').trim();
+ if (noUrl && r.enabled) incomplete++; else if (r.enabled && !noUrl) ready++;
+ h+='<tr><td>'+r.id+'</td><td><span class="seg">'+r.provider+'</span></td><td class="mono" style="font-size:11.5px">'+(noUrl?'<span style="color:#f59e0b">⚠ 未配置回传地址（只在账号页选了平台，收不到任何回传）</span>':r.postback_url)+'</td>'+
  '<td>'+(r.enabled?'✓ 启用':'✗ 停用')+'</td>'+
  '<td><button class="btn2" onclick="mmpToggle('+r.id+','+(r.enabled?0:1)+')">'+(r.enabled?'停用':'启用')+'</button> '+
  '<button class="btnx" onclick="mmpDel('+r.id+')">删除</button></td></tr>';
  });
  h+='</tbody></table></div>';
+ if (incomplete>0) h='<div style="color:#f59e0b;margin-bottom:8px"><b>⚠ 有 '+incomplete+' 条配置没有回传地址</b>——这种配置不会收到任何数据。请到上方「生成 MMP 接入包」生成完整地址，或删除无效配置。</div>'+h;
  box.innerHTML=h;
+ updateStepbar({ step1: ready > 0, incomplete: incomplete });
 }
 async function mmpAdd(){
  const provider=document.getElementById('mprov').value;
@@ -391,15 +454,19 @@ function renderQR(v){
 }
 
 // ===== 测试链接生成（参考竞品 AppsFlyer / Adjust / Singular）=====
+// 2026-10-30 修复：点击监测此前生成 /click?impid=... 缺必填的 u= 落地页参数，打开直接 400。
+// 现在：落地页必填 → /click?u=<落地页>&impid=...；并按"曝光→点击→回传"顺序标注三步。
 function generateTestLinks(){
  const cid = document.getElementById('testCid').value.trim() || 'CTEST001';
  const pub = document.getElementById('testPub').value.trim() || 'demo.dellai.xyz';
+ const land = document.getElementById('testLand').value.trim();
+ if (!land || !/^https?:\/\//i.test(land)) { UI.toast('先填落地页 URL（http/https 开头）——/click 用它跳转','err'); return; }
  const impid = 'imp_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
  const clickid = 'click_' + Math.random().toString(36).slice(2,10);
  const base = window.location.origin;
- 
- // 点击监测链接（含真实 impid，可直接用于测试）
- const clickLink = `${base}/click?impid=${impid}&cid=${cid}&pub=${pub}&clickid=${clickid}`;
+
+ // 点击监测链接（u= 落地页必填；服务端会带 al_click 回传参数 302 跳转）
+ const clickLink = `${base}/click?u=${encodeURIComponent(land)}&impid=${impid}&cid=${cid}&pub=${pub}&clickid=${clickid}`;
  // 曝光监测链接
  const viewLink = `${base}/imp?impid=${impid}&cid=${cid}&pub=${pub}`;
  // cURL 测试命令（模拟 MMP 回传事件）
@@ -558,11 +625,22 @@ async function provision(){
  const box=document.getElementById('pvOut');
  if(!d.ok){ box.innerHTML='<span style="color:#f87171">生成失败：'+(d.error||'')+'</span>'; UI.toast('失败','err'); return; }
  const steps=(d.instructions||[]).map((s,i)=>'<div>'+(i+1)+'. '+s+'</div>').join('');
+ // 各家 MMP 后台配置的官方帮助中心（走查 2026-10-30：生成接入包后广告主接下来要去对方后台，给直链少一步搜索）
+ const MMP_DOCS = {
+ appsflyer: 'https://support.appsflyer.com/hc/zh-cn',
+ adjust: 'https://help.adjust.com/zh',
+ singular: 'https://support.singular.net/hc/zh-cn',
+ kochava: 'https://support.kochava.com/',
+ tenjin: 'https://docs.tenjin.io/',
+ branch: 'https://help.branch.io/using-branch/'
+ };
+ const docsUrl = MMP_DOCS[String(d.provider||provider).toLowerCase()] || '';
  box.innerHTML=
   '<div class="hint">把下面这条<b>整条</b>粘进 '+String(d.provider_label||provider)+' 后台的回传配置：</div>'+
   '<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><code id="pvUrl" style="flex:1;background:#0c0d12;padding:8px;border-radius:4px;font-size:12px;word-break:break-all">'+String(d.postback_url||'')+'</code>'+
   '<button class="btn2" onclick="copyLink(\'pvUrl\')">复制</button></div>'+
   (steps?'<div style="margin-top:6px"><b>后台配置步骤</b>'+steps+'</div>':'')+
+  (docsUrl?'<div class="hint" style="margin-top:6px">'+String(d.provider_label||provider)+' 后台入口：<a href="'+docsUrl+'" target="_blank" rel="noopener" style="color:#c4b5fd">官方帮助中心 ↗</a></div>':'')+
   (d.macro_note?'<div class="hint" style="margin-top:6px">宏：'+d.macro_note+'</div>':'')+
   (d.outbound_note?'<div class="hint" style="margin-top:6px">反向（点击→MMP）：'+d.outbound_note+'</div>':'')+
   '<div class="hint" style="margin-top:6px">粘好后点「自检」验证链路是否真的通。</div>';
@@ -754,10 +832,18 @@ async function loadFunnel(){
  loadPlan();
  loadFunnel();
  loadAttribEvents();
+ // 测试 Campaign ID 自动带出本账号在投计划（走查 2026-10-30：此前要凭记忆手填数字）
+ (async function(){
+ try{
+ const list = await api('/api/campaigns');
+ const live = (Array.isArray(list)?list:[]).filter(c=>Number(c.status)===1);
+ if (live.length && !document.getElementById('testCid').value.trim()) document.getElementById('testCid').value = String(live[0].id);
+ }catch(e){}
+ })();
 })();
 </script>
 
-<script src="/sitemap.js?v=d035a66d10"></script>
+<script src="/sitemap.js?v=d96b3b313f"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/consent.js?v=be4bec9050"></script>

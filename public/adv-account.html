@@ -821,6 +821,26 @@ async function saveNotif(){
 
 
 // ── ⑥ 归因 & 事件（复用 advanced.html 的 /api/mmp/config 接口）──
+// 2026-10-30 走查 P0：本表单保存的是 SKAN/API Key 等账号级参数，不含回传地址——
+// 只保存这些参数时 mmp_configs.postback_url 为空，健康度永远 0 条回传，广告主却以为"已接好"。
+// 保存后立即检测缺口并显式引导到下方接入向导（不阻断保存，但把"收不到数据"说透）。
+async function mmpPostbackGapCheck(){
+  try {
+    const r = await Auth.api('/api/mmp/config');
+    const d = await r.json();
+    const st = document.getElementById('mmp_state');
+    const noUrl = d && !String(d.postback_url||'').trim();
+    const isMmp = d && !['', 'none', 'skan'].includes(String(d.partner||''));
+    if (isMmp && noUrl) {
+      st.innerHTML = '已配置：' + mwEsc(d.partner) + ' · SKAN 槽位 ' + (d.skan_source_id||1) +
+        ' · Window ' + (d.conversion_window_days||7) + 'd — ' +
+        '<b style="color:#f59e0b">⚠ 还没有回传地址，收不到任何回传数据</b>。' +
+        '<a href="#sec-attribution" onclick="setTimeout(()=>{var w=document.getElementById(\'mw_provider\'); if(w) w.scrollIntoView({behavior:\'smooth\',block:\'center\'});},50)" style="color:#c4b5fd">点下方「MMP 数据回流接入向导」生成接入包 →</a>';
+      return true;
+    }
+    return false;
+  } catch(e) { return false; }
+}
 async function saveMmp(){
   const cfg = {
     partner: document.getElementById('mmp_partner').value,
@@ -838,6 +858,7 @@ async function saveMmp(){
       UI.toast('归因配置已保存（SKAN4 / AppsFlyer / Adjust 均兼容）','ok');
       // SKAN 转化值建模落到 /api/advertiser/compliance（/api/mmp/config 不接收该字段）
       try { await Auth.api('/api/advertiser/compliance', { skan_cv_schema: document.getElementById('mmp_cv_schema').value.trim() }, 'PUT'); } catch(e) {}
+      await mmpPostbackGapCheck();
     } else {
       UI.toast('保存失败：' + (d.error||''),'err');
     }
@@ -863,6 +884,7 @@ async function loadMmp(){
     document.getElementById('mmp_conv_window').value = d.conversion_window_days || 7;
     document.getElementById('mmp_skan_bucket').value = d.skan_bucket || 14;
     document.getElementById('mmp_state').textContent = '已配置：' + d.partner + ' · SKAN 槽位 ' + (d.skan_source_id||1) + ' · Window ' + (d.conversion_window_days||7) + 'd';
+    await mmpPostbackGapCheck();
     try {
       const rc = await Auth.api('/api/advertiser/compliance'); const dc = await rc.json();
       document.getElementById('mmp_cv_schema').value = (dc && dc.skan_cv_schema) || '';
@@ -1001,7 +1023,7 @@ loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 loadSettlement();
 </script>
-<script src="/sitemap.js?v=d035a66d10"></script>
+<script src="/sitemap.js?v=d96b3b313f"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/consent.js?v=be4bec9050"></script>

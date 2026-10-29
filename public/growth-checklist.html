@@ -172,7 +172,7 @@
     var rows = [
       { t: '建计划', d: hasCreative ? '选择素材库里的素材，设置预算与出价' : '建议先完成上面第 2 步（有素材才能选到素材）', ok: hasCampaign, href: '/campaigns.html', text: '去建计划' },
       { t: '账户充值', d: '余额为 0 时计划不会参拍；充值需先完成邮箱验证', ok: Number(ST.balance) > 0, pill: Number(ST.balance) > 0 ? ('余额 ¥' + Number(ST.balance).toFixed(2)) : '当前余额 ¥0.00', href: '/adv-account.html#sec-billing', text: '去充值' },
-      { t: '归因 / 事件接入', d: 'Web 可先用第一方；App 接 AppsFlyer / Adjust / SKAN 后 ROAS 与 oCPI 才有真实口径', ok: !!ST.attrib, pill: ST.attrib ? ('已配置 ' + ST.attrib) : '未配置（可选）', href: '/adv-account.html#sec-attribution', text: '去配置' },
+      { t: '归因 / 事件接入', d: 'Web 走第一方（UTM+回传，不需要 MMP）；App 接 AppsFlyer / Adjust / SKAN 后 ROAS 与 oCPI 才有真实口径', ok: !!ST.attrib, pill: ST.attrib ? ('已配置 ' + ST.attrib) : '未配置（可选）', href: '/adv-attribution.html', text: '去配置' },
       { t: '计划与素材通过审核', d: '计划与素材都审核通过后才会真实投放；驳回会显示原因', ok: approvedCamp, href: '/campaigns.html', text: '查看审核状态' }
     ];
     host.innerHTML = rows.map(function (r) {
@@ -297,7 +297,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
-<script src="/sitemap.js?v=d035a66d10"></script>
+<script src="/sitemap.js?v=d96b3b313f"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/footer.js?v=76383f83cb"></script>
