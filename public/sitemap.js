@@ -236,9 +236,10 @@ window.AppLinkSite = (function () {
       links: [
         { href: '/ad_units.html',  label: '应用 / 广告单元 Apps & Ad Units' },
         { href: '/pub-apps.html',  label: '应用数据 App Analytics' },
-        { href: '/publisher.html', label: '接入引导 Integration Guide', public: true },
+        { href: '/publisher.html', label: '接入指南 Setup Guide', public: true },
         { href: '/sdk-intel.html', label: 'App 情报申报' },
-        { href: '/sdk-guide.html', label: 'SDK 接入', public: true },
+        // SDK 接入文档只保留「产品与文档」一个家（2026-10-30 IA 审查）：对标 AppLovin——
+        // SDK docs 住在文档站，后台管理目录不放文档；此处曾有第二份入口，撤下防双家漂移。
         { href: '/integrity.html', label: '集成自检 Integration Check' },
         // 广告单元预览：指令式 SDK 改造时新增的页面，此前只在 publisher.html 里被链到、
         // 却没登记进任何域 → 挂了 console_top 但目录里没有它（verify_nav_ssot 孤儿检查报 FAIL）。

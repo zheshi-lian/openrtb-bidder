@@ -172,7 +172,7 @@ window.Onboarding = (function () {
   var TITLES = { advertiser: '上手引导 · 开通清单', publisher: '上手引导 · 接入清单' };
   var SUBS = {
     advertiser: '按 验证邮箱 → 充值 → 归因接入 → 素材 → 建计划 → 审核 的顺序完成即可开始投放；已完成项自动勾选（对标 AppLovin ADVERTISE Onboarding）。',
-    publisher: '唯一 6 步：入驻与密钥 → 添加应用 → 创建广告单元 → 接入 SDK/埋点 → 集成自检 → 收款与结算。已完成项自动勾选；Waterfall / 品类模板是可选优化，不是接入前置条件。'
+    publisher: '唯一 6 步：入驻与密钥 → 添加应用 → 创建广告单元 → 接入 SDK/埋点 → 集成自检 → 收款与结算。已完成项自动勾选；每一步的详细做法见 <a href="/publisher.html" style="color:#a78bfa">接入指南</a>，Waterfall / 品类模板是可选优化，不是接入前置条件。'
   };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

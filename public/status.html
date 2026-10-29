@@ -35,7 +35,7 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 
 <footer>AppLink · <a href="/compliance.html">合规说明</a> · <a href="/privacy.html">隐私政策</a> · <a href="/help.html">帮助中心</a> · 状态异常请<a href="/help.html">提工单</a>。</footer>
 </div>
-<script src="/sitemap.js?v=d035a66d10"></script>
+<script src="/sitemap.js?v=d96b3b313f"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script>
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -50,6 +50,11 @@ async function load(){
   document.getElementById('overall').textContent=anyDown?'存在故障':(allOk?'全部正常':'部分降级');
   document.getElementById('overall').className='pill '+(anyDown?'bad':allOk?'ok':'warn');
   const m=d.metrics||{};
+  // 经营 KPI 仅管理员可见（2026-10-30）：公开访客看到的是服务健康，不是平台经营量
+  const isAnon=!m.requests_24h&&!m.wins_24h&&!m.gmv_24h_cny&&!m.active_campaigns&&!m.publishers;
+  if(isAnon){
+    document.getElementById('kpis').innerHTML='<div class="hint">经营量指标仅登录管理员可见；本页对外只展示服务健康状态。</div>';
+  } else
   document.getElementById('kpis').innerHTML=
     '<div class="kpi"><b>'+dash(m.requests_24h)+'</b><span>近 24h 竞价请求</span></div>'+
     '<div class="kpi"><b>'+dash(m.wins_24h)+'</b><span>近 24h 真实胜出</span></div>'+
@@ -59,7 +64,8 @@ async function load(){
   const tb=document.getElementById('comps');
   tb.innerHTML=(d.components||[]).map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+pill(c.status)+'</td><td class="hint">'+esc(c.detail||'')+(c.latency_ms!=null?('（'+c.latency_ms+'ms）'):'')+'</td></tr>').join('')||'<tr><td colspan="3" class="hint">暂无数据</td></tr>';
   const box=document.getElementById('incidents');
-  box.innerHTML=(d.incidents||[]).length
+  if(!(d.incidents||[]).length && !d.incidents) box.innerHTML='<p class="hint">告警明细仅登录管理员可见。</p>';
+  else box.innerHTML=(d.incidents||[]).length
     ? '<div class="tablewrap"><table><thead><tr><th>级别</th><th>类型</th><th>内容</th><th>时间</th></tr></thead><tbody>'+d.incidents.map(i=>'<tr><td>'+pill(i.level==='warn'?'degraded':'bad')+'</td><td class="mono">'+esc(i.kind)+'</td><td class="hint">'+esc(i.msg)+'</td><td>'+esc(String(i.at||'').slice(0,16))+'</td></tr>').join('')+'</tbody></table></div>'
     : '<p class="hint">近期待处理告警为空。告警只记录真实触发过的事件，不预置演示条目。</p>';
 }

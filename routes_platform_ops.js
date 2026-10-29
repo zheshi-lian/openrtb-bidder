@@ -40,11 +40,14 @@ module.exports = function register(ctx) {
     try {
       const llm = require('./llm');
       const st = llm.status() || {};
-      out.components.push({ name: '大模型供应商', status: st.enabled ? (st.healthy ? 'ok' : (st.broken ? 'degraded' : 'unknown')) : 'degraded',
-        detail: st.enabled ? (st.provider + ' / ' + st.model + '（出网 ' + (st.egressIp || '未知') + '）') : '未配置 Key，AI 能力走启发式回落' });
+      // 公开端点不暴露基础设施细节（供应商/型号/出网 IP 曾随 2026-10-30 安全审查整改）
+      out.components.push({ name: '大模型供应商', status: st.enabled ? (st.healthy ? 'ok' : (st.broken ? 'degraded' : 'unknown')) : 'degraded' });
     } catch (e) { out.components.push({ name: '大模型供应商', status: 'unknown' }); }
-    // 近 24 小时真实量
-    try {
+    // 经营指标与内部告警仅管理员可见（2026-10-30）：/api/status 是公开页的数据源，
+    // 24h 请求/胜出/GMV/在投计划数/媒体数属经营数据——冷启动期对外展示弊大于利
+    // （用户已有裁决：不摆冷启动数字）；incidents 是内部告警流，同样不对外。
+    const isAdminReq = (() => { try { const a = security.accountFromReq(req); return !!a && a.t === 'admin'; } catch (e) { return false; } })();
+    if (isAdminReq) try {
       const [[reqs]] = await pool.query("SELECT COUNT(*) n FROM bid_req_log WHERE created_at >= NOW() - INTERVAL 1 DAY").catch(() => [[{ n: null }]]);
       const [[wins]] = await pool.query("SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) g FROM bid_win_log WHERE is_test=0 AND created_at >= NOW() - INTERVAL 1 DAY").catch(() => [[{ n: null, g: 0 }]]);
       const [[adv]] = await pool.query("SELECT COUNT(*) n FROM adv_campaign WHERE status=1 AND review_status='approved' AND is_test=0").catch(() => [[{ n: null }]]);
@@ -56,12 +59,10 @@ module.exports = function register(ctx) {
         active_campaigns: adv && adv.n != null ? Number(adv.n) : null,
         publishers: pub && pub.n != null ? Number(pub.n) : null,
       };
-    } catch (e) { out.metrics.error = String(e.message); }
-    // 最近告警（真实的告警流，不是演示条目）
-    try {
+      // 最近告警（真实的告警流，不是演示条目）——仅管理员
       const [rows] = await pool.query('SELECT level,kind,msg,created_at FROM alerts ORDER BY id DESC LIMIT 5').catch(() => [[]]);
       out.incidents = (rows || []).map(r => ({ level: r.level, kind: r.kind, msg: r.msg, at: r.created_at }));
-    } catch (e) {}
+    } catch (e) { out.metrics.error = String(e.message); }
     res.json(out);
   });
 
