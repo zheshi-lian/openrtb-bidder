@@ -17,34 +17,34 @@
 {"@context":"https://schema.org","@type":"WebApplication","name":"AI 文生视频","applicationCategory":"MultimediaApplication","operatingSystem":"Web","description":"输入一句话生成 5 秒 AI 短视频，免注册；看完一条视频广告 +1 次生成额度。","url":"https://dellai.xyz/tool/image-tool.html","offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},"featureList":["文生视频","9:16 竖屏","16:9 横屏","1:1 方形","免注册","看广告得额度"]}
 </script>
 <style>
- :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--line:#233048;--danger:#f87171}
+ :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--line:#262a35;--danger:#f87171}
  *{box-sizing:border-box}
  html{-webkit-text-size-adjust:100%}
- body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,"Microsoft YaHei",-apple-system,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
  .wrap{max-width:720px;width:100%;margin:0 auto;padding:34px 18px 90px;flex:1}
  header{text-align:center;margin-bottom:22px}
  h1{font-size:clamp(26px,6vw,38px);font-weight:800;margin:0 0 10px;background:linear-gradient(92deg,#fff 20%,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
  .sub{color:var(--mut);font-size:14px;margin:0 auto;max-width:34em}
  .sub b{color:var(--acc);font-weight:600}
  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 20px 50px -34px rgba(0,0,0,.65)}
- textarea{width:100%;min-height:104px;resize:vertical;background:#0e1626;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:13px 15px;line-height:1.7}
- textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,130,246,.16)}
+ textarea{width:100%;min-height:104px;resize:vertical;background:#13151c;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:13px 15px;line-height:1.7}
+ textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(139,92,246,.16)}
  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
- .chip{font-size:12.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:#0e1626;color:var(--mut);cursor:pointer;transition:.15s}
+ .chip{font-size:12.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:#13151c;color:var(--mut);cursor:pointer;transition:.15s}
  .chip:hover{border-color:var(--acc);color:var(--acc)}
  .ratio{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
- .ratio button{flex:1;min-width:96px;padding:10px 8px;border:1px solid var(--line);background:#0e1626;color:var(--mut);border-radius:11px;font:inherit;font-size:13.5px;cursor:pointer;transition:.15s}
+ .ratio button{flex:1;min-width:96px;padding:10px 8px;border:1px solid var(--line);background:#13151c;color:var(--mut);border-radius:11px;font:inherit;font-size:13.5px;cursor:pointer;transition:.15s}
  .ratio button em{display:block;font-style:normal;font-size:11px;opacity:.75;margin-top:2px}
- .ratio button.on{border-color:var(--acc);color:var(--acc);background:rgba(59,130,246,.12)}
+ .ratio button.on{border-color:var(--acc);color:var(--acc);background:rgba(139,92,246,.12)}
  .cta{width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04122a;font-weight:800;font-size:17px;cursor:pointer;letter-spacing:.4px;transition:transform .15s,box-shadow .15s}
- .cta:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 32px -12px rgba(34,211,238,.5)}
+ .cta:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 32px -12px rgba(139,92,246,.5)}
  .cta:disabled{opacity:.45;cursor:not-allowed;transform:none}
  .cta.ad{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
  .stylechips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
- .stylechips .chip.on{border-color:var(--acc2);color:var(--acc2);background:rgba(34,211,238,.08)}
- .wheelbtn{display:block;margin:12px auto 0;padding:9px 20px;border:1px dashed rgba(34,211,238,.4);
+ .stylechips .chip.on{border-color:var(--acc2);color:var(--acc2);background:rgba(139,92,246,.08)}
+ .wheelbtn{display:block;margin:12px auto 0;padding:9px 20px;border:1px dashed rgba(139,92,246,.4);
  background:transparent;color:var(--acc2);border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:.18s}
- .wheelbtn:hover{background:rgba(34,211,238,.07);border-style:solid}
+ .wheelbtn:hover{background:rgba(139,92,246,.07);border-style:solid}
  .wheelbtn:disabled{opacity:.6;cursor:wait}
  .credithint{margin-top:10px;text-align:center;font-size:12.5px;color:var(--mut)}
  .credithint b{color:var(--acc)}
@@ -100,11 +100,11 @@
  .sh-qr.hl{box-shadow:0 0 0 3px #22c55e,0 0 26px rgba(34,197,94,.45)}
  .sh-hint{min-height:18px;font-size:12px;color:var(--mut);margin-top:8px}
  .sh-link{display:flex;gap:8px;margin-top:12px}
- .sh-link input{flex:1;min-width:0;background:#0e1626;border:1px solid var(--line);color:var(--mut);border-radius:10px;font:12.5px/1 ui-monospace,monospace;padding:9px 10px;text-overflow:ellipsis}
+ .sh-link input{flex:1;min-width:0;background:#13151c;border:1px solid var(--line);color:var(--mut);border-radius:10px;font:12.5px/1 ui-monospace,monospace;padding:9px 10px;text-overflow:ellipsis}
  .sh-link button{border:0;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;font-size:13px;padding:0 16px;cursor:pointer;white-space:nowrap}
  .sh-link button.ok{background:#16a34a;color:#fff}
  .sh-svcs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center}
- .sh-svcs button,.sh-svcs a{flex:1;min-width:74px;padding:9px 6px;border:1px solid var(--line);background:#0e1626;color:var(--fg);border-radius:10px;font:inherit;font-size:12.5px;cursor:pointer;text-decoration:none;transition:.15s}
+ .sh-svcs button,.sh-svcs a{flex:1;min-width:74px;padding:9px 6px;border:1px solid var(--line);background:#13151c;color:var(--fg);border-radius:10px;font:inherit;font-size:12.5px;cursor:pointer;text-decoration:none;transition:.15s}
  .sh-svcs button:hover,.sh-svcs a:hover{border-color:var(--acc);color:var(--acc)}
  .earnrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
  .earnrow .lbl{font-size:13.5px}
@@ -226,7 +226,7 @@
 </div>
 <script src="/play-next.js?v=2" defer></script>
 <script src="/track.js?v=plat1" data-app="t2v" defer></script>
-<script async src="/pub_sdk.js?v=2.2.0"></script>
+<script async src="/pub_sdk.js?v=2.3.2"></script>
 <script defer src="/qrcode.min.js"></script>
 <script>
 (function () {
@@ -473,7 +473,7 @@
  var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
  var n = qr.getModuleCount(), cell = Math.max(3, Math.floor(168 / n)), size = cell * n;
  var cv = document.createElement('canvas'); cv.width = size; cv.height = size;
- var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, size, size); cx.fillStyle = '#0a0e1a';
+ var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, size, size); cx.fillStyle = '#0c0d12';
  for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) cx.fillRect(c * cell, r * cell, cell, cell);
  ov.querySelector('#shqrbox').appendChild(cv);
  } catch (e) { ov.querySelector('#shqrbox').style.display = 'none'; }
@@ -557,7 +557,8 @@
  if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
  el.setAttribute('data-defined', '1');
  var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
- cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+ cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+ placement: el.getAttribute('data-placement') || '', productKey: p.product_key || '' });
  if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id); // ai_hint：生成开始才请求
  });
  if (deferred.length) window.__t2vHintRefresh = function () { try { 平台.refresh(deferred); } catch (e) {} };

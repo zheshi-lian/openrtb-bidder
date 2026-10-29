@@ -34,9 +34,9 @@
     var css = document.createElement('style');
     css.textContent = [
       '.cpw-fab{position:fixed;right:22px;bottom:22px;z-index:9000;width:52px;height:52px;border-radius:50%;',
-      '  border:1px solid rgba(127,209,255,.45);background:linear-gradient(135deg,#0d1730,#12213f);color:#7fd1ff;',
+      '  border:1px solid rgba(127,209,255,.45);background:linear-gradient(135deg,#12141a,#12213f);color:#a78bfa;',
       '  font-size:22px;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}',
-      '.cpw-fab:hover{border-color:#7fd1ff}',
+      '.cpw-fab:hover{border-color:#a78bfa}',
       '.cpw-panel{position:fixed;right:22px;bottom:86px;z-index:9001;width:min(400px,calc(100vw - 44px));height:min(560px,calc(100vh - 130px));',
       '  display:none;flex-direction:column;border:1px solid rgba(127,209,255,.35);border-radius:14px;overflow:hidden;',
       '  background:#0a0f1f;box-shadow:0 14px 44px rgba(0,0,0,.55)}',
@@ -49,20 +49,20 @@
       '.cpw-log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}',
       '.cpw-msg{max-width:88%;padding:9px 12px;border-radius:10px;font-size:12.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word}',
       '.cpw-q{align-self:flex-end;background:#12213f;border:1px solid rgba(127,209,255,.3);color:#cdd8f2}',
-      '.cpw-a{align-self:flex-start;background:#0d1730;border:1px solid rgba(100,116,139,.3);color:#cdd8f2}',
+      '.cpw-a{align-self:flex-start;background:#12141a;border:1px solid rgba(100,116,139,.3);color:#cdd8f2}',
       '.cpw-meta{font-size:10.5px;color:#64748b;margin-top:6px}',
       '.cpw-prop{margin-top:8px;border:1px solid rgba(52,211,153,.4);border-radius:8px;padding:8px 10px;background:rgba(52,211,153,.05);font-size:11.5px;line-height:1.6}',
       '.cpw-prop button{padding:4px 10px;font-size:11px;border-radius:7px;border:1px solid rgba(52,211,153,.5);',
       '  color:#34d399;background:transparent;cursor:pointer;margin-top:6px}',
       '.cpw-prop button:disabled{opacity:.45;cursor:not-allowed}',
       '.cpw-chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 0}',
-      '.cpw-chip{font-size:11px;padding:4px 10px;border-radius:12px;border:1px solid rgba(127,209,255,.35);color:#93a3c4;background:none;cursor:pointer}',
-      '.cpw-chip:hover{color:#7fd1ff;border-color:#7fd1ff}',
+      '.cpw-chip{font-size:11px;padding:4px 10px;border-radius:12px;border:1px solid rgba(127,209,255,.35);color:#9aa0ad;background:none;cursor:pointer}',
+      '.cpw-chip:hover{color:#a78bfa;border-color:#a78bfa}',
       '.cpw-input{display:flex;gap:8px;padding:10px 12px}',
       '.cpw-input textarea{flex:1;resize:none;height:44px;max-height:88px;padding:9px 10px;border-radius:9px;font-size:12.5px;',
-      '  border:1px solid rgba(100,116,139,.4);background:#0d1730;color:#cdd8f2;outline:none;font-family:inherit}',
+      '  border:1px solid rgba(100,116,139,.4);background:#12141a;color:#cdd8f2;outline:none;font-family:inherit}',
       '.cpw-input textarea:focus{border-color:rgba(127,209,255,.6)}',
-      '.cpw-send{padding:0 16px;border-radius:9px;border:1px solid rgba(127,209,255,.5);background:#12213f;color:#7fd1ff;cursor:pointer;font-size:13px}',
+      '.cpw-send{padding:0 16px;border-radius:9px;border:1px solid rgba(127,209,255,.5);background:#12213f;color:#a78bfa;cursor:pointer;font-size:13px}',
       '.cpw-send:disabled{opacity:.45;cursor:not-allowed}',
     ].join('\n');
     document.head.appendChild(css);
@@ -132,7 +132,7 @@
     function greet() {
       var d = bubble('cpw-a',
         '你好，我是增长 Copilot。我基于你账户的真实投放数据回答（近 7 天 KPI、预算调优预览、再营销池），'
-        + '<b style="color:#7fd1ff">不编数字</b>——没数的地方会直说"无数据"。'
+        + '<b style="color:#a78bfa">不编数字</b>——没数的地方会直说"无数据"。'
         + (st && st.enabled ? '' : '<br>当前 AI 未配置，回答将以系统直出的数据摘要代替。')
         + '<br><span class="cpw-meta">我可以生成调整提案，执行仍需你逐条「预览 → 确认」，全程留审计。</span>');
     }
@@ -160,7 +160,7 @@
           btn.dataset.confirm = ''; btn.textContent = '预览执行（dry_run）'; btn.disabled = false;
           out.innerHTML = (r2.error)
             ? '<span style="color:#f87171">执行失败：' + esc(r2.error) + '</span>'
-            : '<span style="color:#34d399">✓ 已执行，审计 #' + esc(r2.audit_id) + '（回执见 <a href="/growth-workbench.html#zoneC" style="color:#7fd1ff">目标工作台 C 区</a>）</span>';
+            : '<span style="color:#34d399">✓ 已执行，审计 #' + esc(r2.audit_id) + '（回执见 <a href="/growth-workbench.html#zoneC" style="color:#a78bfa">目标工作台 C 区</a>）</span>';
           return;
         }
         btn.disabled = true; btn.textContent = '预览中…';
@@ -183,7 +183,7 @@
           lines.push('预览完成：检查 ' + (res.checked || 0) + ' 条，建议调整 ' + ((res.changes || []).length) + ' 条');
         }
         out.innerHTML = '<b>预览（未做任何修改）：</b><br>' + esc(lines.join('<br>'))
-          + '<br><span style="color:#93a3c4">再点一次按钮执行真实修改（留审计）。</span>';
+          + '<br><span style="color:#9aa0ad">再点一次按钮执行真实修改（留审计）。</span>';
         btn.dataset.confirm = '1'; btn.textContent = '✓ 确认执行（真改配置）';
       };
       return box;
@@ -193,7 +193,7 @@
       var wrap = document.createElement('div'); wrap.style.alignSelf = 'flex-start'; wrap.style.maxWidth = '88%';
       var m = bubble('cpw-a', esc(r.answer)
         + '<br><span class="cpw-meta">来源：' + (r.source === 'llm' ? 'AI 基于实时快照回答' : '系统直出数据摘要（AI 不可用）')
-        + ' · 数字可在 <a href="/growth-insights.html" style="color:#7fd1ff">AI 洞察</a> / <a href="/growth-workbench.html" style="color:#7fd1ff">目标工作台</a> 核对</span>');
+        + ' · 数字可在 <a href="/growth-insights.html" style="color:#a78bfa">AI 洞察</a> / <a href="/growth-workbench.html" style="color:#a78bfa">目标工作台</a> 核对</span>');
       wrap.appendChild(m);
       (r.proposals || []).forEach(function (p) { wrap.appendChild(propCard(p)); });
       if ((r.no_data || []).length) {

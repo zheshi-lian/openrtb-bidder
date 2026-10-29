@@ -190,7 +190,7 @@ window.Onboarding = (function () {
       var a = getAuth(); var code = (document.getElementById('ob-verify-input').value || '').trim();
       var msg = document.getElementById('ob-verify-msg');
       if (!code) { if (msg) { msg.style.color = '#f87171'; msg.textContent = '请输入验证码'; } return; }
-      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '验证中…'; }
+      if (msg) { msg.style.color = '#9aa0ad'; msg.textContent = '验证中…'; }
       try {
         var r = await postJson('/api/signup/verify-email', { username: a.username || a.u, code: code, type: a.type || a.t || 'advertiser' });
         var d = await r.json().catch(function () { return {}; });
@@ -201,7 +201,7 @@ window.Onboarding = (function () {
     var rbtn = document.getElementById('ob-resend-btn');
     if (rbtn) rbtn.onclick = async function () {
       var a = getAuth(); var msg = document.getElementById('ob-verify-msg');
-      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '发送中…'; }
+      if (msg) { msg.style.color = '#9aa0ad'; msg.textContent = '发送中…'; }
       try {
         var r = await postJson('/api/signup/resend-verify', { username: a.username || a.u, type: a.type || a.t || 'advertiser' });
         var d = await r.json().catch(function () { return {}; });
@@ -215,7 +215,7 @@ window.Onboarding = (function () {
     var ckbtn = document.getElementById('ob-check-btn');
     async function runPubCheck(afterTrigger) {
       var msg = document.getElementById('ob-check-msg');
-      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '自检中…'; }
+      if (msg) { msg.style.color = '#9aa0ad'; msg.textContent = '自检中…'; }
       try {
         var d = await authJson('/api/publisher/integrity');
         if (!d || d.error) { if (msg) { msg.style.color = '#f87171'; msg.textContent = d && d.error ? d.error : '自检失败'; } return; }
@@ -235,7 +235,7 @@ window.Onboarding = (function () {
     if (tadbtn) tadbtn.onclick = async function () {
       var a = getAuth(); tadbtn.disabled = true;
       var msg = document.getElementById('ob-check-msg');
-      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '发送真实竞价中…'; }
+      if (msg) { msg.style.color = '#9aa0ad'; msg.textContent = '发送真实竞价中…'; }
       try {
         // 取本域名下任意一个启用中的单元，让请求能过归属校验；没有单元则用测试 ID
         var units = await authJson('/api/ad-units').catch(function () { return []; });
@@ -253,7 +253,7 @@ window.Onboarding = (function () {
     var sbtn = document.getElementById('ob-sample-btn');
     if (sbtn) sbtn.onclick = async function () {
       var msg = document.getElementById('ob-sample-msg'); sbtn.disabled = true;
-      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '下发中…'; }
+      if (msg) { msg.style.color = '#9aa0ad'; msg.textContent = '下发中…'; }
       try {
         var r = await postJson('/api/advertiser/sample-creatives', {});
         var d = await r.json().catch(function () { return {}; });
@@ -276,7 +276,7 @@ window.Onboarding = (function () {
     _autoStarterTried = true;
     try {
       var msg = document.getElementById('ob-sample-msg');
-      if (msg) { msg.style.color = '#93a3c4'; msg.textContent = '正在为你自动生成启动创意…'; }
+      if (msg) { msg.style.color = '#9aa0ad'; msg.textContent = '正在为你自动生成启动创意…'; }
       var resp = await postJson('/api/advertiser/auto-starter', {});
       var d = await resp.json().catch(function () { return {}; });
       if (resp.ok && d.ok && !d.skipped && !d.already && msg) { msg.style.color = '#34d399'; msg.textContent = '✓ ' + (d.message || ('已自动生成 ' + (d.count || 3) + ' 支启动创意')); }
@@ -351,32 +351,32 @@ window.Onboarding = (function () {
     if (document.getElementById('onb-css')) return;
     var st = document.createElement('style'); st.id = 'onb-css';
     st.textContent =
-      '.onb-card{background:#16203a;border:1px solid #26355c;border-radius:10px;padding:14px 16px;margin:12px 0}' +
-      '.onb-hd{display:flex;align-items:center;gap:10px;font-size:14px;color:#e8eefc}' +
+      '.onb-card{background:#16203a;border:1px solid #2a2e3a;border-radius:10px;padding:14px 16px;margin:12px 0}' +
+      '.onb-hd{display:flex;align-items:center;gap:10px;font-size:14px;color:#eceef2}' +
       '.onb-hd b{font-size:15px}' +
-      '.onb-prog{font-size:12px;color:#93a3c4}' +
-      '.onb-x{margin-left:auto;background:transparent;border:0;color:#93a3c4;cursor:pointer;font-size:13px}' +
+      '.onb-prog{font-size:12px;color:#9aa0ad}' +
+      '.onb-x{margin-left:auto;background:transparent;border:0;color:#9aa0ad;cursor:pointer;font-size:13px}' +
       '.onb-x:hover{color:#f87171}' +
-      '.onb-sub{font-size:12px;color:#93a3c4;line-height:1.6;margin:4px 0 10px}' +
+      '.onb-sub{font-size:12px;color:#9aa0ad;line-height:1.6;margin:4px 0 10px}' +
       '.onb-steps{display:flex;flex-direction:column;gap:8px}' +
-      '.onb-step{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border:1px solid #26355c;border-radius:8px;background:#0d1730}' +
+      '.onb-step{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border:1px solid #2a2e3a;border-radius:8px;background:#12141a}' +
       '.onb-step.done{border-color:#234a35;background:#12241a}' +
-      '.onb-dot{flex:none;width:20px;height:20px;border-radius:50%;border:1px solid #2f4170;color:#34d399;font-size:12px;line-height:19px;text-align:center;margin-top:1px}' +
+      '.onb-dot{flex:none;width:20px;height:20px;border-radius:50%;border:1px solid #343946;color:#34d399;font-size:12px;line-height:19px;text-align:center;margin-top:1px}' +
       '.onb-step.done .onb-dot{background:#16321f;border-color:#234a35}' +
       '.onb-dot[data-toggle]{cursor:pointer}' +
-      '.onb-dot[data-toggle]:hover{border-color:#3b82f6}' +
+      '.onb-dot[data-toggle]:hover{border-color:#8b5cf6}' +
       '.onb-body{flex:1;min-width:0}' +
-      '.onb-t{font-size:13px;color:#e8eefc;font-weight:600}' +
+      '.onb-t{font-size:13px;color:#eceef2;font-weight:600}' +
       '.onb-step.done .onb-t{color:#86efac}' +
-      '.onb-d{font-size:12px;color:#93a3c4;margin-top:2px}' +
+      '.onb-d{font-size:12px;color:#9aa0ad;margin-top:2px}' +
       '.onb-hint{font-size:11.5px;color:#7f8c8d;margin-top:3px}' +
-      '.onb-go{flex:none;font-size:12px;color:#7fd1ff;text-decoration:none;align-self:center;white-space:nowrap}' +
+      '.onb-go{flex:none;font-size:12px;color:#a78bfa;text-decoration:none;align-self:center;white-space:nowrap}' +
       '.onb-go:hover{text-decoration:underline}' +
       '.ob-inline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}' +
-      '.ob-inline input{width:110px;padding:4px 8px;background:#0e1830;border:1px solid #2f4170;color:#e8eefc;border-radius:6px;font-size:12px}' +
-      '.ob-inline button{padding:4px 10px;font-size:12px;background:#3b82f6;color:#fff;border:0;border-radius:6px;cursor:pointer}' +
+      '.ob-inline input{width:110px;padding:4px 8px;background:#0e1830;border:1px solid #343946;color:#eceef2;border-radius:6px;font-size:12px}' +
+      '.ob-inline button{padding:4px 10px;font-size:12px;background:#8b5cf6;color:#fff;border:0;border-radius:6px;cursor:pointer}' +
       '.ob-inline button:disabled{opacity:.55;cursor:not-allowed}' +
-      '.ob-inline .ob-linkbtn{background:transparent;color:#7fd1ff;border:1px solid #2f4170}' +
+      '.ob-inline .ob-linkbtn{background:transparent;color:#a78bfa;border:1px solid #343946}' +
       '.ob-inlinemsg{font-size:11.5px}';
     document.head.appendChild(st);
   })();

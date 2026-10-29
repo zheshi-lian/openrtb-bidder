@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>账号与服务 Account & Support · 广告主投放</title>
+<meta name="robots" content="noindex">
 <style></style>
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
@@ -37,7 +38,7 @@
   </div>
 
   <div class="panel"><h3 id="sec-billing" style="scroll-margin-top:76px">② 计费与支付</h3>
-  <div style="background:#1e2a44;border:1px solid #2f4170;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:12.5px;color:#cdd8f2;line-height:1.7"><b>💡 两套账的区别（极易混淆）</b><br>• <b>账户余额（钱包）</b>：决定你<b>能否参拍</b>。余额为 0 时，计划不会参与竞价、不会产生任何曝光。<br>• <b>计划预算</b>：决定<b>这条计划最多花多少</b>，是单条计划的花费上限。<br><span style="color:#93a3c4">排查口诀：计划已充值但仍无曝光 → 先看账户余额是否为 0。</span></div>
+  <div style="background:#1e2a44;border:1px solid #343946;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:12.5px;color:#cdd8f2;line-height:1.7"><b>💡 两套账的区别（极易混淆）</b><br>• <b>账户余额（钱包）</b>：决定你<b>能否参拍</b>。余额为 0 时，计划不会参与竞价、不会产生任何曝光。<br>• <b>计划预算</b>：决定<b>这条计划最多花多少</b>，是单条计划的花费上限。<br><span style="color:#9aa0ad">排查口诀：计划已充值但仍无曝光 → 先看账户余额是否为 0。</span></div>
   <div class="grid3" id="pay_stats"><div class="stat"><div class="val" id="pay_balance">¥0</div><div class="lbl">账户余额</div></div><div class="stat"><div class="val" id="pay_threshold">¥100</div><div class="lbl">低余额提醒阈值</div></div><div class="stat"><div class="val">扫码充值</div><div class="lbl">入账方式（需运营核验）</div></div></div>
   <div class="row" style="margin-top:12px;align-items:end">
     <div><label>低余额提醒阈值(元)</label><input id="pm_threshold" type="number" min="0" value="100"></div>
@@ -149,7 +150,7 @@
   <div class="row" style="margin-top:10px;align-items:end">
     <div><label>验证码（6 位）</label><input id="ev_code" placeholder="邮件收到的 6 位验证码" inputmode="numeric" maxlength="6"></div>
     <div style="flex:0"><label>&nbsp;</label><button onclick="submitEmailVerify()">验证</button></div>
-    <div style="flex:0"><label>&nbsp;</label><button onclick="resendEmailVerify()" style="background:#1f2942">重新发送</button></div>
+    <div style="flex:0"><label>&nbsp;</label><button onclick="resendEmailVerify()" style="background:#1e2129">重新发送</button></div>
   </div>
   <div id="ev_msg" class="hint" style="margin-top:8px"></div>
   </div>
@@ -161,7 +162,7 @@
   <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>开通条件</th><th>状态</th><th>怎么补</th></tr></thead><tbody id="pm_checks"><tr><td colspan="3" class="hint">加载中…</td></tr></tbody></table></div>
   <div class="row" style="margin-top:10px;align-items:end">
     <div style="flex:0"><label>&nbsp;</label><button id="pm_btn" onclick="applyProducing()" disabled>开通真实扣费授权</button></div>
-    <div style="flex:0" id="pm_off_wrap" hidden><label>&nbsp;</label><button onclick="revokeProducing()" style="background:#1f2942">切回测试模式</button></div>
+    <div style="flex:0" id="pm_off_wrap" hidden><label>&nbsp;</label><button onclick="revokeProducing()" style="background:#1e2129">切回测试模式</button></div>
   </div>
   <div id="pm_msg" class="hint" style="margin-top:8px"></div>
   </div>
@@ -235,13 +236,13 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
   <div class="row" style="margin-top:8px">
     <div style="flex:1"><label>⭐ SKAN 4.0 转化值建模 Conversion Value Schema（JSON 数组）</label>
-      <textarea id="mmp_cv_schema" rows="5" style="width:100%;background:#0d1730;color:#e8eefc;border:1px solid #26355c;border-radius:8px;padding:8px;font-size:12.5px" placeholder='[{"event":"install","coarse":"low","fine":0,"locked":false},{"event":"purchase","coarse":"high","fine":42,"locked":true}]'></textarea>
+      <textarea id="mmp_cv_schema" rows="5" style="width:100%;background:#12141a;color:#eceef2;border:1px solid #2a2e3a;border-radius:8px;padding:8px;font-size:12.5px" placeholder='[{"event":"install","coarse":"low","fine":0,"locked":false},{"event":"purchase","coarse":"high","fine":42,"locked":true}]'></textarea>
       <div class="hint" style="margin-top:4px">把转化事件映射到 SKAN 的 coarse（low / medium / high）与 fine（0-63）值；locked=true 表示收到后不再更新该值。留空则用平台默认单值建模。</div>
     </div>
   </div>
     <button onclick="saveMmp()">保存归因配置</button>
-    <button onclick="testMmp()" class="ghost" style="background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:13px">发送测试事件</button>
-    <a href="/adv-attribution.html" style="color:#8fbcff;text-decoration:underline;font-size:13px;padding:8px 4px;align-self:center">→ 完整归因分析看板</a>
+    <button onclick="testMmp()" class="ghost" style="background:#1e2129;color:#eceef2;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:13px">发送测试事件</button>
+    <a href="/adv-attribution.html" style="color:#c4b5fd;text-decoration:underline;font-size:13px;padding:8px 4px;align-self:center">→ 完整归因分析看板</a>
   </div>
   <div class="hint" id="mmp_hint" style="margin-top:8px">状态：<span id="mmp_state">未配置</span></div>
   <!-- ⑥b MMP 接入向导（需求①，2026-10-20）：让"接 MMP"从读文档拼 URL 变成 2 分钟复制粘贴 + 自检 -->
@@ -266,8 +267,8 @@
     <div class="row" style="margin-top:8px">
       <button onclick="mmpSelfTest(false)">平台侧自检（合成曝光）</button>
       <button onclick="mmpSelfTest(true)">自检（用最近真实曝光）</button>
-      <button onclick="mmpHealth()" class="ghost" style="background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:13px">刷新健康检查</button>
-      <button onclick="mmpLog()" class="ghost" style="background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:13px">回传日志</button>
+      <button onclick="mmpHealth()" class="ghost" style="background:#1e2129;color:#eceef2;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:13px">刷新健康检查</button>
+      <button onclick="mmpLog()" class="ghost" style="background:#1e2129;color:#eceef2;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:13px">回传日志</button>
     </div>
     <div id="mw_health" style="margin-top:8px"></div>
   </div>
@@ -300,7 +301,7 @@
   </div>
 </div>
 <script>window.AUTH_TITLE='广告主后台';</script>
-<script src="/ui.js?v=1935f027ae"></script>
+<script src="/ui.js?v=b4dbdbcc99"></script>
 <script>
 // 全页公用的转义：所有从服务端取回并插入 DOM 的文本都要过这一层
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -881,13 +882,13 @@ async function mmpProvision(){
     if (!r.ok || !d.ok) { el.innerHTML = '<div class="hint" style="color:#fca5a5">生成失败：' + mwEsc(d.error||('HTTP '+r.status)) + '</div>'; return; }
     const steps = (d.instructions||[]).map(s => '<li>' + mwEsc(s) + '</li>').join('');
     el.innerHTML =
-      '<div style="background:#0d1730;border:1px solid #2b3a5e;border-radius:8px;padding:12px">' +
-      '<div style="font-size:12.5px;color:#93a3c4;margin-bottom:4px">① 把这条 URL 粘贴进 <b>' + mwEsc(d.provider_label) + '</b> 的 Postback / 回传配置：</div>' +
+      '<div style="background:#12141a;border:1px solid #2b3a5e;border-radius:8px;padding:12px">' +
+      '<div style="font-size:12.5px;color:#9aa0ad;margin-bottom:4px">① 把这条 URL 粘贴进 <b>' + mwEsc(d.provider_label) + '</b> 的 Postback / 回传配置：</div>' +
       (d.postback_url
-        ? '<textarea id="mw_url" readonly rows="3" style="width:100%;background:#081020;color:#8fbcff;border:1px solid #26355c;border-radius:6px;padding:8px;font-size:12px">' + mwEsc(d.postback_url) + '</textarea>' +
+        ? '<textarea id="mw_url" readonly rows="3" style="width:100%;background:#081020;color:#c4b5fd;border:1px solid #2a2e3a;border-radius:6px;padding:8px;font-size:12px">' + mwEsc(d.postback_url) + '</textarea>' +
           '<div style="margin-top:6px;display:flex;gap:8px"><button onclick="mwCopy(\'mw_url\')" style="font-size:12px">复制回传 URL</button>' +
-          '<button onclick="mwCopy(\'mw_selftest\')" style="font-size:12px;background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">复制自检 URL</button></div>' +
-          '<textarea id="mw_selftest" readonly rows="2" style="width:100%;margin-top:6px;background:#081020;color:#93a3c4;border:1px solid #26355c;border-radius:6px;padding:8px;font-size:11.5px">' + mwEsc(d.self_test_url||'') + '</textarea>'
+          '<button onclick="mwCopy(\'mw_selftest\')" style="font-size:12px;background:#1e2129;color:#eceef2;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">复制自检 URL</button></div>' +
+          '<textarea id="mw_selftest" readonly rows="2" style="width:100%;margin-top:6px;background:#081020;color:#9aa0ad;border:1px solid #2a2e3a;border-radius:6px;padding:8px;font-size:11.5px">' + mwEsc(d.self_test_url||'') + '</textarea>'
         : '<div class="hint">该合作方走零配置路径（SKAN 由苹果直投平台端点，无需粘贴 URL）。</div>') +
       '<div class="hint" style="margin-top:8px">' + mwEsc(d.macro_note||'') + '</div>' +
       '<div class="hint">' + mwEsc(d.outbound_note||'') + '</div>' +
@@ -910,7 +911,7 @@ async function mmpSelfTest(useReal){
     const r = await Auth.api('/api/mmp/self-test', { provider, use_latest_imp: useReal ? 1 : 0 });
     const d = await r.json();
     const color = d.ok ? '#86efac' : '#fca5a5';
-    el.innerHTML = '<div style="background:#0d1730;border:1px solid ' + (d.ok?'#166534':'#7f1d1d') + ';border-radius:8px;padding:10px;color:' + color + ';font-size:12.5px">' +
+    el.innerHTML = '<div style="background:#12141a;border:1px solid ' + (d.ok?'#166534':'#7f1d1d') + ';border-radius:8px;padding:10px;color:' + color + ';font-size:12.5px">' +
       mwEsc(d.verdict || d.error || '自检失败') + '</div>' +
       '<div class="hint" style="margin-top:4px">HTTP ' + (d.http_status||0) + ' · 模式 ' + mwEsc(d.mode||'') +
       (d.logged_row ? ' · 已落日志 #' + d.logged_row.id + '（' + mwEsc(d.logged_row.url) + '）' : '') + '</div>';
@@ -926,8 +927,8 @@ async function mmpHealth(){
     const mark = ok => ok ? '<span style="color:#34d399">✓</span>' : '<span style="color:#fbbf24">○</span>';
     const rows = (d.checklist||[]).map(x => '<div style="font-size:12.5px;color:' + (x.ok?'#86efac':'#a8b8d8') + '">' + mark(x.ok) + ' ' + mwEsc(x.label) + (x.ok?'':' <span class="hint">（' + mwEsc(x.hint||'') + '）</span>') + '</div>').join('');
     const stTxt = { live:'已接通（近 7 天有回传）', waiting:'已生成接入包，等待 MMP 回传', not_configured:'未配置' }[d.status] || d.status;
-    el.innerHTML = '<div style="background:#0d1730;border:1px solid #2b3a5e;border-radius:8px;padding:10px">' +
-      '<div style="font-size:13px;color:#8fbcff;font-weight:600;margin-bottom:6px">接入健康：' + mwEsc(stTxt) + '</div>' + rows +
+    el.innerHTML = '<div style="background:#12141a;border:1px solid #2b3a5e;border-radius:8px;padding:10px">' +
+      '<div style="font-size:13px;color:#c4b5fd;font-weight:600;margin-bottom:6px">接入健康：' + mwEsc(stTxt) + '</div>' + rows +
       '<div class="hint" style="margin-top:6px">近 24h 回传 ' + d.inbound.h24 + ' 条（命中 ' + d.inbound.ok_h24 + '） · 近 7 天 ' + d.inbound.d7 + ' 条' +
       (d.inbound.match_rate_d7 != null ? ' · 命中率 ' + (d.inbound.match_rate_d7*100).toFixed(0) + '%' : '') +
       ' · 7 天入账转化 ' + d.attributed.conv_d7 + ' 笔 / ¥' + d.attributed.revenue_d7_cny + '</div></div>';
@@ -1000,10 +1001,10 @@ loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 loadSettlement();
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body></html>

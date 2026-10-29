@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=a98bd7132d"></script><title>素材/广告审核 · 开发者后台</title>
+<script src="/admin.js?v=84f1a60b7a"></script><title>素材/广告审核 · 开发者后台</title>
+<meta name="robots" content="noindex">
 <style>.tag.off{background:#3a1d24;color:#f87171;border-color:#4a2630}
-code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
+code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
@@ -32,13 +33,13 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
     <h3>供给链收录自查（sellers.json / ads.txt / app-ads.txt / 授权链）</h3>
     <div class="hint">AppLovin、Meta、Google 的中介只采「已收录 + 已授权」的供给方。下面任一项不绿，你的量都会被中介静默过滤——表现为填充率突降，而不是任何报错。这是大多数「不知道为什么没量」的真正原因。</div>
     <div id="tr-out"><span class="hint">加载中…</span></div>
-    <button style="background:#1f2942" onclick="crawl()">重新抓取我的 ads.txt / app-ads.txt</button>
+    <button style="background:#1e2129" onclick="crawl()">重新抓取我的 ads.txt / app-ads.txt</button>
     <div id="cr-msg"></div>
-    <div style="border-top:1px solid #233048;margin-top:12px;padding-top:10px">
+    <div style="border-top:1px solid #262a35;margin-top:12px;padding-top:10px">
       <div style="font-size:12.5px;color:#cdd8f2;margin-bottom:6px">ads.txt 自助（第一步生成片段 → 第二步现场校验）</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
         <button onclick="genAdsTxt()">生成 ads.txt 片段</button>
-        <button onclick="verifyAdsTxt()" style="background:#1f2942">校验授权链</button>
+        <button onclick="verifyAdsTxt()" style="background:#1e2129">校验授权链</button>
         <span class="hint" id="ads-verify-hint"></span>
       </div>
       <div id="ads-out"><span class="hint">先「生成 ads.txt 片段」拿到应部署的内容，再「校验授权链」看平台实际抓到的结论。</span></div>
@@ -67,11 +68,11 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
     <h3>广告主屏蔽申请（<span style="color:#fbbf24">本地草稿：不会自动送达运营</span>）</h3>
     <div class="hint">填写你不想展示其广告的广告主作用域（逗号分隔）。例如：<code>blocked_adv1, blocked_adv2</code><br>
       <b>说明：</b>这里只会保存在你这台浏览器里当作草稿——<b>运营端目前没有入口接收它</b>。要真正生效，请点「复制诉求」后走
-      <a href="/csm.html" style="color:#8fbcff">CSM 客户成功</a> 或 <a href="/dispute.html" style="color:#8fbcff">争议申诉</a> 提交，运营会按你的作用域清单处理。</div>
+      <a href="/csm.html" style="color:#c4b5fd">CSM 客户成功</a> 或 <a href="/dispute.html" style="color:#c4b5fd">争议申诉</a> 提交，运营会按你的作用域清单处理。</div>
     <textarea id="block" placeholder="广告主作用域，逗号分隔"></textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
       <button onclick="saveBlock()">保存到本机</button>
-      <button onclick="copyBlock()" style="background:#1f2942">复制诉求文本</button>
+      <button onclick="copyBlock()" style="background:#1e2129">复制诉求文本</button>
     </div>
     <div class="hint" id="b-msg"></div>
   </div>
@@ -136,7 +137,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
       try { localStorage.setItem('pub_block_' + (whoami() || 'x'), v); } catch (e) {}
       // 不再说"已提交给运营"：那是假的。保存 = 本机草稿，生效仍需人工渠道。
       document.getElementById('b-msg').innerHTML = '已存到本机草稿 ✓（运营端不会自动收到）→ ' +
-        '<a href="/csm.html" style="color:#8fbcff">去 CSM 提交</a> 或 <a href="/dispute.html" style="color:#8fbcff">发起申诉</a>。';
+        '<a href="/csm.html" style="color:#c4b5fd">去 CSM 提交</a> 或 <a href="/dispute.html" style="color:#c4b5fd">发起申诉</a>。';
     }
     function copyBlock(){
       var v = document.getElementById('block').value.trim();
@@ -199,7 +200,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
       var resp = await fetch('/api/publisher/ads-txt').catch(function(){ return null; });
       var d = resp ? await resp.json().catch(function(){ return {}; }) : {};
       if (!resp || !resp.ok) { el.innerHTML = '<span style="color:#f87171">生成失败：' + esc(d.error || ('HTTP ' + (resp ? resp.status : '网络错误'))) + '</span>'; return; }
-      var pre = function(t){ return '<pre style="background:#0d1730;border:1px solid #26355c;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-all;color:#9fb3d1;margin:4px 0 10px">' + esc(t) + '</pre>'; };
+      var pre = function(t){ return '<pre style="background:#12141a;border:1px solid #2a2e3a;border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-all;color:#a5aab5;margin:4px 0 10px">' + esc(t) + '</pre>'; };
       el.innerHTML = '<div style="font-size:12.5px">seller_id：<code>' + esc(d.seller_id) + '</code></div>' +
         '<div style="font-size:12.5px;margin-top:6px">ads.txt（整段保存到 <code>' + esc((d.ads_txt && d.ads_txt.url) || ('https://' + esc(d.domain) + '/ads.txt')) + '</code>）</div>' +
         pre((d.ads_txt && d.ads_txt.content) || '') +
@@ -243,7 +244,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
       rows.forEach(function(p){
         var url = p.site_url ? '<span style="word-break:break-all">' + esc(p.site_url) + '</span>' : '<span class="hint">未声明（无法爬取）</span>';
         var btn = p.site_url
-          ? '<button data-crawl="' + esc(p.domain) + '" style="background:#1f2942">生成画像</button>'
+          ? '<button data-crawl="' + esc(p.domain) + '" style="background:#1e2129">生成画像</button>'
           : '<span class="hint">需先填 site_url</span>';
         h += '<tr><td>' + esc(p.domain) + '</td><td>' + esc(p.name || '') + '</td><td>' + esc(p.cat || '—') +
           '</td><td style="max-width:180px;word-break:break-all">' + esc(p.keywords || '—') + '</td><td style="max-width:200px">' + url + '</td><td>' + btn + '</td></tr>';
@@ -276,10 +277,10 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
     try { var sv = localStorage.getItem('pub_block_' + (Auth.get() && Auth.get().scope || 'x')); if (sv) document.getElementById('block').value = sv; } catch (e) {}
   </script>
 
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 
-<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=94d3b18b62"></script>
+<script src="/domainnav.js?v=3adc0df2ea"></script><script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body></html>

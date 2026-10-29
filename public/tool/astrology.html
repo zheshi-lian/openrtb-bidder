@@ -6,31 +6,31 @@
 <title>AI 星盘相位 · 深度运势解析</title>
 <meta name="description" content="现代心理占星，解析行星相位，提供破局之策。免费看概览，看视频解锁深度报告。">
 <style>
-  :root{--bg:#0b1020;--card:#16203a;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#22d3ee;--line:#26355c}
+  :root{--bg:#0b1020;--card:#16203a;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--line:#2a2e3a}
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
   .wrap{max-width:860px;margin:0 auto;padding:50px 20px 90px}
   h1{font-size:30px;margin:0 0 6px;background:linear-gradient(to right,#fff,var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
   .sub{color:var(--mut);margin:0 0 22px;font-size:14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px;box-shadow:0 14px 38px -22px rgba(0,0,0,.9)}
   h2{font-size:17px;margin:0 0 14px}
   label{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
-  select,input{width:100%;padding:11px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:14px;font-family:inherit}
+  select,input{width:100%;padding:11px;border:1px solid #343946;background:#12141a;color:var(--fg);border-radius:8px;font-size:14px;font-family:inherit}
   .grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px}
   @media(max-width:620px){.grid{grid-template-columns:1fr}}
-  .btn{width:100%;margin-top:16px;padding:12px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,#2563eb,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 10px 26px -12px rgba(59,130,246,.9);transition:transform .15s}
+  .btn{width:100%;margin-top:16px;padding:12px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,#8b5cf6,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 10px 26px -12px rgba(139,92,246,.9);transition:transform .15s}
   .btn:hover{transform:translateY(-1px)}
   .btn:disabled{opacity:.6;cursor:wait}
   .btn-deep{background:linear-gradient(92deg,#6366f1,#a855f7);margin-top:12px;display:none}
-  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#0d1730;margin-top:18px;white-space:pre-wrap;line-height:1.9;font-size:14.5px;color:#dbe6ff}
+  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#12141a;margin-top:18px;white-space:pre-wrap;line-height:1.9;font-size:14.5px;color:#dbe6ff}
   .res.on{display:block}
   .res-head{display:flex;justify-content:space-between;margin-bottom:10px}
-  .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #2f4170;color:var(--mut)}
-  .badge.ai{color:#7dd3fc;border-color:#2563eb;background:rgba(37,99,235,.12)}
+  .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #343946;color:var(--mut)}
+  .badge.ai{color:#a78bfa;border-color:#8b5cf6;background:rgba(139,92,246,.12)}
   .zodiac{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin-top:12px}
   @media(max-width:620px){.zodiac{grid-template-columns:repeat(6,1fr)}}
-  .z{background:#0d1730;border:1px solid #24345c;border-radius:9px;padding:8px 4px;text-align:center;cursor:pointer;font-size:11.5px;color:var(--mut)}
-  .z.on{border-color:var(--acc);background:rgba(59,130,246,.16);color:#dbeafe}
+  .z{background:#12141a;border:1px solid #24345c;border-radius:9px;padding:8px 4px;text-align:center;cursor:pointer;font-size:11.5px;color:var(--mut)}
+  .z.on{border-color:var(--acc);background:rgba(139,92,246,.16);color:#ddd6fe}
   .err{display:none;margin-top:14px;border:1px solid #7f2b2b;background:rgba(248,113,113,.08);color:#fca5a5;border-radius:9px;padding:11px 13px;font-size:13px}
   .err.on{display:block}
   .note{font-size:12px;color:var(--mut);line-height:1.9}
@@ -38,22 +38,22 @@
 
   /* ── 2026-10-27 心理版互动化：议题 chips + 破局行动卡 ── */
   .topics{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 2px}
-  .tp{padding:7px 15px;border-radius:999px;border:1px solid #2f4170;background:#0d1730;color:#93a3c4;font-size:13px;cursor:pointer;transition:.15s;font-family:inherit}
-  .tp:hover{border-color:#60a5fa;color:#bfdbfe}
-  .tp.on{border-color:#22d3ee;background:rgba(34,211,238,.12);color:#a5f3fc;font-weight:600}
-  .acts{margin-top:14px;border:1px dashed #33507f;border-radius:12px;padding:14px;background:rgba(34,211,238,.04)}
+  .tp{padding:7px 15px;border-radius:999px;border:1px solid #343946;background:#12141a;color:#9aa0ad;font-size:13px;cursor:pointer;transition:.15s;font-family:inherit}
+  .tp:hover{border-color:#a78bfa;color:#ddd6fe}
+  .tp.on{border-color:#8b5cf6;background:rgba(139,92,246,.12);color:#c4b5fd;font-weight:600}
+  .acts{margin-top:14px;border:1px dashed #33507f;border-radius:12px;padding:14px;background:rgba(139,92,246,.04)}
   .acts-h{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px;font-weight:700}
-  .acts-h span{color:#7dd3fc;font-variant-numeric:tabular-nums}
+  .acts-h span{color:#a78bfa;font-variant-numeric:tabular-nums}
   .acts-bar{height:5px;border-radius:5px;background:#1a2a4d;overflow:hidden;margin-bottom:10px}
-  .acts-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#22d3ee,#4ade80);transition:width .35s ease}
+  .acts-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#8b5cf6,#4ade80);transition:width .35s ease}
   .act{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;margin-bottom:7px;
-    border:1px solid #26355c;background:#0d1730;border-radius:10px;color:#dbe6ff;font-size:13.5px;cursor:pointer;transition:.15s;font-family:inherit}
-  .act:hover{border-color:#60a5fa}
+    border:1px solid #2a2e3a;background:#12141a;border-radius:10px;color:#dbe6ff;font-size:13.5px;cursor:pointer;transition:.15s;font-family:inherit}
+  .act:hover{border-color:#a78bfa}
   .act .box{width:20px;height:20px;flex:none;border:1.5px solid #3b5a8f;border-radius:6px;display:grid;place-items:center;font-size:12px;color:#052e16}
   .act.done{opacity:.75;border-color:rgba(74,222,128,.5)}
   .act.done .box{background:#4ade80;border-color:#4ade80}
   .act.done span.txt{text-decoration:line-through;text-decoration-color:rgba(219,230,255,.4)}
-  .acts-tip{margin:6px 0 0;font-size:12px;color:#93a3c4}
+  .acts-tip{margin:6px 0 0;font-size:12px;color:#9aa0ad}
 </style>
 </head>
 <body data-consumer="1">
@@ -105,7 +105,7 @@
 <script src="/nav.js?v=n20261027b"></script>
 <script src="/footer.js?v=f20261027b"></script>
 <script src="/track.js?v=plat1" data-app="astrology" defer></script>
-<script async src="/pub_sdk.js?v=2.2.0"></script>
+<script async src="/pub_sdk.js?v=2.3.2"></script>
 <script>
 /* AppLink 数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发；
    publishable_key 顺带启用行为事件流；发奖走同源中继 /api/astro/reward（api_key 只在服务端）。 */
@@ -129,6 +129,7 @@ window.PLACEMENTS = {};
               el.setAttribute('data-defined', '1');
               var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
                 cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+                placement: el.getAttribute('data-placement') || '',
                 productKey: p.product_key || '' });   // R5：产品键随请求透传，流水按产品归因
               if (s && s.id) { if ((p.format || 'native') === 'native') nativeIds.push(s.id); else otherIds.push(s.id); }
             });

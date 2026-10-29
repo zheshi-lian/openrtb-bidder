@@ -3,19 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>落地页健康 · 增长优化 Growth · AppLink</title>
-<link rel="stylesheet" href="/growth.css?v=8aa3df0707">
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/growth.css?v=092b75180c">
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 <style>
-  .geo-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d1730;margin-bottom:8px}
+  .geo-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#12141a;margin-bottom:8px}
   .geo-row .u{flex:1;min-width:240px;font-size:12.5px;word-break:break-all}
   .geo-row .sc{font-size:20px;font-weight:800;min-width:74px;text-align:right}
   .sug{font-size:12px;color:var(--muted);line-height:1.9;padding-left:14px;border-left:2px solid var(--line);margin-top:6px}
   .trend{display:flex;gap:3px;align-items:flex-end;height:22px}
   .trend i{display:block;width:9px;background:#2b3a5e;border-radius:2px 2px 0 0}
-  .diff-up{color:#34d399;font-weight:700} .diff-dn{color:#f87171;font-weight:700} .diff-fl{color:#8a96b4}
+  .diff-up{color:#34d399;font-weight:700} .diff-dn{color:#f87171;font-weight:700} .diff-fl{color:#9aa0ad}
 </style>
 </head>
 <body>
@@ -47,13 +48,13 @@
     </div>
     <div id="monStatus" class="hint" style="margin-bottom:8px">加载中…</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-      <input id="monDomain" placeholder="example.com" style="background:#0d1730;border:1px solid #2f4170;color:var(--fg);border-radius:8px;padding:7px 10px;width:220px">
-      <select id="monRole" style="background:#0d1730;border:1px solid #2f4170;color:var(--fg);border-radius:8px;padding:7px 10px">
+      <input id="monDomain" placeholder="example.com" style="background:#12141a;border:1px solid #343946;color:var(--fg);border-radius:8px;padding:7px 10px;width:220px">
+      <select id="monRole" style="background:#12141a;border:1px solid #343946;color:var(--fg);border-radius:8px;padding:7px 10px">
         <option value="own">自有域名</option><option value="competitor">竞品对照</option>
       </select>
-      <input id="monEmail" placeholder="报告邮箱（留空用账户告警邮箱）" style="background:#0d1730;border:1px solid #2f4170;color:var(--fg);border-radius:8px;padding:7px 10px;width:260px">
+      <input id="monEmail" placeholder="报告邮箱（留空用账户告警邮箱）" style="background:#12141a;border:1px solid #343946;color:var(--fg);border-radius:8px;padding:7px 10px;width:260px">
       <button id="btnBind">绑定</button>
-      <button id="btnPro" style="background:linear-gradient(92deg,#a78bfa,#8fbcff)">升级 Pro ¥99/月</button>
+      <button id="btnPro" style="background:linear-gradient(92deg,#a78bfa,#c4b5fd)">升级 Pro ¥99/月</button>
     </div>
     <div id="monList"></div>
     <div id="monReport"></div>
@@ -88,7 +89,7 @@
   </div>
 </div>
 
-<script src="/ui.js?v=1935f027ae"></script>
+<script src="/ui.js?v=b4dbdbcc99"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -191,7 +192,7 @@ async function loadMonitor(){
   const st=$('monStatus'), list=$('monList');
   try {
     const d = await jget('/api/advertiser/monitor');
-    st.innerHTML = '当前档位：<b style="color:' + (d.plan==='pro'?'#a78bfa':'#8a96b4') + '">' + (d.plan==='pro'?'Pro':'免费') + '</b>' +
+    st.innerHTML = '当前档位：<b style="color:' + (d.plan==='pro'?'#a78bfa':'#9aa0ad') + '">' + (d.plan==='pro'?'Pro':'免费') + '</b>' +
       (d.expires_at ? (' · 到期 ' + esc(String(d.expires_at).slice(0,10))) : '') +
       ' · 档位限额：自有 ' + d.limits.own + ' / 竞品 ' + d.limits.comp + ' · 每 ' + d.limits.intervalDays + ' 天一检';
     if (!(d.domains||[]).length){ list.innerHTML = '<div class="hint">还没有绑定域名。绑定后自动按档位间隔复检，历史分与 R1 体检同一条时间线。</div>'; return; }
@@ -246,10 +247,10 @@ function boot(){ loadHealth(); loadMonitor(); } // 首屏自动加载历史（�
 if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/footer.js?v=76383f83cb"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

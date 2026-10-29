@@ -3,56 +3,84 @@
 <head>
 <meta charset="utf-8" />
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>归因 / 追踪 Attribution · 广告主</title>
-<style>pre{background:#0a0f1d;color:#9fb3d1;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
-code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#8fbcff}
-.seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#93a3c4}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<meta name="robots" content="noindex">
+<style>pre{background:#0a0f1d;color:#a5aab5;padding:12px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
+code{background:#0a0f1d;padding:1px 5px;border-radius:4px;color:#c4b5fd}
+.seg{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:#132038;color:#9aa0ad}
+/* 步骤导航：页面原本是 12 个平铺卡片、编号还是 ①/①.1/③.1 这种打补丁式写法，
+   用户进来不知道先做哪一步。改成「四步 + 锚点」，编号即顺序即路径。 */
+.stepbar{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 14px}
+.stepbar .step{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:#0e1628;border:1px solid #223154;color:#a5aab5;text-decoration:none;font-size:12.5px}
+.stepbar .step:hover{border-color:#8b5cf6;color:#dce7f7}
+.stepbar .step b{display:inline-flex;width:18px;height:18px;align-items:center;justify-content:center;border-radius:50%;background:#1d2b47;color:#c4b5fd;font-size:11px}
+.stepsec{scroll-margin-top:80px}
+details.card>summary{cursor:pointer;font-weight:600;padding:2px 0}
+details.card>summary::marker{color:#c4b5fd}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 
 <div id="ctop"></div>
 <div id="dirnav" class="dirnav"></div>
-<header><b>归因 / 追踪 Attribution</b><span class="hint">本平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接：配置回传地址与归因窗口，并获取监测链接模板与 macro，对齐行业口径。转化回传入账端点：<code>POST/GET /api/track/mmp-postback?impid={impid}</code>。</span></header>
+<header><b>归因 / 追踪 Attribution</b><span class="hint">按下面四步走完就能收到真实回传：<b>选平台生成接入包 → 把监测链接填进 MMP 后台 → 定事件口径 → 对账验收</b>。平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接。</span></header>
 <div class="wrap">
- 
+
+<div class="stepbar">
+<a class="step" href="#s1"><b>1</b> 选平台 · 生成接入包</a>
+<a class="step" href="#s2"><b>2</b> 打通监测链路</a>
+<a class="step" href="#s3"><b>3</b> 定事件口径</a>
+<a class="step" href="#s4"><b>4</b> 对账与验收</a>
+</div>
+
+<div id="s1" class="card stepsec" style="border:2px solid #27ae60">
+<h3>步骤 1 · 生成 MMP 接入包 <span class="seg" style="background:#27ae60;color:#fff">推荐路径</span></h3>
+<p class="hint">选一家 MMP → 点「生成接入包」→ 把返回的那条回传地址<b>整条</b>粘进对方后台 → 点「自检」确认链路通。不用自己拼 URL，也不用联系我方人员。接入包里带本平台签发的路由令牌（<code>rt</code>），对方回传时凭它验签。</p>
+<div class="row">
+<div style="flex:2"><label>provider</label><select id="pvProv"><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="singular">Singular</option><option value="kochava">Kochava</option><option value="tenjin">Tenjin</option><option value="branch">Branch</option></select></div>
+<div style="flex:3"><label>App ID（选填：一个广告主多个应用时用于区分）</label><input id="pvApp" class="mono" placeholder="com.demo.aiwriter"></div>
+<div style="flex:2"><label>广告主 <span class="seg">仅运营代操作时填</span></label><input id="pvAdv" class="mono" placeholder="自己操作可留空"></div>
+<div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="provision()" style="background:#27ae60">生成接入包</button></div>
+<div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="selfTest()">自检</button></div>
+</div>
+<div id="pvOut" class="hint" style="margin-top:8px">生成后这里会显示：可粘贴的回传地址、接入清单、自检结论。</div>
+</div>
 
  <div class="card">
- <h3>① 已配置的 MMP / 归因平台</h3>
+ <h3>步骤 1 · 已配置的 MMP / 归因平台</h3>
  <div id="mmpList" class="hint">加载中…</div>
- <h3 style="margin-top:18px">② 新增归因平台</h3>
+ <h3 style="margin-top:18px">步骤 1 · 手工填写回传地址 <span class="seg">高级</span></h3>
+ <p class="hint">只有在你已经有一条自己的 postback 地址时才用这里（例如对方要求固定域名）。否则请用上方的「生成接入包」——手工填的地址不带验签令牌，对账时无法区分来源。</p>
  <div class="row">
  <div style="flex:2"><label>平台 provider</label>
  <select id="mprov"><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="singular">Singular</option><option value="kochava">Kochava</option><option value="tenjin">Tenjin</option><option value="branch">Branch</option></select></div>
- <div style="flex:4"><label>回传 postback_url（点击/转化回传地址）</label><input id="mpb" placeholder="https://example.com/mmp/postback"></div>
+ <div style="flex:4"><label>回传 postback_url</label><input id="mpb" placeholder="https://example.com/mmp/postback"></div>
  <div style="flex:1"><button class="btn2" onclick="mmpAdd()">添加</button></div>
  </div>
  <div class="hint" id="mmpMsg" style="margin-top:8px"></div>
  </div>
 
- <div class="card" style="border:2px solid #3b82f6">
- <h3>①.1 回传健康度（近 7 天） <span class="seg" style="background:#3b82f6;color:#fff">新增</span></h3>
+ <div class="card" style="border:2px solid #8b5cf6">
+ <h3>步骤 1 · 回传健康度（近 7 天） <span class="seg" style="background:#8b5cf6;color:#fff">看这里判断是否接成功</span></h3>
  <div id="mmpHealth" class="hint">加载中…</div>
  </div>
 
  <div class="card">
- <h3>①.2 归因事件明细 <span class="seg" style="background:#3b82f6;color:#fff">2026-10-27 接线</span></h3>
- <div class="hint">站内归因事件流水（attrib_event，最近 50 条）：事件/层级/价值/ROAS 逐条可查，排查"回传了但报表没数"用这里。</div>
- <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">
- <select id="evFilter"><option value="">全部事件</option><option value="subscribe">subscribe</option><option value="purchase">purchase</option><option value="renewal">renewal</option><option value="trial">trial</option></select>
- <button onclick="loadAttribEvents()">刷新</button>
- <span class="hint" id="evMsg"></span>
+ <h3>步骤 1 · MMP 选型参考 <span class="seg">第三方套餐以官方为准</span></h3>
+ <p class="hint">MMP 由你自行选择与采购，<b>平台侧对接方式不因套餐而有差异</b>：能力、字段映射、验签都一致。各家功能与计量口径以其官方当期说明为准。</p>
+ <div class="row">
+ <div style="flex:2"><label>provider</label><input id="plProv" class="mono" value="appsflyer"></div>
+ <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="loadPlan()">查看选型说明</button></div>
  </div>
- <div class="tablewrap"><table id="evTable">
- <thead><tr><th>时间</th><th>事件</th><th>层级</th><th>计划</th><th>媒体</th><th>价值(CNY)</th><th>ROAS</th><th>来源</th></tr></thead>
- <tbody><tr><td colspan="8" class="hint">加载中…</td></tr></tbody>
- </table></div>
+ <div id="plOut" class="hint" style="margin-top:8px"></div>
  </div>
 
- <div class="card">
- <h3>③ 监测链接模板与 macro（填入 MMP / 跟踪后台）</h3>
- <p class="hint">平台在投放时向以下宏注入实时值；把这些链接填进你的 MMP「跟踪链接」配置即可打通点击/曝光归因。</p>
+
+
+ <div id="s2" class="card stepsec">
+ <h3>步骤 2 · 监测链接模板与 macro（填进 MMP 的「跟踪链接」）</h3>
+ <p class="hint">平台在投放时向以下宏注入实时值。填进 MMP 后台即可打通点击/曝光归因；<b>如果用了步骤 1 生成的接入包，这里通常不用改</b>——接入包已经带了这些参数。</p>
  <!-- 监测链接按当前站点域名生成：此前写死 dellai.xyz，自建部署的用户照抄会打错域名、归因全丢 -->
  <pre id="macroBox">点击监测（Click）： {ORIGIN}/click?impid={impid}&cid={cid}&pub={publisher}&clickid={clickid}
 曝光监测（View） ： {ORIGIN}/imp?impid={impid}&cid={cid}&pub={publisher}
@@ -71,11 +99,11 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  })();
  </script>
 
- <div class="card" style="border:2px solid #27ae60">
- <h3>③.1 一键生成测试链接 <span class="seg" style="background:#27ae60;color:#fff">新增</span></h3>
- <p class="hint">参考竞品（AppsFlyer / Adjust / Singular）实现：点击按钮生成带真实占位符的测试链接，可直接用于端到端联调。支持复制和 cURL 示例。</p>
+ <h3 style="margin-top:16px">用上面的模板生成一条可点的测试链接</h3>
+ <p class="hint">联调用：生成带真实 <code>impid / clickid</code> 的链接，可直接发请求验证端到端链路（不产生真实扣费）。</p>
+
  
- <div style="margin:12px 0;padding:12px;background:#0d1730;border-radius:6px;border:1px solid #2f4170">
+ <div style="margin:12px 0;padding:12px;background:#12141a;border-radius:6px;border:1px solid #343946">
  <div class="row" style="align-items:center">
  <div style="flex:1">
  <label>测试 Campaign ID</label>
@@ -115,46 +143,27 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
  <div>
  <label>事件流测试（模拟完整归因链路）</label>
- <button onclick="simulateEventFlow()" style="background:#3b82f6">模拟事件流</button>
+ <button onclick="simulateEventFlow()" style="background:#8b5cf6">模拟事件流</button>
  <span class="hint" id="eventFlowStatus" style="margin-left:8px"></span>
  </div>
  </div>
  </div>
  </div>
 
- <div class="card">
- <h3>④ 测试设备 ID（端到端联调）</h3>
- <p class="hint">填入一台测试设备的 ID（如 IDFA/GAID 或指纹），在演示/联调时可用它绕过频次控制、强制命中，验证归因与回传链路。下方可复制或导出二维码供手机扫码。</p>
+ <details class="card">
+ <summary>步骤 2（可选）· 联调工具：测试设备 ID</summary>
+ <p class="hint">填入一台测试设备的 ID（如 IDFA/GAID 或指纹），联调时可用它绕过频次控制、强制命中，验证归因与回传链路。下方可复制或导出二维码供手机扫码。</p>
  <div class="row">
  <div style="flex:5"><label>测试设备 ID</label><input id="testDev" class="mono" placeholder="如 IDFA-TEST-DEVICE-001"></div>
  <div style="flex:1"><button onclick="saveDev()">保存</button></div>
  <div style="flex:1"><button class="btn2" onclick="copyDev()">复制</button></div>
  </div>
  <div id="qr" class="hint" style="margin-top:10px">保存后将在此生成可扫码的设备二维码（便于手机端联调）。</div>
- </div>
+ </details>
 
- <div class="card" style="border:2px solid #3b82f6">
- <h3>⑤ 多触点归因（Multi-Touch / 概率归因） <span class="seg" style="background:#3b82f6;color:#fff">新增</span></h3>
- <p class="hint">对标 AppLovin 多触点 + 概率归因：同一转化，不同口径下各媒体的功劳分配不同。可切换 6 种模型（首次/末次/线性/时间衰减/位置加权/数据驱动 Shapley），并开启模型对比，看清「做心智的前链路媒体」被 last-touch 低估了多少。</p>
- <div class="row">
- <div style="flex:2"><label>归因模型</label><select id="mtModel">
- <option value="last_touch">末次归因 last_touch</option>
- <option value="first_touch">首次归因 first_touch</option>
- <option value="linear">线性 linear</option>
- <option value="time_decay" selected>时间衰减 time_decay</option>
- <option value="position_based">位置加权 position_based (40-20-40)</option>
- <option value="data_driven">数据驱动 data_driven (Shapley)</option>
- </select></div>
- <div style="flex:2"><label>计划 Campaign ID（留空=该广告主最近一条转化）</label><input id="mtCid" class="mono" placeholder="选填"></div>
- <div style="flex:1"><label>回看天数</label><input id="mtDays" type="number" value="30" min="1" max="90"></div>
- <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="runAttribution()">分析</button></div>
- </div>
- <label style="margin-top:8px"><input type="checkbox" id="mtCompare"> 同时对比 6 种模型</label>
- <div id="mtResult" class="hint">点击「分析」后展示该广告主最近一次转化的多触点功劳分配。</div>
- </div>
 
- <div class="card" style="border:2px solid #3b82f6">
- <h3>⑥ UTM 规范 + 投放链接生成器 <span class="seg" style="background:#3b82f6;color:#fff">新增</span></h3>
+ <div id="s3" class="card stepsec" style="border:2px solid #8b5cf6">
+ <h3>步骤 3 · UTM 规范 + 投放链接生成器</h3>
  <p class="hint">为什么必须先做这一步：同一个计划如果被人写成 <code>source=Google / google / Google-Search</code>，报表就会裂成三行 —— 量越小碎得越狠，接了 MMP 也只是把垃圾搬过去。生成器强制必填三项、medium 走受控词表、UTM 里检测到手机号/邮箱直接拒绝。</p>
  <div class="row">
  <div style="flex:3"><label>落地页 URL</label><input id="uTarget" placeholder="https://your.app/landing"></div>
@@ -179,7 +188,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
 
  <div class="card" style="border:2px solid #27ae60">
- <h3>⑦ 事件字典 + 服务端埋点 <span class="seg" style="background:#27ae60;color:#fff">新增</span></h3>
+ <h3>步骤 3 · 事件字典 + 服务端埋点</h3>
  <p class="hint">没有字典时 <code>purchase / pay / order_paid</code> 会并存，ROAS 口径天然不一致。字典把每个事件声明为「是否计转化数」和「是否计金额」两件事（install 计转化不计金额，purchase 两者都计），并给出各家 MMP 对应的事件名，去 MMP 后台配 postback 时照抄即可。</p>
  <div id="dictBox" class="hint">加载中…</div>
  <h3 style="margin-top:14px">应用与埋点密钥（服务端到服务端用）</h3>
@@ -202,8 +211,8 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  <pre id="evOut" style="display:none"></pre>
  </div>
 
- <div class="card" style="border:2px solid #f59e0b">
- <h3>⑧ 双通道对账（站内 vs MMP） <span class="seg" style="background:#f59e0b;color:#111">新增</span></h3>
+ <div id="s4" class="card stepsec" style="border:2px solid #f59e0b">
+ <h3>步骤 4 · 双通道对账（站内 vs MMP）</h3>
  <p class="hint">接 MMP 之前先看这张表：两个通道按 <code>imp_id</code> 逐条比。<b>差异稳定低于 5% 才说明 MMP 数据可用</b>；&gt;20% 时买任何付费套餐都是在为不准确付费。</p>
  <div class="row">
  <div style="flex:1"><label>回看天数</label><input id="rcDays" type="number" value="7" min="1" max="90"></div>
@@ -211,24 +220,70 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="loadRecon()">对账</button></div>
  </div>
  <div id="rcOut" class="hint">点击「对账」开始。</div>
+<div style="margin-top:8px"><button class="btn2" onclick="loadPostbackLog()">查看最近回传日志（差异要逐条查）</button></div>
+<div id="pbLogOut" class="hint" style="margin-top:6px"></div>
+
+<h3 style="margin-top:16px">每日趋势与告警</h3>
+<p class="hint">看形状不看单点：<b>连续 7 天差异率 ≤5% 才算"MMP 数据可用"</b>，单日好看不算。突变通常意味着昨天改了什么（回传地址/事件名/归因窗口），静默比变红更急（红是数据不对，静默是数据没了）。</p>
+<div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">
+<button class="btn2" onclick="snapRecon()">记录今日快照</button>
+<button class="btn2" onclick="loadReconTrend()">刷新趋势</button>
+<span class="hint" id="trendMsg"></span>
+</div>
+<div id="trendAlert" class="hint"></div>
+<div id="trendOut" class="hint" style="margin-top:8px"></div>
  <p class="hint" style="margin-top:10px"><b>回传完整度就是飞轮燃料</b>：这里的匹配率 / 差异率，就是排序公式里 D 因子（交付系数）的直接输入——回传越全，成本达标概率预估越准，eCPM′ 排序越准，你的消耗越省。
- 回传数据回流后，<a href="/growth-insights.html" style="color:#8fbcff">AI 洞察</a> 与 <a href="/growth-cohort.html" style="color:#8fbcff">LTV / 留存 Cohort</a> 会用同一批转化数据出分析；同簇基准（仅限本平台投放客户可见）见 <a href="/growth-overview.html" style="color:#8fbcff">增长总览</a>。</p>
+ 回传数据回流后，<a href="/growth-insights.html" style="color:#c4b5fd">AI 洞察</a> 与 <a href="/growth-cohort.html" style="color:#c4b5fd">LTV / 留存 Cohort</a> 会用同一批转化数据出分析；同簇基准（仅限本平台投放客户可见）见 <a href="/growth-overview.html" style="color:#c4b5fd">增长总览</a>。</p>
  </div>
 
- <div class="card" style="border:2px solid #94a3b8">
- <h3>⑨ MMP 套餐用量：先跑免费档，超了再付费 <span class="seg">新增</span></h3>
- <p class="hint">AppsFlyer Zero 有约 12,000 conversions/月的免费额度 —— 先用它。这里统计的是<b>本平台收到的回传条数</b>，用于看趋势与提前降频；<b>不是账单依据</b>（各家计量口径以官网/合同为准）。</p>
+ <div class="card">
+ <h3>步骤 4 · 投放漏斗（按 utm_source 拆）</h3>
+ <p class="hint">曝光 → 点击 → 落地到达 → 站内事件 → 收入事件，哪一环掉得厉害就先修哪一环。分组里出现 <code>(空)</code> 说明这批流量的 UTM 没透传到服务端 —— 它的量会被归到"未标记"，报表必然对不上。</p>
+ <div id="funnelOut" class="hint"></div>
+ </div>
+
+ <div class="card">
+ <h3>步骤 4 · 归因事件明细</h3>
+ <p class="hint">站内归因事件流水（attrib_event，最近 50 条）。排查「回传了但报表没数」先看这里：有事件却不进报表，多半是 <code>tier=unmapped</code>（事件名不在字典里，不计入 ROAS 口径）。</p>
+ <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">
+ <select id="evFilter"><option value="">全部事件</option><option value="subscribe">subscribe</option><option value="purchase">purchase</option><option value="renewal">renewal</option><option value="trial">trial</option></select>
+ <button onclick="loadAttribEvents()">刷新</button>
+ <span class="hint" id="evMsg"></span>
+ </div>
+ <div class="tablewrap"><table id="evTable">
+ <thead><tr><th>时间</th><th>事件</th><th>层级</th><th>计划</th><th>媒体</th><th>价值(CNY)</th><th>ROAS</th><th>来源</th></tr></thead>
+ <tbody><tr><td colspan="8" class="hint">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
+
+ <details class="card">
+ <summary>进阶 · 多触点归因（Multi-Touch / 概率归因）</summary>
+ <p class="hint">同一笔转化，不同口径下各媒体的功劳分配不同。可切换 6 种模型（首次/末次/线性/时间衰减/位置加权/数据驱动 Shapley），看清「做心智的前链路媒体」被 last-touch 低估了多少。<b>前提是先有完整触点数据</b>——没有回传时这里的结论不可信。</p>
  <div class="row">
- <div style="flex:2"><label>provider</label><input id="plProv" class="mono" value="appsflyer"></div>
- <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="loadPlan()">查看用量</button></div>
+ <div style="flex:2"><label>归因模型</label><select id="mtModel">
+ <option value="last_touch">末次归因 last_touch</option>
+ <option value="first_touch">首次归因 first_touch</option>
+ <option value="linear">线性 linear</option>
+ <option value="time_decay" selected>时间衰减 time_decay</option>
+ <option value="position_based">位置加权 position_based (40-20-40)</option>
+ <option value="data_driven">数据驱动 data_driven (Shapley)</option>
+ </select></div>
+ <div style="flex:2"><label>计划 Campaign ID（留空=该广告主最近一条转化）</label><input id="mtCid" class="mono" placeholder="选填"></div>
+ <div style="flex:1"><label>回看天数</label><input id="mtDays" type="number" value="30" min="1" max="90"></div>
+ <div style="flex:1"><label>&nbsp;</label><button class="btn2" onclick="runAttribution()">分析</button></div>
  </div>
- <div id="plOut" class="hint"></div>
- <div id="funnelOut" class="hint" style="margin-top:10px"></div>
+ <label style="margin-top:8px"><input type="checkbox" id="mtCompare"> 同时对比 6 种模型</label>
+ <div id="mtResult" class="hint">点击「分析」后展示该广告主最近一次转化的多触点功劳分配。</div>
+ </details>
+
+ <div class="card">
+ <h3>相关页面</h3>
+ <p class="hint">同一批转化数据会被这些页面直接使用：<a href="/growth-overview.html" style="color:#c4b5fd">我的概览</a> · <a href="/adv-report.html" style="color:#c4b5fd">分维度报表</a> · <a href="/campaign-report.html" style="color:#c4b5fd">计划明细</a> · <a href="/growth-cohort.html" style="color:#c4b5fd">LTV / 留存 Cohort</a> · <a href="/growth-insights.html" style="color:#c4b5fd">AI 洞察</a></p>
  </div>
-</div>
+ </div>
 
 <script>window.AUTH_TITLE='广告主后台';</script>
-<script src="/ui.js?v=1935f027ae"></script>
+<script src="/ui.js?v=b4dbdbcc99"></script>
 <script>
 function api(path, body, method){
  method = method || (body ? 'POST' : 'GET');
@@ -492,6 +547,95 @@ async function runAttribution(){
  }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
 }
 
+// ===== 步骤 1：MMP 接入包一键生成 + 自检（此前页面只提供"手工填回传地址"，
+//       客户得自己拼 URL —— 拼错就静默丢数据，这是自助接入最大的断点）=====
+async function provision(){
+ const provider=$v('pvProv')||'appsflyer';
+ const b={ provider, app_id:$v('pvApp') };
+ // 运营（admin）代客户操作时必须显式指定广告主：服务端不猜；广告主自己操作会用自己的主体。
+ if($v('pvAdv')) b.advertiser=$v('pvAdv');
+ const d=await api('/api/mmp/provision', b);
+ const box=document.getElementById('pvOut');
+ if(!d.ok){ box.innerHTML='<span style="color:#f87171">生成失败：'+(d.error||'')+'</span>'; UI.toast('失败','err'); return; }
+ const steps=(d.instructions||[]).map((s,i)=>'<div>'+(i+1)+'. '+s+'</div>').join('');
+ box.innerHTML=
+  '<div class="hint">把下面这条<b>整条</b>粘进 '+String(d.provider_label||provider)+' 后台的回传配置：</div>'+
+  '<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><code id="pvUrl" style="flex:1;background:#0a0f1d;padding:8px;border-radius:4px;font-size:12px;word-break:break-all">'+String(d.postback_url||'')+'</code>'+
+  '<button class="btn2" onclick="copyLink(\'pvUrl\')">复制</button></div>'+
+  (steps?'<div style="margin-top:6px"><b>后台配置步骤</b>'+steps+'</div>':'')+
+  (d.macro_note?'<div class="hint" style="margin-top:6px">宏：'+d.macro_note+'</div>':'')+
+  (d.outbound_note?'<div class="hint" style="margin-top:6px">反向（点击→MMP）：'+d.outbound_note+'</div>':'')+
+  '<div class="hint" style="margin-top:6px">粘好后点「自检」验证链路是否真的通。</div>';
+ mmpLoad();
+ UI.toast('接入包已生成','ok');
+}
+async function selfTest(){
+ const provider=$v('pvProv')||'appsflyer';
+ const box=document.getElementById('pvOut');
+ box.innerHTML='自检中…（本机回环调用真实回传端点，验证令牌校验 + 入账 + 日志）';
+ const d=await api('/api/mmp/self-test',{ provider });
+ const ok=!!(d&&d.ok);
+ box.innerHTML='<div style="color:'+(ok?'#27ae60':'#c0392b')+'"><b>自检'+(ok?'通过':'未通过')+'</b></div>'+
+  '<div class="hint" style="margin-top:4px">'+String((d&&d.verdict)||(d&&d.error)||'')+'</div>'+
+  ((d&&d.outbound_url)?'<div class="hint" style="margin-top:4px">自检请求：'+String(d.outbound_url)+'</div>':'')+
+  ((d&&d.logged_row)?'<div class="hint" style="margin-top:4px">已落库一行回传日志 id='+d.logged_row.id+'</div>':'')+
+  '<div class="hint" style="margin-top:6px"><button class="btn2" onclick="provision()">重新生成接入包</button></div>';
+ UI.toast(ok?'链路通':'链路未通', ok?'ok':'err');
+}
+// ===== 步骤 4：对账每日快照 + 趋势告警 =====
+// 只跑当天一次对账，看到的是"此刻"；真正有用的信号是【变化】——
+// 差异突然抬升（昨天改了什么）还是在缓慢收敛（治理有效），只看单点长得一模一样。
+async function snapRecon(){
+ const d=await api('/api/attrib/recon-snapshot',{ provider:$v('rcProv')||'' });
+ const msg=document.getElementById('trendMsg');
+ if(d.error||!d.ok){ msg.innerHTML='<span style="color:#f87171">记录失败：'+(d.error||'')+'</span>'; return; }
+ msg.innerHTML='已记录 '+d.day+'：verdict=<b>'+d.verdict+'</b>，alert='+d.alert+'。'+(d.note||'');
+ loadReconTrend();
+}
+function alertColor(lv){ return {critical:'#c0392b',warn:'#f59e0b',ok:'#27ae60',info:'#93a3b8'}[lv]||'#93a3b8'; }
+async function loadReconTrend(){
+ const box=document.getElementById('trendOut');
+ const alertBox=document.getElementById('trendAlert');
+ if(!box) return;
+ const d=await api('/api/attrib/recon-trend?days=30'+(($v('rcProv'))?('&provider='+encodeURIComponent($v('rcProv'))):''));
+ if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+ const icon=(a.level==='critical'?'🔴 ':(a.level==='warn'?'🟡 ':(a.level==='ok'?'🟢 ':'⚪ ')));
+ alertBox.innerHTML=(d.alerts||[]).map(a=>'<div style="color:'+alertColor(a.level)+';margin-top:4px">'+
+  icon+String(a.msg)+'</div>').join('');
+ const pts=d.points||[];
+ if(!pts.length){ box.innerHTML='<span class="hint">还没有快照 —— 点「记录今日快照」开始，之后每天 03:10 自动记一次。</span>'; return; }
+ let h='<div class="tablewrap"><table><thead><tr><th>日期</th><th>站内</th><th>MMP</th><th>两边都有</th><th>仅站内</th><th>仅 MMP</th><th>样本</th><th>差异率</th><th>结论</th></tr></thead><tbody>';
+ pts.slice(-14).forEach(p=>{ h+='<tr><td class="hint">'+p.day+'</td><td>'+p.site+'</td><td>'+p.mmp+'</td><td>'+p.both+'</td>'+
+  '<td>'+p.site_only+'</td><td>'+p.mmp_only+'</td><td>'+p.union+'</td>'+
+  '<td>'+(p.mismatch_rate==null?'—':(p.mismatch_rate*100).toFixed(1)+'%')+'</td>'+
+  '<td>'+(p.verdict||'')+'</td></tr>'; });
+ h+='</tbody></table></div>';
+ // 极简趋势条：不引第三方图表库，用 CSS 条形表示每天差异率（0–100%）
+ h+='<div style="margin-top:8px">'; pts.slice(-14).forEach(p=>{
+  const w=p.mismatch_rate==null?0:Math.min(100,p.mismatch_rate*100);
+  const c=p.mismatch_rate==null?'#334':((p.mismatch_rate>0.2)?'#c0392b':((p.mismatch_rate>0.05)?'#f59e0b':'#27ae60'));
+  h+='<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span class="hint" style="width:76px">'+p.day.slice(5)+'</span>'+
+   '<span style="display:inline-block;height:8px;width:'+Math.max(2,w)+'%;background:'+c+';border-radius:4px"></span>'+
+   '<span class="hint">'+(p.mismatch_rate==null?'—':(p.mismatch_rate*100).toFixed(1)+'%')+(p.union<100?'（样本 '+p.union+'）':'')+'</span></div>';
+ });
+ h+='</div>';
+ box.innerHTML=h;
+}
+
+async function loadPostbackLog(){
+ const d=await api('/api/mmp/postback-log?limit=20');
+ const box=document.getElementById('pbLogOut');
+ if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+ const rows=d.rows||[];
+ if(!rows.length){ box.innerHTML='<span class="hint">近 20 条无回传记录 —— 先确认 MMP 后台是否粘贴了回传地址。</span>'; return; }
+ let h='<div class="tablewrap"><table><thead><tr><th>时间</th><th>provider</th><th>imp_id</th><th>事件</th><th>结果</th></tr></thead><tbody>';
+ rows.forEach(r=>{ h+='<tr><td class="hint">'+String(r.created_at||'').slice(0,19)+'</td><td>'+String(r.provider||'')+'</td>'+
+  '<td class="mono" style="font-size:11.5px">'+String(r.imp_id||'')+'</td><td>'+String(r.event||'')+'</td>'+
+  '<td>'+(r.ok?'✅ 入账':'❌ '+String(r.reason||''))+'</td></tr>'; });
+ h+='</tbody></table></div>';
+ box.innerHTML=h;
+}
+
 // ===== ⑥⑦ 归因基建：UTM / 事件字典 / 服务端埋点 / 对账 / 套餐 =====
 function $v(id){ const e=document.getElementById(id); return e? String(e.value||'').trim() : ''; }
 function $show(id, txt){ const e=document.getElementById(id); if(e){ e.textContent=txt; e.style.display='block'; } }
@@ -560,18 +704,27 @@ async function loadRecon(){
  h+='<div class="hint" style="margin-top:6px">金额口径：站内 ¥'+d.revenue_cny.site+' / MMP ¥'+d.revenue_cny.mmp+'，金额不一致 '+d.revenue_cny.amount_mismatch_rows+' 条</div>';
  box.innerHTML=h;
 }
+// 套餐/选型：客户视角只显示选型说明；平台自用计数与告警只对运营（admin）返回。
+// 为什么不把"我们先跑免费档、不够再付费"给客户看：那句话同时暴露了成本结构与"服务可能降级"，
+// 客户要的答案是"我选哪家"，不是"平台自己用了多少"。
 async function loadPlan(){
  const d=await api('/api/attrib/plan-usage?provider='+encodeURIComponent($v('plProv')||'appsflyer'));
  const box=document.getElementById('plOut');
  if(d.error){ box.innerHTML='<span style="color:#f87171">'+d.error+'</span>'; return; }
+ if(d.audience!=='admin'){
+  box.innerHTML='<div><b>'+String(d.provider||'')+'</b> · '+String(d.plan_name||'')+'</div>'+
+   '<div class="hint" style="margin-top:4px">'+String(d.public_note||'')+'</div>'+
+   '<div class="hint" style="margin-top:4px;color:#93a3b8">'+String(d.note||'')+'（更新日期 '+String(d.checked_at||'')+'）</div>';
+  return;
+ }
  const pct=d.usage_ratio==null?null:Math.min(100,+(d.usage_ratio*100).toFixed(1));
  const color={none:'#27ae60',warn:'#f59e0b',critical:'#c0392b',over_limit:'#c0392b',unknown_plan:'#93a3b8'}[d.alert]||'#93a3b8';
- box.innerHTML='<div>'+d.month+' · '+d.plan+' · 本月回传 <b>'+d.used_postbacks+'</b>'+
- (d.monthly_included?(' / 免费额度 '+d.monthly_included+' '+d.unit+'（'+(pct||0)+'%，<span style="color:'+color+'">'+d.alert+'</span>）'):'')+'</div>'+
- '<div class="hint" style="margin-top:4px">'+d.advice+'</div>'+
- '<div class="hint" style="margin-top:4px;color:#93a3b8">口径提示：'+d.caution+'</div>'+
- ((d.save_tactics||[]).length?('<div class="hint" style="margin-top:4px">省额度：'+d.save_tactics.join('；')+'</div>'):'');
- loadFunnel();
+ box.innerHTML='<div class="seg" style="background:#8b5cf6;color:#fff;margin-bottom:6px">运营视图</div>'+
+  '<div>'+d.month+' · '+d.plan+' · 本月回传 <b>'+d.used_postbacks+'</b>'+
+  (d.monthly_included?(' / 额度 '+d.monthly_included+' '+d.unit+'（'+(pct||0)+'%，<span style="color:'+color+'">'+d.alert+'</span>）'):'')+'</div>'+
+  '<div class="hint" style="margin-top:4px">'+d.advice+'</div>'+
+  '<div class="hint" style="margin-top:4px;color:#93a3b8">口径提示：'+d.caution+'</div>'+
+  ((d.save_tactics||[]).length?('<div class="hint" style="margin-top:4px">省额度：'+d.save_tactics.join('；')+'</div>'):'');
 }
 async function loadFunnel(){
  const q=new URLSearchParams({ days:$v('rcDays')||7, group_by:'utm_source' });
@@ -592,20 +745,23 @@ async function loadFunnel(){
 
 (function init(){
  const v=(function(){ try{ return localStorage.getItem('applink_test_device')||''; }catch(e){ return ''; } })();
- document.getElementById('testDev').value=v;
+ const devEl=document.getElementById('testDev'); if(devEl) devEl.value=v;
  if(v) renderQR(v);
  mmpLoad();
  loadDict();
  loadRecon();
+ loadReconTrend();
  loadPlan();
+ loadFunnel();
+ loadAttribEvents();
 })();
 </script>
 
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body>
 </html>

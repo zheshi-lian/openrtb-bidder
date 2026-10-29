@@ -6,11 +6,11 @@
   var TITLE = window.AUTH_TITLE || '平台';
   var bar = document.createElement('div');
   bar.id = 'auth-bar';
-  bar.style.cssText = 'padding:8px 14px;background:#10182e;border-bottom:1px solid #26304a;display:flex;gap:8px;align-items:center;font:13px system-ui;flex-wrap:wrap';
-  bar.innerHTML = '<b style="color:#7fd1ff">' + TITLE + '</b>' +
+  bar.style.cssText = 'padding:8px 14px;background:#10182e;border-bottom:1px solid #26304a;display:flex;gap:8px;align-items:center;font:13px "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;flex-wrap:wrap';
+  bar.innerHTML = '<b style="color:#a78bfa">' + TITLE + '</b>' +
     '<input id="auth_u" placeholder="用户名" style="width:130px;background:#0a0f1d;border:1px solid #26304a;color:#e5e9f2;border-radius:6px;padding:6px 9px">' +
     '<input id="auth_p" type="password" placeholder="密码" style="width:130px;background:#0a0f1d;border:1px solid #26304a;color:#e5e9f2;border-radius:6px;padding:6px 9px">' +
-    '<button id="auth_btn" style="background:#3b82f6;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer">登录</button>' +
+    '<button id="auth_btn" style="background:#8b5cf6;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer">登录</button>' +
     '<span id="auth_status" style="color:#8a93a6"></span>' +
     '<button id="auth_out" style="background:#26304a;color:#cbd5e1;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;display:none">登出</button>';
   // 控制台页（含 #ctop）的身份展示与登出由 console_top.js 统一负责。

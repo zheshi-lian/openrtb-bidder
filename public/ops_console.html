@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>信任与合规 · 平台运营</title>
+<meta name="robots" content="noindex">
 <style>p.sub{color:var(--mut);margin:0 0 18px;font-size:12.5px}
 .tabs button{padding:9px 16px;border:1px solid var(--line);background:var(--card2);color:var(--mut);border-radius:9px;cursor:pointer;font-weight:700;font-size:13px}
-.tabs button.on{background:#f3f5fa;color:#0a0f1c;border-color:transparent}
-button.go{background:#f3f5fa;color:#0a0f1c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
-button.ghost:hover{border-color:var(--acc2);color:#8fbcff}
+.tabs button.on{background:#8b5cf6;color:#fff;border-color:transparent}
+button.go{background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+button.ghost:hover{border-color:var(--acc2);color:#c4b5fd}
 td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .msg{margin-top:12px;font-size:13px;min-height:19px}
 .msg.ok{color:var(--ok)}
@@ -22,7 +23,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .stat b{display:block;font-size:22px;margin-top:4px}
 .stat span{color:var(--mut);font-size:12px}</style>
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
@@ -63,7 +64,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  </table></div></div>
 
  <!-- 隐私删除日志（2026-10-28 接线 GET /api/privacy/delete-log：GDPR/PIPL 合规留痕，此前仅 curl 可查） -->
- <div style="margin-top:18px;border-top:1px dashed #2f4170;padding-top:14px">
+ <div style="margin-top:18px;border-top:1px dashed #343946;padding-top:14px">
  <h3 style="margin-top:0;font-size:14px">隐私删除日志（privacy_delete_log · 最近 100 条）</h3>
  <p class="hint" style="margin:0 0 8px">GDPR/PIPL 数据主体删除权的执行留痕：谁（requester）对哪个指纹执行了物理删除、删了哪些表多少行。审计/监管检查用。</p>
  <button class="go" onclick="loadPvLog()">刷新隐私删除日志</button>
@@ -77,8 +78,8 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 
  <!-- 邀请码 -->
  <div id="t-invite" class="card hide">
- <div style="background:rgba(92,168,255,.08);border:1px solid rgba(92,168,255,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
- 生成邀请码已迁到账号侧入口：<a href="/account.html" style="color:#8fbcff;font-weight:700">客户与服务 · 账号与权限 › ⑥ 运营邀请码 →</a><br>
+ <div style="background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
+ 生成邀请码已迁到账号侧入口：<a href="/account.html" style="color:#c4b5fd;font-weight:700">客户与服务 · 账号与权限 › ⑥ 运营邀请码 →</a><br>
  注册页一直指路「账号与权限」，入口却藏在本页 tab 里，运营按指路进来找不到（2026-10-24 走查反馈）。同一个动作只保留一个入口，本 tab 保留仅作应急。</div>
  <p class="sub" style="margin:0 0 12px">为每位运营/销售生成<b>一次性邀请码</b>，对方凭码自助开通独立管理员账号（各自强密码 + 各自 2FA），避免共用 root 账号。邀请码不替代根账号强口令——生产请用 <code>ADMIN_PASS</code> 注入随机强口令，禁用默认 <code>admin123</code>。</p>
  <div class="row">
@@ -147,8 +148,8 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  </div>
  <!-- 充值核验 -->
  <div id="t-recharge" class="card hide">
- <div style="background:rgba(92,168,255,.08);border:1px solid rgba(92,168,255,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
- 充值与入账已迁到独立页面：<a href="/admin-recharge.html" style="color:#8fbcff;font-weight:700">结算与合同 · 充值与入账 →</a><br>
+ <div style="background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.35);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:12.5px;line-height:1.7">
+ 充值与入账已迁到独立页面：<a href="/admin-recharge.html" style="color:#c4b5fd;font-weight:700">结算与合同 · 充值与入账 →</a><br>
  新页面用<b>下拉选择广告主主体</b>（避免手打充错），并把申请单审批、扫码凭证核验、收款码配置放在一起。本页保留仅作应急。</div>
  <p class="sub" style="margin:0 0 12px">入账有两条路：① <b>账户直接入账</b>（管理员代充，凭线下合同 / 汇款流水号直接给指定广告主加余额）；② <b>扫码充值订单核验</b>（客户微信扫码付款并上传凭证后，你核对截图金额再入账）。两条都要求留凭证，无凭证 / 回单一律不准入账——与真实账务一致。</p>
 
@@ -225,7 +226,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  <div style="margin-top:18px"><h4 style="margin:0 0 6px;font-size:13px">近 30 天用量</h4>
  <div id="llmUsage" class="hint">加载中…</div></div>
 
- <div style="margin-top:22px;border-top:1px dashed #2f4170;padding-top:16px">
+ <div style="margin-top:22px;border-top:1px dashed #343946;padding-top:16px">
  <h4 style="margin:0 0 6px;font-size:13px">② 文生图 / ③ 文生视频（生成模型，与上方 LLM 相互独立）</h4>
  <p class="hint" style="margin:0 0 10px">文生图走 OpenAI 兼容 <code>/images/generations</code>；文生视频走阿里云 <b>wan3.0-video</b>（aimohub 代理，任务制）。两者是不同模型，请分别配置；api_key 留空 = 保留原值。</p>
  <div class="row">
@@ -258,7 +259,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
  <div style="overflow:auto"><div class="tablewrap"><table id="payTable">
  <thead><tr><th>id</th><th>媒体</th><th>收款账号</th><th>金额(元)</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
  </div>
- <div style="border-top:1px dashed #2f4170;padding-top:14px">
+ <div style="border-top:1px dashed #343946;padding-top:14px">
  <h3 style="margin-top:0">开票审批（广告主申请）</h3>
  <p class="hint" style="margin:0 0 8px">开票=通过并填发票号（会站内通知广告主）；驳回=填原因。列表含全部广告主申请（admin 视角）。</p>
  <button class="go" onclick="loadInvReq()">刷新申请列表</button><span class="msg" id="invMsg"></span>
@@ -313,7 +314,7 @@ loadAudit(); loadInvites(); loadBS(); loadLlmConfig(); loadGenCfgOps(); loadQrCf
 // ── 财务审批──
 // 顶层作用域定义：内联 onclick="loadPayouts()" 必须能在 window 上解析到（教训：写进块作用域=死的）
 function _finTag(st){
- const c={pending:'#fbbf24',approved:'#8fbcff',paid:'#34d399',issued:'#34d399',rejected:'#f87171'}[st]||'#93a3c4';
+ const c={pending:'#fbbf24',approved:'#c4b5fd',paid:'#34d399',issued:'#34d399',rejected:'#f87171'}[st]||'#9aa0ad';
  return '<span class="tag" style="color:'+c+';border-color:'+c+'55">'+esc(st||'-')+'</span>';
 }
 async function loadPayouts(){
@@ -654,11 +655,11 @@ async function loadAudience(){
 
 boot();
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body>
 </html>

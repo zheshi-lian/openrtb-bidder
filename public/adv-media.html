@@ -3,21 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Creative Studio · 素材库</title>
+<meta name="robots" content="noindex">
 <style>#ctop{display:block}
-a.nav{color:#8fbcff;text-decoration:none;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+a.nav{color:#c4b5fd;text-decoration:none;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
 .sub{font-size:12px;color:var(--muted);margin:-4px 0 10px}
 .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 button.ok{background:var(--ok)}
 button.bad{background:var(--bad)}
 .next{margin-top:6px;font-size:12px}
-.next a{color:#8fbcff}
+.next a{color:#c4b5fd}
 img.prev{max-width:200px;border:1px solid var(--line);border-radius:8px;margin-top:8px}
-pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#9fb3d1;max-height:260px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
-iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:100%;height:360px;margin-top:8px}
-#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
+pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#a5aab5;max-height:260px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:100%;height:360px;margin-top:8px}
+#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
 <style>
 /* 修复表单行被长选项下拉（如 playable（试玩广告））挤占：字段设最小宽度并允许换行，
    关联计划 campaign_id 等下拉即可完整显示，不再被压缩到看不清。 */
@@ -36,14 +37,14 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
    必须先看缩略图、形态、能不能投、跑得怎么样，再决定。
    注意：本 <style> 块在 design.css 之后加载，规则不会被覆盖。 */
 .cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(224px,1fr));gap:12px;margin:10px 0 4px}
-.cr-card{border:1px solid #2f4170;border-radius:10px;background:#0d1730;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s}
-.cr-card:hover{border-color:#3b82f6}
+.cr-card{border:1px solid #343946;border-radius:10px;background:#12141a;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s}
+.cr-card:hover{border-color:#8b5cf6}
 .cr-card.on{border-color:#34d399;box-shadow:inset 0 0 0 1px rgba(52,211,153,.35)}
 .cr-thumb{height:116px;display:flex;align-items:center;justify-content:center;background:#0a1224;border-bottom:1px solid #22304f;overflow:hidden;color:#9fb3d9;font-size:12px;text-align:center;padding:6px;cursor:pointer}
 .cr-thumb img{max-width:100%;max-height:100%;object-fit:contain}
 .cr-body{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px;flex:1}
-.cr-title{font-size:13px;font-weight:600;color:#e8eefc;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer}
-.cr-meta{font-size:11px;color:#93a3c4;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cr-title{font-size:13px;font-weight:600;color:#eceef2;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer}
+.cr-meta{font-size:11px;color:#9aa0ad;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .cr-perf{font-size:11px;color:#7f8c8d;line-height:1.5}
 .cr-acts{margin-top:auto;display:flex;gap:6px;padding-top:7px}
 .cr-acts button{padding:4px 9px;font-size:11.5px}
@@ -52,20 +53,20 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
   border:1px solid rgba(52,211,153,.35);background:rgba(52,211,153,.08);font-size:12.5px;color:#b8f5d6}
 /* 批量管理条：勾选素材后的批量动作（暂停 / 送审 / 打标签 / 删除） */
 .cr-bulkbar{display:none;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:9px 12px;border-radius:8px;
-  border:1px solid rgba(59,130,246,.35);background:rgba(59,130,246,.08);font-size:12.5px;color:#cfe0ff}
+  border:1px solid rgba(139,92,246,.35);background:rgba(139,92,246,.08);font-size:12.5px;color:#d6d9e0}
 .cr-bulkbar button{padding:4px 10px;font-size:12px}
 /* 素材详情抽屉：预览 + 编辑统一入口，固定右侧，长列表也不会把预览甩到屏外 */
 .cr-backdrop{position:fixed;inset:0;background:rgba(4,8,16,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9998}
 .cr-backdrop.open{opacity:1;pointer-events:auto}
-.cr-drawer{position:fixed;top:0;right:0;height:100vh;width:min(540px,94vw);background:#0e1626;border-left:1px solid #2b3a5e;box-shadow:-12px 0 32px rgba(0,0,0,.45);transform:translateX(103%);transition:transform .2s ease;z-index:9999;display:flex;flex-direction:column}
+.cr-drawer{position:fixed;top:0;right:0;height:100vh;width:min(540px,94vw);background:#13151c;border-left:1px solid #2b3a5e;box-shadow:-12px 0 32px rgba(0,0,0,.45);transform:translateX(103%);transition:transform .2s ease;z-index:9999;display:flex;flex-direction:column}
 .cr-drawer.open{transform:translateX(0)}
 .cr-dw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid #22304d}
-.cr-dw-head b{font-size:14px;color:#e8eefc}
+.cr-dw-head b{font-size:14px;color:#eceef2}
 .cr-dw-body{padding:14px 16px;overflow:auto;flex:1}
 .cr-dw-foot{padding:12px 16px;border-top:1px solid #22304d;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cr-dw-x{cursor:pointer;color:#93a3c4;font-size:13px}
+.cr-dw-x{cursor:pointer;color:#9aa0ad;font-size:13px}
 .cr-kv{display:grid;grid-template-columns:96px 1fr;gap:5px 10px;font-size:12.5px;color:#9fb3d9;margin-top:10px}
-.cr-kv b{color:#93a3c4;font-weight:500}
+.cr-kv b{color:#9aa0ad;font-weight:500}
 @media(max-width:820px){.row3{grid-template-columns:1fr}}
 /* 抽屉内的编辑表单需要占满宽度 */
 #crDWSection .panel{border:0;padding:0;background:transparent}
@@ -88,7 +89,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
     </div>
 
     <!-- ① 拿到可投放素材：三种方式任选其一。必填只有「有素材」，其余按需。 -->
-    <div class="panel" style="background:linear-gradient(160deg,#111a2e,#0e1626);border-color:#2b3a5e">
+    <div class="panel" style="background:linear-gradient(160deg,#15171f,#13151c);border-color:#2b3a5e">
       <h3>① 拿到可投放素材 <span class="pill info">第一步</span></h3>
       <p class="sub">三种方式任选其一即可；拿到后到下方 <b>② 素材库</b> 预览确认，建计划时绑定参拍。</p>
       <div class="row3">
@@ -129,6 +130,9 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
       <h3>② 素材库（可直接投放的创意资产）<span class="pill info">主要工作区</span>
         <button class="ghost" style="float:right;font-size:12px" onclick="openNewCreativeDrawer()">＋ 新建素材（高级）</button></h3>
       <div class="sub">点卡片「预览」/「编辑」会在 <b>右侧抽屉</b> 打开该素材的真实样式与信息（列表再长也不会把预览甩到屏外）。</div>
+      <!-- 投放能力说明：客户最该知道的是"我传的东西会不会真的被投出去"，而不是占了几 MB。
+           之前素材库里 ai_result/ai_inline 等 AI 原生位素材永不曝光却无任何解释，是"素材级报表全 0"的根因。 -->
+      <div id="assetUsageGuide" class="hint" style="margin:8px 0 4px;padding:9px 11px;border:1px solid #343946;border-radius:8px;background:#0e1830"></div>
       <!-- 挑选模式：从「广告系列 → 我的素材 → 去素材库挑选」进来时启用，选完带回建计划页 -->
       <div class="cr-pickbar" id="pickBar">
         <b>🎯 挑选模式</b><span id="pickCnt">已选 0 支</span>
@@ -171,7 +175,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
       <div class="hint" id="crCount" style="margin:0 0 2px"></div>
       <div id="crGrid" class="cr-grid"></div>
       <details style="margin-top:8px">
-        <summary style="cursor:pointer;color:#8fbcff;font-size:12px;outline:none">表格视图（全部字段 / 驳回原因）</summary>
+        <summary style="cursor:pointer;color:#c4b5fd;font-size:12px;outline:none">表格视图（全部字段 / 驳回原因）</summary>
         <div class="tablewrap" style="margin-top:8px"><table id="tbl"><thead><tr><th>id</th><th>campaign</th><th>广告主</th><th>format</th><th>type</th><th>规范</th><th>title</th><th>状态</th><th>审核</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
       </details>
       <div class="row" style="margin-top:14px;align-items:flex-end">
@@ -182,13 +186,13 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
       <div class="tablewrap"><table id="libPerf" style="margin-top:8px"><thead><tr><th>维度</th><th>曝光</th><th>点击</th><th>CTR</th><th>消耗</th><th>CPM</th><th>转化</th><th>ROAS</th></tr></thead><tbody></tbody></table></div>
       <div class="next">下一步：去 <a href="/creative-auto.html">创意自动化</a> 组装可玩/视频，或去 <a href="/publisher-demo.html" target="_blank">开发者演示</a> 看真实下发。</div>
     </div>
-    <details id="advTools" style="margin:12px 0;background:#13203a;border:1px solid #2f4170;border-radius:10px;padding:2px 14px 14px">
-      <summary style="cursor:pointer;padding:12px 0;color:#e8eefc;font-weight:600;outline:none">🔧 高级：多版式派生 / 批量入库 <span class="hint" style="font-weight:400">· 一般用不到</span></summary>
+    <details id="advTools" style="margin:12px 0;background:#13203a;border:1px solid #343946;border-radius:10px;padding:2px 14px 14px">
+      <summary style="cursor:pointer;padding:12px 0;color:#eceef2;font-weight:600;outline:none">🔧 高级：多版式派生 / 批量入库 <span class="hint" style="font-weight:400">· 一般用不到</span></summary>
       <p class="hint" style="margin:0 0 12px">大多数情况不需要手填：上面的<b>示例素材</b>或<b>上传真实文件</b>就够了。需要精确控制内容与规格（手填 HTML / VAST / JSON）时，在 <b>② 素材库</b> 点「编辑」或右上角「＋ 新建素材」，都会在<b>右侧抽屉</b>里打开表单。</p>
     <div class="panel" id="advFormPanel">
       <h3>高级 A · 新增 / 编辑创意（手填 HTML / VAST / JSON）</h3>
-      <details style="margin:0 0 10px;background:#0e1830;border:1px solid #2f4170;border-radius:8px;padding:6px 10px">
-        <summary style="cursor:pointer;color:#8fbcff;font-size:12px;outline:none">📋 填写指导：必填 4 项 / 其余可选（附「AI 星座运势」示例）</summary>
+      <details style="margin:0 0 10px;background:#0e1830;border:1px solid #343946;border-radius:8px;padding:6px 10px">
+        <summary style="cursor:pointer;color:#c4b5fd;font-size:12px;outline:none">📋 填写指导：必填 4 项 / 其余可选（附「AI 星座运势」示例）</summary>
         <div class="hint" style="line-height:1.9;margin-top:6px">
           <b style="color:#34d399">✅ 必填（就 4 个）</b><br>
           · <b>标题 title</b>：给创意起名，如「星座运势 · 今日运势免费查」<br>
@@ -202,7 +206,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
           · <b>落地页 landing_url</b>：点击跳转到哪，如 https://dellai.xyz/tool/astrology.html<br>
           · <b>宽 / 高</b>：banner 建议 320×50，其它留 0<br>
           · <b>⭐ 高级规格</b>（VAST/OMID/SKAN/Deep Link/文件大小）：仅视频、SKAN 归因、试玩广告需要，<b>普通图文全部留空</b><br>
-          <span style="color:#93a3c4">保存后默认"待审 pending"，平台审核通过(approved)才真实投放；示例/启动模板多为 approved 可直接用。</span>
+          <span style="color:#9aa0ad">保存后默认"待审 pending"，平台审核通过(approved)才真实投放；示例/启动模板多为 approved 可直接用。</span>
         </div>
       </details>
       <div class="row">
@@ -222,7 +226,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
         <div><label>高 height</label><input id="height" type="number" value="0"></div>
       </div>
       <!-- ============ 素材规范校验 ============ -->
-      <details style="margin-top:10px;background:#0f172a;border:1px solid #2f4170;border-radius:8px;padding:8px 12px">
+      <details style="margin-top:10px;background:#0f172a;border:1px solid #343946;border-radius:8px;padding:8px 12px">
         <summary style="cursor:pointer;color:#fbbf24;font-size:13px;outline:none">⭐ 高级规格（可选）：VAST / OMID / SKAN / Deep Link / 文件大小 · 普通图文创意全部留空即可</summary>
         <div class="row">
           <div><label>VAST 版本（仅 type=vast 生效）</label><select id="vast_version"><option value="">—</option><option value="3.0">VAST 3.0</option><option value="4.0">VAST 4.0（推荐，支持 OMID）</option></select></div>
@@ -311,66 +315,11 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#0d1730;width:1
 </aside>
 
 
-<!-- ── 存储管理（2026-10-28）：素材占用 / 孤儿文件 / 删除 ────────────────── -->
-<div class="card" id="storageCard" style="margin-top:18px">
-  <h3 style="margin-top:0">💾 存储管理 <span style="font-size:11px;color:#8fbcff;font-weight:400">素材占用 / 孤儿文件清理 / 删除</span></h3>
-  <div id="stoSummary" class="hint">加载中…</div>
-  <div id="stoOrphans" style="margin-top:10px"></div>
-  <div style="margin-top:12px;max-height:420px;overflow:auto">
-    <table id="stoTable" style="width:100%;border-collapse:collapse;font-size:12.5px"></table>
-  </div>
-</div>
-<script>
-(function () {
-  'use strict';
-  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];});}
-  function auth(){ var t = window.Auth && Auth.token && Auth.token(); return t ? { 'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }; }
-  function human(n){ n=Number(n)||0; if(n>=1073741824) return (n/1073741824).toFixed(2)+' GB'; if(n>=1048576) return (n/1048576).toFixed(2)+' MB'; if(n>=1024) return (n/1024).toFixed(1)+' KB'; return n+' B'; }
+<!-- 存储与清理卡片已移除（2026-10-29）：原卡片仅做占用展示 / 孤儿清理 / 删除，属运维视角，
+     与"素材管理（批量 / 规格 / 合规 / 表现）"的真实诉求不符；按产品决策不保留删除型卡片以免影响体验。
+     后端 /api/advertiser/creatives/storage 与 /storage/clean-orphans 保留，供 admin / API 复用或未来重建。 -->
 
-  function loadStorage() {
-    fetch('/api/advertiser/creatives/storage', { headers: auth() })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d.ok) { document.getElementById('stoSummary').textContent = '加载失败：' + (d.error || '需登录广告主'); return; }
-        document.getElementById('stoSummary').innerHTML =
-          '创意 <b>' + d.total_creatives + '</b> 条（激励视频 ' + d.video_count + '）· 占用 <b>' + d.total_human + '</b>' +
-          ' · 格式分布 ' + Object.keys(d.by_format).map(function (k) { return k + '×' + d.by_format[k]; }).join(' / ') +
-          (d.missing_files ? ' · <span style="color:#e67e22">⚠ ' + d.missing_files + ' 条素材的媒体文件缺失</span>' : '');
-        var or = d.orphans || {};
-        document.getElementById('stoOrphans').innerHTML = or.count
-          ? '<div style="padding:8px 10px;border:1px solid #7c5a12;border-radius:8px;background:rgba(251,191,36,.08);color:#fbbf24;font-size:12.5px">' +
-            '发现 ' + or.count + ' 个孤儿文件（生成后未挂任何创意），占用 ' + or.human + '。<button onclick="cleanOrphans()" style="margin-left:8px">一键清理</button>' +
-            '<div style="margin-top:4px;color:#9aa4bf">' + (or.files || []).slice(0, 5).map(function (f) { return esc(f.file) + ' (' + human(f.size_bytes) + ')'; }).join(' · ') + '</div></div>'
-          : '';
-        var rows = (d.items || []).map(function (x) {
-          return '<tr><td>' + x.id + '</td><td>' + esc(x.title || '').slice(0, 26) + '</td><td>' + esc(x.format) + '</td>' +
-            '<td>' + (x.media_url ? '<video src="' + esc(x.media_url) + '" muted preload="metadata" style="width:88px;height:50px;object-fit:cover;border-radius:6px"></video>' : '—') + '</td>' +
-            '<td>' + (x.size_bytes ? human(x.size_bytes) : '—') + '</td>' +
-            '<td>' + esc(x.status) + '</td><td>' + x.campaign_count + ' 计划</td>' +
-            '<td><button onclick="delCreative(' + x.id + ')" style="color:#e67e22;background:none;border:1px solid #7c5a12;border-radius:6px;cursor:pointer;font-size:11.5px;padding:2px 8px">删除</button></td></tr>';
-        }).join('');
-        document.getElementById('stoTable').innerHTML =
-          '<thead><tr style="color:#8fbcff;text-align:left"><th>ID</th><th>标题</th><th>格式</th><th>预览</th><th>占用</th><th>状态</th><th>挂载</th><th></th></tr></thead><tbody>' + rows + '</tbody>';
-      }).catch(function (e) { document.getElementById('stoSummary').textContent = '加载失败：' + e.message; });
-  }
-  window.delCreative = function (id) {
-    if (!confirm('删除创意 #' + id + '？将解除全部计划绑定；媒体文件无其他引用时一并删除。')) return;
-    fetch('/api/advertiser/creatives/' + id, { method: 'DELETE', headers: auth() })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (d.ok) { loadStorage(); } else { alert(d.error || '删除失败'); }
-      });
-  };
-  window.cleanOrphans = function () {
-    // 孤儿清理：逐个调 storage 接口拿清单后按文件删除需要服务端支持；v1 用提示 + 总览刷新
-    alert('孤儿文件清理请走服务端：DELETE /api/advertiser/creatives/storage/orphans（联系管理员或在下一版本开放按钮）');
-    loadStorage();
-  };
-  setTimeout(loadStorage, 800);   // 等 Auth 就绪
-})();
-</script>
-
-<script src="/ui.js?v=1935f027ae"></script>
+<script src="/ui.js?v=b4dbdbcc99"></script>
 <script>
 /* $(id) 兜底：本页多处用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页并未引入它。
    $ 未定义时 $(...) 抛 ReferenceError；detectLlm 的 try 与 catch 里各调一次，
@@ -530,9 +479,9 @@ async function load(){
     const CS_STYLE = { approved:'background:#16321f;color:#34d399;border-color:#234a35',
       pending:'background:#2a2410;color:#fbbf24;border-color:#4a3f1a',
       rejected:'background:#3a1d24;color:#f87171;border-color:#4a2630',
-      draft:'background:#1f2942;color:#93a3c4;border-color:#2f4170',
-      paused:'background:#1f2942;color:#93a3c4;border-color:#2f4170',
-      expired:'background:#1f2942;color:#93a3c4;border-color:#2f4170' };
+      draft:'background:#1e2129;color:#9aa0ad;border-color:#343946',
+      paused:'background:#1e2129;color:#9aa0ad;border-color:#343946',
+      expired:'background:#1e2129;color:#9aa0ad;border-color:#343946' };
     rows.forEach(c=>{ _advCrCache[c.id]=c; const tr=document.createElement('tr');
       const rs = c.creative_status || 'pending';
       const rsTag = '<span class="tag" style="'+(CS_STYLE[rs]||CS_STYLE.pending)+'">'+(CS[rs]||rs)+'</span>';
@@ -543,7 +492,7 @@ async function load(){
     // 空库引导：有素材时隐藏（含"按 campaign 过滤后为空"——那属于筛选结果，不是真的没素材，故仅在无过滤时提示）
     var empty = document.getElementById('lib-empty');
     if (empty) empty.style.display = (!rows.length && !cid) ? 'block' : 'none';
-    renderLib(); renderPickBar(); renderBulkBar();
+    renderLib(); renderPickBar(); renderBulkBar(); loadAssetUsage();
   } catch(e){ }
 }
 // ════════════════════════════════════════════════════════════════
@@ -565,7 +514,7 @@ function crThumbHtml(c){
   if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial'))
     return '<div>🎬 视频 / VAST' + ((c.video_duration||c.duration_sec) ? ('<br><span style="font-size:11px;color:#7f8c8d">'+(c.video_duration||c.duration_sec)+'s</span>') : '') + '</div>';
   if (t === 'native' || t === 'push')
-    return '<div style="text-align:left;width:100%;padding:0 8px"><b style="color:#e8eefc">'+_esc(String(c.title||''))+'</b><div style="margin-top:4px">'+_esc(String(c.content||'').slice(0,60))+'</div></div>';
+    return '<div style="text-align:left;width:100%;padding:0 8px"><b style="color:#eceef2">'+_esc(String(c.title||''))+'</b><div style="margin-top:4px">'+_esc(String(c.content||'').slice(0,60))+'</div></div>';
   // HTML 素材刻意不放 iframe：一屏几十个 iframe 会把页面拖垮，交给抽屉按需预览
   return '<div style="color:#9fb3d9">HTML 素材<br><span style="font-size:11px;color:#7f8c8d">点卡片看真实样式</span></div>';
 }
@@ -579,22 +528,58 @@ function crCardHtml(c){
     : '尚未投放（暂无数据）';
   const on = PICK.has(Number(c.id));
   const pickBtn = isPickMode()
-    ? '<button class="'+(on?'ok':'')+'" onclick="togglePick('+c.id+')" style="'+(on?'':'background:#2a3550;color:#e8eefc;')+'">'+(on?'✓ 已选用':'＋ 选用')+'</button>' : '';
+    ? '<button class="'+(on?'ok':'')+'" onclick="togglePick('+c.id+')" style="'+(on?'':'background:#333641;color:#eceef2;')+'">'+(on?'✓ 已选用':'＋ 选用')+'</button>' : '';
   return '<div class="cr-card'+(on?' on':'')+'" data-id="'+c.id+'" data-st="'+_esc(c.creative_status||'')+'">'
     + '<div class="cr-thumb" onclick="openCreativeDrawer('+c.id+',\'preview\')">'+crThumbHtml(c)+'</div>'
     + '<div class="cr-body">'
     + '<div class="cr-title" onclick="openCreativeDrawer('+c.id+',\'preview\')">'+_esc(c.title || ('素材 #'+c.id))+'</div>'
-    + '<div class="cr-meta"><span class="pill">'+_esc(c.format||'—')+'</span>'+stPill+'<span>#'+c.id+'</span>'
+    + '<div class="cr-meta"><span class="pill">'+_esc(c.format||'—')+'</span>'+stPill+assetBadge(c)+'<span>#'+c.id+'</span>'
     + _useTag(c) + (String(c.tag||'') ? ('<span class="pill">'+_esc(c.tag)+'</span>') : '') + '</div>'
     + '<div class="cr-perf">'+perf+'</div>'
     // 诊断结果容器：点「🔍 诊断」或素材未过审时自动展开（合规预检实时重跑 + 投放表现）
     + '<div id="diag-'+c.id+'" style="display:none;margin-top:5px"></div>'
     + '<div class="cr-acts">'+pickBtn
-    + (isPickMode() ? '' : '<label style="font-size:11px;color:#93a3c4;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="crck" value="'+c.id+'"'+(SEL.has(Number(c.id)) ? ' checked' : '')+'>选择</label>')
+    + (isPickMode() ? '' : '<label style="font-size:11px;color:#9aa0ad;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="crck" value="'+c.id+'"'+(SEL.has(Number(c.id)) ? ' checked' : '')+'>选择</label>')
     + '<button class="ghost" onclick="openCreativeDrawer('+c.id+',\'preview\')">预览</button>'
     + '<button class="ghost" onclick="openCreativeDrawer('+c.id+',\'edit\')">编辑</button>'
     + '<button class="ghost" onclick="diagCreative('+c.id+')">🔍 诊断</button></div>'
     + '</div></div>';
+}
+// ── 投放能力徽标：每条素材会不会真的被投放（与 server.js creativeFits 同源）──
+// uses_asset=false 的素材（AI 原生位 / 缺文案 / type 不匹配）永远不会有曝光数据，
+// 把它明说出来，客户才不会盯着全 0 的素材级报表以为出了故障。
+var ASSET_USAGE = {};
+// 三态徽标（状态色用 design.css 语义类 ok/warn/bad/info，不自造类——自造类会被 design.css 覆盖）：
+//   投放素材 = 投放素材本体（HTML/VAST/试玩等）
+//   贡献文案 = AI 原生位：平台模板渲染，但内容取自你的标题/文案/落地页，曝光会归因到这条素材
+//   不投放   = 该形态不会用到这条素材（会出平台占位，不归因）
+function assetBadge(c){
+  const u = ASSET_USAGE[Number(c.id)];
+  if (!u) return '';
+  const t = ' title="'+_esc(u.note||'')+'"';
+  if (u.contributes === 'fields') return '<span class="pill info"'+t+'>贡献文案</span>';
+  if (u.uses_asset) return '<span class="pill ok"'+t+'>投放素材</span>';
+  return '<span class="pill bad"'+t+'>不投放</span>';
+}
+async function loadAssetUsage(){
+  const box = document.getElementById('assetUsageGuide'); if (!box) return;
+  try {
+    const r = await admApi('/api/creative-lib/asset-usage');
+    const d = await r.json().catch(function(){ return null; });
+    if (!d || !d.ok){ box.innerHTML = ''; return; }
+    ASSET_USAGE = {};
+    (d.items || []).forEach(function(x){ ASSET_USAGE[Number(x.id)] = { uses_asset: !!x.uses_asset, contributes: x.contributes, note: x.note }; });
+    const s = d.summary || {};
+    box.innerHTML = '📊 <b>投放能力</b>：共 ' + (s.total || 0) + ' 支 · <b style="color:#34d399">' + (s.usable || 0) + ' 支投放素材本体</b>'
+      + (s.contributes_fields ? (' · <span style="color:#c4b5fd">' + s.contributes_fields + ' 支贡献文案（AI 原生位）</span>') : '')
+      + (s.contributes_none ? (' · <span style="color:#f87171">' + s.contributes_none + ' 支未参与</span>') : '')
+      + (s.no_copy ? (' · <span style="color:#f87171">' + s.no_copy + ' 支缺文案</span>') : '')
+      + (s.unknown ? (' · ' + s.unknown + ' 支未指定形态') : '')
+      + '<br><span style="color:#9aa0ad">AI 原生位（ai_result / ai_inline / ai_hint / ai_followup / ai_reward / ai_task）由平台模板渲染：'
+      + '它<b>使用你的「标题 / 文案 / 落地页」</b>作为内容、并把曝光<b>归因到该素材</b>，但<b>不套用你的 HTML 设计稿</b>'
+      + '（以保证可关闭、高度受限、明示广告）——因此优化文案对 AI 位同样有效。</span>';
+    renderLib();   // 刷新卡片上的投放能力徽标
+  } catch (e) { box.innerHTML = ''; }
 }
 // ── 管理数据：素材被哪些计划引用 + 已用标签（多对多关联表，接口内已兼容旧的单值关系）──
 var _usage = {};
@@ -616,7 +601,7 @@ function _useTag(c){
   const u = _useN(c);
   if (!u.n) return '<span style="color:#fbbf24">未使用（闲置）</span>';
   if (u.n === 1) return '<span>用于计划 #' + u.campaigns[0] + '</span>';
-  return '<span style="color:#8fbcff" title="被多条计划复用：#' + u.campaigns.join(' #') + '">用于 ' + u.n + ' 条计划（可复用）</span>';
+  return '<span style="color:#c4b5fd" title="被多条计划复用：#' + u.campaigns.join(' #') + '">用于 ' + u.n + ' 条计划（可复用）</span>';
 }
 // ── 素材诊断（常驻）：合规预检实时重跑 + 投放表现 ──
 // 此前 /api/creatives/:id/diagnosis 已实现但全站无任何前端调用，等于只有"保存那一刻"的本地校验。
@@ -629,7 +614,7 @@ async function diagCreative(id){
   if (!box) return;
   if (box.innerHTML){ box.style.display = (box.style.display === 'none' ? '' : 'none'); return; }  // 已加载 → 折叠切换
   box.style.display = '';
-  box.innerHTML = '<span style="font-size:11.5px;color:#93a3c4">诊断中…</span>';
+  box.innerHTML = '<span style="font-size:11.5px;color:#9aa0ad">诊断中…</span>';
   try {
     var tk = (window.Auth && Auth.token) ? (Auth.token() || '') : '';
     var r = await fetch('/api/creatives/' + id + '/diagnosis', { credentials:'include', headers: tk ? { Authorization:'Bearer ' + tk } : {} });
@@ -648,11 +633,11 @@ function diagHtml(j){
     ? '<span class="pill ok">合规通过' + (c.score != null ? (' · ' + c.score + ' 分') : '') + '</span>'
     : '<span class="pill bad">合规风险' + (c.score != null ? (' · ' + c.score + ' 分') : '') + (c.threshold != null ? ('（拦截线 ' + c.threshold + '）') : '') + '</span>';
   var issues = (c.issues || []).map(function(i){ return '<li>' + _esc(i.code || '') + '：' + _esc(i.msg || '') + '</li>'; }).join('');
-  return '<div style="border-top:1px solid #26355c;padding-top:6px;font-size:11.5px;line-height:1.6">'
+  return '<div style="border-top:1px solid #2a2e3a;padding-top:6px;font-size:11.5px;line-height:1.6">'
     + badge
-    + '<div style="color:#93a3c4;margin-top:3px">投放：曝光 ' + (d.impressions||0) + ' · 点击 ' + (d.clicks||0) + ' · 转化 ' + (d.conversions||0) + '</div>'
+    + '<div style="color:#9aa0ad;margin-top:3px">投放：曝光 ' + (d.impressions||0) + ' · 点击 ' + (d.clicks||0) + ' · 转化 ' + (d.conversions||0) + '</div>'
     + (issues ? '<ul style="margin:4px 0 0;padding-left:16px;color:#fbbf24">' + issues + '</ul>' : '')
-    + '<div style="color:#93a3c4;margin-top:3px">' + _esc(j.hint || '') + '</div>'
+    + '<div style="color:#9aa0ad;margin-top:3px">' + _esc(j.hint || '') + '</div>'
     + (c.degraded ? '<div style="color:#fbbf24;font-size:11px">（合规引擎降级，结果仅供参考）</div>' : '')
     + '</div>';
 }
@@ -747,7 +732,7 @@ function renderLib(){
   });
   grid.innerHTML = list.length ? list.map(crCardHtml).join('')
     : '<div class="hint" style="grid-column:1/-1;padding:14px 0">没有符合条件的素材。'
-      + '<a href="javascript:void(0)" style="color:#8fbcff" onclick="document.getElementById(\'crStatus\').value=\'\';document.getElementById(\'crSearch\').value=\'\';document.getElementById(\'crFormat\').value=\'\';renderLib()">清除筛选条件</a></div>';
+      + '<a href="javascript:void(0)" style="color:#c4b5fd" onclick="document.getElementById(\'crStatus\').value=\'\';document.getElementById(\'crSearch\').value=\'\';document.getElementById(\'crFormat\').value=\'\';renderLib()">清除筛选条件</a></div>';
   LAST_FILTERED = list.map(function(c){ return Number(c.id); });
   autoDiag();   // 未过审/被驳回的素材进门就把诊断摊开（"为什么不能投"不该让人自己找）
   const cnt = document.getElementById('crCount');
@@ -756,7 +741,7 @@ function renderLib(){
     const idle = all.filter(function(c){ return !Number(c.campaign_id); }).length;
     cnt.innerHTML = '显示 <b>'+list.length+'</b> / 共 '+all.length+' 支（可投放 '+usable+' 支 · 闲置未用 '+idle+' 支）'
       + (st === 'approved' ? ' · 当前只看<b>可投放</b>' : '')
-      + (isPickMode() && list.length ? ' · <a href="javascript:void(0)" style="color:#8fbcff" onclick="pickAllFiltered()">全选当前 '+list.length+' 支</a>' : '');
+      + (isPickMode() && list.length ? ' · <a href="javascript:void(0)" style="color:#c4b5fd" onclick="pickAllFiltered()">全选当前 '+list.length+' 支</a>' : '');
   }
 }
 // 批量选用：挑 A/B 素材组时一支支点太慢（竞品都是勾选一批再一次性挂上）
@@ -790,8 +775,8 @@ function _advCrHtml(c){
   if(!c) return '';
   var t=c.type||'';
   if(c.media_url && t==='image') return '<img decoding="async" src="'+c.media_url+'" style="max-width:100%;max-height:190px;display:block;margin:0 auto">';
-  if(c.media_url && (t==='vast'||c.format==='rewarded'||c.format==='interstitial')) return '<div style="padding:20px;text-align:center;color:#9fb3d9;font-family:system-ui">🎬 视频 / VAST 素材<br><a href="'+c.media_url+'" target="_blank" style="color:#8fbcff">'+c.media_url+'</a></div>';
-  if(t==='native'||t==='push') return '<div style="padding:16px;color:#e8eefc;font-family:system-ui"><b>'+String(c.title||'')+'</b><pre style="white-space:pre-wrap;color:#9fb3d9;margin:8px 0 0">'+String(c.content||'')+'</pre></div>';
+  if(c.media_url && (t==='vast'||c.format==='rewarded'||c.format==='interstitial')) return '<div style="padding:20px;text-align:center;color:#9fb3d9;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif>'+c.media_url+'</a></div>';
+  if(t==='native'||t==='push') return '<div style="padding:16px;color:#eceef2;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serifwhite-space:pre-wrap;color:#9fb3d9;margin:8px 0 0">'+String(c.content||'')+'</pre></div>';
   return String(c.content||'');
 }
 // ── 素材详情抽屉：预览 / 编辑统一入口（固定右侧，列表再长也不丢）──
@@ -834,8 +819,8 @@ function openCreativeDrawer(id, mode){
   var title=document.getElementById('crDWTitle');
   if(title) title.innerHTML='#'+c.id+' '+_esc(c.title||'')+' <span class="hint">['+_esc(c.format||'')+' / '+_esc(c.creative_status||'')+']</span>';
   var pv=document.getElementById('crDWPreview');
-  pv.innerHTML='<iframe id="crDWFrame" title="素材预览" sandbox="allow-scripts" style="width:100%;height:250px;border:1px solid #2f4170;border-radius:8px;background:#0d1730"></iframe>';
-  document.getElementById('crDWFrame').srcdoc=_advCrHtml(c)||'<div style="padding:16px;color:#93a3c4;font-family:system-ui">（无可预览内容）</div>';
+  pv.innerHTML='<iframe id="crDWFrame" title="素材预览" sandbox="allow-scripts" style="width:100%;height:250px;border:1px solid #343946;border-radius:8px;background:#12141a"></iframe>';
+  document.getElementById('crDWFrame').srcdoc=_advCrHtml(c)||'<div style="padding:16px;color:#9aa0ad;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif>（无可预览内容）</div>';
   document.getElementById('crDWInfo').innerHTML=_dwInfoHtml(c);
   document.getElementById('crDWFoot').innerHTML=
     '<button onclick="dwEditMode('+c.id+')">✎ 编辑</button>'+
@@ -1069,8 +1054,8 @@ async function clRun(){
     const d = await r.json();
     if(!r.ok || d.error){ out.innerHTML = '<span class="hint" style="color:#fca5a5">运行失败：'+String(d.error||r.status)+'</span>'; return; }
     const w = d.winner;
-    let h = '<div style="background:#0d1730;border:1px solid #1e4d3a;border-radius:8px;padding:10px">' +
-      '<b style="color:#8fbcff">' + (d.status==='insufficient'?'样本不足，未出结论':(d.dry_run?'预演完成（未执行任何变更）':'已执行')) + '</b>';
+    let h = '<div style="background:#12141a;border:1px solid #1e4d3a;border-radius:8px;padding:10px">' +
+      '<b style="color:#c4b5fd">' + (d.status==='insufficient'?'样本不足，未出结论':(d.dry_run?'预演完成（未执行任何变更）':'已执行')) + '</b>';
     if(w) h += '<div class="hint" style="margin-top:4px">胜者 #'+w.id+'（'+String(w.title||'').slice(0,40)+'）：曝光 '+w.impressions+' · CTR '+(w.ctr*100).toFixed(2)+'% · Wilson 下界 '+(w.wilson_lower*100).toFixed(2)+'%</div>';
     if(d.dominated && d.dominated.length) h += '<div class="hint">被支配素材（将'+(d.dry_run?'建议':'已')+'暂停）：'+d.dominated.map(x=>'#'+x.id).join('、')+'</div>';
     if(d.mutations && d.mutations.length) h += '<div class="hint">本轮变异：'+d.mutations.map(m=>(m.kind==='tone'?('色调·'+m.palette):'文案')+'「'+String(m.title||'').slice(0,40)+'」').join('；')+'</div>';
@@ -1263,7 +1248,7 @@ async function saveGenCfg() {
 async function runGenerate() {
   const dcoBtn = $("dco_btn"), i18nBtn = $("i18n_btn"); dcoBtn.disabled = true; i18nBtn.disabled = true;
   gen_out_pre.textContent = ""; gen_out_pre.style.display = "none";
-  var loader = document.createElement("div"); loader.style.cssText = "background:#1f2942;border:1px solid #26355c;border-radius:8px;padding:14px;margin:8px 0;font-size:12px;color:#93a3c4;display:flex;align-items:center;gap:8px"; loader.innerHTML = "⏳ 正在生成创意，请稍候…";
+  var loader = document.createElement("div"); loader.style.cssText = "background:#1e2129;border:1px solid #2a2e3a;border-radius:8px;padding:14px;margin:8px 0;font-size:12px;color:#9aa0ad;display:flex;align-items:center;gap:8px"; loader.innerHTML = "⏳ 正在生成创意，请稍候…";
   $("ga_panel").appendChild(loader);
   try {
     const r = await admApi("/api/creative-auto/generate", b());
@@ -1476,12 +1461,12 @@ async function saveFromLast() {
 load(); loadCampaignOptions();
 </script>
 
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <!-- 高级工具折叠已改为页面内的静态 <details id="advTools">（见 body），
      此前这段脚本会在 tab-lib 末尾再生成一个（可能为空的）折叠容器，现已移除。 -->
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body></html>

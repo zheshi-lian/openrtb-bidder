@@ -1,30 +1,63 @@
 /* ============================================================================
- * demo-catalog · 演示目录（2026-10-27 归一为单一真源）
+ * demo-catalog · 演示目录（2026-10-27 归一为单一真源；2026-10-28 重构为「三条链路」）
  * ----------------------------------------------------------------------------
  * 此前演示入口有三处独立清单（nav.js Demo 组 / demo-map.js PILLS / demo.html 卡片），
  * 加页面要三处同步 = 杂乱的结构性原因。现在：
  *   nav.js 在所有页面加载，本对象即为唯一真源；
- *   demo-map.js 的胶囊、demo.html 的路线/进阶卡片都从 window.__APPLINK_DEMO 消费。
+ *   demo-map.js 的胶囊、demo-roadmap.js 的路线图、demo.html 的链路卡都从这里消费。
  * 加/删演示页只改这里（或用 grep 'APPLINK_DEMO' 检查还有没有别处硬编码）。
+ *
+ * ★ 口径修正（2026-10-28）：平台里是【三条各自独立的链路】，不是"三个角色看同一条链路"。
+ *   旧文案「三个角色，一条链路」是错的——广告主、开发者、运营走的是三件事：
+ *     ① 广告主链路：充值 → 建计划 → 竞价 → 二价扣费 → 归因 → 越投越准（花钱买用户）
+ *     ② 开发者链路：接 SDK → 广告位 → 多买方竞价 → 展示计量 → 分成结算（把流量卖钱）
+ *     ③ 运营管理链路：准入合规 → 反作弊 → 模型门禁 → 双端账本 → 结算风控（把两边的账对平）
+ *   三者互相依赖但不合并：同一个 imp_id 会在三条链路上各落下一条记录，这才是对账能平的原因。
+ *   编号全站唯一，不得在某一页里另排一套：① 广告主 ② 开发者 ③ 运营管理。
  * ==========================================================================*/
 window.__APPLINK_DEMO = {
-  line: [
-    { href:'/demo.html#live', label:'① 平台机制与角色全景', title:'平台机制与角色全景', min:'约 5 分钟',
-      desc:'三个角色（广告主 / 开发者 / 运营）各自在这里验证什么：一条广告从曝光到分成对账的完整结构，每个环节落在哪张表、怎么当场核对。' },
-    { href:'/advertiser-demo.html', label:'② 广告主 · 30 秒全自动投放', title:'广告主 · 30 秒全自动投放', min:'约 5 分钟',
-      desc:'输入目标与预算 → AI 建计划/做素材/出价调优 → 30 秒看 ROAS；「引擎内部」可验证 eCPM′ 与逐笔对账。' },
-    { href:'/publisher-demo.html', label:'③ 开发者 (Publisher) · 变现全景', title:'开发者 (Publisher) · 变现全景', min:'约 5 分钟',
-      desc:'19 种广告形态（含 6 种 AI 原生位）、一次请求谁赢、开发者赚多少——当场可验证。' },
-    { href:'/reports.html', label:'④ 运营 · 对账与报表', title:'运营 · 对账与报表', min:'约 5 分钟',
-      desc:'把两边的钱和数对平：计费账本 / 媒体分成 / 归因流水三本账互相印证——平台的差异化就在这里。' },
+  links: [
+    { key: 'adv', no: '①', href: '/advertiser-demo.html', min: '约 5 分钟',
+      label: '① 广告主链路 · 花钱买用户', short: '广告主链路', title: '广告主 · 投放流程演示',
+      outcome: '花钱买用户',
+      q: '我的预算怎么花、花到哪、效果怎么证明？',
+      desc: '给目标与预算，系统代管定向、出价与调优；赢者只按第二名扣钱，每一笔消耗可查、每一次转化可对账。',
+      tell: '你给预算和目标，我们帮你买到人，只按第二名扣钱，每一笔都能查。',
+      pts: ['AI 建计划 / 做素材 / 逐小时调优，不必盯盘',
+            '二价清算：赢者按第二高价付费，成本可预期',
+            '站内事件 + MMP 六家 / SKAN 双通道，同一曝光只计一次转化'],
+      table: 'adv_ledger（扣费）· conv_log（转化）· bid_win_log（成交）' },
+    { key: 'dev', no: '②', href: '/publisher-demo.html', min: '约 5 分钟',
+      label: '② 开发者链路 · 把流量卖钱', short: '开发者链路', title: '开发者 (Publisher) · 变现全景',
+      outcome: '把流量卖钱',
+      q: '我的流量怎么卖出更高价、钱什么时候到我账上？',
+      desc: '一次接入，多家买方同场竞价抬升 eCPM；19 种形态（含 6 种 AI 原生位）一套引擎，分成实时入账。',
+      tell: '一次请求让所有买家抢，谁给得多谁上，按约定比例实时入账。',
+      pts: ['自营需求 + 外部 DSP + Prebid 头部竞价同场，不再一家垄断定价',
+            '19 种广告形态（含 6 种 AI 原生位），按 cron 场景各取所需',
+            '服务端 S2S HMAC 签收才结算；收益可 1:1.2 转为投放额度'],
+      table: 'ad_units · bid_win_log · network_ledger' },
+    { key: 'ops', no: '③', href: '/reports.html', min: '约 5 分钟',
+      label: '③ 运营管理链路 · 把账算平', short: '运营管理链路', title: '运营 · 对账与报表',
+      outcome: '把两边的账对平',
+      q: '两边的钱和数，怎么证明对得上？',
+      desc: '广告生意最容易扯皮的是「数对不上」——用两条独立账本 + 同一条 imp_id 串起曝光到结算，逐笔可追溯。',
+      tell: '一样东西记两本账、用同一个 imp_id 串起来，所以对不对得上当场就能查。',
+      pts: ['准入合规 → 反作弊 → 模型门禁 → 结算风控，六道闸都留痕',
+            '计费账本 / 媒体分成 / 归因流水三本账互相印证',
+            '对账报表给出每一笔差异的来源，而不是只给一个总数'],
+      table: 'adv_ledger · network_ledger · conv_log → 对账报表' },
   ],
+  // 进阶专项：link 标明它主要属于哪条链路（多条用空格分隔）——演示中心按链路过滤时用。
   special: [
-    { href:'/reward-demo.html', title:'激励广告 · 积分闭环', desc:'看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。' },
-    { href:'/ecpm_demo.html', title:'eCPM′ 价值竞价', desc:'质量度 × 折算出价的完整计算：为什么它赢、差在哪——每一轮排序都能逐因子拆开看。（演示示例估算，页面已标注）' },
-    { href:'/ai-native-demo.html', title:'AI 原生广告演示台', desc:'AI 应用里的 6 种原生位：拖动交互特征，实时看形态与阶段判定。' },
-    { href:'/prebid-demo.html', title:'Prebid.js 端到端竞价', desc:'浏览器端 Header Bidding 实跑：AppLink 以 Bidder 身份接入，多需求方同场竞价。' },
-    { href:'/demo-console.html', title:'全链路回归控制台', desc:'广告主 × 开发者全链路一键实跑（内部验证工具，写操作需管理员登录）。' },
+    { href: '/reward-demo.html', link: 'dev', title: '激励广告 · 积分闭环', desc: '看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。' },
+    { href: '/ecpm_demo.html', link: 'adv dev', title: 'eCPM′ 价值竞价', desc: '质量度 × 折算出价的完整计算：为什么它赢、差在哪——每一轮排序都能逐因子拆开看。（演示示例估算，页面已标注）' },
+    { href: '/ai-native-demo.html', link: 'dev', title: 'AI 原生广告演示台', desc: 'AI 应用里的 6 种原生位：拖动交互特征，实时看形态与阶段判定。' },
+    { href: '/prebid-demo.html', link: 'dev', title: 'Prebid.js 端到端竞价', desc: '浏览器端 Header Bidding 实跑：AppLink 以 Bidder 身份接入，多需求方同场竞价。' },
+    { href: '/demo-console.html', link: 'adv dev ops', title: '全链路回归控制台', desc: '广告主 × 开发者全链路一键实跑（内部验证工具，写操作需管理员登录）。' },
   ],
+  // 一句话说清三条链路怎么咬合（用于演示总览与路线图"全部"视图）
+  spine: '一次曝光会同时在三条链路上各落一条记录：开发者侧成交这笔钱、广告主侧扣这笔钱、运营侧把两笔数对齐——同一个 imp_id 串起来，所以账能对平。',
 };
 /* nav.js —— AppLink 全站唯一顶部导航（v2：按角色分组，替代各页散落的旧 header 导航）
  * 用法：页面 </body> 前引入 <script src="/nav.js?v=内容哈希（md5前10位）"></script>
@@ -45,7 +78,7 @@ window.__APPLINK_DEMO = {
   function curTop(k) { return localStorage.getItem(k) || sessionStorage.getItem(k) || ''; }
   var ROLE = {
     admin:      { cn: '平台运营', tone: '#f59e0b', home: '/console.html',          flow: '平台运营' },
-    advertiser: { cn: '广告主',   tone: '#3b82f6', home: '/campaigns.html',        flow: '广告主投放' },
+    advertiser: { cn: '广告主',   tone: '#8b5cf6', home: '/campaigns.html',        flow: '广告主投放' },
     publisher:  { cn: '开发者',   tone: '#22c55e', home: '/publisher_report.html', flow: '开发者变现' },
   };
   var _meTop = null;
@@ -65,15 +98,15 @@ window.__APPLINK_DEMO = {
   var ADV_ROLES = ['advertiser', 'admin', 'guest'];
   var PUB_ROLES = ['publisher', 'admin', 'guest'];
 
-  // 下拉项双语：左侧中文、右侧英文。显式 en 优先；否则从 “开投准备 Onboarding”
+  // 下拉项双语：左侧中文、右侧英文。显式 en 优先；否则从 "开投准备 Onboarding"
   // 这类既有标签里拆出尾部英文，避免为了排版再维护一份重复清单。
   function splitBilingual(label) {
     var s = String(label || '').trim();
-    var trailing = s.match(/^(.*[\u4e00-\u9fa5）)])\s*(?:\/|·|-|—)?\s*([A-Za-z][A-Za-z0-9 .&+’'()|/–-]*)$/);
+    var trailing = s.match(/^(.*[\u4e00-\u9fa5）)])\s*(?:\/|·|-|—)?\s*([A-Za-z][A-Za-z0-9 .&+''()|/–-]*)$/);
     if (trailing && trailing[1].trim() && trailing[2].trim()) {
       return { cn: trailing[1].trim().replace(/[\/·\-—]\s*$/, ''), en: trailing[2].trim() };
     }
-    var leading = s.match(/^([A-Za-z][A-Za-z0-9 .&+’'()|/–-]*?)\s*(?:\/|·|-|—)?\s*([\u4e00-\u9fa5].*)$/);
+    var leading = s.match(/^([A-Za-z][A-Za-z0-9 .&+''()|/–-]*?)\s*(?:\/|·|-|—)?\s*([\u4e00-\u9fa5].*)$/);
     if (leading && leading[1].trim() && leading[2].trim()) {
       return { cn: leading[2].trim(), en: leading[1].trim().replace(/[\/·\-—]\s*$/, '') };
     }
@@ -88,7 +121,7 @@ window.__APPLINK_DEMO = {
   // 6 组全称在 1000px 笔记本上会挤成一条；隐藏英文后仍有完整语义，菜单之间也有呼吸感。
   function groupLabelHtml(label) {
     var s = String(label || '');
-    var m = s.match(/^([A-Za-z][A-Za-z0-9 .&+'’()|/-]*?)\s*·\s*([\u4e00-\u9fa5].*)$/);
+    var m = s.match(/^([A-Za-z][A-Za-z0-9 .&+''()|/-]*?)\s*·\s*([\u4e00-\u9fa5].*)$/);
     if (!m) return s;
     return '<span class="grp-en">' + m[1] + '</span><span class="grp-sep"> · </span><span class="grp-cn">' + m[2] + '</span>';
   }
@@ -188,21 +221,23 @@ window.__APPLINK_DEMO = {
       { href: '/tool/seo-check.html', label: 'AI 落地页体检', en: 'Landing Audit' },
     ]},
     // 5️⃣ 演示与示例（非角色主链路，不占一级目录）
-    // 一级入口 = 演示中心 /demo.html（推荐路线 + 专项演示的完整索引）；本组标题即链接。
-    // ★ 一级菜单只列 ①②③（平台 / 广告主 / 开发者三条演示路线）。
-    //   ④ 体验真实免费产品（2026-10-27）：用户视角故事页已下线，主线第 4 步直达 /tool/astro/ 真实产品；
-    //   专项演示（激励闭环 / eCPM′ / AI 原生位 / Prebid / 回归控制台）同样只在那两处。
-    //   （2026-10-19 用户反馈：一级菜单只保留 123。）
-    // ⚠ 加演示页的同步口径：
-    //   一级菜单（本清单）= ①②③；演示地图（demo-map.js 的 PILLS）与演示中心（demo.html 的卡片）
-    //   = ①～④ + 专项（两处同步）。
+    // 一级入口 = 演示中心 /demo.html（三条链路全景 + 专项演示索引）；本组标题即链接。
+    // ★ 一级菜单 = 演示中心 + ①②③ 三条链路 + 进阶专区（2026-10-28）。
+    //   旧口径「一条主线、第 1~4 站」已作废：平台里不是一条走到底的路线，是三条各自独立的链路
+    //   （谁先看都行），故编号只表示链路身份（①广告主 ②开发者 ③运营管理），不表示阅读顺序。
+    //   专项演示（激励闭环 / eCPM′ / AI 原生位 / Prebid / 回归控制台）只收在演示中心 #special。
+    // ⚠ 加演示页的同步口径：只改本文件顶部的 window.__APPLINK_DEMO —— 演示地图胶囊（demo-map.js）、
+    //   路线图组件（demo-roadmap.js）、演示中心卡片（demo.html）三处都从它消费，不再各自维护清单。
     //   归位到控制台三级目录的页面（tickets / contracts / ops_console / activity_admin /
     //   advertiser-dashboard / applink-activity，均需登录）与免费工具（app-report）不在此重复。
-    // Demo 组（2026-10-27 归一）：条目来自 window.__APPLINK_DEMO（本文件顶部的单一真源）。
+    // Demo 组（2026-10-27 归一 / 2026-10-28 改三条链路）：条目来自 window.__APPLINK_DEMO（本文件顶部的单一真源）。
+    //   一级菜单 = 演示中心 + ①②③ 三条链路 + 专项演示索引（去掉了原来的「第 N 站」线性编号，
+    //   因为平台里并不是一条走到底的路线：三条链路各自独立，谁先看都行）。
     { label: 'Demo · 演示与示例', home: '/demo.html',
-      desc: '演示中心：一条主线（实景 → 广告主 → 开发者 → 真实产品）+ 进阶专区索引；全部免登录，数据来自真实接口。',
-      items: (window.__APPLINK_DEMO.line.map(function (x) { return { href: x.href, label: x.label }; }))
-        .concat([{ href: '/demo.html#special', label: '⑤ 进阶专区 · 机制专项演示' }]),
+      desc: '演示中心：三条链路（① 广告主花钱买用户 / ② 开发者把流量卖钱 / ③ 运营管理把账算平）+ 专项演示索引；全部免登录，数据来自真实接口。',
+      items: ([{ href: '/demo.html', label: '演示中心 · 三条链路全景' }])
+        .concat(window.__APPLINK_DEMO.links.map(function (x) { return { href: x.href, label: x.label }; }))
+        .concat([{ href: '/demo.html#special', label: '进阶专区 · 机制专项演示' }]),
       // 归位记录（2026-10-19）：6 个需登录的后台页已移去控制台三级目录，见 sitemap.js 底部注释。
     },
   ];
@@ -221,24 +256,24 @@ window.__APPLINK_DEMO = {
     ov.id = 'applink-lock';
     ov.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(3,8,20,.72);display:flex;align-items:center;justify-content:center;padding:20px';
     ov.innerHTML =
-      '<div style="max-width:460px;background:#16203a;border:1px solid #26355c;border-radius:14px;padding:20px 22px;' +
-      'font:13.5px/1.75 system-ui,\'Microsoft YaHei\',sans-serif;color:#e8eefc;box-shadow:0 16px 44px rgba(0,0,0,.55)">' +
+      '<div style="max-width:460px;background:#16203a;border:1px solid #2a2e3a;border-radius:14px;padding:20px 22px;' +
+      'font:13.5px/1.75 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#eceef2;box-shadow:0 16px 44px rgba(0,0,0,.55)">' +
         '<div style="font-size:15px;font-weight:700;margin-bottom:10px">当前账号无权进入「' + flow + '」</div>' +
         '<div style="color:#b8c6e2">你正以 <b style="color:' + ROLE[myType].tone + '">' + myLabel + '</b>' +
           (isSameLogin ? '（' + (_meTop.username || '') + '）' : '') + ' 身份登录，刚刚点击的是 <b>' + item + '</b>。<br>' +
           '买量（广告主投放）与变现（开发者变现）是<b>两套互相隔离的账号体系</b>：各自有独立的账号、数据与结算，' +
           '一个账号只能看到自己链路内的数据（对标 AppLovin ADVERTISE / MAX、汇量 Mintegral）。</div>' +
         '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">' +
-          '<a href="/login.html" style="flex:1;min-width:150px;text-align:center;background:#f3f5fa;color:#0a0f1c;' +
-            'color:#04122a;border:0;border-radius:8px;padding:9px 14px;font-weight:700;text-decoration:none">切换 / 登录' + wantCn + '账号</a>' +
-          '<a href="/register.html#' + want + '" style="flex:1;min-width:150px;text-align:center;background:#1f2942;' +
-            'color:#e8eefc;border:1px solid #26355c;border-radius:8px;padding:9px 14px;text-decoration:none">还没有？免费' +
+          '<a href="/login.html" style="flex:1;min-width:150px;text-align:center;background:#8b5cf6;color:#fff;' +
+            'color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;text-decoration:none">切换 / 登录' + wantCn + '账号</a>' +
+          '<a href="/register.html#' + want + '" style="flex:1;min-width:150px;text-align:center;background:#1e2129;' +
+            'color:#eceef2;border:1px solid #2a2e3a;border-radius:8px;padding:9px 14px;text-decoration:none">还没有？免费' +
             (want === 'publisher' ? '注册开发者账号' : '注册广告主账号') + '</a>' +
         '</div>' +
         '<div style="margin-top:12px;display:flex;gap:8px">' +
-          '<a href="' + ROLE[myType].home + '" style="flex:1;text-align:center;background:#10182e;color:#9fb4dc;border:1px solid #26355c;' +
+          '<a href="' + ROLE[myType].home + '" style="flex:1;text-align:center;background:#10182e;color:#9fb4dc;border:1px solid #2a2e3a;' +
             'border-radius:8px;padding:8px 14px;text-decoration:none">回我的' + ROLE[myType].flow + '工作台</a>' +
-          '<button type="button" style="flex:1;background:transparent;color:#8a93a6;border:1px solid #26355c;border-radius:8px;' +
+          '<button type="button" style="flex:1;background:transparent;color:#8a93a6;border:1px solid #2a2e3a;border-radius:8px;' +
             'padding:8px 14px;cursor:pointer;font:inherit" data-close>知道了</button>' +
         '</div>' +
       '</div>';
@@ -255,18 +290,18 @@ window.__APPLINK_DEMO = {
   var style = document.createElement('style');
   style.textContent =
     '#applink-nav{position:sticky;top:0;z-index:99999;display:flex;align-items:center;gap:2px;' +
-    'padding:0 16px;height:56px;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;' +
+    'padding:0 16px;height:56px;font:13px/1.45 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;' +
     'background:linear-gradient(180deg,rgba(14,20,40,.97),rgba(9,13,28,.92));' +
     'border-bottom:1px solid rgba(255,255,255,.07);' +
     'box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 40px -18px rgba(0,0,0,.8)}' +
-    '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(46,124,246,.5),transparent)}' +
-    '#applink-nav .brand{color:#fff;font-weight:800;margin-right:18px;letter-spacing:.3px;text-decoration:none;font-size:15.5px;text-shadow:0 0 22px rgba(59,130,246,.4);transition:text-shadow .2s ease,transform .2s ease}' +
-    '#applink-nav .brand:hover{text-shadow:0 0 30px rgba(59,130,246,.75);transform:translateY(-.5px)}' +
+    '#applink-nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(139,92,246,.5),transparent)}' +
+    '#applink-nav .brand{color:#fff;font-weight:800;margin-right:18px;letter-spacing:.3px;text-decoration:none;font-size:15.5px;text-shadow:0 0 22px rgba(139,92,246,.4);transition:text-shadow .2s ease,transform .2s ease}' +
+    '#applink-nav .brand:hover{text-shadow:0 0 30px rgba(139,92,246,.75);transform:translateY(-.5px)}' +
     '#applink-nav .grp{position:relative}' +
     '#applink-nav .glabel{display:inline-flex;align-items:center;color:#a3aec8;padding:8px 13px;border-radius:9px;cursor:pointer;' +
     'user-select:none;font-weight:500;transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .grp:hover .glabel,#applink-nav .glabel:hover{background:rgba(59,130,246,.12);color:#fff}' +
-    '#applink-nav .grp.on .glabel{color:#fff;font-weight:600;background:rgba(59,130,246,.13)}' +
+    '#applink-nav .grp:hover .glabel,#applink-nav .glabel:hover{background:rgba(139,92,246,.12);color:#fff}' +
+    '#applink-nav .grp.on .glabel{color:#fff;font-weight:600;background:rgba(139,92,246,.13)}' +
     // ⚠ 菜单与标题之间的间隙原本用 padding-top:12px，但下一行 padding:6px 是【简写属性】，
     //    会把 padding-top 一起覆盖掉 —— 菜单直接贴到标题上，视觉上就是"没对齐"。
     //    改用 margin-top（padding 与 margin 互不覆盖），背景也不会延伸进间隙里。
@@ -277,17 +312,17 @@ window.__APPLINK_DEMO = {
     '#applink-nav .grp:hover .menu,#applink-nav .grp.open .menu{display:block}' +
     '#applink-nav .menu a{position:relative;display:block;color:#b6c1da;text-decoration:none;padding:8px 12px 8px 14px;border-radius:9px;white-space:nowrap;' +
     'transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#2e7cf6;transition:width .16s ease}' +
+    '#applink-nav .menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#8b5cf6;transition:width .16s ease}' +
     // ⚠ 原本 hover 时 padding-left 从 14px 变 16px，文字会【横向抖动 2px】——
     //    这是"下拉菜单没对齐"最直观的来源。hover 反馈交给左侧 ::before 光条即可，不动文字位置。
-    '#applink-nav .menu a:hover{background:rgba(59,130,246,.12);color:#fff}' +
+    '#applink-nav .menu a:hover{background:rgba(139,92,246,.12);color:#fff}' +
     '#applink-nav .menu a:hover::before{width:3px}' +
-    '#applink-nav .menu a.on{background:rgba(243,245,250,.95);color:#0a0f1c;font-weight:700}' +
+    '#applink-nav .menu a.on{background:#8b5cf6;color:#fff;font-weight:700}' +
     /* 下拉项双语：中文在左、英文在右，便于和 AppLovin / Mintegral 的英文导航逐项对标 */
     '#applink-nav .lbl{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;min-width:0}' +
     '#applink-nav .lbl-cn{min-width:0;overflow:hidden;text-overflow:ellipsis}' +
     '#applink-nav .lbl-en{font-size:10.5px;line-height:1.2;color:#6f7f9f;letter-spacing:.03em;white-space:nowrap;opacity:.92}' +
-    '#applink-nav .menu a.on .lbl-en,#applink-nav .sub-item-children a.on .lbl-en{color:rgba(4,18,42,.72)}' +
+    '#applink-nav .menu a.on .lbl-en,#applink-nav .sub-item-children a.on .lbl-en{color:rgba(255,255,255,.75)}' +
     '#applink-nav .gdesc{font-size:11px;color:#77839d;padding:6px 12px 8px;line-height:1.5;' +
     'border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:4px}' +
     /* 标题与菜单之间的 12px 视觉间隙用透明桥接，鼠标下移穿过时仍保持 .grp:hover，菜单不消失 */
@@ -305,7 +340,7 @@ window.__APPLINK_DEMO = {
     '#applink-nav .sub{position:relative}' +
     '#applink-nav .sub > a{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 8px 14px;border-radius:9px;' +
     'color:#b6c1da;text-decoration:none;font-size:13px;transition:color .16s ease,background .16s ease;cursor:pointer}' +
-    '#applink-nav .sub > a:hover{background:rgba(59,130,246,.12);color:#fff}' +
+    '#applink-nav .sub > a:hover{background:rgba(139,92,246,.12);color:#fff}' +
     '#applink-nav .sub .caret{font-size:10px;opacity:.6;transition:transform .2s ease}' +
     '#applink-nav .sub:hover .caret,#applink-nav .sub.open .caret{transform:rotate(90deg)}' +
     '#applink-nav .sub-menu{display:none;position:absolute;left:100%;top:0;min-width:210px;padding:6px 0 6px 4px;' +
@@ -315,10 +350,10 @@ window.__APPLINK_DEMO = {
     '#applink-nav .sub:hover .sub-menu,#applink-nav .sub.open .sub-menu{display:block}' +
     '#applink-nav .sub-menu a{display:block;color:#b6c1da;text-decoration:none;padding:8px 14px;border-radius:9px;font-size:13px;' +
     'white-space:nowrap;transition:color .16s ease,background .16s ease,padding .16s ease}' +
-    '#applink-nav .sub-menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#2e7cf6;transition:width .16s ease}' +
-    '#applink-nav .sub-menu a:hover{background:rgba(59,130,246,.12);color:#fff;padding-left:16px}' +
+    '#applink-nav .sub-menu a::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#8b5cf6;transition:width .16s ease}' +
+    '#applink-nav .sub-menu a:hover{background:rgba(139,92,246,.12);color:#fff;padding-left:16px}' +
     '#applink-nav .sub-menu a:hover::before{width:3px}' +
-    '#applink-nav .sub-menu a.on{background:rgba(243,245,250,.95);color:#0a0f1c;font-weight:700}' +
+    '#applink-nav .sub-menu a.on{background:#8b5cf6;color:#fff;font-weight:700}' +
     /* 二级菜单项（有下级的域）—— 与普通项【同左缘、同内边距】。
        ⚠ 此前 margin 是 0 6px 4px 10px：10px 左边距让「开投准备」等有下级的域比
        「广告主注册 / 归因·追踪 / 广告系列」等普通项多缩进 10px，看起来就像前一项的下级
@@ -326,7 +361,7 @@ window.__APPLINK_DEMO = {
     '#applink-nav .menu .sub-item{position:relative;margin:0}' +
     '#applink-nav .menu .sub-item-label{position:relative;padding:8px 12px 8px 14px;border-radius:9px;color:#b6c1da;font-size:13px;' +
     'cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:color .16s ease,background .16s ease}' +
-    '#applink-nav .menu .sub-item-label:hover{background:rgba(59,130,246,.12);color:#fff}' +
+    '#applink-nav .menu .sub-item-label:hover{background:rgba(139,92,246,.12);color:#fff}' +
     /* 跨角色锁定的二级域：整条 label 一起置灰、不可导航，也不再显示可展开的箭头。
        之前只把三级子项渲染成 .dis，二级域名仍是可点的 <a class="home"> ——
        用户看到的就是"开发者目录没有全部置灰"。 */
@@ -336,7 +371,7 @@ window.__APPLINK_DEMO = {
     '#applink-nav .menu .sub-item.locked .sub-item-label .home{color:inherit;cursor:help}' +
     /* hover 光条提到 label 层（普通项是 .menu a::before）：整行反馈一致；同时屏蔽
        a.home 从 .menu a 继承的同位光条，避免两条相同的光条叠在一起 */
-    '#applink-nav .menu .sub-item-label::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#2e7cf6;transition:width .16s ease}' +
+    '#applink-nav .menu .sub-item-label::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:0;height:15px;border-radius:2px;background:#8b5cf6;transition:width .16s ease}' +
     '#applink-nav .menu .sub-item-label:hover::before{width:3px}' +
     '#applink-nav .menu .sub-item-label .home::before{display:none}' +
     '#applink-nav .menu .sub-item-label .arrow{font-size:10px;opacity:.6;transition:transform .2s ease;cursor:pointer;padding:0 2px}' +
@@ -351,27 +386,27 @@ window.__APPLINK_DEMO = {
     /* hover 时 a.home 不再叠一层背景：整行背景由 label 统一给（否则文字区与箭头区深浅不一） */
     '#applink-nav .menu .sub-item-label a.home:hover{color:#fff;background:transparent}' +
     /* 当前所在域：让顶栏也能回答"我在哪条链路/哪个域"，而不是只有页内目录知道 */
-    '#applink-nav .menu .sub-item.on > .sub-item-label{color:#fff;background:rgba(59,130,246,.10)}' +
+    '#applink-nav .menu .sub-item.on > .sub-item-label{color:#fff;background:rgba(139,92,246,.10)}' +
     /* 子项缩进 18px+16px → 14px+14px：引导线对齐父项文字左缘 */
-    '#applink-nav .menu .sub-item-children{display:none;padding:4px 0 4px 14px;border-left:1px solid rgba(59,130,246,.2);margin-left:14px}' +
+    '#applink-nav .menu .sub-item-children{display:none;padding:4px 0 4px 14px;border-left:1px solid rgba(139,92,246,.2);margin-left:14px}' +
     '#applink-nav .menu .sub-item.open .sub-item-children{display:block}' +
-    '#applink-nav .menu .sub-item-children a{display:block;color:#93a3c4;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12.5px;' +
+    '#applink-nav .menu .sub-item-children a{display:block;color:#9aa0ad;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12.5px;' +
     'white-space:nowrap;transition:color .16s ease,background .16s ease}' +
     /* hover 不再改 padding-left：文字横跳 2px 是"没对齐"的另一种来源 */
-    '#applink-nav .menu .sub-item-children a:hover{background:rgba(59,130,246,.1);color:#fff}' +
-    '#applink-nav .menu .sub-item-children a.on{background:rgba(243,245,250,.9);color:#0a0f1c;font-weight:600}' +
+    '#applink-nav .menu .sub-item-children a:hover{background:rgba(139,92,246,.1);color:#fff}' +
+    '#applink-nav .menu .sub-item-children a.on{background:#8b5cf6;color:#fff;font-weight:600}' +
     /* ★ 右上角「预约演示」：对标 AppLovin 的 "Book a call" / Pangle 的 "Contact us"。
        用描边而不是实心渐变：实心主按钮的位置留给「登录」与登录后的账号芯片，
        右上角同时出现两个抢注意力的实心按钮，反而两边都被弱化。 */
-    '#applink-nav .cta-demo{margin-right:10px;padding:6px 13px;border:1px solid rgba(59,130,246,.45);border-radius:9px;' +
+    '#applink-nav .cta-demo{margin-right:10px;padding:6px 13px;border:1px solid rgba(139,92,246,.45);border-radius:9px;' +
     'color:#a5e8fb;text-decoration:none;font-weight:600;white-space:nowrap;font-size:13px;' +
     'transition:background .16s ease,color .16s ease,border-color .16s ease}' +
-    '#applink-nav .cta-demo:hover{background:rgba(59,130,246,.16);color:#fff;border-color:rgba(59,130,246,.75)}' +
+    '#applink-nav .cta-demo:hover{background:rgba(139,92,246,.16);color:#fff;border-color:rgba(139,92,246,.75)}' +
     /* ≤980px 的汉堡按钮：桌面默认隐藏（显示开关在底部 max-width:980px 那条媒体查询里） */
     '#applink-nav .nav-burger{display:none}' +
     /* 右上角账号菜单（切换账号 / 登出）：登录后必须能退出，否则用户被困在当前账号里 */
     '#applink-nav .navm{position:relative}' +
-    '#applink-nav .navm-btn{background:#f3f5fa;color:#0a0f1c;color:#04122a;border:0;border-radius:9px;' +
+    '#applink-nav .navm-btn{background:#8b5cf6;color:#fff;border:0;border-radius:9px;' +
     'padding:7px 13px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;' +
     'box-shadow:0 6px 18px -8px rgba(0,0,0,.45);transition:transform .16s ease,box-shadow .16s ease}' +
     '#applink-nav .navm-btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}' +
@@ -404,8 +439,8 @@ window.__APPLINK_DEMO = {
     '@media(max-width:980px){' +
     '#applink-nav{height:auto;min-height:52px;flex-wrap:wrap;align-content:flex-start;padding:8px 12px}' +
     '#applink-nav .nav-burger{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;margin-left:8px;' +
-      'border:1px solid rgba(59,130,246,.35);border-radius:9px;background:transparent;color:#a5e8fb;font-size:17px;cursor:pointer;font-family:inherit;transition:background .16s ease}' +
-    '#applink-nav .nav-burger:hover{background:rgba(59,130,246,.14);color:#fff}' +
+      'border:1px solid rgba(139,92,246,.35);border-radius:9px;background:transparent;color:#a5e8fb;font-size:17px;cursor:pointer;font-family:inherit;transition:background .16s ease}' +
+    '#applink-nav .nav-burger:hover{background:rgba(139,92,246,.14);color:#fff}' +
     '#applink-nav .grp{display:none;order:9;width:100%}' +
     '#applink-nav.mob-open .grp{display:block}' +
     /* 展开后的面板可能很高：封顶到视口内滚动，导航本身是 sticky，不把页面内容顶出屏 */
@@ -537,7 +572,7 @@ window.__APPLINK_DEMO = {
     '<button class="nav-burger" id="nav-burger" type="button" aria-label="展开导航" aria-expanded="false">☰</button>' +
     '<span id="applink-auth">' +
       '<a href="/register.html" style="color:#9aa6c0;text-decoration:none;padding:4px 11px;white-space:nowrap">注册</a>' +
-      '<a id="平台-login" href="/login.html" style="color:#8fbcff;text-decoration:none;padding:4px 11px;border:1px solid #3a4358;border-radius:5px;white-space:nowrap">登录</a>' +
+      '<a id="平台-login" href="/login.html" style="color:#c4b5fd;text-decoration:none;padding:4px 11px;border:1px solid #3a4358;border-radius:5px;white-space:nowrap">登录</a>' +
     '</span>';
   if (!existing) document.body.insertBefore(nav, document.body.firstChild);
   // 【P1 动态测试模式状态】：徽标是否显示 = 后端真源 /api/env，且以【平台运行模式】为准。
@@ -564,7 +599,7 @@ window.__APPLINK_DEMO = {
       if (!badge) return;
       // 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标：
       // 这些页面不参与竞价，徽标只会让普通用户/媒体审核误以为整站是测试站。
-      // 广告交易系统仍在内测这一事实，在 /free-tools.html 的“媒体合作”区块明确披露。
+      // 广告交易系统仍在内测这一事实，在 /free-tools.html 的"媒体合作"区块明确披露。
       if (document.body && document.body.getAttribute('data-consumer') === '1') {
         badge.style.display = 'none';
         return;

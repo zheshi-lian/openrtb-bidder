@@ -28,7 +28,7 @@ window.AppLinkSite = (function () {
   // 官网面（guest）不参与控制台渲染，只用于营销站说明"平台有哪些能力"。
   var ROLES = {
     admin:      { label: '平台运营', tone: '#f59e0b', home: '/console.html',          flow: '平台运营' },
-    advertiser: { label: '广告主',   tone: '#3b82f6', home: '/campaigns.html',        flow: '广告主投放' },
+    advertiser: { label: '广告主',   tone: '#8b5cf6', home: '/campaigns.html',        flow: '广告主投放' },
     publisher:  { label: '开发者',   tone: '#22c55c', home: '/publisher_report.html', flow: '开发者变现' }
   };
 

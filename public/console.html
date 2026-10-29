@@ -2,9 +2,10 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script>
 <title>总览 Overview · 平台运营</title>
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>.kpis{display:flex;gap:12px;padding:16px 0 0;flex-wrap:wrap}
 .kpi .lab{font-size:12px;color:#94a3b8}
@@ -20,7 +21,7 @@ input.w{width:220px}
  于是用 .panel.secpanel（特异性 2 类 > design.css 的 .panel）把卡片外观整体去掉，只当容器。 */
 .panel.secpanel{background:transparent;border:0;padding:0;box-shadow:none}
 .panel.secpanel:hover{border-color:transparent;box-shadow:none}</style>
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop" class="ctop ct-bar"></div>
@@ -32,7 +33,7 @@ input.w{width:220px}
 </header>
 <div class="wrap">
 
-<div id="mode-card" class="box" style="margin:14px 0 0;border-color:#3b82f6;background:#0f172a">
+<div id="mode-card" class="box" style="margin:14px 0 0;border-color:#8b5cf6;background:#0f172a">
  <h3 style="display:flex;justify-content:space-between;align-items:center">
  <span>🎯 平台运行模式</span>
  <span id="mode-status" style="font-size:12px;font-weight:600;color:#94a3b8">加载中…</span>
@@ -62,7 +63,7 @@ input.w{width:220px}
  <span>🤖 今日运营日报 · Agent <span class="muted" style="font-weight:400;font-size:12px">（打开即生成 · 只读 · 结论可溯源）</span></span>
  <span id="opsHealth" style="font-size:12px;font-weight:600"></span>
  </h3>
- <div id="opsSummary" class="muted" style="font-size:13.5px;color:#e8eefc;margin:8px 0 4px">生成中…</div>
+ <div id="opsSummary" class="muted" style="font-size:13.5px;color:#eceef2;margin:8px 0 4px">生成中…</div>
  <div id="opsItems"></div>
  </div>
  <!-- T2 · Agent 动作审计：agent 留痕已落 agent_action_log，此前 admin 无查看入口；
@@ -89,8 +90,8 @@ input.w{width:220px}
  <div class="muted" style="font-size:12.5px;line-height:1.8">
  ① <b>模式</b>：只有「平台运行模式」卡片能改投放是否真实扣费；切到生产会校验账本可信度（对账告警 > 0 会被拒绝）。<br>
  ② <b>看数</b>：概览只留 KPI；广告主 / 媒体方的明细用上面的分区切，都支持关键词筛选，不再一屏铺满。<br>
- ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#8fbcff">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#8fbcff">账号与权限</a>。<br>
- ④ <b>不在本页的</b>：情报类 → <a href="/ops-intel.html" style="color:#8fbcff">研究台 › 情报台</a>；验证类 → <a href="/ops-lab.html" style="color:#8fbcff">研究台 › 实验台</a>。
+ ③ <b>改数</b>：本页为只读看板，<b>不直接改数</b>。账户充值入账 / 扫码单核验 → <a href="/ops_console.html" style="color:#c4b5fd">运营台 › 充值</a>；开通账号 / 启停 / 改密 / 删除 → <a href="/account.html" style="color:#c4b5fd">账号与权限</a>。<br>
+ ④ <b>不在本页的</b>：情报类 → <a href="/ops-intel.html" style="color:#c4b5fd">研究台 › 情报台</a>；验证类 → <a href="/ops-lab.html" style="color:#c4b5fd">研究台 › 实验台</a>。
  </div>
  </div>
 </div>
@@ -385,14 +386,14 @@ var BASE = location.origin;
  if (!sum || !d || d.error) { if (sum) sum.textContent = '日报生成失败：' + ((d && d.error) || 'unknown'); return; }
  hd.innerHTML = '<span style="color:' + (d.health === 'warn' ? '#fbbf24' : '#34d399') + '">● ' + (d.health === 'warn' ? '有提醒' : '正常') + '</span>';
  sum.textContent = d.summary;
- const SEV = { alert: ['#f87171', '处理'], warn: ['#fbbf24', '提醒'], info: ['#93a3c4', '了解'] };
+ const SEV = { alert: ['#f87171', '处理'], warn: ['#fbbf24', '提醒'], info: ['#9aa0ad', '了解'] };
  box.innerHTML = d.items.length ? d.items.map(function (it) {
  const sv = SEV[it.sev] || SEV.info;
  return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #223052">'
  + '<span style="flex:0 0 auto;font-size:11px;font-weight:700;color:' + sv[0] + ';border:1px solid ' + sv[0] + '55;border-radius:5px;padding:1px 7px;margin-top:1px">' + sv[1] + '</span>'
- + '<div style="flex:1"><div style="font-size:13px;color:#e8eefc">' + it.title + '</div>'
+ + '<div style="flex:1"><div style="font-size:13px;color:#eceef2">' + it.title + '</div>'
  + (it.detail ? '<div class="muted" style="font-size:12px;margin-top:2px">' + it.detail + '</div>' : '')
- + '<div class="muted" style="font-size:12px;margin-top:4px">' + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#8fbcff">' + e2.label + '</a>'; }).join(' · ') + '</div></div></div>';
+ + '<div class="muted" style="font-size:12px;margin-top:4px">' + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#c4b5fd">' + e2.label + '</a>'; }).join(' · ') + '</div></div></div>';
  }).join('') : '<div class="muted" style="padding:6px 0">没有待处理事项。</div>';
  }).catch(function (e) {
  const sum = document.getElementById('opsSummary');
@@ -416,7 +417,7 @@ var BASE = location.origin;
  ];
  // 小样本门（2026-10-28 浏览器走查）：5 分钟竞价请求 <10 时 p99 是冷启动噪声，不判红
  if ((cur.bid_req_5m || 0) < 10) {
- el.innerHTML = '<span style="color:#93a3c4">SLO 样本不足</span>（5 分钟内仅 ' + (cur.bid_req_5m || 0) + ' 次竞价，p99 判定暂缓） · ' +
+ el.innerHTML = '<span style="color:#9aa0ad">SLO 样本不足</span>（5 分钟内仅 ' + (cur.bid_req_5m || 0) + ' 次竞价，p99 判定暂缓） · ' +
  parts.map(function (p) { return '<span style="margin-right:12px">' + p + '</span>'; }).join('') + ' · <span class="muted">5 分钟窗口</span>';
  return;
  }
@@ -428,9 +429,9 @@ var BASE = location.origin;
  var el = document.getElementById('alertsBox'); if (!el) return;
  if (!Array.isArray(d)) { el.textContent = '告警加载失败'; return; }
  if (!d.length) { el.innerHTML = '<span style="color:#34d399">● 无告警</span>'; return; }
- var COLOR = { error: '#f87171', warn: '#fbbf24', info: '#93a3c4', critical: '#f87171' };
+ var COLOR = { error: '#f87171', warn: '#fbbf24', info: '#9aa0ad', critical: '#f87171' };
  el.innerHTML = d.slice(0, 20).map(function (a) {
- var c = COLOR[a.level] || '#93a3c4';
+ var c = COLOR[a.level] || '#9aa0ad';
  return '<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid #223052;font-size:12.5px">' +
  '<span style="color:' + c + ';flex:0 0 auto;font-weight:700">' + escHtml(a.level || 'info') + '</span>' +
  '<span style="flex:1">' + escHtml(a.msg || '') + '</span>' +
@@ -533,11 +534,11 @@ var BASE = location.origin;
 
 
 </div>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body></html>

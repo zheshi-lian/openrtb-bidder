@@ -15,7 +15,7 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper)!important;color:var(--ink)!important;font-size:14px;
-       font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+       font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif,sans-serif}
   .wrap{max-width:720px;margin:0 auto;padding:20px 16px 40px}
   /* 页眉 */
   .hero{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
@@ -683,7 +683,7 @@
     var wrap = document.createElement('div');
     wrap.id = 'tutorUnlock';
     wrap.style.cssText = 'margin-top:12px';
-    wrap.innerHTML = '<button id="tutorBtn" type="button" style="width:100%;padding:12px 16px;border:1px solid #ecd9bd;border-radius:12px;background:linear-gradient(135deg,#fdf6ea,#f9eeda);color:#8a5a1e;font-weight:700;font-size:13.5px;cursor:pointer;font-family:inherit">🎓 看视频解锁「AI 导师讲解」（知识点 · 易错点 · 引导问法）</button><div id="tutorOut" style="margin-top:10px"></div>';
+    wrap.innerHTML = '<button id="tutorBtn" type="button" style="width:100%;padding:12px 16px;border:1px solid #ecd9bd;border-radius:12px;background:linear-gradient(135deg,#fdf6ea,#f9eeda);color:#8a5a1e;font-weight:700;font-size:13.5px;cursor:pointer;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif></div>';
     $('agentOut').insertAdjacentElement('afterend', wrap);
     $('tutorBtn').onclick = function () {
       var btn = $('tutorBtn');
@@ -831,7 +831,7 @@
 
 <script src="/play-next.js?v=2" defer></script>
 <script src="/track.js?v=plat1" data-app="homework" defer></script>
-<script src="/pub_sdk.js?v=2.2.0"></script>
+<script src="/pub_sdk.js?v=2.3.2"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {
@@ -853,7 +853,8 @@
               if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
               el.setAttribute('data-defined', '1');
               var s = 平台.defineSlot(el, { format: p.format || 'banner', adUnit: p.ad_unit_id,
-                cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+                cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+                placement: el.getAttribute('data-placement') || '', productKey: p.product_key || '' });
               if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id);  // AI 原生位：结果出来才请求
             });
             if (deferred.length) {

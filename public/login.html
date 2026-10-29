@@ -3,34 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>统一登录 · AppLink 三方后台</title>
+<meta name="description" content="统一登录 — AppLink 增长平台">
 <style>
-  :root{--bg:#0b1220;--card:#131f38;--card2:#0d1730;--fg:#e8eefc;--mut:#93a3c4;--acc:#3b82f6;--acc2:#2e7cf6;--ok:#34d399;--warn:#fbbf24;--danger:#f87171}
+  :root{--bg:#0b1220;--card:#131f38;--card2:#12141a;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--danger:#f87171}
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1200px 600px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1200px 600px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.6 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
   /* 静态简约顶栏：登录页此前全站无导航入口，进来只能靠浏览器后退。
      这里不引入 nav.js —— 登录页是 flex 居中布局，注入的 sticky 顶栏会成为 flex item 挤压居中。 */
-  .topbar{display:flex;align-items:center;gap:16px;padding:11px 20px;border-bottom:1px solid #26355c;background:rgba(11,18,32,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .topbar{display:flex;align-items:center;gap:16px;padding:11px 20px;border-bottom:1px solid #2a2e3a;background:rgba(11,18,32,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
   .tb-brand{flex:none;font-weight:800;color:#fff;text-decoration:none;letter-spacing:.3px;font-size:15px}
-  .tb-brand:hover{color:#8fbcff}
+  .tb-brand:hover{color:#c4b5fd}
   .tb-sp{flex:1}
   .topbar a.lnk{color:var(--mut);text-decoration:none;font-size:12.5px;white-space:nowrap}
   .topbar a.lnk:hover{color:var(--fg)}
   .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:16px}
-  .card{width:100%;max-width:420px;background:var(--card);border:1px solid #26355c;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:26px}
+  .card{width:100%;max-width:420px;background:var(--card);border:1px solid #2a2e3a;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:26px}
   .brand{display:flex;align-items:center;gap:11px}
   .logo{flex:none;width:36px;height:36px;border-radius:9px;background:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:17px}
   h1{margin:0;font-size:18px}
   p.sub{margin:5px 0 16px;color:var(--mut);font-size:12.5px}
-  .roles{display:flex;gap:4px;background:var(--card2);border:1px solid #26355c;border-radius:9px;padding:4px;margin-bottom:6px}
+  .roles{display:flex;gap:4px;background:var(--card2);border:1px solid #2a2e3a;border-radius:9px;padding:4px;margin-bottom:6px}
   .roles button{flex:1;padding:9px 2px;border:0;background:transparent;color:var(--mut);border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:700}
-  .roles button.on{background:#f3f5fa;color:#0a0f1c}
+  .roles button.on{background:#8b5cf6;color:#fff}
   label{display:block;font-size:12px;color:var(--mut);margin:11px 0 5px}
   .field{position:relative}
-  input{width:100%;padding:11px 12px;border:1px solid #2f4170;border-radius:8px;background:var(--card2);color:var(--fg);font-size:14px}
-  input:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(46,124,246,.14)}
+  input{width:100%;padding:11px 12px;border:1px solid #343946;border-radius:8px;background:var(--card2);color:var(--fg);font-size:14px}
+  input:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(139,92,246,.14)}
   .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--mut);cursor:pointer;font-size:14px;padding:4px 7px;border-radius:5px;line-height:1}
   .eye:hover{color:var(--fg)}
   .hint{font-size:11.5px;color:var(--mut);margin-top:5px;min-height:14px}
@@ -38,29 +39,29 @@
   .row{display:flex;justify-content:space-between;align-items:center;margin:13px 0 2px;font-size:12.5px;color:var(--mut)}
   .cbx{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;margin:0}
   .cbx input{width:auto;margin:0}
-  .go{width:100%;padding:12px;margin-top:14px;border:0;border-radius:9px;background:#f3f5fa;color:#0a0f1c;font-weight:700;font-size:15px;cursor:pointer}
+  .go{width:100%;padding:12px;margin-top:14px;border:0;border-radius:9px;background:#8b5cf6;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
   .go:hover{filter:brightness(1.08)}
   .go:disabled{opacity:.55;cursor:not-allowed}
   .msg{margin-top:12px;font-size:13px;min-height:19px;color:var(--danger);line-height:1.5}
   .msg.ok{color:var(--ok)}.msg.info{color:var(--acc2)}
-  .demos{margin-top:16px;font-size:12px;color:var(--mut);background:var(--card2);border:1px solid #26355c;border-radius:9px;padding:11px}
+  .demos{margin-top:16px;font-size:12px;color:var(--mut);background:var(--card2);border:1px solid #2a2e3a;border-radius:9px;padding:11px}
   .demos button{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
-  .d{padding:5px 9px;border:1px solid #2f4170;background:#131f38;color:var(--fg);border-radius:6px;cursor:pointer;font-size:11.5px}
-  .d:hover{border-color:var(--acc2);color:#8fbcff}
-  .hint-box{margin-top:12px;background:var(--card2);border:1px solid #26355c;border-radius:9px;padding:12px;font-size:12px;color:var(--mut)}
+  .d{padding:5px 9px;border:1px solid #343946;background:#131f38;color:var(--fg);border-radius:6px;cursor:pointer;font-size:11.5px}
+  .d:hover{border-color:var(--acc2);color:#c4b5fd}
+  .hint-box{margin-top:12px;background:var(--card2);border:1px solid #2a2e3a;border-radius:9px;padding:12px;font-size:12px;color:var(--mut)}
   .hint-box ul{padding-left:16px;margin:6px 0}
   .hint-box li{margin:3px 0}
   .hint-sub{opacity:.7;font-size:11.5px;display:block;margin-top:6px}
   .key-box{margin-top:10px;background:var(--card2);border:1px solid var(--ok);border-radius:8px;padding:10px;font-family:monospace;font-size:12px;word-break:break-all;color:var(--ok)}
   .back{margin-top:14px;font-size:12.5px;color:var(--mut);text-align:center}
   .back a{color:var(--acc2);text-decoration:none}
-  .adv{margin-top:12px;border-top:1px solid #26355c;padding-top:11px}
+  .adv{margin-top:12px;border-top:1px solid #2a2e3a;padding-top:11px}
   details{margin-top:2px}
   summary{cursor:pointer;color:var(--mut);font-size:12px;list-style:none}
   summary::-webkit-details-marker{display:none}
   a{color:var(--acc2);text-decoration:none}
 </style>
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div class="topbar">
@@ -122,7 +123,7 @@
   </div>
 
   <button class="go" id="go" type="button" onclick="doLogin()">登 录</button>
-  <button class="go hide" id="ssoBtn" type="button" style="margin-top:10px;background:transparent;border:1px solid #2f4170;color:var(--acc2);font-size:13.5px" onclick="startSSO()">使用企业 SSO 登录</button>
+  <button class="go hide" id="ssoBtn" type="button" style="margin-top:10px;background:transparent;border:1px solid #343946;color:var(--acc2);font-size:13.5px" onclick="startSSO()">使用企业 SSO 登录</button>
   <div class="msg" id="m"></div>
 
   <div class="demos" id="demos">
@@ -222,20 +223,20 @@ loadDemos();
   try{ var j=localStorage.getItem('applink_admin')||sessionStorage.getItem('applink_admin'); s=j?JSON.parse(j):null; }catch(e){ s=null; }
   if(!s||!s.token){ box.innerHTML=''; return; }
   var M={admin:{cn:'平台运营',home:'/console.html',tone:'#f59e0b'},
-         advertiser:{cn:'广告主',home:'/campaigns.html',tone:'#3b82f6'},
+         advertiser:{cn:'广告主',home:'/campaigns.html',tone:'#8b5cf6'},
          publisher:{cn:'媒体开发者',home:'/publisher_report.html',tone:'#22c55e'}};
   var m=M[s.type]||{cn:s.type,home:'/home.html',tone:'#64748b'};
   var other = s.type==='advertiser'
     ? { cn:'媒体开发者', reg:'/register.html#publisher' }
     : (s.type==='publisher' ? { cn:'广告主', reg:'/register.html#advertiser' } : null);
-  box.innerHTML='<div style="margin-bottom:14px;background:#0d1730;border:1px solid #26355c;border-radius:10px;padding:11px 14px;font-size:13.5px;line-height:1.7">'
+  box.innerHTML='<div style="margin-bottom:14px;background:#12141a;border:1px solid #2a2e3a;border-radius:10px;padding:11px 14px;font-size:13.5px;line-height:1.7">'
     +'当前已登录 <b style="color:'+m.tone+'">'+m.cn+'</b> · <code style="color:#9fb4dc">'+String(s.username||'')+'</code>'
     +'<div style="color:#8a93a6;font-size:12.5px;margin-top:4px">该账号只能进入「'+m.cn+'」后台。'
-    +(other? '需要用到'+other.cn+'链路，请切换账号或<a href="'+other.reg+'" style="color:#8fbcff">另行注册</a>；两套账号不互通。' : '')
+    +(other? '需要用到'+other.cn+'链路，请切换账号或<a href="'+other.reg+'" style="color:#c4b5fd">另行注册</a>；两套账号不互通。' : '')
     +'</div>'
     +'<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap">'
-    +'<a href="'+m.home+'" style="background:#f3f5fa;color:#0a0f1c;border-radius:7px;padding:6px 13px;text-decoration:none;font-weight:700">继续进入'+m.cn+'后台</a>'
-    +'<button type="button" id="sess-out" style="background:#1f2942;color:#e8eefc;border:1px solid #26355c;border-radius:7px;padding:6px 13px;cursor:pointer;font:inherit">登出并切换账号</button>'
+    +'<a href="'+m.home+'" style="background:#8b5cf6;color:#fff;border-radius:7px;padding:6px 13px;text-decoration:none;font-weight:700">继续进入'+m.cn+'后台</a>'
+    +'<button type="button" id="sess-out" style="background:#1e2129;color:#eceef2;border:1px solid #2a2e3a;border-radius:7px;padding:6px 13px;cursor:pointer;font:inherit">登出并切换账号</button>'
     +'</div></div>';
   var ob=document.getElementById('sess-out');
   if(ob) ob.onclick=function(){
@@ -395,7 +396,7 @@ async function doLogin(){
       m.className='msg err';
       m.innerHTML=String(j.error||'该邮箱没有当前角色的账号')+
         (currentRole()==='publisher'||currentRole()==='advertiser'
-          ? ' <a href="/register.html#'+currentRole()+'" style="color:#8fbcff">注册该身份 →</a>' : '');
+          ? ' <a href="/register.html#'+currentRole()+'" style="color:#c4b5fd">注册该身份 →</a>' : '');
       btn.disabled=false;btn.textContent='登 录';return;
     }
     m.textContent=j.error||'用户名或密码错误';
@@ -523,7 +524,7 @@ async function handleSSOCallback(){
 initSSO(); handleSSOCallback();
 </script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=e4e93f2fc9"></script>
+<script src="/footer.js?v=76383f83cb"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

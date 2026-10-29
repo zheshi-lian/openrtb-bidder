@@ -78,9 +78,9 @@ window.ConsoleTop = (function () {
     //   的 .bar 进度条、publisher 的 .chip 筛选器上同样存在，只是还没被报）。
     h.className = 'ctop ' + (chip ? 'ct-chip' : 'ct-bar');
     h.style.setProperty('--ct-bg', dark ? '#0d1526' : '#ffffff');
-    h.style.setProperty('--ct-bd', dark ? '#26355c' : '#e2e8f0');
-    h.style.setProperty('--ct-fg', dark ? '#e8eefc' : '#0f172a');
-    h.style.setProperty('--ct-mut', dark ? '#93a3c4' : '#64748b');
+    h.style.setProperty('--ct-bd', dark ? '#2a2e3a' : '#e2e8f0');
+    h.style.setProperty('--ct-fg', dark ? '#eceef2' : '#0f172a');
+    h.style.setProperty('--ct-mut', dark ? '#9aa0ad' : '#64748b');
     h.style.setProperty('--ct-chip', dark ? '#132038' : '#f1f5f9');
   }
   // ④ 导航按「当前页面所在业务链路」决定，而不是按登录角色：
@@ -153,23 +153,15 @@ window.ConsoleTop = (function () {
     //   ④ 账号设置项只来自 ACCT（唯一真源），杜绝同一页面两个"账号安全"。
     // 菜单只剩：身份头 + 数据作用域 + [跨链路提示] + 账号设置 + 登出。
 
-    // R4（2026-10-26）：工具先行入口统一进顶栏。此前增长看板/创意工作台/免费工具散落在
-    // home/login/dashboard 各处，控制台公共导航（本文件）一个都没有——"不投放也能先用起来"
-    // 的冷启动路径找不着门。现固定在链路 tab 右侧一组"工具箱"入口，任何控制台页都可达。
-    var toolLinks = [
-      ['growth-overview.html', '增长看板'],
-      ['creative-auto.html', '创意工作台'],
-      ['free-tools.html', '免费产品'],
-    ].map(function (t) {
-      return '<a href="/' + t[0] + '" class="ct-tab" title="工具先行 · 不投放也能用">' + t[1] + '</a>';
-    }).join('');
-
+    // 注（2026-10-29）：原 R4 在顶栏右侧固定放了一组「工具箱」入口（增长看板 / 创意工作台 /
+    // 免费产品）。这三个页面在别处都已有按角色管理的入口（广告主控制台首页、adv-media.html、
+    // footer.js 的「全部免费产品」等），顶栏再放一份既重复又会在开发者/运营视角下出现广告主工具、
+    // 且样式与二级 tab 同款造成"多出一排目录"的错觉，故删除——保持顶栏只有「链路 tab + 官网首页 + 账号」。
     h.innerHTML =
       '<div class="ct-in">' +
         '<a class="ct-brand" href="/home.html" title="回到官网首页">◀ AppLink</a>' +
         '<span class="ct-tabs">' + tabs + '</span>' +
         '<span class="ct-sp"></span>' +
-        '<span class="ct-tabs ct-tools">' + toolLinks + '</span>' +
         '<a class="ct-home" href="/home.html" title="回到官网首页">官网首页</a>' +
         '<button class="ct-acc-btn" title="账号与权限">' +
           '<span class="ct-dot" style="background:' + ident.tone + '"></span>' +
@@ -244,23 +236,23 @@ window.ConsoleTop = (function () {
     var ov = document.createElement('div');
     ov.id = 'ct-gate';
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999990;background:#0b1020;overflow:auto;padding:28px 20px;' +
-      'font:14px/1.8 system-ui,\'Microsoft YaHei\',sans-serif;color:#e8eefc';
+      'font:14px/1.8 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#eceef2';
     ov.innerHTML =
-      '<div style="max-width:560px;margin:8vh auto;background:#16203a;border:1px solid #26355c;border-radius:14px;padding:24px 26px;box-shadow:0 16px 44px rgba(0,0,0,.5)">' +
+      '<div style="max-width:560px;margin:8vh auto;background:#16203a;border:1px solid #2a2e3a;border-radius:14px;padding:24px 26px;box-shadow:0 16px 44px rgba(0,0,0,.5)">' +
         '<div style="font-size:16px;font-weight:800;margin-bottom:10px">当前账号无权访问本页</div>' +
         '<div style="color:#b8c6e2">' +
-          '本页属于 <b style="color:' + (want.tone || '#5ca8ff') + '">' + (want.flow || want.label) + '</b> 链路，' +
+          '本页属于 <b style="color:' + (want.tone || '#a78bfa') + '">' + (want.flow || want.label) + '</b> 链路，' +
           '而你当前以 <b style="color:' + (mine.tone || '#64748b') + '">' + (mine.label || me.type) + '</b>' +
-          '（<code style="background:#0d1730;border:1px solid #223358;border-radius:5px;padding:1px 6px">' + esc(me.username || '') + '</code>）身份登录。<br>' +
+          '（<code style="background:#12141a;border:1px solid #223358;border-radius:5px;padding:1px 6px">' + esc(me.username || '') + '</code>）身份登录。<br>' +
           '广告主（买量）与开发者（变现）是两套互相隔离的账号与数据体系，一个账号只能看到自己链路内的经营数据' +
           '（对标 AppLovin ADVERTISE / MAX、汇量 Mintegral）。这不是故障，是权限隔离。' +
         '</div>' +
         '<div style="margin-top:18px;display:flex;gap:9px;flex-wrap:wrap">' +
-          '<a href="' + (mine.home || '/home.html') + '" style="flex:1;min-width:160px;text-align:center;background:#f3f5fa;color:#0a0f1c;border:0;border-radius:9px;padding:10px 16px;font-weight:800;text-decoration:none">回到我的' + (mine.flow || '工作台') + '</a>' +
-          '<a href="/login.html" style="flex:1;min-width:160px;text-align:center;background:#1f2942;color:#e8eefc;border:1px solid #26355c;border-radius:9px;padding:10px 16px;text-decoration:none">切换 / 登录' + (want.label || '') + '账号</a>' +
+          '<a href="' + (mine.home || '/home.html') + '" style="flex:1;min-width:160px;text-align:center;background:#8b5cf6;color:#fff;border:0;border-radius:9px;padding:10px 16px;font-weight:800;text-decoration:none">回到我的' + (mine.flow || '工作台') + '</a>' +
+          '<a href="/login.html" style="flex:1;min-width:160px;text-align:center;background:#1e2129;color:#eceef2;border:1px solid #2a2e3a;border-radius:9px;padding:10px 16px;text-decoration:none">切换 / 登录' + (want.label || '') + '账号</a>' +
         '</div>' +
         '<div style="margin-top:10px">' +
-          '<a href="/register.html#' + (req === 'publisher' ? 'publisher' : (req === 'advertiser' ? 'advertiser' : 'admin')) + '" style="display:block;text-align:center;background:#10182e;color:#9fb4dc;border:1px solid #26355c;border-radius:9px;padding:9px 16px;text-decoration:none">还没有该身份账号？去注册</a>' +
+          '<a href="/register.html#' + (req === 'publisher' ? 'publisher' : (req === 'advertiser' ? 'advertiser' : 'admin')) + '" style="display:block;text-align:center;background:#10182e;color:#9fb4dc;border:1px solid #2a2e3a;border-radius:9px;padding:9px 16px;text-decoration:none">还没有该身份账号？去注册</a>' +
         '</div>' +
         '<div style="margin-top:14px;font-size:12px;color:#64748b">服务端接口层另有 requireAuth(...) 强制隔离，前端这道gate只是 UX 提示，不是安全边界。</div>' +
       '</div>';
@@ -316,13 +308,13 @@ window.ConsoleTop = (function () {
     st.id = 'ctop-css';
     st.setAttribute('data-ctop', 'authored');
     st.textContent =
-      '.ctop{color:var(--ct-fg);font:12.5px/1.4 system-ui,"Microsoft YaHei",sans-serif;box-sizing:border-box}' +
+      '.ctop{color:var(--ct-fg);font:12.5px/1.4 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;box-sizing:border-box}' +
       '.ctop.ct-bar{background:var(--ct-bg);border-bottom:1px solid var(--ct-bd);position:sticky;top:0;z-index:60}' +
       '.ctop.ct-chip{background:var(--ct-bg);border:1px solid var(--ct-bd);border-radius:10px;margin-bottom:14px}' +
       '.ct-in{max-width:none;margin:0;padding:0 16px;min-height:48px;box-sizing:border-box;display:flex;align-items:center;gap:6px;flex-wrap:nowrap}' +
       '.ct-sp{flex:1;min-width:4px}' +
       '.ct-brand{flex:none;font-weight:800;color:var(--ct-fg);text-decoration:none;letter-spacing:.3px;white-space:nowrap}' +
-      '.ct-brand:hover{color:#7dd3fc}' +
+      '.ct-brand:hover{color:#a78bfa}' +
       // 二级 tab 加中文前缀后（如「素材创意 AI Creative Studio」）总宽度会变长：
       // 缩小内边距 + 允许横向收缩滚动，并让整行不换行——否则右侧账号名会被挤到第二行。
       // tab 条允许换行：宁可顶栏高 30px，也不把第一个目录裁掉/挤成一条看不清的横条。
@@ -330,7 +322,7 @@ window.ConsoleTop = (function () {
       '.ct-tabs{display:inline-flex;gap:2px;background:var(--ct-chip);border:1px solid var(--ct-bd);border-radius:8px;padding:2px;flex:1 1 auto;min-width:0;max-width:100%;overflow:visible;flex-wrap:wrap;align-content:center;scrollbar-width:none}' +
       '.ct-tab{display:inline-flex;align-items:center;height:30px;padding:0 9px;border-radius:6px;color:var(--ct-mut);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap}' +
       '.ct-tab:hover{color:var(--ct-fg)}' +
-      '.ct-tab.on{background:#f3f5fa;color:#0a0f1c}' +
+      '.ct-tab.on{background:#8b5cf6;color:#fff}' +
       '.ct-tab-en{font-size:10.5px;font-weight:500;opacity:.72;margin-left:4px}' +
       // 1280 及以下：中文目录已能完整表达；隐藏英文对照，7 个 tab 恢复单行，
       // 不再出现 6+1 的折行，也不会把第一个目录挤出可视区。
@@ -340,9 +332,9 @@ window.ConsoleTop = (function () {
       '.ct-subtab:hover{color:var(--ct-fg)}' +
       '.ct-subtab.on{background:rgba(34,197,94,.20);color:#86efac}' +
       '.ct-home{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--ct-bd);background:var(--ct-chip);color:var(--ct-fg);text-decoration:none;font-weight:700;font-size:12px;white-space:nowrap;flex:none}' +
-      '.ct-home:hover{border-color:#3b82f6;color:#7dd3fc}' +
+      '.ct-home:hover{border-color:#8b5cf6;color:#a78bfa}' +
       '.ct-acc-btn{position:relative;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border:1px solid var(--ct-bd);background:var(--ct-chip);color:var(--ct-fg);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:120px;max-width:340px}' +
-      '.ct-acc-btn:hover{border-color:#3b82f6}' +
+      '.ct-acc-btn:hover{border-color:#8b5cf6}' +
       '.ct-dot{width:8px;height:8px;border-radius:50%;flex:none}' +
       '.ct-accname{font-family:ui-monospace,Consolas,monospace;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.ct-caret{color:var(--ct-mut);font-size:10px}' +
@@ -353,10 +345,10 @@ window.ConsoleTop = (function () {
       '.ct-menu-row b{font-family:ui-monospace,Consolas,monospace;color:var(--ct-fg)}' +
       '.ct-menu-dim{padding-bottom:6px;border-bottom:1px solid var(--ct-bd);margin-bottom:4px}' +
       '.ct-menu-it{display:block;width:100%;text-align:left;padding:7px 10px;border:0;background:transparent;color:var(--ct-fg);text-decoration:none;font-size:12.5px;border-radius:7px;cursor:pointer;font-family:inherit}' +
-      '.ct-menu-it:hover{background:var(--ct-chip);color:#7dd3fc}' +
+      '.ct-menu-it:hover{background:var(--ct-chip);color:#a78bfa}' +
       '.ct-menu-out{color:#f87171;margin-top:4px;border-top:1px solid var(--ct-bd);border-radius:0 0 7px 7px;padding-top:9px}' +
       '.ct-menu-out:hover{color:#f87171;background:rgba(248,113,113,.12)}' +
-      '.ct-lnk{padding:5px 11px;border-radius:7px;background:#f3f5fa;color:#0a0f1c;text-decoration:none;font-weight:700;font-size:12px}' +
+      '.ct-lnk{padding:5px 11px;border-radius:7px;background:#8b5cf6;color:#fff;text-decoration:none;font-weight:700;font-size:12px}' +
       '@media (max-width:900px){.ct-tabs{display:none}.ct-brand{font-size:12px}}' +
       /* 品牌「◀ AppLink」始终保留：它本身就是回官网的入口，用户明确要求保留。
          右侧的「官网首页」按钮在桌面端隐藏，避免同一目的地出现两个入口、也把空间还给 tab。 */

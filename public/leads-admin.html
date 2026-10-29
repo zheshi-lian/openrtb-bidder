@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>线索面板 · 免费工具留资跟进 · AppLink 运营</title>
 <meta name="robots" content="noindex">
+<meta name="robots" content="noindex">
 <style>
-  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#2e7cf6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--line:#233048}
+  :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--line:#262a35}
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:14px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
   .wrap{max-width:1100px;margin:0 auto;padding:28px 18px 70px}
   h1{font-size:24px;margin:0 0 4px}
   .sub{color:var(--mut);font-size:13px;margin:0 0 18px}
@@ -18,20 +19,20 @@
   .card .v{font-size:24px;font-weight:700;margin-top:2px}
   .card .s{font-size:11px;color:var(--mut);margin-top:2px}
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-  select,input{padding:7px 10px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:13px}
+  select,input{padding:7px 10px;border:1px solid #343946;background:#12141a;color:var(--fg);border-radius:8px;font-size:13px}
   input{width:220px}
-  button{padding:7px 14px;border:0;border-radius:8px;background:#f3f5fa;color:#0a0f1c;font-weight:700;font-size:13px;cursor:pointer}
+  button{padding:7px 14px;border:0;border-radius:8px;background:#8b5cf6;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
   a{color:var(--acc2)}
   table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12.5px}
-  th{background:#0d1730;color:var(--mut);text-align:left;padding:9px 10px;font-weight:600;white-space:nowrap}
+  th{background:#12141a;color:var(--mut);text-align:left;padding:9px 10px;font-weight:600;white-space:nowrap}
   td{padding:9px 10px;border-top:1px solid #1b2947;vertical-align:top}
   .note-cell{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cdd8f2}
   .src{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid #2b3a5e;font-size:11px;color:#9fd4ff;white-space:nowrap}
-  .st-new{color:var(--warn)} .st-contacted{color:#8fbcff} .st-registered{color:#a78bfa} .st-converted{color:var(--ok)} .st-dismissed{color:var(--mut)}
+  .st-new{color:var(--warn)} .st-contacted{color:#c4b5fd} .st-registered{color:#a78bfa} .st-converted{color:var(--ok)} .st-dismissed{color:var(--mut)}
   .empty{padding:26px;text-align:center;color:var(--mut)}
   .warnbox{border:1px solid #4d3a12;background:#241c07;border-radius:10px;padding:10px 14px;font-size:13px;color:#fde68a;margin-bottom:14px}
 </style>
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
@@ -52,7 +53,7 @@
     <tbody id="rows"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
   </table>
 </div>
-<script src="/admin.js?v=a98bd7132d"></script>
+<script src="/admin.js?v=84f1a60b7a"></script>
 <script>
   var ST = ['new','contacted','registered','converted','dismissed'];
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -81,7 +82,7 @@
       rows.innerHTML=d.leads.map(function(x){
         return '<tr><td>'+x.id+'</td><td style="white-space:nowrap">'+fmtTime(x.created_at)+'</td>'
           +'<td><span class="src">'+esc(x.source)+'</span></td>'
-          +'<td style="white-space:nowrap"><b>'+esc(x.contact)+'</b>'+(x.domain?'<br><span style="color:#8a96b4">'+esc(x.domain)+'</span>':'')+'</td>'
+          +'<td style="white-space:nowrap"><b>'+esc(x.contact)+'</b>'+(x.domain?'<br><span style="color:#9aa0ad">'+esc(x.domain)+'</span>':'')+'</td>'
           +'<td class="note-cell" title="'+esc(x.note)+'">'+esc(x.note||'—')+'</td>'
           +'<td style="white-space:nowrap">'+(Number(x.uplift_low)?(x.uplift_low+'–'+x.uplift_high+'%'):'—')+'</td>'
           +'<td><select class="st-'+esc(x.status)+'" data-id="'+x.id+'" style="min-width:110px">'
@@ -113,9 +114,9 @@
   }
   load();
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body>
 </html>

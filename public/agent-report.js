@@ -19,7 +19,7 @@
  */
 (function () {
   'use strict';
-  var AG_SEV = { alert: ['#f87171', '处理'], warn: ['#fbbf24', '提醒'], info: ['#93a3c4', '了解'] };
+  var AG_SEV = { alert: ['#f87171', '处理'], warn: ['#fbbf24', '提醒'], info: ['#9aa0ad', '了解'] };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -43,27 +43,27 @@
       if (r === 'publisher') { box.textContent = '这是广告主视角的晨报；你的收益数据请到「收益报表」。'; return; }
       if (r === 'admin') { box.textContent = '当前是管理员身份：晨报按广告主作用域生成；运营日报在控制台 /console.html。'; return; }
       api('/api/agent/morning-report').then(function (d) {
-        if (!d || d.error) { box.innerHTML = '<span style="color:#93a3c4">' + esc((d && d.error) || '晨报生成失败') + '</span>'; return; }
+        if (!d || d.error) { box.innerHTML = '<span style="color:#9aa0ad">' + esc((d && d.error) || '晨报生成失败') + '</span>'; return; }
         var hc = d.health === 'alert' ? '#f87171' : d.health === 'warn' ? '#fbbf24' : '#34d399';
         var h = '<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap">'
           + '<span style="color:' + hc + ';font-weight:700">● ' + (d.health === 'alert' ? '需要处理' : d.health === 'warn' ? '有提醒' : '正常') + '</span>'
-          + '<span style="font-size:13.5px;color:#e8eefc">' + esc(d.summary) + '</span></div>';
+          + '<span style="font-size:13.5px;color:#eceef2">' + esc(d.summary) + '</span></div>';
         if (d.kpis_7d) {
           h += '<div class="hint" style="margin-top:4px">近 7 天：曝光 ' + Number(d.kpis_7d.impressions).toLocaleString()
             + ' · 消耗 ¥' + d.kpis_7d.spend_cny + ' · 转化 ' + Number(d.kpis_7d.conversions).toLocaleString()
             + (d.audit_id ? ' · 审计 #' + d.audit_id : '') + '</div>';
         }
         if (!d.items.length) {
-          h += '<div class="hint" style="padding:6px 0 0">今天没有需要处理的事项。想放量：去 <a href="/growth-workbench.html" style="color:#7fd1ff">目标工作台</a> 看预算调优预览，或直接问右下角 Copilot。</div>';
+          h += '<div class="hint" style="padding:6px 0 0">今天没有需要处理的事项。想放量：去 <a href="/growth-workbench.html" style="color:#a78bfa">目标工作台</a> 看预算调优预览，或直接问右下角 Copilot。</div>';
         } else {
           d.items.forEach(function (it) {
             var sv = AG_SEV[it.sev] || AG_SEV.info;
             h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #223052;margin-top:9px">'
               + '<span style="flex:0 0 auto;font-size:11px;font-weight:700;color:' + sv[0] + ';border:1px solid ' + sv[0] + '55;border-radius:5px;padding:1px 7px;margin-top:1px">' + sv[1] + '</span>'
-              + '<div style="flex:1"><div style="font-size:13px;color:#e8eefc">' + esc(it.title) + '</div>'
+              + '<div style="flex:1"><div style="font-size:13px;color:#eceef2">' + esc(it.title) + '</div>'
               + (it.detail ? '<div class="hint" style="margin-top:2px">' + esc(it.detail) + '</div>' : '')
               + '<div class="hint" style="margin-top:4px">'
-              + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#7fd1ff">' + esc(e2.label) + '</a>'; }).join(' · ');
+              + (it.evidence || []).map(function (e2) { return '<a href="' + e2.href + '" style="color:#a78bfa">' + esc(e2.label) + '</a>'; }).join(' · ');
             if (it.ask) {
               // Copilot 已挂载（本页有 FAB）→ 页内直问；未挂载 → 深链到概览页自动问。同一通道、同一回答纪律。
               h += ' · <a href="/growth-overview.html?copilot=' + encodeURIComponent(it.ask) + '" style="color:#34d399" onclick="' +
@@ -73,7 +73,7 @@
           });
         }
         box.innerHTML = h;
-      }).catch(function (e) { box.innerHTML = '<span style="color:#93a3c4">晨报生成失败：' + esc(e.message) + '</span>'; });
+      }).catch(function (e) { box.innerHTML = '<span style="color:#9aa0ad">晨报生成失败：' + esc(e.message) + '</span>'; });
     }
 
     if (window.Auth && Auth.ready()) load();

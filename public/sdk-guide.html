@@ -3,29 +3,30 @@
 <head>
 <meta charset="utf-8" />
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=a98bd7132d"></script><title>原生 App SDK 接入 · 开发者变现</title>
+<script src="/admin.js?v=84f1a60b7a"></script><title>原生 App SDK 接入 · 开发者变现</title>
+<meta name="robots" content="noindex">
 <style>pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
-.dl{display:inline-block;padding:8px 16px;background:#2563eb;color:#fff;border-radius:6px;cursor:pointer;text-decoration:none;font-size:13px;margin:4px 6px 4px 0}
+.dl{display:inline-block;padding:8px 16px;background:#8b5cf6;color:#fff;border-radius:6px;cursor:pointer;text-decoration:none;font-size:13px;margin:4px 6px 4px 0}
 .dl.alt{background:#7c3aed}
-.dl.alt2{background:#0891b2}
+.dl.alt2{background:#7c3aed}
 .grid{display:flex;gap:14px;flex-wrap:wrap}
 .grid>div{flex:1;min-width:260px}
 .note{font-size:12px;color:#fbbf24;background:#1f2a1a;border:1px solid #3a4a2a;padding:9px 12px;border-radius:6px;margin:10px 0}
-ul{font-size:13px;line-height:1.8;padding-left:20px;color:#e8eefc}
-code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
+ul{font-size:13px;line-height:1.8;padding-left:20px;color:#eceef2}
+code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
 <header><b>SDK 接入</b><span class="hint">用原生 SDK 在你<b>自己的 App</b> 的流量上竞价售卖激励视频、插屏、开屏、原生等广告。SDK 遵循<b>客户端不可信原则</b>——只负责拉取、
     播放、上报，是否发奖由你的服务端 S2S 回调平台裁决。</span></header>
 <div class="wrap">
-  <div class="hint" style="border:1px solid #1e40af;background:#0f1e3d;color:#c7d6f5;border-radius:8px;padding:10px 12px;line-height:1.8;margin-bottom:14px">
+  <div class="hint" style="border:1px solid #5b21b6;background:#0f1e3d;color:#c7d6f5;border-radius:8px;padding:10px 12px;line-height:1.8;margin-bottom:14px">
     <b>供给侧承诺</b>：iOS / Android / Unity / Flutter / Web 全栈 SDK，<b>目标 7 天接入出量</b>（卡在哪一步用
-    <a href="/integrity.html" style="color:#8fbcff">集成自检</a> 逐项排查）。接入后与其他需求方走<b>同一条拍卖、同一套 eCPM′ 排序</b>，
-    不锁定、不设排他：Waterfall ↔ Bidding 随时切换（<a href="/waterfall.html" style="color:#8fbcff">配置</a>）。
-    变现收益可提现，也可按 <b>1:1.2</b> 兑换成投放额度（<a href="/growth-network.html" style="color:#8fbcff">互推网络</a>）。
+    <a href="/integrity.html" style="color:#c4b5fd">集成自检</a> 逐项排查）。接入后与其他需求方走<b>同一条拍卖、同一套 eCPM′ 排序</b>，
+    不锁定、不设排他：Waterfall ↔ Bidding 随时切换（<a href="/waterfall.html" style="color:#c4b5fd">配置</a>）。
+    变现收益可提现，也可按 <b>1:1.2</b> 兑换成投放额度（<a href="/growth-network.html" style="color:#c4b5fd">互推网络</a>）。
   </div>
 
   <div class="card" style="padding:12px 16px">
@@ -56,7 +57,7 @@ code{background:#0d1730;padding:1px 5px;border-radius:4px;color:#9fb3d1}</style>
       </div>
       <div>
         <p class="hint">Web / 落地页 接入</p>
-        <a class="dl alt2" href="/pub_sdk.js?v=2c77eb6b01" download>⬇ pub_sdk.js</a>
+        <a class="dl alt2" href="/pub_sdk.js?v=3c87a59601" download>⬇ pub_sdk.js</a>
       </div>
       <div>
         <p class="hint">Unity（C#，全形态 + S2S 发奖证据上报）</p>
@@ -240,7 +241,7 @@ an.track('level_up', { level: 12 });
   </div>
 
 <script>
-  function _td(s){ return 'style="text-align:left;padding:6px 8px;border:1px solid #26355c;vertical-align:top' + s + '"'; }
+  function _td(s){ return 'style="text-align:left;padding:6px 8px;border:1px solid #2a2e3a;vertical-align:top' + s + '"'; }
   async function loadTemplates(){
     try {
       var tk = '';
@@ -251,17 +252,17 @@ an.track('level_up', { level: 12 });
         document.getElementById('net-out').innerHTML = '<span class="hint">未加载到模板。模板接口需要登录态，请在控制台登录后刷新本页。</span>';
         return;
       }
-      var th = _td(';background:#0d1730;color:#93a3c4');
+      var th = _td(';background:#12141a;color:#9aa0ad');
       var h = '<div class="tablewrap"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr>' +
         '<th ' + th + '>模板</th><th ' + th + '>类型</th><th ' + th + '>默认分成</th><th ' + th + '>参数</th><th ' + th + '>说明</tr></thead><tbody>';
       items.forEach(function (t) {
         var p = t.params || {};
         var pstr = Object.keys(p).map(function (k) { return k + '=' + (p[k] || ''); }).join(', ');
-        h += '<tr><td ' + _td('') + '><b>' + t.kind + '</b><br><span style="color:#93a3c4">' + (t.label || '') + '</span></td>' +
+        h += '<tr><td ' + _td('') + '><b>' + t.kind + '</b><br><span style="color:#9aa0ad">' + (t.label || '') + '</span></td>' +
           '<td ' + _td('') + '>' + (t.type || '-') + '</td>' +
           '<td ' + _td('') + '><b style="color:#34d399">' + ((Number(t.payout_rate) * 100).toFixed(0) + '%') + '</b></td>' +
           '<td ' + _td(';max-width:340px;word-break:break-all') + '><code style="font-size:11px">' + pstr + '</code></td>' +
-          '<td ' + _td(';max-width:340px;color:#93a3c4') + '>' + (t.note || '') + '</td></tr>';
+          '<td ' + _td(';max-width:340px;color:#9aa0ad') + '>' + (t.note || '') + '</td></tr>';
       });
       h += '</tbody></table></div>';
       document.getElementById('net-out').innerHTML = h;
@@ -280,7 +281,7 @@ an.track('level_up', { level: 12 });
     if (bar) bar.textContent = '正在查询最新版本…';
     fetch(SDK_VER_EP).then(function(r){ return r.json(); }).then(function(v){
       if (bar && v && v.ok){
-        bar.innerHTML = '当前最新版本 <b style="color:#8fbcff">v' + esc(v.latest) + '</b>（真源 ' + esc(v.latest_source) + '）' +
+        bar.innerHTML = '当前最新版本 <b style="color:#c4b5fd">v' + esc(v.latest) + '</b>（真源 ' + esc(v.latest_source) + '）' +
           ' · 最低可用 <b>v' + esc(v.min_supported) + '</b>（低于则 SDK 握手判定 upgrade_required）' +
           ' · Web snippet 稳定指针 <code>' + esc(v.web_stable_url) + '</code>' +
           ' · Android AAR <code>' + esc((v.android_aar||{}).url || '') + '</code>';
@@ -302,14 +303,14 @@ an.track('level_up', { level: 12 });
     ['ios','and','s2s'].forEach(x=>document.getElementById(x).style.display = (x===id?'block':'none')); }
 </script>
 
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 
 
 <script src="/domainnav.js?v=3adc0df2ea"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=e4e93f2fc9"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/footer.js?v=76383f83cb"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

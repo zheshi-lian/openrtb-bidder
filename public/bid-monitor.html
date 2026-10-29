@@ -3,34 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>竞价监控（演示探测） · 报表 · AppLink</title>
+<meta name="robots" content="noindex">
 <style>/* ★ 视觉与同域三级页（分维度报表 / 计划明细 / 交付引擎 / 竞品对标）完全一致：
  此前本页自成一套（#080c1a 底色 + rgba 半透明描边 + h1 大标题），
  点三级目录进来看起来像另一个站 —— 现在统一到 design.css 的同一套变量。 */
 /* 基础框架（变量 / body / header / .wrap / .panel / h3 / .hint / table / .tag / button / a）
  统一走 /growth.css，本页只保留自己特有的组件规则。 */
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.fcard{background:#101a33;border:1px solid var(--line);border-radius:10px;padding:14px}
+.fcard{background:#15171f;border:1px solid var(--line);border-radius:10px;padding:14px}
 .fcard h3{margin:0;font-size:13px;display:flex;justify-content:space-between;color:var(--muted)}
-.metric{font-size:22px;font-weight:700;color:#8fbcff;margin:6px 0 0}
+.metric{font-size:22px;font-weight:700;color:#c4b5fd;margin:6px 0 0}
 .small{font-size:12px;color:var(--muted);line-height:1.7}
-.log{background:#0a0f1d;border:1px solid var(--line);border-radius:10px;height:200px;overflow:auto;padding:12px;font:12px/1.5 monospace;color:#9fb3d1}
+.log{background:#0a0f1d;border:1px solid var(--line);border-radius:10px;height:200px;overflow:auto;padding:12px;font:12px/1.5 monospace;color:#a5aab5}
 .log .t{color:#5b6b86}
 .log .g{color:var(--ok)}
 .log .r{color:var(--bad)}
 .log .y{color:var(--warn)}
 .formula{background:#0a0f1d;border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13px;line-height:1.9}
-.formula .var{color:#8fbcff}
+.formula .var{color:#c4b5fd}
 .formula .val{color:var(--ok);font-weight:700}
 .formula .op{color:var(--muted)}
 @media(max-width:800px){.grid{grid-template-columns:1fr}}</style>
 <!-- ⚠ 顺序决定最终视觉：页面内联 <style> → 全站基线 design.css 必须最后加载。
  这里曾经把 design.css 引了两遍，是历史复制粘贴留下的，现已删除重复项。 -->
-<link rel="stylesheet" href="/growth.css?v=8aa3df0707">
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<link rel="stylesheet" href="/growth.css?v=092b75180c">
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
@@ -74,7 +75,7 @@
  <div class="panel">
  <h3 style="margin:0 0 8px">⑤ 参拍方明细</h3>
  <div class="tablewrap"><table id="ptable"><thead><tr><th>DSP</th><th>类型</th><th>出价</th><th>状态</th><th>Campaign</th></tr></thead><tbody><tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted)">等待数据…</td></tr></tbody></table></div>
- <p class="hint" style="margin:8px 0 0">类型 = 渠道归属（自有 / 外部）× 参与方式（人工 / agent）。agent 买方通道 2027 开放后（见 <a href="/openapi.html" style="color:#8fbcff">API 目录 · Agent / MCP</a>），agent 参与方会在此列单独标出，与人工投放同场同规则、可区分、可审计；当前列值均为人工 / 常规 DSP。</p>
+ <p class="hint" style="margin:8px 0 0">类型 = 渠道归属（自有 / 外部）× 参与方式（人工 / agent）。agent 买方通道 2027 开放后（见 <a href="/openapi.html" style="color:#c4b5fd">API 目录 · Agent / MCP</a>），agent 参与方会在此列单独标出，与人工投放同场同规则、可区分、可审计；当前列值均为人工 / 常规 DSP。</p>
  </div>
  <div class="panel">
  <h3 style="margin:0 0 8px">⑥ eCPM′ 公式说明</h3>
@@ -88,7 +89,7 @@
  <div><span class="var">折算出价</span> <span class="op">=</span> <span class="val">CPM→bid</span> <span class="op">|</span> <span class="val">CPC→bid×pCTR</span> <span class="op">|</span> <span class="val">CPA→bid×pCTR×pCVR</span><span style="color:#fbbf24">（统一到元/千次）</span></div>
  </div>
  </div>
- <div class="small" style="margin-top:12px;padding:10px;background:#101a33;border-radius:8px;border:1px solid var(--line)">
+ <div class="small" style="margin-top:12px;padding:10px;background:#15171f;border-radius:8px;border:1px solid var(--line)">
  <b style="color:#34d399">为什么 eCPM′ 更好？</b> 纯出价排序忽略广告质量与转化效果；黑盒 AI 排序不可解释。eCPM′ 用「质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价」统一衡量：质量度无量纲，乘折算出价后单位才是"元/千次"；出价高但效果差排不上去，效果好自然拿到更低成本。<b>取值按出价目标（CPM / oCPI / ROAS）与行业自适应</b>——品牌曝光走 CPM 分支不会归零，游戏看 LTV/ROAS，电商看即时 GMV；每个 bid 可解释、可审计。
  </div>
  </div>
@@ -101,7 +102,7 @@
  <button onclick="loadBidSnapshot()">刷新快照</button>
  <span class="small" id="snap-status">未加载</span>
  </div>
- <div class="small" id="snap-out" style="margin-top:8px;padding:10px;background:#101a33;border-radius:8px;border:1px solid var(--line);white-space:pre-wrap;max-height:260px;overflow:auto">点击「刷新快照」加载。</div>
+ <div class="small" id="snap-out" style="margin-top:8px;padding:10px;background:#15171f;border-radius:8px;border:1px solid var(--line);white-space:pre-wrap;max-height:260px;overflow:auto">点击「刷新快照」加载。</div>
  </div>
 </div>
 <script>
@@ -122,8 +123,8 @@ async function loadBidSnapshot(){
  }catch(e){ st.textContent='网络错误'; out.textContent=e.message; }
 }
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script>
 function log(msg,cls){const d=document.querySelector('#log');const t=new Date().toLocaleTimeString();const el=document.createElement('div');el.innerHTML=`<span class="t">[${t}]</span> <span class="${cls||''}">${msg}</span>`;d.appendChild(el);d.scrollTop=d.scrollHeight;}
 let stats={total:0,win:0,ownWin:0,extWin:0,totalEcpm:0,bidCount:0,latencies:[]};
@@ -150,21 +151,21 @@ function updateEcpm(bid,data,price,lat,hasCamp){
  ];
  const rows=items.map(function(it){return '<div><span class="var">'+it[0]+'</span> <span class="op">=</span> <span class="val">'+it[1]+'</span></div>';}).join('');
  document.querySelector('#ecpmDetail').innerHTML=
- '<div class="formula"><div style="font-size:14px;font-weight:700;color:#5ca8ff;margin-bottom:8px">本次竞价拆解（来自服务端响应）</div>'+
+ '<div class="formula"><div style="font-size:14px;font-weight:700;color:#a78bfa;margin-bottom:8px">本次竞价拆解（来自服务端响应）</div>'+
  rows+
  '<div style="margin-top:8px;font-size:12px;color:#fbbf24;line-height:1.7">质量度 = 效果预测 × 价值预测 × 服务可信度，由服务端计算；'+
  '本页不再自行推算，取不到就留空 —— 不做"公示一套、算出另一套"。</div></div>';
 }
-function updateTable(parts,winner,price,cid){const tb=document.querySelector('#ptable tbody');if(!parts.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;padding:20px;color:#9aa7c7">无参拍方</td></tr>';return;}let h='';parts.forEach(p=>{const isWin=p===winner;const isOwn=p.includes('zhuque');h+=`<tr${isWin?' style="background:rgba(52,211,153,.08)"':''}><td><b>${p}</b></td><td>${isOwn?'自有':'外部'} · ${/agent|mcp|bot/i.test(p)?'agent':'人工'}</td><td>${isWin?'¥'+price.toFixed(2):'—'}</td><td>${isWin?'✓ 胜出':'✗ 落败'}</td><td>${isWin&&cid?cid:'—'}</td></tr>`;});tb.innerHTML=h;}
+function updateTable(parts,winner,price,cid){const tb=document.querySelector('#ptable tbody');if(!parts.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;padding:20px;color:#9aa0ad">无参拍方</td></tr>';return;}let h='';parts.forEach(p=>{const isWin=p===winner;const isOwn=p.includes('zhuque');h+=`<tr${isWin?' style="background:rgba(52,211,153,.08)"':''}><td><b>${p}</b></td><td>${isOwn?'自有':'外部'} · ${/agent|mcp|bot/i.test(p)?'agent':'人工'}</td><td>${isWin?'¥'+price.toFixed(2):'—'}</td><td>${isWin?'✓ 胜出':'✗ 落败'}</td><td>${isWin&&cid?cid:'—'}</td></tr>`;});tb.innerHTML=h;}
 document.querySelector('#startBtn').onclick=async function(){if(isMonitor)return;isMonitor=true;this.disabled=true;document.querySelector('#stopBtn').disabled=false;document.querySelector('#status').innerHTML='<span style="color:#34d399">监控运行中…</span>';log('监控已启动','g');await execBid();const freq=parseInt(document.querySelector('#freq').value)||2000;timer=setInterval(async()=>{if(!isMonitor){clearInterval(timer);return;}await execBid();},freq);};
 document.querySelector('#stopBtn').onclick=function(){isMonitor=false;if(timer){clearInterval(timer);timer=null;}this.disabled=true;document.querySelector('#startBtn').disabled=false;document.querySelector('#status').innerHTML='<span style="color:#fbbf24">已停止</span>';log('监控已停止','y');};
 document.querySelector('#testBtn').onclick=async function(){await execBid();};
 log("eCPM′ 实时竞价监控就绪",'g');
 </script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body>
 </html>
 

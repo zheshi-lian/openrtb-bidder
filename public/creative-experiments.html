@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>创意实验与优选 · 增长优化</title>
-<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/growth.css?v=092b75180c"><link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
@@ -14,7 +15,7 @@
 <header><b>创意实验与优选</b><span class="hint">A/B 变体按数据判胜出 → 自动暂停尾部 → 胜出组再生成下一代（创意投放中的数据闭环）</span></header>
 <div class="wrap">
  <div class="panel">
- <p class="hint" style="margin:0 0 12px">闭环用法：① 在「<a href="/creative-auto.html" style="color:#8fbcff">创意自动化</a>」用 A/B 生成多组变体（标题以 <code>[AB-G1] [AB-G2]…</code> 开头）并绑定计划投放；② 积累曝光（每组 ≥200 次）后回本页分析；③ 暂停尾部、让胜出组"繁殖"下一代。样本不足时只给 INSUFFICIENT，不下结论。</p>
+ <p class="hint" style="margin:0 0 12px">闭环用法：① 在「<a href="/creative-auto.html" style="color:#c4b5fd">创意自动化</a>」用 A/B 生成多组变体（标题以 <code>[AB-G1] [AB-G2]…</code> 开头）并绑定计划投放；② 积累曝光（每组 ≥200 次）后回本页分析；③ 暂停尾部、让胜出组"繁殖"下一代。样本不足时只给 INSUFFICIENT，不下结论。</p>
  <div class="row">
  <div style="flex:2"><label>选择计划</label><select id="ce_cid"><option value="">加载中…</option></select></div>
  <div style="flex:1"><label>判定最小曝光 min_impr</label><input id="ce_min" type="number" value="200" min="1"></div>
@@ -57,13 +58,13 @@
  <div id="expList" style="margin-top:10px"></div>
  </div>
 </div>
-<script src="/ui.js?v=1935f027ae"></script>
+<script src="/ui.js?v=b4dbdbcc99"></script>
 <script>
 function tok(){ try{ var a=(window.Auth&&Auth.get&&Auth.get())||{}; return a.token||''; }catch(e){ return ''; } }
 function api(url, opts){ opts=opts||{}; opts.headers=Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+tok()}, opts.headers||{}); return fetch(url, opts); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 function cid(){ return document.getElementById('ce_cid').value; }
-function msg(t, ok){ var m=document.getElementById('ce_msg'); m.style.color = ok===false?'#f87171':(ok===true?'#34d399':'#93a3c4'); m.textContent=t; }
+function msg(t, ok){ var m=document.getElementById('ce_msg'); m.style.color = ok===false?'#f87171':(ok===true?'#34d399':'#9aa0ad'); m.textContent=t; }
 function show(html){ var p=document.getElementById('ce_result_panel'); document.getElementById('ce_result').innerHTML=html; p.style.display='block'; }
 
 async function loadCampaigns(){
@@ -75,8 +76,8 @@ async function loadCampaigns(){
  }catch(e){ document.getElementById('ce_cid').innerHTML='<option value="">加载失败</option>'; }
 }
 function statusTag(st){
- var m={WINNER:'#34d399',UNDERPERFORMING:'#f87171',INSUFFICIENT:'#fbbf24',SINGLE:'#8fbcff'};
- return '<span style="color:'+(m[st]||'#93a3c4')+';font-weight:600">'+esc(st||'-')+'</span>';
+ var m={WINNER:'#34d399',UNDERPERFORMING:'#f87171',INSUFFICIENT:'#fbbf24',SINGLE:'#c4b5fd'};
+ return '<span style="color:'+(m[st]||'#9aa0ad')+';font-weight:600">'+esc(st||'-')+'</span>';
 }
 // 实验记录归档（ab-testing 纪律：每个实验都要留下假设/样本/结论/下一步，攒成自己的打法库）
 var CE={ last:null };
@@ -122,7 +123,7 @@ async function ceAnalyze(){
  var pct=Math.min(100,Math.round(x.impressions/mi*100));
  var col=pct>=100?'#34d399':'#fbbf24';
  h+='<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px">'+
- '<span style="width:64px;color:#93a3c4">'+esc(x.group)+'</span>'+
+ '<span style="width:64px;color:#9aa0ad">'+esc(x.group)+'</span>'+
  '<span style="flex:1;height:8px;border-radius:4px;background:#16213a;overflow:hidden;display:inline-block">'+
  '<span style="display:block;height:100%;width:'+pct+'%;background:'+col+'"></span></span>'+
  '<span style="width:130px;color:'+col+'">'+x.impressions+' / '+mi+'（'+pct+'%）</span></div>';
@@ -131,7 +132,7 @@ async function ceAnalyze(){
  // 判读纪律卡（勿提前停 / 单变量 / 主指标唯一 / 结论归档）
  var ready=a.filter(function(x){return x.status!=='INSUFFICIENT';}).length;
  var sortLabel={ecpm:'eCPM',ctr:'CTR',cvr:'CVR'}[document.getElementById('ce_sort').value]||'eCPM';
- h+='<div style="margin-top:12px;border:1px solid #233048;border-radius:10px;padding:12px;background:#0d1730">'+
+ h+='<div style="margin-top:12px;border:1px solid #262a35;border-radius:10px;padding:12px;background:#12141a">'+
  '<b style="font-size:13px">判读纪律</b>'+
  '<p class="hint" style="margin:6px 0 0">① 每次实验只改一个变量，否则不知道是什么起了作用；② 样本没到 min_impr（当前 '+mi+'）别下结论、更别提前停——中途看结果就叫停会放大假阳性；③ 主指标唯一（当前按 <b>'+esc(sortLabel)+'</b> 判），CTR/CVR/eCPM 互为参考不互相否定；④ 已达标 <b>'+ready+'/'+a.length+'</b> 组'+(ready<a.length?'，未达标组继续投，别急着暂停':'，全部可判')+'。</p>'+
  '<button class="ghost" style="margin-top:8px" onclick="ceCopyLog()">📋 复制实验记录（归档用）</button>'+
@@ -197,7 +198,7 @@ function expIceLive(){
  var i=+document.getElementById('exp_impact').value||5, c=+document.getElementById('exp_conf').value||5, e=+document.getElementById('exp_ease').value||7;
  document.getElementById('exp_ice').textContent=((i+c+e)/3).toFixed(2);
 }
-function iceCol(v){ return v>=7?'#34d399':(v>=4?'#fbbf24':'#93a3c4'); }
+function iceCol(v){ return v>=7?'#34d399':(v>=4?'#fbbf24':'#9aa0ad'); }
 function expLoad(){
  api('/api/advertiser/experiments').then(function(r){ return r.json(); }).then(function(d){
  if(d.error){ document.getElementById('expSummary').textContent='实验库读取失败：'+d.error; return; }
@@ -273,11 +274,11 @@ function expSet(id,st){
  .then(function(r){ return r.json(); }).then(function(d){ if(d.error){ msg('失败：'+d.error,false); return; } expLoad(); });
 }
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/footer.js?v=e4e93f2fc9"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/footer.js?v=76383f83cb"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body></html>

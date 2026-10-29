@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LTV / 留存 · 增长优化</title>
-<link rel="stylesheet" href="/growth.css?v=8aa3df0707"><link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/growth.css?v=092b75180c"><link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div id="ctop"></div>
@@ -42,11 +43,11 @@
  <div class="panel" id="card-rtpool">
  <h3>再营销受众池（自动采集 · 零上传）</h3>
  <div id="rtpoolBody" class="hint">加载中…</div>
- <p class="hint" style="margin-top:8px">口径：内存=当前进程内热池（随竞价实时进出）；持久化=已落库 campaign_retarget_pool（重启不丢）。两数会随投放自动变化；池子=0 时先正常投出门槛曝光积累种子，Lookalike 依赖同一批种子画像。建计划入口：<a href="/campaigns.html" style="color:#8fbcff">计划与创意 → 再营销/Lookalike 开关</a>（开关旁会内联显示同一份数字）。</p>
+ <p class="hint" style="margin-top:8px">口径：内存=当前进程内热池（随竞价实时进出）；持久化=已落库 campaign_retarget_pool（重启不丢）。两数会随投放自动变化；池子=0 时先正常投出门槛曝光积累种子，Lookalike 依赖同一批种子画像。建计划入口：<a href="/campaigns.html" style="color:#c4b5fd">计划与创意 → 再营销/Lookalike 开关</a>（开关旁会内联显示同一份数字）。</p>
  </div>
 </div>
-<script src="/ui.js?v=1935f027ae"></script>
-<script src="/growth-cards.js?v=330221ade4"></script>
+<script src="/ui.js?v=b4dbdbcc99"></script>
+<script src="/growth-cards.js?v=6851a55cb9"></script>
 <script>Growth.boot(['cohort']);</script>
 <script>
 (function () {
@@ -65,7 +66,7 @@
  box.innerHTML = '<div style="display:flex;gap:26px;flex-wrap:wrap;align-items:baseline">'
  + '<span>当前可触达 <b style="font-size:22px;color:' + (total > 0 ? '#34d399' : '#fbbf24') + '">' + total.toLocaleString() + '</b> 台设备</span>'
  + '<span class="hint">内存热池 ' + mem.toLocaleString() + ' · 已持久化 ' + per.toLocaleString() + '</span>'
- + (w ? '<span class="hint">近24h <b style="color:#93c5fd">' + Number(w.d1).toLocaleString() + '</b> · 近3天 <b style="color:#93c5fd">' + Number(w.d3).toLocaleString() + '</b> · 近7天 <b style="color:#93c5fd">' + Number(w.d7).toLocaleString() + '</b>（对得上开关的 1/3/7 天窗口）</span>' : '')
+ + (w ? '<span class="hint">近24h <b style="color:#c4b5fd">' + Number(w.d1).toLocaleString() + '</b> · 近3天 <b style="color:#c4b5fd">' + Number(w.d3).toLocaleString() + '</b> · 近7天 <b style="color:#c4b5fd">' + Number(w.d7).toLocaleString() + '</b>（对得上开关的 1/3/7 天窗口）</span>' : '')
  + lastHtml
  + '</div>'
  + (total > 0 ? '' : '<div class="hint" style="margin-top:6px;color:#fbbf24">池子为空：再营销/Lookalike 暂无可投人群，开关开了也不会有定向增量——先积累曝光。</div>');
@@ -86,7 +87,7 @@
  box.innerHTML = '<div style="display:flex;gap:26px;flex-wrap:wrap;align-items:baseline">'
  + '<span>付费用户 <b style="font-size:22px;color:#34d399">' + Number(d.paying_users || 0).toLocaleString() + '</b></span>'
  + '<span class="hint">订阅/购买事件 <b>' + Number(d.subscribe_events || 0).toLocaleString() + '</b> · 续费 <b>' + Number(d.renewal_events || 0).toLocaleString() + '</b></span>'
- + '<span class="hint">流水 <b style="color:#93c5fd">¥' + Number(d.gross_cny || 0).toFixed(2) + '</b> · 周期均值 ' + Number(d.period_days || 30).toFixed(0) + ' 天</span>'
+ + '<span class="hint">流水 <b style="color:#c4b5fd">¥' + Number(d.gross_cny || 0).toFixed(2) + '</b> · 周期均值 ' + Number(d.period_days || 30).toFixed(0) + ' 天</span>'
  + (ltvs.length ? '<span class="hint">' + ltvs.map(function (e2) { return esc(e2[0]) + '=' + Number(e2[1]).toFixed(2); }).join(' · ') + '</span>' : '')
  + '</div>' + (Number(d.paying_users || 0) === 0 ? '<div class="hint" style="margin-top:6px;color:#fbbf24">90 天内没有付费事件：确认 MMP/服务端已按 /api/ltv/revenue-event 回传（事件没接 ≠ 没人付费）。</div>' : '');
  }).catch(function () { box.textContent = '读取失败'; });
@@ -95,11 +96,11 @@
  else if (typeof Auth.onAuth === 'function') Auth.onAuth(loadRev);
 })();
 </script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/footer.js?v=e4e93f2fc9"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/footer.js?v=76383f83cb"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body></html>

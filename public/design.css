@@ -11,11 +11,11 @@
  *   ③ 主操作 = 白色按钮（AppLovin 黑底白字按钮在暗色站点的反相），
  *      激活 pill 同样反白 —— 全站只有一种"选中"语言；
  *   ④ 去渐变：--accent-grad 改为纯色，所有引用它的渐变自动变平；
- *      青色 #22d3ee 退出令牌，链接/KPI 统一为同一支蓝。
+ *      青色 #8b5cf6 退出令牌，链接/KPI 统一为同一支蓝。
  */
 
 @font-face{
-  font-family:"Montserrat";
+  font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   font-style:normal;
   font-weight:100 900;
   font-display:swap;
@@ -25,25 +25,25 @@
 }
 
 :root{
-  --bg:#070a12;
-  --bg-soft:#0b101c;
-  --card:#0e1524;
-  --card-soft:#0c1320;
-  --line:#1e2941;
-  --line-soft:#161f33;
-  --accent:#2e7cf6;
-  --accent-2:#5ca8ff;
-  /* v5：渐变退场。保留变量名（数十处引用），值改为纯色 → 全站自动变平 */
-  --accent-grad:linear-gradient(135deg,#2e7cf6,#2e7cf6);
+  --bg:#0c0d12;
+  --bg-soft:#101218;
+  --card:#15171f;
+  --card-soft:#13151c;
+  --line:#262a35;
+  --line-soft:#1d2029;
+  --accent:#8b5cf6;
+  --accent-2:#a78bfa;
+  /* v6：黑白灰紫体系。渐变退场，保留变量名（数十处引用）值改纯色 → 全站自动变平 */
+  --accent-grad:linear-gradient(135deg,#8b5cf6,#8b5cf6);
   --ok:#34d399;
   --warn:#fbbf24;
   --bad:#f87171;
-  --txt:#eaeef6;
-  --muted:#8c99b6;
-  --muted-2:#67748f;
-  /* 反相主操作面：白色按钮 / 激活 pill 的底色与其上的文字色 */
-  --face:#f3f5fa;
-  --face-txt:#0a0f1c;
+  --txt:#eceef2;
+  --muted:#9aa0ad;
+  --muted-2:#6b7280;
+  /* 反相主操作面：白按钮 / 激活 pill 的底色与其上的文字色 */
+  --face:#8b5cf6;
+  --face-txt:#ffffff;
   --radius:10px;
   --radius-sm:8px;
   --shadow:0 10px 30px -18px rgba(0,0,0,.6);
@@ -62,15 +62,15 @@ body{
   margin:0;
   -webkit-font-smoothing:antialiased;
 }
-::selection{background:rgba(46,124,246,.34);color:#fff}
+::selection{background:rgba(139,92,246,.34);color:#fff}
 a{color:var(--accent-2);text-decoration:none;transition:color .16s var(--ease)}
-a:hover{color:#8fbcff}
-h1,h2,h3,h4,h5,h6{color:#f4f7fd;font-weight:700;line-height:1.35;margin:0 0 10px;
+a:hover{color:#c4b5fd}
+h1,h2,h3,h4,h5,h6{color:#f3f4f6;font-weight:700;line-height:1.35;margin:0 0 10px;
   letter-spacing:-.015em}
 h1{font-size:24px}
 h2{font-size:19px}
-h3{font-size:15px;color:#dbe3f3}
-h4{font-size:13.5px;color:#c7d1e6}
+h3{font-size:15px;color:#d6d9e0}
+h4{font-size:13.5px;color:#c3c7d1}
 p{margin:0 0 10px}
 .hint,.subtitle{color:var(--muted);font-size:12.5px;line-height:1.6}
 
@@ -83,7 +83,7 @@ p{margin:0 0 10px}
   margin-bottom:16px;
   transition:border-color .12s var(--ease);
 }
-.card-title{font-size:16px;font-weight:600;margin:0 0 14px;color:#cfe0ff}
+.card-title{font-size:16px;font-weight:600;margin:0 0 14px;color:#d6d9e0}
 .container,.wrap{width:100%;max-width:none;margin:0;padding:18px var(--pad)}
 
 /* —— 表格 ——
@@ -98,7 +98,7 @@ th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-ali
   /* 单元格宽度上限：防止单个超长值（URL / 长文本）把整张表撑到几千像素 */
   max-width:340px;overflow-wrap:anywhere}
 th{background:var(--card-soft);color:var(--muted);font-weight:600;white-space:nowrap}
-tbody tr:hover{background:rgba(46,124,246,.07)}
+tbody tr:hover{background:rgba(139,92,246,.07)}
 td{border-top:1px solid var(--line-soft)}
 /* 圆角：不再靠 table 的 overflow:hidden 裁，改给四角单元格 */
 thead tr:first-child th:first-child{border-top-left-radius:var(--radius-sm)}
@@ -115,8 +115,8 @@ input,select,textarea{
 }
 input:focus,select:focus,textarea:focus{
   outline:0;border-color:var(--accent);
-  box-shadow:0 0 0 3px rgba(46,124,246,.2);
-  background:#0c1322;
+  box-shadow:0 0 0 3px rgba(139,92,246,.2);
+  background:#13151c;
 }
 input::placeholder,textarea::placeholder{color:var(--muted-2)}
 select{appearance:none;cursor:pointer}
@@ -204,7 +204,7 @@ header b{white-space:nowrap}
   transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
 .dir-pill:hover{color:var(--txt);border-color:var(--accent)}
 .dir-pill.on{background:var(--face);color:var(--face-txt);border-color:transparent;font-weight:700}
-.dir-pill.on .dir-badge{background:rgba(10,15,28,.14);color:var(--face-txt)}
+.dir-pill.on .dir-badge{background:rgba(255,255,255,.22);color:#fff}
 /* 角标（必填/建议/可选）不得把 pill 撑高：行高与 pill 对齐，高度由 padding 控制 */
 .dir-badge{font-size:10.5px;line-height:1.35;padding:1px 7px;border-radius:999px;font-weight:700;letter-spacing:.2px}
 .dir-badge.lv-req{background:rgba(248,113,113,.16);color:#f87171}
@@ -243,11 +243,11 @@ header b{white-space:nowrap}
   /* 小圆角（8px）：避免全站被撑成大胶囊，观感更克制 */
   padding:6px 12px;border-radius:8px;
   border:1px solid var(--line);background:var(--card-soft);
-  color:#aebbd6;font-size:13px;font-family:inherit;font-weight:500;
+  color:#b0b4bf;font-size:13px;font-family:inherit;font-weight:500;
   text-decoration:none;cursor:pointer;white-space:nowrap;
   transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
 .dir-pill:hover,.st:hover,.tab:hover,.ct-subtab:hover,.toc a:hover,.flow a:hover,.chip:hover{
-  color:var(--txt);border-color:var(--accent);background:#152036}
+  color:var(--txt);border-color:var(--accent);background:#191c24}
 .dir-pill.on,.st.on,.tab.on,.ct-subtab.on,.toc a.on,.chip.on{
   background:var(--face);color:var(--face-txt);border-color:transparent;font-weight:700}
 /* 当前页/不可点条目：保持同款 pill，只是不响应 hover（避免出现"点了没反应"的错觉） */
@@ -311,9 +311,9 @@ table .num,table .tbl-num{text-align:right}
 .pill.ok{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.32);color:var(--ok)}
 .pill.warn{background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.32);color:var(--warn)}
 .pill.bad{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.32);color:var(--bad)}
-.pill.info{background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.32);color:#93c5fd}
+.pill.info{background:rgba(139,92,246,.14);border-color:rgba(139,92,246,.32);color:#c4b5fd}
 .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:8px;
-  background:var(--card-soft);border:1px solid var(--line);color:#a8b6d4;margin:0 4px 2px 0}
+  background:var(--card-soft);border:1px solid var(--line);color:#aeb2bc;margin:0 4px 2px 0}
 /* 渐变文字：用于页面主标题强调，克制使用 */
 .grad-text{background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
@@ -326,7 +326,7 @@ button.btn2,button.ghost,button.btnx,.btn2,.ghost,.btnx{
   padding:8px 16px;border:0;border-radius:var(--radius-sm);font-size:13px;font-weight:600;
   cursor:pointer;transition:filter .12s var(--ease)}
 button.btn2,.btn2{background:var(--face);color:var(--face-txt)}
-button.ghost,.ghost{background:#2a3550;color:var(--txt)}
+button.ghost,.ghost{background:#333641;color:var(--txt)}
 button.btnx,.btnx{background:#c0392b;color:#fff}
 button:hover,.btn2:hover,.ghost:hover,.btnx:hover{filter:brightness(1.1)}
 button:disabled,.btn2:disabled,.ghost:disabled,.btnx:disabled{opacity:.5;cursor:not-allowed;filter:none}

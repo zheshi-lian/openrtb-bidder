@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
-<script src="/admin.js?v=a98bd7132d"></script>
-<link rel="stylesheet" href="/design.css?v=149b95d5d7">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<script src="/admin.js?v=84f1a60b7a"></script>
+<link rel="stylesheet" href="/design.css?v=af2a726baa">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>批量生产 · AI Creative Studio</title>
+<meta name="robots" content="noindex">
 <style>
 :root{--line:#22304d;--muted:#8b9bb8}
 body{background:#0a1120}
@@ -17,12 +18,12 @@ header b{font-size:19px}
 header .hint{display:block;color:var(--muted);font-size:12.5px;line-height:1.7;margin-top:6px;max-width:940px}
 .steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 16px}
 .step-chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#101a2e;color:#8b9bb8;font-size:12.5px;cursor:pointer;user-select:none}
-.step-chip.on{border-color:#3b82f6;background:#11224a;color:#dbeafe}
+.step-chip.on{border-color:#8b5cf6;background:#11224a;color:#ddd6fe}
 .step-chip.done{border-color:#14532d;background:#0f2a1c;color:#86efac}
 .step-chip i{width:20px;height:20px;border-radius:50%;background:#1e293b;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px}
-.step-chip.on i{background:#3b82f6;color:#fff}
+.step-chip.on i{background:#8b5cf6;color:#fff}
 .step-chip.done i{background:#16a34a;color:#fff}
-.panel{background:#0e1626;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.panel{background:#13151c;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
 .panel h3{font-size:15px;margin:0 0 4px}
 .panel .sub{color:var(--muted);font-size:12.5px;line-height:1.7;margin:0 0 12px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
@@ -30,9 +31,9 @@ header .hint{display:block;color:var(--muted);font-size:12.5px;line-height:1.7;m
 label{display:block;font-size:12px;color:#9fb3d9;margin:8px 0 4px}
 input,select,textarea{width:100%;box-sizing:border-box;background:#0b1424;border:1px solid #26364f;color:#e6eefc;border-radius:8px;padding:9px 10px;font-size:13px;font-family:inherit}
 textarea{min-height:70px;resize:vertical}
-button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:9px 15px;font-size:13px;cursor:pointer;font-family:inherit}
+button{background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:9px 15px;font-size:13px;cursor:pointer;font-family:inherit}
 button:disabled{opacity:.45;cursor:not-allowed}
-button.ghost{background:#16233c;border:1px solid #2b3a5e;color:#cfe0ff}
+button.ghost{background:#16233c;border:1px solid #2b3a5e;color:#d6d9e0}
 button.sm{padding:5px 10px;font-size:12px}
 button.ok{background:#16a34a}
 button.warn{background:#b45309}
@@ -43,26 +44,26 @@ button.warn{background:#b45309}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
 .card .t{font-weight:700;font-size:14px;line-height:1.45;color:#eaf2ff}
 .card .s{font-size:12px;color:#9fb3d9;line-height:1.6;flex:1}
-.card .cta{display:inline-block;background:#3b82f6;color:#fff;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:600;align-self:flex-start}
+.card .cta{display:inline-block;background:#8b5cf6;color:#fff;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:600;align-self:flex-start}
 .badges{display:flex;gap:5px;flex-wrap:wrap}
 .badge{font-size:10.5px;padding:2px 7px;border-radius:999px;background:#1c2942;color:#9fb3d9;border:1px solid #2b3a5e}
 .badge.ok{background:#0f2a1c;color:#86efac;border-color:#14532d}
 .badge.bad{background:#3a1d24;color:#fca5a5;border-color:#7f1d1d}
 .card .img{width:100%;border-radius:8px;border:1px solid #22304d;display:block;max-height:230px;object-fit:cover;background:#0b1424}
 .card .foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.card.sel{border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6 inset}
+.card.sel{border-color:#8b5cf6;box-shadow:0 0 0 1px #8b5cf6 inset}
 .group{border:1px solid #22304d;border-radius:12px;padding:12px;background:#0b1424;margin-bottom:10px}
 .group .gh{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 .group .gh b{font-size:13.5px;color:#eaf2ff}
 .kv{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#9fb3d9;margin-top:6px}
-.kv b{color:#cfe0ff;font-weight:600}
+.kv b{color:#d6d9e0;font-weight:600}
 .pre{background:#080f1c;border:1px solid #1e2b44;border-radius:10px;padding:12px;font:12px/1.7 ui-monospace,Consolas,monospace;color:#9fb3d9;white-space:pre-wrap;max-height:260px;overflow:auto}
 .status{font-size:12px;color:#9fb3d9;margin-top:8px;line-height:1.8}
 .status b{color:#eaf2ff}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 .tbl th,.tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid #1c2942;color:#c7d4ea}
 .tbl th{color:#8b9bb8;font-weight:500}
-a.link{color:#8fbcff;text-decoration:none}
+a.link{color:#c4b5fd;text-decoration:none}
 #gate{display:none}
 @media(max-width:900px){.grid,.grid2,.cards{grid-template-columns:1fr}}
 </style>
@@ -134,7 +135,7 @@ a.link{color:#8fbcff;text-decoration:none}
       <summary style="cursor:pointer;font-size:13px"><b>创意语料库（Grounded Inputs）</b> · <span class="hint" id="ground_counts">加载中…</span></summary>
       <p class="hint" style="margin:8px 0 6px">AI 生成广告多败在<b>输入没根据</b>，不是输出质量：赢家素材带已验证的钩子；评论里的<b>异议</b>（"但它对 X 有用吗？"）直接变成 FAQ / 异议处理素材。语料会按角度自动挂到生成的每条创意上（📎 出处徽章），没有语料不硬编。</p>
 
-      <div style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(59,130,246,.07)">
+      <div style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(139,92,246,.07)">
         <b style="font-size:12.5px">① 自动采集（平台自有事实 · 先点这个）</b>
         <div class="hint" style="margin:3px 0 6px">不用你填任何东西：赢家素材（CTR 排名）、素材库整体表现、真实发生过的转化事件、在投落地页 —— 全部来自平台自己的表，可复算。</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -263,11 +264,11 @@ a.link{color:#8fbcff;text-decoration:none}
   </section>
 </div>
 
-<script src="/ui.js?v=1935f027ae"></script>
-<script src="/sitemap.js?v=254e16a32d"></script>
-<script src="/console_top.js?v=736664ba41"></script>
+<script src="/ui.js?v=b4dbdbcc99"></script>
+<script src="/sitemap.js?v=9ec4621326"></script>
+<script src="/console_top.js?v=ec81250a3a"></script>
 <script src="/domainnav.js?v=3adc0df2ea"></script>
-<script src="/consent.js?v=94d3b18b62"></script>
+<script src="/consent.js?v=be4bec9050"></script>
 <script>
 var S = { verticals: [], hooks: [], task: null, items: [], selected: {}, ingested: {}, groups: [], camps: [], maxStep: 1 };
 
@@ -994,6 +995,6 @@ async function copyTask(id){
 }
 </script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=62d754d484"></script>
+<script src="/tablepager.js?v=abfcf5040d"></script>
 </body>
 </html>

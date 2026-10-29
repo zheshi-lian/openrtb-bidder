@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0a0e1a;color-scheme:dark}</style>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>激励视频 · 指令式接入实测（看完解锁） · AppLink</title>
-<meta name="description" content="用平台 SDK 指令式 API（createRewardedAd / showRewarded）在真实域名上跑通「点按钮 → 弹全屏视频 → 完播 → 服务端裁决 → 解锁」全链路。">
+<meta name="robots" content="noindex">
 <style>
 .sub{color:var(--gray);line-height:1.75;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:1fr 380px;gap:16px}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
 .card+.card{margin-top:14px}
 button.amber{background:var(--amber);color:#0B1324;font-weight:600}
-.product{background:#0d1730;border:1px solid #26355c;border-radius:10px;padding:14px;min-height:180px}
+.product{background:#12141a;border:1px solid #2a2e3a;border-radius:10px;padding:14px;min-height:180px}
 .product .out{white-space:pre-wrap;font-size:13px;line-height:1.8;color:#c7d3e8;margin-top:10px}
 .locked{filter:blur(5px);user-select:none;pointer-events:none}
 .kv{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px dashed #22304d}
@@ -32,7 +32,7 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
 .bar{height:6px;background:#0B1324;border-radius:99px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
 .flow{display:flex;gap:8px;flex-wrap:wrap}
-</style><link rel="stylesheet" href="/design.css?v=149b95d5d7">
+</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
 </head>
 <body>
 <div class="wrap">
@@ -42,8 +42,8 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
     跑在真实域名 <code>dellai.xyz</code>（已入驻发布方）上，广告位 <code>au_mvj8p7kvw60gop</code>（rewarded · 底价 ¥5）。
   </div>
   <div class="dim" style="margin:-4px 0 14px">
-    指令式 API 说明见 <a href="/publisher.html" style="color:#8fbcff">接入引导 · 激励视频进阶</a> 与 <a href="/docs.html#imperative" style="color:#8fbcff">接口文档 ⑦-b</a>；
-    手写原始链路（不用 SDK）对照见 <a href="/reward-demo.html" style="color:#8fbcff">激励广告变现演示</a>。
+    指令式 API 说明见 <a href="/publisher.html" style="color:#c4b5fd">接入引导 · 激励视频进阶</a> 与 <a href="/docs.html#imperative" style="color:#c4b5fd">接口文档 ⑦-b</a>；
+    手写原始链路（不用 SDK）对照见 <a href="/reward-demo.html" style="color:#c4b5fd">激励广告变现演示</a>。
   </div>
 
   <div class="grid" style="margin-top:14px">
@@ -217,6 +217,6 @@ window.平台 = window.平台 || { cmd: [] };
   window.__rw = { ad: rwAd, spec: SPEC, subj: SUBJ };
 });
 </script>
-<script async src="/pub_sdk.js?v=2c77eb6b01"></script>
+<script async src="/pub_sdk.js?v=3c87a59601"></script>
 </body>
 </html>

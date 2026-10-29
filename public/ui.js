@@ -15,7 +15,7 @@
   var COLORS = {
     ok:   { bg: '#16321f', bd: '#234a35', fg: '#34d399', icon: '\u2713' },
     err:  { bg: '#3a1d24', bd: '#4a2630', fg: '#f87171', icon: '\u2715' },
-    info: { bg: '#1f2942', bd: '#26355c', fg: '#7dd3fc', icon: '\u2139' },
+    info: { bg: '#1e2129', bd: '#2a2e3a', fg: '#a78bfa', icon: '\u2139' },
     warn: { bg: '#2a2410', bd: '#4a3f1a', fg: '#fbbf24', icon: '!' },
   };
   function toast(msg, type, duration) {
@@ -23,7 +23,7 @@
     var c = COLORS[type] || COLORS.info;
     var el = document.createElement('div');
     el.style.cssText = 'background:' + c.bg + ';border:1px solid ' + c.bd + ';color:' + c.fg +
-      ';padding:10px 16px;border-radius:8px;font:13px/1.4 system-ui,"Microsoft YaHei",sans-serif;' +
+      ';padding:10px 16px;border-radius:8px;font:13px/1.4 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;' +
       'max-width:380px;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.35);' +
       'opacity:0;transform:translateY(10px);transition:all .25s ease';
     el.innerHTML = '<span style="margin-right:6px;font-weight:700">' + c.icon + '</span>' + msg;
@@ -67,7 +67,7 @@
     if (document.getElementById('ui-auth-banner')) return;
     var el = document.createElement('div');
     el.id = 'ui-auth-banner';
-    el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999998;background:#3a1d24;border-bottom:1px solid #4a2630;color:#f87171;padding:10px 20px;font:13px/1.4 system-ui;display:flex;align-items:center;justify-content:space-between;gap:12px';
+    el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999998;background:#3a1d24;border-bottom:1px solid #4a2630;color:#f87171;padding:10px 20px;font:13px/1.4 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;display:flex;align-items:center;justify-content:space-between;gap:12px';
     el.innerHTML = '<span><b>\u4f1a\u8bdd\u5df2\u8fc7\u671f</b>\uff0c\u8bf7\u91cd\u65b0\u767b\u5f55\u540e\u7ee7\u7eed\u64cd\u4f5c\u3002</span>' +
       '<button style="background:#f87171;color:#fff;border:0;border-radius:6px;padding:5px 14px;cursor:pointer;font:inherit">\u91cd\u65b0\u767b\u5f55</button>';
     el.querySelector('button').onclick = function () {
@@ -84,11 +84,11 @@
       var overlay = document.createElement('div');
       overlay.style.cssText = 'position:fixed;inset:0;background:rgba(3,8,20,.6);z-index:9999999;display:flex;align-items:center;justify-content:center';
       var box = document.createElement('div');
-      box.style.cssText = 'background:#16203a;border:1px solid #26355c;border-radius:12px;padding:18px;min-width:300px;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,.5)';
-      box.innerHTML = '<div style="font-size:14px;color:#e8eefc;margin-bottom:10px">' + (title || '请输入') + '</div>' +
-        '<input id="ui-prompt-input" style="width:100%;background:#0d1730;border:1px solid #26355c;color:#e8eefc;border-radius:8px;padding:8px 10px;font-size:13px" value="' + (def || '') + '">' +
+      box.style.cssText = 'background:#16203a;border:1px solid #2a2e3a;border-radius:12px;padding:18px;min-width:300px;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,.5)';
+      box.innerHTML = '<div style="font-size:14px;color:#eceef2;margin-bottom:10px">' + (title || '请输入') + '</div>' +
+        '<input id="ui-prompt-input" style="width:100%;background:#12141a;border:1px solid #2a2e3a;color:#eceef2;border-radius:8px;padding:8px 10px;font-size:13px" value="' + (def || '') + '">' +
         '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +
-        '<button id="ui-prompt-cancel" style="background:#1f2942;color:#e8eefc;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit">取消</button>' +
+        '<button id="ui-prompt-cancel" style="background:#1e2129;color:#eceef2;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit">取消</button>' +
         '<button id="ui-prompt-ok" style="background:#34d399;color:#04122a;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit;font-weight:700">确定</button></div>';
       overlay.appendChild(box);
       document.body.appendChild(overlay);

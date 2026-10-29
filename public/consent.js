@@ -14,16 +14,16 @@
     box.id = 'applink-consent';
     box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'Cookie 与本地存储说明');
-    box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#0b1226;border-top:1px solid rgba(255,255,255,.12);' +
-      'color:#dbe4ff;font:400 13px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;' +
+    box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#12141a;border-top:1px solid rgba(255,255,255,.12);' +
+      'color:#dbe4ff;font:400 13px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;' +
       'box-shadow:0 -8px 30px rgba(0,0,0,.45);padding:12px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap';
     var text = document.createElement('div');
     text.style.cssText = 'flex:1 1 420px;min-width:260px';
     text.innerHTML = '本站在服务必需范围内使用一个会话 Cookie（<code style="background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px">adm</code>，' +
-      '仅后台登录态）与浏览器本地存储保存登录令牌；<b>不设置广告追踪 Cookie，不做跨站画像</b>。详见<a href="/privacy.html" style="color:#7dd3fc">隐私政策</a>。';
+      '仅后台登录态）与浏览器本地存储保存登录令牌；<b>不设置广告追踪 Cookie，不做跨站画像</b>。详见<a href="/privacy.html" style="color:#a78bfa">隐私政策</a>。';
     var btn = document.createElement('button');
     btn.textContent = '知道了';
-    btn.style.cssText = 'flex:none;background:#f3f5fa;color:#0a0f1c;border:0;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer';
+    btn.style.cssText = 'flex:none;background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer';
     btn.onclick = function () {
       try { localStorage.setItem(KEY, new Date().toISOString()); } catch (e) {}
       if (box.parentNode) box.parentNode.removeChild(box);

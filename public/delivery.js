@@ -21,7 +21,7 @@ async function load() {
     if (camps.length > 0) {
       checks.push({ok: true, text: '✓ 已创建投放计划 (' + camps.length + ' 个)'});
     } else {
-      checks.push({ok: false, text: '✗ 未创建投放计划 → <a href="/campaigns.html" style="color:#7fd1ff">去创建</a>'});
+      checks.push({ok: false, text: '✗ 未创建投放计划 → <a href="/campaigns.html" style="color:#a78bfa">去创建</a>'});
     }
     
     // 检查 2: 是否有已审核通过的计划
@@ -37,7 +37,7 @@ async function load() {
     if (bal > 0) {
       checks.push({ok: true, text: '✓ 账户余额充足 (¥' + bal.toFixed(2) + ')'});
     } else {
-      checks.push({ok: false, text: '⚠ 账户余额不足 → <a href="/adv-account.html" style="color:#7fd1ff">去充值</a>'});
+      checks.push({ok: false, text: '⚠ 账户余额不足 → <a href="/adv-account.html" style="color:#a78bfa">去充值</a>'});
     }
     
     // 检查 4: 是否有曝光
@@ -116,14 +116,14 @@ if (Auth.ready()) {
 setTimeout(function() {
   var checklist = $('checklist');
   if (checklist && checklist.textContent && checklist.textContent.indexOf('加载中') >= 0) {
-    checklist.innerHTML = '<li class="no">⏱ 数据加载超时 — <a href="javascript:load()" style="color:#7fd1ff">点击重试</a></li>';
+    checklist.innerHTML = '<li class="no">⏱ 数据加载超时 — <a href="javascript:load()" style="color:#a78bfa">点击重试</a></li>';
   }
   // 投放概览超时兜底
   var totalImp = $('totalImp');
   if (totalImp && totalImp.textContent === '0') {
     var wrap = totalImp.parentElement.parentElement;
     if (wrap && wrap.textContent.indexOf('0') >= 0 && wrap.textContent.indexOf('¥0') >= 0) {
-      wrap.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;color:#93a3c4">⏱ 数据加载超时 — <a href="javascript:load()" style="color:#7fd1ff">点击重试</a></div>';
+      wrap.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;color:#9aa0ad">⏱ 数据加载超时 — <a href="javascript:load()" style="color:#a78bfa">点击重试</a></div>';
     }
   }
 }, 3000);

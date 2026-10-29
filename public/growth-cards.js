@@ -121,8 +121,8 @@
         ? ('<div class="hint" style="margin-top:8px">频次分布（曝光次数 → 用户数）：' +
            d.frequency.map(f => f.freq + '次:' + f.users).join(' · ') + '</div>')
         : '';
-      const cidNote = qs('cid') ? ('<span style="color:#8fbcff"> · 已按计划 #' + qs('cid') + ' 过滤</span>') : '';
-      const tzNote = (d.tz ? ('<span style="color:#93a3c4"> · 时区 ' + d.tz + '</span>') : '');
+      const cidNote = qs('cid') ? ('<span style="color:#c4b5fd"> · 已按计划 #' + qs('cid') + ' 过滤</span>') : '';
+      const tzNote = (d.tz ? ('<span style="color:#9aa0ad"> · 时区 ' + d.tz + '</span>') : '');
       box.innerHTML = '<div class="hint">' + head + cidNote + tzNote + '</div>' +
         '<table style="margin-top:8px"><thead><tr><th>按' + (d.dim_label || dims.join('×')) + '</th><th>曝光</th><th>点击</th><th>转化</th>' +
         '<th>花费</th><th>CTR</th><th>CVR</th><th>CPC</th><th>CPA</th><th>CPM</th><th>ROAS</th></tr></thead><tbody>' +
@@ -171,7 +171,7 @@
       mmp = rm;
     } catch (e) {}
     if (camps.length > 0) checks.push({ ok: true, text: '✓ 已创建投放计划 (' + camps.length + ' 个)' });
-    else checks.push({ ok: false, text: '✗ 未创建投放计划 → <a href="/campaigns.html" style="color:#8fbcff">去创建</a>' });
+    else checks.push({ ok: false, text: '✗ 未创建投放计划 → <a href="/campaigns.html" style="color:#c4b5fd">去创建</a>' });
     const approvedCamp = camps.filter(c => c.review_status === 'approved');
     if (approvedCamp.length > 0) checks.push({ ok: true, text: '✓ 计划已审核通过 (' + approvedCamp.length + ' 个)' });
     else if (camps.length > 0) checks.push({ ok: false, text: '⏳ 计划待审核 → 联系平台运营审核' });
@@ -180,13 +180,13 @@
     if (approvedCreative.length > 0 || boundCreative) {
       checks.push({ ok: true, text: '✓ 已有可用素材' + (approvedCreative.length ? ('（' + approvedCreative.length + ' 个已通过）') : '（计划已绑定素材，审核状态以素材库为准）') });
     } else {
-      checks.push({ ok: false, text: '⚠ 没有已通过素材 / 计划未绑定素材 → <a href="/adv-media.html" style="color:#8fbcff">去素材库</a>' });
+      checks.push({ ok: false, text: '⚠ 没有已通过素材 / 计划未绑定素材 → <a href="/adv-media.html" style="color:#c4b5fd">去素材库</a>' });
     }
     const attrReady = !!(mmp && (mmp.partner || mmp.provider)) ||
       approvedCamp.some(function (c) { return c.attribution_partner && c.attribution_partner !== ''; }) ||
       approvedCamp.some(function (c) { return (c.promotion_type === 'web' || (!c.promotion_type && !c.app_id)) && c.conversion_event; });
     if (attrReady) checks.push({ ok: true, text: '✓ 归因 / 转化回传已配置（Web 第一方也计入）' });
-    else checks.push({ ok: false, text: '⚠ 未配置归因 / 转化事件 → <a href="/adv-account.html#sec-attribution" style="color:#8fbcff">去配置</a>（Web 可先用第一方）' });
+    else checks.push({ ok: false, text: '⚠ 未配置归因 / 转化事件 → <a href="/adv-account.html#sec-attribution" style="color:#c4b5fd">去配置</a>（Web 可先用第一方）' });
     const landingReady = approvedCamp.some(function (c) { return /^https?:\/\//i.test(c.landing_url || ''); });
     if (landingReady) checks.push({ ok: true, text: '✓ 落地页已填写（发布前请确认可访问）' });
     else checks.push({ ok: false, text: '⚠ 计划缺少 http(s) 落地页 → 编辑计划补全' });
@@ -200,7 +200,7 @@
     else checks.push({ ok: false, text: '⚠ 品类未选择 / 为 *：品类不匹配会直接 0 曝光 → 编辑计划选择品类' });
     const bal = Number(d.profile && d.profile.balance_cny) || 0;
     if (bal > 0) checks.push({ ok: true, text: '✓ 账户余额充足 (¥' + bal.toFixed(2) + ')' });
-    else checks.push({ ok: false, text: '⚠ 账户余额不足 → <a href="/adv-account.html" style="color:#8fbcff">去充值</a>' });
+    else checks.push({ ok: false, text: '⚠ 账户余额不足 → <a href="/adv-account.html" style="color:#c4b5fd">去充值</a>' });
     const imp = d.stats.impressions || 0;
     const allSandbox = approvedCamp.length > 0 && approvedCamp.every(function (c) { return Number(c.is_test) === 1; });
     if (imp > 0) checks.push({ ok: true, text: '✓ 广告正在投放中 (已曝光 ' + imp.toLocaleString() + ' 次)' });
@@ -245,7 +245,7 @@
         const lab = pair[0], v = pair[1];
         const h = Math.max(2, Math.min(100, Number(v) || 0) / 100 * 70);
         return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">' +
-          '<div style="height:' + h + 'px;width:70%;background:linear-gradient(180deg,#3b82f6,#1d4ed8);border-radius:3px 3px 0 0"></div>' +
+          '<div style="height:' + h + 'px;width:70%;background:linear-gradient(180deg,#8b5cf6,#6d28d9);border-radius:3px 3px 0 0"></div>' +
           '<span>' + lab + ' ' + v + '%</span></div>';
       }).join('');
       return '<div style="flex:1;min-width:120px"><div style="font-size:11px;color:#cdd8f2;margin-bottom:4px">' +
@@ -270,11 +270,11 @@
       var rc = (c.r == null) ? '—' : c.r;
       meta.innerHTML =
         chip('有AI特征曝光', d.total_impressions) + chip('转化', d.total_conversions) + chip('Pearson r', rc) +
-        '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:120px">' +
-        '<div style="font-size:11px;color:#93a3c4">门槛</div><div style="font-size:13px;color:#e8eefc">曝光≥' + d.min_impressions + ' 且 转化≥' + d.min_conversions + '</div></div>';
+        '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#12141a;min-width:120px">' +
+        '<div style="font-size:11px;color:#9aa0ad">门槛</div><div style="font-size:13px;color:#eceef2">曝光≥' + d.min_impressions + ' 且 转化≥' + d.min_conversions + '</div></div>';
       function chip(n, v) {
-        return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:110px">' +
-          '<div style="font-size:11px;color:#93a3c4">' + n + '</div><div style="font-size:16px;color:#e8eefc">' + v + '</div></div>';
+        return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#12141a;min-width:110px">' +
+          '<div style="font-size:11px;color:#9aa0ad">' + n + '</div><div style="font-size:16px;color:#eceef2">' + v + '</div></div>';
       }
     }
     var tb = $('corrBody');
@@ -310,9 +310,9 @@
         const dp = (dl[key] == null) ? null : Number(dl[key]);
         const arrow = (dp == null || !isFinite(dp)) ? '' :
           (' <span style="color:' + (dp >= 0 ? '#34d399' : '#f87171') + '">' + (dp >= 0 ? '↑' : '↓') + Math.abs(dp).toFixed(1) + '%</span>');
-        return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#0d1730;min-width:110px">' +
-          '<div style="font-size:11px;color:#93a3c4">' + n + '</div>' +
-          '<div style="font-size:16px;color:#e8eefc">' + v + arrow + '</div></div>';
+        return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#12141a;min-width:110px">' +
+          '<div style="font-size:11px;color:#9aa0ad">' + n + '</div>' +
+          '<div style="font-size:16px;color:#eceef2">' + v + arrow + '</div></div>';
       }).join('');
     }
     const an = $('insAnomaly');
@@ -329,7 +329,7 @@
       const keys = Object.keys(d.attribution || {});
       at.innerHTML = keys.map(m => {
         const rows = (d.attribution[m] || []).map(x =>
-          '<div style="font-size:12px;color:#93a3c4;line-height:1.7">· ' + esc(x.dim || '') + '=' + esc(x.value || '') +
+          '<div style="font-size:12px;color:#9aa0ad;line-height:1.7">· ' + esc(x.dim || '') + '=' + esc(x.value || '') +
           '，贡献 ' + x.contribution_pct + '%（' + esc(x.evidence || '') + '）</div>').join('');
         return rows ? ('<div style="margin:8px 0"><div style="font-size:12px;color:#cdd8f2">' + esc(m) + ' 下跌归因（Top3）</div>' + rows + '</div>') : '';
       }).join('');
@@ -337,17 +337,17 @@
     const sg = $('insSug');
     if (sg) {
       const list = d.suggestions || [];
-      const color = { P0: '#f87171', P1: '#fbbf24', P2: '#8fbcff' };
+      const color = { P0: '#f87171', P1: '#fbbf24', P2: '#c4b5fd' };
       sg.innerHTML = '<div style="font-size:12px;color:#cdd8f2;margin-top:8px">建议动作</div>' +
-        list.map((s, i) => '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#0d1730">' +
-          '<div><span style="color:' + (color[s.priority] || '#8fbcff') + ';font-weight:600">' + esc(s.priority || '') + '</span> ' +
-          '<b style="color:#e8eefc">' + esc(s.title || '') + '</b></div>' +
+        list.map((s, i) => '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#12141a">' +
+          '<div><span style="color:' + (color[s.priority] || '#c4b5fd') + ';font-weight:600">' + esc(s.priority || '') + '</span> ' +
+          '<b style="color:#eceef2">' + esc(s.title || '') + '</b></div>' +
           '<div style="font-size:12px;color:#cdd8f2;margin-top:4px">动作：' + esc(s.action || '') + '</div>' +
-          '<div style="font-size:12px;color:#93a3c4">理由：' + esc(s.reason || '') + '</div>' +
+          '<div style="font-size:12px;color:#9aa0ad">理由：' + esc(s.reason || '') + '</div>' +
           (s.evidence ? '<div style="font-size:11px;color:#64748b">证据：' + esc(s.evidence) + '</div>' : '') +
           // 2026-10-24 闭环补断：每条建议带服务端下发的可执行深链（洞察→执行最后一公里）
           ((s.link || s.apply_action) ? '<div style="margin-top:6px">' : '') +
-          (s.link ? '<a href="' + esc(s.link) + '" style="display:inline-block;padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid rgba(92,168,255,.4);color:#8fbcff;text-decoration:none">' + esc(s.link_text || '去处理 →') + '</a>' : '') +
+          (s.link ? '<a href="' + esc(s.link) + '" style="display:inline-block;padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid rgba(167,139,250,.4);color:#c4b5fd;text-decoration:none">' + esc(s.link_text || '去处理 →') + '</a>' : '') +
           // 五刀·① 写回路（2026-10-24）：apply_action 由 insights.js 白名单下发（仅"调预算能解决"的建议），
           // 点"预览执行"→ dry_run 看引擎打算怎么调 → 二次确认才真改。不可执行的建议不硬造按钮。
           (s.apply_action ? ' <button data-apply="' + i + '" style="padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid rgba(52,211,153,.5);color:#34d399;background:transparent;cursor:pointer;margin-left:6px">⚡预览执行</button>' : '') +
@@ -376,7 +376,7 @@
                   ch.map(c => '· 计划 #' + c.campaign_id + ' ' + (c.action === 'SCALE_UP' ? '扩量' : '止损') +
                     ' ¥' + Number(c.from).toFixed(2) + ' → ¥' + Number(c.to).toFixed(2) + '（ROAS ' + c.roas + ' / 目标 ' + c.target_roas + '）').join('<br>');
               } else {
-                h += '<div style="color:#93a3c4">预览：本轮没有可执行的调整' + (sk.length ? '——跳过 ' + sk.length + ' 条（' + esc(sk[0].reason || '') + '…）' : '') + '</div>';
+                h += '<div style="color:#9aa0ad">预览：本轮没有可执行的调整' + (sk.length ? '——跳过 ' + sk.length + ' 条（' + esc(sk[0].reason || '') + '…）' : '') + '</div>';
               }
               h += '<div style="color:#64748b;font-size:11px;margin-top:4px">审计 #' + r.audit_id + '（dry_run）</div></div>';
               out.innerHTML = h;
@@ -386,7 +386,7 @@
               out.innerHTML = '<div style="border:1px solid rgba(52,211,153,.4);border-radius:8px;padding:8px 10px;background:rgba(52,211,153,.06);font-size:12px;line-height:1.8">' +
                 '<div style="color:#34d399;font-weight:600">已执行：' + (res.changed || 0) + ' 条调整写入审计</div>' +
                 (Array.isArray(ch) ? ch.slice(0, 5).map(c => '· 计划 #' + c.campaign_id + ' ¥' + Number(c.from).toFixed(2) + ' → ¥' + Number(c.to).toFixed(2)).join('<br>') : '') +
-                '<div style="color:#64748b;font-size:11px;margin-top:4px">回执：审计 #' + r.audit_id + ' · 明细见 <a href="/growth-workbench.html#zoneC" style="color:#8fbcff">目标工作台 · 执行回执</a></div></div>';
+                '<div style="color:#64748b;font-size:11px;margin-top:4px">回执：审计 #' + r.audit_id + ' · 明细见 <a href="/growth-workbench.html#zoneC" style="color:#c4b5fd">目标工作台 · 执行回执</a></div></div>';
               btn.dataset.confirm = ''; btn.textContent = '⚡预览执行';
             }
           } catch (e) {
@@ -406,7 +406,7 @@
     const box = $('insTune'); if (!box) return;
     const canTune = insight && !insight.insufficient && (insight.kpis && Number(insight.kpis.spend_cny) > 0);
     box.innerHTML = '<div style="font-size:12px;color:#cdd8f2;margin-top:10px">预算自动调优</div>' +
-      '<div style="font-size:11.5px;color:#93a3c4;line-height:1.7;margin:4px 0 8px">' +
+      '<div style="font-size:11.5px;color:#9aa0ad;line-height:1.7;margin:4px 0 8px">' +
       'ROAS 达标自动扩量、不达标自动止损（每次 ±10%~50% 阶梯，日 ROAS 不稳定时只走最小档）。' +
       (canTune ? '' : '当前样本/消耗不足，预览会显示跳过原因——这本身就是诊断。') + '</div>' +
       '<button id="insTuneBtn" class="btn g" style="padding:6px 14px;font-size:12px;border-radius:8px">预览引擎调优建议（dry_run，不改预算）</button>' +
@@ -423,14 +423,14 @@
         })).json();
         if (r && r.ok === false) { out.innerHTML = '<span style="color:#f87171;font-size:12px">' + esc(r.error || '预览失败') + '</span>'; return; }
         const ch = (r && r.changes) || [], sk = (r && r.skipped) || [];
-        let html = '<div style="font-size:12px;color:#93a3c4">检查 ' + (r.checked || 0) + ' 条计划 · 建议调整 ' + ch.length + ' 条 · 跳过 ' + sk.length + ' 条' +
+        let html = '<div style="font-size:12px;color:#9aa0ad">检查 ' + (r.checked || 0) + ' 条计划 · 建议调整 ' + ch.length + ' 条 · 跳过 ' + sk.length + ' 条' +
           (r.dry_run ? '（预览模式，未修改任何预算）' : '') + '</div>';
         ch.forEach(c => {
-          html += '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#0d1730;font-size:12px">' +
-            '<b style="color:#e8eefc">计划 #' + c.campaign_id + '</b> ' +
+          html += '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#12141a;font-size:12px">' +
+            '<b style="color:#eceef2">计划 #' + c.campaign_id + '</b> ' +
             '<span style="color:' + (c.action === 'SCALE_UP' ? '#34d399' : '#fbbf24') + '">' + (c.action === 'SCALE_UP' ? '扩量' : '止损') + '</span> ' +
             '¥' + Number(c.from).toFixed(2) + ' → ¥' + Number(c.to).toFixed(2) +
-            ' <span style="color:#93a3c4">ROAS ' + c.roas + ' / 目标 ' + c.target_roas + '</span>' +
+            ' <span style="color:#9aa0ad">ROAS ' + c.roas + ' / 目标 ' + c.target_roas + '</span>' +
             '<div style="color:#64748b;font-size:11px;margin-top:2px">' + esc(c.reason || '') + '</div></div>';
         });
         if (sk.length) {
@@ -438,7 +438,7 @@
             sk.slice(0, 5).map(s => '#' + s.campaign_id + ' ' + esc(s.reason || '')).join('；') + '</div>';
         }
         // 预览只负责"看到"；勾选执行、二次确认、审计回执在目标工作台完成（2026-10-24 ②前台化）
-        html += '<div style="margin-top:8px"><a href="/growth-workbench.html#zoneA" style="display:inline-block;padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid rgba(92,168,255,.4);color:#8fbcff;text-decoration:none">去工作台勾选执行（留审计） →</a></div>';
+        html += '<div style="margin-top:8px"><a href="/growth-workbench.html#zoneA" style="display:inline-block;padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid rgba(167,139,250,.4);color:#c4b5fd;text-decoration:none">去工作台勾选执行（留审计） →</a></div>';
         out.innerHTML = html;
       } catch (e) {
         out.innerHTML = '<span style="color:#f87171;font-size:12px">预览失败：' + esc(e.message || e) + '</span>';

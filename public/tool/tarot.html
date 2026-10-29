@@ -17,10 +17,10 @@
 {"@context":"https://schema.org","@type":"WebApplication","name":"AI 塔罗","applicationCategory":"EntertainmentApplication","operatingSystem":"Web","description":"每日一抽塔罗牌 + AI 三牌阵解读，免注册；看完视频免费解锁完整解读。","url":"https://dellai.xyz/tool/tarot.html","offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},"featureList":["每日一抽","三牌阵","AI解读","正逆位","免注册"]}
 </script>
 <style>
-  :root{--bg:#0b0916;--card:#151027;--fg:#ece7f6;--mut:#9a8fb8;--acc:#a78bfa;--acc2:#f3d98b;--line:#2b2350;--danger:#f87171}
+  :root{--bg:#0b0916;--card:#151027;--fg:#ece7f6;--mut:#9a8fb8;--acc:#a78bfa;--acc2:#c4b5fd;--line:#2b2350;--danger:#f87171}
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
-  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,"Microsoft YaHei",-apple-system,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
   .wrap{max-width:720px;width:100%;margin:0 auto;padding:34px 18px 90px;flex:1}
   header{text-align:center;margin-bottom:22px}
   h1{font-size:clamp(26px,6vw,38px);font-weight:800;margin:0 0 10px;background:linear-gradient(92deg,#fff 15%,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
@@ -45,10 +45,10 @@
   .tcard .pos.rev{color:#e59aa8}
   .tcard .slotlab{position:absolute;top:-22px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut);letter-spacing:.12em}
   .spread{display:flex;gap:8px;justify-content:center;margin-top:4px}
-  .spread button{padding:9px 18px;border:1px solid var(--line);background:#0e1626;color:var(--mut);border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:.15s}
+  .spread button{padding:9px 18px;border:1px solid var(--line);background:#13151c;color:var(--mut);border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:.15s}
   .spread button.on{border-color:var(--acc);color:var(--acc);background:rgba(167,139,250,.12)}
   .qrow{margin-top:14px}
-  .qrow input{width:100%;background:#0e1626;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:11px 14px}
+  .qrow input{width:100%;background:#13151c;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:11px 14px}
   .qrow input:focus{outline:none;border-color:var(--acc)}
   .cta{width:100%;margin-top:16px;padding:15px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--acc),#7c5cf0);color:#160c33;font-weight:800;font-size:16px;cursor:pointer;transition:transform .15s}
   .cta:hover:not(:disabled){transform:translateY(-2px)}
@@ -109,6 +109,9 @@
       <div class="al-slot" data-placement="tarot_ai_result" data-format="ai_result" data-cat="astrology" data-geo="CN"></div>
       <div style="font-size:11px;color:var(--mut);margin-top:8px">或回答赞助商一道小题，直接解锁完整三牌阵故事：</div>
       <div class="al-slot" data-placement="tarot_task" data-format="ai_task" data-cat="astrology" data-geo="CN"></div>
+      <!-- 互动试玩：抽完牌才挂，不打断抽牌；无填充时 SDK 折叠，不留白框 -->
+      <div style="font-size:11px;color:var(--mut);margin:12px 0 6px">玩 5 秒：点亮三颗星看今天的运气方向</div>
+      <div class="al-slot" data-placement="tarot_playable" data-format="playable" data-cat="astrology" data-geo="CN"></div>
     </div>
   </div>
 
@@ -133,7 +136,7 @@
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
 <script defer src="/qrcode.min.js"></script>
-<script src="/pub_sdk.js?v=2.2.0"></script>
+<script src="/pub_sdk.js?v=2.3.2"></script>
 <script>
 (function () {
   'use strict';
@@ -355,7 +358,7 @@
     }
     x.globalAlpha = 1;
     // 金框
-    x.strokeStyle = 'rgba(243,217,139,.75)'; x.lineWidth = 4;
+    x.strokeStyle = 'rgba(196,181,253,.75)'; x.lineWidth = 4;
     x.strokeRect(40, 40, W - 80, H - 80);
     x.strokeRect(56, 56, W - 112, H - 112);
     // 牌名区
@@ -363,7 +366,7 @@
     x.textAlign = 'center';
     x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
     x.fillText('AI 塔罗 · 每日一抽', W / 2, 150);
-    x.fillStyle = '#f3d98b'; x.font = '800 72px system-ui';
+    x.fillStyle = '#c4b5fd'; x.font = '800 72px system-ui';
     x.fillText(names.length > 1 ? '三牌阵' : (drawn[0] ? drawn[0].name : '塔罗'), W / 2, 260);
     // 中央符号
     x.font = '150px system-ui'; x.fillText(drawn[0] ? drawn[0].sym : '🔮', W / 2, 480);
@@ -448,7 +451,7 @@
   /* ── 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发 ── */
   (function bootAds() {
     try {
-      var want = ['tarot_deep_unlock', 'tarot_native', 'tarot_ai_result', 'tarot_task'];
+      var want = ['tarot_deep_unlock', 'tarot_native', 'tarot_ai_result', 'tarot_task', 'tarot_playable'];
       var PUB = new URLSearchParams(location.search).get('pub') || location.hostname;   // ?pub= 多租户覆盖（免费产品矩阵可切媒体账号）
       fetch('/api/publisher/boot?domain=' + encodeURIComponent(PUB) + '&placements=' + want.join(','))
         .then(function (r) { return r.json(); })
@@ -466,10 +469,12 @@
                 el.setAttribute('data-defined', '1');
                 var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
                   cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+                  // 场景埋点：placement 随竞价与曝光事件上报，报表能按「页面位置」而不是只按页面归因
+                  placement: el.getAttribute('data-placement') || '',
                   productKey: p.product_key || '' });
                 if (s && s.id) {
                   var _pf = p.format || 'native';
-                  if (_pf === 'native' || _pf === 'ai_result' || _pf === 'ai_task') nativeIds.push(s.id);
+                  if (_pf === 'native' || _pf === 'ai_result' || _pf === 'ai_task' || _pf === 'playable') nativeIds.push(s.id);
                   else otherIds.push(s.id);
                 }
               });

@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.2';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -161,8 +161,30 @@
       var p = { imp_id: (bid && bid.impid) || '' };
       var cid = (bid && ((bid.ext && bid.ext.cid) || bid.cid)) || ''; if (cid) p.cid = cid;
       var pub = (br && br.site && br.site.domain) || ''; if (pub) p.pub = pub;
+      // 场景埋点（2026-10-29）：同一次曝光要能回答「在哪个页面的哪个位置、什么形态、哪款产品」。
+      // 此前事件只有 imp_id/cid/pub —— 报表只能按页面汇总，同一个原生位出现在 5 个场景里分不清哪个有效。
+      // placement / product_key / format 均来自 slot.spec（页面 data-placement 与 boot 下发），
+      // 服务端竞价侧也收到同一份 placement，两端口径一致，可逐场景对账。
+      var sp = (bid && bid.ext) || {};
+      var sl = _lastSlotOf(bid);
+      var pl = (sl && sl.spec && sl.spec.placement) || sp.placement || '';
+      if (pl) p.placement = String(pl).slice(0, 48);
+      var pk = (sl && sl.spec && sl.spec.productKey) || sp.product_key || '';
+      if (pk) p.product_key = String(pk).slice(0, 64);
+      var fm = (sl && sl.spec && sl.spec.format) || sp.ad_format || '';
+      if (fm) p.format = String(fm).slice(0, 16);
       trackEnqueue(ev, p);
     } catch (e) {}
+  }
+  // 按 impid 找回当前 slot：渲染函数里能直接拿到 slot，但视频/点击桥是异步回调，
+  // 只能靠 impid 反查 —— 这也是避免把 A 位的 placement 记到 B 位上的唯一可靠做法。
+  function _lastSlotOf(bid) {
+    try {
+      var id = (bid && bid.impid) || '';
+      if (!id) return null;
+      for (var k in slots) { if (slots[k] && slots[k].impid === id) return slots[k]; }
+    } catch (e) {}
+    return null;
   }
   function flushEvents(sync) {
     if (!cfg.apiKey || !tq.queue.length || tq.sending) return Promise.resolve(false);
@@ -633,7 +655,12 @@
     f.setAttribute('title', 'advertisement');
     f.setAttribute('scrolling', 'no');
     f.sandbox = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
-    f.style.cssText = 'border:0;width:100%;height:100%;display:block;overflow:hidden';
+    // AI 原生位的高度是模板定死的（≤40 / ≤96 / ≤190）；iframe 写死 height:100% 而宿主 .al-slot
+    // 没有高度时，浏览器会把替换元素按默认 150px 渲染 —— 40px 的提示位也占 150px，
+    // 答案下方凭空多出一块空白，看起来像“广告没加载出来”。按形态给高度，空白消失。
+    var fmtHeight = { ai_hint: 42, ai_followup: 46, ai_inline: 62, ai_result: 92, ai_reward: 132, ai_task: 190, playable: 300, interstitial: 380 };
+    var fixedH = fmtHeight[String((slot.spec && slot.spec.format) || '').toLowerCase()] || 0;
+    f.style.cssText = 'border:0;width:100%;height:' + (fixedH ? fixedH + 'px' : '100%') + ';display:block;overflow:hidden';
     f.srcdoc = inner;
     el.innerHTML = ''; el.appendChild(f);
 
@@ -731,7 +758,7 @@
     var btn = doc.createElement('button');
     btn.type = 'button';
     btn.textContent = '▶ 观看激励视频';
-    btn.style.cssText = 'border:0;border-radius:8px;padding:9px 18px;background:#2563eb;color:#fff;font-size:13px;cursor:pointer';
+    btn.style.cssText = 'border:0;border-radius:8px;padding:9px 18px;background:#8b5cf6;color:#fff;font-size:13px;cursor:pointer';
     box.appendChild(tip); box.appendChild(btn);
     el.appendChild(box);
     var started = false;
@@ -750,7 +777,7 @@
         if (out && out.granted) {
           tip.innerHTML = '<div style="font-size:13px;font-weight:600;color:#34d399">奖励已发放</div>';
         } else if (out && (out.pending || out.reason === 'AWAIT_S2S')) {
-          tip.innerHTML = '<div style="font-size:12px;color:#60a5fa">奖励发放中…稍后到账（如长时间未到账请联系开发者）</div>';
+          tip.innerHTML = '<div style="font-size:12px;color:#a78bfa">奖励发放中…稍后到账（如长时间未到账请联系开发者）</div>';
         } else {
           tip.innerHTML = '<div style="font-size:12px;color:#fbbf24">未发放奖励：' + esc((out && out.reason) || 'UNKNOWN') + '</div>' +
             '<div style="font-size:11px;color:#94a3b8;margin-top:4px">声明式接入需 configure({ rewardUrl }) 才会发奖（推荐服务端中继）</div>';
@@ -835,7 +862,7 @@
         g.textContent = '▶ 点击播放';
         g.setAttribute('aria-label', '点击播放广告');
         g.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;' +
-          'border:0;border-radius:10px;padding:12px 22px;background:rgba(37,99,235,.96);color:#fff;' +
+          'border:0;border-radius:10px;padding:12px 22px;background:rgba(139,92,246,.96);color:#fff;' +
           'font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)';
         try { if (!mount.style.position) mount.style.position = 'relative'; } catch (e) {}
         mount.appendChild(g);
@@ -1087,7 +1114,7 @@
       '<div style="font-size:12px;color:#666">' + esc(n.body || '') + '</div>';
     var cta = doc.createElement('a');
     cta.textContent = n.cta || '了解详情';
-    cta.style.cssText = 'margin-left:auto;background:#2563eb;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;text-decoration:none';
+    cta.style.cssText = 'margin-left:auto;background:#8b5cf6;color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;text-decoration:none';
     var clickUrl = BASE + '/ssp/click?cid=' + encodeURIComponent((bid.ext && bid.ext.cid) || bid.cid || 0) +
       '&imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent(br.site.domain);
     cta.href = 'javascript:void(0)';

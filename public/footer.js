@@ -15,13 +15,13 @@
 
   var CSS =
     '#applink-footer{border-top:1px solid rgba(255,255,255,.08);margin-top:38px;padding:24px 20px 30px;' +
-    'color:#94a3b8;font:13px/1.75 system-ui,"Microsoft YaHei",sans-serif;background:rgba(8,13,26,.6)}' +
+    'color:#94a3b8;font:13px/1.75 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:rgba(8,13,26,.6)}' +
     '#applink-footer .fin{max-width:1180px;margin:0 auto}' +
     '#applink-footer .fnav{display:flex;flex-wrap:wrap;gap:26px;margin-top:12px}' +
     '#applink-footer .fnav>div{display:flex;flex-wrap:wrap;gap:13px;align-items:center}' +
     '#applink-footer .fk{color:#e2e8f4;font-weight:700;margin-right:3px}' +
     '#applink-footer a{color:#94a3b8;text-decoration:none}' +
-    '#applink-footer a:hover{color:#7dd3fc}' +
+    '#applink-footer a:hover{color:#a78bfa}' +
     '#applink-footer .note{margin-top:14px;font-size:12px;color:#64748b;line-height:1.7}' +
     '@media(max-width:640px){#applink-footer .fnav{gap:14px}}';
 

@@ -6,38 +6,38 @@
 <title>AI 写作助手 · 免费工具 · AppLink</title>
 <meta name="description" content="说出你要写什么，AI 帮你生成标题、正文和行动建议。支持小红书、公众号、商务邮件、短视频口播、正式报告等风格，无需注册，免费使用。">
 <style>
-  :root{--bg:#0a0e1a;--card:#111a2e;--fg:#e7ecf6;--mut:#8a96b4;--acc:#3b82f6;--acc2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--line:#233048}
+  :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--line:#262a35}
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
   .wrap{max-width:900px;margin:0 auto;padding:50px 20px 90px}
   h1{font-size:30px;margin:0 0 6px}
   .sub{color:var(--mut);margin:0 0 22px;font-size:14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px;box-shadow:0 14px 38px -22px rgba(0,0,0,.9)}
   h2{font-size:17px;margin:0 0 14px}
   label{display:block;font-size:12px;color:var(--mut);margin:10px 0 5px}
-  textarea,select,input{width:100%;padding:11px;border:1px solid #2f4170;background:#0d1730;color:var(--fg);border-radius:8px;font-size:14px;font-family:inherit}
+  textarea,select,input{width:100%;padding:11px;border:1px solid #343946;background:#12141a;color:var(--fg);border-radius:8px;font-size:14px;font-family:inherit}
   textarea{min-height:150px;resize:vertical;line-height:1.75}
-  textarea:focus,select:focus,input:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(34,211,238,.14)}
+  textarea:focus,select:focus,input:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px rgba(139,92,246,.14)}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:620px){.grid{grid-template-columns:1fr}}
-  .btn{width:100%;margin-top:16px;padding:12px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,#2563eb,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.3px;box-shadow:0 10px 26px -12px rgba(59,130,246,.9);transition:transform .15s,opacity .15s}
+  .btn{width:100%;margin-top:16px;padding:12px 20px;border:0;border-radius:9px;background:linear-gradient(92deg,#8b5cf6,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.3px;box-shadow:0 10px 26px -12px rgba(139,92,246,.9);transition:transform .15s,opacity .15s}
   .btn:hover:not(:disabled){transform:translateY(-1px)}
   .btn:disabled{opacity:.6;cursor:wait}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid #2f4170;background:#0d1730;color:var(--mut);cursor:pointer;transition:.15s}
+  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid #343946;background:#12141a;color:var(--mut);cursor:pointer;transition:.15s}
   .chip:hover{color:var(--fg);border-color:var(--acc2)}
-  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#0d1730;margin-top:18px}
+  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#12141a;margin-top:18px}
   .res.on{display:block}
   .res-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-  .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #2f4170;color:var(--mut)}
-  .badge.ai{color:#7dd3fc;border-color:#2563eb;background:rgba(37,99,235,.12)}
+  .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #343946;color:var(--mut)}
+  .badge.ai{color:#a78bfa;border-color:#8b5cf6;background:rgba(139,92,246,.12)}
   .badge.local{color:var(--warn);border-color:#7c5b12;background:rgba(251,191,36,.08)}
-  .copy{margin-left:auto;background:transparent;border:1px solid #2f4170;color:var(--mut);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer}
+  .copy{margin-left:auto;background:transparent;border:1px solid #343946;color:var(--mut);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer}
   .copy:hover{color:var(--fg);border-color:var(--acc2)}
   .out{white-space:pre-wrap;line-height:1.95;font-size:14.5px;color:#dbe6ff}
   .err{display:none;margin-top:14px;border:1px solid #7f2b2b;background:rgba(248,113,113,.08);color:#fca5a5;border-radius:9px;padding:11px 13px;font-size:13px}
   .err.on{display:block}
-  .note{border-left:3px solid var(--acc2);background:#101a33;padding:11px 13px;border-radius:8px;font-size:13px;color:#cdd8f2;margin-top:14px;line-height:1.8}
+  .note{border-left:3px solid var(--acc2);background:#15171f;padding:11px 13px;border-radius:8px;font-size:13px;color:#cdd8f2;margin-top:14px;line-height:1.8}
   .small{font-size:12px;color:var(--mut)}
   .count{float:right;font-size:11px;color:var(--mut)}
   a{color:var(--acc2)}
@@ -46,19 +46,19 @@
   .scene-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
   @media(max-width:640px){.scene-grid{grid-template-columns:repeat(3,1fr)}}
   .scene{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px;
-    border:1px solid var(--line);background:#0e1626;border-radius:13px;color:var(--fg);
+    border:1px solid var(--line);background:#13151c;border-radius:13px;color:var(--fg);
     font:inherit;font-size:12px;cursor:pointer;transition:.15s}
   .scene .e{font-size:22px}
   .scene:hover{border-color:var(--acc);transform:translateY(-2px);color:var(--acc2)}
 
   /* 发布台（2026-10-28）：按媒体分类直接给发布动作 */
-  .pubdesk{display:none;margin-top:14px;border-top:1px solid #233048;padding-top:12px}
+  .pubdesk{display:none;margin-top:14px;border-top:1px solid #262a35;padding-top:12px}
   .pubdesk.on{display:block}
   .pub-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-  .pub{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid #2f4170;
-    background:#0e1626;color:#cdd8f2;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
+  .pub{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid #343946;
+    background:#13151c;color:#cdd8f2;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
   .pub:hover{border-color:var(--acc2);color:#fff}
-  .pub.hot{background:rgba(37,99,235,.16);border-color:#2563eb;color:#9fd4ff;font-weight:600}
+  .pub.hot{background:rgba(139,92,246,.16);border-color:#8b5cf6;color:#9fd4ff;font-weight:600}
 </style>
 <link rel="stylesheet" href="/design.css?v=a7f73995cd">
 </head>
@@ -123,7 +123,7 @@
         <div style="font-size:12px;color:var(--mut)">📤 <b style="color:#cdd8f2">发布台</b> · 复制成平台格式，或直接去发布</div>
         <div class="pub-row" id="pubBtns"></div>
       </div>
-      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(37,99,235,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
+      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(139,92,246,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
       <div id="deepOut" style="margin-top:12px"></div>
       <div id="ai-native-zone" style="display:none">
         <div class="al-slot" data-placement="writing_ai_result" data-format="ai_result" data-cat="tools" data-geo="CN" data-defer="1"></div>
@@ -243,7 +243,7 @@
       }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (x) {
           if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || '生成失败');
-          $('deepOut').innerHTML = '<div style="border-top:1px solid #233048;margin-top:12px;padding-top:12px;white-space:pre-wrap;line-height:1.9;font-size:14.5px">' +
+          $('deepOut').innerHTML = '<div style="border-top:1px solid #262a35;margin-top:12px;padding-top:12px;white-space:pre-wrap;line-height:1.9;font-size:14.5px">' +
             '<b style="color:#9fd4ff">【AI 文案引擎 · 专业投放方案】</b>\n' + String(x.j.result || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>';
           db.style.display = 'none';
           if (window.alTrack) alTrack('writing_deep_unlocked', {});
@@ -317,9 +317,9 @@
       var x = c.getContext('2d');
       if (!x) return;
       var bg = x.createLinearGradient(0, 0, 1080, 1440);
-      bg.addColorStop(0, '#1b2a52'); bg.addColorStop(1, '#0a0e1a');
+      bg.addColorStop(0, '#1b2a52'); bg.addColorStop(1, '#0c0d12');
       x.fillStyle = bg; x.fillRect(0, 0, 1080, 1440);
-      x.fillStyle = 'rgba(34,211,238,.9)'; x.fillRect(80, 96, 64, 8);
+      x.fillStyle = 'rgba(139,92,246,.9)'; x.fillRect(80, 96, 64, 8);
       x.fillStyle = '#ffffff'; x.font = 'bold 76px "PingFang SC","Microsoft YaHei",sans-serif';
       x.textBaseline = 'top';
       var title = titleOf(t), line = '', lines = [];
@@ -413,7 +413,7 @@
 </script>
 <script src="/play-next.js?v=2" defer></script>
 <script src="/track.js?v=plat1" data-app="writing" defer></script>
-<script src="/pub_sdk.js?v=2.2.0"></script>
+<script src="/pub_sdk.js?v=2.3.2"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {
@@ -425,7 +425,8 @@
       if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
       el.setAttribute('data-defined', '1');
       var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
-        cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0 });
+        cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+        placement: el.getAttribute('data-placement') || '', productKey: p.product_key || '' });
       if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id);  // AI 原生位：结果出来才请求
     });
     if (deferred.length) {
