@@ -2661,7 +2661,7 @@ async function perfFactor(cid) {
   if (c && now - c.ts < 60000) return c.factor;
   try {
     const [[s]] = await pool.query(
-      "SELECT COUNT(*) clicks, COALESCE(SUM(type='conversion'),0) conv FROM conv_log WHERE campaign_id=? AND created_at > NOW()-INTERVAL 7 DAY",
+      "SELECT COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='conversion'),0) conv FROM conv_log WHERE campaign_id=? AND created_at > NOW()-INTERVAL 7 DAY",
       [cid]);
     const clicks = Number(s.clicks) || 0, conv = Number(s.conv) || 0;
     let factor = 1;
@@ -4081,7 +4081,12 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
         lines.push([...dims.map(k => x.dims[k]), x.impressions, x.clicks, x.conversions, x.spend_cny, x.ctr, x.cvr, x.cpc_cny, x.cpa_cny, x.cpm_cny, x.roas].map(esc).join(','));
       }
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="perf_${adv}_${dims.join('-')}_${days}d.csv"`);
+      // ⚠ Content-Disposition 的 filename 只能是 ASCII：广告主名常是中文，
+      // 直接拼进去会抛 "Invalid character in header content" → 导出按钮 500（实测 免费产品自营）。
+      // 处理：filename 用 ASCII 化名，filename* 用 RFC 5987 的 UTF-8 形式保留原名。
+      const fname = 'perf_' + String(adv).replace(/[^\x20-\x7E]/g, '').replace(/["\\]/g, '').trim() + '_' + dims.join('-') + '_' + days + 'd.csv';
+      const fnameUtf8 = encodeURIComponent('perf_' + adv + '_' + dims.join('-') + '_' + days + 'd.csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${fname}"; filename*=UTF-8''${fnameUtf8}`);
       return res.send('\uFEFF' + lines.join('\n'));
     }
     // 数据时效（与 /api/advertiser/overview 同口径）：竞价/账务日志按批异步落库，最长延迟约 60s。
@@ -4159,7 +4164,7 @@ app.get('/api/advertiser/overview', security.requireAuth('admin', 'advertiser'),
       WHERE a.advertiser LIKE ? AND w.billable=1 AND w.is_test=0 AND w.created_at > NOW()-INTERVAL ? DAY`, [adv, days])
       .catch(() => [{ impressions: 0, gross_micros: 0, spend_micros: 0 }]);
     const [[clk]] = await pool.query(`
-      SELECT COUNT(*) clicks, COALESCE(SUM(c.type='conversion'),0) conversions
+      SELECT COALESCE(SUM(c.type='click'),0) clicks, COALESCE(SUM(c.type='conversion'),0) conversions
       FROM conv_log c JOIN adv_campaign a ON a.id=c.campaign_id
       WHERE a.advertiser LIKE ? AND c.created_at > NOW()-INTERVAL ? DAY`, [adv, days])
       .catch(() => [{ clicks: 0, conversions: 0 }]);

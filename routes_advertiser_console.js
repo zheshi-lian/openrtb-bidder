@@ -339,7 +339,7 @@ try {
     const _ctaLand = String(landing_url || '');
     if (_ctaIds.length) {
       const _issues = await detectCreativeClickIssues(advertiser || '', _ctaIds, _ctaLand).catch(function () { return []; });
-      const _blk = ctaBlockResponse(_issues, { promotion_type: _promo.promotion_type });
+      const _blk = ctaBlockResponse(_issues, cta_policy);
       if (_blk) return res.status(_blk.status).json(Object.assign({ hint: "给素材按钮加 <a href=落地页>，或提交 cta_policy:'warn' 明确接受" }, _blk));
     }
   }
@@ -938,9 +938,12 @@ app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async
       ) c ON c.campaign_id = a.id
       WHERE a.advertiser LIKE ?`, [adv]);
     const [[prof]] = await pool.query('SELECT company,tax_id,app_category,target_cpm_cny,landing_url FROM advertiser_profile WHERE advertiser=?', [adv]).catch(() => [[]]);
+    // 余额必须随 profile 一起回：growth-cards/delivery 的投放检查清单读 profile.balance_cny，
+    // 此前只查 advertiser_profile（无余额列）→ 恒为 undefined → 永远显示"账户余额不足"。
+    const [[bal]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]).catch(() => [[{ balance_micros: 0 }]]);
     const imp = Number(agg.impressions) || 0, spend = Number(agg.spent_cny) || 0, gmv = Number(agg.gmv) || 0;
     const clicks = Number(agg.clicks) || 0, conv = Number(agg.conversions) || 0;
-    res.json({ advertiser: adv, profile: prof || null, campaigns: rows.map(c => ({ ...c, budget_cny: c.budget_micros / 1e6 })),
+    res.json({ advertiser: adv, profile: Object.assign({ balance_cny: ((bal && bal.balance_micros) || 0) / 1e6 }, prof || null), campaigns: rows.map(c => ({ ...c, budget_cny: c.budget_micros / 1e6 })),
       stats: { impressions: imp, spent_cny: spend, gmv, clicks, conversions: conv,
         ctr: imp ? +(clicks / imp * 100).toFixed(3) : 0,
         cpa_cny: conv ? +(spend / conv).toFixed(4) : 0,

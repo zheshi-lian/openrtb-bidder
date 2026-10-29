@@ -148,7 +148,6 @@ module.exports = function register(ctx) {
       detail: usable > 0 ? (usable + ' 支素材可投') : '过审素材的 content/media_url/标题全空——竞价候选阶段将被 CREATIVE_EMPTY 拦截',
       how: usable > 0 ? '' : '给素材补 content 或 media_url（视频/图片），或换绑有内容的素材' });
   } catch (e) { /* 检查失败不阻塞诊断 */ }
-  campaignRow = campaignRow || null;
 const blocks = checks.filter(x => x.status === 'block').length;
       const warns = checks.filter(x => x.status === 'warn').length;
       res.json({

@@ -307,7 +307,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
         <tr><td style="border:1px solid #23262f;padding:6px">实时效果</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 需登录查看</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 需登录查看</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 30 秒 demo</td></tr>
         <tr><td style="border:1px solid #23262f;padding:6px">开户方式</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ 销售导向</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ 销售导向</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 5 分钟自助</td></tr>
         <tr><td style="border:1px solid #23262f;padding:6px">反作弊</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">广告形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 多形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 多形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 16 种形态（含 5 种 AI 原生）</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">广告形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 多形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 多形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 19 种形态（含 6 种 AI 原生）</td></tr>
         <tr><td style="border:1px solid #23262f;padding:6px">归因能力</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ Adjust（靠收购补齐）</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 外部 MMP</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ 自研归因</b>：S2S postback 回传 + 多触点归因 + SKAN 匿名归因 + 增量实验后端就绪，<b>归因报表 UI 已上线</b>（不依赖收购第三方 MMP）；仅「外部 MMP 对接配置面板」开发中</td></tr>
       </tbody>
     </table></div>
@@ -366,7 +366,7 @@ async function journeyRun(){
   const steps = [
     [`① 读取增长目标：${goalTxt} · 日预算 ¥${budget.toLocaleString()} · 行业「${industry}」`, 'y'],
     [`② AI 建计划：自动拆分 3 组创意 × 4 档出价，深度事件（到达/解锁/生成成功）作为转化目标`, ''],
-    [`③ AI 素材工厂：按 16 种广告形态（含 5 种 AI 原生位）自动生成与挑选素材，审核规则前置校验`, ''],
+    [`③ AI 素材工厂：按 19 种广告形态（含 6 种 AI 原生位）自动生成与挑选素材，审核规则前置校验`, ''],
     [`④ 自动圈人群：从 9 个免费产品的 AI 交互特征里挑出高意向分群（覆盖率 87%）`, ''],
     [`⑤ eCPM′ 自动出价：质量度(效果×价值×可信) × 折算出价，公式公开、逐 bid 可解释`, 'g'],
     [`⑥ 流量分发：跨 9 产品 · 27 个广告位实时竞价，填充率与胜率逐步爬坡`, ''],
@@ -477,24 +477,25 @@ function simWaterfall(){
   const wfLog = document.querySelector('#waterfallLog');
   wfLog.innerHTML = '';
   const logWF = (msg,cls) => log(msg,cls,wfLog);
-  logWF(`① 收到 bid request: impid=req_${Date.now().toString(36)}, publisher=zheshi-lian.github.io, bidfloor=¥2.0`, 'y');
+  logWF(`① 收到 bid request: impid=req_${Date.now().toString(36)}, publisher=demo.dellai.xyz, bidfloor=¥2.0`, 'y');
   setTimeout(()=>{
     logWF(`② 分发到 3 个外部 DSP 端点 (OpenRTB 2.5)`, '');
     setTimeout(()=>{
-      logWF(`③ DSP-A 响应: bid=¥3.5, quality=0.7, effect=0.12 → eCPM′=¥294.00`, '');
+      // eCPM′ 与上方模块①同一公式：质量度(quality×effect×value×trust) × bid，数值可复算
+      logWF(`③ DSP-A 响应: bid=¥3.5, quality=0.7, effect=0.12 → eCPM′=¥0.50`, '');
       setTimeout(()=>{
-        logWF(`④ DSP-B 响应: bid=¥5.0, quality=0.85, effect=0.18 → eCPM′=¥657.00`, 'g');
+        logWF(`④ DSP-B 响应: bid=¥5.0, quality=0.85, effect=0.18 → eCPM′=¥0.92`, 'g');
         setTimeout(()=>{
-          logWF(`⑤ DSP-C 响应: bid=¥4.2, quality=0.6, effect=0.10 → eCPM′=¥252.00`, '');
+          logWF(`⑤ DSP-C 响应: bid=¥4.2, quality=0.6, effect=0.10 → eCPM′=¥0.36`, '');
           setTimeout(()=>{
-            logWF(`⑥ eCPM′ 排序: DSP-B(¥657) > DSP-A(¥294) > DSP-C(¥252)`, 'g');
+            logWF(`⑥ eCPM′ 排序: DSP-B(¥0.92) > DSP-A(¥0.50) > DSP-C(¥0.36)`, 'g');
             setTimeout(()=>{
-              logWF(`⑦ 最高价胜出: DSP-B, eCPM′=¥657.00`, 'g');
+              logWF(`⑦ 最高价胜出: DSP-B, eCPM′=¥0.92`, 'g');
               setTimeout(()=>{
                 logWF(`⑧ 返回 bid response: adm=<VAST>..., crid=cr_xxx, price=¥5.0`, 'g');
                 setTimeout(()=>{
                   logWF(`⑨ 曝光 → 点击 → 转化 → S2S 结算 (完整闭环)`, 'g');
-                  log(`竞价瀑布流完成: DSP-B 胜出, eCPM′=¥657.00`, 'g');
+                  log(`竞价瀑布流完成: DSP-B 胜出, eCPM′=¥0.92`, 'g');
                 }, 600);
               }, 600);
             }, 600);
@@ -544,7 +545,7 @@ async function generateBidRequest(campaignId) {
   return {
     id: 'bid_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
     imp: [{
-      id: '1', secure: 1, bidfloor: 1000, bidfloorcur: 'CNY',
+      id: '1', secure: 1, bidfloor: 1, bidfloorcur: 'CNY',
       banner: { w: 320, h: 50, format: ['image/jpeg'] },
       mobile: { make: 'iPhone', model: '15', os: 'ios', osv: '17' },
       ext: { publisher: publisher, unit: 'au_sandbox_' + Math.floor(Math.random() * 100), campaign: cid }
