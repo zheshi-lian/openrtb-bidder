@@ -36,10 +36,10 @@
  .ratio button{flex:1;min-width:96px;padding:10px 8px;border:1px solid var(--line);background:#13151c;color:var(--mut);border-radius:11px;font:inherit;font-size:13.5px;cursor:pointer;transition:.15s}
  .ratio button em{display:block;font-style:normal;font-size:11px;opacity:.75;margin-top:2px}
  .ratio button.on{border-color:var(--acc);color:var(--acc);background:rgba(139,92,246,.12)}
- .cta{width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04122a;font-weight:800;font-size:17px;cursor:pointer;letter-spacing:.4px;transition:transform .15s,box-shadow .15s}
+ .cta{width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:800;font-size:17px;cursor:pointer;letter-spacing:.4px;transition:transform .15s,box-shadow .15s}
  .cta:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 32px -12px rgba(139,92,246,.5)}
  .cta:disabled{opacity:.45;cursor:not-allowed;transform:none}
- .cta.ad{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
+ .cta.ad{background:linear-gradient(135deg,#8b5cf6,#8b5cf6);color:#fff}
  .stylechips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
  .stylechips .chip.on{border-color:var(--acc2);color:var(--acc2);background:rgba(139,92,246,.08)}
  .wheelbtn{display:block;margin:12px auto 0;padding:9px 20px;border:1px dashed rgba(139,92,246,.4);
@@ -69,7 +69,7 @@
  .racts{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
  .ghost{flex:1;min-width:110px;padding:11px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:11px;font-size:13.5px;cursor:pointer;transition:.2s}
  .ghost:hover{border-color:var(--acc);color:var(--acc)}
- .ghost.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04122a;border:0;font-weight:700}
+ .ghost.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:0;font-weight:700}
  /* 作品墙 */
  h2.sec{font-size:15px;margin:2px 0 10px;display:flex;align-items:center;gap:8px}
  h2.sec::before{content:'';width:6px;height:6px;background:var(--acc);border-radius:50%}
@@ -85,7 +85,7 @@
  details summary::before{content:'＋';color:var(--acc);margin-right:8px;font-weight:700}
  details[open] summary::before{content:'－'}
  details p{color:var(--mut);font-size:13px;margin:8px 0 2px}
- .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#16203a;color:#fff;border:1px solid var(--line);padding:11px 22px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
+ .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#15171f;color:#fff;border:1px solid var(--line);padding:11px 22px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
  /* ── 分享面板 ── */
  .sh-ov{position:fixed;inset:0;background:rgba(4,8,18,.72);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:120;padding:18px;opacity:0;pointer-events:none;transition:.2s}
@@ -101,7 +101,7 @@
  .sh-hint{min-height:18px;font-size:12px;color:var(--mut);margin-top:8px}
  .sh-link{display:flex;gap:8px;margin-top:12px}
  .sh-link input{flex:1;min-width:0;background:#13151c;border:1px solid var(--line);color:var(--mut);border-radius:10px;font:12.5px/1 ui-monospace,monospace;padding:9px 10px;text-overflow:ellipsis}
- .sh-link button{border:0;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;font-size:13px;padding:0 16px;cursor:pointer;white-space:nowrap}
+ .sh-link button{border:0;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:13px;padding:0 16px;cursor:pointer;white-space:nowrap}
  .sh-link button.ok{background:#16a34a;color:#fff}
  .sh-svcs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center}
  .sh-svcs button,.sh-svcs a{flex:1;min-width:74px;padding:9px 6px;border:1px solid var(--line);background:#13151c;color:var(--fg);border-radius:10px;font:inherit;font-size:12.5px;cursor:pointer;text-decoration:none;transition:.15s}
@@ -109,7 +109,7 @@
  .earnrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
  .earnrow .lbl{font-size:13.5px}
  .earnrow .lbl small{display:block;color:var(--mut);font-size:11.5px;margin-top:3px}
- .adbtn{padding:11px 20px;border:0;border-radius:11px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+ .adbtn{padding:11px 20px;border:0;border-radius:11px;background:linear-gradient(135deg,#8b5cf6,#8b5cf6);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
  .adbtn:disabled{opacity:.5;cursor:not-allowed}
  /* UX-06：竖屏 / 窄屏（≤620px）——比例按钮纵向堆叠不挤压，收紧留白 */
  @media(max-width:620px){
@@ -119,7 +119,7 @@
  .sh-svcs button,.sh-svcs a{min-width:0}
  }
 </style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body data-consumer="1">
 <div id="applink-nav" style="min-height:56px"></div>
@@ -216,17 +216,17 @@
 </div>
 
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=n20261027b"></script>
-<script src="/footer.js?v=f20261027b"></script>
+<script src="/nav.js?v=58c143df05"></script>
+<script src="/footer.js?v=76383f83cb"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
 <div class="al-ad" style="max-width:720px;margin:22px auto 0;padding:0 4px">
  <div class="al-slot" data-placement="t2v_native" data-format="native" data-cat="tools" data-geo="CN"></div>
  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/play-next.js?v=2" defer></script>
-<script src="/track.js?v=plat1" data-app="t2v" defer></script>
-<script async src="/pub_sdk.js?v=2.3.2"></script>
+<script src="/play-next.js?v=1a2d75802d" defer></script>
+<script src="/track.js?v=80800af246" data-app="t2v" defer></script>
+<script async src="/pub_sdk.js?v=3c87a59601"></script>
 <script defer src="/qrcode.min.js"></script>
 <script>
 (function () {
@@ -680,7 +680,7 @@
  + '<div style="border-radius:12px;overflow:hidden;background:#000"><video id="inspv" controls playsinline style="width:100%;max-height:52vh;display:block"></video></div>'
  + '<div class="sh-svcs" style="justify-content:stretch">'
  + '<button id="inspshare">🔗 分享这条灵感</button>'
- + '<button id="inspuse" style="background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04122a;font-weight:700;border:0">✍ 用这个感觉生成</button>'
+ + '<button id="inspuse" style="background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;border:0">✍ 用这个感觉生成</button>'
  + '</div></div>';
  document.body.appendChild(ov);
  inspModal = ov;

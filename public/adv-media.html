@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
-<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=614708a5cf"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Creative Studio · 素材库</title>
 <meta name="robots" content="noindex">
 <style>#ctop{display:block}
@@ -18,7 +18,7 @@ button.bad{background:var(--bad)}
 img.prev{max-width:200px;border:1px solid var(--line);border-radius:8px;margin-top:8px}
 pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#a5aab5;max-height:260px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
 iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:100%;height:360px;margin-top:8px}
-#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
+#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 <style>
 /* 修复表单行被长选项下拉（如 playable（试玩广告））挤占：字段设最小宽度并允许换行，
    关联计划 campaign_id 等下拉即可完整显示，不再被压缩到看不清。 */
@@ -40,7 +40,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
 .cr-card{border:1px solid #343946;border-radius:10px;background:#12141a;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s}
 .cr-card:hover{border-color:#8b5cf6}
 .cr-card.on{border-color:#34d399;box-shadow:inset 0 0 0 1px rgba(52,211,153,.35)}
-.cr-thumb{height:116px;display:flex;align-items:center;justify-content:center;background:#0a1224;border-bottom:1px solid #22304f;overflow:hidden;color:#9fb3d9;font-size:12px;text-align:center;padding:6px;cursor:pointer}
+.cr-thumb{height:116px;display:flex;align-items:center;justify-content:center;background:#0a1224;border-bottom:1px solid #23262f;overflow:hidden;color:#a5aab5;font-size:12px;text-align:center;padding:6px;cursor:pointer}
 .cr-thumb img{max-width:100%;max-height:100%;object-fit:contain}
 .cr-body{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px;flex:1}
 .cr-title{font-size:13px;font-weight:600;color:#eceef2;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer}
@@ -58,14 +58,14 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
 /* 素材详情抽屉：预览 + 编辑统一入口，固定右侧，长列表也不会把预览甩到屏外 */
 .cr-backdrop{position:fixed;inset:0;background:rgba(4,8,16,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9998}
 .cr-backdrop.open{opacity:1;pointer-events:auto}
-.cr-drawer{position:fixed;top:0;right:0;height:100vh;width:min(540px,94vw);background:#13151c;border-left:1px solid #2b3a5e;box-shadow:-12px 0 32px rgba(0,0,0,.45);transform:translateX(103%);transition:transform .2s ease;z-index:9999;display:flex;flex-direction:column}
+.cr-drawer{position:fixed;top:0;right:0;height:100vh;width:min(540px,94vw);background:#13151c;border-left:1px solid #2a2e3a;box-shadow:-12px 0 32px rgba(0,0,0,.45);transform:translateX(103%);transition:transform .2s ease;z-index:9999;display:flex;flex-direction:column}
 .cr-drawer.open{transform:translateX(0)}
 .cr-dw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid #22304d}
 .cr-dw-head b{font-size:14px;color:#eceef2}
 .cr-dw-body{padding:14px 16px;overflow:auto;flex:1}
 .cr-dw-foot{padding:12px 16px;border-top:1px solid #22304d;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cr-dw-x{cursor:pointer;color:#9aa0ad;font-size:13px}
-.cr-kv{display:grid;grid-template-columns:96px 1fr;gap:5px 10px;font-size:12.5px;color:#9fb3d9;margin-top:10px}
+.cr-kv{display:grid;grid-template-columns:96px 1fr;gap:5px 10px;font-size:12.5px;color:#a5aab5;margin-top:10px}
 .cr-kv b{color:#9aa0ad;font-weight:500}
 @media(max-width:820px){.row3{grid-template-columns:1fr}}
 /* 抽屉内的编辑表单需要占满宽度 */
@@ -89,7 +89,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
     </div>
 
     <!-- ① 拿到可投放素材：三种方式任选其一。必填只有「有素材」，其余按需。 -->
-    <div class="panel" style="background:linear-gradient(160deg,#15171f,#13151c);border-color:#2b3a5e">
+    <div class="panel" style="background:linear-gradient(160deg,#15171f,#13151c);border-color:#2a2e3a">
       <h3>① 拿到可投放素材 <span class="pill info">第一步</span></h3>
       <p class="sub">三种方式任选其一即可；拿到后到下方 <b>② 素材库</b> 预览确认，建计划时绑定参拍。</p>
       <div class="row3">
@@ -130,8 +130,9 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
       <h3>② 素材库（可直接投放的创意资产）<span class="pill info">主要工作区</span>
         <button class="ghost" style="float:right;font-size:12px" onclick="openNewCreativeDrawer()">＋ 新建素材（高级）</button></h3>
       <div class="sub">点卡片「预览」/「编辑」会在 <b>右侧抽屉</b> 打开该素材的真实样式与信息（列表再长也不会把预览甩到屏外）。</div>
-      <!-- 投放能力说明：客户最该知道的是"我传的东西会不会真的被投出去"，而不是占了几 MB。
-           之前素材库里 ai_result/ai_inline 等 AI 原生位素材永不曝光却无任何解释，是"素材级报表全 0"的根因。 -->
+      <!-- 投放能力说明：客户最该知道的是"我传的东西会不会真的被投出去、以什么方式参与"。
+           AI 原生位会取素材的标题/文案/落地页由平台模板渲染并归因（属「贡献文案」，实测有曝光），
+           只是不套用 HTML 设计稿 —— 这点必须讲清楚，否则客户会误以为素材白传了。 -->
       <div id="assetUsageGuide" class="hint" style="margin:8px 0 4px;padding:9px 11px;border:1px solid #343946;border-radius:8px;background:#0e1830"></div>
       <!-- 挑选模式：从「广告系列 → 我的素材 → 去素材库挑选」进来时启用，选完带回建计划页 -->
       <div class="cr-pickbar" id="pickBar">
@@ -184,7 +185,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
         <div><button onclick="loadLibPerf()">刷新素材级报表</button></div>
       </div>
       <div class="tablewrap"><table id="libPerf" style="margin-top:8px"><thead><tr><th>维度</th><th>曝光</th><th>点击</th><th>CTR</th><th>消耗</th><th>CPM</th><th>转化</th><th>ROAS</th></tr></thead><tbody></tbody></table></div>
-      <div class="next">下一步：去 <a href="/creative-auto.html">创意自动化</a> 组装可玩/视频，或去 <a href="/publisher-demo.html" target="_blank">开发者演示</a> 看真实下发。</div>
+      <div class="next">下一步：<a href="/creative-experiments.html">按报表做 A/B 实验与优选</a>（看哪条素材差 → 换掉它）· 去 <a href="/creative-auto.html">创意自动化</a> 组装可玩/视频 · 去 <a href="/publisher-demo.html" target="_blank">开发者演示</a> 看真实下发。</div>
     </div>
     <details id="advTools" style="margin:12px 0;background:#13203a;border:1px solid #343946;border-radius:10px;padding:2px 14px 14px">
       <summary style="cursor:pointer;padding:12px 0;color:#eceef2;font-weight:600;outline:none">🔧 高级：多版式派生 / 批量入库 <span class="hint" style="font-weight:400">· 一般用不到</span></summary>
@@ -218,7 +219,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
           <option value="html">html</option><option value="vast">vast(VAST XML)</option><option value="native">native(JSON)</option><option value="image">image(图片URL)</option><option value="push">push(JSON)</option></select></div>
       </div>
       <label>标题 title</label><input id="title" value="示例创意">
-      <label>内容 content（html 片段 / VAST XML / native JSON / push JSON）</label><textarea id="content"><div style="padding:12px;background:#4F8EF7;color:#fff;border-radius:8px">示例广告 · 立即体验</div></textarea>
+      <label>内容 content（html 片段 / VAST XML / native JSON / push JSON）</label><textarea id="content"><div style="padding:12px;background:#8b5cf6;color:#fff;border-radius:8px">示例广告 · 立即体验</div></textarea>
       <div class="row">
         <div><label>媒体 URL（视频/图片）</label><input id="media_url" placeholder="https://.../a.mp4（也可先在页首「上传真实素材」自动填入）"></div>
         <div><label>落地页 landing_url</label><input id="landing_url" value="https://example.com"></div>
@@ -319,7 +320,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
      与"素材管理（批量 / 规格 / 合规 / 表现）"的真实诉求不符；按产品决策不保留删除型卡片以免影响体验。
      后端 /api/advertiser/creatives/storage 与 /storage/clean-orphans 保留，供 admin / API 复用或未来重建。 -->
 
-<script src="/ui.js?v=b4dbdbcc99"></script>
+<script src="/ui.js?v=3cc1c00d93"></script>
 <script>
 /* $(id) 兜底：本页多处用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页并未引入它。
    $ 未定义时 $(...) 抛 ReferenceError；detectLlm 的 try 与 catch 里各调一次，
@@ -492,7 +493,7 @@ async function load(){
     // 空库引导：有素材时隐藏（含"按 campaign 过滤后为空"——那属于筛选结果，不是真的没素材，故仅在无过滤时提示）
     var empty = document.getElementById('lib-empty');
     if (empty) empty.style.display = (!rows.length && !cid) ? 'block' : 'none';
-    renderLib(); renderPickBar(); renderBulkBar(); loadAssetUsage();
+    renderLib(); renderPickBar(); renderBulkBar(); loadAssetUsage(); loadLibPerf();
   } catch(e){ }
 }
 // ════════════════════════════════════════════════════════════════
@@ -508,15 +509,20 @@ function crPerf(c){
   const imp = Number(c.impressions)||0, clk = Number(c.clicks)||0, conv = Number(c.conversions)||0;
   return { imp: imp, clk: clk, conv: conv, ctr: imp ? (clk/imp) : 0 };
 }
+// 缩略图/预览按 media_url 的真实文件类型判断，不依赖 type 字段。
+// 原因：上传图片生成的素材 content 是 `<img>` HTML，而投放侧 creativeFits 要求 type='html' 才判可投放，
+// 所以这类素材的 type 是 html；若缩略图再按 type==='image' 判断，图片素材就会退化成
+// "HTML 素材"占位、客户看不到自己上传的图 —— 上传了却看不见，比看不见功能更糟。
+window.isImgUrl = function(u){ return /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(String(u||'')); };
 function crThumbHtml(c){
   const t = String(c.type||'');
-  if (c.media_url && t === 'image') return '<img decoding="async" loading="lazy" src="'+_esc(c.media_url)+'" alt="">';
+  if (c.media_url && isImgUrl(c.media_url)) return '<img decoding="async" loading="lazy" src="'+_esc(c.media_url)+'" alt="">';
   if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial'))
     return '<div>🎬 视频 / VAST' + ((c.video_duration||c.duration_sec) ? ('<br><span style="font-size:11px;color:#7f8c8d">'+(c.video_duration||c.duration_sec)+'s</span>') : '') + '</div>';
   if (t === 'native' || t === 'push')
     return '<div style="text-align:left;width:100%;padding:0 8px"><b style="color:#eceef2">'+_esc(String(c.title||''))+'</b><div style="margin-top:4px">'+_esc(String(c.content||'').slice(0,60))+'</div></div>';
   // HTML 素材刻意不放 iframe：一屏几十个 iframe 会把页面拖垮，交给抽屉按需预览
-  return '<div style="color:#9fb3d9">HTML 素材<br><span style="font-size:11px;color:#7f8c8d">点卡片看真实样式</span></div>';
+  return '<div style="color:#a5aab5">HTML 素材<br><span style="font-size:11px;color:#7f8c8d">点卡片看真实样式</span></div>';
 }
 function crCardHtml(c){
   const p = crPerf(c), st = String(c.creative_status||'pending');
@@ -545,9 +551,11 @@ function crCardHtml(c){
     + '<button class="ghost" onclick="diagCreative('+c.id+')">🔍 诊断</button></div>'
     + '</div></div>';
 }
-// ── 投放能力徽标：每条素材会不会真的被投放（与 server.js creativeFits 同源）──
-// uses_asset=false 的素材（AI 原生位 / 缺文案 / type 不匹配）永远不会有曝光数据，
-// 把它明说出来，客户才不会盯着全 0 的素材级报表以为出了故障。
+// ── 投放能力徽标：每条素材以什么方式参与投放（判据来自共享模块 creative_fit.js）──
+// 三态：投放素材本体(full) / 贡献文案(fields) / 未参与(none)。
+// ⚠ uses_asset=false 不等于「没用」：AI 原生位属 fields —— 平台模板会取该素材的
+//   标题/文案/落地页渲染，曝光与点击照常归因到它（实测 ai_result 素材有曝光）。
+//   只有 none 才是真的不参与（出平台占位、不归因）。
 var ASSET_USAGE = {};
 // 三态徽标（状态色用 design.css 语义类 ok/warn/bad/info，不自造类——自造类会被 design.css 覆盖）：
 //   投放素材 = 投放素材本体（HTML/VAST/试玩等）
@@ -774,9 +782,9 @@ function backToCampaign(){
 function _advCrHtml(c){
   if(!c) return '';
   var t=c.type||'';
-  if(c.media_url && t==='image') return '<img decoding="async" src="'+c.media_url+'" style="max-width:100%;max-height:190px;display:block;margin:0 auto">';
-  if(c.media_url && (t==='vast'||c.format==='rewarded'||c.format==='interstitial')) return '<div style="padding:20px;text-align:center;color:#9fb3d9;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif>'+c.media_url+'</a></div>';
-  if(t==='native'||t==='push') return '<div style="padding:16px;color:#eceef2;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serifwhite-space:pre-wrap;color:#9fb3d9;margin:8px 0 0">'+String(c.content||'')+'</pre></div>';
+  if(c.media_url && isImgUrl(c.media_url)) return '<img decoding="async" src="'+c.media_url+'" style="max-width:100%;max-height:190px;display:block;margin:0 auto">';
+  if(c.media_url && (t==='vast'||c.format==='rewarded'||c.format==='interstitial')) return '<div style="padding:20px;text-align:center;color:#a5aab5;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif>'+c.media_url+'</a></div>';
+  if(t==='native'||t==='push') return '<div style="padding:16px;color:#eceef2;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serifwhite-space:pre-wrap;color:#a5aab5;margin:8px 0 0">'+String(c.content||'')+'</pre></div>';
   return String(c.content||'');
 }
 // ── 素材详情抽屉：预览 / 编辑统一入口（固定右侧，列表再长也不丢）──
@@ -905,7 +913,11 @@ async function uploadFile(){
     }
     const isVideo = (f.type||'').startsWith('video');
     await admApi('/api/creatives', { campaign_id:+up_cid.value||0, advertiser:up_adv.value,
-      format: isVideo?'rewarded':'banner', type: isVideo?'vast':'image', title:f.name,
+      // ⚠ type 必须是 html，不能是 image：图片素材的 content 是 `<img src>` HTML，
+      // 投放侧 creativeFits() 末行只认 cr.type==='html'（image 会判 false → 素材不投放）。
+      // 此前写 'image' 导致"客户上传了图、却投不出去"，且徽标还显示「不投放」。
+      // 视频仍走 vast（creativeFits 首行直接 true）。
+      format: isVideo?'rewarded':'banner', type: isVideo?'vast':'html', title:f.name,
       content: isVideo?('<VAST/>'):('<img decoding="async" src="'+d.url+'" style="max-width:100%">'), media_url:d.url, landing_url:up_land.value, width:w, height:h });
     up_msg.textContent='已上传 '+d.url+' 并入素材库'+(w?('（'+w+'×'+h+'）'):''); load();
   } catch(e){ up_msg.textContent='ERR '+e.message; }
@@ -1397,7 +1409,7 @@ async function runT2I() {
 async function saveT2ILib() {
   if(!lastImgUrl) return;
   try {
-    const d = await (await admApi('/api/creatives', { campaign_id:+$('lib_cid').value||1, advertiser:$('lib_adv').value, format:'banner', type:'image', title:t2i_prompt.value.slice(0,40), content:'<img loading="lazy" decoding="async" src="'+lastImgUrl+'" style="max-width:100%">', media_url:lastImgUrl, landing_url:$('lib_land').value })).json();
+    const d = await (await admApi('/api/creatives', { campaign_id:+$('lib_cid').value||1, advertiser:$('lib_adv').value, format:'banner', type:'html', title:t2i_prompt.value.slice(0,40), content:'<img loading="lazy" decoding="async" src="'+lastImgUrl+'" style="max-width:100%">', media_url:lastImgUrl, landing_url:$('lib_land').value })).json();
     t2i_msg.textContent='已入素材库: '+JSON.stringify(d);
   } catch(e){ t2i_msg.textContent='ERR '+e.message; }
 }
@@ -1461,12 +1473,12 @@ async function saveFromLast() {
 load(); loadCampaignOptions();
 </script>
 
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/console_top.js?v=ec81250a3a"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/console_top.js?v=6fb10c2635"></script>
 <!-- 高级工具折叠已改为页面内的静态 <details id="advTools">（见 body），
      此前这段脚本会在 tab-lib 末尾再生成一个（可能为空的）折叠容器，现已移除。 -->
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=63eb049328"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=abfcf5040d"></script>
+<script src="/tablepager.js?v=96fee1b0b0"></script>
 </body></html>

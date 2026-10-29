@@ -6,12 +6,12 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <!-- 注册页保留 Auth（顶栏身份展示需要），但不让登录/注册接口的 401 触发“会话已过期”横幅。 -->
 <script>window.AUTH_NO_BAR = true;</script>
-<script src="/admin.js?v=84f1a60b7a"></script>
+<script src="/admin.js?v=614708a5cf"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>注册 / 入驻 · 广告主 / 开发者 / 平台运营 · AppLink</title>
 <meta name="robots" content="noindex">
 <style>
-  :root{--bg:#0b1020;--card:#16203a;--card2:#12141a;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--bd:#2a2e3a}
+  :root{--bg:#0b1020;--card:#15171f;--card2:#12141a;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--bd:#2a2e3a}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--fg);font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif,sans-serif}
   .wrap{max-width:480px;margin:0 auto;padding:26px 20px 60px}
@@ -32,13 +32,13 @@
   .cbx{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin-top:14px;cursor:pointer}
   .cbx input{width:auto}
   a{color:#c4b5fd}
-  .key-box{display:none;margin-top:12px;padding:11px 13px;background:#0a0f1d;border:1px solid var(--bd);border-radius:8px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#c4b5fd;word-break:break-all}
+  .key-box{display:none;margin-top:12px;padding:11px 13px;background:#0c0d12;border:1px solid var(--bd);border-radius:8px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#c4b5fd;word-break:break-all}
   .hide{display:none!important}
   .mini-copy{margin-left:6px;padding:1px 8px;font-size:11px;line-height:1.6;border:1px solid var(--bd);border-radius:6px;background:transparent;color:#c4b5fd;cursor:pointer;font-family:inherit}
   .mini-copy:hover{border-color:var(--acc2)}
   .mini-copy.done{border-color:#234a35;color:#34d399}
   .safe-tip{margin-top:7px;font-size:11.5px;line-height:1.7;color:#64748b;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif,sans-serif}
-</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
+</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 <style>
   /* 注册表单有意保持 480px 的阅读宽度：全站改为通栏左对齐后，
      不能让注册表单被拉到整屏宽。这里在 design.css 之后覆盖，保持窄栏但改为左对齐。 */
@@ -171,7 +171,7 @@
 </div>
 
 <script>window.AUTH_TITLE='注册';</script>
-<script src="/ui.js?v=b4dbdbcc99"></script>
+<script src="/ui.js?v=3cc1c00d93"></script>
 <script>
 /* $(id) 兜底：本页用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页未引入它。
    未定义时 $(...) 抛 ReferenceError，会让注册相关交互静默失效（点了没反应）。 */
@@ -529,12 +529,12 @@ async function regAdmin(){
   } catch (e) {}
 })();
 </script>
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/console_top.js?v=ec81250a3a"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/console_top.js?v=6fb10c2635"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/consent.js?v=be4bec9050"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=63eb049328"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

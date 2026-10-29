@@ -33,17 +33,17 @@
 .card h3{margin:0 0 6px;font-size:16px}
 .card .d{font-size:12.5px;color:var(--mut);margin-bottom:14px}
 .slot{width:300px;height:250px;border:2px dashed #343946;display:flex;align-items:center;justify-content:center;color:var(--mut);background:#15171f;border-radius:10px;overflow:hidden;margin:0 auto}
-.meta{font-size:12.5px;color:var(--mut);margin-top:14px;white-space:pre-wrap;line-height:1.65;background:#15171f;border:1px solid #24345c;border-radius:10px;padding:12px}
+.meta{font-size:12.5px;color:var(--mut);margin-top:14px;white-space:pre-wrap;line-height:1.65;background:#15171f;border:1px solid #2a2e3a;border-radius:10px;padding:12px}
 .meta b{color:var(--fg)}
 .val{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
 @media(max-width:820px){.val{grid-template-columns:1fr}}
-.vcell{background:#15171f;border:1px solid #24345c;border-radius:11px;padding:14px}
+.vcell{background:#15171f;border:1px solid #2a2e3a;border-radius:11px;padding:14px}
 .vcell .n{font-size:11px;color:var(--acc2);font-weight:700;letter-spacing:.1em}
 .vcell p{margin:6px 0 0;color:var(--mut);font-size:13px}
 .dsp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip b{color:var(--acc2)}
 .note{font-size:12.5px;color:var(--mut);margin-top:16px;border-left:3px solid #2b3c66;padding:4px 0 4px 12px}</style>
-<link rel="stylesheet" href="/design.css?v=af2a726baa">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
@@ -173,7 +173,7 @@
   function renderBackfill() {
     var slot = document.getElementById('slot');
     slot.className = 'slot';
-    slot.innerHTML = '<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#1e3a8a,#8b5cf6);color:#fff;font-family:system-ui;border-radius:6px">' +
+    slot.innerHTML = '<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#5b21b6,#8b5cf6);color:#fff;font-family:system-ui;border-radius:6px">' +
       '<div style="font-size:13px;opacity:.9">广告位已就绪 · 演示填充</div>' +
       '<div style="font-size:15px;font-weight:700;margin-top:4px">示例广告 Demo Ad</div>' +
       '<div style="font-size:11px;opacity:.8;margin-top:4px">无真实需求时返回保底测试广告（非真实投放）</div></div>';
@@ -253,9 +253,9 @@
 
   requestAd(25000);   // 首屏：直连秒出；Prebid 后台加载完（最多等 25s）自动升级为 Prebid.js 竞价
 </script>
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/nav.js?v=3b1f9fd5d6"></script>
-<script src="/demo-map.js?v=8397c02c9f"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/demo-map.js?v=11de32f4cf"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

@@ -48,12 +48,12 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 @keyframes fx-pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
 @keyframes fx-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
 @keyframes fx-slide{from{transform:translateX(140%);opacity:0}to{transform:translateX(0);opacity:1}}</style>
-<link rel="stylesheet" href="/design.css?v=af2a726baa">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
-<div style="max-width:1240px;margin:10px auto 0;padding:0 20px;line-height:1.6;color:#8fa1c4">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主链路</a> ｜ <b style="color:#eceef2">② 开发者链路（本页）</b> ｜ <a href="/reports.html" style="color:#c4b5fd;">③ 运营管理链路</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a> ｜ <a href="/demo.html#special" style="color:#c4b5fd;">进阶专区</a></div>
+<div style="max-width:1240px;margin:10px auto 0;padding:0 20px;line-height:1.6;color:#9aa0ad">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主链路</a> ｜ <b style="color:#eceef2">② 开发者链路（本页）</b> ｜ <a href="/reports.html" style="color:#c4b5fd;">③ 运营管理链路</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a> ｜ <a href="/demo.html#special" style="color:#c4b5fd;">进阶专区</a></div>
   <h1>开发者 (Publisher) 演示 · 19 种广告形态（含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</h1>
   <div class="sub" style="font-size:13px;margin-bottom:10px">主线按 <b>① 接入 → ② 收入公式 → ③ 库存 → ④⑤ 排序 → ⑦ 汇总</b> 走完约 10 分钟；⑥⑧⑨⑩ 为进阶面板，按需展开。</div>
   <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
@@ -369,8 +369,8 @@ function fireImp(impid){ fire(PLATFORM()+'/ssp/imp?pub='+encodeURIComponent(PUB(
  * position:fixed 收束为 absolute，彻底限制在卡片内；同时为开屏加倒计时、插屏加模态、浮标加浮动动效，
  * 让三种形态在用户侧的可区分度与真实感显著提升。 */
 const AD_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif";
-const AD_ICON = '<div style="width:56px;height:56px;border-radius:14px;flex:none;background:linear-gradient(135deg,#1e3a8a,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.3)">AD</div>';
-const AD_ICON_BIG = '<div style="width:88px;height:88px;border-radius:22px;flex:none;background:linear-gradient(135deg,#1e3a8a,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;box-shadow:0 14px 34px rgba(0,0,0,.4)">AD</div>';
+const AD_ICON = '<div style="width:56px;height:56px;border-radius:14px;flex:none;background:linear-gradient(135deg,#5b21b6,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.3)">AD</div>';
+const AD_ICON_BIG = '<div style="width:88px;height:88px;border-radius:22px;flex:none;background:linear-gradient(135deg,#5b21b6,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;box-shadow:0 14px 34px rgba(0,0,0,.4)">AD</div>';
 function safeContain(html){ return String(html||'').replace(/position\s*:\s*fixed/gi,'position:absolute'); }
 function closeFx(box,msg){
   if(!box) return;
@@ -381,7 +381,7 @@ function closeFx(box,msg){
 function renderSplash(box,ext){
   if(box._t){ clearInterval(box._t); box._t=null; }
   var adv=(ext&&ext.advertiser)||'AppLink ADX', title=(ext&&ext.title)||'开屏广告', body=(ext&&ext.body)||'由 AppLink ADX 下发';
-  box.innerHTML='<div class="fx-stage" style="position:absolute;inset:0;color:#fff;font-family:'+AD_FONT+';background:linear-gradient(165deg,#0b1020 0%,#1e3a8a 55%,#8b5cf6 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;animation:fx-fade .4s ease">'+
+  box.innerHTML='<div class="fx-stage" style="position:absolute;inset:0;color:#fff;font-family:'+AD_FONT+';background:linear-gradient(165deg,#0b1020 0%,#5b21b6 55%,#8b5cf6 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;animation:fx-fade .4s ease">'+
     '<div id="fx-skip" onclick="closeFx(this.closest(\'.fx-stage\').parentNode,\'已跳过开屏\')" style="position:absolute;right:12px;top:12px;cursor:pointer;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:5px 11px;font-size:12px;backdrop-filter:blur(6px)">跳过 3</div>'+
     AD_ICON_BIG+
     '<div style="font-size:20px;font-weight:800;letter-spacing:-.01em">'+title+'</div>'+
@@ -393,7 +393,7 @@ function renderSplash(box,ext){
 function renderInterstitial(box,ext){
   var adv=(ext&&ext.advertiser)||'AppLink ADX', title=(ext&&ext.title)||'插屏广告', body=(ext&&ext.body)||'全屏展示，可随时关闭';
   box.innerHTML='<div class="fx-stage" style="position:absolute;inset:0;background:rgba(3,8,20,.82);display:flex;align-items:center;justify-content:center;font-family:'+AD_FONT+';color:#fff">'+
-    '<div style="width:300px;max-width:92%;border-radius:18px;overflow:hidden;position:relative;background:linear-gradient(150deg,#1e3a8a 0%,#0b1020 55%,#8b5cf6 160%);box-shadow:0 20px 50px rgba(0,0,0,.5);animation:fx-pop .35s ease">'+
+    '<div style="width:300px;max-width:92%;border-radius:18px;overflow:hidden;position:relative;background:linear-gradient(150deg,#5b21b6 0%,#0b1020 55%,#8b5cf6 160%);box-shadow:0 20px 50px rgba(0,0,0,.5);animation:fx-pop .35s ease">'+
     '<button onclick="closeFx(this.closest(\'.fx-stage\').parentNode,\'已关闭插屏广告\')" style="position:absolute;right:10px;top:10px;border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:28px;height:28px;cursor:pointer;line-height:1">×</button>'+
     '<div style="padding:20px 18px 16px"><span style="display:inline-block;background:linear-gradient(92deg,#f59e0b,#ef4444);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px">限时优惠</span>'+
     '<div style="display:flex;align-items:center;gap:12px;margin-top:12px">'+AD_ICON+'<div style="min-width:0"><div style="font-size:18px;font-weight:800;line-height:1.25">'+title+'</div><div style="font-size:12px;opacity:.72;margin-top:3px">'+body+'</div></div></div>'+
@@ -414,7 +414,7 @@ function renderFloat(box,ext){
 }
 function viewFallback(ext){
   var adv=(ext&&ext.advertiser)||'AppLink ADX';
-  return '<div style="position:relative;width:300px;max-width:94%;height:140px;margin:14px auto;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border-radius:8px;display:flex;align-items:center;padding:12px;gap:12px;box-shadow:0 4px 12px rgba(99,102,241,.3)"><div style="font-size:14px;font-weight:700">'+adv+' 应用内 View 广告</div></div>';
+  return '<div style="position:relative;width:300px;max-width:94%;height:140px;margin:14px auto;background:linear-gradient(135deg,#8b5cf6,#8b5cf6);color:#fff;border-radius:8px;display:flex;align-items:center;padding:12px;gap:12px;box-shadow:0 4px 12px rgba(139,92,246,.3)"><div style="font-size:14px;font-weight:700">'+adv+' 应用内 View 广告</div></div>';
 }
 
 const FORMATS=[
@@ -461,11 +461,11 @@ function buildCards(){
       const viewFields = f.fmt==='view' ? `
         <div class="viewcfg" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0;font-size:11px">
           <label style="grid-column:1/-1;color:#8a93a6">SDK addView 入参（Activity + 像素坐标）</label>
-          <input data-v="activity" value="com.dellai.game.GameActivity" style="grid-column:1/4;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
-          <input data-v="x" type="number" value="40" style="grid-column:4/5;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
-          <input data-v="y" type="number" value="160" style="grid-column:5/6;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
-          <input data-v="w" type="number" value="300" style="grid-column:1/3;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
-          <input data-v="h" type="number" value="140" style="grid-column:3/4;padding:3px 6px;background:#0d1526;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
+          <input data-v="activity" value="com.dellai.game.GameActivity" style="grid-column:1/4;padding:3px 6px;background:#101218;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
+          <input data-v="x" type="number" value="40" style="grid-column:4/5;padding:3px 6px;background:#101218;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
+          <input data-v="y" type="number" value="160" style="grid-column:5/6;padding:3px 6px;background:#101218;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
+          <input data-v="w" type="number" value="300" style="grid-column:1/3;padding:3px 6px;background:#101218;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
+          <input data-v="h" type="number" value="140" style="grid-column:3/4;padding:3px 6px;background:#101218;color:#dbe6f5;border:1px solid #23262f;border-radius:4px;font-family:monospace">
           <span style="grid-column:4/6;color:#8a93a6;align-self:center">x,y,w,h（像素）</span>
         </div>` : '';
       el.innerHTML=`<h3>${f.name}${f.prio?'<span class="badge" style="background:rgba(52,211,153,.15);color:#34d399">优先接入</span>':''}<span class="badge">${f.desc}</span></h3>
@@ -857,8 +857,8 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
 <div style="max-width:1240px;margin:18px auto 0;padding:0 20px">
   <div style="border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px 20px;background:rgba(13,20,38,.6)">
     <b style="font-size:14px">从演示到上手：四步接入</b>
-    <p style="margin:8px 0 10px;color:#8fa1c4;font-size:12.5px;line-height:1.8">本页摊开的是竞价与结算机制；实际上手是四步，都在控制台自助完成：</p>
-    <ol style="margin:0;padding-left:20px;color:#8fa1c4;font-size:12.5px;line-height:2">
+    <p style="margin:8px 0 10px;color:#9aa0ad;font-size:12.5px;line-height:1.8">本页摊开的是竞价与结算机制；实际上手是四步，都在控制台自助完成：</p>
+    <ol style="margin:0;padding-left:20px;color:#9aa0ad;font-size:12.5px;line-height:2">
       <li><a href="/register.html#publisher" style="color:#a78bfa;text-decoration:none">注册开发者账号</a>——一个账户管接入与结算</li>
       <li><a href="/docs.html" style="color:#a78bfa;text-decoration:none">按接入文档</a>填域名，取 <code style="color:#c4b5fd">api_key</code> 与埋点代码——不改业务逻辑</li>
       <li>在 <a href="/pub-apps.html" style="color:#a78bfa;text-decoration:none">应用与广告位</a> 建位、过审——19 种形态按需选</li>
@@ -867,11 +867,11 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
   </div>
 </div>
 
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/nav.js?v=3b1f9fd5d6"></script>
-<script src="/demo-map.js?v=8397c02c9f"></script>
-<script src="/demo-roadmap.js?v=4038b3d4c5"></script>
-<script src="/demo-nav.js?v=c6b2dfa597"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/demo-map.js?v=11de32f4cf"></script>
+<script src="/demo-roadmap.js?v=506a644b64"></script>
+<script src="/demo-nav.js?v=87b4d8a849"></script>
 
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=76383f83cb"></script>

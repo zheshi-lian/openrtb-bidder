@@ -248,7 +248,7 @@
           '<div style="height:' + h + 'px;width:70%;background:linear-gradient(180deg,#8b5cf6,#6d28d9);border-radius:3px 3px 0 0"></div>' +
           '<span>' + lab + ' ' + v + '%</span></div>';
       }).join('');
-      return '<div style="flex:1;min-width:120px"><div style="font-size:11px;color:#cdd8f2;margin-bottom:4px">' +
+      return '<div style="flex:1;min-width:120px"><div style="font-size:11px;color:#c8ccd6;margin-bottom:4px">' +
         r.cohort_day + '（n=' + r.size + '）</div><div style="display:flex;gap:4px;height:80px;align-items:flex-end">' + bars + '</div></div>';
     }).join('');
   }
@@ -263,7 +263,7 @@
     catch (e) { box.textContent = '加载失败：' + (e && e.message || e); return; }
     if (!d || d.ok === false) { box.textContent = '加载失败：' + ((d && d.error) || '未知错误'); return; }
     if (hint) hint.textContent = d.insufficient ? '样本不足，不下结论' : ('口径：' + days + ' 天 · 来源=规则');
-    box.innerHTML = '<b style="color:#cdd8f2">结论：</b>' + esc(d.conclusion || '');
+    box.innerHTML = '<b style="color:#c8ccd6">结论：</b>' + esc(d.conclusion || '');
     var meta = $('corrMeta');
     if (meta) {
       var c = d.correlation || {};
@@ -297,7 +297,7 @@
     if (!d || d.ok === false) { box.textContent = '加载失败：' + ((d && d.error) || '未知错误'); return; }
     const hint = $('insHint');
     if (hint) hint.textContent = '口径：环比前 ' + days + ' 天 · 结论来源=' + (d.source === 'llm' ? 'LLM' : '规则') + (d.insufficient ? ' · 样本不足' : '');
-    box.innerHTML = '<b style="color:#cdd8f2">结论：</b>' + esc(d.conclusion || d.rule_conclusion || '');
+    box.innerHTML = '<b style="color:#c8ccd6">结论：</b>' + esc(d.conclusion || d.rule_conclusion || '');
 
     const k = d.kpis || {}; const dl = d.deltas || {};
     const kpiBox = $('insKpis');
@@ -319,7 +319,7 @@
     if (an) {
       const list = d.anomalies || [];
       an.innerHTML = list.length
-        ? ('<div style="margin:6px 0;font-size:12px;color:#cdd8f2">异常指标：' +
+        ? ('<div style="margin:6px 0;font-size:12px;color:#c8ccd6">异常指标：' +
            list.map(a => '<span style="display:inline-block;margin-right:8px;padding:2px 8px;border-radius:10px;background:rgba(248,113,113,.13);color:#f87171">' +
              esc(a.metric) + ' ' + a.delta_pct + '%</span>').join('') + '</div>')
         : '';
@@ -331,18 +331,18 @@
         const rows = (d.attribution[m] || []).map(x =>
           '<div style="font-size:12px;color:#9aa0ad;line-height:1.7">· ' + esc(x.dim || '') + '=' + esc(x.value || '') +
           '，贡献 ' + x.contribution_pct + '%（' + esc(x.evidence || '') + '）</div>').join('');
-        return rows ? ('<div style="margin:8px 0"><div style="font-size:12px;color:#cdd8f2">' + esc(m) + ' 下跌归因（Top3）</div>' + rows + '</div>') : '';
+        return rows ? ('<div style="margin:8px 0"><div style="font-size:12px;color:#c8ccd6">' + esc(m) + ' 下跌归因（Top3）</div>' + rows + '</div>') : '';
       }).join('');
     }
     const sg = $('insSug');
     if (sg) {
       const list = d.suggestions || [];
       const color = { P0: '#f87171', P1: '#fbbf24', P2: '#c4b5fd' };
-      sg.innerHTML = '<div style="font-size:12px;color:#cdd8f2;margin-top:8px">建议动作</div>' +
+      sg.innerHTML = '<div style="font-size:12px;color:#c8ccd6;margin-top:8px">建议动作</div>' +
         list.map((s, i) => '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:#12141a">' +
           '<div><span style="color:' + (color[s.priority] || '#c4b5fd') + ';font-weight:600">' + esc(s.priority || '') + '</span> ' +
           '<b style="color:#eceef2">' + esc(s.title || '') + '</b></div>' +
-          '<div style="font-size:12px;color:#cdd8f2;margin-top:4px">动作：' + esc(s.action || '') + '</div>' +
+          '<div style="font-size:12px;color:#c8ccd6;margin-top:4px">动作：' + esc(s.action || '') + '</div>' +
           '<div style="font-size:12px;color:#9aa0ad">理由：' + esc(s.reason || '') + '</div>' +
           (s.evidence ? '<div style="font-size:11px;color:#64748b">证据：' + esc(s.evidence) + '</div>' : '') +
           // 2026-10-24 闭环补断：每条建议带服务端下发的可执行深链（洞察→执行最后一公里）
@@ -405,7 +405,7 @@
   async function renderTune(insight) {
     const box = $('insTune'); if (!box) return;
     const canTune = insight && !insight.insufficient && (insight.kpis && Number(insight.kpis.spend_cny) > 0);
-    box.innerHTML = '<div style="font-size:12px;color:#cdd8f2;margin-top:10px">预算自动调优</div>' +
+    box.innerHTML = '<div style="font-size:12px;color:#c8ccd6;margin-top:10px">预算自动调优</div>' +
       '<div style="font-size:11.5px;color:#9aa0ad;line-height:1.7;margin:4px 0 8px">' +
       'ROAS 达标自动扩量、不达标自动止损（每次 ±10%~50% 阶梯，日 ROAS 不稳定时只走最小档）。' +
       (canTune ? '' : '当前样本/消耗不足，预览会显示跳过原因——这本身就是诊断。') + '</div>' +

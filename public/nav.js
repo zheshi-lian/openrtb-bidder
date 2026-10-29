@@ -98,7 +98,7 @@ window.__APPLINK_DEMO = {
   var ADV_ROLES = ['advertiser', 'admin', 'guest'];
   var PUB_ROLES = ['publisher', 'admin', 'guest'];
 
-  // 下拉项双语：左侧中文、右侧英文。显式 en 优先；否则从 "开投准备 Onboarding"
+  // 下拉项双语：左侧中文、右侧英文。显式 en 优先；否则从 "开投准备"
   // 这类既有标签里拆出尾部英文，避免为了排版再维护一份重复清单。
   function splitBilingual(label) {
     var s = String(label || '').trim();
@@ -177,9 +177,9 @@ window.__APPLINK_DEMO = {
 
   var GROUPS = [
     // 1️⃣ 广告主投放（买量）：二级 = 域，三级 = 域内子页（与控制台同源）
-    { label: 'Advertiser · 广告主投放', flow: '广告主投放', items: advItems },
+    { label: '广告主投放', flow: '广告主投放', items: advItems },
     // 2️⃣ 开发者变现（流量）：同上
-    { label: 'Publisher · 开发者变现', flow: '开发者变现', items: pubItems },
+    { label: '开发者变现', flow: '开发者变现', items: pubItems },
     // 3️⃣ 产品与文档（2026-10-23 由原「Product · 产品」+「Docs · 文档」合并而来）：
     //    合并前一级目录 6 组里最碎的两块就是它们——「产品」只有定价 / 说明书 2 项，
     //    「文档」却有 10 项，并列成组逼用户先猜"该点哪个"；而对访客来说，
@@ -190,8 +190,8 @@ window.__APPLINK_DEMO = {
     //    放对外一级组会造成"未登录点了就跳登录页"。已改挂控制台右上角账户菜单。
     //    只放真实存在的页面，不为"看起来不单薄"而拼凑锚点——
     //    product-spec.html 里并没有 #fair-auction，硬加会成为点了没反应的死链。
-    { label: 'Product & Docs · 产品与文档', items: [
-      { href: '/pricing.html', label: '定价 Pricing' },
+    { label: '产品与文档', items: [
+      { href: '/pricing.html', label: '定价' },
       { href: '/product-spec.html', label: '产品说明书' },
       { href: '/docs.html', label: '接入文档' },
       { href: '/sdk-guide.html', label: '原生 SDK 接入（iOS/Android）' },
@@ -207,7 +207,7 @@ window.__APPLINK_DEMO = {
     ]},
     // 4️⃣ 免费工具：无需注册即可用，是官网获客与 SEO 的主入口，故独立成组（对标行业惯例）。
     //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
-    { label: 'Resources · 免费产品', items: [
+    { label: '免费产品', items: [
       { href: '/free-tools.html', label: '免费产品目录（全部）', en: 'All Free Products' },
       { href: '/tool/astro/', label: 'AI 星座运势 · 12 星座站', en: '12 Sign Site' },
       { href: '/tool/astrology.html', label: 'AI 星座运势 · 心理版', en: 'Interactive' },
@@ -233,7 +233,7 @@ window.__APPLINK_DEMO = {
     // Demo 组（2026-10-27 归一 / 2026-10-28 改三条链路）：条目来自 window.__APPLINK_DEMO（本文件顶部的单一真源）。
     //   一级菜单 = 演示中心 + ①②③ 三条链路 + 专项演示索引（去掉了原来的「第 N 站」线性编号，
     //   因为平台里并不是一条走到底的路线：三条链路各自独立，谁先看都行）。
-    { label: 'Demo · 演示与示例', home: '/demo.html',
+    { label: '演示与示例', home: '/demo.html',
       desc: '演示中心：三条链路（① 广告主花钱买用户 / ② 开发者把流量卖钱 / ③ 运营管理把账算平）+ 专项演示索引；全部免登录，数据来自真实接口。',
       items: ([{ href: '/demo.html', label: '演示中心 · 三条链路全景' }])
         .concat(window.__APPLINK_DEMO.links.map(function (x) { return { href: x.href, label: x.label }; }))
@@ -256,7 +256,7 @@ window.__APPLINK_DEMO = {
     ov.id = 'applink-lock';
     ov.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(3,8,20,.72);display:flex;align-items:center;justify-content:center;padding:20px';
     ov.innerHTML =
-      '<div style="max-width:460px;background:#16203a;border:1px solid #2a2e3a;border-radius:14px;padding:20px 22px;' +
+      '<div style="max-width:460px;background:#15171f;border:1px solid #2a2e3a;border-radius:14px;padding:20px 22px;' +
       'font:13.5px/1.75 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#eceef2;box-shadow:0 16px 44px rgba(0,0,0,.55)">' +
         '<div style="font-size:15px;font-weight:700;margin-bottom:10px">当前账号无权进入「' + flow + '」</div>' +
         '<div style="color:#b8c6e2">你正以 <b style="color:' + ROLE[myType].tone + '">' + myLabel + '</b>' +

@@ -77,11 +77,11 @@ window.ConsoleTop = (function () {
     //   命名空间化之后，页面规则永远不可能再命中顶栏（同类事故在 smb-growth
     //   的 .bar 进度条、publisher 的 .chip 筛选器上同样存在，只是还没被报）。
     h.className = 'ctop ' + (chip ? 'ct-chip' : 'ct-bar');
-    h.style.setProperty('--ct-bg', dark ? '#0d1526' : '#ffffff');
+    h.style.setProperty('--ct-bg', dark ? '#101218' : '#ffffff');
     h.style.setProperty('--ct-bd', dark ? '#2a2e3a' : '#e2e8f0');
     h.style.setProperty('--ct-fg', dark ? '#eceef2' : '#0f172a');
     h.style.setProperty('--ct-mut', dark ? '#9aa0ad' : '#64748b');
-    h.style.setProperty('--ct-chip', dark ? '#132038' : '#f1f5f9');
+    h.style.setProperty('--ct-chip', dark ? '#15171f' : '#f1f5f9');
   }
   // ④ 导航按「当前页面所在业务链路」决定，而不是按登录角色：
   //   广告主漏斗页 → 投放链路 tab；开发者漏斗页 → 变现链路 tab；
@@ -104,7 +104,7 @@ window.ConsoleTop = (function () {
     var s = String(label || '');
     var m = s.match(/^(.*[\u4e00-\u9fa5）)])\s+([A-Za-z][A-Za-z0-9 .&+'’()|/-]*)$/);
     if (!m) return s;
-    return '<span class="ct-tab-cn">' + m[1] + '</span><span class="ct-tab-en">' + m[2] + '</span>';
+    return '<span class="ct-tab-cn">' + m[1] + '</span>';
   }
   function render() {
     var h = document.getElementById('ctop');
@@ -238,12 +238,12 @@ window.ConsoleTop = (function () {
     ov.style.cssText = 'position:fixed;inset:0;z-index:9999990;background:#0b1020;overflow:auto;padding:28px 20px;' +
       'font:14px/1.8 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#eceef2';
     ov.innerHTML =
-      '<div style="max-width:560px;margin:8vh auto;background:#16203a;border:1px solid #2a2e3a;border-radius:14px;padding:24px 26px;box-shadow:0 16px 44px rgba(0,0,0,.5)">' +
+      '<div style="max-width:560px;margin:8vh auto;background:#15171f;border:1px solid #2a2e3a;border-radius:14px;padding:24px 26px;box-shadow:0 16px 44px rgba(0,0,0,.5)">' +
         '<div style="font-size:16px;font-weight:800;margin-bottom:10px">当前账号无权访问本页</div>' +
         '<div style="color:#b8c6e2">' +
           '本页属于 <b style="color:' + (want.tone || '#a78bfa') + '">' + (want.flow || want.label) + '</b> 链路，' +
           '而你当前以 <b style="color:' + (mine.tone || '#64748b') + '">' + (mine.label || me.type) + '</b>' +
-          '（<code style="background:#12141a;border:1px solid #223358;border-radius:5px;padding:1px 6px">' + esc(me.username || '') + '</code>）身份登录。<br>' +
+          '（<code style="background:#12141a;border:1px solid #23262f;border-radius:5px;padding:1px 6px">' + esc(me.username || '') + '</code>）身份登录。<br>' +
           '广告主（买量）与开发者（变现）是两套互相隔离的账号与数据体系，一个账号只能看到自己链路内的经营数据' +
           '（对标 AppLovin ADVERTISE / MAX、汇量 Mintegral）。这不是故障，是权限隔离。' +
         '</div>' +
@@ -315,7 +315,7 @@ window.ConsoleTop = (function () {
       '.ct-sp{flex:1;min-width:4px}' +
       '.ct-brand{flex:none;font-weight:800;color:var(--ct-fg);text-decoration:none;letter-spacing:.3px;white-space:nowrap}' +
       '.ct-brand:hover{color:#a78bfa}' +
-      // 二级 tab 加中文前缀后（如「素材创意 AI Creative Studio」）总宽度会变长：
+      // 二级 tab 加中文前缀后（如「素材创意」）总宽度会变长：
       // 缩小内边距 + 允许横向收缩滚动，并让整行不换行——否则右侧账号名会被挤到第二行。
       // tab 条允许换行：宁可顶栏高 30px，也不把第一个目录裁掉/挤成一条看不清的横条。
       // 宽屏仍是一行；窄屏自动折成两行，所有目录始终完整可读。

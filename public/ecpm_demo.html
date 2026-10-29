@@ -7,11 +7,11 @@
 <meta name="description" content="广告库存位 · eCPM′ 价值竞价演示（广告品类版） — AppLink 增长平台">
 <style>.sub{margin-top:5px;font-size:12.5px;color:#8fa3c8}
 main{max-width:none;margin:0;padding:20px 16px}
-h2 b{background:#4F8EF7;color:#fff;width:19px;height:19px;border-radius:50%;font-size:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
+h2 b{background:#8b5cf6;color:#fff;width:19px;height:19px;border-radius:50%;font-size:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
 .scen{display:flex;flex-wrap:wrap;gap:8px}
-.scen button{background:#1c2440;border:1px solid #2c3c66;color:#a9bde4;padding:7px 13px;border-radius:16px;cursor:pointer;font-size:12.5px}
-.scen button.on{background:#4F8EF7;border-color:#4F8EF7;color:#fff}
-.scen button:hover{border-color:#4F8EF7}
+.scen button{background:#1c2440;border:1px solid #2f333f;color:#a9bde4;padding:7px 13px;border-radius:16px;cursor:pointer;font-size:12.5px}
+.scen button.on{background:#8b5cf6;border-color:#8b5cf6;color:#fff}
+.scen button:hover{border-color:#8b5cf6}
 .painbox{margin-top:11px;background:#131a2b;border-left:3px solid #e67e22;border-radius:7px;padding:11px 14px}
 .painbox .t{font-size:12px;color:#e67e22;font-weight:600;margin-bottom:5px}
 .painbox .p{font-size:12.5px;color:#b8c6e2;line-height:1.7}
@@ -24,17 +24,17 @@ h2 b{background:#4F8EF7;color:#fff;width:19px;height:19px;border-radius:50%;font
 .sku .nm{font-size:14px;font-weight:600}
 .sku .pain{font-size:11.5px;color:#e8a86a;margin:8px 0 6px;line-height:1.55}
 .sku .hl{font-size:12px;color:#b8c6e2;line-height:1.65}
-.sku .act{display:inline-block;margin-top:8px;background:#2b3a63;color:#dce6fb;font-size:11.5px;padding:4px 10px;border-radius:12px}
+.sku .act{display:inline-block;margin-top:8px;background:#2a2e3a;color:#dce6fb;font-size:11.5px;padding:4px 10px;border-radius:12px}
 .sku.hit .act{background:#1f8a52;color:#fff}
 .sku .val{font-size:11.5px;color:#7fe0a8;margin-top:7px}
 .sku .knobs{margin-top:9px;padding-top:8px;border-top:1px dashed #25304d;font-size:11px;color:#7d90b8;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .sku .knobs input[type=number]{width:58px}
-.sku .knobs input[type=range]{width:60px;accent-color:#4F8EF7}
+.sku .knobs input[type=range]{width:60px;accent-color:#8b5cf6}
 .sku .knobs select{width:60px}
-input[type=number],select{background:#0f1626;border:1px solid #2c3c66;color:#e8edf7;border-radius:5px;padding:3px 5px;font-size:11.5px}
+input[type=number],select{background:#0f1626;border:1px solid #2f333f;color:#e8edf7;border-radius:5px;padding:3px 5px;font-size:11.5px}
 .btns{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
-.btns button{padding:8px 15px;border:0;border-radius:6px;cursor:pointer;font-size:12.5px;background:#2b3a63;color:#dce6fb}
-.btns button.pri{background:#4F8EF7;color:#fff}
+.btns button{padding:8px 15px;border:0;border-radius:6px;cursor:pointer;font-size:12.5px;background:#2a2e3a;color:#dce6fb}
+.btns button.pri{background:#8b5cf6;color:#fff}
 .btns button.warn{background:#e67e22;color:#fff}
 .btns button:hover{filter:brightness(1.12)}
 .winner{background:linear-gradient(120deg,#183a2a,#16281f);border:1px solid #2f6d4d;border-radius:10px;padding:15px 17px}
@@ -52,11 +52,11 @@ input[type=number],select{background:#0f1626;border:1px solid #2c3c66;color:#e8e
 .bar-row{display:flex;align-items:center;gap:9px;margin-bottom:6px}
 .bar-row .lb{width:180px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar-row .track{flex:1;background:#1b2438;border-radius:4px;height:17px;overflow:hidden}
-.bar-row .fill{height:100%;background:linear-gradient(90deg,#3b6fd4,#4F8EF7);border-radius:4px;transition:width .5s}
+.bar-row .fill{height:100%;background:linear-gradient(90deg,#7c3aed,#8b5cf6);border-radius:4px;transition:width .5s}
 .bar-row.top .fill{background:linear-gradient(90deg,#1f8a52,#2ecc71)}
 .bar-row .val{width:150px;text-align:right;font-size:11px;color:#9fb4dc;font-family:ui-monospace,monospace}
 .note{font-size:11.5px;color:#7d90b8;line-height:1.7}
-@media(max-width:860px){.grid2{grid-template-columns:1fr}.bar-row .lb{width:120px}.bar-row .val{width:110px}}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
+@media(max-width:860px){.grid2{grid-template-columns:1fr}.bar-row .lb{width:120px}.bar-row .val{width:110px}}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
@@ -352,9 +352,9 @@ renderScen();renderSkus();loadState();
   upd();
 })();
 </script>
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/nav.js?v=3b1f9fd5d6"></script>
-<script src="/demo-map.js?v=8397c02c9f"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/demo-map.js?v=11de32f4cf"></script>
 <script>
 /* 嵌入统一演示（media-demo iframe）时，把自身高度回传父页以自适应 */
 (function(){function ph(){try{parent.postMessage({__ecpmHeight:document.documentElement.scrollHeight},'*')}catch(e){}}

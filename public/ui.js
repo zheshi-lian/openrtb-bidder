@@ -84,7 +84,7 @@
       var overlay = document.createElement('div');
       overlay.style.cssText = 'position:fixed;inset:0;background:rgba(3,8,20,.6);z-index:9999999;display:flex;align-items:center;justify-content:center';
       var box = document.createElement('div');
-      box.style.cssText = 'background:#16203a;border:1px solid #2a2e3a;border-radius:12px;padding:18px;min-width:300px;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,.5)';
+      box.style.cssText = 'background:#15171f;border:1px solid #2a2e3a;border-radius:12px;padding:18px;min-width:300px;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,.5)';
       box.innerHTML = '<div style="font-size:14px;color:#eceef2;margin-bottom:10px">' + (title || '请输入') + '</div>' +
         '<input id="ui-prompt-input" style="width:100%;background:#12141a;border:1px solid #2a2e3a;color:#eceef2;border-radius:8px;padding:8px 10px;font-size:13px" value="' + (def || '') + '">' +
         '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">' +

@@ -53,11 +53,11 @@
     '#applink-demo-nav{max-width:1180px;margin:46px auto 0;padding:0 20px}' +
     '#applink-demo-nav .dn-in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;' +
       'border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:13px 16px;' +
-      'background:rgba(13,20,38,.75);font:13px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#8fa1c4}' +
+      'background:rgba(13,20,38,.75);font:13px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#9aa0ad}' +
     '#applink-demo-nav .dn-k{font-size:11px;letter-spacing:.14em;color:#565b66;font-weight:700;white-space:nowrap}' +
     '#applink-demo-nav .dn-chips{display:flex;flex-wrap:wrap;gap:7px}' +
     '#applink-demo-nav .dn-chip{padding:3px 11px;border-radius:999px;font-size:12px;line-height:1.6;' +
-      'border:1px solid rgba(255,255,255,.12);color:#8fa1c4;text-decoration:none;white-space:nowrap}' +
+      'border:1px solid rgba(255,255,255,.12);color:#9aa0ad;text-decoration:none;white-space:nowrap}' +
     '#applink-demo-nav a.dn-chip:hover{border-color:rgba(139,92,246,.5);color:#a78bfa}' +
     '#applink-demo-nav .dn-chip.cur{background:rgba(139,92,246,.16);border-color:rgba(139,92,246,.45);color:#a78bfa;font-weight:700}' +
     '#applink-demo-nav .dn-chip.done{border-color:rgba(52,211,153,.32);color:#6ee7b7}' +

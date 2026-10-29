@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
-<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="/admin.js?v=614708a5cf"></script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>创意自动化 · AI Creative Studio</title>
 <meta name="robots" content="noindex">
 <style>#ctop{display:block}
@@ -18,7 +18,7 @@ button.bad{background:var(--bad)}
 img.prev{max-width:200px;border:1px solid var(--line);border-radius:8px;margin-top:8px}
 pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#a5aab5;max-height:260px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
 iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:100%;height:360px;margin-top:8px}
-#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
+#banner{display:none;background:#3a1d24;border:1px solid var(--bad);color:var(--bad);padding:10px 14px;border-radius:8px;margin-bottom:14px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="ctop"></div>
@@ -275,7 +275,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
 </div>
 
 <script>window.AUTH_TITLE='广告主后台';</script>
-<script src="/ui.js?v=b4dbdbcc99"></script>
+<script src="/ui.js?v=3cc1c00d93"></script>
 <script>
 /* $(id) 兜底：本页多处用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页并未引入它。
  $ 未定义时 $(...) 抛 ReferenceError；detectLlm 的 try 与 catch 里各调一次，
@@ -1179,10 +1179,10 @@ async function saveMainCreative(idx){
  var c=_mgCards[idx]; if(!c) return;
  var msg=$('mg_msg'); msg.textContent='存入中…';
  try{
- var content='<div style="padding:14px;border-radius:8px;background:#16203a;color:#eceef2;font-size:14px;text-align:center">'+
+ var content='<div style="padding:14px;border-radius:8px;background:#15171f;color:#eceef2;font-size:14px;text-align:center">'+
  (c.img? '<img loading="lazy" decoding="async" src="'+c.img+'" style="max-width:100%;max-height:160px;border-radius:6px;margin-bottom:8px">':'')+
  '<div style="font-weight:700">'+_mgEsc(c.idea.title||'')+'</div>'+
- (c.idea.usp? '<div style="color:#9fb3d9;margin-top:4px;font-size:12px">'+_mgEsc(c.idea.usp)+'</div>':'')+
+ (c.idea.usp? '<div style="color:#a5aab5;margin-top:4px;font-size:12px">'+_mgEsc(c.idea.usp)+'</div>':'')+
  // CTA 必须是真链接：<span> 按钮点了没反应 → 不计数、不跳转，CTR 恒 0。没填落地页才退回 span。
  (c.idea.cta? '<div style="margin-top:8px">'+(c.landing
  ? '<a href="'+_mgEsc(c.landing)+'" target="_blank" rel="noopener" style="background:#8b5cf6;color:#fff;padding:5px 14px;border-radius:6px;font-size:12px;text-decoration:none;display:inline-block">'+_mgEsc(c.idea.cta)+'</a>'
@@ -1223,8 +1223,8 @@ async function saveMainCreative(idx){
 loadCampaignOptions();
 </script>
 
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/console_top.js?v=ec81250a3a"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/console_top.js?v=6fb10c2635"></script>
 <script>
  // ── 批量变体 + 合规预审（AI Creative Studio：做素材的是广告主）──
  // 说明：原先此处嵌了一段第三方 Cloudflare challenge 注入脚本（会加载 /cdn-cgi/... 并塞隐藏 iframe），
@@ -1275,8 +1275,8 @@ loadCampaignOptions();
  // 落地页：变体自带 > 页面「落地页」输入框；没有就退回 span（此时点击仍计数，但无处可跳）
  var _lp = String((v && v.landing_url) || ((document.getElementById('cwInput') || {}).value || '') || '').trim();
  if (_lp && !/^https?:\/\//i.test(_lp)) _lp = '';
- var html = '<div style="padding:14px;border-radius:8px;background:#16203a;color:#eceef2;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-seriffont-weight:700;font-size:15px">' + esc(v.title) + '</div>' +
- (v.body ? '<div style="color:#9fb3d9;margin-top:4px;font-size:13px">' + esc(v.body) + '</div>' : '') +
+ var html = '<div style="padding:14px;border-radius:8px;background:#15171f;color:#eceef2;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-seriffont-weight:700;font-size:15px">' + esc(v.title) + '</div>' +
+ (v.body ? '<div style="color:#a5aab5;margin-top:4px;font-size:13px">' + esc(v.body) + '</div>' : '') +
  (v.cta ? '<div style="margin-top:8px">' + (_lp
  ? '<a href="' + esc(_lp) + '" target="_blank" rel="noopener" style="background:#8b5cf6;color:#fff;padding:5px 12px;border-radius:6px;font-size:12px;text-decoration:none;display:inline-block">' + esc(v.cta) + '</a>'
  : '<span style="background:#8b5cf6;color:#fff;padding:5px 12px;border-radius:6px;font-size:12px">' + esc(v.cta) + '</span>') + '</div>' : '') + '</div>';
@@ -1318,8 +1318,8 @@ loadCampaignOptions();
  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',collapse); else collapse();
 })();
 </script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=63eb049328"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=abfcf5040d"></script>
+<script src="/tablepager.js?v=96fee1b0b0"></script>
 </body></html>

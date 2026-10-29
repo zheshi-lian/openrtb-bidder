@@ -351,7 +351,7 @@ window.Onboarding = (function () {
     if (document.getElementById('onb-css')) return;
     var st = document.createElement('style'); st.id = 'onb-css';
     st.textContent =
-      '.onb-card{background:#16203a;border:1px solid #2a2e3a;border-radius:10px;padding:14px 16px;margin:12px 0}' +
+      '.onb-card{background:#15171f;border:1px solid #2a2e3a;border-radius:10px;padding:14px 16px;margin:12px 0}' +
       '.onb-hd{display:flex;align-items:center;gap:10px;font-size:14px;color:#eceef2}' +
       '.onb-hd b{font-size:15px}' +
       '.onb-prog{font-size:12px;color:#9aa0ad}' +

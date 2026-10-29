@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
-<script src="/admin.js?v=84f1a60b7a"></script>
+<script src="/admin.js?v=614708a5cf"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Waterfall 配置 · 开发者侧</title>
 <meta name="robots" content="noindex">
 <style>#ctop{margin-bottom:16px}
-.panel h3{font-size:16px;color:#cdd8f2;margin-bottom:16px}
+.panel h3{font-size:16px;color:#c8ccd6;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
 .field label{display:block;font-size:12px;color:#9aa0ad;margin-bottom:6px}
 .field input,.field select{width:100%;padding:8px 12px;background:#12141a;border:1px solid #343946;color:#eceef2;border-radius:8px;font-size:13px}
@@ -17,7 +17,7 @@
 
 tr:hover{background:#1a2744}
 .tag.info{background:rgba(167,139,250,.15);color:#c4b5fd}</style>
-<link rel="stylesheet" href="/design.css?v=af2a726baa">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="ctop"></div>
@@ -25,7 +25,7 @@ tr:hover{background:#1a2744}
 <div class="container">
 
 
-<div style="border:1px solid #5b21b6;background:#0f1e3d;color:#c7d6f5;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-bottom:14px">
+<div style="border:1px solid #5b21b6;background:#12141a;color:#c7d6f5;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-bottom:14px">
   <b>ℹ 数据来源</b>：本页直接读写 <code>/api/waterfall</code>（管理员鉴权），与运营后台
   <a href="/strategy.html" style="color:#c4b5fd">strategy.html</a> 是同一份配置。<br>
   <b>模式</b>：<code>parallel</code> = 并行竞价（Bidding，所有需求方同时询价、最高者胜）；
@@ -134,7 +134,7 @@ async function loadWf(){
     html += '<div style="margin:14px 0 18px"><div class="hint" style="margin-bottom:8px"><b>作用域 '+esc(gk.split(' | ')[0])+'</b> · 广告位 '+esc(gk.split(' | ')[1])+' · 国家 '+esc(gk.split(' | ')[2])+' · <span class="tag">'+esc(gk.split(' | ')[3])+'</span> · 共 '+g.length+' 层</div>';
     g.forEach(function(w, i){
       const on = Number(w.enabled);
-      html += '<div style="display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid #262a35;border-left:4px solid '+(on?'#8b5cf6':'#3a4a6b')+';border-radius:8px;background:#12141a;margin-bottom:6px'+(on?'':' ;opacity:.55')+'">' +
+      html += '<div style="display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid #262a35;border-left:4px solid '+(on?'#8b5cf6':'#343946')+';border-radius:8px;background:#12141a;margin-bottom:6px'+(on?'':' ;opacity:.55')+'">' +
         '<div style="flex:0 0 34px;text-align:center"><div style="width:26px;height:26px;border-radius:50%;background:#12315a;color:#c4b5fd;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">'+i+'</div><div style="font-size:10px;color:#9aa0ad">层级 '+w.position+'</div></div>' +
         '<div style="flex:1"><span class="tag info">'+esc(w.demand_source)+'</span> ' +
         '<span class="muted">底价 ¥'+w.floor_cny+' · '+(w.timeout_ms||0)+'ms</span>' +
@@ -234,10 +234,10 @@ async function loadCompare(){
 loadWf();
 loadCompare();
 </script>
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/console_top.js?v=ec81250a3a"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/console_top.js?v=6fb10c2635"></script>
+<script src="/domainnav.js?v=63eb049328"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=abfcf5040d"></script>
+<script src="/tablepager.js?v=96fee1b0b0"></script>
 </body></html>

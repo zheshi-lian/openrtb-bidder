@@ -5,7 +5,7 @@
  * 只保留看板卡片需要的规则；原「看板设置」弹窗（modal/dashbar/dashrow）已随
  * 卡片三级化一起废弃，不再保留。
  */
-:root{--bg:#0b1020;--card:#16203a;--line:#2a2e3a;--accent:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--txt:#eceef2;--muted:#9aa0ad}
+:root{--bg:#0b1020;--card:#15171f;--line:#2a2e3a;--accent:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--txt:#eceef2;--muted:#9aa0ad}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 'Microsoft YaHei',"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 #ctop{display:block}
@@ -17,7 +17,7 @@ header b{font-size:15px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
 /* 三级目录是锚点跳转，留出让出顶栏的高度，否则点目录会跳到被顶栏盖住的位置 */
 [id^="card-"]{scroll-margin-top:90px}
-h3{margin:0 0 10px;font-size:14px;color:#cdd8f2}
+h3{margin:0 0 10px;font-size:14px;color:#c8ccd6}
 .hint{font-size:12px;color:var(--muted);line-height:1.6}
 /* 今日结论卡：二级落地页（/analytics.html）与三级首页（/growth-overview.html）
    内容合并后两边共用同一张卡，避免"一句话结论"在两个页面长成两种样子。 */
@@ -28,7 +28,7 @@ button{background:var(--accent);color:#fff;border:0;cursor:pointer}
 button.ghost{background:#1e2129;color:var(--txt);border:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
-th{background:#132043;color:var(--muted)}
+th{background:#12141a;color:var(--muted)}
 .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:#15203a;color:#a78bfa;border:1px solid var(--line)}
 .tag.ok{background:#16321f;color:#34d399;border-color:#234a35}
 .tag.no{background:#3a1d24;color:#f87171;border-color:#4a2630}
@@ -38,7 +38,7 @@ th{background:#132043;color:var(--muted)}
 .checklist li.ok{background:#16321f;color:#34d399;border:1px solid #234a35}
 .checklist li.no{background:#3a1d24;color:#f87171;border:1px solid #4a2630}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
-.chip{font-size:12px;padding:5px 12px;border-radius:18px;background:#12141a;border:1px solid var(--line);color:#cdd8f2;cursor:pointer;user-select:none}
+.chip{font-size:12px;padding:5px 12px;border-radius:18px;background:#12141a;border:1px solid var(--line);color:#c8ccd6;cursor:pointer;user-select:none}
 .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .stat{background:#12141a;border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center}
@@ -47,5 +47,5 @@ th{background:#132043;color:var(--muted)}
 .cohort-curve{display:flex;align-items:flex-end;gap:10px;margin-top:10px;height:90px}
 .cc-bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#9aa0ad}
 .cc-bar .fill{width:100%;background:linear-gradient(180deg,#8b5cf6,#6d28d9);border-radius:4px 4px 0 0}
-.cc-bar .lab{color:#cdd8f2}
+.cc-bar .lab{color:#c8ccd6}
 a{color:#a78bfa}

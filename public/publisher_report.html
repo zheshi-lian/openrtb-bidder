@@ -5,9 +5,9 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=84f1a60b7a"></script><script src="/pub-kit.js?v=18a81f4d34"></script><title>收益报表</title>
+<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=243219c174"></script><title>收益报表</title>
 <meta name="robots" content="noindex">
-<style>.kpi div{background:#0a0f1d;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=af2a726baa">
+<style>.kpi div{background:#0c0d12;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="ctop"></div>
@@ -107,7 +107,7 @@ kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成）
       const VERDICT = { S2S_GRANTED:'回执结算成功', CLIENT_CLAIM_AWAITING_S2S:'等待媒体服务端回执', REJECT_BAD_SIGNATURE:'签名验证失败（检查 api_key）', REJECT_TOKEN_REPLAYED:'令牌重复使用', REJECT_INCOMPLETE_WATCH:'未看完激励视频', REJECT_NO_IMPRESSION:'无对应曝光记录', REJECT_MISSING_TOKEN:'回执缺少令牌', S2S_REJECT_TOKEN_ALREADY_SETTLED:'令牌已结算过（重复回执）', S2S_REJECT_DEVICE_FP_MISMATCH:'设备指纹不匹配', S2S_REJECT_NO_REWARD_TOKEN:'回执无奖励令牌', REJECT_TOKEN_CID_MISMATCH:'令牌与计划不匹配' };
 const tot = keys.reduce((a,k)=>a+bs[k],0) || 1;
 if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thead><tr><th>裁决状态</th><th>次数</th><th>占比</th></tr></thead><tbody>';
-  keys.sort((a,b)=>bs[b]-bs[a]).forEach(k=>{ const pct=Math.round(bs[k]/tot*100); const bar='<span style="display:inline-block;height:8px;background:#2b3a5e;border-radius:4px;width:'+Math.max(2,pct)+'px;vertical-align:middle"></span>';
+  keys.sort((a,b)=>bs[b]-bs[a]).forEach(k=>{ const pct=Math.round(bs[k]/tot*100); const bar='<span style="display:inline-block;height:8px;background:#2a2e3a;border-radius:4px;width:'+Math.max(2,pct)+'px;vertical-align:middle"></span>';
     h+=`<tr><td>${VERDICT[k]||k}<span class="muted" style="font-size:11px"> ${k}</span></td><td>${bs[k]}</td><td>${pct}% ${bar}</td></tr>`; });
   h+='</tbody></table></div>'; }
       if(d.s2s_enforce) h+='<div class="hint" style="margin-top:8px">当前开启服务端结算校验：客户端领奖只是信号，必须由你的服务端持 api_key 调回执接口确认后才真正入账（二次防刷，保护你的收益不被冒领）。</div>';
@@ -150,7 +150,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       (nf.reasons || []).slice(0, 6).forEach(function (r) {
         const m = NOFILL[r.reason] || [r.reason, ''];
         const pct = Math.round(r.n / tot * 100);
-        const bar = '<span style="display:inline-block;height:8px;background:#2b3a5e;border-radius:4px;width:' + Math.max(2, pct) + 'px;vertical-align:middle"></span>';
+        const bar = '<span style="display:inline-block;height:8px;background:#2a2e3a;border-radius:4px;width:' + Math.max(2, pct) + 'px;vertical-align:middle"></span>';
         h += '<tr><td style="white-space:nowrap">' + m[0] + '</td><td>' + r.n + '</td><td>' + pct + '% ' + bar + '</td><td class="muted">' + m[1] + '</td></tr>';
       });
       h += '</tbody></table></div>';
@@ -278,7 +278,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
           var h = ((Number(bs[i].requests) || 0) / maxR) * (H - pad * 2);
           var fr = bs[i].fill_rate == null ? null : Number(bs[i].fill_rate);
           bars += '<rect x="' + x.toFixed(1) + '" y="' + (H - pad - h).toFixed(1) + '" width="' + Math.max(1, bw - 1.5).toFixed(1) +
-            '" height="' + h.toFixed(1) + '" fill="' + (fr === 0 ? '#5b2333' : '#1f3a63') + '"><title>' + bs[i].t +
+            '" height="' + h.toFixed(1) + '" fill="' + (fr === 0 ? '#5b2333' : '#23262f') + '"><title>' + bs[i].t +
             ' 请求 ' + bs[i].requests + ' · 胜出 ' + bs[i].wins + ' · 填充率 ' + (fr == null ? '—' : (fr * 100).toFixed(1) + '%') + '</title></rect>';
           if (fr != null) pts.push([x + bw / 2, H - pad - fr * (H - pad * 2)]);
         }
@@ -344,13 +344,13 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
 
 </div>
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/console_top.js?v=ec81250a3a"></script>
-<script src="/onboarding.js?v=6396aac2ee"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/console_top.js?v=6fb10c2635"></script>
+<script src="/onboarding.js?v=7340e3de8c"></script>
 <script>Onboarding.mount('publisher','onb');
 if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
 
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/domainnav.js?v=63eb049328"></script>
 <!-- 「混合变现看板」已从本页移除（2026-10-22 走查反馈）：
      这份是<混合变现漏斗>的空壳副本——页面里只有 #mixedBody 一个空表格，没有任何取数逻辑，
      媒体打开就是一张永远空着的表（还会被当成 bug）。有取数逻辑的那份在运营后台

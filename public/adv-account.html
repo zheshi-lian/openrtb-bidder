@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
-<script src="/admin.js?v=84f1a60b7a"></script><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>账号与服务 Account & Support · 广告主投放</title>
+<script src="/admin.js?v=614708a5cf"></script><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>账号与服务 · 广告主投放</title>
 <meta name="robots" content="noindex">
 <style></style>
-<link rel="stylesheet" href="/design.css?v=af2a726baa">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="ctop"></div>
@@ -16,7 +16,7 @@
     <!-- 账户域统一目录由 domainnav.js 渲染：7 个分区（页内切换）+ 3 个域链接，完整呈现 -->
   </div>
 
-<header><b>账号与服务 Account & Support</b><span class="hint">广告主自助设置 · 区别于运营「账号与权限」</span></header>
+<header><b>账号与服务</b><span class="hint">广告主自助设置 · 区别于运营「账号与权限」</span></header>
 <div class="wrap">
   <div class="panel"><h3 id="sec-profile" style="scroll-margin-top:76px">① 账户信息</h3>
   <p class="hint">注册时仅需邮箱+密码+品牌名。以下信息在需要时按需补全，不阻塞建计划与投放。</p>
@@ -38,7 +38,7 @@
   </div>
 
   <div class="panel"><h3 id="sec-billing" style="scroll-margin-top:76px">② 计费与支付</h3>
-  <div style="background:#1e2a44;border:1px solid #343946;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:12.5px;color:#cdd8f2;line-height:1.7"><b>💡 两套账的区别（极易混淆）</b><br>• <b>账户余额（钱包）</b>：决定你<b>能否参拍</b>。余额为 0 时，计划不会参与竞价、不会产生任何曝光。<br>• <b>计划预算</b>：决定<b>这条计划最多花多少</b>，是单条计划的花费上限。<br><span style="color:#9aa0ad">排查口诀：计划已充值但仍无曝光 → 先看账户余额是否为 0。</span></div>
+  <div style="background:#1e2129;border:1px solid #343946;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:12.5px;color:#c8ccd6;line-height:1.7"><b>💡 两套账的区别（极易混淆）</b><br>• <b>账户余额（钱包）</b>：决定你<b>能否参拍</b>。余额为 0 时，计划不会参与竞价、不会产生任何曝光。<br>• <b>计划预算</b>：决定<b>这条计划最多花多少</b>，是单条计划的花费上限。<br><span style="color:#9aa0ad">排查口诀：计划已充值但仍无曝光 → 先看账户余额是否为 0。</span></div>
   <div class="grid3" id="pay_stats"><div class="stat"><div class="val" id="pay_balance">¥0</div><div class="lbl">账户余额</div></div><div class="stat"><div class="val" id="pay_threshold">¥100</div><div class="lbl">低余额提醒阈值</div></div><div class="stat"><div class="val">扫码充值</div><div class="lbl">入账方式（需运营核验）</div></div></div>
   <div class="row" style="margin-top:12px;align-items:end">
     <div><label>低余额提醒阈值(元)</label><input id="pm_threshold" type="number" min="0" value="100"></div>
@@ -246,7 +246,7 @@
   </div>
   <div class="hint" id="mmp_hint" style="margin-top:8px">状态：<span id="mmp_state">未配置</span></div>
   <!-- ⑥b MMP 接入向导（需求①，2026-10-20）：让"接 MMP"从读文档拼 URL 变成 2 分钟复制粘贴 + 自检 -->
-  <div style="margin-top:14px;border-top:1px dashed #2b3a5e;padding-top:12px">
+  <div style="margin-top:14px;border-top:1px dashed #2a2e3a;padding-top:12px">
     <h4 style="font-size:13px;margin-bottom:6px">MMP 数据回流接入向导 <span class="hint">（生成可粘贴 URL → 自检变绿即可收到真实回传）</span></h4>
     <div class="hint" style="margin-bottom:8px">与上方配置的关系：上方保存的是 SKAN/API Key 等账号级参数；向导生成的是 <b>回传地址（含接入 token）</b>，
       粘贴进 MMP 后台后，转化回传会自动进入报表 ROAS 与出价模型（无需写一行代码）。</div>
@@ -301,7 +301,7 @@
   </div>
 </div>
 <script>window.AUTH_TITLE='广告主后台';</script>
-<script src="/ui.js?v=b4dbdbcc99"></script>
+<script src="/ui.js?v=3cc1c00d93"></script>
 <script>
 // 全页公用的转义：所有从服务端取回并插入 DOM 的文本都要过这一层
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -882,7 +882,7 @@ async function mmpProvision(){
     if (!r.ok || !d.ok) { el.innerHTML = '<div class="hint" style="color:#fca5a5">生成失败：' + mwEsc(d.error||('HTTP '+r.status)) + '</div>'; return; }
     const steps = (d.instructions||[]).map(s => '<li>' + mwEsc(s) + '</li>').join('');
     el.innerHTML =
-      '<div style="background:#12141a;border:1px solid #2b3a5e;border-radius:8px;padding:12px">' +
+      '<div style="background:#12141a;border:1px solid #2a2e3a;border-radius:8px;padding:12px">' +
       '<div style="font-size:12.5px;color:#9aa0ad;margin-bottom:4px">① 把这条 URL 粘贴进 <b>' + mwEsc(d.provider_label) + '</b> 的 Postback / 回传配置：</div>' +
       (d.postback_url
         ? '<textarea id="mw_url" readonly rows="3" style="width:100%;background:#081020;color:#c4b5fd;border:1px solid #2a2e3a;border-radius:6px;padding:8px;font-size:12px">' + mwEsc(d.postback_url) + '</textarea>' +
@@ -927,7 +927,7 @@ async function mmpHealth(){
     const mark = ok => ok ? '<span style="color:#34d399">✓</span>' : '<span style="color:#fbbf24">○</span>';
     const rows = (d.checklist||[]).map(x => '<div style="font-size:12.5px;color:' + (x.ok?'#86efac':'#a8b8d8') + '">' + mark(x.ok) + ' ' + mwEsc(x.label) + (x.ok?'':' <span class="hint">（' + mwEsc(x.hint||'') + '）</span>') + '</div>').join('');
     const stTxt = { live:'已接通（近 7 天有回传）', waiting:'已生成接入包，等待 MMP 回传', not_configured:'未配置' }[d.status] || d.status;
-    el.innerHTML = '<div style="background:#12141a;border:1px solid #2b3a5e;border-radius:8px;padding:10px">' +
+    el.innerHTML = '<div style="background:#12141a;border:1px solid #2a2e3a;border-radius:8px;padding:10px">' +
       '<div style="font-size:13px;color:#c4b5fd;font-weight:600;margin-bottom:6px">接入健康：' + mwEsc(stTxt) + '</div>' + rows +
       '<div class="hint" style="margin-top:6px">近 24h 回传 ' + d.inbound.h24 + ' 条（命中 ' + d.inbound.ok_h24 + '） · 近 7 天 ' + d.inbound.d7 + ' 条' +
       (d.inbound.match_rate_d7 != null ? ' · 命中率 ' + (d.inbound.match_rate_d7*100).toFixed(0) + '%' : '') +
@@ -1001,10 +1001,10 @@ loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 loadSettlement();
 </script>
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/console_top.js?v=ec81250a3a"></script>
-<script src="/domainnav.js?v=3adc0df2ea"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/console_top.js?v=6fb10c2635"></script>
+<script src="/domainnav.js?v=63eb049328"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/tablepager.js?v=abfcf5040d"></script>
+<script src="/tablepager.js?v=96fee1b0b0"></script>
 </body></html>

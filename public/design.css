@@ -255,8 +255,8 @@ header b{white-space:nowrap}
 
 /* —— 滚动条 —— */
 ::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:#1e2a44;border-radius:8px;border:2px solid var(--bg)}
-::-webkit-scrollbar-thumb:hover{background:#2a3a5c}
+::-webkit-scrollbar-thumb{background:#1e2129;border-radius:8px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:#2a2e3a}
 ::-webkit-scrollbar-track{background:transparent}
 
 /* —— 顶栏令牌对齐（供 console_top.js / nav.js 注入样式引用） —— */

@@ -58,7 +58,7 @@
         } else {
           d.items.forEach(function (it) {
             var sv = AG_SEV[it.sev] || AG_SEV.info;
-            h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #223052;margin-top:9px">'
+            h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #23262f;margin-top:9px">'
               + '<span style="flex:0 0 auto;font-size:11px;font-weight:700;color:' + sv[0] + ';border:1px solid ' + sv[0] + '55;border-radius:5px;padding:1px 7px;margin-top:1px">' + sv[1] + '</span>'
               + '<div style="flex:1"><div style="font-size:13px;color:#eceef2">' + esc(it.title) + '</div>'
               + (it.detail ? '<div class="hint" style="margin-top:2px">' + esc(it.detail) + '</div>' : '')

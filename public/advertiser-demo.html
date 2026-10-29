@@ -32,7 +32,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 /* ── 投放流程演示 ── */
 .journey{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
 .jstep{background:var(--panel,#15171f);border:1px solid var(--line);border-radius:14px;padding:15px 16px}
-.jstep .jn{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#3B82F6,#22D3EE);color:#0c0d12;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:9px}
+.jstep .jn{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#3B82F6,#8b5cf6);color:#0c0d12;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:9px}
 .jstep h3{margin:0 0 6px;font-size:14.5px}
 .jstep .jd{color:var(--muted);font-size:12px;line-height:1.8}
 .jform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
@@ -54,11 +54,11 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 .engine .ebody{padding:0 4px 8px}
 @media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.journey{grid-template-columns:1fr}.flywheel{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:680px){.grid{grid-template-columns:1fr}.wrap{padding:16px}}</style>
-<link rel="stylesheet" href="/design.css?v=af2a726baa">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
-<div style="max-width:1240px;margin:10px auto 0;padding:0 20px;line-height:1.6;color:#8fa1c4">三条链路 · <b style="color:#eceef2">① 广告主链路（本页）</b> ｜ <a href="/publisher-demo.html" style="color:#c4b5fd;">② 开发者链路</a></div>
+<div style="max-width:1240px;margin:10px auto 0;padding:0 20px;line-height:1.6;color:#9aa0ad">三条链路 · <b style="color:#eceef2">① 广告主链路（本页）</b> ｜ <a href="/publisher-demo.html" style="color:#c4b5fd;">② 开发者链路</a></div>
 <header>
   <h1>广告主演示 · 你定目标，系统管执行</h1>
   <div class="sub">演示的是投放运行后的状态：<b>目标、预算、素材由你决定，定向、出价、调优由系统按小时代管</b>，每一笔消耗可解释、可对账。下方先看投放流程演示，再点开「引擎内部」看撮合与结算的每个机制。实际上手有一次性步骤，见页尾「从演示到上手」。与 <a href="/publisher-demo.html">开发者演示</a> 互补，入口在 <a href="/demo.html">演示中心</a>。</div>
@@ -292,7 +292,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     <h3 style="margin:0 0 8px">⑥ 能力矩阵（广告主视角） <span class="tag">平台定位</span></h3>
     <div class="sub" style="font-size:12px">从广告主视角对比：AppLovin / Mintegral / AppLink 的能力差异。</div>
     <div class="tablewrap"><table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px">
-      <thead><tr style="background:#16203a;color:#d6d9e0">
+      <thead><tr style="background:#15171f;color:#d6d9e0">
         <th style="border:1px solid #23262f;padding:6px;text-align:left">能力维度</th>
         <th style="border:1px solid #23262f;padding:6px">AppLovin</th>
         <th style="border:1px solid #23262f;padding:6px">Mintegral</th>
@@ -663,23 +663,23 @@ log('广告主演示页面就绪：主线「投放流程演示」（你定目标
 <div style="max-width:1240px;margin:18px auto 0;padding:0 20px">
   <div style="border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px 20px;background:rgba(13,20,38,.6)">
     <b style="font-size:14px">从演示到上手：一次性步骤</b>
-    <p style="margin:8px 0 10px;color:#8fa1c4;font-size:12.5px;line-height:1.8">演示把几小时的工作压缩成 30 秒；真实投放从建计划到跑出数据以小时和天计。系统代管的是<b style="color:#eceef2">执行过程</b>（定向、出价、调优、对账），以下五步仍需你做一次——都在控制台自助完成：</p>
-    <ol style="margin:0;padding-left:20px;color:#8fa1c4;font-size:12.5px;line-height:2">
+    <p style="margin:8px 0 10px;color:#9aa0ad;font-size:12.5px;line-height:1.8">演示把几小时的工作压缩成 30 秒；真实投放从建计划到跑出数据以小时和天计。系统代管的是<b style="color:#eceef2">执行过程</b>（定向、出价、调优、对账），以下五步仍需你做一次——都在控制台自助完成：</p>
+    <ol style="margin:0;padding-left:20px;color:#9aa0ad;font-size:12.5px;line-height:2">
       <li><a href="/register.html" style="color:#a78bfa;text-decoration:none">注册广告主账号</a>——提交后进审核，未通过审核不产生任何扣费</li>
       <li><a href="/adv-account.html" style="color:#a78bfa;text-decoration:none">充值</a>——按实际消耗结算，无最低充值门槛</li>
       <li><a href="/campaigns.html" style="color:#a78bfa;text-decoration:none">建计划</a>——选优化目标（安装 / 事件 / 价值）、日预算、出价方式</li>
       <li><a href="/adv-media.html" style="color:#a78bfa;text-decoration:none">上传素材</a>——或在 <a href="/creative-auto.html" style="color:#a78bfa;text-decoration:none">创意工作台</a> 由 AI 生成多语言素材</li>
       <li><a href="/adv-attribution.html" style="color:#a78bfa;text-decoration:none">接归因回传</a>——MMP 或 S2S；回传越完整，D 因子越高，成本越低</li>
     </ol>
-    <p style="margin:10px 0 0;color:#8fa1c4;font-size:12.5px">之后日常只需要每周看一次 <a href="/growth-overview.html" style="color:#a78bfa;text-decoration:none">增长报告</a> 与 <a href="/adv-report.html" style="color:#a78bfa;text-decoration:none">投放报表</a>；调价、换素材这类动作系统会给建议，你确认即可。</p>
+    <p style="margin:10px 0 0;color:#9aa0ad;font-size:12.5px">之后日常只需要每周看一次 <a href="/growth-overview.html" style="color:#a78bfa;text-decoration:none">增长报告</a> 与 <a href="/adv-report.html" style="color:#a78bfa;text-decoration:none">投放报表</a>；调价、换素材这类动作系统会给建议，你确认即可。</p>
   </div>
 </div>
 
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/nav.js?v=3b1f9fd5d6"></script>
-<script src="/demo-map.js?v=8397c02c9f"></script>
-<script src="/demo-roadmap.js?v=4038b3d4c5"></script>
-<script src="/demo-nav.js?v=c6b2dfa597"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/demo-map.js?v=11de32f4cf"></script>
+<script src="/demo-roadmap.js?v=506a644b64"></script>
+<script src="/demo-nav.js?v=87b4d8a849"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/consent.js?v=be4bec9050"></script>

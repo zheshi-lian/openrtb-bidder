@@ -13,10 +13,10 @@
   var DEFAULT_PAGE_SIZE = 15;
   var THRESHOLD = 15; // 行数不超过该值不翻页
   var CSS = '.tp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;margin-top:6px;font-size:12px;color:#9aa0ad;background:#12141a;border:1px solid #262a35;border-radius:8px}' +
-    '.tp-bar button{padding:3px 10px;font-size:12px;border:1px solid #343946;background:#15171f;color:#cdd8f2;border-radius:6px;cursor:pointer}' +
+    '.tp-bar button{padding:3px 10px;font-size:12px;border:1px solid #343946;background:#15171f;color:#c8ccd6;border-radius:6px;cursor:pointer}' +
     '.tp-bar button:disabled{opacity:.4;cursor:default}' +
     '.tp-bar select{padding:3px 6px;font-size:12px;border:1px solid #343946;background:#12141a;color:#eceef2;border-radius:6px}' +
-    '.tp-bar b{color:#cdd8f2}';
+    '.tp-bar b{color:#c8ccd6}';
 
   function styleOnce() {
     if (document.getElementById('tp-style')) return;

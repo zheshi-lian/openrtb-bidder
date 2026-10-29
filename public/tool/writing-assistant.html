@@ -8,7 +8,7 @@
 <style>
   :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--line:#262a35}
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1e2129 0%,var(--bg) 55%);color:var(--fg);font:15px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
   .wrap{max-width:900px;margin:0 auto;padding:50px 20px 90px}
   h1{font-size:30px;margin:0 0 6px}
   .sub{color:var(--mut);margin:0 0 22px;font-size:14px}
@@ -37,7 +37,7 @@
   .out{white-space:pre-wrap;line-height:1.95;font-size:14.5px;color:#dbe6ff}
   .err{display:none;margin-top:14px;border:1px solid #7f2b2b;background:rgba(248,113,113,.08);color:#fca5a5;border-radius:9px;padding:11px 13px;font-size:13px}
   .err.on{display:block}
-  .note{border-left:3px solid var(--acc2);background:#15171f;padding:11px 13px;border-radius:8px;font-size:13px;color:#cdd8f2;margin-top:14px;line-height:1.8}
+  .note{border-left:3px solid var(--acc2);background:#15171f;padding:11px 13px;border-radius:8px;font-size:13px;color:#c8ccd6;margin-top:14px;line-height:1.8}
   .small{font-size:12px;color:var(--mut)}
   .count{float:right;font-size:11px;color:var(--mut)}
   a{color:var(--acc2)}
@@ -56,11 +56,11 @@
   .pubdesk.on{display:block}
   .pub-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .pub{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid #343946;
-    background:#13151c;color:#cdd8f2;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
+    background:#13151c;color:#c8ccd6;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
   .pub:hover{border-color:var(--acc2);color:#fff}
   .pub.hot{background:rgba(139,92,246,.16);border-color:#8b5cf6;color:#9fd4ff;font-weight:600}
 </style>
-<link rel="stylesheet" href="/design.css?v=a7f73995cd">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body data-consumer="1">
 <div id="applink-nav" style="min-height:56px"></div>
@@ -120,10 +120,10 @@
       </div>
       <div class="out" id="out"></div>
       <div class="pubdesk" id="pubdesk">
-        <div style="font-size:12px;color:var(--mut)">📤 <b style="color:#cdd8f2">发布台</b> · 复制成平台格式，或直接去发布</div>
+        <div style="font-size:12px;color:var(--mut)">📤 <b style="color:#c8ccd6">发布台</b> · 复制成平台格式，或直接去发布</div>
         <div class="pub-row" id="pubBtns"></div>
       </div>
-      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2b3a5e;border-radius:9px;background:rgba(139,92,246,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
+      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2a2e3a;border-radius:9px;background:rgba(139,92,246,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
       <div id="deepOut" style="margin-top:12px"></div>
       <div id="ai-native-zone" style="display:none">
         <div class="al-slot" data-placement="writing_ai_result" data-format="ai_result" data-cat="tools" data-geo="CN" data-defer="1"></div>
@@ -317,7 +317,7 @@
       var x = c.getContext('2d');
       if (!x) return;
       var bg = x.createLinearGradient(0, 0, 1080, 1440);
-      bg.addColorStop(0, '#1b2a52'); bg.addColorStop(1, '#0c0d12');
+      bg.addColorStop(0, '#1e2129'); bg.addColorStop(1, '#0c0d12');
       x.fillStyle = bg; x.fillRect(0, 0, 1080, 1440);
       x.fillStyle = 'rgba(139,92,246,.9)'; x.fillRect(80, 96, 64, 8);
       x.fillStyle = '#ffffff'; x.font = 'bold 76px "PingFang SC","Microsoft YaHei",sans-serif';
@@ -390,8 +390,8 @@
 })();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=n20261027b"></script>
-<script src="/footer.js?v=f20261027b"></script>
+<script src="/nav.js?v=58c143df05"></script>
+<script src="/footer.js?v=76383f83cb"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
 <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
@@ -411,9 +411,9 @@
   });
 })();
 </script>
-<script src="/play-next.js?v=2" defer></script>
-<script src="/track.js?v=plat1" data-app="writing" defer></script>
-<script src="/pub_sdk.js?v=2.3.2"></script>
+<script src="/play-next.js?v=1a2d75802d" defer></script>
+<script src="/track.js?v=80800af246" data-app="writing" defer></script>
+<script src="/pub_sdk.js?v=3c87a59601"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {

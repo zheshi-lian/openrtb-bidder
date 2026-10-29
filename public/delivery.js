@@ -84,7 +84,7 @@ async function loadPerf() {
     if (d.total) {
       const tr = document.createElement('tr');
       tr.style.fontWeight = '700';
-      tr.style.background = '#132043';
+      tr.style.background = '#12141a';
       const ctr = d.total.impressions ? (d.total.clicks / d.total.impressions * 100).toFixed(2) : '0';
       const cpm = d.total.impressions ? (d.total.spend_cny / d.total.impressions * 1000).toFixed(2) : '0';
       tr.innerHTML = '<td>合计</td><td>' + d.total.impressions.toLocaleString() + '</td><td>' + d.total.clicks + '</td><td>' + ctr + '%</td><td>¥' + d.total.spend_cny.toFixed(2) + '</td><td>' + cpm + '</td><td>' + d.total.conversions + '</td><td>' + (d.total.spend_cny ? (d.total.gmv_cny / d.total.spend_cny).toFixed(2) : '0') + '</td>';

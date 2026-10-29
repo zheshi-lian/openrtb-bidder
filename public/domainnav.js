@@ -232,7 +232,7 @@
     // ★ 自动反查所属域：不再手工维护路径列表，加页面只要进 sitemap.js 就自动有目录
     var d = SITE.domainOf(path);
     if (!d) return;
-    // ★ 0 三级域（sections 与 links 皆空，如「广告系列 Campaigns」「归因 / 追踪 Attribution」）：
+    // ★ 0 三级域（sections 与 links 皆空，如「广告系列」「归因与追踪」）：
     //   目录里没有任何可导航的条目，留着就是一个 padding:14px 的空白灰盒子——
     //   比"没有目录"更像故障（用户会以为条目被吞了）。这里直接把宿主摘掉，并在控制台留一条线索。
     if ((!d.sections || !d.sections.length) && (!d.links || !d.links.length)) {

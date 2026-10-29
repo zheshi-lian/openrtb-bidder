@@ -73,7 +73,7 @@
   .btn{display:inline-block;padding:13px 24px;border-radius:11px;font-weight:700;font-size:14.5px;cursor:pointer;
     border:0;transition:transform .18s var(--ease),box-shadow .18s ease,background .18s ease,border-color .18s ease,color .18s ease}
   .btn.p{background:#8b5cf6;color:#fff;box-shadow:0 10px 26px -12px rgba(0,0,0,.5)}
-  .btn.p:hover{transform:translateY(-2px);box-shadow:0 16px 34px -12px rgba(139,92,246,.78);color:#04122a}
+  .btn.p:hover{filter:brightness(.93);box-shadow:0 16px 34px -16px rgba(0,0,0,.5);color:#fff}
   .btn.g{background:var(--panel);color:var(--fg);border:1px solid var(--line-hi)}
   .btn.g:hover{transform:translateY(-2px);background:var(--panel-hi);border-color:rgba(167,139,250,.42);color:#fff}
   .hero-main{padding:15px 32px;font-size:15.5px;box-shadow:0 14px 34px -12px rgba(139,92,246,.85)}
@@ -270,8 +270,8 @@
   }
   /* 细滚动条 */
   ::-webkit-scrollbar{width:10px;height:10px}
-  ::-webkit-scrollbar-thumb{background:#1e2a44;border-radius:8px;border:2px solid #0c0d12}
-  ::-webkit-scrollbar-thumb:hover{background:#2a3a5c}
+  ::-webkit-scrollbar-thumb{background:#1e2129;border-radius:8px;border:2px solid #0c0d12}
+  ::-webkit-scrollbar-thumb:hover{background:#2a2e3a}
   ::-webkit-scrollbar-track{background:transparent}
 
   /* ═══ 案例（Case Study）═══
@@ -383,7 +383,7 @@
 
 <!-- ═══════════ 双边价值：一台引擎，两本可验证的账 ═══════════ -->
 <section><div class="wrap">
-  <span class="eyebrow">VALUE · 广告主与开发者，各自得到什么</span>
+  <span class="eyebrow">价值 · 广告主与开发者，各自得到什么</span>
   <h2>钱花在哪、收益怎么来，逐笔可查</h2>
   <p class="h2sub">平台不赚买卖价差，收入只按成交额计提固定比例——<b>你跑出效果，我们才有收入</b>。</p>
   <div class="vp-grid">
@@ -412,7 +412,7 @@
 
 <!-- ═══════════ 增长平台能力：按"能帮你做什么"组织，不按技术模块 ═══════════ -->
 <section style="padding-top:10px"><div class="wrap">
-  <span class="eyebrow">PLATFORM · 增长平台能力</span>
+  <span class="eyebrow">平台能力</span>
   <h2>一个账户，五件事一起增长</h2>
   <p class="h2sub">获客、素材、竞价、归因、GEO——同一账户、同一套数据，<b>状态标注即实际状态</b>。</p>
   <div class="caps">
@@ -452,7 +452,7 @@
 <!-- ═══════════ 两项增长服务：不投广告也能用 ═══════════
      2026-10-28：冷启动期不摆数据，摆服务；讲清"投入什么、得到什么、改变什么决策"，不喊口号。 -->
 <section id="products" style="padding-top:10px"><div class="wrap">
-  <span class="eyebrow">SERVICES · 两项增长服务</span>
+  <span class="eyebrow">服务 · 两项增长服务</span>
   <h2>不投广告，也能先拿到增长结论</h2>
   <p class="h2sub">两项服务都基于你自己的数据与页面，输出的是<b>可直接执行的结论</b>——先看结论，再决定是否投放。</p>
   <div class="paths">
@@ -476,7 +476,7 @@
 
 <!-- ═══════════ 尽调清单：不问"谁更大"，问"我的钱花到哪里去了" ═══════════ -->
 <section><div class="wrap">
-  <span class="eyebrow">DUE DILIGENCE · 你可以验证什么</span>
+  <span class="eyebrow">尽调 · 你可以验证什么</span>
   <h2>选择平台时，你应该验证什么</h2>
   <p class="h2sub">不问「谁更大」，问「我的钱花到哪里去了」。以下每一项都可以在本站当场验证——不依赖信任，只看数据。</p>
   <div class="tablewrap">
@@ -497,7 +497,7 @@
 
 <!-- ═══════════ 定价 CTA ═══════════ -->
 <section id="pricing-cta" style="padding-top:10px"><div class="wrap"><div class="endcard">
-  <span class="eyebrow">PRICING</span>
+  <span class="eyebrow">定价</span>
   <h2>定价清晰 · 无最低门槛</h2>
   <p class="h2sub" style="margin:0 auto 22px;max-width:640px">广告主按实际消耗结算，无最低充值；开发者按约定比例实时分成。平台不赚买卖价差——<b>你跑出效果，我们才有收入</b>。</p>
   <div class="cta">
@@ -524,7 +524,7 @@
      而 VOC / 产品问题走同一张表单，才能在同一个池子里被分派和统计。 -->
 <section id="demo-request" style="padding:26px 0 8px"><div class="wrap">
   <div class="card" style="padding:24px 26px">
-    <span class="eyebrow">BOOK A CALL</span>
+    <span class="eyebrow">预约演示</span>
     <h2 style="margin:6px 0 6px">预约演示 · 提交诉求</h2>
     <p class="h2sub" style="margin-top:0">留下联系方式，我们按你选的链路安排对口的人跟进。产品建议（VOC）与问题反馈也走这里——不用先注册，也不要求你先看完文档。</p>
     <form id="lead-form" novalidate style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px">
@@ -564,6 +564,94 @@
   </div>
 </div></section>
 
+<section style="padding-top:10px"><div class="wrap">
+  <span class="eyebrow">平台能力</span>
+  <h2>一个账户，四件事一起增长</h2>
+  <p class="h2sub">获客、留存、效率、信任——四件事在同一个账户、同一套数据上完成。以下每一项都对应可运行的页面或接口，<b>不是宣传语</b>；状态标注即实际状态。</p>
+  <div class="caps">
+    <div class="cap reveal">
+      <div class="ic">🧭</div>
+      <h3>AI 增长看板 <span class="pill">已上线</span></h3>
+      <p>一张表看清一个 App 的增长全景：商店表现、<b>已授权了哪些广告平台与聚合</b>（app-ads.txt）、同簇基准、AI 洞察归因，外加 <b>SEO/GEO 落地页体检</b>——评估你的页面在 AI 引擎答案里的兼容性，AppLovin / Pangle 的 CTR 工具没有这一层。<b>不接竞价也能用</b>。</p>
+      <a class="go" href="/growth-overview.html">进入增长看板 →</a>
+    </div>
+    <div class="cap reveal">
+      <div class="ic">🎨</div>
+      <h3>AI Creative Studio <span class="pill">已上线</span></h3>
+      <p>输入 App 链接或投放目标，批量产出<b>可直接投放</b>的多语言文案、图片与 AI 原生形态专用素材；自动 A/B 且<b>带语料记忆</b>——胜出文案与调色板回灌下一轮生成，跑得越久越懂你的受众。</p>
+      <a class="go" href="/creative-auto.html">进入创意工作台 →</a>
+    </div>
+    <div class="cap reveal">
+      <div class="ic">⚡</div>
+      <h3>LinkOS 竞价引擎 <span class="pill">已上线</span></h3>
+      <p>多买方同场竞价，eCPM′ 价值排序，二价清算；外部 DSP 走标准 OpenRTB 2.6 <b>自助参拍</b>。<b>AI 原生位支持 CPA 延迟计费</b>——答案赞助/任务奖励按转化结算，不按曝光计费。</p>
+      <a class="go" href="#live" data-autobid="1">本页当场验证 →</a>
+    </div>
+    <div class="cap reveal">
+      <div class="ic">📈</div>
+      <h3>归因与增长度量 <span class="pill">已上线</span></h3>
+      <p>UTM 规范与事件字典、站内与 MMP 双通道对账、AppsFlyer / Adjust 等 6 家回传与 SKAN 入账；<b>回传完整度直接进排序公式</b>（D 因子），数据给得全，成本达标概率与出价就更高。</p>
+      <a class="go" href="/adv-attribution.html">进入归因工作台 →</a>
+    </div>
+    <div class="cap reveal">
+      <div class="ic">🧩</div>
+      <h3>AI 原生广告 + 交互特征 <span class="pill">已上线</span></h3>
+      <p>6 个不遮挡答案、可一键关闭、明示广告的 AI 原生位——含「答案赞助」与「任务奖励·真互动」；读取任务阶段与打断成本，决定"何时出、出哪种"，已在我们自有产品上真实投放计费。</p>
+      <a class="go" href="/ai-native-demo.html">看意图识别演示 →</a>
+    </div>
+    <div class="cap reveal">
+      <div class="ic">🛡️</div>
+      <h3>意图与隐私 <span class="pill">已上线</span></h3>
+      <p>授权式 OneID，端侧只收数值与分档、对话原文不出设备；净室只输出聚合结果。品牌安全按 IAB/GARM 分层，可见性按 OMID 几何标准度量。</p>
+      <a class="go" href="/intent-privacy.html">查看合规设计 →</a>
+    </div>
+  </div>
+  <p class="h2sub" style="margin-top:16px;font-size:12.5px">自动出价与预算护栏已上线；AI 素材带语料记忆——胜出文案与调色板自动回灌下一轮生成。<a href="/tool/image-tool.html" style="color:inherit;text-decoration:underline">文生视频素材</a>同样已上线。我们维持"<b>不拿未上线的东西当已上线讲</b>"的口径——页面状态标注即实际状态。</p>
+</div></section>
+
+
+<!-- ═══════════ 案例：可复现的证据，而不是形容词 ═══════════
+     为什么这里的数字都不写"提升 X%"：平台没有在任何真实付费客户上跑过接前/接后对照，
+     编一个百分比就是虚假陈述，尽调一定被推翻。所以只写已发生的事实 + 怎么自己算一遍。
+     数据来源：GET /api/public/case-study（匿名），与 scripts/case_study_data.js 同一个引擎。 -->
+<section id="cases" style="padding-top:10px"><div class="wrap">
+  <span class="eyebrow">案例 · 现场可复现</span>
+  <h2>不写"提升 20%"，写你可以自己算一遍的数字</h2>
+  <p class="h2sub">以下每个案例都由平台<b>记账数据</b>生成，<b>没有任何手写数</b>：后台报表用的是同一份聚合口径，随时可以复算。每项都标了来源表，欢迎逐条核对。</p>
+  <!-- 口径标签：由 /api/public/case-study 的 caliber 字段渲染，不是手写文案。
+       此前接口里有 label/notes、前端却不渲染 → 访客看到金额却看不到"这是演示环境记账口径"，属对外陈述风险。 -->
+  <div class="calbox" id="caseCaliber"></div>
+  <div class="ovrow" id="caseOv"><span class="small">正在读取真实数据…</span></div>
+  <div class="cases" id="caseList"></div>
+  
+</div></section>
+
+<section style="padding-top:10px"><div class="wrap">
+  <span class="eyebrow">开始 · 两种方式</span>
+  <h2>不必先接竞价，今天就能开工</h2>
+  <p class="h2sub">工具的价值来自<b>你的产出</b>，不来自我们的成交——所以它不需要你先相信我们的交易所。看清楚了，再决定要不要把预算交给我们。</p>
+  <div class="paths">
+    <div class="path reveal">
+      <span class="n">路径 A · 工具先行</span>
+      <h3>不改一行代码，先看清增长</h3>
+      <p>在控制台打开 AI 增长看板与素材工作台：用你自己的数据看到增长问题、同簇基准与可直接执行的建议；素材批量产出、自动 A/B。准备好，再接竞价。</p>
+      <div class="acts">
+        <a class="btn p" href="/register.html">注册后进入控制台</a>
+        <a class="btn g" href="/growth-overview.html">看增长看板</a>
+      </div>
+    </div>
+    <div class="path reveal">
+      <span class="n">路径 B · 交易闭环</span>
+      <h3>5 分钟接入，真实竞价</h3>
+      <p>开发者填写域名即拿 <code>api_key</code> 与埋点代码；广告主注册、充值、建计划，随后进入真实拍卖：二价扣费、双端账本、逐笔可对。上面那一屏就是链路本身。</p>
+      <div class="acts">
+        <a class="btn p" href="/register.html#publisher">开发者入驻 · 取密钥</a>
+        <a class="btn g" href="/register.html">广告主注册</a>
+      </div>
+    </div>
+  </div>
+  <p class="h2sub" style="margin-top:16px;font-size:12.5px">两条路径通向 LinkOS 引擎、同一本账。全部自助完成，无需销售介入；广告主提交注册后进入审核，<b>未通过审核不产生任何扣费</b>。</p>
+</div></section>
 <footer><div class="wrap">
   <div>AppLink · AI 驱动的全自动增长平台（广告主增长 · 开发者变现 · 实时竞价引擎）</div>
   <div class="fnav" style="margin-top:8px">
@@ -833,9 +921,82 @@
 })();
 </script>
 
-<script src="/sitemap.js?v=9ec4621326"></script>
-<script src="/nav.js?v=3b1f9fd5d6"></script>
+<script src="/sitemap.js?v=55f985276a"></script>
+<script src="/nav.js?v=0b461e78a9"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/track.js?v=80800af246" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
+
+<script>
+// ===== 案例：拉 GET /api/public/case-study 实时渲染 =====
+// 为什么不用静态文案：静态会腐化（改了功能没人同步改文案），而这里的数据与后台报表同源，
+// 谁都能自己跑一遍 scripts/case_study_data.js 核对。接口失败时整段降级为提示，不留下空卡片。
+(function () {
+  var ov = document.getElementById('caseOv'), list = document.getElementById('caseList'),
+      sec = document.getElementById('cases');
+  if (!ov || !list) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+  function dl(items) {
+    return '<dl>' + (items || []).map(function (f) {
+      return '<dt>' + esc(f.label) + '</dt><dd>' + esc(f.value) + (f.unit ? ' ' + esc(f.unit) : '') + '</dd>';
+    }).join('') + '</dl>';
+  }
+  fetch('/api/public/case-study?limit=3').then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
+    .then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || 'no data');
+      // 口径先于数字：接口返回了 caliber.label/notes 却一直没渲染 → 访客只看到金额、看不到
+      // "这是演示环境记账口径"。任何引用这些数字的人，第一眼必须看到性质说明。
+      var cb = document.getElementById('caseCaliber');
+      if (cb) {
+        var cal = j.caliber || {}, notes = cal.notes || [];
+        cb.innerHTML = (cal.label ? '<span class="pill cal">' + esc(cal.label) + '</span> ' : '')
+          + (notes.length
+            ? '<details><summary>口径说明（' + notes.length + ' 条 · 引用这些数字前请先读）</summary><ul>'
+              + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>'
+            : '');
+      }
+      var o = j.overview || {};
+      ov.innerHTML = [
+        '<span>竞价胜出 <b>' + esc(o.wins) + '</b> 次</span>',
+        '<span>成交金额 <b>¥' + esc(o.gmv_cny) + '</b></span>',
+        '<span>在用媒体 <b>' + esc(o.publishers) + '</b> 家</span>',
+        '<span>参拍计划 <b>' + esc(o.campaigns_running) + '</b> 个</span>',
+        '<span>使用形态 <b>' + esc(o.formats_used) + '</b> 种</span>',
+        '<span>AI 交互特征 <b>' + esc(o.ai_feature_rows) + '</b> 条</span>',
+      ].join('');
+      var cases = (j.cases || []).filter(function (c) { return !c.error; });
+      if (!cases.length) { list.innerHTML = '<div class="case"><div class="scen">当前无可展示的案例数据。</div></div>'; return; }
+      list.innerHTML = cases.map(function (c) {
+        var supply = dl(c.supply), market = dl(c.market), demand = c.demand && c.demand.length ? '<div class="grp">需求侧</div>' + dl(c.demand) : '';
+        return '<div class="case reveal">' +
+          '<h3>' + esc(c.name) + '</h3>' +
+          '<div class="dom">' + esc(c.domain) + ' · ' + esc(c.vertical) + ' · ' + esc(c.role) + '</div>' +
+          '<div class="scen">' + esc(c.scenario) + '</div>' +
+          '<div class="grp">供给侧</div>' + supply +
+          '<div class="grp">市场结构</div>' + market + demand +
+          '<div class="repro">复现：' + (c.verify || []).map(esc).join(' ｜ ') + '</div>' +
+          '</div>';
+      }).join('');
+      // 补 reveal 进场：本段是异步渲染的，页面初始化时的 observer 早就跑完了
+      if (window.IntersectionObserver) {
+        var io = new IntersectionObserver(function (es) {
+          es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+        }, { threshold: .12 });
+        Array.prototype.forEach.call(list.querySelectorAll('.reveal'), function (el) { io.observe(el); });
+      } else {
+        Array.prototype.forEach.call(list.querySelectorAll('.reveal'), function (el) { el.classList.add('in'); });
+      }
+    })
+    .catch(function (e) {
+      if (sec) sec.querySelector('.h2sub').innerHTML =
+        '案例数据暂时无法读取（' + esc(e.message) + '）。你可以直接跑 <code>node scripts/case_study_data.js</code>，'
+        + '或到 <a href="/demo-console.html" style="color:var(--acc2)">演示控制台</a> 一键实跑，结果是一样的。';
+      list.innerHTML = '';
+      ov.innerHTML = '';
+      var cb2 = document.getElementById('caseCaliber'); if (cb2) cb2.innerHTML = '';
+    });
+})();
+
+</script>
 </body></html>
