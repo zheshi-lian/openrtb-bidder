@@ -307,6 +307,23 @@ window.Onboarding = (function () {
       return s.check().catch(function () { return { done: false, hint: '状态获取失败' }; });
     }));
 
+    // 自动折叠（2026-10-30 体验走查）：完成 ≥4 步后，整卡清单不再占首屏——收成一行进度条，
+    // 可「展开清单」回看，可 ✕ 永久关闭。归属裁决：概览页保留（收款/自检不属于单元页职责），
+    // 但默认不再推给已完成接入的老账号。
+    var doneEarly = steps.filter(function (s, i) {
+      return s.manual ? localStorage.getItem(lsKey(role, s.id)) === '1' : !!(results[i] && results[i].done);
+    }).length;
+    var compactKey = 'applink_onb_compact_' + role;
+    if (doneEarly >= steps.length - 2 && sessionStorage.getItem(compactKey) !== '0') {
+      host.innerHTML = '<div style="display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid #234a35;background:#12241a;border-radius:8px;font-size:12.5px">' +
+        '<span>✅ 上手引导 ' + doneEarly + ' / ' + steps.length + ' 已完成——接入主链路已基本走完</span>' +
+        '<a href="#" id="onb-expand" style="color:#a78bfa">展开清单</a>' +
+        '<span style="flex:1"></span><button class="onb-x" id="onb-x2" title="不再显示">✕</button></div>';
+      document.getElementById('onb-expand').onclick = function (e) { e.preventDefault(); sessionStorage.setItem(compactKey, '0'); mount(role, elId); };
+      document.getElementById('onb-x2').onclick = function () { localStorage.setItem(hiddenKey, '1'); host.innerHTML = ''; };
+      return;
+    }
+
     var box = document.getElementById('onb-steps');
     box.innerHTML = steps.map(function (s, i) {
       var manualDone = s.manual && localStorage.getItem(lsKey(role, s.id)) === '1';

@@ -83,17 +83,9 @@
     <div id="drillHealth"></div>
     <div id="drillTable"></div>
   </div>
-  <!-- 「分媒体方明细（SSP 全局）」已从本页移除（2026-10-22 走查反馈）：
-       这是平台运营/财务口径的表（所有媒体的收入、分成、平台毛利），媒体看了既无权限也无意义，
-       而且与运营后台 /dashboard.html 的「SSP 媒体方结算」是同源同字段的重复实现（同一个 /ssp/report）。
-       媒体侧只保留"我自己的"那一行；要看全平台，运营去 dashboard / reports。 -->
-  <div class="card" id="globalCard">
-    <h3 style="font-size:14px;margin:0 0 6px">只看你自己的，不看别人的</h3>
-    <div class="hint">本页所有数字都是<b>你的站点</b>口径（按登录身份 / api_key 隔离）。
-      平台全局的「分媒体方结算」在运营后台 <a href="/dashboard.html" style="color:#c4b5fd">实时大盘 → SSP 媒体方结算</a>
-      （需管理员身份）；广告主消费与平台毛利对账在 <a href="/reports.html" style="color:#c4b5fd">结算报表</a>。
-      你是媒体，这两张表不会开放给你——看不到别人的收益，也是给你的数据边界。</div>
-  </div>
+  <!-- 「分媒体方明细（SSP 全局）」与「数据边界说明卡」均已移除：
+       媒体侧天然只拉到自己站点的数据（登录身份 / api_key 隔离），无需向用户解释平台内部权限结构；
+       管理员访问本页时由 JS 注入一条与角色一致的全媒体汇总提示（见脚本末尾 admin 分支）。 -->
   <script>
     function fillKpi(d){
       const fillRate = d.impressions ? '' : '';
@@ -190,31 +182,61 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
     // ── 细分下钻（dims 参数由后端 publisherReport 支持：ad_unit/product/day/hour/country）──
     var HEALTH = { healthy: ['正常', '#34d399'], warning: ['漏量/漏看', '#fbbf24'], critical: ['零胜出', '#f87171'] };
-    function renderDrill(d){
+
+    // ── 通用客户端翻页（2026-10-30 对标 MAX Advanced Reporting）：大表不再一屏铺 30+ 行 ──
+    const _pagers = {};
+    function pageRows(key, rows, per, renderFn, mountEl, prefix){
+      const st = _pagers[key] || (_pagers[key] = { page: 0, per: per });
+      st.total = rows.length;
+      const pages = Math.max(1, Math.ceil(rows.length / st.per));
+      if (st.page >= pages) st.page = pages - 1;
+      const slice = rows.slice(st.page * st.per, (st.page + 1) * st.per);
+      const bar = rows.length > st.per
+        ? '<div style="display:flex;gap:8px;align-items:center;margin:6px 0 2px;font-size:12px">' +
+          '<button class="pg-btn" data-pg="' + key + '" data-d="-1"' + (st.page === 0 ? ' disabled' : '') + '>← 上一页</button>' +
+          '<span class="muted">第 ' + (st.page + 1) + ' / ' + pages + ' 页 · 共 ' + rows.length + ' 行</span>' +
+          '<button class="pg-btn" data-pg="' + key + '" data-d="1"' + (st.page >= pages - 1 ? ' disabled' : '') + '>下一页 →</button>' +
+          '<select class="pg-btn" data-ps="' + key + '" style="padding:2px 4px">' + [10,20,50].map(function(n){ return '<option value="'+n+'"'+(n===st.per?' selected':'')+'>'+n+' 行/页</option>'; }).join('') + '</select>' +
+          '</div>'
+        : '';
+      mountEl.innerHTML = (prefix||'') + bar + renderFn(slice);
+      mountEl.querySelectorAll('[data-pg]').forEach(function(b){ b.onclick = function(){ st.page += Number(b.getAttribute('data-d')); renderDrillFromState(); }; });
+      mountEl.querySelectorAll('[data-ps]').forEach(function(sel){ sel.onchange = function(){ st.per = Number(sel.value); st.page = 0; renderDrillFromState(); }; });
+    }
+
+    let _lastDrill = null;
+    function renderDrillFromState(){ if (_lastDrill) renderDrill(_lastDrill, true); }
+    function renderDrill(d, fromState){
+      if (!fromState) _lastDrill = d;
       const card = document.getElementById('drillCard');
       if(!d.rows || !d.ad_units){ card.style.display='none'; return; }
       card.style.display='block';
       // ① 单元健康表（ad_units：健康度=定义却零胜出 / 可见率<50%）
       const HB = (h) => { const m = HEALTH[h] || ['未知', '#9aa0ad']; return '<span style="color:'+m[1]+';font-weight:700">'+m[0]+'</span>'; };
-      let hh = '<b style="font-size:13px">广告单元健康度</b><div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>单元</th><th>格式</th><th>状态</th><th>胜出</th><th>收益(分成)</th><th>可见率</th><th>健康</th></tr></thead><tbody>';
       const units = (d.ad_units||[]);
-      units.forEach(function(u){
-        hh += '<tr><td>'+String(u.ad_unit_id||'').slice(0,18)+(u.name?'<br><span class="muted">'+u.name+'</span>':'')+'</td><td>'+u.format+'</td><td>'+(u.status==='active'?'启用':'暂停')+'</td><td>'+u.wins+'</td><td>'+(u.payout_cny||0).toFixed(4)+'</td><td>'+(u.view_rate==null?'—':(u.view_rate*100).toFixed(0)+'%')+'</td><td>'+HB(u.health)+'</td></tr>';
-      });
-      hh += '</tbody></table></div>';
-      if(units.some(u=>u.health!=='healthy')) hh += '<div class="hint" style="margin-top:6px">⚠ 黄/红单元在漏量或漏看：零胜出先查底价与请求是否到达（集成自检），可见率低查广告位布局（是否被折叠/首屏外）。</div>';
-      document.getElementById('drillHealth').innerHTML = hh;
+      // 排序：问题单元（漏量/漏看/零胜出）置顶，正常靠后——排障者优先，而不是按 ID 顺序翻找
+      const rank = { critical: 0, warning: 1, healthy: 2 };
+      units.sort(function(a,b){ return (rank[a.health]??9)-(rank[b.health]??9) || b.wins-a.wins; });
+      const healthRow = function(u){
+        return '<tr><td>'+String(u.ad_unit_id||'').slice(0,18)+(u.name?'<br><span class="muted">'+u.name+'</span>':'')+'</td><td>'+u.format+'</td><td>'+(u.status==='active'?'启用':'暂停')+'</td><td>'+u.wins+'</td><td>'+(u.payout_cny||0).toFixed(4)+'</td><td>'+(u.view_rate==null?'—':(u.view_rate*100).toFixed(0)+'%')+'</td><td>'+HB(u.health)+'</td></tr>';
+      };
+      const hh = '<b style="font-size:13px">广告单元健康度</b>' +
+        (units.some(u=>u.health!=='healthy') ? '<div class="hint" style="margin-top:6px">⚠ 黄/红单元在漏量或漏看，已自动置顶：零胜出先查底价与请求是否到达（集成自检），可见率低查广告位布局（是否被折叠/首屏外）。</div>' : '');
+      pageRows('health', units, 10, function(slice){
+        return '<div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>单元</th><th>格式</th><th>状态</th><th>胜出</th><th>收益(分成)</th><th>可见率</th><th>健康</th></tr></thead><tbody>' +
+          slice.map(healthRow).join('') + '</tbody></table></div>';
+      }, document.getElementById('drillHealth'), hh);
       // ② 维度下钻表
       const dl = (d.dim_label||'广告位');
-      let h = '<b style="font-size:13px">维度：'+dl+' · 近 '+d.days+' 天</b><div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>'+dl+'</th><th>请求</th><th>胜出</th><th>填充率</th><th>请求 eCPM</th><th>收益(分成)</th></tr></thead><tbody>';
       const fmtKey = function(k){ if(document.getElementById('drillDim').value==='day'){ const d=new Date(k); if(!isNaN(d)) return (d.getMonth()+1)+'月'+d.getDate()+'日'; } return k; };
-      (d.rows||[]).forEach(function(r){
-        const fr = r.fill_rate==null ? '—' : (r.fill_rate*100).toFixed(1)+'%';
-        h += '<tr'+(r.archived?' style="opacity:.5"':'')+'><td>'+fmtKey(r.key)+(r.archived?' <span class="muted">(已下线)</span>':'')+(r.anomaly?' <span class="muted" title="胜出数大于请求数，通常是统计口径">⚠</span>':'')+'</td><td>'+r.requests+'</td><td>'+r.wins+'</td><td>'+fr+'</td><td>'+(r.ecpm_cny==null?'—':r.ecpm_cny)+'</td><td>'+(r.payout_cny||0).toFixed(4)+'</td></tr>';
-      });
-      h += '</tbody></table></div>';
-      if(!(d.rows||[]).length) h += '<div class="muted">该维度在窗口内没有请求样本。</div>';
-      document.getElementById('drillTable').innerHTML = h;
+      const hPrefix = '<b style="font-size:13px">维度：'+dl+' · 近 '+d.days+' 天</b>' + (!(d.rows||[]).length ? '<div class="muted">该维度在窗口内没有请求样本。</div>' : '');
+      pageRows('drill', d.rows||[], 12, function(slice){
+        return '<div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>'+dl+'</th><th>请求</th><th>胜出</th><th>填充率</th><th>请求 eCPM</th><th>收益(分成)</th></tr></thead><tbody>' +
+          slice.map(function(r){
+            const fr = r.fill_rate==null ? '—' : (r.fill_rate*100).toFixed(1)+'%';
+            return '<tr'+(r.archived?' style="opacity:.5"':'')+'><td>'+fmtKey(r.key)+(r.archived?' <span class="muted">(已下线)</span>':'')+(r.anomaly?' <span class="muted" title="胜出数大于请求数，通常是统计口径">⚠</span>':'')+'</td><td>'+r.requests+'</td><td>'+r.wins+'</td><td>'+fr+'</td><td>'+(r.ecpm_cny==null?'—':r.ecpm_cny)+'</td><td>'+(r.payout_cny||0).toFixed(4)+'</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }, document.getElementById('drillTable'), hPrefix);
       document.getElementById('drillMeta').textContent = (d.unsupported_dims&&d.unsupported_dims.length)?('不支持的维度已忽略：'+d.unsupported_dims.join(',')):'';
     }
     async function loadDrill(){
@@ -303,26 +325,52 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
           box.innerHTML = ''; return;
         }
         var sm = d.summary || {};
-        note.innerHTML = '请求 <b>' + (sm.requests || 0) + '</b> · 胜出 <b>' + (sm.wins || 0) + '</b> · 整体填充率 <b>' +
-          (sm.fill_rate == null ? '—' : (Number(sm.fill_rate) * 100).toFixed(1) + '%') + '</b>' +
-          ' <span class="hint">（每格 6 小时，共 ' + bs.length + ' 格）</span>';
-        var W = 720, H = 160, pad = 28, n = bs.length;
+        note.innerHTML = '近 7 天共 <b>' + (sm.requests || 0) + '</b> 次竞价请求，成交（胜出）<b>' + (sm.wins || 0) + '</b> 次，整体填充率 <b>' +
+          (sm.fill_rate == null ? '—' : (Number(sm.fill_rate) * 100).toFixed(1) + '%') + '</b>。<span class="hint">每格代表 6 小时，鼠标悬停看明细。</span>';
+        // ── 重设计（2026-10-30）：双组柱（请求紫 / 胜出绿）+ 填充率黄线（右轴 0–100%），
+        //    带横网格、纵轴计数、横轴时间标签、顶部图例——此前深底深柱无坐标轴，用户读不懂。
+        var W = 760, H = 230, padL = 46, padR = 46, padT = 34, padB = 30, n = bs.length;
+        var plotW = W - padL - padR, plotH = H - padT - padB;
         var maxR = Math.max.apply(null, bs.map(function (x) { return Number(x.requests) || 0; }).concat([1]));
-        var bw = (W - pad * 2) / n, bars = '', pts = [];
-        for (var i = 0; i < n; i++) {
-          var x = pad + i * bw;
-          var h = ((Number(bs[i].requests) || 0) / maxR) * (H - pad * 2);
-          var fr = bs[i].fill_rate == null ? null : Number(bs[i].fill_rate);
-          bars += '<rect x="' + x.toFixed(1) + '" y="' + (H - pad - h).toFixed(1) + '" width="' + Math.max(1, bw - 1.5).toFixed(1) +
-            '" height="' + h.toFixed(1) + '" fill="' + (fr === 0 ? '#5b2333' : '#23262f') + '"><title>' + bs[i].t +
-            ' 请求 ' + bs[i].requests + ' · 胜出 ' + bs[i].wins + ' · 填充率 ' + (fr == null ? '—' : (fr * 100).toFixed(1) + '%') + '</title></rect>';
-          if (fr != null) pts.push([x + bw / 2, H - pad - fr * (H - pad * 2)]);
+        // 纵轴刻度取整到好看的步长
+        var step = Math.pow(10, Math.floor(Math.log10(maxR))); var topR = Math.ceil(maxR / step) * step;
+        if (topR / step > 5) { step *= 2; topR = Math.ceil(maxR / step) * step; }
+        var svg = '';
+        // 网格 + 纵轴标签
+        for (var g = 0; g <= 4; g++) {
+          var gy = padT + plotH - plotH * g / 4;
+          svg += '<line x1="'+padL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+gy.toFixed(1)+'" stroke="#232b3f" stroke-width="1"/>' +
+                 '<text x="'+(padL-6)+'" y="'+(gy+3.5).toFixed(1)+'" fill="#8a93a6" font-size="10" text-anchor="end">'+Math.round(topR*g/4)+'</text>' +
+                 '<text x="'+(W-padR+6)+'" y="'+(gy+3.5).toFixed(1)+'" fill="#fbbf24" font-size="10" opacity="0.85">'+Math.round(25*g)+'%</text>';
         }
-        var line = pts.length ? ('<polyline fill="none" stroke="#34d399" stroke-width="2" points="' +
+        var bw = plotW / n, bars = '', pts = [], xlabels = '';
+        var lblEvery = Math.max(1, Math.ceil(n / 7));
+        function fmtT(t){ var d=new Date(t); return isNaN(d) ? String(t).slice(5,11) : ((d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+'时'); }
+        // 重建 bars（上面的字符串拼接较绕，直接重算，胜出柱叠加在请求柱右半）
+        bars=''; 
+        for (var i = 0; i < n; i++) {
+          var x0 = padL + i * bw;
+          var rN = Number(bs[i].requests) || 0, wN = Number(bs[i].wins) || 0;
+          var fr = bs[i].fill_rate == null ? null : Number(bs[i].fill_rate);
+          var hR = rN / topR * plotH, hW = wN / topR * plotH;
+          var reqFill = (fr === 0) ? '#5b2333' : 'rgba(139,92,246,0.75)';
+          var bw2 = bw * 0.34;
+          var tip = fmtT(bs[i].t)+' · 请求 '+rN+' · 胜出 '+wN+' · 填充率 '+(fr==null?'—':(fr*100).toFixed(1)+'%');
+          bars += '<rect x="'+(x0+bw*0.14).toFixed(1)+'" y="'+(padT+plotH-hR).toFixed(1)+'" width="'+bw2.toFixed(1)+'" height="'+Math.max(hR,0.5).toFixed(1)+'" fill="'+reqFill+'" rx="1"><title>'+tip+'</title></rect>';
+          if (wN>0) bars += '<rect x="'+(x0+bw*0.14+bw2+1).toFixed(1)+'" y="'+(padT+plotH-hW).toFixed(1)+'" width="'+bw2.toFixed(1)+'" height="'+Math.max(hW,0.5).toFixed(1)+'" fill="#34d399" rx="1"><title>'+tip+'</title></rect>';
+          if (fr===0) bars += '<text x="'+(x0+bw/2).toFixed(1)+'" y="'+(padT+plotH-4).toFixed(1)+'" fill="#f87171" font-size="9" text-anchor="middle">0</text>';
+        }
+        var line = pts.length ? ('<polyline fill="none" stroke="#fbbf24" stroke-width="2" stroke-linejoin="round" points="' +
           pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>') : '';
+        var legend = '<g font-size="11">' +
+          '<rect x="'+padL+'" y="10" width="10" height="10" fill="rgba(139,92,246,0.75)" rx="1"/><text x="'+(padL+14)+'" y="19" fill="#c3c9d6">请求</text>' +
+          '<rect x="'+(padL+58)+'" y="10" width="10" height="10" fill="#34d399" rx="1"/><text x="'+(padL+72)+'" y="19" fill="#c3c9d6">胜出（成交）</text>' +
+          '<line x1="'+(padL+160)+'" y1="15" x2="'+(padL+184)+'" y2="15" stroke="#fbbf24" stroke-width="2"/><text x="'+(padL+190)+'" y="19" fill="#c3c9d6">填充率（右轴）</text>' +
+          '<text x="'+(W-padR)+'" y="19" fill="#f87171" font-size="10" text-anchor="end">深红柱 / 标 0 = 该时段无一成交</text></g>';
         box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;background:#12141a;border:1px solid #26304a;border-radius:6px">' +
-          '<text x="' + pad + '" y="14" fill="#9aa0ad" font-size="10">柱=竞价请求（峰值 ' + maxR + '） · 线=填充率 · 深红柱=该时段 0 胜出</text>' +
-          bars + line + '</svg>';
+          svg + bars + line + xlabels +
+          '<line x1="'+padL+'" y1="'+(padT+plotH)+'" x2="'+(W-padR)+'" y2="'+(padT+plotH)+'" stroke="#3a4358" stroke-width="1"/>' +
+          legend + '</svg>';
       } catch (e) { note.textContent = '趋势加载失败：' + e.message; }
     }
     // ── 基准对照：我的成交价 vs 大盘参考（口径不同，只作趋势参考，不作对账）──
@@ -369,9 +417,10 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       load(); loadIdentity(); loadTrend(); loadBench(); setInterval(load, 15000);   // 有了 SSE，轮询降频到 15s 兜底
     } else if (window.Auth && Auth.role && Auth.role() === 'admin') {
       load(); loadTrend(); loadBench(); setInterval(load, 15000);
-      var gc = document.getElementById('globalCard');
-      if (gc) gc.insertAdjacentHTML('beforeend',
-        '<div class="hint" style="margin-top:6px;color:#fbbf24">你是管理员：上面是全媒体汇总。分媒体方结算明细在 <a href="/dashboard.html" style="color:#c4b5fd">实时大盘</a>。</div>');
+      // 管理员看的是全媒体汇总（与角色一致的提示挂在 KPI 卡下方）；不再向媒体展示任何"数据边界"说明卡。
+      var _kp = document.getElementById('kpi');
+      if (_kp) _kp.insertAdjacentHTML('afterend',
+        '<div class="hint" style="margin:8px 0;color:#fbbf24">你是管理员：以上是全媒体汇总。分媒体方结算明细在 <a href="/dashboard.html" style="color:#c4b5fd">实时大盘</a>。</div>');
     } else {
       // 未登录：不自动请求，等用户手动填 API key 或登录
       kpi.innerHTML = '<div style="color:#f0ad4e;padding:12px 0">未登录。请 <a href="/register.html#publisher" style="color:#c4b5fd">登录媒体账号</a> 后自动加载报表，或填入 api_key 后点「查询」。</div>';
@@ -381,27 +430,16 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
 </div>
 <script src="/sitemap.js?v=d035a66d10"></script>
-<script src="/console_top.js?v=31148a3464"></script>
-<script src="/onboarding.js?v=29199df574"></script>
+<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/onboarding.js?v=b99ff85ff7"></script>
 <script>Onboarding.mount('publisher','onb');
 if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
 
 <script src="/domainnav.js?v=63eb049328"></script>
-<!-- 「混合变现看板」已从本页移除（2026-10-22 走查反馈）：
-     这份是<混合变现漏斗>的空壳副本——页面里只有 #mixedBody 一个空表格，没有任何取数逻辑，
-     媒体打开就是一张永远空着的表（还会被当成 bug）。有取数逻辑的那份在运营后台
-     /ops-lab.html（GET /api/admin/monetization/mixed），是"订阅 vs 广告"两条漏斗的当前唯一实现。
-     订阅侧数据源一旦就绪，媒体侧这一份要用<b>真实接口</b>重建（不要先放空表占位）。 -->
-<div class="box">
-  <h3>混合变现（订阅 vs 广告）<span class="muted" style="font-size:12px">规划中 · 等订阅数据源</span></h3>
-  <div class="muted" style="font-size:12px;color:#94a3b8;line-height:1.8">
-    这一页只回答<b>广告变现</b>："我的广告位赚了多少、什么时候结算"。<br>
-    "订阅 + 广告两条漏斗怎么互相影响"属于<b>混合变现</b>，需要你先接入订阅/内购数据——
-    平台当前<b>还没有</b>这个数据源，所以此处不放空表占位。<br>
-    运营侧的同类分析当前在 <a href="/ops-lab.html" style="color:#c4b5fd">研究台 → 混合变现漏斗</a>；
-    你的订阅数据一接入，媒体侧这里会给出真实漏斗与"广告是否蚕食订阅"的结论。
-  </div>
-</div>
+<!-- 「混合变现看板」与其占位说明卡均已移除：
+     空壳看板会被当成 bug，"规划中/等数据源"式路线图说明不属于产品页面。
+     运营侧实现仍在 /ops-lab.html（GET /api/admin/monetization/mixed）；
+     订阅数据源就绪后媒体侧直接以真实接口重建，不再放任何占位说明。 -->
   </div><!-- /#sec-overview -->
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
