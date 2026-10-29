@@ -7,7 +7,7 @@
  *   在各链路首页页尾自挂载：三条链路胶囊（当前高亮）+ 换条链路看 + 自助注册 CTA。
  *   ★ 不是进度条：三条链路各自独立、谁先看都行，所以不给「已完成 / 第 N 站」语义，
  *     旧的线性编号（①–④ 站、上一站/下一站）已作废。
- * 挂载页：demo.html / advertiser-demo.html / publisher-demo.html / reports.html，
+ * 挂载页：demo.html / advertiser-demo.html / publisher-demo.html / operations-demo.html，
  *   引入位置放在 footer.js 之前（自挂载在共享页脚上方）。
  * 注意：reports.html 未引入 nav.js（管理员控制台口径页），此时使用下方
  *   FALLBACK 兜底——它与 __APPLINK_DEMO.links 保持一致，改目录时先改
@@ -18,7 +18,7 @@
   var stops = (cat && cat.links && cat.links.length) ? cat.links
   : [{ href: '/advertiser-demo.html', label: '① 广告主链路 Advertiser', title: '广告主 · 投放流程演示' },
      { href: '/publisher-demo.html', label: '② 开发者链路 Publisher', title: '开发者 · 变现全景' },
-     { href: '/reports.html', label: '③ 运营管理链路 Ops', title: '运营 · 对账与报表' }];
+     { href: '/operations-demo.html', label: '③ 运营管理链路 Ops', title: '运营 · 三本账互印演示' }];
 
   // 当前链路匹配：href 可能带锚点（/demo.html#special），按 pathname 前缀比对
   var path = location.pathname.toLowerCase();

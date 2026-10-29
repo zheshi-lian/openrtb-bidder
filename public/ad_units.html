@@ -36,7 +36,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
   </div>
 
   <div class="card" id="app">
-    <h3>① 应用（App / 站点）</h3>
+    <h3>第 2 步 · 应用（App / 站点）<span class="hint" style="font-weight:400">（对应 6 步引导的「添加应用」）</span></h3>
     <div class="row">
       <div><label>平台</label><select id="ap-plat"><option>android</option><option>ios</option><option>web</option></select></div>
       <div><label>包名 / 站点标识 bundle</label><input id="ap-bundle" placeholder="如 com.example.app"></div>
@@ -54,7 +54,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
   </div>
 
   <div class="card" id="create">
-    <h3>② 新建广告单元（先选 / 建应用，再建广告位拿 ID）</h3>
+    <h3>第 3 步 · 新建广告单元<span class="hint" style="font-weight:400">（对应引导的「创建广告单元」；先选应用再建位拿 ID）</span></h3>
     <div class="hint" id="au-reco" style="margin-top:0">
       <b>已按最优实践预填</b>：默认 <b>激励视频 rewarded</b>（转化率最高的形态）· 底价 <b>0</b>（先拿量）· <b>bidding</b> 实时竞价 · 频次不限 · 地区不限。
       通常只需确认「归属应用」→ 点创建；需要精细控制再展开「高级设置」。
@@ -121,14 +121,14 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
   </div>
 
   <div class="card">
-    <h3>③ 我的广告单元</h3>
+    <h3>我的广告单元<span class="hint" style="font-weight:400">（第 3 步的产出，在此复制代码 / 自检 / 暂停）</span></h3>
     <div class="tablewrap"><table id="tbl"><thead><tr><th>ad_unit_id</th><th>名称</th><th>格式</th><th>底价</th><th>应用</th><th>⭐ 策略/需求源</th><th>⭐ Geo</th><th>审核</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     <div class="hint">把 <code>data-ad-unit</code> 埋进页面后，曝光与收益会归到对应单元；报表在「概览/报表」按单元拆解。<br>
     ⭐ 新字段：<code>bid_strategy</code>（bidding/header_bidding/waterfall）决定竞价机制；<code>network</code> 决定接哪些需求源；<code>geo</code> 国家定向（空=不限）；<code>waterfall_priority</code> 瀑布流优先级。</div>
   </div>
 
   <div class="card">
-    <h3>④ 集成自检（也可直接到「集成自检」页打开）</h3>
+    <h3>第 5 步 · 集成自检<span class="hint" style="font-weight:400">（对应引导的「集成自检」；第 4 步埋点完成后跑一次）</span></h3>
     <div class="row">
       <div><label>广告单元（可选，留空查全部）</label><select id="ck-au"><option value="">（全部）</option></select></div>
       <div><button onclick="runCheck()">运行自检</button></div>
@@ -293,15 +293,24 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       });
       if (!(apps || []).length) tb.innerHTML = '<tr><td colspan="6">还没有应用，请先添加</td></tr>';
     }
+    // 表单反馈显性化（2026-10-30）：此前提示写在表单下方的 hint 里，首屏外看不到——
+    // 用户点「添加应用」以为按钮坏了。统一走 showMsg：颜色区分成败 + 强制滚到视口。
+    function showMsg(id, text, ok) {
+      var el = document.getElementById(id); if (!el) return;
+      el.textContent = text;
+      el.style.color = ok ? '#34d399' : '#f87171';
+      try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
     async function createApp(){
       var m = document.getElementById('ap-msg');
-      if (!whoami()) { m.textContent = '请先登录开发者账号'; return; }
+      if (!whoami()) { showMsg('ap-msg', '请先登录开发者账号', false); return; }
       var bundle = document.getElementById('ap-bundle').value.trim();
-      if (!bundle) { m.textContent = '请填写 bundle（包名 / 站点标识）'; return; }
+      if (!bundle) { showMsg('ap-msg', '请先填写「包名 / 站点标识 bundle」，例如 com.example.app 或 dellai.xyz:myapp', false); return; }
+      showMsg('ap-msg', '添加中…', true);
       var r = await fetch('/api/apps', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ platform: document.getElementById('ap-plat').value, bundle: bundle, name: document.getElementById('ap-name').value.trim() }) });
       var d = await r.json().catch(function(){ return {}; });
-      m.textContent = r.ok ? ('已添加应用 #' + d.id + ' ✓ 接着在下方为它建广告单元') : ('失败：' + (d.error || JSON.stringify(d)));
+      showMsg('ap-msg', r.ok ? ('✓ 已添加应用 #' + d.id + '，接着在下方「② 新建广告单元」选它并创建') : ('失败：' + (d.error || JSON.stringify(d))), r.ok);
       if (r.ok) loadApps();
     }
     async function delApp(id){
@@ -311,10 +320,10 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
     }
     async function createUnit(){
       var m = document.getElementById('au-msg'), sn = document.getElementById('au-snippet');
-      m.textContent = '创建中…'; sn.style.display = 'none';
-      if (!whoami()) { m.textContent = '请先登录开发者账号'; return; }
+      showMsg('au-msg', '创建中…', true); sn.style.display = 'none';
+      if (!whoami()) { showMsg('au-msg', '请先登录开发者账号', false); return; }
       var appId = Number(document.getElementById('au-app').value);
-      if (!appId) { m.textContent = '请先选择「归属应用」（广告单元必须绑定应用，避免孤儿单元）'; return; }
+      if (!appId) { showMsg('au-msg', '请先选择「归属应用」（广告单元必须绑定应用，避免孤儿单元）', false); return; }
       var fmt = document.getElementById('au-format').value || 'rewarded';
       var name = document.getElementById('au-name').value.trim() || recommendedName(fmt);
       try {
@@ -623,7 +632,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
   </script>
 
 <script src="/sitemap.js?v=d035a66d10"></script>
-<script src="/console_top.js?v=31148a3464"></script>
+<script src="/console_top.js?v=c9df5d9130"></script>
 
 <script src="/domainnav.js?v=63eb049328"></script><script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

@@ -37,8 +37,8 @@ window.__APPLINK_DEMO = {
             '19 种广告形态（含 6 种 AI 原生位），按 cron 场景各取所需',
             '服务端 S2S HMAC 签收才结算；收益可 1:1.2 转为投放额度'],
       table: 'ad_units · bid_win_log · network_ledger' },
-    { key: 'ops', no: '③', href: '/reports.html', min: '约 5 分钟',
-      label: '③ 运营管理链路 Ops · 把账算平', short: '运营管理链路', title: '运营 · 对账与报表',
+    { key: 'ops', no: '③', href: '/operations-demo.html', min: '约 5 分钟',
+      label: '③ 运营管理链路 Ops · 把账算平', short: '运营管理链路', title: '运营 · 三本账互印演示',
       outcome: '把两边的账对平',
       q: '两边的钱和数，怎么证明对得上？',
       desc: '广告生意最容易扯皮的是「数对不上」——用两条独立账本 + 同一条 imp_id 串起曝光到结算，逐笔可追溯。',
@@ -262,7 +262,7 @@ window.__APPLINK_DEMO = {
         '<div style="color:#b8c6e2">你正以 <b style="color:' + ROLE[myType].tone + '">' + myLabel + '</b>' +
           (isSameLogin ? '（' + (_meTop.username || '') + '）' : '') + ' 身份登录，刚刚点击的是 <b>' + item + '</b>。<br>' +
           '买量（广告主投放）与变现（开发者变现）是<b>两套互相隔离的账号体系</b>：各自有独立的账号、数据与结算，' +
-          '一个账号只能看到自己链路内的数据（对标 AppLovin ADVERTISE / MAX、汇量 Mintegral）。</div>' +
+          '一个账号只能看到自己链路内的数据。</div>' +
         '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">' +
           '<a href="/login.html" style="flex:1;min-width:150px;text-align:center;background:#8b5cf6;color:#fff;' +
             'color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:700;text-decoration:none">切换 / 登录' + wantCn + '账号</a>' +
@@ -395,13 +395,6 @@ window.__APPLINK_DEMO = {
     /* hover 不再改 padding-left：文字横跳 2px 是"没对齐"的另一种来源 */
     '#applink-nav .menu .sub-item-children a:hover{background:rgba(139,92,246,.1);color:#fff}' +
     '#applink-nav .menu .sub-item-children a.on{background:#8b5cf6;color:#fff;font-weight:600}' +
-    /* ★ 右上角「预约演示」：对标 AppLovin 的 "Book a call" / Pangle 的 "Contact us"。
-       用描边而不是实心渐变：实心主按钮的位置留给「登录」与登录后的账号芯片，
-       右上角同时出现两个抢注意力的实心按钮，反而两边都被弱化。 */
-    '#applink-nav .cta-demo{margin-right:10px;padding:6px 13px;border:1px solid rgba(139,92,246,.45);border-radius:9px;' +
-    'color:#a5e8fb;text-decoration:none;font-weight:600;white-space:nowrap;font-size:13px;' +
-    'transition:background .16s ease,color .16s ease,border-color .16s ease}' +
-    '#applink-nav .cta-demo:hover{background:rgba(139,92,246,.16);color:#fff;border-color:rgba(139,92,246,.75)}' +
     /* ≤980px 的汉堡按钮：桌面默认隐藏（显示开关在底部 max-width:980px 那条媒体查询里） */
     '#applink-nav .nav-burger{display:none}' +
     /* 右上角账号菜单（切换账号 / 登出）：登录后必须能退出，否则用户被困在当前账号里 */
@@ -428,9 +421,8 @@ window.__APPLINK_DEMO = {
     /* 恢复双语后顶栏变长。小屏只收紧字号与内边距，不退化成纯中文——对标入口保留英文。 */
     '@media(max-width:1180px){#applink-nav{padding:0 16px}#applink-nav .brand{margin-right:10px;font-size:14.5px}' +
     '#applink-nav .glabel{padding:8px 9px;font-size:12.5px}' +
-    /* 窄屏优先保证一级目录的呼吸感：隐藏英文前缀与「预约演示」，避免菜单挤成一条 */
-    '#applink-nav .grp-en,#applink-nav .grp-sep{display:none}' +
-    '#applink-nav .cta-demo{display:none}}' +
+    /* 窄屏优先保证一级目录的呼吸感：隐藏英文前缀，避免菜单挤成一条 */
+    '#applink-nav .grp-en,#applink-nav .grp-sep{display:none}}' +
     /* ≤980px：横向导航收成「汉堡 + 纵向抽屉」。
        此前窄屏只是继续压字号（11.5px），五个一级目录 + 注册/登录仍横向硬挤，
        文字被压扁竖排、整条导航变形（手机上最明显）。
@@ -562,12 +554,8 @@ window.__APPLINK_DEMO = {
   nav.id = 'applink-nav';
   nav.innerHTML = html +
     '<span style="flex:1"></span>' +
-    // ★ 销售线索 CTA（对标 AppLovin "Book a call" / Pangle "Contact us"）：
-    //   放在登录态之【外】——未登录访客才是它的主要受众；登录后仍保留
-    //   （老客要加预算 / 换链路，走的是同一个入口和同一张表单）。
-    //   落点是首页页脚的留资表单（提交到 /api/public/ruankao-lead），不做成一封 mailto：
-    //   mailto 拿不到"链路诉求"这类结构化信息，也无法回传渠道来源。
-    '<a class="cta-demo" id="cta-demo" href="/home.html#demo-request">预约演示</a>' +
+    // 销售线索 CTA（原右上角「预约演示」）已按运营决策移除；留资表单仍在首页页脚 #demo-request，
+    // 由页内锚点（home.html 首屏 cta-sub 的「预约演示」链接）触达，提交链路 /api/public/ruankao-lead 不变。
     // ≤980px 的汉堡开关（桌面隐藏）：展开/收起纵向导航面板
     '<button class="nav-burger" id="nav-burger" type="button" aria-label="展开导航" aria-expanded="false">☰</button>' +
     '<span id="applink-auth">' +
@@ -653,17 +641,7 @@ window.__APPLINK_DEMO = {
       e.preventDefault(); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { window.scrollTo(0, 0); }
     }
   });
-  // 「预约演示」CTA：已经站在首页时不要再整页重载，直接滚到页脚留资表单并聚焦第一个输入框
-  var ctaDemo = nav.querySelector('#cta-demo');
-  if (ctaDemo) ctaDemo.addEventListener('click', function (e) {
-    var onHome = location.pathname === '/home.html' || location.pathname === '/' || location.pathname === '';
-    var box = onHome ? document.getElementById('demo-request') : null;
-    if (!box) return;
-    e.preventDefault();
-    try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { box.scrollIntoView(); }
-    try { history.replaceState(null, '', '#demo-request'); } catch (err) {}
-    var f = box.querySelector('input,select,textarea'); if (f) { try { f.focus({ preventScroll: true }); } catch (err2) { f.focus(); } }
-  });
+  // 「预约演示」CTA 已移除；首页页内锚点滚到页脚表单的行为由 home.html 自身维护。
   // ≤980px 汉堡开关：展开/收起纵向导航面板（桌面 >980px 按钮被媒体查询隐藏，此逻辑不会触发）
   var burger = nav.querySelector('#nav-burger');
   if (burger) burger.addEventListener('click', function (e) {
@@ -734,8 +712,6 @@ window.__APPLINK_DEMO = {
           '<div class="navm-hd"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;' +
             'background:' + ((ROLE[me.type] || {}).tone || '#64748b') + ';margin-right:6px"></span>' +
             esc((ROLE[me.type] || {}).cn || me.type || '') + ' · ' + esc(me.username || '') + '</div>' +
-          '<div style="padding:2px 10px 8px;font-size:11.5px;color:#8a93a6;line-height:1.5">' +
-            '本账号仅可访问「' + esc((ROLE[me.type] || {}).flow || '') + '」链路；另一条链路的入口在导航里已置灰。</div>' +
           homeItem +
           '<a class="navm-it" href="/login.html">切换 / 登录其他账号</a>' +
           '<button class="navm-it navm-out" type="button">登出</button>' +

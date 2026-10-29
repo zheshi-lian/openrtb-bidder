@@ -244,8 +244,8 @@ window.ConsoleTop = (function () {
           '本页属于 <b style="color:' + (want.tone || '#a78bfa') + '">' + (want.flow || want.label) + '</b> 链路，' +
           '而你当前以 <b style="color:' + (mine.tone || '#64748b') + '">' + (mine.label || me.type) + '</b>' +
           '（<code style="background:#12141a;border:1px solid #23262f;border-radius:5px;padding:1px 6px">' + esc(me.username || '') + '</code>）身份登录。<br>' +
-          '广告主（买量）与开发者（变现）是两套互相隔离的账号与数据体系，一个账号只能看到自己链路内的经营数据' +
-          '（对标 AppLovin ADVERTISE / MAX、汇量 Mintegral）。这不是故障，是权限隔离。' +
+          '广告主（买量）与开发者（变现）是两套互相隔离的账号与数据体系，一个账号只能看到自己链路内的经营数据。' +
+          '这不是故障，是权限隔离。' +
         '</div>' +
         '<div style="margin-top:18px;display:flex;gap:9px;flex-wrap:wrap">' +
           '<a href="' + (mine.home || '/home.html') + '" style="flex:1;min-width:160px;text-align:center;background:#8b5cf6;color:#fff;border:0;border-radius:9px;padding:10px 16px;font-weight:800;text-decoration:none">回到我的' + (mine.flow || '工作台') + '</a>' +

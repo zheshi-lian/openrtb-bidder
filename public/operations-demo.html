@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>运营演示 · 三本账，当场互印（AppLink）</title>
+<meta name="description" content="AppLink 运营管理链路演示：计费账本 / 媒体分成 / 归因流水三本账互相印证，逐笔可追溯，异常即告警不抹平，平台只赚固定比例——不依赖信任，只看数据。访客可看公开对账样例。">
+<link rel="canonical" href="https://dellai.xyz/operations-demo.html">
+<!-- 运营管理链路演示（R6 原则落地 2026-10-30）：演示目录内容访客可见、无权限要求。
+     此前第 ③ 站直接跳 /reports.html（管理员工作台，访客撞登录墙）——违背演示面向访客的定位。
+     本页 = 运营链路的演示面（价值讲清楚 + 公开端点真实数据当场核对）；
+     reports.html 保持管理员工作台定位，作为「逐行真表」的登录后出口。 -->
+<style>
+  :root{--panel:#15171f;--line:rgba(255,255,255,.09);--pri:#8b5cf6;--gray:#9aa0ad;--txt:#eceef2}
+  *{box-sizing:border-box}
+  body{margin:0;background:#0c0d12;color:var(--txt);font:14px/1.75 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  a{color:#c4b5fd}
+  .strip{max-width:1240px;margin:10px auto 0;padding:0 20px;font-size:12.5px;color:#9aa0ad}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 20px 40px}
+  header{max-width:1240px;margin:14px auto 0;padding:0 20px}
+  header h1{font-size:26px;margin:0 0 8px;letter-spacing:-.02em}
+  header .sub{color:var(--gray);line-height:1.85;margin:0;font-size:13.5px}
+  header .sub b{color:var(--txt)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:16px 0 0}
+  .panel h3{margin:0 0 10px;font-size:15.5px}
+  .panel .sub{font-size:12.5px;margin-bottom:10px}
+  .tag{display:inline-block;font-size:11px;color:#a78bfa;border:1px solid rgba(167,139,250,.3);background:rgba(167,139,250,.08);border-radius:999px;padding:2px 10px;font-weight:700}
+  /* 价值四卡 */
+  .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+  .vcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .vcard .ic{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+    font-size:20px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3);margin-bottom:10px}
+  .vcard b{font-size:14.5px;display:block;margin-bottom:5px}
+  .vcard p{margin:0;color:var(--gray);font-size:12.5px;line-height:1.8}
+  .vcard p code{background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.25);border-radius:5px;padding:0 5px;font-size:11px;color:#c4b5fd}
+  /* 对账等式 */
+  .eq{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0 4px;font-weight:800}
+  .eq .term{border:1px solid rgba(139,92,246,.35);background:rgba(139,92,246,.1);border-radius:10px;padding:8px 14px;font-size:13px;color:#e8eefc}
+  .eq .op{color:#a78bfa;font-size:16px}
+  .eq .src{display:block;font-size:10.5px;font-weight:400;color:#8fa1c4;margin-top:2px;font-family:ui-monospace,Menlo,monospace}
+  /* 样例 dl */
+  .gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:12px}
+  .gs .blk{background:rgba(13,20,38,.6);border:1px solid var(--line);border-radius:11px;padding:12px 14px}
+  .gs .blk h4{margin:0 0 6px;font-size:12.5px;color:#c4b5fd}
+  .gs dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px}
+  .gs dt{color:#8fa1c4;white-space:nowrap}
+  .gs dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+  /* 表清单 */
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tbl th{color:#8fa1c4;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:11.5px}
+  .tbl td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.05);color:#c9d6f2;vertical-align:top}
+  .tbl code{background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.25);border-radius:5px;padding:0 5px;font-size:11px;color:#c4b5fd}
+  .warn{color:#fbbf24}
+  ol.steps{margin:8px 0 0;padding-left:20px;color:var(--gray);font-size:12.5px;line-height:2.1}
+  ol.steps a{color:#c4b5fd}
+</style>
+</head>
+<body>
+<div class="strip">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd">① 广告主链路</a> ｜ <a href="/publisher-demo.html" style="color:#c4b5fd">② 开发者链路</a> ｜ <b style="color:#eceef2">③ 运营管理链路（本页）</b> ｜ <a href="/demo.html" style="color:#c4b5fd">演示中心</a> ｜ <a href="/demo.html#special" style="color:#c4b5fd">进阶专区</a></div>
+<header>
+  <h1>运营演示 · 三本账，<b style="color:#a78bfa">当场互印</b>。</h1>
+  <div class="sub">广告生意最容易扯皮的是<b>「数对不上」</b>。这套平台的答案不是"相信我们"，而是<b>结构上让扯皮无处发生</b>：一样的东西记两本账（广告主计费 / 媒体分成），用同一个 <code>imp_id</code> 串起曝光到结算，逐笔带 HMAC 签名——对不对得上，当场就能查。本页用两个公开端点的真实聚合数据演示，访客可看、无需登录。</div>
+</header>
+
+<div class="wrap">
+  <!-- ── 价值四卡：这条链路回答什么 ── -->
+  <div class="panel" data-link="ops">
+    <h3>这条链路在证明什么 <span class="tag">运营 / 尽调 / 财务视角</span></h3>
+    <div class="vgrid">
+      <div class="vcard"><span class="ic">🔭</span><b>三本账互相印证</b><p>计费账本 <code>adv_ledger</code>、媒体分成 <code>network_ledger</code>、归因流水 <code>conv_log</code> 三面同源——「数对不上」在这套结构里无处藏身。</p></div>
+      <div class="vcard"><span class="ic">🔍</span><b>逐笔可追溯</b><p>同一个 <code>imp_id</code> 串起曝光 → 竞价 → 扣费 → 转化全链；任一分钱都能反查到是哪次曝光、哪场拍卖、哪家买方。</p></div>
+      <div class="vcard"><span class="ic">🚨</span><b>异常即告警，不抹平</b><p>账实不符信号（如 <code>WINS_EXCEED_REQUESTS</code> 胜出数 &gt; 请求数）直接进对账报表与告警——平台把矛盾摆上台面，而不是把差异抹平。</p></div>
+      <div class="vcard"><span class="ic">💰</span><b>平台只赚固定比例</b><p>收入 = 成交额 × 固定计提，不赚买卖价差黑箱——<b>广告主跑出效果、开发者涨了收益，平台才有收入</b>，利益一致。</p></div>
+    </div>
+  </div>
+
+  <!-- ── 当场验证 · 对账等式与公开样例 ── -->
+  <div class="panel" data-link="ops">
+    <h3>当场验证 · 对账等式与公开对账样例 <span class="tag">公开端点 · 真实聚合 · 无需登录</span></h3>
+    <div class="sub">对账恒等式：广告主侧二价清算计费 ＝ 媒体侧分成 ＋ 平台毛利。三个数字分别落在三本账，任何一笔可交叉核对。</div>
+    <div class="eq">
+      <span class="term">广告主消费<div class="src">adv_ledger · 二价清算</div></span>
+      <span class="op">=</span>
+      <span class="term">媒体分成<div class="src">network_ledger · 按比例</div></span>
+      <span class="op">+</span>
+      <span class="term">平台毛利<div class="src">spread · 固定计提</div></span>
+    </div>
+    <div class="gs" id="gsBody">
+      <div class="blk"><h4>加载中…（/api/public/case-study + /api/demo/showcase）</h4></div>
+    </div>
+    <div style="margin-top:10px;font-size:12px;color:#8fa1c4">以上为两个<b>公开只读端点</b>的真实聚合（口径与数字同屏展示，欢迎用 curl 直接核对）；逐行明细账本属真实账务，<a href="/reports.html">管理员登录</a>后在结算报表逐行查看。</div>
+  </div>
+
+  <!-- ── 每一笔落在哪张表 + 异常信号 ── -->
+  <div class="panel" data-link="ops">
+    <h3>每一笔落在哪张表 · 异常长什么样</h3>
+    <div class="sub">对账不是"多对一下"的姿态，而是每一步都有落点：六个节点各有账本，异常信号有名字、有位置、会告警。</div>
+    <div style="overflow-x:auto"><table class="tbl">
+      <thead><tr><th>节点</th><th>落表</th><th>对账动作</th><th>异常信号（会告警，不抹平）</th></tr></thead>
+      <tbody>
+        <tr><td>竞价请求</td><td><code>bid_req_log</code></td><td>填充率分母：请求必计数，无填充也留痕</td><td>请求有、胜出无 → 差异定位到反作弊 / 底价 / 品类</td></tr>
+        <tr><td>竞价胜出</td><td><code>bid_win_log</code></td><td>胜出先行落库，再走扣费事务（防孤儿账）</td><td class="warn">WINS_EXCEED_REQUESTS（胜出 &gt; 请求 = 账实不符）</td></tr>
+        <tr><td>广告主计费</td><td><code>adv_ledger</code></td><td>二价清算计费，HMAC 签名</td><td class="warn">扣费无胜出行 = 孤儿账（指标暴露，不静默）</td></tr>
+        <tr><td>媒体分成</td><td><code>network_ledger</code></td><td>按约定比例实时计提</td><td class="warn">分成与消费不同步 → 双端对账差异告警</td></tr>
+        <tr><td>展示 / 转化</td><td><code>conv_log</code> · <code>mmp_postback_log</code></td><td>同一曝光只计一次（双通道去重）</td><td class="warn">转化重复计数 → 归因对账差异定位</td></tr>
+        <tr><td>三方对账</td><td>对账报表</td><td>计费 / 分成 / 归因互相印证</td><td>差异给出<b>每一笔的来源</b>，而不是只给一个总数</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- ── 从演示到上手（运营 / 尽调视角）── -->
+  <div class="panel" data-link="ops">
+    <h3>从演示到上手 <span class="tag">运营 / 尽调视角</span></h3>
+    <ol class="steps">
+      <li>访客：本页公开样例 + 各链路演示页的真实接口输出，已足够回答"机制是否真的在跑"——<b>不需要任何账号</b>。</li>
+      <li>尽调深查：管理员登录 <a href="/reports.html">结算报表</a> 看逐行真表（消费 / 分成 / 毛利按媒体维度），或 <a href="/demo-console.html">全链路回归控制台</a> 一键实跑后回看账本。</li>
+      <li>日常运营：对账 SOP（准入 → 反作弊 → 模型门禁 → 结算风控，六道闸留痕）与差异处理流程见 <a href="/reports.html">运营控制台</a>；异常走告警通道，不靠人盯。</li>
+    </ol>
+  </div>
+</div>
+
+<script src="/sitemap.js?v=d035a66d10"></script>
+<script src="/nav.js?v=cf0599a76e"></script>
+<script src="/demo-roadmap.js?v=5ac26f5239"></script>
+<script src="/demo-nav.js?v=0cbc53a2f3"></script>
+<script src="/footer.js?v=76383f83cb"></script>
+<script src="/consent.js?v=be4bec9050"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+<div id="demo-roadmap" data-prefer="ops"
+  data-correspond-ops="价值四卡（这条链路证明什么）· 对账等式与公开样例 · 落表清单与异常信号 · 上手清单；逐行真表在 reports.html（管理员）"></div>
+<script>
+/* 对账样例：两个公开只读端点，真实聚合（与首页案例区/演示中心实证区同引擎同口径） */
+(function () {
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
+  var body = document.getElementById('gsBody');
+  Promise.all([
+    fetch('/api/public/case-study').then(function(r){return r.json();}).catch(function(){return {};}),
+    fetch('/api/demo/showcase').then(function(r){return r.json();}).catch(function(){return {};})
+  ]).then(function (rs) {
+    var cs = rs[0] || {}, sc = rs[1] || {}, o = cs.overview || {}, cal = cs.caliber || {},
+          c = (cs.cases || []).filter(function (x) { return !x.error; })[0] || {}, p = sc.platform || {};
+    function blk(title, items){
+      return '<div class="blk"><h4>' + esc(title) + '</h4><dl>' +
+        (items||[]).map(function(f){ return '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl></div>';
+    }
+    body.innerHTML =
+      blk('① 全平台概览（记账口径）', [
+        ['竞价胜出', (o.wins||'—') + ' 次'], ['成交金额', '¥' + (o.gmv_cny||'—')],
+        ['在用媒体', (o.publishers||'—') + ' 家'], ['参拍计划', (o.campaigns_running||'—') + ' 个'],
+        ['使用形态', (o.formats_used||'—') + ' 种']]) +
+      (c.name ? blk('② 一个案例的三本账 · ' + c.name, [].concat(
+        (c.supply||[]).map(function(f){ return ['供给侧·'+f.label, f.value+(f.unit||'')]; }),
+        (c.market||[]).map(function(f){ return ['市场·'+f.label, f.value+(f.unit||'')]; }),
+        (c.demand||[]).map(function(f){ return ['需求侧·'+f.label, f.value+(f.unit||'')]; }))) : '') +
+      blk('③ 闭环口径（showcase）', [
+        ['闭环持续', (p.loop_days||'—') + ' 天'], ['计费胜出', Number(p.wins_total||0).toLocaleString() + ' 次'],
+        ['分成口径', Math.round((p.payout_rate||0.7)*100) + '%'], ['累计消耗', '¥' + Number(p.spend_total_cny||0).toFixed(2)]]) +
+      (cal.label ? '<div class="blk"><h4>口径</h4><div style="font-size:12px;color:#8fa1c4">' + esc(cal.label) +
+        ((cal.notes||[]).length ? '——' + esc(cal.notes[0]) : '') + '</div></div>' : '');
+  }).catch(function (e) {
+    body.innerHTML = '<div class="blk"><h4>公开样例加载失败</h4><div style="font-size:12px;color:#8fa1c4">' + esc(e.message) + '（两个公开端点，可 curl 直接核对）</div></div>';
+  });
+})();
+</script>
+</body>
+</html>
