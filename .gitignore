@@ -31,3 +31,5 @@ sdk/android/server/*.db-journal
 # ── 预编译 AAR 不入库：由 CI（android-release.yml）云端从源码构建 ──
 *.aar
 *.bak
+*.mp4
+public/uploads/
