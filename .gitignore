@@ -1,7 +1,8 @@
 node_modules/
 *.log
 .env
-.env.local
+.env.*
+!.env.example
 .rtb_secret
 *.err
 .DS_Store
@@ -10,8 +11,23 @@ backups/
 logs/
 deploy/redis/
 deploy/redis.zip
-# SDK 参考服务端本地联调产物（SQLite 落库文件，勿入库）
+# ── 2026-10-30 增补：令牌/凭据/临时产物拒绝清单（宁可漏提交不可泄密）──
+_*.txt
+_*.json
+_*token*
+*token*.txt
+credentials*
+*.pem
+*.key
+tmp_*
+_*.html
+sites/.next/
+sites/.open-next/
+sites/wrangler.local.jsonc
+*.pid
+# ── SDK 参考服务端本地联调产物（SQLite 落库文件，勿入库）──
 sdk/android/server/*.db
 sdk/android/server/*.db-journal
-# 预编译 AAR 不入库：由 CI（android-release.yml）云端从源码构建，保证与源码一致
+# ── 预编译 AAR 不入库：由 CI（android-release.yml）云端从源码构建 ──
 *.aar
+*.bak

@@ -86,12 +86,16 @@ async function refresh() {
       "COALESCE(audience_id,0) audience_id," +
       // 计划级单元定向：逗号分隔 au_xxx 白名单，空=不限（热路径内存过滤，见 getCandidates）
       "COALESCE(target_units,'') target_units," +
+      // 自循环堵漏（2026-10-30）：计划声明"不投哪些产品"（product_key，逗号分隔），空=不排除。
+      // XSELL 互推类计划用它自动排除落地产品自身，不再靠手维护 target_units 白名单。
+      "COALESCE(exclude_products,'') exclude_products," +
       "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name," +
       // P0-1/P0-3（2026-10-27 排期）：D 因子归因完整度与计划级形态定向。此前 attribution_partner
       // 根本不在快照里，bid_kernel 的 hasMmp 兜底读到的恒是 undefined —— 补上才真正可用。
       "COALESCE(attribution_partner,'') attribution_partner,COALESCE(ad_formats,'') ad_formats," +
       // 2026-10-28 探索流量保底：快照带 start_date（ms 纪元），竞价侧识别冷启动计划（≤7 天）。
-      // 注意用 start_date 而非 created_at——adv_campaign 建表就没有 created_at 列（曾致 refresh 空转、全站 0 候选）。
+      // 注意用 start_date 而非 created_at——adv_campaign 建表时没有 created_at 列（曾致 refresh 空转、全站 0 候选）；
+      // 2026-10-30 已补 created_at/update_time 列并回填，但冷启动口径仍以广告主声明的 start_date 为准，勿混用。
       "COALESCE(start_date,0) start_date FROM adv_campaign " +
       "WHERE status=1 AND (review_status IS NULL OR review_status='approved') " +
       "AND (advertiser='' OR advertiser IN (SELECT advertiser FROM adv_balance WHERE balance_micros>0))"
@@ -189,16 +193,25 @@ function getCandidates(ctxCat, ctxCountry, test, opts) {
     : null;                                                     // null = 地域不过滤，交给 server 侧定向
   const out = [];
   // 计划级单元定向：请求带 ad_unit_id（opts.unitId）时，配置了白名单的计划只在自己的单元参拍。
-  // 没有 unitId（外部 OpenRTB 直连）时不做单元过滤——单元归属归因与 AD_UNIT_UNKNOWN 校验在 server 侧。
   const reqUnit = String(o.unitId || '').toLowerCase();
+  // 自循环堵漏（2026-10-30）：请求侧产品键（imp.ext.product_key，请求不带单元 ID 时也常带 pk）。
+  const reqPk = String(o.productKey || '').toLowerCase();
   for (const id of catSet) if (!geoSet || geoSet.has(id)) {
     const c = _snap.byId.get(id);
     if (!c) continue;
     if (test ? c.is_test !== 1 : c.is_test === 1) continue; // 链路隔离：测试只取测试、真实只取真实
+    // 【堵漏①】带单元白名单的计划必须在带 ad_unit_id 的请求上参战——空单元请求历史上有
+    //   278 条/14 天（塔罗页 167 条）绕过白名单，任何计划都能赢在自家产品页。
+    //   空单元流量的填充交给无白名单计划（REALSET 等品类通投）兜底，填充率不受影响。
+    if (c.target_units && !reqUnit) continue;
     if (reqUnit && c.target_units) {
       const allow = String(c.target_units).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
       if (allow.length && allow.indexOf(reqUnit) < 0) continue;
     }
+    // 【堵漏②】exclude_products：计划声明"不投哪些产品"（product_key），请求侧产品键命中即跳过——
+    //   XSELL 互推类计划自动排除落地产品自身，规则化而不是靠手维护白名单。
+    if (c.exclude_products && reqPk &&
+        String(c.exclude_products).toLowerCase().split(',').map(s => s.trim()).filter(Boolean).indexOf(reqPk) >= 0) continue;
     out.push(c);
   }
   return out;

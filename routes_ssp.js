@@ -881,6 +881,7 @@ app.post('/ssp/bid', async (req, res) => {
     // 兜底标题不得自称"AppLink-N"：用户会读成"下载 AppLink 这个 App"（实测被当成推广下载）。
     // 无名素材统一标"赞助推广"，保留 #cid 供排障。
     let rwMedia = RW_MEDIA, rwDur = RW_DURATION, rwTitle = bestCid ? ('赞助视频广告 #' + bestCid) : 'rewarded-ad';
+    let rwDurSec = Math.round(String(RW_DURATION).split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0));
     let ownVast = '';
     try {
       const rwCr = await pickCreative(bestCid, 'rewarded', { publisher, keyword: kw.join(','), moment: _fmtCtx.moment, category: _fmtCtx.category, country: _fmtCtx.country });
@@ -893,6 +894,15 @@ app.post('/ssp/bid', async (req, res) => {
         if (rwCr.type === 'vast' && _isVast) ownVast = _c;   // 真 VAST 才直接采用
         // media_url 同理：海报 svg / 图片被当成视频源会让播放器直接报错
         if (rwCr.mediaUrl && /\.(mp4|m3u8|webm|mov)(\?|$)/i.test(String(rwCr.mediaUrl))) rwMedia = rwCr.mediaUrl;
+        // 时长必须跟素材走：广告主传 15 秒，VAST 却写 52 秒（平台兜底片长）时，
+        // 海报上“看约 52 秒”是假的 → 用户预期错位、完播判定的分母也错。
+        // 素材库 duration_sec 有值就以它为准（广告主上传时填的/探测到的真实时长）。
+        if (Number(rwCr.durationSec) > 0) {
+          const _ds = Math.max(1, Math.round(Number(rwCr.durationSec)));
+          rwDurSec = _ds;
+          rwDur = [Math.floor(_ds / 3600), Math.floor((_ds % 3600) / 60), _ds % 60]
+            .map(n => String(n).padStart(2, '0')).join(':');
+        }
         if (rwCr.title) rwTitle = rwCr.title;
         if (rwCr.id) winBid.crid = String(rwCr.id);
       }
@@ -922,6 +932,7 @@ app.post('/ssp/bid', async (req, res) => {
     }
     winBid.ext = Object.assign({}, best.bid.ext, {
       rw, rw_min_ratio: RW_MIN_RATIO, rw_ttl_ms: RW_TTL_MS,
+      rw_duration_sec: rwDurSec,   // 海报时长提示与完播分母的同一口源头
       ad_type: 'rewarded', ad_format: 'rewarded', adm_type: useVast ? 'vast4' : 'html'
     });
     await pool.query('INSERT IGNORE INTO rw_token (imp_id,campaign_id,publisher,device_fp) VALUES (?,?,?,?)', [rw.impid, rw.cid, publisher, rw.fp || '']).catch(() => {});
@@ -1063,8 +1074,22 @@ app.post('/ssp/bid', async (req, res) => {
       if (fmt === 'native' || isAiNativeFmt(fmt)) {
         try {
           const _cands = await approvedCreativesOf(Number(bestCid) || 0).catch(() => []);
-          for (let _i = 0; _i < (_cands || []).length; _i++) {
-            const _c = _cands[_i];
+          // 【2026-10-29 修复】此前按 id DESC 取【第一条】有文案的素材 → 一个计划里绑了
+          // ai_result / ai_hint / ai_task 三条素材时，三个位全都拿最后一条（ai_task）的标题，
+          // 正文还把任务 JSON 原样印在答案下方（实测 ai_result 位输出 {&quot;question&quot;:…}）。
+          // 现在按「形态匹配 > any 通配 > 其他」优先序挑，任务 JSON 不参与 AI 文案位。
+          const _fmtKey = String(fmt || '').toLowerCase();
+          const _rank = (c) => {
+            const f = String(c.format || '').toLowerCase();
+            return f === _fmtKey ? 2 : (f === 'any' ? 1 : 0);
+          };
+          const _ordered = (_cands || [])
+            .map((c, i) => ({ c: c, i: i, r: _rank(c) }))
+            .sort((a, b) => (b.r - a.r) || (a.i - b.i))
+            .map(x => x.c);
+          for (let _i = 0; _i < _ordered.length; _i++) {
+            const _c = _ordered[_i];
+            if (validTaskJson(_c.content)) continue;   // 任务 JSON 只服务 ai_task，不能当文案
             const _cp = creativeCopy({ title: _c.title, content: _c.content, landing_url: _c.landing_url });
             if (_cp) { textCr = { id: _c.id, cp: _cp }; break; }
           }

@@ -93,6 +93,14 @@ const app = express();
 // **真实客户上线即被全量拦截，且看不出原因**（只会看到 nbr:3 无广告）。
 // 默认 0 = 不信任 XFF（直连部署，避免任何人伪造 IP 绕过频控）；
 // 生产走反向代理时必须显式设置 TRUST_PROXY_HOPS=1（或对应跳数）。
+// 【fail-fast 2026-10-30】production 且未显式设置 → 拒绝启动：此前 watchdog/手工 node server.js
+// 都可能漏注入，实测后果是全部请求按 127.0.0.1 处理、竞价整单被打 BOT_SIG_INVALID_IP（走查在案）。
+// 官方入口（启动服务.bat → start_stack.ps1、watchdog.ps1）均已显式注入；此处只拦"环境不完整"的启动。
+if (process.env.NODE_ENV === 'production' && process.env.TRUST_PROXY_HOPS == null) {
+  console.error('[boot] 拒绝启动：NODE_ENV=production 但未设置 TRUST_PROXY_HOPS。' +
+    '请用官方入口（启动服务.bat / start_stack.ps1 / watchdog.ps1）拉起，或在环境中显式设置 TRUST_PROXY_HOPS=<跳数>。');
+  process.exit(1);
+}
 const TRUST_HOPS = Number(process.env.TRUST_PROXY_HOPS || 0);
 if (TRUST_HOPS > 0) app.set('trust proxy', TRUST_HOPS);
 // 统一取 IP：不要在各处写 `req.ip || xff`，顺序不一致会让同一请求在不同链路上被判成两个 IP。
@@ -567,6 +575,10 @@ oidc.initOidc({ app, pool, cache, security, genAccountCode });
 // GitHub OAuth 快速注册/登录（/api/auth/github/*，R6 2026-10-26）。未配置 GITHUB_* 时 404，按钮隐藏。
 require('./routes_oauth_github').initGithubOauth({ app, pool, cache, security, genAccountCode });
 
+// Sites 站点注册表 API + /sites/* 分流（R6 2026-10-30）：子应用（sites/，Next 15.5）独立部署演进，
+// 主站只提供注册表 API 与分流入口——见 routes_sites.js 头注释的设计边界。
+require('./routes_sites').mount({ app, pool, security });
+
 const AUCTION = { secondPrice: true }; // 二价拍卖：胜出者付次高价+0.01元
 
 // ── Fix-06：eCPM' 评测库的「广告库存品类」目录 ──
@@ -750,6 +762,12 @@ function extractTestDeviceHit(br) {
 // 测试链路判定：SDK 传参的四种写法都认（OpenRTB / Prebid 惯例兼容）
 function resolveTestMode(br) {
   if (!br) return false;
+  // ⓪ 合成流量自声明（2026-10-30 自循环/QA 堵漏）：req_id 前缀为 probe_/demo_/qa-/walk/test- 的请求
+  //   一律按测试链路处理——引擎链路隔离（test 只匹配 is_test=1 计划）会让它们在无测试计划时 no-bid，
+  //   从源头杜绝"探测/演示流量打真计划产生计费行"（14 天实测 278 条空单元 QA 请求、¥1.42 计费胜出，
+  //   前缀分布 probe_*/demo_*/rw_short_*/p2_* 全部 is_test=0，走查在案）。
+  //   正式 QA 请继续优先用 au_test_* 单元或 X-Test-Mode: 1 头；此前缀识别是兜底不是替代。
+  if (/^(probe_|demo_|qa[-_]|walk|test-)/i.test(String(br.id || ''))) return true;
   // ① 显式 ext.test（Prebid.js 惯例）
   if (br.ext && (br.ext.test === true || br.ext.test === 1 || br.ext.test === '1')) return true;
   // ② Prebid 标准 ext.prebid.test
@@ -1243,13 +1261,13 @@ async function pickCreative(campaignId, format, ctx, pinnedId) {
     let rows = [];
     try {
       const [r] = await pool.query(
-        "SELECT c.id,c.title,c.type,c.content,c.media_url,c.landing_url,c.width,c.height,c.format FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' AND (c.format=? OR c.format='any') ORDER BY (c.format = ?) DESC",
+        "SELECT c.id,c.title,c.type,c.content,c.media_url,c.landing_url,c.width,c.height,c.format,c.duration_sec FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' AND (c.format=? OR c.format='any') ORDER BY (c.format = ?) DESC",
         [campaignId, f, f]);
       rows = r || [];
     } catch (e) { rows = []; }
     if (!rows.length) {
       const [r2] = await pool.query(
-        "SELECT id,title,type,content,media_url,landing_url,width,height,format FROM creatives WHERE campaign_id=? AND creative_status='approved' AND (format=? OR format='any') ORDER BY (format = ?) DESC",
+        "SELECT id,title,type,content,media_url,landing_url,width,height,format,duration_sec FROM creatives WHERE campaign_id=? AND creative_status='approved' AND (format=? OR format='any') ORDER BY (format = ?) DESC",
         [campaignId, f, f]);
       rows = r2 || [];
     }
@@ -1272,17 +1290,18 @@ async function pickCreative(campaignId, format, ctx, pinnedId) {
       const sub = subOf(ctx, campaignId);
       return {
         id: pick.id, title: sub(pick.title), type: pick.type, format: pick.format, content: sub(pick.content),
-        mediaUrl: pick.media_url, landingUrl: sub(pick.landing_url), width: pick.width, height: pick.height, abTotal: n
+        mediaUrl: pick.media_url, landingUrl: sub(pick.landing_url), width: pick.width, height: pick.height, abTotal: n,
+        durationSec: Number(pick.duration_sec) || 0
       };
     }
     // ② format 无匹配 → fallback 到 pinned creative（campaign.creative_id）
     if (pinnedId) {
       const [[pin]] = await pool.query(
-        "SELECT id,title,type,content,media_url,landing_url,width,height,format FROM creatives WHERE id=? AND campaign_id=? AND creative_status='approved'",
+        "SELECT id,title,type,content,media_url,landing_url,width,height,format,duration_sec FROM creatives WHERE id=? AND campaign_id=? AND creative_status='approved'",
         [pinnedId, campaignId]);
       if (pin) {
         const sub = subOf(ctx, campaignId);
-        return { id: pin.id, title: sub(pin.title), type: pin.type, format: pin.format, content: sub(pin.content), mediaUrl: pin.media_url, landingUrl: sub(pin.landing_url), width: pin.width, height: pin.height, abTotal: 1 };
+        return { id: pin.id, title: sub(pin.title), type: pin.type, format: pin.format, content: sub(pin.content), mediaUrl: pin.media_url, landingUrl: sub(pin.landing_url), width: pin.width, height: pin.height, abTotal: 1, durationSec: Number(pin.duration_sec) || 0 };
       }
     }
     return null;
@@ -1472,19 +1491,12 @@ function buildFormatAd(format, o) {
 // ——花钱投出去的是平台占位符（本轮 43 次胜出中 20 次属占位或不可见）。
 // 判定标准：有真实 HTML(>30 字符含标签) 或 真实标题 或 5~200 字纯文本正文 → 可投放。
 // 平台自己生成的占位标题（赞助推广 #N / 通用形态素材 / 未命名）不算「真实文案」。
-const PLACEHOLDER_TITLE_RE = /^(赞助推广|通用形态素材|未命名|无标题|广告|ad|creative)\s*#?\s*\d*$/i;
-function creativeCopy(cr) {
-  if (!cr) return null;
-  const title = String(cr.title || '').trim();
-  const body = String(cr.content || '').trim();
-  const landingUrl = String(cr.landingUrl || cr.landing_url || '').trim();
-  const isHtml = body.indexOf('<') >= 0 && body.length > 30;
-  if (isHtml) return { html: true, title, body, landingUrl };
-  const goodTitle = title.length >= 2 && !PLACEHOLDER_TITLE_RE.test(title);
-  const goodBody = body.length >= 5 && body.length <= 200;
-  if (!goodTitle && !goodBody) return null;
-  return { html: false, title: goodTitle ? title : '', body: goodBody ? body : '', landingUrl };
-}
+// 创意投放判定已提取到共享模块 creative_fit.js（单一事实源）：
+// 投放侧(routes_ssp) 与 素材库页面「投放能力」标注(routes_creative_lib) 必须共用同一份，
+// 否则会出现「页面说会投、实际不投 → 素材永远 0 曝光」这类最难排查的偏差。
+const creativeFit = require('./creative_fit');
+const PLACEHOLDER_TITLE_RE = creativeFit.PLACEHOLDER_TITLE_RE;
+const creativeCopy = creativeFit.creativeCopy;
 // 计划的全部过审素材（多对多关联表优先，关联表为空回退 creatives.campaign_id 单值旧逻辑）
 async function approvedCreativesOf(campaignId) {
   const cid = Number(campaignId) || 0;
@@ -1503,27 +1515,8 @@ async function approvedCreativesOf(campaignId) {
   } catch (e) { return []; }
 }
 
-// 创意与请求形态是否匹配：native 必须 native 类创意、push 必须 push 类，否则回落到按形态合成
-// （避免 'any'/html 创意被当成原生/推送，导致前端 JSON.parse 失败或拿不到 push 载荷）
-function creativeFits(cr, fmt) {
-  if (!cr) return false;
-  if (cr.type === 'vast') return true;
-  // 'any' 是"任意形态都能投"的兜底素材：有真实文案就按形态合成（带点击/落地），
-  // 没文案才判 false —— 直接 false 会落到平台占位模板，比广告主自己的文案更糟。
-  if (cr.format === 'any') return !!creativeCopy(cr);
-  // AI 原生位：必须走 ai_native 模板（带关闭按钮/高度受限/明示广告），
-  // 不能用广告主自带的 creative_html —— 否则会拿到一个裸 div 塞进答案下方，既突兀又不可关闭。
-  if (aiNative.TEMPLATES[fmt]) return false;
-  // native：原生类(type=native) 或 显式 format=native 的 HTML 创意都算匹配（后者由媒体侧按 HTML 渲染，已兼容）
-  if (fmt === 'native') return cr.type === 'native' || cr.format === 'native';
-  if (fmt === 'push') return cr.type === 'push';
-  // 试玩广告：必须是完整 HTML5 文档（素材库 format=playable，或 content 是完整文档）
-  if (fmt === 'playable') {
-    if (cr.format === 'playable') return true;
-    return cr.type === 'html' && /<html[\s>]|<!doctype/i.test(String(cr.content || ''));
-  }
-  return cr.type === 'html';
-}
+// 同样来自共享模块（投放侧真正使用的判据，见 creative_fit.js）
+const creativeFits = creativeFit.creativeFits;
 
 // ===== S2S 服务端回调：客户端不可信，媒体服务端签名回调才是结算权威 =====
 // 生产请设 S2S_ENFORCE=1：届时客户端 /ssp/reward 只登记为「待确认」，不计入结算。
@@ -3708,7 +3701,9 @@ app.post('/api/track/conversion', convAuth, async (req, res) => {
 require('./routes_reward').mount({ app, pool, PORT, S2S_ENFORCE, S2S_TTL_MS, RW_MIN_RATIO, RW_MAX_RATIO,
   s2sSign, rwVerify, advertiserOfImp, fpRisk, bidModel, creativeAb, retarget, demoMod, astroRelayMod, publisherOrApiKey, normalizeDomain });
 demoMod.mountAccounts({ app, pool, security, genAccountCode });
-require('./routes_adv_storage')({ app, pool, security }); // 广告主素材存储管理（总览/删除/孤儿清理；须在 app/pool 初始化后挂载）
+// 素材存储与清理端点（总览/删除/孤儿清理）。⚠ 广告主页面卡片已于 2026-10-29 移除（删除型卡片不留），
+// 这些端点现在仅供 admin / API 复用，不是面向广告主的功能。
+require('./routes_adv_storage')({ app, pool, security });
 // ===== 控制台：广告主充值 + 双边看板 =====
 // 计划预算由广告主自行管理（campaigns.html 建/改计划时设 budget_cny）；管理员只负责账户余额入账（见 /api/advertiser/recharge）。
 // 原「管理员给计划加预算」POST /api/campaign/:id/topup 已按职责分离移除：它越权改广告主的单条计划上限，且易与"真实扣费的账户余额"混淆。

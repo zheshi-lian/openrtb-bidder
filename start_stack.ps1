@@ -202,6 +202,27 @@ try {
   }
 } catch { Write-Host "  [warn] watchdog launch failed: $_" }
 
+# 3.6) Sites 子应用（R6 2026-10-30）：8442，独立 Next 15.5 子应用（sites/ 目录，自带 node_modules）。
+#      幂等：已监听则跳过；未装依赖则明确 skip（不挡主链路）。环境：next start 无需 TRUST_PROXY_HOPS
+#      （子应用直连，不走竞价频控链路），NEXT_TELEMETRY_DISABLED 关闭遥测。
+$ok8442 = $false
+try { if (Get-NetTCPConnection -LocalPort 8442 -State Listen -ErrorAction SilentlyContinue) { $ok8442 = $true } } catch {}
+if ($ok8442) {
+  Write-Host '  [ok] sites(8442) already listening'
+} else {
+  $sitesDir = Join-Path $root 'sites'
+  if (Test-Path (Join-Path $sitesDir 'node_modules\next\dist\bin\next')) {
+    $env:NEXT_TELEMETRY_DISABLED = '1'
+    Start-Process -FilePath $NODE -ArgumentList 'node_modules\next\dist\bin\next','start','-p','8442' `
+      -WorkingDirectory $sitesDir -WindowStyle Hidden `
+      -RedirectStandardOutput (Join-Path $root 'sites_8442_out.log') `
+      -RedirectStandardError (Join-Path $root 'sites_8442_err.log')
+    Write-Host '  [ok] sites(8442) launching'
+  } else {
+    Write-Host '  [skip] sites 子应用未安装依赖（sites/node_modules 缺失，cd sites && npm install）'
+  }
+}
+
 # 4) health check (retry 8080 once)
 Write-Host '=== 4) health check ==='
 $ok8080 = $false

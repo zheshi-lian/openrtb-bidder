@@ -264,6 +264,23 @@ module.exports = function register(ctx) {
       // 应用清单（注册状态）
       const [apps] = await pool.query('SELECT id,name,platform,bundle,status,created_at FROM apps WHERE publisher=? ORDER BY id', [pub]);
 
+      // ── R5（2026-10-30）：星门 → 广告 同源漏斗 ─────────────────────────
+      // play-next 星门点击（product_click，props.product=落地产品键）之后 30 分钟内，
+      // 该产品广告位的计费胜出行数。口径是【方向性漏斗】不是强归因：同产品、同时间窗，
+      // 不做跨设备/用户级匹配——目的是让"自然互推效果"与"广告矩阵"在同一张表可比。
+      // props 里没有 product 的历史行归入 '(未标注)'，不丢弃（宁可见到再修埋点）。
+      const [stargate] = await pool.query(`
+        SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(props,'$.product')),'(未标注)') pk,
+          COUNT(*) clicks,
+          SUM(EXISTS(SELECT 1 FROM bid_win_log w
+            WHERE w.product_key = COALESCE(JSON_UNQUOTE(JSON_EXTRACT(app_event.props,'$.product')),'')
+              AND w.publisher = app_event.publisher
+              AND w.is_test = 0 AND w.billable = 1
+              AND w.created_at BETWEEN app_event.created_at AND app_event.created_at + INTERVAL 30 MINUTE)) win30
+        FROM app_event
+        WHERE event='product_click' AND publisher=? AND created_at>=?
+        GROUP BY pk ORDER BY clicks DESC`, [pub, since + ' 00:00:00']).catch(() => []);
+
       const rows = funnel.map(f => {
         const micros = revByApp[f.app] || 0;
         const cny = micros / 1e6;
@@ -281,6 +298,7 @@ module.exports = function register(ctx) {
         };
       });
       res.json({ ok: true, publisher: pub, days, since, apps, rows,
+        stargate: (stargate || []).map(s => ({ product: s.pk, clicks: Number(s.clicks) || 0, ad_wins_30m: Number(s.win30) || 0 })),
         daily: (daily || []).map(d => ({ day: d.day, app: d.app, sessions: Number(d.sessions) || 0, gen_ok: Number(d.gen_ok) || 0 })) });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });

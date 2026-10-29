@@ -18,7 +18,7 @@ if (fs.existsSync(_ep)) {
 const mysql = require('mysql2/promise');
 const security = require('./security');
 const BASE = process.env.BASE || 'http://127.0.0.1:8080';
-const A_ADV = 'AppLink 自营投放';
+const A_ADV = '免费产品自营'; // 2026-10-30：原 'AppLink 自营投放' 的 accounts 行已在历史清理轮删除，改指向现役自营账号（XSELL 计划属主）
 const A_PUB = 'dellai.xyz';
 let PASS = 0, FAIL = 0;
 function ok(name, cond, extra) {

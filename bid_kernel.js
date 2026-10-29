@@ -233,6 +233,9 @@ async function scoreOwnDemand(brArg, opts = {}) {
       adjacentCats: _adjacentCatsOf(ctxCats),
       // 计划级单元定向（target_units 白名单）：请求自带 ad_unit_id 时按白名单过滤
       unitId: String((imp.ext && (imp.ext.ad_unit_id || imp.ext.adUnitId)) || imp.tagid || ''),
+      // 自循环堵漏（2026-10-30）：请求侧产品键（媒体 SDK 在 imp.ext.product_key 声明，
+      // 塔罗/星座站等 boot 单元都带）——命中计划 exclude_products 的产品直接跳过候选。
+      productKey: String((imp.ext && imp.ext.product_key) || '').toLowerCase(),
     });
     if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] candidates=' + (rows ? rows.length : 'null') + ' ctxCats=' + JSON.stringify(Array.from(ctxCats)) + ' adjacent=' + JSON.stringify(_adjacentCatsOf(ctxCats)));
     // 媒体屏蔽的广告主：媒体有权拉黑某个广告主，其全部计划不参与本站竞价。
