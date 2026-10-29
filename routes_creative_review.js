@@ -23,48 +23,12 @@ function creativeStatusMirror(st) {
   return { status: 'active', review_status: s === 'rejected' ? 'rejected' : 'pending' };
 }
 // ===== 素材规范校验（对齐 AppLovin 素材规格）=====
-const CREATIVE_SPEC = {
-  banner: { maxBytes: 500 * 1024, maxDur: 0 },
-  native: { maxBytes: 500 * 1024, maxDur: 0 },
-  icon: { maxBytes: 100 * 1024, maxDur: 0 },
-  push: { maxBytes: 100 * 1024, maxDur: 0 },
-  float: { maxBytes: 500 * 1024, maxDur: 0 },
-  view: { maxBytes: 500 * 1024, maxDur: 0 },
-  mrec: { maxBytes: 500 * 1024, maxDur: 0 },
-  interstitial: { maxBytes: 8 * 1024 * 1024, maxDur: 30 },
-  splash: { maxBytes: 3 * 1024 * 1024, maxDur: 15 },
-  app_open: { maxBytes: 3 * 1024 * 1024, maxDur: 15 },
-  rewarded: { maxBytes: 8 * 1024 * 1024, maxDur: 60 },
-  video: { maxBytes: 8 * 1024 * 1024, maxDur: 60 },
-  // 试玩广告：HTML5 单文件包，行业惯例 ≤2MB（超出会显著拖慢加载、拉低完玩率）。
-  // 允许 60s 交互时长上限（试玩里可能嵌一段演示视频）。
-  playable: { maxBytes: 2 * 1024 * 1024, maxDur: 60 },
-  interactive: { maxBytes: 2 * 1024 * 1024, maxDur: 60 },
-  any: { maxBytes: 8 * 1024 * 1024, maxDur: 60 },
-};
-function validateCreativeSpec(b, fmt) {
-  const spec = CREATIVE_SPEC[fmt] || CREATIVE_SPEC.banner;
-  const fs = Number(b.file_size) || 0;
-  if (fs > 0 && spec.maxBytes && fs > spec.maxBytes) {
-    return '文件大小 ' + Math.round(fs / 1024) + 'KB 超过 ' + fmt + ' 上限 ' + Math.round(spec.maxBytes / 1024) + 'KB';
-  }
-  // 试玩广告必须是完整 HTML5 文档（含 <html>/<!doctype>），否则 SDK 侧无法全屏加载试玩
-  if (fmt === 'playable') {
-    const c = String(b.content || '');
-    if (!c && !b.media_url) return '试玩广告 playable 必须提供完整 HTML5 内容（content）或包体地址（media_url）';
-    if (c && !/<html[\s>]|<!doctype/i.test(c)) {
-      return '试玩广告 content 必须是完整 HTML 文档（以 <!doctype html> 或 <html> 开头），当前是片段';
-    }
-  }
-  const dur = Number(b.duration_sec) || 0;
-  if (dur > 0 && !spec.maxDur) return 'format=' + fmt + ' 不支持视频时长';
-  if (dur > 0 && dur > spec.maxDur) return '视频时长 ' + dur + 's 超过 ' + fmt + ' 上限 ' + spec.maxDur + 's';
-  const vv = String(b.vast_version || '').trim();
-  if (vv && ['3.0', '4.0', '3', '4'].indexOf(vv) < 0) return 'VAST 版本仅支持 3.0 / 4.0';
-  const lt = String(b.landing_type || 'h5').trim().toLowerCase();
-  if (['h5', 'appstore', 'ul', 'dl'].indexOf(lt) < 0) return '落地页类型仅支持 h5 / appstore / ul / dl';
-  return null;
-}
+// ⚠ 规格规则已抽到 creative_spec.js（体积 / 时长 / 尺寸 / 类型）—— 前端 precheck、
+// GET /api/creative-lib/spec、POST|PUT /api/creatives 三处共用同一份。
+// 此前前端自己抄了一份且不一致（push 上限写 50KB，服务端 100KB），
+// 表现为"页面说合格、提交被 400"，客户只能等审核驳回才知道不合规格。
+const creativeSpec = require('./creative_spec');
+function validateCreativeSpec(b, fmt) { return creativeSpec.validateCreativeSpec(b, fmt); }
 // 兼容素材库前端既用字段名（file_size_kb / video_duration / deeplink_url）→ 统一到
 // file_size(bytes) / duration_sec / deep_link，避免规范字段被静默丢弃。
 function normCreativeSpec(b) {
@@ -135,8 +99,19 @@ app.put('/api/creatives/:id', security.requireAuth('admin','advertiser'), async 
       if (!own) return res.status(403).json({ error: '无权修改他人素材' });
     }
     const adv = (req.account.t === 'advertiser') ? req.account.s : (b.advertiser || '');
-    const fmtU = String(b.format || 'banner').toLowerCase();
-    const specErrU = validateCreativeSpec(b, fmtU);
+    // 部分更新时本次可能不带 format：必须用素材当前的形态去判规格，
+    // 否则会拿默认 banner 的尺寸规则去判一条 rewarded 素材（1920×1080）→ 误报"尺寸不合规格"。
+    let fmtU = b.format != null ? String(b.format).toLowerCase() : '';
+    if (!fmtU) {
+      const [[cur]] = await pool.query('SELECT format FROM creatives WHERE id=?', [id]).catch(() => [[]]);
+      fmtU = String((cur && cur.format) || 'banner').toLowerCase();
+    }
+    // 落地页/时长等也按"当前值 + 本次修改"合并后判，避免只改一个字段就被判缺落地页
+    const [[base]] = await pool.query('SELECT landing_url, duration_sec FROM creatives WHERE id=?', [id]).catch(() => [[]]);
+    const specErrU = validateCreativeSpec(Object.assign({
+      landing_url: (base && base.landing_url) || '',
+      duration_sec: (base && base.duration_sec) || 0,
+    }, b), fmtU);
     if (specErrU) return res.status(400).json({ error: specErrU });
     // 部分更新：只更新本次传了的字段，未传的保持原值（避免旧逻辑把未传字段清空成 ''/0）
     const set = [], val = [];

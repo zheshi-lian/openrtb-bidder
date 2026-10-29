@@ -19,6 +19,14 @@
  *   GET  /api/creative-lib/usage   素材被哪些计划引用（含闲置识别）
  *   GET  /api/creative-lib/tags    已用标签列表
  *   POST /api/creative-lib/bulk    批量动作：pause / resubmit / delete / tag
+ *   GET  /api/creative-lib/asset-usage   素材「投放能力」三态清单（?fmt= 指定目标广告位形态）
+ *   GET  /api/creative-lib/spec    素材规格表（体积/时长/尺寸，前端预审用同一份）
+ *   POST /api/creative-lib/spec-check     规格预校验（不落库）
+ *   GET  /api/creative-lib/sets                素材组列表（含成员与被哪些计划引用）
+ *   POST /api/creative-lib/sets                建组
+ *   POST /api/creative-lib/sets/:id/items      改成员（add / replace）
+ *   POST /api/creative-lib/sets/:id/attach     整组挂计划（add / replace）
+ *   DELETE /api/creative-lib/sets/:id          删组（不删素材）
  */
 module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
@@ -39,6 +47,7 @@ module.exports = function register(ctx) {
   // 会出现「页面标"会投放"、实际 creativeFits 判 false → 页面承诺与实际投放不符」。
   // 判据现统一在 creative_fit.js，两边 require 同一份，禁止再写镜像。
   const creativeFit = require('./creative_fit');
+  const creativeSpec = require('./creative_spec');
   const AI_NATIVE_FORMATS = new Set(creativeFit.AI_NATIVE_FORMATS || []);
 
   /**
@@ -49,6 +58,35 @@ module.exports = function register(ctx) {
   //   full  = 投放素材本体（HTML / VAST / playable 等）
   //   fields= 只贡献结构化文案字段，由平台模板渲染（AI 原生位）
   //   none  = 完全不参与（该位会出平台占位，不归因到这条素材）
+  // ── 文案质量引导（P1-3）────────────────────────────────────────────
+  // 「贡献文案」这个标注只说明"素材有用"，没说明"该改哪一句" —— 客户看完仍然
+  // 不知道做什么。AI 原生位不看设计稿，只看【标题 / 正文 / 落地页】三件事，
+  // 这三件事直接决定它在答案里长什么样、用户点不点，所以逐条给出可执行的建议。
+  // ⚠ 判定放服务端而不是前端：前端再写一份规则就会和 creativeCopy 漂移。
+  function plainTextOf(cr) {
+    return String(cr.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function copyGuide(cr) {
+    const title = String(cr.title || '').trim();
+    const body = plainTextOf(cr);
+    const land = String(cr.landing_url || '').trim();
+    const tips = [];
+    if (!title && !body) {
+      tips.push('既无标题也无正文：该位会出平台占位文案 —— 先补一句卖点');
+    } else {
+      if (!title) tips.push('缺标题：模板第一行就是标题，建议 8–20 字');
+      else if (title.length < 6) tips.push('标题偏短（' + title.length + ' 字）：建议 8–20 字，写清「给谁 + 什么好处」');
+      else if (title.length > 30) tips.push('标题偏长（' + title.length + ' 字）：超过约 30 字会被截断，压到 20 字内更好');
+      if (title && creativeFit.PLACEHOLDER_TITLE_RE.test(title)) tips.push('标题是占位文案（如「赞助推广 #N」）：换成真实卖点，否则没人点');
+      if (body && body.length < 10) tips.push('正文太短（' + body.length + ' 字）：建议 20–60 字说清一个具体好处');
+      else if (body.length > 200) tips.push('正文偏长（' + body.length + ' 字）：模板只取前 200 字，把关键信息放前面');
+      else if (!body) tips.push('缺正文：补一段 20–60 字的具体好处（不要只写品牌名）');
+    }
+    if (!land) tips.push('缺落地页：点击无处可去，转化也不会归因到这条素材');
+    else if (!/^https:\/\//i.test(land)) tips.push('落地页建议用 https://（当前：' + land.slice(0, 28) + '）');
+    return { level: !tips.length ? 'good' : (tips.length >= 3 ? 'poor' : 'fair'), tips: tips, title_len: title.length, body_len: body.length, has_landing: !!land };
+  }
+
   function assetUsageOf(cr, fmt) {
     const r = _assetUsageInner(cr, fmt);
     if (!r.contributes) r.contributes = r.uses_asset ? 'full' : 'none';
@@ -56,6 +94,9 @@ module.exports = function register(ctx) {
     // （approvedCreativesOf / pickCreative），未过审的素材即使形态合格也不会被投放。
     // 不带这个字段，徽标会给"待审核"素材显示绿色「投放素材」——客户以为能投，实际不会。
     r.status = String((cr && cr.creative_status) || '');
+    // 文案引导只给"会参与投放"的素材：contributes=none 的素材首要问题是补文案/换形态，
+    // 再谈标题长短没有意义。
+    r.copy = (r.contributes === 'none') ? null : copyGuide(cr);
     return r;
   }
   function _assetUsageInner(cr, fmt) {
@@ -146,6 +187,28 @@ module.exports = function register(ctx) {
       )`);
     } catch (e) { console.warn('[creative_lib] campaign_creative:', e.message); }
     try { await pool.query("ALTER TABLE creatives ADD COLUMN tag VARCHAR(64) DEFAULT ''"); } catch (e) {}
+    // ── 素材组 Creative Sets（P2-5）：一组素材一个名字，整组挂计划、整组替换。
+    // 对标 AppLovin Creative Sets / 汇量多素材广告组：换创意时换的是"组"，不是逐条改绑定。
+    try {
+      await pool.query(`CREATE TABLE IF NOT EXISTS creative_set (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        advertiser VARCHAR(128) NOT NULL DEFAULT '',
+        name VARCHAR(128) NOT NULL,
+        note VARCHAR(255) DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uk_set (advertiser, name),
+        INDEX idx_adv (advertiser)
+      )`);
+    } catch (e) { console.warn('[creative_lib] creative_set:', e.message); }
+    try {
+      await pool.query(`CREATE TABLE IF NOT EXISTS creative_set_item (
+        set_id INT NOT NULL,
+        creative_id INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (set_id, creative_id),
+        INDEX idx_creative (creative_id)
+      )`);
+    } catch (e) { console.warn('[creative_lib] creative_set_item:', e.message); }
     // 历史数据迁移：把"素材归属某计划"的旧关系写进关联表（IGNORE 保证重复执行无副作用）
     try {
       await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id, creative_id, advertiser) '
@@ -192,15 +255,21 @@ module.exports = function register(ctx) {
   // 答不上来，素材级报表就是一张永远全 0 的空表，"优化创意"无从谈起。
   app.get('/api/creative-lib/asset-usage', AUTH, async (req, res) => {
     const adv = advOf(req);
+    // ?fmt= 指定"要投到哪个广告位形态"：不传时按素材自身 format 近似 —— 那只是近似，
+    // 同一支素材投 banner 和投 ai_result 的结论完全不同。前端知道目标形态就必须传。
+    const slot = String(req.query.fmt || '').toLowerCase().trim();
     try {
       const [rows] = await pool.query(
-        'SELECT id, title, format, type, content, media_url, creative_status FROM creatives '
+        // landing_url 必须一起取：文案引导要判"有没有落地页"，没取到就会误报"缺落地页"
+        'SELECT id, title, format, type, content, media_url, landing_url, creative_status FROM creatives '
         + (adv ? 'WHERE advertiser = ? ' : '') + 'ORDER BY id DESC LIMIT 500', adv ? [adv] : []).catch(() => [[]]);
       const items = (rows || []).map(r => {
         const u = Object.assign({
           id: Number(r.id), title: r.title || '', format: String(r.format || '').toLowerCase(),
           type: String(r.type || '').toLowerCase(), status: r.creative_status || '',
-        }, assetUsageOf(r));
+        }, assetUsageOf(r, slot || undefined));
+        // 回显判定所用的形态：前端要能说明"这张表是按哪个位算的"
+        u.judged_by = slot || ('素材自身形态 ' + (u.format || '—'));
         // servable = 现在真的会被投放：形态合格 + 已过审。徽标只用它上色。
         u.servable = String(u.status || '').toLowerCase() === 'approved' && u.contributes !== 'none';
         return u;
@@ -220,9 +289,171 @@ module.exports = function register(ctx) {
           contributes_none: items.filter(x => x.contributes === 'none').length,
           no_copy: items.filter(x => x.reason === 'any_no_copy').length,
           unknown: items.filter(x => x.reason === 'unknown_format').length,
+          // 文案可优化：AI 位与常规位都靠「标题 / 正文 / 落地页」三件套决定点击
+          copy_todo: items.filter(x => x.copy && x.copy.tips && x.copy.tips.length).length,
+          copy_poor: items.filter(x => x.copy && x.copy.level === 'poor').length,
         },
-        note: 'status≠approved 的素材当前不会被投放（先过审）；contributes=fields 表示 AI 原生位只取文案字段、但曝光照常归因到该素材。',
+        judged_by: slot || '素材自身形态（近似）',
+        note: 'status≠approved 的素材当前不会被投放（先过审）；contributes=fields 表示 AI 原生位只取文案字段、但曝光照常归因到该素材。'
+          + (slot ? '本次按 ?fmt=' + slot + ' 判定。' : '未传 ?fmt=，按素材自身形态近似判定（投到其他形态时结论可能不同）。'),
       });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // ── 素材规格表（P2-4）：给前端做即时校验用，规则与服务端同源 ──────────
+  // 不开放这个端点，前端就只能自己抄一份规则 —— 上一版就是这么抄出
+  // 「页面说合格、提交被 400」的（push 上限前端 50KB / 服务端 100KB）。
+  app.get('/api/creative-lib/spec', AUTH, async (req, res) => {
+    res.json({ ok: true, formats: creativeSpec.specGuide() });
+  });
+
+  // 规格预校验（不落库）：上传前 / 保存前先问一次，把"等审核驳回"变成"当场就知道"。
+  app.post('/api/creative-lib/spec-check', AUTH, async (req, res) => {
+    const b = req.body || {};
+    const fmt = String(b.format || 'banner').toLowerCase();
+    const r = creativeSpec.checkCreative({
+      file_size: Number(b.file_size_kb || 0) * 1024,
+      duration_sec: Number(b.video_duration || b.duration_sec || 0),
+      width: Number(b.width || 0), height: Number(b.height || 0),
+      content: b.content || '', media_url: b.media_url || '',
+      vast_version: b.vast_version || '', omid: Number(b.omid_support || b.omid || 0),
+      landing_type: b.landing_type || 'h5', landing_url: b.landing_url || '',
+    }, fmt);
+    res.json({ ok: true, format: fmt, errors: r.errors, warns: r.warns, spec: creativeSpec.specGuide()[fmt] || null });
+  });
+
+  // ══ 素材组 Creative Sets（P2-5）══════════════════════════════════════
+  // 为什么要有"组"：换创意时客户要动的是一整批（例如"双11 竖版视频 3 条"），
+  // 而逐条改 campaign_creative 绑定既慢又容易漏 —— 漏一条就是那个位空着。
+  // 组 = 名字 + 成员；挂计划 = 把成员整组写进 campaign_creative（replace 模式先清旧绑定）。
+  async function setMembers(setId) {
+    const [rows] = await pool.query(
+      'SELECT c.id, c.title, c.format, c.creative_status FROM creative_set_item si '
+      + 'JOIN creatives c ON c.id = si.creative_id WHERE si.set_id = ? ORDER BY c.id DESC', [setId]).catch(() => [[]]);
+    return rows || [];
+  }
+  async function setCampaigns(setId) {
+    // 组被哪些计划引用：成员素材里任意一条属于某计划，就算该计划用了这个组（近似但够用：
+    // 整组替换后旧成员会解绑，新成员会绑上，所以看成员即可）
+    const [rows] = await pool.query(
+      'SELECT DISTINCT cc.campaign_id FROM creative_set_item si '
+      + 'JOIN campaign_creative cc ON cc.creative_id = si.creative_id WHERE si.set_id = ?', [setId]).catch(() => [[]]);
+    return (rows || []).map(r => Number(r.campaign_id)).filter(Boolean);
+  }
+  async function listSets(adv) {
+    const [sets] = await pool.query('SELECT id, name, note, created_at FROM creative_set '
+      + (adv ? 'WHERE advertiser = ? ' : '') + 'ORDER BY id DESC LIMIT 100', adv ? [adv] : []).catch(() => [[]]);
+    const out = [];
+    for (const s of (sets || [])) {
+      const members = await setMembers(s.id);
+      const campaigns = await setCampaigns(s.id);
+      out.push({
+        id: Number(s.id), name: s.name, note: s.note || '', created_at: s.created_at,
+        count: members.length,
+        servable: members.filter(m => String(m.creative_status || '') === 'approved').length,
+        members: members.map(m => ({ id: Number(m.id), title: m.title || '', format: m.format || '', status: m.creative_status || '' })),
+        campaigns: campaigns,
+      });
+    }
+    return out;
+  }
+
+  app.get('/api/creative-lib/sets', AUTH, async (req, res) => {
+    try { res.json({ ok: true, sets: await listSets(advOf(req)) }); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/creative-lib/sets', AUTH, async (req, res) => {
+    const b = req.body || {};
+    const name = String(b.name || '').trim().slice(0, 64);
+    const ids = Array.isArray(b.creative_ids) ? b.creative_ids.map(Number).filter(x => x > 0) : [];
+    if (!name) return res.status(400).json({ error: '组名必填（例：双11 竖版视频）' });
+    if (!ids.length) return res.status(400).json({ error: 'creative_ids 必填（至少 1 支素材）' });
+    const adv = advOf(req);
+    try {
+      const [own] = await pool.query('SELECT id FROM creatives WHERE id IN (?) ' + (adv ? 'AND advertiser = ?' : ''),
+        adv ? [ids, adv] : [ids]).catch(() => [[]]);
+      const okIds = (own || []).map(x => Number(x.id));
+      if (!okIds.length) return res.status(403).json({ error: '没有可入组的素材（可能不属于当前广告主）' });
+      const [r] = await pool.query('INSERT INTO creative_set (advertiser, name, note) VALUES (?,?,?)',
+        [adv, name, String(b.note || '').slice(0, 255)]);
+      const setId = r.insertId;
+      for (const id of okIds) await pool.query('INSERT IGNORE INTO creative_set_item (set_id, creative_id) VALUES (?,?)', [setId, id]);
+      await security.logAudit(req, 'creative:set:create', 'set#' + setId, name + ' ids=' + okIds.join(',')).catch(() => {});
+      res.json({ ok: true, id: Number(setId), name: name, members: okIds.length, skipped: ids.length - okIds.length });
+    } catch (e) {
+      // 同名组：直接报出来，让客户改名或往已有组里加，不要静默建一个 duplicate
+      if (e && e.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: '已存在同名素材组「' + name + '」，换个名字或往该组里加素材' });
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // 改组成员：mode=add（追加）/ replace（整组替换，旧成员出组）
+  app.post('/api/creative-lib/sets/:id/items', AUTH, async (req, res) => {
+    const setId = Number(req.params.id) || 0;
+    const b = req.body || {};
+    const ids = Array.isArray(b.creative_ids) ? b.creative_ids.map(Number).filter(x => x > 0) : [];
+    const mode = String(b.mode || 'add').toLowerCase();
+    if (!setId) return res.status(400).json({ error: 'set id 必填' });
+    if (!ids.length) return res.status(400).json({ error: 'creative_ids 必填' });
+    const adv = advOf(req);
+    try {
+      const [[own]] = await pool.query('SELECT id FROM creative_set WHERE id=? ' + (adv ? 'AND advertiser = ?' : ''),
+        adv ? [setId, adv] : [setId]).catch(() => [[]]);
+      if (!own) return res.status(403).json({ error: '素材组不存在或不属于当前广告主' });
+      const [mine] = await pool.query('SELECT id FROM creatives WHERE id IN (?) ' + (adv ? 'AND advertiser = ?' : ''),
+        adv ? [ids, adv] : [ids]).catch(() => [[]]);
+      const okIds = (mine || []).map(x => Number(x.id));
+      if (!okIds.length) return res.status(403).json({ error: '没有可入组的素材（可能不属于当前广告主）' });
+      if (mode === 'replace') await pool.query('DELETE FROM creative_set_item WHERE set_id=?', [setId]);
+      for (const id of okIds) await pool.query('INSERT IGNORE INTO creative_set_item (set_id, creative_id) VALUES (?,?)', [setId, id]);
+      await security.logAudit(req, 'creative:set:items', 'set#' + setId, mode + ' ids=' + okIds.join(',')).catch(() => {});
+      res.json({ ok: true, id: setId, mode: mode, members: (await setMembers(setId)).length });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // 整组挂到计划：replace=先清该计划原有素材再挂（换创意的正确姿势）；add=追加
+  // ⚠ 只写关联表，不动 creatives.campaign_id（多对多下那列只反映首支，投放以关联表为准）
+  app.post('/api/creative-lib/sets/:id/attach', AUTH, async (req, res) => {
+    const setId = Number(req.params.id) || 0;
+    const b = req.body || {};
+    const cid = Number(b.campaign_id) || 0;
+    const mode = String(b.mode || 'replace').toLowerCase();
+    if (!setId || !cid) return res.status(400).json({ error: 'set id 与 campaign_id 必填' });
+    const adv = advOf(req);
+    try {
+      const [[own]] = await pool.query('SELECT id, name FROM creative_set WHERE id=? ' + (adv ? 'AND advertiser = ?' : ''),
+        adv ? [setId, adv] : [setId]).catch(() => [[]]);
+      if (!own) return res.status(403).json({ error: '素材组不存在或不属于当前广告主' });
+      const members = await setMembers(setId);
+      const ids = members.map(m => Number(m.id));
+      if (!ids.length) return res.status(400).json({ error: '该组暂无成员，先往组里加素材' });
+      if (mode === 'replace') {
+        await pool.query('DELETE FROM campaign_creative WHERE campaign_id=?', [cid]);
+        await pool.query('UPDATE creatives SET campaign_id=0 WHERE campaign_id=?', [cid]).catch(() => {});
+      }
+      for (const id of ids) {
+        await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id, creative_id, advertiser) VALUES (?,?,?)',
+          [cid, id, adv || '']);
+      }
+      // 兼容列：计划级单值素材仍要写首支（未改造的脚本/查询读它）
+      await pool.query('UPDATE creatives SET campaign_id=? WHERE id=?', [cid, ids[0]]).catch(() => {});
+      await pool.query('UPDATE adv_campaign SET creative_id=? WHERE id=?', [ids.length === 1 ? ids[0] : 0, cid]).catch(() => {});
+      await security.logAudit(req, 'creative:set:attach', 'set#' + setId, mode + ' campaign#' + cid + ' ids=' + ids.join(',')).catch(() => {});
+      res.json({ ok: true, set_id: setId, campaign_id: cid, mode: mode, attached: ids.length });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.delete('/api/creative-lib/sets/:id', AUTH, async (req, res) => {
+    const setId = Number(req.params.id) || 0;
+    const adv = advOf(req);
+    try {
+      const [[own]] = await pool.query('SELECT id FROM creative_set WHERE id=? ' + (adv ? 'AND advertiser = ?' : ''),
+        adv ? [setId, adv] : [setId]).catch(() => [[]]);
+      if (!own) return res.status(403).json({ error: '素材组不存在或不属于当前广告主' });
+      await pool.query('DELETE FROM creative_set_item WHERE set_id=?', [setId]);
+      await pool.query('DELETE FROM creative_set WHERE id=?', [setId]);
+      res.json({ ok: true, id: setId });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
