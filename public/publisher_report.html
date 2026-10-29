@@ -37,6 +37,7 @@
     </div>
   </div>
   <div class="kpi" id="kpi"></div>
+  <div id="firstRevBar" style="display:none;margin-top:10px;padding:11px 14px;border:1px solid rgba(52,211,153,.5);background:rgba(52,211,153,.08);border-radius:10px;font-size:13px;color:#d1fae5"></div>
 
   <!-- 近 7 日趋势：数据来自 GET /api/reports/fillrate?hours=168（bid_req_log 分母 / bid_win_log 分子，is_test=0）。
        桶粒度由服务端自适应为 6 小时（28 个桶），纯内联 SVG，不引任何外部图表库。 -->
@@ -97,6 +98,29 @@
     function fillKpi(d){
       const fillRate = d.impressions ? '' : '';
 kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成） <b>${d.payout_cny.toFixed(4)}</b> 元</div><div>平台结算流水 <b>${d.gross_cny.toFixed(4)}</b> 元</div><div>点击 <b>${d.clicks||0}</b></div>`;
+      renderFirstRevenue(d);
+    }
+    // 首日收益引导（2026-10-30 对标建议②）：第一笔分成入账是 activation 时刻，
+    // 不能只是表格里安静出现的一行数字。首次（localStorage 记忆，只庆一次）弹横幅；
+    // 之后每次进页在 KPI 下挂常驻「今日收益」小条，让「钱在动」每天可感知。
+    function renderFirstRevenue(d){
+      try{
+        const pay = Number(d.payout_cny)||0;
+        const seenKey='al_first_revenue_seen';
+        const bar=document.getElementById('firstRevBar');
+        if(!bar) return;
+        if(pay>0 && !localStorage.getItem(seenKey)){
+          localStorage.setItem(seenKey,String(Date.now()));
+          bar.style.display='block';
+          bar.innerHTML='🎉 <b>第一笔广告收益已入账</b>：你的流量开始挣钱了（累计分成 ¥'+pay.toFixed(4)+'）。'+
+            '下一步：到 <a href="/ad_units.html">应用 / 广告单元</a> 给高流量页面多建一个版位，或设底价 <a href="/ad_units.html#create">用建议值</a> 抬升 eCPM。';
+        } else if(pay>0){
+          bar.style.display='block';
+          bar.className='hint';
+          bar.style.cssText='margin-top:10px;padding:9px 12px;border:1px solid rgba(52,211,153,.35);border-radius:10px;color:#a7f3d0;font-size:12.5px';
+          bar.innerHTML='📈 累计分成 <b>¥'+pay.toFixed(4)+'</b> · 近 7 日 '+ (d.wins||0) +' 次成交 · 想抬 eCPM？<a href="/ad_units.html">给高流量页加版位 / 设底价</a>';
+        } else { bar.style.display='none'; }
+      }catch(e){}
     }
     function renderReceipts(d){
       const rc = d.receipts;

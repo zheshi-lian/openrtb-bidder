@@ -341,7 +341,7 @@ function renderTelemetry(b){
 </script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/sitemap.js?v=55f985276a"></script>
-<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/nav.js?v=8b7f6ccb9a"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/track.js?v=80800af246" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
@@ -351,7 +351,7 @@ function renderTelemetry(b){
   <div class="al-slot" data-placement="appreport_banner" data-format="banner" data-cat="tools" data-geo="CN" style="min-height:60px"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/pub_sdk.js?v=3c87a59601"></script>
+<script src="/pub_sdk.js?v=8879189496"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */
 (function () {
@@ -377,7 +377,8 @@ function renderTelemetry(b){
             平台.refresh();
           }
         }, 300);
-        setTimeout(function () { clearInterval(t); }, 10000);
+
+        setTimeout(function () { clearInterval(t); }, 60000);
       }).catch(function () {});
   } catch (e) {}
 })();

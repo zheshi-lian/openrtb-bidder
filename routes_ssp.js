@@ -990,7 +990,7 @@ app.post('/ssp/bid', async (req, res) => {
         winBid.adm = cr.content;
         winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: 'vast4' });
       } else if (cr.type === 'native') {
-        const nat = Object.assign(buildNative({ cid: bestCid, publisher, title: cr.title || '原生广告' }), cr.content ? safeJson(cr.content) : {});
+        const nat = Object.assign(buildNative({ cid: bestCid, impid: best.bid.impid, publisher, title: cr.title || '原生广告' }), cr.content ? safeJson(cr.content) : {});
         winBid.adm = JSON.stringify(nat);
         winBid.ext = Object.assign({}, best.bid.ext, { ad_format: 'native', adm_type: 'native_json' });
       } else if (cr.type === 'push') {
@@ -1262,6 +1262,17 @@ app.post('/ssp/bid', async (req, res) => {
         : '赢家创意体为空：本应在候选阶段就被过滤，请检查计划绑定的素材内容';
     }
   } catch (e) {}
+  // 无单元归因提醒（2026-10-30 P1 收口）：胜出但不带任何单元标识的请求，曝光只能落
+  // 「（未标注广告单元）」（7d 实测占比 33%）。计费照常（不惩罚流量），但响应里给可读
+  // 告警引导接入方带 tagid —— 修复动作在接入方，平台不猜归属。
+  if (!_auIdReq) {
+    try {
+      winBid.ext = Object.assign({}, winBid.ext, {
+        attribution: 'unattributed',
+        attribution_hint: '本次曝光未带广告单元标识（imp.ext.ad_unit_id 或 imp.tagid），收益只能计入「（未标注广告单元）」。请到 /ad_units.html 复制单元 ID 并随请求下发，即可按单元拆收益与可见率。',
+      });
+    } catch (e) {}
+  }
   _tEnd();
   res.json({ id: br.id, cur: 'CNY', seatbid: [{ seat: best.partner.name, bid: [winBid] }],
     ...(participants ? { participants } : {}),

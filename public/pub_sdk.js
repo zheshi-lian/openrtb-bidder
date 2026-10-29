@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.2';
+  var VERSION = '2.3.3';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -247,6 +247,21 @@
     if (cid) a += '&cid=' + encodeURIComponent(cid);
     if (pub) a += '&pub=' + encodeURIComponent(pub);
     return u + (u.indexOf('?') >= 0 ? '&' : '?') + a;
+  }
+  // 统一落地页打开（2026-10-30 P0 修复）：iframe 点击桥经 postMessage 回到父页面后，
+  // 用户手势(user activation)已丢失，此时 window.open('_blank') 会被弹窗拦截器静默拦截
+  // ——点击计了费、用户却看不到任何反应（实测复现）。策略：先试新窗，失败（返回 null）
+  // 立即回退【当前页导航】，保证"点击必有响应"；带原生手势的调用点（onclick/addEventListener
+  // click）open 本就可靠，回退仅在其被策略拦截时兜底。
+  function openLanding(raw, bid, br) {
+    var l = safeUrl(String(raw || ''), cfg.landingAllow);
+    if (!l) return false;
+    var u = trk(l, bid, br);
+    var w = null;
+    try { w = global.open(u, '_blank', 'noopener'); } catch (e) { w = null; }
+    if (w) return 'popup';
+    try { global.location.assign(u); return 'navigate'; } catch (e2) {}
+    return false;
   }
   function fetchWithTimeout(url, opt, ms) {
     return new Promise(function (resolve, reject) {
@@ -560,7 +575,7 @@
         state = 'expanded';
         iframe.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:2147483647;border:0';
         post({ action: 'stateChange', state: state });
-        if (url) { var l = safeUrl(url, cfg.landingAllow); if (l) global.open(trk(l, ctx && ctx.bid, ctx && ctx.br), '_blank'); }
+        if (url) { var l = safeUrl(url, cfg.landingAllow); if (l) openLanding(l, ctx && ctx.bid, ctx && ctx.br); }
       },
       close: function () {
         state = 'default';
@@ -569,7 +584,7 @@
         try { iframe.parentNode && iframe.parentNode.removeChild(iframe); } catch (e) {}
         slot.el && (slot.el.innerHTML = '');
       },
-      open: function (url) { var l = safeUrl(url, cfg.landingAllow); if (l) global.open(trk(l, ctx && ctx.bid, ctx && ctx.br), '_blank'); },
+      open: function (url) { var l = safeUrl(url, cfg.landingAllow); if (l) openLanding(l, ctx && ctx.bid, ctx && ctx.br); },
       addEventListener: function (ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
       removeEventListener: function (ev, fn) {
         if (!listeners[ev]) return;
@@ -614,7 +629,10 @@
       }, { threshold: [0, 0.5, 1] });
       io.observe(slot.el);
     } catch (e) { send(1); return; }
-    setTimeout(function () { finish(0); }, 30000); // 兜底：一直不可见则记为不可见
+    // 兜底 90s（2026-10-30 从 30s 放宽）：below-fold 广告用户晚滚动到也应计可见——
+    // 实测多数单元可见率 0% 的主因是 30s 兜底先于用户滚动触发 vw=0。MRC 的 1s 连续可见
+    // 判定不变，只是观察窗拉长；用户 90s 内从未看到才算不可见。
+    setTimeout(function () { finish(0); }, 90000);
   }
 
   // ───────── 渲染 ─────────
@@ -710,7 +728,7 @@
       beacon(clickUrl);
       trackAd('ad_click', bid, br);
       var l = target || landing;
-      if (l) global.open(trk(l, bid, br), '_blank', 'noopener');
+      if (l) openLanding(l, bid, br);
     };
     slot.clickHandler = clickHandler;
     var onMsg = function (ev) {
@@ -848,7 +866,7 @@
         v.addEventListener('click', function () {
           beaconAll(vast.clickTracking);
           trackAd('ad_click', bid, br);
-          if (l) global.open(trk(l, bid, br), '_blank', 'noopener');
+          if (l) openLanding(l, bid, br);
         });
       }
       if (cfg.omid) startOmid(null, v, bid, 'video');
@@ -1122,7 +1140,7 @@
       e.preventDefault(); beacon(clickUrl);
       trackAd('ad_click', bid, br);
       var l = safeUrl(n.clickUrl || n.landingUrl || '', cfg.landingAllow);
-      if (l) global.open(trk(l, bid, br), '_blank', 'noopener');
+      if (l) openLanding(l, bid, br);
     };
     wrap.appendChild(img); wrap.appendChild(box); wrap.appendChild(cta);
     el.appendChild(wrap);
@@ -1390,6 +1408,9 @@
   var queue = prev.cmd || [];
   平台.cmd = { push: function (fn) { try { fn(平台); } catch (e) { log('cmd error', e.message); } } };
   global.平台 = 平台;
+  // 就绪广播（2026-10-30）：页面接线不再依赖固定轮询窗——监听 al-sdk-ready 即刻 defineSlot，
+  // 慢网（pub_sdk 加载实测可到 100s）下 10s 放弃窗=广告位永久空白，此事件是根治锚点。
+  try { global.dispatchEvent(new CustomEvent('al-sdk-ready', { detail: { version: VERSION } })); } catch (e) {}
   for (var qi = 0; qi < queue.length; qi++) { try { queue[qi](平台); } catch (e) { log('queued cmd error', e.message); } }
 
   // 无显式配置时自动扫描已有广告位（v1 行为兼容）

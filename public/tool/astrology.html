@@ -102,10 +102,10 @@
 </div>
 
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=58c143df05"></script>
+<script src="/nav.js?v=8b7f6ccb9a"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/track.js?v=80800af246" data-app="astrology" defer></script>
-<script async src="/pub_sdk.js?v=3c87a59601"></script>
+<script async src="/pub_sdk.js?v=8879189496"></script>
 <script>
 /* AppLink 数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发；
    publishable_key 顺带启用行为事件流；发奖走同源中继 /api/astro/reward（api_key 只在服务端）。 */
@@ -142,7 +142,8 @@ window.PLACEMENTS = {};
             };
           }
         }, 300);
-        setTimeout(function () { clearInterval(t); }, 10000);
+
+        setTimeout(function () { clearInterval(t); }, 60000);
       }).catch(function () {});
   } catch (e) {}
 })();
