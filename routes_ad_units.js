@@ -52,12 +52,13 @@ app.post('/api/ad-units', publisherOrApiKey, requireSecretKey, async (req, res) 
     // R5（2026-10-26）：product_key 显式绑定——一个域名多款产品时，曝光/收益按产品精确归因，
     // 不再依赖单元名称模糊匹配。留空 = 归到"(未标注)"，宁可缺失也不猜。
     const pk = String(b.product_key || '').trim().slice(0, 64);
-    await pool.query('INSERT INTO ad_units (ad_unit_id,publisher,app_id,name,format,floor_cny,status,freq_cap,freq_window_hours,refresh_interval,size,network,geo,bid_strategy,waterfall_priority,review_status,source,visible,created_by,product_key) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    await pool.query('INSERT INTO ad_units (ad_unit_id,publisher,app_id,name,format,floor_cny,status,freq_cap,freq_window_hours,refresh_interval,size,network,geo,bid_strategy,waterfall_priority,review_status,source,visible,created_by,video_mute,video_autoplay,product_key) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [adUnitId, pub, appId, rawName, fmt, (Number.isFinite(floor) && floor >= 0 ? floor : 0),
        Number(b.freq_cap) || 0, Number(b.freq_window_hours) || 24, Number(b.refresh_interval) || 0, String(b.size || '').slice(0, 16),
        String(b.network || 'bidding').toLowerCase().slice(0, 64), String(b.geo || '').slice(0, 64),
        String(b.bid_strategy || 'bidding').toLowerCase().slice(0, 16), Number(b.waterfall_priority) || 1,
-       reviewStatus, source, visible, createdBy, pk]);
+       reviewStatus, source, visible, createdBy,
+       (b.video_mute != null ? Number(b.video_mute) : 1), (b.video_autoplay != null ? Number(b.video_autoplay) : 0), pk]);
     // 埋点代码分形态生成：激励视频是【指令式】（用户点按钮→弹全屏视频→看完→服务端裁决发奖→解锁）；
     // banner/信息流/原生是【声明式】（div 放在哪，广告就显示在哪）。两套代码不再混用。
     // 关键修复：SDK 是 async 加载，代码必须先入 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError。
@@ -219,7 +220,10 @@ app.put('/api/ad-units/:id', publisherOrApiKey, requireSecretKey, async (req, re
     if (b.freq_window_hours != null) { set.push('freq_window_hours=?'); val.push(Number(b.freq_window_hours)); }
     if (b.refresh_interval != null) { set.push('refresh_interval=?'); val.push(Number(b.refresh_interval)); }
     if (b.size != null) { set.push('size=?'); val.push(String(b.size).slice(0, 16)); }
-    if (b.product_key != null) { set.push('product_key=?'); val.push(String(b.product_key).trim().slice(0, 64)); }   // R5：产品键显式绑定/修改
+    if (b.product_key != null) { set.push('product_key=?'); val.push(String(b.product_key).trim().slice(0, 64)); }
+    // 视频位单元级设置（2026-10-30 roadmap③）：SSP 随胜出响应透传，SDK 按此渲染
+    if (b.video_mute != null) { set.push('video_mute=?'); val.push(Number(b.video_mute) ? 1 : 0); }
+    if (b.video_autoplay != null) { set.push('video_autoplay=?'); val.push(Number(b.video_autoplay) ? 1 : 0); }   // R5：产品键显式绑定/修改
     if (b.network != null) { set.push('network=?'); val.push(String(b.network).toLowerCase().slice(0, 64)); }
     if (b.geo != null) { set.push('geo=?'); val.push(String(b.geo).slice(0, 64)); }
     if (b.bid_strategy != null) { set.push('bid_strategy=?'); val.push(String(b.bid_strategy).toLowerCase().slice(0, 16)); }

@@ -182,7 +182,7 @@ app.post('/ssp/bid', async (req, res) => {
   let _auPk = '';
   if (_auIdReq && /^au_/i.test(_auIdReq) && !/^au_test_/i.test(_auIdReq)) {
     try {
-      const [[_owner]] = await pool.query('SELECT publisher,review_status,review_note,product_key FROM ad_units WHERE ad_unit_id=? LIMIT 1', [_auIdReq]);
+      const [[_owner]] = await pool.query('SELECT publisher,review_status,review_note,product_key,video_mute,video_autoplay FROM ad_units WHERE ad_unit_id=? LIMIT 1', [_auIdReq]);
       _auPk = String((_owner && _owner.product_key) || '').slice(0, 64);
       const [[_ownCnt]] = await pool.query('SELECT COUNT(*) n FROM ad_units WHERE publisher=?', [publisher]);
       if (_owner && String(_owner.publisher) !== String(publisher)) {
@@ -780,7 +780,7 @@ app.post('/ssp/bid', async (req, res) => {
     const _claim = await claimAuction(publisher, String(br.id || ''), String(best.bid.impid), Number(bestCid) || 0);
     _dupAuction = !_claim.ok; _claimKey = _claim.key || '';
     // billable=0 的重放行保留审计轨迹（报表/对账统一只认 billable=1）
-    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, 0, _dupAuction ? 0 : 1, winProductKey]); // is_test=0（!testMode 守卫）
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64)]); // is_test=0（!testMode 守卫）
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;
@@ -1247,6 +1247,16 @@ app.post('/ssp/bid', async (req, res) => {
   // ② 空 adm 时平台照样记账，SDK 只能 collapse('empty_adm') 且没有原因 —— 这正是
   //    "账在动、用户什么都没看到"的根源。统一给 reason 码，SDK 直接展示，不靠猜。
   try {
+    // 视频位单元级设置透传（2026-10-30 roadmap③）：mute/autoplay 由媒体在单元上配置，
+    // SDK renderVideo 按此应用（缺省静音=1、autoplay=0，与行业默认一致）。
+    try {
+      if (String(winFormat || '').toLowerCase() === 'rewarded' || String(winFormat || '').toLowerCase() === 'interstitial') {
+        winBid.ext = Object.assign({}, winBid.ext, {
+          video_mute: _owner && _owner.video_mute != null ? Number(_owner.video_mute) : 1,
+          video_autoplay: _owner && _owner.video_autoplay != null ? Number(_owner.video_autoplay) : 0,
+        });
+      }
+    } catch (e) {}
     winBid.ext = Object.assign({}, winBid.ext, {
       settlement_price_micros: winMicros,
       second_price_micros: allBids.length > 1 ? allBids[1].micros : 0,

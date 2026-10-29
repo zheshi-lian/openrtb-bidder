@@ -376,6 +376,15 @@ const PUB_REPORT_DIMS = {
   // 2026-10-27：国家维度（bid_win_log/bid_req_log 均有 country 列，竞价热路径从 device.geo.country 落值，
   // adv_campaign.geo_country 定向过滤也在用同一口径）——媒体可看 dims=country 的分地域填充/收益。
   country: { col: 'country', label: '国家/地区' },
+  // 2026-10-30 对标 MAX Mediation 报表：按需求方（partner 列，同日新增）拆收益。
+  // 旧数据 partner 为 NULL → COALESCE 归入 (未标注)，与未标注单元同口径。
+  network: {
+    col: "COALESCE(NULLIF(w.partner,''),'(未标注)')", expr: true, label: '需求方',
+    // 请求侧计数不能来自 bid_req_log（请求期不知道谁赢）——改查 bid_bid_log（每个需求方的参拍记录），
+    // publisher 过滤经 req_id JOIN 回 bid_req_log。req 由专用 SQL 分支处理（见下方 hasNetwork）。
+    reqFromBids: true,
+    reqCol: "COALESCE(NULLIF(r2.partner,''),'(未标注)')",
+  },
 };
 // 媒体方自助报表（凭 api_key 或 domain/作用域令牌 查看自己的胜出/分成/完播/转化）——抽成公共函数
 async function publisherReport(key, opts) {
@@ -477,7 +486,10 @@ async function publisherReport(key, opts) {
     repDays = Math.min(90, Math.max(1, Number(o.days) || 7));
     // 含 '(' 的是表达式（HOUR/DATE/product），不能加表别名前缀（w.HOUR(...) 会被 MySQL 当成 schema 限定的存储函数）
     const winExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('w.' + PUB_REPORT_DIMS[k].col));
-    const reqExprs = repDims.map(k => PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('r.' + PUB_REPORT_DIMS[k].col));
+    const reqExprs = repDims.map(k => PUB_REPORT_DIMS[k].reqCol
+      ? PUB_REPORT_DIMS[k].reqCol
+      : (PUB_REPORT_DIMS[k].expr ? PUB_REPORT_DIMS[k].col : ('r.' + PUB_REPORT_DIMS[k].col)));
+    const hasNetwork = repDims.indexOf('network') >= 0;
     // 内层 SELECT 必须给表达式起别名（wdk<i>）：外层是「FROM (内层) t GROUP BY t.dk<i>」的派生表，
     // 无别名的表达式列在外层没有所属列，曾致 dims=product 直接 500 进 catch（rows 恒空）。
     const winInnerSel = repDims.map((k, i) => '(' + winExprs[i] + ') AS wdk' + i);
@@ -490,11 +502,17 @@ async function publisherReport(key, opts) {
       '   WHERE w.publisher=? AND (w.is_test=0 OR w.is_test IS NULL) AND w.billable=1 AND w.created_at > NOW() - INTERVAL ? DAY' +
       '   GROUP BY ' + winExprs.join(',') + ', w.req_id) t' +
       ' GROUP BY ' + repDims.map((_, i) => 't.wdk' + i).join(',') + ' LIMIT 500', [domain, repDays]);
-    const [reqRows] = await pool.query(
-      'SELECT ' + reqExprs.map((e, i) => e + ' AS dk' + i).join(',') +
-      ', COUNT(DISTINCT r.req_id) requests FROM bid_req_log r' +
-      ' WHERE r.publisher=? AND (r.is_test=0 OR r.is_test IS NULL) AND r.created_at > NOW() - INTERVAL ? DAY' +
-      ' GROUP BY ' + reqExprs.join(',') + ' LIMIT 500', [domain, repDays]);
+    const reqSqlBody = ' WHERE r.publisher=? AND (r.is_test=0 OR r.is_test IS NULL) AND r.created_at > NOW() - INTERVAL ? DAY';
+    const [reqRows] = hasNetwork
+      ? await pool.query(
+          'SELECT ' + reqExprs.map((e, i) => e + ' AS dk' + i).join(',') +
+          ', COUNT(DISTINCT r.req_id) requests FROM bid_bid_log r2' +
+          ' JOIN bid_req_log r ON r.req_id=r2.req_id' + reqSqlBody +
+          ' GROUP BY ' + reqExprs.join(',') + ' LIMIT 500', [domain, repDays])
+      : await pool.query(
+          'SELECT ' + reqExprs.map((e, i) => e + ' AS dk' + i).join(',') +
+          ', COUNT(DISTINCT r.req_id) requests FROM bid_req_log r' + reqSqlBody +
+          ' GROUP BY ' + reqExprs.join(',') + ' LIMIT 500', [domain, repDays]);
     const SEP = '';
     const keyOf = function (r) { return repDims.map(function (_, i) { return String(r['dk' + i] == null ? '' : r['dk' + i]); }).join(SEP); };
     const winMap = {}, reqMap = {};

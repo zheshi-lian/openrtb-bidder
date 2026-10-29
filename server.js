@@ -949,10 +949,10 @@ function flushLog(kind) {
   // billable：0 = 本条是重放/审计留痕，不计入报表分子、不参与分成；报表统一用 billable=1 过滤。
   // product_key（2026-10-26）：产品维度归因列，SSP 请求/胜出行各带一份（详见 schema 处注释）。
   // cats（2026-10-27）：请求侧生效品类并集（逗号分隔），品类库存覆盖/cat_missing_rate 的数据源。
-  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
   const sql = 'INSERT INTO ' + t + ' ' +
     (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test,product_key,cats)'
-                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key)') +
+                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner)') +
     ' VALUES ' + rows.map(() => ph).join(',');
   // 【P0 修复：日志可靠性】原实现 `.catch(() => {})` 静默吞掉落库失败，导致"已扣费但无胜出行"
   // 的永久孤儿账本（走查发现孤儿 ¥175,929 = 平台级总额 3.27 倍）。现改为记录失败并暴露指标，
@@ -3790,6 +3790,8 @@ billingChain.mountNotify({ app });
 publisherMod.mount({ app, pool, clientIp, genAccountCode, isEmail, isDomain, normalizeDomain,
   ECHO_VERIFY_CODE, isTestAdUnit, maskContact, antiProbeOk, anticheatHint, reqDeviceId, reqOs, rate,
   publisherOrApiKey, pubMetaCache: sspMod.pubMetaCache, _cfgMemo: sspMod._cfgMemo });
+// 收益报表邮件（2026-10-30 roadmap②）：订阅 CRUD，发送由上方 30min tick 驱动
+require('./routes_report_mail').mount({ app, pool, publisherOrApiKey });
 // ===== 广告主控制台 API ——已拆至 routes_advertiser_console.js =====
 async function resolveAdvScope(req) {
   if (req.account && req.account.t === 'advertiser') return req.account.s;
@@ -3944,6 +3946,9 @@ const PERF_DIMS = {
   ad_unit:   { col: 'ad_unit_id',   label: '广告位' },
   site:      { col: 'publisher',    label: '媒体域' },
   format:    { col: 'ad_format',    label: '广告形态' },
+  // 2026-10-30 对标 MAX Mediation 报表：按需求方/Network 拆收益（partner 列同日新增，
+  // 旧数据为 NULL 会归入 (未标注) 组——与未标注单元同一处理口径）。
+  network:   { col: 'partner',      label: '需求方' },
   publisher: { col: 'publisher',    label: '媒体' },
   // 注意：含 '(' 的是表达式，不能再加表别名前缀（w.HOUR(...) 会被 MySQL 当成
   // schema 限定的存储函数 → "execute command denied for routine 'w.HOUR'"）。
@@ -5473,7 +5478,11 @@ if (_runScheduler) (function () {
   const _runVis = () => require('./visibility').visibilityTick(pool, require('./llm').chat)
     .then(r => { if (r && r.ran) console.log('[visibility] ran ' + r.ran + ' prompts, mentioned ' + r.mentioned); })
     .catch(() => {});
-  setTimeout(function () { _runPatrol(); _runMonitor(); _runVis(); setInterval(() => { _runPatrol(); _runMonitor(); _runVis(); }, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
+  // 收益报表邮件（2026-10-30 roadmap）：同节拍跑订阅到期检查，SMTP 未配置时静默
+  const _runRptMail = () => require('./routes_report_mail').sendDue(pool)
+    .then(r => { if (r && r.mailed) console.log('[report-mail] mailed ' + r.mailed); })
+    .catch(() => {});
+  setTimeout(function () { _runPatrol(); _runMonitor(); _runVis(); _runRptMail(); setInterval(() => { _runPatrol(); _runMonitor(); _runVis(); _runRptMail(); }, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
 })();
 
 // （「⑥ 每日对账自动出账」段已并入 routes_reconciliation.js——同域的两段合一次 mount）
