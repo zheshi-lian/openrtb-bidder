@@ -6709,9 +6709,13 @@ app.get(['/pub_sdk.js', '/pub-kit.js'], (req, res, next) => {
 });
 const HOME_HTML = path.join(__dirname, 'public', 'home.html');
 app.get(['/', '/home', '/home.html'], (req, res) => {
-  // HTML：浏览器可复用 20s（配合 nav 预取，点目录近乎即时），
-  // CDN 边缘缓存 60s；过期后 stale-while-revalidate 先给旧页再后台更新。
-  res.setHeader('Cache-Control', 'no-cache');  // HTML 必须每次回源校验（ETag 304 秒回）；旧策略 max-age=20+SWR300 曾让用户在部署后最长 5 分钟看到旧界面
+  // 【2026-10-30 点击慢修复】HTML 缓存策略重定：
+  //   此前 no-cache → 每次点击跳页都打一次「边缘→隧道→源站」完整往返（跨洋实测 0.6~2s 起步），
+  //   且 CF 因邮箱混淆改写正文而剥掉 ETag → 重验证退化为全量重下，点击 = 1~2s 白屏。
+  //   现改为：浏览器 20s 短缓存（配合 nav/domainnav 的悬停预取，目录点击几乎 0 请求瞬时渲染）；
+  //   代价是部署后 HTML 最多 20s 旧界面（强刷绕过）——比旧事故口径（max-age=20+SWR300=5 分钟）收紧到 20s。
+  //   s-maxage/swr 给 CDN 用：配置 CF Cache Rule 缓存 HTML 后自动生效，浏览器侧不受影响。
+  res.setHeader('Cache-Control', 'public, max-age=20, must-revalidate, s-maxage=60, stale-while-revalidate=30');
   res.removeHeader('Pragma');
   res.removeHeader('Expires');
   res.sendFile(HOME_HTML);
@@ -6724,8 +6728,9 @@ app.use(express.static('public', {
       // 带内容哈希的静态资源：内容变了 URL 就变，可以放心长期缓存
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     } else if (/\.html?$/i.test(filePath)) {
-      // HTML：no-cache——每次回源 ETag 校验（304 无 body 依旧快）；带 ?v= 的资源文件才长缓存
-      res.setHeader('Cache-Control', 'no-cache');  // HTML 必须每次回源校验（ETag 304 秒回）；旧策略 max-age=20+SWR300 曾让用户在部署后最长 5 分钟看到旧界面
+      // 【2026-10-30 点击慢修复】与 home 路由同口径：浏览器 20s 短缓存 + CDN s-maxage。
+      // no-cache 时代每次跳页都打跨洋往返；现在 20s 内的重复点击 0 请求渲染，部署生效延迟 ≤20s。
+      res.setHeader('Cache-Control', 'public, max-age=20, must-revalidate, s-maxage=60, stale-while-revalidate=30');
     }
     if (/[?&]v=[\w.-]+/.test(url) || /\.html?$/i.test(filePath)) {
       res.removeHeader('Pragma');
