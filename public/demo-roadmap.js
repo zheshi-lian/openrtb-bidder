@@ -1,22 +1,19 @@
 /* ============================================================================
- * demo-roadmap.js · 「路线图：这一页在演示什么 · 按链路看」共享组件
+ * demo-roadmap.js · 「路线图：三条链路怎么咬合」共享组件（v2 2026-10-30 导航化）
  * ----------------------------------------------------------------------------
- * 由来：这套「按链路过滤」的路线图 2026-10 最先做在 publisher-demo.html 里，
- *   访客反馈最好（一眼知道自己在哪、还差哪一步），但只在那一页有；
- *   演示中心（demo.html）作为全景页反而没有导览，内容是三大块并列堆着 = 乱的根因之一。
- * 现在抽成本组件：任何演示页都能一行挂载，口径全站一致。
- *
+ * v1 的问题（用户走查两次指出）：链路按钮做的是「页面内过滤」——点了只把不属于该
+ *   链路的内容置灰，看起来像链接实际不动窝，两次被误读成「权限不足被禁用」。
+ * v2 改为【纯导航语义】：
+ *   · 链路按钮 = <a> 直接跳转到该链路的演示页（advertiser/publisher/operations-demo）；
+ *   · 当前页所属的链路高亮为「本页」，不再可点；
+ *   · 「全部」= 回演示中心看全景（在演示中心本页时高亮不可点）；
+ *   · 悬停按钮时下方说明区显示该链路的「人话 + 落表」预览，点击即走——预览归预览，
+ *     导航归导航，绝不再动页面内容的可见性。
  * 用法（放在 nav.js 之后）：
- *   <div id="demo-roadmap" data-prefer="dev"
- *        data-correspond-dev="① 接入 · ④ 广告位与形态 · ③ 排序"
- *        data-correspond-adv="③ 排序（出价怎么算）· ⑤ 外部买方进场"
- *        data-correspond-ops="设备指纹 · OMID 可见性 · ⑥ 风控与结算可信度"></div>
- *   data-prefer           初始高亮的链路（缺省 all）。设了也不阻塞用户切换。
- *   data-correspond-<key> 该链路【在本页】对应哪些小节；缺省则不显示这一行。
- *
- * 目录真源：window.__APPLINK_DEMO（nav.js 顶部）。文案只写一处，全站同步。
- * 样式：全部内联注入且限定在 #demo-rm 作用域内 —— 与 demo-map.js 同纪律，
- *   不依赖 design.css（演示页分布在官网/控制台两套皮肤里），也不会污染宿主页面。
+ *   <div id="demo-roadmap" data-prefer="dev"      ← 本页所属链路（缺省 = 演示中心全景页）
+ *        data-correspond-dev="..." data-correspond-adv="..." data-correspond-ops="...">
+ * 目录真源：window.__APPLINK_DEMO（nav.js 顶部，links[].href 即各链路演示页）。
+ * 样式：内联注入限定 #demo-rm 作用域，不依赖 design.css。
  * ==========================================================================*/
 (function () {
   'use strict';
@@ -26,13 +23,13 @@
       'background:linear-gradient(180deg,rgba(167,139,250,.08),transparent);' +
       'font:13px/1.72 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#cbd8ee}' +
     '#demo-rm .rm-h{margin:0 0 6px;font-size:14.5px;font-weight:800;color:#eceef2;display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
-    '#demo-rm .rm-h i{font-style:normal;font-size:11px;font-weight:700;color:#a78bfa;border:1px solid rgba(125,211,252,.35);' +
-      'border-radius:999px;padding:1px 9px;background:rgba(125,211,252,.08)}' +
+    '#demo-rm .rm-h i{font-style:normal;font-size:11px;font-weight:700;color:#a78bfa;border:1px solid rgba(167,139,250,.35);' +
+      'border-radius:999px;padding:1px 9px;background:rgba(139,92,246,.08)}' +
     '#demo-rm .rm-row{display:flex;gap:8px;flex-wrap:wrap;margin:11px 0 9px}' +
     '#demo-rm .rm-b{cursor:pointer;padding:6px 13px;border-radius:999px;font:600 12.5px/1.5 inherit;white-space:nowrap;' +
-      'border:1px solid #23262f;background:rgba(167,139,250,.05);color:#a9c2e8;transition:all .15s ease}' +
-    '#demo-rm .rm-b:hover{border-color:#8b5cf6;color:#ddd6fe}' +
-    '#demo-rm .rm-b.on{background:linear-gradient(92deg,#8b5cf6,#8b5cf6);border-color:transparent;color:#fff;font-weight:800}' +
+      'border:1px solid #23262f;background:rgba(167,139,250,.05);color:#a9c2e8;text-decoration:none;display:inline-block;transition:all .15s ease}' +
+    '#demo-rm a.rm-b:hover{border-color:#8b5cf6;color:#ddd6fe;transform:translateY(-1px)}' +
+    '#demo-rm .rm-b.on{background:linear-gradient(92deg,#8b5cf6,#8b5cf6);border-color:transparent;color:#fff;font-weight:800;cursor:default}' +
     '#demo-rm .rm-d{font-size:12.5px;line-height:1.85;color:#9db0d2}' +
     '#demo-rm .rm-d b{color:#eceef2;font-weight:700}' +
     '#demo-rm .rm-d .rm-t{display:inline-block;margin:0 4px;padding:0 7px;border-radius:999px;border:1px solid #2a3855;' +
@@ -44,37 +41,39 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function tagsOf(el) { return String(el.getAttribute('data-link') || '').trim().split(/\s+/); }
-  function has(tag, k) { return tag.indexOf(k) >= 0; }
-
-  // 容器自身不匹配、但内部有节点匹配时不该把整块压暗（.loop / exhibitions 这类汇总容器）
-  function descendantMatches(el, k) {
-    var kids = el.querySelectorAll('[data-link]');
-    for (var i = 0; i < kids.length; i++) { if (has(tagsOf(kids[i]), k)) return true; }
-    return false;
-  }
 
   function mount(host) {
     var cat = window.__APPLINK_DEMO;
     if (!cat || !cat.links || !cat.links.length) return;
-    var prefer = host.getAttribute('data-prefer') || 'all';
-    // 先读走宿主属性（下面是 replaceChild，替换后拿不到 dataset 上的页面级文案）
+    var prefer = host.getAttribute('data-prefer') || 'all';   // 本页所属链路（'all' = 演示中心全景页）
     var CORRESPOND = {};
     cat.links.forEach(function (l) { CORRESPOND[l.key] = host.getAttribute('data-correspond-' + l.key) || ''; });
 
+    // 当前页路径匹配：本页所属的链路按钮高亮为「本页」，其余按钮 = 跳转链接
+    var path = location.pathname.toLowerCase();
+    var curKey = prefer;
+    cat.links.forEach(function (l) {
+      var base = String(l.href || '').split('#')[0].toLowerCase();
+      if (base && path.indexOf(base) === 0) curKey = l.key;
+    });
+
     var box = document.createElement('div');
     box.id = 'demo-rm';
-    var btns = '<button class="rm-b" data-filter="all">全部</button>';
+    var btns = '';
+    // 「全部」：全景页本身 → 高亮；链路页 → 跳回演示中心
+    if (curKey === 'all') btns += '<span class="rm-b on" aria-current="page">全部 · 全景（本页）</span>';
+    else btns += '<a class="rm-b" data-key="all" href="/demo.html" title="回演示中心看三条链路全景">全部 · 全景</a>';
     cat.links.forEach(function (l) {
-      btns += '<button class="rm-b" data-filter="' + esc(l.key) + '">' + esc(l.no + ' ' + l.short) + '</button>';
+      if (l.key === curKey) btns += '<span class="rm-b on" aria-current="page">' + esc(l.no + ' ' + l.short + '（本页）') + '</span>';
+      else btns += '<a class="rm-b" data-key="' + esc(l.key) + '" href="' + esc(l.href) + '" title="跳转到：' + esc(l.title || l.short) + '">' + esc(l.no + ' ' + l.short) + '</a>';
     });
     var intro = cat.links.map(function (l) {
-      return '<b>' + esc(l.no) + ' ' + esc(l.short) + '</b>（' + esc(l.outcome || '') + '）';
+      return '<b>' + esc(l.no + ' ' + l.short) + '</b>（' + esc(l.outcome || '') + '）';
     }).join(' · ');
     box.innerHTML =
-      '<h3 class="rm-h">路线图：这一页在演示什么 <i>按链路看</i></h3>' +
-      '<div class="rm-d">整个平台只有<b>三条链路</b>，各自独立、共享同一套记账口径：' + intro +
-        '。点下面的按钮，只高亮该链路涉及的内容。</div>' +
+      '<h3 class="rm-h">三条链路怎么咬合 <i>点链路直达演示页</i></h3>' +
+      '<div class="rm-d">整个平台只有<b>三条各自独立的链路</b>，共享同一套记账口径：' + intro +
+        '。<b>点上面的链路直达对应演示页</b>，走完再回全景对全景。</div>' +
       '<div class="rm-row rm-btns">' + btns + '</div>' +
       '<div class="rm-d" id="demoRmDesc"></div>';
     if (host.parentNode) host.parentNode.replaceChild(box, host);
@@ -86,51 +85,37 @@
     function descOf(k) {
       if (k === 'all') {
         return '<b>三条链路怎么咬合：</b>' + esc(cat.spine || '') +
-          '<br><b>怎么看：</b>先挑你所在的角色那条链路走一遍，再切另一条看同一笔钱在对面怎么记账——' +
-          '两处能对上，才是真的跑通。';
+          '<br><b>怎么看：</b>点链路直达对应演示页，走完一条再切另一条——看同一笔钱在对面怎么记账，' +
+          '两处能对上，才是真的跑通。悬停按钮可先预览每条链路讲什么。';
       }
       var l = null;
       for (var i = 0; i < cat.links.length; i++) { if (cat.links[i].key === k) l = cat.links[i]; }
       if (!l) return '';
       var html = '<b>' + esc(l.no + ' ' + l.short) + '：</b>' + esc(l.desc) +
         '<br><b>人话：</b>' + esc(l.tell || '') +
-        '<br><b>每一笔落在哪张表：</b><span class="rm-t">' + esc(l.table) + '</span>';
+        '<br><b>每一笔落在哪张表：</b><span class="rm-t">' + esc(l.table) + '</span>' +
+        '<br><b>点击上方按钮直达该演示页 →</b>';
+      return html;
+    }
+    function descCorrespond(k) {
+      var html = descOf(k);
       var cor = CORRESPOND[k] || '';
       if (cor) html += '<br><b>本页对应：</b>' + esc(cor);
       return html;
     }
 
-    function setFilter(k) {
-      var all = document.querySelectorAll('[data-link]');
-      for (var i = 0; i < all.length; i++) {
-        var el = all[i];
-        var on = (k === 'all') || has(tagsOf(el), k) || (el.querySelector('[data-link]') && descendantMatches(el, k));
-        el.style.transition = 'opacity .18s ease';
-        // 2026-10-30：置灰度 0.25 → 0.5。此前太深，走查实测被误读为「权限不足被禁用」；
-        // 聚焦语义 = 弱化不相关内容，置灰部分仍可照常操作。
-        el.style.opacity = on ? '1' : '0.5';
-      }
-      if (descBox) {
-        // 聚焦态常驻提示：说明「置灰=不属于本链路」且可一键恢复——消除"被禁用"的误读。
-        var hint = '';
-        if (k !== 'all') {
-          var cur = null;
-          for (var q = 0; q < cat.links.length; q++) { if (cat.links[q].key === k) cur = cat.links[q]; }
-          hint = '<div style="margin-top:6px;font-size:11.5px;color:#a9c2e8">◌ 置灰部分不属于「' +
-            esc(cur ? cur.short : k) + '」聚焦，内容仍可照常查看与操作 · 点上方「全部」恢复整页</div>';
-        }
-        descBox.innerHTML = descOf(k) + hint;
-      }
-      for (var j = 0; j < btnEls.length; j++) {
-        if (btnEls[j].getAttribute('data-filter') === k) btnEls[j].classList.add('on');
-        else btnEls[j].classList.remove('on');
-      }
+    // 预览：悬停链路按钮显示该链路说明（本页所属链路常驻显示），点击即跳转
+    function showDesc(k) {
+      if (descBox) descBox.innerHTML = (k === 'all' || k === curKey) ? descCorrespond(k === 'all' ? 'all' : k) : descOf(k);
     }
-
     for (var i = 0; i < btnEls.length; i++) {
-      btnEls[i].addEventListener('click', function () { setFilter(this.getAttribute('data-filter')); });
+      (function (el) {
+        var k = el.getAttribute('data-key');
+        el.addEventListener('mouseenter', function () { showDesc(k); });
+        el.addEventListener('mouseleave', function () { showDesc(curKey); });
+      })(btnEls[i]);
     }
-    setFilter(prefer);
+    showDesc(curKey);
   }
 
   function boot() {
@@ -141,10 +126,10 @@
       st.textContent = CSS;
       document.head.appendChild(st);
     }
-    var host = document.getElementById('demo-roadmap');
-    if (host) mount(host);
+    var hosts = document.querySelectorAll('#demo-roadmap');
+    for (var i = 0; i < hosts.length; i++) mount(hosts[i]);
   }
 
-  if (document.body) boot();
-  else document.addEventListener('DOMContentLoaded', boot);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
