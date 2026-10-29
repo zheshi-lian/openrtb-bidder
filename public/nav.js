@@ -470,8 +470,8 @@ window.__APPLINK_DEMO = {
   // 首屏即终态（含 sessionStorage 缓存的上一结论），异步请求只做校准。
   html += '<span id="test-mode-badge" style="display:none;margin-right:14px;padding:3px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;' +
     'color:#fcd34d;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.35);border-radius:99px;white-space:nowrap;' +
-    'cursor:pointer" title="演示/测试环境：所有账号默认测试身份，供给与需求均为测试数据；外部 DSP 为本地 sim 演示">' +
-    '⚠️ TEST MODE' +
+    'cursor:pointer" title="演示环境：链路完整可看，不产生真实扣费">' +
+    '⚠️ 演示环境' +
     '</span>';
   for (var g = 0; g < GROUPS.length; g++) {
     var grp = GROUPS[g];

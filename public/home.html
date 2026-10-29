@@ -303,9 +303,8 @@
   <h1>AI 驱动的<b>全自动增长平台</b>。</h1>
   <p class="sub">广告主获得更低的 CPA、更高的 ROAS；开发者获得更高的 eCPM、更稳定的填充。<br>让<b>每一分预算</b>产生可衡量的回报。</p>
   <div class="cta">
-    <a class="btn p hero-main" href="#live" data-autobid="1">▶ 看一次真实竞价（约 10 秒）</a>
-    <a class="btn g" href="/register.html">我是广告主 · 要增长</a>
-    <a class="btn g" href="/register.html#publisher">我是开发者 · 要变现</a>
+    <a class="btn p hero-main" href="/register.html">广告主 · 开始投放</a>
+    <a class="btn g" href="/register.html#publisher">开发者 · 接入变现</a>
   </div>
   <div class="hero-facts">
     <span class="fact"><b>实时返回</b> · 不是录屏</span>
@@ -318,6 +317,7 @@
        Prebid / 19 种形态等专项演示从演示中心的进阶专区进入。 -->
   <div class="cta-sub">
     <span>三条链路</span>
+    <a href="#live" data-autobid="1">▶ 看一次真实竞价</a>
     <a href="/demo.html#links">演示中心 · 全景</a>
     <a href="/advertiser-demo.html">① 广告主 · 花钱买用户</a>
     <a href="/publisher-demo.html">② 开发者 · 把流量卖钱</a>
@@ -335,7 +335,7 @@
     <div class="live-hd">
       <span class="pulse" title="真实请求，非录屏"><i></i>LIVE</span>
       <h3>先看证据：一块广告位是怎么卖掉的</h3>
-      <span id="mode-badge" style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(251,191,36,.15);color:#fbbf24;border:1px solid rgba(251,191,36,.3)">测试模式</span>
+      <span id="mode-badge" style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(251,191,36,.15);color:#fbbf24;border:1px solid rgba(251,191,36,.3)">演示环境</span>
       <span class="sp"></span>
       <button class="btn p" id="bidBtn" onclick="liveBid()" style="padding:9px 18px;font-size:13.5px">▶ 发起一次竞价</button>
       <button class="btn g" id="autoBtn" onclick="toggleAuto()" style="padding:9px 14px;font-size:13.5px">自动连播</button>
@@ -475,94 +475,6 @@
 <div class="wrap"><div class="sep"></div></div>
 
 <!-- ═══════════ 尽调清单：不问"谁更大"，问"我的钱花到哪里去了" ═══════════ -->
-<section><div class="wrap">
-  <span class="eyebrow">尽调 · 你可以验证什么</span>
-  <h2>选择平台时，你应该验证什么</h2>
-  <p class="h2sub">不问「谁更大」，问「我的钱花到哪里去了」。以下每一项都可以在本站当场验证——不依赖信任，只看数据。</p>
-  <div class="tablewrap">
-  <table>
-    <thead><tr><th style="width:180px">验证维度</th><th>AppLink 实际表现</th><th style="width:130px">当场验证</th></tr></thead>
-    <tbody>
-      <tr><td>竞价是否真的在跑</td><td>首页演示直接打 <code>/openrtb2/bid</code>，返回真实参拍方与出价</td><td><a href="#live" data-autobid="1">本页演示</a></td></tr>
-      <tr><td>排序规则</td><td>eCPM′ 质量度 × 折算出价，排序有依据</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
-      <tr><td>清算规则</td><td>二价清算，响应回传 <code>second_price_micros</code></td><td><a href="#live" data-autobid="1">本页演示</a></td></tr>
-      <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + 实时黑名单，无效流量服务端先拦</td><td><a href="/publisher-demo.html">风控层</a></td></tr>
-      <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/reports.html">结算报表</a></td></tr>
-      <tr><td>归因与对账</td><td>UTM 规范 + 事件字典 + 站内 / MMP 双通道对账，差异可定位</td><td><a href="/adv-attribution.html">归因工作台</a></td></tr>
-      <tr><td>需求方生态开放度</td><td>通用 OpenRTB 2.6 端点开箱参拍，外部 DSP 自助注册</td><td><a href="/dsp.html">DSP 接入</a></td></tr>
-    </tbody>
-  </table>
-  </div>
-</div></section>
-
-<!-- ═══════════ 定价 CTA ═══════════ -->
-<section id="pricing-cta" style="padding-top:10px"><div class="wrap"><div class="endcard">
-  <span class="eyebrow">定价</span>
-  <h2>定价清晰 · 无最低门槛</h2>
-  <p class="h2sub" style="margin:0 auto 22px;max-width:640px">广告主按实际消耗结算，无最低充值；开发者按约定比例实时分成。平台不赚买卖价差——<b>你跑出效果，我们才有收入</b>。</p>
-  <div class="cta">
-    <a class="btn p" href="/pricing.html">查看完整定价 →</a>
-    <a class="btn g" href="/register.html">广告主注册</a>
-    <a class="btn g" href="/register.html#publisher">开发者入驻</a>
-  </div>
-</div></div></section>
-
-<section style="padding:20px 0"><div class="wrap"><div class="trust">
-  <b>合规与信任</b> · 标准 OpenRTB 2.6 协议 · S2S HMAC 结算 · IAB/GARM 品牌安全分层 · OMID 可见性度量 · 授权式 OneID 与端侧最小化采集 · <a href="/compliance.html" style="color:var(--acc2)">合规声明 →</a>
-</div></div></section>
-
-<!-- ★ 留资 / 预约演示（对标 AppLovin "Book a call"、Pangle "Contact us"）
-     为什么放在页脚之前：访客把上面的实时竞价演示、定价、尽调清单都看完之后，
-     最后一个动作是"跟人聊一次"——CTA 出现在决策点上，而不是塞在首屏抢主按钮的注意力。
-     提交去向 = 已有的 /api/public/ruankao-lead（复用，不新增后端接口、不改 server.js）。
-     字段约束：该接口只接收 contact(必填 ≤120) / channel / source(≤128) / imp / value / pub，
-     所以用【打包】方案：
-       contact ← 「姓名 · 邮箱」
-       channel ← 按「链路诉求」映射（book-demo / pub / voc / issue / biz）
-       source  ← 「公司=…;诉求=…;说明=…」，超长自动截断
-     为什么不做成一封 mailto：mailto 拿不到结构化的"链路诉求"，也没有渠道来源与转化归因；
-     而 VOC / 产品问题走同一张表单，才能在同一个池子里被分派和统计。 -->
-<section id="demo-request" style="padding:26px 0 8px"><div class="wrap">
-  <div class="card" style="padding:24px 26px">
-    <span class="eyebrow">预约演示</span>
-    <h2 style="margin:6px 0 6px">预约演示 · 提交诉求</h2>
-    <p class="h2sub" style="margin-top:0">留下联系方式，我们按你选的链路安排对口的人跟进。产品建议（VOC）与问题反馈也走这里——不用先注册，也不要求你先看完文档。</p>
-    <form id="lead-form" novalidate style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px">
-      <label class="fld">
-        <span>姓名 <b style="color:var(--acc)">*</b></span>
-        <input id="lead-name" name="name" autocomplete="name" maxlength="40" placeholder="怎么称呼你">
-      </label>
-      <label class="fld">
-        <span>公司 / 团队</span>
-        <input id="lead-company" name="company" autocomplete="organization" maxlength="60" placeholder="选填">
-      </label>
-      <label class="fld">
-        <span>邮箱 <b style="color:var(--acc)">*</b></span>
-        <input id="lead-email" name="email" type="email" autocomplete="email" maxlength="60" placeholder="name@company.com">
-      </label>
-      <label class="fld">
-        <span>链路诉求 <b style="color:var(--acc)">*</b></span>
-        <select id="lead-kind" name="kind">
-          <option value="adv">广告主投放（买量）</option>
-          <option value="pub">开发者变现（流量）</option>
-          <option value="voc">产品建议 / VOC</option>
-          <option value="issue">产品问题 / 故障反馈</option>
-          <option value="biz">商务与渠道合作</option>
-          <option value="other">其他</option>
-        </select>
-      </label>
-      <label class="fld" style="grid-column:1/-1">
-        <span>补充说明</span>
-        <textarea id="lead-note" name="note" rows="3" maxlength="200" placeholder="预算规模 / 目标市场 / 遇到的具体问题（选填）" style="resize:vertical"></textarea>
-      </label>
-      <div style="grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-        <button class="btn p" type="submit" id="lead-submit">提交</button>
-        <span class="small" id="lead-msg" role="status" aria-live="polite"></span>
-      </div>
-    </form>
-    <p class="small" style="margin:12px 0 0">也可以直接邮件：<a href="mailto:14363238@qq.com">14363238@qq.com</a>；想自己接：看 <a href="/docs.html">接入文档</a>；已经注册了？<a href="/login.html">登录控制台</a>提交工单更快。</p>
-  </div>
-</div></section>
 
 
 
@@ -582,6 +494,7 @@
   <div class="cases" id="caseList"></div>
   
 </div></section>
+
 
 <section style="padding-top:10px"><div class="wrap">
   <span class="eyebrow">数据链路</span>
@@ -646,6 +559,98 @@
     </svg>
   </div>
 </div></section>
+
+
+<!-- ★ 留资 / 预约演示（对标 AppLovin "Book a call"、Pangle "Contact us"）
+     为什么放在页脚之前：访客把上面的实时竞价演示、定价、尽调清单都看完之后，
+     最后一个动作是"跟人聊一次"——CTA 出现在决策点上，而不是塞在首屏抢主按钮的注意力。
+     提交去向 = 已有的 /api/public/ruankao-lead（复用，不新增后端接口、不改 server.js）。
+     字段约束：该接口只接收 contact(必填 ≤120) / channel / source(≤128) / imp / value / pub，
+     所以用【打包】方案：
+       contact ← 「姓名 · 邮箱」
+       channel ← 按「链路诉求」映射（book-demo / pub / voc / issue / biz）
+       source  ← 「公司=…;诉求=…;说明=…」，超长自动截断
+     为什么不做成一封 mailto：mailto 拿不到结构化的"链路诉求"，也没有渠道来源与转化归因；
+     而 VOC / 产品问题走同一张表单，才能在同一个池子里被分派和统计。 -->
+<section id="demo-request" style="padding:26px 0 8px"><div class="wrap">
+  <div class="card" style="padding:24px 26px">
+    <span class="eyebrow">预约演示</span>
+    <h2 style="margin:6px 0 6px">预约演示 · 提交诉求</h2>
+    <p class="h2sub" style="margin-top:0">留下联系方式，我们按你选的链路安排对口的人跟进。产品建议（VOC）与问题反馈也走这里——不用先注册，也不要求你先看完文档。</p>
+    <form id="lead-form" novalidate style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px">
+      <label class="fld">
+        <span>姓名 <b style="color:var(--acc)">*</b></span>
+        <input id="lead-name" name="name" autocomplete="name" maxlength="40" placeholder="怎么称呼你">
+      </label>
+      <label class="fld">
+        <span>公司 / 团队</span>
+        <input id="lead-company" name="company" autocomplete="organization" maxlength="60" placeholder="选填">
+      </label>
+      <label class="fld">
+        <span>邮箱 <b style="color:var(--acc)">*</b></span>
+        <input id="lead-email" name="email" type="email" autocomplete="email" maxlength="60" placeholder="name@company.com">
+      </label>
+      <label class="fld">
+        <span>链路诉求 <b style="color:var(--acc)">*</b></span>
+        <select id="lead-kind" name="kind">
+          <option value="adv">广告主投放（买量）</option>
+          <option value="pub">开发者变现（流量）</option>
+          <option value="voc">产品建议 / VOC</option>
+          <option value="issue">产品问题 / 故障反馈</option>
+          <option value="biz">商务与渠道合作</option>
+          <option value="other">其他</option>
+        </select>
+      </label>
+      <label class="fld" style="grid-column:1/-1">
+        <span>补充说明</span>
+        <textarea id="lead-note" name="note" rows="3" maxlength="200" placeholder="预算规模 / 目标市场 / 遇到的具体问题（选填）" style="resize:vertical"></textarea>
+      </label>
+      <div style="grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn p" type="submit" id="lead-submit">提交</button>
+        <span class="small" id="lead-msg" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+    <p class="small" style="margin:12px 0 0">也可以直接邮件：<a href="mailto:14363238@qq.com">14363238@qq.com</a>；想自己接：看 <a href="/docs.html">接入文档</a>；已经注册了？<a href="/login.html">登录控制台</a>提交工单更快。</p>
+  </div>
+</div></section>
+
+
+<!-- ═══════════ 定价 CTA ═══════════ -->
+<section id="pricing-cta" style="padding-top:10px"><div class="wrap"><div class="endcard">
+  <span class="eyebrow">定价</span>
+  <h2>定价清晰 · 无最低门槛</h2>
+  <p class="h2sub" style="margin:0 auto 22px;max-width:640px">广告主按实际消耗结算，无最低充值；开发者按约定比例实时分成。平台不赚买卖价差——<b>你跑出效果，我们才有收入</b>。</p>
+  <div class="cta">
+    <a class="btn p" href="/pricing.html">查看完整定价 →</a>
+    <a class="btn g" href="/register.html">广告主注册</a>
+    <a class="btn g" href="/register.html#publisher">开发者入驻</a>
+  </div>
+</div></div></section>
+
+<section><div class="wrap">
+  <span class="eyebrow">尽调 · 你可以验证什么</span>
+  <h2>选择平台时，你应该验证什么</h2>
+  <p class="h2sub">不问「谁更大」，问「我的钱花到哪里去了」。以下每一项都可以在本站当场验证——不依赖信任，只看数据。</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th style="width:180px">验证维度</th><th>AppLink 实际表现</th><th style="width:130px">当场验证</th></tr></thead>
+    <tbody>
+      <tr><td>竞价是否真的在跑</td><td>首页演示直接打 <code>/openrtb2/bid</code>，返回真实参拍方与出价</td><td><a href="#live" data-autobid="1">本页演示</a></td></tr>
+      <tr><td>排序规则</td><td>eCPM′ 质量度 × 折算出价，排序有依据</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
+      <tr><td>清算规则</td><td>二价清算，响应回传 <code>second_price_micros</code></td><td><a href="#live" data-autobid="1">本页演示</a></td></tr>
+      <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + 实时黑名单，无效流量服务端先拦</td><td><a href="/publisher-demo.html">风控层</a></td></tr>
+      <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/reports.html">结算报表</a></td></tr>
+      <tr><td>归因与对账</td><td>UTM 规范 + 事件字典 + 站内 / MMP 双通道对账，差异可定位</td><td><a href="/adv-attribution.html">归因工作台</a></td></tr>
+      <tr><td>需求方生态开放度</td><td>通用 OpenRTB 2.6 端点开箱参拍，外部 DSP 自助注册</td><td><a href="/dsp.html">DSP 接入</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+</div></section>
+
+
+<section style="padding:20px 0"><div class="wrap"><div class="trust">
+  <b>合规与信任</b> · 标准 OpenRTB 2.6 协议 · S2S HMAC 结算 · IAB/GARM 品牌安全分层 · OMID 可见性度量 · 授权式 OneID 与端侧最小化采集 · <a href="/compliance.html" style="color:var(--acc2)">合规声明 →</a>
+</div></div></section>
 
 
 
@@ -834,8 +839,8 @@
   function syncModeBadge(){
     fetch('/api/platform/mode',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
       var badge=document.getElementById('mode-badge');var desc=document.getElementById('mode-desc');if(!badge) return;
-      if(d&&d.mode==='production'){badge.style.background='rgba(52,211,153,.15)';badge.style.borderColor='rgba(52,211,153,.3)';badge.style.color='#34d399';badge.textContent='生产模式';if(desc)desc.textContent='当前为生产模式：竞价走真实账户、真实扣费。点击下方按钮会真实发起竞价请求。';}
-      else{badge.style.background='rgba(251,191,36,.15)';badge.style.borderColor='rgba(251,191,36,.3)';badge.style.color='#fbbf24';badge.textContent='测试模式';if(desc)desc.textContent='当前为测试模式：链路完整可看，但不产生真实扣费。点击下方按钮会真实发起竞价请求。';}
+      if(d&&d.mode==='production'){badge.style.background='rgba(52,211,153,.15)';badge.style.borderColor='rgba(52,211,153,.3)';badge.style.color='#34d399';badge.textContent='实时环境';if(desc)desc.textContent='真实竞价与真实结算：点击下方按钮发起一次真实的 OpenRTB 2.6 请求，参拍方、排序与结算价都是账本里的真数据。';}
+      else{badge.style.background='rgba(251,191,36,.15)';badge.style.borderColor='rgba(251,191,36,.3)';badge.style.color='#fbbf24';badge.textContent='演示环境';if(desc)desc.textContent='链路完整可看、不产生真实费用：点击下方按钮体验一次完整的竞价请求。';}
     }).catch(function(){var desc=document.getElementById('mode-desc');if(!desc)return;desc.textContent='点击下方按钮向竞价引擎发起 OpenRTB 2.6 请求，逐步查看参拍方、排序与结算价。';});
   }
   syncModeBadge();
@@ -919,7 +924,7 @@
 </script>
 
 <script src="/sitemap.js?v=55f985276a"></script>
-<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/nav.js?v=8b7f6ccb9a"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/track.js?v=80800af246" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
