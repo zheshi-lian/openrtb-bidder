@@ -16,9 +16,9 @@
 (function () {
   var cat = window.__APPLINK_DEMO;
   var stops = (cat && cat.links && cat.links.length) ? cat.links
-  : [{ href: '/advertiser-demo.html', label: '① 广告主链路', title: '广告主 · 投放流程演示' },
-     { href: '/publisher-demo.html', label: '② 开发者链路', title: '开发者 · 变现全景' },
-     { href: '/reports.html', label: '③ 运营管理链路', title: '运营 · 对账与报表' }];
+  : [{ href: '/advertiser-demo.html', label: '① 广告主链路 Advertiser', title: '广告主 · 投放流程演示' },
+     { href: '/publisher-demo.html', label: '② 开发者链路 Publisher', title: '开发者 · 变现全景' },
+     { href: '/reports.html', label: '③ 运营管理链路 Ops', title: '运营 · 对账与报表' }];
 
   // 当前链路匹配：href 可能带锚点（/demo.html#special），按 pathname 前缀比对
   var path = location.pathname.toLowerCase();

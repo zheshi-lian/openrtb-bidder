@@ -18,7 +18,7 @@
 window.__APPLINK_DEMO = {
   links: [
     { key: 'adv', no: '①', href: '/advertiser-demo.html', min: '约 5 分钟',
-      label: '① 广告主链路 · 花钱买用户', short: '广告主链路', title: '广告主 · 投放流程演示',
+      label: '① 广告主链路 Advertiser · 花钱买用户', short: '广告主链路', title: '广告主 · 投放流程演示',
       outcome: '花钱买用户',
       q: '我的预算怎么花、花到哪、效果怎么证明？',
       desc: '给目标与预算，系统代管定向、出价与调优；赢者只按第二名扣钱，每一笔消耗可查、每一次转化可对账。',
@@ -28,7 +28,7 @@ window.__APPLINK_DEMO = {
             '站内事件 + MMP 六家 / SKAN 双通道，同一曝光只计一次转化'],
       table: 'adv_ledger（扣费）· conv_log（转化）· bid_win_log（成交）' },
     { key: 'dev', no: '②', href: '/publisher-demo.html', min: '约 5 分钟',
-      label: '② 开发者链路 · 把流量卖钱', short: '开发者链路', title: '开发者 (Publisher) · 变现全景',
+      label: '② 开发者链路 Publisher · 把流量卖钱', short: '开发者链路', title: '开发者 (Publisher) · 变现全景',
       outcome: '把流量卖钱',
       q: '我的流量怎么卖出更高价、钱什么时候到我账上？',
       desc: '一次接入，多家买方同场竞价抬升 eCPM；19 种形态（含 6 种 AI 原生位）一套引擎，分成实时入账。',
@@ -38,7 +38,7 @@ window.__APPLINK_DEMO = {
             '服务端 S2S HMAC 签收才结算；收益可 1:1.2 转为投放额度'],
       table: 'ad_units · bid_win_log · network_ledger' },
     { key: 'ops', no: '③', href: '/reports.html', min: '约 5 分钟',
-      label: '③ 运营管理链路 · 把账算平', short: '运营管理链路', title: '运营 · 对账与报表',
+      label: '③ 运营管理链路 Ops · 把账算平', short: '运营管理链路', title: '运营 · 对账与报表',
       outcome: '把两边的账对平',
       q: '两边的钱和数，怎么证明对得上？',
       desc: '广告生意最容易扯皮的是「数对不上」——用两条独立账本 + 同一条 imp_id 串起曝光到结算，逐笔可追溯。',
@@ -167,12 +167,12 @@ window.__APPLINK_DEMO = {
   //     的角色选项卡（广告主注册 / 开发者入驻）一致；页面名随用户反馈由「开户与入驻」
   //     改为「注册」（跟竞品 Sign Up 口径）。入口一律叫「注册」；
   //     开户审核 / 开户行 等流程内行业表述保持不变。
-  var advItems = (meAdv ? [] : [{ href: '/register.html', label: '广告主注册', roles: ['advertiser', 'guest'] }])
+  var advItems = (meAdv ? [] : [{ href: '/register.html', label: '广告主注册 Advertiser Signup', roles: ['advertiser', 'guest'] }])
     .concat(itemsOfRole('advertiser', ADV_ROLES));
 
   // 对标竞品（AppLovin / 汇量）：注册是一次性动作，注册完成后不再展示"去注册"。
   // 广告主侧同规则（见上方 meAdv）—— 2026-10-19 一致行动，两侧行为对称。
-  var pubItems = (mePub ? [] : [{ href: '/register.html#publisher', label: '开发者入驻', roles: ['publisher', 'guest'] }])
+  var pubItems = (mePub ? [] : [{ href: '/register.html#publisher', label: '开发者入驻 Publisher Signup', roles: ['publisher', 'guest'] }])
     .concat(itemsOfRole('publisher', PUB_ROLES));
 
   var GROUPS = [
@@ -192,33 +192,33 @@ window.__APPLINK_DEMO = {
     //    product-spec.html 里并没有 #fair-auction，硬加会成为点了没反应的死链。
     { label: 'Product & Docs · 产品与文档', items: [
       { href: '/pricing.html', label: '定价 Pricing' },
-      { href: '/product-spec.html', label: '产品说明书' },
-      { href: '/docs.html', label: '接入文档' },
+      { href: '/product-spec.html', label: '产品说明书 Product Spec' },
+      { href: '/docs.html', label: '接入文档 Docs' },
       { href: '/sdk-guide.html', label: '原生 SDK 接入（iOS/Android）' },
       { href: '/dsp.html', label: '外部 DSP 接入（需求方）' },
-      { href: '/product-spec.html#competitors', label: '竞品分析 · 行业经验' },
+      { href: '/product-spec.html#competitors', label: '竞品分析 · 行业经验 Benchmarks' },
       { href: '/compliance.html', label: '合规与测试说明（SOC2 / Test ID）' },
       // 支持与工程入口（2026-10-20 新增，均为真实可用的页面/接口，不是占位）：
       { href: '/openapi.html', label: 'API 目录（自动生成）' },
-      { href: '/help.html', label: '帮助中心 · 工单' },
-      { href: '/status.html', label: '服务状态' },
-      { href: '/privacy.html', label: '隐私政策' },
-      { href: '/terms.html', label: '服务条款' },
+      { href: '/help.html', label: '帮助中心 · 工单 Help & Tickets' },
+      { href: '/status.html', label: '服务状态 Status' },
+      { href: '/privacy.html', label: '隐私政策 Privacy' },
+      { href: '/terms.html', label: '服务条款 Terms' },
     ]},
     // 4️⃣ 免费工具：无需注册即可用，是官网获客与 SEO 的主入口，故独立成组（对标行业惯例）。
     //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
     { label: 'Resources · 免费产品', items: [
-      { href: '/free-tools.html', label: '免费产品目录（全部）', en: 'All Free Products' },
-      { href: '/tool/astro/', label: 'AI 星座运势 · 12 星座站', en: '12 Sign Site' },
-      { href: '/tool/astrology.html', label: 'AI 星座运势 · 心理版', en: 'Interactive' },
-      { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽', en: 'AI Tarot' },
-      { href: '/tool/ziwei.html', label: 'AI 紫微斗数', en: 'Zi Wei Dou Shu' },
-      { href: '/tool/image-tool.html', label: 'AI 文生视频', en: 'Text to Video' },
-      { href: '/tool/homework.html', label: '家庭作业本 · 家庭日历', en: 'Family Calendar' },
-      { href: '/tool/writing-assistant.html', label: 'AI 写作助手', en: 'AI Writing' },
+      { href: '/free-tools.html', label: '免费产品目录（全部）All Free Tools', en: 'All Free Products' },
+      { href: '/tool/astro/', label: 'AI 星座运势 · 12 星座站 Horoscope', en: '12 Sign Site' },
+      { href: '/tool/astrology.html', label: 'AI 星座运势 · 心理版 Psych Edition', en: 'Interactive' },
+      { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽 Tarot', en: 'AI Tarot' },
+      { href: '/tool/ziwei.html', label: 'AI 紫微斗数 Ziwei Doushu', en: 'Zi Wei Dou Shu' },
+      { href: '/tool/image-tool.html', label: 'AI 文生视频 Text-to-Video', en: 'Text to Video' },
+      { href: '/tool/homework.html', label: '家庭作业本 · 家庭日历 Homework Planner', en: 'Family Calendar' },
+      { href: '/tool/writing-assistant.html', label: 'AI 写作助手 Writing Assistant', en: 'AI Writing' },
       { href: '/app-report.html', label: 'App 情报查询', en: 'App Intel' },
       { href: '/tool/ecpm-score.html', label: 'eCPM′ 打分器', en: 'eCPM Scorer' },
-      { href: '/tool/seo-check.html', label: 'AI 落地页体检', en: 'Landing Audit' },
+      { href: '/tool/seo-check.html', label: 'AI 落地页体检 Landing Audit', en: 'Landing Audit' },
     ]},
     // 5️⃣ 演示与示例（非角色主链路，不占一级目录）
     // 一级入口 = 演示中心 /demo.html（三条链路全景 + 专项演示索引）；本组标题即链接。
@@ -235,9 +235,9 @@ window.__APPLINK_DEMO = {
     //   因为平台里并不是一条走到底的路线：三条链路各自独立，谁先看都行）。
     { label: 'Demo · 演示与示例', home: '/demo.html',
       desc: '演示中心：三条链路（① 广告主花钱买用户 / ② 开发者把流量卖钱 / ③ 运营管理把账算平）+ 专项演示索引；全部免登录，数据来自真实接口。',
-      items: ([{ href: '/demo.html', label: '演示中心 · 三条链路全景' }])
+      items: ([{ href: '/demo.html', label: '演示中心 · 三条链路全景 Demo Center' }])
         .concat(window.__APPLINK_DEMO.links.map(function (x) { return { href: x.href, label: x.label }; }))
-        .concat([{ href: '/demo.html#special', label: '进阶专区 · 机制专项演示' }]),
+        .concat([{ href: '/demo.html#special', label: '进阶专区 · 机制专项演示 Advanced Demos' }]),
       // 归位记录（2026-10-19）：6 个需登录的后台页已移去控制台三级目录，见 sitemap.js 底部注释。
     },
   ];

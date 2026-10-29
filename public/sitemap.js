@@ -27,9 +27,9 @@ window.AppLinkSite = (function () {
   // ── 一级：角色面 ────────────────────────────────────────────────
   // 官网面（guest）不参与控制台渲染，只用于营销站说明"平台有哪些能力"。
   var ROLES = {
-    admin:      { label: '平台运营', tone: '#f59e0b', home: '/console.html',          flow: '平台运营' },
-    advertiser: { label: '广告主',   tone: '#8b5cf6', home: '/campaigns.html',        flow: '广告主投放' },
-    publisher:  { label: '开发者',   tone: '#22c55c', home: '/publisher_report.html', flow: '开发者变现' }
+    admin:      { label: '平台运营 Operations', tone: '#f59e0b', home: '/console.html',          flow: '平台运营' },
+    advertiser: { label: '广告主 Advertiser',   tone: '#8b5cf6', home: '/campaigns.html',        flow: '广告主投放' },
+    publisher:  { label: '开发者 Publisher',   tone: '#22c55c', home: '/publisher_report.html', flow: '开发者变现' }
   };
 
   // ── 二级（域）+ 三级（links）─────────────────────────────────────
@@ -63,8 +63,8 @@ window.AppLinkSite = (function () {
     { key: 'onboarding', role: 'advertiser', parent: '/growth-checklist.html',
       label: '开投准备 Onboarding', oneline: true, sections: [],
       links: [
-        { href: '/growth-checklist.html', label: '开投准备' },
-        { href: '/launchpad.html',        label: '出海验证场' }
+        { href: '/growth-checklist.html', label: '开投准备 Onboarding' },
+        { href: '/launchpad.html',        label: '出海验证场 Global Testbed' }
       ] },
 
     // ② 归因 / 追踪 = 归因接入与效果度量。
@@ -94,9 +94,9 @@ window.AppLinkSite = (function () {
       label: '素材创意 AI Creative Studio', oneline: true,
       sections: [],
       links: [
-        { href: '/adv-media.html',            label: '素材库' },
-        { href: '/creative-auto.html',        label: '创意自动化' },
-        { href: '/creative-batch.html',       label: '批量生产' }
+        { href: '/adv-media.html',            label: '素材库 Creative Library' },
+        { href: '/creative-auto.html',        label: '创意自动化 Creative Auto' },
+        { href: '/creative-batch.html',       label: '批量生产 Batch Studio' }
       ] },
 
     // ④ 广告系列 = 计划创建与管理。投放前的准备项已上移到「开投准备」，本域无三级 →
@@ -138,24 +138,24 @@ window.AppLinkSite = (function () {
       //   ③ 剩余 9 个按用户旅程排序：看数（概览/实时）→ 诊断（洞察/交付引擎）→ 动作（工作台/创意实验）
       //      → 深度分析（LTV 留存 / 深度转化 / GEO）——顺序即"先看、再懂、再改、再深挖"。
       links: [
-        { href: '/growth-overview.html',        label: '我的概览' },
-        { href: '/advertiser-dashboard.html',   label: '实时数据台' },
-        { href: '/growth-insights.html',        label: 'AI 洞察' },
-        { href: '/delivery-engine.html',        label: '交付引擎' },
+        { href: '/growth-overview.html',        label: '我的概览 Overview' },
+        { href: '/advertiser-dashboard.html',   label: '实时数据台 Live Data' },
+        { href: '/growth-insights.html',        label: 'AI 洞察 AI Insights' },
+        { href: '/delivery-engine.html',        label: '交付引擎 Delivery Engine' },
         // 目标工作台（2026-10-24 五刀·②前台化）：auto-bid 全套 + budget-tune 预览/执行/回执
         //   的唯一落点。零新后端——全部接既有 API；洞察卡与计划行「⚡出价」都深链到这里。
-        { href: '/growth-workbench.html',       label: '目标工作台' },
+        { href: '/growth-workbench.html',       label: '目标工作台 Goal Workbench' },
         // 创意实验与优选（2026-10-21 从「素材创意」域迁入）：A/B 变体判胜出 → 暂停尾部 →
         // 胜出组再生成。它是【投放中】的数据驱动优化动作，不是"生产/管理创意资产"，
         // 与素材库/创意自动化（生产+管理）职责分离；竞品亦把创意优选归数据/优化侧。
-        { href: '/creative-experiments.html',   label: '创意实验与优选' },
+        { href: '/creative-experiments.html',   label: '创意实验与优选 Creative Experiments' },
         { href: '/growth-cohort.html',          label: 'LTV / 留存' },
-        { href: '/growth-correlation.html',     label: '深度 → 转化' },
+        { href: '/growth-correlation.html',     label: '深度 → 转化 Depth → Conversion' },
         // GEO 优化（2026-10-19 新增）：AI 答案引擎正在变成流量入口，落地页"能不能被引
         // 用"直接影响自然量与买量摊薄后的获客成本 —— 这属于增长优化，不是报表。
         // 且它是【真能算】的：/api/creatives 取自己的落地页 → /api/seo-check 真实抓取打分，
         // 不是概念页；算不出来的项（被引用次数等）页面里明确标"规划中"，不冒充。
-        { href: '/growth-geo.html',             label: '落地页健康' }
+        { href: '/growth-geo.html',             label: '落地页健康 Landing Health' }
       ] },
 
     // ★ 报表域：只承载"数据查询 / 明细下钻 / 导出"，与「增长优化」职责分离。
@@ -175,10 +175,10 @@ window.AppLinkSite = (function () {
     { key: 'advreport', role: 'advertiser', parent: '/adv-report.html',
       label: '报表 Reports', sections: [],
       links: [
-        { href: '/adv-report.html',           label: '分维度报表' },
-        { href: '/campaign-report.html',      label: '计划明细' },
-        { href: '/bid-monitor.html',          label: '竞价监控' },
-        { href: '/competitor-benchmark.html', label: '竞品对标' }
+        { href: '/adv-report.html',           label: '分维度报表 Dimension Reports' },
+        { href: '/campaign-report.html',      label: '计划明细 Campaign Detail' },
+        { href: '/bid-monitor.html',          label: '竞价监控 Bid Monitor' },
+        { href: '/competitor-benchmark.html', label: '竞品对标 Competitor Benchmark' }
       ] },
 
     // ⑦ 账号与服务 = 7 个页内分区 + 4 个子页（非 oneline，子页单独成行以体现层级）。
@@ -188,31 +188,31 @@ window.AppLinkSite = (function () {
       // 这行说明此前写死在 domainnav.js 里，属于"账户设置"这一屏的口径，故搬到这里。
       secTip: '账户设置为按需填写项（非投放流程）；流程见首页「上手引导」。',
       sections: [
-        { id: 'sec-profile',     label: '账户信息',    level: 'req', tip: '账户资料，建议补全' },
-        { id: 'sec-billing',     label: '计费与支付',  level: 'req', tip: '投放必填：账户余额为 0 不会参拍' },
-        { id: 'sec-team',        label: '团队与权限',  level: 'opt', tip: '可选：邀请成员、分配角色' },
+        { id: 'sec-profile',     label: '账户信息 Account Info',    level: 'req', tip: '账户资料，建议补全' },
+        { id: 'sec-billing',     label: '计费与支付 Billing & Payments',  level: 'req', tip: '投放必填：账户余额为 0 不会参拍' },
+        { id: 'sec-team',        label: '团队与权限 Team & Roles',  level: 'opt', tip: '可选：邀请成员、分配角色' },
         { id: 'sec-keys',        label: 'API 密钥',    level: 'opt', tip: '可选：Open API 对接用' },
-        { id: 'sec-notif',       label: '通知偏好',    level: 'opt', tip: '可选：邮件 / 站内提醒' },
-        { id: 'sec-attribution', label: '归因 & 事件', level: 'rec', tip: '效果投放（ROAS / oCPI）建议配置' },
-        { id: 'sec-compliance',  label: '合规 & 隐私', level: 'rec', tip: 'App 类投放建议配置' }
+        { id: 'sec-notif',       label: '通知偏好 Notifications',    level: 'opt', tip: '可选：邮件 / 站内提醒' },
+        { id: 'sec-attribution', label: '归因 & 事件 Attribution & Events', level: 'rec', tip: '效果投放（ROAS / oCPI）建议配置' },
+        { id: 'sec-compliance',  label: '合规 & 隐私 Compliance & Privacy', level: 'rec', tip: 'App 类投放建议配置' }
       ],
       links: [
-        { href: '/dispute.html',    label: '争议申诉' },
+        { href: '/dispute.html',    label: '争议申诉 Disputes' },
         { href: '/csm.html',        label: 'CSM 客户成功' },
-        { href: '/anti-fraud.html', label: '反作弊' },
+        { href: '/anti-fraud.html', label: '反作弊 Anti-Fraud' },
         // AI 能力与用量：模型由平台提供并承担成本，所以要给广告主一个"用了多少"的地方
         // （此前配额与用量没有任何可见入口，超额只在接口里返回 402，用户不知道发生了什么）。
-        { href: '/adv-ai-usage.html', label: 'AI 能力与用量' }
+        { href: '/adv-ai-usage.html', label: 'AI 能力与用量 AI Usage' }
       ] },
 
     // ════════ 开发者 · 变现链路（对标 AppLovin MAX / 汇量 Mintegral）═══════
     // 概览/报表域：互推网络（变现收益换额度 + 流量互换）属于变现后的收益运营动作，归三级。
     { key: 'pubreport', role: 'publisher', parent: '/publisher_report.html',
       label: '概览 / 报表 Revenue', oneline: true,
-      sections: [{ id: 'sec-overview', label: '收益报表', level: null, anchor: true }],
+      sections: [{ id: 'sec-overview', label: '收益报表 Revenue Reports', level: null, anchor: true }],
       links: [
-        { href: '/publisher_report.html', label: '收益报表' },
-        { href: '/growth-network.html',   label: '互推网络' }
+        { href: '/publisher_report.html', label: '收益报表 Revenue Reports' },
+        { href: '/growth-network.html',   label: '互推网络 Cross-Promo Network' }
       ] },
 
     // 应用与版位域 = 开发者从"接入"到"配置"的完整路径，按实际动作顺序排列：
@@ -234,16 +234,16 @@ window.AppLinkSite = (function () {
       //   不要再让"先看文档"的排序把父页挤到第二位（父页与第一个 tab 不是同一页 = 又要多切一次）。
       //   「接入引导」紧随其后，依然是新开发者进来的第二步。
       links: [
-        { href: '/ad_units.html',  label: '应用 / 广告单元' },
+        { href: '/ad_units.html',  label: '应用 / 广告单元 Apps & Ad Units' },
         { href: '/pub-apps.html',  label: '应用数据 App Analytics' },
-        { href: '/publisher.html', label: '接入引导', public: true },
+        { href: '/publisher.html', label: '接入引导 Integration Guide', public: true },
         { href: '/sdk-intel.html', label: 'App 情报申报' },
         { href: '/sdk-guide.html', label: 'SDK 接入', public: true },
-        { href: '/integrity.html', label: '集成自检' },
+        { href: '/integrity.html', label: '集成自检 Integration Check' },
         // 广告单元预览：指令式 SDK 改造时新增的页面，此前只在 publisher.html 里被链到、
         // 却没登记进任何域 → 挂了 console_top 但目录里没有它（verify_nav_ssot 孤儿检查报 FAIL）。
         // 语义 = 接入前先看这个版位能不能竞价、贴到页面长什么样，故排在自检之后、Waterfall 之前。
-        { href: '/unit-preview.html', label: '版位预览' },
+        { href: '/unit-preview.html', label: '版位预览 Placement Preview' },
         { href: '/waterfall.html', label: 'Waterfall 配置' }
       ] },
 
@@ -251,10 +251,10 @@ window.AppLinkSite = (function () {
     // 隐私合规与品牌安全的同一件事，归本域三级。
     { key: 'review', role: 'publisher', parent: '/pub-review.html',
       label: '审核 / 品牌安全 Review', oneline: true,
-      sections: [{ id: 'sec-review', label: '素材/广告审核', level: null, anchor: true }],
+      sections: [{ id: 'sec-review', label: '素材/广告审核 Creative Review', level: null, anchor: true }],
       links: [
-        { href: '/pub-review.html',     label: '素材/广告审核' },
-        { href: '/intent-privacy.html', label: '意图与隐私' }
+        { href: '/pub-review.html',     label: '素材/广告审核 Creative Review' },
+        { href: '/intent-privacy.html', label: '意图与隐私 Intent & Privacy' }
       ] },
 
     // 账户与结算域：纯二级（密钥 / 收款 / 结算），无三级子页。
@@ -299,12 +299,12 @@ window.AppLinkSite = (function () {
     { key: 'console', role: 'admin', parent: '/console.html', label: '总览 Overview',
       sections: [
         { id: 'sec-overview', label: '平台 KPI',   level: null, tip: '今日与累计的核心指标；下方卡片说明这一页能改什么、不能改什么。' },
-        { id: 'sec-adv',      label: '广告主与计划', level: null, tip: '全部广告主与计划，支持关键词筛选；只有「充值」在本页，其余账号操作去「客户与服务 › 账号与权限」。' },
-        { id: 'sec-pub',      label: '媒体方',     level: null, tip: '供给侧媒体清单与分成比例；实时列来自内存账本（重启归零），历史数据看计划表。' },
-        { id: 'sec-rw',       label: '激励审计',   level: null, tip: '激励视频的发放成功 / 被拒绝 / 总请求；拒绝原因在 reward_log 表，演示页「反作弊验证」面板可复现。' },
-        { id: 'sec-recon',    label: '对账明细',   level: null, tip: '逐笔对齐三本账（胜出应收/广告主实扣/媒体计提），异常行带标签；孤儿隔离与补记默认先干跑。' }
+        { id: 'sec-adv',      label: '广告主与计划 Advertisers & Campaigns', level: null, tip: '全部广告主与计划，支持关键词筛选；只有「充值」在本页，其余账号操作去「客户与服务 › 账号与权限」。' },
+        { id: 'sec-pub',      label: '媒体方 Publishers',     level: null, tip: '供给侧媒体清单与分成比例；实时列来自内存账本（重启归零），历史数据看计划表。' },
+        { id: 'sec-rw',       label: '激励审计 Reward Audit',   level: null, tip: '激励视频的发放成功 / 被拒绝 / 总请求；拒绝原因在 reward_log 表，演示页「反作弊验证」面板可复现。' },
+        { id: 'sec-recon',    label: '对账明细 Ledger Reconciliation',   level: null, tip: '逐笔对齐三本账（胜出应收/广告主实扣/媒体计提），异常行带标签；孤儿隔离与补记默认先干跑。' }
       ],
-      links: [{ href: '/dashboard.html', label: '实时大盘' }] },
+      links: [{ href: '/dashboard.html', label: '实时大盘 Live Dashboard' }] },
 
     // ② 客户与服务 = 账号维度 + 服务客户的动作，按汇量的口径收在同一个二级下。
     //    /account.html 此前只挂在右上角账号菜单里（"账号维度不属于任何业务链路"是对的），
@@ -313,14 +313,14 @@ window.AppLinkSite = (function () {
     //    同时 /console.html 页内那份功能更少的「账号管理（租户开通）」已删除，消除双入口。
     { key: 'customers', role: 'admin', parent: '/account.html', label: '客户与服务 Customers', sections: [],
       links: [
-        { href: '/account.html',          label: '账号与权限' },
-        { href: '/tickets.html',          label: '运营工单' },
-        { href: '/activity_admin.html',   label: '运营活动管理' },
+        { href: '/account.html',          label: '账号与权限 Accounts & Roles' },
+        { href: '/tickets.html',          label: '运营工单 Ops Tickets' },
+        { href: '/activity_admin.html',   label: '运营活动管理 Activity Ops' },
         // 运营活动领奖页 = 上面「运营活动管理」建的活动对应的【C 端终端用户】领奖入口
         // （调 /api/activity/:id/public 与 /grant，无需登录）。
         // ⚠ public:true = 不进 console_top 的角色门禁：它是发给终端用户的页面，
         //   被门禁挡在登录页外就废了；运营只是从这里进去预览/排查自己建的活动。
-        { href: '/applink-activity.html', label: '运营活动领奖（终端用户）', public: true }
+        { href: '/applink-activity.html', label: '运营活动领奖（终端用户） Reward Claim', public: true }
       ] },
 
     // ③ 审核与风控 = 什么能上、什么被拦。审核是独立能力（AppLovin Ad Review 同理），不挂在别处。
@@ -328,8 +328,8 @@ window.AppLinkSite = (function () {
     //    2FA/强口令、作用域隔离、充值订单核验、ads.txt —— 与审核同一件事的两端（事前准入 + 事后留痕）。
     { key: 'admreview', role: 'admin', parent: '/review.html', label: '审核与风控 Trust', sections: [],
       links: [
-        { href: '/review.html',      label: '审核台' },
-        { href: '/ops_console.html', label: '信任与合规' }
+        { href: '/review.html',      label: '审核台 Review Console' },
+        { href: '/ops_console.html', label: '信任与合规 Trust & Compliance' }
       ] },
 
     // ④ 结算与合同 = 钱。与"总览/报表"分开，因为管的东西不同（GAM 把 Billing 单列，同理）。
@@ -340,9 +340,9 @@ window.AppLinkSite = (function () {
     //          ② 链路 = 结算的【最前一步】（先有钱进账，才有结算与开票）。
     { key: 'reports', role: 'admin', parent: '/reports.html', label: '结算与合同 Billing', sections: [],
       links: [
-        { href: '/reports.html',        label: '结算报表' },
-        { href: '/contracts.html',      label: '合同与电子签' },
-        { href: '/admin-recharge.html', label: '充值与入账' }
+        { href: '/reports.html',        label: '结算报表 Settlement Reports' },
+        { href: '/contracts.html',      label: '合同与电子签 Contracts & E-Sign' },
+        { href: '/admin-recharge.html', label: '充值与入账 Top-up & Deposits' }
       ] },
 
     // ⑤ 引擎配置 = 系统怎么跑：改参数（策略）与看引擎自带了哪些能力（能力清单）分成两项。
@@ -350,8 +350,8 @@ window.AppLinkSite = (function () {
     //    且"高级"无法回答"这里面是什么"。改名后按内容命名。
     { key: 'strategy', role: 'admin', parent: '/strategy.html', label: '引擎配置 Engine', sections: [],
       links: [
-        { href: '/strategy.html', label: '投放策略' },
-        { href: '/advanced.html', label: '引擎能力' }
+        { href: '/strategy.html', label: '投放策略 Delivery Strategy' },
+        { href: '/advanced.html', label: '引擎能力 Engine Capabilities' }
       ] },
 
     // ⑥ 研究台 = 内部研究与验证。共同性质：【不产生任何平台动作】——
@@ -363,8 +363,8 @@ window.AppLinkSite = (function () {
     //      那是排期语言，不是产品信息架构，用户看到"广告主选量 ②"并不知道 ① 在哪。
     { key: 'research', role: 'admin', parent: '/ops-intel.html', label: '研究台 Research', sections: [],
       links: [
-        { href: '/ops-intel.html', label: '情报台' },
-        { href: '/ops-lab.html',   label: '实验台' }
+        { href: '/ops-intel.html', label: '情报台 Intelligence' },
+        { href: '/ops-lab.html',   label: '实验台 Lab' }
       ] },
 
     // ◆ 隔离区：示例 / 演示 —— 它是做出来的【样例】，不是平台能力，
@@ -375,9 +375,9 @@ window.AppLinkSite = (function () {
     { key: 'geosvc', role: 'admin', parent: '/geo-services.html', label: '增长服务 GEO Services', sections: [],
       links: [
         { href: '/geo-services.html',    label: '服务台 · SOP' },
-        { href: '/geo-report.html',      label: '客户月报' },
-        { href: '/leads-admin.html',     label: '线索面板' },
-        { href: '/lead-runbook.html',    label: '跟进手册' },
+        { href: '/geo-report.html',      label: '客户月报 Monthly Report' },
+        { href: '/leads-admin.html',     label: '线索面板 Leads Panel' },
+        { href: '/lead-runbook.html',    label: '跟进手册 Follow-up Playbook' },
         { href: '/visibility-admin.html', label: 'LLM 提及度' },
         { href: '/smb-growth.html',      label: '示例 · SMB 增长工作台' }
       ] }
