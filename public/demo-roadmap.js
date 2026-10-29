@@ -106,9 +106,21 @@
         var el = all[i];
         var on = (k === 'all') || has(tagsOf(el), k) || (el.querySelector('[data-link]') && descendantMatches(el, k));
         el.style.transition = 'opacity .18s ease';
-        el.style.opacity = on ? '1' : '0.25';
+        // 2026-10-30：置灰度 0.25 → 0.5。此前太深，走查实测被误读为「权限不足被禁用」；
+        // 聚焦语义 = 弱化不相关内容，置灰部分仍可照常操作。
+        el.style.opacity = on ? '1' : '0.5';
       }
-      if (descBox) descBox.innerHTML = descOf(k);
+      if (descBox) {
+        // 聚焦态常驻提示：说明「置灰=不属于本链路」且可一键恢复——消除"被禁用"的误读。
+        var hint = '';
+        if (k !== 'all') {
+          var cur = null;
+          for (var q = 0; q < cat.links.length; q++) { if (cat.links[q].key === k) cur = cat.links[q]; }
+          hint = '<div style="margin-top:6px;font-size:11.5px;color:#a9c2e8">◌ 置灰部分不属于「' +
+            esc(cur ? cur.short : k) + '」聚焦，内容仍可照常查看与操作 · 点上方「全部」恢复整页</div>';
+        }
+        descBox.innerHTML = descOf(k) + hint;
+      }
       for (var j = 0; j < btnEls.length; j++) {
         if (btnEls[j].getAttribute('data-filter') === k) btnEls[j].classList.add('on');
         else btnEls[j].classList.remove('on');

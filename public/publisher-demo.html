@@ -205,7 +205,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- 明细面板 -->
   <div class="grid" style="margin-top:16px">
-    <div class="panel" data-link="ops">
+    <div class="panel" data-link="dev ops">
       <h3 style="margin:0 0 8px">🛡 设备指纹层（反"多设备农场化"） <span class="tag">运营链路 · 反作弊</span></h3>
       <div class="kv">
         <b>device_fp</b><span id="fp2">—</span>
@@ -214,7 +214,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
         <b>上次裁决</b><span id="fplast">—</span>
       </div>
     </div>
-    <div class="panel" data-link="ops">
+    <div class="panel" data-link="dev ops">
       <h3 style="margin:0 0 8px">👁 OMID / 可见性测量（VAST 4.0 标配） <span class="tag">运营链路 · 计量</span></h3>
       <div class="kv">
         <b>VAST 节点</b><span><code>&lt;AdVerifications&gt;&lt;Verification&gt;</code> 指向 <code>omid-session.js</code></span>
@@ -223,14 +223,14 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
         <b>本次可见性</b><span id="omidlast">—</span>
       </div>
     </div>
-    <div class="panel" data-link="ops">
+    <div class="panel" data-link="dev ops">
       <h3 style="margin:0 0 8px">⑦ 完整体验汇总 <span class="tag">全链路留痕</span></h3>
       <div class="tablewrap"><table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 
   <!-- ⑤ 外部需求方(DSP)接入：谁在买你的流量 -->
-  <div class="panel" data-link="adv">
+  <div class="panel" data-link="dev adv">
     <h3 style="margin:0 0 8px">⑧ 外部需求方 (DSP) 接入 <span class="tag">谁在买你的流量</span></h3>
     <div class="sub" style="font-size:12px">
       把外部买方（其他 DSP、广告网络、或代理商自有竞价端）的 <b>OpenRTB 出价端点</b>注册进本平台拍卖，
@@ -244,7 +244,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   </div>
 
   <!-- ⑥ 风控 / 品牌安全 / 结算可信度：决定收入是否稳定、可信、能到账 -->
-  <div class="panel" data-link="ops">
+  <div class="panel" data-link="dev ops">
     <h3 style="margin:0 0 8px">⑨ 风控与结算可信度 <span class="tag">收入是否稳定可信</span></h3>
     <div class="sub" style="font-size:12px">前面五节解决「<b>能卖多少钱</b>」，这一节解决「<b>这笔钱是否稳定、可信、真能到账</b>」：反作弊（设备指纹防多设备农场化）、OMID 可见性度量、品牌安全分层，以及 <b>S2S HMAC 签收回执 + 双端账本逐笔对账</b>——每一笔消耗可追溯，客户端不可伪造。下表为能力对照（✓ 具备 / △ 部分或待补 / ✗ 无）。</div>
     <!-- 表格样式统一走 design.css（不再内联硬编码色板）：表头/边框/hover/圆角全站一致 -->
@@ -272,7 +272,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   </div>
 
   <!-- 事件日志 -->
-  <div class="panel" data-link="ops">
+  <div class="panel" data-link="dev ops">
     <h3 style="margin:0 0 8px">⑩ 事件日志 <span class="tag">每一笔可追溯</span></h3>
     <div class="log" id="log"></div>
   </div>
@@ -868,9 +868,9 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
 </div>
 
 <script src="/sitemap.js?v=55f985276a"></script>
-<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/nav.js?v=8b7f6ccb9a"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
-<script src="/demo-roadmap.js?v=506a644b64"></script>
+<script src="/demo-roadmap.js?v=5ac26f5239"></script>
 <script src="/demo-nav.js?v=87b4d8a849"></script>
 
 <!-- 全站共享页脚（兼站点地图） -->
