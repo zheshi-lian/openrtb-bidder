@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><script src="/onboarding.js?v=b99ff85ff7"></script>
+<script src="/admin.js?v=614708a5cf"></script><script src="/onboarding.js?v=16f764df6e"></script>
 <script src="/pub-kit.js?v=243219c174"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>button.bad{background:#c0392b}
@@ -112,7 +112,8 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       不通过时会把具体原因显示在下方，不会写入脏数据（免得媒体埋好码才发现 0 填充）。
     </div>
     <div style="margin-top:8px">
-      <button id="au-create" onclick="createUnit()">创建激励视频单元并生成代码</button>
+      <div id="au-editbar" style="display:none;margin:0 0 8px;padding:8px 12px;border:1px solid #8b5cf6;background:rgba(139,92,246,.08);border-radius:8px;font-size:12.5px;color:#c4b5fd"></div>
+    <button id="au-submit" data-create-label="创建激励视频单元并生成代码" onclick="createUnit()">创建激励视频单元并生成代码</button>
       <button type="button" class="ghost" onclick="resetRecommended()" title="把格式/底价/频控/策略等恢复为平台推荐值">恢复推荐配置</button>
     </div>
     <div class="snipwrap"><pre id="au-snippet" style="display:none"></pre><button class="copy-btn" id="au-snip-copy" type="button" style="display:none" onclick="copySnippet()">⧉ 复制</button></div>
@@ -318,6 +319,37 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       await fetch('/api/apps/' + id, { method: 'DELETE' });
       loadApps();
     }
+    // 编辑广告单元（2026-10-30 对标 MAX：Ad Unit 设置可改——此前只有创建/暂停/删，
+    // 改底价/名称/频次要找运营。PUT /api/ad-units/:id 早已存在，这里补 UI）：
+    // 复用第 3 步表单载入当前值，提交走 PUT；esc() 转义防单元名注入表单。
+    var _editing = null;
+    function editUnit(auid){
+      var u = (unitMap[auid] || (window._unitRows || []).filter(function(x){ return x.ad_unit_id === auid; })[0]);
+      if (!u) { showMsg('au-msg', '未找到该单元数据，请刷新后重试', false); return; }
+      _editing = auid;
+      document.getElementById('au-name').value = u.name || '';
+      document.getElementById('au-format').value = (u.format || 'rewarded').toLowerCase();
+      document.getElementById('au-floor').value = Number(u.floor_cny) || 0;
+      if (u.app_id) document.getElementById('au-app').value = String(u.app_id);
+      document.getElementById('au-cap').value = Number(u.freq_cap) || 0;
+      document.getElementById('au-win').value = Number(u.freq_window_hours) || 24;
+      document.getElementById('au-ri').value = Number(u.refresh_interval) || 0;
+      document.getElementById('au-geo').value = u.geo || '';
+      document.getElementById('au-strat').value = u.bid_strategy || 'bidding';
+      document.getElementById('au-wp').value = Number(u.waterfall_priority) || 1;
+      var cb = document.getElementById('au-editbar');
+      if (cb) { cb.style.display = 'block'; cb.innerHTML = '正在编辑 <b>' + esc(auid) + '</b>（' + esc(u.name || '') + '）——提交将直接更新，不影响已埋代码与历史归因。 <a href="#" id="au-editcancel" style="color:#a78bfa">取消编辑</a>'; }
+      var cx = document.getElementById('au-editcancel');
+      if (cx) cx.onclick = function(e){ e.preventDefault(); cancelEdit(); };
+      showMsg('au-msg', '已载入「' + (u.name || auid) + '」当前值，改完点下方按钮保存', true);
+      try { document.getElementById('create').scrollIntoView({ block: 'start' }); } catch (e) {}
+    }
+    function cancelEdit(){
+      _editing = null;
+      var cb = document.getElementById('au-editbar'); if (cb) { cb.style.display = 'none'; cb.innerHTML = ''; }
+      var btn = document.getElementById('au-submit');
+      if (btn) btn.textContent = btn.getAttribute('data-create-label') || '创建激励视频单元并生成代码';
+    }
     async function createUnit(){
       var m = document.getElementById('au-msg'), sn = document.getElementById('au-snippet');
       showMsg('au-msg', '创建中…', true); sn.style.display = 'none';
@@ -327,8 +359,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       var fmt = document.getElementById('au-format').value || 'rewarded';
       var name = document.getElementById('au-name').value.trim() || recommendedName(fmt);
       try {
-        var r = await fetch('/api/ad-units', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: name,
+        var payload = { name: name,
             format: fmt,
             floor_cny: Number(document.getElementById('au-floor').value) || 0,
             app_id: appId,
@@ -339,9 +370,16 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
             network: document.getElementById('au-net').value,
             geo: document.getElementById('au-geo').value.trim().toUpperCase(),
             bid_strategy: document.getElementById('au-strat').value,
-            waterfall_priority: Number(document.getElementById('au-wp').value) || 1 }) });
+            waterfall_priority: Number(document.getElementById('au-wp').value) || 1 };
+        var r = await fetch(_editing ? ('/api/ad-units/' + encodeURIComponent(_editing)) : '/api/ad-units',
+          { method: _editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         var d = await r.json().catch(function(){ return {}; });
-        if (!r.ok || !d.ok) { m.innerHTML = '<span style="color:#f87171">✗ 创建失败：' + esc(d.error || JSON.stringify(d)) + '（详见上方校验规则）</span>'; return; }
+        if (!r.ok || !d.ok) { m.innerHTML = '<span style="color:#f87171">✗ ' + (_editing ? '保存' : '创建') + '失败：' + esc(d.error || JSON.stringify(d)) + '（详见上方校验规则）</span>'; return; }
+        if (_editing) {
+          m.innerHTML = '<span style="color:#34d399">✓ 已保存修改（' + esc(_editing) + '）——约 3 秒内生效（竞价候选快照 TTL≈3s）。已埋代码与历史归因不受影响。</span>';
+          cancelEdit(); load();
+          return;
+        }
         sn.style.display = 'block'; sn.textContent = d.snippet;
         var cb = document.getElementById('au-snip-copy'); if (cb) cb.style.display = 'block';
         m.innerHTML = '<span style="color:#34d399">✓ 已创建 ' + esc(d.ad_unit_id) + ' · ' +
@@ -376,6 +414,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
         }
       } catch (e) {}
       var rows = await (await fetch('/api/ad-units')).json().catch(function(){ return []; });
+      window._unitRows = rows || [];   // 编辑功能的数据源
       var tb = document.querySelector('#tbl tbody'); tb.innerHTML = '';
       (rows || []).forEach(function (u) {
         unitMap[u.ad_unit_id] = u;
@@ -397,6 +436,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
           '<button class="ghost" onclick="rowSelfTest(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\', this)">自检</button> ' +
           '<a class="ghost" style="display:inline-block;padding:4px 8px;border:1px solid #2a2e3a;border-radius:6px;color:#c4b5fd;text-decoration:none;font-size:11.5px" href="' + PubKit.previewUrl(u) + '" target="_blank" rel="noopener">预览</a> ' +
           '<button class="ghost" onclick="copyUnitId(\'' + u.ad_unit_id + '\', this)">复制 ID</button> ' +
+          '<button class="ghost" onclick="editUnit(\'' + u.ad_unit_id + '\')">编辑</button> ' +
           '<button class="ghost" onclick="toggle(' + u.id + ',' + Number(u.status) + ')">' + (Number(u.status) === 1 ? '暂停' : '启用') + '</button> ' +
           '<button class="bad" onclick="del(' + u.id + ')">删</button></td>';
         tb.appendChild(tr);
@@ -631,7 +671,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
     }
   </script>
 
-<script src="/sitemap.js?v=d035a66d10"></script>
+<script src="/sitemap.js?v=d96b3b313f"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 
 <script src="/domainnav.js?v=1926a0f337"></script><script src="/consent.js?v=be4bec9050"></script>
