@@ -5,7 +5,8 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=243219c174"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
+<script src="/admin.js?v=614708a5cf"></script><script src="/onboarding.js?v=29199df574"></script>
+<script src="/pub-kit.js?v=243219c174"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>button.bad{background:#c0392b}
 pre{background:#0c0d12;color:#7ee787;padding:10px;border-radius:6px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:10px}
@@ -608,7 +609,15 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
     }
     whoami(); loadApps(); load(); loadFloorSuggest();
     if (window.PubKit) {
-      PubKit.currentStep('pubSteps', 'unit');
+      // 当前步骤按真实进度计算（此前硬编码 'unit'，老账号恒显第 3/6 步）
+      (async function () {
+        try {
+          var id = (window.Onboarding && Onboarding.firstUndone) ? await Onboarding.firstUndone('publisher') : 'unit';
+          if (!id) { el_('pubSteps').innerHTML = '<div class="hint">🎉 接入 6 步全部完成——进度卡完成使命。可选优化（Waterfall / 品类模板 / 底价建议）见各功能页。</div>'; return; }
+          PubKit.currentStep('pubSteps', id);
+        } catch (e) { PubKit.currentStep('pubSteps', 'unit'); }
+      })();
+      function el_(id) { return document.getElementById(id); }
       PubKit.reviewBanner('pubReview');
     }
   </script>

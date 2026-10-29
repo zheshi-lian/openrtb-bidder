@@ -381,5 +381,21 @@ window.Onboarding = (function () {
     document.head.appendChild(st);
   })();
 
-  return { mount: mount, STEPS: STEPS };
+  // 真实进度（2026-10-30）：返回第一个未完成步骤的 id（全部完成返回 ''）。
+  // 供 ad_units.html 等"当前步骤"卡片使用——此前硬编码 'unit'，老账号永远显示第 3/6 步。
+  function firstUndone(role) {
+    var steps = STEPS[role] || [];
+    return Promise.all(steps.map(function (s) {
+      if (!s.check) return Promise.resolve(null);
+      return s.check().catch(function () { return { done: false, hint: '状态获取失败' }; });
+    })).then(function (rs) {
+      for (var i = 0; i < steps.length; i++) {
+        var done = steps[i].manual ? (localStorage.getItem(lsKey(role, steps[i].id)) === '1') : !!(rs[i] && rs[i].done);
+        if (!done) return steps[i].id;
+      }
+      return '';
+    });
+  }
+
+  return { mount: mount, STEPS: STEPS, firstUndone: firstUndone };
 })();
