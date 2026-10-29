@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.4';
+  var VERSION = '2.3.5';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -843,7 +843,12 @@
       mount.innerHTML = '';
       var v = doc.createElement('video');
       v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-      v.muted = true; v.autoplay = true;
+      // 单元级视频设置（2026-10-30 roadmap③）：bid.ext.video_mute/video_autoplay 由媒体在
+      // 广告单元上配置、SSP 随胜出响应透传；缺省与行业默认一致（静音 + 自动播放）。
+      var vm_ = bid && bid.ext && bid.ext.video_mute != null ? Number(bid.ext.video_mute) : 1;
+      var va_ = bid && bid.ext && bid.ext.video_autoplay != null ? Number(bid.ext.video_autoplay) : 1;
+      v.muted = vm_ === 1; v.autoplay = va_ === 1;
+      if (!v.autoplay) v.controls = true;   // 不自动播放就必须给控件，否则黑屏无进度
       v.style.cssText = 'width:100%;height:100%;object-fit:' + (opts.fit || 'contain') + ';display:block;background:#000';
       v.src = vast.media ? vast.media.url : '';
       mount.appendChild(v);

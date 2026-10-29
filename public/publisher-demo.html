@@ -5,8 +5,8 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>开发者 (Publisher) 演示 · 19 种广告形态（含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</title>
-<meta name="description" content="开发者 (Publisher) 演示 · 19 种广告形态（含 6 种 AI 原生）· LinkOS 排序 · 收益可视化 — AppLink 增长平台">
+<title>开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</title>
+<meta name="description" content="开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化 — AppLink 增长平台">
 <style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .fcard{position:relative;overflow:hidden;
@@ -55,7 +55,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
 <div style="padding:0 22px;line-height:1.6;color:#9aa0ad">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主投放</a> ｜ <b style="color:#eceef2">② 开发者变现（本页）</b> ｜ <a href="/reports.html" style="color:#c4b5fd;">③ 运营对账</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a></div>
-  <h1>开发者 (Publisher) 演示 · 19 种广告形态（含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</h1>
+  <h1>开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</h1>
   <div class="sub" style="font-size:13px;margin-bottom:10px">主线按 <b>① 接入 → ② 收入公式 → ③ 库存 → ④⑤ 排序 → ⑦ 汇总</b> 走完约 10 分钟；⑥⑧⑨⑩ 为进阶面板，按需展开。</div>
   <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
 </header>
@@ -80,7 +80,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       <label>媒体域名(publisher)</label><input id="pub" value="demo.dellai.xyz" style="width:160px">
       <a class="btn-link" href="/register.html#publisher">① 开发者入驻</a>
       <button class="ghost" id="rejoin" title="仅演示用：重新获取沙箱密钥跑通本页形态演示">重取沙箱密钥</button>
-      <button class="ghost" id="runall">▶ 一次性跑完 19 种形态</button>
+      <button class="ghost" id="runall">▶ 一次性跑完全部形态（引擎 19 位）</button>
       <label style="margin-left:8px"><input type="checkbox" id="sim"> 模拟完播(跳过看视频)</label>
     </div>
     <div class="kv" id="envbox">
@@ -100,15 +100,15 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       <br>本平台抬升你收入的两条路径：
       <b>① 让更多买方同场竞价</b>——Prebid 头部竞价 + 外部需求方接入，买方越多、出价越高（见「④」「⑧」）；
       <b>② 让排序选出真正值钱的广告</b>——eCPM′ 排序机制，把成交价抬上去（见「⑤」）。
-      你能提供的库存越丰富（19 种广告形态，见「③」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见「⑨」）决定这些收入是否<b>稳定、可信、能到账</b>。
+      你能提供的库存越丰富（7 种核心形态 · 引擎 19 位，见「③」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见「⑨」）决定这些收入是否<b>稳定、可信、能到账</b>。
     </div>
   </div>
 
   <!-- ③ 广告形式（开发者 / 媒体方渲染） · 按变现贡献分三组 -->
   <div class="panel" data-link="dev" style="margin-bottom:14px">
-    <h3 style="margin:0 0 6px">③ 你的库存 · 19 种形态 <span class="tag">开发者链路 · 第 2 步</span></h3>
+    <h3 style="margin:0 0 6px">③ 你的库存 · 7 种核心形态 <span class="tag">开发者链路 · 第 2 步</span></h3>
     <div class="sub" style="font-size:12px"><b>聚合长尾流量</b> = 把大量长尾 App 开发者的广告位聚合起来，以不同<b>形态</b>呈现；下方用"假想媒体"代表被聚合的一家长尾流量，把形态跑一遍：竞价 → 渲染 →（激励视频）S2S 结算 + OMID + 设备指纹。形态 ≠ 平台，真正的"外部需求方(DSP)接入"见「外部 DSP 接入」页。<br>
-      <b>为什么要有 19 种？</b>开发者的收益 = 可竞价的「场景覆盖度」：用户在打游戏（插屏/试玩）、看内容（原生/banner）、完成任务（激励/任务奖励）、错过弹窗（开屏）——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。不是都要接：按变现贡献分三组，<b style="color:#34d399">主推 6 种</b>（激励视频/插屏/原生 + 3 个 AI 原生主力）优先接入即可覆盖大头。<br><b>19 种形态按变现贡献分三组</b>：<b style="color:#34d399">重点推荐（6 种）</b>——通用侧三大高价值 + AI 原生位三大主力，eCPM 大头在这，优先接入；<b>AI 场景位（3 种）</b>——随 AI 应用场景按需开启；<b>基础与长尾（10 种）</b>——保填充、扩覆盖。6 种重点推荐全部有独立说明页。</div>
+      <b>为什么要有 19 种？</b>开发者的收益 = 可竞价的「场景覆盖度」：用户在打游戏（插屏/试玩）、看内容（原生/banner）、完成任务（激励/任务奖励）、错过弹窗（开屏）——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。不是都要接：<b style="color:#34d399">主推 6 种</b>（激励/插屏/原生 + 3 个 AI 原生主力）优先接入即可覆盖大头。<br><b>目录收敛为 7 种核心形态</b>（与 MAX / AdMob 同量纲，理解零负担）：激励视频 / 插屏 / 原生 / 横幅族 / 开屏 / 试玩 / <b style="color:#34d399">AI 原生位</b>——每种都标了它的场景优势与主推理由；<b>引擎支持 19 种位</b>（含 6 种 AI 原生），长尾位折叠在下方按需开启。7 种核心全部有独立说明页，前 6 种标了「优先接入」。<br></div>
   </div>
   <div class="grid" id="cards"></div>
   <!-- ④ Prebid.js 头部竞价（开发者侧）：把同一广告位同时卖给多家，抬高出价 -->
@@ -267,7 +267,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
           <tr><td>外部需求方(DSP)接入（OpenRTB 出价端点）</td><td style="text-align:center">✓ 可注册接入</td><td style="text-align:center">△ 以聚合为主</td></tr>
           <tr><td>长尾流量聚合（SSP 核心）</td><td style="text-align:center">✓ 核心能力</td><td style="text-align:center">✓</td></tr>
           <tr><td>开户与结算灵活性</td><td style="text-align:center">✓ 不设最低充值</td><td style="text-align:center">✓ 类似</td></tr>
-          <tr><td>多形态广告（13 种传统 + 6 种 AI 原生）</td><td style="text-align:center">✓ 19 种</td><td style="text-align:center">✓</td></tr>
+          <tr><td>多形态广告（7 种核心 + 6 种 AI 原生）</td><td style="text-align:center">✓ 引擎 19 位</td><td style="text-align:center">✓</td></tr>
           <tr><td>反作弊 / 数据安全体系</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
         </tbody>
       </table>
@@ -421,34 +421,44 @@ function viewFallback(ext){
 }
 
 const FORMATS=[
-  // ── 组1 · 重点推荐：高 eCPM 优先接入（全部有独立说明页）──
+  // ── 核心 1 · 激励视频：完成率与 eCPM 双高，变现主力的主力 ──
   {fmt:'rewarded',grp:1,name:'激励视频',desc:'VAST4 + 完播结算 + OMID',prio:1,seo:'/rewarded-video.html'},
-  {fmt:'interstitial',grp:1,name:'插屏',desc:'全屏 HTML',prio:1,seo:'/interstitial-ad.html'},
-  {fmt:'native',grp:1,name:'原生',desc:'结构化 JSON 自渲染',prio:1,seo:'/native-ad.html'},
-  {fmt:'ai_result',grp:1,name:'AI 结果页内嵌（答案赞助）',desc:'AI 应用 · 答案下方 ≤96px',prio:1,seo:'/ai-native-ad.html'},
-  {fmt:'ai_hint',grp:1,name:'AI 生成赞助提示位',desc:'AI 应用 · 内容旁 ≤40px（生成中）',prio:1,seo:'/ai-native-ad.html'},
-  {fmt:'ai_task',grp:1,name:'AI 任务奖励 · 真互动',desc:'答一题解锁 · 服务端发奖',prio:1,seo:'/ai-native-ad.html'},
-  // ── 组2 · AI 原生位：场景按需 ──
-  {fmt:'ai_inline',grp:2,name:'AI 对话流内嵌',desc:'AI 应用 · 消息之间 ≤60px',seo:'/ai-native-ad.html'},
-  {fmt:'ai_followup',grp:2,name:'AI 追问建议位',desc:'AI 应用 · ≤44px',seo:'/ai-native-ad.html'},
-  {fmt:'ai_reward',grp:2,name:'AI 自愿激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）',seo:'/ai-native-ad.html'},
-  // ── 组3 · 基础与长尾覆盖 ──
-  {fmt:'banner',grp:3,name:'横幅',desc:'标准展示位 320×50/自适应 · 静态或轻动效，适合信息流内嵌与打底填充（≠互动广告）',seo:'/product-spec.html'},
-  {fmt:'mrec',grp:3,name:'中矩形',desc:'300×250 · 最小接入集',seo:'/product-spec.html'},
-  {fmt:'splash',grp:3,name:'开屏',desc:'启动页全屏（带跳过倒计时）',seo:'/app-open-ad.html'},
-  {fmt:'app_open',grp:3,name:'应用开屏',desc:'冷启动首屏 · 5s 内可跳过',seo:'/product-spec.html'},
-  {fmt:'float',grp:3,name:'浮标广告',desc:'右下角悬浮小窗（浮动动效·可关闭）',seo:'/product-spec.html'},
-  {fmt:'interactive',grp:3,name:'互动广告',desc:'游戏化富媒体：大转盘/刮刮卡/签到抽奖 · 重互动强参与，适合运营活动位（≠横幅）',seo:'/product-spec.html'},
-  {fmt:'view',grp:3,name:'应用内 View',desc:'Activity + 像素坐标 → addView 到视图树',seo:'/product-spec.html'},
-  {fmt:'icon',grp:3,name:'图标/下载',desc:'小图 + 落地',seo:'/product-spec.html'},
-  {fmt:'push',grp:3,name:'推送',desc:'服务端下发',seo:'/product-spec.html'},
-  {fmt:'playable',grp:3,name:'试玩广告',desc:'可玩 HTML5（无素材时模板兜底生成）',seo:'/product-spec.html'}
+  // ── 核心 2 · 插屏：自然间歇点全屏承接 ──
+  {fmt:'interstitial',grp:2,name:'插屏',desc:'全屏 HTML',prio:1,seo:'/interstitial-ad.html'},
+  // ── 核心 3 · 原生：融入内容流，CTR 最高 ──
+  {fmt:'native',grp:3,name:'原生',desc:'结构化 JSON 自渲染',prio:1,seo:'/native-ad.html'},
+  // ── 核心 4 · 横幅族：常驻小位打底（banner + mrec 两种规格）──
+  {fmt:'banner',grp:4,name:'横幅',desc:'320×50 / 自适应 · 最小接入集',seo:'/product-spec.html'},
+  {fmt:'mrec',grp:4,name:'中矩形',desc:'300×250 · 横幅族大规格',seo:'/product-spec.html'},
+  // ── 核心 5 · 开屏：冷启动黄金时刻（splash + app_open 同场景两套实现）──
+  {fmt:'splash',grp:5,name:'开屏',desc:'启动页全屏（带跳过倒计时）',seo:'/app-open-ad.html'},
+  {fmt:'app_open',grp:5,name:'应用开屏',desc:'冷启动首屏 · 5s 内可跳过',seo:'/product-spec.html'},
+  // ── 核心 6 · 试玩：广告即 Demo，转化质量最高 ──
+  {fmt:'playable',grp:6,name:'试玩广告',desc:'可玩 HTML5（无素材时模板兜底生成）',seo:'/product-spec.html'},
+  // ── 核心 7 · AI 原生位：6 位一族，意图驱动（竞品没有的形态族）──
+  {fmt:'ai_result',grp:7,name:'AI 结果页内嵌（答案赞助）',desc:'AI 应用 · 答案下方 ≤96px',prio:1,seo:'/ai-native-ad.html'},
+  {fmt:'ai_hint',grp:7,name:'AI 生成赞助提示位',desc:'AI 应用 · 内容旁 ≤40px（生成中）',prio:1,seo:'/ai-native-ad.html'},
+  {fmt:'ai_task',grp:7,name:'AI 任务奖励 · 真互动',desc:'答一题解锁 · 服务端发奖',prio:1,seo:'/ai-native-ad.html'},
+  {fmt:'ai_inline',grp:7,name:'AI 对话流内嵌',desc:'AI 应用 · 消息之间 ≤60px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_followup',grp:7,name:'AI 追问建议位',desc:'AI 应用 · ≤44px',seo:'/ai-native-ad.html'},
+  {fmt:'ai_reward',grp:7,name:'AI 自愿激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）',seo:'/ai-native-ad.html'},
+  // ── 长尾（grp 8）：SDK 亦支持，按需开启，默认不占目录 ──
+  {fmt:'float',grp:8,name:'浮标广告',desc:'右下角悬浮小窗（浮动动效·可关闭）',seo:'/product-spec.html'},
+  {fmt:'interactive',grp:8,name:'互动广告',desc:'游戏化富媒体：大转盘/刮刮卡/签到抽奖（原生位的创意增强）',seo:'/product-spec.html'},
+  {fmt:'view',grp:8,name:'应用内 View',desc:'Activity + 像素坐标 → addView 到视图树',seo:'/product-spec.html'},
+  {fmt:'icon',grp:8,name:'图标/下载',desc:'小图 + 落地',seo:'/product-spec.html'},
+  {fmt:'push',grp:8,name:'推送',desc:'服务端下发',seo:'/product-spec.html'}
 ];
 
 const GROUPS=[
-  {id:1, tone:'#34d399', title:'重点推荐 · 高 eCPM 优先接入', desc:'通用侧三大高价值形态 + AI 原生位三大主力——eCPM 大头在这，新接入媒体先跑这 6 种'},
-  {id:2, tone:'#a78bfa', title:'AI 原生位 · 场景按需', desc:'由实时意图与任务阶段决定出不出、出哪种——AI 应用媒体按场景开启'},
-  {id:3, tone:'#8a93a6', title:'基础与长尾覆盖', desc:'保填充、扩覆盖：横幅/中矩形是最小接入集，其余按媒体场景选用'}
+  {id:1, tone:'#34d399', hot:1, title:'激励视频 Rewarded', scene:'用户主动观看换权益——解锁内容/续命/积分。完成率与 eCPM 双高，是变现主力的主力：游戏节点、内容解锁、功能试用首推这一种。'},
+  {id:2, tone:'#34d399', hot:1, title:'插屏 Interstitial', scene:'在自然间歇点（关卡结束/页面切换）全屏承接，视觉冲击最强。适合有明确节奏的场景型 App，别在读文中硬切。'},
+  {id:3, tone:'#34d399', hot:1, title:'原生 Native', scene:'融入信息流/列表/详情页，不打断体验——CTR 最高、可常驻在屏。内容型 App 的长期底仓。'},
+  {id:4, tone:'#34d399', hot:1, title:'横幅族 Banner（横幅 + 中矩形）', scene:'常驻小位零打扰，覆盖率最高的打底填充压舱石；MREC 是大规格版本，点击率更好。所有页面底部都值得留一个。'},
+  {id:5, tone:'#34d399', hot:1, title:'开屏 App Open（启动开屏 + 应用开屏）', scene:'冷启动 3-5 秒黄金时刻全屏承接，品牌与活动曝光首选。splash 与 app_open 是同一场景的两套实现，按宿主接入方式二选一。'},
+  {id:6, tone:'#34d399', hot:1, title:'试玩 Playable', scene:'广告即 Demo：先玩 30 秒再决定下载，转化质量全场最高。游戏与工具类 App 主推，可直接挂试玩素材。'},
+  {id:7, tone:'#34d399', hot:1, title:'AI 原生位（6 位一族）', scene:'AI 应用专属：答案旁、生成中、任务完成时——由「实时意图 + 交互特征」决定此刻出哪个位，不遮挡答案、可关闭、明示广告。竞品没有的形态族。'},
+  {id:8, tone:'#8a93a6', fold:1, title:'SDK 亦支持的长尾位（5 种）', scene:'浮标 / 互动（转盘抽奖等游戏化，可作原生位的创意增强）/ 应用内 View / 图标 / 推送——按需开启，默认不占目录。'}
 ];
 function buildCards(){
   const wrap=$('#cards'); wrap.innerHTML='';
@@ -456,8 +466,17 @@ function buildCards(){
     const items=FORMATS.filter(f=>f.grp===g.id);
     const head=document.createElement('div');
     head.style.cssText='grid-column:1/-1;margin:14px 0 2px;padding:9px 14px;border:1px solid rgba(255,255,255,.1);border-left:3px solid '+g.tone+';border-radius:10px;background:rgba(13,20,38,.55)';
-    head.innerHTML='<b style="font-size:13.5px;color:'+g.tone+'">'+g.title+'</b><span style="font-size:12px;color:#8a93a6"> · '+items.length+' 种 — '+g.desc+'</span>';
+    head.innerHTML='<b style="font-size:13.5px;color:'+g.tone+'">'+g.title+'</b><span style="font-size:12px;color:#8a93a6"> · '+items.length+' 种 — '+g.scene+'</span>';
     wrap.appendChild(head);
+    if (g.fold) {
+      // 长尾组折叠：SDK 能力保留证明 + 可运行，但不占理解层版面（2026-10-30 目录收敛）
+      const dt=document.createElement('div');
+      dt.style.cssText='grid-column:1/-1';
+      dt.innerHTML='<details style="border:1px dashed rgba(255,255,255,.14);border-radius:11px;padding:10px 14px"><summary style="cursor:pointer;color:#8a93a6;font-size:12.5px">展开长尾位（浮标 / 互动 / 应用内 View / 图标 / 推送）——SDK 亦支持，按需开启</summary>'
+        +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px" class="lt-grid"></div></details>';
+      wrap.appendChild(dt);
+      var ltGrid=dt.querySelector('.lt-grid');
+    }
     items.forEach(f=>{
       const el=document.createElement('div'); el.className='fcard'; el.dataset.fmt=f.fmt;
       // view 格式：附带 Activity + 像素坐标(x,y,w,h) 输入，模拟 SDK 里往 Activity 视图树 addView 的入参
@@ -477,7 +496,7 @@ function buildCards(){
         <div class="attrib" data-attrib>— 尚未请求 —</div>
         <div class="row"><button data-act="req">请求创意</button><span class="badge" data-st>待命</span>${f.seo?'<a href="'+f.seo+'" target="_blank" style="margin-left:auto;font-size:11px;color:#a78bfa;text-decoration:none;align-self:center">独立说明页 →</a>':''}</div>`;
       el.querySelector('[data-act="req"]').onclick=()=>runOne(f.fmt,false);
-      wrap.appendChild(el);
+      (g.fold ? ltGrid : wrap).appendChild(el);
     });
   });
 }
@@ -765,7 +784,7 @@ $('#aiBidBtn') && ($('#aiBidBtn').onclick = aiBid);
 $('#aiDemoBtn') && ($('#aiDemoBtn').onclick = aiDemoAds);
 aiLoadTable();
 
-join().then(()=>log('页面就绪：① 点单个「请求创意」或「一次性跑完 19 种形态」；② ⑥ 区可演示 AI 意图识别与 6 种 AI 原生形态；⑧ 外部需求方(DSP)接入见 /dsp.html','g'));
+join().then(()=>log('页面就绪：① 点单个「请求创意」或「一次性跑完全部形态（引擎 19 位）」；② ⑥ 区可演示 AI 意图识别与 6 种 AI 原生形态；⑧ 外部需求方(DSP)接入见 /dsp.html','g'));
 
 /* ===== ②' eCPM′ 价值竞价（广告主侧）：iframe 自适应高度 ===== */
 window.addEventListener('message',e=>{ if(e.data&&e.data.__ecpmHeight){ const f=$('#ecpmFrame'); if(f) f.style.height=e.data.__ecpmHeight+'px'; } });
@@ -897,7 +916,7 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
     <ol style="margin:0;padding-left:20px;color:#9aa0ad;font-size:12.5px;line-height:2">
       <li><a href="/register.html#publisher" style="color:#a78bfa;text-decoration:none">注册开发者账号</a>——一个账户管接入与结算</li>
       <li><a href="/docs.html" style="color:#a78bfa;text-decoration:none">按接入文档</a>填域名，取 <code style="color:#c4b5fd">api_key</code> 与埋点代码——不改业务逻辑</li>
-      <li>在 <a href="/pub-apps.html" style="color:#a78bfa;text-decoration:none">应用与广告位</a> 建位、过审——19 种形态按需选</li>
+      <li>在 <a href="/pub-apps.html" style="color:#a78bfa;text-decoration:none">应用与广告位</a> 建位、过审——7 种核心形态按需选（引擎 19 位）</li>
       <li>竞价自动开始；收益在 <a href="/publisher_report.html" style="color:#a78bfa;text-decoration:none">收益报表</a> 逐笔对账，月度结算</li>
     </ol>
   </div>

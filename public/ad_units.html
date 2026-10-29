@@ -100,6 +100,10 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
         </select></div>
         <div><label>⭐ 国家定向 geo（ISO 2 位，逗号分隔，空=不限）</label><input id="au-geo" placeholder="如 CN,US,JP 或留空"></div>
         <div><label>⭐ Waterfall 优先级（1-N，越小越先）</label><input id="au-wp" type="number" value="1" min="1"></div>
+        <div id="au-video-cfg" style="display:none">
+          <div><label>视频静音（激励/插屏）</label><select id="au-vmute"><option value="1" selected>静音（推荐，行业默认）</option><option value="0">有声</option></select></div>
+          <div><label>视频自动播放（插屏）</label><select id="au-vauto"><option value="1">自动播放</option><option value="0" selected>点击播放（推荐）</option></select></div>
+        </div>
       </div>
     </details>
     <div class="hint" id="au-floor-tip" style="margin-top:6px">新接入建议先填 <b>0</b>（不设底价）验证填充；有稳定成交后再按建议值逐步提价。底价高于成交价会直接没量。</div>
@@ -337,6 +341,10 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       document.getElementById('au-geo').value = u.geo || '';
       document.getElementById('au-strat').value = u.bid_strategy || 'bidding';
       document.getElementById('au-wp').value = Number(u.waterfall_priority) || 1;
+      if (document.getElementById('au-vmute')) document.getElementById('au-vmute').value = (u.video_mute != null ? Number(u.video_mute) : 1);
+      if (document.getElementById('au-vauto')) document.getElementById('au-vauto').value = (u.video_autoplay != null ? Number(u.video_autoplay) : 0);
+      var vcfgE = document.getElementById('au-video-cfg');
+      if (vcfgE) vcfgE.style.display = ((u.format || '').toLowerCase() === 'rewarded' || (u.format || '').toLowerCase() === 'interstitial') ? '' : 'none';
       var cb = document.getElementById('au-editbar');
       if (cb) { cb.style.display = 'block'; cb.innerHTML = '正在编辑 <b>' + esc(auid) + '</b>（' + esc(u.name || '') + '）——提交将直接更新，不影响已埋代码与历史归因。 <a href="#" id="au-editcancel" style="color:#a78bfa">取消编辑</a>'; }
       var cx = document.getElementById('au-editcancel');
@@ -357,6 +365,8 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       var appId = Number(document.getElementById('au-app').value);
       if (!appId) { showMsg('au-msg', '请先选择「归属应用」（广告单元必须绑定应用，避免孤儿单元）', false); return; }
       var fmt = document.getElementById('au-format').value || 'rewarded';
+      var vcfg = document.getElementById('au-video-cfg');
+      if (vcfg) vcfg.style.display = (fmt === 'rewarded' || fmt === 'interstitial') ? '' : 'none';
       var name = document.getElementById('au-name').value.trim() || recommendedName(fmt);
       try {
         var payload = { name: name,
@@ -370,7 +380,9 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
             network: document.getElementById('au-net').value,
             geo: document.getElementById('au-geo').value.trim().toUpperCase(),
             bid_strategy: document.getElementById('au-strat').value,
-            waterfall_priority: Number(document.getElementById('au-wp').value) || 1 };
+            waterfall_priority: Number(document.getElementById('au-wp').value) || 1,
+            video_mute: Number(document.getElementById('au-vmute').value),
+            video_autoplay: Number(document.getElementById('au-vauto').value) };
         var r = await fetch(_editing ? ('/api/ad-units/' + encodeURIComponent(_editing)) : '/api/ad-units',
           { method: _editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         var d = await r.json().catch(function(){ return {}; });

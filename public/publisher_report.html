@@ -38,6 +38,19 @@
   </div>
   <div class="kpi" id="kpi"></div>
   <div id="firstRevBar" style="display:none;margin-top:10px;padding:11px 14px;border:1px solid rgba(52,211,153,.5);background:rgba(52,211,153,.08);border-radius:10px;font-size:13px;color:#d1fae5"></div>
+  <div class="card" id="rptMailCard" style="margin-top:14px;padding:12px 14px">
+    <h3 style="font-size:14px;margin:0 0 6px">收益邮件（自动发送）</h3>
+    <div class="hint" id="rptMailState">加载中…</div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+      <input id="rptMailEmail" placeholder="接收邮箱" style="padding:6px 10px;background:#101218;color:#dbe6f5;border:1px solid #23262f;border-radius:6px;font-size:12.5px;min-width:220px">
+      <select id="rptMailFreq" style="padding:6px 8px;background:#101218;color:#dbe6f5;border:1px solid #23262f;border-radius:6px;font-size:12.5px">
+        <option value="weekly">每周</option><option value="daily">每日</option>
+      </select>
+      <button class="ghost" onclick="rptMailSub()">订阅/更新</button>
+      <button class="ghost" onclick="rptMailUnsub()">退订</button>
+    </div>
+    <div class="hint" style="margin-top:6px" id="rptMailMsg"></div>
+  </div>
 
   <!-- 近 7 日趋势：数据来自 GET /api/reports/fillrate?hours=168（bid_req_log 分母 / bid_win_log 分子，is_test=0）。
        桶粒度由服务端自适应为 6 小时（28 个桶），纯内联 SVG，不引任何外部图表库。 -->
@@ -74,7 +87,8 @@
     <h3>细分下钻（按维度看填充与收益 · 对标 AppLovin Advanced Reporting）</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
       <span class="muted">维度：</span>
-      <select id="drillDim"><option value="ad_unit">广告位</option><option value="product">产品</option><option value="day">日期</option><option value="hour">时段</option><option value="country">国家/地区</option></select>
+      <select id="drillDim"><option value="ad_unit">广告位</option><option value="product">产品</option><option value="day">日期</option><option value="hour">时段</option><option value="country">国家/地区</option>
+                        <option value="network">需求方 Network</option></select>
       <span class="muted">窗口：</span>
       <select id="drillDays"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select>
       <button class="ghost" onclick="loadDrill()">应用</button>
@@ -265,6 +279,34 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
         if (saved && !document.getElementById('apikey').value.trim()) document.getElementById('apikey').value = saved;
       } catch (e) {}
     })();
+    // 收益邮件订阅（2026-10-30 roadmap②）：登录媒体自助开/关，tick 到期自动发近 7 日摘要
+    async function rptMailLoad(){
+      try {
+        const d = await (await fetch('/api/publisher/report-subscribe')).json();
+        const st = document.getElementById('rptMailState');
+        if (d.subscribed) { st.innerHTML = '已订阅：<b>' + d.email + '</b>（' + (d.freq === 'daily' ? '每日' : '每周') + '）——自动发送近 7 日收益摘要。'; 
+          document.getElementById('rptMailEmail').value = d.email; document.getElementById('rptMailFreq').value = d.freq; }
+        else st.textContent = '未订阅——订阅后自动收到近 7 日收益摘要（分成/成交/Top 单元）。';
+      } catch (e) { document.getElementById('rptMailState').textContent = '状态获取失败'; }
+    }
+    async function rptMailSub(){
+      const m = document.getElementById('rptMailMsg');
+      try {
+        const r = await fetch('/api/publisher/report-subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: document.getElementById('rptMailEmail').value.trim(), freq: document.getElementById('rptMailFreq').value }) });
+        const d = await r.json();
+        m.textContent = d.ok ? '✓ 已订阅（' + (d.freq === 'daily' ? '每日' : '每周') + '），下一封按计划送达' : ('失败：' + (d.error || r.status));
+        m.style.color = d.ok ? '#34d399' : '#f87171';
+        rptMailLoad();
+      } catch (e) { m.textContent = 'ERR ' + e.message; m.style.color = '#f87171'; }
+    }
+    async function rptMailUnsub(){
+      await fetch('/api/publisher/report-subscribe', { method: 'DELETE' });
+      const m = document.getElementById('rptMailMsg'); m.textContent = '已退订'; m.style.color = '#9aa0ad';
+      rptMailLoad();
+    }
+    rptMailLoad();
+
     async function load(){
       const k = apikey.value.trim();
       // 有 api_key 用它；没填但已登录媒体账号时，不带 key 直接请求——后端按 token 作用域只返回自己的数据。
