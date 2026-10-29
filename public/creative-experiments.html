@@ -15,6 +15,9 @@
 <header><b>创意实验与优选</b><span class="hint">A/B 变体按数据判胜出 → 自动暂停尾部 → 胜出组再生成下一代（创意投放中的数据闭环）</span></header>
 <div class="wrap">
  <div class="panel">
+ <!-- 素材 ⇄ 实验互链：从素材库「🧪 做 A/B 实验」进来时带 ?creative_id=N，
+      自动定位到该素材所属计划并说明来路，否则客户进来先卡在"选哪个计划"。 -->
+ <div id="ce_from" class="hint" style="display:none;margin:0 0 10px;padding:8px 10px;border:1px solid #343946;border-radius:8px;background:#0e1830"></div>
  <p class="hint" style="margin:0 0 12px">闭环用法：① 在「<a href="/creative-auto.html" style="color:#c4b5fd">创意自动化</a>」用 A/B 生成多组变体（标题以 <code>[AB-G1] [AB-G2]…</code> 开头）并绑定计划投放；② 积累曝光（每组 ≥200 次）后回本页分析；③ 暂停尾部、让胜出组"繁殖"下一代。样本不足时只给 INSUFFICIENT，不下结论。</p>
  <div class="row">
  <div style="flex:2"><label>选择计划</label><select id="ce_cid"><option value="">加载中…</option></select></div>
@@ -69,11 +72,49 @@ function show(html){ var p=document.getElementById('ce_result_panel'); document.
 
 async function loadCampaigns(){
  try{
- var d = await (await api('/api/campaigns')).json().catch(()=>[]);
- var sel = document.getElementById('ce_cid'); sel.innerHTML='';
- (Array.isArray(d)?d:[]).forEach(function(c){ var o=document.createElement('option'); o.value=c.id; o.textContent='#'+c.id+' '+(c.name||''); sel.appendChild(o); });
- if(!sel.options.length){ sel.innerHTML='<option value="">（暂无计划，请先到「广告系列」创建）</option>'; }
+  var d = await (await api('/api/campaigns')).json().catch(()=>[]);
+  var sel = document.getElementById('ce_cid'); sel.innerHTML='';
+  (Array.isArray(d)?d:[]).forEach(function(c){ var o=document.createElement('option'); o.value=c.id; o.textContent='#'+c.id+' '+(c.name||''); sel.appendChild(o); });
+  if(!sel.options.length){ sel.innerHTML='<option value="">（暂无计划，请先到「广告系列」创建）</option>'; }
  }catch(e){ document.getElementById('ce_cid').innerHTML='<option value="">加载失败</option>'; }
+ await applyCreativeParam();
+}
+// ── 素材 ⇄ 实验互链 ──────────────────────────────────────────────
+// 从素材库点「做 A/B 实验」进来（?creative_id=N）：自动选到该素材所属计划，
+// 并把来路写在页面上（含回素材库的链接）。否则客户带着"这条素材行不行"的问题来，
+// 进门先要自己回答"我该选哪个计划" —— 一半人会在这里放弃。
+var CE_FROM = { id: 0, title: '', campaign: 0 };
+async function applyCreativeParam(){
+ var m = /(\?|&)creative_id=(\d+)/.exec(location.search);
+ if(!m) return;
+ var id = +m[2]; if(!id) return;
+ var box = document.getElementById('ce_from');
+ try{
+  var list = await (await api('/api/creatives')).json().catch(()=>[]);
+  var cr = (Array.isArray(list)?list:[]).filter(function(x){ return x.id===id; })[0];
+  CE_FROM.id = id; CE_FROM.title = (cr && cr.title) || ('素材 #'+id);
+  var u = await (await api('/api/creative-lib/usage')).json().catch(()=>({}));
+  var cids = ((u && u.usage && u.usage[id]) || {}).campaigns || [];
+  if(!cids.length && cr && +cr.campaign_id) cids = [ +cr.campaign_id ];   // 旧单值关系兜底
+  if(cids.length){
+   CE_FROM.campaign = cids[0];
+   var sel = document.getElementById('ce_cid'); sel.value = String(cids[0]);
+   var s = document.getElementById('exp_cid_show'); if(s) s.textContent = String(cids[0]);
+  }
+  if(box){
+   box.style.display='block';
+   box.innerHTML = '🧪 来自素材 <b>#'+id+' '+esc(CE_FROM.title)+'</b>'
+    + (CE_FROM.campaign ? (' · 已自动选中其所属计划 <b>#'+CE_FROM.campaign+'</b>') : ' · <span style="color:#fbbf24">该素材还没绑定计划，请先到「广告系列」绑定，否则没有曝光可比</span>')
+    + ' · <a href="/adv-media.html?focus='+id+'" style="color:#c4b5fd">← 回素材库看这条素材</a>'
+    + '<br><span style="color:#9aa0ad">A/B 判的是<b>素材组</b>（标题以 [AB-G1]/[AB-G2] 开头的变体），所以本页按计划维度分析；'
+    + '单条素材没有对照，需要先在「创意自动化」生成变体再投。</span>';
+  }
+  if(CE_FROM.campaign) ceAnalyze();
+ }catch(e){ if(box){ box.style.display='block'; box.innerHTML='读取素材 #'+id+' 信息失败：'+esc(e.message); } }
+}
+// 素材 ID 一律做成可点链接：实验结果里判定"哪条不行"之后，下一步就是回素材库改它
+function crLink(id, label){
+ return '<a href="/adv-media.html?focus='+id+'" style="color:#c4b5fd;text-decoration:none" title="回素材库打开这条素材">'+esc(label||('#'+id))+'</a>';
 }
 function statusTag(st){
  var m={WINNER:'#34d399',UNDERPERFORMING:'#f87171',INSUFFICIENT:'#fbbf24',SINGLE:'#c4b5fd'};
@@ -151,7 +192,7 @@ async function cePause(){
  if(d.error){ msg('失败：'+d.error, false); return; }
  var tp=d.to_pause||[];
  var h='<p>'+(dry?'[预演] ':'')+esc(d.message||'')+'</p>';
- if(tp.length){ h+='<div class="tablewrap"><table><thead><tr><th>素材ID</th><th>标题</th><th>eCPM¥</th><th>CTR%</th></tr></thead><tbody>'+tp.map(function(x){return '<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+x.ecpm+'</td><td>'+x.ctr+'</td></tr>';}).join('')+'</tbody></table></div>'; }
+ if(tp.length){ h+='<div class="tablewrap"><table><thead><tr><th>素材ID</th><th>标题</th><th>eCPM¥</th><th>CTR%</th></tr></thead><tbody>'+tp.map(function(x){return '<tr><td>'+crLink(x.id)+'</td><td>'+esc(x.title)+'</td><td>'+x.ecpm+'</td><td>'+x.ctr+'</td></tr>';}).join('')+'</tbody></table></div>'; }
  show(h); msg((dry?'[预演] ':'')+'将暂停 '+tp.length+' 条'+(dry?'（取消勾选预演即真暂停）':'')+(tp.length?'':'：'+esc(d.message||'')), tp.length?true:null);
  }catch(e){ msg('请求失败：'+e.message, false); }
 }
@@ -165,7 +206,7 @@ async function ceRegen(){
  var cr=d.creatives||[];
  var h='<p>'+(dry?'[预演] ':'')+esc(d.message||d.note||'')+'</p>';
  if(d.from_group){ h+='<p class="hint">以胜出组 <b>'+esc(d.from_group)+'</b> 为种子 → 新一代 <b>'+esc(d.to_group||'')+'</b>。</p>'; }
- if(cr.length){ h+='<div class="tablewrap"><table><thead><tr><th>新素材ID</th><th>标题</th><th>版式</th></tr></thead><tbody>'+cr.map(function(x){return '<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.format)+'</td></tr>';}).join('')+'</tbody></table></div>'; }
+ if(cr.length){ h+='<div class="tablewrap"><table><thead><tr><th>新素材ID</th><th>标题</th><th>版式</th></tr></thead><tbody>'+cr.map(function(x){return '<tr><td>'+crLink(x.id)+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.format)+'</td></tr>';}).join('')+'</tbody></table></div>'; }
  show(h); msg((dry?'[预演] ':'')+((d.regenerated!=null?('再生成 '+d.regenerated+' 条'):'')), d.regenerated?true:null);
  }catch(e){ msg('请求失败：'+e.message, false); }
 }
@@ -181,7 +222,7 @@ async function ceAlloc(){
  if(!a.length){ msg('该计划暂无绑定素材——先在计划页绑定素材，或用「创意自动化」生成 A/B 变体'); show(''); return; }
  var h='<p class="hint">共 '+d.variants+' 条素材 · 目标份额=疲劳度加权后引擎想给的流量占比；实际份额=已发生占比。两者偏离大 = 分配正在纠偏中。</p>';
  h+='<div class="tablewrap"><table><thead><tr><th>素材ID</th><th>标题</th><th>曝光</th><th>CTR%</th><th>疲劳度</th><th>目标份额</th><th>实际份额</th></tr></thead><tbody>';
- a.forEach(function(x){ h+='<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+x.impressions+'</td><td>'+x.ctr+'</td><td>'+x.fatigue+'</td><td>'+(x.target_share*100).toFixed(1)+'%</td><td>'+(x.actual_share*100).toFixed(1)+'%</td></tr>'; });
+ a.forEach(function(x){ h+='<tr><td>'+crLink(x.id)+'</td><td>'+esc(x.title)+'</td><td>'+x.impressions+'</td><td>'+x.ctr+'</td><td>'+x.fatigue+'</td><td>'+(x.target_share*100).toFixed(1)+'%</td><td>'+(x.actual_share*100).toFixed(1)+'%</td></tr>'; });
  h+='</tbody></table></div>';
  show(h); msg('✓ 分配读取完成（共 '+a.length+' 条）', true);
  }catch(e){ msg('请求失败：'+e.message, false); }
@@ -274,8 +315,8 @@ function expSet(id,st){
  .then(function(r){ return r.json(); }).then(function(d){ if(d.error){ msg('失败：'+d.error,false); return; } expLoad(); });
 }
 </script>
-<script src="/sitemap.js?v=55f985276a"></script>
-<script src="/console_top.js?v=6fb10c2635"></script>
+<script src="/sitemap.js?v=2a8cb7d6f8"></script>
+<script src="/console_top.js?v=31148a3464"></script>
 <script src="/domainnav.js?v=63eb049328"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/consent.js?v=be4bec9050"></script>

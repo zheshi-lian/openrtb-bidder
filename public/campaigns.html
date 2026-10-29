@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><title>广告系列 · 广告主投放</title>
+<script src="/admin.js?v=614708a5cf"></script><title>广告系列 Campaigns · 广告主投放</title>
 <meta name="robots" content="noindex">
 <style>#profile-banner{display:none;background:#1e3a1e;border:1px solid #234a35;color:#34d399;padding:10px 16px;border-radius:8px;margin:10px 0;font-size:13px}
 #profile-banner a{color:#34d399;text-decoration:underline;font-weight:600}
@@ -49,7 +49,7 @@
 <div id="dirnav" class="dirnav"></div>
 <!-- 主标题只放【页面在目录里的名字】：括号里那截已经在 hint 里说了一遍，
  标题再写一遍会让一排标题长短不齐，且目录 pill 与页头名字对不上。 -->
-<header><b>广告系列</b><span class="hint">建计划 / 预算与出价 / 定向 / 创意组；开通清单见「开投准备 → 投放检查」</span></header>
+<header><b>广告系列 Campaigns</b><span class="hint">建计划 / 预算与出价 / 定向 / 创意组；开通清单见「开投准备 → 投放检查」</span></header>
 <div class="wrap">
  <div id="profile-banner">
  <b>📋 完善账户资料</b>：您尚未填写公司名称、统一社会信用代码、落地页等业务信息。<a href="/adv-account.html">立即补全 →</a>（不阻塞建计划与投放）
@@ -427,7 +427,7 @@
 
  <h2 style="margin-top:24px">已有 Campaign</h2>
  <div class="hint" style="margin:-2px 0 10px">「投放状态」是单一真源：已驳回 / 待审核 / 预算耗尽 / 已暂停 / 待完善（缺素材，不会参拍）/ 投放中，
- 处理按钮就在同一格内；「投放环境」格可切换沙箱 ⇄ 生产；看数据点行内「📊报表」（<b>报表 → 分维度报表</b>，已按该计划过滤）。</div>
+ 处理按钮就在同一格内；「投放环境」格可切换沙箱 ⇄ 生产；看数据点行内「📊报表」（<b>报表 Reports → 分维度报表</b>，已按该计划过滤）。</div>
  <!-- 多计划管理（对标 AppLovin / 汇量：列表必须能按状态筛，计划一多就只能靠筛选找） -->
  <div class="row" style="margin:0 0 8px;align-items:center;gap:10px">
  <label style="margin:0">按状态筛选</label>
@@ -2071,7 +2071,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (c.conversion_event) cfgBits.push("转化:" + c.conversion_event);
  if (c.attribution_partner) cfgBits.push("归因:" + c.attribution_partner);
  const cfgCell = cfgBits.length ? cfgBits.join(" · ") : '<span style="color:#7f8c8d">默认（匀速/不限）</span>';
- tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td>${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${stateCell(c)}</td><td>${envCell(c)}</td><td><a href="/adv-report.html?cid=${c.id}#card-perf" style="color:#c4b5fd;text-decoration:none" title="在「报表 → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid=${c.id}" style="color:#c4b5fd;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button></td>`; tr.className = hl ? "camp-new" : "";
+ tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td>${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${stateCell(c)}</td><td>${envCell(c)}</td><td><a href="/adv-report.html?cid=${c.id}#card-perf" style="color:#c4b5fd;text-decoration:none" title="在「报表 Reports → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid=${c.id}" style="color:#c4b5fd;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button></td>`; tr.className = hl ? "camp-new" : "";
  tb.appendChild(tr); });
  var _cc = document.getElementById('campCount');
  if (_cc) _cc.textContent = '显示 ' + _shown + ' / 共 ' + list.length + ' 条'
@@ -2764,8 +2764,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=55f985276a"></script>
-<script src="/console_top.js?v=6fb10c2635"></script>
+<script src="/sitemap.js?v=2a8cb7d6f8"></script>
+<script src="/console_top.js?v=31148a3464"></script>
 <script src="/domainnav.js?v=63eb049328"></script>
 <script src="/consent.js?v=be4bec9050"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

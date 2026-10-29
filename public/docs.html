@@ -90,7 +90,7 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
     <li>在页面放一个广告位容器，并引入 SDK（SDK 会自动向 <code>/openrtb2/bid</code> 竞价、渲染胜出广告、上报曝光/点击）：</li>
   </ol>
 <pre>&lt;div class="ad-slot" data-ad-unit="au_demo_001" data-format="native" data-floor="0"&gt;&lt;/div&gt;
-&lt;script src="https://dellai.xyz/pub_sdk.js?v=2.3.2"&gt;&lt;/script&gt;</pre>
+&lt;script src="https://dellai.xyz/pub_sdk.js?v=8879189496.3.2"&gt;&lt;/script&gt;</pre>
   <p class="note"><b>激励视频不要用 div</b>：rewarded 必须用 <code>平台.cmd</code> + <code>平台.createRewardedAd().load()/show()</code> 指令式接入，点按钮才弹全屏视频；用 <code>div</code> 自动播放会变成页内海报，且违反无效流量政策（见下文 ④）。</p>
   <ol start="2" style="font-size:14px;line-height:1.9">
     <li>打开 <a href="/integrity.html">集成自检</a>：登录后会自动跑一轮，看到「收到请求 / 有胜出」；点「发一次真实竞价」可主动触发；点「用真实 SDK 渲染测试位」可验证浏览器侧渲染。</li>
@@ -102,7 +102,7 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
   <p>声明式 <code>&lt;div class="ad-slot" data-format="rewarded"&gt;</code> 渲染的是「点击观看」海报，不会自动播放完整视频（那是无效流量政策红线）。
     产品里的标准用法是<b>指令式</b>：用户点按钮 → SDK 弹全屏视频 → 完播 → <b>你的服务端</b>裁决发奖 → 你的代码解锁。与 AppLovin MAX 的 load / show 分离一致：</p>
 <pre>&lt;script&gt;window.平台 = window.平台 || { cmd: [] };&lt;/script&gt;
-&lt;script async src="https://dellai.xyz/pub_sdk.js?v=2.3.2"&gt;&lt;/script&gt;
+&lt;script async src="https://dellai.xyz/pub_sdk.js?v=8879189496.3.2"&gt;&lt;/script&gt;
 &lt;button id="unlock" disabled&gt;看一段视频，解锁深度解析&lt;/button&gt;
 &lt;script&gt;
   // SDK 异步加载：必须先进 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError
@@ -138,8 +138,8 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
   <p><b>当前可用</b>：外部 DSP 已可经 <code>/api/dsp/register</code> 自助参拍（见 <a href="#dsp">② 广告主 · 投放</a>）；全部服务端端点见 <a href="/openapi.html">API 目录</a>。<b>规划中（2027）</b>：MCP 接入通道、agent 专用鉴权与限额体系、只读竞价数据沙盒、半自动出价——逐步开放，节奏以 <a href="/openapi.html">openapi.html</a> 公告为准。agent 间高频交易与人工投放走同一套二价清算与 S2S HMAC 双端账本，无差别对待。</p>
 </div>
 
-<script src="/sitemap.js?v=55f985276a"></script>
-<script src="/nav.js?v=0b461e78a9"></script>
+<script src="/sitemap.js?v=2a8cb7d6f8"></script>
+<script src="/nav.js?v=f0fca4b636"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/consent.js?v=be4bec9050"></script>

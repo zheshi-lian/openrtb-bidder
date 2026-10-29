@@ -104,7 +104,7 @@ window.ConsoleTop = (function () {
     var s = String(label || '');
     var m = s.match(/^(.*[\u4e00-\u9fa5）)])\s+([A-Za-z][A-Za-z0-9 .&+'’()|/-]*)$/);
     if (!m) return s;
-    return '<span class="ct-tab-cn">' + m[1] + '</span>';
+    return '<span class="ct-tab-cn">' + m[1] + '</span><span class="ct-tab-en">' + m[2] + '</span>';
   }
   function render() {
     var h = document.getElementById('ctop');

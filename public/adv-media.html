@@ -161,8 +161,14 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
           <option value="">不限</option><option value="used">已用于计划</option><option value="unused">未使用（闲置）</option>
         </select></div>
         <div style="flex:1 1 120px"><label style="margin:0">标签</label><select id="crTag" onchange="renderLib()"><option value="">全部标签</option></select></div>
+        <div style="flex:1 1 130px"><label style="margin:0">规格</label><select id="crSpec" onchange="renderLib()">
+          <option value="">不限</option><option value="bad">仅不合规格</option></select></div>
         <div style="flex:1 1 120px"><label style="margin:0">按计划</label><input id="filterCid" type="number" placeholder="campaign_id（留空=全部）" oninput="load()"></div>
       </div>
+      <!-- 素材管理四位一体总览（P2-7）：批量 / 规格 / 合规 / 表现。
+           客户要的不是"四个功能"，而是"我这批素材现在能不能投、哪里要改"。
+           所以这里先给结论与计数，再各自给出直达入口。 -->
+      <div id="mgmtBar" class="hint" style="margin:0 0 6px;padding:8px 10px;border:1px solid #343946;border-radius:8px;background:#0e1830"></div>
       <!-- 管理条：勾选卡片后可批量暂停 / 重新送审 / 打标签 / 删除。
            素材一多，逐支点删除不可能用 —— 竞品的素材库都有勾选与批量动作。 -->
       <div class="cr-bulkbar" id="bulkBar">
@@ -179,12 +185,57 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
         <summary style="cursor:pointer;color:#c4b5fd;font-size:12px;outline:none">表格视图（全部字段 / 驳回原因）</summary>
         <div class="tablewrap" style="margin-top:8px"><table id="tbl"><thead><tr><th>id</th><th>campaign</th><th>广告主</th><th>format</th><th>type</th><th>规范</th><th>title</th><th>状态</th><th>审核</th><th>驳回原因</th><th>操作</th></tr></thead><tbody></tbody></table></div>
       </details>
-      <div class="row" style="margin-top:14px;align-items:flex-end">
-        <div style="flex:1 1 160px"><label style="margin:0">素材级报表维度</label><select id="libPerfDim">
-          <option value="creative">按素材</option><option value="format">按形态</option><option value="device">按设备</option></select></div>
-        <div><button onclick="loadLibPerf()">刷新素材级报表</button></div>
+      <!-- ══ ③ 素材表现报表（P1-1 提级）═════════════════════════════════════
+           素材级表现是一等公民：它回答"哪条素材在花钱、哪条在出转化"。
+           数据本来就有（bid_win_log + conv_log，与广告主报表同一口径），此前只是藏在
+           页面最底部一张要手动点刷新、且只有 id 没有标题的小表里 —— 客户看不见就等于没有。 -->
+      <div style="margin-top:18px;border-top:1px solid #343946;padding-top:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px">
+          <div style="flex:2 1 240px">
+            <b style="font-size:13px">③ 素材表现报表</b>
+            <div class="hint" style="margin:2px 0 0">口径与广告主报表一致（曝光=竞价胜出、消耗=二价扣费、转化=回传），不另算一套。</div>
+          </div>
+          <div style="flex:0 0 110px"><label style="margin:0">时间范围</label><select id="libPerfDays" onchange="loadLibPerf()">
+            <option value="7">近 7 天</option><option value="30" selected>近 30 天</option><option value="90">近 90 天</option></select></div>
+          <div style="flex:0 0 130px"><label style="margin:0">维度</label><select id="libPerfDim" onchange="loadLibPerf()">
+            <option value="creative">按素材</option><option value="format">按形态</option><option value="device">按设备</option></select></div>
+          <div style="flex:0 0 130px"><label style="margin:0">排序</label><select id="libPerfSort" onchange="renderLibPerf()">
+            <option value="imp">按曝光</option><option value="spend">按消耗</option><option value="ctr">按 CTR</option>
+            <option value="conv">按转化</option><option value="roas">按 ROAS</option></select></div>
+          <div><button class="ghost" onclick="loadLibPerf()">刷新</button></div>
+          <div><button class="ghost" onclick="exportLibPerf()">导出 CSV</button></div>
+        </div>
+        <div id="libPerfKpi" class="hint" style="margin:0 0 6px;padding:8px 10px;border:1px solid #343946;border-radius:8px;background:#0e1830"></div>
+        <div class="tablewrap"><table id="libPerf"><thead><tr>
+          <th>素材 / 维度</th><th>曝光</th><th>点击</th><th>CTR</th><th>消耗</th><th>CPM</th><th>转化</th><th>CPA</th><th>ROAS</th><th>疲劳度</th><th>操作</th>
+        </tr></thead><tbody></tbody></table></div>
+        <div id="libPerfEmpty" class="hint" style="display:none;margin-top:6px"></div>
       </div>
-      <div class="tablewrap"><table id="libPerf" style="margin-top:8px"><thead><tr><th>维度</th><th>曝光</th><th>点击</th><th>CTR</th><th>消耗</th><th>CPM</th><th>转化</th><th>ROAS</th></tr></thead><tbody></tbody></table></div>
+
+      <!-- ══ ④ 素材组 Creative Sets（P2-5）════════════════════════════════
+           换创意时客户要动的是"一批"（例：双11 竖版视频 3 条），逐条改绑定既慢又容易漏。
+           组 = 名字 + 成员；挂计划 = 整组写进关联表（replace 先清旧绑定）。 -->
+      <div style="margin-top:18px;border-top:1px solid #343946;padding-top:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px">
+          <div style="flex:2 1 240px">
+            <b style="font-size:13px">④ 素材组 Creative Sets</b>
+            <div class="hint" style="margin:2px 0 0">把一批素材编成组（如「双11 竖版视频」），换创意时<b>整组替换</b>而不是逐条改绑定。</div>
+          </div>
+          <div style="flex:1 1 200px"><label style="margin:0">新建组名</label><input id="setName" placeholder="如：双11 竖版视频"></div>
+          <div><button onclick="createSetFromSel()">用已勾选素材建组</button></div>
+          <div><button class="ghost" onclick="loadSets()">刷新</button></div>
+        </div>
+        <div id="setList" class="hint"></div>
+      </div>
+
+      <!-- ══ ⑤ 素材复用图谱（P2-6）═════════════════════════════════════════
+           客户真正的问题：这批素材到底被哪些计划在跑、还有多少闲置没用上。
+           计划 ⇄ 素材 双向视图，两边都能点进去。 -->
+      <div style="margin-top:18px;border-top:1px solid #343946;padding-top:12px">
+        <b style="font-size:13px">⑤ 素材复用图谱</b>
+        <div class="hint" style="margin:2px 0 6px">哪支素材被哪条计划在跑、还有多少闲置 —— 双向都能点进去。</div>
+        <div id="reuseGraph" class="hint"></div>
+      </div>
       <div class="next">下一步：<a href="/creative-experiments.html">按报表做 A/B 实验与优选</a>（看哪条素材差 → 换掉它）· 去 <a href="/creative-auto.html">创意自动化</a> 组装可玩/视频 · 去 <a href="/publisher-demo.html" target="_blank">开发者演示</a> 看真实下发。</div>
     </div>
     <details id="advTools" style="margin:12px 0;background:#13203a;border:1px solid #343946;border-radius:10px;padding:2px 14px 14px">
@@ -400,22 +451,41 @@ async function getSamples(replace){
   } catch (e) { if (btn) btn.disabled = false; if (m) { m.style.color = '#f87171'; m.textContent = '请求失败：' + e.message; } }
 }
 // ── 素材合规预审（原误置于 seedSamples 数组字面量内，已移出为顶层函数）──
+// ⚠ 规格规则（体积 / 时长 / 尺寸）来自服务端 GET /api/creative-lib/spec，
+//   与 POST|PUT /api/creatives 的拦截共用同一份 creative_spec.js。
+//   此前页面自己抄了一份且不一致（push 上限写 50KB、服务端 100KB）→
+//   「页面说合格、提交被 400」，客户只能等审核驳回才知道不合规格。
+var CR_SPEC = {};
+async function loadCreativeSpec(){
+  try { const d = await (await admApi('/api/creative-lib/spec')).json().catch(()=>({})); CR_SPEC = (d && d.formats) || {}; }
+  catch(e){}
+}
 function precheckCreative(b){
   const errors = [], warns = [];
   const fmt = b.format;
-  const limKB = { banner:500, native:500, mrec:500, icon:100, push:50, splash:8192, interstitial:8192, rewarded:8192, any:8192 }[fmt] || 8192;
-  if (b.file_size_kb > limKB) errors.push('文件大小 ' + b.file_size_kb + 'KB 超过 ' + fmt + ' 上限 ' + limKB + 'KB');
-  else if (b.file_size_kb > limKB * 0.8) warns.push('文件大小 ' + b.file_size_kb + 'KB 接近上限 ' + limKB + 'KB');
-  const sizeLimit = { banner:[320,50], mrec:[300,250], splash:[1080,1920], interstitial:[720,1280], native:[1080,1920], rewarded:[1920,1080], push:[640,960] }[fmt];
-  if (sizeLimit && (b.width||0) && (b.height||0)) {
-    if (b.width > sizeLimit[0] || b.height > sizeLimit[1]) errors.push('尺寸 ' + b.width + 'x' + b.height + ' 超过 ' + fmt + ' 上限 ' + sizeLimit[0] + 'x' + sizeLimit[1]);
+  const s = CR_SPEC[fmt] || null;
+  const w = Number(b.width)||0, h = Number(b.height)||0;
+  if (s) {
+    // ① 体积
+    if (b.file_size_kb > s.max_kb) errors.push('文件大小 ' + b.file_size_kb + 'KB 超过 ' + fmt + ' 上限 ' + s.max_kb + 'KB');
+    else if (b.file_size_kb > s.max_kb * 0.8) warns.push('文件大小 ' + b.file_size_kb + 'KB 接近上限 ' + s.max_kb + 'KB');
+    // ② 时长
+    if (b.video_duration > 0 && !s.max_dur_sec) errors.push('format=' + fmt + ' 不支持视频时长');
+    else if (b.video_duration > s.max_dur_sec) errors.push('视频时长 ' + b.video_duration + 's 超过 ' + fmt + ' 上限 ' + s.max_dur_sec + 's');
+    else if (b.video_duration > 0 && b.video_duration < 3) warns.push('视频 ' + b.video_duration + 's 太短，建议 ≥3s');
+    // ③ 尺寸（宽高都填才判：填 0 = 未测 / 自适应，不能拿 0 当违规）
+    if (w > 0 && h > 0) {
+      if (s.sizes && s.sizes.indexOf(w + '×' + h) < 0) {
+        errors.push('尺寸 ' + w + '×' + h + ' 不在 ' + fmt + ' 允许范围内（' + s.sizes.join(' / ') + '）');
+      } else if (s.ratio) {
+        const r = w / h;
+        const okRatio = (s.ratio || []).some(function(rg){ return r >= rg[0] && r <= rg[1]; });
+        if (!okRatio) errors.push('宽高比 ' + r.toFixed(2) + '（' + w + '×' + h + '）不像 ' + fmt + ' 的竖版 9:16 或横版 16:9');
+      }
+    }
   }
   if (b.type === 'vast' && !b.vast_version) errors.push('type=vast 但未选 VAST 版本');
   if (b.type === 'vast' && b.vast_version === '4.0' && !b.omid_support) warns.push('VAST 4.0 推荐支持 OMID（视频测量）');
-  if ((b.format === 'splash' || b.format === 'interstitial' || b.format === 'rewarded') && b.video_duration > 0) {
-    if (b.video_duration < 3) warns.push('视频 ' + b.video_duration + 's 太短，建议 ≥3s');
-    if (b.video_duration > 30) warns.push('视频 ' + b.video_duration + 's 太长，建议 ≤30s');
-  }
   if (b.skan_source_id && (b.skan_source_id < 1 || b.skan_source_id > 16)) errors.push('SKAN Source ID ' + b.skan_source_id + ' 需在 1-16 之间');
   if (b.landing_type === 'deep_link' && !b.deeplink_url) errors.push('landing_type=deep_link 但 deeplink_url 为空');
   if (b.landing_type === 'web' && !b.landing_url) warns.push('landing_type=web 但 landing_url 为空');
@@ -475,6 +545,7 @@ async function load(){
   // 挑选模式沿用上次已选：从建计划页跳出去再跳回来，选择不该丢
   try { const s = localStorage.getItem(PICK_KEY); if (s) JSON.parse(s).forEach(function(x){ PICK.add(Number(x)); }); } catch(e){}
   await loadLibMeta();   // 引用关系与标签：卡片要显示"被哪条/几条计划用"
+  await loadCreativeSpec();   // 规格表：预审要用服务端同一份规则，不能自己抄
   const cid = filterCid.value.trim();
   const url = cid ? ('/api/creatives?campaign_id='+cid) : '/api/creatives';
   try { const rows = await (await admApi(url)).json(); const tb = document.querySelector('#tbl tbody'); tb.innerHTML='';
@@ -496,7 +567,7 @@ async function load(){
     // 空库引导：有素材时隐藏（含"按 campaign 过滤后为空"——那属于筛选结果，不是真的没素材，故仅在无过滤时提示）
     var empty = document.getElementById('lib-empty');
     if (empty) empty.style.display = (!rows.length && !cid) ? 'block' : 'none';
-    renderLib(); renderPickBar(); renderBulkBar(); loadAssetUsage(); loadLibPerf();
+    renderLib(); renderPickBar(); renderBulkBar(); loadAssetUsage(); loadLibPerf(); loadSets(); renderReuseGraph();
   } catch(e){ }
 }
 // ════════════════════════════════════════════════════════════════
@@ -543,9 +614,10 @@ function crCardHtml(c){
     + '<div class="cr-thumb" onclick="openCreativeDrawer('+c.id+',\'preview\')">'+crThumbHtml(c)+'</div>'
     + '<div class="cr-body">'
     + '<div class="cr-title" onclick="openCreativeDrawer('+c.id+',\'preview\')">'+_esc(c.title || ('素材 #'+c.id))+'</div>'
-    + '<div class="cr-meta"><span class="pill">'+_esc(c.format||'—')+'</span>'+stPill+assetBadge(c)+'<span>#'+c.id+'</span>'
+    + '<div class="cr-meta"><span class="pill">'+_esc(c.format||'—')+'</span>'+stPill+assetBadge(c)+specBadge(c)+copyBadge(c)+'<span>#'+c.id+'</span>'
     + _useTag(c) + (String(c.tag||'') ? ('<span class="pill">'+_esc(c.tag)+'</span>') : '') + '</div>'
     + '<div class="cr-perf">'+perf+'</div>'
+    + copyTipsHtml(c)
     // 诊断结果容器：点「🔍 诊断」或素材未过审时自动展开（合规预检实时重跑 + 投放表现）
     + '<div id="diag-'+c.id+'" style="display:none;margin-top:5px"></div>'
     + '<div class="cr-acts">'+pickBtn
@@ -579,6 +651,64 @@ function assetBadge(c){
   if (u.contributes === 'fields') return '<span class="pill info"'+t+'>贡献文案</span>';
   return '<span class="pill ok"'+t+'>投放素材</span>';
 }
+// ── 规格体检（P2-4 的存量面）：用服务端同一份规格表判断已有素材是否合规 ──
+// 只报硬错误（会被服务端拦的），不报警告 —— 卡片上放太多黄字等于没有信号。
+function specIssueOf(c){
+  const s = CR_SPEC[String(c.format || '')] || null;
+  if (!s) return '';
+  const kb = Math.round((Number(c.file_size) || 0) / 1024);
+  if (s.max_kb && kb > s.max_kb) return '体积 ' + kb + 'KB 超过 ' + s.max_kb + 'KB 上限';
+  const dur = Number(c.duration_sec) || Number(c.video_duration) || 0;
+  if (dur > 0 && !s.max_dur_sec) return '该形态不支持视频时长';
+  if (dur > 0 && s.max_dur_sec && dur > s.max_dur_sec) return '时长 ' + dur + 's 超过上限 ' + s.max_dur_sec + 's';
+  const w = Number(c.width) || 0, h = Number(c.height) || 0;
+  if (w > 0 && h > 0) {
+    if (s.sizes && s.sizes.indexOf(w + '×' + h) < 0) return '尺寸 ' + w + '×' + h + ' 不在允许范围（' + s.sizes.join(' / ') + '）';
+    if (s.ratio) {
+      const r = w / h;
+      const okRatio = (s.ratio || []).some(function(rg){ return r >= rg[0] && r <= rg[1]; });
+      if (!okRatio) return '宽高比 ' + r.toFixed(2) + '（' + w + '×' + h + '）不像竖版 9:16 或横版 16:9';
+    }
+  }
+  return '';
+}
+function specBadge(c){
+  const t = specIssueOf(c);
+  return t ? ('<span class="pill bad" title="' + _esc(t) + '">不合规格</span>') : '';
+}
+// 素材管理四位一体总览（P2-7）
+function renderMgmtBar(){
+  const box = document.getElementById('mgmtBar'); if (!box) return;
+  const all = Object.keys(_advCrCache).map(k => _advCrCache[k]);
+  if (!all.length){ box.innerHTML = ''; return; }
+  const badSpec = all.filter(c => !!specIssueOf(c));
+  const notApproved = all.filter(c => String(c.creative_status || '') !== 'approved');
+  const copyTodo = all.filter(c => { const u = ASSET_USAGE[Number(c.id)]; return u && u.copy && u.copy.tips && u.copy.tips.length; });
+  const withData = all.filter(c => (Number(c.impressions) || 0) > 0);
+  box.innerHTML = '<b>🧰 素材管理</b>：共 ' + all.length + ' 支 · '
+    + '<span style="color:#34d399">批量</span>：勾选后可暂停/送审/打标/删除 · '
+    + (badSpec.length ? ('<span style="color:#f87171">规格：' + badSpec.length + ' 支不合规格</span>') : '<span>规格：全部合规</span>') + ' · '
+    + (notApproved.length ? ('<span style="color:#fbbf24">合规：' + notApproved.length + ' 支未过审</span>') : '<span>合规：全部已过审</span>') + ' · '
+    + (copyTodo.length ? ('<span style="color:#fbbf24">文案：' + copyTodo.length + ' 支可优化</span>') : '<span>文案：无待优化</span>') + ' · '
+    + '<span>表现：' + withData.length + ' 支有投放数据</span>'
+    + '<br><span style="color:#9aa0ad">'
+    + (badSpec.length ? ('先用上方「规格 → 仅不合规格」筛出来改（体积/时长/尺寸）；') : '')
+    + '未过审的走批量「重新送审」；表现看下方 ③ 报表，差的那条直接做 A/B。</span>';
+}
+// 文案质量徽标（P1-3）：AI 位与常规位都靠「标题 / 正文 / 落地页」决定点击，
+// 只标"贡献文案"不说"改哪一句"，客户看完还是不知道做什么 —— 所以把建议挂在徽标上。
+function copyBadge(c){
+  const u = ASSET_USAGE[Number(c.id)];
+  if (!u || !u.copy || !u.copy.tips || !u.copy.tips.length) return '';
+  const t = ' title="'+_esc(u.copy.tips.join('；'))+'"';
+  return '<span class="pill '+(u.copy.level === 'poor' ? 'bad' : 'warn')+'"'+t+'>文案可优化 '+u.copy.tips.length+' 处</span>';
+}
+function copyTipsHtml(c){
+  const u = ASSET_USAGE[Number(c.id)];
+  if (!u || !u.copy || !u.copy.tips || !u.copy.tips.length) return '';
+  return '<div style="margin-top:6px;font-size:11px;line-height:1.6;color:#fbbf24">✍️ 文案可以更好：'
+    + u.copy.tips.map(function(x){ return '<div>· '+_esc(x)+'</div>'; }).join('') + '</div>';
+}
 async function loadAssetUsage(){
   const box = document.getElementById('assetUsageGuide'); if (!box) return;
   try {
@@ -586,13 +716,14 @@ async function loadAssetUsage(){
     const d = await r.json().catch(function(){ return null; });
     if (!d || !d.ok){ box.innerHTML = ''; return; }
     ASSET_USAGE = {};
-    (d.items || []).forEach(function(x){ ASSET_USAGE[Number(x.id)] = { uses_asset: !!x.uses_asset, contributes: x.contributes, status: x.status, note: x.note }; });
+    (d.items || []).forEach(function(x){ ASSET_USAGE[Number(x.id)] = { uses_asset: !!x.uses_asset, contributes: x.contributes, status: x.status, note: x.note, copy: x.copy || null }; });
     const s = d.summary || {};
     box.innerHTML = '📊 <b>投放能力</b>：共 ' + (s.total || 0) + ' 支 · <b style="color:#34d399">' + (s.servable || 0) + ' 支现在就能投</b>'
       + (s.not_approved ? (' · <span style="color:#fbbf24">' + s.not_approved + ' 支未过审（投不出去，先送审）</span>') : '')
       + '（其中 ' + (s.usable || 0) + ' 支投放素材本体 · ' + (s.contributes_fields || 0) + ' 支贡献文案）'
       + (s.contributes_none ? (' · <span style="color:#f87171">' + s.contributes_none + ' 支未参与</span>') : '')
       + (s.no_copy ? (' · <span style="color:#f87171">' + s.no_copy + ' 支缺文案</span>') : '')
+      + (s.copy_todo ? (' · <span style="color:#fbbf24">' + s.copy_todo + ' 支文案可优化（点卡片徽标看怎么改）</span>') : '')
       + (s.unknown ? (' · ' + s.unknown + ' 支未指定形态') : '')
       + '<br><span style="color:#9aa0ad">AI 原生位（ai_result / ai_inline / ai_hint / ai_followup / ai_reward / ai_task）由平台模板渲染：'
       + '它<b>使用你的「标题 / 文案 / 落地页」</b>作为内容、并把曝光<b>归因到该素材</b>，但<b>不套用你的 HTML 设计稿</b>'
@@ -731,6 +862,9 @@ function renderLib(){
   let list = all.slice();
   if (sel && sel.value) list = list.filter(c => String(c.format||'') === sel.value);
   if (st) list = list.filter(c => String(c.creative_status||'') === st);
+  // 规格筛选（P2-4 存量面）：一眼筛出会被服务端拦下的素材
+  const sp = String((document.getElementById('crSpec')||{}).value||'');
+  if (sp === 'bad') list = list.filter(c => !!specIssueOf(c));
   // 搜索范围覆盖标题 + #ID + 形态：按形态找素材（如"rewarded"）是最常见的找法之一，
   // 只搜标题会让人以为"搜不到"，其实是没覆盖。
   if (q)  list = list.filter(c => (String(c.title||'') + ' #' + c.id + ' ' + String(c.format||'')).toLowerCase().indexOf(q) >= 0);
@@ -765,8 +899,10 @@ function renderLib(){
     const idle = all.filter(function(c){ return !Number(c.campaign_id); }).length;
     cnt.innerHTML = '显示 <b>'+list.length+'</b> / 共 '+all.length+' 支（可投放 '+usable+' 支 · 闲置未用 '+idle+' 支）'
       + (st === 'approved' ? ' · 当前只看<b>可投放</b>' : '')
+      + (sp === 'bad' ? ' · 当前只看<b style="color:#f87171">不合规格</b>' : '')
       + (isPickMode() && list.length ? ' · <a href="javascript:void(0)" style="color:#c4b5fd" onclick="pickAllFiltered()">全选当前 '+list.length+' 支</a>' : '');
   }
+  renderMgmtBar();   // 四位一体总览（批量/规格/合规/表现）跟着筛选数据走
 }
 // 批量选用：挑 A/B 素材组时一支支点太慢（竞品都是勾选一批再一次性挂上）
 function pickAllFiltered(){
@@ -827,7 +963,10 @@ function _dwInfoHtml(c){
     ['尺寸', (c.width||0)+' × '+(c.height||0)],
     ['媒体', c.media_url||'—'],
   ];
+  var usage = ASSET_USAGE[Number(c.id)];
   return '<div class="cr-kv">'+rows.map(function(r){ return '<b>'+_esc(r[0])+'</b><span>'+_esc(r[1])+'</span>'; }).join('')+'</div>'
+    + (usage ? ('<div style="margin-top:8px;font-size:12px;line-height:1.6">'+assetBadge(c)+copyBadge(c)
+        + '<div class="hint" style="margin-top:4px">'+_esc(usage.note||'')+'</div>'+copyTipsHtml(c)+'</div>') : '')
     + (c.review_note ? ('<div class="hint" style="margin-top:8px;color:#f87171">审核备注：'+_esc(c.review_note)+'</div>') : '');
 }
 function openCreativeDrawer(id, mode){
@@ -848,6 +987,8 @@ function openCreativeDrawer(id, mode){
   document.getElementById('crDWInfo').innerHTML=_dwInfoHtml(c);
   document.getElementById('crDWFoot').innerHTML=
     '<button onclick="dwEditMode('+c.id+')">✎ 编辑</button>'+
+    // 素材 ⇄ 实验互链：看完表现就该能直接开 A/B，而不是让人记住 id 再去另一个页面找
+    '<a class="btn2" style="text-decoration:none" href="/creative-experiments.html?creative_id='+c.id+'">🧪 做 A/B 实验</a>'+
     '<button class="ghost" onclick="closeCreativeDrawer()">关闭</button>'+
     '<button class="bad" style="margin-left:auto" onclick="del('+c.id+')">删除</button>';
   var sec=document.getElementById('crDWSection'); if(sec) sec.style.display='none';
@@ -930,16 +1071,43 @@ async function uploadFile(){
       w = dim[0]; h = dim[1];
     }
     const isVideo = (f.type||'').startsWith('video');
+    // 视频：读真实时长（metadata 即可，无需下载完）—— 时长是规格硬指标，
+    // 不测出来就只能等审核驳回才知道超限。
+    let dur = 0;
+    if (isVideo) {
+      dur = await new Promise(function(res){
+        try {
+          const v = document.createElement('video');
+          v.preload = 'metadata';
+          v.onloadedmetadata = function(){ res(Math.round(v.duration || 0)); };
+          v.onerror = function(){ res(0); };
+          v.src = d.url;
+        } catch (e) { res(0); }
+      });
+    }
+    // 体积：base64 长度回算字节数（不测的话 file_size 永远是 0，规格校验形同虚设）
+    const bytes = Math.max(0, Math.round(b64.length * 3 / 4) - (b64.match(/=+$/) ? (b64.match(/=+$/) || [''])[0].length : 0));
+    const kb = Math.round(bytes / 1024);
+    // 上传即预检：不合规格当场说，而不是存进去等审核驳回
+    const pre = precheckCreative({ format: isVideo ? 'rewarded' : 'banner', type: isVideo ? 'vast' : 'html',
+      width: w, height: h, file_size_kb: kb, video_duration: dur, landing_url: up_land.value });
+    if (pre.errors.length && !confirm('⚠ 这个文件不合规格：\n\n' + pre.errors.join('\n') + '\n\n仍要存入素材库吗？（投放前需要改到合规）')) {
+      up_msg.textContent = '已取消：' + pre.errors[0]; return;
+    }
     const cr = await admApi('/api/creatives', { campaign_id:+up_cid.value||0, advertiser:up_adv.value,
       // ⚠ type 必须是 html，不能是 image：图片素材的 content 是 `<img src>` HTML，
       // 投放侧 creativeFits() 末行只认 cr.type==='html'（image 会判 false → 素材不投放）。
       // 此前写 'image' 导致"客户上传了图、却投不出去"，且徽标还显示「不投放」。
       // 视频仍走 vast（creativeFits 首行直接 true）。
       format: isVideo?'rewarded':'banner', type: isVideo?'vast':'html', title:f.name,
-      content: isVideo?('<VAST/>'):('<img decoding="async" src="'+d.url+'" style="max-width:100%">'), media_url:d.url, landing_url:up_land.value, width:w, height:h });
+      content: isVideo?('<VAST/>'):('<img decoding="async" src="'+d.url+'" style="max-width:100%">'), media_url:d.url, landing_url:up_land.value, width:w, height:h,
+      file_size_kb: kb, video_duration: dur, vast_version: isVideo ? '4.0' : undefined });
     const cj = await cr.json().catch(()=>({}));
+    if (cj.error) { up_msg.textContent = '✗ 未存入：' + cj.error; UI.toast('素材规格未通过：' + cj.error, 'err'); return; }
     up_msg.textContent='已上传 '+d.url+' 并入素材库'+(w?('（'+w+'×'+h+'）'):'')
-      + (cj.id ? ('，素材 #'+cj.id) : '');
+      + (kb ? (' · '+kb+'KB') : '') + (dur ? (' · '+dur+'s') : '')
+      + (cj.id ? ('，素材 #'+cj.id) : '')
+      + (pre.warns.length ? ('⚡ ' + pre.warns.join('；')) : '');
     await load(); revealNewCreative(cj.id);
   } catch(e){ up_msg.textContent='ERR '+e.message; }
 }
@@ -1129,19 +1297,210 @@ async function loadCampaignOptions(){
     fill('campaign_id'); fill('up_cid'); fill('conv_cid'); fill('conv_bind_cid'); fill('opt_cid'); fill('cl_cid');
   }catch(e){}
 }
-// 素材级报表（资产健康卡视角，分析下钻在「AI 增长优化」）
+// ══ 素材表现报表（P1-1 提级）═════════════════════════════════════════
+// 报表要回答"哪条素材在花钱、哪条在出转化"，所以三件事缺一不可：
+//   ① 有标题（只有 id 的行客户认不出是哪支素材）
+//   ② 有合计（先看总量再看明细，否则一堆行没有判断基准）
+//   ③ 有下一步（看完能直接暂停差的 / 拿去建 A/B，否则报表只是个数字展示）
+// 空表必须说明"为什么空"—— 0 曝光可能是没投、也可能是投了没回传，不能让客户自己猜。
+var _libPerf = { items: [], dim: 'creative', days: '30' };
 async function loadLibPerf(){
-  const dim = $('libPerfDim').value;
+  const dim = ($('libPerfDim')||{}).value || 'creative';
+  const days = ($('libPerfDays')||{}).value || '30';
+  const tb = document.querySelector('#libPerf tbody'); if (!tb) return;
   try {
-    const d = await (await admApi('/api/advertiser/performance?dims='+dim+'&days=30')).json();
-    const tb = document.querySelector('#libPerf tbody'); tb.innerHTML='';
-    (d.items||[]).forEach(item=>{
-      const tr=document.createElement('tr');
-      tr.innerHTML='<td>'+item.key+'</td><td>'+item.impressions.toLocaleString()+'</td><td>'+item.clicks+'</td><td>'+item.ctr+'%</td><td>¥'+item.spend_cny.toFixed(2)+'</td><td>'+item.cpm_cny.toFixed(2)+'</td><td>'+item.conversions+'</td><td>'+item.roas+'</td>';
-      tb.appendChild(tr);
-    });
-    if(!(d.items||[]).length) tb.innerHTML='<tr><td colspan="8">暂无数据</td></tr>';
-  }catch(e){ document.querySelector('#libPerf tbody').innerHTML='<tr><td colspan="8">加载失败</td></tr>'; }
+    const d = await (await admApi('/api/advertiser/performance?dims='+dim+'&days='+days+'&strict=1')).json();
+    _libPerf = { items: d.items || [], dim: dim, days: days };
+    renderLibPerf();
+  } catch(e){ tb.innerHTML = '<tr><td colspan="11">加载失败：'+(e && e.message || e)+'</td></tr>'; }
+}
+function perfSortKey(k){
+  return function(a, b){
+    if (k === 'ctr')  return (Number(a.ctr)||0) - (Number(b.ctr)||0);
+    if (k === 'conv') return (Number(a.conversions)||0) - (Number(b.conversions)||0);
+    if (k === 'roas') return (Number(a.roas)||0) - (Number(b.roas)||0);
+    if (k === 'spend')return (Number(a.spend_cny)||0) - (Number(b.spend_cny)||0);
+    return (Number(a.impressions)||0) - (Number(b.impressions)||0);
+  };
+}
+function perfNameOf(item){
+  // 按素材维度：key 是 creative id，只有 id 客户认不出是哪支 → 补标题/形态/尺寸
+  if (_libPerf.dim !== 'creative') return _esc(item.key);
+  const id = Number(item.dims ? item.dims.creative : item.key);
+  const c = _advCrCache[id] || null;
+  const title = (item.creative_title || (c && c.title) || ('素材 #' + (id || item.key)));
+  const fmt = (item.creative_format || (c && c.format) || '');
+  const size = item.creative_size ? ('<span class="hint"> ' + item.creative_size + '</span>') : '';
+  return '<b>' + _esc(String(title).slice(0, 28)) + '</b> <span class="hint">#' + (id || item.key) + '</span>'
+    + (fmt ? (' <span class="pill">' + _esc(fmt) + '</span>') : '') + size
+    + (c ? assetBadge(c) : '');
+}
+function renderLibPerf(){
+  const tb = document.querySelector('#libPerf tbody'); if (!tb) return;
+  const items = (_libPerf.items || []).slice().sort(perfSortKey((($('libPerfSort')||{}).value) || 'imp')).reverse();
+  const empty = document.getElementById('libPerfEmpty');
+  if (!items.length){
+    tb.innerHTML = '';
+    if (empty){ empty.style.display = 'block';
+      empty.innerHTML = '这段时间还没有素材级数据。常见原因：① 计划处于<b>沙箱</b>（不进真实拍卖、不产生真实曝光）；'
+        + '② 素材<b>未过审</b>或计划<b>待审核</b>；③ 选的时间范围太短。'
+        + '可去 <a href="/campaigns.html" style="color:#c4b5fd">广告系列</a> 用行内「🔍 诊断」看是哪一道闸没过。'; }
+    renderLibPerfKpi(null); return;
+  }
+  if (empty) empty.style.display = 'none';
+  tb.innerHTML = items.map(function(it){
+    const id = Number(it.dims ? it.dims.creative : 0);
+    const acts = (_libPerf.dim === 'creative' && id)
+      ? '<button class="ghost" style="font-size:11px;padding:2px 6px" onclick="openCreativeDrawer('+id+',\'preview\')">看素材</button> '
+        + '<a class="btn2" style="font-size:11px;padding:2px 6px;text-decoration:none" href="/creative-experiments.html?creative_id='+id+'">建 A/B</a> '
+        + '<button class="ghost" style="font-size:11px;padding:2px 6px" onclick="toggleCreativeStatus('+id+')">暂停/恢复</button>'
+      : '<span class="hint">—</span>';
+    const ft = (it.fatigue != null) ? (Number(it.fatigue).toFixed(2)) : '—';
+    return '<tr><td>'+perfNameOf(it)+'</td><td>'+(it.impressions||0).toLocaleString()+'</td><td>'+(it.clicks||0)+'</td>'
+      + '<td>'+(it.ctr||0)+'%</td><td>¥'+(Number(it.spend_cny)||0).toFixed(2)+'</td><td>¥'+(Number(it.cpm_cny)||0).toFixed(2)+'</td>'
+      + '<td>'+(it.conversions||0)+'</td><td>¥'+(Number(it.cpa_cny)||0).toFixed(2)+'</td><td>'+(it.roas||0)+'</td>'
+      + '<td>'+ft+'</td><td>'+acts+'</td></tr>';
+  }).join('');
+  renderLibPerfKpi(items);
+}
+function renderLibPerfKpi(items){
+  const box = document.getElementById('libPerfKpi'); if (!box) return;
+  if (!items || !items.length){ box.innerHTML = '近 ' + _libPerf.days + ' 天：暂无数据'; return; }
+  const s = items.reduce(function(a, x){
+    a.imp += Number(x.impressions)||0; a.clk += Number(x.clicks)||0; a.conv += Number(x.conversions)||0;
+    a.spend += Number(x.spend_cny)||0; a.gmv += Number(x.gmv_cny)||0; return a;
+  }, { imp:0, clk:0, conv:0, spend:0, gmv:0 });
+  const ctr = s.imp ? (s.clk / s.imp * 100) : 0;
+  const cpm = s.imp ? (s.spend / (s.imp / 1000)) : 0;
+  box.innerHTML = '近 <b>' + _libPerf.days + '</b> 天合计（' + items.length + ' 行）：曝光 <b>' + s.imp.toLocaleString() + '</b>'
+    + ' · 点击 <b>' + s.clk + '</b> · CTR <b>' + ctr.toFixed(2) + '%</b> · 消耗 <b>¥' + s.spend.toFixed(2) + '</b>'
+    + ' · CPM <b>¥' + cpm.toFixed(2) + '</b> · 转化 <b>' + s.conv + '</b> · ROAS <b>' + (s.spend ? (s.gmv / s.spend).toFixed(2) : '0') + '</b>';
+}
+function exportLibPerf(){
+  // 服务端已支持 format=csv（含 UTF-8 BOM，Excel 不乱码），这里只负责拼同样的筛选条件
+  const dim = ($('libPerfDim')||{}).value || 'creative';
+  const days = ($('libPerfDays')||{}).value || '30';
+  location.href = '/api/advertiser/performance?dims=' + dim + '&days=' + days + '&format=csv';
+}
+// ══ ④ 素材组 Creative Sets（P2-5）═════════════════════════════════════
+// 组解决的是"换一批创意"：勾选 → 命名 → 整组挂到计划（replace 先清旧绑定）。
+// 不做成新页面：素材就在这一屏，跳出去再回来会丢掉已勾选的集合。
+var _sets = [];
+async function loadSets(){
+  const box = document.getElementById('setList'); if (!box) return;
+  try {
+    const d = await (await admApi('/api/creative-lib/sets')).json().catch(()=>({}));
+    _sets = (d && d.sets) || [];
+    renderSets();
+  } catch(e){ box.innerHTML = '素材组加载失败：' + (e && e.message || e); }
+}
+function renderSets(){
+  const box = document.getElementById('setList'); if (!box) return;
+  if (!_sets.length){
+    box.innerHTML = '还没有素材组。勾选卡片后填组名 →「用已勾选素材建组」，之后可<b>整组替换</b>计划里的创意。';
+    return;
+  }
+  box.innerHTML = _sets.map(function(s){
+    const mem = (s.members || []).slice(0, 6).map(function(m){
+      return '<a href="javascript:void(0)" onclick="openCreativeDrawer('+m.id+',\'preview\')" style="color:#c4b5fd;text-decoration:none">#'+m.id+' '+_esc((m.title||'').slice(0,16))+'</a>'
+        + (String(m.status) === 'approved' ? '' : ' <span class="pill warn">待审</span>');
+    }).join(' · ') + ((s.members || []).length > 6 ? (' … 共 ' + s.count + ' 支') : '');
+    const camps = (s.campaigns || []).map(function(c){ return '<a href="/adv-report.html?cid='+c+'#card-perf" style="color:#c4b5fd;text-decoration:none">计划 #'+c+'</a>'; }).join(' · ') || '<span class="hint">尚未挂到任何计划</span>';
+    return '<div style="border:1px solid #343946;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#0e1830">'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
+      + '<b>'+_esc(s.name)+'</b><span class="pill">'+s.count+' 支</span>'
+      + '<span class="pill ' + (s.servable === s.count ? 'ok' : 'warn') + '">已过审 '+s.servable+'/'+s.count+'</span>'
+      + '<span style="margin-left:auto;font-size:11px">'
+      + '<input id="setcid_'+s.id+'" type="number" placeholder="计划 id" style="width:80px;padding:1px 4px;font-size:11px">'
+      + '<button class="ghost" style="font-size:11px;padding:2px 6px" onclick="attachSet('+s.id+',\'replace\')">整组替换</button>'
+      + '<button class="ghost" style="font-size:11px;padding:2px 6px" onclick="attachSet('+s.id+',\'add\')">追加</button>'
+      + '<button class="ghost" style="font-size:11px;padding:2px 6px" onclick="setFromSel('+s.id+')">改用当前勾选</button>'
+      + '<button class="bad" style="font-size:11px;padding:2px 6px" onclick="deleteSet('+s.id+',\''+_esc(s.name)+'\')">删组</button>'
+      + '</span></div>'
+      + '<div style="margin-top:4px;font-size:11px;line-height:1.7">'+mem+'</div>'
+      + '<div style="margin-top:4px;font-size:11px;color:#9aa0ad">用于：'+camps+'</div>'
+      + '</div>';
+  }).join('');
+}
+async function createSetFromSel(){
+  const name = String((document.getElementById('setName')||{}).value || '').trim();
+  const ids = Array.from(SEL);
+  if (!name){ UI.toast('先填组名', 'warn'); return; }
+  if (!ids.length){ UI.toast('先在卡片上勾选要入组的素材', 'warn'); return; }
+  try {
+    const r = await admApi('/api/creative-lib/sets', { name: name, creative_ids: ids }, 'POST');
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok || d.error){ UI.toast('建组失败：' + (d.error || r.status), 'err'); return; }
+    UI.toast('已建组「'+name+'」（'+d.members+' 支）', 'ok');
+    const el = document.getElementById('setName'); if (el) el.value = '';
+    SEL.clear(); renderLib(); renderBulkBar(); loadSets();
+  } catch(e){ UI.toast('建组失败：' + e.message, 'err'); }
+}
+async function setFromSel(id){
+  const ids = Array.from(SEL);
+  if (!ids.length){ UI.toast('先在卡片上勾选素材', 'warn'); return; }
+  if (!confirm('把该组成员替换为当前勾选的 ' + ids.length + ' 支素材？（不删素材本身）')) return;
+  try {
+    const r = await admApi('/api/creative-lib/sets/'+id+'/items', { creative_ids: ids, mode: 'replace' }, 'POST');
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok || d.error){ UI.toast('替换失败：' + (d.error || r.status), 'err'); return; }
+    UI.toast('组内成员已替换为 ' + ids.length + ' 支', 'ok'); SEL.clear(); renderLib(); renderBulkBar(); loadSets();
+  } catch(e){ UI.toast('替换失败：' + e.message, 'err'); }
+}
+async function attachSet(id, mode){
+  const el = document.getElementById('setcid_' + id);
+  const cid = Number((el || {}).value || 0);
+  if (!cid){ UI.toast('先填要挂到的计划 id', 'warn'); return; }
+  if (mode === 'replace' && !confirm('将清掉计划 #' + cid + ' 原有素材绑定，整组换成该组成员。继续？')) return;
+  try {
+    const r = await admApi('/api/creative-lib/sets/'+id+'/attach', { campaign_id: cid, mode: mode }, 'POST');
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok || d.error){ UI.toast('挂载失败：' + (d.error || r.status), 'err'); return; }
+    UI.toast('已' + (mode === 'replace' ? '整组替换' : '追加') + ' ' + d.attached + ' 支到计划 #' + cid, 'ok');
+    loadSets(); load();
+  } catch(e){ UI.toast('挂载失败：' + e.message, 'err'); }
+}
+async function deleteSet(id, name){
+  if (!confirm('删除素材组「'+name+'」？（只删组，不删素材）')) return;
+  try {
+    const r = await admApi('/api/creative-lib/sets/'+id, undefined, 'DELETE');
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok || d.error){ UI.toast('删除失败：' + (d.error || r.status), 'err'); return; }
+    UI.toast('已删除素材组', 'ok'); loadSets();
+  } catch(e){ UI.toast('删除失败：' + e.message, 'err'); }
+}
+// ══ ⑤ 素材复用图谱（P2-6）═════════════════════════════════════════════
+// 双向视图：按计划看用了哪些素材 / 按素材看被哪些计划用 + 闲置清单。
+// 数据来自已有的 /api/creative-lib/usage（关联表），不新增端点。
+function renderReuseGraph(){
+  const box = document.getElementById('reuseGraph'); if (!box) return;
+  const all = Object.keys(_advCrCache).map(k => _advCrCache[k]);
+  const byCamp = {};   // campaign_id -> [creative]
+  const idle = [];
+  all.forEach(function(c){
+    const u = _useN(c);
+    if (!u.n){ idle.push(c); return; }
+    u.campaigns.forEach(function(cid){ (byCamp[cid] = byCamp[cid] || []).push(c); });
+  });
+  const campIds = Object.keys(byCamp).sort(function(a,b){ return Number(b) - Number(a); });
+  if (!all.length){ box.innerHTML = '素材库为空。'; return; }
+  let h = '<div>共 <b>'+all.length+'</b> 支素材 · 被 <b>'+campIds.length+'</b> 条计划引用 · <b style="color:#fbbf24">'+idle.length+'</b> 支闲置未用</div>';
+  if (campIds.length){
+    h += '<div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>计划</th><th>素材数</th><th>素材</th><th>去</th></tr></thead><tbody>'
+      + campIds.map(function(cid){
+        const list = byCamp[cid];
+        return '<tr><td><b>#'+cid+'</b></td><td>'+list.length+'</td><td style="font-size:11px">'
+          + list.map(function(c){ return '<a href="javascript:void(0)" onclick="openCreativeDrawer('+c.id+',\'preview\')" style="color:#c4b5fd;text-decoration:none">#'+c.id+' '+_esc((c.title||'').slice(0,14))+'</a>'; }).join(' · ')
+          + '</td><td><a href="/adv-report.html?cid='+cid+'#card-perf" style="color:#c4b5fd;font-size:11px;text-decoration:none">看报表</a></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  if (idle.length){
+    h += '<div style="margin-top:6px;font-size:11px;color:#9aa0ad">闲置未用：'
+      + idle.slice(0, 12).map(function(c){ return '#'+c.id+' '+_esc((c.title||'').slice(0,12)); }).join(' · ')
+      + (idle.length > 12 ? (' … 共 '+idle.length+' 支') : '')
+      + ' —— <a href="/campaigns.html" style="color:#c4b5fd">去广告系列绑定</a></div>';
+  }
+  box.innerHTML = h;
 }
 
 // ── 创意自动化（来自 creative-auto.html）──
@@ -1508,10 +1867,20 @@ async function saveFromLast() {
 
 // 初始化
 load(); loadCampaignOptions();
+// 从创意实验页反查回来（/adv-media.html?focus=素材id）：直接打开那支素材的抽屉。
+// 没有这个入口，实验页看到「素材 #31 表现差」之后，客户得记住 id 回到素材库再自己找。
+(function focusFromExperiment(){
+  try {
+    var m = /(\?|&)focus=(\d+)/.exec(location.search);
+    if (!m) return;
+    var id = Number(m[2]); if (!id) return;
+    Promise.resolve(load()).then(function(){ openCreativeDrawer(id, 'preview'); });
+  } catch(e){}
+})();
 </script>
 
-<script src="/sitemap.js?v=55f985276a"></script>
-<script src="/console_top.js?v=6fb10c2635"></script>
+<script src="/sitemap.js?v=2a8cb7d6f8"></script>
+<script src="/console_top.js?v=31148a3464"></script>
 <!-- 高级工具折叠已改为页面内的静态 <details id="advTools">（见 body），
      此前这段脚本会在 tab-lib 末尾再生成一个（可能为空的）折叠容器，现已移除。 -->
 <script src="/domainnav.js?v=63eb049328"></script>
