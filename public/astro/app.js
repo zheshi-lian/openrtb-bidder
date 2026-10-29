@@ -30,7 +30,7 @@
   // 页面绝不硬编码单元 ID（换单元只动平台侧）；发奖走同源服务端中继（api_key 只在服务端）。
   var RW = {};          // boot 下发的 placements: { key: { ad_unit_id, format, name } }
   var RW_CFG = false;
-  var REWARD_URL = '/api/astro/reward';
+  var REWARD_URL = '/api/tool/astro/reward';
 
   function ensurePlatform(cb) {
     if (window.平台 && window.平台.cmd) { window.平台.cmd.push(cb); return; }
@@ -75,6 +75,8 @@
                   cat: el.getAttribute('data-cat') || 'astrology',
                   geo: el.getAttribute('data-geo') || 'CN',
                   floor: 0,
+                  placement: el.getAttribute('data-placement') || '',
+                  productKey: p.product_key || '',
                 });
               });
               平台.refresh();
@@ -140,7 +142,7 @@
     box.hidden = false;
     var list = $('historyList');
     list.innerHTML = h.map(function (x) {
-      return '<li><a href="/astro/' + x.sign + '.html"><b>' + (NAME[x.sign] || x.sign) + '</b><span>' + (PERIOD[x.period] || '') + ' · ' + x.date + '</span></a></li>';
+      return '<li><a href="/tool/astro/' + x.sign + '.html"><b>' + (NAME[x.sign] || x.sign) + '</b><span>' + (PERIOD[x.period] || '') + ' · ' + x.date + '</span></a></li>';
     }).join('');
   }
 
@@ -182,7 +184,7 @@
       '<div class="actions">' +
       '<button class="ghost" id="shareBtn">' + (shared ? '分享链接已就绪' : '分享给朋友') + '</button>' +
       (deep ? '' : '<button class="ghost" id="deepBtn">看视频解锁深度解析</button>') +
-      '<a class="ghost" href="/astro/' + sign + '.html">星座主页</a>' +
+      '<a class="ghost" href="/tool/astro/' + sign + '.html">星座主页</a>' +
       '</div><div id="shareMsg">' + shareNote + '</div>' +
       (deep ? '<div class="deep"><h3>' + NAME[sign] + ' · 本月深度解析</h3><p>' + esc(deep) + '</p></div>' : '') +
       '</section>';
@@ -335,7 +337,7 @@
   }
 
   function share() {
-    var url = location.origin + '/astro/' + sign + '.html';
+    var url = location.origin + '/tool/astro/' + sign + '.html';
     var title = NAME[sign] + TITLE[period];
     var text = result ? (result.replace(/\s+/g, ' ').slice(0, 90) + '…') : title;
     track('share_click', { sign: sign, period: period });
@@ -376,7 +378,7 @@
     if (!box) return;
     if (btn) { btn.disabled = false; btn.textContent = '✦ 测算速配指数'; }
     var aCn = NAME[aKey], bCn = NAME[bKey];
-    var pairUrl = location.origin + '/astro/?pair=' + [aKey, bKey].sort().join('-');
+    var pairUrl = location.origin + '/tool/astro/?pair=' + [aKey, bKey].sort().join('-');
     var deepHtml = deep
       ? '<div class="deep"><h3>' + esc(aCn + ' × ' + bCn + ' · 完整相处手册') + '</h3><p>' + esc(deep) + '</p></div>'
       : '<button class="ghost" id="compatDeepBtn">📖 看视频解锁《完整相处手册》</button>';
@@ -473,11 +475,12 @@
     });
   });
 
-  /* ── 今日签文 · 命运推演 / 吉凶指引（2026-10-27 神秘版玩法）───────────────
-     每天一签、同设备同天同签（与"每日运势"同逻辑，制造明日回访钩子）。
-     点签筒 → 签牌翻转 → 签文（吉凶等级 + 签文 + 宜/忌 + 一条今日指引）→ 可分享。
-     纯前端确定性随机，不耗 AI 成本。28 支签，覆盖吉凶动变慎五档。 */
-  var QIAN = [
+  /* ── 今日星历 · 撕页版（2026-10-27 C 端重构）──────────────────────────
+     出圈钩子的自己人示范：一页贴在页面上的"纸质星历"，昨天的签还贴着，
+     撕开它（撕裂音效 + 纸片飞出）才露出今天的吉凶签。撕这个动作本身就是
+     每日回访钩子——撕过的状态持久化，明天才能撕新的一页。
+     纪律：不追求复杂。一个物件、一个动作、一个奖励。 */
+var QIAN = [
     ['上上', '✨', '云开月正明，好事近人前', ['主动出击', '见想见的人'], '犹豫'],
     ['上上', '🌟', '东风已至，扬帆即行', ['签约启动', '表白邀约'], '观望'],
     ['上吉', '🏮', '灯火之处，有贵人之意', ['请教前辈', '整理旧物'], '熬夜'],
@@ -507,67 +510,204 @@
     ['吉', '💎', '打磨自己，是最稳的投资', ['练一项技能', '早睡一次'], '熬夜刷手机'],
     ['上上', '🌙', '月圆宜许愿，写在纸上', ['写下愿望', '睡前复盘'], '敷衍自己']
   ];
-  function qianOf() {
+  function qianOf(dateStr) {
     var salt = '';
     try { salt = localStorage.getItem('al_sid') || ''; } catch (e) {}
-    var s = day + '|' + (sign || 'astro') + '|' + salt;
+    var s = (dateStr || day) + '|' + (sign || 'astro') + '|' + salt;
     var h = 0;
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return QIAN[h % QIAN.length];
   }
-  var qianDrawn = false;
-  function drawQian() {
-    var box = document.getElementById('qianBox');
-    if (!box || qianDrawn) return;
-    qianDrawn = true;
-    var q = qianOf();
-    var lv = q[0], emoji = q[1], text = q[2], doArr = q[3], dont = q[4];
-    var cls = lv.indexOf('上') === 0 ? 'great' : (lv === '慎' || lv.indexOf('凶') === 0) ? 'warn' : (lv === '动' || lv === '变') ? 'move' : 'mid';
-    var inner = document.getElementById('qianCard');
-    if (!inner) return;
-    inner.className = 'qian-card flip ' + cls;
-    inner.innerHTML =
-      '<div class="qian-front"><span>✦</span><small>点 击 求 签</small></div>' +
-      '<div class="qian-back">' +
-      '<div class="qian-lv">' + emoji + ' ' + lv + '签</div>' +
-      '<div class="qian-text">' + esc(text) + '</div>' +
-      '<div class="qian-do">宜 · ' + esc(doArr[0]) + ' ／ ' + esc(doArr[1]) + '</div>' +
-      '<div class="qian-dont">忌 · ' + esc(dont) + '</div>' +
-      '<button class="qian-share">把这支签分享给朋友</button>' +
-      '</div>';
-    track('generate_start', { tool: 'qianwen', lv: lv });
-    setTimeout(function () {
-      var sh = inner.querySelector('.qian-share');
-      if (!sh) return;
-      sh.onclick = function (ev) {
-        ev.stopPropagation();
-        var t = '我的今日签【' + lv + '】' + text + ' —— 宜' + doArr[0] + '，忌' + dont + '。求一支你的签 👉 ' + location.origin + '/astro/';
-        track('share_click', { tool: 'qianwen' });
-        if (navigator.share) navigator.share({ title: '今日签', text: t, url: location.origin + '/astro/' })
-          .then(function () { track('share_success', { tool: 'qianwen', method: 'native' }); }, function () {});
-        else if (navigator.clipboard && navigator.clipboard.writeText)
-          navigator.clipboard.writeText(t).then(function () {
-            sh.textContent = '已复制，去粘贴吧 ✓';
-            track('share_success', { tool: 'qianwen', method: 'copy' });
-          });
-      };
-    }, 50);
+  function tearSound() {
+    /* 撕纸音效：WebAudio 合成（噪声 + 带通 + 快速衰减），无外部音频文件 */
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ac = tearSound._ctx || (tearSound._ctx = new AC());
+      if (ac.state === 'suspended') ac.resume();
+      var dur = 0.45, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < d.length; i++) {
+        var t = i / d.length;
+        d[i] = (Math.random() * 2 - 1) * (t < 0.3 ? 0.4 : 1) * Math.pow(1 - t, 0.5);
+      }
+      var srcS = ac.createBufferSource(); srcS.buffer = buf;
+      var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.7;
+      var g = ac.createGain();
+      g.gain.setValueAtTime(0.6, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+      srcS.connect(bp); bp.connect(g); g.connect(ac.destination);
+      srcS.start();
+    } catch (e) { /* 无声环境直接忽略 */ }
   }
-  (function mountQian() {
+  function calDateInfo(offsetDays) {
+    var dt = new Date(Date.now() - (offsetDays || 0) * 86400000);
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    var dmy = dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+    var wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()];
+    return { key: dmy, md: (dt.getMonth() + 1) + '月' + dt.getDate() + '日', wk: wk };
+  }
+  function tornToday() {
+    try { return localStorage.getItem('al_starcal_' + day) === '1'; } catch (e) { return false; }
+  }
+  function markTorn() {
+    try { localStorage.setItem('al_starcal_' + day, '1'); } catch (e) {}
+  }
+  function todayCardHtml(q, tearable) {
+    var lv = q[0], emoji = q[1], text = q[2], doArr = q[3], dont = q[4];
+    return '<div class="cal-today">' +
+      '<span class="cal-seal">宜</span>' +
+      '<div class="cal-lv">' + emoji + ' ' + lv + '签</div>' +
+      '<div class="cal-text">' + esc(text) + '</div>' +
+      '<div class="cal-do">宜 · ' + esc(doArr[0]) + ' ／ ' + esc(doArr[1]) + '</div>' +
+      '<div class="cal-dont">忌 · ' + esc(dont) + '</div>' +
+      '<button class="cal-share">分享这支签</button>' +
+      '</div>';
+  }
+  function wrapText(x, text, cx, y, maxW, lh) {
+    var line = '', yy = y;
+    for (var i = 0; i < text.length; i++) {
+      var test = line + text[i];
+      if (x.measureText(test).width > maxW && line) { x.fillText(line, cx, yy); line = text[i]; yy += lh; }
+      else line = test;
+    }
+    if (line) x.fillText(line, cx, yy);
+  }
+  function drawCalCard(q) {
+    var W = 1080, H = 1440;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var x = cv.getContext('2d');
+    var g = x.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#120d24'); g.addColorStop(0.55, '#1b1534'); g.addColorStop(1, '#0b0916');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (var i = 0; i < 130; i++) {
+      x.globalAlpha = Math.random() * 0.6 + 0.1;
+      x.fillStyle = '#f3ecd8';
+      x.beginPath(); x.arc(Math.random() * W, Math.random() * H, Math.random() * 2.2, 0, 6.29); x.fill();
+    }
+    x.globalAlpha = 1;
+    x.strokeStyle = 'rgba(243,217,139,.75)'; x.lineWidth = 4;
+    x.strokeRect(40, 40, W - 80, H - 80);
+    x.strokeRect(56, 56, W - 112, H - 112);
+    x.textAlign = 'center';
+    x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
+    x.fillText('今日星历 · ' + day(), W / 2, 150);
+    x.fillStyle = '#f3d98b'; x.font = '800 76px system-ui';
+    x.fillText(q[1] + ' ' + q[0] + '签', W / 2, 270);
+    x.fillStyle = '#ece7f6'; x.font = '400 44px system-ui';
+    wrapText(x, '「' + q[2] + '」', W / 2, 420, W - 240, 66);
+    x.fillStyle = '#86efac'; x.font = '400 38px system-ui';
+    x.fillText('宜 · ' + q[3][0], W / 2, 640);
+    x.fillText('宜 · ' + q[3][1], W / 2, 710);
+    x.fillStyle = '#fda4af';
+    x.fillText('忌 · ' + q[4], W / 2, 780);
+    x.fillStyle = '#9a8fb8'; x.font = '400 30px system-ui';
+    x.fillText('dellai.xyz/tool/astro · 撕一页你的', W / 2, H - 210);
+    try {
+      var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/astro/'); qr.make();
+      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(230 / n)), size = cell * n;
+      var qx = (W - size) / 2, qy = H - 190;
+      x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
+      x.fillStyle = '#0b0916';
+      for (var r = 0; r < n; r++) for (var c2 = 0; c2 < n; c2++) if (qr.isDark(r, c2)) x.fillRect(qx + c2 * cell, qy + r * cell, cell, cell);
+    } catch (e) {}
+    return cv;
+  }
+  function bindShare(box) {
+    var sh = box.querySelector('.cal-share');
+    if (!sh) return;
+    sh.onclick = function (ev) {
+      ev.stopPropagation();
+      var q = box._q || qianOf();
+      track('share_click', { tool: 'starcal' });
+      try {
+        var cv = drawCalCard(q);
+        cv.toBlob(function (blob) {
+          if (!blob) return;
+          var file = new File([blob], 'star-calendar.png', { type: 'image/png' });
+          var shared = false;
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: '今日星历' }).then(function () { track('share_success', { tool: 'starcal', method: 'image_native' }); }, function () {});
+            shared = true;
+          }
+          var url = URL.createObjectURL(blob);
+          var ov = document.createElement('div');
+          ov.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,18,.8);display:grid;place-items:center;z-index:120;padding:16px';
+          ov.innerHTML = '<div style="background:#151027;border:1px solid #2b2350;border-radius:16px;padding:14px;max-width:400px;width:100%;text-align:center">' +
+            '<div style="color:#ece7f6;font-weight:700;margin-bottom:10px">你的今日星历</div>' +
+            '<img src="' + url + '" style="width:100%;border-radius:12px;display:block">' +
+            '<a href="' + url + '" download="star-calendar.png" style="display:block;margin-top:10px;padding:10px;border-radius:10px;background:linear-gradient(135deg,#f3d98b,#a78bfa);color:#241a05;font-weight:700;text-decoration:none">⬇ 保存图片</a>' +
+            '<p style="font-size:11px;color:#9a8fb8;margin:8px 0 0">' + (shared ? '系统分享已唤起' : '长按图片也可保存/转发') + '</p>' +
+            '<button style="margin-top:6px;background:none;border:0;color:#9a8fb8;cursor:pointer;font-size:13px">关闭</button></div>';
+          document.body.appendChild(ov);
+          ov.querySelector('button').onclick = function () { ov.remove(); };
+          ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+          track('share_success', { tool: 'starcal', method: 'image' });
+        }, 'image/png');
+      } catch (e) {
+        var t = '我的今日星历【' + q[0] + '】' + q[2] + ' —— 宜' + q[3][0] + '，忌' + q[4] + '。撕一页你的 👉 ' + location.origin + '/tool/astro/';
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(t).then(function () { sh.textContent = '已复制 ✓'; track('share_success', { tool: 'starcal', method: 'copy' }); });
+      }
+    };
+  }
+  function mountStarCal() {
     var anchor = document.getElementById('compatBox') || document.getElementById('historyBox') || out;
     if (!anchor) return;
     var sec = document.createElement('section');
-    sec.className = 'panel qian-panel';
-    sec.id = 'qianBox';
-    sec.innerHTML =
-      '<h2 class="section-title">今日签 · 命运推演</h2>' +
-      '<p class="muted">每天一签。吉凶不是判决，是提醒——重点看「宜」里那条，今天就做。</p>' +
-      '<div class="qian-card" id="qianCard" role="button" tabindex="0" aria-label="求签">' +
-      '<div class="qian-front"><span>✦</span><small>点 击 求 签</small></div></div>';
+    sec.className = 'panel cal-panel';
+    sec.id = 'starCal';
+    var q = qianOf();
+    var torn = tornToday();
+    sec.innerHTML = '<h2 class="section-title">今日星历</h2>' +
+      '<div class="cal-stack">' +
+      todayCardHtml(q, !torn) +
+      (torn ? '' :
+        '<div class="cal-paper" id="calPaper" role="button" tabindex="0" aria-label="撕开今天的星历">' +
+        '<div class="cal-head">' + calDateInfo(1).md + ' ' + calDateInfo(1).wk + ' · 昨日</div>' +
+        '<div class="cal-body">「' + esc(qianOf(calDateInfo(1).key)[2]) + '」</div>' +
+        '<div class="cal-tear-tip">↓ 撕开今天</div>' +
+        '</div>') +
+      '</div>' +
+      (torn ? '<p class="cal-note">今天撕过了 · 明天来撕新的一页</p>' : '<p class="cal-note">每天一页 · 撕开才有今天的吉凶</p>');
     if (anchor.parentNode) anchor.parentNode.insertBefore(sec, anchor);
-    sec.addEventListener('click', drawQian);
-    sec.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') drawQian(); });
+    sec._q = q;
+    bindShare(sec);
+    var paper = document.getElementById('calPaper');
+    if (!paper) return;
+    var torn = false;
+    function doTear() {
+      if (torn) return;
+      torn = true;
+      tearSound();
+      paper.classList.add('tearing');
+      track('generate_start', { tool: 'starcal' });
+      setTimeout(function () {
+        paper.remove();
+        markTorn();
+        var note = sec.querySelector('.cal-note');
+        if (note) note.textContent = '今天撕过了 · 明天来撕新的一页';
+        try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
+        track('cal_torn', { tool: 'starcal', lv: q[0] });
+      }, 750);
+    }
+    paper.addEventListener('click', doTear);
+    paper.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') doTear(); });
+  }
+  /* 星穹氛围层：13 页共享一个 canvas 星空（纯装饰，见 /ambience.js） */
+  (function ambience() {
+    if (document.querySelector('script[src*="ambience"]')) return;
+    var s = document.createElement('script');
+    s.src = '/ambience.js?v=1'; s.defer = true;
+    (document.head || document.body).appendChild(s);
   })();
+  (function qrLib() {
+    if (document.querySelector('script[src*="qrcode"]')) return;
+    var s = document.createElement('script');
+    s.src = '/qrcode.min.js'; s.defer = true;
+    (document.head || document.body).appendChild(s);
+  })();
+  mountStarCal();
 
   if (!sign) sign = sel ? sel.value : 'libra';
   if (sel) sel.value = sign;

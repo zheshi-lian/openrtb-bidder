@@ -434,6 +434,26 @@ async function ensureTables(pool) {
     INDEX idx_imp (imp_id), INDEX idx_click (click_id), INDEX idx_event (event, created_at)
   )`).catch(ignore);
 
+  // 对账每日快照：把"每天跑一次 mismatch_rate"变成可查的时间序列。
+  // 为什么要落表：只靠当天一次对账，看到的永远是"此刻"；
+  // 而真正有价值的信号是【变化】——差异是突然抬升（链路出问题）还是在缓慢收敛（治理有效）。
+  await pool.query(`CREATE TABLE IF NOT EXISTS attrib_recon_daily (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    day DATE NOT NULL,
+    advertiser VARCHAR(128) NOT NULL DEFAULT '',
+    provider VARCHAR(32) NOT NULL DEFAULT '',
+    site_n INT DEFAULT 0, mmp_n INT DEFAULT 0, both_n INT DEFAULT 0,
+    site_only INT DEFAULT 0, mmp_only INT DEFAULT 0, union_n INT DEFAULT 0,
+    match_rate DECIMAL(9,4) DEFAULT NULL, mismatch_rate DECIMAL(9,4) DEFAULT NULL,
+    revenue_site DECIMAL(14,2) DEFAULT 0, revenue_mmp DECIMAL(14,2) DEFAULT 0,
+    amount_mismatch_rows INT DEFAULT 0,
+    verdict VARCHAR(20) DEFAULT 'no_data',
+    alert VARCHAR(20) DEFAULT 'none',
+    note VARCHAR(255) DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_day (advertiser, provider, day), INDEX idx_day (day)
+  )`).catch(ignore);
+
   await pool.query(`CREATE TABLE IF NOT EXISTS attrib_app (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     advertiser VARCHAR(128) NOT NULL DEFAULT '',
@@ -753,6 +773,8 @@ const MMP_PLAN_ALERT = 0.7;
 const MMP_PLANS = {
   appsflyer: {
     plan: 'Zero（免费档）', monthly_included: 12000, unit: 'conversions',
+    // 面向【客户】的中性说法：客户要的是"选哪家"，不是"我们平台自己用了多少、还能撑几天"
+    public_note: 'AppsFlyer 提供免费档与付费档，功能与计量口径以官方当期说明为准。平台侧对接方式各档一致。',
     source: 'AppsFlyer 官网套餐页（Zero 档约 12,000 conversions/月）',
     checked_at: '2026-10-21',
     caution: 'AF 的计量口径以官网/合同为准；本处 used 是本平台收到的 postback 条数，仅作趋势参考，不是账单依据、不代表实收费用。',
@@ -765,17 +787,40 @@ const MMP_PLANS = {
   },
   adjust: {
     plan: '未核实（Adjust 公开套餐无明显免费档，需按商务口径确认）', monthly_included: null, unit: 'unknown',
+    public_note: 'Adjust 的套餐以官方与商务报价为准（公开信息中没有可引用的固定免费额度）。',
     source: '未核实 —— 不要对外引用具体额度', checked_at: '2026-10-21',
     caution: '没有可引用的公开免费额度说明：以官网与实际商务报价为准。因其大型套餐透明度低，建议先用 AppsFlyer Zero 起量。',
     save_tactics: [],
   },
-  singular: { plan: '未知', monthly_included: null, unit: 'unknown', source: '未核实', checked_at: '2026-10-21', caution: '未核实免费额度', save_tactics: [] },
+  singular: {
+    plan: '未知', monthly_included: null, unit: 'unknown',
+    public_note: 'Singular 的套餐以官方与商务报价为准。',
+    source: '未核实', checked_at: '2026-10-21', caution: '未核实免费额度', save_tactics: [],
+  },
 };
 
+/**
+ * MMP 套餐用量
+ * ⚠ 受众纪律（重要，别再搞混）：
+ *   audience='advertiser'（广告主客户）→ 只给【选型参考】。
+ *     平台自己这个月用了多少回传、离免费额度还有多远、怎么省着用 —— 这些是内部运维数据，
+ *     给客户看等于把成本结构与预算约束摊开（"先用免费档、不够再付费"这种话尤其不该出现在客户界面：
+ *     它同时暴露了"我们很省"和"服务可能降级"两件事）。
+ *   audience='admin'（运营）→ 全量，含用量、告警等级与降频技巧。
+ */
 async function planUsage(pool, opts) {
   await ensureTables(pool);
   const provider = String((opts && opts.provider) || 'appsflyer').toLowerCase();
   const plan = MMP_PLANS[provider] || MMP_PLANS.singular;
+  const audience = String((opts && opts.audience) || '') === 'admin' ? 'admin' : 'advertiser';
+  if (audience !== 'admin') {
+    return {
+      ok: true, provider, audience: 'advertiser',
+      plan_name: plan.plan, public_note: plan.public_note || plan.caution,
+      checked_at: plan.checked_at,
+      note: 'MMP 由你自行选择与采购，平台侧对接方式不因套餐而有差异；各家的功能与计量口径以官方当期说明为准。',
+    };
+  }
   const adv = String((opts && opts.advertiser) || '').trim();
   const nowD = new Date();
   const monthStart = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0') + '-01';
@@ -787,7 +832,7 @@ async function planUsage(pool, opts) {
   const included = plan.monthly_included;
   const pct = included ? +(used / included).toFixed(4) : null;
   return {
-    ok: true, provider, month: monthStart.slice(0, 7), advertiser: adv || '(全部)',
+    ok: true, provider, audience: 'admin', month: monthStart.slice(0, 7), advertiser: adv || '(全部)',
     plan: plan.plan, unit: plan.unit, monthly_included: included,
     used_postbacks: used, counted_conversions: conv, usage_ratio: pct,
     alert: !included ? 'unknown_plan' : (pct >= 1 ? 'over_limit' : (pct >= 0.9 ? 'critical' : (pct >= MMP_PLAN_ALERT ? 'warn' : 'none'))),
@@ -902,6 +947,132 @@ async function reconcile(pool, opts) {
   };
 }
 
+// ══════════════════════════════════════════════════════════════════
+// ⑤ 对账每日快照 + 趋势告警
+// ══════════════════════════════════════════════════════════════════
+// 阈值集中在这里，别散落到各调用方 —— 阈值一旦散落，同一件事在不同页面会得到不同结论。
+const RECON = {
+  sample_min: Number(process.env.RECON_SAMPLE_MIN || 100),      // 低于这个样本量不出"绿"结论
+  red_rate: 0.2,                                                // 差异率 >20% = 红
+  worsen_abs: 0.10,                                             // 比近 3 日均值恶化 ≥10 个百分点 = 报警
+  worsen_rel: 1.5,                                              // 或恶化到均值的 1.5 倍以上
+};
+
+/**
+ * 记录一次当日快照（幂等：同一天 + 同一广告主 + 同一 provider 覆盖写入）
+ * 由每日定时任务调用，也可由运营手动触发。
+ */
+async function snapshotRecon(pool, opts) {
+  await ensureTables(pool);
+  const o = opts || {};
+  const days = Number(o.days) || 1;
+  const adv = String(o.advertiser || '').trim();
+  const provider = String(o.provider || '').trim();
+  const r = await reconcile(pool, { days, advertiser: adv, provider });
+  const c = r.counts || {};
+  const rev = r.revenue_cny || {};
+  const d = new Date();
+  const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  // 告警判定（只依据本次快照；趋势类告警在 reconTrend 里算，那里有历史可比）
+  let alert = 'none', note = '';
+  if (!c.union) { alert = 'no_data'; note = '窗口内两个通道都没有数据'; }
+  else if (c.union < RECON.sample_min) { alert = 'insufficient'; note = '样本 ' + c.union + ' < ' + RECON.sample_min + '，不出结论'; }
+  else if ((c.mismatch_rate || 0) > RECON.red_rate) { alert = 'critical'; note = '差异率 ' + (c.mismatch_rate * 100).toFixed(1) + '% > 20%：先修链路，别基于该数据做决策'; }
+
+  try {
+    await pool.query(
+      `INSERT INTO attrib_recon_daily (day,advertiser,provider,site_n,mmp_n,both_n,site_only,mmp_only,union_n,
+        match_rate,mismatch_rate,revenue_site,revenue_mmp,amount_mismatch_rows,verdict,alert,note)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE site_n=VALUES(site_n),mmp_n=VALUES(mmp_n),both_n=VALUES(both_n),
+        site_only=VALUES(site_only),mmp_only=VALUES(mmp_only),union_n=VALUES(union_n),
+        match_rate=VALUES(match_rate),mismatch_rate=VALUES(mismatch_rate),
+        revenue_site=VALUES(revenue_site),revenue_mmp=VALUES(revenue_mmp),
+        amount_mismatch_rows=VALUES(amount_mismatch_rows),verdict=VALUES(verdict),
+        alert=VALUES(alert),note=VALUES(note)`,
+      [day, adv, provider, c.site || 0, c.mmp || 0, c.both || 0, c.site_only || 0, c.mmp_only || 0, c.union || 0,
+        c.match_rate, c.mismatch_rate, rev.site || 0, rev.mmp || 0, rev.amount_mismatch_rows || 0,
+        r.verdict || 'no_data', alert, note]);
+  } catch (e) { return { ok: false, error: e.message, recon: r }; }
+
+  if (alert === 'critical' || alert === 'insufficient') {
+    console.warn('[attrib/recon] ' + day + ' ' + (adv || '(全部)') + ' alert=' + alert + ' ' + note);
+  }
+  return { ok: true, day, advertiser: adv, provider, alert, note, verdict: r.verdict, counts: c, revenue_cny: rev };
+}
+
+/**
+ * 趋势 + 告警
+ * 为什么要看趋势而不是看当天：差异突然抬升通常意味着【某一段链路昨天开始坏了】
+ * （回传地址被改、事件名改了、MMP 侧窗口变了）；而缓慢下降通常说明治理在生效。
+ * 只看当天数字，这两种情况长得一模一样。
+ */
+async function reconTrend(pool, opts) {
+  await ensureTables(pool);
+  const o = opts || {};
+  const days = Math.max(2, Math.min(180, Number(o.days) || 30));
+  const adv = String(o.advertiser || '').trim();
+  const provider = String(o.provider || '').trim();
+  const [rows] = await pool.query(
+    'SELECT * FROM attrib_recon_daily WHERE advertiser=? AND provider=? AND day >= DATE_SUB(CURDATE(), INTERVAL ? DAY) ORDER BY day ASC',
+    [adv, provider, days]).catch(() => [[]]);
+  const list = (rows || []).map(r => ({
+    day: String(r.day || '').slice(0, 10), site: Number(r.site_n) || 0, mmp: Number(r.mmp_n) || 0,
+    both: Number(r.both_n) || 0, site_only: Number(r.site_only) || 0, mmp_only: Number(r.mmp_only) || 0,
+    union: Number(r.union_n) || 0, match_rate: r.match_rate == null ? null : Number(r.match_rate),
+    mismatch_rate: r.mismatch_rate == null ? null : Number(r.mismatch_rate),
+    revenue_site: Number(r.revenue_site) || 0, revenue_mmp: Number(r.revenue_mmp) || 0,
+    verdict: r.verdict, alert: r.alert, note: r.note || '',
+  }));
+
+  const alerts = [];
+  const last = list.length ? list[list.length - 1] : null;
+  if (!last) {
+    alerts.push({ level: 'info', code: 'NO_SNAPSHOT', msg: '还没有任何快照：点「记录今日快照」开始，之后每天自动记一次（03:10）' });
+  } else {
+    if (last.union && last.union < RECON.sample_min) {
+      alerts.push({ level: 'info', code: 'INSUFFICIENT', msg: '最新样本 ' + last.union + ' 条 < ' + RECON.sample_min + '：只能看，不能据此下结论（也不算"通过"）' });
+    }
+    if ((last.mismatch_rate || 0) > RECON.red_rate && last.union >= RECON.sample_min) {
+      alerts.push({ level: 'critical', code: 'RED', msg: '差异率 ' + (last.mismatch_rate * 100).toFixed(1) + '%：停掉一切基于该数据的对外承诺，先修链路' });
+    }
+    // 与近 3 日均值比较：突变才是真信号
+    const prev = list.slice(-4, -1).filter(x => x.union >= RECON.sample_min && x.mismatch_rate != null);
+    if (prev.length && last.mismatch_rate != null && last.union >= RECON.sample_min) {
+      const avg = prev.reduce((s, x) => s + x.mismatch_rate, 0) / prev.length;
+      const absUp = last.mismatch_rate - avg;
+      if (absUp >= RECON.worsen_abs || (avg > 0 && last.mismatch_rate / avg >= RECON.worsen_rel)) {
+        alerts.push({
+          level: 'warn', code: 'WORSEN',
+          msg: '差异率从近 3 日均值 ' + (avg * 100).toFixed(1) + '% 抬升到 ' + (last.mismatch_rate * 100).toFixed(1) + '%（+' + (absUp * 100).toFixed(1) + 'pt）：多半是昨天改了什么（回传地址/事件名/归因窗口），先查变更记录',
+        });
+      } else if (absUp <= -RECON.worsen_abs) {
+        alerts.push({ level: 'ok', code: 'IMPROVING', msg: '差异率从 ' + (avg * 100).toFixed(1) + '% 降到 ' + (last.mismatch_rate * 100).toFixed(1) + '%：治理方向是对的，继续' });
+      }
+    }
+    // 静默：有历史数据但最近一天两个通道都空 —— 通常不是"没转化"，是链路断了
+    if (last.union === 0 && list.length > 1 && (list[list.length - 2].union || 0) > 0) {
+      alerts.push({ level: 'warn', code: 'WENT_SILENT', msg: '前一天还有数据、今天两个通道都空：先查回传是否中断（看回传日志），别当成"今天没转化"' });
+    }
+  }
+  const worst = alerts.some(a => a.level === 'critical') ? 'critical'
+    : alerts.some(a => a.level === 'warn') ? 'warn'
+      : alerts.some(a => a.level === 'info') ? 'info' : 'none';
+
+  return {
+    ok: true, days, advertiser: adv || '(全部)', provider: provider || '(全部 MMP)',
+    points: list, count: list.length,
+    latest: last, alerts, worst,
+    thresholds: RECON,
+    how_to_read: [
+      '看形状不看单点：连续 7 天 ≤5% 才算"MMP 数据可用"；单日好看不算',
+      '突变（WORSEN）优先查"昨天改了什么"，而不是查数据量',
+      '静默（WENT_SILENT）比红更急：红是数据不对，静默是数据没了',
+    ],
+  };
+}
+
 async function listEvents(pool, opts) {
   await ensureTables(pool);
   const o = opts || {};
@@ -967,5 +1138,6 @@ module.exports = {
   MEDIUM_ENUM, UTM_REQUIRED, UTM_OPTIONAL, PASSTHROUGH_PARAMS, CLICK_MACROS,
   eventDict, validateEvent, EVENT_DICT, fxToCny,
   ingestClick, ingestEvent, funnel, reconcile, planUsage, listEvents, upsertApp, listApps,
+  snapshotRecon, reconTrend, RECON,
   appByTrackKey, hashSubject, newClickId, newTrackKey, MMP_PLANS, FUNNEL_STEPS,
 };

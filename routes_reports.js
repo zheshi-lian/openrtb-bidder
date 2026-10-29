@@ -121,6 +121,17 @@ module.exports = function register(ctx) {
           fill_rate_raw: fillRaw(totWin, totReq),
           anomaly: (totReq > 0 && totWin > totReq) ? 'WINS_EXCEED_REQUESTS' : undefined,
           requests_last_5m: req5, wins_last_5m: win5, fill_rate_5m: fill5, alert,
+          // 品类库存健康（2026-10-27）：窗口内无任何品类上下文的请求占比——
+          // 这部分流量在广告主收窄品类定向时必然 nbr=2。媒体侧改善抓手=注册/单元页申报品类。
+          cat_missing_rate: await (async () => {
+            try {
+              const [[cm]] = await pool.query(
+                `SELECT COUNT(*) t, SUM(cats='') m FROM bid_req_log
+                  WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL)${where}`,
+                [hours, ...args]);
+              return (cm && Number(cm.t) > 0) ? +(Number(cm.m) / Number(cm.t)).toFixed(4) : null;
+            } catch (e) { return null; }
+          })(),
         },
         buckets, by_ad_unit: byAdUnit,
         note: '填充率 = 成交拍卖数(bid_win_log,is_test=0,billable=1,按 req_id 去重) / 竞价请求数(bid_req_log,is_test=0,按 req_id 去重)；同一场拍卖的重试/重放只算一次，重放行以 billable=0 留痕不计入分子。填充率封顶 100%，真实比值见 fill_rate_raw，胜出>请求时标 anomaly=WINS_EXCEED_REQUESTS。告警口径：近5分钟请求≥20 且填充率<5%',
@@ -154,6 +165,44 @@ module.exports = function register(ctx) {
       }
       res.json(out);
     } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
+  // ── ①b 品类库存覆盖（2026-10-27）：广告主收窄品类前的"真实库存"预检 ─────────
+  // 此前预检是纯前端规则（"你收窄了什么"），不知道平台上到底有没有这个品类的流量。
+  // 现在基于 bid_req_log.cats（竞价匹配实际用的品类并集，bid_kernel 同口径）回答：
+  //   近 7 天该品类有多少竞价请求、来自多少家媒体、占全站比例、以及未申报品类的请求占比。
+  // 广告主侧用途：选定品类时实时提示"该品类有没有量"；0 请求 → 强提示改回「不限」。
+  // 媒体侧用途：cat_missing_rate 高 = 你的流量没申报品类，广告主收窄时你的量会被整段排除。
+  app.get('/api/advertiser/cat-coverage', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    try {
+      const days = clampInt(req.query.days, 1, 30, 7);
+      const cat = String(req.query.cat || '').trim().toLowerCase();
+      if (!cat || cat === 'all') {
+        return res.json({ ok: true, cat: cat || 'all', note: '品类「不限」始终可投全部库存，无需覆盖预检' });
+      }
+      const [[tot]] = await pool.query(
+        `SELECT COUNT(DISTINCT req_id) n FROM bid_req_log
+          WHERE created_at > NOW() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)`, [days]);
+      const [[hit]] = await pool.query(
+        `SELECT COUNT(DISTINCT req_id) n, COUNT(DISTINCT publisher) pubs
+           FROM bid_req_log
+          WHERE created_at > NOW() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)
+            AND CONCAT(',', cats, ',') LIKE ?`, [days, '%,' + cat + ',%']);
+      const [[miss]] = await pool.query(
+        `SELECT COUNT(*) t, SUM(cats='') m FROM bid_req_log
+          WHERE created_at > NOW() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)`, [days]);
+      const reqs = Number(hit.n) || 0, total = Number(tot.n) || 0;
+      res.json({
+        ok: true, cat, days,
+        requests_7d: reqs,
+        publishers_7d: Number(hit.pubs) || 0,
+        total_requests_7d: total,
+        share: total > 0 ? +(reqs / total).toFixed(4) : null,
+        cat_missing_rate: (miss && Number(miss.t) > 0) ? +(Number(miss.m) / Number(miss.t)).toFixed(4) : null,
+        verdict: reqs > 0 ? 'ok' : 'empty',
+        note: '口径：bid_req_log.cats = 竞价匹配实际使用的品类并集（imp.ext.cat + site.cat + 媒体申报），与 bid_kernel 同源。requests_7d=0 表示近 ' + days + ' 天没有任何该品类流量——收窄到此品类大概率 0 曝光。',
+      });
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   // ── ② Bid Landscape：不同出价 → 估算胜率（基于同品类成交清盘价分布）────

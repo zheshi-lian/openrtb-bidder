@@ -1,4 +1,8 @@
-/* routes_adv_storage.js —— 广告主素材存储管理（2026-10-28）
+/* routes_adv_storage.js —— 素材存储与清理（后端端点，2026-10-28 建立）
+ * ⚠ 2026-10-29 产品决策：广告主素材库页面（adv-media.html）的「存储与清理」卡片已整体移除 ——
+ *    该卡片只做占用展示 / 孤儿清理 / 删除，属平台运维视角，对广告主无价值且影响体验。
+ *    本文件的端点仍保留，仅供 admin / API 复用，或供未来重建真正的「素材管理」模块时接入。
+ *    不要再把这些端点当成面向广告主的功能去扩展。
  *
  * 为什么有这个模块：素材库此前只有"平铺列表"——广告主看不到自己占了多少存储、
  * 哪些视频素材在哪些计划、有没有孤儿文件（生成后未挂任何创意的 /uploads 文件）。
@@ -98,6 +102,25 @@ module.exports = function register(ctx) {
         orphans: { count: orphans.length, bytes: orphanBytes, human: fmtBytes(orphanBytes), files: orphans.slice(0, 20) },
         items: items.map(x => Object.assign(x, { size_human: fmtBytes(x.size_bytes) })),
       });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
+
+  // ── 孤儿文件清理：删除未被任何创意引用的 /uploads 文件 ───────────────
+  app.post('/api/advertiser/creatives/storage/clean-orphans', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    try {
+      const [refRows] = await pool.query("SELECT media_url FROM creatives WHERE media_url LIKE '/uploads/%'");
+      const referenced = new Set((refRows || []).map(r => String(r.media_url).replace(/^\/uploads\//, '')));
+      let removed = 0, bytes = 0;
+      for (const f of fs.readdirSync(UPLOAD_DIR)) {
+        if (!/\.(mp4|webm|png|jpg|jpeg)$/i.test(f)) continue;
+        if (referenced.has(f)) continue;
+        const p2 = path.join(UPLOAD_DIR, f);
+        const sz = fileSizeOf(p2);
+        try { fs.unlinkSync(p2); removed++; bytes += sz; } catch (e) {}
+      }
+      await security.logAudit(req, 'storage:clean-orphans', 'uploads', removed + ' files');
+      res.json({ ok: true, removed, bytes_freed: bytes, human: fmtBytes(bytes) });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 

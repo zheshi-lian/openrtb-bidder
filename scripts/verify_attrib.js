@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const hub = require('../growth_attrib');
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8080';
 const WRITE = process.argv.includes('--write');
@@ -90,7 +91,15 @@ async function main() {
   const plan = await call('GET', '/api/attrib/plan-usage?provider=appsflyer');
   check('A16 /api/attrib/plan-usage 已注册', not404(plan));
   check('A17 免费档口径带 caution（不冒充账单）', !!(plan.json && plan.json.caution && /账单|实收费用/.test(String(plan.json.caution))));
-  check('A18 plan-usage 返回 alert 等级', !!(plan.json && typeof plan.json.alert === 'string'), plan.json && plan.json.alert);
+  check('A18 plan-usage 返回 alert 等级（admin 视图）', !!(plan.json && typeof plan.json.alert === 'string'), plan.json && plan.json.alert);
+
+  // 受众纪律：客户视角只能看到"选哪家"，不能看到平台自用计数/告警/省钱技巧
+  const fakePool = { query: async () => [[{}]] };
+  const pubView = await hub.planUsage(fakePool, { provider: 'appsflyer', audience: 'advertiser' });
+  check('A19 客户视角只给选型说明', !!(pubView && pubView.audience === 'advertiser' && pubView.public_note && pubView.note));
+  check('A20 客户视角不出现平台自用计数/告警/省钱技巧',
+    !!(pubView && pubView.used_postbacks === undefined && pubView.alert === undefined && pubView.save_tactics === undefined),
+    'keys=' + Object.keys(pubView || {}).join(','));
 
   const funnel = await call('GET', '/api/attrib/funnel?days=7&group_by=utm_source');
   check('A19 /api/attrib/funnel 已注册且返回五层', !!(funnel.json && funnel.json.steps && ['impression', 'click', 'landing', 'event', 'revenue'].every(k => k in funnel.json.steps)));
@@ -170,6 +179,54 @@ async function main() {
 
     const evList = await call('GET', '/api/attrib/events?limit=5');
     check('B11 /api/attrib/events 能查到刚写的事件', !!(evList.json && evList.json.ok && evList.json.count > 0), 'count=' + (evList.json && evList.json.count));
+
+    // ===== 每日快照 + 趋势告警 =====
+    const snap = await call('POST', '/api/attrib/recon-snapshot', { provider: '', days: 1 });
+    check('B12 记录当日快照成功', !!(snap.json && snap.json.ok && snap.json.day), snap.json && (snap.json.day + ' verdict=' + snap.json.verdict));
+    const snap2 = await call('POST', '/api/attrib/recon-snapshot', { provider: '', days: 1 });
+    check('B13 同一天重复快照幂等（不产生第二行）', !!(snap2.json && snap2.json.ok && snap2.json.day === (snap.json && snap.json.day)));
+
+    const trend0 = await call('GET', '/api/attrib/recon-trend?days=30');
+    check('B14 趋势端点返回序列', !!(trend0.json && Array.isArray(trend0.json.points) && trend0.json.points.length > 0), 'points=' + (trend0.json && trend0.json.points.length));
+    check('B15 小样本判 insufficient（不冒充"通过"）',
+      !!((trend0.json && trend0.json.alerts || []).some(a => a.code === 'INSUFFICIENT' || a.code === 'NO_SNAPSHOT')) || (trend0.json && trend0.json.latest && trend0.json.latest.union >= 100),
+      JSON.stringify((trend0.json && trend0.json.alerts || []).map(a => a.code)));
+
+    // 构造"前两天很好、今天突然变红"的序列，验证恶化告警真的会响
+    // （不构造就永远不知道这条告警是死的还是活的 —— 这是回归最重要的一条）
+    const mysql = require('mysql2/promise');
+    const env = {};
+    try {
+      fs.readFileSync(path.join(ROOT, '.env'), 'utf8').split(/\r?\n/).forEach(line => {
+        const m = /^([A-Z0-9_]+)\s*=\s*(.*)$/.exec(line.trim());
+        if (m) env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+      });
+    } catch (e) {}
+    const db = await mysql.createPool({
+      host: env.DB_HOST || '127.0.0.1', port: Number(env.DB_PORT || 3306),
+      user: env.DB_USER || 'test', password: env.DB_PASSWORD || 'test@fftime',
+      database: env.DB_NAME || 'zhuque', charset: 'utf8mb4',
+    });
+    const mk = (n) => {
+      const d = new Date(Date.now() - n * 86400000);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    const seedDay = async (day, union, mismatch) => {
+      await db.query(
+        `INSERT INTO attrib_recon_daily (day,advertiser,provider,union_n,match_rate,mismatch_rate,verdict,alert,note)
+         VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE union_n=VALUES(union_n),mismatch_rate=VALUES(mismatch_rate),verdict=VALUES(verdict)`,
+        [day, '', 'vrfy', union, 1 - mismatch, mismatch, mismatch > 0.2 ? 'red' : 'green', 'none', 'regression seed']);
+    };
+    await seedDay(mk(3), 500, 0.03);
+    await seedDay(mk(2), 500, 0.04);
+    await seedDay(mk(1), 500, 0.05);
+    await seedDay(mk(0), 500, 0.35);
+    const trend1 = await call('GET', '/api/attrib/recon-trend?days=30&provider=vrfy');
+    const codes = ((trend1.json && trend1.json.alerts) || []).map(a => a.code);
+    check('B16 差异突变触发恶化告警（WORSEN）', codes.indexOf('WORSEN') >= 0, 'alerts=' + codes.join(','));
+    check('B17 红色差异触发 critical 告警', codes.indexOf('RED') >= 0, 'alerts=' + codes.join(','));
+    await db.query("DELETE FROM attrib_recon_daily WHERE provider='vrfy'").catch(() => {});
+    await db.end().catch(() => {});
 
     console.log('\n（写库段产生了少量测试数据：attrib_event / attrib_app / conv_log(provider=site) / mmp_postback_log，用于验证双通道对账；如需清理请手动删除 imp_id 前缀 imp_attrib_ 的行）');
   }

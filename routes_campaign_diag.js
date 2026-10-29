@@ -133,7 +133,23 @@ module.exports = function register(ctx) {
         else push('geo', '地域定向', 'warn', '限定 ' + geo + '，但供给侧未登记该地域（现有：' + (geos.map(g => (g.geo || '未填') + '×' + g.n).join('、') || '无') + '）', '放宽地域或接入该地区媒体');
       } else push('geo', '地域定向', 'pass', '不限地域', '');
 
-      const blocks = checks.filter(x => x.status === 'block').length;
+        // 【2026-10-28 走查新增】复刻竞价侧 creative_empty_precheck 判空口径：
+  // 计划名下（campaign_creative ∪ campaign_id）过审素材，content / media_url /
+  // 标题（textOnly）/ creative_html 四维全空 → 竞价候选阶段必被拦，0 参战且报表无告警。
+  try {
+    const [[cc]] = await pool.query(
+      "SELECT COUNT(*) n FROM creatives c WHERE c.creative_status='approved' AND (c.campaign_id=? " +
+      "OR c.id IN (SELECT creative_id FROM campaign_creative WHERE campaign_id=?)) " +
+      "AND (TRIM(COALESCE(c.content,''))<>'' OR TRIM(COALESCE(c.media_url,''))<>'' OR TRIM(COALESCE(c.title,''))<>'' OR TRIM(COALESCE(?,''))<>'')",
+      [campaignId, campaignId, (c && c.creative_html) || '']);
+    const usable = Number(cc.n) || 0;
+    checks.push({ key: 'creative_usable', label: '可投素材（竞价侧判空口径）',
+      status: usable > 0 ? 'pass' : 'block',
+      detail: usable > 0 ? (usable + ' 支素材可投') : '过审素材的 content/media_url/标题全空——竞价候选阶段将被 CREATIVE_EMPTY 拦截',
+      how: usable > 0 ? '' : '给素材补 content 或 media_url（视频/图片），或换绑有内容的素材' });
+  } catch (e) { /* 检查失败不阻塞诊断 */ }
+  campaignRow = campaignRow || null;
+const blocks = checks.filter(x => x.status === 'block').length;
       const warns = checks.filter(x => x.status === 'warn').length;
       res.json({
         ok: true,

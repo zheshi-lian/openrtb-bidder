@@ -91,11 +91,12 @@ app.post('/api/creatives', security.requireAuth('admin','advertiser'), async (re
   const adv = (req.account && req.account.t === 'advertiser') ? req.account.s : (b.advertiser || '');
   try {
     // 新素材进入待审核（与计划审核一致）；通过后才参与投放
-    const [r] = await pool.query('INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,media_url,landing_url,width,height,creative_status,file_size,vast_version,omid,duration_sec,landing_type,deep_link,app_id,skan_source_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    const [r] = await pool.query('INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,media_url,landing_url,width,height,creative_status,file_size,vast_version,omid,duration_sec,landing_type,deep_link,app_id,skan_source_id,tag) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [adv, Number(b.campaign_id) || 0, fmt, b.type || 'html', b.title || '', b.content || '', b.media_url || '', b.landing_url || '', Number(b.width) || 0, Number(b.height) || 0,
        st,
        Number(b.file_size) || 0, String(b.vast_version || '').trim(), Number(b.omid) ? 1 : 0, Number(b.duration_sec) || 0,
-       String(b.landing_type || 'h5').trim().toLowerCase(), String(b.deep_link || '').trim(), String(b.app_id || '').trim(), String(b.skan_source_id || '').trim()]);
+       String(b.landing_type || 'h5').trim().toLowerCase(), String(b.deep_link || '').trim(), String(b.app_id || '').trim(), String(b.skan_source_id || '').trim(),
+       String(b.tag || '').trim().slice(0, 64)]);
     creativeAb.bust(Number(b.campaign_id) || 0); // 变体名单变化立即生效
     res.json({ ok: true, id: r.insertId, creative_status: st });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -140,8 +141,12 @@ app.put('/api/creatives/:id', security.requireAuth('admin','advertiser'), async 
     // 部分更新：只更新本次传了的字段，未传的保持原值（避免旧逻辑把未传字段清空成 ''/0）
     const set = [], val = [];
     const p = function (col, v) { if (v !== undefined && v !== null) { set.push(col + '=?'); val.push(v); } };
-    p('advertiser', adv);
+    // ⚠ adv 为空时绝不能写：admin 不带 advertiser 的 PUT 会把素材归属清空成 ''
+    // （素材凭空消失、谁都看不到）。归属只能显式改。
+    p('advertiser', adv || null);
     p('campaign_id', b.campaign_id != null ? (Number(b.campaign_id) || 0) : null);
+    // 标签：单支素材也能打标（此前只有批量接口能打，客户在编辑页改了标签却存不进去）
+    p('tag', b.tag != null ? String(b.tag).trim().slice(0, 64) : null);
     p('format', b.format != null ? fmtU : null);
     p('type', b.type != null ? String(b.type) : null);
     p('title', b.title != null ? String(b.title) : null);

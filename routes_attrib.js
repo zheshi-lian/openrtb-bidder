@@ -273,10 +273,57 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.get('/api/attrib/plan-usage', AUTH, async (req, res) => {
+  // 套餐/用量：客户视角只给选型参考，运营（admin）才看得到平台自用计数与告警
+  // 手动记录一次当日快照（运营点一下；定时任务也会跑，同一天覆盖写入，重复无害）
+  app.post('/api/attrib/recon-snapshot', AUTH, async (req, res) => {
     try {
-      const r = await hub.planUsage(pool, { provider: req.query.provider, advertiser: scopeOf(req) });
+      const r = await hub.snapshotRecon(pool, {
+        advertiser: scopeOf(req), provider: String((req.body || {}).provider || '').trim(),
+        days: Number((req.body || {}).days) || 1,
+      });
+      if (!r.ok) return res.status(500).json(r);
       res.json(r);
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+
+  // 趋势 + 告警：只看当天数字分不清"在变好"还是"刚坏"，必须有序列
+  app.get('/api/attrib/recon-trend', AUTH, async (req, res) => {
+    try {
+      res.json(await hub.reconTrend(pool, {
+        advertiser: scopeOf(req), provider: String(req.query.provider || '').trim(),
+        days: req.query.days,
+      }));
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/attrib/plan-usage', AUTH, async (req, res) => {
+    try {
+      const r = await hub.planUsage(pool, {
+        provider: req.query.provider, advertiser: scopeOf(req),
+        audience: (req.account && req.account.t === 'admin') ? 'admin' : 'advertiser',
+      });
+      res.json(r);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // ══════════════ 每日定时快照（03:10）══════════════
+  // 为什么必须自动：靠人"记得点一下"，序列一定有洞；有洞就分不清
+  // 「那天真的没数据」和「那天没人点」——而后者会被误读成链路正常。
+  // 幂等：同一 advertiser+provider+day 覆盖写入，cluster 多 worker 各跑一次也无害。
+  if (String(process.env.ATTRIB_RECON_CRON || '1') === '1') {
+    const schedule = () => {
+      const now = new Date();
+      const next = new Date(now);
+      next.setHours(3, 10, 0, 0);
+      if (next.getTime() <= now.getTime()) next.setDate(next.getDate() + 1);
+      setTimeout(async () => {
+        try {
+          const r = await hub.snapshotRecon(pool, { days: 1 });
+          console.log('[attrib/recon] 每日快照 ' + r.day + ' verdict=' + r.verdict + ' alert=' + r.alert);
+        } catch (e) { console.warn('[attrib/recon] 定时快照失败：' + e.message); }
+        schedule();
+      }, Math.max(1000, next.getTime() - now.getTime()));
+    };
+    schedule();
+  }
 };

@@ -156,9 +156,11 @@ const PLACEMENTS = {
   mystic_compat_unlock: { hint: '速配激励位',        format: 'rewarded', pk: 'astrology' },
   mystic_native:        { hint: '星座站-原生位',     format: 'native',    pk: 'astrology' },
   ziwei_deep_unlock:    { hint: '紫微斗数-激励位',   format: 'rewarded', pk: 'ziwei' },
-  ziwei_native:         { hint: '紫微斗数-原生位',   format: 'native',    pk: 'ziwei' },
-  tarot_deep_unlock:    { hint: '塔罗-激励位',       format: 'rewarded', pk: 'tarot' },
-  tarot_native:         { hint: '塔罗-原生位',       format: 'native',    pk: 'tarot' },
+  ziwei_native:         { hint: '紫微斗数-原生位',   format: 'native',    pk: 'ziwei' },  tarot_deep_unlock:    { hint: '塔罗-激励位',       format: 'rewarded', pk: 'tarot' },
+  tarot_native:         { hint: '塔罗-原生位',       format: 'native',   pk: 'tarot' },
+  // 2026-10-29：站内「玩一下」位置 —— 卡片式试玩（广告主自己的 HTML5 小游戏），
+  // 只在解牌结果出来后请求，不打断抽牌。
+  tarot_playable:       { hint: '塔罗-试玩位',       format: 'playable', pk: 'tarot' },
   t2v_credit:           { hint: '美图工具-激励位',   format: 'rewarded', pk: 'image' },
   t2v_native:           { hint: '美图工具-原生位',   format: 'native',    pk: 'image' },
   writing_deep_unlock:  { hint: '写作助手-激励位',   format: 'rewarded', pk: 'writing' },
@@ -169,6 +171,8 @@ const PLACEMENTS = {
   seochk_native:        { hint: '落地页体检-原生位', format: 'native',    pk: 'seo-check' },
   appreport_banner:     { hint: 'App情报-横幅位',    format: 'banner',    pk: 'app-report' },
   ecpm_mrec:            { hint: 'eCPM打分器-中矩形', format: 'mrec',      pk: 'ecpm' },
+  // 2026-10-30：小红书引流页（/xhs/）首个变现位 —— 站群外部流量入口，产品归因 pk=xhs
+  xhs_native:           { hint: '小红书引流页-原生位', format: 'native',   pk: 'xhs' },
 };
 app.get('/api/publisher/boot', async (req, res) => {
   try {

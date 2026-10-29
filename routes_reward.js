@@ -74,7 +74,9 @@ app.post('/s2s/reward', async (req, res) => {
 });
 
 // ===== 媒体自营站点发奖中继（/astro/ 用）——已拆至 routes_astro_relay.js =====
-astroRelayMod.mountReward({ app, pool, normalizeDomain, s2sSign, PORT });
+// cache/metrics：R3b 中继生产化加固（限流/日配额/告警计数）需要
+astroRelayMod.mountReward({ app, pool, normalizeDomain, s2sSign, PORT,
+  cache: require('./cache'), metrics: require('./metrics') });
 
 // ══════════ 激励广告积分闭环：看完广告得积分 → 积分换大模型使用额度 ══════════
 // 为什么平台要管积分：积分是"开发者给用户的承诺"，必须由【服务端权威事件】驱动，

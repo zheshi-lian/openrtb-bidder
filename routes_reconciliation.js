@@ -191,7 +191,9 @@ app.get('/api/reports/reconciliation/lines', security.requireScope('reconciliati
       if (Number(r.win_billable) === 0) issues.push('REPLAY_ROW');
       if (Number(r.is_test) === 1) issues.push('TEST_ROW');
       if (Number(r.same_req_rows) > 1) issues.push('DUPLICATE_AUCTION');
-      if (r.charge_micros == null) issues.push('NO_LEDGER');
+      // 重放行本来就不入账（billable=0）：它们"没有账本"是设计，不是缺陷。
+      // 之前一律标 NO_LEDGER，把重放当成漏记账，no_ledger 计数虚高、看不出一笔真漏记。
+      if (r.charge_micros == null && Number(r.win_billable) !== 0) issues.push('NO_LEDGER');
       else if (Number(r.insufficient) === 1) issues.push('INSUFFICIENT');
       else if (Number(r.ledger_billable) === 0) issues.push('LEDGER_NON_BILLABLE');
       else if (Math.abs(charged - served) > 1) issues.push(charged > served ? 'OVERCHARGED' : 'UNDERCHARGED');

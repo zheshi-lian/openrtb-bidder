@@ -240,6 +240,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
           <div><label>Deep Link URL</label><input id="deeplink_url" placeholder="如 myapp://campaign/x"></div>
           <div><label>SKAN Source ID（1-16）</label><input id="skan_source_id" type="number" min="1" max="16" placeholder="SKAN 归因必需"></div>
           <div><label>素材状态</label><select id="creative_status"><option value="draft">draft 草稿</option><option value="pending" selected>pending 待审</option><option value="approved">approved 通过</option><option value="rejected">rejected 驳回</option><option value="paused">paused 暂停</option><option value="expired">expired 过期</option></select></div>
+          <div><label>标签 tag（给单支素材归类用）</label><input id="cr_tag" placeholder="如 双11 / 竖版视频 / 品牌主视觉" list="crTagList"><datalist id="crTagList"></datalist></div>
         </div>
         <div class="hint" style="margin-top:6px">分 format 文件大小上限（后端强制校验）：banner/native/mrec/float/view ≤500KB · icon/push ≤100KB · splash/app_open ≤3MB · interstitial/rewarded ≤8MB · <b>playable 试玩广告 ≤2MB（且 content 必须是完整 HTML 文档）</b></div>
       </details>
@@ -362,7 +363,8 @@ async function save(){
     landing_type: document.getElementById('landing_type').value,
     deeplink_url: document.getElementById('deeplink_url').value || undefined,
     skan_source_id: Number(document.getElementById('skan_source_id').value) || undefined,
-    creative_status: document.getElementById('creative_status').value
+    creative_status: document.getElementById('creative_status').value,
+    tag: (document.getElementById('cr_tag') || {}).value || ''
   };
   // 提交前跑合规预审
   const pre = precheckCreative(body);
@@ -372,7 +374,8 @@ async function save(){
     const r = await admApi('/api/creatives', body); const d = await r.json();
     if (!r.ok || d.error) { msg.textContent = '✗ ' + (d.error || ('HTTP ' + r.status)); UI.toast(d.error || '保存失败', 'err'); return; }
     msg.textContent = '✓ 已保存，素材 id=' + d.id + '，状态：' + (d.creative_status || '');
-    UI.toast('素材已保存' + (pre.warns.length ? ' · ' + pre.warns.length + ' 条警告' : ''), 'ok'); load();
+    UI.toast('素材已保存' + (pre.warns.length ? ' · ' + pre.warns.length + ' 条警告' : ''), 'ok');
+    await load(); revealNewCreative(d.id);   // 默认筛选只看已通过，未过审的要主动露出来
   }
   catch(e){ msg.textContent = 'ERR '+e.message; }
 }
@@ -513,7 +516,8 @@ function crPerf(c){
 // 原因：上传图片生成的素材 content 是 `<img>` HTML，而投放侧 creativeFits 要求 type='html' 才判可投放，
 // 所以这类素材的 type 是 html；若缩略图再按 type==='image' 判断，图片素材就会退化成
 // "HTML 素材"占位、客户看不到自己上传的图 —— 上传了却看不见，比看不见功能更糟。
-window.isImgUrl = function(u){ return /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(String(u||'')); };
+// 用函数声明而不是挂在 window 上：回归脚本会把这段源码抽到 Node 里真跑，那里没有 window。
+function isImgUrl(u){ return /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(String(u||'')); }
 function crThumbHtml(c){
   const t = String(c.type||'');
   if (c.media_url && isImgUrl(c.media_url)) return '<img decoding="async" loading="lazy" src="'+_esc(c.media_url)+'" alt="">';
@@ -557,17 +561,23 @@ function crCardHtml(c){
 //   标题/文案/落地页渲染，曝光与点击照常归因到它（实测 ai_result 素材有曝光）。
 //   只有 none 才是真的不参与（出平台占位、不归因）。
 var ASSET_USAGE = {};
-// 三态徽标（状态色用 design.css 语义类 ok/warn/bad/info，不自造类——自造类会被 design.css 覆盖）：
-//   投放素材 = 投放素材本体（HTML/VAST/试玩等）
-//   贡献文案 = AI 原生位：平台模板渲染，但内容取自你的标题/文案/落地页，曝光会归因到这条素材
-//   不投放   = 该形态不会用到这条素材（会出平台占位，不归因）
+// 徽标分两层：先看「审没审过」，再看「以什么方式参与」。
+// 未过审的素材即使形态合格也投不出去（投放侧只取 approved），必须显示成待审而不是绿色，
+// 否则客户以为传完就能投，等半天 0 曝光。
+var CS_LABEL = { approved:'已审', pending:'待审核', rejected:'已驳回', draft:'草稿', paused:'已暂停', expired:'已过期' };
+// 颜色用 design.css 语义类 ok/warn/bad/info（不自造类——自造类会被 design.css 覆盖）
 function assetBadge(c){
   const u = ASSET_USAGE[Number(c.id)];
   if (!u) return '';
+  const st = String(u.status || '').toLowerCase();
   const t = ' title="'+_esc(u.note||'')+'"';
+  if (u.contributes === 'none') return '<span class="pill bad"'+t+'>不投放</span>';
+  if (st !== 'approved'){
+    const lab = (CS_LABEL[st] || st || '未过审') + (u.contributes === 'fields' ? '·将贡献文案' : '·将投放');
+    return '<span class="pill warn"'+t+'>'+lab+'</span>';
+  }
   if (u.contributes === 'fields') return '<span class="pill info"'+t+'>贡献文案</span>';
-  if (u.uses_asset) return '<span class="pill ok"'+t+'>投放素材</span>';
-  return '<span class="pill bad"'+t+'>不投放</span>';
+  return '<span class="pill ok"'+t+'>投放素材</span>';
 }
 async function loadAssetUsage(){
   const box = document.getElementById('assetUsageGuide'); if (!box) return;
@@ -576,10 +586,11 @@ async function loadAssetUsage(){
     const d = await r.json().catch(function(){ return null; });
     if (!d || !d.ok){ box.innerHTML = ''; return; }
     ASSET_USAGE = {};
-    (d.items || []).forEach(function(x){ ASSET_USAGE[Number(x.id)] = { uses_asset: !!x.uses_asset, contributes: x.contributes, note: x.note }; });
+    (d.items || []).forEach(function(x){ ASSET_USAGE[Number(x.id)] = { uses_asset: !!x.uses_asset, contributes: x.contributes, status: x.status, note: x.note }; });
     const s = d.summary || {};
-    box.innerHTML = '📊 <b>投放能力</b>：共 ' + (s.total || 0) + ' 支 · <b style="color:#34d399">' + (s.usable || 0) + ' 支投放素材本体</b>'
-      + (s.contributes_fields ? (' · <span style="color:#c4b5fd">' + s.contributes_fields + ' 支贡献文案（AI 原生位）</span>') : '')
+    box.innerHTML = '📊 <b>投放能力</b>：共 ' + (s.total || 0) + ' 支 · <b style="color:#34d399">' + (s.servable || 0) + ' 支现在就能投</b>'
+      + (s.not_approved ? (' · <span style="color:#fbbf24">' + s.not_approved + ' 支未过审（投不出去，先送审）</span>') : '')
+      + '（其中 ' + (s.usable || 0) + ' 支投放素材本体 · ' + (s.contributes_fields || 0) + ' 支贡献文案）'
       + (s.contributes_none ? (' · <span style="color:#f87171">' + s.contributes_none + ' 支未参与</span>') : '')
       + (s.no_copy ? (' · <span style="color:#f87171">' + s.no_copy + ' 支缺文案</span>') : '')
       + (s.unknown ? (' · ' + s.unknown + ' 支未指定形态') : '')
@@ -598,6 +609,11 @@ async function loadLibMeta(){
   catch(e){ _usage = {}; }
   try { const t = await (await admApi('/api/creative-lib/tags')).json().catch(()=>({})); _tags = (t && t.tags) || []; }
   catch(e){ _tags = []; }
+  // 已有标签回填进新建/编辑表单的候选（datalist），否则客户每次都得手打一遍同样的词
+  try {
+    const dl = document.getElementById('crTagList');
+    if (dl) dl.innerHTML = (_tags || []).map(function(x){ return '<option value="'+_esc(x)+'"></option>'; }).join('');
+  } catch(e){}
 }
 function _useN(c){
   const u = _usage[Number(c.id)];
@@ -851,7 +867,7 @@ function openNewCreativeDrawer(){
   document.getElementById('crDWInfo').innerHTML='';
   var sec=document.getElementById('crDWSection'); if(sec) sec.style.display='block';
   // 新建：清空上一次编辑残留，避免把旧素材内容误建成新素材
-  [['campaign_id','0'],['title',''],['content',''],['media_url',''],['landing_url',''],['width','0'],['height','0'],['creative_status','pending']].forEach(function(p){
+  [['campaign_id','0'],['title',''],['content',''],['media_url',''],['landing_url',''],['width','0'],['height','0'],['creative_status','pending'],['cr_tag','']].forEach(function(p){
     var el=document.getElementById(p[0]); if(el) el.value=p[1];
   });
   try{ saveBtn.textContent='保存创意'; saveBtn.onclick=save; msg.textContent=''; }catch(e){}
@@ -871,6 +887,7 @@ async function fill(id){
   setEl('video_duration', c.duration_sec); setEl('file_size_kb', Math.round((c.file_size||0)/1024));
   setEl('landing_type', c.landing_type); setEl('deeplink_url', c.deep_link);
   setEl('skan_source_id', c.skan_source_id); setEl('creative_status', c.creative_status || 'pending');
+  setEl('cr_tag', c.tag || '');
   saveBtn.textContent='更新创意 #'+id; saveBtn.onclick=()=>update(id);
   // 表单现在在右侧抽屉里：确保展开并把抽屉滚到表单，避免"点了没反应"。
   var sec = document.getElementById('crDWSection'); if(sec) sec.style.display='block';
@@ -882,7 +899,8 @@ async function update(id){
     vast_version:document.getElementById('vast_version').value||undefined, omid_support:document.getElementById('omid').value==='1'?1:0,
     video_duration:Number(document.getElementById('video_duration').value)||0, file_size_kb:Number(document.getElementById('file_size_kb').value)||0,
     landing_type:document.getElementById('landing_type').value, deeplink_url:document.getElementById('deeplink_url').value||undefined,
-    skan_source_id:Number(document.getElementById('skan_source_id').value)||undefined};
+    skan_source_id:Number(document.getElementById('skan_source_id').value)||undefined,
+    tag:(document.getElementById('cr_tag')||{}).value || ''};
   const r=await admApi('/api/creatives/'+id,body,'PUT'); msg.textContent='更新: '+JSON.stringify(await r.json()); saveBtn.textContent='保存创意'; saveBtn.onclick=save; await load(); openCreativeDrawer(id,'preview');
 }
 async function del(id){ if(!confirm('删除素材 #'+id+'？此操作不可撤销。')) return; await admApi('/api/creatives/'+id,undefined,'DELETE'); closeCreativeDrawer(); load(); }
@@ -912,15 +930,34 @@ async function uploadFile(){
       w = dim[0]; h = dim[1];
     }
     const isVideo = (f.type||'').startsWith('video');
-    await admApi('/api/creatives', { campaign_id:+up_cid.value||0, advertiser:up_adv.value,
+    const cr = await admApi('/api/creatives', { campaign_id:+up_cid.value||0, advertiser:up_adv.value,
       // ⚠ type 必须是 html，不能是 image：图片素材的 content 是 `<img src>` HTML，
       // 投放侧 creativeFits() 末行只认 cr.type==='html'（image 会判 false → 素材不投放）。
       // 此前写 'image' 导致"客户上传了图、却投不出去"，且徽标还显示「不投放」。
       // 视频仍走 vast（creativeFits 首行直接 true）。
       format: isVideo?'rewarded':'banner', type: isVideo?'vast':'html', title:f.name,
       content: isVideo?('<VAST/>'):('<img decoding="async" src="'+d.url+'" style="max-width:100%">'), media_url:d.url, landing_url:up_land.value, width:w, height:h });
-    up_msg.textContent='已上传 '+d.url+' 并入素材库'+(w?('（'+w+'×'+h+'）'):''); load();
+    const cj = await cr.json().catch(()=>({}));
+    up_msg.textContent='已上传 '+d.url+' 并入素材库'+(w?('（'+w+'×'+h+'）'):'')
+      + (cj.id ? ('，素材 #'+cj.id) : '');
+    await load(); revealNewCreative(cj.id);
   } catch(e){ up_msg.textContent='ERR '+e.message; }
+}
+// 新素材的状态是 pending，而素材库默认筛选是「仅可投放（已通过）」——
+// 不做这一步，客户上传完会以为"传丢了"（素材在库里但被默认筛选挡住看不见）。
+// 处理办法：把筛选切到「全部状态」并显式说明"待审核通过后才会投放"。
+async function revealNewCreative(id){
+  if (!id) return;
+  try {
+    const list = await (await admApi('/api/creatives')).json();
+    const c = (list || []).find(x => Number(x.id) === Number(id));
+    if (!c || String(c.creative_status || '') === 'approved') return;
+    const sel = document.getElementById('crStatus');
+    if (sel) { sel.value = ''; renderLib(); }
+    const CS_TXT = { pending:'待审核', draft:'草稿', rejected:'已驳回', paused:'已暂停', expired:'已过期' };
+    // UI 由 ui.js 提供，用 typeof 守卫（回归脚本在 Node 里跑这段源码，没有 window）
+    if (typeof UI !== 'undefined' && UI && UI.toast) UI.toast('素材 #'+id+' 已入素材库，状态「'+(CS_TXT[c.creative_status]||c.creative_status)+'」——审核通过后才会投放（已切到「全部状态」方便你看到它）', 'warn');
+  } catch(e){}
 }
 async function convertMulti(){
   const fmts = [...document.querySelectorAll('.conv_fmt:checked')].map(x=>x.value);

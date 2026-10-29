@@ -26,6 +26,7 @@ module.exports = function register(ctx) {
   const ADV = security.requireAuth('admin', 'advertiser');
   const ADMIN = security.requireAuth('admin');
   const llm = require('./llm'); // W2 Brief 解析用；ENABLED=false 时自动回落规则解析
+  const catTax = require('./category_taxonomy'); // 品类枚举唯一事实源（与 campaigns.html 同源）
 
   // ── T2：agent_action_log（agent 自己的动作审计）────────────────────────
   pool.query(`CREATE TABLE IF NOT EXISTS agent_action_log (
@@ -120,7 +121,7 @@ module.exports = function register(ctx) {
     if (s.impressions === 0) {
       if (!findings.length) {
         findings.push({ code: 'NO_WIN_7D', sev: 'warn',
-          text: '近 7 天没有胜出记录。可能是：① 计划品类 app_category 与媒体侧品类不一致（不一致直接不参拍 nbr=2，两枚举必须完全相同）；'
+          text: '近 7 天没有胜出记录。可能是：① 计划品类 app_category 与媒体侧申报品类没有交集（无交集直接不参拍 nbr=2；邻接品类会降级参拍，但不是所有组合都在图谱内）；'
             + '② 目标 CPM（¥' + fmtCny(camp.target_cpm_micros) + '）高于该流量大盘成交价；③ 定向/受众过滤把量挡住了。',
           evidence: [ev('品类枚举对照（docs ⑨）', '/docs.html#enum'), ev('竞价监控（看参拍明细）', '/bid-monitor.html'), ev('同簇基准（大盘 eCPM）', '/competitor-benchmark.html')] });
       }
@@ -323,17 +324,37 @@ module.exports = function register(ctx) {
   // ── W2：Brief → 代建计划（两段式：preview 生成提案，人可改，apply 校验落库）────
   // 纪律：① agent 建的计划 review_status='pending'——必须过人审才能参拍，agent 不自我过审；
   //       ② apply 只做校验与插入，不再调 LLM（预览生成什么，确认就是什么）；
-  //       ③ 品类必须落在 docs ⑨ 枚举内（枚举不一致直接 nbr=2 不参拍，这里源头兜住）。
-  const CATS = ['tools', 'puzzle', 'casual', 'game', 'social', 'ecommerce', 'finance'];
+  //       ③ 品类必须落在 category_taxonomy 的全量枚举内（与 campaigns.html 下拉框同源）。
+  //          无交集的品类在竞价层 nbr=2 不参拍；这里从建计划源头兜住，避免建出"注定没量"的计划。
+  const CATS = catTax.ALL_CATEGORIES;
+  // 关键词 → 内部品类。顺序即优先级：越具体的品类越靠前（虚拟商品不要被"电商"抢走）。
   const CAT_HINTS = {
-    tools: ['工具', '写作', '效率', 'ai', '助手', '笔记', '翻译', '办公'],
-    puzzle: ['益智', '消除', '解谜'], casual: ['休闲', '小游戏'], game: ['游戏', 'rpg', 'slg'],
-    social: ['社交', '社区', '聊天'], ecommerce: ['电商', '商城', '卖货', '店铺'], finance: ['金融', '理财', '借贷', '保险'],
+    virtual_goods: ['虚拟商品', '充值', '点卡', '会员', '兑换码', '道具'],
+    astrology: ['星座', '命理', '塔罗', '紫微', '占卜', '运势'],
+    photo_video: ['拍照', '相机', '剪辑', '视频编辑', '修图', '美颜', '摄影'],
+    music: ['音乐', '听歌', '播放器', '电台', '音频'],
+    sports: ['体育', '健身', '运动', '球赛', '跑步'],
+    travel: ['旅行', '旅游', '机票', '酒店', '民宿', '攻略'],
+    auto: ['汽车', '买车', '车型', '4s 店', '试驾'],
+    real_estate: ['房产', '买房', '租房', '楼盘', '二手房'],
+    health: ['健康', '医疗', '问诊', '减肥', '睡眠'],
+    news: ['资讯', '新闻', '快讯', '头条'],
+    education: ['教育', '课程', '学习', '网课', '题库', '作业', '单词'],
+    finance: ['金融', '理财', '借贷', '保险', '记账', '股票'],
+    ecommerce: ['电商', '商城', '卖货', '店铺', '购物', '下单'],
+    social: ['社交', '社区', '聊天', '交友', '论坛'],
+    productivity: ['效率', '办公', '笔记', '待办', '日历', '协作'],
+    tools: ['工具', '写作', 'ai', '助手', '翻译', '扫描', '清理', '输入法'],
+    puzzle: ['益智', '消除', '解谜', '拼图'],
+    casual: ['休闲', '小游戏', '放置'],
+    game: ['游戏', 'rpg', 'slg', 'moba', '射击', '卡牌'],
+    entertainment: ['娱乐', '短视频', '影视', '追剧', '直播', '小说'],
+    lifestyle: ['生活', '美食', '菜谱', '家居', '宠物', '穿搭'],
   };
 
   function ruleParseBrief(brief) {
     const b = String(brief || '');
-    const p = { name: b.replace(/\s+/g, ' ').trim().slice(0, 40), app_category: 'tools',
+    const p = { name: b.replace(/\s+/g, ' ').trim().slice(0, 40), app_category: 'all',
       budget_cny: null, target_cpm_cny: null, landing_url: null, platform: '', reason: '规则解析（AI 未参与）' };
     const mb = b.match(/(?:预算|budget)[^0-9]{0,4}([0-9][0-9,]*(?:\.[0-9]+)?)|¥\s*([0-9][0-9,]*(?:\.[0-9]+)?)|([0-9][0-9,]*(?:\.[0-9]+)?)\s*元/);
     if (mb) p.budget_cny = Number((mb[1] || mb[2] || mb[3]).replace(/,/g, ''));
@@ -352,10 +373,10 @@ module.exports = function register(ctx) {
   async function llmParseBrief(brief) {
     if (!llm || !llm.ENABLED) return null;
     const sys = '你是广告投放助理。把广告主的一句话 Brief 解析为建计划参数。只能输出 JSON：'
-      + '{"name":"计划名(≤40字)","app_category":"tools|puzzle|casual|game|social|ecommerce|finance 之一(必须取枚举值)",'
+      + '{"name":"计划名(≤40字)","app_category":"' + catTax.enumText() + ' 之一(必须取枚举值；无法判断时填 all)",'
       + '"budget_cny":数字或null,"target_cpm_cny":数字或null,"landing_url":"https网址或null",'
       + '"platform":"web/ios/android/空串","reason":"一句话解析依据"}。'
-      + 'Brief 里没有的字段一律 null，禁止编造；app_category 拿不准就取最接近的枚举值并在 reason 说明。';
+      + 'Brief 里没有的字段一律 null，禁止编造；app_category 拿不准就填 all 并在 reason 说明。';
     try {
       const r = await llm.chat(sys, String(brief).slice(0, 500), true, { timeoutMs: 9000, maxTokens: 400, temperature: 0.1 });
       return (r && typeof r === 'object') ? r : null;
@@ -377,14 +398,16 @@ module.exports = function register(ctx) {
     const errors = [];
     const out = {
       name: String(p.name || '').trim().slice(0, 40) || 'Agent 代建计划',
-      app_category: String(p.app_category || '').trim(),
+      app_category: catTax.normalizeCat(p.app_category) || String(p.app_category || '').trim(),
       budget_cny: Number(p.budget_cny) || 0,
       target_cpm_cny: Number(p.target_cpm_cny) || 0,
       landing_url: String(p.landing_url || '').trim(),
       platform: ['web', 'ios', 'android', ''].includes(String(p.platform)) ? String(p.platform || '') : '',
       reason: String(p.reason || '').slice(0, 300),
     };
-    if (!CATS.includes(out.app_category)) errors.push('app_category 必须是 ' + CATS.join('/') + ' 之一（docs ⑨ 枚举，与媒体侧不一致会直接不参拍）');
+    if (!CATS.includes(out.app_category)) {
+      errors.push('app_category 必须是 ' + CATS.join('/') + ' 之一（与媒体侧申报品类无交集会 nbr=2 不参拍；拿不准就填 all）');
+    }
     if (!(out.budget_cny >= 1)) errors.push('预算（元）≥1 必填');
     if (!(out.target_cpm_cny > 0)) errors.push('目标 CPM（元）>0 必填');
     if (out.landing_url && !/^https?:\/\//.test(out.landing_url)) errors.push('落地页必须是 http(s) 网址');

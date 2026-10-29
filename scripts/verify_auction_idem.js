@@ -13,7 +13,7 @@ const mysql = require('mysql2/promise');
 const security = require('../security');
 
 const BASE = 'http://127.0.0.1:8080';
-const AU = process.env.QA_AU || 'au_mvn778n1tyobhq';          // 写作助手-原生位
+let AU = process.env.QA_AU || '';          // 原生位 ad_unit_id（默认从库里自动取，清库重建后不必改脚本）
 let P = 0, F = 0;
 const ok = (n, c, x) => { if (c) { P++; console.log('  PASS  ' + n + (x ? '  | ' + x : '')); } else { F++; console.log('  FAIL  ' + n + (x ? '  | ' + x : '')); } };
 const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
@@ -21,6 +21,13 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
 (async () => {
   const db = await mysql.createPool({ host: '127.0.0.1', port: 3306, user: 'test', password: 'test@fftime', database: 'zhuque', connectionLimit: 4 });
   const q = async (sql, a) => rowsOf(await db.query(sql, a || []));
+  if (!AU) {
+    // 取「近 7 天有成交」的 native 版位——没有需求的长尾版位会让幂等用例空跑成假失败
+    const [u] = await q("SELECT u.ad_unit_id, COUNT(w.id) n FROM ad_units u LEFT JOIN bid_win_log w ON w.ad_unit_id=u.ad_unit_id AND w.created_at>NOW()-INTERVAL 7 DAY WHERE u.publisher='dellai.xyz' AND u.format='native' AND u.status=1 GROUP BY u.ad_unit_id ORDER BY n DESC LIMIT 1");
+    if (!u) throw new Error('库里没有可用的 native 版位，请先建版位或用 QA_AU 指定');
+    AU = u.ad_unit_id;
+  }
+  console.log('[ad unit] ' + AU);
 
   const [pub] = await q("SELECT id,username,type,scope,role FROM accounts WHERE type='publisher' AND (scope='dellai.xyz' OR username='lihuan_3920@163.com') LIMIT 1");
   const [adv] = await q("SELECT id,username,type,scope,role FROM accounts WHERE type='advertiser' AND username='14363238@qq.com' LIMIT 1");
@@ -84,7 +91,8 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
 
   // ── ④ 逐笔三方对账：每一笔胜出都能对上扣费与分成 ──
   console.log('\n=== ④ 逐笔三方对账 ===');
-  const linesResp = await (await fetch(BASE + '/api/reports/reconciliation/lines?days=1&limit=200', { headers: { Authorization: 'Bearer ' + ADMIN_T } })).json();
+  // nocache=1：报表端点有 60s 响应缓存，刚成交的这笔必须回源才能立刻对账
+  const linesResp = await (await fetch(BASE + '/api/reports/reconciliation/lines?days=1&limit=200&nocache=1', { headers: { Authorization: 'Bearer ' + ADMIN_T } })).json();
   ok('逐笔对账接口可达', linesResp.ok === true && Array.isArray(linesResp.rows), JSON.stringify(linesResp.summary || {}).slice(0, 240));
   const rowA = (linesResp.rows || []).find(x => x.req_id === reqA && x.status === 'OK');
   ok('本场拍卖：胜出=扣费=应收，且分成符合费率', !!rowA && rowA.served_micros === rowA.charged_micros && rowA.payout_micros === rowA.expected_payout_micros,
@@ -125,15 +133,28 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
   await db.query('INSERT INTO campaign_creative (campaign_id,creative_id) VALUES (?,?)', [cidEmpty, insEmptyCr.insertId]);
   await new Promise(r => setTimeout(r, 4200));
   const reqE = 'qa-empty-' + tag;
+  // 未填充诊断基线：库里还有 app_category='all' 的平台自营计划会兜底填充（非缺陷），
+  // 因此不能断言整场 no-bid；改为断言「这个无文案计划被拦下且一分钱没扣」+ 诊断原因可查。
+  const diag = async () => {
+    const r = await (await fetch(BASE + '/api/reports/publisher?domain=dellai.xyz&nocache=1', { headers: { Authorization: 'Bearer ' + ADMIN_T } })).json();
+    const nf = r.no_fill || {};
+    const hit = (nf.reasons || []).find(x => x.reason === 'creative_empty_precheck');
+    return Number(hit && hit.n) || 0;
+  };
+  const diagBefore = await diag();
   const bEmpty = await bid(reqE, 'qa-native-empty');
   await new Promise(r => setTimeout(r, 900));
-  ok('无文案的原生计划返回 no-bid（nbr=2）', !bEmpty.bid && Number(bEmpty.j.nbr) === 2, JSON.stringify(bEmpty.j).slice(0, 260));
+  const diagAfter = await diag();
+  ok('无文案计划被拦下（未填充诊断 +1 条 creative_empty_precheck）', diagAfter > diagBefore, 'before=' + diagBefore + ' after=' + diagAfter);
+  ok('无文案计划没有胜出（兜底填充来自自营计划，不是它）', await q('SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=?', [cidEmpty]).then(r => Number(r[0].n) === 0), 'cid=' + cidEmpty + ' bid.cid=' + (bEmpty.bid && bEmpty.bid.ext && bEmpty.bid.ext.cid));
   // 两处都可能拦下：候选层 CREATIVE_EMPTY（连参竞机会都不给）或胜出层 NO_RENDERABLE_CREATIVE（已胜出但不计费）
   const emptyReasons = JSON.stringify(bEmpty.j.ext || {});
-  ok('给出可诊断原因（CREATIVE_EMPTY / NO_RENDERABLE_CREATIVE）',
-    /CREATIVE_EMPTY|NO_RENDERABLE_CREATIVE/.test(emptyReasons), emptyReasons.slice(0, 220));
-  const winE = await q('SELECT COUNT(*) n FROM bid_win_log WHERE req_id=?', [reqE]);
-  const ledE = await q('SELECT COUNT(*) n FROM adv_ledger WHERE req_id=?', [reqE]);
+  // 若整场确实 no-bid（没有兜底计划），响应必须给出原因码；有兜底填充则以上一条诊断断言为准。
+  ok('给出可诊断原因（响应 ext 或未填充诊断）',
+    /CREATIVE_EMPTY|NO_RENDERABLE_CREATIVE/.test(emptyReasons) || diagAfter > diagBefore, emptyReasons.slice(0, 220));
+  // 按 campaign_id 断言：同一场请求可能由自营兜底计划合法成交（那是另一笔，不是无文案计划的）
+  const winE = await q('SELECT COUNT(*) n FROM bid_win_log WHERE req_id=? AND campaign_id=?', [reqE, cidEmpty]);
+  const ledE = await q('SELECT COUNT(*) n FROM adv_ledger WHERE req_id=? AND campaign_id=?', [reqE, cidEmpty]);
   ok('不写胜出、不扣费', Number(winE[0].n) === 0 && Number(ledE[0].n) === 0, 'win=' + winE[0].n + ' ledger=' + ledE[0].n);
 
   // ── 清理临时数据 ──

@@ -61,7 +61,9 @@ app.post('/api/ad-units', publisherOrApiKey, requireSecretKey, async (req, res) 
     // 埋点代码分形态生成：激励视频是【指令式】（用户点按钮→弹全屏视频→看完→服务端裁决发奖→解锁）；
     // banner/信息流/原生是【声明式】（div 放在哪，广告就显示在哪）。两套代码不再混用。
     // 关键修复：SDK 是 async 加载，代码必须先入 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError。
-    const snippet = buildAdUnitSnippet({ ad_unit_id: adUnitId, format: fmt, floor_cny: floor });
+    // 品类随代码下发：媒体注册/后台申报的 cat 是竞价匹配开关，snippet 不带它等于白接入。
+    const [[pubCat]] = await pool.query('SELECT cat FROM publishers WHERE domain=? LIMIT 1', [pub]).catch(() => [[]]);
+    const snippet = buildAdUnitSnippet({ ad_unit_id: adUnitId, format: fmt, floor_cny: floor, cat: pubCat && pubCat.cat });
     res.json({
       ok: true, ad_unit_id: adUnitId, publisher: pub, format: fmt,
       floor_cny: (Number.isFinite(floor) && floor >= 0 ? floor : 0),
@@ -85,7 +87,7 @@ app.get('/api/ad-units/:adunit/snippet', publisherOrApiKey, requireSecretKey, as
   try {
     const scope = (req.account.t === 'publisher') ? req.account.s : String(req.query.publisher || '').trim();
     const raw = String(req.params.adunit || '').trim();
-    const [[u]] = await pool.query('SELECT ad_unit_id,publisher,name,format,floor_cny,review_status,visible FROM ad_units WHERE ad_unit_id=? LIMIT 1', [raw]);
+    const [[u]] = await pool.query('SELECT a.ad_unit_id,a.publisher,a.name,a.format,a.floor_cny,a.review_status,a.visible,p.cat FROM ad_units a LEFT JOIN publishers p ON p.domain=a.publisher WHERE a.ad_unit_id=? LIMIT 1', [raw]);
     if (!u) return res.status(404).json({ error: 'ad_unit not found' });
     if (scope && u.publisher !== scope && req.account.t !== 'admin') return res.status(403).json({ error: '无权查看他人广告单元' });
     if (req.account.t !== 'admin' && Number(u.visible) === 0) return res.status(404).json({ error: 'ad_unit not found（该单元已被运营下架）' });
@@ -102,11 +104,16 @@ function buildAdUnitSnippet(u) {
   const fmt = String((u && u.format) || 'rewarded').toLowerCase();
   const f = Number(u && u.floor_cny);
   const floor = (Number.isFinite(f) && f >= 0) ? f : 0;
-    // 需求 v1 · F2：不再写死版本号。v=stable 由服务端 302 到当前稳定版（见下方 /pub_sdk.js 路由），
+  // P1（2026-10-27）：把媒体申报品类带进接入代码。此前 snippet 不带品类，请求侧
+  // ctxCats 为空 → 所有非 all 计划都 cat_mismatch_skip，媒体只能看到 0 填充。
+  // 品类来自 publishers.cat（注册/后台申报），不是让页面自己猜。
+  const cat = String((u && u.cat) || '').trim().toLowerCase();
+  const catNote = cat ? '' : '\n<!-- ⚠ 该媒体尚未申报品类：先到「账户与结算」补填，否则非「不限」计划不会投你。 -->';
+  // 需求 v1 · F2：不再写死版本号。v=stable 由服务端 302 到当前稳定版（见下方 /pub_sdk.js 路由），
   // 升级 SDK 只改 public/pub_sdk.js 里的 VERSION，媒体页面不用动。
   const sdk = PUBLIC_BASE + sdkVersion.STABLE_URL;
   if (fmt === 'rewarded') {
-    return `<!-- 激励视频 · 指令式接入（全站只引一次 SDK，不需要放 div） -->
+    return `<!-- 激励视频 · 指令式接入（全站只引一次 SDK，不需要放 div） -->${catNote}
 <script>window.平台 = window.平台 || { cmd: [] };</script>
 <script async src="${sdk}"></script>
 <button id="unlockBtn" disabled>看一段视频，解锁奖励</button>
@@ -117,8 +124,8 @@ function buildAdUnitSnippet(u) {
     //    api_key 由平台服务端代持代签，你的页面【零后端】即可跑通发奖联调；
     //    上生产流量前，请按 PUBLISHER-GUIDE「迁移到自建」章节换成你的服务端 HMAC 回调（第 3 步）。
     平台.configure({ rewardUrl: '${PUBLIC_BASE}/api/astro/reward' });
-    // ② 再创建广告对象（floor 已按你的底价填入；0 = 不设底价）
-    var rwAd = 平台.createRewardedAd({ adUnit: '${adUnitId}', floor: ${floor}, placement: 'unlock' });
+    // ② 再创建广告对象（floor 已按你的底价填入；0 = 不设底价；cat = 媒体申报品类）
+    var rwAd = 平台.createRewardedAd({ adUnit: '${adUnitId}', floor: ${floor}${cat ? ", cat: '" + cat + "'" : ''}, placement: 'unlock' });
     rwAd.load().then(function (ready) { document.getElementById('unlockBtn').disabled = !ready; });
     // ③ 点击 → 弹全屏视频 → 完播 → 服务端裁决 → 解锁
     document.getElementById('unlockBtn').onclick = function () {
@@ -131,8 +138,8 @@ function buildAdUnitSnippet(u) {
 </script>
 <!-- 没配 rewardUrl 时 SDK 只返回 granted:false，不会假装发奖。默认 rewardUrl 是平台同源中继（联调零后端）；生产请迁移到自建 HMAC 服务（见 PUBLISHER-GUIDE §三步接入），绝不要把 api_key 带到浏览器。 -->`;
   }
-  return `<!-- 声明式接入：广告就渲染在这个 div 的位置（banner / 信息流 / 原生） -->
-<div class="ad-slot" data-ad-unit="${adUnitId}" data-format="${fmt}" data-floor="${floor}"></div>
+  return `<!-- 声明式接入：广告就渲染在这个 div 的位置（banner / 信息流 / 原生） -->${catNote}
+<div class="ad-slot" data-ad-unit="${adUnitId}" data-format="${fmt}" data-floor="${floor}"${cat ? ' data-cat="' + cat + '"' : ''}></div>
 <script async src="${sdk}"></script>`;
 }
 // 版位配置校验（P1）：形态必须在平台形态表内，尺寸必须是 WxH，底价必须在合理区间。

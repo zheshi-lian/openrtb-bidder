@@ -19,6 +19,7 @@ const monIntel = require('./monetization_intel');
 const aiGrowth = require('./ai_growth');
 const dataCoop = require('./data_coop');
 const anticheat = require('./anticheat');
+const catTax = require('./category_taxonomy'); // 品类枚举唯一事实源
 
 // mount 时注入
 let app, pool, clientIp, genAccountCode, isEmail, isDomain, normalizeDomain, ECHO_VERIFY_CODE, isTestAdUnit;
@@ -39,6 +40,23 @@ app.post('/api/publisher', async (req, res) => {
   if (!isDomain(domain)) return res.status(400).json({ error: '域名不合法，请填写裸域名（如 dellai.xyz），不要带 http:// 或路径' });
   // 登录账号必须是邮箱（账号规范）：域名是"数据作用域"，不是登录名
   if (!email || !isEmail(email)) return res.status(400).json({ error: '媒体入驻需提供登录邮箱（email）；域名仅作数据作用域，不作登录名' });
+
+  // 品类（P1）：媒体申报品类是竞价匹配的开关。允许老 API 调用不带（向后兼容），
+  // 但传了就必须是已知枚举——否则自由文本（"工具" / "摄影"）写进 publishers.cat 后，
+  // 计划侧任何非 all 品类都匹配不上，媒体只会看到 0 填充而不知道原因。
+  let catNorm = '';
+  if (cat != null && String(cat).trim() !== '') {
+    const _c = catTax.normalizeCatList(cat);
+    if (!_c.ok || _c.cats.indexOf('all') >= 0) {
+      return res.status(400).json({
+        error: 'cat 不合法：请填平台品类枚举' + (_c.invalid.length ? '（无法识别：' + _c.invalid.join('、') + '）' : '') +
+          '；可选：' + catTax.WEB_CATEGORIES.concat(catTax.APP_CATEGORIES).join(' / '),
+        code: 'INVALID_CATEGORY', invalid: _c.invalid,
+        allowed: catTax.WEB_CATEGORIES.concat(catTax.APP_CATEGORIES),
+      });
+    }
+    catNorm = _c.cats.join(',');
+  }
 
   // 开发者账号冲突预检：必须在写 publishers 之前完成，避免注册失败却改了现有媒体资料。
   // 原实现用 `username=? OR scope=?` 一条查询：同域名换了邮箱会命中旧账号，
@@ -88,18 +106,18 @@ app.post('/api/publisher', async (req, res) => {
     const set = [], val = [];
     const put = (col, v) => { if (v != null) { set.push(col + '=?'); val.push(v); } };
     put('name', name); put('contact', contact); put('payout_rate', rate);
-    put('site_url', site_url); put('cat', cat); put('geo', geo); put('keywords', keywords); put('store_url', store_url);
+    put('site_url', site_url); if (catNorm) put('cat', catNorm); put('geo', geo); put('keywords', keywords); put('store_url', store_url);
     if (set.length) { val.push(domain); await pool.query('UPDATE publishers SET ' + set.join(',') + ' WHERE domain=?', val); }
   } else {
     // 【P2 准入审核状态机】新入驻默认 pending（宽进：仍可接入与投放，但后台标注待审）；
     // 只有管理员显式 rejected 才停止售卖。存量媒体默认 approved，不受影响。
     await pool.query('INSERT INTO publishers (domain,name,contact,payout_rate,site_url,cat,geo,keywords,store_url,review_status) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      [domain, name || domain, contact || '', rate != null ? rate : 0.70, site_url || '', cat || '', geo || '', keywords || '', store_url || '', 'pending']);
+      [domain, name || domain, contact || '', rate != null ? rate : 0.70, site_url || '', catNorm, geo || '', keywords || '', store_url || '', 'pending']);
   }
   const effRate = Number(rate != null ? rate : (exist && exist.payout_rate != null ? exist.payout_rate : 0.70));
   pubMetaCache.set(domain, {
     rate: effRate,
-    cat: cat || (exist && exist.cat) || '',
+    cat: catNorm || (exist && exist.cat) || '',
     geo: geo || (exist && exist.geo) || '',
     keywords: String(keywords || (exist && exist.keywords) || '').split(',').filter(Boolean),
   });

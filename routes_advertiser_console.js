@@ -188,7 +188,16 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   let _attrPartner = String(attribution_partner || '').trim().toLowerCase();
   let _attrKey = String(attribution_key || '').trim();
   if (!_attrPartner && advertiser) {
-    try {
+      // 【2026-10-28 走查 P0】出价原始值校验（在 normalize 静默改价之前）：
+  // 低于 1 元 CPM 的提交会被 normalize 悄悄改成默认 5 元——广告主看到的与提交的不一致。
+  {
+    const _raw = Number((req.body || {}).target_cpm_micros);
+    if (req.body && req.body.target_cpm_micros != null && (!Number.isFinite(_raw) || _raw / 1e6 < 1 || _raw / 1e6 > 500)) {
+      return res.status(400).json({ ok: false, error: 'CPM_OUT_OF_RANGE',
+        message: 'CPM out of range: ' + (_raw / 1e6).toFixed(4) + ' CNY per 1000 impressions. Field unit is micros (1 CNY = 1000000 micros); or pass target_cpm_cny in CNY. Valid range: 1-500 CNY.' });
+    }
+  }
+try {
       const [[mc]] = await pool.query('SELECT provider, api_key FROM mmp_configs WHERE advertiser=? AND enabled=1 ORDER BY id DESC LIMIT 1', [advertiser]).catch(() => [[]]);
       if (mc && mc.provider) {
         _attrPartner = String(mc.provider).trim().toLowerCase();
@@ -302,26 +311,18 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
     _isTestVal = 1;
   }
   const _convEvent = String(conversion_event || (_promo.promotion_type === 'web' ? 'page_view' : 'install')).trim().toLowerCase();
-  // P0-3（2026-10-27 排期）：计划级形态定向 ad_formats。显式 ad_formats 接受全部合法形态；
-  // 旧 ad_type 下拉里的 rewarded/native 等历史上表达的是"素材类型"而非定向——为不改变既有
-  // 计划的行为，只有 ai_* 五个值会把 ad_type 转成形态定向，其余传统值忽略（空=不限）。
-  const _KNOWN_FORMATS = ['banner', 'mrec', 'rewarded', 'interstitial', 'splash', 'app_open', 'native', 'icon', 'push', 'float', 'interactive', 'playable', 'view', 'ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task'];
-  const _fmtSrc = String((req.body && (req.body.ad_formats != null ? req.body.ad_formats : req.body.ad_type)) || '').toLowerCase();
-  const _adFormats = _fmtSrc.split(',').map(x => x.trim()).filter(x => _KNOWN_FORMATS.includes(x) && (req.body && req.body.ad_formats != null ? true : /^ai_/.test(x))).join(',');
   // 【2026-10-25 修复】VALUES 占位符必须与列数一致（39 列 = 39 个 ?）——此前 41 个 ? 对 39 列，
   // 每次建计划都 MySQL 语法报错；该 rejection 被 async handler 吞掉 → 请求挂起、计划永远建不出来。
-  const [r] = await pool.query('INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,review_status,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,is_test,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,target_units,ad_formats) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+  const [r] = await pool.query('INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,review_status,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,is_test,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,target_units) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [name, advertiser || '', budget_micros, country || '', _cat, creativeHtml || '', landing_url || '', target_cpm_micros, intent_tags || '', 'pending', goal, target_cpa_micros, roas, daily_cap_micros, geo_country || '', lockCreative, String(device_type || '').trim(), String(os || '').trim().toLowerCase(), bid_floor_micros, Number(retarget) ? 1 : 0, Math.max(1, Number(retarget_window_days) || 7), String(interest_target || '').trim().toLowerCase(), Number(lookalike) ? 1 : 0,
      _promo.app_id, _convEvent, _attrPartner, _attrKey, startMs, endMs, strategy, bv, exclAud, _isTestVal,
      _promo.promotion_type, _promo.platform, _promo.ios_app_store_id, _promo.ios_bundle_id, _promo.android_package_name,
-     _normTargetUnits(req.body ? req.body.target_units : ''), _adFormats]);
+     _normTargetUnits(req.body ? req.body.target_units : '')]);
   // ↑ 2026-10-25 修复：此处此前写成 _normTargetUnits(b.target_units)，但本作用域没有变量 b ——
   //   ReferenceError 在 async handler 里被全局 unhandledRejection 兜底吞掉，Express 4 不会把
   //   异步拒绝转成 500 → 每一次建计划请求都无响应挂起（growth_loop ② 起全链路假死）。
   // 确保 is_test 列存在（兼容尚未执行 ALTER 的老库；幂等）
   try { await pool.query('ALTER TABLE adv_campaign ADD COLUMN is_test TINYINT DEFAULT 0'); } catch (e) {}
-  // P0-3：ad_formats 列兜底（幂等）
-  try { await pool.query("ALTER TABLE adv_campaign ADD COLUMN ad_formats VARCHAR(255) DEFAULT ''"); } catch (e) {}
   if (_isTestVal === 1) {
     try { await pool.query('UPDATE adv_campaign SET is_test=1 WHERE id=?', [r.insertId]); } catch (e) {}
   }
@@ -331,13 +332,19 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
     await pool.query('UPDATE adv_campaign SET compliance_score=? WHERE id=?', [Math.round(compliance.score), r.insertId]).catch(() => {});
   }
   // 计划↔素材库 强关联：把所选创意绑定到本计划（campaign_id），bidder 只取素材库
+  // 【2026-10-27 CTA 预检·恢复】所选素材的按钮/链接必须可点，否则点击与归因恒为 0。
+  // 命中硬阻断（CTA_NOT_CLICKABLE 等）时返回 4xx + 修复指引；cta_policy:'warn' 可显式放行。
+  {
+    const _ctaIds = cids.length ? cids : (cid > 0 ? [cid] : []);
+    const _ctaLand = String(landing_url || '');
+    if (_ctaIds.length) {
+      const _issues = await detectCreativeClickIssues(advertiser || '', _ctaIds, _ctaLand).catch(function () { return []; });
+      const _blk = ctaBlockResponse(_issues, { promotion_type: _promo.promotion_type });
+      if (_blk) return res.status(_blk.status).json(Object.assign({ hint: "给素材按钮加 <a href=落地页>，或提交 cta_policy:'warn' 明确接受" }, _blk));
+    }
+  }
   const bindIds = cids.length ? cids : (cid > 0 ? [cid] : []);
   for (const one of bindIds) await pool.query('UPDATE creatives SET campaign_id=? WHERE id=? AND advertiser=?', [r.insertId, one, advertiser]).catch(() => {});
-  // P2 补缺（2026-10-27）：多素材绑定此前只 UPDATE creatives.campaign_id，从不写 campaign_creative
-  // 关联表 —— 竞价快照（campaign_store.creativeOf）以关联表为源，纯 creative_ids 建的计划全部
-  // CREATIVE_EMPTY（115 号计划首次暴露）。现与 UPDATE 同步写关联表（幂等）。
-  for (const one of bindIds) await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id,creative_id,advertiser) VALUES (?,?,?)',
-    [r.insertId, one, advertiser]).catch(() => {});
   // ── 兜底创意入库（2026-10-25 修复 P0-2）───────────────────────────────
   // 事故：用 creative_html 兜底建计划时，HTML 只写进 adv_campaign.creative_html，
   // 素材库没有对应行 → pickCreative() 取不到素材 → 竞价侧 creative_empty_precheck 出局；
@@ -367,8 +374,6 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   // 对标 Meta/AdMob：低风险创意是机器放行，不是排队等人工；过去"预检 100 分仍 pending"
   // 是纯人工闸门造成的，等于把自动化审核白做了一遍。
   let finalReviewStatus = 'pending';
-  let reviewSlaNote = '';   // P0-NEW-02：pending 时给队列位次与预计时长（SLA），不再是一句"等待中"
-  const REVIEW_SLA_HOURS = Number(process.env.REVIEW_SLA_HOURS || 24);
   try {
     const hasPlayable = bindIds.length > 0 || autoCreativeId > 0;
     const scoreOk = !compliance || compliance.ok !== false;
@@ -382,15 +387,8 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
       await security.logAudit(req, 'campaign:auto_approve', 'campaign#' + r.insertId,
         'score=' + (scoreVal == null ? 'n/a' : scoreVal) + ' creatives=' + (bindIds.length || (autoCreativeId ? 1 : 0))).catch(() => {});
     } else {
-      // 队列位次 = 排在本计划之前的 pending 数 + 1；SLA 小时数可用 REVIEW_SLA_HOURS 覆写
-      let queuePos = 1;
-      try {
-        const [[qp]] = await pool.query("SELECT COUNT(*) n FROM adv_campaign WHERE review_status='pending' AND id<?", [r.insertId]);
-        queuePos = (Number(qp && qp.n) || 0) + 1;
-      } catch (e) {}
-      reviewSlaNote = '待人工复核（队列第 ' + queuePos + ' 位 · 预计 ' + REVIEW_SLA_HOURS + ' 小时内出结果 · '
-        + (hasPlayable ? '合规预检未达标' : '没有可投素材') + '）';
-      await pool.query("UPDATE adv_campaign SET review_note=? WHERE id=?", [reviewSlaNote, r.insertId]).catch(() => {});
+      await pool.query("UPDATE adv_campaign SET review_note=? WHERE id=?",
+        [hasPlayable ? '待人工复核（合规预检未达标）' : '待人工复核（没有可投素材）', r.insertId]).catch(() => {});
     }
   } catch (e) { console.error('[campaign] 自动审核失败:', e.message); }
   // 投放时段(daypart) + 频控(freq_cap)：写入 campaign_delivery（空/全天=默认）
@@ -433,11 +431,30 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   if (_blk) return res.status(_blk.status).json(_blk.body);
   enrichCampaign(r.insertId).catch(e => console.error('[enrich]', e.message)); // 异步 LLM 抽意图
   _setDedup(advertiser, name, r.insertId); // 记录幂等键
-  res.json({ ok: true, id: r.insertId, llm_enrich: llm.ENABLED, review_status: finalReviewStatus,
-    auto_creative_id: autoCreativeId || null, compliance, click_warnings: _clickWarn,
+  // 【2026-10-28 走查】同名计划提醒（跨窗口重试常产生重复计划，不阻断只提示）
+  let _sameNameWarn = null;
+  try {
+    const [[d0]] = await pool.query('SELECT id FROM adv_campaign WHERE advertiser=? AND name=? AND id<>?', [advertiser || '', name, r.insertId]);
+    if (d0) _sameNameWarn = '已存在同名计划 #' + d0.id;
+  } catch (e) {}
+  // 【2026-10-28 走查断点5】创建成功响应带 next_steps：广告主建完计划最常卡在
+  // "然后呢"——审核没过、没绑正式素材、沙箱没转生产，都会静默零曝光。按计划真实状态生成。
+  const _nextSteps = [];
+  if (finalReviewStatus !== 'approved') {
+    _nextSteps.push({ step: '等待审核通过', detail: '合规预检未达标，审核通过前不参拍；通过后列表状态会变为「审核通过」', href: '/campaigns.html' });
+  }
+  if (!cids.length && (!creativeHtml || !String(creativeHtml).trim())) {
+    _nextSteps.push({ step: '补充正式素材', detail: '本次自动绑定了账户里的已有素材；正式投放前建议到素材库补充/自制素材并回绑', href: '/adv-media.html' });
+  }
+  if (Number(is_test || sandbox || isTest || sandboxMode || 0) === 1) {
+    _nextSteps.push({ step: '沙箱计划不进真实拍卖', detail: '联调通过后，到计划列表「投放环境」一键转生产', href: '/campaigns.html' });
+  }
+  _nextSteps.push({ step: '核对开投检查清单', detail: '余额 / 邮箱验证 / 归因配置全部通过才算真正开投', href: '/growth-checklist.html' });
+  res.json({ ok: true, id: r.insertId, same_name_warning: _sameNameWarn, llm_enrich: llm.ENABLED, review_status: finalReviewStatus,
+    auto_creative_id: autoCreativeId || null, compliance, click_warnings: _clickWarn, next_steps: _nextSteps,
     note: finalReviewStatus === 'approved'
       ? '合规预检通过，计划已自动放行（无需等待人工审核）'
-      : (reviewSlaNote || '已进入人工审核队列') });
+      : '已进入人工审核队列（合规预检未达标或没有可投素材）' });
 });
 app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req, res) => {
   await ensureAdvCampaignPromoColumns();
@@ -445,13 +462,15 @@ app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req
   const sql = acc.t === 'advertiser'
     // 【编辑字段对齐】creative_html / landing_url 此前不在返回列里：编辑弹窗回填补不进去，
     // 广告主一保存就把"兜底创意 / 落地页"清空（页面看着保存成功，实际投放素材没了）。
-    ? 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative FROM adv_campaign c WHERE advertiser=?'
-    : 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative FROM adv_campaign c';
+    ? 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE advertiser=?'
+    : 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c';
   const [rows] = await pool.query(sql, acc.t === 'advertiser' ? [acc.s] : []);
   res.json(rows.map(c => ({
     ...c, budget_cny: c.budget_micros / 1e6, target_cpm_cny: c.target_cpm_micros / 1e6, bid_floor_cny: (c.bid_floor_micros || 0) / 1e6,
     intent_summary: (c.intent_profile && JSON.parse(c.intent_profile).summary) || null,
     intent_source: c.intent_profile ? 'llm' : 'manual',
+    last_bid_cny: c.last_bid_micros ? c.last_bid_micros / 1e6 : null,
+    bid_suppressed: !!(c.last_bid_micros && c.target_cpm_micros && c.last_bid_micros < c.target_cpm_micros * 0.9),
   })));
 });
 
@@ -718,45 +737,6 @@ app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async 
     enrichCampaign(id).catch(e => console.error('[enrich]', e.message));
     res.json({ ok: true, id, review_status: finalRev,
       click_warnings: _editClickWarn });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// 批量自动审核（运维兜底，2026-10-25）：把「合规预检达标 + 已有可投素材」的 pending 计划一次性放行。
-// 用途：① 清理历史积压 —— 旧版本只在"绑定素材"分支触发自动过审，用 creative_html 兜底建的
-//          计划永远停在 pending（广告主看到"审核中"，其实永远不会有人来处理）；
-//       ② 审核规则调整后重跑队列。逐条留审计，不静默改状态。
-app.post('/api/admin/campaigns/auto-review', security.requireAuth('admin'), async (req, res) => {
-  try {
-    const limit = Math.min(500, Math.max(1, Number((req.body || {}).limit) || 200));
-    const [rows] = await pool.query(
-      "SELECT id,name,advertiser,creative_id,creative_html,landing_url,compliance_score FROM adv_campaign WHERE review_status='pending' ORDER BY id ASC LIMIT ?", [limit]);
-    const done = [], kept = [];
-    for (const c of rows || []) {
-      try {
-        let [[cc]] = await pool.query("SELECT COUNT(*) n FROM creatives WHERE campaign_id=? AND creative_status='approved'", [c.id]);
-        let playable = Number(cc && cc.n) > 0;
-        if (!playable && String(c.creative_html || '').trim()) {
-          const [cr] = await pool.query(
-            "INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,landing_url,width,height,creative_status,review_note) VALUES (?,?,'any','html',?,?,?,0,0,'approved',?)",
-            [c.advertiser, c.id, '兜底创意·' + String(c.name || ('计划#' + c.id)).slice(0, 60), String(c.creative_html), String(c.landing_url || ''), '批量自动审核·兜底创意入库']);
-          await pool.query('UPDATE adv_campaign SET creative_id=? WHERE id=?', [cr.insertId, c.id]).catch(() => {});
-          await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id,creative_id,advertiser) VALUES (?,?,?)', [c.id, cr.insertId, c.advertiser]).catch(() => {});
-          playable = true;
-        }
-        const score = (c.compliance_score != null) ? Number(c.compliance_score) : null;
-        if (playable && (score == null || score >= 60)) {
-          await pool.query("UPDATE adv_campaign SET review_status='approved', review_note=? WHERE id=?",
-            ['自动审核通过（批量复核 · 合规预检 ' + (score == null ? 'n/a' : score) + ' 分 · 素材已就绪）', c.id]);
-          done.push({ id: c.id, score });
-        } else {
-          await pool.query("UPDATE adv_campaign SET review_note=? WHERE id=?",
-            [playable ? '待人工复核（合规预检未达标）' : '待人工复核（没有可投素材）', c.id]).catch(() => {});
-          kept.push({ id: c.id, score, playable });
-        }
-      } catch (e) { kept.push({ id: c.id, error: e.message }); }
-    }
-    await security.logAudit(req, 'admin:campaigns_auto_review', '*', 'approved=' + done.length + ' kept=' + kept.length).catch(() => {});
-    res.json({ ok: true, scanned: (rows || []).length, approved: done.length, kept: kept.length, done, kept });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
