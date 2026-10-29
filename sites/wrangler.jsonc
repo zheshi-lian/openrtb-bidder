@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "applink-sites",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // ★ 占位：部署前替换为你的 Cloudflare account_id + 路由（如 sites.dellai.xyz/*）
+  "account_id": "REPLACE_WITH_CLOUDFLARE_ACCOUNT_ID",
+  "routes": [{ "pattern": "sites.dellai.xyz", "custom_domain": true }]
+}

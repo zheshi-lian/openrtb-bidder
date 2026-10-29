@@ -1,0 +1,21 @@
+{
+  "name": "applink-sites",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sites 独立子应用（R6，2026-10-30）：与主站（next 14.2.4）零共享依赖，独立演进；主站只经 API 消费数据、走分流入口。",
+  "scripts": {
+    "dev": "next dev -p 8442",
+    "build": "next build",
+    "start": "next start -p 8442",
+    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+  },
+  "dependencies": {
+    "next": "^15.5.28",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "^1.6.5",
+    "wrangler": "^4.42.0"
+  }
+}
