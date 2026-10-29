@@ -262,6 +262,15 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
     function toggleLive(){
       if (_es) { _es.close(); _es = null; document.getElementById('liveBtn').textContent = '开启实时推送'; document.getElementById('live').textContent = '未连接'; return; }
       const k = apikey.value.trim();
+      if (k) { __esOpen(k); return; }
+      // EventSource 无法带 Authorization 头（2026-10-30 排查：登录态点连接永远 401 回退）。
+      // 登录媒体自动取自己的 api_key（/api/publisher/key 本就是登录可查的自有密钥）作 query 参数。
+      fetch('/api/publisher/key').then(r=>r.json()).then(function(row){
+        __esOpen(row && row.api_key ? row.api_key : '');
+      }).catch(function(){ __esOpen(''); });
+    }
+    function __esOpen(k){
+      if (_es) return;
       _es = new EventSource('/api/publisher/stream' + (k ? ('?api_key=' + encodeURIComponent(k)) : ''));
       document.getElementById('liveBtn').textContent = '停止实时推送';
       _es.addEventListener('snapshot', function (ev) {
