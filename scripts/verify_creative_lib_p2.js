@@ -38,6 +38,8 @@ async function api(method, path, body, token) {
   log(chk2.status === 200 && !(chk2.data.errors || []).length, '合规输入无 error（只有落地页类 warn）', JSON.stringify(chk2.data.errors));
   const bad = await api('POST', '/api/creatives', { advertiser: S, format: 'banner', type: 'html', title: 'T', content: '<div>x</div>', landing_url: 'https://a.com', width: 999, height: 999, creative_status: 'approved' }, T);
   log(bad.status === 400 && /尺寸/.test(bad.data.error || ''), 'POST 真的拦下不合规格素材（与前端同源）', bad.data.error);
+  const moji = await api('POST', '/api/creatives', { advertiser: S, format: 'banner', type: 'html', title: '乱码\uFFFD\uFFFD标题', content: '<div>x</div>', landing_url: 'https://a.com', creative_status: 'approved' }, T);
+  log(moji.status === 400 && /U\+FFFD/.test(moji.data.error || ''), 'POST 拒收 U+FFFD 乱码标题（GBK 事故闸）', moji.data.error);
 
   // ── P2-8 asset-usage ?fmt= ──
   const good = await api('POST', '/api/creatives', { advertiser: S, format: 'banner', type: 'html', title: '合规banner', content: '<div style="padding:8px">买它</div>', landing_url: 'https://a.com', width: 320, height: 50, creative_status: 'approved' }, T);

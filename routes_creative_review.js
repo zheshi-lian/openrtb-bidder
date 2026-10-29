@@ -28,7 +28,17 @@ function creativeStatusMirror(st) {
 // 此前前端自己抄了一份且不一致（push 上限写 50KB，服务端 100KB），
 // 表现为"页面说合格、提交被 400"，客户只能等审核驳回才知道不合规格。
 const creativeSpec = require('./creative_spec');
-function validateCreativeSpec(b, fmt) { return creativeSpec.validateCreativeSpec(b, fmt); }
+function validateCreativeSpec(b, fmt) {
+  // GBK 事故闸（2026-10-30）：标题/正文出现 U+FFFD 说明文本在到达服务端前已被
+  // 「GBK 字节按 UTF-8 误解码」污染 —— 替换符不可逆，原始信息已丢失，入库只会把
+  // 乱码投给真实用户（事故：2026-10-29 星座广告主 19 素材 + 2 计划整批乱码，
+  // 见 scripts/repair_moji_20261030.js）。在这里当场拒绝，让调用方以 UTF-8 重提。
+  const probe = String(b.title || '') + '\n' + String(b.content || '');
+  if (probe.indexOf('\uFFFD') >= 0) {
+    return '标题或正文含 U+FFFD 替换符 —— 文本编码已损坏（多为 GBK 源被按 UTF-8 读取），请改用 UTF-8 重新提交';
+  }
+  return creativeSpec.validateCreativeSpec(b, fmt);
+}
 // 兼容素材库前端既用字段名（file_size_kb / video_duration / deeplink_url）→ 统一到
 // file_size(bytes) / duration_sec / deep_link，避免规范字段被静默丢弃。
 function normCreativeSpec(b) {
