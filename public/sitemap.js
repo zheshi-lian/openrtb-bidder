@@ -61,7 +61,7 @@ window.AppLinkSite = (function () {
     //   oneline:true = 二级父页入口与三级同排（与「概览/报表」「审核/品牌安全」同形态），
     //   父页本身就是三级里的第一项，点它即回到默认 tab。
     { key: 'onboarding', role: 'advertiser', parent: '/growth-checklist.html',
-      label: '开投准备', oneline: true, sections: [],
+      label: '开投准备 Onboarding', oneline: true, sections: [],
       links: [
         { href: '/growth-checklist.html', label: '开投准备' },
         { href: '/launchpad.html',        label: '出海验证场' }
@@ -76,7 +76,7 @@ window.AppLinkSite = (function () {
     //   本域因此保持"纯父页"形态（0 三级），导航里自然降级为可直接点击的父页入口 —— 与「广告系列」同形态。
     //   2026-10-19 用户再确认：保持 0 三级不再补（状态服务于内容——没有内容就不硬撑层级，有内容再加）。
     { key: 'attribution', role: 'advertiser', parent: '/adv-attribution.html',
-      label: '归因与追踪', sections: [], links: [] },
+      label: '归因 / 追踪 Attribution', sections: [], links: [] },
 
     // ③ AI Creative Studio = 素材生产与创意自动化。二级目录用产品名（AI Creative Studio），
     //    三级目录用功能名（素材库 / 创意自动化）——两级不重名，也不会让人把「素材库」当成整个模块。
@@ -91,7 +91,7 @@ window.AppLinkSite = (function () {
     //   / 增长优化 Optimization / 报表 / 账号与服务"里是唯一没有中文的，
     //   看着像漏翻译。补中文后六个二级入口格式一致。
     { key: 'creative', role: 'advertiser', parent: '/adv-media.html',
-      label: '素材创意', oneline: true,
+      label: '素材创意 AI Creative Studio', oneline: true,
       sections: [],
       links: [
         { href: '/adv-media.html',            label: '素材库' },
@@ -102,7 +102,7 @@ window.AppLinkSite = (function () {
     // ④ 广告系列 = 计划创建与管理。投放前的准备项已上移到「开投准备」，本域无三级 →
     //    导航里自然降级为可直接点击的父页入口（对标 AppLovin Campaign structure）。
     { key: 'campaigns', role: 'advertiser', parent: '/campaigns.html',
-      label: '广告系列', sections: [], links: [] },
+      label: '广告系列 Campaigns', sections: [], links: [] },
 
     // 增长优化（原「增长看板」，2026-10-19 改名）= 投放分析与优化域。
     //   为什么改名：「看板」只描述"看"，但本域真正的动作是【看了之后怎么优化】——
@@ -128,7 +128,7 @@ window.AppLinkSite = (function () {
     //   顺序上放在 AI 洞察之后：洞察说"发生了什么" → 诊断说"为什么" → 才谈得上优化。
     { key: 'report', role: 'advertiser', parent: '/growth-overview.html',
       // 英文名用户指定用 Growth（与"增长"对应、更短、且不撞 Optimization 这种通用词）
-      label: '增长优化', sections: [],
+      label: '增长优化 Growth', sections: [],
       // ★ 2026-10-25 三次收敛（用户走查反馈："11 个 tab 太复杂、与概览重复"）：
       //   ① 「今日结论」撤销——它与「我的概览」第一张卡是同一份 conclusion（conclusion.js 唯一实现），
       //      独占一个 tab 只多出一份"入口索引"；索引已并入概览页底部（#entries），
@@ -173,7 +173,7 @@ window.AppLinkSite = (function () {
     //      因此没有强竞品约束，按"它产出的是报表"归类 —— 与分维度报表 / 计划明细 / 竞价监控同类。
     //      它不进「增长优化」的原因：优化域每一项都要落到"该改什么"，而基准对照只给事实不给建议。
     { key: 'advreport', role: 'advertiser', parent: '/adv-report.html',
-      label: '报表', sections: [],
+      label: '报表 Reports', sections: [],
       links: [
         { href: '/adv-report.html',           label: '分维度报表' },
         { href: '/campaign-report.html',      label: '计划明细' },
@@ -184,7 +184,7 @@ window.AppLinkSite = (function () {
     // ⑦ 账号与服务 = 7 个页内分区 + 4 个子页（非 oneline，子页单独成行以体现层级）。
     //    对标 AppLovin Account Settings / Troubleshooting + Pangle Payment & Accounts Management / Appeal Procedure。
     { key: 'account', role: 'advertiser', parent: '/adv-account.html',
-      label: '账号与服务',
+      label: '账号与服务 Account & Support',
       // 这行说明此前写死在 domainnav.js 里，属于"账户设置"这一屏的口径，故搬到这里。
       secTip: '账户设置为按需填写项（非投放流程）；流程见首页「上手引导」。',
       sections: [

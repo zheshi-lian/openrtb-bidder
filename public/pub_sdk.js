@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.3';
+  var VERSION = '2.3.4';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -633,6 +633,26 @@
     // 实测多数单元可见率 0% 的主因是 30s 兜底先于用户滚动触发 vw=0。MRC 的 1s 连续可见
     // 判定不变，只是观察窗拉长；用户 90s 内从未看到才算不可见。
     setTimeout(function () { finish(0); }, 90000);
+    // 离场补报（2026-10-30）：用户在观察窗内直接离开时，曝光与可见性测量会整笔丢失
+    // （实测：快速点击跳转的曝光 viewable=NULL）。pagehide/切后台时按"最后一次已知状态"
+    // 立即补发：≥0.5 视为可见（MRC 1s 连续项在离场场景下如实放弃），否则记不可见。
+    var lastRatio = 0;
+    try {
+      io = io || null;
+      var probe = new global.IntersectionObserver(function (es) {
+        var e0 = es && es[0]; if (e0) lastRatio = e0.intersectionRatio || 0;
+      }, { threshold: [0, 0.5, 1] });
+      probe.observe(slot.el);
+    } catch (e2) {}
+    var flushVw = function () {
+      if (done) return;
+      if (timer) { clearTimeout(timer); timer = null; }
+      try { doc.removeEventListener('visibilitychange', onVis); } catch (e5) {}
+      finish(lastRatio >= 0.5 ? 1 : 0);
+    };
+    var onVis = function () { if (doc.visibilityState === 'hidden') flushVw(); };
+    try { global.addEventListener('pagehide', flushVw, { once: true }); } catch (e3) {}
+    try { doc.addEventListener('visibilitychange', onVis); } catch (e4) {}
   }
 
   // ───────── 渲染 ─────────

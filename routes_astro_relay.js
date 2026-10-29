@@ -7,6 +7,7 @@
  * 行为不变：逐字节搬运，鉴权/域名校验/缓存头与拆分前一致。
  */
 'use strict';
+const sdkVersion = require('./sdk_version');
 
 let app, pool, normalizeDomain, s2sSign, PORT, cache, metrics;
 
@@ -214,7 +215,8 @@ app.get('/api/publisher/boot', async (req, res) => {
       publishable_key: p.publishable_key || '',
       review_status: p.review_status || 'approved',
       review_note: (p.review_status === 'rejected') ? (p.review_note || '') : '',
-      sdk: { version: '2.2.0', min_version: '2.1.2', url: '/pub_sdk.js?v=2.2.0' },
+      // SDK 版本走唯一真源（sdk_version.js 读 pub_sdk.js 的 VERSION），不再硬编码
+      sdk: { version: sdkVersion.VERSION, min_version: '2.1.2', url: sdkVersion.STABLE_URL },
       units: units.map(u => ({ ad_unit_id: u.ad_unit_id, name: u.name, format: u.format,
         floor_cny: Number(u.floor_cny) || 0, size: u.size || '', app_id: u.app_id || 0,
         product_key: String(u.product_key || ''),   // R5：单元级产品键（媒体后台可绑定），未绑定为 ''

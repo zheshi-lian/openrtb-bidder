@@ -279,6 +279,9 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       });
       _es.onerror = function () { document.getElementById('liveBtn').textContent = '开启实时推送'; if (_es) { _es.close(); _es = null; } };
     }
+    // 默认自动连接（2026-10-30）：实时看板的价值在"进来就有"，让用户发现并手点按钮
+    // 等于没有实时。失败静默回退手动模式（按钮仍在，可重开）。
+    try { toggleLive(); } catch (e) {}
     // ── 近 7 日趋势（请求 / 胜出 / 填充率）：媒体最关心"最近是不是掉量了" ──
     async function loadTrend(){
       var note = document.getElementById('trendNote'), box = document.getElementById('trendChart');
@@ -368,8 +371,8 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
 
 </div>
-<script src="/sitemap.js?v=55f985276a"></script>
-<script src="/console_top.js?v=6fb10c2635"></script>
+<script src="/sitemap.js?v=2a8cb7d6f8"></script>
+<script src="/console_top.js?v=31148a3464"></script>
 <script src="/onboarding.js?v=7340e3de8c"></script>
 <script>Onboarding.mount('publisher','onb');
 if (window.PubKit) PubKit.reviewBanner('pubReview');</script>

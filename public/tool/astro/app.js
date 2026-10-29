@@ -183,10 +183,10 @@
       '<p class="fortune">' + esc(result) + '</p>' +
       '<div class="actions">' +
       '<button class="ghost" id="shareBtn">' + (shared ? '分享链接已就绪' : '分享给朋友') + '</button>' +
-      (deep ? '' : '<button class="ghost" id="deepBtn">看视频解锁深度解析</button>') +
+      (deep ? '' : '<button class="ghost" id="deepBtn">看视频解锁《命运星盘详批》</button>') +
       '<a class="ghost" href="/tool/astro/' + sign + '.html">星座主页</a>' +
       '</div><div id="shareMsg">' + shareNote + '</div>' +
-      (deep ? '<div class="deep"><h3>' + NAME[sign] + ' · 本月深度解析</h3><p>' + esc(deep) + '</p></div>' : '') +
+      (deep ? '<div class="deep"><h3>' + NAME[sign] + ' · 命运星盘详批</h3><p>' + esc(deep) + '</p></div>' : '') +
       '</section>';
     out.innerHTML = html;
 
@@ -230,7 +230,7 @@
   function doUnlock() {
     if (deep) return;
     var btn = $('deepBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '正在解锁…'; }
+    if (btn) { btn.disabled = true; btn.textContent = '星盘推演中…'; }
     track('unlock_click', { sign: sign, from: period });
     fetch('/api/ai-tool', {
       method: 'POST',
@@ -245,7 +245,7 @@
         render();
       }).catch(function (e) {
         track('generate_fail', { sign: sign, period: 'monthly' });
-        if (btn) { btn.disabled = false; btn.textContent = '看视频解锁深度解析'; }
+        if (btn) { btn.disabled = false; btn.textContent = '看视频解锁《命运星盘详批》'; }
         var m = $('shareMsg');
         if (m) m.innerHTML = '<div class="error">' + esc(e.message || '生成失败') + '</div>';
       });
@@ -275,12 +275,12 @@
             doUnlock();
             return;
           }
-          if (btn) { btn.disabled = false; btn.textContent = '看视频解锁深度解析'; }
+          if (btn) { btn.disabled = false; btn.textContent = '看视频解锁《命运星盘详批》'; }
           var m = $('shareMsg');
           var msg = (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') ? '要看完整个视频才能解锁哦；也可以分享给朋友免费解锁。' : '广告未完成（' + why + '）；也可以分享给朋友免费解锁。';
           if (m) m.innerHTML = '<div class="muted">' + msg + '</div>';
         }).catch(function () {
-          if (btn) { btn.disabled = false; btn.textContent = '看视频解锁深度解析'; }
+          if (btn) { btn.disabled = false; btn.textContent = '看视频解锁《命运星盘详批》'; }
         });
     });
   }
