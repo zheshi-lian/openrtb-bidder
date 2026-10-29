@@ -26,7 +26,7 @@ tr:hover{background:#1a2744}
 
 
 <div style="border:1px solid #5b21b6;background:#12141a;color:#c7d6f5;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-bottom:14px">
-  <b>ℹ 数据来源</b>：本页直接读写 <code>/api/waterfall</code>（管理员鉴权），与运营后台
+  <b>ℹ 数据来源</b>：本页读写 <code>/api/publisher/waterfall</code>（媒体自助，作用域=你的站点），全局层在运营后台
   <a href="/strategy.html" style="color:#c4b5fd">strategy.html</a> 是同一份配置。<br>
   <b>模式</b>：<code>parallel</code> = 并行竞价（Bidding，所有需求方同时询价、最高者胜）；
   <code>sequential</code> = 串行瀑布（Waterfall，按层级依次询问）。<br>
@@ -49,7 +49,7 @@ tr:hover{background:#1a2744}
 <div class="panel">
   <h3>② 新增规则</h3>
   <div class="grid">
-    <div class="field"><label>作用域（域名，* = 全部）</label><input id="w-scope" placeholder="*"></div>
+    <div class="field"><label>作用域</label><input value="当前站点（登录媒体）" disabled></div>
     <div class="field"><label>广告位 ID（可空）</label><input id="w-unit" placeholder="au_xxx"></div>
     <div class="field"><label>国家（* = 全部）</label><input id="w-country" placeholder="*"></div>
     <div class="field"><label>需求方 <span style="color:#f87171">*</span></label><input id="w-src" placeholder="MAX / AdMob / 自有 DSP…"></div>
@@ -111,14 +111,15 @@ async function loadWf(){
   const tb=document.getElementById('wtbl');
   let rows=[];
   try {
-    const r=await fetch('/api/waterfall',{headers:{'Accept':'application/json'}});
-    if(r.status===401){ tb.innerHTML='<tr><td colspan="11" class="empty">需要管理员登录才能查看配置（401）。<br>请先在运营后台登录，或前往 <a href="/strategy.html" style="color:#c4b5fd">strategy.html</a>。</td></tr>'; return; }
+    const r=await fetch('/api/publisher/waterfall',{headers:{'Accept':'application/json'}});
+    if(r.status===401){ tb.innerHTML='<tr><td colspan="11" class="empty">需要登录开发者账号（401）。<br>请先登录，或前往 <a href="/login.html" style="color:#c4b5fd">登录页</a>。</td></tr>'; return; }
     if(!r.ok){ tb.innerHTML='<tr><td colspan="11" class="empty">加载失败：HTTP '+r.status+'</td></tr>'; return; }
-    rows=await r.json();
+    const d=await r.json();
+    rows = Array.isArray(d) ? d : (d.rows || []);
   } catch(e){ tb.innerHTML='<tr><td colspan="11" class="empty">加载失败：'+esc(e.message)+'</td></tr>'; return; }
 
   if(!Array.isArray(rows)||!rows.length){
-    tb.innerHTML='<tr><td colspan="11" class="empty">当前<b>没有任何规则</b>（不是加载失败）。<br>可在上方「② 新增规则」添加，或到 <a href="/strategy.html" style="color:#c4b5fd">运营后台</a> 配置。</td></tr>';
+    tb.innerHTML='<tr><td colspan="11" class="empty">当前<b>你的站点没有任何规则</b>（不是加载失败）。<br>在上方「② 新增规则」添加即可——平台自有需求方 zhuque-dsp 已接入，加一条 parallel 规则就能参与竞价。</td></tr>';
     return;
   }
   window._wfRows = rows;
@@ -169,8 +170,8 @@ async function moveWf(id, otherId){
   if (!a || !b) return;
   // 两层互换 position（PUT 部分更新），完成后刷新重渲染
   await Promise.all([
-    fetch('/api/waterfall/'+a.id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ position: b.position }) }),
-    fetch('/api/waterfall/'+b.id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ position: a.position }) })
+    fetch('/api/publisher/waterfall/'+a.id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ position: b.position }) }),
+    fetch('/api/publisher/waterfall/'+b.id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ position: a.position }) })
   ]);
   msg('层序已调整');
   loadWf();
@@ -179,25 +180,26 @@ async function moveWf(id, otherId){
 async function addWf(){
   const src=document.getElementById('w-src').value.trim();
   if(!src){ msg('需求方必填', true); return; }
-  const body={ scope:document.getElementById('w-scope').value.trim()||'*',
+  const body={ scope:undefined, // 服务端按登录媒体强制 scope
+    
     ad_unit_id:document.getElementById('w-unit').value.trim(),
     country:document.getElementById('w-country').value.trim()||'*',
     demand_source:src, position:+document.getElementById('w-pos').value||0,
     floor_cny:+document.getElementById('w-floor').value||0,
     mode:document.getElementById('w-mode').value, timeout_ms:+document.getElementById('w-timeout').value||0 };
-  const r=await fetch('/api/waterfall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await fetch('/api/publisher/waterfall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok){ msg('失败：'+(d.error||('HTTP '+r.status)), true); return; }
   msg('已新增（id='+d.id+'）'); document.getElementById('w-src').value=''; loadWf();
 }
 async function tglWf(id,on){
-  const r=await fetch('/api/waterfall/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:on})});
+  const r=await fetch('/api/publisher/waterfall/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:on})});
   if(!r.ok){ const d=await r.json().catch(()=>({})); msg('失败：'+(d.error||('HTTP '+r.status)), true); } else msg('已更新');
   loadWf();
 }
 async function delWf(id){
   if(!confirm('确认删除规则 #'+id+'？')) return;
-  const r=await fetch('/api/waterfall/'+id,{method:'DELETE'});
+  const r=await fetch('/api/publisher/waterfall/'+id,{method:'DELETE'});
   if(!r.ok){ const d=await r.json().catch(()=>({})); msg('失败：'+(d.error||('HTTP '+r.status)), true); } else msg('已删除');
   loadWf();
 }

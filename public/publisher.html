@@ -106,28 +106,9 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
 
   <div class="card">
     <h3>我的 Waterfall / Bidding 配置（自助）</h3>
-    <div class="hint">按「广告单元 × 国家」给多个需求方排优先级与底价。平台自有需求方与其他 Network 走同一条拍卖、同一套 eCPM′ 排序。
-      本页配置<b>仅作用于你自己的媒体域名</b>（scope = 你的域名），与运营后台的全局配置（scope=*）互不干扰；同一需求方在你域内的优先级可被你覆盖。</div>
-    <div class="row" style="margin-top:8px">
-      <div><label>广告单元（默认：全站）</label><select id="pw-au"></select></div>
-      <div><label>国家（默认：全部 *）</label><input id="pw-country" value="*" placeholder="如 JP / *"></div>
-      <div><label>需求方</label><input id="pw-src" list="pwSrcList" value="zhuque-dsp" placeholder="如 zhuque-dsp">
-        <datalist id="pwSrcList"><option value="zhuque-dsp">平台自有需求方（默认，已接入即可竞价）</option></datalist></div>
-      <div><label>层级 position（越小越先）</label><input id="pw-pos" type="number" value="0" style="width:90px"></div>
-      <div><label>底价(¥，0=不限)</label><input id="pw-floor" type="number" value="0" step="0.1" style="width:90px"></div>
-      <div><label>模式</label><select id="pw-mode"><option value="parallel">parallel 并行（推荐）</option><option value="sequential">sequential 串行</option></select></div>
-      <div><label>超时(ms，0=平台默认)</label><input id="pw-timeout" type="number" value="0" style="width:90px"></div>
-      <div style="flex:0 0 auto"><button id="pwAddBtn" onclick="pwAdd()">新增规则</button></div>
-    </div>
-    <div class="hint" style="margin-top:6px">不知道怎么填？点
-      <button class="chip" type="button" onclick="pwQuick()">用推荐值</button>
-      直接按「全站 + 全部国家 + 平台自有需求方 + 并行」建一条，先跑起来，再按广告位 / 国家细分。</div>
-    <div class="hint" id="pwFloorTip" style="margin-top:4px">底价建议加载中…</div>
-    <div class="tablewrap"><table style="width:100%;margin-top:10px;border-collapse:collapse">
-      <thead><tr><th>id</th><th>广告单元</th><th>国家</th><th>需求方</th><th>层级</th><th>底价</th><th>模式</th><th>状态</th><th></th></tr></thead>
-      <tbody id="pwBody"><tr><td colspan="9" class="hint">加载中…</td></tr></tbody>
-    </table></div>
-    <div class="hint" id="pwMsg"></div>
+    <div class="hint">按「广告单元 × 国家」给多个需求方排优先级与底价，仅作用于你自己的媒体域名。
+      配置入口已收敛到专项页（含可视化分层、层序调整、多 Network eCPM 对比）：<a href="/waterfall.html" style="color:#c4b5fd">waterfall.html → Waterfall 配置</a>。
+      新手一键起量：到专项页点「用推荐值」即可按「全站 + 全部国家 + 平台自有需求方 + 并行」建一条先跑起来。</div>
   </div>
 
   <div class="card">
@@ -342,7 +323,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       });
       pick('html');
     }
-    whoami(); renderImp(); loadUnits(); loadReport(); pwLoad(); gtLoad(); whereInit(); loadFloorSuggest();
+    whoami(); renderImp(); loadUnits(); loadReport(); gtLoad(); whereInit(); loadFloorSuggest();
     if (window.PubKit) {
       PubKit.currentStep('pubSteps', 'sdk');
       PubKit.reviewBanner('pubReview');
@@ -407,110 +388,6 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       finally{ if(btn){ btn.disabled=false; btn.textContent='一键应用'; } }
     }
 
-    // ── 媒体侧 Waterfall / Bidding 自助配置：GET/POST/PUT/DELETE /api/publisher/waterfall ──
-    // scope 由服务端按登录账号的域名强制写入，前端只传业务字段，拿不到别人的配置也改不了。
-    async function pwLoad(){
-      var tb = document.getElementById('pwBody'); if (!tb) return;
-      var d = whoami(); if (!d) { tb.innerHTML = '<tr><td colspan="9" class="hint">请先登录开发者账号</td></tr>'; return; }
-      try {
-        var r = await fetch('/api/publisher/waterfall', { headers: { 'Accept': 'application/json' } });
-        if (r.status === 401) { tb.innerHTML = '<tr><td colspan="9" class="hint">需要开发者登录（401）</td></tr>'; return; }
-        var j = await r.json(); var rows = (j && j.rows) || [];
-        tb.innerHTML = rows.length ? rows.map(function (x) {
-          return '<tr><td>' + x.id + '</td><td>' + (x.ad_unit_id || '*') + '</td><td>' + (x.country || '*') + '</td><td>' + esc(x.demand_source) + '</td><td>' + x.position + '</td><td>¥' + (+x.floor_cny).toFixed(2) + '</td><td>' + esc(x.mode || 'parallel') + '</td><td>' + (Number(x.enabled) ? '启用' : '停用') + '</td>' +
-            '<td><button onclick="pwToggle(' + x.id + ',' + (Number(x.enabled) ? 0 : 1) + ')">' + (Number(x.enabled) ? '停用' : '启用') + '</button> <button onclick="pwDel(' + x.id + ')">删</button></td></tr>';
-        }).join('') : '<tr><td colspan="9" class="hint">还没有规则：点上面的「用推荐值」，再点「新增规则」即可（与运营后台的全局配置互不影响）</td></tr>';
-      } catch (e) { tb.innerHTML = '<tr><td colspan="9" class="hint">ERR ' + esc(e.message) + '</td></tr>'; }
-    }
-    // 建议底价：来自 GET /api/publisher/floor-suggest（只读，EMA 清盘价 / 自己近 7 日成交中位数 ×0.9）
-    var _floorSuggest = 0;
-    async function loadFloorSuggest(){
-      var tip = document.getElementById('pwFloorTip');
-      if (!tip) return;
-      if (!whoami()) { tip.textContent = '登录后给你「建议底价」（基于你自己近 7 日的真实成交价）。'; return; }
-      try {
-        var r = await fetch('/api/publisher/floor-suggest', { headers: { 'Accept': 'application/json' } });
-        var j = await r.json().catch(function(){ return {}; });
-        var s = Number(j.suggested_floor_cny || 0);
-        var c = j.comparator || {};
-        _floorSuggest = s;
-        if (!s) {
-          tip.innerHTML = '建议底价：<b>暂无</b>（近 7 日还没有成交样本，给不出可信建议）。先用 <b>0（不限）</b> 跑起来拿量，有量后再回来调。';
-          return;
-        }
-        var src = j.source === 'ema_clearing_price' ? '实时清盘价 EMA' : '近 7 日成交中位数 ×0.9';
-        tip.innerHTML = '建议底价 <b>¥' + s.toFixed(2) + '</b>（来源：' + src + '，样本 ' + (c.sample_size || 0) + ' 条；' +
-          '你的近 7 日成交均价 ¥' + Number(c.win7d_avg_cny || 0).toFixed(4) + ' / 中位 ¥' + Number(c.win7d_median_cny || 0).toFixed(4) + '）' +
-          ' <button class="chip" type="button" onclick="pwUseFloor()">填为底价</button>' +
-          '<div style="margin-top:3px">底价高于成交价会直接没量；不确定的时候用 0（不设底价），让竞价自己跑。</div>';
-      } catch (e) { tip.textContent = '底价建议加载失败（不影响使用）：' + e.message; }
-    }
-    function pwUseFloor(){
-      var el = document.getElementById('pw-floor');
-      if (el) el.value = _floorSuggest ? _floorSuggest.toFixed(2) : '0';
-      var tip = document.getElementById('pwFloorTip');
-      if (tip && _floorSuggest) {
-        var d = document.createElement('div');
-        d.style.color = '#86efac';
-        d.textContent = '已填入建议底价 ¥' + _floorSuggest.toFixed(2) + '，点「新增规则」生效。';
-        tip.appendChild(d);
-      }
-    }
-    // 「用推荐值」：把表单一键填成能直接跑起来的组合（走查反馈：8 个字段全空，没人知道该填什么）
-    function pwQuick(){
-      var g = function(id){ return document.getElementById(id); };
-      if (g('pw-au')) g('pw-au').value = '';
-      if (g('pw-country')) g('pw-country').value = '*';
-      if (g('pw-src')) g('pw-src').value = 'zhuque-dsp';
-      if (g('pw-pos')) g('pw-pos').value = '0';
-      if (g('pw-floor')) g('pw-floor').value = '0';
-      if (g('pw-mode')) g('pw-mode').value = 'parallel';
-      if (g('pw-timeout')) g('pw-timeout').value = '0';
-      var m = document.getElementById('pwMsg');
-      if (m) m.textContent = '已填入推荐值：全站 + 全部国家 + 平台自有需求方 + 并行 + 不限底价。点「新增规则」就生效。';
-    }
-    async function pwAdd(){
-      var m = document.getElementById('pwMsg'), btn = document.getElementById('pwAddBtn');
-      var d = whoami();
-      // 关键修复：原来「未登录 / 不是开发者身份」时直接 return，页面上没有任何反馈 → 表现为"点了没反应"。
-      if (!d) { if (m) m.innerHTML = '请先<a href="/login.html">登录开发者账号</a>：只有开发者身份能配置自己站点的 Waterfall。'; return; }
-      var srcEl = document.getElementById('pw-src');
-      var src = (srcEl && srcEl.value ? srcEl.value : '').trim();
-      if (!src) { if (m) m.textContent = '需求方必填（默认已填 zhuque-dsp = 平台自有需求方；接了别的 Network 就填它的标识）。'; return; }
-      var body = {
-        ad_unit_id: (document.getElementById('pw-au').value || '').trim(),
-        country: (document.getElementById('pw-country').value || '').trim() || '*',
-        demand_source: src,
-        position: +document.getElementById('pw-pos').value || 0,
-        floor_cny: +document.getElementById('pw-floor').value || 0,
-        mode: document.getElementById('pw-mode').value,
-        timeout_ms: +document.getElementById('pw-timeout').value || 0
-      };
-      if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
-      if (m) m.textContent = '提交中…';
-      try {
-        var r = await fetch('/api/publisher/waterfall', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        var j = await r.json().catch(function () { return {}; });
-        if (!r.ok) { if (m) m.textContent = '新增失败：' + (j.error || ('HTTP ' + r.status)); return; }
-        if (m) m.innerHTML = '已新增规则 id=' + j.id + '（作用域=' + esc(j.scope || d) + '，只对你的站点生效）' +
-          '<div style="margin-top:3px;color:#86efac">约 <b>3 秒</b>内生效（竞价候选快照 TTL≈3s）；已经发出的请求不受影响。</div>';
-        if (window.UI && UI.toast) UI.toast('规则已新增', 'ok');
-        pwLoad();
-      } catch (e) { if (m) m.textContent = 'ERR ' + e.message; }
-      finally { if (btn) { btn.disabled = false; btn.textContent = '新增规则'; } }
-    }
-    function pwMsg(html){ var m = document.getElementById('pwMsg'); if (m) m.innerHTML = html; }
-    async function pwToggle(id, on){
-      var r = await fetch('/api/publisher/waterfall/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: on }) });
-      if (r.ok) { pwLoad(); pwMsg('规则 #' + id + ' 已' + (on ? '启用' : '停用') + '<div style="margin-top:3px;color:#86efac">约 3 秒内生效。</div>'); }
-      else { var j = await r.json().catch(function () { return {}; }); pwMsg('失败：' + esc(j.error || r.status)); }
-    }
-    async function pwDel(id){
-      if (!confirm('删除规则 #' + id + '？')) return;
-      var r = await fetch('/api/publisher/waterfall/' + id, { method: 'DELETE' });
-      if (r.ok) { pwLoad(); pwMsg('规则 #' + id + ' 已删除<div style="margin-top:3px;color:#86efac">约 3 秒内生效。</div>'); }
-      else { var j = await r.json().catch(function () { return {}; }); pwMsg('失败：' + esc(j.error || r.status)); }
-    }
   </script>
 
 <script src="/sitemap.js?v=d035a66d10"></script>
