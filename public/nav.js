@@ -9,17 +9,18 @@
  *
  * ★ 口径修正（2026-10-28）：平台里是【三条各自独立的链路】，不是"三个角色看同一条链路"。
  *   旧文案「三个角色，一条链路」是错的——广告主、开发者、运营走的是三件事：
- *     ① 广告主链路：充值 → 建计划 → 竞价 → 二价扣费 → 归因 → 越投越准（花钱买用户）
- *     ② 开发者链路：接 SDK → 广告位 → 多买方竞价 → 展示计量 → 分成结算（把流量卖钱）
+ *     ① 广告主链路：充值 → 建计划 → 竞价 → 二价扣费 → 归因 → 越投越准（投放）
+ *     ② 开发者链路：接 SDK → 广告位 → 多买方竞价 → 展示计量 → 分成结算（变现）
  *     ③ 运营管理链路：准入合规 → 反作弊 → 模型门禁 → 双端账本 → 结算风控（把两边的账对平）
  *   三者互相依赖但不合并：同一个 imp_id 会在三条链路上各落下一条记录，这才是对账能平的原因。
  *   编号全站唯一，不得在某一页里另排一套：① 广告主 ② 开发者 ③ 运营管理。
  * ==========================================================================*/
 window.__APPLINK_DEMO = {
+  // 2026-10-30：进阶专区撤出演示中心目录呈现（用户裁决：无更高价值点不占版面）；special 清单保留供 publisher-demo 等页引用，仅不在 demo.html 呈现。
   links: [
     { key: 'adv', no: '①', href: '/advertiser-demo.html', min: '约 5 分钟',
-      label: '① 广告主链路 Advertiser · 花钱买用户', short: '广告主链路', title: '广告主 · 投放流程演示',
-      outcome: '花钱买用户',
+      label: '① 广告主链路 Advertiser · 投放', short: '广告主链路', title: '广告主 · 投放流程演示',
+      outcome: '投放获客',
       q: '我的预算怎么花、花到哪、效果怎么证明？',
       desc: '给目标与预算，系统代管定向、出价与调优；赢者只按第二名扣钱，每一笔消耗可查、每一次转化可对账。',
       tell: '你给预算和目标，我们帮你买到人，只按第二名扣钱，每一笔都能查。',
@@ -28,8 +29,8 @@ window.__APPLINK_DEMO = {
             '站内事件 + MMP 六家 / SKAN 双通道，同一曝光只计一次转化'],
       table: 'adv_ledger（扣费）· conv_log（转化）· bid_win_log（成交）' },
     { key: 'dev', no: '②', href: '/publisher-demo.html', min: '约 5 分钟',
-      label: '② 开发者链路 Publisher · 把流量卖钱', short: '开发者链路', title: '开发者 (Publisher) · 变现全景',
-      outcome: '把流量卖钱',
+      label: '② 开发者链路 Publisher · 变现', short: '开发者链路', title: '开发者 (Publisher) · 变现全景',
+      outcome: '流量变现',
       q: '我的流量怎么卖出更高价、钱什么时候到我账上？',
       desc: '一次接入，多家买方同场竞价抬升 eCPM；19 种形态（含 6 种 AI 原生位）一套引擎，分成实时入账。',
       tell: '一次请求让所有买家抢，谁给得多谁上，按约定比例实时入账。',
@@ -38,7 +39,7 @@ window.__APPLINK_DEMO = {
             '服务端 S2S HMAC 签收才结算；收益可 1:1.2 转为投放额度'],
       table: 'ad_units · bid_win_log · network_ledger' },
     { key: 'ops', no: '③', href: '/operations-demo.html', min: '约 5 分钟',
-      label: '③ 运营管理链路 Ops · 把账算平', short: '运营管理链路', title: '运营 · 三本账互印演示',
+      label: '③ 运营管理链路 Ops · 对账', short: '运营管理链路', title: '运营 · 三本账互印演示',
       outcome: '把两边的账对平',
       q: '两边的钱和数，怎么证明对得上？',
       desc: '广告生意最容易扯皮的是「数对不上」——用两条独立账本 + 同一条 imp_id 串起曝光到结算，逐笔可追溯。',
@@ -234,10 +235,10 @@ window.__APPLINK_DEMO = {
     //   一级菜单 = 演示中心 + ①②③ 三条链路 + 专项演示索引（去掉了原来的「第 N 站」线性编号，
     //   因为平台里并不是一条走到底的路线：三条链路各自独立，谁先看都行）。
     { label: 'Demo · 演示与示例', home: '/demo.html',
-      desc: '演示中心：三条链路（① 广告主花钱买用户 / ② 开发者把流量卖钱 / ③ 运营管理把账算平）+ 专项演示索引；全部免登录，数据来自真实接口。',
+      desc: '演示中心：三条链路（① 广告主投放 / ② 开发者变现 / ③ 运营对账）；全部免登录，数据来自真实接口。',
       items: ([{ href: '/demo.html', label: '演示中心 · 三条链路全景 Demo Center' }])
         .concat(window.__APPLINK_DEMO.links.map(function (x) { return { href: x.href, label: x.label }; }))
-        .concat([{ href: '/demo.html#special', label: '进阶专区 · 机制专项演示 Advanced Demos' }]),
+    ,
       // 归位记录（2026-10-19）：6 个需登录的后台页已移去控制台三级目录，见 sitemap.js 底部注释。
     },
   ];
@@ -733,6 +734,32 @@ window.__APPLINK_DEMO = {
       });
       fetch('/api/admin/logout', { method: 'POST' }).catch(function () {});
       location.href = '/login.html';   // 落到登录页，方便直接换账号（与控制台顶栏登出行为一致）
+    });
+  })();
+
+  // ★ 悬停预取（2026-10-30 点击慢修复）：悬停/聚焦内链即预拉目标页，配合 HTML 20s 短缓存，
+  //   点击 = 0 请求瞬时渲染。同 URL 只挂一次；触屏无 hover 不触发。
+  (function () {
+    var done = {};
+    function prefetch(href) {
+      try {
+        var u = new URL(href, location.href);
+        if (u.origin !== location.origin) return;
+        if (u.pathname === location.pathname && u.search === location.search) return;
+        if (done[u.href]) return;
+        done[u.href] = 1;
+        var l = document.createElement('link');
+        l.rel = 'prefetch'; l.as = 'document'; l.href = u.href;
+        document.head.appendChild(l);
+      } catch (e) {}
+    }
+    document.addEventListener('pointerover', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) prefetch(a.getAttribute('href'));
+    }, { passive: true });
+    document.addEventListener('focusin', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) prefetch(a.getAttribute('href'));
     });
   })();
 })();

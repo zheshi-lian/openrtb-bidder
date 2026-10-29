@@ -230,7 +230,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       const dl = (d.dim_label||'广告位');
       const fmtKey = function(k){ if(document.getElementById('drillDim').value==='day'){ const d=new Date(k); if(!isNaN(d)) return (d.getMonth()+1)+'月'+d.getDate()+'日'; } return k; };
       const hPrefix = '<b style="font-size:13px">维度：'+dl+' · 近 '+d.days+' 天</b>' + (!(d.rows||[]).length ? '<div class="muted">该维度在窗口内没有请求样本。</div>' : '');
-      pageRows('drill', d.rows||[], 12, function(slice){
+      pageRows('drill', d.rows||[], 10, function(slice){
         return '<div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>'+dl+'</th><th>请求</th><th>胜出</th><th>填充率</th><th>请求 eCPM</th><th>收益(分成)</th></tr></thead><tbody>' +
           slice.map(function(r){
             const fr = r.fill_rate==null ? '—' : (r.fill_rate*100).toFixed(1)+'%';
@@ -435,7 +435,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 <script>Onboarding.mount('publisher','onb');
 if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
 
-<script src="/domainnav.js?v=63eb049328"></script>
+<script src="/domainnav.js?v=1926a0f337"></script>
 <!-- 「混合变现看板」与其占位说明卡均已移除：
      空壳看板会被当成 bug，"规划中/等数据源"式路线图说明不属于产品页面。
      运营侧实现仍在 /ops-lab.html（GET /api/admin/monetization/mixed）；

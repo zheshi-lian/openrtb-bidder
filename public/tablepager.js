@@ -10,8 +10,8 @@
  */
 (function () {
   'use strict';
-  var DEFAULT_PAGE_SIZE = 15;
-  var THRESHOLD = 15; // 行数不超过该值不翻页
+  var DEFAULT_PAGE_SIZE = 10;   // 2026-10-30 统一默认 10 行/页
+  var THRESHOLD = 10;  // 行数不超过该值不翻页（与默认页大小一致）
   var CSS = '.tp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;margin-top:6px;font-size:12px;color:#9aa0ad;background:#12141a;border:1px solid #262a35;border-radius:8px}' +
     '.tp-bar button{padding:3px 10px;font-size:12px;border:1px solid #343946;background:#15171f;color:#c8ccd6;border-radius:6px;cursor:pointer}' +
     '.tp-bar button:disabled{opacity:.4;cursor:default}' +
@@ -49,7 +49,7 @@
       '<span>第 <b class="tp-cur"></b> / <b class="tp-total"></b> 页</span>' +
       '<button type="button" class="tp-prev">上一页</button>' +
       '<button type="button" class="tp-next">下一页</button>' +
-      '<span>每页 <select class="tp-size"><option value="15">15</option><option value="50">50</option><option value="0">全部</option></select> 行</span>';
+      '<span>每页 <select class="tp-size"><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="0">全部</option></select> 行</span>';
     bar.querySelector('.tp-prev').addEventListener('click', function () { state.page--; render(table, state); });
     bar.querySelector('.tp-next').addEventListener('click', function () { state.page++; render(table, state); });
     bar.querySelector('.tp-size').addEventListener('change', function () {

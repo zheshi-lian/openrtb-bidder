@@ -49,11 +49,12 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 @keyframes fx-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
 @keyframes fx-slide{from{transform:translateX(140%);opacity:0}to{transform:translateX(0);opacity:1}}</style>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
+<link rel="stylesheet" href="/demo-chain.css?v=1a5fbeb7c2">
 </head>
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
-<div style="max-width:1240px;margin:10px auto 0;padding:0 20px;line-height:1.6;color:#9aa0ad">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主链路</a> ｜ <b style="color:#eceef2">② 开发者链路（本页）</b> ｜ <a href="/reports.html" style="color:#c4b5fd;">③ 运营管理链路</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a> ｜ <a href="/demo.html#special" style="color:#c4b5fd;">进阶专区</a></div>
+<div style="max-width:1240px;margin:10px auto 0;padding:0 20px;line-height:1.6;color:#9aa0ad">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主投放</a> ｜ <b style="color:#eceef2">② 开发者变现（本页）</b> ｜ <a href="/reports.html" style="color:#c4b5fd;">③ 运营对账</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a></div>
   <h1>开发者 (Publisher) 演示 · 19 种广告形态（含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</h1>
   <div class="sub" style="font-size:13px;margin-bottom:10px">主线按 <b>① 接入 → ② 收入公式 → ③ 库存 → ④⑤ 排序 → ⑦ 汇总</b> 走完约 10 分钟；⑥⑧⑨⑩ 为进阶面板，按需展开。</div>
   <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
@@ -105,7 +106,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <div class="panel" data-link="dev" style="margin-bottom:14px">
     <h3 style="margin:0 0 6px">③ 你的库存 · 19 种形态 <span class="tag">开发者链路 · 第 2 步</span></h3>
     <div class="sub" style="font-size:12px"><b>聚合长尾流量</b> = 把大量长尾 App 开发者的广告位聚合起来，以不同<b>形态</b>呈现；下方用"假想媒体"代表被聚合的一家长尾流量，把形态跑一遍：竞价 → 渲染 →（激励视频）S2S 结算 + OMID + 设备指纹。形态 ≠ 平台，真正的"外部需求方(DSP)接入"见「外部 DSP 接入」页。<br>
-      <b>19 种形态按变现贡献分三组</b>：<b style="color:#34d399">重点推荐（6 种）</b>——通用侧三大高价值 + AI 原生位三大主力，eCPM 大头在这，优先接入；<b>AI 场景位（3 种）</b>——随 AI 应用场景按需开启；<b>基础与长尾（10 种）</b>——保填充、扩覆盖。6 种重点推荐全部有独立说明页。</div>
+      <b>为什么要有 19 种？</b>开发者的收益 = 可竞价的「场景覆盖度」：用户在打游戏（插屏/试玩）、看内容（原生/banner）、完成任务（激励/任务奖励）、错过弹窗（开屏）——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。不是都要接：按变现贡献分三组，<b style="color:#34d399">主推 6 种</b>（激励视频/插屏/原生 + 3 个 AI 原生主力）优先接入即可覆盖大头。<br><b>19 种形态按变现贡献分三组</b>：<b style="color:#34d399">重点推荐（6 种）</b>——通用侧三大高价值 + AI 原生位三大主力，eCPM 大头在这，优先接入；<b>AI 场景位（3 种）</b>——随 AI 应用场景按需开启；<b>基础与长尾（10 种）</b>——保填充、扩覆盖。6 种重点推荐全部有独立说明页。</div>
   </div>
   <div class="grid" id="cards"></div>
   <!-- ④ Prebid.js 头部竞价（开发者侧）：把同一广告位同时卖给多家，抬高出价 -->
@@ -430,12 +431,12 @@ const FORMATS=[
   {fmt:'ai_followup',grp:2,name:'AI 追问建议位',desc:'AI 应用 · ≤44px',seo:'/ai-native-ad.html'},
   {fmt:'ai_reward',grp:2,name:'AI 自愿激励位',desc:'AI 应用 · 换奖励 ≤132px（任务完成）',seo:'/ai-native-ad.html'},
   // ── 组3 · 基础与长尾覆盖 ──
-  {fmt:'banner',grp:3,name:'横幅',desc:'320×50 / 自适应 · 最小接入集',seo:'/product-spec.html'},
+  {fmt:'banner',grp:3,name:'横幅',desc:'标准展示位 320×50/自适应 · 静态或轻动效，适合信息流内嵌与打底填充（≠互动广告）',seo:'/product-spec.html'},
   {fmt:'mrec',grp:3,name:'中矩形',desc:'300×250 · 最小接入集',seo:'/product-spec.html'},
   {fmt:'splash',grp:3,name:'开屏',desc:'启动页全屏（带跳过倒计时）',seo:'/app-open-ad.html'},
   {fmt:'app_open',grp:3,name:'应用开屏',desc:'冷启动首屏 · 5s 内可跳过',seo:'/product-spec.html'},
   {fmt:'float',grp:3,name:'浮标广告',desc:'右下角悬浮小窗（浮动动效·可关闭）',seo:'/product-spec.html'},
-  {fmt:'interactive',grp:3,name:'互动广告',desc:'富媒体（转盘/抽奖/游戏化）',seo:'/product-spec.html'},
+  {fmt:'interactive',grp:3,name:'互动广告',desc:'游戏化富媒体：大转盘/刮刮卡/签到抽奖 · 重互动强参与，适合运营活动位（≠横幅）',seo:'/product-spec.html'},
   {fmt:'view',grp:3,name:'应用内 View',desc:'Activity + 像素坐标 → addView 到视图树',seo:'/product-spec.html'},
   {fmt:'icon',grp:3,name:'图标/下载',desc:'小图 + 落地',seo:'/product-spec.html'},
   {fmt:'push',grp:3,name:'推送',desc:'服务端下发',seo:'/product-spec.html'},
@@ -544,7 +545,11 @@ async function runOne(fmt, simulate){
     if(fmt==='splash') renderSplash(render, ext);
     else if(fmt==='interstitial') renderInterstitial(render, ext);
     else renderFloat(render, ext);
-  } else { // interactive / banner / icon / app_open / mrec (HTML) → iframe 承载，避免 position:fixed 溢出卡片
+  } else if(fmt==='interactive'){
+    // 大转盘抽奖（2026-10-30 用户裁决：转盘比静态卡更有表现力）
+    render.classList.add('ad-stage'); render.style.minHeight='230px';
+    renderInteractiveWheel(render);
+  } else { // banner / icon / app_open / mrec (HTML) → iframe 承载，避免 position:fixed 溢出卡片
     renderHtmlAd(render, adm);
   }
   return true;
@@ -556,6 +561,7 @@ async function renderRewarded(render,r,simulate){
   if(!v||!v.mediaUrl){ render.textContent='VAST 解析失败'; return false; }
   log(`[rewarded] VAST ${v.ver} · AdVerifications=${v.omid} · 时长 ${v.duration} · media=${v.mediaUrl.slice(0,40)}…`);
   const video=document.createElement('video'); video.controls=true; video.src=v.mediaUrl; video.style.width='100%';
+  video.muted=true; video.autoplay=true; video.setAttribute('playsinline','');  // 2026-10-30：卡内直接开播（muted 规避自动播放拦截），完播仍触发结算；此前停在海报帧被走查评为无说服力
   render.appendChild(video);
   const fired={};
   const track=ev=>{ const u=v.tracking[ev]; if(u&&!fired[ev]){ fired[ev]=1; fire(u); log('[rewarded] tracking ▸ '+ev,'y'); } };
@@ -595,6 +601,34 @@ async function settle(impid,cid,watched,duration,simulate){
   $('#fplast').textContent = (ok?'GRANTED':'REJECT:'+(res.why||'')) + (res.deviceFpCount?(' · 设备计数='+res.deviceFpCount):'');
   addSummary('rewarded', 'vast4', ok?'GRANTED ✓':'REJECT:'+res.why);
   return ok;
+}
+
+function renderInteractiveWheel(host){
+  const prizes=['✦ 100 积分','🎁 会员 7 天','✦ 50 积分','🎫 优惠券','✦ 8 积分','📦 实物礼包'];
+  const colors=['#8b5cf6','#6d28d9','#a78bfa','#7c3aed','#8b5cf6','#5b21b6'];
+  const seg=360/prizes.length;
+  let w='<div style="display:flex;flex-direction:column;align-items:center;padding:8px 0">'
+    +'<div style="position:relative;width:190px;height:190px">'
+    +'<div class="wheel" style="width:190px;height:190px;border-radius:50%;border:6px solid #2b2340;position:relative;overflow:hidden;'
+    +'background:conic-gradient('+prizes.map((p,i)=>colors[i]+' '+(i*seg)+'deg '+((i+1)*seg)+'deg').join(',')+');transition:transform 3s cubic-bezier(.17,.67,.12,1)">'
+    +prizes.map((p,i)=>'<span style="position:absolute;left:50%;top:10px;transform-origin:50% 85px;transform:translateX(-50%) rotate('+(i*seg+seg/2)+'deg);'
+    +'font-size:10.5px;color:#fff;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.6);white-space:nowrap">'+p+'</span>').join('')+'</div>'
+    +'<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;'
+    +'background:#0c0d12;border:3px solid #a78bfa;display:flex;align-items:center;justify-content:center;font-size:10px;color:#c4b5fd;font-weight:700">抽奖</div>'
+    +'<div style="position:absolute;left:50%;top:-2px;transform:translateX(-50%);color:#fbbf24;font-size:16px">▼</div></div>'
+    +'<button class="wheel-go" style="margin-top:12px;padding:8px 22px;border:0;border-radius:9px;background:#8b5cf6;color:#fff;font-weight:700;cursor:pointer;font-size:12.5px">▶ 免费抽一次</button>'
+    +'<div class="wheel-rs" style="margin-top:8px;font-size:12px;color:#a7f3d0;min-height:18px"></div>'
+    +'<div style="font-size:10.5px;color:#64748b;margin-top:4px">互动广告 · 游戏化富媒体示例（演示素材）</div></div>';
+  host.innerHTML=w;
+  const wheel=host.querySelector('.wheel'),btn=host.querySelector('.wheel-go'),rs=host.querySelector('.wheel-rs');
+  let extra=0,spinning=false;
+  btn.onclick=function(){
+    if(spinning) return; spinning=true; rs.textContent='';
+    const idx=Math.floor(Math.random()*prizes.length);
+    extra+=720+(360-((idx*seg+seg/2)%360));   // 至少两圈 + 停在目标扇区
+    wheel.style.transform='rotate('+extra+'deg)';
+    setTimeout(function(){ spinning=false; rs.innerHTML='🎉 抽中「'+prizes[idx]+'」→ <a href="#" onclick="this.preventDefault" style="color:#c4b5fd">领到账户</a>'; },3100);
+  };
 }
 
 /* ===== 汇总表 ===== */
@@ -868,7 +902,7 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
 </div>
 
 <script src="/sitemap.js?v=d035a66d10"></script>
-<script src="/nav.js?v=cf0599a76e"></script>
+<script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
 <script src="/demo-roadmap.js?v=5ac26f5239"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>

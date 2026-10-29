@@ -243,6 +243,33 @@
     buildUnified(d, host, path, path === SITE.pathOf(d.parent));
   }
 
+  // ★ 悬停预取（2026-10-30 点击慢修复）：指针悬停/键盘聚焦任一内链，就提前拉目标页。
+  //   配合 HTML 的 20s 短缓存，悬停 0.3s+ 再点击 = 0 请求瞬时渲染（公网跨洋 0.6~2s 的
+  //   白屏直接消失）。同 URL 只挂一次 prefetch；触屏无 hover 不触发，idle 兜底仍在。
+  (function () {
+    var done = {};
+    function prefetch(href) {
+      try {
+        var u = new URL(href, location.href);
+        if (u.origin !== location.origin) return;
+        if (u.pathname === location.pathname && u.search === location.search) return;
+        if (done[u.href]) return;
+        done[u.href] = 1;
+        var l = document.createElement('link');
+        l.rel = 'prefetch'; l.as = 'document'; l.href = u.href;
+        document.head.appendChild(l);
+      } catch (e) {}
+    }
+    document.addEventListener('pointerover', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) prefetch(a.getAttribute('href'));
+    }, { passive: true });
+    document.addEventListener('focusin', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (a) prefetch(a.getAttribute('href'));
+    });
+  })();
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
   else render();
 })();

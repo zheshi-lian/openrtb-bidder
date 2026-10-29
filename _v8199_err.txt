@@ -1,7 +1,0 @@
-[SECURITY] 生产环境 RW_SECRET 取自 .rtb_secret 文件（非环境变量）。建议改为环境变量注入以提高安全性。
-[SECURITY] 生产环境未设置 DB_USER / DB_PASSWORD，将沿用代码内默认凭据。建议改为环境变量注入，避免凭据随仓库泄露。
-[SEED] 演示账号已启用（demobrand / demomedia，口令对齐 DEMO_PASSWORD）
-[llm] 端点探活成功 → 已恢复热路径真实评分
-[llm] 服务出口 IP = 2409:8a2b:a18:6400:6822:e74e:9e44:7d6e（若 LLM 端点被 Cloudflare 拦截，请将其加入该端点 Cloudflare 白名单，或设置 LLM_PROXY / 切换 LLM_BASE_URL）
-[llm] 端点探活成功 → 已恢复热路径真实评分
-[llm] 端点探活成功 → 已恢复热路径真实评分

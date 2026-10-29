@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>演示中心 · 三条链路，一个引擎 · AppLink</title>
-<meta name="description" content="AppLink 演示中心：平台上有三条各自独立的链路 —— ① 广告主链路（花钱买用户）、② 开发者链路（把流量卖钱）、③ 运营管理链路（把两边的账对平）。它们共享同一套记账口径，同一个 imp_id 串起曝光到结算，每一笔都能当场核对。">
+<meta name="description" content="AppLink 演示中心：平台上有三条各自独立的链路 —— ① 广告主链路（投放）、② 开发者链路（变现）、③ 运营管理链路（对账）。它们共享同一套记账口径，同一个 imp_id 串起曝光到结算，每一笔都能当场核对。">
 <link rel="canonical" href="https://dellai.xyz/demo.html">
 <!-- 演示中心（2026-10-28 重构为「三条链路」；2026-10-30 视觉重排）
      旧口径「三个角色，一条链路 / 第 1~4 站」是错的：平台里不是一条走到底的路线，
@@ -111,7 +111,7 @@
 <div class="wrap">
   <div class="kicker">DEMO CENTER · 演示中心</div>
   <h1>三条链路，一个引擎，<b>每一笔都能当场核对</b>。</h1>
-  <div class="sub">平台上有<b>三条各自独立的链路</b>，不是同一件事的四个视角：广告主用预算换用户，开发者用流量换收益，运营管理把两边的账对平。它们共享同一套记账口径 —— 同一个 <code>imp_id</code> 串起曝光到结算，所以两边的数能对上。下面按链路过滤内容，先挑你所在的角色。</div>
+  <div class="sub">平台上有<b>三条各自独立的链路</b>，不是同一件事的四个视角：广告主做投放，开发者做变现，运营做对账。它们共享同一套记账口径 —— 同一个 <code>imp_id</code> 串起曝光到结算，所以两边的数能对上。下面按链路过滤内容，先挑你所在的角色。</div>
 
   <!-- ── 优势大数字带（能力数字，非业绩数字）── -->
   <div class="stats">
@@ -124,9 +124,9 @@
   </div>
 
   <div class="roles">
-    <a class="role" href="/advertiser-demo.html"><span class="ic">🎯</span><em>① ADVERTISER · 花钱买用户</em><b>广告主：给目标，成本可预期</b><i>我的预算怎么花、花到哪、效果怎么证明？—— 30 秒走完投放全流程，逐笔对账。</i><span class="go">进入链路演示</span></a>
-    <a class="role" href="/publisher-demo.html"><span class="ic">💰</span><em>② PUBLISHER · 把流量卖钱</em><b>开发者：一次接入，多方抬价</b><i>我的流量怎么卖出更高价、钱什么时候到账？—— 19 种形态当场跑，收益公式当场算。</i><span class="go">进入链路演示</span></a>
-    <a class="role" href="/operations-demo.html"><span class="ic">⚖️</span><em>③ OPERATIONS · 把账算平</em><b>运营：三本账，当场互印</b><i>两边的钱和数，怎么证明对得上？—— 公开对账样例访客可看，逐笔真表登录即达。</i><span class="go">进入链路演示</span></a>
+    <a class="role" href="/advertiser-demo.html"><span class="ic">🎯</span><em>① ADVERTISER · 投放</em><b>广告主：给目标，成本可预期</b><i>我的预算怎么花、花到哪、效果怎么证明？—— 30 秒走完投放全流程，逐笔对账。</i><span class="go">进入链路演示</span></a>
+    <a class="role" href="/publisher-demo.html"><span class="ic">💰</span><em>② PUBLISHER · 变现</em><b>开发者：一次接入，多方抬价</b><i>我的流量怎么卖出更高价、钱什么时候到账？—— 19 种形态当场跑，收益公式当场算。</i><span class="go">进入链路演示</span></a>
+    <a class="role" href="/operations-demo.html"><span class="ic">⚖️</span><em>③ OPERATIONS · 对账</em><b>运营：三本账，当场互印</b><i>两边的钱和数，怎么证明对得上？—— 公开对账样例访客可看，逐笔真表登录即达。</i><span class="go">进入链路演示</span></a>
   </div>
 
   <!-- 路线图组件 /  #live 兼容旧锚点（原先第 1 站「平台实景」） -->
@@ -144,17 +144,6 @@
   <div class="sec-h" data-link="adv dev ops"><b>实证 · 正在真实跑通三条链路的产品</b><span>9 个免费产品本身就是闭环的实证 · 可点开亲手体验</span></div>
   <div id="liveBody" data-link="adv dev ops"><div class="sub">加载中…（/api/demo/showcase）</div></div>
 
-  <div class="sec-h" id="special" style="scroll-margin-top:96px" data-link="adv dev ops"><b>进阶专区 · 机制专项演示</b><span>看完链路再来看这里 —— 每个专项都标了它属于哪条链路</span></div>
-  <div class="scard" id="specialBody" data-link="adv dev ops"><div class="sub">加载中…（演示目录）</div></div>
-
-  <div class="note">
-    <b>从演示到上手：</b>这一页摊开的是机制，实际上手只有三件一次性动作，都在控制台自助完成，不需要销售介入。
-    <ol>
-      <li><a href="/register.html#publisher">注册开发者</a> / <a href="/register.html">注册广告主</a> —— 一个账户同时管理供需两侧</li>
-      <li>按 <a href="/docs.html">接入文档</a> 取 <code>api_key</code> 与一行 SDK 代码，或 <a href="/campaigns.html">建计划</a> 传素材</li>
-      <li>竞价自动开始；消耗、分成、归因在 <a href="/reports.html">报表</a> 逐笔核对，月度结算</li>
-    </ol>
-  </div>
   <div class="note">
     <b>口径与合规：</b>所有演示打的都是平台真实接口（TEST MODE，不产生真实扣费），口径见 <a href="/compliance.html">合规与测试说明</a>；
     演示里缺席的能力不冒充已上线，各演示页均标注「已上线 / 演示估算 / 规划中」。问题与建议走 <a href="/help.html">帮助中心 · 工单</a>。
@@ -162,7 +151,7 @@
 </div>
 
 <script src="/sitemap.js?v=d035a66d10"></script>
-<script src="/nav.js?v=cf0599a76e"></script>
+<script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
 <script src="/demo-roadmap.js?v=5ac26f5239"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
@@ -231,12 +220,7 @@
       + '<span class="w">' + esc(whoHtml(m[4])) + ' · 当场验证 →</span></a>';
   }).join(''));
 
-  // ④ 进阶专区（每个专项标它属于哪条链路）
-  put('specialBody', cat.special.map(function (x) {
-    return '<a class="dcard" href="' + esc(x.href) + '" data-link="' + esc(x.link || 'adv dev ops') + '">'
-      + '<b>' + esc(x.title) + '</b><span class="c">' + esc(x.desc) + '</span>'
-      + '<span class="lb">' + esc(whoHtml(x.link || 'adv dev ops')) + '</span></a>';
-  }).join(''));
+  
 })();
 
 /* 实证产品：/api/demo/showcase（只读公开端点）。
