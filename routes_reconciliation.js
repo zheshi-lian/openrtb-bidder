@@ -44,8 +44,10 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
     const [dups] = await pool.query(
       `SELECT campaign_id, COUNT(*) n FROM (
          SELECT campaign_id, req_id FROM bid_win_log
-          WHERE campaign_id > 0 AND is_test=0 AND created_at > NOW() - INTERVAL 30 DAY
+          WHERE campaign_id > 0 AND is_test=0 AND billable=1 AND created_at > NOW() - INTERVAL 30 DAY
           GROUP BY campaign_id, req_id HAVING COUNT(DISTINCT imp_id) > 1) t GROUP BY campaign_id`).catch(() => [[]]);
+    // 说明：只数 billable=1。重放留痕行（billable=0）本来就会让同一 req_id 有多个 imp_id，
+    // 把它当“重复拍卖”会把正确的幂等留痕误报成账务异常（刚上线时 7 条全是自家重放用例）。
     const [ledger] = await pool.query(
       `SELECT l.campaign_id, COUNT(*) n, SUM(l.charge_micros) charged, SUM(l.insufficient) bad
        FROM adv_ledger l FORCE INDEX (idx_cover_ledger)
@@ -57,14 +59,22 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
       `SELECT l.campaign_id, COUNT(*) n, COALESCE(SUM(l.charge_micros),0) amount
        FROM adv_ledger l WHERE l.insufficient=1 AND l.billable=1 GROUP BY l.campaign_id`);
     // 孤儿账本：扣了费但从未有胜出记录（测试回调 / 手工 curl / 日志丢行 / 重复投递）
+    // 口径修正 2026-10-30：
+    //   ① 覆盖判定不再排除 is_test=1 的胜出行 —— 测试链路现在同样写胜出行，有胜出就是有留痕；
+    //   ② is_test=1 计划的账本行是零金额记账（测试链路），不计入孤儿告警，单独计量。
+    // 旧口径把 94 条 0 元测试账本当成「孤儿扣费」长期报警，真正的收入泄漏反而被淹没。
     const [orphan] = await pool.query(
       `SELECT l.campaign_id, COUNT(*) n, COALESCE(SUM(l.charge_micros),0) charged
        FROM adv_ledger l FORCE INDEX (idx_cover_ledger)
-       WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id > 0
+       LEFT JOIN adv_campaign c ON c.id=l.campaign_id
+       WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id > 0 AND IFNULL(c.is_test,0)=0
          AND NOT EXISTS (SELECT 1 FROM bid_win_log w FORCE INDEX (idx_cover_wins)
-                        WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id
-                          AND w.is_test=0)
+                        WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id)
        GROUP BY l.campaign_id`);
+    const [[orphanTest]] = await pool.query(
+      `SELECT COUNT(*) n FROM adv_ledger l JOIN adv_campaign c ON c.id=l.campaign_id
+        WHERE l.billable=1 AND l.insufficient=0 AND c.is_test=1
+          AND NOT EXISTS (SELECT 1 FROM bid_win_log w WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id)`).catch(() => [[{ n: 0 }]]);
     const [[nb]] = await pool.query('SELECT COUNT(*) n FROM bid_win_log WHERE billable=0');
     const [[nb2]] = await pool.query('SELECT COUNT(*) n FROM adv_ledger WHERE billable=0');
 
@@ -101,8 +111,13 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
       //   served 明显大于 charged（WINS_WITHOUT_LEDGER）：有胜出但账本没记 = 真金白银收入漏记（Critical 收入泄漏）；
       //   charged 明显大于 served（OVERCHARGED）：账本记了无对应胜出，多属重复投递/外部伪造，已由 ORPHAN 隔离覆盖。
       const diff = served - charged;
+      const ledgerN = l ? Number(l.n) : 0;
+      const winN2 = w ? Number(w.n) : 0;
       if (Math.abs(diff) > Math.max(1, served * 0.05)) {
-        if (diff > 0) issues.push('WINS_WITHOUT_LEDGER');
+        // 区分「真的漏记账」与「账都记了、金额偏少」：两者处置方式完全不同。
+        // 旧口径只要 served > charged 就报 WINS_WITHOUT_LEDGER，实测 6 个计划的账本行数与胜出行数
+        // 完全相等（114 = 114），根本不是漏记账，而是历史零金额记账导致的总量偏小 → 误报成收入泄漏。
+        if (diff > 0) issues.push(ledgerN >= winN2 && winN2 > 0 ? 'UNDERCHARGED' : 'WINS_WITHOUT_LEDGER');
         else issues.push('OVERCHARGED');
       }
       rows.push({
@@ -129,8 +144,10 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
       summary: {
         campaigns: rows.length,
         wins_without_ledger: bad.filter(r => /WINS_WITHOUT_LEDGER/.test(r.issue)).length,
+        undercharged: bad.filter(r => /UNDERCHARGED/.test(r.issue)).length,
         overcharged: bad.filter(r => /OVERCHARGED/.test(r.issue)).length,
         orphan_ledger: bad.filter(r => /ORPHAN_LEDGER/.test(r.issue)).length,
+        orphan_test_ledger: Number(orphanTest && orphanTest.n) || 0,
         duplicate_auction: bad.filter(r => /DUPLICATE_AUCTION/.test(r.issue)).length,
         diff_cny: +((tCharged - tServed) / 1e6).toFixed(2),
         orphan_cny: +(tOrphan / 1e6).toFixed(2),
@@ -163,8 +180,12 @@ app.get('/api/reports/reconciliation/lines', security.requireScope('reconciliati
     const cid = Number(req.query.campaign_id) || 0;
     const pub = String(req.query.publisher || '').trim();
     const only = String(req.query.only || '').trim();   // mismatch = 只看有问题的行
+    // 默认只看生产账（is_test=0）：测试/演示链路是零金额记账，一行一行列出来只会把真问题挤出
+    // 最近的 200 行窗口。需要审计测试链路时显式带 ?include_test=1。
+    const includeTest = String(req.query.include_test || '') === '1';
     const f = ['w.created_at > NOW() - INTERVAL ? DAY'];
     const a = [days];
+    if (!includeTest) f.push('w.is_test=0');
     if (cid) { f.push('w.campaign_id=?'); a.push(cid); }
     if (pub) { f.push('w.publisher=?'); a.push(pub); }
     const [rows] = await pool.query(
@@ -196,8 +217,10 @@ app.get('/api/reports/reconciliation/lines', security.requireScope('reconciliati
       if (r.charge_micros == null && Number(r.win_billable) !== 0) issues.push('NO_LEDGER');
       else if (Number(r.insufficient) === 1) issues.push('INSUFFICIENT');
       else if (Number(r.ledger_billable) === 0) issues.push('LEDGER_NON_BILLABLE');
-      else if (Math.abs(charged - served) > 1) issues.push(charged > served ? 'OVERCHARGED' : 'UNDERCHARGED');
-      if (Number(r.win_billable) !== 0 && Math.abs(paid - expectedPay) > Math.max(1, Math.round(expectedPay * 0.02))) {
+      // 测试链路（is_test=1）是零金额记账：应收有值、扣费与分成故意为 0。
+      // 这里不能再按金额差报 UNDERCHARGED —— 那是设计行为，不是账实不符（旧口径每天 5 条误报）。
+      else if (Number(r.is_test) !== 1 && Math.abs(charged - served) > 1) issues.push(charged > served ? 'OVERCHARGED' : 'UNDERCHARGED');
+      if (Number(r.win_billable) !== 0 && Number(r.is_test) !== 1 && Math.abs(paid - expectedPay) > Math.max(1, Math.round(expectedPay * 0.02))) {
         issues.push(paid > expectedPay ? 'PAYOUT_OVER' : 'PAYOUT_SHORT');
       }
       return {
@@ -213,15 +236,21 @@ app.get('/api/reports/reconciliation/lines', security.requireScope('reconciliati
       };
     });
     // 孤儿账本：扣了钱但没有任何胜出行（外部重放 / 日志丢行）——汇总表里已计量，这里给出明细
+    // 只报「生产计划」的孤儿：is_test=1 计划是零金额记账，不是扣了钱没留痕。
     const [orphans] = await pool.query(
       `SELECT l.imp_id, l.req_id, l.campaign_id, l.charge_micros, l.created_at FROM adv_ledger l
-        WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id>0
+        LEFT JOIN adv_campaign c ON c.id=l.campaign_id
+        WHERE l.billable=1 AND l.insufficient=0 AND l.campaign_id>0 AND IFNULL(c.is_test,0)=0
           AND NOT EXISTS (SELECT 1 FROM bid_win_log w WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id)
         ORDER BY l.id DESC LIMIT ?`, [limit]);
+    const [[orphanTestLine]] = await pool.query(
+      `SELECT COUNT(*) n FROM adv_ledger l JOIN adv_campaign c ON c.id=l.campaign_id
+        WHERE l.billable=1 AND l.insufficient=0 AND c.is_test=1
+          AND NOT EXISTS (SELECT 1 FROM bid_win_log w WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id)`).catch(() => [[{ n: 0 }]]);
     const out = only === 'mismatch' ? lines.filter(x => x.status !== 'OK') : lines;
     const cnt = (k) => lines.filter(x => x.status.split('+').indexOf(k) >= 0).length;
     res.json({
-      ok: true, window_days: days, limit,
+      ok: true, window_days: days, limit, include_test: includeTest,
       summary: {
         lines: lines.length, ok: lines.filter(x => x.status === 'OK').length,
         duplicate_auction: cnt('DUPLICATE_AUCTION'), replay_row: cnt('REPLAY_ROW'),
@@ -233,6 +262,7 @@ app.get('/api/reports/reconciliation/lines', security.requireScope('reconciliati
         payout_cny: +(lines.reduce((s, x) => s + x.payout_micros, 0) / 1e6).toFixed(6),
         orphan_ledger_rows: (orphans || []).length,
         orphan_ledger_cny: +((orphans || []).reduce((s, o) => s + (Number(o.charge_micros) || 0), 0) / 1e6).toFixed(6),
+        orphan_test_rows: Number(orphanTestLine && orphanTestLine.n) || 0,
       },
       rows: out,
       orphan_ledger: orphans || [],

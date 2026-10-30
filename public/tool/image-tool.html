@@ -3,732 +3,331 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AI 文生视频 · 一句话生成 5 秒视频，免费免注册</title>
-<meta name="description" content="输入一句话，AI 自动生成 5 秒短视频。免注册，首次免费体验；看完一条视频广告即 +1 次生成额度。支持 9:16 竖屏 / 16:9 横屏 / 1:1 方形。">
-<meta name="keywords" content="文生视频,AI视频生成,免费AI视频,一句话生成视频,text to video,AI短视频">
+<title>AI 美图 · 一句话生成风格插画，秒出图，免费免注册</title>
+<meta name="description" content="输入一句话，AI 秒级生成风格插画。动漫、吉卜力、3D、黏土、像素、水墨、赛博、美漫，9 种风格随心切换。免注册，首次免费；之后每次生成观看一条短视频广告即可解锁。">
+<meta name="keywords" content="AI 美图,AI 插画,文生图,免费 AI 绘画,AI 画图,风格插画">
 <link rel="canonical" href="https://dellai.xyz/tool/image-tool.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="AI 文生视频 · 一句话生成 5 秒视频">
-<meta property="og:description" content="输入一句话，AI 生成 5 秒短视频。免注册，首次免费；看一条视频广告 +1 次生成。">
+<meta property="og:title" content="AI 美图 · 一句话生成风格插画">
+<meta property="og:description" content="输入一句话，AI 秒级生成风格插画。免注册，首次免费；之后每次生成观看一条视频广告解锁。">
 <meta property="og:image" content="https://dellai.xyz/free-tools-og.png">
 <meta property="og:url" content="https://dellai.xyz/tool/image-tool.html">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"AI 文生视频","applicationCategory":"MultimediaApplication","operatingSystem":"Web","description":"输入一句话生成 5 秒 AI 短视频，免注册；看完一条视频广告 +1 次生成额度。","url":"https://dellai.xyz/tool/image-tool.html","offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},"featureList":["文生视频","9:16 竖屏","16:9 横屏","1:1 方形","免注册","看广告得额度"]}
+{"@context":"https://schema.org","@type":"WebApplication","name":"AI 美图","applicationCategory":"MultimediaApplication","operatingSystem":"Web","description":"输入一句话生成风格插画，免注册；首次免费，之后每次生成观看一条视频广告解锁。","url":"https://dellai.xyz/tool/image-tool.html","offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},"featureList":["文生图","9 种风格","1:1/16:9/9:16","免注册","看广告解锁生成"]}
 </script>
 <style>
- :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--line:#262a35;--danger:#f87171}
- *{box-sizing:border-box}
- html{-webkit-text-size-adjust:100%}
- body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
- .wrap{max-width:720px;width:100%;margin:0 auto;padding:34px 18px 90px;flex:1}
- header{text-align:center;margin-bottom:22px}
- h1{font-size:clamp(26px,6vw,38px);font-weight:800;margin:0 0 10px;background:linear-gradient(92deg,#fff 20%,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
- .sub{color:var(--mut);font-size:14px;margin:0 auto;max-width:34em}
- .sub b{color:var(--acc);font-weight:600}
- .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 20px 50px -34px rgba(0,0,0,.65)}
- textarea{width:100%;min-height:104px;resize:vertical;background:#13151c;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:13px 15px;line-height:1.7}
- textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(139,92,246,.16)}
- .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
- .chip{font-size:12.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:#13151c;color:var(--mut);cursor:pointer;transition:.15s}
- .chip:hover{border-color:var(--acc);color:var(--acc)}
- .ratio{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
- .ratio button{flex:1;min-width:96px;padding:10px 8px;border:1px solid var(--line);background:#13151c;color:var(--mut);border-radius:11px;font:inherit;font-size:13.5px;cursor:pointer;transition:.15s}
- .ratio button em{display:block;font-style:normal;font-size:11px;opacity:.75;margin-top:2px}
- .ratio button.on{border-color:var(--acc);color:var(--acc);background:rgba(139,92,246,.12)}
- .cta{width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:800;font-size:17px;cursor:pointer;letter-spacing:.4px;transition:transform .15s,box-shadow .15s}
- .cta:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 32px -12px rgba(139,92,246,.5)}
- .cta:disabled{opacity:.45;cursor:not-allowed;transform:none}
- .cta.ad{background:linear-gradient(135deg,#8b5cf6,#8b5cf6);color:#fff}
- .stylechips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
- .stylechips .chip.on{border-color:var(--acc2);color:var(--acc2);background:rgba(139,92,246,.08)}
- .wheelbtn{display:block;margin:12px auto 0;padding:9px 20px;border:1px dashed rgba(139,92,246,.4);
- background:transparent;color:var(--acc2);border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:.18s}
- .wheelbtn:hover{background:rgba(139,92,246,.07);border-style:solid}
- .wheelbtn:disabled{opacity:.6;cursor:wait}
- .credithint{margin-top:10px;text-align:center;font-size:12.5px;color:var(--mut)}
- .credithint b{color:var(--acc)}
- .err{display:none;margin-top:12px;padding:11px 14px;background:rgba(244,83,106,.1);border:1px solid rgba(244,83,106,.4);color:#ef8fa0;border-radius:10px;font-size:13px}
- .err.on{display:block}
- /* 生成中 */
- .stage{display:none;text-align:center;padding:26px 10px}
- .stage.on{display:block}
- .ring{width:46px;height:46px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:spin 1s linear infinite}
- @keyframes spin{to{transform:rotate(360deg)}}
- .stage .t1{font-size:15.5px;font-weight:700}
- .stage .t2{color:var(--mut);font-size:12.5px;margin-top:6px}
- .bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin:16px auto 0;max-width:320px}
- .bar i{display:block;height:100%;width:8%;border-radius:6px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .8s ease}
- /* 结果 */
- .res{display:none}
- .res.on{display:block;animation:fadeUp .35s ease}
- @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
- .vframe{border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line);max-width:min(100%,420px);margin:0 auto}
- .vframe video{display:block;width:100%;max-height:70vh;background:#000}
- .res .echo{margin:12px 0 0;text-align:center;font-size:12.5px;color:var(--mut)}
- .racts{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
- .ghost{flex:1;min-width:110px;padding:11px 14px;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:11px;font-size:13.5px;cursor:pointer;transition:.2s}
- .ghost:hover{border-color:var(--acc);color:var(--acc)}
- .ghost.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:0;font-weight:700}
- /* 作品墙 */
- h2.sec{font-size:15px;margin:2px 0 10px;display:flex;align-items:center;gap:8px}
- h2.sec::before{content:'';width:6px;height:6px;background:var(--acc);border-radius:50%}
- .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
- .thumb{position:relative;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line);cursor:pointer;aspect-ratio:9/13;transition:border-color .15s}
- .thumb video{width:100%;height:100%;object-fit:cover;display:block}
- .thumb:hover{border-color:var(--acc)}
- .thumb span{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 6px;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .empty{color:var(--mut);font-size:13px;text-align:center;padding:14px 0}
- /* FAQ */
- details{border-bottom:1px solid var(--line);padding:11px 2px}
- details summary{cursor:pointer;font-size:14px;font-weight:600;list-style:none}
- details summary::before{content:'＋';color:var(--acc);margin-right:8px;font-weight:700}
- details[open] summary::before{content:'－'}
- details p{color:var(--mut);font-size:13px;margin:8px 0 2px}
- .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#15171f;color:#fff;border:1px solid var(--line);padding:11px 22px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
- .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
- /* ── 分享面板 ── */
- .sh-ov{position:fixed;inset:0;background:rgba(4,8,18,.72);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:120;padding:18px;opacity:0;pointer-events:none;transition:.2s}
- .sh-ov.on{opacity:1;pointer-events:auto}
- .sh-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 20px;max-width:360px;width:100%;text-align:center;transform:translateY(12px);transition:.2s;position:relative}
- .sh-ov.on .sh-card{transform:translateY(0)}
- .sh-card h3{margin:0 0 4px;font-size:16px}
- .sh-card .sh-sub{color:var(--mut);font-size:12px;margin-bottom:14px}
- .sh-x{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--mut);font-size:18px;cursor:pointer;padding:4px}
- .sh-x:hover{color:var(--fg)}
- .sh-qr{display:inline-block;background:#fff;padding:10px;border-radius:12px;line-height:0;transition:box-shadow .2s}
- .sh-qr.hl{box-shadow:0 0 0 3px #22c55e,0 0 26px rgba(34,197,94,.45)}
- .sh-hint{min-height:18px;font-size:12px;color:var(--mut);margin-top:8px}
- .sh-link{display:flex;gap:8px;margin-top:12px}
- .sh-link input{flex:1;min-width:0;background:#13151c;border:1px solid var(--line);color:var(--mut);border-radius:10px;font:12.5px/1 ui-monospace,monospace;padding:9px 10px;text-overflow:ellipsis}
- .sh-link button{border:0;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;font-size:13px;padding:0 16px;cursor:pointer;white-space:nowrap}
- .sh-link button.ok{background:#16a34a;color:#fff}
- .sh-svcs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center}
- .sh-svcs button,.sh-svcs a{flex:1;min-width:74px;padding:9px 6px;border:1px solid var(--line);background:#13151c;color:var(--fg);border-radius:10px;font:inherit;font-size:12.5px;cursor:pointer;text-decoration:none;transition:.15s}
- .sh-svcs button:hover,.sh-svcs a:hover{border-color:var(--acc);color:var(--acc)}
- .earnrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
- .earnrow .lbl{font-size:13.5px}
- .earnrow .lbl small{display:block;color:var(--mut);font-size:11.5px;margin-top:3px}
- .adbtn{padding:11px 20px;border:0;border-radius:11px;background:linear-gradient(135deg,#8b5cf6,#8b5cf6);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
- .adbtn:disabled{opacity:.5;cursor:not-allowed}
- /* UX-06：竖屏 / 窄屏（≤620px）——比例按钮纵向堆叠不挤压，收紧留白 */
- @media(max-width:620px){
- .wrap{padding:22px 12px 70px}
- textarea{min-height:88px}
- .ratio button{min-width:0;flex-basis:44%}
- .sh-svcs button,.sh-svcs a{min-width:0}
- }
+  :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#22d3ee;--line:#262a35;--danger:#f87171}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  .wrap{max-width:720px;width:100%;margin:0 auto;padding:30px 18px 90px;flex:1}
+  header{text-align:center;margin-bottom:18px}
+  h1{font-size:clamp(26px,6vw,38px);font-weight:800;margin:0 0 8px;background:linear-gradient(92deg,#fff 20%,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--mut);font-size:14px;margin:0 auto;max-width:34em}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 20px 50px -34px rgba(0,0,0,.65)}
+  textarea{width:100%;min-height:96px;resize:vertical;background:#13151c;border:1px solid var(--line);color:var(--fg);border-radius:12px;font:inherit;padding:13px 15px;line-height:1.7}
+  textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(139,92,246,.16)}
+  .label{font-size:12px;color:var(--mut);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center}
+  .credits{color:var(--acc);font-weight:700}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{font-size:12.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:#13151c;color:var(--mut);cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--acc);color:var(--acc)}
+  .chip.on{border-color:var(--acc);color:#fff;background:rgba(139,92,246,.16)}
+  .sizes{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .sizes button{flex:1;min-width:92px;padding:9px 8px;border:1px solid var(--line);background:#13151c;color:var(--mut);border-radius:11px;font:inherit;font-size:13px;cursor:pointer;transition:.15s}
+  .sizes button em{display:block;font-style:normal;font-size:11px;opacity:.7;margin-top:2px}
+  .sizes button.on{border-color:var(--acc);color:var(--acc);background:rgba(139,92,246,.12)}
+  .examples{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+  .examples .chip{font-size:12px}
+  .cta{width:100%;margin-top:16px;padding:15px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:800;font-size:16px;cursor:pointer;letter-spacing:.3px;transition:transform .15s,box-shadow .15s}
+  .cta:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 32px -12px rgba(139,92,246,.5)}
+  .cta:disabled{opacity:.55;cursor:wait;transform:none}
+  #res{display:none;margin-top:16px}
+  .imgwrap{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0c0d12}
+  .imgwrap img{display:block;width:100%;height:auto}
+  .acts{display:flex;gap:8px;margin-top:12px}
+  .btn{flex:1;padding:11px 8px;border:1px solid var(--line);background:#13151c;color:var(--fg);border-radius:11px;font:inherit;font-size:13px;cursor:pointer;transition:.15s}
+  .btn:hover{border-color:var(--acc);color:#fff}
+  .err{display:none;margin-top:12px;padding:11px 13px;border:1px solid #7f2b2b;background:rgba(248,113,113,.08);color:#fca5a5;border-radius:10px;font-size:13px}
+  .err.on{display:block}
+  #adCta{display:none;margin-top:14px;padding:14px;border:1px dashed var(--acc);border-radius:12px;background:rgba(139,92,246,.06);text-align:center;font-size:13px;color:var(--mut)}
+  #adCta b{color:var(--acc)}
+  #adCta .cta{margin-top:10px}
+  .gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .gallery .thumb{position:relative;display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1/1;background:#13151c}
+  .gallery .thumb img{width:100%;height:100%;object-fit:cover}
+  .gallery .thumb span{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+  .muted{color:var(--mut);font-size:13px;text-align:center;padding:14px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1b1e27;border:1px solid var(--line);color:var(--fg);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:99}
+  .toast.on{opacity:1}
+  .sec-title{font-size:14px;font-weight:700;margin:18px 0 4px;color:var(--fg)}
+  /* 生成中转圈 */
+  .spinner{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin:20px auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
-<link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
-<body data-consumer="1">
-<div id="applink-nav" style="min-height:56px"></div>
+<body>
 <div class="wrap">
- <header>
- <h1>一句话，生成 5 秒 AI 视频</h1>
- <p class="sub">一句话，5 秒成片。首次免费。</p>
- </header>
+  <header>
+    <h1>AI 美图</h1>
+    <p class="sub">一句话，秒出风格插画。动漫 / 吉卜力 / 3D / 黏土 / 像素 / 水墨 / 赛博 / 美漫，<b>9 种风格随心换</b>。</p>
+  </header>
 
- <div class="card">
- <textarea id="prompt" maxlength="500" placeholder="描述你想看到的画面，越具体越好。&#10;例如：清晨的海面上，一只鲸鱼跃出水面，阳光穿过水雾，镜头缓慢拉近。"></textarea>
- <div class="chips" id="chips">
- <span class="chip">🐳 鲸鱼跃出海面</span>
- <span class="chip">🏙️ 赛博朋克街道</span>
- <span class="chip">🍜 美食特写</span>
- <span class="chip">🐱 橘猫晒太阳</span>
- <span class="chip">🚀 火箭发射</span>
- <span class="chip">🌸 樱花飘落</span>
- </div>
- <button class="wheelbtn" id="wheelbtn" type="button">🎲 没灵感？转一下</button>
- <div id="inspLib" style="display:none;margin-top:10px">
- <div style="font-size:11.5px;color:var(--mut)">💡 灵感库 · 来自全站作品与广告主创意，点一下直接填进输入框</div>
- <div class="chips" id="inspChips" style="margin-top:4px;margin-bottom:0"></div>
- </div>
- <div class="ratio" id="ratio">
- <button data-r="9:16" class="on">竖屏<em>9:16 · 手机全屏</em></button>
- <button data-r="16:9">横屏<em>16:9 · 视频平台</em></button>
- <button data-r="1:1">方形<em>1:1 · 朋友圈</em></button>
- </div>
- <div class="stylechips" id="stylechips">
- <span class="chip" data-suffix="，电影感运镜，浅景深，35mm 胶片质感">🎬 电影感</span>
- <span class="chip" data-suffix="，日系动漫风格，赛璐璐上色，柔和光线">🎎 日系动漫</span>
- <span class="chip" data-suffix="，赛博朋克霓虹夜景，湿润反光">🌃 赛博朋克</span>
- <span class="chip" data-suffix="，黏土定格动画质感，微缩景深">🧸 定格动画</span>
- <span class="chip" data-suffix="，水墨晕染风格，留白构图">🖌 水墨</span>
- </div>
- <button class="cta" id="go">🎬 生成视频</button>
- <div class="credithint" id="chint">剩余额度 <b id="credits">–</b> 次</div>
- <div class="err" id="err"></div>
- </div>
+  <div class="card">
+    <textarea id="prompt" placeholder="描述你想看到的画面，例如：一只橘猫在窗台晒太阳，光斑缓缓移动"></textarea>
 
- <div class="card">
- <div class="stage" id="stage">
- <div class="ring"></div>
- <div class="t1" id="staget1">正在生成…</div>
- <div class="t2" id="staget2">通常 1–3 分钟，生成完自动播放</div>
- <div class="bar"><i id="bar"></i></div>
- <div class="t2" style="margin-top:10px">可以离开页面，生成完成后回来点「我的生成」查看</div>
- <div class="al-slot" data-placement="t2v_ai_hint" data-format="ai_hint" data-cat="tools" data-geo="CN" data-defer="1" style="margin-top:14px"></div>
- </div>
- <div class="res" id="res">
- <div class="vframe"><video id="video" controls loop muted playsinline></video></div>
- <div class="echo" id="echo"></div>
- <div class="racts">
- <a class="ghost primary" id="dl" download style="text-align:center;text-decoration:none" href="#">⬇ 下载视频</a>
- <button class="ghost" id="share">🔗 分享</button>
- <button class="ghost" id="again">✏️ 再写一句</button>
- </div>
- </div>
- </div>
+    <div class="label"><span>风格</span><span class="credits">剩余 <b id="credits">…</b> 次</span></div>
+    <div class="chips" id="stylechips">
+      <span class="chip on" data-key="illust" data-suffix="，轻柔手绘动画插画风格，干净的形状与柔和的配色，画面温暖治愈，无文字">🌟 动画插画</span>
+      <span class="chip" data-key="anime" data-suffix="，日系动漫风格，赛璐璐上色，硬边阴影，鲜明配色">🎌 日系动漫</span>
+      <span class="chip" data-key="ghibli" data-suffix="，吉卜力动画风格，手绘水彩质感，自然柔光，柔和怀旧色调">🏞️ 吉卜力</span>
+      <span class="chip" data-key="3d" data-suffix="，3D 动画渲染风格，圆润造型，次表面散射质感">🧊 3D 动画</span>
+      <span class="chip" data-key="clay" data-suffix="，黏土定格动画质感，微缩立体造型，柔和漫射光">🧸 黏土</span>
+      <span class="chip" data-key="pixel" data-suffix="，8-bit 像素艺术风格，复古游戏像素块，有限调色板">👾 像素</span>
+      <span class="chip" data-key="ink" data-suffix="，水墨晕染风格，留白构图，东方写意笔触">🖌️ 水墨</span>
+      <span class="chip" data-key="cyber" data-suffix="，赛博朋克霓虹夜景，湿润反光，高饱和品红青色对比">🌃 赛博朋克</span>
+      <span class="chip" data-key="comic" data-suffix="，美式漫画风格，粗黑描边，高对比网点阴影，海报感">💥 美漫</span>
+    </div>
 
- <div class="card">
- <h2 class="sec">我的生成</h2>
- <div class="grid" id="gallery"></div>
- <div class="empty" id="gempty">还没有作品，写一句话试试 👆</div>
- </div>
+    <div class="sizes" id="sizes">
+      <button class="on" data-size="1024x1024">1:1<em>方形</em></button>
+      <button data-size="1024x576">16:9<em>横屏</em></button>
+      <button data-size="576x1024">9:16<em>竖屏</em></button>
+    </div>
 
- <div class="card">
- <div class="earnrow">
- <div class="lbl">额度用完了？看一条视频广告即可继续<small id="earnsub">看完即到账，当日通过广告最多领 10 次</small></div>
- <button class="adbtn" id="adbtn">▶ 看广告 +1 次</button>
- </div>
- </div>
- <div class="card">
- <div class="earnrow">
- <div class="lbl">不想看视频？回答赞助商一道小题也行<small>答完即到账，同样计入当日广告上限</small></div>
- </div>
- <div class="al-slot" data-placement="t2v_task" data-format="ai_task" data-cat="tools" data-geo="CN" style="margin-top:10px"></div>
- </div>
+    <div class="label"><span>试试这些</span></div>
+    <div class="examples" id="examples">
+      <span class="chip" data-prompt="一只橘猫在窗台晒太阳，光斑缓缓移动">🐱 橘猫晒太阳</span>
+      <span class="chip" data-prompt="赛博朋克雨夜街道，霓虹灯牌在积水里倒映">🌃 雨夜霓虹</span>
+      <span class="chip" data-prompt="吉卜力风格的夏日海边小镇，午后微风">🏖️ 夏日海边</span>
+      <span class="chip" data-prompt="太空站舷窗外的极光，星辰浩瀚">🚀 太空极光</span>
+      <span class="chip" data-prompt="黏土风格的小机器人正在修理自己">🤖 黏土机器人</span>
+      <span class="chip" data-prompt="水墨风格的雪山日出，留白空灵">⛰️ 雪山日出</span>
+    </div>
 
- <div class="card">
- <h2 class="sec">灵感墙 · 点开直接看</h2>
- <div class="grid" id="insp" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))"></div>
- <div class="empty" id="inspempty">灵感墙还在准备中…</div>
- <div class="credithint">看中哪个感觉，一键变成你的 prompt。要额度就在上方「看广告 +1」。</div>
- </div>
+    <button class="cta" id="go">✨ 生成我的美图</button>
+    <div class="err" id="err"></div>
+    <div id="adCta">额度用完啦～ 看一条短视频广告，<b>立刻 +1 次生成</b>
+      <button class="cta" id="adBtn">▶ 看广告解锁</button>
+    </div>
+  </div>
 
- <div class="card">
- <h2 class="sec">常见问题</h2>
- <details open><summary>免费吗？怎么获得额度？</summary><p>免注册、打开即用。首次访问送 1 次免费生成；之后每看完一条视频广告，额度 +1（当日广告额度上限 10 次）。生成失败会自动退回额度。</p></details>
- <details><summary>生成要多久？支持哪些画幅？</summary><p>通常 1–3 分钟。支持 9:16 竖屏（手机全屏）、16:9 横屏、1:1 方形，视频约 5 秒。</p></details>
- <details><summary>生成的视频可以商用吗？</summary><p>视频可自由下载与分享；AI 生成内容请自行确认不含侵权元素后再商用。请勿生成违法违规内容。</p></details>
- </div>
+  <div id="res">
+    <div class="imgwrap"><img id="outImg" src="" alt="AI 生成" referrerpolicy="no-referrer"></div>
+    <div class="acts">
+      <button class="btn" id="dlBtn">⬇ 下载</button>
+      <button class="btn" id="shareBtn">⇪ 分享</button>
+      <button class="btn" id="againBtn">↻ 换一张</button>
+    </div>
+  </div>
+
+  <div class="sec-title">我的作品</div>
+  <div class="gallery" id="gallery"><div class="muted">还没有作品，生成第一张吧</div></div>
 </div>
 
-<script src="/sitemap.js"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
 <div class="al-ad" style="max-width:720px;margin:22px auto 0;padding:0 4px">
- <div class="al-slot" data-placement="t2v_native" data-format="native" data-cat="tools" data-geo="CN"></div>
- <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+  <div class="al-slot" data-placement="t2i_native" data-format="native" data-cat="tools" data-geo="CN"></div>
+  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
 <script src="/play-next.js?v=1a2d75802d" defer></script>
-<script src="/track.js?v=80800af246" data-app="t2v" defer></script>
+<script src="/track.js?v=e18022660a" data-app="t2i" defer></script>
 <script async src="/pub_sdk.js?v=0bd088abbe"></script>
-<script defer src="/qrcode.min.js"></script>
 <script>
 (function () {
- 'use strict';
- var $ = function (id) { return document.getElementById(id); };
- var go = $('go'), prompt = $('prompt'), err = $('err'), creditsEl = $('credits'), chint = $('chint');
- var stage = $('stage'), res = $('res'), staget1 = $('staget1'), staget2 = $('staget2'), bar = $('bar');
- var video = $('video'), echo = $('echo'), dl = $('dl'), gallery = $('gallery'), gempty = $('gempty');
- var adbtn = $('adbtn'), earnsub = $('earnsub');
- var adCap = 10, adEarned = 0;
+  'use strict';
+  var sid = (function () {
+    try { var v = localStorage.getItem('t2i_sid'); if (!v) { v = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('t2i_sid', v); } return v; }
+    catch (e) { return 's_anon'; }
+  })();
+  var T2I = {};                       // placements map（boot 下发）
+  var styleSuffix = (function () { var d = document.querySelector('#stylechips .chip.on'); return d ? (d.getAttribute('data-suffix') || '') : ''; })();
+  var styleKey = (function () { var d = document.querySelector('#stylechips .chip.on'); return d ? (d.getAttribute('data-key') || '') : ''; })();
+  var size = '1024x1024';
+  var credits = 0, running = false;
 
- /* ── 匿名身份：localStorage sid（与埋点 al_sid 独立，产品自己的账本键） ── */
- var sid = '';
- try {
- sid = localStorage.getItem('t2v_sid') || '';
- if (!sid) { sid = 't2v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('t2v_sid', sid); }
- } catch (e) { sid = 't2v_' + Date.now().toString(36); }
+  function $(id) { return document.getElementById(id); }
+  function toast(msg) { var t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
+  function track(ev, props) {
+    try {
+      var p = JSON.stringify({ app: 't2i', event: ev, path: location.pathname, sid: sid, props: props || {} });
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/track/event', new Blob([p], { type: 'application/json' }));
+      else fetch('/api/track/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: p, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+  function showErr(m) { var e = $('err'); if (!e) return; e.textContent = m; e.classList.add('on'); }
+  function hideErr() { var e = $('err'); if (e) e.classList.remove('on'); }
 
- function toast(msg) {
- var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
- document.body.appendChild(t);
- requestAnimationFrame(function () { t.classList.add('on'); });
- setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 300);
- }, 2600);
- }
- function showErr(msg) { err.textContent = msg; err.classList.add('on'); }
- function hideErr() { err.classList.remove('on'); }
- function track(ev, props) { if (window.alTrack) alTrack(ev, props || {}); }
+  /* ── 风格 chips ── */
+  document.querySelectorAll('#stylechips .chip').forEach(function (c) {
+    c.onclick = function () {
+      document.querySelectorAll('#stylechips .chip').forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+      styleSuffix = c.getAttribute('data-suffix') || '';
+      styleKey = c.getAttribute('data-key') || '';
+      track('style_pick', { style: styleKey });
+    };
+  });
+  /* ── 尺寸 ── */
+  document.querySelectorAll('#sizes button').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('#sizes button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on'); size = b.getAttribute('data-size');
+    };
+  });
+  /* ── 示例 ── */
+  document.querySelectorAll('#examples .chip').forEach(function (c) {
+    c.onclick = function () { var t = $('prompt'); if (t) { t.value = c.getAttribute('data-prompt') || ''; t.focus(); hideErr(); } };
+  });
 
- /* ── 额度与 UI 状态 ─────────────────────────────────────────────── */
- var credits = 0, running = false;
- function renderCredits() {
- creditsEl.textContent = String(credits);
- earnsub.textContent = '今日已领 ' + adEarned + '/' + adCap + ' 次 · 看完即到账';
- if (running) return;
- if (credits > 0) {
- go.className = 'cta'; go.textContent = '🎬 生成视频';
- go.disabled = prompt.value.trim().length < 2;
- } else {
- go.className = 'cta ad'; go.textContent = '▶ 看视频广告，领 1 次生成';
- go.disabled = false;
- }
- }
+  function renderCredits() {
+    var ce = $('credits'); if (ce) ce.textContent = String(credits);
+    var ac = $('adCta'); if (ac) ac.style.display = credits <= 0 ? 'block' : 'none';
+  }
+  function setBusy(b) { var g = $('go'); if (g) { g.disabled = b; if (b) g.textContent = '生成中…'; else g.textContent = '✨ 生成我的美图'; } }
 
- /* ── 示例 chips ────────────────────────────────────────────────── */
- var examples = {
- '🐳 鲸鱼跃出海面': '清晨的海面上，一只巨大的鲸鱼跃出水面，阳光穿透飞溅的水雾，镜头缓慢拉近，电影质感。',
- '🏙️ 赛博朋克街道': '雨夜的赛博朋克街道，霓虹灯牌在积水里倒映，行人打着发光的伞走过，镜头向前推进。',
- '🍜 美食特写': '一碗热气腾腾的拉面特写，汤汁翻滚，筷子夹起面条拉出蒸汽，暖色调，食欲感。',
- '🐱 橘猫晒太阳': '午后窗台上一只橘猫伸懒腰晒太阳，光斑缓缓移动，尘埃在光里漂浮，温馨安静。',
- '🚀 火箭发射': '火箭发射升空的震撼瞬间，烈焰与浓烟翻滚，镜头仰拍跟随上升，广角大片感。',
- '🌸 樱花飘落': '春日樱花树下，粉色花瓣随风飘落，女孩抬头微笑，逆光柔和，日系清新调。'
- };
- Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (c) {
- c.onclick = function () { prompt.value = examples[c.textContent] || c.textContent; hideErr(); renderCredits(); prompt.focus(); };
- });
+  function showImage(url) {
+    var box = $('res'); if (box) box.style.display = 'block';
+    var img = $('outImg'); if (img) img.src = url;
+    track('t2i_image_view', {});
+  }
 
- /* ── 风格 chips：给 prompt 追加风格后缀（可叠加可取消）────────────── */
- var styleSuffix = '';
- Array.prototype.forEach.call(document.querySelectorAll('#stylechips .chip'), function (c) {
- c.onclick = function () {
- var on = c.classList.contains('on');
- Array.prototype.forEach.call(document.querySelectorAll('#stylechips .chip'), function (x) { x.classList.remove('on'); });
- if (on) { styleSuffix = ''; return; }
- c.classList.add('on');
- styleSuffix = c.getAttribute('data-suffix') || '';
- };
- });
+  function generate() {
+    if (running) return;
+    var p = ($('prompt').value.trim() + (styleSuffix || '')).trim();
+    if (p.length < 2) { showErr('先写一句你想看到的画面'); return; }
+    if (credits <= 0) { var ac = $('adCta'); if (ac) ac.style.display = 'block'; toast('额度用完，看广告可 +1 次'); return; }
+    hideErr(); running = true; setBusy(true); track('t2i_generate_start', { size: size, style: styleKey });
+    fetch('/api/t2i/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sid: sid, prompt: p, style_tag: styleKey, size: size })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) {
+          if (x.j && x.j.error === 'NO_CREDIT') { credits = Number(x.j.credits) || 0; renderCredits(); toast('额度用完，看广告可 +1 次'); return; }
+          if (x.j && x.j.error === 'NO_GEN_CONFIG') { showErr('图像模型未配置，请联系管理员'); return; }
+          showErr((x.j && x.j.message) || '生成失败，请重试'); return;
+        }
+        credits = Number(x.j.credits) || 0; renderCredits();
+        showImage(x.j.image_url);
+        track('t2i_generate_success', { style: x.j.style_tag });
+        loadHistory();
+      })
+      .catch(function () { showErr('网络异常，请重试'); })
+      .then(function () { running = false; setBusy(false); });
+  }
 
- /* ── 灵感转盘：滚动画题×画风组合填入 prompt（等待动画本身就是小游戏）── */
- var WHEEL = [
- ['一只柯基在草地上飞奔', '电影感'], ['深夜拉面店的蒸汽', '日系动漫'], ['太空站舷窗外的极光', '赛博朋克'],
- ['蒲公英种子乘风起飞', '水墨'], ['小机器人修理自己', '定格动画'], ['暴雨中的红伞', '电影感'],
- ['萤火虫掠过竹林', '水墨'], ['冲浪者钻进浪管', '电影感'], ['纸飞机穿过云层', '日系动漫'],
- ['猫爪按下钢琴键', '定格动画'], ['热气球掠过峡谷', '电影感'], ['雪夜里的一盏灯笼', '水墨']
- ];
- $('wheelbtn').onclick = function () {
- var btn = this;
- if (btn.disabled) return;
- btn.disabled = true;
- var rolls = 14, i = 0;
- var timer = setInterval(function () {
- var pair = WHEEL[Math.floor(Math.random() * WHEEL.length)];
- prompt.value = pair[0] + '，' + pair[1] + '质感';
- i++;
- if (i >= rolls) {
- clearInterval(timer);
- var pick = WHEEL[Math.floor(Math.random() * WHEEL.length)];
- prompt.value = pick[0] + '。镜头语言：中景缓慢推近，光线自然，' + pick[1] + '质感，画面干净无文字。';
- if (window.alTrack) alTrack('wheel_spin', { tool: 't2v' });
- btn.disabled = false;
- hideErr(); renderCredits(); prompt.focus();
- }
- }, 70);
- };
+  /* ── 下载 / 分享 / 换一张 ── */
+  var res = $('res');
+  if (res) {
+    res.addEventListener('click', function (ev) {
+      var id = ev.target && ev.target.id;
+      if (id === 'dlBtn') {
+        var a = document.createElement('a'); a.href = $('outImg').src; a.download = 'ai-' + Date.now() + '.png'; a.click(); track('t2i_download', {});
+      } else if (id === 'shareBtn') {
+        shareImage($('outImg').src, $('prompt').value.trim());
+      } else if (id === 'againBtn') {
+        generate();
+      }
+    });
+  }
+  function shareImage(url, prompt) {
+    track('t2i_share_click', {});
+    if (navigator.share) {
+      fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+        var f = new File([blob], 'ai.png', { type: 'image/png' });
+        navigator.share({ title: '我用 AI 画了一张图', text: prompt || 'AI 生成美图', files: [f] })
+          .then(function () { track('t2i_share_success', { method: 'native' }); })
+          .catch(function () {});
+      }).catch(function () { copyLink(url); });
+    } else { copyLink(url); }
+  }
+  function copyLink(url) {
+    if (!navigator.clipboard) { toast('长按图片可保存/分享'); return; }
+    navigator.clipboard.writeText(location.origin + url).then(function () { toast('图片链接已复制，去分享吧'); track('t2i_share_success', { method: 'copy' }); }).catch(function () { toast('复制失败，请重试'); });
+  }
 
- /* ── 画幅选择 ──────────────────────────────────────────────────── */
- var ratio = '9:16';
- Array.prototype.forEach.call(document.querySelectorAll('#ratio button'), function (b) {
- b.onclick = function () {
- Array.prototype.forEach.call(document.querySelectorAll('#ratio button'), function (x) { x.classList.remove('on'); });
- b.classList.add('on'); ratio = b.getAttribute('data-r');
- };
- });
+  /* ── 广告解锁（激励视频 → /api/t2i/reward 发奖中继 → +1 额度）── */
+  function earnByAd(onGranted) {
+    if (!window.平台 || !平台.createRewardedAd) { toast('广告组件加载中，稍等 2 秒再试'); return; }
+    var unit = (T2I.t2i_credit || {}).ad_unit_id;
+    if (!unit) { toast('广告暂不可用，稍后再试'); return; }
+    setBusy(true); track('t2i_ad_start', {});
+    var settled = false;
+    function unlock() { if (!settled) { settled = true; setBusy(false); renderCredits(); if (onGranted) onGranted(); } }
+    平台.showRewarded({ adUnit: unit, placement: 't2i_credit' })
+      .then(function (r) {
+        if (r && r.granted) { if (r.credits != null) credits = r.credits; unlock(); track('t2i_ad_rewarded', { credits: credits }); }
+        else { setBusy(false); toast('未获得奖励，请再看一次'); }
+      })
+      .catch(function () { setBusy(false); toast('广告加载失败，请稍后重试'); });
+  }
+  var adBtn = $('adBtn'); if (adBtn) adBtn.onclick = function () { earnByAd(function () { toast('已 +1 次，继续创作吧'); }); };
 
- /* ── 生成 + 轮询 ───────────────────────────────────────────────── */
- function setBusy(on) {
- running = on;
- go.disabled = on;
- if (on) { go.textContent = '生成中…'; go.className = 'cta'; }
- else renderCredits();
- }
- var tips = ['正在理解你的画面…', '搭建场景与运镜…', '渲染光影细节…', '快好了，正在合成视频…'];
- var pollTimer = null, elapsedTimer = null;
+  /* ── 平台数据引擎驱动：页面只报 placement，单元由 /api/publisher/boot 下发 ──
+   * 不硬编码任何单元 ID；boot 未返回 placement 时如实报"广告暂不可用"，绝不发无 ad_unit_id 的请求。 */
+  function defineSlots() {
+    document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
+      var p = T2I[el.getAttribute('data-placement')];
+      if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
+      el.setAttribute('data-defined', '1');
+      平台.defineSlot(el, {
+        format: p.format || 'native', adUnit: p.ad_unit_id,
+        cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+        placement: el.getAttribute('data-placement') || '', productKey: p.product_key || ''
+      });
+    });
+  }
+  function bootAds() {
+    try {
+      var want = ['t2i_credit', 't2i_native'];
+      fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) return;
+          T2I = d.placements || {};
+          var t = setInterval(function () {
+            if (window.平台 && 平台.configure && 平台.defineSlot) {
+              clearInterval(t);
+              平台.configure({ apiKey: d.publishable_key || '', rewardUrl: '/api/t2i/reward?sid=' + encodeURIComponent(sid) });
+              defineSlots();
+            }
+          }, 300);
+          setTimeout(function () { clearInterval(t); }, 60000);
+          var t2 = setInterval(function () {
+            if (window.平台 && 平台.createRewardedAd) { clearInterval(t2); 平台.configure({ rewardUrl: '/api/t2i/reward?sid=' + encodeURIComponent(sid) }); }
+          }, 300);
+          setTimeout(function () { clearInterval(t2); }, 60000);
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
 
- function poll(taskId) {
- var t0 = Date.now();
- var i = 0, pct = 8;
- stage.classList.add('on'); res.classList.remove('on');
- try { if (typeof window.__t2vHintRefresh === 'function') window.__t2vHintRefresh(); } catch (e) {} // 生成中 → 亮出赞助提示位
- elapsedTimer = setInterval(function () {
- var s = Math.round((Date.now() - t0) / 1000);
- staget2.textContent = '已进行 ' + Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒 · 通常 1–3 分钟';
- pct = Math.min(92, pct + Math.random() * 2.2); bar.style.width = pct + '%';
- staget1.textContent = tips[Math.min(tips.length - 1, Math.floor(s / 35))];
- }, 1000);
- track('t2v_generate_start', { ratio: ratio });
- var netFails = 0;
- (function tick() {
- fetch('/api/t2v/task/' + encodeURIComponent(taskId) + '?sid=' + encodeURIComponent(sid))
- .then(function (r) { return r.json(); })
- .then(function (j) {
- netFails = 0;
- if (j.status === 'succeeded') { done(j); return; }
- if (j.status === 'refunded' || j.status === 'failed') {
- credits += 1; renderCredits();
- fail(new Error(j.message || '这次生成失败了，额度已退回，请换个描述再试'));
- return;
- }
- if (!j.ok) fail(new Error(j.message || j.error || '查询失败'));
- else pollTimer = setTimeout(tick, 5000);
- })
- .catch(function (e) {
- // 单次网络抖动不中断等待：连续 3 次拿不到响应才放弃（服务端任务仍在跑）
- if (++netFails < 3) { pollTimer = setTimeout(tick, 5000); return; }
- fail(e instanceof Error ? e : new Error('网络异常，请稍后刷新查看结果'));
- });
- })();
- function fail(e) {
- clearInterval(elapsedTimer); clearTimeout(pollTimer);
- stage.classList.remove('on'); setBusy(false); showErr(e.message);
- track('t2v_generate_fail', { ms: Date.now() - t0 });
- }
- function done(j) {
- clearInterval(elapsedTimer); clearTimeout(pollTimer);
- bar.style.width = '100%';
- video.src = j.video_url; dl.href = j.video_url;
- echo.textContent = '「' + (j.prompt || prompt.value.trim()) + '」 · ' + (j.ratio || ratio);
- setTimeout(function () { stage.classList.remove('on'); res.classList.add('on'); video.play().catch(function () {}); }, 500);
- setBusy(false); loadHistory();
- track('t2v_generate_success', { ms: Date.now() - t0, ratio: j.ratio || ratio });
- toast('🎉 视频生成成功');
- }
- }
+  /* ── 余额 + 我的作品 ── */
+  function loadHistory() {
+    fetch('/api/t2i/boot?sid=' + encodeURIComponent(sid))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) { var ce = $('credits'); if (ce) ce.textContent = '0'; return; }
+        credits = Number(j.credits) || 0; renderCredits();
+        var items = j.history || [];
+        var g = $('gallery'); if (!g) return;
+        g.innerHTML = items.length
+          ? items.map(function (it) {
+              return '<a class="thumb" href="' + it.image_url + '" target="_blank" rel="noopener"><img src="' + it.image_url + '" referrerpolicy="no-referrer" alt=""><span>' + (it.prompt || '').slice(0, 12) + '</span></a>';
+            }).join('')
+          : '<div class="muted">还没有作品，生成第一张吧</div>';
+      })
+      .catch(function () {});
+  }
 
- function earnByAd() {
- if (!window.平台 || !平台.createRewardedAd) { toast('广告组件还没加载好，稍等 2 秒再试'); return; }
- var unit = (T2V.t2v_credit || {}).ad_unit_id;
- if (!unit) { toast('广告暂时不可用，稍后再试'); return; }
- adbtn.disabled = true; adbtn.textContent = '广告加载中…';
- track('t2v_ad_start', {});
- 平台.showRewarded({ adUnit: unit, placement: 't2v_earn_credit' })
- .then(function (r) {
- if (r && r.granted) {
- if (r.credits != null) { credits = r.credits; }
- else { credits += 1; }
- if (r.credited === 0 && r.reason === 'DAILY_CAP') { adEarned = adCap; toast('今日广告额度已领满（' + adCap + ' 次），明天再来'); }
- else { adEarned += 1; toast('✅ 额度 +1，现在可以继续生成'); track('t2v_ad_rewarded', { impid: r.impid || '' }); }
- renderCredits();
- } else {
- var why = r && r.reason || '';
- var msg = (why === 'no_fill' || why === 'network_error') ? '广告暂时没有库存，稍等一会儿再试' :
- why === 'ABANDONED' || why === 'INCOMPLETE_WATCH' ? '要看完整个广告才能领额度哦' :
- why === 'DAILY_CAP' ? '今日广告额度已领满，明天再来' :
- '广告未完成（' + why + '），稍后再试';
- toast(msg);
- track('t2v_ad_fail', { reason: why });
- }
- }).catch(function () { toast('广告播放失败，请稍后再试'); })
- .then(function () { adbtn.disabled = false; adbtn.textContent = '▶ 看广告 +1 次'; });
- }
-
- go.onclick = function () {
- hideErr();
- if (credits <= 0) { earnByAd(); return; }
- var p = (prompt.value.trim() + (styleSuffix || '')).trim();
- if (prompt.value.trim().length < 2) { showErr('先写一句你想看到的画面（至少 2 个字）'); prompt.focus(); return; }
- if (p.length > 500) { showErr('描述请控制在 500 字以内'); return; }
- setBusy(true);
- fetch('/api/t2v/generate', {
- method: 'POST', headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ sid: sid, prompt: p, ratio: ratio })
- }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
- .then(function (x) {
- if (!x.ok || !x.j.ok) {
- if (x.j && x.j.error === 'NO_CREDIT') { credits = x.j.credits || 0; renderCredits(); earnByAd(); return; }
- throw new Error((x.j && x.j.message) || '提交失败，请稍后再试');
- }
- credits = x.j.credits != null ? x.j.credits : credits - 1;
- renderCredits(); poll(x.j.task_id);
- })
- .catch(function (e) { setBusy(false); showErr(e.message); });
- };
-
- $('again').onclick = function () { res.classList.remove('on'); prompt.value = ''; prompt.focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-
- // 分享面板：桌面端此前的静默复制"点了像没反应"，观感像坏组件。
- // 现在统一弹完整面板：二维码（本地生成，不请求外部服务）+ 一键复制 + 微博/X 快捷分享；
- // 微信无网页 intent，点「微信」高亮二维码引导扫码；真移动端保留系统原生分享按钮。
- // 文案如实：复制成功才说复制成功，所有兜底只给一句可执行提示。
- var shareModal = null;
- function buildShareModal(text, url) {
- var ov = document.createElement('div'); ov.className = 'sh-ov';
- var canNative = false;
- try { canNative = !!navigator.share && (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints || 0) > 0); } catch (e) {}
- ov.innerHTML =
- '<div class="sh-card" role="dialog" aria-label="分享">'
- + '<button class="sh-x" aria-label="关闭">✕</button>'
- + '<h3>分享你的作品</h3>'
- + '<div class="sh-sub">AI 文生视频 · 免注册打开即用</div>'
- + '<div class="sh-qr" id="shqrbox"></div>'
- + '<div class="sh-hint" id="shhint">扫二维码，手机上直接打开</div>'
- + '<div class="sh-link"><input id="shurl" readonly>'
- + '<button id="shcopy">复制链接</button></div>'
- + '<div class="sh-svcs">'
- + '<button id="shwx">微信</button>'
- + '<a id="shwb" target="_blank" rel="noopener">微博</a>'
- + '<a id="shx" target="_blank" rel="noopener">X / 推特</a>'
- + (canNative ? '<button id="shsys">系统分享</button>' : '')
- + '</div></div>';
- document.body.appendChild(ov);
- var urlEl = ov.querySelector('#shurl'); urlEl.value = url;
- // 二维码：本地 qrcode-generator（MIT）渲染到 canvas；库没加载到时隐藏区不挡路
- try {
- var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
- var n = qr.getModuleCount(), cell = Math.max(3, Math.floor(168 / n)), size = cell * n;
- var cv = document.createElement('canvas'); cv.width = size; cv.height = size;
- var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, size, size); cx.fillStyle = '#0c0d12';
- for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) cx.fillRect(c * cell, r * cell, cell, cell);
- ov.querySelector('#shqrbox').appendChild(cv);
- } catch (e) { ov.querySelector('#shqrbox').style.display = 'none'; }
- function close() { ov.classList.remove('on'); setTimeout(function () { ov.remove(); shareModal = null; }, 200); }
- ov.querySelector('.sh-x').onclick = close;
- ov.onclick = function (ev) { if (ev.target === ov) close(); };
- document.addEventListener('keydown', function esc(ev) {
- if (ev.key === 'Escape' && shareModal === ov) { close(); document.removeEventListener('keydown', esc); }
- });
- ov.querySelector('#shcopy').onclick = function () {
- var btn = this;
- function ok() { btn.textContent = '已复制 ✓'; btn.classList.add('ok'); track('share_success', { method: 'copy' }); setTimeout(function () { btn.textContent = '复制链接'; btn.classList.remove('ok'); }, 2000); }
- function fallback() {
- urlEl.select();
- try { document.execCommand('copy'); ok(); } catch (e) { toast('复制失败，请手动选中链接复制'); track('share_success', { method: 'manual' }); }
- }
- if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fallback);
- else fallback();
- };
- ov.querySelector('#shwx').onclick = function () {
- var q = ov.querySelector('.sh-qr'); q.classList.add('hl');
- ov.querySelector('#shhint').textContent = '微信不支持网页直接分享——用微信扫这个二维码即可转发';
- setTimeout(function () { q.classList.remove('hl'); }, 2200);
- track('share_click', { method: 'wechat_qr' });
- };
- ov.querySelector('#shwb').href = 'https://service.weibo.com/share/share.php?url=' + encodeURIComponent(url) + '&title=' + encodeURIComponent(text);
- ov.querySelector('#shx').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(url);
- var sys = ov.querySelector('#shsys');
- if (sys) sys.onclick = function () {
- navigator.share({ title: 'AI 文生视频', text: text, url: url })
- .then(function () { track('share_success', { method: 'native' }); }, function () {});
- };
- // 双保险：后台标签页 RAF 会被挂起，补一个 timer 保证面板永远能显示
- requestAnimationFrame(function () { ov.classList.add('on'); });
- setTimeout(function () { ov.classList.add('on'); }, 60);
- return { ov: ov, close: close };
- }
- $('share').onclick = function () {
- if (shareModal) return;
- var p = prompt.value.trim();
- var text = (res.classList.contains('on') && p ? '我用 AI 一句话生成了视频「' + p.slice(0, 30) + '」，来试试 👉 ' : '我用 AI 一句话生成视频，免注册打开即用 👉 ') + location.href;
- shareModal = buildShareModal(text, location.href);
- track('share_open', {});
- };
-
- /* ── 作品墙 ────────────────────────────────────────────────────── */
- function loadHistory() {
- fetch('/api/t2v/history?sid=' + encodeURIComponent(sid)).then(function (r) { return r.json(); }).then(function (j) {
- if (!j.ok) return;
- var items = j.items || [];
- gempty.style.display = items.length ? 'none' : 'block';
- gallery.innerHTML = '';
- items.forEach(function (it) {
- var d = document.createElement('div'); d.className = 'thumb';
- var v = document.createElement('video');
- v.src = it.video_url; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
- var s = document.createElement('span'); s.textContent = it.prompt.slice(0, 26);
- d.appendChild(v); d.appendChild(s);
- d.onclick = function () {
- video.src = it.video_url; dl.href = it.video_url;
- echo.textContent = '「' + it.prompt + '」 · ' + it.ratio;
- res.classList.add('on'); stage.classList.remove('on');
- window.scrollTo({ top: 0, behavior: 'smooth' });
- v.pause();
- };
- d.onmouseenter = function () { v.play().catch(function () {}); };
- d.onmouseleave = function () { v.pause(); };
- gallery.appendChild(d);
- });
- }).catch(function () {});
- }
-
- /* ── 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发 ──
- 不硬编码任何单元 ID：boot 未返回 placement 时如实报"广告暂不可用"，
- 绝不发无 ad_unit_id 的请求（对账黑洞）。激励空拍时降级插屏，再不行如实报缺库存。 */
- var T2V = {}; // placements map
- function t2vDefineSlots() {
- var deferred = [];
- document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
- var p = T2V[el.getAttribute('data-placement')];
- if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
- el.setAttribute('data-defined', '1');
- var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
- cat: el.getAttribute('data-cat') || 'tools', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
- placement: el.getAttribute('data-placement') || '', productKey: p.product_key || '' });
- if (el.getAttribute('data-defer') === '1' && s && s.id) deferred.push(s.id); // ai_hint：生成开始才请求
- });
- if (deferred.length) window.__t2vHintRefresh = function () { try { 平台.refresh(deferred); } catch (e) {} };
- 平台.refresh();
- }
- function bootAds() {
- try {
- var want = ['t2v_credit', 't2v_native', 't2v_ai_hint', 't2v_task'];
- fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
- .then(function (r) { return r.json(); })
- .then(function (d) {
- if (!d || !d.ok) return;
- T2V = d.placements || {};
- var t = setInterval(function () {
- if (window.平台 && 平台.configure && 平台.defineSlot) {
- clearInterval(t);
- 平台.configure({ apiKey: d.publishable_key || '', rewardUrl: '/api/t2v/reward?sid=' + encodeURIComponent(sid) });
- t2vDefineSlots();
- }
- }, 300);
- setTimeout(function () { clearInterval(t); }, 60000);
- }).catch(function () {});
- } catch (e) {}
- var t = setInterval(function () {
- if (window.平台 && 平台.createRewardedAd) {
- clearInterval(t);
- 平台.configure({ rewardUrl: '/api/t2v/reward?sid=' + encodeURIComponent(sid) });
- }
- }, 300);
- setTimeout(function () { clearInterval(t); }, 60000);
- }
- /* 插屏兜底形态已按产品口径下线（激励位空拍 → 如实报缺库存，不再做插屏特例）。 */
- adbtn.onclick = earnByAd;
-
- /* ── 灵感墙（2026-10-27 二版）：免费直看 + 一键用 ──
- 教训：上一版把灵感卡硬拗成激励闸门，结果只有一条演示创意、点开是兜底片，体验错位。
- 现在口径归位：灵感墙只负责"激发创作"——视频免费直接看，看中一键变 prompt；
- 变现仍由「看广告 +1」按钮和任务奖励位承担，不混在灵感里。 */
- var INSP_PROMPTS = [
- ['🐳 鲸跃晨光', '清晨的海面上，一只巨大的鲸鱼跃出水面，阳光穿透飞溅的水雾，镜头缓慢拉近。'],
- ['🌃 雨夜霓虹', '雨夜的赛博朋克街道，霓虹灯牌在积水里倒映，行人打着发光的伞走过，镜头向前推进。'],
- ['🍜 拉面热气', '一碗热气腾腾的拉面特写，汤汁翻滚，筷子夹起面条拉出蒸汽，暖色调。'],
- ['🐱 橘猫伸懒腰', '午后窗台上一只橘猫伸懒腰晒太阳，光斑缓缓移动，尘埃在光里漂浮。'],
- ['🚀 火箭升空', '火箭发射升空的震撼瞬间，烈焰与浓烟翻滚，镜头仰拍跟随上升。'],
- ['🌸 樱花吹雪', '春日樱花树下，粉色花瓣随风飘落，女孩抬头微笑，逆光柔和。']
- ];
- function loadInspiration() {
- var box = $('insp'), empty = $('inspempty');
- fetch('/api/t2v/inspiration').then(function (r) { return r.json(); }).then(function (j) {
- var items = (j.ok && j.items) ? j.items.filter(function (x) { return x.media_url; }) : [];
- box.innerHTML = '';
- items.forEach(function (it) {
- var d = document.createElement('div'); d.className = 'thumb'; d.style.aspectRatio = '9/12';
- var v = document.createElement('video');
- v.src = it.media_url; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
- var s = document.createElement('span'); s.textContent = (it.type === 'ad' ? '💡 ' : '👥 ') + (it.title || '作品').slice(0, 18);
- d.appendChild(v); d.appendChild(s);
- d.onclick = function () { openInspModal(it); };
- d.onmouseenter = function () { v.play().catch(function () {}); };
- d.onmouseleave = function () { v.pause(); };
- box.appendChild(d);
- });
- // 灵感不足时用 prompt 卡补位：点一下直接填 prompt，先玩起来
- INSP_PROMPTS.slice(0, Math.max(0, 8 - items.length)).forEach(function (pr) {
- var d = document.createElement('div'); d.className = 'thumb insp-prompt';
- d.style.aspectRatio = '9/12'; d.style.display = 'grid'; d.style.placeItems = 'center';
- d.innerHTML = '<div style="text-align:center;padding:10px"><div style="font-size:26px">🎲</div>' +
- '<div style="font-size:12px;color:#bfe9ff;margin-top:6px;line-height:1.5">' + pr[0] + '</div></div>';
- d.onclick = function () {
- prompt.value = pr[1];
- hideErr(); renderCredits();
- window.scrollTo({ top: 0, behavior: 'smooth' }); prompt.focus();
- track('insp_use', { kind: 'prompt' });
- toast('灵感已填入，改两个字就是你的');
- };
- box.appendChild(d);
- });
- empty.style.display = 'none';
- track('inspiration_view', { count: items.length });
- }).catch(function () {});
- }
-
- /* ── 灵感库横条（GET /api/t2v/inspiration）：生成页内一键取用，点 chip 直接填 prompt ──
- 与下方「灵感墙」同一数据源（服务端 60s 缓存），这里只做轻量横条：不弹窗、不抢生成流程。 */
- function loadInspLib() {
- var box = $('inspChips'); if (!box) return;
- fetch('/api/t2v/inspiration').then(function (r) { return r.json(); }).then(function (j) {
- var items = (j.ok && j.items) ? j.items : [];
- var lib = $('inspLib');
- if (!items.length) { if (lib) lib.style.display = 'none'; return; }
- lib.style.display = '';
- box.innerHTML = '';
- items.slice(0, 8).forEach(function (it) {
- var s = document.createElement('span');
- s.className = 'chip';
- s.textContent = '💡 ' + String(it.title || '作品').slice(0, 14);
- s.onclick = function () {
- var p = String(it.title || '').slice(0, 120);
- if (!p) return;
- prompt.value = p;
- hideErr(); renderCredits(); prompt.focus();
- track('insp_lib_use', { kind: it.type || '' });
- };
- box.appendChild(s);
- });
- }).catch(function () { var lib = $('inspLib'); if (lib) lib.style.display = 'none'; });
- }
-
- var inspModal = null;
- function openInspModal(it) {
- if (inspModal) return;
- track('insp_open', { id: it.id, type: it.type || '' });
- var ov = document.createElement('div'); ov.className = 'sh-ov';
- ov.innerHTML =
- '<div class="sh-card" role="dialog" aria-label="灵感作品" style="max-width:420px;text-align:left">'
- + '<button class="sh-x" aria-label="关闭">✕</button>'
- + '<h3>💡 ' + (it.title || '灵感作品').replace(/</g, '&lt;') + '</h3>'
- + '<div class="sh-sub">' + (it.type === 'ad' ? '广告主创意' : '网友作品') + ' · 免费直接看</div>'
- + '<div style="border-radius:12px;overflow:hidden;background:#000"><video id="inspv" controls playsinline style="width:100%;max-height:52vh;display:block"></video></div>'
- + '<div class="sh-svcs" style="justify-content:stretch">'
- + '<button id="inspshare">🔗 分享这条灵感</button>'
- + '<button id="inspuse" style="background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;border:0">✍ 用这个感觉生成</button>'
- + '</div></div>';
- document.body.appendChild(ov);
- inspModal = ov;
- var pv = ov.querySelector('#inspv'); pv.src = it.media_url;
- pv.play().catch(function () {});
- requestAnimationFrame(function () { ov.classList.add('on'); });
- setTimeout(function () { ov.classList.add('on'); }, 60);
- function close() { ov.classList.remove('on'); try { pv.pause(); } catch (e) {} setTimeout(function () { ov.remove(); inspModal = null; }, 200); }
- ov.querySelector('.sh-x').onclick = close;
- ov.onclick = function (ev) { if (ev.target === ov) close(); };
- ov.querySelector('#inspshare').onclick = function () {
- var text = '「' + (it.title || '一条很棒的 AI 视频创意') + '」——来生成你自己的版本 👉 ' + location.href;
- track('share_click', { what: 'inspiration', id: it.id });
- if (navigator.share) navigator.share({ title: 'AI 文生视频灵感', text: text, url: location.href })
- .then(function () { track('share_success', { what: 'inspiration', id: it.id, method: 'native' }); }, function () {});
- else if (navigator.clipboard && navigator.clipboard.writeText)
- navigator.clipboard.writeText(text).then(function () { toast('已复制，去粘贴给朋友吧'); track('share_success', { what: 'inspiration', id: it.id, method: 'copy' }); });
- };
- ov.querySelector('#inspuse').onclick = function () {
- prompt.value = (it.title || '') + (prompt.value.trim() ? '，' + prompt.value.trim() : '');
- close(); hideErr(); renderCredits();
- window.scrollTo({ top: 0, behavior: 'smooth' }); prompt.focus();
- track('insp_use', { kind: 'video', id: it.id });
- };
- }
-
- fetch('/api/t2v/boot?sid=' + encodeURIComponent(sid))
- .then(function (r) { return r.json(); })
- .then(function (j) {
- if (!j.ok) throw new Error('boot failed');
- credits = j.credits || 0; adCap = j.ad_daily_cap || 10; adEarned = j.ad_earned_today || 0;
- renderCredits(); loadHistory(); loadInspiration(); loadInspLib(); bootAds();
- track('t2v_boot', { credits: credits });
- // 生成服务健康状态条
- fetch('/api/t2v/health').then(function (r) { return r.json(); }).then(function (h) {
- if (!h || !h.ok) return;
- var bar = document.createElement('div');
- bar.style.cssText = 'margin:6px 0;font-size:12px;color:#94a3b8;text-align:center';
- bar.textContent = '生成通道：' + (h.provider || '未知') + (h.model ? (' · ' + h.model) : '') +
- (h.video_ready ? ' · 视频就绪 ✓' : ' · 视频通道未配置（仅图片）');
- var anchor = creditsEl && creditsEl.parentNode;
- if (anchor) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
- }).catch(function () {});
- })
- .catch(function () { creditsEl.textContent = '0'; });
-
- prompt.addEventListener('input', function () { hideErr(); if (!running && credits > 0) go.disabled = prompt.value.trim().length < 2; });
+  var go = $('go'); if (go) go.onclick = generate;
+  loadHistory(); bootAds();
+  track('t2i_boot', {});
 })();
 </script>
 </body>

@@ -53,8 +53,11 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
   };
 
   // ── ① 同一 req_id 连发两次：只成交一次、只扣一次、只分成一次 ──
+  // 注意前缀：服务端把 qa-/demo_/probe_/walk/test- 开头的 req_id 判为「合成流量 → 测试链路」
+  // （零金额记账、不计媒体分成）。本段要验证的是真实记账链路，必须用普通前缀，
+  // 否则「扣费=应收 / 计提 1 笔分成 / 对账 OK」永远测不到（会把正确行为误判成失败）。
   console.log('\n=== ① 拍卖级幂等（同一 req_id 重试）===');
-  const reqA = 'qa-idem-' + Date.now();
+  const reqA = 'auction-' + Date.now();
   const b1 = await bid(reqA);
   const b2 = await bid(reqA);
   await new Promise(r => setTimeout(r, 1500));
@@ -71,12 +74,26 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
 
   // ── ② 换一个 req_id：正常成交并扣费（幂等不能把正常刷新一起拦掉）──
   console.log('\n=== ② 新 req_id 正常成交 ===');
-  const reqB = 'qa-idem2-' + Date.now();
+  const reqB = 'auction2-' + Date.now();
   const b3 = await bid(reqB);
   await new Promise(r => setTimeout(r, 1500));
   ok('新请求有填充且未被判重放', !!b3.bid && !(b3.bid.ext && b3.bid.ext.dup_auction), b3.bid ? ('dup=' + (b3.bid.ext && b3.bid.ext.dup_auction)) : JSON.stringify(b3.j).slice(0, 160));
   const winB = await q('SELECT COUNT(*) n FROM bid_win_log WHERE req_id=? AND billable=1', [reqB]);
   ok('新请求产生 1 条可计费胜出', Number(winB[0].n) === 1, JSON.stringify(winB[0]));
+
+  // ── ②b 测试链路同样按拍卖幂等（此前不占位 → 同一 req_id 会二次成交、写出两条账本）──
+  console.log('\n=== ②b 测试链路幂等（合成流量前缀）===');
+  const reqT = 'qa-idem-' + Date.now();
+  const t1 = await bid(reqT, null, { test: true });
+  const t2 = await bid(reqT, null, { test: true });
+  await new Promise(r => setTimeout(r, 1200));
+  const winT = await q('SELECT billable,is_test,COUNT(*) n FROM bid_win_log WHERE req_id=? GROUP BY billable,is_test', [reqT]);
+  const ledT = await q('SELECT COUNT(*) n,COALESCE(SUM(charge_micros),0) s FROM adv_ledger WHERE req_id=?', [reqT]);
+  ok('测试链路：第 2 次仍返回广告且标 dup_auction', !!t2.bid && !!(t2.bid.ext && t2.bid.ext.dup_auction), t2.bid ? ('dup=' + (t2.bid.ext && t2.bid.ext.dup_auction)) : JSON.stringify(t2.j).slice(0, 140));
+  ok('测试链路：胜出行落库并标 is_test=1（1 条可计费 + 1 条重放）',
+    winT.length === 2 && winT.every(x => Number(x.is_test) === 1) && winT.some(x => Number(x.billable) === 1) && winT.some(x => Number(x.billable) === 0),
+    JSON.stringify(winT));
+  ok('测试链路：同一场拍卖只写 1 条账本（零金额，不进生产口径）', Number(ledT[0].n) === 1 && Number(ledT[0].s) === 0, JSON.stringify(ledT[0]));
 
   // ── ③ 填充率口径：按 req_id 去重、封顶 100%、异常自曝 ──
   console.log('\n=== ③ 填充率口径 ===');
@@ -122,8 +139,10 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
 
   // ── ⑥ 无可渲染素材：no-bid，不写胜出、不扣费 ──
   console.log('\n=== ⑥ 无素材不成交 ===');
+  // is_test=1：本段请求带测试头（测试链路只取 is_test=1 的候选），否则该计划连参竞机会都没有，
+  // 候选层 creative_empty_precheck 根本不会执行 → 诊断计数器不会 +1（会把正确行为误判成失败）。
   const [insE] = await db.query(
-    "INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,status,review_status,is_test) VALUES (?,?,?,?,?,?,?,?,?,1,'approved',0)",
+    "INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,status,review_status,is_test) VALUES (?,?,?,?,?,?,?,?,?,1,'approved',1)",
     ['QA-无文案-' + tag, 'QA_ENGINE', 50000000, 'CN', 'qa-native-empty', '', 'https://dellai.xyz/free-tools.html', 50000000, 'qa-native-empty']);
   const cidEmpty = insE.insertId;
   // 内容非空（避开候选层的 CREATIVE_EMPTY 预检）但标题/正文都是占位：creativeCopy() 判 null → 胜出层 no-bid
@@ -162,7 +181,7 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
   await db.query('DELETE FROM creatives WHERE campaign_id IN (?,?)', [cidText, cidEmpty]).catch(() => {});
   await db.query('DELETE FROM adv_campaign WHERE id IN (?,?)', [cidText, cidEmpty]).catch(() => {});
   await db.query("DELETE FROM adv_balance WHERE advertiser='QA_ENGINE'").catch(() => {});
-  await db.query('DELETE FROM auction_claim WHERE req_id IN (?,?,?,?)', [reqA, reqB, 'qa-native-' + tag, reqE]).catch(() => {});
+  await db.query('DELETE FROM auction_claim WHERE req_id IN (?,?,?,?,?)', [reqA, reqB, reqT, 'qa-native-' + tag, reqE]).catch(() => {});
 
   console.log('\n===== ' + P + ' PASS / ' + F + ' FAIL =====');
   await db.end();

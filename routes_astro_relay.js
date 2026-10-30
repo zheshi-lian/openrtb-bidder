@@ -174,6 +174,19 @@ const PLACEMENTS = {
   ecpm_mrec:            { hint: 'eCPM打分器-中矩形', format: 'mrec',      pk: 'ecpm' },
   // 2026-10-30：小红书引流页（/xhs/）首个变现位 —— 站群外部流量入口，产品归因 pk=xhs
   xhs_native:           { hint: '小红书引流页-原生位', format: 'native',   pk: 'xhs' },
+  // 2026-10-30：站内全形态覆盖（演示 19 形式 → dellai.xyz 真实单元），pk=site；
+  // 验证页 /all-formats.html 引擎驱动逐格式请求，作为媒体侧的"全形式自检台"。
+  site_interstitial:    { hint: '站内-全屏插屏位',     format: 'interstitial', pk: 'site' },
+  site_ai_inline:       { hint: '站内-AI对话流内嵌位', format: 'ai_inline',    pk: 'site' },
+  site_ai_followup:     { hint: '站内-AI追问建议位',   format: 'ai_followup',  pk: 'site' },
+  site_ai_reward:       { hint: '站内-AI自愿激励位',   format: 'ai_reward',    pk: 'site' },
+  site_splash:          { hint: '站内-开屏位',         format: 'splash',       pk: 'site' },
+  site_app_open:        { hint: '站内-应用打开位',     format: 'app_open',     pk: 'site' },
+  site_float:           { hint: '站内-浮标位',         format: 'float',        pk: 'site' },
+  site_interactive:     { hint: '站内-互动广告位',     format: 'interactive',  pk: 'site' },
+  site_view:            { hint: '站内-应用内View位',   format: 'view',         pk: 'site' },
+  site_icon:            { hint: '站内-图标下载位',     format: 'icon',         pk: 'site' },
+  site_push:            { hint: '站内-推送位',         format: 'push',         pk: 'site' },
 };
 app.get('/api/publisher/boot', async (req, res) => {
   try {

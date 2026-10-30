@@ -164,6 +164,44 @@ function makeSandbox() {
   await new Promise(r => setTimeout(r, 120));
   check(sb.msgHandlers.length === 1, '重渲染后 message 监听仍只有 1 个（旧监听已摘除）', '实际 ' + sb.msgHandlers.length);
 
+  console.log('\n[E] 折叠（no_fill）后再次填充必须恢复显示');
+  const sb3 = makeSandbox();
+  vm.createContext(sb3.win);
+  vm.runInContext(SRC, sb3.win, { filename: 'pub_sdk.js' });
+  sb3.win.平台.configure({ endpoint: 'https://dellai.xyz', landingAllow: ['dellai.xyz'] });
+  sb3.win.平台.defineSlot(sb3.slotEl, { adUnit: 'au_test_reveal_001', format: 'banner', floor: 0 });
+  // 第一次：整场 no-bid → collapse 把槽位 display:none
+  sb3.win.fetch = () => Promise.resolve({
+    ok: true, status: 200,
+    json: () => Promise.resolve({ id: 'nofill', seatbid: [] }),
+    text: () => Promise.resolve('{}'),
+  });
+  await sb3.win.平台.refresh();
+  await new Promise(r => setTimeout(r, 80));
+  check(sb3.slotEl.style.display === 'none', 'no_fill 时槽位被折叠（display:none）', 'display=' + sb3.slotEl.style.display);
+  // 第二次：有填充 → 必须把折叠留下的 display:none 恢复
+  sb3.win.fetch = (url, opt) => {
+    const body = JSON.parse((opt && opt.body) || '{}');
+    const impid = (((body.imp || [])[0] || {}).id) || IMPID;
+    return Promise.resolve({
+      ok: true, status: 200,
+      json: () => Promise.resolve({ id: body.id, cur: 'CNY', seatbid: [{ seat: 'zhuque-dsp', bid: [{
+        id: 'bid2', impid, price: 5000000,
+        adm: '<div style="padding:10px">恢复渲染</div>',
+        crid: '25', cid: '8',
+        ext: { cid: 8, advertiser: '星座', landing: LANDING, adm_type: 'html', ad_format: 'banner' },
+      }] }] }),
+      text: () => Promise.resolve('{}'),
+    });
+  };
+  await sb3.win.平台.refresh();
+  await new Promise(r => setTimeout(r, 150));
+  check(sb3.slotEl.style.display !== 'none', '再次填充后槽位恢复显示（折叠只是临时状态）', 'display=' + sb3.slotEl.style.display);
+  // 创意装在 sandbox iframe 里（srcdoc），不是 slot 的 innerHTML —— 两边都看一下，防止断言写死实现细节
+  const revealedFrame = sb3.iframes[sb3.iframes.length - 1];
+  const rendered = String(revealedFrame && revealedFrame.srcdoc) + String(sb3.slotEl.innerHTML);
+  check(rendered.indexOf('恢复渲染') >= 0, '恢复后真的渲染了新创意（不是空盒子）', rendered.slice(0, 80));
+
   console.log('\n=== 结果：' + PASS + ' PASS / ' + FAIL + ' FAIL ===');
   process.exit(FAIL ? 1 : 0);
 })().catch(e => { console.error('FATAL', e); process.exit(1); });

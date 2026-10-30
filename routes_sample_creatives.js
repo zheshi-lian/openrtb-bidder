@@ -105,8 +105,21 @@ async function issueSampleCreatives(advertiser, opts) {
     }
   } catch (e) {}
   if (opts.url) landing = String(opts.url).trim();
+  // 无落地页 → 不下发：示例素材是 HTML 创意，平台自己的建计划校验要求「有可点 CTA」
+  // （CTA_NOT_CLICKABLE），而下发没有 <a> 的素材等于让广告主第二天必然撞墙。
+  // 这里如实返回 NEED_LANDING，让前端就地补落地页，而不是造一批点了不跳转的假素材。
+  if (!/^https?:\/\//i.test(landing)) {
+    return { ok: false, code: 'NEED_LANDING', need_landing: true, count: 0, made: 0,
+      error: '示例素材需要一个落地页才能参拍：先填写落地页 URL（点击后跳转到哪里），再一键生成' };
+  }
   const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); };
   const b = esc(brand);
+  // 所有 HTML 类示例素材统一带可点 CTA（整卡可点）：与 server.js 的 CTA 校验口径一致，
+  // 建计划时不再被 CTA_NOT_CLICKABLE 拦下。href 由平台改写为带跟踪的点击地址。
+  const lp = esc(landing);
+  const wrap = function (inner) {
+    return '<a href="' + lp + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;display:block">' + inner + '</a>';
+  };
   // 抓落地页 og：有真实标题/描述/主图，示例素材就从"空模板"变成"可用素材"
   let meta = null;
   if (landing) { try { const m = await crawlLandingMeta(landing); if (m && m.ok) meta = m; } catch (e) {} }
@@ -118,23 +131,23 @@ async function issueSampleCreatives(advertiser, opts) {
     rows.push({ title: '示例素材·横幅 ' + brand, format: 'banner', type: 'image',
       content: '<img src="' + ogLocal + '" style="max-width:100%;border-radius:8px">', media: ogLocal, w: 1200, h: 628 });
     rows.push({ title: '示例素材·原生 ' + String(head).slice(0, 20), format: 'native', type: 'html',
-      content: '<div style="display:flex;gap:10px;padding:12px;background:#0f172a;border:1px solid #23304d;border-radius:10px;font-family:system-ui">' +
+      content: wrap('<div style="display:flex;gap:10px;padding:12px;background:#0f172a;border:1px solid #23304d;border-radius:10px;font-family:system-ui">' +
         '<img src="' + ogLocal + '" style="flex:0 0 64px;width:64px;height:64px;object-fit:cover;border-radius:10px">' +
         '<div style="flex:1"><div style="font-size:14px;font-weight:700;color:#e8eefc">' + esc(head) + '</div>' +
         '<div style="font-size:12px;color:#9fb3d9;margin-top:3px">' + esc(desc) + '</div>' +
-        '<div style="font-size:12px;color:#7fd1ff;margin-top:5px;font-weight:600">了解更多 →</div></div></div>', media: ogLocal, w: 1200, h: 628 });
+        '<div style="font-size:12px;color:#7fd1ff;margin-top:5px;font-weight:600">了解更多 →</div></div></div>'), media: ogLocal, w: 1200, h: 628 });
   }
   rows.push({ title: '示例素材·激励视频 ' + brand, format: 'rewarded', type: 'html',
-    content: '<div style="padding:18px;background:linear-gradient(160deg,#7c3aed,#4f46e5);color:#fff;border-radius:12px;text-align:center;font-family:system-ui">' +
+    content: wrap('<div style="padding:18px;background:linear-gradient(160deg,#7c3aed,#4f46e5);color:#fff;border-radius:12px;text-align:center;font-family:system-ui">' +
       '<div style="font-size:18px;font-weight:800">' + esc(head) + '</div>' +
       '<div style="font-size:13px;opacity:.9;margin-top:6px">' + esc(desc) + '</div>' +
-      '<div style="margin-top:12px;background:#fbbf24;color:#3b2f0b;font-size:13px;font-weight:700;padding:8px 16px;border-radius:999px;display:inline-block">▶ 立即体验</div></div>', media: '', w: 320, h: 480 });
+      '<div style="margin-top:12px;background:#fbbf24;color:#3b2f0b;font-size:13px;font-weight:700;padding:8px 16px;border-radius:999px;display:inline-block">▶ 立即体验</div></div>'), media: '', w: 320, h: 480 });
   if (!ogLocal) {
     // 抓不到 og 主图 → 回落品牌化纯模板，保证仍是 3 支
     rows.unshift({ title: '启动模板·横幅 ' + brand, format: 'banner', type: 'html',
-      content: '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(90deg,#3b82f6,#6366f1);color:#fff;border-radius:10px;font-family:system-ui"><div style="flex:1"><div style="font-size:15px;font-weight:700">' + b + '</div><div style="font-size:12px;opacity:.9;margin-top:2px">限时福利 · 马上体验</div></div><div style="background:#fff;color:#3b82f6;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;white-space:nowrap">立即获取</div></div>', media: '', w: 320, h: 50 });
+      content: wrap('<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(90deg,#3b82f6,#6366f1);color:#fff;border-radius:10px;font-family:system-ui"><div style="flex:1"><div style="font-size:15px;font-weight:700">' + b + '</div><div style="font-size:12px;opacity:.9;margin-top:2px">限时福利 · 马上体验</div></div><div style="background:#fff;color:#3b82f6;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;white-space:nowrap">立即获取</div></div>'), media: '', w: 320, h: 50 });
     rows.unshift({ title: '启动模板·原生 ' + brand, format: 'native', type: 'html',
-      content: '<div style="display:flex;gap:10px;padding:12px;background:#0f172a;border:1px solid #23304d;border-radius:10px;font-family:system-ui"><div style="flex:0 0 56px;height:56px;background:linear-gradient(135deg,#0ea5e9,#22d3ee);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">✨</div><div style="flex:1"><div style="font-size:14px;font-weight:700;color:#e8eefc">' + b + '</div><div style="font-size:12px;color:#9fb3d9;margin-top:3px">免费体验 · 无需注册 · 立即访问</div><div style="font-size:12px;color:#7fd1ff;margin-top:5px;font-weight:600">了解更多 →</div></div></div>', media: '', w: 320, h: 180 });
+      content: wrap('<div style="display:flex;gap:10px;padding:12px;background:#0f172a;border:1px solid #23304d;border-radius:10px;font-family:system-ui"><div style="flex:0 0 56px;height:56px;background:linear-gradient(135deg,#0ea5e9,#22d3ee);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">✨</div><div style="flex:1"><div style="font-size:14px;font-weight:700;color:#e8eefc">' + b + '</div><div style="font-size:12px;color:#9fb3d9;margin-top:3px">免费体验 · 无需注册 · 立即访问</div><div style="font-size:12px;color:#7fd1ff;margin-top:5px;font-weight:600">了解更多 →</div></div></div>'), media: '', w: 320, h: 180 });
   }
   await Promise.all(rows.map(function (s) {
     return pool.query("INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,media_url,landing_url,width,height,creative_status) VALUES (?,0,?,?,?,?,?,?,?,?,'approved')",
@@ -152,6 +165,9 @@ app.post('/api/advertiser/sample-creatives', security.requireAuth('advertiser'),
     const body = req.body || {};
     const r = await issueSampleCreatives(adv, { replace: !!body.replace, url: body.url });
     await security.logAudit(req, 'advertiser:sample_creatives', adv, 'count=' + r.count + ' replace=' + (!!body.replace) + ' source=' + (r.source || '')).catch(() => {});
+    if (r.need_landing) return res.status(400).json({ ok: false, code: 'NEED_LANDING', need_landing: true, error: r.error,
+      hint: '示例素材是 HTML 创意，没有落地页就等于点了不跳转（建计划会被 CTA 校验拦下）。先填落地页再生成。',
+      save_endpoint: 'PUT /api/advertiser/profile', field: 'landing_url' });
     res.json({ ok: true, count: r.count, already: r.already, made: r.made, source: r.source,
       message: r.already ? '你已有素材，无需重复获取（可点「重新生成/替换」覆盖旧示例）'
         : ('已下发 ' + (r.made || r.count) + ' 支示例素材' + (r.source === 'og' ? '（已按落地页真实标题/主图生成）' : '') + '，可直接绑定计划参拍') });

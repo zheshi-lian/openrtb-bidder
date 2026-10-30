@@ -313,7 +313,13 @@ app.post('/ssp/bid', async (req, res) => {
       user: br.user || {},
       ua: (br.device && br.device.ua) || '',
     });
-    if (!acResult.ok) {
+    // 【P1 修复 2026-10-30】测试链路不做反作弊硬拦。
+    // 演示页/联调每点一次形态就是一次竞价，同一设备几秒内十几次请求 → 被“设备/同IP 请求过于频繁”
+    // 直接 nbr:3 拦掉（实测从第 6 张卡片开始全部 NO_FILL），访客只会读成“平台没广告/演示是假的”。
+    // 沙箱流量零计费、本就是合成流量，拦它没有任何反欺诈收益；保留警告与事件日志，可观测性不变。
+    // （注意：testMode 在本函数后方才计算，这里用同一判定函数就地求值。）
+    const _acTestMode = resolveTestMode(br) || req.headers['x-test-mode'] === '1' || req.headers['x-sandbox-mode'] === '1';
+    if (!acResult.ok && !_acTestMode) {
       cache.incr('anticheat_blocked');
       anticheat.recordBlock(idResS.canonicalId || '', ip).catch(() => {});
       for (const r of acResult.reasons) {
@@ -342,7 +348,7 @@ app.post('/ssp/bid', async (req, res) => {
       });
     }
     for (const r of acResult.reasons) {
-      if (r.severity === 'warn') {
+      if (r.severity === 'warn' || !acResult.ok) {
         cache.incr('anticheat_warn');
         anticheat.logEvent({
           device_id: idResS.canonicalId || '',
@@ -776,11 +782,16 @@ app.post('/ssp/bid', async (req, res) => {
   // 而账本唯一键是 (imp_id, req_id) → 每次都能“合法”再扣一次（实测同一 req_id 3 次扣费）。
   // 幂等必须立在“拍卖身份”上：首笔成交占位成功才计费，重放只返回同样广告、不二次扣费。
   let _dupAuction = false, _claimKey = '';
-  if (!testMode) {
+  {
+    // 【P0 补漏 2026-10-30】占位与胜出行不再被 testMode 跳过：
+    //   ① 测试链路此前不占位 → 同一 (publisher, req_id) 的重试可以二次成交（实测 2 条账本 / 1 场拍卖）；
+    //   ② 测试链路此前不写胜出行 → 账本行永远找不到对应胜出，对账里全成「孤儿账本」
+    //      （104 条 0 元孤儿全部来自 is_test 流量），三本账无法逐笔复算。
+    // 现在两条链路统一：占位 → 写胜出行（is_test 显式标注）→ 扣费事务。生产报表仍按 is_test 排除。
     const _claim = await claimAuction(publisher, String(br.id || ''), String(best.bid.impid), Number(bestCid) || 0);
     _dupAuction = !_claim.ok; _claimKey = _claim.key || '';
     // billable=0 的重放行保留审计轨迹（报表/对账统一只认 billable=1）
-    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64)]); // is_test=0（!testMode 守卫）
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64)]);
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;
@@ -800,11 +811,17 @@ app.post('/ssp/bid', async (req, res) => {
       const notifyResult = await notifyInternal(notifyBody);
       if (_tN) _sspT.notify += performance.now() - _tN;
       if (notifyResult._status >= 400 || !notifyResult.counted || notifyResult.insufficient) {
-        // 本次未真正扣费 → 释放拍卖占位，媒体重试时仍可正常成交（否则一次余额不足会永久占住这场拍卖）
-        if (_claimKey && !Number(notifyResult.charged)) await releaseAuction(publisher, String(br.id || ''));
+        // 本次没有真正成交（余额/预算不足、孤儿拦截、计费异常）→
+        // ① 释放拍卖占位：媒体重试时仍可正常成交（否则一次余额不足会永久占住这场拍卖）；
+        // ② 把刚写的胜出行标 billable=0：没下发广告就不该在生产口径里算一次胜出。
+        try { await pool.query('UPDATE bid_win_log SET billable=0 WHERE imp_id=? AND req_id=?', [String(best.bid.impid), String(br.id || '')]); } catch (e) {}
+        if (_claimKey) await releaseAuction(publisher, String(br.id || ''));
         return res.json({ id: br.id, seatbid: [], nbr: 3, note: '账户余额或计划预算不足，未返回广告' });
       }
-      if (_claimKey && !Number(notifyResult.charged)) await releaseAuction(publisher, String(br.id || ''));
+      // 【P0 修复 2026-10-30】这里不再因 charged=0 释放占位。
+      // charged=0 有两种含义：a) 上面那种「根本没成交」；b) 零金额记账成交（测试链路 / is_test 计划 / CPA 延迟计费）。
+      // 旧实现一律释放 → 同一 req_id 的重试在 b) 下会再成交一次，同一场拍卖写出两条账本、两条胜出。
+      // 是否成交以 counted/insufficient 判定，金额是否为 0 不再影响拍卖身份。
     } catch (e) {
       if (_claimKey) await releaseAuction(publisher, String(br.id || ''));
       return res.status(503).json({ id: br.id, seatbid: [], nbr: 8, note: '计费服务不可用，已停止返回广告' });

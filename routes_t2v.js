@@ -34,6 +34,8 @@ const AD_CREDIT = Math.max(1, Number(process.env.T2V_AD_CREDIT || 1));          
 const AD_DAILY_CAP = Math.max(1, Number(process.env.T2V_AD_DAILY_CAP || 10));     // 每 sid 每日广告额度封顶
 const MAX_PROMPT = 500;             // wan3 上限 1500，产品侧收紧控制成本
 const RATIOS = ['16:9', '9:16', '1:1'];
+// 风格芯片的受控键集合（前端 data-key）；落库只收这些，未知一律 ''，避免脏数据
+const STYLE_KEYS = ['illust', 'anime', 'ghibli', '3d', 'clay', 'pixel', 'ink', 'cyber', 'comic'];
 const JOB_TTL_MS = 15 * 60 * 1000;  // 超过即判超时退额度（wan3 常规 1-5 分钟）
 
 // IP 频控（内存桶，与 routes_ai_tool 同款；生成是花钱操作，窗口收紧）
@@ -86,6 +88,7 @@ const TBL_JOB = `CREATE TABLE IF NOT EXISTS t2v_job (
   task_id VARCHAR(128) NOT NULL,
   prompt VARCHAR(600) NOT NULL DEFAULT '',
   ratio VARCHAR(8) NOT NULL DEFAULT '16:9',
+  style_tag VARCHAR(40) NOT NULL DEFAULT '',
   status VARCHAR(16) NOT NULL DEFAULT 'pending',
   video_url VARCHAR(512) NOT NULL DEFAULT '',
   err VARCHAR(300) NOT NULL DEFAULT '',
@@ -139,6 +142,7 @@ module.exports = function register(ctx) {
   (async () => {
     await pool.query(TBL_CREDIT).catch(() => {});
     await pool.query(TBL_JOB).catch(() => {});
+    await pool.query("ALTER TABLE t2v_job ADD COLUMN style_tag VARCHAR(40) NOT NULL DEFAULT ''").catch(() => {});
     await pool.query(TBL_REWARD).catch(() => {});
   })();
 
@@ -176,17 +180,21 @@ module.exports = function register(ctx) {
           "WHERE creative_status='approved' AND media_url <> '' AND (type='vast' OR media_url REGEXP '[.](mp4|m3u8|webm|mov)$') " +
           "ORDER BY id DESC LIMIT 6").catch(() => [[]]);
         const [jobs] = await pool.query(
-          "SELECT prompt, video_url, ratio FROM t2v_job " +
-          "WHERE status='succeeded' AND video_url <> '' " +
-          "ORDER BY id DESC LIMIT 10").catch(() => [[]]);
+          "SELECT prompt, video_url, ratio, COUNT(*) OVER (PARTITION BY prompt) AS reuse " +
+          "FROM t2v_job WHERE status='succeeded' AND video_url <> '' " +
+          "ORDER BY reuse DESC, id DESC LIMIT 10").catch(() => [[]]);
+        const [statRows] = await pool.query(
+          "SELECT style_tag, COUNT(*) AS n FROM t2v_job " +
+          "WHERE status='succeeded' AND style_tag <> '' GROUP BY style_tag ORDER BY n DESC LIMIT 9").catch(() => [[]]);
         const ads = (rows || []).map(r => ({
           id: 'ad' + r.id, type: 'ad', title: String(r.title || '广告主创意').slice(0, 30),
           media_url: String(r.media_url || ''), duration: Number(r.duration_sec) || 0,
         }));
         const works = (jobs || []).map((r, i) => ({
           id: 'w' + i, type: 'user', title: String(r.prompt || '').split(/[，。,]/)[0].slice(0, 24) || '网友作品',
-          media_url: String(r.video_url || ''), duration: 0,
+          media_url: String(r.video_url || ''), duration: 0, reuse: Number(r.reuse) || 0,
         }));
+        const styleStats = (statRows || []).map(r => ({ style: String(r.style_tag), n: Number(r.n) || 0 }));
         // 按 media_url 去重：广告主素材优先展示（网友作品同片不重复占位）
         const seen = new Set();
         const merged = [];
@@ -195,10 +203,10 @@ module.exports = function register(ctx) {
           seen.add(x.media_url);
           merged.push(x);
         }
-        inspCache = { ts: Date.now(), items: merged.slice(0, 12) };
+        inspCache = { ts: Date.now(), items: merged.slice(0, 12), styleStats: styleStats };
       }
       res.set('Cache-Control', 'public, max-age=60');
-      res.json({ ok: true, items: inspCache.items });
+      res.json({ ok: true, items: inspCache.items, styleStats: inspCache.styleStats || [] });
     } catch (e) { res.status(500).json({ ok: false, error: 'INSPIRATION_ERROR', message: e.message }); }
   });
 
@@ -213,6 +221,7 @@ module.exports = function register(ctx) {
       const sid = cleanSid(b.sid);
       const prompt = clean(b.prompt, MAX_PROMPT + 100);
       const ratio = RATIOS.indexOf(b.ratio) >= 0 ? b.ratio : '16:9';
+      const styleTag = STYLE_KEYS.indexOf(b.style_tag) >= 0 ? b.style_tag : '';
       if (!sid) return res.status(400).json({ ok: false, error: 'BAD_SID' });
       if (!prompt || prompt.length < 2) return res.status(400).json({ ok: false, error: 'EMPTY_PROMPT', message: '先写一句你想看到的画面' });
       if (prompt.length > MAX_PROMPT) return res.status(400).json({ ok: false, error: 'PROMPT_TOO_LONG', message: '描述请控制在 ' + MAX_PROMPT + ' 字以内' });
@@ -235,7 +244,7 @@ module.exports = function register(ctx) {
         return res.status(502).json({ ok: false, error: sub.reason || 'SUBMIT_FAILED', message: map[sub.reason] || ('提交生成失败：' + (sub.reason || '')) });
       }
 
-      await pool.query('INSERT INTO t2v_job (sid, task_id, prompt, ratio, status) VALUES (?,?,?,?,\'pending\')', [sid, sub.task_id, prompt, ratio]);
+      await pool.query('INSERT INTO t2v_job (sid, task_id, prompt, ratio, style_tag, status) VALUES (?,?,?,?,?,\'pending\')', [sid, sub.task_id, prompt, ratio, styleTag]);
       const bal = await balanceOf(pool, sid);
       res.json({ ok: true, task_id: sub.task_id, task_status: sub.task_status, prompt, ratio, credits: Number(bal.credits) || 0 });
     } catch (e) { res.status(500).json({ ok: false, error: 'GEN_ERROR', message: e.message }); }
@@ -359,5 +368,163 @@ module.exports = function register(ctx) {
       params: cfg ? cfg.video : null,
       free_credits: FREE_CREDITS, ad_credit: AD_CREDIT, ad_daily_cap: AD_DAILY_CAP,
     });
+  });
+
+  /* ══════════════════════════════════════════════════════════════
+   * /api/t2i/* —— 2C 文生图（tool/image-tool.html 美图产品）公开端点
+   * 与 t2v 同套「免费额度 + 看广告 +1 + 服务端权威」模式；模型走 gen_config.image_*
+   * （已配 SiliconFlow Kolors）。图片同步返回（秒级），无需任务轮询；失败自动退额度。
+   * 设计同 t2v：额度扣减用条件 UPDATE(credits>0) 防超扣；发奖只认 /s2s/reward 的 granted。
+   * ══════════════════════════════════════════════════════════════ */
+  const TBL_CREDIT_2I = `CREATE TABLE IF NOT EXISTS t2i_credit (
+    sid VARCHAR(64) PRIMARY KEY,
+    credits INT NOT NULL DEFAULT 0,
+    free_granted TINYINT NOT NULL DEFAULT 0,
+    ip_day VARCHAR(80) NOT NULL DEFAULT '',
+    ad_earned_date DATE DEFAULT NULL,
+    ad_earned_today INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ip_day (ip_day)
+  )`;
+  const TBL_REWARD_2I = `CREATE TABLE IF NOT EXISTS t2i_reward (
+    imp_id VARCHAR(64) PRIMARY KEY,
+    sid VARCHAR(64) NOT NULL,
+    credited INT NOT NULL DEFAULT 0,
+    ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`;
+  const TBL_JOB_2I = `CREATE TABLE IF NOT EXISTS t2i_job (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    sid VARCHAR(64) NOT NULL,
+    prompt VARCHAR(600) NOT NULL DEFAULT '',
+    style_tag VARCHAR(40) NOT NULL DEFAULT '',
+    status VARCHAR(16) NOT NULL DEFAULT 'succeeded',
+    image_url VARCHAR(512) NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_sid (sid, id)
+  )`;
+  const T2I_SIZES = ['1024x1024', '1024x576', '576x1024'];
+
+  (async () => {
+    await pool.query(TBL_CREDIT_2I).catch(() => {});
+    await pool.query(TBL_REWARD_2I).catch(() => {});
+    await pool.query(TBL_JOB_2I).catch(() => {});
+  })();
+
+  async function ensureRowT2i(sid, req) {
+    let ipDay = '';
+    try { ipDay = crypto.createHash('sha1').update(ipOf(req) + '|' + todayYmd()).digest('hex').slice(0, 16); } catch (e) {}
+    const [cnt] = await pool.query('SELECT COUNT(*) n FROM t2i_credit WHERE ip_day=?', [ipDay]).catch(() => [[{ n: 0 }]]);
+    const overCap = Number((cnt[0] || {}).n || 0) >= FREE_IP_DAILY;
+    const grant = overCap ? 0 : FREE_CREDITS;
+    await pool.query('INSERT INTO t2i_credit (sid, credits, free_granted, ip_day) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE sid=sid', [sid, grant, grant > 0 ? 1 : 0, ipDay]).catch(() => {});
+  }
+  async function balanceOfT2i(sid) {
+    const [[row]] = await pool.query('SELECT credits, free_granted, ad_earned_today, ad_earned_date FROM t2i_credit WHERE sid=?', [sid]).catch(() => [[]]);
+    if (!row) return { credits: 0, free_granted: 0, ad_earned_today: 0, ad_earned_date: null };
+    const today = todayYmd();
+    if (dateStr(row.ad_earned_date) !== today && row.ad_earned_today) {
+      await pool.query('UPDATE t2i_credit SET ad_earned_today=0, ad_earned_date=? WHERE sid=?', [today, sid]).catch(() => {});
+      row.ad_earned_today = 0;
+    }
+    return row;
+  }
+
+  app.get('/api/t2i/boot', async (req, res) => {
+    try {
+      const sid = cleanSid(req.query.sid);
+      if (!sid) return res.status(400).json({ ok: false, error: 'BAD_SID' });
+      await ensureRowT2i(sid, req);
+      const bal = await balanceOfT2i(sid);
+      const [jobs] = await pool.query('SELECT id, prompt, style_tag, status, image_url, created_at FROM t2i_job WHERE sid=? AND status=\'succeeded\' ORDER BY id DESC LIMIT 12', [sid]).catch(() => [[]]);
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        ok: true, sid, credits: Number(bal.credits) || 0,
+        ad_credit: AD_CREDIT, ad_daily_cap: AD_DAILY_CAP, ad_earned_today: Number(bal.ad_earned_today) || 0,
+        max_prompt: MAX_PROMPT, sizes: T2I_SIZES,
+        history: (jobs || []).map(j => ({ id: j.id, prompt: j.prompt, style_tag: j.style_tag, status: j.status, image_url: j.image_url, ts: j.created_at })),
+      });
+    } catch (e) { res.status(500).json({ ok: false, error: 'BOOT_ERROR', message: e.message }); }
+  });
+
+  app.post('/api/t2i/generate', async (req, res) => {
+    try {
+      if (!rateOk(req, GEN_RATE_MAX, GEN_RATE_WINDOW)) {
+        res.setHeader('Retry-After', '60');
+        return res.status(429).json({ ok: false, error: 'RATE_LIMIT', message: '提交太频繁，请 1 分钟后再试' });
+      }
+      const b = req.body || {};
+      const sid = cleanSid(b.sid);
+      const prompt = clean(b.prompt, MAX_PROMPT + 100);
+      const styleTag = STYLE_KEYS.indexOf(b.style_tag) >= 0 ? b.style_tag : '';
+      const size = T2I_SIZES.indexOf(b.size) >= 0 ? b.size : '1024x1024';
+      if (!sid) return res.status(400).json({ ok: false, error: 'BAD_SID' });
+      if (!prompt || prompt.length < 2) return res.status(400).json({ ok: false, error: 'EMPTY_PROMPT', message: '先写一句你想看到的画面' });
+      if (prompt.length > MAX_PROMPT) return res.status(400).json({ ok: false, error: 'PROMPT_TOO_LONG', message: '描述请控制在 ' + MAX_PROMPT + ' 字以内' });
+
+      const [ded] = await pool.query('UPDATE t2i_credit SET credits=credits-1 WHERE sid=? AND credits>0', [sid]);
+      if (!ded.affectedRows) {
+        const bal = await balanceOfT2i(sid);
+        return res.status(402).json({ ok: false, error: 'NO_CREDIT', message: '生成额度用完了：看一条视频广告即可 +1 次', credits: Number(bal.credits) || 0 });
+      }
+
+      const g = await genClient.generateImage(prompt, { size: size, n: 1, response_format: 'b64_json' });
+      if (!g.ok) {
+        await pool.query('UPDATE t2i_credit SET credits=credits+1 WHERE sid=?', [sid]).catch(() => {});
+        const map = { NO_GEN_CONFIG: '图像模型未配置，请联系管理员', NO_API_KEY: '图像模型密钥未配置，请联系管理员' };
+        return res.status(502).json({ ok: false, error: g.reason || 'GEN_FAILED', message: map[g.reason] || ('生成失败：' + (g.reason || '')) });
+      }
+
+      await pool.query('INSERT INTO t2i_job (sid, prompt, style_tag, status, image_url) VALUES (?,?,?,?,?)', [sid, prompt, styleTag, 'succeeded', g.url]);
+      const bal = await balanceOfT2i(sid);
+      res.set('Cache-Control', 'no-store');
+      res.json({ ok: true, image_url: g.url, prompt: prompt, style_tag: styleTag, credits: Number(bal.credits) || 0 });
+    } catch (e) { res.status(500).json({ ok: false, error: 'GEN_ERROR', message: e.message }); }
+  });
+
+  app.post('/api/t2i/reward', async (req, res) => {
+    try {
+      const b = req.body || {};
+      const sid = cleanSid(req.query.sid);
+      const host = normalizeDomain(req.headers['x-forwarded-host'] || req.headers.host || '');
+      const pub = normalizeDomain(b.publisher || host);
+      const impid = String(b.impid || '').trim();
+      if (!pub || !impid) return res.status(400).json({ ok: false, granted: false, reason: 'MISSING_FIELDS' });
+      if (host && pub !== host) return res.status(403).json({ ok: false, granted: false, reason: 'DOMAIN_MISMATCH' });
+      if (!sid) return res.status(400).json({ ok: false, granted: false, reason: 'BAD_SID' });
+      const [[p]] = await pool.query('SELECT api_key FROM publishers WHERE domain=?', [pub]);
+      if (!p || !p.api_key) return res.status(404).json({ ok: false, granted: false, reason: 'UNKNOWN_PUBLISHER' });
+      const [[win]] = await pool.query('SELECT campaign_id FROM bid_win_log WHERE imp_id=? AND publisher=? LIMIT 1', [impid, pub]).catch(() => [[]]);
+      if (!win) return res.status(403).json({ ok: false, granted: false, reason: 'NO_IMPRESSION' });
+      const cid = Number(b.cid || win.campaign_id || 0);
+      const watchedMs = Math.max(0, Math.floor(Number(b.watchedMs) || 0));
+      const durationMs = Math.max(0, Math.floor(Number(b.durationMs) || 0));
+      const ts = Date.now();
+      const sig = s2sSign(p.api_key, impid, cid, watchedMs, durationMs, ts);
+      const base = process.env.INTERNAL_BASE || ('http://127.0.0.1:' + PORT);
+      const r = await fetch(base + '/s2s/reward', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ impid, cid, publisher: pub, watchedMs, durationMs, ts, sig, device_fp: String(b.device_fp || '') }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!d.granted) {
+        return res.status(r.status).json({ ok: false, granted: false, reason: d.why || d.reason || 'S2S_REJECTED', settlement: 'server-authoritative' });
+      }
+      await pool.query('INSERT IGNORE INTO t2i_credit (sid, credits, free_granted, ip_day) VALUES (?,0,0,\'\')', [sid]).catch(() => {});
+      const [ins] = await pool.query('INSERT IGNORE INTO t2i_reward (imp_id, sid, credited) VALUES (?,?,?)', [impid, sid, AD_CREDIT]).catch(() => [{ affectedRows: 0 }]);
+      let credited = 0, reason = 'GRANTED';
+      if (ins.affectedRows) {
+        const bal = await balanceOfT2i(sid);
+        const today = todayYmd();
+        if (Number(bal.ad_earned_today) >= AD_DAILY_CAP) {
+          reason = 'DAILY_CAP';
+          await pool.query('UPDATE t2i_reward SET credited=0 WHERE imp_id=?', [impid]).catch(() => {});
+        } else {
+          await pool.query('UPDATE t2i_credit SET credits=credits+?, ad_earned_today=ad_earned_today+1, ad_earned_date=? WHERE sid=?', [AD_CREDIT, today, sid]);
+          credited = AD_CREDIT;
+        }
+      } else { reason = 'ALREADY_CREDITED'; }
+      const bal2 = await balanceOfT2i(sid);
+      res.json({ ok: true, granted: true, credited, reason, credits: Number(bal2.credits) || 0, settlement: 'server-authoritative', ratio: d.ratio });
+    } catch (e) { res.status(500).json({ ok: false, granted: false, reason: 'RELAY_ERROR', detail: e.message }); }
   });
 };

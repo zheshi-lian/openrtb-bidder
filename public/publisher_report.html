@@ -92,6 +92,7 @@
       <span class="muted">窗口：</span>
       <select id="drillDays"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90">近 90 天</option></select>
       <button class="ghost" onclick="loadDrill()">应用</button>
+      <button class="ghost" onclick="exportDrillCSV()">⬇ 导出 CSV</button>
       <span class="muted" id="drillMeta"></span>
     </div>
     <div id="drillHealth"></div>
@@ -220,6 +221,23 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
     let _lastDrill = null;
     function renderDrillFromState(){ if (_lastDrill) renderDrill(_lastDrill, true); }
+    // CSV 导出（2026-10-30 对标 MAX 报表导出）：导出当前维度窗口的【全量】行（不受分页影响）
+    function exportDrillCSV(){
+      const d = _lastDrill; if (!d || !d.rows) return;
+      const dl = d.dim_label || '维度';
+      const head = [dl, '请求', '胜出', '填充率', '请求eCPM', '收益(分成)'];
+      const lines = [head.join(',')];
+      (d.rows || []).forEach(function (r) {
+        const fr = r.fill_rate == null ? '' : (r.fill_rate * 100).toFixed(1) + '%';
+        lines.push([ '"' + String(r.key).replace(/"/g, '""') + '"', r.requests, r.wins, fr,
+          r.ecpm_cny == null ? '' : r.ecpm_cny, (r.payout_cny || 0).toFixed(4) ].join(','));
+      });
+      const blob = new Blob([String.fromCharCode(65279) + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'dellai_' + dl + '_近' + d.days + '天.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+    }
     function renderDrill(d, fromState){
       if (!fromState) _lastDrill = d;
       const card = document.getElementById('drillCard');
@@ -471,9 +489,9 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
 
 </div>
-<script src="/sitemap.js?v=d96b3b313f"></script>
+<script src="/sitemap.js?v=6a561c386a"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/onboarding.js?v=16f764df6e"></script>
+<script src="/onboarding.js?v=a8c806f552"></script>
 <script>Onboarding.mount('publisher','onb');
 if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
 
@@ -483,6 +501,6 @@ if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
      运营侧实现仍在 /ops-lab.html（GET /api/admin/monetization/mixed）；
      订阅数据源就绪后媒体侧直接以真实接口重建，不再放任何占位说明。 -->
   </div><!-- /#sec-overview -->
-<script src="/consent.js?v=be4bec9050"></script>
+<script src="/consent.js?v=760e9c14a7"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

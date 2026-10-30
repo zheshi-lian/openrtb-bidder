@@ -65,6 +65,10 @@ function ensureAdvCampaignPromoColumns() {
       "ALTER TABLE adv_campaign ADD COLUMN android_package_name VARCHAR(128) DEFAULT ''",
       // 计划级单元定向（对标 MAX 的 ad-unit 线条）：空=不限；逗号分隔 au_xxx 白名单
       "ALTER TABLE adv_campaign ADD COLUMN target_units VARCHAR(512) DEFAULT ''",
+      // 计划级形态白名单（2026-10-30 接通幽灵下拉）：空=不限；逗号分隔 19 形态，引擎 format_target_skip 闸消费
+      "ALTER TABLE adv_campaign ADD COLUMN ad_formats VARCHAR(255) DEFAULT ''",
+      // 归档（2026-10-30 对标 AppLovin archive）：软删标记，列表/竞价快照过滤，历史报表保留
+      "ALTER TABLE adv_campaign ADD COLUMN deleted TINYINT DEFAULT 0",
       // 只改默认值，不动旧数据：老行留空，由前端/接口按 app_id 推断 Web/App。
       "ALTER TABLE adv_campaign MODIFY COLUMN promotion_type VARCHAR(8) DEFAULT ''",
     ];
@@ -78,6 +82,22 @@ function _normTargetUnits(v) {
   const raw = Array.isArray(v) ? v.join(',') : String(v == null ? '' : v);
   const list = raw.split(/[,;\s]+/).map(s => s.trim()).filter(s => /^au_[a-z0-9]{8,32}$/i.test(s));
   return Array.from(new Set(list.map(s => s.toLowerCase()))).join(',').slice(0, 512);
+}
+// 计划级形态白名单（复核 2026-10-30：前端 ad_type 曾是幽灵字段——提交后服务端无人接收）。
+// 现统一写 ad_formats 列：逗号串，仅收 19 种合法形态（与 server.js AD_FORMATS 同源）；空=不限，跟随绑定素材形态。
+const _AD_FORMATS_ALL = ['banner', 'mrec', 'rewarded', 'interstitial', 'splash', 'app_open', 'native', 'icon', 'push', 'float', 'interactive', 'playable', 'view',
+  'ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task'];
+function _normAdFormats(v) {
+  const raw = Array.isArray(v) ? v.join(',') : String(v == null ? '' : v);
+  const list = raw.split(/[,;\s]+/).map(s => s.trim().toLowerCase()).filter(s => _AD_FORMATS_ALL.includes(s));
+  return Array.from(new Set(list)).join(',').slice(0, 255);
+}
+// 多国定向：geo_country 允许逗号串（"CN,US,JP"），大写归一去重；A3→A2 归一在 campaign_store.normGeo 读取侧做。
+// 空串=不限（与单国时代的"留空=不限"口径一致）。
+function _normGeoList(v) {
+  const raw = Array.isArray(v) ? v.join(',') : String(v == null ? '' : v);
+  const list = raw.split(/[,;\s]+/).map(s => s.trim().toUpperCase()).filter(s => /^[A-Z]{2,3}$/.test(s));
+  return Array.from(new Set(list)).join(',').slice(0, 255);
 }
 function normalizePromotionFields(b) {
   b = b || {};
@@ -314,7 +334,7 @@ try {
   // 【2026-10-25 修复】VALUES 占位符必须与列数一致（39 列 = 39 个 ?）——此前 41 个 ? 对 39 列，
   // 每次建计划都 MySQL 语法报错；该 rejection 被 async handler 吞掉 → 请求挂起、计划永远建不出来。
   const [r] = await pool.query('INSERT INTO adv_campaign (name,advertiser,budget_micros,country,app_category,creative_html,landing_url,target_cpm_micros,intent_tags,review_status,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,is_test,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,target_units) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    [name, advertiser || '', budget_micros, country || '', _cat, creativeHtml || '', landing_url || '', target_cpm_micros, intent_tags || '', 'pending', goal, target_cpa_micros, roas, daily_cap_micros, geo_country || '', lockCreative, String(device_type || '').trim(), String(os || '').trim().toLowerCase(), bid_floor_micros, Number(retarget) ? 1 : 0, Math.max(1, Number(retarget_window_days) || 7), String(interest_target || '').trim().toLowerCase(), Number(lookalike) ? 1 : 0,
+    [name, advertiser || '', budget_micros, country || '', _cat, creativeHtml || '', landing_url || '', target_cpm_micros, intent_tags || '', 'pending', goal, target_cpa_micros, roas, daily_cap_micros, _normGeoList(geo_country), lockCreative, String(device_type || '').trim(), String(os || '').trim().toLowerCase(), bid_floor_micros, Number(retarget) ? 1 : 0, Math.max(1, Number(retarget_window_days) || 7), String(interest_target || '').trim().toLowerCase(), Number(lookalike) ? 1 : 0,
      _promo.app_id, _convEvent, _attrPartner, _attrKey, startMs, endMs, strategy, bv, exclAud, _isTestVal,
      _promo.promotion_type, _promo.platform, _promo.ios_app_store_id, _promo.ios_bundle_id, _promo.android_package_name,
      _normTargetUnits(req.body ? req.body.target_units : '')]);
@@ -325,6 +345,12 @@ try {
   try { await pool.query('ALTER TABLE adv_campaign ADD COLUMN is_test TINYINT DEFAULT 0'); } catch (e) {}
   if (_isTestVal === 1) {
     try { await pool.query('UPDATE adv_campaign SET is_test=1 WHERE id=?', [r.insertId]); } catch (e) {}
+  }
+  // 计划级形态白名单（2026-10-30 接通幽灵下拉）：ad_formats 有值才写，空=不限。
+  // 引擎侧 FORMAT_DECLARED_SKIP 闸消费（bid_kernel），与绑定素材的"能投什么"语义分开。
+  {
+    const _af = _normAdFormats((req.body || {}).ad_formats);
+    if (_af) { try { await pool.query('UPDATE adv_campaign SET ad_formats=? WHERE id=?', [_af, r.insertId]); } catch (e) {} }
   }
   // 合规预检得分落库（幂等 ALTER；老库缺列不影响建计划），供审核台/审计使用
   if (compliance && compliance.score != null) {
@@ -459,12 +485,16 @@ try {
 app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req, res) => {
   await ensureAdvCampaignPromoColumns();
   const acc = req.account;
+  // 归档（2026-10-30 对标 AppLovin archive）：默认不返回已归档计划；?archived=1 只看已归档。
+  // 历史报表/对账不受影响（软删，只过滤列表与竞价快照）。
+  const _arch = req.query.archived === '1' ? 1 : 0;
   const sql = acc.t === 'advertiser'
     // 【编辑字段对齐】creative_html / landing_url 此前不在返回列里：编辑弹窗回填补不进去，
     // 广告主一保存就把"兜底创意 / 落地页"清空（页面看着保存成功，实际投放素材没了）。
-    ? 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE advertiser=?'
-    : 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c';
-  const [rows] = await pool.query(sql, acc.t === 'advertiser' ? [acc.s] : []);
+    // ad_formats：编辑弹窗的形态白名单回填用（复核 2026-10-30 接通幽灵下拉）。
+    ? 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url,COALESCE(ad_formats,\'\') ad_formats, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE advertiser=? AND COALESCE(deleted,0)=?'
+    : 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url,COALESCE(ad_formats,\'\') ad_formats, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE COALESCE(deleted,0)=?';
+  const [rows] = await pool.query(sql, acc.t === 'advertiser' ? [acc.s, _arch] : [_arch]);
   res.json(rows.map(c => ({
     ...c, budget_cny: c.budget_micros / 1e6, target_cpm_cny: c.target_cpm_micros / 1e6, bid_floor_cny: (c.bid_floor_micros || 0) / 1e6,
     intent_summary: (c.intent_profile && JSON.parse(c.intent_profile).summary) || null,
@@ -567,11 +597,12 @@ app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async 
     p('budget_micros', b.budget_cny != null ? Math.round(Number(b.budget_cny) * 1e6) : null);
     p('daily_cap_micros', b.daily_cap_cny != null ? Math.round(Number(b.daily_cap_cny) * 1e6) : null);
     p('country', b.country != null ? String(b.country).trim() : null);
-    p('geo_country', b.geo_country != null ? String(b.geo_country).trim() : null);
+    p('geo_country', b.geo_country != null ? _normGeoList(b.geo_country) : null);
     // 与建计划同源的品类口径归一化：'*' → 'all'（只有 all 是竞价侧认的通配，'*' 会被整条跳过）
     p('app_category', b.app_category != null ? (function (v) { const s = String(v).trim().toLowerCase(); return s === '*' ? 'all' : s; })(b.app_category) : null);
     // 计划级单元定向：传空串 = 清除（不限）；传数组/串 = 白名单
     if (b.target_units !== undefined) p('target_units', _normTargetUnits(b.target_units));
+    if (b.ad_formats !== undefined) p('ad_formats', _normAdFormats(b.ad_formats));
     // ── 出价策略一致性（bid_strategy / bid_value / target_* 必须同源）──
     // 竞品口径（AppLovin / 汇量）：广告主只面对一个"出价目标"，策略与数值一起生效。
     // 此前编辑时这几个字段各写各的：把策略从 CM 改成 CPA 并填 bid_value=20 时，
@@ -759,6 +790,25 @@ async function setCampaignDelivery(id, nextStatus, req, res) {
 }
 app.post('/api/campaign/:id/pause', security.requireAuth('admin', 'advertiser'), (req, res) => setCampaignDelivery(req.params.id, 0, req, res));
 app.post('/api/campaign/:id/resume', security.requireAuth('admin', 'advertiser'), (req, res) => setCampaignDelivery(req.params.id, 1, req, res));
+
+// 计划归档（2026-10-30 对标 AppLovin archive）：软删——不进默认列表、不进竞价快照，历史报表/对账保留。
+// 复核确认全仓此前无任何删除/归档端点，列表只增不减（走查一天产生 8 条）。
+app.post('/api/campaign/:id/archive', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  if (!id) return res.status(400).json({ error: 'campaign id 必填' });
+  try { await pool.query('ALTER TABLE adv_campaign ADD COLUMN deleted TINYINT DEFAULT 0'); } catch (e) {}
+  try {
+    const acc = req.account;
+    const [[c]] = await pool.query('SELECT id,advertiser FROM adv_campaign WHERE id=?', [id]);
+    if (!c) return res.status(404).json({ error: 'campaign not found' });
+    if (acc.t === 'advertiser' && c.advertiser !== acc.s) return res.status(403).json({ error: '无权操作他人计划' });
+    const b = req.body || {};
+    const archived = (b.archived === 0 || b.archived === '0' || b.archived === false) ? 0 : 1;
+    await pool.query('UPDATE adv_campaign SET deleted=?, update_time=NOW() WHERE id=?', [archived, id]);
+    await security.logAudit(req, 'campaign:archive', 'campaign#' + id, 'archived=' + archived);
+    res.json({ ok: true, id, archived });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 // ── 可定向广告单元清单（建计划页 target_units 选择器的数据源）──────────
 // 为什么补这个端点：adv_campaign.target_units（计划级单元白名单）服务端早就支持，

@@ -24,12 +24,20 @@
     var btn = document.createElement('button');
     btn.textContent = '知道了';
     btn.style.cssText = 'flex:none;background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer';
+    var savedPad = '';
     btn.onclick = function () {
       try { localStorage.setItem(KEY, new Date().toISOString()); } catch (e) {}
       if (box.parentNode) box.parentNode.removeChild(box);
+      document.body.style.paddingBottom = savedPad;
     };
     box.appendChild(text);
     box.appendChild(btn);
     document.body.appendChild(box);
+    // 固定条会盖住文档末尾的主 CTA（注册页「完成注册」正好在那里，公域首访用户点不到），
+    // 这里给 body 补同高的下内边距；用户点「知道了」后还原。
+    savedPad = document.body.style.paddingBottom;
+    var fit = function () { document.body.style.paddingBottom = (box.offsetHeight + 10) + 'px'; };
+    fit();
+    try { new ResizeObserver(fit).observe(box); } catch (e) {}
   });
 })();

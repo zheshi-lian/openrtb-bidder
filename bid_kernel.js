@@ -337,8 +337,10 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // P0 定向国家：campaign 限定国家但与请求国家不符 → 不参竞
       // 国家码两侧都经 normGeo 归一（计划存量写 alpha-2 CN，OpenRTB 标准是 alpha-3 CHN），
       // 与 campaign_store 快照桶同口径 —— 否则标准三位码请求全场 geo_mismatch（实测复现）。
-      const geo = campaignStore.normGeo((c.geo_country || '').toUpperCase());
-      if (geo && ctx.country && geo !== campaignStore.normGeo(String(ctx.country).toUpperCase())) { _skip('geo_mismatch'); continue; }
+      // 多国定向（2026-10-30）：geo_country 允许逗号串（"CN,US,JP"），任一命中即可参竞；
+      // 单值旧数据行为不变（单元素列表）。alpha-3 归一仍走 normGeo。
+      const geoList = String(c.geo_country || '').split(',').map(s => campaignStore.normGeo(s.trim().toUpperCase())).filter(Boolean);
+      if (geoList.length && ctx.country && !geoList.includes(campaignStore.normGeo(String(ctx.country).toUpperCase()))) { _skip('geo_mismatch'); continue; }
       // 定向设备类型：campaign 限定设备（1=移动/平板, 2=桌面）但与本次请求不符 → 不参竞
       if (!deviceTargetMatch(c.device_type, reqDeviceType(br))) { _skip('device_target_skip'); continue; }
       // 定向 OS（iOS/Android，自动采集）：campaign 限定 OS 但与本次请求不符 → 不参竞

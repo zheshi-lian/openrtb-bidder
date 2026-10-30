@@ -30,7 +30,7 @@
   // 页面绝不硬编码单元 ID（换单元只动平台侧）；发奖走同源服务端中继（api_key 只在服务端）。
   var RW = {};          // boot 下发的 placements: { key: { ad_unit_id, format, name } }
   var RW_CFG = false;
-  var REWARD_URL = '/api/tool/astro/reward';
+  var REWARD_URL = '/api/astro/reward';   // 同源发奖中继（服务端持 api_key 签名）；/api/tool/astro/reward 从未注册，会 404 导致解锁永远拿不到 granted
 
   function ensurePlatform(cb) {
     if (window.平台 && window.平台.cmd) { window.平台.cmd.push(cb); return; }
@@ -470,8 +470,16 @@
   }
 
   document.querySelectorAll('.sign[data-sign]').forEach(function (a) {
-    a.addEventListener('click', function () {
-      track('cta_click', { action: 'sign_link', sign: a.getAttribute('data-sign') });
+    a.addEventListener('click', function (ev) {
+      var k = a.getAttribute('data-sign');
+      track('cta_click', { action: 'sign_link', sign: k });
+      // 首页选择区：点星座 = 就地选中并生成，不再跳走（跳走会打断"选星座→看结果"的闭环）；
+      // 底部「12 星座各自的主页」区（#all）仍保留跳转，那是给 SEO 单页用的入口。
+      if (document.body.getAttribute('data-page') !== 'home' || !$('go')) return;
+      if (a.closest && a.closest('#all')) return;
+      ev.preventDefault();
+      setSign(k);
+      generate();
     });
   });
 
@@ -591,7 +599,7 @@ var QIAN = [
     x.strokeRect(56, 56, W - 112, H - 112);
     x.textAlign = 'center';
     x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
-    x.fillText('今日星历 · ' + day(), W / 2, 150);
+    x.fillText('今日星历 · ' + day, W / 2, 150);   // day 是字符串（=todayKey()），写成 day() 会抛 TypeError 导致整张分享图卡生成失败
     x.fillStyle = '#f3d98b'; x.font = '800 76px system-ui';
     x.fillText(q[1] + ' ' + q[0] + '签', W / 2, 270);
     x.fillStyle = '#ece7f6'; x.font = '400 44px system-ui';

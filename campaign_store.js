@@ -98,6 +98,8 @@ async function refresh() {
       // 2026-10-30 已补 created_at/update_time 列并回填，但冷启动口径仍以广告主声明的 start_date 为准，勿混用。
       "COALESCE(start_date,0) start_date FROM adv_campaign " +
       "WHERE status=1 AND (review_status IS NULL OR review_status='approved') " +
+      // 归档计划（2026-10-30）：deleted=1 只从列表与竞价下线，历史报表/对账保留
+      "AND COALESCE(deleted,0)=0 " +
       "AND (advertiser='' OR advertiser IN (SELECT advertiser FROM adv_balance WHERE balance_micros>0))"
     );
     const byId = new Map(), byCat = new Map(), byGeo = new Map();
@@ -114,8 +116,9 @@ async function refresh() {
       const catKeys = String(cat).split(',').map(s => s.trim()).filter(Boolean);
       if (!catKeys.length) catKeys.push('__none__');
       for (const k of catKeys) _add(byCat, (k === 'all') ? '*' : k, c.id);
-      const geo = normGeo((c.geo_country || '').toUpperCase());   // alpha-3 归一到 alpha-2，与请求侧同口径
-      _add(byGeo, geo || '*', c.id);                             // '*' = 不限国家匹配任意请求
+      const geoKeys = String(c.geo_country || '').split(',').map(s => normGeo(s.trim().toUpperCase())).filter(Boolean);   // 多国定向（2026-10-30）："CN,US" 每国一个桶，与多品类同款策略
+      if (!geoKeys.length) geoKeys.push('*');
+      for (const g of geoKeys) _add(byGeo, g, c.id);                            // '*' = 不限国家匹配任意请求
     }
     const pol = new Map(), spend = new Map(), perf = new Map(), del = new Map(), cv = new Map(), gm = new Map();
     for (const c of rows) {

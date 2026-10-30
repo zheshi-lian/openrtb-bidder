@@ -207,7 +207,12 @@ async function generateImage(prompt, opts = {}) {
   if (!resp.ok) { let t = ''; try { t = await resp.text(); } catch {} return { ok: false, reason: 'UPSTREAM_' + resp.status, error: t.slice(0, 500), hint: '图片端点返回错误，请检查文生图 base_url / api_key / model 是否匹配（与视频模型相互独立）' }; }
   const j = await resp.json().catch(() => ({}));
   let b64 = null, url = null;
-  if (j.data && j.data[0]) { b64 = j.data[0].b64_json; url = j.data[0].url; }
+  // 多家返回体外形不同，统一归一：
+  //   OpenAI 系   → { data:[{ b64_json | url }] }
+  //   SiliconFlow → { images:[{ url }] }            （Kolors 等，只给远程 URL）
+  //   阿里百炼    → { output:{ images:[{ url }] } }
+  const first = (j.data && j.data[0]) || (j.images && j.images[0]) || (j.output && j.output.images && j.output.images[0]) || null;
+  if (first) { b64 = first.b64_json || first.b64 || null; url = first.url || first.image_url || null; }
   else if (j.choices && j.choices[0]) { const c = (j.choices[0].message && j.choices[0].message.content) || j.choices[0].text || ''; if (c.startsWith('http')) url = c; else b64 = c; }
   if (url) {
     try { const u = await fetch(url); const buf = Buffer.from(await u.arrayBuffer()); return { ok: true, url: saveToUploads(buf, extOf(url)), source: 'url' }; }

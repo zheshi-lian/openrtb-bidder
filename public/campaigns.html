@@ -205,16 +205,26 @@
  </div>
  </div>
  <div class="row">
- <div><label>⭐ 广告类型（Ad Type）<span class="hint" style="font-weight:400"> · 默认激励视频：免费产品「看视频换权益」的变现主形态</span></label><select id="ad_type" onchange="onAdTypeChange()">
- <option value="rewarded" selected>激励视频（Rewarded）· 默认</option>
- <option value="standard">标准广告（图片/视频）</option>
- <option value="playable">试玩广告（Playable）</option>
- <option value="interactive">互动广告（Interactive）</option>
+ <div><label>⭐ 计划形态白名单（可多选）<span class="hint" style="font-weight:400"> · 空选=不限，跟随绑定素材的形态；选定后本计划只投这些形态（2026-10-30 接通：此前该下拉是幽灵字段，选了不落库）</span></label><select id="ad_type" multiple size="4" onchange="onAdTypeChange()" title="按住 Ctrl/Cmd 多选；留空 = 不限形态">
+ <optgroup label="通用形态">
+ <option value="rewarded" selected>激励视频（Rewarded）· 变现主形态</option>
  <option value="interstitial">插屏（Interstitial）</option>
  <option value="native">原生（Native）</option>
- <optgroup label="AI 原生形态（LLM 应用位 · 试点）">
+ <option value="banner">横幅（Banner）</option>
+ <option value="mrec">中矩形（MREC 300×250）</option>
+ <option value="icon">图标（Icon）</option>
+ <option value="push">推送（Push）</option>
+ <option value="splash">开屏（Splash）</option>
+ <option value="app_open">应用开屏（App Open）</option>
+ <option value="float">浮标（Float）</option>
+ <option value="view">应用内 View（View）</option>
+ <option value="playable">试玩广告（Playable）</option>
+ <option value="interactive">互动广告（Interactive）</option>
+ </optgroup>
+ <optgroup label="AI 原生形态（LLM 应用位）">
  <option value="ai_result">AI 结果页内嵌（ai_result）</option>
  <option value="ai_hint">AI 生成中赞助提示（ai_hint）</option>
+ <option value="ai_task">AI 任务奖励（ai_task）</option>
  <option value="ai_reward">AI 自愿激励位（ai_reward）</option>
  <option value="ai_inline">AI 对话流内嵌（ai_inline）</option>
  <option value="ai_followup">AI 追问建议位（ai_followup）</option>
@@ -440,6 +450,7 @@
  <option value="paused">已暂停</option>
  <option value="rejected">已驳回</option>
  <option value="nobudget">预算耗尽</option>
+ <option value="archived">已归档</option>
  </select>
  <span class="hint" id="campCount"></span>
  <button class="ghost" onclick="bulkDelivery('pause')">批量暂停</button>
@@ -491,6 +502,7 @@
  <div><label style="display:block;margin-bottom:3px">开始日期</label><input id="e_start" type="date" style="width:100%"></div>
  <div><label style="display:block;margin-bottom:3px">结束日期</label><input id="e_end" type="date" style="width:100%"></div>
  <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">意图关键词</label><input id="e_intent" placeholder="逗号分隔" style="width:100%"></div>
+ <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">计划形态白名单（可多选 · 空=跟随绑定素材的形态）</label><select id="e_ad_formats" multiple size="4" style="width:100%;min-height:78px" title="按住 Ctrl/Cmd 多选；留空 = 不限形态"></select></div>
  <div><label style="display:block;margin-bottom:3px">排除已安装 App</label><select id="e_excl_inst" style="width:100%"><option value="0">不排除</option><option value="1">排除</option></select></div>
  <div><label style="display:block;margin-bottom:3px">排除已转化用户（天）</label><div style="display:flex;gap:6px"><select id="e_excl_conv" style="width:110px"><option value="0">不排除</option><option value="1">排除</option></select><input id="e_retarget_win" type="number" min="1" max="365" value="30" style="flex:1"></div></div>
  <div><label style="display:block;margin-bottom:3px">设备</label><select id="e_device" style="width:100%"><option value="">不限</option><option value="1">移动/平板</option><option value="2">桌面</option><option value="1,2">全部</option></select></div>
@@ -815,13 +827,13 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (typeof updateBudgetForecast === 'function') updateBudgetForecast();
  if (typeof updatePreflight === 'function') updatePreflight();
  }
- // 广告类型联动：选试玩/互动广告时显示提示
+ // 形态白名单联动（2026-10-30 改多选）：选试玩/互动/AI 形态时显示对应提示
  function onAdTypeChange(){
- const adType = document.getElementById('ad_type').value;
+ const vals = [...document.getElementById('ad_type').selectedOptions].map(o => o.value);
  const hint = document.getElementById('playableHint');
- if(hint) hint.style.display = (adType === 'playable' || adType === 'interactive') ? 'block' : 'none';
+ if(hint) hint.style.display = (vals.includes('playable') || vals.includes('interactive')) ? 'block' : 'none';
  const aiHint = document.getElementById('aiFormatHint');
- if(aiHint) aiHint.style.display = adType.indexOf('ai_') === 0 ? 'block' : 'none';
+ if(aiHint) aiHint.style.display = vals.some(v => v.indexOf('ai_') === 0) ? 'block' : 'none';
  }
 
  // ══════════════════════════════════════════════════════════════════════
@@ -893,6 +905,28 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  const sel = document.getElementById(id);
  return sel ? Array.from(sel.selectedOptions).map(function(o){ return o.value; }).join(',') : '';
  }
+ // 形态白名单下拉选项（19 形态，与后端 _normAdFormats 白名单同源）；默认预选 rewarded（变现主形态）
+ const AD_FORMAT_OPTIONS = [
+ ['rewarded','激励视频（Rewarded）'],['interstitial','插屏（Interstitial）'],['native','原生（Native）'],
+ ['banner','横幅（Banner）'],['mrec','中矩形（MREC）'],['icon','图标（Icon）'],['push','推送（Push）'],
+ ['splash','开屏（Splash）'],['app_open','应用开屏（App Open）'],['float','浮标（Float）'],
+ ['view','应用内 View（View）'],['playable','试玩广告（Playable）'],['interactive','互动广告（Interactive）'],
+ ['ai_result','AI 结果页内嵌（ai_result）'],['ai_hint','AI 生成中赞助提示（ai_hint）'],['ai_task','AI 任务奖励（ai_task）'],
+ ['ai_reward','AI 自愿激励位（ai_reward）'],['ai_inline','AI 对话流内嵌（ai_inline）'],['ai_followup','AI 追问建议位（ai_followup）']
+ ];
+ function fillAdFormats(id){
+ const sel = document.getElementById(id);
+ if (!sel || sel.options.length) return;
+ sel.innerHTML = AD_FORMAT_OPTIONS.map(function(f){ return '<option value="' + f[0] + '">' + escOpt(f[1]) + '</option>'; }).join('');
+ if (id === 'ad_type') { const r = sel.querySelector('option[value="rewarded"]'); if (r) r.selected = true; }
+ }
+ function setAdFormats(id, csv){
+ const sel = document.getElementById(id);
+ if (!sel) return;
+ fillAdFormats(id);
+ const want = String(csv || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+ Array.prototype.forEach.call(sel.options, function(o){ o.selected = want.indexOf(o.value) >= 0; });
+ }
  function setTargetUnits(id, csv){
  const sel = document.getElementById(id);
  if (!sel) return;
@@ -907,6 +941,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (!j || !j.ok || !Array.isArray(j.units)) return;
  TARGET_UNITS = j.units;
  fillUnits('target_units'); fillUnits('e_target_units');
+ fillAdFormats('ad_type'); fillAdFormats('e_ad_formats'); // 形态白名单下拉（两处共用 19 形态选项）
  const h = document.getElementById('tuHint');
  if (h) h.textContent = '可投单元 ' + j.units.length + ' 个（均已审核通过）· 不选 = 全域不限';
  } catch (e) {
@@ -1390,7 +1425,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  name, advertiser: document.getElementById('adv').value,
  budget_cny: Number(document.getElementById('budget').value)||1000, country: document.getElementById('country').value,
  app_category: document.getElementById('cat').value,
- ad_type: document.getElementById('ad_type').value, // ⭐ 新增：广告类型
+ ad_formats: [...document.getElementById('ad_type').selectedOptions].map(o => o.value).join(','), // ⭐ 计划形态白名单（2026-10-30 接通 ad_formats）
  creative_html: document.getElementById('creative').value.trim(),
  landing_url: document.getElementById('url').value,
  target_cpm_cny: bid.target_cpm_cny, intent_tags: document.getElementById('tags').value,
@@ -1654,6 +1689,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  $('e_look').value = c.lookalike ? '1' : '0';
  $('e_interest').value = c.interest_target || '';
  setTargetUnits('e_target_units', c.target_units || '');
+ setAdFormats('e_ad_formats', c.ad_formats || ''); // 形态白名单回填（复核 2026-10-30 接通幽灵下拉）
  $('e_mmp').value = c.attribution_partner || '';
  $('e_conv_event').value = c.conversion_event || '';
  onEditPromotionChange();
@@ -1713,6 +1749,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  lookalike: Number($('e_look').value),
  interest_target: $('e_interest').value.trim().toLowerCase(),
  target_units: targetUnitsValue('e_target_units'),
+ ad_formats: targetUnitsValue('e_ad_formats'), // 形态白名单（空串=不限；后端 _normAdFormats 归一）
  attribution_partner: $('e_mmp').value,
  conversion_event: $('e_conv_event').value.trim().toLowerCase(),
  exclusion: { exclude_installed: Number($('e_excl_inst').value), exclude_converted: Number($('e_excl_conv').value) },
@@ -2047,13 +2084,15 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  // 三粒度环境（平台模式 + 账号生产授权）：先拿它，行内「切生产」才知道该给按钮还是给原因
  ENV = await fetch('/api/campaign/env').then(r=>r.json()).catch(()=>null);
  renderEnvBar();
- const list = await fetch('/api/campaigns').then(r=>r.json());
+ // 归档视图（2026-10-30）：筛选「已归档」时走 ?archived=1（默认列表已在服务端排除归档计划）
+ const _archView = String((document.getElementById('campFilter')||{}).value||'') === 'archived';
+ const list = await fetch('/api/campaigns' + (_archView ? '?archived=1' : '')).then(r=>r.json());
  _allCamps = Array.isArray(list) ? list : [];
  const tb=document.querySelector('#tbl tbody'); tb.innerHTML='';
  // 状态筛选：计划一多，"哪几条需要我处理"只能靠筛选来找（这里不重新打接口，只在渲染层过滤）
  const _f = String((document.getElementById('campFilter')||{}).value||'');
  let _shown = 0;
- list.forEach(c=>{ if (_f && campState(c).k !== _f) return; _shown++;
+ list.forEach(c=>{ if (!_archView && _f && campState(c).k !== _f) return; _shown++;
  const tr=document.createElement('tr');
  const prof = c.intent_summary ? `[${c.intent_source==='llm'?'LLM':'手动'}] ${c.intent_summary}` : '—';
  const dtLabel = (c.device_type ? c.device_type.split(',') : []).map(x => x==='1' ? '移动/平板' : (x==='2' ? '桌面' : x)).join('/') || '不限';
@@ -2071,12 +2110,13 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (c.conversion_event) cfgBits.push("转化:" + c.conversion_event);
  if (c.attribution_partner) cfgBits.push("归因:" + c.attribution_partner);
  const cfgCell = cfgBits.length ? cfgBits.join(" · ") : '<span style="color:#7f8c8d">默认（匀速/不限）</span>';
- tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td>${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${stateCell(c)}</td><td>${envCell(c)}</td><td><a href="/adv-report.html?cid=${c.id}#card-perf" style="color:#c4b5fd;text-decoration:none" title="在「报表 Reports → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid=${c.id}" style="color:#c4b5fd;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button></td>`; tr.className = hl ? "camp-new" : "";
+ tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td class="campname" data-cid="${c.id}">${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${_archView ? '<span class="seg">🗄 已归档</span>' : stateCell(c)}</td><td>${_archView ? '' : envCell(c)}</td><td>${_archView ? '<button onclick="archiveCampaign('+c.id+',0)">↩ 恢复</button>' : '<a href="/adv-report.html?cid=${c.id}#card-perf" style="color:#c4b5fd;text-decoration:none" title="在「报表 Reports → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid=${c.id}" style="color:#c4b5fd;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button> <button onclick="archiveCampaign(${c.id},1)" title="归档：从列表与竞价下线，报表数据保留；可在筛选「已归档」恢复">🗄归档</button>'}</td>`; tr.className = hl ? "camp-new" : "";
  tb.appendChild(tr); });
  var _cc = document.getElementById('campCount');
  if (_cc) _cc.textContent = '显示 ' + _shown + ' / 共 ' + list.length + ' 条'
  + (list.length && !_shown ? '（该状态下没有计划）' : '');
  updateBulkCnt(); // 行重建后勾选计数要跟着重置
+ decorateLearning(); // 学习期徽标（异步，不阻塞列表渲染）
  lastCreatedId = 0; // 高亮一次后重置
  renderTodoBar(list);
  renderReadyBar(list); // 不 await：清单里有独立的余额请求，别拖慢列表渲染
@@ -2085,6 +2125,58 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  const _cid = Number(PICK_RETURN.from.slice(5)) || 0;
  if (_cid) setTimeout(function(){ manageCreatives(_cid); }, 200);
  }
+ }
+ // ════════════════════════════════════════════════════════════════════
+ // 学习期徽标（2026-10-30 对标 AppLovin Learning 状态点）：campaign-doctor 已有 WAIT/
+ // 送达低/放量判定，此前只在 🔍诊断 里能看——现在把结论徽标化到列表计划名旁。
+ // 只徽标"投放中的生产计划"（沙箱/暂停/待审核显示学习期是噪音）。
+ // ════════════════════════════════════════════════════════════════════
+ let _doctorCache = { ts: 0, map: {} };
+ async function loadDoctorMap(){
+ if (Date.now() - _doctorCache.ts < 600000) return _doctorCache.map;
+ try {
+ const d = await fetch('/api/advertiser/campaign-doctor').then(r=>r.json());
+ if (d && d.ok && Array.isArray(d.campaigns)) {
+ const m = {};
+ d.campaigns.forEach(x => { m[x.campaign_id] = x; });
+ _doctorCache = { ts: Date.now(), map: m };
+ }
+ } catch(e){}
+ return _doctorCache.map;
+ }
+ function learnBadge(dc){
+ if (!dc || !dc.verdict) return '';
+ const v = String(dc.verdict);
+ let chip = '';
+ if (v === 'WAIT') chip = '🌱学习期';
+ else if (v === 'LOW_DELIVERY') chip = '⚠送达低';
+ else if (v === 'KILL') chip = '⚠建议停投';
+ else if (v === 'SCALE' || v === 'READY') chip = '🚀可放量';
+ else return '';
+ const why = String(dc.reason || dc.action || '').replace(/"/g, '&quot;').slice(0, 140);
+ return ' <span title="' + why + '" style="font-size:10.5px;background:#1d2b47;color:#c4b5fd;border-radius:8px;padding:1px 7px;vertical-align:middle;cursor:help">' + chip + '</span>';
+ }
+ async function decorateLearning(){
+ const map = await loadDoctorMap();
+ document.querySelectorAll('td.campname[data-cid]').forEach(td => {
+ const cid = Number(td.getAttribute('data-cid')) || 0;
+ if (!map[cid]) return;
+ // 只给"投放中的生产计划"加徽标：campState 已渲染在同行，重算一次状态判断即可
+ const tr = td.closest('tr');
+ if (!tr) return;
+ const stTxt = (tr.cells[13] || {}).textContent || '';
+ if (!/投放中/.test(stTxt) || /沙箱/.test(stTxt)) return;
+ td.insertAdjacentHTML('beforeend', learnBadge(map[cid]));
+ });
+ }
+ async function archiveCampaign(id, archived){
+ if (archived && !confirm('归档计划 #' + id + '？归档后从列表与竞价下线，报表/对账数据保留；可在筛选「已归档」里恢复。')) return;
+ try {
+ const r = await fetch('/api/campaign/' + id + '/archive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archived: archived }) });
+ const d = await r.json().catch(function(){ return {}; });
+ if (d.ok) { UI.toast(archived ? ('已归档 #' + id) : ('已恢复 #' + id), 'ok'); load(); }
+ else UI.toast('操作失败：' + (d.error || r.status), 'err');
+ } catch(e) { UI.toast('网络错误：' + e.message, 'err'); }
  }
  // ════════════════════════════════════════════════════════════════════
  // 列表「状态与操作同格」改造（对标 AppLovin Axon / 汇量 Mintegral 的 Campaign 列表）
@@ -2764,10 +2856,10 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=d96b3b313f"></script>
+<script src="/sitemap.js?v=6a561c386a"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
-<script src="/consent.js?v=be4bec9050"></script>
+<script src="/consent.js?v=760e9c14a7"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/copilot-widget.js?v=7defda2696"></script>
 <script>

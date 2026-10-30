@@ -678,6 +678,12 @@
 
   /* ---------- 一句话记任务（Agent）+ AI 导师解锁 ---------- */
   var EXAMPLES = ['明天 数学练习册P32，家长签字', '每周三 英语日听', '周末家庭大扫除'];
+  /* 亮出 AI 原生赞助位（2026-10-30，照 tarot.html:283 同法）：点击瞬间调一次，
+     结果就位再调一次兜底。不等 AI 返回才亮 = 整段等待期没有任何广告。 */
+  function showAdsEarly() {
+    var zone = document.getElementById('ai-native-zone');
+    if (zone) { zone.style.display = ''; try { if (typeof window.__homeworkAIRefresh === 'function') window.__homeworkAIRefresh(); } catch (e) {} }
+  }
   function showTutorUnlock(inputText) {
     var old = $('tutorUnlock'); if (old) old.remove();
     var wrap = document.createElement('div');
@@ -721,6 +727,8 @@
     $('agentHint').textContent = '理解中…';
     var t0 = Date.now();
     if (window.alTrack) alTrack('generate_start', { tool: 'homework' });
+    // 广告位在「点记下」的瞬间就请求，不等 AI 返回（2026-10-30，照 tarot.html:283 同法）
+    showAdsEarly();
     var btn = $('agentGo'); btn.disabled = true;
     fetch('/api/ai-tool', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: 'homework', content: t, text: t }) })
       .then(function (r) { if (r.status === 401) throw new Error('NEED_LOGIN'); return r.json(); })
@@ -748,8 +756,7 @@
         if (window.alTrack && ((j.understood && j.understood.length) || j.result)) {
           alTrack('generate_success', { tool: 'homework', ms: Date.now() - t0, items: (j.understood || []).length });
         }
-        var zone = document.getElementById('ai-native-zone');
-        if (zone) { zone.style.display = ''; try { if (typeof window.__homeworkAIRefresh === 'function') window.__homeworkAIRefresh(); } catch (e) {} }
+        showAdsEarly();   // 幂等：结果就位再亮一次，兜住 SDK 未 boot 完的情况
       })
       .catch(function (e) {
         btn.disabled = false;
@@ -830,7 +837,7 @@
 <script src="/consent.js"></script>
 
 <script src="/play-next.js?v=1a2d75802d" defer></script>
-<script src="/track.js?v=80800af246" data-app="homework" defer></script>
+<script src="/track.js?v=e18022660a" data-app="homework" defer></script>
 <script src="/pub_sdk.js?v=0bd088abbe"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */

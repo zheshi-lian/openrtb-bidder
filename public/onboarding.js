@@ -258,6 +258,30 @@ window.Onboarding = (function () {
         var r = await postJson('/api/advertiser/sample-creatives', {});
         var d = await r.json().catch(function () { return {}; });
         if (r.ok && d.ok) { if (msg) { msg.style.color = '#34d399'; msg.textContent = '✓ ' + (d.message || ('已下发 ' + d.count + ' 支')); } mount(role, elId); }
+        else if (d && d.code === 'NEED_LANDING') {
+          // 没有落地页就不造「点了不跳转」的素材：就地收一个 URL，存进资料后重试一次
+          if (msg) {
+            msg.style.color = '#fbbf24';
+            msg.innerHTML = '先填落地页才能生成可参拍的素材：' +
+              '<input id="ob-lp-input" placeholder="https://你的站点/landing" style="margin-left:6px;padding:5px 8px;border-radius:6px;border:1px solid #334155;background:#0b1220;color:#e2e8f0;font-size:12px;width:210px">' +
+              '<button id="ob-lp-save" type="button" style="margin-left:6px;padding:5px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:12px;cursor:pointer">保存并生成</button>';
+            var save = document.getElementById('ob-lp-save');
+            if (save) save.onclick = async function () {
+              var url = String((document.getElementById('ob-lp-input') || {}).value || '').trim();
+              if (!/^https?:\/\/[^\s]+$/i.test(url)) { msg.style.color = '#f87171'; msg.textContent = '落地页需以 http:// 或 https:// 开头'; return; }
+              save.disabled = true; msg.style.color = '#9aa0ad'; msg.textContent = '保存中…';
+              try {
+                var _t = getAuth();
+                await fetch('/api/advertiser/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (_t.token || '') }, body: JSON.stringify({ landing_url: url }) });
+                var r2 = await postJson('/api/advertiser/sample-creatives', {});
+                var d2 = await r2.json().catch(function () { return {}; });
+                if (r2.ok && d2.ok) { msg.style.color = '#34d399'; msg.textContent = '✓ ' + (d2.message || '已生成示例素材'); mount(role, elId); }
+                else { msg.style.color = '#f87171'; msg.textContent = d2.error || '生成失败，请到账户资料检查落地页'; save.disabled = false; }
+              } catch (e) { msg.style.color = '#f87171'; msg.textContent = '保存失败：' + e.message; save.disabled = false; }
+            };
+          }
+          sbtn.disabled = false;
+        }
         else { if (msg) { msg.style.color = '#f87171'; msg.textContent = d.error || '获取失败'; } sbtn.disabled = false; }
       } catch (e) { if (msg) { msg.style.color = '#f87171'; msg.textContent = '请求失败'; } sbtn.disabled = false; }
     };

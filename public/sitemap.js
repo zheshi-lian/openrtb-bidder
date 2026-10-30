@@ -245,6 +245,7 @@ window.AppLinkSite = (function () {
         // 却没登记进任何域 → 挂了 console_top 但目录里没有它（verify_nav_ssot 孤儿检查报 FAIL）。
         // 语义 = 接入前先看这个版位能不能竞价、贴到页面长什么样，故排在自检之后、Waterfall 之前。
         { href: '/unit-preview.html', label: '版位预览 Placement Preview' },
+        { href: '/all-formats.html', label: '全形式验证台 All Formats' },
         { href: '/waterfall.html', label: 'Waterfall 配置' }
       ] },
 
