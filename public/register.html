@@ -70,6 +70,8 @@
     <input id="a-name" placeholder="如：AppLink">
     <label>手机号（选填，填了就能用手机号登录）</label>
     <input id="a-phone" placeholder="11 位手机号" inputmode="numeric" autocomplete="tel" maxlength="11">
+    <label>落地页 URL（选填，建议填：示例素材与建计划都需要它，否则点击无处可去）</label>
+    <input id="a-url" placeholder="https://your-site.com/landing" inputmode="url">
     <label>推广目标 *（决定出价策略默认口径，后续可在计划中修改）</label>
     <select id="a-goal">
       <option value="install">应用安装 Install</option>
@@ -172,6 +174,7 @@
 
 <script>window.AUTH_TITLE='注册';</script>
 <script src="/ui.js?v=3cc1c00d93"></script>
+<script src="/track.js?v=e18022660a" data-app="register" defer></script>
 <script>
 /* $(id) 兜底：本页用 $(id) 取元素，但 $ 只定义在 delivery.js，而本页未引入它。
    未定义时 $(...) 抛 ReferenceError，会让注册相关交互静默失效（点了没反应）。 */
@@ -179,6 +182,16 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 /* isEmail 兜底：regAdv/regPub/regAdmin 都用到它，但本页及所引 JS 均未定义（仅 account.html 内联有一份）。
    未定义时点击「完成注册」会在进入 try 之前抛 ReferenceError——静默失效，无任何反应与提示。 */
 if (typeof window.isEmail !== 'function') { window.isEmail = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim()); }; }
+/* 注册来源归因（2026-10-30）：读 track.js 存的首次触点（?utm_* 第一次落地时写入 localStorage）。
+   注册页此前完全没埋点 —— 漏斗最后一环是断的，公域投放后答不了"哪个渠道带来了注册"。
+   track.js 没加载（未引入 / 用户 ?notrack=1）时返回 null，注册照常走，只是没有来源。 */
+function firstTouch(){
+  try { if (typeof window.alFirstTouch === 'function') return window.alFirstTouch(); } catch (e) {}
+  return null;
+}
+function trackEv(ev, props){
+  try { if (typeof window.alTrack === 'function') window.alTrack(ev, props || {}); } catch (e) {}
+}
 </script>
 <script>
 function $(id){ return document.getElementById(id); }
@@ -323,12 +336,17 @@ async function regAdv(){
   if(!pwd || pwd.length<6){ m.className='msg err'; m.textContent='请设置至少 6 位的登录密码'; return; }
   if(!name){ m.className='msg err'; m.textContent='请填写公司名 / 品牌名'; return; }
   if(!$('a-terms').checked){ m.className='msg err'; m.textContent='请先勾选同意服务条款与隐私政策'; return; }
+  // 落地页：选了就必须是 http(s) 绝对地址；不填不阻断注册（后台可随时补，补前示例素材会提示 NEED_LANDING）
+  var lp=$('a-url') ? $('a-url').value.trim() : '';
+  if(lp && !/^https?:\/\/[^\s]+$/i.test(lp)){ m.className='msg err'; m.textContent='落地页需以 http:// 或 https:// 开头（如 https://your-site.com/landing）'; return; }
   $('a-btn').disabled=true; m.textContent='提交中…';
   try{
     var r=await fetch('/api/signup/advertiser',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({username:email,password:pwd,advertiser:name,display:name,goal:$('a-goal').value,phone:phone})});
+      body:JSON.stringify({username:email,password:pwd,advertiser:name,display:name,goal:$('a-goal').value,phone:phone,landing_url:lp,
+        first_touch: firstTouch()})});   // 2026-10-30：带渠道来源，服务端落 accounts.reg_utm_*
     var d=await r.json().catch(function(){ return {}; });
     if(d.ok){
+      trackEv('signup', { role: 'advertiser' });   // 注册是漏斗终点，此前这一环完全没有埋点
       m.className='msg ok';
       m.innerHTML='广告主账号已开通 ✓  作用域：'+d.scope+'  ·  正在进入「开投准备」（验证邮箱 → 生成示例素材 → 素材库 → 再建计划）…';
       // 不再回显密码明文（走查反馈：注册完把「邮箱 + 密码」打在屏幕上，既不安全也没必要——
@@ -373,7 +391,8 @@ async function regPub(){
   $('p-btn').disabled=true; m.textContent='提交中…';
   try{
     var r=await fetch('/api/publisher',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({domain:domain,email:email,password:pwd,name:name,site_url:'',store_url:$('p-store').value.trim(),cat:cat,contact:email,phone:phone})});
+      body:JSON.stringify({domain:domain,email:email,password:pwd,name:name,site_url:'',store_url:$('p-store').value.trim(),cat:cat,contact:email,phone:phone,
+        first_touch: firstTouch()})});   // 2026-10-30：带渠道来源，服务端落 accounts.reg_utm_*
     var d=await r.json().catch(function(){ return {}; });
     if(!(r.ok && d.ok)){
       m.className='msg err'; m.textContent=(d.error||('注册失败 HTTP '+r.status));
@@ -381,6 +400,7 @@ async function regPub(){
     }
     // 是否复用了已有账号由服务端 account.existing 判定（服务端不再回显密码，
     // 所以这里也不能再用「有没有返回 password」去猜）。不能把复用显示成新开，否则用户会以为新邮箱也能登录。
+    trackEv('signup', { role: 'publisher' });   // 注册是漏斗终点，此前这一环完全没有埋点
     var existingAccount=!!(d.account && d.account.existing);
     m.className='msg ok';
     m.textContent=existingAccount ? '该域名已入驻，账号与密钥保持不变。' : '开发者入驻成功 ✓';
@@ -529,7 +549,7 @@ async function regAdmin(){
   } catch (e) {}
 })();
 </script>
-<script src="/sitemap.js?v=d96b3b313f"></script>
+<script src="/sitemap.js?v=6a561c386a"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=76383f83cb"></script>

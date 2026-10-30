@@ -30,8 +30,46 @@ public final class RewardedAdSdk {
         public let adxBase: String            // 例 "https://dellai.xyz"（留空则默认 https://dellai.xyz）
         public let siteDomain: String         // 须与 ADX 注册的 publisher 域名一致
         public let appServerRewardUrl: String // App 服务端接口：由它做 S2S 签名回调
-        public init(adxBase: String, siteDomain: String, appServerRewardUrl: String) {
+        // AI 原生位（ai_result / ai_inline / ai_hint / ai_followup / ai_task / ai_reward）的端侧信号。
+        // 普通 rewarded 不用传；见 AiSignals 的字段说明与红线（禁止带对话原文）。
+        public let aiSignals: AiSignals?
+        public init(adxBase: String, siteDomain: String, appServerRewardUrl: String, aiSignals: AiSignals? = nil) {
             self.adxBase = adxBase; self.siteDomain = siteDomain; self.appServerRewardUrl = appServerRewardUrl
+            self.aiSignals = aiSignals
+        }
+    }
+
+    /// AI 应用原生位的端侧交互信号（2026-10-31 新增）。
+    ///
+    /// ai_* 形态按"用户此刻处在任务哪个阶段"下发，阶段判定在服务端做，判据就是这 9 个值。
+    /// 不传 = 服务端不知道阶段 = 只能退到默认形态，效果打折。
+    /// ⚠ 红线：只允许数值与枚举，绝不能带对话原文 / prompt / 生成内容；
+    ///   服务端发现 content / text / prompt / transcript 等键会【整包拒绝】本次信号。
+    public struct AiSignals {
+        public var sessionTurnCount: Int = 0                  // 对话轮次          0–100
+        public var taskCompletionDepth: Double = 0            // 任务完成深度      0–1
+        public var contentGenerationEngagement: Double = 0    // 生成内容互动强度  0–1
+        public var sessionDurationSec: Int = 0                // 会话时长(秒)      0–7200
+        public var retryCount: Int = 0                        // 重试/追问次数     0–20
+        public var toolInvocationCount: Int = 0               // 工具调用次数      0–50
+        public var generatedUnitsBucket: Int = 0              // 生成内容量分档    0–4
+        public var editRatio: Double = 0                      // 结果编辑比例      0–1
+        public var modality: String = "text"                  // text|image|audio|video|mixed
+        public init() {}
+
+        /// 字段名与服务端 normalize() 严格一致，不要自造简写
+        public func toDict() -> [String: Any] {
+            return [
+                "session_turn_count": sessionTurnCount,
+                "task_completion_depth": taskCompletionDepth,
+                "content_generation_engagement": contentGenerationEngagement,
+                "session_duration_sec": sessionDurationSec,
+                "retry_count": retryCount,
+                "tool_invocation_count": toolInvocationCount,
+                "generated_units_bucket": generatedUnitsBucket,
+                "edit_ratio": editRatio,
+                "modality": modality
+            ]
         }
     }
 
@@ -57,10 +95,13 @@ public final class RewardedAdSdk {
     public func load(cfg: Config, keywords: String, completion: @escaping (Result<Ad, Error>) -> Void) {
         let base = cfg.adxBase.isEmpty ? "https://dellai.xyz" : cfg.adxBase
         let impid = "rw_ios_\(Int(Date().timeIntervalSince1970 * 1000))"
+        // imp.ext.ai_signals：AI 原生位阶段判定的唯一判据（键名与 Web SDK 一致，服务端读 imp.ext.ai_signals）
+        var impExt: [String: Any] = ["cat": "gaming", "ad_type": "rewarded"]
+        if let s = cfg.aiSignals { impExt["ai_signals"] = s.toDict() }
         let body: [String: Any] = [
             "id": impid,
             "site": ["domain": cfg.siteDomain, "keywords": keywords],
-            "imp": [["id": impid, "bidfloor": 2.0, "ext": ["cat": "gaming", "ad_type": "rewarded"]]],
+            "imp": [["id": impid, "bidfloor": 2.0, "ext": impExt]],
             // device.ext.fp：设备指纹（AppLinkAnalytics 客户端已哈希），服务端设备级风控/频控用
             "device": ["geo": ["country": "CN"], "ext": AppLinkAnalytics.shared.deviceExt()]
         ]

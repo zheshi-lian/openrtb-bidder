@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全形式验证台 · AppLink 开发者</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
+<style>
+  body{background:#0c0d12;color:#eceef2;font-family:"Montserrat",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 18px 60px}
+  h1{font-size:20px;margin:14px 0 6px}
+  .sub{color:#9aa0ad;font-size:12.5px;line-height:1.8;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+  .fcard{border:1px solid #23262f;border-radius:12px;background:#12141a;padding:12px}
+  .fcard h3{font-size:13.5px;margin:0 0 8px;color:#c8ccd6;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .fmt{font-size:10.5px;color:#a78bfa;border:1px solid rgba(167,139,250,.4);border-radius:999px;padding:2px 8px}
+  .render{min-height:64px;font-size:12px;color:#64748b;display:flex;align-items:center;justify-content:center;border:1px dashed #23262f;border-radius:8px;padding:6px;text-align:center}
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .row button{padding:5px 12px;font-size:12px;border:1px solid #343946;background:#15171f;color:#c8ccd6;border-radius:6px;cursor:pointer}
+  .row button:disabled{opacity:.5;cursor:default}
+  .st{font-size:11px;color:#9aa0ad}
+  .st.ok{color:#34d399}.st.bad{color:#f87171}
+  .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .top .btn{padding:8px 16px;font-size:13px;border:0;background:#8b5cf6;color:#fff;border-radius:8px;cursor:pointer}
+  .top .note{font-size:12px;color:#9aa0ad}
+</style>
+</head>
+<body>
+<div id="ctop"></div>
+<div class="wrap">
+  <h1>全形式验证台 · dellai.xyz 真实库存</h1>
+  <p class="sub">演示中心里的 19 种广告形式已全部落成 <b>dellai.xyz</b> 的真实广告单元（开发者 lihuan_3920@163.com），
+  本页按 placement 引擎逐格式下发并请求。点「请求全部」或单个「请求创意」，看真实竞价 → 渲染 → 曝光入账。
+  推送位无页面渲染（服务端下发），单元与竞价链路已通。</p>
+  <div class="top">
+    <button class="btn" id="runall">▶ 请求全部形式</button>
+    <span class="note">逐个间隔触发，避免限流；状态列即时更新</span>
+    <span id="sum" class="note"></span>
+  </div>
+  <div class="grid" id="cards"></div>
+</div>
+<script src="/consent.js?v=be4bec9050"></script>
+<script src="/pub_sdk.js?v=0bd088abbe"></script>
+<script>
+(function () {
+  var PLACEMENTS = ['site_interstitial','site_splash','site_app_open','site_float','site_interactive','site_view','site_icon','site_push',
+    'mystic_native','site_ai_inline','site_ai_followup','site_ai_reward','mystic_deep_unlock','homework_banner'];
+  var PLACE_LABEL = {
+    site_interstitial:'插屏', site_splash:'开屏', site_app_open:'应用开屏', site_float:'浮标',
+    site_interactive:'互动', site_view:'应用内 View', site_icon:'图标/下载', site_push:'推送',
+    mystic_native:'原生', site_ai_inline:'AI 对话流内嵌', site_ai_followup:'AI 追问建议', site_ai_reward:'AI 自愿激励',
+    mystic_deep_unlock:'激励视频', homework_banner:'横幅'
+  };
+  var PL = {}, results = {};
+  fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + PLACEMENTS.join(','))
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d || !d.ok) return;
+      PL = d.placements || {};
+      var built = false;
+      var t = setInterval(function () {
+        if (window['平台'] && window['平台'].defineSlot) { clearInterval(t); if (!built) { built = true; build(); } }
+      }, 300);
+      setTimeout(function () { if (!built) { built = true; build(); } }, 15000);   // 兜底只建一次，避免重建清掉进行中的请求状态
+      function build() {
+        var wrap = document.getElementById('cards'); wrap.innerHTML = '';
+        PLACEMENTS.forEach(function (key) {
+          var p = PL[key];
+          var card = document.createElement('div'); card.className = 'fcard';
+          var unit = p && p.ad_unit_id ? p.ad_unit_id : '（未建单元）';
+          card.innerHTML = '<h3><span class="fmt">' + (p && p.format || '?') + '</span>' + (PLACE_LABEL[key] || key) +
+            '<span style="font-weight:400;font-size:10.5px;color:#64748b;margin-left:auto">' + unit + '</span></h3>' +
+            '<div class="render" id="rd-' + key + '">点击右侧「请求创意」— ' + (p ? '等待竞价' : 'placement 未下发') + '</div>' +
+            '<div class="row"><button data-k="' + key + '" ' + (p ? '' : 'disabled') + '>请求创意</button><span class="st" id="st-' + key + '">' + (p ? '待命' : '无单元') + '</span></div>';
+          wrap.appendChild(card);
+          var btn = card.querySelector('button');
+          if (p) btn.onclick = function () { runOne(key); };
+        });
+        document.getElementById('runall').onclick = runAll;
+      }
+    }).catch(function () {});
+
+  function setSt(key, txt, cls) {
+    var el = document.getElementById('st-' + key);
+    if (el) { el.textContent = txt; el.className = 'st ' + (cls || ''); }
+  }
+  function runOne(key) {
+    setSt(key, '竞价中…');
+    var P = window['平台'];
+    var slot = document.getElementById('rd-' + key);
+    slot.innerHTML = '';
+    var p = PL[key];
+    try {
+      P.defineSlot(slot, { format: p.format, adUnit: p.ad_unit_id, cat: 'astrology', geo: 'CN', floor: 0,
+        placement: key, productKey: p.product_key || 'site' });
+    } catch (e) { setSt(key, '异常:' + e.message, 'bad'); return; }
+    P.refresh();
+    // 状态轮询：SDK 在 slot 元素里渲染或清空
+    var n = 0;
+    var timer = setInterval(function () {
+      n++;
+      var has = slot.children.length > 0;
+      if (has) { clearInterval(timer); setSt(key, '已渲染 ✓（真实成交）', 'ok'); results[key] = 1; sum(); }
+      else if (n > 12) { clearInterval(timer); setSt(key, '无填充（库存/底价）或无响应', 'bad'); results[key] = 0; sum(); }
+    }, 800);
+  }
+  function runAll() {
+    var keys = PLACEMENTS.filter(function (k) { return PL[k]; });
+    var i = 0;
+    document.getElementById('runall').disabled = true;
+    (function next() {
+      if (i >= keys.length) { document.getElementById('runall').disabled = false; return; }
+      runOne(keys[i++]);
+      setTimeout(next, 1600);
+    })();
+  }
+  function sum() {
+    var done = Object.keys(results).length, ok = Object.keys(results).filter(function (k) { return results[k]; }).length;
+    document.getElementById('sum').textContent = '已请求 ' + done + ' · 渲染成功 ' + ok;
+  }
+})();
+</script>
+<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/domainnav.js?v=1926a0f337"></script>
+</body>
+</html>

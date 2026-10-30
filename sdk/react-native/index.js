@@ -8,10 +8,39 @@
 //   const ads = new AppLinkAds({ publisher: 'your.domain.com', adUnitId: 'au_xxx' });
 //   const bid = await ads.load('banner');
 //   if (bid) { <WebView source={{ html: bid.adm }} />; ads.impression(); }
+//
+// AI 原生位（ai_*）：阶段判定在服务端做，判据是端侧信号，随 load() 传入
+//   const bid = await ads.load('ai_result', { aiSignals: AiSignals.done({ turn: 6, depth: 0.9 }) });
 
 import { Platform, Dimensions } from 'react-native';
 
 const DEFAULT_ENDPOINT = 'https://dellai.xyz/ssp/bid';
+
+/**
+ * AI 应用原生位的端侧交互信号（2026-10-31 新增）。
+ * ai_* 形态按"用户此刻处在任务哪个阶段"下发，判据就是这 9 个值：不传 = 退到默认形态，效果打折。
+ * ⚠ 红线：只允许数值与枚举，绝不能带对话原文 / prompt / 生成内容——
+ *   服务端发现 content / text / prompt / transcript 等键会【整包拒绝】本次信号。
+ * 字段名与服务端 normalize() 严格一致，不要自造简写（turn / depth 之类不会被识别）。
+ */
+export class AiSignals {
+  constructor(o = {}) {
+    this.session_turn_count = o.turn ?? 0;                                   // 0–100
+    this.task_completion_depth = o.depth ?? 0;                               // 0–1
+    this.content_generation_engagement = o.engagement ?? 0;                  // 0–1
+    this.session_duration_sec = o.durationSec ?? 0;                          // 0–7200
+    this.retry_count = o.retry ?? 0;                                         // 0–20
+    this.tool_invocation_count = o.toolCalls ?? 0;                           // 0–50
+    this.generated_units_bucket = o.unitsBucket ?? 0;                        // 0–4
+    this.edit_ratio = o.editRatio ?? 0;                                      // 0–1
+    this.modality = ['text', 'image', 'audio', 'video', 'mixed'].includes(o.modality) ? o.modality : 'text';
+  }
+  /** 便捷构造：任务刚完成（AI 应用的最佳变现窗口 —— 意图最强、打断成本最低） */
+  static done(o = {}) { return new AiSignals({ depth: 0.9, engagement: 0.7, turn: 6, ...o }); }
+  /** 便捷构造：生成中（推荐内容旁的赞助提示 ai_hint，不构成打断） */
+  static generating(o = {}) { return new AiSignals({ depth: 0.45, engagement: 0.7, turn: 4, ...o }); }
+  toJSON() { return { ...this }; }
+}
 
 function rid() {
   return 'rn-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
@@ -33,10 +62,18 @@ export default class AppLinkAds {
     return 'rn-' + Math.abs(hashCode(JSON.stringify({ p: Platform.OS, v: Platform.Version }))).toString(36);
   }
 
-  /** 请求广告；无填充返回 null */
-  async load(format = 'banner', { cat = '', floorCny = 1 } = {}) {
+  /**
+   * 请求广告；无填充返回 null
+   * @param {string} format 广告形态（ai_result / ai_inline / ai_hint / ai_followup / ai_task / ai_reward …）
+   * @param {object} [opts.aiSignals] AI 原生位端侧信号（见文件头 AiSignals）。
+   *   阶段判定在服务端做，判据就是这 9 个值——不传 = 服务端不知道阶段 = 退到默认形态，效果打折。
+   */
+  async load(format = 'banner', { cat = '', floorCny = 1, aiSignals = null } = {}) {
     const fp = this._fp();
     const { width, height } = Dimensions.get('window');
+    // imp.ext.ai_signals：键名与 Web SDK（pub_sdk.js）一致，服务端读的就是这个
+    const impExt = { ad_unit_id: this.adUnitId, ad_type: format, cat, device_fp: fp };
+    if (aiSignals && typeof aiSignals === 'object' && Object.keys(aiSignals).length) impExt.ai_signals = aiSignals;
     const body = {
       id: rid(),
       at: 2,
@@ -45,7 +82,7 @@ export default class AppLinkAds {
         id: 'imp1',
         // 注意：本平台 bidfloor 单位是「元/千次」不是 micros（对接最易踩的坑）
         bidfloor: floorCny,
-        ext: { ad_unit_id: this.adUnitId, ad_type: format, cat, device_fp: fp },
+        ext: impExt,
       }],
       site: { domain: this.publisher, page: `https://${this.publisher}/` },
       device: {

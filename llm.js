@@ -189,7 +189,8 @@ async function chat(system, user, jsonMode = true, opts = {}) {
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
     if (jsonMode) body.response_format = { type: 'json_object' };
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 3500);
+    // 默认 20s：商汤日日新等免费档端点单程延迟 5–6s，3.5s 会误熔断；可用 LLM_TIMEOUT_MS 覆盖
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || (Number(process.env.LLM_TIMEOUT_MS) || 20000));
     try {
       const r = await fetch(`${p.baseURL}/chat/completions`, {
         method: 'POST',
@@ -216,6 +217,89 @@ async function chat(system, user, jsonMode = true, opts = {}) {
     }
   }
   console.error('[llm] 所有供应商均不可用, last=', lastErr);
+  return null;
+}
+
+// ===== 流式 chat（2026-10-30）=====
+// 为什么要有这一条独立路径：免费 AI 工具 deep 档实测 33–35s 整包才回（sensenova-6.8-flash-lite），
+// 用户面对的是纯空白等待。流式把首 token 时间压到 ~2s，体感先"活"过来，后端口径不变。
+// 纪律：
+//  · 供应商选择 / 熔断 / 超时 与 chat() 完全同源，只是 body 加 stream:true；
+//  · 流式不加 response_format（各家对 json_object + stream 的支持不一致，且流式调用方本就要正文）；
+//  · 任一步失败都 continue 到下一个供应商，拿不到任何内容时返回 null，由调用方走本地兜底；
+//  · onDelta 抛错不中断读取（前端断开连接不应把这次生成判成失败）。
+async function chatStream(system, user, opts = {}, onDelta) {
+  if (!ENABLED) return null;
+  let candidates = PROVIDER_LIST.filter(p => Date.now() >= pstate(p.keyEnv).brokenUntil);
+  let want = null;
+  if (opts.provider) {
+    want = PROVIDERS[opts.provider];
+    if (want && process.env[want.keyEnv]) {
+      const rest = candidates.filter(p => p !== want);
+      candidates = (Date.now() >= pstate(want.keyEnv).brokenUntil ? [want] : []).concat(rest);
+    }
+  }
+  if (!candidates.length) return null;
+  let lastErr = null;
+  for (const p of candidates) {
+    const st = pstate(p.keyEnv);
+    const t0 = Date.now();
+    const model = (opts.model && p === want) ? opts.model : (process.env.LLM_MODEL || p.model);
+    const body = {
+      model,
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      temperature: opts.temperature != null ? opts.temperature : 0.2,
+      stream: true
+    };
+    if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || (Number(process.env.LLM_TIMEOUT_MS) || 20000));
+    try {
+      const r = await fetch(`${p.baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env[p.keyEnv]}` },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+        ...(_dispatcher ? { dispatcher: _dispatcher } : {}),
+      });
+      if (!r.ok || !r.body) { st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = `LLM ${r.status} (${p.keyEnv})`; continue; }
+      st.failures = 0;
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '', full = '';
+      // SSE：逐行解析 `data: {...}`，只取 choices[0].delta.content
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line || line.indexOf('data:') !== 0) continue;
+          const d = line.slice(5).trim();
+          if (!d || d === '[DONE]') continue;
+          let j = null;
+          try { j = JSON.parse(d); } catch (e) { continue; }
+          const piece = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || '';
+          if (piece) {
+            full += piece;
+            if (typeof onDelta === 'function') { try { onDelta(piece); } catch (e) {} }
+          }
+        }
+      }
+      recordUsage({ provider: p.keyEnv, model, ok: true, prompt_tokens: 0, completion_tokens: 0, ms: Date.now() - t0 });
+      if (!full.trim()) { lastErr = 'EMPTY_STREAM' + ` (${p.keyEnv})`; continue; }
+      return full;
+    } catch (e) {
+      st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = e.message + ` (${p.keyEnv})`;
+      recordUsage({ provider: p.keyEnv, model, ok: false, ms: Date.now() - t0 });
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  console.error('[llm] 流式：所有供应商均不可用, last=', lastErr);
   return null;
 }
 
@@ -492,7 +576,7 @@ function status() {
     broken: breakerBroken || !!probeBroken, healthy: !!(lastProbe.at && lastProbe.ok === true), egressIp, lastProbe };
 }
 
-module.exports = { ENABLED, LIVE_MATCH, PROVIDER, MODEL, extractDemandIntent, localizedVariants, heuristicIntent, langOf, GEO_LANG, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, embed, cosine, startProbe, status, generateAbVariants, attachPool, recordUsage, usageSummary, applyRuntimeConfig, encryptStr, decryptStr, priceOf, PROVIDERS };
+module.exports = { ENABLED, LIVE_MATCH, PROVIDER, MODEL, extractDemandIntent, localizedVariants, heuristicIntent, langOf, GEO_LANG, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, chatStream, embed, cosine, startProbe, status, generateAbVariants, attachPool, recordUsage, usageSummary, applyRuntimeConfig, encryptStr, decryptStr, priceOf, PROVIDERS };
 // ── AI 创意生成变体（用于 A/B 测试，生成多组差异化方案）──
 async function generateAbVariants(productDesc, formats, count, ctx = {}) {
   if (!ENABLED) return heuristicAbVariants(productDesc, formats, count);

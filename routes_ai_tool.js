@@ -45,7 +45,11 @@ const TOOL_MODES = {
   image: ['overview', 'deep'],
   writing: ['overview', 'deep'],
   homework: ['overview', 'deep'],
-  seocheck: ['overview']
+  seocheck: ['overview'],
+  // 2026-10-30：tarot 此前漏登记 → resolveMode 把 mode='deep' 静默降级成 'overview'，
+  // 而 buildPrompt 的 tarot 分支（:842）其实已经写好了 500–800 字四段详批。
+  // 后果：用户看完激励视频解锁「完整三牌阵故事」，拿到的还是那 200 字概览。
+  tarot: ['overview', 'deep']
 };
 const ZIWEI_CALENDARS = ['solar', 'lunar'];
 // 免费工具走独立供应商（agtcloud），与竞价/创意热路径的平台默认 LLM 互不干扰。
@@ -951,13 +955,50 @@ module.exports = function register(ctx) {
     }
 
     // 深度档要更长：maxTokens 装不下会被截断成半截报告（曾经 900 装 2000 字详批）
-    const maxTokens = mode === 'deep' ? (tool === 'ziwei' ? 3500 : 2200) : (tool === 'seocheck' ? 2200 : (tool === 'writing' ? 1200 : (tool === 'ziwei' ? 1000 : 900)));
+    // ⚠ 2026-10-30 实测修正（流式 dump 出来的真因）：sensenova-6.8-flash-lite 是【推理模型】，
+    //   流式先发 delta.reasoning（思维链）再发 delta.content（正文），两者【共用 max_tokens 配额】。
+    //   实测 max_tokens=200 时正文被思维链吃光 → 0 字；=2200 时约 1900 字正文。
+    //   所以配额必须给思维链留出余量，否则表现为"生成成功但只有半截/空"。
+    const maxTokens = mode === 'deep'
+      ? (tool === 'ziwei' ? 5000 : 3200)
+      : (tool === 'seocheck' ? 3000 : (tool === 'writing' ? 2000 : (tool === 'ziwei' ? 2000 : 1500)));
     const opts = Object.assign({
-      timeoutMs: mode === 'deep' ? 45000 : 25000,
+      // 配额上调后生成时间可能超过原 45s；流式已经把首 token 提前到 ~9s，上限放宽不影响体感
+      timeoutMs: mode === 'deep' ? 60000 : 30000,
       maxTokens: maxTokens,
       temperature: tool === 'homework' ? 0.3 : (mode === 'deep' ? 0.7 : (tool === 'writing' ? 0.7 : 0.5))
     }, TOOL_LLM || {});
-    const out = await callModel(llm, p.system, p.user, opts);
+
+    /* ── 2026-10-30 首 token 流式 ──
+       整包返回实测：deep 33–35s / 概览 5–8.6s，用户全程空白等待。stream=1 时改走 SSE：
+       边生成边推 delta，收尾推一条 done（字段与非流式 JSON 完全一致，含 understood /
+       source / 本地兜底文案），调用方拿到 done 后以 done 为准覆盖增量文本。
+       ⚠ homework 不流式：输出要过 parseHomeworkRows 结构化解析，中途文本对用户没有意义，
+         且实测仅 5s，不是痛点。
+       ⚠ 缓存命中不走流式（本来就是毫秒级，多一次 SSE 握手反而更慢）。 */
+    const wantStream = (b.stream === true || b.stream === 1 || b.stream === '1')
+      && tool !== 'homework'
+      && llm && typeof llm.chatStream === 'function';
+
+    let out = null;
+    let sseDone = false;
+    if (wantStream) {
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');   // 反向代理不缓冲，否则流式被攒成整包
+      try { res.flushHeaders && res.flushHeaders(); } catch (e) {}
+      try {
+        out = await llm.chatStream(p.system, p.user, opts, function (piece) {
+          try { res.write('data: ' + JSON.stringify({ type: 'delta', text: piece }) + '\n\n'); } catch (e) {}
+        });
+      } catch (e) {
+        out = null;   // 流式失败：out=null → 走本地兜底，done 事件照发，不会变成断流
+      }
+      sseDone = true;
+    } else {
+      out = await callModel(llm, p.system, p.user, opts);
+    }
 
     let result = '';
     let understood = null;
@@ -1032,6 +1073,13 @@ module.exports = function register(ctx) {
       ts: Date.now()
     };
     cacheSet(cacheKey, payload);
+    if (sseDone) {
+      try {
+        res.write('data: ' + JSON.stringify(Object.assign({ type: 'done' }, payload, { ms: Date.now() - t0 })) + '\n\n');
+      } catch (e) {}
+      try { res.end(); } catch (e) {}
+      return;
+    }
     res.setHeader('X-AI-Cache', 'MISS');
     res.json(Object.assign({}, payload, { ms: Date.now() - t0 }));
   });
@@ -1046,6 +1094,8 @@ module.exports = function register(ctx) {
       // 免费工具独立生效的供应商（未配置 AGT_API_KEY 时为 null，回落平台默认）
       llm_provider: TOOL_LLM ? TOOL_LLM.provider : null,
       llm_model: TOOL_LLM ? TOOL_LLM.model : null,
+      // 2026-10-30：stream=1 走 SSE（首 token 流式）；homework 例外（结构化解析，中途文本无意义）
+      stream: { supported: !!(llm && typeof llm.chatStream === 'function'), transport: 'sse', excluded_tools: ['homework'] },
       rate: { window_ms: RATE_WINDOW, max: RATE_MAX },
       cache_ttl_ms: CACHE_TTL
     });

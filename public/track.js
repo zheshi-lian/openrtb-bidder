@@ -52,6 +52,48 @@
       ATTR = JSON.parse(sessionStorage.getItem('al_attr') || 'null');
     }
   } catch (e) { ATTR = null; }
+  // ── 自有站点的渠道归因（2026-10-30 补齐）─────────────────────────────
+  // 上面那段 ATTR（imp/cid/pub）是【广告主】投放的点击归因，走 /click → attrib_click；
+  // 而 dellai.xyz 自己的官网 / 免费工具页落地时并不经过 /click（/click 明确禁止落地点指回
+  // 平台自身域名），所以自有获客来源此前是一段空白：公域投放后答不了「哪条素材/哪个渠道
+  // 带来了注册」。这里补第一方 UTM：解析 ?utm_* → 首次触点存 localStorage（跨会话记住）
+  // → 每次上报随批次带出，服务端落 app_event.utm_*。
+  // 只记渠道参数与落地路径，不记任何输入内容；?notrack=1 已在上面整体退出。
+  var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id'];
+  // 投放平台点击 ID：有它却没有 utm_source 时补成渠道名，避免「投了钱却记成 direct」
+  var AD_HINTS = [['gclid', 'google'], ['fbclid', 'facebook'], ['msclkid', 'bing'], ['ttclid', 'tiktok'], ['qz_gdt', 'gdt']];
+  function readUtm() {
+    var q = new URLSearchParams(location.search), o = {};
+    UTM_KEYS.forEach(function (k) { var v = String(q.get(k) || '').trim(); if (v) o[k] = v.slice(0, 64); });
+    if (!o.utm_source) {
+      for (var i = 0; i < AD_HINTS.length; i++) {
+        if (q.get(AD_HINTS[i][0])) { o.utm_source = AD_HINTS[i][1]; o.utm_medium = o.utm_medium || 'cpc'; break; }
+      }
+    }
+    // 站内已在用的简易来源参数（留资表单等）
+    if (!o.utm_source) {
+      var s = String(q.get('src') || q.get('ref') || '').trim();
+      if (s) { o.utm_source = s.slice(0, 64); o.utm_medium = o.utm_medium || 'referral'; }
+    }
+    return o;
+  }
+  function hasAny(o) { for (var k in o) { if (o[k]) return true; } return false; }
+  var FT = null;    // first touch：首次触点，跨会话保留
+  try {
+    var curUtm = readUtm();
+    var savedFt = JSON.parse(localStorage.getItem('al_ft') || 'null');
+    if (hasAny(curUtm)) {
+      FT = { utm: curUtm, landing: location.pathname, ref: document.referrer ? document.referrer.slice(0, 180) : '', ts: Date.now() };
+      localStorage.setItem('al_ft', JSON.stringify(FT));
+    } else if (savedFt && savedFt.utm) {
+      FT = savedFt;
+    }
+  } catch (e) { FT = null; }
+  // 注册页要把它随注册请求一起提交（服务端落 accounts.reg_*），所以对外暴露一个读取口
+  window.alFirstTouch = function () {
+    return FT ? { utm: FT.utm, landing: FT.landing, ref: FT.ref, ts: FT.ts } : null;
+  };
+
   var CONV_EVENTS = { generate_success: 1, t2v_generate: 1, signup: 1, purchase: 1 };
   function isConvEvent(name) {
     return !!CONV_EVENTS[name] || /_deep_unlocked$/.test(String(name || ''));
@@ -99,7 +141,15 @@
   }
 
   function send(batch) {
-    var payload = JSON.stringify({ key: KEY, app: app, sid: sid(), events: batch });
+    // 首次触点放在批次级而不是每个事件里：同一个浏览器内它是常量，逐事件重复纯属浪费
+    var payload = JSON.stringify({
+      key: KEY, app: app, sid: sid(),
+      utm: FT ? FT.utm : null,
+      landing: FT ? FT.landing : '',
+      ft_ref: FT ? FT.ref : '',
+      ft_ts: FT ? FT.ts : 0,
+      events: batch
+    });
     try {
       if (navigator.sendBeacon) {
         return navigator.sendBeacon('/api/apps/telemetry/events', new Blob([payload], { type: 'application/json' }));

@@ -52,6 +52,40 @@ namespace AppLink.Ads
         public string ad_type = "banner";
         public string cat = "";
         public string device_fp = "";
+        // AI 原生位（ai_result / ai_inline / ai_hint / ai_followup / ai_task / ai_reward）的端侧信号。
+        // 阶段判定在服务端做，判据就是这 9 个值：不传 = 服务端不知道阶段 = 退到默认形态，效果打折。
+        // 键名必须叫 ai_signals（服务端读 imp.ext.ai_signals，与 Web SDK 同一口径）。
+        // ⚠ 红线：只允许数值与枚举，绝不能带对话原文 / prompt / 生成内容，否则服务端整包拒绝。
+        public AiSignals ai_signals = null;
+    }
+
+    /// <summary>
+    /// AI 应用原生位的端侧交互信号（2026-10-31 新增）。
+    /// 字段名与服务端 normalize() 严格一致，不要自造简写（turn / depth 之类不会被识别）。
+    /// </summary>
+    [Serializable]
+    public class AiSignals
+    {
+        public int session_turn_count = 0;                      // 对话轮次          0–100
+        public float task_completion_depth = 0f;                // 任务完成深度      0–1
+        public float content_generation_engagement = 0f;        // 生成内容互动强度  0–1
+        public int session_duration_sec = 0;                    // 会话时长(秒)      0–7200
+        public int retry_count = 0;                             // 重试/追问次数     0–20
+        public int tool_invocation_count = 0;                   // 工具调用次数      0–50
+        public int generated_units_bucket = 0;                  // 生成内容量分档    0–4
+        public float edit_ratio = 0f;                           // 结果编辑比例      0–1
+        public string modality = "text";                        // text|image|audio|video|mixed
+
+        /// <summary>便捷构造：任务刚完成（AI 应用的最佳变现窗口 —— 意图最强、打断成本最低）</summary>
+        public static AiSignals TaskDone(int turn = 6, float depth = 0.9f, float engagement = 0.7f)
+        {
+            return new AiSignals { session_turn_count = turn, task_completion_depth = depth, content_generation_engagement = engagement };
+        }
+        /// <summary>便捷构造：生成中（推荐内容旁的赞助提示 ai_hint，不构成打断）</summary>
+        public static AiSignals Generating(int turn = 4, float depth = 0.45f, float engagement = 0.7f)
+        {
+            return new AiSignals { session_turn_count = turn, task_completion_depth = depth, content_generation_engagement = engagement };
+        }
     }
 
     [Serializable]
@@ -144,9 +178,11 @@ namespace AppLink.Ads
         }
 
         /// <summary>请求一次广告。回调参数：adm（空串表示无填充）、priceMicros。</summary>
-        public IEnumerator Load(string format, Action<string, float> onDone = null)
+        /// <param name="aiSignals">AI 原生位（ai_*）的端侧信号；普通形态传 null 即可。
+        /// 阶段判定在服务端做，判据就是这 9 个值——不传 = 退到默认形态，效果打折。</param>
+        public IEnumerator Load(string format, Action<string, float> onDone = null, AiSignals aiSignals = null)
         {
-            var body = BuildRequest(format);
+            var body = BuildRequest(format, aiSignals);
             var json = JsonUtility.ToJson(body);
             using (var req = new UnityWebRequest(Endpoint, "POST"))
             {
@@ -214,9 +250,9 @@ namespace AppLink.Ads
             using (var r = UnityWebRequest.Get(url)) { r.timeout = 3; yield return r.SendWebRequest(); }
         }
 
-        private BidRequest BuildRequest(string format)
+        private BidRequest BuildRequest(string format, AiSignals aiSignals = null)
         {
-            var imp = new Imp { ext = { ad_unit_id = AdUnitId, ad_type = format, device_fp = _fp } };
+            var imp = new Imp { ext = { ad_unit_id = AdUnitId, ad_type = format, device_fp = _fp, ai_signals = aiSignals } };
             return new BidRequest
             {
                 id = Guid.NewGuid().ToString(),

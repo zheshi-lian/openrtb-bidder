@@ -227,25 +227,60 @@
   /* 平台埋点（track.js ?v=plat1）：page_view 自动上报，业务事件走 window.alTrack */
   function track(ev, props) { try { if (window.alTrack) window.alTrack(ev, props || {}); } catch (e) {} }
 
+  /* 广告位在「点起盘」的瞬间就请求，不等 AI 返回（2026-10-30，照 tarot.html:283 同法）：
+     实测 /api/ai-tool：ziwei deep 33.5s、概览 5–8.6s —— 等到回调再亮位，访客整段等待期
+     看不到任何广告，也看不到平台在卖什么。用户已点生成=必然进入等待，此时亮位不属于
+     R9 要防的「页面加载即走」无效曝光（那是 astrology 首屏原生的口径，与本区不同）。 */
+  function showAdsEarly() {
+    var z = document.getElementById('ai-native-zone');
+    if (z) z.style.display = '';
+    try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
+  }
+
+  var streamBuf = '', streamTimer = 0;
   function call(mode, onDone) {
     if (mode === 'overview') track('generate_start', { tool: 'ziwei', focus: focusSel });
     loading = true; errEl.className = 'err'; render();
-    var p = fetch('/api/ai-tool', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tool: 'ziwei', mode: mode, content: JSON.stringify(payload) })
-    }).then(function (r) {
-      return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
-    }).then(function (x) {
-      if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
-      if (mode === 'overview') track('generate_success', { tool: 'ziwei', source: x.j.source || '' });
-      onDone(x.j);
-    }).catch(function (e) {
+    streamBuf = '';
+    var body = { tool: 'ziwei', mode: mode, content: JSON.stringify(payload) };
+    var p;
+    if (window.aiToolStream) {
+      // 2026-10-30 首 token 流式：deep 档整包实测 33.5s。边生成边把文字填进结果区，
+      // 每 250ms 重渲染一次（每个 token 都 render 会把页面拖垮）。
+      p = window.aiToolStream(body, {
+        onDelta: function (t) {
+          streamBuf += t;
+          loading = false;   // 出字了就撤掉骨架屏
+          if (streamTimer) return;
+          streamTimer = setTimeout(function () {
+            streamTimer = 0;
+            if (mode === 'overview') overview = streamBuf; else deep = streamBuf;
+            render();
+          }, 250);
+        },
+        onDone: function (j) {
+          if (mode === 'overview') track('generate_success', { tool: 'ziwei', source: (j && j.source) || '' });
+          onDone(j);
+        }
+      });
+    } else {
+      p = fetch('/api/ai-tool', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }).then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+      }).then(function (x) {
+        if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
+        if (mode === 'overview') track('generate_success', { tool: 'ziwei', source: x.j.source || '' });
+        onDone(x.j);
+      });
+    }
+    return p.catch(function (e) {
       if (mode === 'overview') track('generate_fail', { tool: 'ziwei', msg: String(e.message || '').slice(0, 80) });
       errEl.textContent = '生成失败：' + e.message + '（请稍后重试）';
       errEl.className = 'err on';
     }).then(function () { loading = false; render(); });
-    return p;
   }
 
   function loadOverview() {
@@ -257,17 +292,15 @@
     payload = currentPayload();
     overview = ''; deep = '';
     goBtn.disabled = true; goBtn.textContent = '正在起盘…';
+    showAdsEarly();
     call('overview', function (j) {
       overview = j.result || '没有拿到结果，请再试一次。';
       var s = $('src');
       if (s) { s.textContent = j.source === 'llm' ? 'AI 生成' : '本地兜底'; s.className = 'badge ' + (j.source === 'llm' ? 'ai' : 'local'); }
       try { localStorage.setItem('zw_last', JSON.stringify({ p: payload, o: overview })); } catch (e) {}
-      // 概览就位 = 第一个黄金广告时机：亮出答案赞助位与任务奖励位并请求素材
-      var zone = document.getElementById('ai-native-zone');
-      if (zone) {
-        zone.style.display = '';
-        try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
-      }
+      // 结果就位再亮一次（幂等）：showAdsEarly() 已在点击时亮过，这里兜住"AI 返回前
+      // 广告 SDK 还没 boot 完"的情况，确保答案赞助位最终一定有素材。
+      showAdsEarly();
     }).then(function () {
       goBtn.disabled = false;
       goBtn.textContent = '✦ 起盘 · 生成命盘概览';
@@ -386,10 +419,11 @@
 })();
 </script>
 <script src="/sitemap.js"></script>
+<script src="/ai-stream.js"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/play-next.js?v=1a2d75802d" defer></script>
-<script src="/track.js?v=80800af246" data-app="ziwei" defer></script>
+<script src="/track.js?v=e18022660a" data-app="ziwei" defer></script>
 <script src="/ambience.js?v=a918997a79" defer></script>
 
 <script>

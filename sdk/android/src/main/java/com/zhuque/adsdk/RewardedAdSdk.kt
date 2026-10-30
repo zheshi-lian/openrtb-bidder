@@ -36,7 +36,10 @@ object RewardedAdSdk {
 
     data class Config(
         val rewardUrl: String = "",         // 覆盖 AdSdk.config.appServerRewardUrl
-        val adUnitId: String = "rewarded"   // 预缓存键
+        val adUnitId: String = "rewarded",  // 预缓存键
+        // AI 原生激励位（ai_reward）的端侧信号；普通 rewarded 不用设。
+        // 见 AdSdk.AiSignals 的字段说明与红线（禁止带对话原文）。
+        val aiSignals: AdSdk.AiSignals? = null
     )
 
     data class Ad(
@@ -79,7 +82,8 @@ object RewardedAdSdk {
         io.execute {
             try {
                 val impid = "rw_and_${System.currentTimeMillis()}"
-                val body = AdSdk.buildBidRequest(impid, adUnitId, "rewarded", siteDomain, keywords, bidfloor = 2.0, cat = "gaming")
+                val body = AdSdk.buildBidRequest(impid, adUnitId, "rewarded", siteDomain, keywords,
+                    bidfloor = 2.0, cat = "gaming", aiSignals = cfg.aiSignals?.toJson())
                 val res = JSONObject(postJson(base + "/ssp/bid", body.toString()))
                 val bids = res.optJSONArray("seatbid")?.optJSONObject(0)?.optJSONArray("bid")
                 val bid = bids?.optJSONObject(0) ?: run { fail(cb, AdError.NO_FILL); return@execute }

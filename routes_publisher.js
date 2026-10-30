@@ -20,6 +20,7 @@ const aiGrowth = require('./ai_growth');
 const dataCoop = require('./data_coop');
 const anticheat = require('./anticheat');
 const catTax = require('./category_taxonomy'); // 品类枚举唯一事实源
+const regAttrib = require('./reg_attrib');     // 注册来源归因（自有站点获客，2026-10-30）
 
 // mount 时注入
 let app, pool, clientIp, genAccountCode, isEmail, isDomain, normalizeDomain, ECHO_VERIFY_CODE, isTestAdUnit;
@@ -136,6 +137,8 @@ app.post('/api/publisher', async (req, res) => {
       await pool.query('INSERT INTO accounts (type,username,pass_hash,scope,display,account_code,phone) VALUES (?,?,?,?,?,?,?)',
         ['publisher', email, security.hashPwd(acctPass), domain, name || domain, accCode, phoneNorm]);
       isNewAccount = true;
+      // 注册来源归因（2026-10-30）：首次触点由 track.js 随注册请求带上来
+      try { regAttrib.apply(pool, 'username=? AND type=?', [email, 'publisher'], regAttrib.pick(req.body || {})); } catch (e) {}
     }
   } catch (e) {
     if (e && (e.code === 'ER_DUP_ENTRY' || e.errno === 1062)) {

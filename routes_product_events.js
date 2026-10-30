@@ -86,6 +86,22 @@ function cleanProps(p) {
 
 function dayStr(d) { return new Date(d || Date.now()).toISOString().slice(0, 10); }
 
+// ── 自有获客渠道归因（2026-10-30）──────────────────────────────────────
+// 缺口：此前平台能帮广告主把 UTM 归因做得很细（attrib_click），但 dellai.xyz 自己的
+// 官网/工具页落地时既不产生也不落库 UTM —— 公域投放后答不了「哪个渠道带来了注册」。
+// track.js 现在解析 ?utm_* 并以「首次触点」随每批上报带出，这里落进 app_event。
+const UTM_FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+function pickUtm(u) {
+  const o = { utm_source: '', utm_medium: '', utm_campaign: '', utm_term: '', utm_content: '' };
+  if (u && typeof u === 'object' && !Array.isArray(u)) {
+    for (const k of UTM_FIELDS) {
+      const v = String(u[k] || '').trim();
+      if (v) o[k] = v.slice(0, 64);
+    }
+  }
+  return o;
+}
+
 module.exports = function register(ctx) {
   const { app, pool, security, publisherOrApiKey, requireSecretKey, normalizeDomain } = ctx || {};
   if (!app || !pool) throw new Error('[routes_product_events] missing ctx');
@@ -112,9 +128,28 @@ module.exports = function register(ctx) {
         INDEX idx_pe_pub_day (publisher, day),
         INDEX idx_pe_pub_app_day (publisher, app, day),
         INDEX idx_pe_sid (sid)
-      )`).then(() => {}).catch(e => { tableReady = null; throw e; });
+      )`).then(() => ensureUtmCols()).then(() => {}).catch(e => { tableReady = null; throw e; });
     }
     return tableReady;
+  }
+  // app_event 补 UTM 列（幂等 ALTER：老库没有这几列也不报错，加过就忽略 duplicate column）
+  let utmReady = null;
+  function ensureUtmCols() {
+    if (!utmReady) {
+      const cols = [
+        ['utm_source', "VARCHAR(64) NOT NULL DEFAULT ''"],
+        ['utm_medium', "VARCHAR(64) NOT NULL DEFAULT ''"],
+        ['utm_campaign', "VARCHAR(64) NOT NULL DEFAULT ''"],
+        ['utm_term', "VARCHAR(64) NOT NULL DEFAULT ''"],
+        ['utm_content', "VARCHAR(64) NOT NULL DEFAULT ''"],
+        ['landing', "VARCHAR(200) NOT NULL DEFAULT ''"]
+      ];
+      utmReady = (async () => {
+        for (const [c, ddl] of cols) await pool.query(`ALTER TABLE app_event ADD COLUMN ${c} ${ddl}`).catch(() => {});
+        await pool.query('ALTER TABLE app_event ADD INDEX idx_pe_utm (publisher, utm_source, day)').catch(() => {});
+      })();
+    }
+    return utmReady;
   }
   ensureTable().catch(e => console.warn('[product_events] init table:', e.message));
 
@@ -186,6 +221,8 @@ module.exports = function register(ctx) {
       const ip16 = crypto.createHash('sha256').update((process.env.TRACK_SALT || 'applink-ops-v1') + '|' + ip).digest('hex').slice(0, 16);
       const sid = String(b.sid || '').slice(0, 48);
       const today = dayStr();
+      const ft = pickUtm(b.utm);                       // 首次触点（track.js 批次级带出）
+      const landing = String(b.landing || '').slice(0, 200);
       const rows = [];
       for (const ev of events) {
         const name = String((ev && ev.event) || '').toLowerCase();
@@ -194,12 +231,14 @@ module.exports = function register(ctx) {
           String((ev && ev.path) || '').slice(0, 200),
           String((ev && ev.ref) || '').slice(0, 200),
           dev.device, dev.browser, ip16,
-          JSON.stringify(cleanProps(ev && ev.props)), today]);
+          JSON.stringify(cleanProps(ev && ev.props)), today,
+          ft.utm_source, ft.utm_medium, ft.utm_campaign, ft.utm_term, ft.utm_content, landing]);
       }
       if (!rows.length) return res.json({ ok: true, accepted: 0 });
       await ensureTable();
       await pool.query(
-        'INSERT INTO app_event (publisher,app,app_id,event,funnel,sid,path,ref,device,browser,ip16,props,day) VALUES ?',
+        'INSERT INTO app_event (publisher,app,app_id,event,funnel,sid,path,ref,device,browser,ip16,props,day,' +
+        'utm_source,utm_medium,utm_campaign,utm_term,utm_content,landing) VALUES ?',
         [rows]);
       res.json({ ok: true, accepted: rows.length });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
@@ -297,7 +336,26 @@ module.exports = function register(ctx) {
           rev_per_session_cny: sessions ? Math.round(cny / sessions * 10000) / 10000 : 0,
         };
       });
+      // ── 渠道维度（2026-10-30）：公域投放后要能回答「哪个渠道/哪条计划带来了注册」 ──
+      // 口径说明：utm_* 是【首次触点】（track.js 存 localStorage，跨会话保留），
+      // 所以同一访客后续所有事件都归到第一次来的渠道上，不重复计数。
+      const [chan] = await pool.query(`
+        SELECT COALESCE(NULLIF(utm_source,''),'(direct)') src,
+          COALESCE(NULLIF(utm_medium,''),'(none)') med,
+          COALESCE(NULLIF(utm_campaign,''),'(none)') camp,
+          COUNT(DISTINCT CASE WHEN event='page_view' THEN sid END) sessions,
+          SUM(event='signup') signups,
+          SUM(funnel='generate' AND (event='generate_success' OR event='t2v_generate_success')) gen_ok
+        FROM app_event ${cond}
+        GROUP BY src, med, camp ORDER BY sessions DESC, signups DESC LIMIT 50`, args).catch(() => [[]]);
+
       res.json({ ok: true, publisher: pub, days, since, apps, rows,
+        channels: (chan || []).map(c => ({
+          utm_source: c.src, utm_medium: c.med, utm_campaign: c.camp,
+          sessions: Number(c.sessions) || 0,
+          signups: Number(c.signups) || 0,
+          gen_ok: Number(c.gen_ok) || 0
+        })),
         stargate: (stargate || []).map(s => ({ product: s.pk, clicks: Number(s.clicks) || 0, ad_wins_30m: Number(s.win30) || 0 })),
         daily: (daily || []).map(d => ({ day: d.day, app: d.app, sessions: Number(d.sessions) || 0, gen_ok: Number(d.gen_ok) || 0 })) });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }

@@ -682,7 +682,13 @@ $('#rejoin').onclick=join;
 $('#runall').onclick=runAll;
 /* ===== ④-B AI 应用原生广告：意图识别驱动 ===== */
 // 交互特征（端侧抽取后的数值，原文不出设备）：第 4 轮、任务过半、正在产出选型清单
-const AI_SIG = { session_turn_count:4, task_completion_depth:0.55, content_generation_engagement:0.70, generated_units_bucket:2, modality:'text' };
+// AI 原生位的端侧信号（9 个字段全给，供开发者照抄；字段名与服务端 normalize() 严格一致）
+// ⚠ 只允许数值与枚举：带对话原文（content/text/prompt/transcript）会被服务端整包拒绝
+const AI_SIG = {
+  session_turn_count: 4, task_completion_depth: 0.55, content_generation_engagement: 0.70,
+  session_duration_sec: 240, retry_count: 1, tool_invocation_count: 2,
+  generated_units_bucket: 2, edit_ratio: 0.3, modality: 'text',
+};
 // 端侧从对话里抽出的意图标签（只有标签上网，对话原文留在设备里）
 const AI_TAGS = ['attendance','hr-saas','sme-50','trial'];
 let AI_RES = null;
@@ -915,14 +921,25 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
     <p style="margin:8px 0 10px;color:#9aa0ad;font-size:12.5px;line-height:1.8">本页摊开的是竞价与结算机制；实际上手是四步，都在控制台自助完成：</p>
     <ol style="margin:0;padding-left:20px;color:#9aa0ad;font-size:12.5px;line-height:2">
       <li><a href="/register.html#publisher" style="color:#a78bfa;text-decoration:none">注册开发者账号</a>——一个账户管接入与结算</li>
-      <li><a href="/docs.html" style="color:#a78bfa;text-decoration:none">按接入文档</a>填域名，取 <code style="color:#c4b5fd">api_key</code> 与埋点代码——不改业务逻辑</li>
+      <li><a href="/docs.html" style="color:#a78bfa;text-decoration:none">按接入文档</a>填域名，取 <code style="color:#c4b5fd">api_key</code> 与埋点代码——不改业务逻辑；
+        <b>原生 App 另见</b> <a href="/sdk-guide.html" style="color:#a78bfa;text-decoration:none">原生 SDK 接入</a>（iOS / Android / Unity / Flutter / React Native，含 AAR 预编译包）</li>
       <li>在 <a href="/pub-apps.html" style="color:#a78bfa;text-decoration:none">应用与广告位</a> 建位、过审——7 种核心形态按需选（引擎 19 位）</li>
       <li>竞价自动开始；收益在 <a href="/publisher_report.html" style="color:#a78bfa;text-decoration:none">收益报表</a> 逐笔对账，月度结算</li>
     </ol>
+    <!-- 2026-10-31 同步：本页 ⑥ 区演示的 6 种 AI 原生形态，实际上手时比其它形态多一步（传端侧信号）。
+         不写这句，开发者会以为"演示里跑通 = 接上就有同样效果"，实际会退化成默认形态。 -->
+    <p style="margin:10px 0 0;color:#9aa0ad;font-size:12.5px;line-height:1.8">
+      ⚠ <b>AI 原生位（⑥ 区演示的那 6 种）比其它形态多一步</b>：形态本身由平台模板渲染，但
+      <b>「给哪个阶段的用户看哪个形态」是服务端按端侧信号判的</b>——接入时必须随请求带上 9 个 AI 交互信号
+      （<code style="color:#c4b5fd">session_turn_count</code> / <code style="color:#c4b5fd">task_completion_depth</code> /
+      <code style="color:#c4b5fd">retry_count</code> …）。<b>五端 SDK 与 Web SDK 均已支持</b>，见
+      <a href="/sdk-guide.html#ai-native" style="color:#a78bfa;text-decoration:none">SDK 接入 · ⑥ AI 原生位接入</a>。
+      不传 = 服务端不知道用户此刻在任务的哪个阶段 = 退到默认形态，效果打折。
+    </p>
   </div>
 </div>
 
-<script src="/sitemap.js?v=d96b3b313f"></script>
+<script src="/sitemap.js?v=6a561c386a"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
 <script src="/demo-roadmap.js?v=e13c873977"></script>

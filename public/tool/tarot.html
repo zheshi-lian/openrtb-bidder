@@ -124,10 +124,11 @@
 </div>
 
 <script src="/sitemap.js"></script>
+<script src="/ai-stream.js"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/play-next.js?v=1a2d75802d" defer></script>
-<script src="/track.js?v=80800af246" data-app="tarot" defer></script>
+<script src="/track.js?v=e18022660a" data-app="tarot" defer></script>
 <script src="/ambience.js?v=a918997a79" defer></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
@@ -257,6 +258,22 @@
       cards: drawn.map(function (c) { return { name: c.name, reversed: c.reversed }; }),
       question: qEl.value.trim()
     };
+    // 2026-10-30 首 token 流式：deep 档整包实测 33–35s，等整包 = 用户对着「正在解读…」干等。
+    // 没有 /ai-stream.js 或服务端未开流式时，aiToolStream 自动退回一次性 JSON，行为完全不变。
+    if (window.aiToolStream) {
+      var started = false;
+      return window.aiToolStream(body, {
+        onDelta: function (t) {
+          if (!started) { started = true; reading.textContent = ''; }
+          if (reading.textContent.length < 20000) reading.textContent += t;
+        },
+        onDone: function (j) {
+          var txt = (j && j.result) ? j.result : (started ? reading.textContent : '');
+          if (!txt) throw new Error('解读服务暂时不可用');
+          onDone(txt);
+        }
+      });
+    }
     return fetch('/api/ai-tool', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (j) {
@@ -280,6 +297,13 @@
       resTitle.textContent = spread === 'daily' ? '今日牌 · ' + drawn[0].name + (drawn[0].reversed ? '（逆位）' : '') : '三牌阵解读';
       reading.textContent = '正在解读…';
       resCard.classList.add('on');
+      // 广告位在点抽牌的瞬间就请求，不等 AI 返回：模型一次 12–25s，
+      // 等到回调再亮位 = 访客整段时间看不到任何广告（也看不到平台在卖什么）。
+      (function showAdsEarly() {
+        var z = document.getElementById('ai-native-zone');
+        if (z) z.style.display = '';
+        try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
+      })();
       callAi('overview', function (t) {
         // 2026-10-28 转化回传修复：免费抽牌成功也要发 generate_success——
         // track.js 的 CONV_EVENTS 契约（generate_success/*_deep_unlocked → /api/track/conversion）

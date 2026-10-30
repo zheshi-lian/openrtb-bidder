@@ -102,9 +102,10 @@
 </div>
 
 <script src="/sitemap.js"></script>
+<script src="/ai-stream.js"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/footer.js?v=76383f83cb"></script>
-<script src="/track.js?v=80800af246" data-app="astrology" defer></script>
+<script src="/track.js?v=e18022660a" data-app="astrology" defer></script>
 <script async src="/pub_sdk.js?v=0bd088abbe"></script>
 <script>
 /* AppLink 数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发；
@@ -275,10 +276,27 @@ window.PLACEMENTS = {};
 
   function periodText() { return periodSel.value === 'weekly' ? '本周趋势' : '今日简报'; }
 
-  function callAi(mode) {
+  function callAi(mode, prefix) {
+    var body = { tool: 'astrology', content: signSel.value, sign: signSel.value, mode: mode, type: periodSel.value, name: nick.value.trim(), focus: TOPIC === '综合' ? '' : TOPIC };
+    prefix = prefix || '';
+    // 2026-10-30 首 token 流式：deep 档整包实测 35s，等整包 = 用户对着「生成中...」干等
+    if (window.aiToolStream) {
+      var started = false, finalText = '';
+      return window.aiToolStream(body, {
+        onDelta: function (t) {
+          if (!started) { started = true; out.classList.add('on'); textEl.textContent = prefix; }
+          textEl.textContent += t;
+        },
+        onDone: function (j) {
+          if (!j || (!j.result && !j.fortune)) throw new Error((j && (j.message || j.error)) || '生成失败');
+          finalText = j.result || j.fortune;
+          textEl.textContent = prefix + finalText;   // done 为准（可能被换成兜底文案）
+        }
+      }).then(function () { return finalText; });
+    }
     return fetch('/api/ai-tool', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tool: 'astrology', content: signSel.value, sign: signSel.value, mode: mode, type: periodSel.value, name: nick.value.trim(), focus: TOPIC === '综合' ? '' : TOPIC })
+      body: JSON.stringify(body)
     }).then(function(res) {
       return res.json().then(function(data) { return { ok: res.ok, data: data }; });
     }).then(function(x) {
@@ -305,6 +323,11 @@ window.PLACEMENTS = {};
       if (sb) sb.style.display = 'block';
       track('generate_success', { sign: signSel.value, period: periodSel.value, ms: Date.now() - t0 });
       buildActions();
+      // 2026-10-30 断点修复：此前只有「深度解锁成功」才 refresh 原生位，只走概览的用户
+      // （绝大多数，深度要再看一段视频）永远看不到这一位 —— 这一屏等于白做。
+      // 这里在概览结果落地的那一刻首次请求：结果已产出 = ai_interaction 的 task_completed
+      // 信号，仍不是「页面加载即拉」，R9 要防的"打开页面就走"无效曝光口径没有放宽。
+      try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
     } catch (e) {
       track('generate_fail', { sign: signSel.value, period: periodSel.value });
       showError(e.message || '生成失败，请稍后再试');
@@ -320,8 +343,7 @@ window.PLACEMENTS = {};
     async function expand() {
       setBusy('解锁成功！正在生成破局报告...');
       try {
-        var result = await callAi('deep');
-        textEl.textContent = '【心理相位破局报告】\n\n' + result;
+        await callAi('deep', '【心理相位破局报告】\n\n');
         deepBtn.style.display = 'none';
         // R9：任务完成 = 原生位的最佳广告时机（ai_interaction 的 task_completed 黄金时刻口径），
         // 此刻才首次请求原生位，避免"打开页面就走"的用户产生无效曝光

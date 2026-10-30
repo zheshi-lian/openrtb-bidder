@@ -2332,6 +2332,9 @@ async function init() {
     // 而列原为 VARCHAR(128) → 任何新建账号（含 Fix-01 的演示账号、广告主/媒体自助开户）都会
     // 因 "Data too long for column 'pass_hash'" 静默失败，表现为"注册成功但永远登不上"。
     await pool.query("ALTER TABLE accounts MODIFY pass_hash VARCHAR(255) NOT NULL").catch(() => {});
+    // 注册来源归因（2026-10-30）：自有站点获客此前无任何来源字段 —— 公域投放后答不了
+    // 「哪个渠道带来了注册」。列由 reg_attrib.js 统一定义与幂等补齐，这里只触发一次。
+    try { require('./reg_attrib').ensureColumns(pool); } catch (e) {}
     // 回填历史账号：唯一码为空的按角色规则补号，保证任何账号都有唯一码
     try {
       const [rows] = await pool.query("SELECT id,type FROM accounts WHERE account_code IS NULL OR account_code=''");
@@ -5268,6 +5271,7 @@ async function pushAlertWebhook(payload, webhookUrl) {
 // 业务告警巡检：每分钟聚合关键指标，超阈值写 alerts 表（只读，异常不阻塞主流程）
 let _lastDeadlineCount = null;   // OpenRTB deadline 截断计数的上次基线（用增量算速率，避免累计值误报）
 let _lastLlmAlertAt = 0;         // LLM 不可用告警节流（每小时最多一次）
+let _lastRechargeAlertAt = 0;    // 充值凭证滞留告警节流（每小时最多一次）
 async function checkAlerts() {
   try {
     const [fr] = await pool.query('SELECT COUNT(*) c FROM bid_req_log WHERE created_at > NOW()-INTERVAL 1 MINUTE AND (is_test=0 OR is_test IS NULL)');
@@ -5289,8 +5293,15 @@ async function checkAlerts() {
       pushAlertWebhook({ level: 'warn', kind: 'cvr_spike', msg, metric });
     }
     // 广告主预算异常消耗：近 5 分钟消耗 > 前 5 分钟的 3 倍（突增），或单广告主近 5 分钟突发 > ¥500
-    const [prevB] = await pool.query("SELECT advertiser, SUM(charge_micros) s FROM adv_ledger WHERE created_at BETWEEN NOW()-INTERVAL 10 MINUTE AND NOW()-INTERVAL 5 MINUTE GROUP BY advertiser");
-    const [currB] = await pool.query("SELECT advertiser, SUM(charge_micros) s FROM adv_ledger WHERE created_at > NOW()-INTERVAL 5 MINUTE GROUP BY advertiser");
+    // 注意：adv_ledger 没有 advertiser 列（只有 campaign_id）——原查询直接 SELECT advertiser 会抛
+    // ER_BAD_FIELD_ERROR，把整个 checkAlerts 打死在第一个 await 上：于是「预算异常 / 虚假曝光 /
+    // deadline 截断 / 充值凭证滞留」这些下游告警全部沉默（2026-10-30 走查实测：近 2 小时零告警）。
+    // 改为 join adv_campaign 取广告主，并用 try 包住，避免任一指标查询失败拖垮整轮巡检。
+    let prevB = [], currB = [];
+    try {
+      [prevB] = await pool.query("SELECT c.advertiser advertiser, SUM(l.charge_micros) s FROM adv_ledger l JOIN adv_campaign c ON c.id=l.campaign_id WHERE l.created_at BETWEEN NOW()-INTERVAL 10 MINUTE AND NOW()-INTERVAL 5 MINUTE GROUP BY c.advertiser");
+      [currB] = await pool.query("SELECT c.advertiser advertiser, SUM(l.charge_micros) s FROM adv_ledger l JOIN adv_campaign c ON c.id=l.campaign_id WHERE l.created_at > NOW()-INTERVAL 5 MINUTE GROUP BY c.advertiser");
+    } catch (e) { prevB = []; currB = []; }
     const prevMap = new Map(prevB.map(r => [r.advertiser, Number(r.s)]));
     for (const r of currB) {
       const c = Number(r.s), p = prevMap.get(r.advertiser) || 0;
@@ -5301,6 +5312,22 @@ async function checkAlerts() {
         pushAlertWebhook({ level: 'warn', kind: 'budget_anomaly', msg, metric });
       }
     }
+    // 充值凭证明细滞留（2026-10-30 走查）：客户扫码付款并上传凭证后，链路要人工核准才入账。
+    // 此前没有任何外发提醒 —— 库里 3 笔 paid_confirming 已滞留 88 小时没人处理，等于收了钱不发货。
+    // 这里超过 2 小时未处理就告警一次（每小时最多一次），把「人工」环节从静默变可见。
+    try {
+      if (Date.now() - (_lastRechargeAlertAt || 0) > 3600 * 1000) {
+        const [stale] = await pool.query("SELECT COUNT(*) n, SUM(amount_cny) amt, MIN(order_no) first_no FROM recharge_order WHERE status='paid_confirming' AND paid_at < NOW()-INTERVAL 2 HOUR");
+        const sn = Number((stale[0] || {}).n) || 0;
+        if (sn > 0) {
+          _lastRechargeAlertAt = Date.now();
+          const msg = '充值凭证待核准 ' + sn + ' 笔（合计 ¥' + Number((stale[0] || {}).amt || 0).toFixed(2) + '），最早一单 ' + ((stale[0] || {}).first_no || '') + ' 已超 2 小时未入账';
+          const metric = { stale_orders: sn, oldest_order_no: (stale[0] || {}).first_no };
+          await pool.query("INSERT INTO alerts (level,kind,msg,metric) VALUES ('warn','recharge_pending',?,?)", [msg, JSON.stringify(metric)]).catch(() => {});
+          pushAlertWebhook({ level: 'warn', kind: 'recharge_pending', msg, metric });
+        }
+      }
+    } catch (e) { /* 表未建 / 老库：静默 */ }
     // 开发者虚假曝光：单媒体近 1 分钟胜出数异常高（>2000）且填充率≈完美（>0.95），疑似刷量/虚假曝光
     const [impRows] = await pool.query("SELECT publisher, COUNT(*) c FROM bid_win_log WHERE created_at > NOW()-INTERVAL 1 MINUTE AND (is_test=0 OR is_test IS NULL) GROUP BY publisher HAVING c > 2000");
     for (const r of impRows) {

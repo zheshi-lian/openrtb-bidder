@@ -184,6 +184,12 @@
     err.classList.add('on');
   }
 
+  /* 亮出答案赞助位 + 任务奖励位并请求素材（2026-10-30：点击瞬间调一次，结果就位再调一次兜底） */
+  function showAdsEarly() {
+    var zone = document.getElementById('ai-native-zone');
+    if (zone) { zone.style.display = ''; try { if (typeof window.__writingAIRefresh === 'function') window.__writingAIRefresh(); } catch (e) {} }
+  }
+
   function generate() {
     var p = prompt.value.trim();
     if (!p) { showError('先写一句你的写作需求，再点生成。'); prompt.focus(); return; }
@@ -195,30 +201,51 @@
     setLoading(true);
     var t0 = Date.now();
     if (window.alTrack) alTrack('generate_start', { tool: 'writing' });
+    // 广告位在「点开始写作」的瞬间就请求，不等 AI 返回（2026-10-30，照 tarot.html:283 同法）：
+    // deep 档实测 33–35s，等到回调再亮位 = 访客整段等待期没有任何广告。
+    showAdsEarly();
 
-    fetch('/api/ai-tool', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tool: 'writing', content: p, style: style.value, length: length.value })
-    }).then(function (r) {
-      return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
-    }).then(function (x) {
-      if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
+    var body = { tool: 'writing', content: p, style: style.value, length: length.value };
+    var finish = function (j) {
       $('meta').textContent = style.value + ' · ' + length.value;
       var src = $('src');
-      if (x.j.source === 'llm') { src.textContent = 'AI 生成'; src.className = 'badge ai'; }
+      if (j.source === 'llm') { src.textContent = 'AI 生成'; src.className = 'badge ai'; }
       else { src.textContent = '本地兜底'; src.className = 'badge local'; }
-      out.textContent = x.j.result || '没有拿到结果，请再试一次。';
+      // done 为准：服务端可能把空输出换成兜底文案，增量文本只是过程
+      out.textContent = j.result || (started ? out.textContent : '没有拿到结果，请再试一次。');
       res.classList.add('on');
       renderPubdesk();
       var db = $('deepBtn');
       if (db) { db.style.display = 'block'; db.disabled = false; db.textContent = '⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）'; }
       $('deepOut').innerHTML = '';
-      // 结果就位 = 黄金广告时机：亮出答案赞助位 + 任务奖励位并请求素材（R9 同款）
-      var zone = document.getElementById('ai-native-zone');
-      if (zone) { zone.style.display = ''; try { if (typeof window.__writingAIRefresh === 'function') window.__writingAIRefresh(); } catch (e) {} }
-      if (window.alTrack) alTrack('generate_success', { tool: 'writing', ms: Date.now() - t0, source: x.j.source || 'unknown' });
-    }).catch(function (e) {
+      // 结果就位再亮一次（幂等）：兜住"AI 返回前广告 SDK 还没 boot 完"的情况
+      showAdsEarly();
+      if (window.alTrack) alTrack('generate_success', { tool: 'writing', ms: Date.now() - t0, source: j.source || 'unknown' });
+    };
+    var started = false;
+    var pr;
+    if (window.aiToolStream) {
+      // 2026-10-30 首 token 流式：deep 档整包实测 33–35s，等整包 = 用户对着「正在写作…」干等
+      pr = window.aiToolStream(body, {
+        onDelta: function (t) {
+          if (!started) { started = true; res.classList.add('on'); out.textContent = ''; }
+          out.textContent += t;
+        },
+        onDone: finish
+      });
+    } else {
+      pr = fetch('/api/ai-tool', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }).then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+      }).then(function (x) {
+        if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || ('HTTP ' + x.status));
+        finish(x.j);
+      });
+    }
+    pr.catch(function (e) {
       empty.style.display = 'block';
       showError('生成失败：' + e.message + '（请稍后重试）');
       if (window.alTrack) alTrack('generate_fail', { tool: 'writing', ms: Date.now() - t0 });
@@ -390,6 +417,7 @@
 })();
 </script>
 <script src="/sitemap.js"></script>
+<script src="/ai-stream.js"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 
@@ -412,7 +440,7 @@
 })();
 </script>
 <script src="/play-next.js?v=1a2d75802d" defer></script>
-<script src="/track.js?v=80800af246" data-app="writing" defer></script>
+<script src="/track.js?v=e18022660a" data-app="writing" defer></script>
 <script src="/pub_sdk.js?v=0bd088abbe"></script>
 <script>
 /* 平台数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发（零硬编码 ID） */

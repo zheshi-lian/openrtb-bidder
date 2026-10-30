@@ -37,6 +37,43 @@ object AdSdk {
         val mediaApiKey: String = ""
     )
 
+    /**
+     * AI 应用原生位的【端侧交互信号】（2026-10-31 新增）。
+     *
+     * 为什么必须有它：ai_result / ai_inline / ai_hint / ai_followup / ai_task / ai_reward 这几种形态
+     * 是按"用户此刻处在任务的哪个阶段"下发的，而阶段判定在服务端做（ai_interaction.analyze）。
+     * 判据就是这里这 9 个数值/枚举。**不传 = 服务端不知道阶段 = 只能退到默认形态**，效果打折。
+     *
+     * ⚠ 红线：只允许数值与枚举，**绝不能**带对话原文、prompt、生成内容等字段名。
+     *   服务端 ai_interaction.hygiene() 一旦发现 content / text / prompt / transcript 等键，
+     *   会【整包拒绝】本次信号（不是忽略，是整包拒），表现为"传了却完全没生效"。
+     *
+     * 字段名与服务端 normalize() 严格一致，不要自造简写（turn / depth 之类不会被识别）。
+     */
+    data class AiSignals(
+        val sessionTurnCount: Int = 0,                  // 本会话对话轮次           0–100
+        val taskCompletionDepth: Double = 0.0,          // 任务完成深度             0–1
+        val contentGenerationEngagement: Double = 0.0,  // 对已生成内容的互动强度   0–1
+        val sessionDurationSec: Int = 0,                // 会话时长(秒)             0–7200
+        val retryCount: Int = 0,                        // 重试/追问次数            0–20
+        val toolInvocationCount: Int = 0,               // 工具/插件调用次数        0–50
+        val generatedUnitsBucket: Int = 0,              // 生成内容量分档           0–4
+        val editRatio: Double = 0.0,                    // 结果编辑比例             0–1
+        val modality: String = "text"                   // text|image|audio|video|mixed
+    ) {
+        fun toJson(): JSONObject = JSONObject().apply {
+            put("session_turn_count", sessionTurnCount)
+            put("task_completion_depth", taskCompletionDepth)
+            put("content_generation_engagement", contentGenerationEngagement)
+            put("session_duration_sec", sessionDurationSec)
+            put("retry_count", retryCount)
+            put("tool_invocation_count", toolInvocationCount)
+            put("generated_units_bucket", generatedUnitsBucket)
+            put("edit_ratio", editRatio)
+            put("modality", modality)
+        }
+    }
+
     /** 隐私合规：GDPR / CCPA / COPPA（对标商业 SDK 的 Consent / Mediation 合规开关） */
     data class Consent(
         val gdprApplies: Boolean = false,     // 是否适用 GDPR（欧洲用户）
@@ -90,7 +127,8 @@ object AdSdk {
         siteDomain: String,
         keywords: String = "",
         bidfloor: Double = 1.0,
-        cat: String = ""
+        cat: String = "",
+        aiSignals: JSONObject? = null
     ): JSONObject {
         val c = config
         val ctx = _context!!
@@ -137,6 +175,12 @@ object AdSdk {
                     put("ad_type", adType)
                     if (cat.isNotBlank()) put("cat", cat)
                     if (keywords.isNotBlank()) put("keywords", keywords)
+                    // AI 应用原生位（ai_result / ai_inline / ai_hint / ai_followup / ai_task / ai_reward）
+                    // 的阶段判定在服务端做，判据是端侧信号。键名必须叫 ai_signals：
+                    // 服务端 bid_kernel.js 读的就是 imp.ext.ai_signals，与 Web SDK（pub_sdk.js）同一口径。
+                    // 只放数值/枚举（见下方字段表），绝不能带对话原文——服务端 ai_interaction.hygiene()
+                    // 检测到 content/text/prompt 等字段会【整包拒绝】本次信号（红线）。
+                    if (aiSignals != null && aiSignals.length() > 0) put("ai_signals", aiSignals)
                 })
             }))
             put("ext", JSONObject().apply {

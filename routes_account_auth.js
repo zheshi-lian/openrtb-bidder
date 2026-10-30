@@ -8,6 +8,7 @@ const security = require('./security');
 const cache = require('./cache');
 const { genAccountCode, isEmail, isDomain, isPhone, normalizeDomain, inferOsFromUa,
   normalizeDeviceHints, versionLt, ECHO_VERIFY_CODE, ROLE_CN } = require('./account_shared');
+const regAttrib = require('./reg_attrib');     // 注册来源归因（自有站点获客，2026-10-30）
 
 let app, pool, clientIp, acctSecNow;
 
@@ -525,6 +526,9 @@ app.post('/api/signup/advertiser', async (req, res) => {
     const advCode = genAccountCode('advertiser');
     await pool.query('INSERT INTO accounts (type,username,pass_hash,scope,display,created_by,api_key,account_code,phone) VALUES (?,?,?,?,?,?,?,?,?)',
       ['advertiser', username, security.hashPwd(password), scope, display || scope, 'self-signup', newAdvKey(), advCode, phoneNorm]);
+    // 注册来源归因（2026-10-30）：此前 accounts 只写死 created_by='self-signup'，
+    // 只能区分"自助 vs 运营创建"，答不了"哪个渠道带来的"。首次触点由 track.js 随请求带上来。
+    regAttrib.apply(pool, 'username=? AND type=?', [username, 'advertiser'], regAttrib.pick(req.body || {})).catch(() => {});
     // ②⑥ 开户即建余额账户（初始 0 → 需充值后才参拍）与广告主 API key，避免"开户即可投但账户没钱"
     await pool.query('INSERT IGNORE INTO adv_balance (advertiser,balance_micros) VALUES (?,0)', [scope]).catch(() => {});
     // 开户资料（品类 / 目标CPM / 落地页）落库：建计划时自动回填，避免"开户填一遍、建计划再填一遍"

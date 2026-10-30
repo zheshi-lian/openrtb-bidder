@@ -40,6 +40,48 @@ class AppLinkBid {
   double get priceCny => priceMicros / 1000000.0;
 }
 
+/// AI 应用原生位的端侧交互信号（2026-10-31 新增）。
+///
+/// ai_* 形态按"用户此刻处在任务哪个阶段"下发，阶段判定在服务端做，判据就是这 9 个值。
+/// ⚠ 红线：只允许数值与枚举，绝不能带对话原文 / prompt / 生成内容——
+///   服务端发现 content / text / prompt / transcript 等键会【整包拒绝】本次信号。
+/// 字段名与服务端 normalize() 严格一致，不要自造简写（turn / depth 之类不会被识别）。
+class AppLinkAiSignals {
+  int sessionTurnCount = 0;               // 对话轮次          0–100
+  double taskCompletionDepth = 0;         // 任务完成深度      0–1
+  double contentGenerationEngagement = 0; // 生成内容互动强度  0–1
+  int sessionDurationSec = 0;             // 会话时长(秒)      0–7200
+  int retryCount = 0;                     // 重试/追问次数     0–20
+  int toolInvocationCount = 0;            // 工具调用次数      0–50
+  int generatedUnitsBucket = 0;           // 生成内容量分档    0–4
+  double editRatio = 0;                   // 结果编辑比例      0–1
+  String modality = 'text';               // text|image|audio|video|mixed
+
+  AppLinkAiSignals({
+    this.sessionTurnCount = 0,
+    this.taskCompletionDepth = 0,
+    this.contentGenerationEngagement = 0,
+    this.sessionDurationSec = 0,
+    this.retryCount = 0,
+    this.toolInvocationCount = 0,
+    this.generatedUnitsBucket = 0,
+    this.editRatio = 0,
+    this.modality = 'text',
+  });
+
+  Map<String, Object?> toMap() => {
+        'session_turn_count': sessionTurnCount,
+        'task_completion_depth': taskCompletionDepth,
+        'content_generation_engagement': contentGenerationEngagement,
+        'session_duration_sec': sessionDurationSec,
+        'retry_count': retryCount,
+        'tool_invocation_count': toolInvocationCount,
+        'generated_units_bucket': generatedUnitsBucket,
+        'edit_ratio': editRatio,
+        'modality': modality,
+      };
+}
+
 class AppLinkAds {
   final String publisher;
   final String adUnitId;
@@ -77,8 +119,21 @@ class AppLinkAds {
   }
 
   /// 请求广告。返回 null 表示无填充（nbr=3 表示被品牌安全/反作弊/预算拦截）。
-  Future<AppLinkBid?> load(String format, {String cat = '', double floorCny = 1}) async {
+  ///
+  /// [aiSignals]：AI 原生位（ai_result / ai_inline / ai_hint / ai_followup / ai_task /
+  /// ai_reward）的端侧交互信号。阶段判定在服务端做，判据就是这 9 个值——
+  /// 不传 = 服务端不知道用户此刻在任务的哪个阶段 = 只能退到默认形态，效果打折。
+  Future<AppLinkBid?> load(String format,
+      {String cat = '', double floorCny = 1, Map<String, Object?>? aiSignals}) async {
     final fp = _fp();
+    // imp.ext.ai_signals：键名与 Web SDK（pub_sdk.js）一致，服务端读的就是这个
+    final impExt = <String, Object?>{
+      'ad_unit_id': adUnitId,
+      'ad_type': format,
+      'cat': cat,
+      'device_fp': fp,
+    };
+    if (aiSignals != null && aiSignals.isNotEmpty) impExt['ai_signals'] = aiSignals;
     final body = {
       'id': 'flutter-${DateTime.now().millisecondsSinceEpoch}',
       'at': 2,
@@ -88,7 +143,7 @@ class AppLinkAds {
           'id': 'imp1',
           // 注意：本平台 bidfloor 单位是「元/千次」，不是 micros（对接最易踩的坑）
           'bidfloor': floorCny,
-          'ext': {'ad_unit_id': adUnitId, 'ad_type': format, 'cat': cat, 'device_fp': fp},
+          'ext': impExt,
         }
       ],
       'site': {'domain': publisher, 'page': 'https://$publisher/'},

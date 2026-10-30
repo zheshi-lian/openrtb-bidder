@@ -54,6 +54,13 @@ class AdView(context: Context) : FrameLayout(context) {
     var adxBase: String = ""              // 留空则用 AdSdk.serverBase()
     var appServerRewardUrl: String = ""   // 留空则用 AdSdk.config.appServerRewardUrl
 
+    /**
+     * AI 原生位（ai_result / ai_inline / ai_hint / ai_followup / ai_task / ai_reward）的端侧信号。
+     * 普通形态不用设；设了也不会有害（会被服务端忽略）。
+     * 见 AdSdk.AiSignals 的字段说明与红线（禁止带对话原文）。
+     */
+    var aiSignals: AdSdk.AiSignals? = null
+
     // ---------- 数据模型 ----------
     data class Ad(
         val impId: String,
@@ -96,7 +103,8 @@ class AdView(context: Context) : FrameLayout(context) {
         val impId = "imp_${UUID.randomUUID()}"
         io.execute {
             try {
-                val body = AdSdk.buildBidRequest(impId, adUnitId, adType, site)
+                val body = AdSdk.buildBidRequest(impId, adUnitId, adType, site,
+                    aiSignals = aiSignals?.toJson())
                 val res = JSONObject(postJson(base + "/ssp/bid", body.toString()))
                 val seat = res.optJSONArray("seatbid")?.optJSONObject(0) ?: throw AdException(AdError.NO_FILL)
                 val bid = seat.optJSONArray("bid")?.optJSONObject(0) ?: throw AdException(AdError.NO_FILL)

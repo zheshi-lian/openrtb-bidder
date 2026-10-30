@@ -328,6 +328,20 @@ function renderTelemetry(b){
       '<td>' + Number(x.rev_per_session_cny||0).toFixed(4) + '</td></tr>';
   });
   h += '</tbody></table></div>';
+  // 渠道来源（2026-10-31）：公域投放后要能直接看到「哪个渠道/哪条计划带来了会话与注册」。
+  // 口径：utm_* 取首次触点（track.js 存 localStorage 跨会话沿用），同一访客只归一个渠道。
+  var chan = (b.channels || []);
+  h += '<h3 style="margin:16px 0 8px">渠道来源（首次触点）</h3>';
+  if (!chan.length) {
+    h += '<div class="hint">还没有带 utm_* 的落地：投放链接请加 <code>?utm_source=渠道&amp;utm_medium=媒介&amp;utm_campaign=计划&amp;utm_content=素材</code>，非 utm 的 gclid/fbclid/ttclid 会自动识别为对应渠道。</div>';
+  } else {
+    h += '<div class="tablewrap"><table><thead><tr><th>来源 utm_source</th><th>媒介 utm_medium</th><th>计划 utm_campaign</th><th>会话</th><th>注册</th><th>生成成功</th></tr></thead><tbody>';
+    chan.forEach(function(c){
+      h += '<tr><td><b>' + esc(c.utm_source) + '</b></td><td>' + esc(c.utm_medium) + '</td><td>' + esc(c.utm_campaign) + '</td>' +
+        '<td>' + esc(c.sessions) + '</td><td>' + esc(c.signups) + '</td><td>' + esc(c.gen_ok) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
   var daily = (b.daily || []).slice(0, 40);
   if (daily.length){
     h += '<h3 style="margin:16px 0 8px">日级趋势（会话 / 生成成功）</h3><div class="tablewrap"><table><thead><tr><th>日期</th><th>应用</th><th>会话</th><th>生成成功</th></tr></thead><tbody>';
@@ -340,10 +354,10 @@ function renderTelemetry(b){
 }
 </script>
 <script src="/consent.js?v=be4bec9050"></script>
-<script src="/sitemap.js?v=d96b3b313f"></script>
+<script src="/sitemap.js?v=6a561c386a"></script>
 <script src="/nav.js?v=6fe4f5d1d0"></script>
 <script src="/footer.js?v=76383f83cb"></script>
-<script src="/track.js?v=80800af246" data-app="site" defer></script>
+<script src="/track.js?v=e18022660a" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 
 <!-- AppLink 广告位 · 免费产品运营接入：版位按产品单独归因 -->

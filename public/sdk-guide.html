@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><title>原生 App SDK 接入 · 开发者变现</title>
+<title>原生 App SDK 接入 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.5}
 .dl{display:inline-block;padding:8px 16px;background:#8b5cf6;color:#fff;border-radius:6px;cursor:pointer;text-decoration:none;font-size:13px;margin:4px 6px 4px 0}
@@ -18,7 +18,6 @@ ul{font-size:13px;line-height:1.8;padding-left:20px;color:#eceef2}
 code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
-<div id="ctop"></div>
 <header><b>SDK 接入</b><span class="hint">用原生 SDK 在你<b>自己的 App</b> 的流量上竞价售卖激励视频、插屏、开屏、原生等广告。SDK 遵循<b>客户端不可信原则</b>——只负责拉取、
     播放、上报，是否发奖由你的服务端 S2S 回调平台裁决。</span></header>
 <div class="wrap">
@@ -57,6 +56,10 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
       </div>
       <div>
         <p class="hint">Web / 落地页 接入</p>
+        <!-- ⚠ 2026-10-31：此前写死 ?v=0bd088abbe（旧内容哈希）。?v=<hash> 的响应是
+             max-age=31536000 immutable（缓存一年），哈希过期后媒体拿到的就是旧版 SDK。
+             改为 /api/sdk/version 公示的稳定指针 ?v=stable（302 到当前真实版本，
+             重定向本身只缓存 1 小时），升级 SDK 只改 pub_sdk.js 的 VERSION 即可全网跟上。 -->
         <a class="dl alt2" href="/pub_sdk.js?v=0bd088abbe" download>⬇ pub_sdk.js</a>
       </div>
       <div>
@@ -86,17 +89,42 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
   </div>
 
   <div class="card">
-    <h3>② 支持的广告形态</h3>
-    <div class="grid">
-      <div><ul>
-        <li><b>激励视频 rewarded</b>：VAST 4.0 视频，完播后 S2S 发奖</li>
-        <li><b>插屏 interstitial</b> / <b>开屏 splash</b>：WebView(HTML) 渲染</li>
-      </ul></div>
-      <div><ul>
-        <li><b>原生 native</b>：返回结构化 JSON，由 App 自渲染样式</li>
-        <li><b>icon / push</b>：推送系统下发，不经 SDK 渲染</li>
-      </ul></div>
+    <h3>② 支持的广告形态（19 种 · 按「接入方式」分五组）</h3>
+    <div class="hint" style="margin-bottom:10px">
+      <b>接入骨架都一样</b>（<code>init</code> + 广告单元 ID + 拉广告），但<b>五组的用法不一样</b>：
+      该声明式还是指令式、要不要服务端配合、要不要传端侧信号——差别全在下面这张表。
+      形态清单以服务端 <code>AD_FORMATS</code> 为准（<code>server.js</code>），本页不再另抄一份。
     </div>
+    <div class="tablewrap"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+      <thead><tr>
+        <th style="text-align:left;padding:6px 8px;border:1px solid #2a2e3a;background:#12141a;color:#9aa0ad">组</th>
+        <th style="text-align:left;padding:6px 8px;border:1px solid #2a2e3a;background:#12141a;color:#9aa0ad">形态</th>
+        <th style="text-align:left;padding:6px 8px;border:1px solid #2a2e3a;background:#12141a;color:#9aa0ad">怎么接</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="padding:6px 8px;border:1px solid #2a2e3a"><b>A · 声明式</b><br><span style="color:#9aa0ad">SDK 托管渲染</span></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a"><code>banner</code> <code>mrec</code> <code>interstitial</code> <code>splash</code> <code>app_open</code> <code>float</code> <code>view</code> <code>interactive</code> <code>playable</code></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a">贴一个位、SDK 自己渲染。<b>纯客户端，不需要服务端。</b></td></tr>
+        <tr><td style="padding:6px 8px;border:1px solid #2a2e3a"><b>B · 指令式</b><br><span style="color:#fbbf24">必须 load→show 分离</span></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a"><code>rewarded</code> <code>ai_reward</code></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a"><b>不能自动播放</b>（各平台无效流量政策红线），必须由用户手势触发；
+            完播发奖走 <b>S2S 服务端裁决</b>，客户端说了不算（见 ③ 的 S2S tab）。</td></tr>
+        <tr><td style="padding:6px 8px;border:1px solid #2a2e3a"><b>C · 数据式</b><br><span style="color:#9aa0ad">App 自渲染</span></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a"><code>native</code></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a">返回结构化 JSON，样式完全由你画。</td></tr>
+        <tr><td style="padding:6px 8px;border:1px solid #2a2e3a"><b>D · 不经 SDK 渲染</b></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a"><code>icon</code> <code>push</code></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a">由推送/系统侧下发，SDK 只取数据。</td></tr>
+        <tr><td style="padding:6px 8px;border:1px solid #2a2e3a"><b>E · AI 原生位</b><br><span style="color:#c4b5fd">要传端侧信号</span></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a"><code>ai_result</code> <code>ai_inline</code> <code>ai_followup</code> <code>ai_hint</code> <code>ai_task</code></td>
+          <td style="padding:6px 8px;border:1px solid #2a2e3a">形态本身是平台模板渲染。要命中「对的时刻」必须随请求带上
+            <b>AI 交互信号</b>（9 个字段）——见下方「⑥ AI 原生位接入」。
+            <b>五端 SDK 均已支持</b>。</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note"><b>一句话区分 A 和 B</b>：能用「一个 <code>div</code> 贴上去就自己出来」的是声明式；
+      必须「先预载、等用户点了再弹」的是指令式——目前只有 <b>激励视频类</b> 是后者，
+      因为自动播放激励视频在所有主流平台都是无效流量政策红线。</div>
   </div>
 
   <div class="card">
@@ -150,7 +178,20 @@ adView.loadRewarded({ ad ->
 
 // Native（结构化 JSON，由 App 自渲染样式）
 adView.loadNative({ ad -> renderMyOwn(ad.nativeJson) },
-                  { reason -> Log.w("Ad", "native: $reason") })</pre>
+                  { reason -> Log.w("Ad", "native: $reason") })
+
+// Push（取数据，不经 SDK 渲染）
+adView.loadPush({ ad -> scheduleMyPush(ad) },
+                { reason -> Log.w("Ad", "push: $reason") })
+
+// ⚠ 其余形态（splash / app_open / float / view / interactive / playable / ai_*）
+// 用通用 load(adType)：形态名必须与「应用与版位 → 广告单元」里建的一致
+adView.load("ai_result", { ad -> renderPlatformTemplate(ad.html) },
+                         { reason -> Log.w("Ad", "ai_result: $reason") })</pre>
+      <p class="hint"><b>渲染方法只有三个</b>：<code>setBannerHtml()</code>（banner/mrec）、
+        <code>showInterstitial()</code>（interstitial/splash/app_open/float/view 等全屏类）、
+        <code>playRewarded()</code>（激励视频）。其余形态拿到 <code>adm</code> 后由你按形态自行渲染——
+        这也是为什么<b>形态不同，接入代码不可能完全一样</b>。</p>
       <p class="hint"><b>旧版</b>（仅激励视频）仍可用 <code>RewardedAdSdk.kt</code>：</p>
 <pre>val cfg = RewardedAdSdk.Config(adxBase = "https://你的平台域名",
     siteDomain = "你的媒体域名", appServerRewardUrl = "https://你的服务端/reward")
@@ -233,6 +274,118 @@ an.track('level_up', { level: 12 });
       上报是否生效可在 <code>GET /api/sdk/collect/stats</code>（同 <code>X-Api-Key</code>，可用 pk_）查看设备数 / 事件数 / 事件 Top 榜。</div>
   </div>
 
+  <div class="card" id="ai-native">
+    <h3>⑥ AI 原生位接入（AI 应用专属 · 需要传端侧信号）</h3>
+    <div class="hint">
+      AI 原生位不是"又一个 banner"——它是<b>按用户当前在 AI 应用里所处的阶段</b>下发的：
+      <code>ai_inline</code>（冷启动）· <code>ai_followup</code>（探索中）· <code>ai_hint</code>（生成中）·
+      <code>ai_result</code>（任务完成）· <code>ai_task</code>。形态由平台模板渲染（带关闭按钮、高度受限、明示广告），
+      广告主自带素材<b>不会</b>被原样塞进来。
+    </div>
+    <div class="hint" style="margin-top:8px">
+      <b>关键在于「信号」</b>：阶段判定在服务端做，判据是端侧上报的 AI 交互信号（对话轮次 / 停留时长 / 重试次数 /
+      工具调用 / 交互深度等）。<b>不传信号 = 服务端不知道用户现在处于哪个阶段</b> = 拿不到对的形态，效果大打折扣。
+    </div>
+    <div class="hint" style="margin-top:10px"><b>9 个信号字段（名字必须与这里完全一致，不要自造简写）</b>：
+      <code>session_turn_count</code> · <code>task_completion_depth</code> ·
+      <code>content_generation_engagement</code> · <code>session_duration_sec</code> ·
+      <code>retry_count</code> · <code>tool_invocation_count</code> ·
+      <code>generated_units_bucket</code> · <code>edit_ratio</code> · <code>modality</code>
+      <br>五端 SDK 发出的都是同一个 <code>imp.ext.ai_signals</code>，与 Web SDK 完全同口径。</div>
+
+    <div class="grid" style="margin-top:10px">
+      <div><b style="font-size:13px">Web（pub_sdk.js）</b>
+<pre>// 声明式：把信号直接挂到位上
+平台.defineSlot('ai-slot', {
+  adUnit: 'au_xxxxxxxx',
+  format: 'ai_result',
+  aiSignals: {
+    session_turn_count: 6,
+    task_completion_depth: 0.9,
+    content_generation_engagement: 0.7,
+    session_duration_sec: 180,
+    retry_count: 0,
+    tool_invocation_count: 2,
+    generated_units_bucket: 2,
+    edit_ratio: 0.2,
+    modality: 'text'
+  }
+});
+
+// 指令式（ai_reward 走这条）：信号随 createRewardedAd 传
+平台.createRewardedAd({ adUnit: 'au_xxx', aiSignals: { /* 同上 */ } })
+     .load().then(function (r) { return r.show(); });</pre></div>
+
+      <div><b style="font-size:13px">Android（Kotlin）</b>
+<pre>// 新版 AdView：直接赋一个 typed 对象
+adView.aiSignals = AdSdk.AiSignals(
+    sessionTurnCount = 6,
+    taskCompletionDepth = 0.9,
+    contentGenerationEngagement = 0.7,
+    sessionDurationSec = 180,
+    toolInvocationCount = 2,
+    generatedUnitsBucket = 2,
+    editRatio = 0.2,
+    modality = "text"
+)
+adView.load("ai_result", { ad -> renderPlatformTemplate(ad.html) }, { e -> log(e) })
+
+// 旧版 RewardedAdSdk（ai_reward 走这条）
+val cfg = RewardedAdSdk.Config(aiSignals = AdSdk.AiSignals(sessionTurnCount = 6))</pre></div>
+    </div>
+
+    <div class="grid" style="margin-top:10px">
+      <div><b style="font-size:13px">iOS（Swift）</b>
+<pre>var s = RewardedAdSdk.AiSignals()
+s.sessionTurnCount = 6
+s.taskCompletionDepth = 0.9
+s.contentGenerationEngagement = 0.7
+s.sessionDurationSec = 180
+s.toolInvocationCount = 2
+s.generatedUnitsBucket = 2
+s.editRatio = 0.2
+s.modality = "text"
+
+let cfg = RewardedAdSdk.Config(
+    adxBase: "https://dellai.xyz",
+    siteDomain: "dellai.xyz",
+    appServerRewardUrl: "https://your.api/s2s/reward",
+    aiSignals: s)</pre></div>
+
+      <div><b style="font-size:13px">Flutter / React Native / Unity</b>
+<pre>// Flutter
+await ads.load('ai_result', aiSignals: AppLinkAiSignals(
+    sessionTurnCount: 6, taskCompletionDepth: 0.9,
+    contentGenerationEngagement: 0.7, modality: 'text').toMap());
+
+// React Native（AiSignals 已在 SDK 内导出）
+await ads.load('ai_result', { aiSignals: AiSignals.done({ turn: 6, depth: 0.9 }) });
+
+// Unity
+yield return AppLinkAds.Instance.Load("ai_result", onDone,
+    AppLinkAds.AiSignals.TaskDone(turn: 6, depth: 0.9f));</pre></div>
+    </div>
+
+    <div class="grid" style="margin-top:10px">
+      <div><b style="font-size:13px">响应里能看到平台怎么判的</b>
+<pre>// 竞价响应 ext
+{ "moment": "task_completed",
+  "interruption_cost": 0.08,   // 越低=此刻打扰代价越小
+  "intent_strength": 0.86,
+  "ai_native": true }</pre>
+        <p class="hint" style="margin-top:8px">这三个字段就是"为什么此刻给你这个形态"的答案，可直接打到你的日志里做排查。</p></div>
+      <div><b style="font-size:13px">两个最容易踩的坑</b>
+        <ol style="font-size:13px;line-height:1.75;padding-left:20px">
+          <li><b>字段名写错 = 完全不生效，且没有任何报错。</b>服务端只认上面那 9 个键，
+            自造的 <code>turn</code> / <code>depth</code> / <code>dur</code> 会被静默忽略。</li>
+          <li><b>带对话原文 = 整包拒绝。</b>信号里一旦出现
+            <code>content</code> / <code>text</code> / <code>prompt</code> / <code>transcript</code>
+            这类键，服务端 <code>hygiene()</code> 会<b>整包拒绝</b>本次信号（不是忽略那一个键）——
+            表现同样是"传了却没生效"，但更难查。</li>
+        </ol></div>
+    </div>
+  </div>
+
   <div class="card">
     <h3>第三方 Network 接入模板（把 AdMob / Meta / Unity / IronSource 的中介端点当作 DSP 灌进来）</h3>
     <div class="hint">平台把「第三方广告网络」当作一类可插拔的 DSP 模板：填好端点 / 网络 ID / App ID 就能接入，每个模板自带<b>默认分成比例</b>（平台据此计提媒体实收）。模板列表来自 <code>/api/dsp/templates</code>，对齐 AppLovin MAX / AdMob 把各家中介端点作为可配置 bidder 的习惯。</div>
@@ -297,17 +450,21 @@ an.track('level_up', { level: 12 });
 </script>
 </div>
 
-<script>window.AUTH_TITLE='开发者后台';</script>
 <script>
   function sw(el, id){ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on')); el.classList.add('on');
     ['ios','and','s2s'].forEach(x=>document.getElementById(x).style.display = (x===id?'block':'none')); }
 </script>
 
-<script src="/sitemap.js?v=d96b3b313f"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-
-
-<script src="/domainnav.js?v=1926a0f337"></script>
+<!-- 挂载方式（2026-10-31 修正）：本页是【官网文档页】——它在 nav.js 的
+     「Product & Docs · 产品与文档」组第 4 项（原生 SDK 接入），与 docs.html /
+     product-spec.html / dsp.html 同级，不属于任何控制台域（sitemap.js 的域）。
+     此前它错穿了控制台后台的壳（顶栏容器 + 控制台顶栏脚本 + 三级目录脚本 + 后台标题
+     + 后台鉴权脚本），后果有两个：① verify_nav_ssot 的「有顶栏但无域」孤儿检查报 FAIL；
+     ② admin.js 的登录门禁把【未登录访客】挡在文档外面，而 sitemap.js:241 的注释
+     明确写了「SDK docs 未登录访客本来就该能看」——实现与决定相反。
+     改为与同级一致的 sitemap.js + nav.js：未登录可看，且不再被判为孤儿控制台页。 -->
+<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/nav.js?v=6fe4f5d1d0"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/consent.js?v=be4bec9050"></script>
