@@ -147,6 +147,9 @@ async function run(){
 
 function render(b){
   var h = '';
+  // ── 摘要卡（2026-10-31：报告 P1「结果页太长，缺 3 个结论 + 1 个行动」）——
+  // 放在最前：用户先拿结论，明细往下翻。全部由本次抓取数据确定性拼装，无任何编造。
+  h += summaryBlock(b);
   // 1) 授权关系
   var best = null, tried = b.ads_attempts || [];
   for (var i=0;i<tried.length;i++) if (tried[i].ok) best = tried[i];
@@ -212,6 +215,46 @@ function render(b){
     '<a href="/register.html#advertiser" style="color:#c4b5fd">注册广告主，按品类拿可投媒体清单 →</a></div></div>';
   return h;
 }
+// 摘要卡：3 个结论（变现成熟度 / 与本平台关系 / 体量参考）+ 1 个下一步。
+// 数据源与下方明细完全同源（ads_attempts / authorizes_us / store），只是换一种读法。
+function summaryBlock(b){
+  var best = null, tried = (b && b.ads_attempts) || [];
+  for (var i=0;i<tried.length;i++) if (tried[i].ok) best = tried[i];
+  var systems = (best && best.systems) || [];
+  var byRel = {DIRECT:0, RESELLER:0}, nets = {}, topNet = '';
+  systems.forEach(function(s){
+    byRel[s.relation] = (byRel[s.relation]||0)+1;
+    var k = s.domain; nets[k] = (nets[k]||0)+1;
+    if (!topNet || nets[k] > nets[topNet]) topNet = k;
+  });
+  var cs = [];
+  if (!systems.length) {
+    cs.push({ t: '变现授权：未公开', d: '没抓到 app-ads.txt——该 App 可能尚未程序化变现，或没有公开授权文件。对买方是空白供给，对平台是 BD 机会。' });
+  } else {
+    var tier = systems.length >= 20 ? '成熟（授权网密，多聚合/多层分销）' : (systems.length >= 5 ? '成长期' : '起步');
+    cs.push({ t: '变现成熟度：' + tier,
+      d: '公开授权 ' + systems.length + ' 条、' + Object.keys(nets).length + ' 家平台' + (topNet ? ('（授权最多：' + esc(topNet) + '）') : '') +
+         '；DIRECT ' + (byRel.DIRECT||0) + ' / RESELLER ' + (byRel.RESELLER||0) + '。' });
+  }
+  cs.push(b.authorizes_us
+    ? { t: '与本平台：已授权 ✓', d: 'app-ads.txt 已声明我方域名——该 App 的流量可按现有授权直接参与竞价。' }
+    : { t: '与本平台：尚未授权', d: '授权清单里没有我方域名——存量空白，也是最容易转化的 BD 切入点。' });
+  if (b.store && b.store.found) {
+    cs.push({ t: '体量参考：' + (b.store.category || '品类未知'),
+      d: (b.store.rating ? ('商店评分 ' + esc(b.store.rating) + '，') : '') + (b.store.seller ? ('开发者 ' + esc(b.store.seller) + '；') : '') + '来自公开商店信息，仅作量级参考。' });
+  } else {
+    cs.push({ t: '体量参考：未匹配到商店条目', d: '常见原因是 Android 包名与 iOS bundleId 不同；不影响授权关系的判断。' });
+  }
+  var act = b.authorizes_us
+    ? { d: '该 App 已授权：注册广告主后按品类直接拿可投媒体清单。', href: '/register.html#advertiser', cta: '注册广告主 →' }
+    : { d: '未授权：留联系方式领接入清单（有人跟进），或把该 App 纳入持续监控（授权关系变化自动提醒）。', href: '#growth', cta: '领取接入清单 ↓' };
+  var lis = cs.map(function(x){ return '<li style="margin-bottom:7px"><b style="color:#eceef2">' + x.t + '</b><br><span style="color:#a8b8d8">' + x.d + '</span></li>'; }).join('');
+  return '<div style="border:1px solid #3a2a5a;border-radius:12px;background:#171226;padding:16px 18px;margin-bottom:18px">' +
+    '<div style="font-size:14px;color:#c4b5fd;font-weight:600;margin-bottom:10px">结论摘要</div>' +
+    '<ul style="font-size:12.5px;line-height:1.75;padding-left:18px;margin:0">' + lis + '</ul>' +
+    '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2a2e3a;font-size:12.5px;color:#a8b8d8">' +
+    '<b style="color:#34d399">下一步：</b>' + act.d + ' <a href="' + act.href + '" style="color:#c4b5fd">' + act.cta + '</a></div></div>';
+}
 // 增长机会块：区间来自服务端（b.growth，服务端重算为唯一口径），前端只负责展示与留资
 function growthBlock(b){
   var g = b && b.growth;
@@ -220,7 +263,7 @@ function growthBlock(b){
   var basis = (g.basis||[]).map(function(x){
     return '<li><b>' + esc(x.factor) + '</b>：' + esc(x.detail) + '</li>';
   }).join('');
-  var h = '<div style="border:1px solid #1e4d3a;border-radius:12px;background:#0f2019;padding:16px 18px;margin-top:18px">';
+  var h = '<div id="growth" style="border:1px solid #1e4d3a;border-radius:12px;background:#0f2019;padding:16px 18px;margin-top:18px">';
   if (g.eligible === false) {
     h += '<div style="font-size:14px;color:#34d399;font-weight:600;margin-bottom:6px">✅ 该 App 已授权本平台（app-ads.txt 已声明）</div>' +
       '<div style="font-size:12.5px;color:#a8b8d8;line-height:1.9">' + esc(g.cta||'') + '<br>' +
@@ -355,7 +398,7 @@ function renderTelemetry(b){
 </script>
 <script src="/consent.js?v=760e9c14a7"></script>
 <script src="/sitemap.js?v=6a561c386a"></script>
-<script src="/nav.js?v=6fe4f5d1d0"></script>
+<script src="/nav.js?v=723a652091"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/track.js?v=e18022660a" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
