@@ -385,8 +385,9 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
           box.innerHTML = ''; return;
         }
         var sm = d.summary || {};
-        note.innerHTML = '近 7 天共 <b>' + (sm.requests || 0) + '</b> 次竞价请求，成交（胜出）<b>' + (sm.wins || 0) + '</b> 次，整体填充率 <b>' +
-          (sm.fill_rate == null ? '—' : (Number(sm.fill_rate) * 100).toFixed(1) + '%') + '</b>。<span class="hint">每格代表 6 小时，鼠标悬停看明细。</span>';
+        note.innerHTML = '近 7 天漏斗：请求 <b>' + (sm.requests || 0) + '</b> → 有报价响应 <b>' + (sm.responses == null ? '—' : sm.responses) +
+          '</b> → 成交（胜出）<b>' + (sm.wins || 0) + '</b> → SDK 回报曝光 <b>' + (sm.impressions == null ? '—' : sm.impressions) +
+          '</b>，整体填充率 <b>' + (sm.fill_rate == null ? '—' : (Number(sm.fill_rate) * 100).toFixed(1) + '%') + '</b>。<span class="hint">每格代表 6 小时，鼠标悬停看明细。</span>';
         // ── 重设计（2026-10-30）：双组柱（请求紫 / 胜出绿）+ 填充率黄线（右轴 0–100%），
         //    带横网格、纵轴计数、横轴时间标签、顶部图例——此前深底深柱无坐标轴，用户读不懂。
         var W = 760, H = 230, padL = 46, padR = 46, padT = 34, padB = 30, n = bs.length;
@@ -407,18 +408,23 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
         var lblEvery = Math.max(1, Math.ceil(n / 7));
         function fmtT(t){ var d=new Date(t); return isNaN(d) ? String(t).slice(5,11) : ((d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+'时'); }
         // 重建 bars（上面的字符串拼接较绕，直接重算，胜出柱叠加在请求柱右半）
-        bars=''; 
+        bars='';
         for (var i = 0; i < n; i++) {
           var x0 = padL + i * bw;
           var rN = Number(bs[i].requests) || 0, wN = Number(bs[i].wins) || 0;
+          var rpN = Number(bs[i].responses) || 0, imN = Number(bs[i].impressions) || 0;
           var fr = bs[i].fill_rate == null ? null : Number(bs[i].fill_rate);
           var hR = rN / topR * plotH, hW = wN / topR * plotH;
           var reqFill = (fr === 0) ? '#5b2333' : 'rgba(139,92,246,0.75)';
           var bw2 = bw * 0.34;
-          var tip = fmtT(bs[i].t)+' · 请求 '+rN+' · 胜出 '+wN+' · 填充率 '+(fr==null?'—':(fr*100).toFixed(1)+'%');
+          var tip = fmtT(bs[i].t)+' · 请求 '+rN+' · 响应 '+rpN+' · 胜出 '+wN+' · 曝光 '+imN+' · 填充率 '+(fr==null?'—':(fr*100).toFixed(1)+'%');
           bars += '<rect x="'+(x0+bw*0.14).toFixed(1)+'" y="'+(padT+plotH-hR).toFixed(1)+'" width="'+bw2.toFixed(1)+'" height="'+Math.max(hR,0.5).toFixed(1)+'" fill="'+reqFill+'" rx="1"><title>'+tip+'</title></rect>';
           if (wN>0) bars += '<rect x="'+(x0+bw*0.14+bw2+1).toFixed(1)+'" y="'+(padT+plotH-hW).toFixed(1)+'" width="'+bw2.toFixed(1)+'" height="'+Math.max(hW,0.5).toFixed(1)+'" fill="#34d399" rx="1"><title>'+tip+'</title></rect>';
           if (fr===0) bars += '<text x="'+(x0+bw/2).toFixed(1)+'" y="'+(padT+plotH-4).toFixed(1)+'" fill="#f87171" font-size="9" text-anchor="middle">0</text>';
+          // 填充率黄线（右轴 0–100%）：此前 pts 声明后从未 push，黄线永远画不出来——修复
+          if (fr != null) pts.push([x0 + bw / 2, padT + plotH - plotH * fr]);
+          // 横轴时间标签：lblEvery 算出来但从未用过，xlabels 一直是空串——修复
+          if (i % lblEvery === 0) xlabels += '<text x="'+(x0+bw/2).toFixed(1)+'" y="'+(H-8)+'" fill="#8a93a6" font-size="9" text-anchor="middle">'+fmtT(bs[i].t)+'</text>';
         }
         var line = pts.length ? ('<polyline fill="none" stroke="#fbbf24" stroke-width="2" stroke-linejoin="round" points="' +
           pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>') : '';
@@ -474,9 +480,9 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
     // 已登录媒体账号 → 默认看"自己"的报表（按 token 作用域）；管理员落到本页看全媒体汇总，
     // 要看分媒体方结算明细请去 /dashboard.html（那里才是运营口径的唯一实现）。
     if (window.Auth && Auth.role && Auth.role() === 'publisher') {
-      load(); loadIdentity(); loadTrend(); loadBench(); setInterval(load, 15000);   // 有了 SSE，轮询降频到 15s 兜底
+      load(); loadIdentity(); loadTrend(); loadBench(); setInterval(function(){ load(); loadTrend(); }, 15000);   // 有了 SSE，轮询降频到 15s 兜底；趋势图随轮询刷新（此前只在加载时画一次，"实时曲线"是快照）
     } else if (window.Auth && Auth.role && Auth.role() === 'admin') {
-      load(); loadTrend(); loadBench(); setInterval(load, 15000);
+      load(); loadTrend(); loadBench(); setInterval(function(){ load(); loadTrend(); }, 15000);
       // 管理员看的是全媒体汇总（与角色一致的提示挂在 KPI 卡下方）；不再向媒体展示任何"数据边界"说明卡。
       var _kp = document.getElementById('kpi');
       if (_kp) _kp.insertAdjacentHTML('afterend',

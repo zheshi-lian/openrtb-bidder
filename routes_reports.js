@@ -55,11 +55,19 @@ module.exports = function register(ctx) {
       else domain = String(req.query.domain || '').trim();
       const auid = String(req.query.ad_unit_id || '').trim();
 
+      // 口径对齐（P0 修复 2026-10-31）：bid_bid_log / sdk_event 自身没有 is_test、publisher 列，
+      // 直接和 bid_req_log / bid_win_log 的行数相除会算出 164% 的假填充率。
+      //   响应段 = bid_bid_log JOIN bid_req_log（借请求表的 is_test/publisher/ad_unit_id 过滤）
+      //   曝光段 = sdk_event(event=ad_impression) 的 props.imp_id JOIN bid_win_log.imp_id（pub_sdk 曝光打点带 imp_id，两表贯通）
       const filters = [];
+      const rFilters = [];
+      const wFilters = [];
       const args = [];
-      if (domain) { filters.push('publisher=?'); args.push(domain); }
-      if (auid) { filters.push('ad_unit_id=?'); args.push(auid); }
+      if (domain) { filters.push('publisher=?'); rFilters.push('r.publisher=?'); wFilters.push('w.publisher=?'); args.push(domain); }
+      if (auid) { filters.push('ad_unit_id=?'); rFilters.push('r.ad_unit_id=?'); wFilters.push('w.ad_unit_id=?'); args.push(auid); }
       const where = filters.length ? (' AND ' + filters.join(' AND ')) : '';
+      const rWhere = rFilters.length ? (' AND ' + rFilters.join(' AND ')) : '';
+      const wWhere = wFilters.length ? (' AND ' + wFilters.join(' AND ')) : '';
 
       const [rq] = await pool.query(
         `SELECT FLOOR(UNIX_TIMESTAMP(created_at)/(?))*(?) AS b, COUNT(DISTINCT req_id) n
@@ -69,18 +77,36 @@ module.exports = function register(ctx) {
         `SELECT FLOOR(UNIX_TIMESTAMP(created_at)/(?))*(?) AS b, COUNT(DISTINCT req_id) n
            FROM bid_win_log WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL) AND billable=1${where}
           GROUP BY b ORDER BY b`, [bucketSec, bucketSec, hours, ...args]);
+      // 响应段：有报价的拍卖数（同窗、口径同请求段）
+      const [rs] = await pool.query(
+        `SELECT FLOOR(UNIX_TIMESTAMP(b.created_at)/(?))*(?) AS b, COUNT(DISTINCT b.req_id) n
+           FROM bid_bid_log b JOIN bid_req_log r ON r.req_id = b.req_id
+          WHERE b.created_at >= NOW() - INTERVAL ? HOUR AND (r.is_test=0 OR r.is_test IS NULL)${rWhere}
+         GROUP BY b ORDER BY b`, [bucketSec, bucketSec, hours, ...args]).catch(() => [null]);
+      // 曝光段：SDK ad_impression 打点（props.imp_id）关联到非测试成交行才算——
+      // 关联不上的曝光（隐私模式被剥离 props / 打点丢失）不虚构进漏斗，见 note 说明。
+      const [im] = await pool.query(
+        `SELECT FLOOR(UNIX_TIMESTAMP(e.created_at)/(?))*(?) AS b, COUNT(DISTINCT e.imp_id) n
+           FROM (SELECT created_at, JSON_UNQUOTE(JSON_EXTRACT(props,'$.imp_id')) imp_id FROM sdk_event
+                  WHERE event='ad_impression' AND created_at >= NOW() - INTERVAL ? HOUR) e
+          WHERE e.imp_id <> '' AND EXISTS (
+            SELECT 1 FROM bid_win_log w WHERE w.imp_id = e.imp_id AND (w.is_test=0 OR w.is_test IS NULL)${wWhere})
+         GROUP BY b ORDER BY b`, [bucketSec, bucketSec, hours, ...args]).catch(() => [null]);
 
       const reqMap = new Map((rq || []).map(x => [Number(x.b), Number(x.n) || 0]));
       const winMap = new Map((wn || []).map(x => [Number(x.b), Number(x.n) || 0]));
+      const respMap = new Map((rs || []).map(x => [Number(x.b), Number(x.n) || 0]));
+      const impMap = new Map((im || []).map(x => [Number(x.b), Number(x.n) || 0]));
       const nowSec = Math.floor(Date.now() / 1000);
       const endBucket = Math.floor(nowSec / bucketSec) * bucketSec;
       const startBucket = endBucket - (Math.ceil(hours * 3600 / bucketSec) - 1) * bucketSec;
       const buckets = [];
-      let totReq = 0, totWin = 0;
+      let totReq = 0, totWin = 0, totResp = 0, totImp = 0;
       for (let b = startBucket; b <= endBucket; b += bucketSec) {
         const r = reqMap.get(b) || 0, w = winMap.get(b) || 0;
-        totReq += r; totWin += w;
-        buckets.push({ ts: b, t: localLabel(b), requests: r, wins: w, fill_rate: fillRate(w, r) });
+        const rp = respMap.get(b) || 0, ip = impMap.get(b) || 0;
+        totReq += r; totWin += w; totResp += rp; totImp += ip;
+        buckets.push({ ts: b, t: localLabel(b), requests: r, responses: rp, wins: w, impressions: ip, fill_rate: fillRate(w, r) });
       }
       // 近 5 分钟快照 + 告警口径（与 checkAlerts 的「req>20 且 fill<5%」基线保持一致）
       const [[r5]] = await pool.query(`SELECT COUNT(DISTINCT req_id) n FROM bid_req_log WHERE created_at > NOW() - INTERVAL 5 MINUTE AND (is_test=0 OR is_test IS NULL)${where}`, args);
@@ -91,20 +117,40 @@ module.exports = function register(ctx) {
         ? { level: 'warn', reason: '近 5 分钟填充率 ' + (fill5 * 100).toFixed(1) + '%（阈值 5%，请求 ' + req5 + ' 次）' }
         : { level: 'ok', reason: '' };
 
-      // 广告位明细（媒体自查哪个位没量）
-      const [au] = await pool.query(
-        `SELECT ad_unit_id,
-                (SELECT COUNT(DISTINCT r.req_id) FROM bid_req_log r WHERE r.ad_unit_id = w.ad_unit_id AND r.created_at >= NOW() - INTERVAL ? HOUR AND (r.is_test=0 OR r.is_test IS NULL)${domain ? ' AND r.publisher=?' : ''}) AS requests2,
-                COUNT(DISTINCT w.req_id) AS wins
-           FROM bid_win_log w
-          WHERE w.created_at >= NOW() - INTERVAL ? HOUR AND (w.is_test=0 OR w.is_test IS NULL) AND w.billable=1${where}
-          GROUP BY ad_unit_id ORDER BY wins DESC LIMIT 20`, [hours, ...(domain ? [domain] : []), hours, ...args]);
-      const byAdUnit = (au || []).map(x => {
-        const rq = Number(x.requests2) || 0, wn = Number(x.wins) || 0;
+      // 广告位明细（媒体自查哪个位没量）：从请求侧出发（此前从胜出侧出发，0 成交的位整行消失，
+      // 恰恰是最需要被看到的位），响应/曝光按 req_id / imp_id 关联进漏斗。
+      const [arq] = await pool.query(
+        `SELECT ad_unit_id, COUNT(DISTINCT req_id) n FROM bid_req_log
+          WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL)${where}
+         GROUP BY ad_unit_id ORDER BY n DESC LIMIT 20`, [hours, ...args]);
+      const [ars] = await pool.query(
+        `SELECT r.ad_unit_id, COUNT(DISTINCT b.req_id) n
+           FROM bid_bid_log b JOIN bid_req_log r ON r.req_id = b.req_id
+          WHERE b.created_at >= NOW() - INTERVAL ? HOUR AND (r.is_test=0 OR r.is_test IS NULL)${rWhere}
+         GROUP BY r.ad_unit_id`, [hours, ...args]).catch(() => [null]);
+      const [aw] = await pool.query(
+        `SELECT ad_unit_id, COUNT(DISTINCT req_id) n FROM bid_win_log
+          WHERE created_at >= NOW() - INTERVAL ? HOUR AND (is_test=0 OR is_test IS NULL) AND billable=1${where}
+         GROUP BY ad_unit_id`, [hours, ...args]);
+      const [aim] = await pool.query(
+        `SELECT w.ad_unit_id, COUNT(DISTINCT e.imp_id) n
+           FROM (SELECT JSON_UNQUOTE(JSON_EXTRACT(props,'$.imp_id')) imp_id FROM sdk_event
+                  WHERE event='ad_impression' AND created_at >= NOW() - INTERVAL ? HOUR) e
+           JOIN bid_win_log w ON w.imp_id = e.imp_id AND (w.is_test=0 OR w.is_test IS NULL)${wWhere}
+          WHERE e.imp_id <> '' GROUP BY w.ad_unit_id`, [hours, ...args]).catch(() => [null]);
+      const _awMap = new Map((aw || []).map(x => [String(x.ad_unit_id || ''), Number(x.n) || 0]));
+      const _asMap = new Map((ars || []).map(x => [String(x.ad_unit_id || ''), Number(x.n) || 0]));
+      const _aiMap = new Map((aim || []).map(x => [String(x.ad_unit_id || ''), Number(x.n) || 0]));
+      const byAdUnit = (arq || []).map(x => {
+        const rq = Number(x.n) || 0;
+        const key = String(x.ad_unit_id || '');
+        const rp = _asMap.get(key) || 0, wn = _awMap.get(key) || 0, ip = _aiMap.get(key) || 0;
         return {
           ad_unit_id: x.ad_unit_id || '(未标注)',
           requests: rq,
+          responses: rp,
           wins: wn,
+          impressions: ip,
           fill_rate: fillRate(wn, rq),
           fill_rate_raw: fillRaw(wn, rq),
           // 胜出多于请求 = 请求日志丢行或仍有重放漏网，报表必须自己招认，而不是给出 164% 的“填充率”
@@ -117,8 +163,10 @@ module.exports = function register(ctx) {
         window: { hours, bucket_min: bucketMin, from: localLabel(startBucket), to: localLabel(endBucket) },
         scope: { domain: domain || '(全站)', ad_unit_id: auid || '' },
         summary: {
-          requests: totReq, wins: totWin, fill_rate: fillRate(totWin, totReq),
+          requests: totReq, responses: totResp, wins: totWin, impressions: totImp,
+          fill_rate: fillRate(totWin, totReq),
           fill_rate_raw: fillRaw(totWin, totReq),
+          response_rate: totReq > 0 ? +Math.min(1, totResp / totReq).toFixed(4) : null,
           anomaly: (totReq > 0 && totWin > totReq) ? 'WINS_EXCEED_REQUESTS' : undefined,
           requests_last_5m: req5, wins_last_5m: win5, fill_rate_5m: fill5, alert,
           // 品类库存健康（2026-10-27）：窗口内无任何品类上下文的请求占比——
@@ -134,7 +182,7 @@ module.exports = function register(ctx) {
           })(),
         },
         buckets, by_ad_unit: byAdUnit,
-        note: '填充率 = 成交拍卖数(bid_win_log,is_test=0,billable=1,按 req_id 去重) / 竞价请求数(bid_req_log,is_test=0,按 req_id 去重)；同一场拍卖的重试/重放只算一次，重放行以 billable=0 留痕不计入分子。填充率封顶 100%，真实比值见 fill_rate_raw，胜出>请求时标 anomaly=WINS_EXCEED_REQUESTS。告警口径：近5分钟请求≥20 且填充率<5%',
+        note: '漏斗口径（2026-10-31 对齐）：请求=bid_req_log(is_test=0)；响应=bid_bid_log JOIN bid_req_log（口径同请求，is_test 从请求表取）；成交=bid_win_log(is_test=0,billable=1,按 req_id 去重)；曝光=sdk_event(ad_impression) 的 props.imp_id 关联到非测试成交行（隐私模式被剥离 imp_id 的曝光不计入，属下限）。同一场拍卖的重试/重放只算一次，重放行以 billable=0 留痕不计入分子。填充率封顶 100%，真实比值见 fill_rate_raw，胜出>请求时标 anomaly=WINS_EXCEED_REQUESTS。告警口径：近5分钟请求≥20 且填充率<5%',
       };
       // R5（2026-10-26）产品维度分组：product_key 从请求/单元透传落库后，媒体可按产品
       // 精确对账（一个域名多款产品不再共享"(未标注)"）。历史行 product_key='' 显示为"(未标注)"。
@@ -261,20 +309,89 @@ module.exports = function register(ctx) {
   });
 
   // ── ③ 动态底价建议（只读）────────────────────────────────────────────
+  // P1-5（2026-10-31）：从「一个域名一个建议值」升级为 (domain, ad_unit_id) 维度——
+  // rewarded 与 banner 的价值差被域名口径抹平，是旧版最大的失真。同时补填充率约束：
+  // 用历史成交价分布估各候选底价的填充损耗，在「预估填充率跌幅 ≤ max_fill_drop」的
+  // 候选里取预估 eCPM 最大的一档（防"底价一提、填充率暴跌"没有护栏）。
   app.get('/api/publisher/floor-suggest', publisherOrApiKey, async (req, res) => {
     try {
       const dom = (req.account && req.account.t === 'publisher') ? String(req.account.s || '').trim()
         : String(req.query.domain || '').trim();
       if (!dom) return res.status(400).json({ error: 'domain required' });
+      const maxFillDrop = Math.min(0.9, Math.max(0, Number(req.query.max_fill_drop) || 0.2));
+      const SAMPLE_MIN = 20;
       const emaMicros = (pubFloor && typeof pubFloor.get === 'function') ? (Number(pubFloor.get(dom)) || 0) : 0;
       const [rows] = await pool.query(
-        `SELECT price_micros FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0
-           AND created_at > NOW() - INTERVAL 7 DAY ORDER BY id DESC LIMIT 500`, [dom]);
+        `SELECT ad_unit_id, price_micros FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0
+           AND created_at > NOW() - INTERVAL 7 DAY ORDER BY id DESC LIMIT 2000`, [dom]);
+      // 各单元近 7 日请求量（算当前填充率用）
+      const [rreq] = await pool.query(
+        `SELECT ad_unit_id, COUNT(DISTINCT req_id) n FROM bid_req_log
+          WHERE publisher=? AND created_at > NOW() - INTERVAL 7 DAY AND (is_test=0 OR is_test IS NULL)
+         GROUP BY ad_unit_id`, [dom]).catch(() => [null]);
+      const reqMap = new Map((rreq || []).map(x => [String(x.ad_unit_id || ''), Number(x.n) || 0]));
+
       const vals = (rows || []).map(x => Number(x.price_micros) || 0).filter(x => x > 0).sort((a, b) => a - b);
       const avg = vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : 0;
       const median = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
       const emaFloorCny = emaMicros > 0 ? Math.max(0.5, +(emaMicros * 0.9 / 1e6).toFixed(4)) : 0;
       const fallbackCny = median > 0 ? +(Math.max(0.5, median * 0.9 / 1e6)).toFixed(4) : 0;
+
+      // ── 按广告位的约束搜索 ──────────────────────────────────────────
+      // 候选底价 = 该单元近 7 日成交价的分位数 ×0.9；对每个候选 F：
+      //   est_fill = 当前填充率 × P(成交价 ≥ F)   （清盘价低于 F 的拍卖会被底价打掉）
+      //   est_ecpm = avg(成交价 | ≥F) × est_fill × 1000
+      // 取满足「填充跌幅 ≤ max_fill_drop」的候选中 est_ecpm 最大者；都不满足则回落域名 EMA 建议。
+      const byUnitRows = (rows || []).filter(x => String(x.ad_unit_id || '').trim());
+      const grouped = new Map();
+      for (const x of byUnitRows) {
+        const k = String(x.ad_unit_id);
+        if (!grouped.has(k)) grouped.set(k, []);
+        grouped.get(k).push(Number(x.price_micros) || 0);
+      }
+      const q = (arr, p) => (arr.length ? arr[Math.min(arr.length - 1, Math.floor(p * arr.length))] : 0);
+      const byAdUnit = [];
+      for (const [auid, prices0] of grouped) {
+        const prices = prices0.filter(x => x > 0).sort((a, b) => a - b);
+        const wins7d = prices.length;
+        const reqs7d = reqMap.get(auid) || 0;
+        const fillNow = reqs7d > 0 ? Math.min(1, wins7d / reqs7d) : null;
+        if (wins7d < SAMPLE_MIN) {
+          byAdUnit.push({
+            ad_unit_id: auid, wins_7d: wins7d, requests_7d: reqs7d, fill_rate_now: fillNow,
+            suggested_floor_cny: emaFloorCny > 0 ? emaFloorCny : fallbackCny,
+            source: 'domain_fallback', insufficient: true,
+            note: '样本 <' + SAMPLE_MIN + '，先用域名级建议（EMA ×0.9）；跑出量后再回来按位优化',
+          });
+          continue;
+        }
+        const rawCands = [0.30, 0.50, 0.60, 0.70, 0.80, 0.90].map(p => +(Math.max(0.5, q(prices, p) * 0.9 / 1e6)).toFixed(4));
+        const cands = [...new Set(rawCands)].sort((a, b) => a - b);
+        const evaluated = cands.map(F => {
+          const Fm = F * 1e6;
+          let keep = 0, sum = 0;
+          for (const p of prices) { if (p >= Fm) { keep++; sum += p; } }
+          const keepRatio = keep / wins7d;
+          const estFill = fillNow != null ? fillNow * keepRatio : keepRatio;
+          const avgKeep = keep > 0 ? sum / keep : 0;
+          return { floor_cny: F, est_fill_rate: +estFill.toFixed(4), est_fill_drop: +(1 - keepRatio).toFixed(4),
+                   est_ecpm_cny: +(avgKeep / 1e6 * estFill * 1000).toFixed(4) };
+        });
+        const ok = evaluated.filter(x => x.est_fill_drop <= maxFillDrop);
+        const best = ok.length ? ok.reduce((a, b) => (b.est_ecpm_cny > a.est_ecpm_cny ? b : a)) : null;
+        byAdUnit.push({
+          ad_unit_id: auid, wins_7d: wins7d, requests_7d: reqs7d, fill_rate_now: fillNow,
+          suggested_floor_cny: best ? best.floor_cny : (emaFloorCny > 0 ? emaFloorCny : fallbackCny),
+          source: best ? 'constrained_ecpm_search' : 'domain_fallback',
+          insufficient: false,
+          est: best || null,
+          candidates: evaluated,
+          note: best
+            ? ('候选底价中预估 eCPM 最大且填充率跌幅 ≤ ' + (maxFillDrop * 100).toFixed(0) + '% 的一档')
+            : ('所有候选都会把填充率打掉超过 ' + (maxFillDrop * 100).toFixed(0) + '%，回落域名级 EMA 建议'),
+        });
+      }
+      // 竞价热路径正在应用的 EMA 底价（域名级）保留在最前，兼容旧消费方（ad_units / publisher_report）
       res.json({
         ok: true, domain: dom,
         suggested_floor_cny: emaFloorCny > 0 ? emaFloorCny : fallbackCny,
@@ -284,6 +401,11 @@ module.exports = function register(ctx) {
           win7d_avg_cny: vals.length ? +(avg / 1e6).toFixed(4) : null,
           win7d_median_cny: vals.length ? +(median / 1e6).toFixed(4) : null,
           sample_size: vals.length,
+        },
+        by_ad_unit: byAdUnit,
+        constraint: {
+          max_fill_drop: maxFillDrop, sample_min: SAMPLE_MIN, window_days: 7,
+          note: '填充约束口径：est_fill = 当前填充率 × P(历史成交价 ≥ 候选底价)；est_ecpm = 条件均价 × est_fill × 1000。全部为历史分布估算，不参与计费/赔付/结算。',
         },
         applied_note: '当广告位未显式设置底价时，竞价入口会自动应用「EMA 建议底价 ×0.9（下限 ¥0.5）」作为该媒体流量的 imp.bidfloor；媒体在广告位配置的显式底价永远优先。本端点只读展示，不写入任何配置。',
       });
