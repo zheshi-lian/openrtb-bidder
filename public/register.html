@@ -66,13 +66,13 @@
     <input id="a-email" type="email" placeholder="you@company.com" autocomplete="email">
     <label>登录密码（≥6 位）*</label>
     <input id="a-pwd" type="password" placeholder="设置登录密码" autocomplete="new-password">
-    <label>公司名 / 品牌名 *</label>
+    <label>公司名 / 品牌名（选填，默认用登录邮箱作账户名，后台可改）</label>
     <input id="a-name" placeholder="如：AppLink">
     <label>手机号（选填，填了就能用手机号登录）</label>
     <input id="a-phone" placeholder="11 位手机号" inputmode="numeric" autocomplete="tel" maxlength="11">
     <label>落地页 URL（选填，建议填：示例素材与建计划都需要它，否则点击无处可去）</label>
     <input id="a-url" placeholder="https://your-site.com/landing" inputmode="url">
-    <label>推广目标 *（决定出价策略默认口径，后续可在计划中修改）</label>
+    <label>推广目标（默认 Install，决定出价策略默认口径，后台可改）</label>
     <select id="a-goal">
       <option value="install">应用安装 Install</option>
       <option value="purchase">付费 / 购买 Purchase</option>
@@ -334,7 +334,9 @@ async function regAdv(){
   if(!isEmail(email)) { m.className='msg err'; m.textContent='请填写有效的联系邮箱'; return; }
   if(phone && !/^1[3-9]\d{9}$/.test(phone)){ m.className='msg err'; m.textContent='手机号格式不正确（11 位，1 开头）；不填则只能用邮箱登录'; return; }
   if(!pwd || pwd.length<6){ m.className='msg err'; m.textContent='请设置至少 6 位的登录密码'; return; }
-  if(!name){ m.className='msg err'; m.textContent='请填写公司名 / 品牌名'; return; }
+  // 公司名选填（2026-10-31 恢复确认口径）：页头承诺「邮箱+密码即可进入后台」，
+  // 后端 scope = advertiser || username 本就用邮箱兜底——此前 if(!name) 硬拦截是老版残留，
+  // 与一步注册的设计自相矛盾（对标 AppLovin：公司信息后台按需补全，不阻塞注册）。
   if(!$('a-terms').checked){ m.className='msg err'; m.textContent='请先勾选同意服务条款与隐私政策'; return; }
   // 落地页：选了就必须是 http(s) 绝对地址；不填不阻断注册（后台可随时补，补前示例素材会提示 NEED_LANDING）
   var lp=$('a-url') ? $('a-url').value.trim() : '';
@@ -342,8 +344,8 @@ async function regAdv(){
   $('a-btn').disabled=true; m.textContent='提交中…';
   try{
     var r=await fetch('/api/signup/advertiser',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({username:email,password:pwd,advertiser:name,display:name,goal:$('a-goal').value,phone:phone,landing_url:lp,
-        first_touch: firstTouch()})});   // 2026-10-30：带渠道来源，服务端落 accounts.reg_utm_*
+      body:JSON.stringify({username:email,password:pwd,advertiser:name||email,display:name||email,goal:$('a-goal').value,phone:phone,landing_url:lp,
+        first_touch: firstTouch()})});   // 2026-10-30：带渠道来源，服务端落 accounts.reg_utm_*；公司名空=用邮箱作作用域（后端同款兜底）
     var d=await r.json().catch(function(){ return {}; });
     if(d.ok){
       trackEv('signup', { role: 'advertiser' });   // 注册是漏斗终点，此前这一环完全没有埋点
