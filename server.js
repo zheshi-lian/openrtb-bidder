@@ -259,16 +259,7 @@ async function setPlatformMode(mode, byUser) {
   _platformModeCache = mode;
   return mode;
 }
-// 生产授权自助申请：旧版 POST /api/advertiser/producing/apply 已下线（2026-10-27 孤儿分诊），
-// 统一走 /api/campaign/authorize（readiness 检查 + 设 producing_mode=1 + 顺带把沙箱计划切回生产）。
-// 保留 410 桩带迁移指引：?v= 静态资源 immutable 缓存一年，旧前端/脚本仍可能打到旧路径，不能静默 404。
-app.post('/api/advertiser/producing/apply', (req, res) => {
-  res.status(410).json({
-    ok: false, error: 'PRODUCING_APPLY_REMOVED',
-    message: '生产授权已统一走 /api/campaign/authorize：含 readiness 检查（余额/风控/邮箱验证为 blocking），通过即开通并把沙箱计划切回生产。',
-    see: ['/api/campaign/authorize', '/api/campaign/env'],
-  });
-});
+// 生产授权自助申请的 410 迁移桩已随路由外置至 routes_advertiser_extra.js
 
 async function getAccountProducingMode(advertiser) {
   if (!advertiser) return 0;
@@ -3852,123 +3843,22 @@ advConsoleMod.mount({ app, pool, getPlatformMode, getAccountProducingMode, sched
 // ===== 账户层合规基线（对标 AppLovin Account → Data Safety / GDPR / CCPA / COPPA）=====
 // adv-account.html「⑦ 合规 & 隐私」面板调用本接口。此前该路由完全缺失（前端调了不存在的地址）
 // → 合规信息与异常告警永远保存不成功。
-app.get('/api/advertiser/compliance', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = (req.account.t === 'advertiser') ? req.account.s : String(req.query.advertiser || '').trim();
-  if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
-  try {
-    const [[row]] = await pool.query('SELECT privacy_policy_url,terms_url,dpa_url,coppa_mode,alert_email,alert_over_budget,alert_anomaly,skan_cv_schema FROM advertiser_profile WHERE advertiser=?', [adv]).catch(() => [[]]);
-    res.json(row || { privacy_policy_url: '', terms_url: '', dpa_url: '', coppa_mode: 0, alert_email: '', alert_over_budget: 1, alert_anomaly: 1, skan_cv_schema: '' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.put('/api/advertiser/compliance', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = (req.account.t === 'advertiser') ? req.account.s : String((req.body || {}).advertiser || '').trim();
-  if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
-  const b = req.body || {};
-  const set = [], val = [];
-  const p = function (col, v) { if (v !== undefined && v !== null) { set.push(col + '=?'); val.push(v); } };
-  p('privacy_policy_url', b.privacy_policy_url != null ? String(b.privacy_policy_url).trim() : null);
-  p('terms_url', b.terms_url != null ? String(b.terms_url).trim() : null);
-  p('dpa_url', b.dpa_url != null ? String(b.dpa_url).trim() : null);
-  p('coppa_mode', b.coppa_mode != null ? (Number(b.coppa_mode) || 0) : null);
-  p('alert_email', b.alert_email != null ? String(b.alert_email).trim() : null);
-  p('alert_over_budget', b.alert_over_budget != null ? (Number(b.alert_over_budget) ? 1 : 0) : null);
-  p('alert_anomaly', b.alert_anomaly != null ? (Number(b.alert_anomaly) ? 1 : 0) : null);
-  p('skan_cv_schema', b.skan_cv_schema != null ? String(b.skan_cv_schema) : null);
-  if (!set.length) return res.status(400).json({ error: '无可更新字段' });
-  try {
-    const cols = set.map(function (s) { return s.split('=')[0]; });
-    const insCols = ['advertiser'].concat(cols).concat(['updated_at']);
-    const insVals = [adv].concat(val).concat([Date.now()]);
-    // 用 VALUES(col) 而非 '?'：'?' 需要额外一组绑定值，否则报 SQL 绑定错误
-    const upd = cols.map(function (c) { return c + '=VALUES(' + c + ')'; }).concat(['updated_at=VALUES(updated_at)']);
-    await pool.query('INSERT INTO advertiser_profile (' + insCols.join(',') + ') VALUES (' +
-      insCols.map(function () { return '?'; }).join(',') + ') ON DUPLICATE KEY UPDATE ' + upd.join(','), insVals);
-    res.json({ ok: true, message: '合规信息已保存' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 合规与告警配置 GET|PUT /api/advertiser/compliance 已外置至 routes_advertiser_extra.js
 // 创意语料库（Grounded Inputs）路由已拆至 routes_creative_batch.js（creative_ground_input 表持久化）。
 // 此前的进程内 GROUND_STORE 版本曾被误嵌进本 handler 函数体内（死代码 + 重启丢数据），已删除。
 
-// ── 自助在线支付（对标 AppLovin 按日扣卡模式）──
-// GET /api/advertiser/payment/status → 余额 + 支付方式状态
-app.get('/api/advertiser/payment/status', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = await resolveAdvScope(req);
-  try {
-    const [[bal]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]).catch(() => [[{ balance_micros: 0 }]]);
-    res.json({
-      balance_cny: ((bal && bal.balance_micros) || 0) / 1e6,
-      payment_methods: [],  // 预留：绑卡列表
-      auto_recharge: false, // 预留：自动充值
-      low_balance_threshold_cny: 100,
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 自助在线支付状态 GET /api/advertiser/payment/status 已外置至 routes_advertiser_extra.js
 
-// 广告主自助配置：低余额阈值 / 通知偏好 落库。
+// 广告主自助配置（GET|PUT /api/advertiser/settings）已外置至 routes_advertiser_extra.js。
 // 2026-10-20 下线「自动充值 / 支付方式 / 支付供应商」三项：平台没有支付网关，
 // 这三项过去只是"预留字段"，界面上却显示成可操作的开关（客户会以为绑了卡就能自动扣款）
-// —— 这属于占位假能力，按"不留占位"原则整体移除。列仍留在表里（不 DROP，避免影响历史行），
-// 但不再读写、不再对外返回；将来接真实支付网关时按新实现重做，不复用这套假字段。
-const ADV_SETTINGS_DEF = {
-  low_balance_threshold_cny: 100,
-  auto_creative: 1,
-  notification_prefs: { balance: true, review: true, daily: false, weekly: false }
-};
+// —— 这属于占位假能力，按"不留占位"原则整体移除。
 function _parseJsonCol(v, def) { if (!v) return def; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return def; } }
-app.get('/api/advertiser/settings', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = await resolveAdvScope(req);
-  try {
-    const [[bal]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]).catch(() => [[{ balance_micros: 0 }]]);
-    const [[row]] = await pool.query('SELECT * FROM advertiser_settings WHERE advertiser=?', [adv]);
-    const merged = row ? { ...ADV_SETTINGS_DEF, ...row,
-      notification_prefs: _parseJsonCol(row.notification_prefs, ADV_SETTINGS_DEF.notification_prefs) } : ADV_SETTINGS_DEF;
-    res.json({
-      balance_cny: ((bal && bal.balance_micros) || 0) / 1e6,
-      low_balance_threshold_cny: merged.low_balance_threshold_cny,
-      auto_creative: (merged.auto_creative == null ? 1 : Number(merged.auto_creative)),
-      notification_prefs: merged.notification_prefs,
-      online_payment: false,        // 明示：没有在线支付，别在别处再暗示有
-      recharge_flow: 'offline_contract',
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.put('/api/advertiser/settings', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = await resolveAdvScope(req); const b = req.body || {};
-  try {
-    const fields = {};
-    if (b.low_balance_threshold_cny != null) fields.low_balance_threshold_cny = Math.max(0, Math.round(Number(b.low_balance_threshold_cny) || 0));
-    if (b.auto_creative != null) fields.auto_creative = (Number(b.auto_creative) ? 1 : 0);
-    if (b.notification_prefs != null) fields.notification_prefs = JSON.stringify(b.notification_prefs);
-    if (!Object.keys(fields).length) return res.status(400).json({ error: '无可更新字段' });
-    const cols = Object.keys(fields), vals = Object.values(fields);
-    const insCols = ['advertiser', ...cols], insVals = [adv, ...vals];
-    const upd = cols.map(c => c + '=VALUES(' + c + ')').join(',');
-    await pool.query('INSERT INTO advertiser_settings (' + insCols.join(',') + ') VALUES (' + insCols.map(() => '?').join(',') + ') ON DUPLICATE KEY UPDATE ' + upd, insVals);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ⚠ 保留在此：上面 3820 行把 _parseJsonCol 导出给其它模块复用（parseJsonCol: _parseJsonCol），
+//    外置文件通过 ctx.parseJsonCol 注入同一份实现，不复制第二份。
 
-// 开投准备：广告主素材库为空时，按需 / 自动生成一套启动创意（对标 AppLovin onboarding 自动出素材）。
-// opt-in：advertiser_settings.auto_creative 默认 1；关闭则该接口跳过（保留手动「一键获取示例素材」）。
-// 幂等：已有素材则不重复下发。
-app.post('/api/advertiser/auto-starter', security.requireAuth('advertiser'), async (req, res) => {
-  try {
-    const adv = req.account.s;
-    if (!adv) return res.status(400).json({ error: 'no scope' });
-    let auto = 1;
-    try {
-      const [[s]] = await pool.query('SELECT auto_creative FROM advertiser_settings WHERE advertiser=?', [adv]).catch(() => [[null]]);
-      if (s && s.auto_creative != null) auto = Number(s.auto_creative);
-    } catch (e) {}
-    if (!auto) return res.json({ ok: true, skipped: true, reason: 'auto_creative_off', message: '已关闭自动生成（可在账户设置里开启）' });
-    const [[cnt]] = await pool.query('SELECT COUNT(*) c FROM creatives WHERE advertiser=?', [adv]).catch(() => [[{ c: 0 }]]);
-    if (Number(cnt && cnt.c) > 0) return res.json({ ok: true, already: true, count: Number(cnt.c) });
-    const r = await sampleCreativesMod.issueSampleCreatives(adv);
-    await security.logAudit(req, 'advertiser:auto_starter', adv, 'count=' + r.count).catch(() => {});
-    res.json({ ok: true, count: r.count, already: r.already,
-      message: r.already ? '你已有素材' : ('已自动生成 ' + r.count + ' 支启动创意（横幅 / 激励视频 / 原生），可直接绑定投放；可到素材库查看样式') });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 开投准备 POST /api/advertiser/auto-starter 已外置至 routes_advertiser_extra.js
+// （opt-in：advertiser_settings.auto_creative 默认 1；幂等：已有素材则不重复下发）
 
 
 // ── 分维度效果看板（对标 AppLovin Performance Dashboard）──
@@ -4534,14 +4424,7 @@ app.post('/api/admin/bind-remaining-creatives', (req, res) => {
   });
 });
 
-// 再营销受众池规模（内存 + 落库），广告主后台展示「我的可再营销受众」
-// ?window=N（可选）：回显调用方关心的窗口口径（windowed 恒返回 d1/d3/d7，见 retarget.poolStats）
-app.get('/api/advertiser/retarget-pool', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = await resolveAdvScope(req);
-  if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
-  try { res.json(await retarget.poolStats(adv, { window: req.query.window })); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 再营销受众池规模 GET /api/advertiser/retarget-pool 已外置至 routes_advertiser_extra.js
 // 审核队列（按状态拉待审/已驳回计划）
 app.get('/api/campaigns/review', security.requireAuth('admin'), async (req, res) => {
   try {
@@ -4557,21 +4440,7 @@ app.get('/api/audience/overview', security.requireAuth('admin'), async (req, res
   try { res.json(await identity.audienceAggregate()); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-// 广告主级：本广告主曝光里的设备/地域分布（来自 bid_win_log 自动落库字段，无需任何前端埋点）
-app.get('/api/advertiser/audience', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const adv = await resolveAdvScope(req);
-  if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
-  try {
-    const dim = async (col) => {
-      const [rows] = await pool.query(
-        // 限定 w. 前缀：bid_win_log 与 adv_campaign 都有 os/country 列，不限定会报 "Column 'os' ... is ambiguous"
-        `SELECT w.${col} k, COUNT(*) n FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id WHERE a.advertiser LIKE ? AND w.${col}<>'' GROUP BY w.${col} ORDER BY n DESC LIMIT 15`,
-        [adv]);
-      return rows.map(r => ({ key: r.k, count: Number(r.n) }));
-    };
-    res.json({ advertiser: adv, os: await dim('os'), model: await dim('device_model'), geo: await dim('country'), device_type: await dim('device_type') });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 广告主级受众分布 GET /api/advertiser/audience 已外置至 routes_advertiser_extra.js
 
 // ===== 报表 =====
 // ===== eCPM' 引擎（对齐 BP_v7 §2.6 / §3.3 三层评测冷启动）=====
@@ -5856,25 +5725,7 @@ app.post('/api/publisher/test-win', publisherOrApiKey, async (req, res) => {
 });
 
 // ===== ⑥ 广告主 API key（对标 Mintegral 广告主取 API key）=====
-function newAdvKey() { return 'ak_' + crypto.randomBytes(16).toString('hex'); }
-app.get('/api/advertiser/key', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const adv = (req.account.t === 'advertiser') ? req.account.s : String(req.query.advertiser || '').trim();
-    if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
-    const [[a]] = await pool.query("SELECT api_key FROM accounts WHERE type='advertiser' AND scope=?", [adv]);
-    res.json({ advertiser: adv, api_key: (a && a.api_key) || '' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/advertiser/key/rotate', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const adv = (req.account.t === 'advertiser') ? req.account.s : String((req.body && req.body.advertiser) || '').trim();
-    if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
-    const k = newAdvKey();
-    await pool.query("UPDATE accounts SET api_key=? WHERE type='advertiser' AND scope=?", [k, adv]);
-    await security.logAudit(req, 'advertiser:key:rotate', adv, '');
-    res.json({ ok: true, api_key: k });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// GET /api/advertiser/key 与 POST /api/advertiser/key/rotate 已外置至 routes_advertiser_extra.js
 
 // ===== ⑦ 应用实体（对标 AppLovin「先添加应用」：支持 App bundle，不只 domain）=====
 app.post('/api/apps', publisherOrApiKey, requireSecretKey, async (req, res) => {
@@ -6710,6 +6561,10 @@ require('./routes_campaign_diag')({ app, pool, security });
 //   CONV_REQUIRE_AUTH 一直不能切的根因：原来的 conv_auth_* 是内存计数、重启即清零，
 //   没有可信依据判断"存量匿名调用方有多少"。本端点读落库统计并直接给出能否切的建议。
 require('./routes_conv_auth')({ app, pool, security, convAuthStat });
+// ④-e3 广告主域补充路由（从 server.js 外置）：compliance / payment / settings / auto-starter /
+//   retarget-pool / audience / key(+rotate) / producing-apply(410 桩)。
+//   依赖一律 ctx 注入（resolveAdvScope / retarget / sampleCreativesMod / parseJsonCol），不复制实现。
+require('./routes_advertiser_extra')({ app, pool, security, resolveAdvScope, retarget, sampleCreativesMod, parseJsonCol: _parseJsonCol });
 // ④-f 账号与主体的运营处置（外置）：
 //   POST /api/admin/account/change-email —— 换登录邮箱（此前无接口，只能手工改库）
 //   POST /api/admin/publisher/merge     —— 合并同一站点被建成的两个开发者主体
