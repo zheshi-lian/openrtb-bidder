@@ -716,6 +716,41 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // ── 挂载到已有计划（P2-7，2026-10-31）：A/B 素材组不是只能开新计划 ──
+  // 此前批量流水线只有「建 3 条新计划并绑定」一条路；要给跑量中的计划追加素材组
+  // 只能去素材库手动逐支绑定。现在把已入库的创意一键挂到现有计划，
+  // SSP 主链路 creativeAb.pick（Thompson × 公平分配 × 疲劳降权）自动在多素材间分曝光。
+  app.post('/api/advertiser/creative-task/:id/attach', security.requireAuth('admin', 'advertiser'), async function (req, res) {
+    await ensureTable();
+    const adv = advOf(req);
+    const cid = Number((req.body || {}).campaign_id) || 0;
+    if (!cid) return res.status(400).json({ error: 'campaign_id required' });
+    try {
+      const [[t]] = await pool.query('SELECT * FROM creative_task WHERE id=? AND advertiser=?', [req.params.id, adv]);
+      if (!t) return res.status(404).json({ error: '任务不存在' });
+      const [[c]] = await pool.query('SELECT id,advertiser FROM adv_campaign WHERE id=?', [cid]);
+      if (!c) return res.status(404).json({ error: '计划不存在' });
+      if (req.account && req.account.t === 'advertiser' && String(c.advertiser) !== String(adv)) {
+        return res.status(403).json({ error: '越权：该计划不属于当前广告主' });
+      }
+      const ids = parseJson(t.creative_ids, []);
+      if (!ids.length) return res.status(400).json({ error: '请先执行「入库选中素材」（第 ④ 步按钮 ①），再挂载到计划' });
+      const [own] = await pool.query('SELECT id FROM creatives WHERE id IN (?) AND advertiser=?', [ids, adv]);
+      const okIds = (own || []).map(x => x.id);
+      if (!okIds.length) return res.status(400).json({ error: '任务关联素材不存在或不属于当前广告主' });
+      let bound = 0;
+      for (const id of okIds) {
+        try {
+          const [r] = await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id, creative_id, advertiser) VALUES (?,?,?)', [cid, id, adv]);
+          bound += r.affectedRows || 0;
+        } catch (e) {}
+      }
+      await security.logAudit(req, 'creative_task:attach', 'task#' + t.id, 'campaign=' + cid + ' bound=' + bound).catch(function () {});
+      res.json({ ok: true, campaign_id: cid, bound, creative_ids: okIds,
+        note: '已挂载到计划 #' + cid + '；SSP 主链路按 Thompson 后验自动分配曝光，无需人工调权重' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   // ── 无模型时的模板海报（供「创意自动化 → 文生图」降级使用）──
   app.post('/api/creative-auto/poster', security.requireAuth('admin', 'advertiser'), function (req, res) {
     const b = req.body || {};

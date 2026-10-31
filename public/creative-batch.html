@@ -235,6 +235,11 @@ a.link{color:#c4b5fd;text-decoration:none}
       <button id="btnPlan" class="ok" onclick="createPlans()" disabled>② 建 3 条计划并绑定</button>
       <span class="hint" id="step4_msg"></span>
     </div>
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="hint">或不开新计划，给跑量中的计划追加 A/B 素材组（Thompson 自动分配曝光）：</span>
+      <select id="attachCid" style="max-width:280px"><option value="">选择已有计划…</option></select>
+      <button class="ghost" type="button" onclick="attachToPlan()">挂载到已有计划</button>
+    </div>
     <div class="status" id="ingest_summary"></div>
     <div id="groupBox" style="margin-top:12px"></div>
     <div style="margin-top:12px"><button class="ghost" type="button" onclick="S.maxStep=Math.max(S.maxStep,5);go(5)">下一步：启动 →</button></div>
@@ -310,7 +315,7 @@ function go(n){
   }
   if (n===2) renderPrompt();
   if (n===3) renderImgCards();
-  if (n===4) { renderGroups(); updateSelCount(); }
+  if (n===4) { renderGroups(); updateSelCount(); loadAttachOptions(); }
   if (n===5) renderLaunchTable();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -719,6 +724,34 @@ function applyImages(list){
 }
 
 // ── ④ 入库 & 建计划 ──
+// 挂载到已有计划（P2-7）：计划下拉在进入第 4 步时加载一次
+async function loadAttachOptions(){
+  var sel = $('attachCid'); if (!sel || sel.options.length > 1) return;
+  try {
+    var r = await admApi('/api/advertiser/me');
+    var d = await r.json().catch(function(){ return {}; });
+    var cs = (d && d.campaigns) || [];
+    sel.innerHTML = '<option value="">选择已有计划…</option>' + cs.map(function(c){
+      return '<option value="' + Number(c.id) + '">#' + Number(c.id) + ' ' + esc(c.name || '') + '</option>';
+    }).join('');
+  } catch (e) {}
+}
+async function attachToPlan(){
+  var cid = Number(($('attachCid') || {}).value) || 0;
+  if (!cid) { toast('先选择要挂载到的计划', 'warn'); return; }
+  if (!S.task || !S.task.id) { toast('请先生成创意（第 2 步）', 'warn'); return; }
+  $('step4_msg').textContent = '挂载中…';
+  try {
+    var r = await admApi('/api/advertiser/creative-task/' + S.task.id + '/attach', { campaign_id: cid });
+    var d = await r.json();
+    if (!d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    $('step4_msg').textContent = '';
+    $('ingest_summary').innerHTML = '已挂载 <b>' + d.creative_ids.length + '</b> 条素材到计划 <b>#' + d.campaign_id + '</b>（' + esc(d.note || '') + '）。<a class="link" href="/campaigns.html">查看计划 →</a>';
+    S.maxStep = Math.max(S.maxStep, 5);
+  } catch (e) {
+    $('step4_msg').textContent = '挂载失败：' + e.message;
+  }
+}
 async function ingestItems(){
   var ids = selectedIds();
   if (!ids.length) { toast('先勾选要入库的创意', 'warn'); return; }
