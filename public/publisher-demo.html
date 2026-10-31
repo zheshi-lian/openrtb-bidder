@@ -47,7 +47,14 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 @keyframes fx-fade{from{opacity:0}to{opacity:1}}
 @keyframes fx-pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
 @keyframes fx-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
-@keyframes fx-slide{from{transform:translateX(140%);opacity:0}to{transform:translateX(0);opacity:1}}</style>
+@keyframes fx-slide{from{transform:translateX(140%);opacity:0}to{transform:translateX(0);opacity:1}}
+/* 进阶区折叠（与 advertiser-demo 引擎内部同一视觉语言，2026-11-01 主线/进阶重排配套） */
+.engine{border:1px solid var(--line);border-radius:14px;margin:16px 0 0;background:var(--panel,#15171f)}
+.engine>summary{cursor:pointer;padding:14px 16px;font-size:15px;font-weight:700;list-style:none}
+.engine>summary::before{content:'▸';color:var(--accent);margin-right:10px}
+.engine[open]>summary::before{content:'▾'}
+.engine .ebody{padding:0 4px 8px}
+@media(max-width:680px){.engine>summary{font-size:13.5px}}</style>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
 <link rel="stylesheet" href="/demo-chain.css?v=04e1cda119">
 </head>
@@ -56,7 +63,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 <header>
 <div style="padding:0 22px;line-height:1.6;color:#9aa0ad">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主投放</a> ｜ <b style="color:#eceef2">② 开发者变现（本页）</b> ｜ <a href="/reports.html" style="color:#c4b5fd;">③ 运营对账</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a></div>
   <h1>开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</h1>
-  <div class="sub" style="font-size:13px;margin-bottom:10px">主线按 <b>① 接入 → ② 收入公式 → ③ 库存 → ④⑤ 排序 → ⑦ 汇总</b> 走完约 10 分钟；⑥⑧⑨⑩ 为进阶面板，按需展开。</div>
+  <div class="sub" style="font-size:13px;margin-bottom:10px">主线 <b>① 接入 → ② 收入公式 → ③ 库存 → ④ 竞价 → ⑤ 排序 → ⑥ 汇总验收 → ⑦ 结算到账</b> 七步连续走完约 10 分钟；「AI 原生位 / DSP 接入 / 风控 / 事件日志」收在页尾<b>进阶区</b>，按需展开。</div>
   <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
 </header>
 <div style="padding:0 22px">
@@ -67,9 +74,9 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
        2026-10-28 抽成共享组件：由 /demo-roadmap.js 挂载，演示中心与本页共用同一份实现与文案
        （此前本页自有一份 LINK_DESC，改文案要改两处 = 漂移的根因）。 -->
   <div id="demo-roadmap" data-prefer="dev"
-    data-correspond-dev="① 接入与注册 · ① 收入公式 · ④/④-B 广告位与形态 · ② 头部竞价 · ③ 排序 · ⑦ 汇总"
-    data-correspond-adv="③ 排序（出价怎么算）· ⑤ 外部买方进场"
-    data-correspond-ops="设备指纹 · OMID 可见性 · ⑥ 风控与结算可信度 · 事件日志"></div>
+    data-correspond-dev="① 接入与注册 · ② 收入公式 · ③ 广告位与形态 · ④ 头部竞价 · ⑤ 排序 · ⑥ 汇总 · ⑦ 结算到账"
+    data-correspond-adv="⑤ 排序（出价怎么算）· ④ 头部竞价（买方进场）"
+    data-correspond-ops="设备指纹 · OMID 可见性 · 风控与结算可信度 · 事件日志（均在进阶区）"></div>
 
   <!-- 配置 -->
   <div class="panel" data-link="dev">
@@ -98,9 +105,9 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       作为开发者（媒体），你只需要关心两个数：<b>每一千次曝光能卖多少钱（eCPM）</b>、<b>有多少曝光卖得出去（填充率）</b>。
       <b>收入 = 展示次数 × 填充率 × eCPM ÷ 1000。</b>
       <br>本平台抬升你收入的两条路径：
-      <b>① 让更多买方同场竞价</b>——Prebid 头部竞价 + 外部需求方接入，买方越多、出价越高（见「④」「⑧」）；
+      <b>① 让更多买方同场竞价</b>——Prebid 头部竞价 + 外部需求方接入，买方越多、出价越高（见「④」，外部买方见进阶区）；
       <b>② 让排序选出真正值钱的广告</b>——eCPM′ 排序机制，把成交价抬上去（见「⑤」）。
-      你能提供的库存越丰富（7 种核心形态 · 引擎 19 位，见「③」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见「⑨」）决定这些收入是否<b>稳定、可信、能到账</b>。
+      你能提供的库存越丰富（7 种核心形态 · 引擎 19 位，见「③」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见进阶区「风控与结算可信度」）决定这些收入是否<b>稳定、可信、能到账</b>。
     </div>
   </div>
 
@@ -144,9 +151,27 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
 
 
-  <!-- ④-B AI 应用原生广告：意图识别驱动（AI 应用媒体最关心的部分） -->
+  <!-- ⑥ 完整体验汇总：主线验收（2026-11-01 从明细格提回主线，主线七步连续） -->
+  <div class="panel" data-link="dev ops" style="margin:16px 0 14px">
+    <h3 style="margin:0 0 6px">⑥ 完整体验汇总 <span class="tag">开发者链路 · 第 5 步 · 验收</span></h3>
+    <div class="sub" style="font-size:12px">上面几步跑完，每种形态的请求 → 竞价 → 渲染 → 结算结果都留痕在下面这张表——你接入后每天看到的也是同一份汇总（逐笔可追溯，见页尾进阶区「事件日志」）。</div>
+    <div class="tablewrap"><table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <!-- ⑦ 结算与到账：价值链最后一环（钱什么时候动，口径直接给） -->
+  <div class="panel" data-link="dev ops" style="margin:16px 0 14px;border-color:#2f6d4d;background:linear-gradient(180deg,rgba(52,211,153,.06),transparent)">
+    <h3 style="margin:0 0 6px">⑦ 结算与到账 <span class="tag">开发者链路 · 第 6 步 · 钱什么时候动</span></h3>
+    <div class="sub" style="font-size:12px">"能卖多少钱"之后是"钱什么时候到"，这一步同样不让你猜：<b>分成实时计提</b>（与单元审核状态无关，pending 照常参拍、收益照常计提）；提现<b>单笔 ¥100 起</b>；<b>每月 15 日</b>出款上月已审批单；<b>计提 ≠ 到账</b>，两笔在报表里分列不混算。逐单进度见 <a href="/pub-account.html" style="color:#c4b5fd">账户与结算</a>；对账等式与公开样例见 <a href="/operations-demo.html" style="color:#c4b5fd">运营·对账演示</a>「结算节奏的真话」。</div>
+  </div>
+
+  <!-- ═══ 进阶区：按需展开，不占主线（2026-11-01 重排：AI 演示曾拦腰切断主线，序号三套打架）═══ -->
+  <details class="engine" id="advanced">
+    <summary>进阶区 · AI 原生位演示 / 外部 DSP 接入 / 风控与结算可信度 / 事件日志（按需展开）</summary>
+    <div class="ebody">
+
+  <!-- 进阶 1 · AI 应用原生广告：意图识别驱动（AI 应用媒体最关心的部分） -->
   <div class="panel" data-link="dev" style="margin:16px 0 14px">
-    <h3 style="margin:0 0 6px">⑥ AI 原生位演示 · 由「实时意图 + 交互特征」决定推什么、何时推 <span class="tag">开发者链路 · 第 2 步（AI 场景库存）</span></h3>
+    <h3 style="margin:0 0 6px">进阶 1 · AI 原生位演示 · 由「实时意图 + 交互特征」决定推什么、何时推 <span class="tag">进阶 · AI 场景库存（多一步接入）</span></h3>
     <div class="sub" style="font-size:12px">
       通用广告只能按「广告位」推；AI 应用里，用户<b>正在说什么、做到哪一步</b>才是最强的信号。
       下面这个案例：用户在 AI 助手里问考勤系统选型 —— 平台据此推出<b>考勤 SaaS 的推荐与试用</b>，
@@ -206,7 +231,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     </div>
   </div>
 
-  <!-- 明细面板 -->
+  <!-- 明细面板（进阶区 · 支撑 AI 演示的风控/计量明细） -->
   <div class="grid" style="margin-top:16px">
     <div class="panel" data-link="dev ops">
       <h3 style="margin:0 0 8px">🛡 设备指纹层（反"多设备农场化"） <span class="tag">运营链路 · 反作弊</span></h3>
@@ -226,15 +251,11 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
         <b>本次可见性</b><span id="omidlast">—</span>
       </div>
     </div>
-    <div class="panel" data-link="dev ops">
-      <h3 style="margin:0 0 8px">⑦ 完整体验汇总 <span class="tag">全链路留痕</span></h3>
-      <div class="tablewrap"><table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table></div>
-    </div>
   </div>
 
-  <!-- ⑤ 外部需求方(DSP)接入：谁在买你的流量 -->
+  <!-- 进阶 2 · 外部需求方(DSP)接入：谁在买你的流量 -->
   <div class="panel" data-link="dev adv">
-    <h3 style="margin:0 0 8px">⑧ 外部需求方 (DSP) 接入 <span class="tag">谁在买你的流量</span></h3>
+    <h3 style="margin:0 0 8px">进阶 2 · 外部需求方 (DSP) 接入 <span class="tag">谁在买你的流量</span></h3>
     <div class="sub" style="font-size:12px">
       把外部买方（其他 DSP、广告网络、或代理商自有竞价端）的 <b>OpenRTB 出价端点</b>注册进本平台拍卖，
       它就会在每次竞价时收到我们的 bid request 并出价，买走开发者（媒体）的广告位。
@@ -246,10 +267,10 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     </div>
   </div>
 
-  <!-- ⑥ 风控 / 品牌安全 / 结算可信度：决定收入是否稳定、可信、能到账 -->
+  <!-- 进阶 3 · 风控 / 品牌安全 / 结算可信度：决定收入是否稳定、可信、能到账 -->
   <div class="panel" data-link="dev ops">
-    <h3 style="margin:0 0 8px">⑨ 风控与结算可信度 <span class="tag">收入是否稳定可信</span></h3>
-    <div class="sub" style="font-size:12px">前面五节解决「<b>能卖多少钱</b>」，这一节解决「<b>这笔钱是否稳定、可信、真能到账</b>」：反作弊（设备指纹防多设备农场化）、OMID 可见性度量、品牌安全分层，以及 <b>S2S HMAC 签收回执 + 双端账本逐笔对账</b>——每一笔消耗可追溯，客户端不可伪造。下表为能力对照（✓ 具备 / △ 部分或待补 / ✗ 无）。<b>结算节奏口径</b>：分成实时计提（与单元审核状态无关），提现单笔 ¥100 起、每月 15 日出款上月已审批单，规则见 <a href="/pub-account.html" style="color:#c4b5fd">账户与结算</a>，也在 <a href="/operations-demo.html" style="color:#c4b5fd">运营·对账演示</a> 的「结算节奏的真话」一节公示。</div>
+    <h3 style="margin:0 0 8px">进阶 3 · 风控与结算可信度 <span class="tag">收入是否稳定可信</span></h3>
+    <div class="sub" style="font-size:12px">前面几步解决「<b>能卖多少钱</b>」，这一节解决「<b>这笔钱是否稳定、可信、真能到账</b>」：反作弊（设备指纹防多设备农场化，明细见上）、OMID 可见性度量、品牌安全分层，以及 <b>S2S HMAC 签收回执 + 双端账本逐笔对账</b>——每一笔消耗可追溯，客户端不可伪造。结算节奏口径见主线「⑦ 结算与到账」。下表为能力对照（✓ 具备 / △ 部分或待补 / ✗ 无）。</div>
     <!-- 表格样式统一走 design.css（不再内联硬编码色板）：表头/边框/hover/圆角全站一致 -->
     <div class="tablewrap">
       <table class="tbl-zebra">
@@ -276,9 +297,12 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- 事件日志 -->
   <div class="panel" data-link="dev ops">
-    <h3 style="margin:0 0 8px">⑩ 事件日志 <span class="tag">每一笔可追溯</span></h3>
+    <h3 style="margin:0 0 8px">进阶 4 · 事件日志 <span class="tag">每一笔可追溯</span></h3>
     <div class="log" id="log"></div>
   </div>
+
+    </div><!-- /ebody -->
+  </details>
 </div>
 
 <div class="push" id="push"><img decoding="async" id="pushimg" src=""><div><b id="pushtitle"></b><div id="pushbody" style="font-size:12px;color:var(--muted)"></div></div></div>
@@ -790,7 +814,7 @@ $('#aiBidBtn') && ($('#aiBidBtn').onclick = aiBid);
 $('#aiDemoBtn') && ($('#aiDemoBtn').onclick = aiDemoAds);
 aiLoadTable();
 
-join().then(()=>log('页面就绪：① 点单个「请求创意」或「一次性跑完全部形态（引擎 19 位）」；② ⑥ 区可演示 AI 意图识别与 6 种 AI 原生形态；⑧ 外部需求方(DSP)接入见 /dsp.html','g'));
+join().then(()=>log('页面就绪：主线 ①-⑦ 顺序走（单形态点「请求创意」，或「一次性跑完全部形态」）；进阶区可展开 AI 原生位 / DSP 接入 / 风控 / 事件日志','g'));
 
 /* ===== ②' eCPM′ 价值竞价（广告主侧）：iframe 自适应高度 ===== */
 window.addEventListener('message',e=>{ if(e.data&&e.data.__ecpmHeight){ const f=$('#ecpmFrame'); if(f) f.style.height=e.data.__ecpmHeight+'px'; } });
@@ -926,10 +950,11 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
       <li>在 <a href="/pub-apps.html" style="color:#a78bfa;text-decoration:none">应用与广告位</a> 建位、过审——7 种核心形态按需选（引擎 19 位）</li>
       <li>竞价自动开始；收益在 <a href="/publisher_report.html" style="color:#a78bfa;text-decoration:none">收益报表</a> 逐笔对账，月度结算</li>
     </ol>
-    <!-- 2026-10-31 同步：本页 ⑥ 区演示的 6 种 AI 原生形态，实际上手时比其它形态多一步（传端侧信号）。
+    <!-- 2026-10-31 同步；2026-11-01 编号口径跟进（AI 演示已移入进阶区）：
+         进阶 1 演示的 6 种 AI 原生形态，实际上手时比其它形态多一步（传端侧信号）。
          不写这句，开发者会以为"演示里跑通 = 接上就有同样效果"，实际会退化成默认形态。 -->
     <p style="margin:10px 0 0;color:#9aa0ad;font-size:12.5px;line-height:1.8">
-      ⚠ <b>AI 原生位（⑥ 区演示的那 6 种）比其它形态多一步</b>：形态本身由平台模板渲染，但
+      ⚠ <b>AI 原生位（进阶 1 演示的那 6 种）比其它形态多一步</b>：形态本身由平台模板渲染，但
       <b>「给哪个阶段的用户看哪个形态」是服务端按端侧信号判的</b>——接入时必须随请求带上 9 个 AI 交互信号
       （<code style="color:#c4b5fd">session_turn_count</code> / <code style="color:#c4b5fd">task_completion_depth</code> /
       <code style="color:#c4b5fd">retry_count</code> …）。<b>五端 SDK 与 Web SDK 均已支持</b>，见

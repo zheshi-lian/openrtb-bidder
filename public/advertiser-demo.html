@@ -62,17 +62,17 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 <div style="padding:0 22px;line-height:1.6;color:#9aa0ad">三条链路 · <b style="color:#eceef2">① 广告主链路（本页）</b> ｜ <a href="/publisher-demo.html" style="color:#c4b5fd;">② 开发者链路</a> ｜ <a href="/operations-demo.html" style="color:#c4b5fd;">③ 运营·对账链路</a></div>
 <header>
   <h1>广告主演示 · 你定目标，系统管执行</h1>
-  <div class="sub">本页结构：<b>主线（真实沙盒竞价）</b>→ 引擎内部（机制逐个拆开）→ AI 引擎解释力 → <b>目标形态（愿景推演，各步标注现状）</b>→ 能力矩阵 → 真实控制台对照。实际上手有一次性步骤，见页尾「从演示到上手」。与 <a href="/publisher-demo.html">开发者演示</a> 互补，入口在 <a href="/demo.html">演示中心</a>。</div>
+  <div class="sub">本页结构：<b>主线（分工与真实证据导流，无模拟数据）</b>→ 引擎内部（机制逐个拆开）→ AI 引擎解释力 → <b>目标形态（愿景推演，各步标注现状）</b>→ 能力矩阵 → 真实控制台对照。要看引擎当场真的在跑：<a href="/home.html#live" style="color:#c4b5fd">首页发起一次真实竞价</a>。实际上手步骤见页尾「从演示到上手」。与 <a href="/publisher-demo.html">开发者演示</a> 互补，入口在 <a href="/demo.html">演示中心</a>。</div>
 </header>
 <div style="padding:0 22px">
 
 <!-- 路线图：三条链路导览（共享组件 /demo-roadmap.js，与 publisher-demo 同一份实现） -->
 <div id="demo-roadmap" data-prefer="adv"></div>
 
-<!-- ═══ 主线 · 真实沙盒投放演示（每一次竞价都是真的：真调生产竞价引擎，不产生真实费用）═══ -->
+<!-- ═══ 主线 · 投放怎么跑，证据在哪看（全部真实链路，无模拟数据）═══ -->
 <div class="panel" data-link="adv" style="border:2px solid var(--accent)">
-  <h3 style="margin:0 0 6px">主线 · 真实沙盒投放演示 <span class="tag" style="background:rgba(124,58,237,.13);color:#c4b5fd">真实引擎 · 真实回传 · 不产生真实费用</span></h3>
-  <div class="sub" style="font-size:12px">注入的是模拟流量，但<b>竞价引擎、eCPM′ 排序、二价清算、胜出留痕与生产是同一条链路</b>——下方每一个胜出价都来自引擎真实回传，不是脚本数字。投放分工：目标与预算你定，定向 / 出价 / 分发 / 对账系统做。</div>
+  <h3 style="margin:0 0 6px">主线 · 投放怎么跑，证据在哪看 <span class="tag" style="background:rgba(124,58,237,.13);color:#c4b5fd">全部真实链路 · 无模拟数据</span></h3>
+  <div class="sub" style="font-size:12px">投放分工：<b>目标与预算你定，定向 / 出价 / 分发 / 对账系统做</b>。本页不注入模拟流量、不显示模拟数据——每一步给的是正在运行的真实链路证据入口，当场可验证。</div>
 
   <div class="journey">
     <div class="jstep"><div class="jn">1</div><h3>① 你定目标与预算</h3><div class="jd">日预算、出价目标、行业。控制台对应：<a href="/growth-checklist.html" style="color:#a78bfa">开投准备清单</a> → <a href="/campaigns.html" style="color:#a78bfa">建计划</a>（支持 AI 一句话建计划：AI 拆字段、你确认后进审核）。</div></div>
@@ -80,65 +80,26 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     <div class="jstep"><div class="jn">3</div><h3>③ 结果可对账</h3><div class="jd">消耗 / 曝光 / 点击 / 转化逐笔落表；S2S 逐笔对账，<a href="/operations-demo.html" style="color:#a78bfa">运营·对账演示</a> 用公开端点当场互印三本账。</div></div>
   </div>
 
-  <div class="grid2">
-    <div>
-      <div style="margin-bottom:12px;padding:12px;background:rgba(0,0,0,.2);border-radius:10px;border:1px solid var(--line)">
-        <div class="row" style="margin-bottom:8px">
-          <label style="width:auto">沙盒模式</label>
-          <input type="checkbox" id="sandboxEnable" checked style="width:auto;margin-left:8px">
-        </div>
-        <div class="row" style="margin-bottom:8px">
-          <label style="width:auto">模拟流量数</label>
-          <input type="number" id="sandboxTraffic" value="100" min="10" max="1000" step="10" style="width:80px;margin-left:8px">
-          <span class="small" style="margin-left:8px">次/批</span>
-        </div>
-        <div class="row" style="margin-bottom:8px">
-          <label style="width:auto">Campaign ID</label>
-          <input type="text" id="sandboxCampaign" placeholder="留空=随机选择" style="width:140px;margin-left:8px">
-        </div>
-        <div class="row">
-          <label style="width:auto">媒体域名</label>
-          <input type="text" id="sandboxPub" value="demo.dellai.xyz" style="width:140px;margin-left:8px">
-        </div>
-      </div>
-      <div class="row">
-        <button id="sandboxStart" style="background:linear-gradient(92deg,#8b5cf6,#34d399)">启动真实沙盒竞价</button>
-        <button id="sandboxStop" class="ghost" disabled>停止</button>
-      </div>
-      <div class="small" style="margin-top:8px" id="sandboxStatus">沙盒模式待命…</div>
+  <div class="grid" style="margin-top:4px">
+    <div class="fcard">
+      <h3>看一次真实竞价 <span class="badge">首页 LIVE</span></h3>
+      <div class="sub">向竞价引擎发一个真实 OpenRTB 请求：参拍买方与出价实时返回、二价结算价、原始报文逐字段可查——<b>单次、可复现、非录屏</b>。</div>
+      <div style="margin-top:auto"><a href="/home.html#live" style="color:#c4b5fd">▶ 到首页发起一次真实竞价 →</a></div>
     </div>
-    <div>
-      <div style="background:rgba(0,0,0,.2);border-radius:12px;border:1px solid var(--line);padding:14px">
-        <div class="small" style="margin-bottom:8px">实时竞价统计（来自真实引擎回传）</div>
-        <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px">
-          <div style="text-align:center">
-            <div style="font-size:20px;font-weight:800;color:var(--accent)" id="sbTotal">0</div>
-            <div class="small">总竞价</div>
-          </div>
-          <div style="text-align:center">
-            <div style="font-size:20px;font-weight:800;color:var(--ok)" id="sbWin">0</div>
-            <div class="small">胜出</div>
-          </div>
-          <div style="text-align:center">
-            <div style="font-size:20px;font-weight:800;color:var(--warn)" id="sbFill">0%</div>
-            <div class="small">填充率</div>
-          </div>
-        </div>
-        <div style="margin-top:12px">
-          <div class="small" style="margin-bottom:4px">胜出 DSP 分布</div>
-          <div id="sbDspDist" class="small">—</div>
-        </div>
-        <div style="margin-top:12px">
-          <div class="small" style="margin-bottom:4px">平均 eCPM′</div>
-          <div id="sbAvgEcpm" style="font-size:18px;font-weight:700;color:var(--accent)">—</div>
-        </div>
-      </div>
+    <div class="fcard">
+      <h3>三本账当场互印 <span class="badge">公开端点</span></h3>
+      <div class="sub">广告主消费 = 媒体分成 + 平台毛利，同一 imp_id 串账；公开只读端点的真实聚合，访客无需登录即可核对口径。</div>
+      <div style="margin-top:auto"><a href="/operations-demo.html" style="color:#c4b5fd">运营·对账演示 →</a></div>
+    </div>
+    <div class="fcard">
+      <h3>逐笔账本 <span class="badge">登录后</span></h3>
+      <div class="sub">分维度报表（曝光 / 真人占比 / 点击 / 转化 / 花费 / ROAS）与逐行结算真表——你后台看到的和平台内部核对的是同一份数据。</div>
+      <div style="margin-top:auto"><a href="/adv-report.html" style="color:#c4b5fd">分维度报表 →</a>　<a href="/reports.html" style="color:#c4b5fd">结算报表 →</a></div>
     </div>
   </div>
-  <div class="log" id="sandboxLog" style="margin-top:12px;height:120px">— 点击「启动真实沙盒竞价」开始：每条日志都是一次真实 OpenRTB 请求的回传 —</div>
 
   <div class="small" style="margin-top:10px;padding:10px;background:rgba(139,92,246,.08);border-radius:8px;border:1px solid rgba(139,92,246,.2)">
-    <b style="color:var(--accent)">与真实投放的唯一差别</b>：沙盒流量是模拟注入，因此没有真实转化与 ROAS（转化需要真实用户在落地页完成事件）。填充率、胜出价、eCPM′ 与生产同源；真实报表登录后见 <a href="/adv-report.html" style="color:#c4b5fd">分维度报表</a>。
+    <b style="color:var(--accent)">为什么本页不再跑模拟竞价</b>：重复的模拟日志没有信息量，注入的模拟流量也不是真实用户。要看引擎真的在跑，用上面的「看一次真实竞价」（可反复发起、每次回传都不同）；要看账算得对不对，用「三本账当场互印」。
   </div>
 </div>
 
@@ -260,7 +221,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     </div>
   </div>
 
-  <!-- ⑤ 沙盒已上移为主线（页首「主线 · 真实沙盒投放演示」），此处不再重复 -->
+  <!-- ⑤ 沙盒已撤（2026-11-01 用户裁决：模拟流量日志无信息量且暴露冷启动单需求方；真实竞价证据导流首页 #live） -->
   </div><!-- /ebody -->
 </details>
 
@@ -587,133 +548,8 @@ function simROI(){
 }
 document.querySelector('#simROI').onclick = simROI;
 
-// ===== ④ 沙盒模式：测试竞价 + 模拟流量 =====
-let sandboxTimer = null;
-// 终止标志：注入循环是 for + await（不用 timer），必须在循环里检查这个标志才能真正停下来。
-// 此前「停止」按钮只做 if (sandboxTimer) {...}，而 timer 从未被赋值 → 点击后毫无反应。
-let sandboxAborted = false;
-let sandboxStats = { total: 0, win: 0, dspDist: {}, totalEcpm: 0, bidCount: 0 };
-
-async function generateBidRequest(campaignId) {
-  const impid = 'imp_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
-  const publisher = document.querySelector('#sandboxPub').value || 'demo.dellai.xyz';
-  const cid = (campaignId && String(campaignId).trim()) || '';
-  return {
-    id: 'bid_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
-    imp: [{
-      id: '1', secure: 1, bidfloor: 1, bidfloorcur: 'CNY',
-      banner: { w: 320, h: 50, format: ['image/jpeg'] },
-      mobile: { make: 'iPhone', model: '15', os: 'ios', osv: '17' },
-      ext: { publisher: publisher, unit: 'au_sandbox_' + Math.floor(Math.random() * 100), campaign: cid }
-    }],
-    site: { domain: publisher, page: 'https://' + publisher + '/page', cat: ['IAB1'] },
-    device: { 
-      ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', 
-      ip: '192.168.1.' + Math.floor(Math.random() * 254 + 1),
-      ifa: 'TEST-IFA-' + Math.random().toString(36).slice(2,10),
-      make: 'Apple', model: 'iPhone14,7', os: 'ios', osv: '17.0', w: 390, h: 844
-    },
-    at: 2
-  };
-}
-
-async function sendSandboxBid() {
-  if (!document.querySelector('#sandboxEnable').checked) return;
-  const campaignId = document.querySelector('#sandboxCampaign').value.trim() || '';
-  const traffic = parseInt(document.querySelector('#sandboxTraffic').value) || 100;
-  let batchWin = 0, batchTotal = 0, batchEcpm = 0;
-  const dspWins = {};
-  
-  for (let i = 0; i < traffic; i++) {
-    if (sandboxAborted) break;   // 点「停止」后尽快退出，不再继续打竞价
-    try {
-      const bidReq = await generateBidRequest(campaignId);
-      const resp = await fetch('/openrtb2/bid', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bidReq)
-      });
-      const data = await resp.json();
-      batchTotal++;
-      
-      if (data.seatbid && data.seatbid.length > 0) {
-        const bid = data.seatbid[0].bid[0];
-        const winner = data.seatbid[0].seat;
-        const price = bid.price / 1000000;
-        batchWin++;
-        batchEcpm += price;
-        dspWins[winner] = (dspWins[winner] || 0) + 1;
-        sandboxStats.total++;
-        sandboxStats.win++;
-        sandboxStats.totalEcpm += price;
-        sandboxStats.bidCount++;
-        sandboxStats.dspDist[winner] = (sandboxStats.dspDist[winner] || 0) + 1;
-        
-        if (i % 10 === 0 || i === traffic - 1) {
-          const sandboxLog = document.querySelector('#sandboxLog');
-          const el = document.createElement('div');
-          el.innerHTML = `<span class="t">[${new Date().toLocaleTimeString()}]</span> <span class="g">竞价 ${i+1}/${traffic}: winner=${winner}, price=¥${price.toFixed(2)}, cid=${(bid.cid && bid.cid !== 0) ? bid.cid : (campaignId || 'N/A')}</span>`;
-          sandboxLog.appendChild(el);
-          sandboxLog.scrollTop = sandboxLog.scrollHeight;
-        }
-      }
-      if (i % 10 === 0) await new Promise(r => setTimeout(r, 50));
-    } catch (e) {}
-  }
-  
-  updateSandboxStats();
-  document.querySelector('#sandboxStatus').innerHTML = `
-    <span style="color:var(--ok)">✓ 批次完成</span> | 
-    发送: ${batchTotal} | 胜出: ${batchWin} | 
-    填充率: ${batchTotal > 0 ? ((batchWin/batchTotal)*100).toFixed(1) : 0}% | 
-    平均价格: ¥${batchWin > 0 ? (batchEcpm/batchWin).toFixed(2) : 0}
-  `;
-  log(`沙盒模式完成: 发送 ${batchTotal}, 胜出 ${batchWin}, 填充率 ${batchTotal > 0 ? ((batchWin/batchTotal)*100).toFixed(1) : 0}%`, 'g');
-  // 批次结束（无论正常跑完还是被终止）都要恢复按钮；此前只在 sandboxTimer 存在时恢复，
-  // 而循环从未使用 timer → 跑完后按钮仍卡死在「停止可用 / 启动禁用」。
-  if (sandboxTimer) { clearTimeout(sandboxTimer); sandboxTimer = null; }
-  document.querySelector('#sandboxStop').disabled = true;
-  document.querySelector('#sandboxStart').disabled = false;
-}
-
-function updateSandboxStats() {
-  document.querySelector('#sbTotal').textContent = sandboxStats.total;
-  document.querySelector('#sbWin').textContent = sandboxStats.win;
-  const fillRate = sandboxStats.total > 0 ? ((sandboxStats.win / sandboxStats.total) * 100).toFixed(1) : '0.0';
-  document.querySelector('#sbFill').textContent = fillRate + '%';
-  const dist = Object.entries(sandboxStats.dspDist)
-    .map(([k, v]) => `${k}: ${v} (${((v/sandboxStats.win)*100).toFixed(0)}%)`)
-    .join(' | ');
-  document.querySelector('#sbDspDist').textContent = dist || '—';
-  const avgEcpm = sandboxStats.bidCount > 0 ? (sandboxStats.totalEcpm / sandboxStats.bidCount).toFixed(2) : '0.00';
-  document.querySelector('#sbAvgEcpm').textContent = '¥' + avgEcpm;
-}
-
-document.querySelector('#sandboxStart').onclick = async function() {
-  if (!document.querySelector('#sandboxEnable').checked) {
-    log('请先启用沙盒模式', 'y');
-    return;
-  }
-  sandboxAborted = false;   // 每次启动重置终止标志
-  document.querySelector('#sandboxStart').disabled = true;
-  document.querySelector('#sandboxStop').disabled = false;
-  document.querySelector('#sandboxStatus').innerHTML = '<span style="color:var(--accent)">运行中…</span>';
-  document.querySelector('#sandboxLog').innerHTML = '<div><span class="t">[开始]</span> 沙盒模式启动，正在注入模拟流量…</div>';
-  await sendSandboxBid();
-};
-
-document.querySelector('#sandboxStop').onclick = function() {
-  // 关键：置位终止标志让 for 循环退出。此前只清 sandboxTimer（从未赋值）→ 点击后什么都不发生。
-  sandboxAborted = true;
-  if (sandboxTimer) { clearTimeout(sandboxTimer); sandboxTimer = null; }
-  document.querySelector('#sandboxStatus').innerHTML = '<span style="color:var(--warn)">已停止</span>';
-  document.querySelector('#sandboxStop').disabled = true;
-  document.querySelector('#sandboxStart').disabled = false;
-  log('沙盒模式已停止', 'y');
-};
-
 // ===== 初始化 =====
-log('广告主演示页就绪：主线「真实沙盒竞价」（真调生产引擎，不产生真实费用）→ 引擎内部（eCPM\' / 瀑布流 / 效果 / S2S，已标注脚本示意项）→ AI 引擎解释力 → 目标形态推演（愿景，各步标注现状）→ 能力矩阵 → 真实控制台对照；页尾「从演示到上手」清单', 'g');
+log('广告主演示页就绪：主线「分工与真实证据导流」（无模拟数据）→ 引擎内部（eCPM\' / 瀑布流 / 效果 / S2S，已标注脚本示意项）→ AI 引擎解释力 → 目标形态推演（愿景，各步标注现状）→ 能力矩阵 → 真实控制台对照；页尾「从演示到上手」清单', 'g');
 </script>
 
 <!-- ═══ 从演示到上手（2026-10-28：弥合"演示理想路径"与"实际操作"的预期差）═══ -->
