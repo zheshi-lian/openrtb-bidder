@@ -26,7 +26,8 @@
  *   GET  /api/publisher/ads-txt            生成可复制文本 + 当前状态（不重新抓取）
  *   POST /api/publisher/ads-txt/verify     现场抓取并交叉校验
  *   GET  /api/publisher/ads-txt/status     只读状态
- *   POST /api/admin/trust/normalize-seller-ids[?apply=1]   运营：统一 seller_id + 清理测试行
+ *
+ * 注：运营侧 seller_id 统一（POST /api/admin/trust/normalize-seller-ids）在 routes_trust.js。
  */
 module.exports = function register(ctx) {
   const { app, pool, security, publisherOrApiKey, trust } = ctx || {};
@@ -171,15 +172,6 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.post('/api/admin/trust/normalize-seller-ids', security.requireAuth('admin'), async (req, res) => {
-    try {
-      const apply = req.query.apply === '1' || req.query.apply === 'true' || (req.body && req.body.apply === true);
-      const r = await trust.normalizeSellerIds({ apply });
-      if (apply && security.logAudit) {
-        security.logAudit(req, 'admin:normalize-seller-ids', r.our_domain,
-          'updated=' + r.updated + ' deleted=' + r.deleted).catch(() => {});
-      }
-      res.json({ ...r, note: apply ? '已落库' : 'dry_run：只报告不落库，确认后加 ?apply=1' });
-    } catch (e) { res.status(500).json({ error: e.message }); }
-  });
+  // POST /api/admin/trust/normalize-seller-ids 已于 2026-11-01 迁至 routes_trust.js
+  // （它是信任层的运营动作，与「媒体自助生成 ads.txt」不是一回事，挂在 ads_txt 文件里跨文件找不到）。
 };

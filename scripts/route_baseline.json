@@ -1,6 +1,6 @@
 {
- "updated": "2026-10-31T17:05:27.561Z",
- "count": 695,
+ "updated": "2026-10-31T17:59:52.270Z",
+ "count": 696,
  "routes": [
   "DELETE /api/account/members/:id",
   "DELETE /api/account/sessions/:id",
@@ -114,6 +114,7 @@
   "GET /api/advertiser/recharge-orders",
   "GET /api/advertiser/recharge-qr-config",
   "GET /api/advertiser/retarget-pool",
+  "GET /api/advertiser/review-status",
   "GET /api/advertiser/settings",
   "GET /api/advertiser/settlement",
   "GET /api/advertiser/statement",

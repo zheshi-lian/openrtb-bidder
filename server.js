@@ -5783,45 +5783,7 @@ require('./routes_protocol')({ app, security });
 
 // P2 媒体侧 Waterfall GET|POST|PUT|DELETE /api/publisher/waterfall 已外置至 routes_publisher_extra.js
 
-// ===== ③ A/B 实验（bid_floor / demand_source / ecpm_weight 三组）=====
-app.get('/api/ab/experiments', security.requireAuth('admin'), async (req, res) => {
-  try {
-    const [rows] = await pool.query('SELECT * FROM ab_experiments ORDER BY id DESC');
-    res.json(rows.map(r => ({ ...r, config: safeJson(r.config) })));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/ab/experiments', security.requireAuth('admin'), async (req, res) => {
-  const b = req.body || {};
-  if (!String(b.name || '').trim()) return res.status(400).json({ error: 'name 必填' });
-  if (!['bid_floor', 'demand_source', 'ecpm_weight'].includes(b.kind)) return res.status(400).json({ error: 'kind 必须是 bid_floor / demand_source / ecpm_weight' });
-  try {
-    const [r] = await pool.query('INSERT INTO ab_experiments (name,kind,config,status) VALUES (?,?,?,?)',
-      [String(b.name).trim(), b.kind, JSON.stringify(b.config || {}), 1]);
-    res.json({ ok: true, id: r.insertId });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.put('/api/ab/experiments/:id', security.requireAuth('admin'), async (req, res) => {
-  const id = +req.params.id; const b = req.body || {};
-  try {
-    const set = [], val = [];
-    if (b.name != null) { set.push('name=?'); val.push(String(b.name).trim()); }
-    if (b.config != null) { set.push('config=?'); val.push(JSON.stringify(b.config)); }
-    if (b.status != null) { set.push('status=?'); val.push(Number(b.status) ? 1 : 0); }
-    if (!set.length) return res.status(400).json({ error: '无可更新字段' });
-    val.push(id);
-    await pool.query('UPDATE ab_experiments SET ' + set.join(',') + ' WHERE id=?', val);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 实验结果：按变体汇总曝光 / 胜出 / 收入
-app.get('/api/ab/results', security.requireAuth('admin'), async (req, res) => {
-  try {
-    const [rows] = await pool.query(`SELECT exp_id, variant_key, COUNT(*) exposures,
-      COALESCE(SUM(won),0) wins, COALESCE(SUM(price_micros),0)/1e6 revenue_cny
-      FROM ab_exposure GROUP BY exp_id, variant_key ORDER BY exp_id, variant_key`);
-    res.json(rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+require('./routes_ab')({ app, pool, security, safeJson }); // ③ A/B 实验（bid_floor / demand_source / ecpm_weight）
 
 // 真频次(reach/frequency)：基于 bid_win_log.device_id（canonical 设备标识，无原始 PII）聚合
 // reach=去重设备数，frequency=人均曝光数；同时给出频次分布（1/2-3/4-5/6+ 次），支撑频次上限决策。
@@ -6047,45 +6009,7 @@ require('./routes_attribution_console').mount({ app, pool, security, attribution
   // 跨文件无法直接赋值，故以回调形式交给模块调用。
   invalidateAttribCfg: () => { attribCfgCache = { ts: 0, map: {} }; } });
 
-// ===== 信任层：ads.txt / app-ads.txt / sellers.json（公网只读，买方采买前必查）=====
-app.get('/ads.txt', (_, res) => { res.type('text/plain'); res.send(trust.adsTxtContent()); });
-app.get('/app-ads.txt', (_, res) => { res.type('text/plain'); res.send(trust.appAdsTxtContent()); });
-app.get('/sellers.json', async (_, res) => {
-  const body = await trust.sellersJson();
-  // 缓存策略必须显式：不设 cache-control 时买方会按【7 天】缓存自己的抓取结果——
-  // 意味着我们清完脏数据后，对方要一周后才看得到。定 1 小时：既能被缓存，又不至于让变更卡一周。
-  res.set('Cache-Control', 'public, max-age=3600');
-  res.json(body);
-});
-// 运营审计：为什么某个媒体没进 sellers.json（公开文件里不能放排除原因——那等于把内部问题摊给买方）
-app.get('/api/trust/sellers-audit', security.requireAuth('admin'), async (req, res) => {
-  try {
-    await trust.sellersJson();   // 先生成一次，保证审计数据与当前库一致
-    res.json(trust.sellersAudit());
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 供给链自查：管理员可查任意域；媒体只能查/爬「自己的」域（合规：只抓媒体自己声明的站点）
-function trustDomainAllowed(req, d) {
-  const who = req.account || {};
-  if (who.t === 'admin') return true;
-  if (who.t === 'publisher') return String(who.s || '').toLowerCase() === String(d || '').toLowerCase();
-  return false;
-}
-app.post('/api/trust/crawl/:domain', security.requireAuth('admin', 'publisher'), async (req, res) => {
-  const d = normalizeDomain(decodeURIComponent(req.params.domain));
-  if (!trustDomainAllowed(req, d)) return res.status(403).json({ error: '无权查询他人域名的供给链' });
-  try {
-    const a = await trust.crawl(d, 'ads.txt');
-    const b = await trust.crawl(d, 'app-ads.txt');
-    res.json({ domain: d, ads_txt: a, app_ads_txt: b, supply_chain: await trust.supplyChainStatus(d) });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/trust/status/:domain', security.requireAuth('admin', 'publisher'), async (req, res) => {
-  const d = normalizeDomain(decodeURIComponent(req.params.domain));
-  if (!trustDomainAllowed(req, d)) return res.status(403).json({ error: '无权查询他人域名的供给链' });
-  try { res.json(await trust.supplyChainStatus(d)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+require('./routes_trust')({ app, security, trust, normalizeDomain }); // 信任层：/ads.txt、/app-ads.txt、/sellers.json、/api/trust/*、/api/admin/trust/normalize-seller-ids
 
 // ===== Pacing 域（2026-10-25 拆出 → routes_pacing.js）=====
 require('./routes_pacing').mount({ app, pacing, assertCampaignOwner, normTimezone, normalizeFreqCap });
