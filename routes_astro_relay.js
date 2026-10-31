@@ -187,6 +187,11 @@ const PLACEMENTS = {
   site_view:            { hint: '站内-应用内View位',   format: 'view',         pk: 'site' },
   site_icon:            { hint: '站内-图标下载位',     format: 'icon',         pk: 'site' },
   site_push:            { hint: '站内-推送位',         format: 'push',         pk: 'site' },
+  // ── 美图 / 今日星历（2026-10-31 新增免费工具产品，publisher=dellai.xyz=lihuan_3920）──
+  t2i_credit:           { hint: '美图-激励位',         format: 'rewarded',     pk: 't2i' },
+  t2i_native:           { hint: '美图-信息流位',       format: 'native',       pk: 't2i' },
+  starcal_unlock:       { hint: '星历-激励位',         format: 'rewarded',     pk: 'starcal' },
+  starcal_native:       { hint: '星历-信息流位',       format: 'native',       pk: 'starcal' },
 };
 app.get('/api/publisher/boot', async (req, res) => {
   try {
