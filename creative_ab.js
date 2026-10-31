@@ -97,16 +97,23 @@ function computeAllocation(list) {
 // 按 Beta 后验抽版本；无变体时返回 null（调用方回退到 campaign.creative_html）
 // 选中权重 = Thompson 后验 × 预算公平分配权重(fair)，实现「择优 + 均摊」同时生效。
 // 传入 format 时只在该格式的已审素材中抽样（竞价侧按请求 ad_type 选版，避免 native 请求拿到 icon 素材）
+// 优化目标（P0 修复 2026-10-31）：需求是「识别高转化素材」，此前 successes 只用 clicks——
+// 优化的是 CTR，转化信号完全没进权重。现在转化以 CONV_WEIGHT 计入 Beta 成功数：
+// Thompson 后验 = Beta(1 + clicks + 8×conv, 1 + imps - clicks + 伪失败)。
+// 不用纯 conversions 当成功数：转化稀疏（多数计划 0 转化），纯 conv 后验会长期近似均匀、
+// 退化成纯探索；clicks 保留平滑探索梯度，conv 把真正出转化的素材显著上移。
+const CONV_WEIGHT = 8;
 async function pick(cid, format) {
   const vs = await variants(cid, format);
   if (!vs.length) return null;
   const scored = computeAllocation(computeFatigue(vs)).map(v => {
     const clicks = Number(v.clicks) || 0;
     const imps = Number(v.impressions) || 0;
+    const convs = Number(v.conversions) || 0;
     // 疲劳素材注入伪失败 → 后验下移 → 被抽中概率下降（软降权，不硬断投）
     const pseudoFail = Math.round((v.fatigue || 0) * imps * 0.6);
     // fair=预算公平分配权重：欠投素材升权、过投素材降权，乘进 Thompson 采样比较
-    return { ...v, successes: clicks, failures: Math.max(0, imps - clicks) + pseudoFail, weight: v.fair || 1 };
+    return { ...v, successes: clicks + convs * CONV_WEIGHT, failures: Math.max(0, imps - clicks) + pseudoFail, weight: v.fair || 1, convs };
   });
   return ecpm.thompsonPick(scored, { weightKey: 'weight' });
 }

@@ -1280,17 +1280,32 @@ async function pickCreative(campaignId, format, ctx, pinnedId) {
       const exact = rows.filter(r => String(r.format) === f);
       const pool = exact.length ? exact : rows;
       const n = pool.length;
-      const idxKey = `ab:${campaignId}:${f}`;
-      const cur = (await cache.get(idxKey)) || 0;
-      const pick = pool[cur % n];
-      cache.set(idxKey, (cur + 1) % n, 0).catch(() => {});
+      // P0 修复（2026-10-31）：主投放链路此前是纯轮播（cache 计数取模）——Thompson 只在
+      // /openrtb2/bid（bid_kernel）生效，流量最大的 SSP 链路「识别高转化素材 → 提高权重」从未发生，
+      // creative_loop 593 轮全部 insufficient 正是均匀曝光的直接后果。现在同 bid_kernel 一样走
+      // creativeAb.pick：Thompson 后验（点击 + 加权转化）× 预算公平分配权重 × 疲劳降权。
+      // pick 为空/异常/选中素材不在当前格式池时，回退原轮播（行为可回滚）。
+      let abPick = null;
+      try { abPick = await creativeAb.pick(campaignId, f); } catch (e) { abPick = null; }
+      const abUsable = abPick
+        && (exact.length ? String(abPick.format) === f : true)   // 有精确形态素材时不允许轮到 'any' 兜底（与下方轮播同纪律）
+        && pool.some(r => Number(r.id) === Number(abPick.id));
+      const pick = abUsable
+        ? pool.find(r => Number(r.id) === Number(abPick.id))
+        : pool[((await cache.get(`ab:${campaignId}:${f}`)) || 0) % n];
+      if (!abUsable) {
+        const idxKey = `ab:${campaignId}:${f}`;
+        const cur = (await cache.get(idxKey)) || 0;
+        cache.set(idxKey, (cur + 1) % n, 0).catch(() => {});
+      }
       // 上下文动态文案变量：广告主可在素材标题/正文/落地页里写 ${MOMENT_LABEL}、${DAY_PART}、
       // ${CATEGORY}、${LANG}…（此前只支持 PUBLISHER/KEYWORD/CID 三个）。未知变量原样保留，
       // 便于广告主自己发现拼写错误，而不是拿到一句被悄悄删空的文案。
       const sub = subOf(ctx, campaignId);
       return {
         id: pick.id, title: sub(pick.title), type: pick.type, format: pick.format, content: sub(pick.content),
-        mediaUrl: pick.media_url, landingUrl: sub(pick.landing_url), width: pick.width, height: pick.height, abTotal: n,
+        mediaUrl: pick.media_url, landingUrl: sub(pick.landing_url), width: pick.width, height: pick.height,
+        abTotal: n, abMode: abUsable ? 'thompson' : 'roundrobin',
         durationSec: Number(pick.duration_sec) || 0
       };
     }
@@ -6123,6 +6138,10 @@ require('./routes_dsp').mount({ app, pool, security, publisherOrApiKey,
   listPartners: () => DEMAND_PARTNERS,
   addPartner: (p) => { if (!DEMAND_PARTNERS.find(x => x.name === p.name)) DEMAND_PARTNERS.push(p); },
   removePartner: (n) => { DEMAND_PARTNERS = DEMAND_PARTNERS.filter(p => p.name !== n); sspMod.syncDemand(DEMAND_PARTNERS); } });
+
+// ===== 私有协议适配层（P1-6，2026-10-31）：AppLovin MAX / Pangle 私有字段 → 内部特征结构 =====
+// 归一化纯函数不落库；未来私有协议直连流量在竞价入口调用 protocol.normalize() 进入同一套拍卖。
+require('./routes_protocol')({ app, security });
 
 // ===== P2 媒体侧 Waterfall：publisher 自助配置（与 /api/waterfall 同表 waterfall_rules，scope=媒体域名）=====
 // 设计：复用同一张表与同一套热路径过滤（scope IN (publisher,'*')），媒体创建的配置只作用于自己域名，
