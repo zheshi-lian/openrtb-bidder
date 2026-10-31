@@ -58,7 +58,7 @@
   .pub{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid #343946;
     background:#13151c;color:#c8ccd6;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
   .pub:hover{border-color:var(--acc2);color:#fff}
-  .pub.hot{background:rgba(139,92,246,.16);border-color:#8b5cf6;color:#9fd4ff;font-weight:600}
+  .pub.hot{background:rgba(139,92,246,.16);border-color:#8b5cf6;color:#c4b5fd;font-weight:600}
 </style>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
@@ -123,11 +123,11 @@
         <div style="font-size:12px;color:var(--mut)">📤 <b style="color:#c8ccd6">发布台</b> · 复制成平台格式，或直接去发布</div>
         <div class="pub-row" id="pubBtns"></div>
       </div>
-      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2a2e3a;border-radius:9px;background:rgba(139,92,246,.10);color:#9fd4ff;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
+      <button id="deepBtn" type="button" style="display:none;width:100%;margin-top:14px;padding:12px 20px;border:1px solid #2a2e3a;border-radius:9px;background:rgba(139,92,246,.10);color:#c4b5fd;font-weight:700;font-size:14px;cursor:pointer">⚡ 看视频解锁「AI 文案引擎」（3 版本成稿 + 渠道适配）</button>
       <div id="deepOut" style="margin-top:12px"></div>
       <div id="ai-native-zone" style="display:none">
         <div class="al-slot" data-placement="writing_ai_result" data-format="ai_result" data-cat="tools" data-geo="CN" data-defer="1"></div>
-        <div style="font-size:11px;color:#8496b3;margin-top:8px">或回答赞助商一道小题，直接解锁「AI 文案引擎」：</div>
+        <div style="font-size:11px;color:#9aa0ad;margin-top:8px">或回答赞助商一道小题，直接解锁「AI 文案引擎」：</div>
         <div class="al-slot" data-placement="writing_task" data-format="ai_task" data-cat="tools" data-geo="CN" data-defer="1"></div>
       </div>
     </div>
@@ -271,7 +271,7 @@
         .then(function (x) {
           if (!x.ok || !x.j || !x.j.ok) throw new Error((x.j && (x.j.message || x.j.error)) || '生成失败');
           $('deepOut').innerHTML = '<div style="border-top:1px solid #262a35;margin-top:12px;padding-top:12px;white-space:pre-wrap;line-height:1.9;font-size:14.5px">' +
-            '<b style="color:#9fd4ff">【AI 文案引擎 · 专业投放方案】</b>\n' + String(x.j.result || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>';
+            '<b style="color:#c4b5fd">【AI 文案引擎 · 专业投放方案】</b>\n' + String(x.j.result || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>';
           db.style.display = 'none';
           if (window.alTrack) alTrack('writing_deep_unlocked', {});
         }).catch(function (e) {
@@ -424,7 +424,7 @@
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
 <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
   <div class="al-slot" data-placement="writing_native" data-format="native" data-cat="tools" data-geo="CN"></div>
-  <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
+  <div style="font-size:11px;color:#9aa0ad;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
 <script>
 // ai_task 答对 → 直接解锁「AI 文案引擎」（与激励视频同一条 expand 路径）
