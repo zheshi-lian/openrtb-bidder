@@ -30,6 +30,8 @@ const listOnly = process.argv.includes('--list');
 const CORE = [
   // 打印型脚本：不输出 PASS 行，以「全部通过」结案，用 okPattern 判定
   { f: 'scripts/check_inline_js.js', note: '全站页面内联 JS 语法', okPattern: /全部通过/ },
+  // 路由外置的护栏：丢端点 / 重复注册（改新文件不生效）都在这里拦住
+  { f: 'scripts/verify_routes_parity.js', note: '路由清单与基线一致（无丢失/无重复）', okPattern: /结果: PASS/ },
   { f: 'scripts/verify_nav_ssot.js', note: '导航 SSOT 一致性' },
   { f: 'scripts/verify_dirnav_render.js', note: '三级目录真渲染' },
   { f: 'scripts/verify_media_lib.js', note: '素材库卡片/筛选/挑选' },

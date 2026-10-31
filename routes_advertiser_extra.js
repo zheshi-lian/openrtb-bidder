@@ -174,7 +174,12 @@ module.exports = function register(ctx) {
   });
 
   // ── 广告主级受众分布（来自 bid_win_log 自动落库字段，无需任何前端埋点）──────
-  app.get('/api/advertiser/audience', AUTH, async (req, res) => {
+  // ⚠ 原名 GET /api/advertiser/audience，与 routes_audience.js 的「受众列表」撞同一个
+  //   method+path（两个语义完全不同的资源），Express 先注册者胜 → 历史上内联这条在前，
+  //   受众列表接口被永久遮蔽（前端一直拿不到 items）。现改名 audience-distribution：
+  //   /api/advertiser/audience = 受众列表（routes_audience.js，与 POST 建受众同源），
+  //   /api/advertiser/audience-distribution = 曝光人群分布（本条，growth-insights.html 消费）。
+  app.get('/api/advertiser/audience-distribution', AUTH, async (req, res) => {
     const adv = await resolveAdvScope(req);
     if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
     try {

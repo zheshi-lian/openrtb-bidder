@@ -42,7 +42,8 @@
     且只展示聚合比率、不展示任何其他广告主的身份。竞品没有这条数据闭环，也就抄不走这一层。完整对比见 <a href="/competitor-benchmark.html" style="color:#c4b5fd">同簇基准 · 竞品对比</a>。</p>
   </div>
 
-  <!-- 自动受众画像（2026-10-24 五刀·④前台化）：/api/advertiser/audience 此前 0 前端引用。
+  <!-- 自动受众画像（2026-10-24 五刀·④前台化）：GET /api/advertiser/audience-distribution 此前 0 前端引用。
+       注：原 URL 是 /api/advertiser/audience，与「受众列表」撞名被遮蔽，2026-11-01 改名。
        数据来自 bid_win_log 服务端自动落库（OS/机型/地域/设备类型），零埋点、零上传；
        geo/os 维度支持「用作定向」一键回填建计划表单（与洞察深链同一套路）。 -->
   <div class="panel" id="card-audience">
@@ -125,7 +126,7 @@
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function loadAud() {
     var box = document.getElementById('audBody'); if (!box) return;
-    fetch('/api/advertiser/audience').then(r => r.json()).then(function (d) {
+    fetch('/api/advertiser/audience-distribution').then(r => r.json()).then(function (d) {
       if (d && d.error) { box.innerHTML = '<span style="color:#f87171">' + esc(d.error) + '</span>'; return; }
       var hasAny = DIMS.some(function (x) { return (d[x[0]] || []).length; });
       if (!hasAny) {
@@ -266,7 +267,7 @@
 <script src="/sitemap.js?v=6a561c386a"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
-<script src="/footer.js?v=76383f83cb"></script>
+<script src="/footer.js?v=bcb887968e"></script>
 <script src="/consent.js?v=760e9c14a7"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/copilot-widget.js?v=7defda2696"></script>
