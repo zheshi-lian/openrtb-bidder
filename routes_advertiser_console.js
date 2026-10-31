@@ -175,6 +175,33 @@ function validatePromotionFields(n, b) {
   return null;
 }
 
+// ── A 模块 · 实时预检 API（P1-4，2026-10-31）────────────────────────────
+// 此前合规引擎只有两个调用点（建计划 / 创意复检），都是「提交时报错」——广告主看不到
+// 「哪句话、哪个词、扣了几分」，前端把 issues[] 整个丢掉。这个端点把同一引擎暴露给
+// 建计划表单边填边检：不点提交就能看到命中项与扣分明细。
+// 匿名可用（预填阶段可能未登录）：纯文本扫描、不落库、不返回任何平台数据；
+// IP 限流 30 次/分钟，防止被当成免费违禁词检测 API 滥用。
+const _pfHits = new Map();
+app.post('/api/advertiser/preflight', async (req, res) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64) || 'anon';
+  const bkt = Math.floor(Date.now() / 60000);
+  const hit = _pfHits.get(ip);
+  if (!hit || hit.bkt !== bkt) _pfHits.set(ip, { bkt, n: 1 }); else hit.n += 1;
+  if (_pfHits.get(ip).n > 30) return res.status(429).json({ error: 'rate limited', hint: '预检 30 次/分钟，请稍后再试' });
+  const b = req.body || {};
+  try {
+    const r = compliancePreflight.preflight({
+      title: b.title || b.name || '',
+      html: [b.html, b.content, b.creative_html].filter(Boolean).join('\n'),
+      landing_url: b.landing_url || b.landingUrl || '',
+      app_category: b.app_category || '',
+    });
+    res.json(Object.assign({}, r, {
+      hint: '与建计划入口（POST /api/campaign）同引擎同分；score<threshold 或命中 block 规则时提交会被 400 拦截',
+    }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req, res) => {
   const { name, advertiser: advBody, budget_cny, country, app_category, creative_html, landing_url, target_cpm_cny, intent_tags,
           goal_type, target_cpa_cny, target_roas, daily_cap_cny, geo_country, schedule, creative_id, device_type, os, bid_floor_cny,

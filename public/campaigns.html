@@ -1331,21 +1331,46 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if(goal === 'CPM' && bid > 100) warnings.push('目标 CPM 偏高，建议先小额测试再放量');
  return { errors: errors, warnings: warnings, oks: oks };
  }
+ var _pfServer = null, _pfTimer = null, _pfLastSig = '';
  function updatePreflight(showToast){
  const list = document.getElementById('preflightList');
  const summary = document.getElementById('preflightSummary');
  if(!list) return null;
  const pf = collectPreflight();
+ // ── 服务端合规预检（P1-4）：与建计划入口同引擎，边填边检不点提交 ──
+ // 此前引擎只在提交时报错、前端把 issues[] 整个丢掉。现在签名（名称+素材+落地页）变化时
+ // debounce 600ms 调 /api/advertiser/preflight，把命中项/扣分明细渲染进同一张清单。
+ const _name = (document.getElementById('name').value || '');
+ const _html = (document.getElementById('creative').value || '');
+ const _url = (document.getElementById('url').value || '');
+ const _sig = _name + '|' + _html + '|' + _url;
+ if ((_name + _html + _url).trim() !== '' && _sig !== _pfLastSig){
+ _pfLastSig = _sig;
+ clearTimeout(_pfTimer);
+ _pfTimer = setTimeout(function(){
+ fetch('/api/advertiser/preflight', { method:'POST', headers:{'Content-Type':'application/json'},
+ body: JSON.stringify({ title: _name, html: _html, landing_url: _url }) })
+ .then(function(r){ return r.json(); })
+ .then(function(d){ _pfServer = (d && d.issues) ? d : null; updatePreflight(); })
+ .catch(function(){ _pfServer = null; });
+ }, 600);
+ }
+ const _sIss = (_pfServer && _pfServer.issues) || [];
+ const _sBlocked = !!(_pfServer && _pfServer.blocked);
  const rows = [];
  pf.errors.forEach(function(x){ rows.push('<li class="err">⛔ ' + escAi(x) + '</li>'); });
+ _sIss.forEach(function(x){ rows.push('<li class="'+(x.level==='block'?'err':'warn')+'">🛡 合规预检 [' + escAi(x.code) + '] ' + escAi(x.detail) + '（-' + Number(x.penalty||0) + ' 分）</li>'); });
+ if (_pfServer && _pfServer.score != null && _sIss.length) rows.push('<li class="'+(_sBlocked?'err':'ok')+'">🛡 合规得分 ' + Number(_pfServer.score) + ' / 100（拦截线 ' + Number(_pfServer.threshold||60) + '）</li>');
  pf.warnings.forEach(function(x){ rows.push('<li class="warn">⚠ ' + escAi(x) + '</li>'); });
  pf.oks.forEach(function(x){ rows.push('<li class="ok">✓ ' + escAi(x) + '</li>'); });
  list.innerHTML = rows.length ? rows.join('') : '<li class="info">填写后自动检查</li>';
  if(summary){
- summary.textContent = pf.errors.length
- ? ('⛔ ' + pf.errors.length + ' 个阻塞项')
- : (pf.warnings.length ? ('⚠ ' + pf.warnings.length + ' 个提醒 · 可以创建') : '✓ 检查通过');
- summary.style.color = pf.errors.length ? '#fca5a5' : (pf.warnings.length ? '#fbbf24' : '#86efac');
+ const nErr = pf.errors.length + (_sBlocked ? 1 : 0);
+ const nWarn = pf.warnings.length + _sIss.filter(function(x){ return x.level !== 'block'; }).length;
+ summary.textContent = nErr
+ ? ('⛔ ' + nErr + ' 个阻塞项（含合规预检）')
+ : (nWarn ? ('⚠ ' + nWarn + ' 个提醒 · 可以创建') : '✓ 检查通过');
+ summary.style.color = nErr ? '#fca5a5' : (nWarn ? '#fbbf24' : '#86efac');
  }
  if(showToast){
  if(pf.errors.length) UI.toast('还有阻塞项：' + pf.errors[0], 'err');
@@ -1472,7 +1497,17 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (btn) btn.textContent = "创建 Campaign";
  // 未登录的演示模式：明确告知"没有提交"，绝不伪造成功
  if (r.__demo) { UI.toast("演示模式（未登录）：计划未提交到平台。请登录广告主账号后再创建。","warn"); return; }
- if (!r.ok || (!d.ok && !d.duplicate)) { UI.toast("创建失败: "+(d.error||("HTTP "+r.status)),"err"); return; }
+ if (!r.ok || (!d.ok && !d.duplicate)) {
+ UI.toast("创建失败: "+(d.error||("HTTP "+r.status)),"err");
+ // 合规拦截（P1-4）：服务端返回了完整的 compliance.issues[]，此前前端只弹一个 toast 全丢掉——
+ // 广告主看不到"哪句话、哪个词、扣了几分"。现在渲染进预检清单并滚到那里逐条改。
+ if (d && d.code === 'COMPLIANCE_BLOCKED' && d.compliance && Array.isArray(d.compliance.issues)) {
+ _pfServer = d.compliance; updatePreflight();
+ const _box = document.getElementById('preflightBox');
+ if (_box) _box.scrollIntoView({ behavior:'smooth', block:'center' });
+ }
+ return;
+ }
  if (d.duplicate) { UI.toast("重复请求已拦截，已存在计划 #"+d.id,"info"); }
  else {
  lastCreatedId = d.id;
