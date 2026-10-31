@@ -1011,8 +1011,23 @@ app.post('/ssp/bid', async (req, res) => {
         winBid.adm = JSON.stringify(nat);
         winBid.ext = Object.assign({}, best.bid.ext, { ad_format: 'native', adm_type: 'native_json' });
       } else if (cr.type === 'push') {
+        // 【2026-10-31 修复】纯文本推送素材（标题 + 正文，最常见的写法）此前走 safeJson 得到 null，
+        // 媒体拿到的 ext.push 是空对象 —— 成交了却没有推送内容，推送位等于不出广告。
+        // 现在：content 是 JSON 就用 JSON；不是 JSON 则按 title/body 走标准 push 载荷构造。
+        // 注意 safeJson 解析失败返回 {}（不是 null）——只判真值会让空对象通过，
+        // 结果还是「成交了但 ext.push={}」。所以必须确认载荷里真的有内容。
+        const _pj = cr.content ? safeJson(cr.content) : null;
+        let _pp = (_pj && typeof _pj === 'object' && !Array.isArray(_pj) && (_pj.title || _pj.body || _pj.clickUrl)) ? _pj : null;
+        if (!_pp) {
+          const _pf = buildFormatAd('push', {
+            impid: best.bid.impid, cid: bestCid, publisher,
+            title: cr.title || ('赞助推广 #' + bestCid),
+            body: (cr.content && cr.content.length > 5 && cr.content.length < 200) ? cr.content : '',
+          });
+          _pp = (_pf && _pf.push) || null;
+        }
         winBid.adm = '';
-        winBid.ext = Object.assign({}, best.bid.ext, { ad_format: 'push', adm_type: 'push', push: cr.content ? safeJson(cr.content) : null });
+        winBid.ext = Object.assign({}, best.bid.ext, { ad_format: 'push', adm_type: 'push', push: _pp });
       } else {
         // HTML 类创意：若 content 是完整 HTML 则直接用；若是占位符（短字符串/无标签）则用 buildFormatAd 模板重新生成
         // view 形态此前被强制排除（丢掉广告主设计稿，只能看占位图）；现在改为「真实创意 + 坐标容器包裹」，

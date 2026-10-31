@@ -179,6 +179,17 @@ function PreFlight-Check($label, $script) {
   } catch { Write-Host "  [warn] $label preflight skipped: $_"; return $true }
 }
 
+# 2.6) 静态资源版本戳（2026-10-31）：public 下的 js/css 以 ?v=<md5> 引用并设 immutable 一年，
+#      改了文件却忘了刷 v=，老访客会继续跑旧脚本（track.js 的 UTM 采集就曾因此对回访用户不生效）。
+#      每次启动重刷一次哈希，幂等；失败不影响服务启动。
+Write-Host '=== 2.6) bump static asset versions ==='
+try {
+  $bump = Start-Process -FilePath $NODE -ArgumentList 'public/_bump_versions.js' -WorkingDirectory $root -WindowStyle Hidden -Wait -PassThru `
+          -RedirectStandardOutput (Join-Path $root '_bump.log') -RedirectStandardError (Join-Path $root '_bump.err')
+  if ($bump.ExitCode -eq 0) { Write-Host ('  [ok] ' + ((Get-Content -Encoding utf8 (Join-Path $root '_bump.log') -ErrorAction SilentlyContinue | Out-String).Trim())) }
+  else { Write-Host '  [warn] asset version bump failed, see _bump.err' }
+} catch { Write-Host "  [warn] asset version bump skipped: $_" }
+
 # 3) launch node services
 Write-Host '=== 3) launch ADX node services ==='
 $mainOk = PreFlight-Check 'server_8080' 'server.js'
