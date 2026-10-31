@@ -205,6 +205,7 @@ class AutoBid {
     const [rows] = await this.pool.query(
       `SELECT HOUR(w.created_at) AS h, w.ad_format AS f, w.country AS ct,
               COUNT(*) AS impressions,
+              COALESCE(SUM(w.price_micros),0) AS spend_micros,
               COALESCE(SUM(x.conversions),0) AS conversions,
               COALESCE(SUM(x.gmv),0) AS gmv
          FROM bid_win_log w
@@ -221,8 +222,10 @@ class AutoBid {
     const { cfg } = await this.load(campaignId);
     const min = Number((cfg && cfg.min_mult)) || DEFAULT_MIN;
     const max = Number((cfg && cfg.max_mult)) || DEFAULT_MAX;
-    const mode = (cfg && cfg.mode) || 'cpi';
-    const targetRoas = Number((cfg && cfg.target_roas)) || 0;
+    const mode = (cfg && cfg.mode && cfg.mode !== 'cpi') ? cfg.mode
+      : (/ROAS/i.test(String(c.goal_type || '')) ? 'roas' : (/CPA/i.test(String(c.goal_type || '')) ? 'cpa' : 'cpi'));
+    // ROAS 目标：计划行配置优先（adv_campaign.target_roas），auto_bid_config 兜底
+    const targetRoas = Number(cfg && cfg.target_roas) || Number(c.target_roas) || 0;
 
     // pLTV 价值档（2026-10-24）：有 CPA 目标即可算出档位（IAP 口径优先、行业先验标注 ltv_prior），
     // 缓存后热路径 tierSync() 优先用它；算不出（CPM 计划 / 无 ltvModel）时保持规则版近似。
@@ -249,11 +252,18 @@ class AutoBid {
       let mult = 1;
       if (ready && overallCvr > 0) {
         mult = cvr / overallCvr;
-        if (mode === 'roas' && targetRoas > 0 && impr) {
-          const gmvPerImpr = (Number(r.gmv) || 0) / impr;         // 该分段的千次曝光 GMV
-          const need = gmvPerImpr / targetRoas;                    // 目标 ROAS 下可承受的千次成本
-          const cur = (Number(r.gmv) || 0) > 0 ? mult : mult;      // 数据不足时保持 CVR 口径
-          mult = Number.isFinite(need) && need > 0 ? Math.max(min, Math.min(max, cur)) : mult;
+        // ROAS 分支（P0 修复 2026-10-31）：旧代码 `need` 算完没用、`cur` 两个分支都是 mult，
+        // tROAS 在分段引擎里完全不生效（死代码）。现在用分段真实 ROAS 对目标 ROAS 的比值定乘子：
+        //   mult = 分段ROAS / 目标ROAS —— 超目标的分段加价抢量，低于目标的减价止损。
+        // 分段花费 = SUM(bid_win_log.price_micros)（清盘价，真实成本口径）。
+        // 无花费或无 GMV 的分段保持 CVR 口径乘子（数据不足不瞎调，与冷启动纪律一致）。
+        if (mode === 'roas' && targetRoas > 0) {
+          const spendCny = (Number(r.spend_micros) || 0) / 1e6;
+          const gmvCny = Number(r.gmv) || 0;
+          if (spendCny > 0 && gmvCny > 0) {
+            const roasSeg = gmvCny / spendCny;
+            mult = Math.max(min, Math.min(max, roasSeg / targetRoas));
+          }
         }
         mult = Math.max(min, Math.min(max, mult));
       }

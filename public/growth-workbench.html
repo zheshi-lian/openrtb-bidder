@@ -165,21 +165,47 @@ async function abLoad(){
   document.getElementById('abConfig').innerHTML =
     '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'
     + '<span>状态：<b style="color:'+(on?'#34d399':'#fbbf24')+'">'+(on?'已开启':'未开启')+'</b></span>'
-    + '<span>模式：<b>'+esc((c&&c.mode)||'cpi')+'</b></span>'
+    + '<span>模式：<select id="abMode" class="input" style="width:auto;padding:4px 8px">'
+    +   '<option value="cpi"'+((c&&c.mode)!=='roas'?' selected':'')+'>cpi（转化率分段）</option>'
+    +   '<option value="roas"'+((c&&c.mode)==='roas'?' selected':'')+'>roas（tROAS 分段）</option>'
+    + '</select></span>'
+    + '<span>目标 CPA ¥<input id="abTcpa" class="input" type="number" step="0.01" min="0" style="width:90px;padding:4px 8px" value="'+(c&&Number(c.target_cpa_cny)?Number(c.target_cpa_cny):'')+'" placeholder="选填"></span>'
+    + '<span>目标 ROAS <input id="abTroas" class="input" type="number" step="0.1" min="0" style="width:80px;padding:4px 8px" value="'+(c&&Number(c.target_roas)?Number(c.target_roas):'')+'" placeholder="选填"></span>'
+    + '<button id="abSave" class="btn">保存配置</button>'
     + '<button id="abToggle" class="btn '+(on?'btn-secondary':'')+'">'+(on?'关闭自动出价':'开启自动出价')+'</button>'
     + '<button id="abLearn" class="btn btn-secondary">重新学习分段</button>'
     + '</div>'
-    + '<div class="hint" style="margin-top:8px">价值档：'+(cfg.value_tier_active
+    + '<div class="hint" style="margin-top:8px">roas 模式：分段真实 ROAS（GMV/清盘花费）对目标 ROAS 的比值定乘子，超目标加价、低于减价；目标 ROAS 未填时回落计划行的 target_roas，再无则保持转化率口径。价值档：'+(cfg.value_tier_active
         ? esc(JSON.stringify(cfg.value_tier_active))
         : '未激活（'+esc(cfg.value_tier&&cfg.value_tier.source||'rule-approx')+'——'+esc(cfg.value_tier&&cfg.value_tier.note||'')+'）')+'</div>'
     + '<div class="hint">已学分段 '+(cfg.segments||[]).length+' 个；学习数据源：近 14 天成交（bid_win_log × conv_log）。</div>';
   document.getElementById('abSimWrap').style.display = '';
-  document.getElementById('abToggle').onclick = async function(){
+  // 组装 PUT 体：此前开关只发 {campaign_id, enabled}，setConfig 的 ON DUPLICATE 会把 mode/目标
+  // 重置回默认——每次开关都在静默清空配置。现在统一带上当前表单值。
+  function abBody(enabled){
+    return {
+      campaign_id: cid,
+      enabled: enabled ? 1 : 0,
+      mode: document.getElementById('abMode').value,
+      target_cpa_cny: Number(document.getElementById('abTcpa').value) || 0,
+      target_roas: Number(document.getElementById('abTroas').value) || 0,
+    };
+  }
+  document.getElementById('abSave').onclick = async function(){
+    const body = abBody(on);
+    if (body.mode === 'roas' && !body.target_roas){ UI.toast('roas 模式请先填目标 ROAS（或回落计划行 target_roas）', 'warn'); }
     this.disabled = true;
-    const r = await api('/api/auto-bid/config?campaign_id='+cid, { campaign_id: cid, enabled: on?0:1 }, 'PUT');
+    const r = await api('/api/auto-bid/config?campaign_id='+cid, body, 'PUT');
     this.disabled = false;
     if (r.error){ UI.toast(r.error, 'err'); return; }
-    UI.toast(on ? '已关闭自动出价' : '已开启自动出价', 'ok'); abLoad();
+    UI.toast('自动出价配置已保存', 'ok'); abLoad();
+  };
+  document.getElementById('abToggle').onclick = async function(){
+    this.disabled = true;
+    const r = await api('/api/auto-bid/config?campaign_id='+cid, abBody(!on), 'PUT');
+    this.disabled = false;
+    if (r.error){ UI.toast(r.error, 'err'); return; }
+    UI.toast(!on ? '已开启自动出价' : '已关闭自动出价', 'ok'); abLoad();
   };
   document.getElementById('abLearn').onclick = async function(){
     this.disabled = true; this.textContent = '学习中…';
