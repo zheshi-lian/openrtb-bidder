@@ -7,9 +7,9 @@
 // 此前 POST /api/ml/model、/api/ml/calibrate 等裸注册可匿名变更模型状态（孤儿端点分诊发现）。
 const security = require('./security');
 
-let app, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift;
+let app, pool, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift;
 function mount(c) {
-  app = c.app; brandSafety = c.brandSafety; anticheat = c.anticheat; ml = c.ml;
+  app = c.app; pool = c.pool; brandSafety = c.brandSafety; anticheat = c.anticheat; ml = c.ml;
   runShadowDrift = c.runShadowDrift; lastShadowDrift = c.lastShadowDrift;
 // ===== 品牌安全策略 =====
 app.get('/api/brand-safety/:cid', async (req, res) => {
@@ -103,6 +103,30 @@ app.post('/api/ml/model', security.requireAuth('admin'), async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/ml/models', (_, res) => res.json(ml.registry.list()));
+
+// ===== 品牌安全黑名单（domain / keyword / bundle）=====
+// 2026-11-01 从 server.js 并入：与上面的品牌安全策略同属"品牌安全"域，
+// 此前挂在主文件里，改黑名单要跨文件找。策略是「按计划配置」，黑名单是「平台级清单」，两者互补。
+app.get('/api/bs/blacklist', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM bs_blacklist ORDER BY id DESC');
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/bs/blacklist', security.requireAuth('admin'), async (req, res) => {
+  const b = req.body || {};
+  if (!['domain', 'keyword', 'bundle'].includes(b.kind)) return res.status(400).json({ error: 'kind 必须是 domain / keyword / bundle' });
+  if (!String(b.value || '').trim()) return res.status(400).json({ error: 'value 必填' });
+  try {
+    const [r] = await pool.query('INSERT INTO bs_blacklist (kind,value,scope,enabled) VALUES (?,?,?,1)',
+      [b.kind, String(b.value).trim().slice(0, 190), String(b.scope || '*').trim()]);
+    res.json({ ok: true, id: r.insertId });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.delete('/api/bs/blacklist/:id', security.requireAuth('admin'), async (req, res) => {
+  try { await pool.query('DELETE FROM bs_blacklist WHERE id=?', [+req.params.id]); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 }
 module.exports = { mount };

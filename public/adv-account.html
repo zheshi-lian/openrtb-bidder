@@ -1031,7 +1031,9 @@ async function openAdvStatement(){
       '<div class="tot">合计消耗：¥' + Number(d.total_spend_cny||0).toFixed(2) + ' · 合计计费曝光：' + (d.total_impressions||0) + '</div>' +
       '<h2>按计划 TOP10</h2><table><thead><tr><th>计划</th><th style="text-align:right">消耗（元）</th><th style="text-align:right">曝光</th></tr></thead><tbody>' + tops + '</tbody></table>' +
       '<div class="note">口径：adv_ledger 计费账本（billable=1，二价清算）；GMV/转化见结算对账面板，本单只列消耗侧。争议以账本为准。<br>生成时间：' + new Date().toLocaleString() + '</div>' +
-      '<' + 'script>setTimeout(function(){window.print()},300)</script></body></html>');
+      // ⚠ 字符串里不能出现字面量 script 结束标签：HTML 解析器不认 JS 字符串边界，会在此提前
+      //   闭合 script 块 → 整页 JS 全废（本页 2026-11-01 因此整块失效）。用 <\/script> 转义。
+      '<script>setTimeout(function(){window.print()},300)<\/script></body></html>');
     w.document.close();
   } catch(e){ if (msg) msg.textContent = e.message; }
 }
