@@ -45,7 +45,10 @@ const location = { search: '' };
 let api;
 try {
   api = new Function('document', 'localStorage', 'location',
-    'var _advCrCache={}; function _esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}'
+    // 页面里 CR_SPEC 由 loadSpec() 异步拉取 /api/creative-lib/spec 填充（adv-media.html 顶部，
+    // 位于本脚本抽取起点 var PICK_KEY 之前）。Node 桩里必须补这个空声明，否则 specIssueOf 抛
+    // ReferenceError —— 空对象即"规格未加载"，与页面首帧行为一致（不渲染规格徽标）。
+    'var _advCrCache={}; var CR_SPEC={}; function _esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}'
     + code + '; return { renderLib, renderPickBar, crCardHtml, crPerf, crUsable, togglePick, clearPick,'
     + ' setCache: v => { _advCrCache = v; }, PICK: PICK, pickAllFiltered: pickAllFiltered };')(
     { getElementById: id => els[id] || null, addEventListener: function(){} }, localStorage, location);
