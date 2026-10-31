@@ -71,9 +71,8 @@
       return '<b>' + esc(l.no + ' ' + l.short) + '</b>（' + esc(l.outcome || '') + '）';
     }).join(' · ');
     box.innerHTML =
-      '<h3 class="rm-h">三条链路怎么咬合 <i>点链路直达演示页</i></h3>' +
-      '<div class="rm-d">整个平台只有<b>三条各自独立的链路</b>，共享同一套记账口径：' + intro +
-        '。<b>点上面的链路直达对应演示页</b>，走完再回全景对全景。</div>' +
+      '<h3 class="rm-h">三条链路怎么咬合</h3>' +
+      '<div class="rm-d">三条链路<b>共享同一套记账口径</b>：' + intro + '。</div>' +
       '<div class="rm-row rm-btns">' + btns + '</div>' +
       '<div class="rm-d" id="demoRmDesc"></div>';
     if (host.parentNode) host.parentNode.replaceChild(box, host);
@@ -85,17 +84,12 @@
     function descOf(k) {
       if (k === 'all') {
         return '<b>三条链路怎么咬合：</b>' + esc(cat.spine || '') +
-          '<br><b>怎么看：</b>点链路直达对应演示页，走完一条再切另一条——看同一笔钱在对面怎么记账，' +
-          '两处能对上，才是真的跑通。悬停按钮可先预览每条链路讲什么。';
+          '<br>看同一笔钱在对面怎么记账，两处能对上，才是真的跑通。';
       }
       var l = null;
       for (var i = 0; i < cat.links.length; i++) { if (cat.links[i].key === k) l = cat.links[i]; }
       if (!l) return '';
-      var html = '<b>' + esc(l.no + ' ' + l.short) + '：</b>' + esc(l.desc) +
-        '<br><b>人话：</b>' + esc(l.tell || '') +
-        '<br><b>每一笔落在哪张表：</b><span class="rm-t">' + esc(l.table) + '</span>' +
-        '<br><b>点击上方按钮直达该演示页 →</b>';
-      return html;
+      return '<b>' + esc(l.no + ' ' + l.short) + '：</b>' + esc(l.desc);
     }
     function descCorrespond(k) {
       var html = descOf(k);

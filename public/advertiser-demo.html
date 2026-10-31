@@ -62,44 +62,22 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 <div style="padding:0 22px;line-height:1.6;color:#9aa0ad">三条链路 · <b style="color:#eceef2">① 广告主链路（本页）</b> ｜ <a href="/publisher-demo.html" style="color:#c4b5fd;">② 开发者链路</a> ｜ <a href="/operations-demo.html" style="color:#c4b5fd;">③ 运营·对账链路</a></div>
 <header>
   <h1>广告主演示 · 你定目标，系统管执行</h1>
-  <div class="sub">本页结构：<b>主线（分工与真实证据导流，无模拟数据）</b>→ 引擎内部（机制逐个拆开）→ AI 引擎解释力 → <b>目标形态（愿景推演，各步标注现状）</b>→ 能力矩阵 → 真实控制台对照。要看引擎当场真的在跑：<a href="/home.html#live" style="color:#c4b5fd">首页发起一次真实竞价</a>。实际上手步骤见页尾「从演示到上手」。与 <a href="/publisher-demo.html">开发者演示</a> 互补，入口在 <a href="/demo.html">演示中心</a>。</div>
+  <div class="sub">日预算、出价目标、行业由你定；定向、出价、分发、对账由系统做——<b>每一笔消耗可解释、可对账</b>。与 <a href="/publisher-demo.html">开发者演示</a> 互补，入口在 <a href="/demo.html">演示中心</a>。</div>
 </header>
 <div style="padding:0 22px">
 
 <!-- 路线图：三条链路导览（共享组件 /demo-roadmap.js，与 publisher-demo 同一份实现） -->
 <div id="demo-roadmap" data-prefer="adv"></div>
 
-<!-- ═══ 主线 · 投放怎么跑，证据在哪看（全部真实链路，无模拟数据）═══ -->
+<!-- ═══ 主线：投放三步，每步给验证入口 ═══ -->
 <div class="panel" data-link="adv" style="border:2px solid var(--accent)">
-  <h3 style="margin:0 0 6px">主线 · 投放怎么跑，证据在哪看 <span class="tag" style="background:rgba(124,58,237,.13);color:#c4b5fd">全部真实链路 · 无模拟数据</span></h3>
-  <div class="sub" style="font-size:12px">投放分工：<b>目标与预算你定，定向 / 出价 / 分发 / 对账系统做</b>。本页不注入模拟流量、不显示模拟数据——每一步给的是正在运行的真实链路证据入口，当场可验证。</div>
+  <h3 style="margin:0 0 6px">投放怎么跑 <span class="tag">你定目标 · 系统执行 · 逐笔对账</span></h3>
 
   <div class="journey">
-    <div class="jstep"><div class="jn">1</div><h3>① 你定目标与预算</h3><div class="jd">日预算、出价目标、行业。控制台对应：<a href="/growth-checklist.html" style="color:#a78bfa">开投准备清单</a> → <a href="/campaigns.html" style="color:#a78bfa">建计划</a>（支持 AI 一句话建计划：AI 拆字段、你确认后进审核）。</div></div>
-    <div class="jstep"><div class="jn">2</div><h3>② 系统执行与调优</h3><div class="jd">定向、eCPM′ 出价、跨站流量分发、逐小时节奏调优——点开下方「引擎内部」逐模块拆开验证，每个决策可解释。</div></div>
-    <div class="jstep"><div class="jn">3</div><h3>③ 结果可对账</h3><div class="jd">消耗 / 曝光 / 点击 / 转化逐笔落表；S2S 逐笔对账，<a href="/operations-demo.html" style="color:#a78bfa">运营·对账演示</a> 用公开端点当场互印三本账。</div></div>
+    <div class="jstep"><div class="jn">1</div><h3>你定目标与预算</h3><div class="jd">日预算、出价目标（激活 / 付费 / ROAS）、行业。控制台：<a href="/growth-checklist.html" style="color:#a78bfa">开投准备清单</a> → <a href="/campaigns.html" style="color:#a78bfa">建计划</a>（支持 AI 一句话建计划：AI 拆字段、你确认后进审核）。</div></div>
+    <div class="jstep"><div class="jn">2</div><h3>系统执行与调优</h3><div class="jd">定向、eCPM′ 出价、跨站流量分发、逐小时节奏调优——<b>下方「引擎内部」逐模块拆开验证</b>，每个决策可解释。</div></div>
+    <div class="jstep"><div class="jn">3</div><h3>每一笔可对账</h3><div class="jd">消耗 / 曝光 / 点击 / 转化逐笔落表。当场验证：<a href="/home.html#live" style="color:#a78bfa">▶ 看一次真实竞价</a>（参拍方、出价、二价结算、原始报文）· <a href="/operations-demo.html" style="color:#a78bfa">三本账互印</a> · 登录后看 <a href="/adv-report.html" style="color:#a78bfa">分维度报表</a>。</div></div>
   </div>
-
-  <div class="grid" style="margin-top:4px">
-    <div class="fcard">
-      <h3>看一次真实竞价 <span class="badge">首页 LIVE</span></h3>
-      <div class="sub">向竞价引擎发一个真实 OpenRTB 请求：参拍买方与出价实时返回、二价结算价、原始报文逐字段可查——<b>单次、可复现、非录屏</b>。</div>
-      <div style="margin-top:auto"><a href="/home.html#live" style="color:#c4b5fd">▶ 到首页发起一次真实竞价 →</a></div>
-    </div>
-    <div class="fcard">
-      <h3>三本账当场互印 <span class="badge">公开端点</span></h3>
-      <div class="sub">广告主消费 = 媒体分成 + 平台毛利，同一 imp_id 串账；公开只读端点的真实聚合，访客无需登录即可核对口径。</div>
-      <div style="margin-top:auto"><a href="/operations-demo.html" style="color:#c4b5fd">运营·对账演示 →</a></div>
-    </div>
-    <div class="fcard">
-      <h3>逐笔账本 <span class="badge">登录后</span></h3>
-      <div class="sub">分维度报表（曝光 / 真人占比 / 点击 / 转化 / 花费 / ROAS）与逐行结算真表——你后台看到的和平台内部核对的是同一份数据。</div>
-      <div style="margin-top:auto"><a href="/adv-report.html" style="color:#c4b5fd">分维度报表 →</a>　<a href="/reports.html" style="color:#c4b5fd">结算报表 →</a></div>
-    </div>
-  </div>
-
-  <div class="small" style="margin-top:10px;padding:10px;background:rgba(139,92,246,.08);border-radius:8px;border:1px solid rgba(139,92,246,.2)">
-    <b style="color:var(--accent)">为什么本页不再跑模拟竞价</b>：重复的模拟日志没有信息量，注入的模拟流量也不是真实用户。要看引擎真的在跑，用上面的「看一次真实竞价」（可反复发起、每次回传都不同）；要看账算得对不对，用「三本账当场互印」。
   </div>
 </div>
 
@@ -290,33 +268,28 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     </div>
   </div>
 
-  <!-- ⑥ 能力矩阵（广告主视角） -->
+  <!-- 能力对照（广告主视角）：竞品列为行业常见水平的概括；我方列只写可当场验证的事实 -->
   <div class="panel">
-    <h3 style="margin:0 0 8px">⑥ 能力矩阵（广告主视角） <span class="tag">平台定位</span></h3>
-    <div class="sub" style="font-size:12px">从广告主视角对比：AppLovin / Mintegral / AppLink 的能力差异。</div>
+    <h3 style="margin:0 0 8px">能力对照（广告主视角） <span class="tag">我方每一项都可当场验证</span></h3>
     <div class="tablewrap"><table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px">
       <thead><tr style="background:#15171f;color:#d6d9e0">
         <th style="border:1px solid #23262f;padding:6px;text-align:left">能力维度</th>
-        <th style="border:1px solid #23262f;padding:6px">AppLovin</th>
-        <th style="border:1px solid #23262f;padding:6px">Mintegral</th>
+        <th style="border:1px solid #23262f;padding:6px">行业常见水平</th>
         <th style="border:1px solid #23262f;padding:6px">AppLink（我们）</th>
       </tr></thead>
       <tbody style="color:#dbe6f5">
-        <tr><td style="border:1px solid #23262f;padding:6px">最低充值</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ $100K+</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ 有门槛</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 不设最低</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">代管执行</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ AXON 目标驱动</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 半自动</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ 目标驱动 + 决策日志可审计</b></td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">AI 素材生成</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 收购补齐</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 部分形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 7 核心形态 + 6 种 AI 原生位</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">出价透明度</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ 黑盒</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ 黑盒</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ eCPM′ 可解释</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">对账方式</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ PDF 需商务</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ PDF 需商务</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ S2S 逐笔</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">实时效果</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 需登录查看</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 需登录查看</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 在线演示 · 当场可验证</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">开户方式</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ 销售导向</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="bad">✗ 销售导向</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 5 分钟自助</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">反作弊</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">广告形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 多形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 多形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 7 种核心（与 MAX / AdMob 同量纲）+ 6 种 AI 原生（引擎 19 位）</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">归因能力</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ Adjust（靠收购补齐）</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="mid">△ 外部 MMP</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ 自研归因</b>：S2S postback 回传 + 多触点归因 + SKAN 匿名归因 + 增量实验后端就绪，<b>归因报表 UI 已上线</b>（不依赖收购第三方 MMP）；仅「外部 MMP 对接配置面板」开发中</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">开户与起投</td><td style="border:1px solid #23262f;padding:6px;text-align:center">商务开户、报价面议为主</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 自助注册、无最低充值；余额 0 不参拍，花多少扣多少</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">清算规则</td><td style="border:1px solid #23262f;padding:6px;text-align:center">一价或黑盒，成交价常不透出</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ 二价清算</b>：报价 ≠ 结算，页面与报文都明示</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">出价透明度</td><td style="border:1px solid #23262f;padding:6px;text-align:center">黑盒模型，只给结果</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ eCPM′ 公式结构与因子含义公开（数值参数按公开边界不披露）</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">对账方式</td><td style="border:1px solid #23262f;padding:6px;text-align:center">月度对账单 / 需商务介入</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ S2S 逐笔对账</b> + 三本账公开端点互印（访客可核）</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">审核体验</td><td style="border:1px solid #23262f;padding:6px;text-align:center">只有状态，时长与原因常不可见</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 拒绝必附原因；队列数与近 30 天平均审核时长实时透出；预检达标自动放行</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">归因能力</td><td style="border:1px solid #23262f;padding:6px;text-align:center">依赖第三方 MMP 或收购补齐</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 自研归因报表：S2S 回传 + 多触点 + SKAN，不依赖外部 MMP</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">广告形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center">多形态覆盖</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 7 种核心（与 MAX / AdMob 同量纲）+ 6 种 AI 原生（引擎 19 位）</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">在线演示</td><td style="border:1px solid #23262f;padding:6px;text-align:center">无在线 demo，靠销售演示</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ 全部演示页真实接口</b>，见 <a href="/demo.html" style="color:#c4b5fd">演示中心</a></td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">反作弊</td><td style="border:1px solid #23262f;padding:6px;text-align:center">✓ 行业标配</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 设备指纹 + 漏斗不变量（转化数不得超过近 30 天曝光）</td></tr>
       </tbody>
     </table></div>
-    <div class="small" style="margin-top:12px;padding:10px;background:rgba(251,113,133,.08);border-radius:8px;border:1px solid rgba(251,113,133,.2)">
-      <b style="color:var(--bad)">⚠️ 行业经验警示</b>：最低充值、黑盒出价、销售导向开户、对账需商务介入——这些是<b>行业经验</b>，不是傲慢。我们的架构不同（竞价深度来自外部 DSP 接入，风险控制在 S2S 层），所以可以做不同的选择。详见 <a href="/product-spec.html#competitors" style="color:#c4b5fd">产品说明书 · 行业经验警示</a>。
-    </div>
+    <div class="small" style="margin-top:12px">对比口径：左列为公开资料与行业常见水平的概括（细节以各平台实际为准）；我方列的每一项都能在<a href="/demo.html" style="color:#c4b5fd">演示页</a>或<a href="/growth-checklist.html" style="color:#c4b5fd">控制台</a>当场验证——不认同哪一项，欢迎当场核对。</div>
   </div>
 
   <!-- ═══ 真实控制台对照：演示没占篇幅、但真实链路里天天在用的能力 ═══ -->
@@ -549,7 +522,7 @@ function simROI(){
 document.querySelector('#simROI').onclick = simROI;
 
 // ===== 初始化 =====
-log('广告主演示页就绪：主线「分工与真实证据导流」（无模拟数据）→ 引擎内部（eCPM\' / 瀑布流 / 效果 / S2S，已标注脚本示意项）→ AI 引擎解释力 → 目标形态推演（愿景，各步标注现状）→ 能力矩阵 → 真实控制台对照；页尾「从演示到上手」清单', 'g');
+log('广告主演示页就绪：投放三步（定目标 → 系统执行 → 逐笔对账）→ 引擎内部（已标注脚本示意项）→ AI 引擎解释力 → 目标形态推演（愿景，各步标注现状）→ 能力对照 → 真实控制台对照', 'g');
 </script>
 
 <!-- ═══ 从演示到上手（2026-10-28：弥合"演示理想路径"与"实际操作"的预期差）═══ -->
@@ -572,7 +545,7 @@ log('广告主演示页就绪：主线「分工与真实证据导流」（无模
 <script src="/sitemap.js?v=6a561c386a"></script>
 <script src="/nav.js?v=f0642d5e0a"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
-<script src="/demo-roadmap.js?v=e13c873977"></script>
+<script src="/demo-roadmap.js?v=4f452082b9"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=bcb887968e"></script>
