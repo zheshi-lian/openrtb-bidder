@@ -96,8 +96,13 @@ function runOne(item) {
   const fl = (out.match(/^\s*FAIL\s/gm) || []).length;
   const ms = Date.now() - started;
   let verdict;
+  // ⚠ 崩溃必须算失败：脚本中途抛异常时前面的 PASS 已经打印了，只数 PASS/FAIL 会把它判成
+  //   "跑了 33 条全过"——实际是后面 100 条根本没跑（2026-11-01 实测：verify_v5_growth
+  //   在 case_study 改 API 后崩在第 132 行，runner 却报 OK，差点当成全绿放行）。
+  //   所以：退出码非 0 且没有 okPattern 兜底时，一律 BROKEN。
+  const crashed = r.status !== 0 || (r.error && !/ETIMEDOUT|timed out/i.test(String(r.error.message)));
   if (r.error && /ETIMEDOUT|timed out/i.test(String(r.error.message))) verdict = 'TIMEOUT';
-  else if (r.status !== 0 && p === 0) verdict = 'BROKEN';
+  else if (crashed && !(item.okPattern && item.okPattern.test(out))) verdict = 'BROKEN';
   else if (fl > 0) verdict = 'FAIL';
   else if (p > 0) verdict = 'OK';
   else if (item.okPattern && item.okPattern.test(out) && r.status === 0) verdict = 'OK';

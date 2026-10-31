@@ -359,63 +359,8 @@ app.post('/api/platform/mode', security.requireAdmin('platform:mode'), async (re
   res.json({ ok: true, mode: m, note: m === 'production' ? '已切换到生产模式：新计划默认真实投放' : '已切换到测试模式：新计划默认沙箱' });
 });
 
-// ===== 账号级生产授权（管理员对每个广告主/媒体逐个放行）=====
-app.get('/api/account/producing/:id', security.requireAdmin('account:producing'), async (req, res) => {
-  const id = Number(req.params.id) || 0;
-  const [[acc]] = await pool.query('SELECT id,type,username,scope,display,producing_mode FROM accounts WHERE id=?', [id]).catch(() => [[]]);
-  if (!acc) return res.status(404).json({ error: 'account not found' });
-  res.json({ ok: true, id: acc.id, type: acc.type, username: acc.username, scope: acc.scope, display: acc.display,
-    producing_mode: Number(acc.producing_mode) === 1, label: Number(acc.producing_mode) === 1 ? '已授权生产扣费' : '测试模式（未授权）' });
-});
-app.post('/api/account/producing/:id', security.requireAdmin('account:producing'), async (req, res) => {
-  const id = Number(req.params.id) || 0;
-  const { producing, note } = req.body || {};
-  const v = producing ? 1 : 0;
-  const [[acc]] = await pool.query('SELECT id,type,username,scope FROM accounts WHERE id=?', [id]).catch(() => [[]]);
-  if (!acc) return res.status(404).json({ error: 'account not found' });
-  await pool.query('UPDATE accounts SET producing_mode=? WHERE id=?', [v, id]).catch(() => {});
-  await security.logAudit(req, 'account:producing_change', 'account#' + id + ' ' + (acc.scope || acc.username), v === 1 ? '授权生产扣费' : '撤销生产授权' + (note ? '：' + note : ''));
-  res.json({ ok: true, id, type: acc.type, producing_mode: v === 1, note: v === 1 ? '该账号已授权真实扣费' : '该账号已切换回测试模式' });
-});
-// 账户分类（A 自有 / B 外部真实客户 / demo / test）：尽调与看数的口径基础
-app.post('/api/account/class/:id', security.requireAdmin('account:class'), async (req, res) => {
-  const id = Number(req.params.id) || 0;
-  const { class: cls, note } = req.body || {};
-  const CLASSES = ['A_internal', 'B_external', 'demo', 'test', ''];
-  const c = String(cls || '').trim();
-  if (CLASSES.indexOf(c) < 0) return res.status(400).json({ error: 'class 必须是 ' + CLASSES.join(' / ') + ' 之一' });
-  try {
-    const [[acc]] = await pool.query('SELECT id,type,username,scope FROM accounts WHERE id=?', [id]).catch(() => [[]]);
-    if (!acc) return res.status(404).json({ error: 'account not found' });
-    await pool.query('UPDATE accounts SET account_class=?, customer_note=? WHERE id=?', [c, String(note || '').slice(0, 255), id]);
-    await security.logAudit(req, 'account:class_change', 'account#' + id, c + ' ' + (note || ''));
-    res.json({ ok: true, id, account_class: c });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 真实账户清单 + 每个账户的「闭环完成度」：尽调看这一个接口就够
-app.get('/api/accounts/real', security.requireAdmin('account:list'), async (req, res) => {
-  try {
-    const [rows] = await pool.query(
-      `SELECT a.id, a.type, a.username, a.scope, a.account_class, a.customer_note, a.producing_mode,
-              COALESCE(b.balance_micros,0) balance_micros,
-              (SELECT COUNT(*) FROM adv_campaign c WHERE c.advertiser=a.scope AND c.status=1 AND c.review_status='approved' AND c.is_test=0) real_campaigns,
-              (SELECT COUNT(*) FROM bid_win_log w WHERE w.is_test=0 AND w.billable=1
-                 AND w.campaign_id IN (SELECT id FROM adv_campaign c2 WHERE c2.advertiser=a.scope)) real_wins
-       FROM accounts a LEFT JOIN adv_balance b ON b.advertiser=a.scope
-       WHERE a.account_class IN ('A_internal','B_external') ORDER BY a.account_class, a.id`);
-    const items = (rows || []).map(r => Object.assign({}, r, {
-      balance_cny: Number(r.balance_micros) / 1e6,
-      closed_loop: !!(Number(r.balance_micros) > 0 && Number(r.producing_mode) === 1 &&
-        (r.type === 'publisher' ? true : Number(r.real_campaigns) > 0) && Number(r.real_wins) >= 0 && Number(r.real_wins) > 0),
-    }));
-    res.json({ ok: true, count: items.length, by_class: {
-      A_internal: items.filter(x => x.account_class === 'A_internal').length,
-      B_external: items.filter(x => x.account_class === 'B_external').length,
-    }, items });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ===== /api/env：环境信息端点（公开，无敏感数据）=====
+// 账号级生产授权 GET|POST /api/account/producing/:id、账户分类 POST /api/account/class/:id、
+// 真实账户清单 GET /api/accounts/real 已并入 routes_account_ops.js
 app.get('/api/env', async (_, res) => {
   const SOC2_STATUS = process.env.SOC2_STATUS || 'in_progress';  // in_progress / attested / certified
   const SMTP_CONFIGURED = !!(process.env.SMTP_HOST && process.env.SMTP_USER);
@@ -1544,6 +1489,10 @@ function s2sSign(secret, impid, cid, watchedMs, durationMs, ts) {
 
 // ===== VAST 4.0 返回（行业标准：广告内容为 XML 而非 HTML）=====
 const PUBLIC_BASE = process.env.PUBLIC_BASE || 'https://dellai.xyz';
+// 激励视频的平台兜底素材（52 秒，公有领域样片）。
+// 保留理由（2026-11-01）：它证明「激励视频」这条能力在没有任何可用素材时依然是功能完整的
+// —— 有 VAST、有真实时长、有完播判定与令牌结算。广告主自己投的真片优先（见 routes_ssp 激励分支），
+// 其次才是它。不要删，也不要把它的时长改写成别处——海报时长与完播分母都读这份真值是。
 const RW_MEDIA = process.env.RW_MEDIA || 'https://media.w3.org/2010/05/sintel/trailer.mp4';
 const RW_DURATION = '00:00:52';
 
@@ -4841,90 +4790,8 @@ creativeMod.mount({ app, pool, creativeAb, AD_FORMATS });
 // ===== 对账/结算/报表域（2026-10-25 拆出 → routes_reconciliation.js；_runScheduler 内联计算避免引用后置 const 的 TDZ）=====
 require('./routes_reconciliation').mount({ app, pool, PERF_DIMS, S2S_ENFORCE, notifyCore: billingChain.notifyCore, publisherOrApiKey, requireSecretKey, rate,
   _runScheduler: process.env.MODE !== 'worker' || process.env.WORKER_INDEX === '0' });
-// ===== ⑧ 两步验证 TOTP（对标 AppLovin 2-Step Verification）=====
-const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-function b32Encode(buf) {
-  let bits = 0, value = 0, out = '';
-  for (const b of buf) { value = (value << 8) | b; bits += 8; while (bits >= 5) { out += B32[(value >>> (bits - 5)) & 31]; bits -= 5; } }
-  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
-  return out;
-}
-function b32Decode(s) {
-  let bits = 0, value = 0, key = [];
-  for (const ch of String(s || '').toUpperCase()) {
-    const i = B32.indexOf(ch); if (i < 0) continue;
-    value = (value << 5) | i; bits += 5;
-    if (bits >= 8) { key.push((value >>> (bits - 8)) & 255); bits -= 8; }
-  }
-  return Buffer.from(key);
-}
-function totpAt(secret, t) {
-  const counter = Math.floor(t / 1000 / 30);
-  const msg = Buffer.alloc(8);
-  msg.writeUInt32BE(Math.floor(counter / 4294967296), 0);
-  msg.writeUInt32BE(counter >>> 0, 4);
-  const h = crypto.createHmac('sha1', b32Decode(secret)).update(msg).digest();
-  const off = h[h.length - 1] & 15;
-  const code = ((h[off] & 127) << 24) | ((h[off + 1] & 255) << 16) | ((h[off + 2] & 255) << 8) | (h[off + 3] & 255);
-  return String(code % 1000000).padStart(6, '0');
-}
-// 允许 ±1 个时间窗（30s）漂移，避免手机与服务器轻微时钟差导致永远登不上
-function totpValid(secret, code) {
-  const c = String(code || '').trim();
-  if (!/^\d{6}$/.test(c)) return false;
-  const now = Date.now();
-  return totpAt(secret, now - 30000) === c || totpAt(secret, now) === c || totpAt(secret, now + 30000) === c;
-}
-// 绑定：生成密钥（只做一次），返回 otpauth 供认证器扫码
-app.post('/api/account/2fa/setup', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try {
-    const secret = b32Encode(crypto.randomBytes(10));
-    await pool.query('UPDATE accounts SET totp_secret=? WHERE username=? AND type=?', [secret, req.account.u, req.account.t]);
-    res.json({ ok: true, secret, otpauth: 'otpauth://totp/AppLink:' + encodeURIComponent(req.account.u) + '?secret=' + secret + '&issuer=AppLink' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/account/2fa/enable', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try {
-    const [[a]] = await pool.query('SELECT totp_secret FROM accounts WHERE username=? AND type=?', [req.account.u, req.account.t]);
-    if (!a || !a.totp_secret) return res.status(400).json({ error: '请先调用 /api/account/2fa/setup 生成密钥' });
-    if (!totpValid(a.totp_secret, (req.body || {}).code)) return res.status(400).json({ error: '动态码不正确或已过期' });
-    await pool.query('UPDATE accounts SET twofa=1 WHERE username=? AND type=?', [req.account.u, req.account.t]);
-    res.json({ ok: true, twofa: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/account/2fa/disable', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try {
-    const [[a]] = await pool.query('SELECT totp_secret FROM accounts WHERE username=? AND type=?', [req.account.u, req.account.t]);
-    if (!a || !a.totp_secret || !totpValid(a.totp_secret, (req.body || {}).code)) return res.status(400).json({ error: '动态码不正确' });
-    await pool.query('UPDATE accounts SET twofa=0, totp_secret="" WHERE username=? AND type=?', [req.account.u, req.account.t]);
-    res.json({ ok: true, twofa: false });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 登录第二步：用 challenge + 动态码换真正令牌
-app.post('/api/account/login/2fa', async (req, res) => {
-  const { challenge, code } = req.body || {};
-  if (!challenge || !code) return res.status(400).json({ error: 'challenge,code required' });
-  try {
-    const u = await cache.get('2fa:' + String(challenge)).catch(() => null);
-    if (!u) return res.status(401).json({ error: 'challenge 无效或已过期，请重新登录' });
-    const [[a]] = await pool.query('SELECT * FROM accounts WHERE username=?', [String(u)]);
-    if (!a || a.status !== 1 || !a.totp_secret) return res.status(401).json({ error: '账号不可用' });
-    // 备用恢复码与动态码二选一：手机丢失/换机时，如果只有动态码，账号就永久锁死了
-    let passed = totpValid(a.totp_secret, code);
-    if (!passed && acctSec) {
-      passed = await acctSec.useBackupCode(a.username, a.type, code).catch(() => false);
-      if (passed) security.logAudit(req, 'LOGIN_2FA_BACKUP', String(u), 'used backup code');
-    }
-    if (!passed) {
-      security.logAudit(req, 'LOGIN_2FA_FAIL', String(u), '');
-      return res.status(401).json({ error: '动态码或备用码不正确（备用码每个仅可用一次）' });
-    }
-    await cache.set('2fa:' + String(challenge), '', 1).catch(() => {}); // 一次性
-    const token = security.issueToken({ username: a.username, type: a.type, scope: a.scope });
-    if (acctSec) await acctSec.recordSession(a.username, a.type, token, req).catch(() => {});
-    res.json({ ok: true, token, type: a.type, scope: a.scope, username: a.username, display: a.display });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 两步验证 TOTP（2fa/setup|enable|disable 与 login/2fa）已并入 routes_account_security.js；
+// TOTP 工具函数（B32/b32Encode/b32Decode/totpAt/totpValid）随迁——全库仅这 4 条路由使用。
 
 // ===== ① 填充率 / 胜率（对标 AppLovin Advanced Reporting）=====
 function rate(n, d) { return d > 0 ? Number((n / d).toFixed(4)) : null; }

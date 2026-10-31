@@ -126,12 +126,21 @@ function live(name, res, extra) {
   const homeHtml = fs.existsSync(path.join(__dirname, 'public', 'home.html')) ? fs.readFileSync(path.join(__dirname, 'public', 'home.html'), 'utf8') : '';
   ok('home.html 有案例区块 #cases', homeHtml.indexOf('id="cases"') >= 0);
   ok('home.html 拉 /api/public/case-study', homeHtml.indexOf('/api/public/case-study') >= 0);
-  // 口径纪律本身就是资产：caliber.notes 不能被人"顺手精简"，否则第对外陈述会变味
+  // 口径纪律本身就是资产：notes 不能被人"顺手精简"，否则对外陈述会变味。
+  // 2026-11-01：caliber 改为 caliberFor(mode) —— 生产模式不再自报「演示环境」（否则与
+  // /api/env 自相矛盾），但「没有支付网关」这条资金事实在任何模式下都必须保留。
+  // 因此这里断言的是"两种模式都保留资金口径 + 演示模式仍自报演示环境"。
   const csMod = require('./case_study');
-  ok('口径说明 ≥3 条且含"演示环境"与"没有支付网关"',
-    (csMod.caliber.notes || []).length >= 3
-    && JSON.stringify(csMod.caliber.notes).indexOf('没有支付网关') >= 0
-    && String(csMod.caliber.label).indexOf('演示环境') >= 0);
+  const _calTest = (typeof csMod.caliberFor === 'function') ? csMod.caliberFor('test') : csMod.caliber;
+  const _calProd = (typeof csMod.caliberFor === 'function') ? csMod.caliberFor('production') : null;
+  ok('口径说明 ≥3 条且含"没有支付网关"（演示/生产两种模式都保留）',
+    !!_calTest && (_calTest.notes || []).length >= 3
+    && JSON.stringify(_calTest.notes).indexOf('没有支付网关') >= 0
+    && (!_calProd || JSON.stringify(_calProd.notes).indexOf('没有支付网关') >= 0));
+  ok('口径标签随平台模式切换（生产模式不自报"演示环境"）',
+    !!_calProd && String(_calTest.label).indexOf('演示环境') >= 0
+    && String(_calProd.label).indexOf('演示环境') < 0
+    && String(_calProd.label).indexOf('生产环境') >= 0);
   const campHtml = fs.existsSync(path.join(__dirname, 'public', 'campaigns.html')) ? fs.readFileSync(path.join(__dirname, 'public', 'campaigns.html'), 'utf8') : '';
   ok('campaigns.html 有 CSV 导入（import/preview）', campHtml.indexOf('/api/campaigns/import/preview') >= 0);
   const androidDir = path.join(__dirname, 'sdk', 'android', 'src', 'main', 'java', 'com', 'zhuque', 'adsdk');

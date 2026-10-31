@@ -100,5 +100,67 @@ module.exports = function register(ctx) {
           '请提醒用户改用目标主体的账号与 api_key 登录；版位 ID 不变，页面无需改代码。',
       });
     } catch (e) { res.status(500).json({ error: e.message }); }
-  });
-};
+    });
+
+    // ── 3) 账号级生产授权（三粒度闸门里的第二粒度）─────────────────────────
+    // 2026-11-01 从 server.js 迁入：与上面的运营处置同属"账号/主体的运营侧动作"。
+    // 只授权给单个账号，平台级总闸（platform_mode）不在本文件 —— 三粒度缺任一都不真扣费。
+    app.get('/api/account/producing/:id', security.requireAdmin('account:producing'), async (req, res) => {
+    const id = Number(req.params.id) || 0;
+    const [[acc]] = await pool.query('SELECT id,type,username,scope,display,producing_mode FROM accounts WHERE id=?', [id]).catch(() => [[]]);
+    if (!acc) return res.status(404).json({ error: 'account not found' });
+    res.json({ ok: true, id: acc.id, type: acc.type, username: acc.username, scope: acc.scope, display: acc.display,
+     producing_mode: Number(acc.producing_mode) === 1, label: Number(acc.producing_mode) === 1 ? '已授权生产扣费' : '测试模式（未授权）' });
+    });
+    app.post('/api/account/producing/:id', security.requireAdmin('account:producing'), async (req, res) => {
+    const id = Number(req.params.id) || 0;
+    const { producing, note } = req.body || {};
+    const v = producing ? 1 : 0;
+    const [[acc]] = await pool.query('SELECT id,type,username,scope FROM accounts WHERE id=?', [id]).catch(() => [[]]);
+    if (!acc) return res.status(404).json({ error: 'account not found' });
+    await pool.query('UPDATE accounts SET producing_mode=? WHERE id=?', [v, id]).catch(() => {});
+    await security.logAudit(req, 'account:producing_change', 'account#' + id + ' ' + (acc.scope || acc.username), v === 1 ? '授权生产扣费' : '撤销生产授权' + (note ? '：' + note : ''));
+    res.json({ ok: true, id, type: acc.type, producing_mode: v === 1, note: v === 1 ? '该账号已授权真实扣费' : '该账号已切换回测试模式' });
+    });
+
+    // ── 4) 账户分类（A 自有 / B 外部真实客户 / demo / test）───────────────
+    // 尽调与看数的口径基础：历史 bench/sim 账号曾被标成真实客户，B 类数量一度从 8 涨到 10。
+    app.post('/api/account/class/:id', security.requireAdmin('account:class'), async (req, res) => {
+    const id = Number(req.params.id) || 0;
+    const { class: cls, note } = req.body || {};
+    const CLASSES = ['A_internal', 'B_external', 'demo', 'test', ''];
+    const c = String(cls || '').trim();
+    if (CLASSES.indexOf(c) < 0) return res.status(400).json({ error: 'class 必须是 ' + CLASSES.join(' / ') + ' 之一' });
+    try {
+     const [[acc]] = await pool.query('SELECT id,type,username,scope FROM accounts WHERE id=?', [id]).catch(() => [[]]);
+     if (!acc) return res.status(404).json({ error: 'account not found' });
+     await pool.query('UPDATE accounts SET account_class=?, customer_note=? WHERE id=?', [c, String(note || '').slice(0, 255), id]);
+     await security.logAudit(req, 'account:class_change', 'account#' + id, c + ' ' + (note || ''));
+     res.json({ ok: true, id, account_class: c });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // ── 5) 真实账户清单 + 每个账户的「闭环完成度」────────────────────────
+    // 尽调看这一个接口就够：只统计 A_internal / B_external，demo/test 不进清单。
+    app.get('/api/accounts/real', security.requireAdmin('account:list'), async (req, res) => {
+    try {
+     const [rows] = await pool.query(
+       `SELECT a.id, a.type, a.username, a.scope, a.account_class, a.customer_note, a.producing_mode,
+               COALESCE(b.balance_micros,0) balance_micros,
+               (SELECT COUNT(*) FROM adv_campaign c WHERE c.advertiser=a.scope AND c.status=1 AND c.review_status='approved' AND c.is_test=0) real_campaigns,
+               (SELECT COUNT(*) FROM bid_win_log w WHERE w.is_test=0 AND w.billable=1
+                  AND w.campaign_id IN (SELECT id FROM adv_campaign c2 WHERE c2.advertiser=a.scope)) real_wins
+        FROM accounts a LEFT JOIN adv_balance b ON b.advertiser=a.scope
+        WHERE a.account_class IN ('A_internal','B_external') ORDER BY a.account_class, a.id`);
+     const items = (rows || []).map(r => Object.assign({}, r, {
+       balance_cny: Number(r.balance_micros) / 1e6,
+       closed_loop: !!(Number(r.balance_micros) > 0 && Number(r.producing_mode) === 1 &&
+         (r.type === 'publisher' ? true : Number(r.real_campaigns) > 0) && Number(r.real_wins) >= 0 && Number(r.real_wins) > 0),
+     }));
+     res.json({ ok: true, count: items.length, by_class: {
+       A_internal: items.filter(x => x.account_class === 'A_internal').length,
+       B_external: items.filter(x => x.account_class === 'B_external').length,
+     }, items });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+    };

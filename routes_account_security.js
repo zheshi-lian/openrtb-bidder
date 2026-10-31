@@ -8,6 +8,7 @@
  *   · 子账号：真在 accounts 建记录、真能登录、真有角色，不做假邀请
  */
 const crypto = require('crypto');
+const cache = require('./cache');   // 2FA 登录第二步的 challenge 存在这里（带 TTL，一次性）
 
 // 广告主/媒体侧的子账号角色。与后台管理员角色（security.INVITABLE_ROLES）分开，
 // 因为两者约束的对象不同：后台角色管平台，这里管"某个客户主体内部谁可以做什么"。
@@ -170,6 +171,93 @@ module.exports = function register(ctx) {
       await pool.query('DELETE FROM accounts WHERE id=?', [id]);
       await security.logAudit(req, 'account:member_delete', m.username, 'id=' + id);
       res.json({ ok: true, id });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // ── 两步验证 TOTP（2026-11-01 从 server.js 迁入，含私有 TOTP 工具函数）────
+  // 工具函数（B32 / b32Encode / b32Decode / totpAt / totpValid）只被这 4 条路由使用，
+  // 全库无其它引用 → 随迁；若将来别处也要校验动态码，应提到 account_shared.js 统一暴露。
+  const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  function b32Encode(buf) {
+    let bits = 0, value = 0, out = '';
+    for (const b of buf) { value = (value << 8) | b; bits += 8; while (bits >= 5) { out += B32[(value >>> (bits - 5)) & 31]; bits -= 5; } }
+    if (bits > 0) out += B32[(value << (5 - bits)) & 31];
+    return out;
+  }
+  function b32Decode(s) {
+    let bits = 0, value = 0, key = [];
+    for (const ch of String(s || '').toUpperCase()) {
+      const i = B32.indexOf(ch); if (i < 0) continue;
+      value = (value << 5) | i; bits += 5;
+      if (bits >= 8) { key.push((value >>> (bits - 8)) & 255); bits -= 8; }
+    }
+    return Buffer.from(key);
+  }
+  function totpAt(secret, t) {
+    const counter = Math.floor(t / 1000 / 30);
+    const msg = Buffer.alloc(8);
+    msg.writeUInt32BE(Math.floor(counter / 4294967296), 0);
+    msg.writeUInt32BE(counter >>> 0, 4);
+    const h = crypto.createHmac('sha1', b32Decode(secret)).update(msg).digest();
+    const off = h[h.length - 1] & 15;
+    const code = ((h[off] & 127) << 24) | ((h[off + 1] & 255) << 16) | ((h[off + 2] & 255) << 8) | (h[off + 3] & 255);
+    return String(code % 1000000).padStart(6, '0');
+  }
+  // 允许 ±1 个时间窗（30s）漂移，避免手机与服务器轻微时钟差导致永远登不上
+  function totpValid(secret, code) {
+    const c = String(code || '').trim();
+    if (!/^\d{6}$/.test(c)) return false;
+    const now = Date.now();
+    return totpAt(secret, now - 30000) === c || totpAt(secret, now) === c || totpAt(secret, now + 30000) === c;
+  }
+  // 绑定：生成密钥（只做一次），返回 otpauth 供认证器扫码
+  app.post('/api/account/2fa/setup', AUTH, async (req, res) => {
+    try {
+      const secret = b32Encode(crypto.randomBytes(10));
+      await pool.query('UPDATE accounts SET totp_secret=? WHERE username=? AND type=?', [secret, req.account.u, req.account.t]);
+      res.json({ ok: true, secret, otpauth: 'otpauth://totp/AppLink:' + encodeURIComponent(req.account.u) + '?secret=' + secret + '&issuer=AppLink' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/account/2fa/enable', AUTH, async (req, res) => {
+    try {
+      const [[a]] = await pool.query('SELECT totp_secret FROM accounts WHERE username=? AND type=?', [req.account.u, req.account.t]);
+      if (!a || !a.totp_secret) return res.status(400).json({ error: '请先调用 /api/account/2fa/setup 生成密钥' });
+      if (!totpValid(a.totp_secret, (req.body || {}).code)) return res.status(400).json({ error: '动态码不正确或已过期' });
+      await pool.query('UPDATE accounts SET twofa=1 WHERE username=? AND type=?', [req.account.u, req.account.t]);
+      res.json({ ok: true, twofa: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/account/2fa/disable', AUTH, async (req, res) => {
+    try {
+      const [[a]] = await pool.query('SELECT totp_secret FROM accounts WHERE username=? AND type=?', [req.account.u, req.account.t]);
+      if (!a || !a.totp_secret || !totpValid(a.totp_secret, (req.body || {}).code)) return res.status(400).json({ error: '动态码不正确' });
+      await pool.query('UPDATE accounts SET twofa=0, totp_secret="" WHERE username=? AND type=?', [req.account.u, req.account.t]);
+      res.json({ ok: true, twofa: false });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  // 登录第二步：用 challenge + 动态码换真正令牌（此处不能加 AUTH —— 用户还没有令牌）
+  app.post('/api/account/login/2fa', async (req, res) => {
+    const { challenge, code } = req.body || {};
+    if (!challenge || !code) return res.status(400).json({ error: 'challenge,code required' });
+    try {
+      const u = await cache.get('2fa:' + String(challenge)).catch(() => null);
+      if (!u) return res.status(401).json({ error: 'challenge 无效或已过期，请重新登录' });
+      const [[a]] = await pool.query('SELECT * FROM accounts WHERE username=?', [String(u)]);
+      if (!a || a.status !== 1 || !a.totp_secret) return res.status(401).json({ error: '账号不可用' });
+      // 备用恢复码与动态码二选一：手机丢失/换机时，如果只有动态码，账号就永久锁死了
+      let passed = totpValid(a.totp_secret, code);
+      if (!passed && acctSec) {
+        passed = await acctSec.useBackupCode(a.username, a.type, code).catch(() => false);
+        if (passed) security.logAudit(req, 'LOGIN_2FA_BACKUP', String(u), 'used backup code');
+      }
+      if (!passed) {
+        security.logAudit(req, 'LOGIN_2FA_FAIL', String(u), '');
+        return res.status(401).json({ error: '动态码或备用码不正确（备用码每个仅可用一次）' });
+      }
+      await cache.set('2fa:' + String(challenge), '', 1).catch(() => {}); // 一次性
+      const token = security.issueToken({ username: a.username, type: a.type, scope: a.scope });
+      if (acctSec) await acctSec.recordSession(a.username, a.type, token, req).catch(() => {});
+      res.json({ ok: true, token, type: a.type, scope: a.scope, username: a.username, display: a.display });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
