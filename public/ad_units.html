@@ -331,6 +331,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       var u = (unitMap[auid] || (window._unitRows || []).filter(function(x){ return x.ad_unit_id === auid; })[0]);
       if (!u) { showMsg('au-msg', '未找到该单元数据，请刷新后重试', false); return; }
       _editing = auid;
+      renderUnitFloorTip(auid);
       document.getElementById('au-name').value = u.name || '';
       document.getElementById('au-format').value = (u.format || 'rewarded').toLowerCase();
       document.getElementById('au-floor').value = Number(u.floor_cny) || 0;
@@ -524,13 +525,18 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       finally { if (btn) { btn.disabled = false; btn.textContent = '识别品类 / 地区'; } }
     }
     // ── 底价建议（GET /api/publisher/floor-suggest，只读）：别让媒体瞎填底价 ──
+    // P1-5（2026-10-31）：接口升级为 (域名, 广告位) 维度 + 填充率约束。域名级建议照旧展示；
+    // 编辑某个单元时若该位有按位建议（含预估填充率），追加显示并可一键填入。
     var _floorSuggest = 0;
+    var _floorByUnit = {};
     async function loadFloorSuggest(){
       var tip = document.getElementById('au-floor-tip'); if (!tip) return;
       try {
         var r = await fetch('/api/publisher/floor-suggest', { headers: { 'Accept': 'application/json' } });
         var j = await r.json().catch(function(){ return {}; });
         var s = Number(j.suggested_floor_cny || 0); _floorSuggest = s;
+        _floorByUnit = {};
+        (j.by_ad_unit || []).forEach(function(u){ if (u && u.ad_unit_id) _floorByUnit[String(u.ad_unit_id)] = u; });
         var c = j.comparator || {};
         tip.innerHTML = s
           ? ('建议底价 <b>¥' + s.toFixed(2) + '</b>（来源：' + (j.source === 'ema_clearing_price' ? '实时清盘价 EMA' : '近 7 日成交中位数 ×0.9') +
@@ -538,7 +544,27 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
              ' <button class="mini-copy" type="button" onclick="useFloor()">用建议值</button>' +
              '<div style="margin-top:3px">底价高于成交价会直接没量；拿不准就用 0（不设底价）。</div>')
           : '建议底价：<b>暂无</b>（近 7 日还没有成交样本）。先用 0 跑起来拿量，有量后再回来调。';
+        if (_editing) renderUnitFloorTip(_editing);
       } catch (e) { tip.textContent = '底价建议加载失败（不影响使用）：' + e.message; }
+    }
+    // 按位建议（编辑单元时显示）：rewarded 与 banner 的价值差不再被域名口径抹平
+    function renderUnitFloorTip(auid){
+      var tip = document.getElementById('au-floor-tip'); if (!tip) return;
+      var old = document.getElementById('unitFloorTip'); if (old) old.remove();
+      var u = _floorByUnit[String(auid || '')]; if (!u) return;
+      var box = document.createElement('div');
+      box.id = 'unitFloorTip';
+      box.style.cssText = 'margin-top:5px;padding:6px 9px;border:1px solid #2a2e3a;border-radius:7px;background:#12141a;font-size:12px;color:#c3c9d6';
+      var est = u.est ? ('；预估填充率 <b>' + (Number(u.est.est_fill_rate) * 100).toFixed(1) + '%</b>（跌幅 ' + (Number(u.est.est_fill_drop) * 100).toFixed(1) + '% 内）、预估 eCPM ¥' + Number(u.est.est_ecpm_cny).toFixed(2)) : '';
+      box.innerHTML = '本单元（' + esc(auid) + '）建议底价 <b>¥' + Number(u.suggested_floor_cny || 0).toFixed(2) + '</b>' +
+        '（近 7 日成交 ' + (u.wins_7d || 0) + ' / 请求 ' + (u.requests_7d || 0) + '，当前填充率 ' + (u.fill_rate_now == null ? '—' : (Number(u.fill_rate_now) * 100).toFixed(1) + '%') + est + '）' +
+        ' <button class="mini-copy" type="button" id="useUnitFloorBtn">用本单元建议值</button>';
+      tip.appendChild(box);
+      var btn = document.getElementById('useUnitFloorBtn');
+      if (btn) btn.onclick = function(){
+        var el = document.getElementById('au-floor');
+        if (el) el.value = Number(u.suggested_floor_cny || 0).toFixed(2);
+      };
     }
     function useFloor(){
       var el = document.getElementById('au-floor');
