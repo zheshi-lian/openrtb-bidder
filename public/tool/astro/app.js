@@ -183,6 +183,7 @@
       '<p class="fortune">' + esc(result) + '</p>' +
       '<div class="actions">' +
       '<button class="ghost" id="shareBtn">' + (shared ? '分享链接已就绪' : '分享给朋友') + '</button>' +
+      '<button class="ghost" id="cardBtn">生成分享图</button>' +
       (deep ? '' : '<button class="ghost" id="deepBtn">看视频解锁《命运星盘详批》</button>') +
       '<a class="ghost" href="/tool/astro/' + sign + '.html">星座主页</a>' +
       '</div><div id="shareMsg">' + shareNote + '</div>' +
@@ -191,7 +192,78 @@
     out.innerHTML = html;
 
     var sb = $('shareBtn'); if (sb) sb.onclick = share;
+    var cb = $('cardBtn'); if (cb) cb.onclick = shareCard;
     var db = $('deepBtn'); if (db) db.onclick = watchToUnlock;
+  }
+
+  // ── 9:16 动态分享卡（报告 P2：每星座/每日分享图）────────────────────────
+  // 不引 html2canvas：Canvas 2D 直接排版 1080×1920 PNG（内容=当天缓存的那份运势，
+  // 每天生成自然"日更"）。优先 navigator.share 带图（移动端原生分享面板，可直接发
+  // 小红书/微信），不支持带图分享的桌面浏览器退化为下载 PNG。
+  function wrapText(ctx, text, maxWidth, maxLines) {
+    var lines = [];
+    String(text || '').split(/\n+/).forEach(function (para) {
+      var cur = '';
+      for (var i = 0; i < para.length; i++) {
+        var t = cur + para[i];
+        if (ctx.measureText(t).width > maxWidth && cur) { lines.push(cur); cur = para[i]; if (lines.length >= maxLines) { lines[maxLines-1] += '…'; return; } }
+        else cur = t;
+      }
+      if (cur) lines.push(cur);
+    });
+    return lines.slice(0, maxLines);
+  }
+  function shareCard() {
+    if (!result) return;
+    track('share_card', { sign: sign, period: period });
+    var W = 1080, H = 1920;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#171226'); g.addColorStop(0.55, '#120f1e'); g.addColorStop(1, '#0c0a14');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // 装饰星点（确定性伪随机，不用图）
+    ctx.fillStyle = 'rgba(196,181,253,0.35)';
+    for (var i = 0; i < 70; i++) {
+      var x = (i * 197) % W, y = (i * 613) % H;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.fillStyle = '#c4b5fd'; ctx.font = '600 44px Montserrat,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('DellAI · 星座运势', 72, 130);
+    ctx.fillStyle = '#eceef2'; ctx.font = '800 128px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(NAME[sign] || sign, 72, 300);
+    ctx.fillStyle = '#a78bfa'; ctx.font = '600 46px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText((PERIOD[period] || '') + ' · ' + todayCN(), 72, 386);
+    // 分隔线
+    ctx.fillStyle = 'rgba(139,92,246,0.5)'; ctx.fillRect(72, 436, W - 144, 3);
+    // 正文
+    ctx.fillStyle = '#d7dbe6'; ctx.font = '400 40px "PingFang SC","Microsoft YaHei",sans-serif';
+    var lines = wrapText(ctx, result, W - 144, 18);
+    var y = 530;
+    for (var j = 0; j < lines.length; j++) { ctx.fillText(lines[j], 72, y); y += 68; }
+    // 底部：入口 + 免责声明
+    ctx.fillStyle = 'rgba(196,181,253,0.9)'; ctx.font = '600 40px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('dellai.xyz/tool/astro/' + sign + '.html', 72, H - 190);
+    ctx.fillStyle = 'rgba(148,163,184,0.7)'; ctx.font = '300 30px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('AI 生成 · 仅供娱乐参考，不构成决策建议', 72, H - 110);
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      var file = new File([blob], (NAME[sign] || sign) + '-' + PERIOD[period] + '-' + day + '.png', { type: 'image/png' });
+      var done = function () {
+        var msg = $('shareMsg');
+        if (msg) { msg.innerHTML = '<span style="color:#34d399">分享图已生成' + (navigator.canShare && navigator.canShare({ files: [file] }) ? '，已调起系统分享' : '，已开始下载') + '。</span>'; }
+      };
+      // 带图分享优先；不支持时退化为下载（不假装"已分享"）
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        navigator.share({ files: [file], title: NAME[sign] + PERIOD[period] + '运势' }).then(done).catch(function () {});
+      } else {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = file.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        done();
+      }
+    }, 'image/png');
   }
 
   function generate() {
@@ -716,6 +788,40 @@ var QIAN = [
     (document.head || document.body).appendChild(s);
   })();
   mountStarCal();
+
+  // ── 运势邮件提醒（留存通道 2026-10-31）：所有星座页共享一个订阅卡，双确认 + 一键退订 ──
+  (function subscribeCard() {
+    var footer = document.querySelector('.site-footer');
+    if (!footer || document.getElementById('subCard')) return;
+    var box = document.createElement('section');
+    box.className = 'panel'; box.id = 'subCard';
+    box.style.marginBottom = '18px';
+    box.innerHTML =
+      '<h2 class="section-title">每日运势提醒</h2>' +
+      '<p class="muted" style="font-size:13px">每天上午一封邮件，提醒你来看 ' + (NAME[sign] ? NAME[sign] : '') + '最新运势。' +
+      '需要先点确认邮件才算订阅，随时可在邮件底部一键退订。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+      '<input id="subEmail" type="email" placeholder="you@example.com" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid #343946;border-radius:8px;background:#12141a;color:#eceef2;font-family:inherit">' +
+      '<button class="ghost" id="subBtn" style="padding:10px 16px">订阅提醒</button></div>' +
+      '<div id="subMsg" class="muted" style="font-size:12px;margin-top:8px;min-height:18px"></div>';
+    footer.parentNode.insertBefore(box, footer);
+    var btn = document.getElementById('subBtn');
+    if (btn) btn.onclick = async function () {
+      var em = document.getElementById('subEmail');
+      var msg = document.getElementById('subMsg');
+      var v = em && em.value.trim();
+      if (!v || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { msg.textContent = '请填写有效邮箱'; msg.style.color = '#f87171'; return; }
+      btn.disabled = true; msg.style.color = ''; msg.textContent = '提交中…';
+      try {
+        var r = await fetch('/api/astro/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: v, sign: sign || 'aries' }) });
+        var d = await r.json();
+        if (d.ok) { msg.style.color = '#34d399'; msg.textContent = d.note || '确认邮件已发送，请到邮箱点确认。'; track('subscribe', { sign: sign }); }
+        else { msg.style.color = '#f87171'; msg.textContent = d.error || '订阅失败，请稍后再试'; }
+      } catch (e) { msg.style.color = '#f87171'; msg.textContent = '网络异常：' + e.message; }
+      finally { btn.disabled = false; }
+    };
+  })();
 
   if (!sign) sign = sel ? sel.value : 'libra';
   if (sel) sel.value = sign;

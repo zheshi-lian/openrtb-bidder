@@ -5727,6 +5727,13 @@ app.get('/api/publisher/key', publisherOrApiKey, requireSecretKey, async (req, r
 
 // ===== P0：媒体公开启动配置（给 /astro/ 这类自有站点用）——已拆至 routes_astro_relay.js =====
 astroRelayMod.mountBoot({ app, pool, normalizeDomain });
+// 星座站「运势邮件提醒」订阅（留存通道最小实现 2026-10-31）：双确认订阅 + 每日 09:07 提醒 +
+// 一键退订；复用现有 SMTP（nodemailer），按日幂等防重发。
+try {
+  const astroSub = require('./routes_astro_subscribe');
+  astroSub.mount({ app, pool });
+  astroSub.startDailyTick();
+} catch (e) { console.warn('[astro-sub] mount:', e.message); }
 
 // 媒体自服务：品牌安全创意池（平台已审核通过的创意才可投到你的库存；只读子集，对标 AppLovin Ad Review）
 app.get('/api/publisher/creatives', publisherOrApiKey, requireSecretKey, async (req, res) => {
