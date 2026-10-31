@@ -1,0 +1,27 @@
+[R4] ADMIN TOK OK
+[R4] ADM GET /api/reports/publisher => HTTP 403
+{"error": "invalid api_key or domain"}
+[R4] ADM GET /api/report/advertiser => HTTP 200
+[{"advertiser":"?????","impressions":0,"spent_cny":0,"gmv":"0.00"},{"advertiser":"AuditAdv","impressions":0,"spent_cny":0,"gmv":"0.00"},{"advertiser":"C","impressions":0,"spent_cny":0,"gmv":"0.00"},{"advertiser":"CNBrand1791132436442","impressions":0,"spent_cny":0,"gmv":"0.00"},{"advertiser":"E2EBra
+[R4] ADM GET /api/reports/settlement => HTTP 200
+{"ssp":{"wins":17186,"gross_cny":50689.793648,"payout_cny":35482.855554,"ssp_margin_cny":15206.938094,"margin_rate":0.29999999999210886},"publishers":[{"publisher":"calendar.dellai.xyz","wins":2,"gross_cny":22.46875,"payout_cny":15.728125,"ssp_margin_cny":6.740625},{"publisher":"dellai.xyz","wins":1
+[R4] ADM GET /api/reports/reconciliation => HTTP 200
+{"rows":[{"campaign_id":2,"win_n":309,"ledger_n":922,"served_micros":1998909228,"charged_micros":3900155337,"diff_micros":1901246109,"insufficient":7,"issue":"AMOUNT_MISMATCH"},{"campaign_id":12,"win_n":11,"ledger_n":104,"served_micros":72737458,"charged_micros":1202574881,"diff_micros":1129837423,"
+[R4] ADM GET /api/console/overview => HTTP 200
+{"platform":{"grossMicros":50689793648,"impressions":17186,"conversions":47,"clicks":11,"todayImpressions":59,"todayGrossMicros":1925365714,"ssp":{"wins":17186,"grossMicros":50689793648,"payoutMicros":35482856441},"publishers":{"calendar.dellai.xyz":{"wins":2,"grossMicros":22468750,"payoutMicros":15
+[R4] ADM GET /api/activity => HTTP 200
+[{"id": 52, "name": "????", "status": 0, "start_at": null, "end_at": null, "budget_micros": 0, "spent_micros": 0, "owner_role": "operations", "created_by": "admin", "note": "", "created_at": "2026-10-05T07:50:23.000Z", "participations": 0, "granted_micros": 0, "rejected": 0}]
+[R4] ADM GET /api/dsp/list => HTTP 404
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/dsp/list</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$
+[R4] ADM GET /api/publishers => HTTP 200
+[{"domain":"audit-dom-56937.example.com","name":"AuditPub56937","contact":"audit_pub_56937@test.com","payout_rate":"0.70","site_url":"https://audit-dom-56937.example.com","cat":"","geo":"","keywords":"","status":1},{"domain":"audit-dom-819757.example.com","name":"AuditPub","contact":"audit_pub_81975
+[R4] ADM GET /api/ad-units => HTTP 200
+[{"id":110,"ad_unit_id":"au_muuulomkpbqkfd","publisher":"audit-dom-819757.example.com","name":"Audit Reward","format":"rewarded","floor_cny":"1.00","status":1,"created_at":"2026-10-05T06:07:45.000Z","app_id":1,"freq_cap":0,"freq_window_hours":24,"refresh_interval":0,"size":"","network":"bidding","ge

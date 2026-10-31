@@ -1,0 +1,4 @@
+  File "d:\ÑµÁ·Êý¾Ý\guess2.py", line 19
+    print("["+u+""]
+                  ^
+SyntaxError: closing parenthesis ']' does not match opening parenthesis '('

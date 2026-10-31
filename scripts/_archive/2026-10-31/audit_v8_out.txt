@@ -1,0 +1,4 @@
+[1] GEN INVITE: 200 {"ok":true,"code":"J8UFMUKC8BX","expires_in_days":14,"note":"walk-through"}
+[1] code=J8UFMUKC8BX
+[2] /api/account/register => 401 {"error":"unauthorized","hint":"请先登录：管理员可用令牌或账号密码，广告主/媒体请用账号密码（/api/account/login）"}
+[3] 尝试 demobrand 其他常见密码...

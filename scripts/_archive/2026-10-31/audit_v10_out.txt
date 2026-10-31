@@ -1,0 +1,9 @@
+[1] INVITE: 200 {"ok":true,"code":"CWCXZFNDO8YC","expires_in_days":14,"note":"v10"}
+[1] code=CWCXZFNDO8YC
+[2] register-admin => 400 {"error":"code,username,password required"}
+[2] register-admin => 400 {"error":"code,username,password required"}
+[2] register-admin => 400 {"error":"code,username,password required"}
+[4] sales: BPRR3OLLKXG
+[4] dev: YKYFNTN5WG57
+[4] finance: JMLHRNJMDSZ7
+[DONE]

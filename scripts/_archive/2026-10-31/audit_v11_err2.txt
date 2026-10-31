@@ -1,0 +1,4 @@
+  File "d:\ÑµÁ·Êý¾Ý\audit_v11.py", line 40
+    print("[DONE]"); sys.stdout.flush()
+    ^^^^^
+SyntaxError: expected 'except' or 'finally' block

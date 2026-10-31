@@ -1,0 +1,12 @@
+{
+    "ts":  819757,
+    "pubCode":  "PUB-MCND4R",
+    "pubTok":  null,
+    "advCode":  "ADV-WG4HGT",
+    "pubDomain":  "audit-dom-819757.example.com",
+    "pubKey":  "pub_56b0ce8a6394c162f27b9ae0a49a02f1",
+    "advTok":  null,
+    "advPwd":  "Audit123456",
+    "advU":  "audit_adv_819757@test.com",
+    "pubU":  "audit_pub_819757@test.com"
+}

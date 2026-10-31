@@ -1,0 +1,14 @@
+[R3] LOGIN admin admin/admin123 => HTTP 200
+{"ok": true, "token": "eyJ1IjoiYWRtaW4iLCJ0IjoiYWRtaW4iLCJzIjoiKiIsImV4cCI6MTc5MTgxMjczMzI3OH0.pFp_txVPOYGJF8Tdn8VQu4A32qbdoV-4krhlCV-XOV4", "type": "admin", "scope": "*", "username": "admin", "display": "超级管理员"}
+[R3] LOGIN advertiser demobrand/demo123 => HTTP 401
+{"error": "密码错误，还可尝试 6 次（超出将锁定 5 分钟）", "tries_left": 6}
+[R3] LOGIN publisher demomedia/demo123 => HTTP 401
+{"error": "密码错误，还可尝试 6 次（超出将锁定 5 分钟）", "tries_left": 6}
+[R3] ADMIN login direct => HTTP 401
+{"error": "bad token"}
+[R3] /api/reports/publisher pubtok => HTTP 401
+{"error": "unauthorized", "hint": "需要管理员权限：请用管理员令牌或管理员账号登录"}
+[R3] /api/report/advertiser pubtok => HTTP 401
+{"error": "unauthorized", "hint": "需要管理员权限：请用管理员令牌或管理员账号登录"}
+[R3] /api/reports/settlement pubtok => HTTP 401
+{"error": "unauthorized", "hint": "需要管理员权限：请用管理员令牌或管理员账号登录"}

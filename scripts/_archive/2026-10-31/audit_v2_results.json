@@ -1,0 +1,110 @@
+{
+  "adv_me": {
+    "ok": true,
+    "status": 200,
+    "ms": 2881,
+    "body": "{\"advertiser\":\"AuditAdv\",\"profile\":{\"company\":\"AuditAdv\",\"tax_id\":\"\",\"app_category\":\"\",\"target_cpm_cny\":\"6.00\",\"landing_url\":\"\"},\"campaigns\":[{\"id\":99023,\"name\":\"AuditV2Camp\",\"advertiser\":\"AuditAdv\",\"budget_micros\":1000000000,\"status\":1,\"review_status\":\"pending\",\"country\":\"\",\"app_category\":\"game\",\"target_cpm_micros\":5000000,\"budget_cny\":1000}],\"stats\":{\"impressions\":0,\"spent_cny\":0,\"gmv\":0,\"clicks\":0,\"conversions\":0,\"ctr\":0,\"cpa_cny\":0,\"roas\":0}}"
+  },
+  "pub_reidemp": {
+    "ok": true,
+    "status": 200,
+    "ms": 915,
+    "body": "{\"ok\":true,\"idempotent\":true,\"domain\":\"audit-dom-819757.example.com\",\"payout_rate\":0.7,\"keyIssued\":false,\"account\":{\"username\":\"audit_pub_819757@test.com\",\"account_code\":\"PUB-MCND4R\",\"password\":null},\"note\":\"已入驻，密钥与账号唯一码保持不变（SDK 用 api_key，后台登录用邮箱）。\"}"
+  },
+  "dsp_sec": {
+    "ok": false,
+    "status": 401,
+    "ms": 812,
+    "body": "{\"error\":\"unauthorized\",\"hint\":\"请登录媒体账号或携带 X-Api-Key\"}"
+  },
+  "notify": {
+    "ok": false,
+    "status": 404,
+    "ms": 838,
+    "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot POST /api/notify</pre>\n<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML=\"window.__CF$cv$params={r:'a45cdadafe4eec1f',t:'MTc5MTIwNzgwMg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);\";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>\n</html>\n"
+  },
+  "integrity": {
+    "ok": true,
+    "status": 200,
+    "ms": 1217,
+    "body": "{\"domain\":\"audit-dom-819757.example.com\",\"ad_unit_id\":\"1\",\"requests\":0,\"wins\":0,\"fill_rate\":null,\"checks\":[{\"item\":\"媒体已入驻\",\"ok\":true,\"hint\":\"audit-dom-819757.example.com（分成 0.70）\"},{\"item\":\"收款信息已填写\",\"ok\":false,\"hint\":\"未填写 → 有收益也无法结算\"},{\"item\":\"广告单元存在且归属本媒体\",\"ok\":false,\"hint\":\"ad_unit_id 不存在或不属于你\"},{\"item\":\"近期收到竞价请求（SDK 已接入）\",\"ok\":false,\"hint\":\"未收到请求 → 检查页面是否贴了 pub_sdk.js 与 data-ad-unit\"},{\"item\":\"有胜出（真的填充了广告）\",\"ok\":false,\"hint\":\"—\"}]}"
+  },
+  "integrity_get": {
+    "ok": true,
+    "status": 200,
+    "ms": 830,
+    "body": "{\"domain\":\"audit-dom-819757.example.com\",\"ad_unit_id\":\"\",\"requests\":0,\"wins\":0,\"fill_rate\":null,\"checks\":[{\"item\":\"媒体已入驻\",\"ok\":true,\"hint\":\"audit-dom-819757.example.com（分成 0.70）\"},{\"item\":\"收款信息已填写\",\"ok\":false,\"hint\":\"未填写 → 有收益也无法结算\"},{\"item\":\"已创建广告单元\",\"ok\":true,\"hint\":\"共 2 个（指定 ad_unit_id 可精确诊断）\"},{\"item\":\"近期收到竞价请求（SDK 已接入）\",\"ok\":false,\"hint\":\"未收到请求 → 检查页面是否贴了 pub_sdk.js 与 data-ad-unit\"},{\"item\":\"有胜出（真的填充了广告）\",\"ok\":false,\"hint\":\"—\"}]}"
+  },
+  "integrity_xak": {
+    "ok": true,
+    "status": 200,
+    "ms": 2517,
+    "body": "{\"domain\":\"audit-dom-819757.example.com\",\"ad_unit_id\":\"\",\"requests\":0,\"wins\":0,\"fill_rate\":null,\"checks\":[{\"item\":\"媒体已入驻\",\"ok\":true,\"hint\":\"audit-dom-819757.example.com（分成 0.70）\"},{\"item\":\"收款信息已填写\",\"ok\":false,\"hint\":\"未填写 → 有收益也无法结算\"},{\"item\":\"已创建广告单元\",\"ok\":true,\"hint\":\"共 2 个（指定 ad_unit_id 可精确诊断）\"},{\"item\":\"近期收到竞价请求（SDK 已接入）\",\"ok\":false,\"hint\":\"未收到请求 → 检查页面是否贴了 pub_sdk.js 与 data-ad-unit\"},{\"item\":\"有胜出（真的填充了广告）\",\"ok\":false,\"hint\":\"—\"}]}"
+  },
+  "payment": {
+    "ok": true,
+    "status": 200,
+    "ms": 2273,
+    "body": "{\"ok\":true}"
+  },
+  "ops_pub": {
+    "ok": false,
+    "status": 401,
+    "ms": 1511,
+    "body": "{\"error\":\"unauthorized\",\"hint\":\"需要管理员权限：请用管理员令牌或管理员账号登录\"}"
+  },
+  "admin_g1": {
+    "ok": false,
+    "status": 401,
+    "ms": 2366,
+    "body": "{\"error\":\"bad token\"}"
+  },
+  "admin_g2": {
+    "ok": false,
+    "status": 401,
+    "ms": 1724,
+    "body": "{\"error\":\"bad token\"}"
+  },
+  "xak_key": {
+    "ok": true,
+    "status": 200,
+    "ms": 3069,
+    "body": "{\"ok\":true,\"domain\":\"audit-dom-819757.example.com\",\"api_key\":\"pub_56b0ce8a6394c162f27b9ae0a49a02f1\"}"
+  },
+  "pub_app": {
+    "ok": true,
+    "status": 200,
+    "ms": 1048,
+    "body": "{\"ok\":true,\"id\":113}"
+  },
+  "camp_fb": {
+    "ok": true,
+    "status": 200,
+    "ms": 4370,
+    "body": "{\"ok\":true,\"id\":99024,\"llm_enrich\":true,\"review_status\":\"pending\"}"
+  },
+  "up_base64": {
+    "ok": true,
+    "status": 200,
+    "ms": 1222,
+    "body": "{\"ok\":true,\"url\":\"/uploads/upl_78be24b08e80.png\",\"filename\":\"upl_78be24b08e80.png\"}"
+  },
+  "ai_gen": {
+    "ok": true,
+    "status": 200,
+    "ms": 6049,
+    "body": "{\"playable\":{\"html\":\"<!doctype html><html><head><meta charset=\\\"utf-8\\\"><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"><title>示例互动创意</title></head><body style=\\\"margin:0;font-family:system-ui;background:linear-gradient(135deg,#1e3a8a,#0ea5e9);color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px\\\"><div style=\\\"font-size:22px;font-weight:700\\\">示例互动创意</div><a href=\\\"#\\\" style=\\\"margin-top:20px;display:inline-block;padding:12px 28px;background:#fff;color:#1e3a8a;border-radius:10px;font-weight:700;text-decoration:none\\\">立即体验</a></body></html>\",\"bytes\":647},\"video\":null,\"html\":\"<!doctype html><html><head><meta charset=\\\"utf-8\\\"><meta name=\\\"viewport\\\" content=\\\"width=device-width,initial-scale=1\\\"><title>示例互动创意</title></head><body style=\\\"margin:0;font-family:system-ui;background:linear-gradient(135deg,#1e3a8a,#0ea5e9);color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px\\\"><div style=\\\"font-size:22px;font-weight:700\\\">示例互动创意</div><a href=\\\"#\\\" style=\\\"margin-top:20px;display:inline-block;padding:12px 28px;background:#fff;color:#1e3a8a;border-radius:10px;font-weight:700;text-decoration:none\\\">立即体验</a></body></html>\",\"ffmpeg\":null,\"localized\":null,\"playable_bytes\":647}"
+  },
+  "bid_v2": {
+    "ok": true,
+    "status": 200,
+    "ms": 1414,
+    "body": "{\"id\":\"v2-1\",\"seatbid\":[{\"seat\":\"zhuque\",\"bid\":[{\"id\":\"bid1\",\"impid\":\"i1\",\"price\":7475500,\"adm\":\"<div>E2E</div>\",\"crid\":\"110\",\"cid\":\"110\",\"ext\":{\"cid\":110,\"advertiser\":\"E2EBrand\",\"intent_score\":0.9902,\"intent_source\":\"lr\",\"model_mul\":0.3,\"pcvr\":0.05,\"feat\":[1,1,0,0,0.9902,0,-0.7071067811865477,0.7071067811865474],\"landing\":\"https://example.com\",\"variant_id\":null,\"adm_type\":\"html\",\"ad_format\":\"html\",\"pctr\":0.01,\"pctcvr\":0.0005,\"pltv_micros\":30000000,\"bid_basis\":\"target_cpm\",\"shade\":1,\"p_win\":0.7482348140670876,\"bid_adjust\":1,\"canonical_id\":\"ip_ua_67fddf52e325da35cc9cdb975dd54c6c\",\"garm_tier\":2}}]}]}"
+  },
+  "ecpm_evals": {
+    "ok": true,
+    "status": 200,
+    "ms": 2046,
+    "body": "[{\"skuId\":\"archive\",\"name\":\"合同归档包\",\"l1\":0.7,\"l2\":0.5,\"l3\":0.55,\"evalScore\":0.57,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"att-brand\",\"name\":\"HR品类曝光\",\"l1\":0.55,\"l2\":0.05,\"l3\":0.05,\"evalScore\":0.2,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"brand\",\"name\":\"品牌品类独占\",\"l1\":0.5,\"l2\":0,\"l3\":0,\"evalScore\":0.15,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"cert\",\"name\":\"学时证书\",\"l1\":0.78,\"l2\":0.55,\"l3\":0.62,\"evalScore\":0.633,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"esign\",\"name\":\"电子签章包\",\"l1\":0.88,\"l2\":0.76,\"l3\":0.74,\"evalScore\":0.792,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"jijian\",\"name\":\"计件工资核算\",\"l1\":0.86,\"l2\":0.86,\"l3\":0.8,\"evalScore\":0.848,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"kx-learning\",\"name\":\"AI学习地图(一键转必修课)\",\"l1\":0.88,\"l2\":0.86,\"l3\":0.82,\"evalScore\":0.858,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"legal\",\"name\":\"法务合同包(新入驻)\",\"l1\":0.6,\"l2\":0.6,\"l3\":0.5,\"evalScore\":0.58,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"live-brand\",\"name\":\"品牌曝光\",\"l1\":0.5,\"l2\":0,\"l3\":0,\"evalScore\":0.15,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"alpha\":1},{\"skuId\":\"logistics\",\"name\":\"物流调度包\",\"l1\":0.7,\"l2\":0.55,\"l3\":0.6,\"evalScore\":0.605,\"nSamples\":0,\"successes\":0,\"failures\":0,\"successRate\":null,\"a"
+  }
+}

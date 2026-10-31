@@ -1,0 +1,447 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AppLink · 程序化广告交易平台（DSP + SSP + 实时竞价引擎）</title>
+<meta name="description" content="AppLink：DSP、SSP 与广告交易引擎。提供实时出价响应检查、媒体接入、人工核验充值和服务端结算；实际成交与费用以平台账本为准。">
+<meta property="og:title" content="AppLink · 程序化广告平台">
+<meta property="og:description" content="检查实时出价响应，了解媒体接入与服务端结算流程。实际成交、扣费和效果以平台账本及双方对账为准。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dellai.xyz/home.html">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EZ%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#080c1a;
+    --panel:rgba(255,255,255,.045);
+    --panel-hi:rgba(255,255,255,.075);
+    --line:rgba(255,255,255,.09);
+    --line-hi:rgba(255,255,255,.16);
+    --fg:#eef3ff;--mut:#9aa7c7;--dim:#74829f;
+    --acc:#38bdf8;--acc2:#22d3ee;--acc3:#7c3aed;--ok:#34d399;--warn:#fbbf24;
+    --r:14px;
+    --shadow:0 26px 60px -24px rgba(8,12,24,.85),0 8px 24px -12px rgba(56,189,248,.16),0 2px 8px rgba(0,0,0,.3);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+  body{margin:0;color:var(--fg);
+    font:400 15px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    background:
+      radial-gradient(1100px 520px at 72% -12%,rgba(37,99,235,.30),transparent 60%),
+      radial-gradient(900px 480px at 10% 6%,rgba(34,211,238,.15),transparent 60%),
+      radial-gradient(900px 620px at 50% 112%,rgba(124,58,237,.14),transparent 65%),
+      linear-gradient(180deg,#0a0f22 0%,var(--bg) 48%);
+    background-attachment:fixed;
+  }
+  ::selection{background:rgba(56,189,248,.3);color:#fff}
+  a{color:var(--acc2);text-decoration:none;transition:color .16s ease}
+  a:hover{color:#67e8f9}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 22px}
+
+  .hero{position:relative;padding:92px 0 46px;text-align:center;overflow:hidden}
+  .hero::before{content:'';position:absolute;left:50%;top:-150px;transform:translateX(-50%);
+    width:860px;height:440px;border-radius:50%;
+    background:radial-gradient(circle,rgba(56,189,248,.28),rgba(56,189,248,0) 60%),radial-gradient(circle at 70% 30%,rgba(124,58,237,.18),transparent 60%);
+    filter:blur(24px);pointer-events:none}
+  .hero>.wrap{position:relative}
+  .tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.1em;color:#a5e9ff;
+    border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.09);
+    backdrop-filter:blur(10px);padding:7px 16px;border-radius:99px;margin-bottom:26px;box-shadow:0 0 26px -6px rgba(56,189,248,.5)}
+  h1{font-size:clamp(29px,4.6vw,50px);line-height:1.18;margin:0 0 18px;letter-spacing:-.028em;font-weight:800}
+  h1 b{background:linear-gradient(92deg,#60a5fa,#22d3ee 55%,#a7f3d0);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{font-size:clamp(15px,1.4vw,18px);color:var(--mut);max-width:790px;margin:0 auto 36px;line-height:1.85}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+  .btn{display:inline-block;padding:13px 24px;border-radius:11px;font-weight:700;font-size:14.5px;cursor:pointer;
+    border:0;transition:transform .18s ease,box-shadow .18s ease,background .18s ease,border-color .18s ease,color .18s ease}
+  .btn.p{background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;box-shadow:0 12px 30px -10px rgba(34,211,238,.65),0 0 0 1px rgba(56,189,248,.25)}
+  .btn.p:hover{transform:translateY(-2px);box-shadow:0 18px 40px -12px rgba(34,211,238,.85),0 0 0 1px rgba(56,189,248,.4);color:#04122a}
+  .btn.g{background:var(--panel);color:var(--fg);border:1px solid var(--line-hi);backdrop-filter:blur(10px)}
+  .btn.g:hover{transform:translateY(-2px);background:var(--panel-hi);border-color:rgba(56,189,248,.42);color:#fff;box-shadow:0 14px 32px -14px rgba(56,189,248,.4)}
+
+  .live{margin:40px auto 0;max-width:770px;
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));
+    border:1px solid var(--line);border-radius:18px;padding:22px 24px;
+    box-shadow:0 26px 60px -24px rgba(0,0,0,.8),0 0 0 1px rgba(56,189,248,.1),0 0 40px -16px rgba(56,189,248,.25);
+    backdrop-filter:blur(14px)}
+  .live h3{margin:0 0 4px;font-size:16.5px;letter-spacing:-.01em}
+  .live .d{font-size:12px;color:var(--dim);margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+  .cell{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;
+    transition:border-color .18s ease,background .18s ease,transform .18s ease}
+  .cell:hover{border-color:rgba(56,189,248,.34);background:var(--panel-hi);transform:translateY(-2px);box-shadow:0 0 0 1px rgba(56,189,248,.2),0 14px 30px -16px rgba(56,189,248,.3)}
+  .cell .k{font-size:12px;color:var(--dim)}
+  .cell .v{font-size:14px;margin-top:4px;word-break:break-all}
+
+  section{padding:46px 0}
+  h2{font-size:clamp(22px,2.6vw,29px);margin:0 0 10px;letter-spacing:-.022em;font-weight:800}
+  .h2sub{color:var(--mut);margin:0 0 24px;font-size:14.5px}
+
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  td,th{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:13.5px;text-align:left;vertical-align:top}
+  th{background:rgba(255,255,255,.04);color:var(--dim);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  tbody tr{transition:background .16s ease}
+  tbody tr:hover{background:rgba(255,255,255,.035)}
+  tr:last-child td{border-bottom:0}
+  .ok{color:var(--ok);font-weight:700}.mid{color:var(--warn);font-weight:700}
+
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .step{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--panel-hi),var(--panel));
+    border:1px solid var(--line);border-radius:16px;padding:20px;
+    box-shadow:0 14px 34px -22px rgba(0,0,0,.7);
+    transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+  .step::before{content:'';position:absolute;inset:0 0 auto 0;height:2px;
+    background:linear-gradient(92deg,#38bdf8,#22d3ee 55%,transparent)}
+  .step:hover{transform:translateY(-4px);border-color:rgba(56,189,248,.36);box-shadow:0 26px 52px -24px rgba(0,0,0,.85),0 0 0 1px rgba(56,189,248,.22),0 0 44px -10px rgba(56,189,248,.25)}
+  .step .n{font-size:11.5px;color:var(--acc2);font-weight:700;letter-spacing:.12em}
+  .step h3{margin:8px 0 6px;font-size:16.5px;letter-spacing:-.012em}
+  .step p{margin:0;color:var(--mut);font-size:13px;line-height:1.72}
+
+  footer{padding:34px 0 64px;color:var(--dim);font-size:13px;border-top:1px solid var(--line);margin-top:24px}
+  code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px 6px;border-radius:6px;font-size:12px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbe6ff}
+  .small{font-size:12px;color:var(--dim)}
+  @media (max-width:640px){.hero{padding:64px 0 34px}.wrap{padding:0 16px}}
+</style>
+<link rel="stylesheet" href="/design.css">
+</head>
+<body><div id="applink-nav"></div>
+
+<div class="hero"><div class="wrap">
+  <span class="tag">程序化广告交易平台 · DSP + SSP + 实时竞价</span>
+  <h1>广告平台的本质不是抽成。<br>是让每一分预算<b>产生可衡量的回报</b>。</h1>
+  <p class="sub">广告主获得更低的 CPA、更高的 ROAS；开发者获得更高的 eCPM、更稳定的填充率。每一项都可在下方演示中当场验证。</p>
+  <div class="cta">
+    <a class="btn p" href="#demos">5 分钟看全链路</a>
+    <a class="btn g" href="#live">查看实时出价响应</a>
+    <a class="btn g" href="/register.html">广告主开户</a>
+    <a class="btn g" href="/register.html#publisher">媒体入驻</a>
+    <a class="btn g" href="/docs.html">OpenRTB 接入文档</a>
+  </div>
+</div></div>
+
+<style>
+.pmatrix{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px}
+.pcell{background:var(--card);border:1px solid #26355c;border-radius:10px;padding:14px;position:relative}
+.pcell .pn{font-size:11px;color:var(--acc2);font-weight:700;letter-spacing:.08em;margin-bottom:4px}
+.pcell h4{margin:0 0 6px;font-size:14px;color:var(--fg)}
+.pcell ul{margin:0;padding-left:14px;font-size:12px;color:var(--mut)}
+.pcell li{margin:2px 0}
+.pcell a{color:var(--acc2);text-decoration:none;font-size:12px}
+.pcell .status{position:absolute;top:10px;right:10px;font-size:10px;padding:2px 7px;border-radius:99px}
+.st-live{background:#0d3321;color:var(--ok)}
+.st-partial{background:#3d2c06;color:var(--warn)}
+</style>
+
+
+<section><div class="wrap">
+  <h2>已真实跑通的核心能力</h2>
+  <p class="h2sub">不是 PPT：以下每一项都可在对应演示中当场验证。</p>
+  <div class="steps">
+    <div class="step"><div class="n">优势 01</div><h3>多 DSP 聚合竞价</h3><p>并发向全部已接入需求方询价，取最高价胜出、按<b>次高价清算</b>（second-price），参拍方越多媒体 eCPM 越高。</p><a class="btn g" href="/index.html" style="margin-top:10px">Prebid 端到端演示</a></div>
+    <div class="step"><div class="n">优势 02</div><h3>eCPM' 价值排序</h3><p>效果 × LTV × 出价 × 服务承诺综合排序，把更可能转化、更少拒付的广告排到前面，提升真实 ROI。<b>公式公开，每个 bid 可解释。</b></p><a class="btn g" href="/ecpm_demo.html" style="margin-top:10px">eCPM' 演示</a></div>
+    <div class="step"><div class="n">优势 03</div><h3>服务端结算 + S2S 防刷</h3><p>媒体服务端签收回执（HMAC）是结算唯一权威，客户端不可伪造；双端账本可审计对账，每一笔消耗可追溯。</p><a class="btn g" href="/reports.html" style="margin-top:10px">结算报表</a></div>
+    <div class="step"><div class="n">优势 04</div><h3>GARM 品牌安全 + OMID</h3><p>IAB/GARM 品牌安全分层 + OMID 可见性度量（几何可见 ≥50% 连续 1s），品牌方可验证流量质量。</p><a class="btn g" href="/media-demo.html" style="margin-top:10px">媒体形态演示</a></div>
+  </div>
+</div></section>
+
+<div class="wrap">
+  <div class="live" id="live">
+    <h3>实时出价响应检查</h3>
+    <div class="d">按钮向 <code>/openrtb2/bid</code> 发送 OpenRTB 2.6 请求，检查 bidder 是否返回报价。该请求不代表广告已赢价，也不会触发扣费；真实扣费须由成交方回调 <code>/notify</code>。</div>
+    <button class="btn p" onclick="liveBid()">请求一次实时出价</button>
+    <div class="grid">
+      <div class="cell"><div class="k">本次出价响应（非成交）</div><div class="v" id="livebody">点击按钮开始</div></div>
+      <div class="cell"><div class="k">平台累计演示账本（与本次请求无关）</div><div class="v" id="liverpt">加载中…</div></div>
+    </div>
+    <div class="small" style="margin-top:12px">更多真实演示：<a href="/index.html">Prebid.js 端到端竞价</a> · <a href="/media-demo.html">6 种广告形态演示（开发者侧）</a> · <a href="/advertiser-demo.html">广告主演示（eCPM' + S2S 结算）</a> · <a href="/ecpm_demo.html">eCPM' 价值竞价机制</a></div>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <h2>选择广告平台时，你应该验证什么</h2>
+  <p class="h2sub">不问"谁更大"，问"我的钱花到哪里去了"。以下每一项都可在演示中当场验证——不依赖信任，只看数据。</p>
+  <table>
+    <thead><tr><th>验证维度</th><th>AppLink 实际表现</th><th>常见平台短板</th><th>当场验证</th></tr></thead>
+    <tbody>
+      <tr><td>竞价引擎透明度</td><td class="ok">竞价热路径跑的是<b>多特征 LR 实时打分 + 一价 shading + 双塔 embedding</b>；LLM 用于慢速冷启动画像，<b>不进竞价热路径</b>（避免 p99 抖动），端点可达后可开启<span id="llmstate" class="hint" style="display:inline-block;margin-top:6px;padding:2px 8px;border:1px solid #b45309;border-radius:6px;color:#b45309;font-weight:700"></span></td><td class="mid">△ 黑盒 / 传统规则</td><td><a href="/index.html">Prebid 演示</a></td></tr>
+      <tr><td>排序逻辑可解释性</td><td class="ok">✓ eCPM' = 效果 × LTV × 出价 × 服务承诺</td><td class="mid">△ 纯出价排序，出价高但效果差</td><td><a href="/ecpm_demo.html">eCPM 演示</a></td></tr>
+      <tr><td>广告形态覆盖</td><td class="ok">✓ 6 种：激励 / 插屏 / 开屏 / 原生 / icon / push</td><td class="ok">✓ 多数覆盖 3-4 种</td><td><a href="/media-demo.html">形态演示</a></td></tr>
+      <tr><td>可见性度量</td><td class="ok">✓ VAST 4.0 + OMID 几何可见性 ≥50% 连续 1s</td><td class="mid">△ 仅自报 / 部分支持</td><td><a href="/media-demo.html">媒体侧渲染</a></td></tr>
+      <tr><td>反作弊深度</td><td class="ok">✓ 设备指纹 + 跨设备重放拦截 + Redis 实时黑名单</td><td class="mid">△ 仅 IP 过滤</td><td><a href="/media-demo.html">风控层</a></td></tr>
+      <tr><td>结算可审计性</td><td class="ok">✓ S2S HMAC 签收回执 + 双端账本逐笔对账</td><td class="ok">✓ 多数支持</td><td><a href="/reports.html">结算报表</a></td></tr>
+      <tr><td>需求方生态开放度</td><td class="ok">✓ 通用 OpenRTB 端点开箱参拍，自助注册</td><td class="mid">△ 以自营聚合为主</td><td><a href="/dsp.html">DSP 接入</a></td></tr>
+      <tr><td>填充率与 eCPM 平衡</td><td class="ok">✓ 多 DSP 并发询价 + 二价清算，媒体侧收入最大化</td><td class="mid">△ 单源询价 / 收入受限</td><td><a href="/publisher.html">媒体入驻</a></td></tr>
+      <tr><td>开户与结算灵活性</td><td class="ok">✓ 不设最低充值门槛，按实际消耗结算</td><td class="ok">✓ 多数类似</td><td><a href="/pricing.html">定价</a></td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section><div class="wrap">
+  <h2>为广告主和开发者各做了什么</h2>
+  <p class="h2sub">同一个引擎，两套价值主张。广告主追求更低的获客成本，开发者追求更高的变现效率——AppLink 把这两端放在同一张报表上。</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="step" style="border-color:#2b5f8a">
+      <div class="n" style="color:#60a5fa">广告主 · ADVERTISER</div>
+      <h3 style="font-size:15px">让每一分预算都产生可衡量的回报</h3>
+      <ul style="margin:6px 0 0;padding-left:16px;color:var(--mut);font-size:13px">
+        <li><b>更低 CPA</b> — eCPM' 排序确保预算优先分配给高转化场景</li>
+        <li><b>更高 ROAS</b> — 多目标预估（CTR/CVR/pLTV）实时优化出价</li>
+        <li><b>可解释归因</b> — 多触点 + SKAN + 增量实验，数据说话不靠猜</li>
+        <li><b>无最低充值</b> — 按实际消耗结算，不设门槛</li>
+        <li><b>创意自动化</b> — 批量派生多形态素材，投放速度提升 10x</li>
+        <li><b>全链路审计</b> — 双端账本逐笔对账，每笔消耗可追溯</li>
+      </ul>
+      <a href="/campaigns.html" style="margin-top:10px">→ 广告主投放入口</a>
+    </div>
+    <div class="step" style="border-color:#1e6b45">
+      <div class="n" style="color:#34d399">开发者 · PUBLISHER</div>
+      <h3 style="font-size:15px">让每一个广告位都产生最大化的收入</h3>
+      <ul style="margin:6px 0 0;padding-left:16px;color:var(--mut);font-size:13px">
+        <li><b>更高 eCPM</b> — 多 DSP 并发询价 + 二价清算，收入最大化</li>
+        <li><b>更高填充率</b> — 聚合长尾流量，匹配更广的需求方</li>
+        <li><b>6 种广告形态</b> — 激励/插屏/开屏/原生/icon/push，适配任何场景</li>
+        <li><b>5 分钟集成</b> — 注册即得 api_key + SDK 代码，无需销售介入</li>
+        <li><b>S2S 结算</b> — HMAC 签收回执防伪造，双端对账透明</li>
+        <li><b>品牌安全</b> — GARM 分层 + 设备指纹风控，保护你的用户</li>
+      </ul>
+      <a href="/register.html#publisher" style="margin-top:10px">→ 开发者入驻入口</a>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>3 步接入</h2>
+  <p class="h2sub">全部自助完成，无需销售介入。按实际消耗结算，不设最低充值门槛。</p>
+  <div class="steps">
+    <div class="step"><div class="n">STEP 01</div><h3>开发者取密钥</h3><p><a href="/register.html#publisher">填写域名</a>，立即拿到 <code>api_key</code>，创建广告单元即可获取埋点代码；落地页会被合规爬取补全品类/地域，自动抬升 eCPM。</p></div>
+    <div class="step"><div class="n">STEP 02</div><h3>广告主开户</h3><p><a href="/register.html">提交开户信息</a>，生成待审计划；运营审核 + 充值后即可参拍。或 <a href="/dsp.html">注册 OpenRTB 端点</a> 作为 DSP。</p></div>
+    <div class="step"><div class="n">STEP 03</div><h3>跑一次真实竞价</h3><p>本页按钮或 <a href="/index.html">Prebid 端到端</a> 当场验证：出价 → 扣预算 → 报表。</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>先免费算一算你的 eCPM'</h2>
+  <p class="h2sub">不确定该出多少价？用与平台同款的 eCPM' 引擎先估一下，不用注册。</p>
+  <div class="cta" style="justify-content:flex-start;margin-top:18px">
+    <a class="btn p" href="/tool/ecpm-score.html">打开免费 eCPM' 打分器</a>
+    <a class="btn g" href="/pricing.html">看定价</a>
+  </div>
+</div></section>
+
+<style>
+.demo-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:6px}
+.drole{background:linear-gradient(180deg,var(--panel-hi),var(--panel));border:1px solid var(--line);border-radius:18px;padding:20px 22px;position:relative;overflow:hidden;box-shadow:0 14px 34px -22px rgba(0,0,0,.7)}
+.drole::before{content:'';position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(92deg,#38bdf8,#22d3ee)}
+.drole.adv::before{background:linear-gradient(92deg,#3b82f6,#22d3ee)}
+.drole.pub::before{background:linear-gradient(92deg,#22c55e,#a7f3d0)}
+.drole.ops::before{background:linear-gradient(92deg,#f59e0b,#fbbf24)}
+.drole h3{margin:0;font-size:19px;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.drole .en{font-size:11px;color:var(--dim);letter-spacing:.08em;font-weight:400}
+.drole .bench{font-size:11px;color:var(--mut);border:1px solid var(--line);padding:3px 8px;border-radius:99px}
+.drole .prop{color:var(--mut);font-size:13px;margin:10px 0 12px;line-height:1.72}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 12px}
+.flow a{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line-hi);border-radius:10px;padding:6px 10px;font-size:12.5px;color:var(--fg);text-decoration:none;transition:.16s}
+.flow a:hover{border-color:var(--acc);background:var(--panel-hi);color:#fff;transform:translateY(-1px)}
+.flow a b{color:var(--acc2);font-size:11px;font-weight:700}
+.flow .ar{color:var(--dim);font-size:11px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font-size:11.5px;color:#cfe0ff;background:rgba(124,58,237,.14);border:1px solid rgba(124,58,237,.3);padding:4px 9px;border-radius:8px}
+.drole .go{display:inline-block;margin-top:14px;background:linear-gradient(92deg,#38bdf8,#22d3ee);color:#04122a;font-weight:700;border-radius:9px;padding:8px 14px;font-size:13px;text-decoration:none}
+.drole .go:hover{color:#04122a;text-decoration:none}
+.sandgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:14px;margin-top:10px}
+.sand{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line-hi);border-radius:14px;padding:16px;text-decoration:none;color:var(--fg);transition:.16s}
+.sand:hover{border-color:var(--acc);background:var(--panel-hi);transform:translateY(-2px)}
+.sand b{font-size:15px;display:flex;align-items:center;gap:6px;font-weight:700}
+.sand span{font-size:12.5px;color:var(--dim);line-height:1.6}
+.sand i{font-size:11px;color:var(--mut);font-style:normal;margin-top:2px}
+.sand em{font-style:normal;font-size:10px;background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.35);border-radius:99px;padding:1px 7px;margin-left:4px}
+.sand.soon{opacity:.78}
+@media (max-width:640px){.drole h3{font-size:17px}}
+</style>
+
+<section id="demos"><div class="wrap">
+  <h2>演示与示例 · 按角色看平台</h2>
+  <p class="h2sub">同一套竞价引擎，三套价值主张。每个角色都给出完整链路，每步可点进真实页面当场验证——运营角色无独立演示平台，其链路直接接入控制台。</p>
+  <div class="demo-roles">
+
+    <div class="drole adv">
+      <h3>广告主 · Advertiser <span class="en">BUY-SIDE</span> <span class="bench">对标 AppLovin ADVERTISE</span></h3>
+      <p class="prop"><b>价值主张：</b>把"预算"变成"可结算的效果"。eCPM' 让"效果好"的广告主拿到更低的真实成本。</p>
+      <div class="flow">
+        <a href="/register.html"><b>1</b> 开户</a><span class="ar">→</span>
+        <a href="/adv-account.html"><b>2</b> 充值</a><span class="ar">→</span>
+        <a href="/campaigns.html"><b>3</b> 创建广告系列</a><span class="ar">→</span>
+        <a href="/adv-media.html"><b>4</b> 上传创意</a><span class="ar">→</span>
+        <a href="/adv-attribution.html"><b>5</b> 归因追踪</a><span class="ar">→</span>
+        <a href="/advertiser-demo.html"><b>6</b> 竞价验证</a><span class="ar">→</span>
+        <a href="/analytics.html"><b>7</b> 效果报表</a><span class="ar">→</span>
+        <a href="/adv-account.html"><b>8</b> 结算对账</a>
+      </div>
+      <div class="chips">
+        <span class="chip">30 秒验证真实报价</span><span class="chip">品类精确等同匹配</span><span class="chip">未过审不扣费</span><span class="chip">预算护栏防超投</span>
+      </div>
+      <a class="go" href="/advertiser-demo.html">打开广告主演示平台 →</a>
+    </div>
+
+    <div class="drole pub">
+      <h3>媒体 · Publisher <span class="en">SELL-SIDE</span> <span class="bench">对标 AppLovin MAX / Mintegral</span></h3>
+      <p class="prop"><b>价值主张：</b>把"流量"变成"更高 eCPM"。Prebid 头部竞价让同一广告位同时对接 ADX 与多需求方，谁出价高谁赢。</p>
+      <div class="flow">
+        <a href="/register.html#publisher"><b>1</b> 入驻</a><span class="ar">→</span>
+        <a href="/ad_units.html"><b>2</b> 创建广告单元</a><span class="ar">→</span>
+        <a href="/sdk-guide.html"><b>3</b> SDK 集成</a><span class="ar">→</span>
+        <a href="/media-demo.html"><b>4</b> 形态演示</a><span class="ar">→</span>
+        <a href="/media-demo.html"><b>5</b> 竞价验证</a><span class="ar">→</span>
+        <a href="/publisher_report.html"><b>6</b> 收益报表</a><span class="ar">→</span>
+        <a href="/pub-account.html"><b>7</b> 结算对账</a><span class="ar">→</span>
+        <a href="/pub-review.html"><b>8</b> 品牌安全</a>
+      </div>
+      <div class="chips">
+        <span class="chip">一行 SDK + 域名即入驻</span><span class="chip">品牌安全前置</span><span class="chip">收益按广告单元拆解</span><span class="chip">ADX 与多买方同场</span>
+      </div>
+      <a class="go" href="/media-demo.html">打开平台演示（媒体侧）→</a>
+    </div>
+
+    <div class="drole ops">
+      <h3>运营 · Operations <span class="en">PLATFORM</span> <span class="bench">平台运营 / Admin</span></h3>
+      <p class="prop"><b>价值主张：</b>把"撮合"变成"可控、可审计、可持续"的业务。运营侧拥有全链路控制台——运营角色无独立演示平台，链路直接接入其控制台。</p>
+      <div class="flow">
+        <a href="/login.html"><b>1</b> 管理员登录</a><span class="ar">→</span>
+        <a href="/console.html"><b>2</b> 控制台</a><span class="ar">→</span>
+        <a href="/dashboard.html"><b>3</b> 数据大盘</a><span class="ar">→</span>
+        <a href="/review.html"><b>4</b> 审核管理</a><span class="ar">→</span>
+        <a href="/strategy.html"><b>5</b> 策略配置</a><span class="ar">→</span>
+        <a href="/advanced.html"><b>6</b> 高级能力</a><span class="ar">→</span>
+        <a href="/tickets.html"><b>7</b> 工单系统</a><span class="ar">→</span>
+        <a href="/contracts.html"><b>8</b> 合同管理</a>
+      </div>
+      <div class="chips">
+        <span class="chip">交易全留痕</span><span class="chip">可对账可审计</span><span class="chip">反作弊实时黑名单</span><span class="chip">SLA 与熔断护栏</span>
+      </div>
+      <a class="go" href="/console.html">进入运营控制台 →</a>
+    </div>
+
+  </div>
+</div></section>
+
+<section id="sandbox"><div class="wrap">
+  <h2>沙盒实验室 · 演示平台专属能力</h2>
+  <p class="h2sub">把"验证投放效果"与"高级能力"从角色主链路里抽出来，统一放在演示平台——广告主无需真实流量即可端到端验证，运营可现场演示差异化优势。</p>
+  <div class="sandgrid">
+    <a class="sand" href="/advertiser-demo.html"><b>🧪 一键测试竞价</b><span>注入模拟竞价请求，实时查看 /openrtb2/bid 返回与胜出结果</span><i>Advertiser Demo · ④ 沙盒模式</i></a>
+    <a class="sand" href="/advertiser-demo.html"><b>🌊 模拟媒体流量</b><span>沙盒模式注入模拟 impression，验证 campaign 真实填充与 eCPM'</span><i>Advertiser Demo · ④ 沙盒模式</i></a>
+    <a class="sand" href="/bid-monitor.html"><b>📡 实时竞价监控</b><span>启动监控，逐条 impression 展示竞价瀑布流与胜出方</span><i>bid-monitor.html</i></a>
+    <a class="sand" href="/competitor-benchmark.html"><b>📊 竞品对标</b><span>同行业在 AppLovin / Mintegral / AppLink 的 ROI / eCPM 对比</span><i>competitor-benchmark.html</i></a>
+    <a class="sand" href="/dispute.html"><b>⚖️ 结算争议申诉</b><span>一键打包竞价日志 + HMAC 签名，发起结算申诉</span><i>dispute.html</i></a>
+    <a class="sand" href="/adv-attribution.html"><b>🔗 归因测试链接</b><span>一键生成含 impid 模板的点击/曝光监测链接与 cURL 示例</span><i>adv-attribution.html · ③.1</i></a>
+    <a class="sand" href="/campaigns.html"><b>📦 批量创建 Campaign</b><span>CSV 导入 / 模板批量创建，降低广告主运营门槛</span><i>campaigns.html</i></a>
+    <a class="sand" href="/campaigns.html"><b>🎯 智能出价</b><span>最大化转化 / 控制 CPA / 控制 ROAS 自动化出价策略</span><i>campaigns.html</i></a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div>AppLink · 程序化广告交易平台（DSP + SSP + 实时竞价引擎）</div>
+  <div style="margin-top:8px">
+    <a href="/home.html">首页</a> · <a href="/media-demo.html">平台演示</a> · <a href="/docs.html">接入文档</a> ·
+    <a href="/register.html">自助开户</a> · <a href="/pricing.html">定价</a> ·
+    <a href="/product-spec.html">产品说明书</a> · <a href="/tool/ecpm-score.html">免费工具</a> · <a href="/ads.txt">ads.txt</a> ·
+    <a href="/app-ads.txt">app-ads.txt</a> · <a href="/sellers.json">sellers.json</a> · <a href="/health">健康检查</a>
+  </div>
+  <div class="small" style="margin-top:10px">报价响应、成交扣费与归因效果是不同环节；实际账务以平台服务器记录和双方对账为准。</div>
+  <div class="small" style="margin-top:6px">© 2026 AppLink · dellai.xyz · 为广告主和开发者构建可衡量的回报闭环</div>
+</div></footer>
+
+<script>
+  async function liveBid(){
+    var b=document.getElementById('livebody');
+    b.textContent='竞价中…';
+    var t=performance.now();
+    try{
+      var r=await fetch('/openrtb2/bid',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:'home-'+Date.now(),imp:[{id:'home-imp-'+Date.now(),banner:{w:300,h:250},bidfloor:0.5}],
+          site:{domain:'dellai.xyz'},device:{ua:navigator.userAgent,ip:'0.0.0.0'},at:2,tmax:3000})
+      });
+      var d=await r.json(), ms=Math.round(performance.now()-t);
+      var s=d.seatbid&&d.seatbid[0]&&d.seatbid[0].bid&&d.seatbid[0].bid[0];
+      if(s){
+        b.innerHTML='✅ 返回报价 · '+ms+'ms<br>CPM: <b>'+(s.price/1e6).toFixed(4)+' 元</b> · campaign #'+s.cid+'<br>'
+          + '意图分 '+(s.ext&&s.ext.intent_score!=null?(s.ext.intent_score*100).toFixed(0)+'%':'-')
+          + ' · 来源 '+(s.ext&&s.ext.intent_source||'-')
+          + ' · 目标价 '+(s.ext&&s.ext.bid_basis||'-')+'<br>'+wfHtml(d)
+          + '<span class="small">报价响应，不代表已赢价或已扣费</span>';
+        liveReport();
+      } else {
+        b.innerHTML='本次无出价（nbr: '+(d.nbr!=null?d.nbr:'无')+') · '+ms+'ms<br><span class="small"> nbr=8 容量节流 · 3 未过审 · 2 无匹配创意</span>';
+      }
+    }catch(e){ b.textContent='请求失败：'+e.message; }
+  }
+  // 本次竞价"几家参拍"如实展示（数据来自 /openrtb2/bid 响应的 ext.waterfall）
+  function wfHtml(d){
+    var wf=d&&d.ext&&d.ext.waterfall;
+    if(!wf||!wf.participant_count) return '';
+    var seats=(wf.seats||[]).map(function(x){
+      var won=(x.seat===wf.winner);
+      return (won?'<b>'+x.seat+'</b>':x.seat)+' '+(x.bid_micros/1e6).toFixed(3);
+    }).join(' · ');
+    return '<span class="small">本次参拍 '+wf.participant_count+' 家：'+seats+'（'+wf.auction+'）</span><br>';
+  }
+  async function liveReport(){
+    try{
+      var r=await fetch('/api/demo/report'), d=await r.json();
+      document.getElementById('liverpt').innerHTML='赢价 <b>'+d.wins+'</b> 次<br>消耗 <b>'+d.spent_cny.toFixed(4)+'</b> 元';
+    }catch(e){ document.getElementById('liverpt').textContent='加载失败'; }
+  }
+  liveReport();
+</script>
+<script>
+  // ④ 优势 01 的"实际接入需求方"名单取自 /api/dsp/active —— 不再把"4 家同场"写死在文案里。
+  // 走查报告 N-P0-6：首页承诺 4 家 DSP 同场，实际每次竞价只回 1 个 seat，当场验证不了。
+  // 现在：名单实时渲染；每次 /openrtb2/bid 响应的 ext.waterfall 也会回传本次真实参拍座席与出价。
+  (async function () {
+    var box = document.getElementById('wf-seats');
+    if (!box) return;
+    try {
+      var d = await (await fetch('/api/dsp/active')).json();
+      var ps = d.partners || [];
+      if (!ps.length) { box.textContent = '当前未接入外部需求方'; return; }
+      box.innerHTML = '';
+      box.appendChild(Object.assign(document.createElement('span'), {
+        style: 'width:100%;color:#64748b',
+        textContent: '实际接入 ' + ps.length + ' 家（外部 ' + d.external_count + ' 家）· ' + (d.auction === 'second_price' ? '二价清算' : '一价清算')
+      }));
+      ps.forEach(function (p) {
+        var s = document.createElement('span');
+        s.style.cssText = 'padding:2px 8px;border:1px solid #26355c;border-radius:999px;background:#0d1730;color:#cbd5e1';
+        s.textContent = p.name + (p.isOwn ? '（自有）' : '');
+        box.appendChild(s);
+      });
+    } catch (e) { box.textContent = '需求方列表读取失败'; }
+  })();
+</script>
+<script>
+  // ⑥ LLM 真实接入状态：不能文案写着 LLM、竞价里实际跑 heuristic。
+  // 真实状态取自 /api/config/llm（llm_enabled 是否配置 + hot_path 是否进竞价热路径）。
+  (async function () {
+    try {
+      const d = await (await fetch('/api/config/llm')).json();
+      const el = document.getElementById('llmstate');
+      if (!el) return;
+      el.textContent = d.llm_enabled
+        ? ('（' + (d.hot_path ? 'LLM 已进竞价热路径' : 'LLM 已配置，热路径未开启') + '）')
+        : '（LLM 未配置，当前为启发式回落）';
+      el.style.color = (d.llm_enabled && d.hot_path) ? '#27ae60' : '#b45309';
+    } catch (e) {}
+  })();
+</script>
+
+<script src="/nav.js"></script>
+
+
+
+
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a454f86f0f149526',t:'MTc5MTEyNTEyNw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v31edd6df95cf4e85bb4c19e7a9bdbcba1788362987495" integrity="sha512-iIg7k2xntmwu6/uSb5tpc/hySgZc4eoL31yB29W6tJFo2akwjPWcEqnCEdJvGexCL0KEQwVYv5BlowfhVz26hg==" data-cf-beacon='{"version":"2024.11.0","token":"ce55610ec9ce4a0da4e9dfc2657616c8","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a46b1427fe786a17',t:'MTc5MTM1Njk0OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
+

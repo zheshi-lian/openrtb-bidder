@@ -1,0 +1,2 @@
+/api/account/register => 401 {"error":"unauthorized","hint":"请先登录：管理员可用令牌或账号密码，广告主/媒体请用账号密码（/api/account/login）"}
+[DONE]

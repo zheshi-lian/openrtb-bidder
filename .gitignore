@@ -16,6 +16,7 @@ _*.txt
 _*.json
 _*token*
 *token*.txt
+*.secret
 credentials*
 *.pem
 *.key

@@ -1,0 +1,120 @@
+SSO /api/sso/start | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/sso/start</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.con
+SSO /api/sso/redirect | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/sso/redirect</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.
+SSO /api/sso/callback | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/sso/callback</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.
+SSO /.well-known/openid-configuration | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /.well-known/openid-configuration</pre>
+</body>
+</html>
+
+SSO /api/sso/metadata | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/sso/metadata</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.
+SSO /api/sso/jwks | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/sso/jwks</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.cont
+SSO /api/sso/discovery | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/sso/discovery</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a
+SSO /api/sso/login | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/sso/login</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.con
+ADM /api/admin/invite | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/admin/invite</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.
+ADM /api/admin/invites | HTTP 200 | {"items":[{"code":"QMIT6GAD3SKV","created_by":"admin","note":"sales","expires_at":"2026-10-12T08:04:43.000Z","used_by":"inv_b500ec16@example.com","used_at":"2026-10-05T08:04:43.000Z","created_at":"202
+ADM /api/admin/invite/list | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/admin/invite/list</pre>
+<script>(function(){function c(){var b=a.contentDocument
+ADM /api/admin/codes | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/admin/codes</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.c
+ADM /api/admin/accounts | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot GET /api/admin/accounts</pre>
+<script>(function(){function c(){var b=a.contentDocument||(
+POST invite/generate | HTTP 404 | <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot POST /api/admin/invite/generate</pre>
+<script>(function(){function c(){var b=a.contentDoc

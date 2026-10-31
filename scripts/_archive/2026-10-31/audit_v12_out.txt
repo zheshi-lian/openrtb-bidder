@@ -1,0 +1,7 @@
+[1] code=DWXHQOHGFU
+[2] REGISTER: 200 {"ok":true,"username":"audit_sub_final@test.com","account_code":"ADM-MXKF9X","note":"管理员账号已开通；请登录后立即开启两步验证(2FA)，并妥善保管本账号"}
+[3] LOGIN: 200 {"ok":true,"token":"eyJ1IjoiYXVkaXRfc3ViX2ZpbmFsQHRlc3QuY29tIiwidCI6ImFkbWluIiwicyI6IioiLCJleHAiOjE3OTE4MTMzMDkwMzd9.JErLkFdH0_tltJ_QRfT6ixgyYvS6baDjObn_aFsfRWE","type":"admin","scope":"*","username":"audit_sub_final@test.com","display":"audit_sub_final@test.com"}
+[4] SUB /api/admin/invites => 200 {"items":[{"code":"DWXHQOHGFU","created_by":"admin","note":"final","expires_at":"2026-10-19T13:55:05.000Z","used_by":"audit_sub_final@test.com","used_at":"2026-10-05T13:55:08.000Z","created_at":"2026-
+[4] SUB /api/publishers => 200 [{"domain":"audit-dom-56937.example.com","name":"AuditPub56937","contact":"audit_pub_56937@test.com","payout_rate":"0.70","site_url":"https://audit-dom-56937.example.com","cat":"","geo":"","keywords":
+[4] SUB /api/report/advertiser => 200 [{"advertiser":"?????","impressions":0,"spent_cny":0,"gmv":"0.00"},{"advertiser":"AuditAdv","impressions":0,"spent_cny":0,"gmv":"0.00"},{"advertiser":"C","impressions":0,"spent_cny":0,"gmv":"0.00"},{"
+[4] SUB /api/reports/settlement => 200 {"ssp":{"wins":17186,"gross_cny":50689.793648,"payout_cny":35482.855554,"ssp_margin_cny":15206.938094,"margin_rate":0.29999999999210886},"publishers":[{"publisher":"calendar.dellai.xyz","wins":2,"gros

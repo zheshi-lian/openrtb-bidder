@@ -1,0 +1,115 @@
+
+=== ADV ===
+
+[adv/me] HTTP 200 857ms
+{"advertiser": "AuditAdv", "profile": {"company": "AuditAdv", "tax_id": "", "app_category": "", "target_cpm_cny": "6.00", "landing_url": ""}, "campaigns": [], "stats": {"impressions": 0, "spent_cny": 0, "gmv": 0, "clicks": 0, "conversions": 0, "ctr": 0, "cpa_cny": 0, "roas": 0}}
+
+[adv/campaigns list] HTTP 200 1927ms
+[]
+
+[adv/creatives list] HTTP 200 1130ms
+[{"id":242,"advertiser":"AuditAdv","campaign_id":0,"format":"native","type":"html","title":"示例·原生 Native","content":"<div style=\"padding:14px;background:#0ea5e9;color:#fff;border-radius:8px;font-size:15px\">示例原生创意 · 自然融入内容</div>","media_url":"","landing_url":"","width":320,"height":180,"created_at":"2026-10-05T06:02:16.000Z","impressions":0,"clicks":0,"conversions":0,"review_note":"","spend_micros":0,"file_size":0,"vast_version":"","omid":0,"duration_sec":0,"landing_type":"h5","deep_link":"","app_id":"","skan_source_id":"","creative_status":"approved","review_flagged":0,"review_matched":null,"media_hash":""},{"id":241,"advertiser":"AuditAdv","campaign_id":0,"format":"rewarded","type":"html","title":"示例·激励视频 Rewarded","content":"<div style=\"padding:14px;background:#7c3aed;color:#fff;border-radius:8px;font-size:15px\">示例激励视频创意 · 看完领奖励</div>","media_url":"","landing_url":"","width":320,"height":480,"created_at":"2026-10-05T06:02:16.000Z","impressions":0,"clicks":0,"conversions":0,"revie
+
+[POST /api/campaign/] HTTP 400 907ms
+{"error": "请在素材库选择创意，或填写兜底创意HTML"}
+
+[POST /api/creatives/upload] HTTP 400 1015ms
+{"error": "data(base64) required"}
+
+[POST /api/intent-match] HTTP 200 837ms
+{"ctx": {"campaign_id": 1, "user_features": {"age": 25, "gender": "M", "category": "game", "country": "US"}}, "llm_enabled": true, "matches": []}
+
+[POST creative-auto/generate] HTTP 200 797ms
+{}
+
+[POST /openrtb2/bid] HTTP 200 841ms
+{"id": "audit-1", "seatbid": [{"seat": "zhuque", "bid": [{"id": "bid1", "impid": "i1", "price": 7475500, "adm": "<div>E2E</div>", "crid": "110", "cid": "110", "ext": {"cid": 110, "advertiser": "E2EBrand", "intent_score": 0.9902, "intent_source": "lr", "model_mul": 0.3, "pcvr": 0.05, "feat": [1, 1, 0, 0, 0.9902, 0, -0.5000000000000001, -0.8660254037844386], "landing": "https://example.com", "variant_id": null, "adm_type": "html", "ad_format": "html", "pctr": 0.01, "pctcvr": 0.0005, "pltv_micros": 30000000, "bid_basis": "target_cpm", "shade": 1, "p_win": 0.7482348140670876, "bid_adjust": 1, "canonical_id": "ip_ua_67fddf52e325da35cc9cdb975dd54c6c", "garm_tier": 2}}]}]}
+
+=== PUB ===
+
+[GET /api/publisher/key (bearer)] HTTP 200 912ms
+{"ok": true, "domain": "audit-dom-819757.example.com", "api_key": "pub_56b0ce8a6394c162f27b9ae0a49a02f1"}
+
+[GET /api/publisher/key (x-api-key)] HTTP 401 1742ms
+{"error": "unauthorized", "hint": "请先登录：管理员可用令牌或账号密码，广告主/媒体请用账号密码（/api/account/login）"}
+
+[GET /api/publisher/report] HTTP 200 826ms
+{"publisher": {"domain": "audit-dom-819757.example.com", "name": "AuditPub", "payout_rate": 0.7}, "wins": 0, "gross_cny": 0, "payout_cny": 0, "ssp_margin_cny": 0, "rewarded_granted": 0, "rewarded_total": 0, "clicks": 0, "conversions": 0, "gmv": 0, "receipts": {"granted": 0, "pending": 0, "rejected": 0, "byStatus": {}}, "s2s_enforce": true, "ad_units": [{"ad_unit_id": "au_muuukx3xtubz65", "name": "Audit Reward", "format": "rewarded", "status": "active", "wins": 0, "gross_cny": 0, "payout_cny": 0}]}
+
+[POST /api/apps] HTTP 400 832ms
+{"error": "bundle(包名 / 站点标识) 必填"}
+
+[POST /api/ad-units] HTTP 200 899ms
+{"ok": true, "ad_unit_id": "au_muuulomkpbqkfd", "publisher": "audit-dom-819757.example.com", "format": "rewarded", "snippet": "<div class=\"ad-slot\" data-ad-unit=\"au_muuulomkpbqkfd\" data-format=\"rewarded\" data-floor=\"1\"></div>\n<script src=\"https://dellai.xyz/pub_sdk.js\"></script>"}
+
+[POST /api/publisher/integrity] HTTP 404 837ms
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot POST /api/publisher/integrity</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45a3f7acdba5ea8',t:'MTc5MTE4MDQ2Ng=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);
+
+[POST /api/publisher/payment] HTTP 404 911ms
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot POST /api/publisher/payment</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45a3f7ffc447557',t:'MTc5MTE4MDQ2Nw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'l
+
+=== OPS ===
+
+[GET /api/activity (adv tok)] HTTP 401 901ms
+{"error": "unauthorized", "hint": "需要管理员权限：请用管理员令牌或管理员账号登录"}
+
+[GET /api/activity (anon)] HTTP 401 1244ms
+{"error": "unauthorized", "hint": "需要管理员权限：请用管理员令牌或管理员账号登录"}
+
+[POST /api/activity/] HTTP 401 1952ms
+{"error": "unauthorized", "hint": "需要管理员权限：请用管理员令牌或管理员账号登录"}
+
+[POST /api/admin/login admin/admin123] HTTP 401 1630ms
+{"error": "bad token"}
+
+=== OTHER ===
+
+[POST /api/dsp/register] HTTP 200 4704ms
+{"ok": true, "partners": ["zhuque-dsp", "oceanengine-dsp", "generic-dsp", "mintegral-dsp", "adcolony-dsp", "AuditDSP"]}
+
+[GET /api/reports/settlement] HTTP 401 1114ms
+{"error": "unauthorized", "hint": "需要管理员权限：请用管理员令牌或管理员账号登录"}
+
+[POST /api/notify] HTTP 404 1126ms
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Cannot POST /api/notify</pre>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a45a3fcf499e495b',t:'MTc5MTE4MDQ3OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==d
+
+[GET /api/bid/winrate] HTTP 401 1126ms
+{"error": "unauthorized", "hint": "请先登录：管理员可用令牌或账号密码，广告主/媒体请用账号密码（/api/account/login）"}
+
+[GET /api/bid/throttle] HTTP 401 6248ms
+{"error": "unauthorized", "hint": "请先登录：管理员可用令牌或账号密码，广告主/媒体请用账号密码（/api/account/login）"}
+
+[GET /api/ml/health] HTTP 401 2966ms
+{"error": "unauthorized", "hint": "请先登录：管理员可用令牌或账号密码，广告主/媒体请用账号密码（/api/account/login）"}
+
+[GET /api/identity/stats] HTTP 401 716ms
+{"error": "unauthorized", "hint": "请先登录：管理员可用令牌或账号密码，广告主/媒体请用账号密码（/api/account/login）"}
+
+[GET /api/ecpm/evals] HTTP 200 854ms
+[{"skuId":"archive","name":"合同归档包","l1":0.7,"l2":0.5,"l3":0.55,"evalScore":0.57,"nSamples":0,"successes":0,"failures":0,"alpha":1},{"skuId":"att-brand","name":"HR品类曝光","l1":0.55,"l2":0.05,"l3":0.05,"evalScore":0.2,"nSamples":0,"successes":0,"failures":0,"alpha":1},{"skuId":"brand","name":"品牌品类独占","l1":0.5,"l2":0,"l3":0,"evalScore":0.15,"nSamples":0,"successes":0,"failures":0,"alpha":1},{"skuId":"cert","name":"学时证书","l1":0.78,"l2":0.55,"l3":0.62,"evalScore":0.633,"nSamples":0,"successes":0,"failures":0,"alpha":1},{"skuId":"esign","name":"电子签章包","l1":0.88,"l2":0.76,"l3":0.74,"evalScore":0.792,"nSamples":0,"successes":0,"failures":0,"alpha":1},{"skuId":"jijian","name":"计件工资核算","l1":0.86,"l2":0.86,"l3":0.8,"evalScore":0.848,"nSamples":0,"successes":0,"failures":0,"alpha":1},{"skuId":"kx-learning","name":"AI学习地图(一键转必修课)","l1":0.88,"l2":0.86,"l3":0.82,"evalScore":0.858,"nSamples":0,"successes":0,"failures":0,"alpha":1},{"skuId":"legal","name":"法务合同包(新入驻)","l1":0.6,"l2":0.6,"l3":0.5,"evalScor
+
+[saved] audit_results.json
