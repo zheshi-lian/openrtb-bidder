@@ -22,7 +22,7 @@
   .btn:hover{transform:translateY(-1px)}
   .btn:disabled{opacity:.6;cursor:wait}
   .btn-deep{background:linear-gradient(92deg,#8b5cf6,#a855f7);margin-top:12px;display:none}
-  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#12141a;margin-top:18px;white-space:pre-wrap;line-height:1.9;font-size:14.5px;color:#dbe6ff}
+  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#12141a;margin-top:18px;white-space:pre-wrap;line-height:1.9;font-size:14.5px;color:#d7dbe6}
   .res.on{display:block}
   .res-head{display:flex;justify-content:space-between;margin-bottom:10px}
   .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #343946;color:var(--mut)}
@@ -41,19 +41,39 @@
   .tp{padding:7px 15px;border-radius:999px;border:1px solid #343946;background:#12141a;color:#9aa0ad;font-size:13px;cursor:pointer;transition:.15s;font-family:inherit}
   .tp:hover{border-color:#a78bfa;color:#ddd6fe}
   .tp.on{border-color:#8b5cf6;background:rgba(139,92,246,.12);color:#c4b5fd;font-weight:600}
-  .acts{margin-top:14px;border:1px dashed #33507f;border-radius:12px;padding:14px;background:rgba(139,92,246,.04)}
+  /* v6 青色清扫（2026-10-31）：本页漏网的淡蓝/藏青系（#dbe6ff/#33507f/#1a2a4d/#3b5a8f/#9fb1d4）
+     全部归位石墨/紫罗兰——此前 105 文件色值盘点漏掉了本页的动态区块 */
+  .acts{margin-top:14px;border:1px dashed #3a2a5a;border-radius:12px;padding:14px;background:rgba(139,92,246,.05)}
   .acts-h{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px;font-weight:700}
   .acts-h span{color:#a78bfa;font-variant-numeric:tabular-nums}
-  .acts-bar{height:5px;border-radius:5px;background:#1a2a4d;overflow:hidden;margin-bottom:10px}
-  .acts-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#8b5cf6,#4ade80);transition:width .35s ease}
-  .act{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;margin-bottom:7px;
-    border:1px solid #2a2e3a;background:#12141a;border-radius:10px;color:#dbe6ff;font-size:13.5px;cursor:pointer;transition:.15s;font-family:inherit}
-  .act:hover{border-color:#a78bfa}
-  .act .box{width:20px;height:20px;flex:none;border:1.5px solid #3b5a8f;border-radius:6px;display:grid;place-items:center;font-size:12px;color:#052e16}
-  .act.done{opacity:.75;border-color:rgba(74,222,128,.5)}
-  .act.done .box{background:#4ade80;border-color:#4ade80}
-  .act.done span.txt{text-decoration:line-through;text-decoration-color:rgba(219,230,255,.4)}
+  .acts-bar{height:6px;border-radius:6px;background:#23262f;overflow:hidden;margin-bottom:12px}
+  .acts-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#8b5cf6,#4ade80);transition:width .45s cubic-bezier(.34,1.56,.64,1)}
+  /* 行动卡：翻牌游戏化（2026-10-31）——牌背 → 点击翻开（3D 翻转）→ 点「做到了」盖章 */
+  .acts-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:10px}
+  @media(max-width:560px){.acts-cards{grid-template-columns:1fr}}
+  .acard{perspective:700px;min-height:104px;cursor:pointer}
+  .acard-inner{position:relative;width:100%;min-height:104px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.4,1.4,.6,1)}
+  .acard.open .acard-inner{transform:rotateY(180deg)}
+  .acard-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:11px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:10px;text-align:center}
+  .acard-back{border:1px solid #3a2a5a;background:linear-gradient(150deg,#1c1430,#151022);
+    color:#7c6bb8;font-size:12px;letter-spacing:.18em}
+  .acard-back i{font-style:normal;font-size:26px;display:block;margin-bottom:7px;opacity:.85}
+  .acard-back em{font-style:normal;display:block;margin-top:4px;font-size:10.5px;letter-spacing:.06em;color:#574a80}
+  .acard-front{transform:rotateY(180deg);border:1px solid #2a2e3a;background:#171a23;color:#d7dbe6;font-size:13px;line-height:1.55;justify-content:flex-start;align-items:flex-start;text-align:left}
+  .acard-front .txt{flex:1}
+  .acard-front .stamp-btn{margin-top:8px;align-self:stretch;padding:7px 0;border:1px solid #3a2a5a;border-radius:8px;
+    background:transparent;color:#a78bfa;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s}
+  .acard-front .stamp-btn:hover{border-color:#8b5cf6;background:rgba(139,92,246,.12)}
+  .acard.done .acard-inner{transform:rotateY(180deg)}
+  .acard.done .acard-front{border-color:rgba(74,222,128,.55)}
+  .acard.done .stamp-btn{display:none}
+  .acard.done .stamp{position:absolute;top:8px;right:9px;font-size:19px;color:#4ade80;animation:stampIn .4s cubic-bezier(.34,1.8,.64,1)}
+  .acard.done .txt{text-decoration:line-through;text-decoration-color:rgba(215,219,230,.4);color:#9aa0ad}
+  @keyframes stampIn{0%{transform:scale(2.2) rotate(-14deg);opacity:0}60%{transform:scale(.92) rotate(6deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+  .acard.open.bounce{animation:cardBounce .35s ease}
+  @keyframes cardBounce{0%{transform:scale(1)}45%{transform:scale(1.045)}100%{transform:scale(1)}}
   .acts-tip{margin:6px 0 0;font-size:12px;color:#9aa0ad}
+  .acts-tip .cheer{color:#c4b5fd}
 </style>
 </head>
 <body data-consumer="1">
@@ -81,16 +101,20 @@
     <div id="textEl"></div>
     <div id="actsEl" style="display:none"></div>
     <button class="btn btn-deep" id="deepBtn">✨ 解锁【心理相位破局报告】（观看视频解锁）</button>
-    <button id="shareBtn" style="display:none;width:100%;margin-top:10px;padding:11px 20px;border:1px solid #2a2e3a;border-radius:9px;background:transparent;color:#9fb1d4;font-weight:600;font-size:14px;cursor:pointer">🔗 分享给朋友，测 TA 的相位</button>
+    <button id="shareBtn" style="display:none;width:100%;margin-top:10px;padding:11px 20px;border:1px solid #2a2e3a;border-radius:9px;background:transparent;color:#9aa0ad;font-weight:600;font-size:14px;cursor:pointer">🔗 分享给朋友，测 TA 的相位</button>
+    <button id="cardBtn" style="display:none;width:100%;margin-top:8px;padding:11px 20px;border:1px solid #3a2a5a;border-radius:9px;background:rgba(139,92,246,.08);color:#c4b5fd;font-weight:700;font-size:14px;cursor:pointer">🖼 生成分享图（3:4，可直接发小红书）</button>
   </div>
+  <div id="deepWrap" class="res" style="display:none;margin-top:14px"></div>
   <div id="errEl" class="err"></div>
 
   <div class="card" style="margin-top:16px">
-    <h2>为什么免费？</h2>
+    <h2>怎么玩</h2>
     <p class="note">
-      概览免费、无需注册；深度破局报告看一段视频即可解锁（看完由服务端裁决发奖，刷新也不会多扣）。<br>
-      觉得准不准都欢迎截图分享，但别用它替你做重大决定——运势是视角，不是答案。<br>
-      如果你在做出海 App，可以顺手看看 <a href="/app-report.html">App 情报查询</a> 和 <a href="/tool/ecpm-score.html">eCPM′ 打分器</a>。
+      ① 选一个议题（人际 / 决策 / 情绪 / 成长）→ 生成今日简报或本周趋势；<br>
+      ② 翻开 3 张「破局行动卡」，做得到就盖章——三张全点亮，今天的成就就到手；<br>
+      ③ 想再深一层：看一段视频解锁【心理相位破局报告】（服务端裁决发奖，刷新不会多扣）；<br>
+      ④ 生成后点「生成分享图」，3:4 卡片直接发小红书 / 朋友圈。<br>
+      <span style="color:#9aa0ad">觉得准不准都欢迎分享，但别用它替你做重大决定——运势是视角，不是答案。</span>
     </p>
   </div>
 
@@ -164,6 +188,7 @@ window.PLACEMENTS = {};
   var out = document.getElementById('out');
   var textEl = document.getElementById('textEl');
   var errEl = document.getElementById('errEl');
+  var cardBtn = document.getElementById('cardBtn');
   var zodiacGrid = document.getElementById('zodiacGrid');
 
   SIGNS.forEach(function(s) {
@@ -226,45 +251,76 @@ window.PLACEMENTS = {};
       if (!used[idx]) { used[idx] = 1; picked.push(pool[idx]); }
     }
     var saved = {};
+    var flipped = {};
     try {
-      JSON.parse(localStorage.getItem('xp_actions_' + todayKey()) || '[]').forEach(function (x) { if (x.done) saved[x.text] = 1; });
+      JSON.parse(localStorage.getItem('xp_actions_' + todayKey()) || '[]').forEach(function (x) { if (x.done) { saved[x.text] = 1; flipped[x.text] = 1; } });
     } catch (e) {}
     var celebrated = false;
     var el = document.getElementById('actsEl');
     if (!el) return;
+    // 翻牌反馈语（每次盖章随机一句，避免重复感）
+    var CHEERS = ['漂亮，这就是今天的你 ✓', '记下了——宇宙看到了 ✓', '又稳了一步 ✓', '说到做到，很难得 ✓', '这条最关键，做对了 ✓'];
+    function persist() {
+      try {
+        localStorage.setItem('xp_actions_' + todayKey(), JSON.stringify(picked.map(function (x) { return { text: x, done: !!saved[x] }; })));
+      } catch (e) {}
+    }
+    function checkAll() {
+      if (picked.every(function (x) { return saved[x]; }) && !celebrated) {
+        celebrated = true;
+        track('actions_done', { sign: signSel.value, topic: TOPIC });
+        try {
+          var el2 = document.querySelector('[data-placement="astro_native"]');
+          var np = (window.PLACEMENTS || {}).astro_native;
+          if (window.平台 && 平台.defineSlot && el2 && np && np.ad_unit_id) {
+            el2.removeAttribute('data-defined');
+            平台.defineSlot(el2, { format: 'native', adUnit: np.ad_unit_id, cat: 'astrology', geo: 'CN', floor: 0,
+              aiSignals: { task_completion_depth: 1, content_generation_engagement: 0.9 } });
+            平台.refresh();
+          }
+        } catch (e) {}
+      }
+    }
     function render() {
       var doneN = picked.filter(function (t) { return saved[t]; }).length;
+      var openN = picked.filter(function (t) { return flipped[t]; }).length;
       el.style.display = 'block';
       el.innerHTML = '<div class="acts"><div class="acts-h"><b>🧩 破局行动卡 · 今天做这三件</b><span>' + doneN + '/3</span></div>' +
         '<div class="acts-bar"><i style="width:' + (doneN / 3) * 100 + '%"></i></div>' +
-        picked.map(function (t) {
-          return '<button type="button" class="act' + (saved[t] ? ' done' : '') + '" data-t="' + t + '">' +
-            '<span class="box">' + (saved[t] ? '✓' : '') + '</span><span class="txt">' + t + '</span></button>';
+        '<div class="acts-cards">' +
+        picked.map(function (t, i) {
+          var isOpen = flipped[t], isDone = saved[t];
+          return '<div class="acard' + (isOpen ? ' open' : '') + (isDone ? ' done' : '') + '" data-t="' + t + '" data-i="' + i + '">' +
+            '<div class="acard-inner">' +
+            '<div class="acard-face acard-back"><i>✦</i>第 ' + (i + 1) + ' 张<em>点击翻开</em></div>' +
+            '<div class="acard-face acard-front"><span class="txt">' + t + '</span>' +
+            (isDone ? '<span class="stamp">✓</span>' : '<button type="button" class="stamp-btn">✓ 我做到了</button>') +
+            '</div></div></div>';
         }).join('') +
+        '</div>' +
         '<p class="acts-tip">' + (doneN >= 3
-          ? '🎉 三件全做完——今天的你已经赢过昨天的自己。明天来看新的行动卡。'
-          : '全部勾完，会为你点亮今日成就（广告也会换得更懂你）。') + '</p></div>';
-      el.querySelectorAll('.act').forEach(function (btn) {
-        btn.onclick = function () {
-          var t = btn.getAttribute('data-t');
-          if (saved[t]) { delete saved[t]; } else { saved[t] = 1; }
-          try {
-            localStorage.setItem('xp_actions_' + todayKey(), JSON.stringify(picked.map(function (x) { return { text: x, done: !!saved[x] }; })));
-          } catch (e) {}
-          render();
-          if (picked.every(function (x) { return saved[x]; }) && !celebrated) {
-            celebrated = true;
-            track('actions_done', { sign: signSel.value, topic: TOPIC });
-            try {
-              var el2 = document.querySelector('[data-placement="astro_native"]');
-              var np = (window.PLACEMENTS || {}).astro_native;
-              if (window.平台 && 平台.defineSlot && el2 && np && np.ad_unit_id) {
-                el2.removeAttribute('data-defined');
-                平台.defineSlot(el2, { format: 'native', adUnit: np.ad_unit_id, cat: 'astrology', geo: 'CN', floor: 0,
-                  aiSignals: { task_completion_depth: 1, content_generation_engagement: 0.9 } });
-                平台.refresh();
-              }
-            } catch (e) {}
+          ? '🎉 三张全部盖章——今天的你已经赢过昨天的自己。明天来看新的行动卡。'
+          : (openN === 0 ? '点击卡牌翻开今天的破局点 →'
+            : (doneN > 0 ? '<span class="cheer">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</span> 还剩 ' + (3 - doneN) + ' 张'
+              : '翻开后再点「我做到了」盖章'))) +
+        '</p></div>';
+      el.querySelectorAll('.acard').forEach(function (card) {
+        var t = card.getAttribute('data-t');
+        card.onclick = function (ev) {
+          // 点在盖章按钮 = 完成；点牌面其他位置 = 翻开（已翻开的牌面点击无副作用）
+          var isStamp = ev.target && ev.target.classList && ev.target.classList.contains('stamp-btn');
+          if (isStamp) {
+            saved[t] = 1; flipped[t] = 1;
+            persist();
+            card.classList.add('done', 'bounce');
+            track('action_done', { sign: signSel.value, topic: TOPIC, idx: card.getAttribute('data-i') });
+            setTimeout(function () { card.classList.remove('bounce'); render(); }, 400);
+            checkAll();
+          } else if (!flipped[t]) {
+            flipped[t] = 1;
+            card.classList.add('open');
+            track('action_flip', { idx: card.getAttribute('data-i') });
+            setTimeout(render, 620);
           }
         };
       });
@@ -276,7 +332,8 @@ window.PLACEMENTS = {};
 
   function periodText() { return periodSel.value === 'weekly' ? '本周趋势' : '今日简报'; }
 
-  function callAi(mode, prefix) {
+  function callAi(mode, prefix, targetEl) {
+    var tEl = targetEl || textEl;   // 2026-10-31：deep 报告渲染进独立容器，不再覆盖概览
     var body = { tool: 'astrology', content: signSel.value, sign: signSel.value, mode: mode, type: periodSel.value, name: nick.value.trim(), focus: TOPIC === '综合' ? '' : TOPIC };
     prefix = prefix || '';
     // 2026-10-30 首 token 流式：deep 档整包实测 35s，等整包 = 用户对着「生成中...」干等
@@ -284,13 +341,13 @@ window.PLACEMENTS = {};
       var started = false, finalText = '';
       return window.aiToolStream(body, {
         onDelta: function (t) {
-          if (!started) { started = true; out.classList.add('on'); textEl.textContent = prefix; }
-          textEl.textContent += t;
+          if (!started) { started = true; out.classList.add('on'); tEl.textContent = prefix; }
+          tEl.textContent += t;
         },
         onDone: function (j) {
           if (!j || (!j.result && !j.fortune)) throw new Error((j && (j.message || j.error)) || '生成失败');
           finalText = j.result || j.fortune;
-          textEl.textContent = prefix + finalText;   // done 为准（可能被换成兜底文案）
+          tEl.textContent = prefix + finalText;   // done 为准（可能被换成兜底文案）
         }
       }).then(function () { return finalText; });
     }
@@ -321,6 +378,7 @@ window.PLACEMENTS = {};
       deepBtn.textContent = '✨ 解锁【心理相位破局报告】（观看视频解锁）';
       var sb = document.getElementById('shareBtn');
       if (sb) sb.style.display = 'block';
+      if (cardBtn) cardBtn.style.display = 'block';
       track('generate_success', { sign: signSel.value, period: periodSel.value, ms: Date.now() - t0 });
       buildActions();
       // 2026-10-30 断点修复：此前只有「深度解锁成功」才 refresh 原生位，只走概览的用户
@@ -343,7 +401,14 @@ window.PLACEMENTS = {};
     async function expand() {
       setBusy('解锁成功！正在生成破局报告...');
       try {
-        await callAi('deep', '【心理相位破局报告】\n\n');
+        // 2026-10-31：渲染进独立容器 #deepWrap——此前直接覆盖 #textEl，把用户刚看完的「今日简报」冲掉
+        var dw = document.getElementById('deepWrap');
+        if (dw) {
+          dw.innerHTML = '<div class="res-head"><span style="font-weight:bold">【心理相位破局报告】· ' + periodText() + '</span><span class="badge ai">AI 生成</span></div><div id="deepText"></div>';
+          dw.style.display = 'block';
+          try { dw.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+        }
+        await callAi('deep', '', document.getElementById('deepText'));
         deepBtn.style.display = 'none';
         // R9：任务完成 = 原生位的最佳广告时机（ai_interaction 的 task_completed 黄金时刻口径），
         // 此刻才首次请求原生位，避免"打开页面就走"的用户产生无效曝光
@@ -385,6 +450,61 @@ window.PLACEMENTS = {};
       expand();
     });
   };
+
+  /* ── 生成分享图（3:4 1080×1440，2026-10-31）：星座+议题+简报首段+行动卡，发小红书/朋友圈 ── */
+  if (cardBtn) {
+    cardBtn.onclick = function () {
+      if (!textEl.textContent) return;
+      track('share_card', { sign: signSel.value, period: periodSel.value, topic: TOPIC });
+      var W = 1080, H = 1440;
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var ctx = cv.getContext('2d');
+      var g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#1c1430'); g.addColorStop(0.6, '#141022'); g.addColorStop(1, '#0c0a14');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(196,181,253,0.3)';
+      for (var i = 0; i < 60; i++) ctx.fillRect((i * 211) % W, (i * 547) % H, 2, 2);
+      var CN = { aries: '白羊座', taurus: '金牛座', gemini: '双子座', cancer: '巨蟹座', leo: '狮子座', virgo: '处女座', libra: '天秤座', scorpio: '天蝎座', sagittarius: '射手座', capricorn: '摩羯座', aquarius: '水瓶座', pisces: '双鱼座' };
+      ctx.fillStyle = '#c4b5fd'; ctx.font = '600 40px Montserrat,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('DellAI · AI 星盘相位', 72, 120);
+      ctx.fillStyle = '#eceef2'; ctx.font = '800 96px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText((CN[signSel.value] || signSel.value) + ' · ' + (TOPIC === '综合' ? '今日破局' : TOPIC), 72, 250);
+      try {
+        var ds = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
+        ctx.fillStyle = '#a78bfa'; ctx.font = '500 38px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.fillText(ds, 72, 322);
+      } catch (e) {}
+      ctx.fillStyle = 'rgba(139,92,246,0.5)'; ctx.fillRect(72, 366, W - 144, 3);
+      // 正文：取简报文本（截断排版）
+      var lines = [], cur = '';
+      var raw = String(textEl.textContent || '').replace(/【[^】]*】/g, '').trim().slice(0, 420);
+      ctx.font = '400 37px "PingFang SC","Microsoft YaHei",sans-serif';
+      for (var j = 0; j < raw.length; j++) {
+        var tt = cur + raw[j];
+        if (ctx.measureText(tt).width > W - 144 && cur) { lines.push(cur); cur = raw[j]; if (lines.length >= 15) { lines[14] += '…'; break; } } else cur = tt;
+      }
+      if (cur && lines.length < 15) lines.push(cur);
+      ctx.fillStyle = '#d7dbe6';
+      var y = 450; for (var k2 = 0; k2 < lines.length; k2++) { ctx.fillText(lines[k2], 72, y); y += 62; }
+      ctx.fillStyle = 'rgba(196,181,253,0.9)'; ctx.font = '600 40px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('免费 · 免注册 · dellai.xyz 星盘相位', 72, H - 160);
+      ctx.fillStyle = 'rgba(148,163,184,0.7)'; ctx.font = '300 30px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('AI 生成 · 仅供娱乐参考，不构成决策建议', 72, H - 90);
+      cv.toBlob(function (blob) {
+        if (!blob) return;
+        var file = new File([blob], '星盘相位-' + (CN[signSel.value] || signSel.value) + '-' + Date.now() + '.png', { type: 'image/png' });
+        function done() { cardBtn.textContent = '✅ 已生成' + (navigator.canShare && navigator.canShare({ files: [file] }) ? '，调起分享中' : '，已开始下载'); setTimeout(function () { cardBtn.textContent = '🖼 生成分享图（3:4，可直接发小红书）'; }, 2600); }
+        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          navigator.share({ files: [file], title: 'AI 星盘相位' }).then(done).catch(function () {});
+        } else {
+          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          done();
+        }
+      }, 'image/png');
+    };
+  }
 
   /* 分享：桌面复制链接、移动端原生分享（与 /astro/、image-tool 同一产品口径） */
   (function () {
