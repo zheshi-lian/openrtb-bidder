@@ -17,6 +17,21 @@ let _timer = null, _opts = null;
 
 function _add(map, k, id) { if (!map.has(k)) map.set(k, new Set()); map.get(k).add(id); }
 
+// 产品键 = 域名 + 规整化路径（去查询串/锚点/扩展名，去结尾斜杠）。
+// 用于自投自页的结构性判定：计划落地页与请求页面推导出同一产品键 = 自己买自己的曝光。
+// 例：'https://dellai.xyz/tool/astro.html?utm=x' 与 'dellai.xyz/tool/astro' → 'dellai.xyz/tool/astro'。
+// 纯字符串函数、同步、不抛异常（热路径每次 refresh × 每个计划、每次候选过滤各调一次）。
+function ownKeyOf(url) {
+  const u = String(url || '').trim().toLowerCase();
+  if (!u) return '';
+  try {
+    const p = new URL(u, 'https://invalid.local');
+    if (p.protocol !== 'https:' && p.protocol !== 'http:') return '';
+    const path = p.pathname.replace(/\/index\.html?$/, '/').replace(/\.html?$/, '');
+    return (p.hostname + path).replace(/\/+$/, '');
+  } catch (e) { return ''; }
+}
+
 // 目标反馈闭环（对标 AppLovin 的「目标达成即自动调价」）：把「实际 CPA/ROAS vs 目标」
 // 换算成一个出价系数乘进出价，让 CPA/ROAS 目标不只是写进库，而是真正参与每次竞价决策。
 //   CPA 目标：实际CPA > 目标 → 降价（系数<1）；实际CPA < 目标 → 涨价（系数>1，上限 1.3）。
@@ -84,11 +99,11 @@ async function refresh() {
       // 需求 v1 · E3：事件受众。快照不取该列的话，热路径拿不到 audience_id，
       // 广告主"选了人群"在竞价侧等于没选（与 exclude_audience 曾经踩过的坑同一个形状）。
       "COALESCE(audience_id,0) audience_id," +
-      // 计划级单元定向：逗号分隔 au_xxx 白名单，空=不限（热路径内存过滤，见 getCandidates）
-      "COALESCE(target_units,'') target_units," +
-      // 自循环堵漏（2026-10-30）：计划声明"不投哪些产品"（product_key，逗号分隔），空=不排除。
-      // XSELL 互推类计划用它自动排除落地产品自身，不再靠手维护 target_units 白名单。
-      "COALESCE(exclude_products,'') exclude_products," +
+      // 2026-10-31 起不再读取 target_units / exclude_products：
+      //   计划级单元白名单与产品排除名单都是"人工规则"，会把拍卖结果写死（哪个计划能赢在
+      //   请求到达前就定了），产出的曝光/点击数据反映的是名单而不是引擎判断。
+      //   现在只保留一条结构性约束——不得在自己的落地产品页上竞价，由 URL 推导（见 ownKeyOf），
+      //   其余全部交给相关性/预估/出价同场竞争。
       "app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name," +
       // P0-1/P0-3（2026-10-27 排期）：D 因子归因完整度与计划级形态定向。此前 attribution_partner
       // 根本不在快照里，bid_kernel 的 hasMmp 兜底读到的恒是 undefined —— 补上才真正可用。
@@ -104,6 +119,7 @@ async function refresh() {
     );
     const byId = new Map(), byCat = new Map(), byGeo = new Map();
     for (const c of rows) {
+      c.own_key = ownKeyOf(c.landing_url);      // 计划推广的产品（落地页 URL 推导）
       byId.set(c.id, c);
       const cat = (c.app_category || '').toLowerCase();
       // 【P0 修复：品类通配】原逻辑 `!cat || cat === 'all'` 把「空品类」也当通配桶 '*'，
@@ -195,26 +211,15 @@ function getCandidates(ctxCat, ctxCountry, test, opts) {
     ? new Set([...(_snap.byGeo.get(geo) || []), ...(_snap.byGeo.get('*') || [])])
     : null;                                                     // null = 地域不过滤，交给 server 侧定向
   const out = [];
-  // 计划级单元定向：请求带 ad_unit_id（opts.unitId）时，配置了白名单的计划只在自己的单元参拍。
-  const reqUnit = String(o.unitId || '').toLowerCase();
-  // 自循环堵漏（2026-10-30）：请求侧产品键（imp.ext.product_key，请求不带单元 ID 时也常带 pk）。
-  const reqPk = String(o.productKey || '').toLowerCase();
+  // 请求页面的产品归属（媒体 SDK 随竞价上报 site.page）：用于唯一一条结构性约束。
+  const reqOwn = ownKeyOf(o.pageUrl);
   for (const id of catSet) if (!geoSet || geoSet.has(id)) {
     const c = _snap.byId.get(id);
     if (!c) continue;
     if (test ? c.is_test !== 1 : c.is_test === 1) continue; // 链路隔离：测试只取测试、真实只取真实
-    // 【堵漏①】带单元白名单的计划必须在带 ad_unit_id 的请求上参战——空单元请求历史上有
-    //   278 条/14 天（塔罗页 167 条）绕过白名单，任何计划都能赢在自家产品页。
-    //   空单元流量的填充交给无白名单计划（REALSET 等品类通投）兜底，填充率不受影响。
-    if (c.target_units && !reqUnit) continue;
-    if (reqUnit && c.target_units) {
-      const allow = String(c.target_units).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-      if (allow.length && allow.indexOf(reqUnit) < 0) continue;
-    }
-    // 【堵漏②】exclude_products：计划声明"不投哪些产品"（product_key），请求侧产品键命中即跳过——
-    //   XSELL 互推类计划自动排除落地产品自身，规则化而不是靠手维护白名单。
-    if (c.exclude_products && reqPk &&
-        String(c.exclude_products).toLowerCase().split(',').map(s => s.trim()).filter(Boolean).indexOf(reqPk) >= 0) continue;
+    // 自投自页 = 结构性无效流量（自己买自己的曝光，点击与转化都不代表真实需求），
+    // 由落地页/请求页面两边的 URL 直接判定，不依赖任何人工名单。
+    if (reqOwn && c.own_key && c.own_key === reqOwn) continue;
     out.push(c);
   }
   return out;
