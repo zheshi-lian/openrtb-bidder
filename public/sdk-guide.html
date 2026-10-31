@@ -60,7 +60,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
              max-age=31536000 immutable（缓存一年），哈希过期后媒体拿到的就是旧版 SDK。
              改为 /api/sdk/version 公示的稳定指针 ?v=stable（302 到当前真实版本，
              重定向本身只缓存 1 小时），升级 SDK 只改 pub_sdk.js 的 VERSION 即可全网跟上。 -->
-        <a class="dl alt2" href="/pub_sdk.js?v=20261031reward" download>⬇ pub_sdk.js</a>
+        <a class="dl alt2" href="/pub_sdk.js?v=5b77ff687b" download>⬇ pub_sdk.js</a>
       </div>
       <div>
         <p class="hint">Unity（C#，全形态 + S2S 发奖证据上报）</p>
@@ -292,6 +292,10 @@ an.track('level_up', { level: 12 });
       <code>retry_count</code> · <code>tool_invocation_count</code> ·
       <code>generated_units_bucket</code> · <code>edit_ratio</code> · <code>modality</code>
       <br>五端 SDK 发出的都是同一个 <code>imp.ext.ai_signals</code>，与 Web SDK 完全同口径。</div>
+    <div class="note" style="margin-top:10px"><b>ai_task 结算口径（任务奖励位）</b>：用户<b>真实完成任务才结算</b>——
+      打开任务卡不扣费，做完、做对才算一笔；每次结算带唯一凭证号，广告主报表逐笔可查，
+      同一次任务无论重试多少次只结算一次（服务端裁决，客户端说了不算）。
+      媒体侧接入与激励视频完全同一条 S2S 发奖通道（<code>/s2s/reward</code>），见 ③ 的「服务端 S2S 发奖」tab。</div>
 
     <div class="grid" style="margin-top:10px">
       <div><b style="font-size:13px">Web（pub_sdk.js）</b>
@@ -464,9 +468,9 @@ yield return AppLinkAds.Instance.Load("ai_result", onDone,
      明确写了「SDK docs 未登录访客本来就该能看」——实现与决定相反。
      改为与同级一致的 sitemap.js + nav.js：未登录可看，且不再被判为孤儿控制台页。 -->
 <script src="/sitemap.js?v=6a561c386a"></script>
-<script src="/nav.js?v=723a652091"></script>
+<script src="/nav.js?v=f0642d5e0a"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=76383f83cb"></script>
+<script src="/footer.js?v=bcb887968e"></script>
 <script src="/consent.js?v=760e9c14a7"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
