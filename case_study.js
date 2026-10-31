@@ -176,12 +176,20 @@ async function overview(pool) {
 module.exports = {
   MICROS, fmt, microsToCny, AI_NATIVE, PROFILES,
   discoverSubjects, caseFacts, buildCases, overview,
-  caliber: {
-    label: '演示环境 · 记账口径',
-    notes: [
-      '平台没有支付网关：充值端点只写 adv_recharge + adv_balance 两笔记账，没有真实资金进出；案例中的金额均为内部记账数字。',
-      '真实扣费需同时满足三粒度闸门：platform_mode=production + 账号 producing_mode=1 + 计划 is_test=0，缺一即零金额记账。',
-      '案例不给出"接入后提升 X%"：没有在任何真实付费客户上跑过接前/接后对照，编的数字会被尽调推翻。这里只陈述已发生的事实，并给出可自行复现的脚本。',
-    ],
+  // 口径标签跟随平台真实模式（2026-11-01 走查发现：platform_mode=production 时
+  // 对外仍自报"演示环境"，与 /api/platform/mode 徽标、模式条款页直接矛盾——比
+  // "夸大"更伤信任的是"自贬失实"）。无支付网关这一条两种模式都成立，保留在 notes。
+  caliberFor(mode) {
+    const isProd = mode === 'production';
+    return {
+      label: isProd ? '生产环境 · 内部记账口径' : '演示环境 · 记账口径',
+      notes: [
+        '平台没有支付网关：充值端点只写 adv_recharge + adv_balance 两笔记账，没有真实资金进出；案例中的金额均为内部记账数字。',
+        isProd
+          ? '本平台当前处于生产模式：竞价与扣费按真实链路执行（三粒度闸门：platform_mode=production + 账号 producing_mode=1 + 计划 is_test=0，缺一即零金额记账）；但资金侧仍为内部记账（见第一条），对外结算以合同与人工对账为准。'
+          : '真实扣费需同时满足三粒度闸门：platform_mode=production + 账号 producing_mode=1 + 计划 is_test=0，缺一即零金额记账。',
+        '案例不给出"接入后提升 X%"：没有在任何真实付费客户上跑过接前/接后对照，编的数字会被尽调推翻。这里只陈述已发生的事实，并给出可自行复现的脚本。',
+      ],
+    };
   },
 };

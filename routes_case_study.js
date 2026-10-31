@@ -31,12 +31,15 @@ module.exports = function register(ctx) {
   app.get('/api/public/case-study', async (req, res) => {
     const limit = Math.max(1, Math.min(10, Number(req.query.limit) || 3));
     const key = String(req.query.key || '').trim();
-    const ck = limit + '|' + key;
-    const hit = cache.get(ck);
-    if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-      return res.json(Object.assign({}, hit.body, { cached: true, cache_age_sec: Math.round((Date.now() - hit.at) / 1000) }));
-    }
     try {
+      // 口径标签跟随平台真实模式（缓存键带模式，避免切模式后 5 分钟内标签漂移）
+      const [[modeRow]] = await pool.query("SELECT v FROM system_config WHERE k='platform_mode'").catch(() => [[]]);
+      const mode = (modeRow && modeRow.v) === 'production' ? 'production' : 'test';
+      const ck = limit + '|' + key + '|' + mode;
+      const hit = cache.get(ck);
+      if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
+        return res.json(Object.assign({}, hit.body, { cached: true, cache_age_sec: Math.round((Date.now() - hit.at) / 1000) }));
+      }
       const opts = { limit: Math.max(limit, key ? 20 : limit) };
       if (key) opts.key = key;
       const [cases, overview] = await Promise.all([
@@ -45,7 +48,7 @@ module.exports = function register(ctx) {
       ]);
       const body = {
         ok: true, generated_at: new Date().toISOString(),
-        caliber: caseStudy.caliber, overview, cases,
+        caliber: caseStudy.caliberFor(mode), overview, cases,
         how_to_reproduce: 'node scripts/case_study_data.js（同一份引擎，任何人对任何数字都能自己算一遍）',
       };
       cache.set(ck, { at: Date.now(), body });
