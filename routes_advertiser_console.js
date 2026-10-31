@@ -16,12 +16,17 @@ const campaignStore = require('./campaign_store');
 // mount 时注入
 let app, pool, getPlatformMode, getAccountProducingMode, scheduleToMask, daypartMaskFromDaysHours, detectCreativeClickIssues;
 let ctaBlockResponse, llmRel, enrichCampaign, normalizeFreqCap, normTimezone, rate, resolveAdvScope;
+// 计划归属校验（2026-11-01 注入）：跨端点共用的单一实现留在 server.js（routes_pacing 也用它），
+// 这里只接引用 —— 复制一份会让"谁能改这条计划"的口径在两处漂移。
+let assertCampaignOwner;
 
 function mount(c) {
   app = c.app, pool = c.pool, getPlatformMode = c.getPlatformMode, getAccountProducingMode = c.getAccountProducingMode;
   scheduleToMask = c.scheduleToMask, daypartMaskFromDaysHours = c.daypartMaskFromDaysHours, detectCreativeClickIssues = c.detectCreativeClickIssues, ctaBlockResponse = c.ctaBlockResponse;
   llmRel = c.llmRel, enrichCampaign = c.enrichCampaign, normalizeFreqCap = c.normalizeFreqCap, normTimezone = c.normTimezone;
   rate = c.rate, resolveAdvScope = c.resolveAdvScope;
+  assertCampaignOwner = c.assertCampaignOwner;
+  if (typeof assertCampaignOwner !== 'function') throw new Error('[routes_advertiser_console] missing ctx: assertCampaignOwner');
 // ===== 广告主控制台 API =====
 
 // 幂等去重缓存：advertiser:name → { id, ts }，5 秒窗口内相同请求直接返回已创建计划
@@ -1170,6 +1175,156 @@ app.put('/api/advertiser/profile', security.requireAuth('admin', 'advertiser'), 
         insCols.map(function () { return '?'; }).join(',') + ') ON DUPLICATE KEY UPDATE ' + upd.join(','), insVals);
     }
     res.json({ ok: true, message: '资料已更新' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── 计划域其余端点（2026-11-01 从 server.js 并入）──────────────────────────
+// 此前 POST /api/campaign、GET /api/campaigns、PUT /api/campaign/:id 在本文件，
+// 而审核流转（approve/reject/resubmit）、素材绑定、审核队列、两个 410 迁移桩却内联在
+// server.js —— 同一资源被切成两处，改一处容易漏另一处。现在计划域进一个文件。
+//
+// ⚠ assertCampaignOwner 由 ctx 注入：它是跨端点共用的归属校验（routes_pacing 也用），
+//   必须留在 server.js 单一实现，复制一份会让两处口径漂移。
+
+// 意图标签 PUT /api/campaign/:id/tags 已下线（2026-10-27 孤儿分诊）：
+// campaigns.html 计划创建/编辑直接写 intent_tags 字段，本端点是第二份写入口。410 桩带迁移指引。
+app.put('/api/campaign/:id/tags', (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'CAMPAIGN_TAGS_REMOVED',
+    message: '意图标签统一走计划编辑 PUT /api/campaign/:id 的 intent_tags 字段（campaigns.html 编辑弹窗）。',
+    see: ['/api/campaign/:id'],
+  });
+});
+// 素材审核通过（只有通过 approved 的素材才参拍）
+app.put('/api/campaign/:id/approve', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  try {
+    const id = +req.params.id;
+    const [[c]] = await pool.query('SELECT id,advertiser,review_status FROM adv_campaign WHERE id=?', [id]);
+    if (!c) return res.status(404).json({ error: 'campaign not found' });
+    // 广告主仅可审核通过【自己】的计划（素材库「创意自动化 Demo 计划」闭环）；跨租户 403
+    if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return res.status(403).json({ error: '无权审核他人计划' });
+    await pool.query("UPDATE adv_campaign SET review_status='approved', review_note='', reviewed_at=? WHERE id=?", [Date.now(), id]);
+    res.json({ ok: true, review_status: 'approved' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// ④ 审核驳回（必须填原因）：与 approve 组成完整流转 pending → approved / rejected，
+// 广告主能在后台看到驳回原因并据此修改，而不是"一直 pending 不知道为什么"
+app.put('/api/campaign/:id/reject', security.requireAdmin('reject'), async (req, res) => {
+  const note = String((req.body && req.body.note) || '').trim();
+  if (!note) return res.status(400).json({ error: '驳回必须填写原因（广告主据此修改后重提）' });
+  try {
+    await pool.query("UPDATE adv_campaign SET review_status='rejected', review_note=?, reviewed_at=? WHERE id=?", [note.slice(0, 255), Date.now(), +req.params.id]);
+    res.json({ ok: true, review_status: 'rejected' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 广告主驳回后「重提审核」：清零驳回原因并回到 pending（与编辑自动送审等价，独立入口便于 UI 一键操作）
+app.put('/api/campaign/:id/resubmit', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const id = +req.params.id;
+  try {
+    const [[c]] = await pool.query('SELECT id,advertiser,review_status FROM adv_campaign WHERE id=?', [id]);
+    if (!c) return res.status(404).json({ error: 'campaign not found' });
+    if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return res.status(403).json({ error: '无权操作他人计划' });
+    await pool.query("UPDATE adv_campaign SET review_status='pending', review_note='', reviewed_at=0, submitted_at=? WHERE id=?", [Date.now(), id]);
+    res.json({ ok: true, review_status: 'pending' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// 频控读写 GET/POST /api/campaign/:id/freqcap 已下线（2026-10-27 孤儿分诊）：
+// 页面统一走 /api/pacing/:cid（读）与计划编辑的 freq_cap 字段（写）。410 桩带迁移指引。
+// 数据结构与判定逻辑在 pacing.js（campaign_delivery.freq_cap + gate/freqAllow）。
+const freqcapGone = (req, res) => {
+  res.status(410).json({
+    ok: false, error: 'CAMPAIGN_FREQCAP_REMOVED',
+    message: '频控统一走 /api/pacing/:cid（读）与计划编辑 PUT /api/campaign/:id 的 freq_cap 字段（写）。',
+    see: ['/api/pacing/:cid', '/api/campaign/:id'],
+  });
+};
+app.get('/api/campaign/:id/freqcap', freqcapGone);
+app.post('/api/campaign/:id/freqcap', freqcapGone);
+
+// ===== 多素材 A/B 管理（单计划 → 多素材，Thompson 自动优选 + 疲劳度）=====
+// GET  返回该计划挂着的素材 + 实时疲劳度（供广告主看"哪条素材开始疲劳"）
+app.get('/api/campaign/:id/creatives', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const cid = +req.params.id;
+  const own = await assertCampaignOwner(req, cid);
+  if (!own.ok) return res.status(own.code).json({ error: own.msg });
+  // 直接查库（不走 creativeAb.variants 的 30s 缓存），保证看板看到的曝光/点击/疲劳度是最新值。
+  // 多对多：关联表优先，无记录回退 creatives.campaign_id（与 pickCreative 同一口径）。
+  let _raw = [];
+  try {
+    const [r] = await pool.query("SELECT c.id,c.title,c.format,COALESCE(c.impressions,0) impressions,COALESCE(c.clicks,0) clicks,COALESCE(c.conversions,0) conversions FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' ORDER BY c.id DESC", [cid]);
+    _raw = r || [];
+  } catch (e) { _raw = []; }
+  if (!_raw.length) {
+    const [r2] = await pool.query("SELECT id,title,format,COALESCE(impressions,0) impressions,COALESCE(clicks,0) clicks,COALESCE(conversions,0) conversions FROM creatives WHERE campaign_id=? AND creative_status='approved'", [cid]).catch(() => [[]]);
+    _raw = r2 || [];
+  }
+  const rowsRaw = _raw;
+  const rows = creativeAb.computeFatigue(rowsRaw || []);
+  res.json({ campaign_id: cid, creatives: rows.map(v => ({ id: v.id, title: v.title, format: v.format, impressions: v.impressions, clicks: v.clicks, conversions: v.conversions, ctr: v.ctr, fatigue: v.fatigue })) });
+});
+// POST 批量挂/换素材：解绑旧集合、挂新集合；挂多个即进入 A/B 模式（解除单素材锁定）
+app.post('/api/campaign/:id/creatives', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const cid = +req.params.id;
+  const own = await assertCampaignOwner(req, cid);
+  if (!own.ok) return res.status(own.code).json({ error: own.msg });
+  const ids = Array.isArray((req.body || {}).creative_ids) ? req.body.creative_ids.map(Number).filter(x => x > 0) : null;
+  if (ids === null) return res.status(400).json({ error: 'creative_ids 数组必填（空数组=解绑全部）' });
+  // 只允许挂属于自己的素材
+  const [mine] = await pool.query('SELECT id FROM creatives WHERE id IN (?) AND advertiser=?', [ids, own.c.advertiser]);
+  const okIds = mine.map(m => m.id);
+  // 多对多（一支素材可被多条计划引用）：关联表是唯一真源
+  await pool.query('DELETE FROM campaign_creative WHERE campaign_id=?', [cid]).catch(() => {});
+  for (const one of okIds) {
+    await pool.query('INSERT IGNORE INTO campaign_creative (campaign_id,creative_id,advertiser) VALUES (?,?,?)', [cid, one, own.c.advertiser]).catch(() => {});
+  }
+  // 旧列 creatives.campaign_id 只作兼容（未改造的脚本/查询仍读它）：多对多下它只能反映首支，
+  // 投放以关联表为准，不影响结果；保留写入是为了不让两处说法互相矛盾。
+  await pool.query('UPDATE creatives SET campaign_id=0 WHERE campaign_id=?', [cid]);
+  if (okIds[0]) await pool.query('UPDATE creatives SET campaign_id=? WHERE id=?', [cid, okIds[0]]);
+  if (okIds.length !== 1) await pool.query('UPDATE adv_campaign SET creative_id=0 WHERE id=?', [cid]); // 多素材→A/B 模式
+  creativeAb.bust(cid);
+  await security.logAudit(req, 'campaign:creatives', 'campaign#' + cid, JSON.stringify(okIds));
+  // 【自动审核】补齐"开户后投不出去"的断点：素材已绑定且为已通过状态时，低风险计划自动放行，
+  // 审核人力集中到高风险 / 需人工复核的场景。判定与放行全程留审计，规则可随时收紧。
+  let autoReview = null;
+  try {
+    // ① 绑定即过规则引擎（2026-10-25 补齐）：此前只自动放行【计划】，素材 creative_status
+    //    仍卡 pending（pickCreative 只取 approved）→ "计划已过审却 0 曝光"，运营还得去审核台
+    //    再点一轮。绑定后对 pending/draft 素材立刻跑 autoReviewCreative：auto_approve 规则→过；
+    //    auto_reject→驳回带原因；flag/无命中→留人工（审核台待办计数可见，不静默）。
+    //    routes_creative_review 在 server.js 里挂载较晚，这里按需 require，不与挂载顺序耦合。
+    const creativeMod = require('./routes_creative_review');
+    const crAuto = { approved: 0, rejected: 0, pending: 0 };
+    for (const one of okIds) {
+      const [[st]] = await pool.query("SELECT creative_status FROM creatives WHERE id=?", [one]).catch(() => [[]]);
+      if (!st || !['pending', 'draft'].includes(String(st.creative_status))) continue;
+      await creativeMod.autoReviewCreative(one).catch(() => {});
+      const [[st2]] = await pool.query("SELECT creative_status FROM creatives WHERE id=?", [one]).catch(() => [[]]);
+      const s2 = String((st2 && st2.creative_status) || 'pending');
+      if (s2 === 'approved') crAuto.approved++;
+      else if (s2 === 'rejected') crAuto.rejected++;
+      else crAuto.pending++;
+    }
+    // ② 计划自动放行条件收紧为"至少一支素材已可投"（approved>0），避免计划过了、素材全
+    //    pending 的空转组合；素材留人工时响应 needs_manual，前端提示去审核台。
+    if (okIds.length > 0 && crAuto.approved > 0 && own.c && String(own.c.review_status) === 'pending') {
+      await pool.query("UPDATE adv_campaign SET review_status='approved', review_note='自动审核通过（素材已就绪）' WHERE id=?", [cid]);
+      autoReview = 'approved';
+      await security.logAudit(req, 'campaign:auto_approve', 'campaign#' + cid, 'creatives=' + okIds.length);
+    } else if (crAuto.pending > 0) {
+      autoReview = 'needs_manual';
+    }
+    await security.logAudit(req, 'campaign:creatives_autoreview', 'campaign#' + cid, 'auto=' + JSON.stringify(crAuto)).catch(() => {});
+  } catch (e) { /* 自动审核失败不影响绑定结果 */ }
+  res.json({ ok: true, campaign_id: cid, attached: okIds, ab_mode: okIds.length !== 1, auto_review: autoReview });
+});
+
+// 审核队列（按状态拉待审/已驳回计划）——审核台 review.html 消费
+app.get('/api/campaigns/review', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const st = String(req.query.status || 'pending');
+    const [rows] = await pool.query('SELECT id,name,advertiser,app_category,landing_url,target_cpm_micros,review_status,review_note FROM adv_campaign WHERE review_status=? ORDER BY id DESC LIMIT 100', [st]);
+    res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
