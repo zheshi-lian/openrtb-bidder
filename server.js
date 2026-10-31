@@ -1640,6 +1640,10 @@ async function init() {
       target_cpm_micros BIGINT DEFAULT 5000000, intent_tags VARCHAR(128) DEFAULT '', intent_profile TEXT)`);
     await pool.query('ALTER TABLE adv_campaign ADD COLUMN intent_profile TEXT').catch(() => {}); // 兼容已存在表
     await pool.query('ALTER TABLE adv_campaign ADD COLUMN review_status VARCHAR(16) DEFAULT \'approved\'').catch(() => {}); // 素材审核状态: pending/approved/rejected
+    // 审核透明度（SLA 可视化的数据底座）：submitted_at=进队时间（建计划/重提时写），reviewed_at=出队时间（通过/驳回时写）。
+    // 两者齐备才能算"近 30 天平均审核时长"；缺列时端点降级为只报队列数（老库首次启动自动补列）。
+    await pool.query('ALTER TABLE adv_campaign ADD COLUMN submitted_at BIGINT DEFAULT 0').catch(() => {});
+    await pool.query('ALTER TABLE adv_campaign ADD COLUMN reviewed_at BIGINT DEFAULT 0').catch(() => {});
     // —— 对齐 AppLovin 的 Campaign 层必备字段（"跑真客户"缺一不可）——
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN app_id VARCHAR(128) DEFAULT ''").catch(() => {});              // App ID / Bundle ID
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN conversion_event VARCHAR(32) DEFAULT 'install'").catch(() => {}); // install/purchase/roe/retention
@@ -4305,7 +4309,7 @@ app.put('/api/campaign/:id/approve', security.requireAuth('admin', 'advertiser')
     if (!c) return res.status(404).json({ error: 'campaign not found' });
     // 广告主仅可审核通过【自己】的计划（素材库「创意自动化 Demo 计划」闭环）；跨租户 403
     if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return res.status(403).json({ error: '无权审核他人计划' });
-    await pool.query("UPDATE adv_campaign SET review_status='approved', review_note='' WHERE id=?", [id]);
+    await pool.query("UPDATE adv_campaign SET review_status='approved', review_note='', reviewed_at=? WHERE id=?", [Date.now(), id]);
     res.json({ ok: true, review_status: 'approved' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -4315,7 +4319,7 @@ app.put('/api/campaign/:id/reject', security.requireAdmin('reject'), async (req,
   const note = String((req.body && req.body.note) || '').trim();
   if (!note) return res.status(400).json({ error: '驳回必须填写原因（广告主据此修改后重提）' });
   try {
-    await pool.query("UPDATE adv_campaign SET review_status='rejected', review_note=? WHERE id=?", [note.slice(0, 255), +req.params.id]);
+    await pool.query("UPDATE adv_campaign SET review_status='rejected', review_note=?, reviewed_at=? WHERE id=?", [note.slice(0, 255), Date.now(), +req.params.id]);
     res.json({ ok: true, review_status: 'rejected' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -4326,7 +4330,7 @@ app.put('/api/campaign/:id/resubmit', security.requireAuth('admin', 'advertiser'
     const [[c]] = await pool.query('SELECT id,advertiser,review_status FROM adv_campaign WHERE id=?', [id]);
     if (!c) return res.status(404).json({ error: 'campaign not found' });
     if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return res.status(403).json({ error: '无权操作他人计划' });
-    await pool.query("UPDATE adv_campaign SET review_status='pending', review_note='' WHERE id=?", [id]);
+    await pool.query("UPDATE adv_campaign SET review_status='pending', review_note='', reviewed_at=0, submitted_at=? WHERE id=?", [Date.now(), id]);
     res.json({ ok: true, review_status: 'pending' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

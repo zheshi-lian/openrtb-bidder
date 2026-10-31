@@ -129,4 +129,126 @@ module.exports = function register(ctx) {
     try { res.json({ ok: true, rows: await hub.postbackLog(pool, { advertiser: adv, limit: req.query.limit, ok: req.query.ok }) }); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
+
+  // ── 广告主自服务的 MMP 配置（mmp_configs CRUD + 测试事件）─────────────────
+  // 2026-11-01 从 server.js 迁入：此前 /api/mmp 域被切成两半（本文件的接入向导 5 条 +
+  // server.js 内联的配置 5 条），改配置要翻另一个文件，且 provider/token 口径容易漂移。
+  // 迁移纪律：handler 逐字搬运，只把 mmpHub 换成 ctx 注入的 hub。
+  // 兼容 adv-account.html 前端字段名：partner（→provider）、app_id、key（→api_key）、
+  // skan_source_id、conversion_window_days、skan_bucket。
+  // postback_url 不再是必填：SKAN/AppsFlyer 场景下用 app_id + api_key 即可，
+  // postback_url 可选（S2S 回传由平台侧代理）。
+  function normMmpConfig(b) {
+    const o = Object.assign({}, b);
+    if (o.provider == null && o.partner != null) o.provider = String(o.partner).toLowerCase();
+    if (o.api_key == null && o.key != null) o.api_key = String(o.key);
+    if (o.app_id != null) o.app_id = String(o.app_id).trim().slice(0, 128);
+    if (o.api_key != null) o.api_key = String(o.api_key).trim().slice(0, 512);
+    if (o.postback_url != null) o.postback_url = String(o.postback_url).trim().slice(0, 512);
+    o.skan_source_id = Number(o.skan_source_id) || 1;
+    o.conversion_window_days = Number(o.conversion_window_days) || 7;
+    o.skan_bucket = Number(o.skan_bucket) || 14;
+    // 入向回传安全：secret（HMAC 验签密钥）与 ip_allow（MMP 出口 IP 白名单）
+    if (o.secret != null) o.secret = String(o.secret).trim().slice(0, 128);
+    if (o.ip_allow != null) o.ip_allow = String(o.ip_allow).trim().slice(0, 255);
+    return o;
+  }
+  app.get('/api/mmp/config', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    try {
+      const adv = (req.account.t === 'advertiser') ? req.account.s : String(req.query.advertiser || '').trim();
+      if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
+      const [rows] = await pool.query('SELECT * FROM mmp_configs WHERE advertiser=? ORDER BY id DESC', [adv]);
+      // 前端 adv-account.html 期望单对象；同时兼容数组模式（?all=1 返回全量）
+      if (req.query.all === '1') return res.json(rows);
+      const r = rows[0] || null;
+      if (!r) return res.json(null);
+      res.json(Object.assign({}, r, { partner: r.provider || '', key: r.api_key || '' }));
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/mmp/config', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    const b = normMmpConfig(req.body || {});
+    const adv = (req.account.t === 'advertiser') ? req.account.s : String(b.advertiser || '').trim();
+    if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
+    if (!String(b.provider || b.partner || '').trim() && !String(b.app_id || '').trim() && !String(b.postback_url || '').trim()) {
+      return res.status(400).json({ error: '至少需填写 合作方 / App ID / Postback URL 之一' });
+    }
+    try {
+      const provider = String(b.provider || 'appsflyer').toLowerCase();
+      const postback_url = String(b.postback_url || '').trim().slice(0, 512);
+      // upsert：同 advertiser + provider 只保留一条（SKAN 场景常用）
+      const [[exist]] = await pool.query('SELECT id FROM mmp_configs WHERE advertiser=? AND provider=?', [adv, provider]).catch(() => [[]]);
+      if (exist) {
+        await pool.query('UPDATE mmp_configs SET postback_url=?, app_id=?, api_key=?, skan_source_id=?, conversion_window_days=?, skan_bucket=?, secret=?, ip_allow=?, enabled=1 WHERE id=?',
+          [postback_url, String(b.app_id || '').trim(), String(b.api_key || '').trim(),
+           Number(b.skan_source_id) || 1, Number(b.conversion_window_days) || 7, Number(b.skan_bucket) || 14,
+           String(b.secret || '').trim(), String(b.ip_allow || '').trim(), exist.id]);
+        return res.json({ ok: true, id: exist.id, updated: true });
+      }
+      // router_token 必须生成后再插入：mmp_configs 上有 UNIQUE KEY uk_router_token，
+      // 而该列默认 '' —— 不生成的后果是【第二家客户保存 MMP 配置必然报 Duplicate entry ''】
+      // （2026-10-27 实测：库里第一条空令牌行会让之后所有不带令牌的 INSERT 全部失败）。
+      const newToken = (b.router_token && String(b.router_token).trim())
+        ? String(b.router_token).trim().slice(0, 64)
+        : hub.newToken();
+      const [r] = await pool.query('INSERT INTO mmp_configs (advertiser,provider,postback_url,app_id,api_key,skan_source_id,conversion_window_days,skan_bucket,secret,ip_allow,router_token,enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        [adv, provider, postback_url, String(b.app_id || '').trim(), String(b.api_key || '').trim(),
+         Number(b.skan_source_id) || 1, Number(b.conversion_window_days) || 7, Number(b.skan_bucket) || 14,
+         String(b.secret || '').trim(), String(b.ip_allow || '').trim(), newToken, 1]);
+      res.json({ ok: true, id: r.insertId });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.put('/api/mmp/config/:id', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    const id = +req.params.id; const b = normMmpConfig(req.body || {});
+    try {
+      const [[row]] = await pool.query('SELECT advertiser FROM mmp_configs WHERE id=?', [id]);
+      if (!row) return res.status(404).json({ error: 'not found' });
+      if (req.account.t === 'advertiser' && row.advertiser !== req.account.s) return res.status(403).json({ error: '无权修改他人配置' });
+      const set = [], val = [];
+      if (b.provider != null) { set.push('provider=?'); val.push(String(b.provider).toLowerCase()); }
+      if (b.postback_url != null) { set.push('postback_url=?'); val.push(String(b.postback_url).trim().slice(0, 512)); }
+      if (b.app_id != null) { set.push('app_id=?'); val.push(String(b.app_id).trim().slice(0, 128)); }
+      if (b.api_key != null) { set.push('api_key=?'); val.push(String(b.api_key).trim().slice(0, 512)); }
+      if (b.skan_source_id != null) { set.push('skan_source_id=?'); val.push(Number(b.skan_source_id) || 1); }
+      if (b.conversion_window_days != null) { set.push('conversion_window_days=?'); val.push(Number(b.conversion_window_days) || 7); }
+      if (b.skan_bucket != null) { set.push('skan_bucket=?'); val.push(Number(b.skan_bucket) || 14); }
+      if (b.secret != null) { set.push('secret=?'); val.push(String(b.secret).trim().slice(0, 128)); }
+      if (b.ip_allow != null) { set.push('ip_allow=?'); val.push(String(b.ip_allow).trim().slice(0, 255)); }
+      if (b.enabled != null) { set.push('enabled=?'); val.push(Number(b.enabled) ? 1 : 0); }
+      if (!set.length) return res.status(400).json({ error: '无可更新字段' });
+      val.push(id);
+      await pool.query('UPDATE mmp_configs SET ' + set.join(',') + ' WHERE id=?', val);
+      res.json({ ok: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  // 前端 adv-account.html「发送测试事件」按钮调用；SKAN 场景是 dry-run（不打真实第三方），AppsFlyer/Adjust 场景实际 POST 到 postback_url。
+  app.post('/api/mmp/test-event', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    try {
+      const adv = (req.account.t === 'advertiser') ? req.account.s : String((req.body || {}).advertiser || '').trim();
+      const b = req.body || {};
+      const [[cfg]] = await pool.query('SELECT * FROM mmp_configs WHERE advertiser=? AND enabled=1 ORDER BY id DESC LIMIT 1', [adv]).catch(() => [[]]);
+      if (!cfg) return res.json({ ok: true, dry_run: true, note: '未配置启用的 MMP，已 dry-run（不会真发）' });
+      const payload = { event: String(b.event || 'install'), imp_id: String(b.imp_id || 'test_' + Date.now()), ts: Date.now() };
+      if (!cfg.postback_url) {
+        return res.json({ ok: true, dry_run: true, provider: cfg.provider, note: '未填 postback_url，仅本地校验通过（SKAN 场景常见）', payload });
+      }
+      try {
+        const r = await fetch(cfg.postback_url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(5000) });
+        await pool.query('INSERT INTO mmp_postback_log (provider,advertiser,imp_id,event,url,ok) VALUES (?,?,?,?,?,?)',
+          [cfg.provider, adv, payload.imp_id, payload.event, cfg.postback_url, r.ok ? 1 : 0]).catch(() => {});
+        return res.json({ ok: true, provider: cfg.provider, status: r.status, dry_run: false, payload });
+      } catch (ee) {
+        return res.json({ ok: true, provider: cfg.provider, dry_run: true, note: '外发失败已忽略：' + ee.message, payload });
+      }
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.delete('/api/mmp/config/:id', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+    const id = +req.params.id;
+    try {
+      const [[row]] = await pool.query('SELECT advertiser FROM mmp_configs WHERE id=?', [id]);
+      if (!row) return res.status(404).json({ error: 'not found' });
+      if (req.account.t === 'advertiser' && row.advertiser !== req.account.s) return res.status(403).json({ error: '无权删除他人配置' });
+      await pool.query('DELETE FROM mmp_configs WHERE id=?', [id]);
+      res.json({ ok: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 };

@@ -66,10 +66,21 @@ module.exports = function register(ctx) {
       const b = req.body || {};
       return await EV.resolveEvent({ customer: b.customer, event_id: b.event_id, note: b.note });
     }));
+    // ── 以下 4 条 2026-11-01 从 server.js 迁入（此前与本文件 6 条各挂一处）────
+    // 验收（7 日日报 ≥7 / 有效率 ≥0.7 / 闭环 ≥0.6；不通过则 fallback 为 AI NVR 功能）
+    app.post('/api/smb-event/acceptance', AUTH, wrap(async (req) => await EV.acceptance(req.body || {})));
+    // 存储账：事件库 vs 全量云录像（纯计算，不读客户数据 → 沿用原来的免鉴权）
+    app.get('/api/smb-event/storage', (req, res) => res.json(EV.storageSaving(Number(req.query.stores) || 1)));
+    // AI 增值计费：事件库是大模型的理想输入
+    app.get('/api/smb-event/ai-usage', AUTH, wrap(async (req) => await EV.aiUsage(req.query)));
+    // 事件库 → 脱敏指标 → 同业基准（真数据闭环的入口）
+    app.post('/api/smb-event/derive-metrics', AUTH, wrap(async (req) => await EV.deriveMetrics(req.body || {})));
   }
 
   return {
     routes: ['/api/smb-event/packs', '/api/smb-event/types', '/api/smb-event/ingest',
-      '/api/smb-event/events', '/api/smb-event/daily', '/api/smb-event/resolve'],
+      '/api/smb-event/events', '/api/smb-event/daily', '/api/smb-event/resolve',
+      '/api/smb-event/acceptance', '/api/smb-event/storage', '/api/smb-event/ai-usage',
+      '/api/smb-event/derive-metrics'],
   };
 };
