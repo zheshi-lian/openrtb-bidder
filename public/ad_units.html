@@ -399,7 +399,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
           (d.format === 'rewarded'
             ? '已生成<b>指令式</b>埋点代码（用户点按钮 → 弹全屏视频 → 看完 → 服务端裁决 → 解锁）；默认 rewardUrl 是平台同源中继，<b>贴到页面即可联调发奖</b>；上生产前请按 <a href="/docs/PUBLISHER-GUIDE.md" target="_blank">PUBLISHER-GUIDE 三步接入</a> 迁移到自建 HMAC 服务'
             : '点右上角「⧉ 复制」把代码贴到页面即可（SDK 会自动带上 data-ad-unit）') + '</span>' +
-          '<div class="hint" style="margin-top:4px">审核状态 <b>' + esc(d.review_status || 'pending') + '</b>（pending 仍可正常投放；运营通过后结算更顺）。约 3 秒内生效（竞价候选快照 TTL≈3s）；贴完到 <a href="/integrity.html">集成自检</a> 验证有没有真的收到请求。</div>';
+          '<div class="hint" style="margin-top:4px">审核状态 <b>' + esc(d.review_status || 'pending') + '</b>（pending <b>照常参拍、收益照常实时计提</b>——分成入账不依赖审核状态；单元审核是质量门槛，建议尽早过审，结果与驳回原因在列表可见）。约 3 秒内生效（竞价候选快照 TTL≈3s）；贴完到 <a href="/integrity.html">集成自检</a> 验证有没有真的收到请求；提现节奏（单笔 ¥100 起、每月 15 日出款）见 <a href="/pub-account.html">账户与结算</a>。</div>';
         // 新单元要立刻出现在「集成自检」的下拉里，否则用户点“触发一次测试广告”测到的还是旧单元。
         unitMap[d.ad_unit_id] = { ad_unit_id: d.ad_unit_id, format: d.format, floor_cny: d.floor_cny, name: name };
         await loadApps().catch(function(){});

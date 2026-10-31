@@ -438,6 +438,8 @@
  <h2 style="margin-top:24px">已有 Campaign</h2>
  <div class="hint" style="margin:-2px 0 10px">「投放状态」是单一真源：已驳回 / 待审核 / 预算耗尽 / 已暂停 / 待完善（缺素材，不会参拍）/ 投放中，
  处理按钮就在同一格内；「投放环境」格可切换沙箱 ⇄ 生产；看数据点行内「📊报表」（<b>报表 Reports → 分维度报表</b>，已按该计划过滤）。</div>
+ <!-- 审核透明度（SLA）：队列数与近 30 天平均审核时长实时拉取，等待不再是黑箱 -->
+ <div class="hint" id="slaHint" style="margin:-2px 0 10px;display:none"></div>
  <!-- 多计划管理（对标 AppLovin / 汇量：列表必须能按状态筛，计划一多就只能靠筛选找） -->
  <div class="row" style="margin:0 0 8px;align-items:center;gap:10px">
  <label style="margin:0">按状态筛选</label>
@@ -662,6 +664,20 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (form && form.closest('.panel')) form.closest('.panel').parentNode.insertBefore(panel, form.closest('.panel'));
  else document.body.insertBefore(panel, document.body.firstChild);
  panel.scrollIntoView({ block: 'center', behavior: 'smooth' });
+ }
+ // 审核透明度（SLA）：「已有 Campaign」表头下常驻一行——当前待审队列 + 近 30 天平均审核时长。
+ // 拉不到（未登录/老库缺列）就静默隐藏，绝不放假数字。
+ async function loadSlaHint(){
+ try {
+ const r = await fetch('/api/advertiser/review-status').then(function(x){ return x.json(); }).catch(function(){ return null; });
+ const el = document.getElementById('slaHint'); if (!el) return;
+ if (!r || !r.ok) { el.style.display = 'none'; return; }
+ el.innerHTML = '⏱ 审核透明度：当前待审计划 <b>' + (r.pending_count || 0) + '</b> 条' +
+ (r.available && r.avg_hours_30d !== null
+ ? ' · 近 30 天平均审核 <b>' + (Number(r.avg_hours_30d) < 1 ? Math.round(Number(r.avg_hours_30d) * 60) + ' 分钟' : Number(r.avg_hours_30d).toFixed(1) + ' 小时') + '</b>（样本 ' + r.sample_n + ' 条）'
+ : '') + ' · 合规预检达标 + 素材就绪的计划自动放行，无需等待人工';
+ el.style.display = 'block';
+ } catch (e) {}
  }
  // ══════════════════════════════════════════════════════════════════════
  // Mock API 层：无后端时用 localStorage 模拟真实广告主业务流
@@ -2117,6 +2133,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  readPickReturn();
  loadEventDict(); // 转化事件字典（不 await：拿不到就用兜底，不拖慢列表）
  loadTargetUnits(); // 可定向广告单元清单（target_units 选择器数据源）
+ loadSlaHint(); // 审核透明度（SLA）：队列数 + 近30天平均审核时长，不 await（失败静默）
  await loadCreatives(); // 就绪清单与预检都依赖素材缓存，先等它填完
  updateTagHint(); // 标签频率提示依赖计划清单，进页即刷一次
  const meta = await fetch('/api/intent-match',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>({}));

@@ -524,6 +524,7 @@ try {
   const _blk = ctaBlockResponse(_clickWarn, cta_policy);
   if (_blk) return res.status(_blk.status).json(_blk.body);
   enrichCampaign(r.insertId).catch(e => console.error('[enrich]', e.message)); // 异步 LLM 抽意图
+  pool.query('UPDATE adv_campaign SET submitted_at=? WHERE id=?', [Date.now(), r.insertId]).catch(() => {}); // 审核透明度：进队时间（老库缺列不致命）
   _setDedup(advertiser, name, r.insertId); // 记录幂等键
   // 【2026-10-28 走查】同名计划提醒（跨窗口重试常产生重复计划，不阻断只提示）
   let _sameNameWarn = null;
@@ -533,9 +534,20 @@ try {
   } catch (e) {}
   // 【2026-10-28 走查断点5】创建成功响应带 next_steps：广告主建完计划最常卡在
   // "然后呢"——审核没过、没绑正式素材、沙箱没转生产，都会静默零曝光。按计划真实状态生成。
+  // 审核透明度（SLA）：等待审核这一步直接给队列数与近 30 天平均审核时长，替代"已提交审核"的黑箱。
+  let _slaNote = '';
+  try {
+    const [[pc]] = await pool.query("SELECT COUNT(*) n FROM adv_campaign WHERE review_status='pending' AND COALESCE(is_test,0)=0");
+    const [durs] = await pool.query(
+      "SELECT reviewed_at - submitted_at AS dur_ms FROM adv_campaign WHERE reviewed_at > 0 AND submitted_at > 0 AND reviewed_at >= submitted_at AND reviewed_at > ? ORDER BY reviewed_at DESC LIMIT 200",
+      [Date.now() - 30 * 86400000]);
+    const _ds = durs.map(r => Number(r.dur_ms)).filter(v => v >= 0).sort((a, b) => a - b);
+    const _avgH = _ds.length ? (_ds.reduce((s, v) => s + v, 0) / _ds.length) / 3600000 : null;
+    _slaNote = '当前待审计划 ' + pc.n + ' 条' + (_avgH !== null ? ('；近 30 天平均审核 ' + (_avgH < 1 ? Math.round(_avgH * 60) + ' 分钟' : _avgH.toFixed(1) + ' 小时') + '（样本 ' + _ds.length + ' 条）') : '');
+  } catch (e) {} // 老库缺 submitted_at/reviewed_at 列时静默降级为无 SLA 注记
   const _nextSteps = [];
   if (finalReviewStatus !== 'approved') {
-    _nextSteps.push({ step: '等待审核通过', detail: '合规预检未达标，审核通过前不参拍；通过后列表状态会变为「审核通过」', href: '/campaigns.html' });
+    _nextSteps.push({ step: '等待审核通过', detail: '合规预检未达标，审核通过前不参拍；通过后列表状态会变为「审核通过」' + (_slaNote ? '（' + _slaNote + '）' : ''), href: '/campaigns.html' });
   }
   if (!cids.length && (!creativeHtml || !String(creativeHtml).trim())) {
     _nextSteps.push({ step: '补充正式素材', detail: '本次自动绑定了账户里的已有素材；正式投放前建议到素材库补充/自制素材并回绑', href: '/adv-media.html' });
@@ -549,6 +561,27 @@ try {
     note: finalReviewStatus === 'approved'
       ? '合规预检通过，计划已自动放行（无需等待人工审核）'
       : '已进入人工审核队列（合规预检未达标或没有可投素材）' });
+});
+// 审核透明度（SLA 可视化）：当前待审队列数 + 近 30 天平均审核时长。
+// 数据底座 = adv_campaign.submitted_at（进队）/ reviewed_at（出队），见 server.js 建表区。
+// 老库缺列时 available=false 降级返回，不 500。
+app.get('/api/advertiser/review-status', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  try {
+    const [[pc]] = await pool.query("SELECT COUNT(*) n FROM adv_campaign WHERE review_status='pending' AND COALESCE(is_test,0)=0");
+    let avg_hours_30d = null, median_hours_30d = null, sample_n = 0;
+    try {
+      const [durs] = await pool.query(
+        "SELECT reviewed_at - submitted_at AS dur_ms FROM adv_campaign WHERE reviewed_at > 0 AND submitted_at > 0 AND reviewed_at >= submitted_at AND reviewed_at > ? ORDER BY reviewed_at DESC LIMIT 200",
+        [Date.now() - 30 * 86400000]);
+      const _ds = durs.map(r => Number(r.dur_ms)).filter(v => v >= 0).sort((a, b) => a - b);
+      sample_n = _ds.length;
+      if (sample_n) {
+        avg_hours_30d = +((_ds.reduce((s, v) => s + v, 0) / sample_n) / 3600000).toFixed(2);
+        median_hours_30d = +((_ds[Math.floor(sample_n / 2)]) / 3600000).toFixed(2);
+      }
+    } catch (e) {} // 缺列降级：只报队列数
+    res.json({ ok: true, pending_count: pc.n, avg_hours_30d, median_hours_30d, sample_n, available: sample_n > 0 });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req, res) => {
   await ensureAdvCampaignPromoColumns();
@@ -814,7 +847,7 @@ app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async 
     // 编辑即视为修改了配置，如果原本是 rejected，自动重提审核
     const [[c2]] = await pool.query('SELECT review_status FROM adv_campaign WHERE id=?', [id]);
     if (c2 && c2.review_status === 'rejected') {
-      await pool.query("UPDATE adv_campaign SET review_status='pending', review_note='' WHERE id=?", [id]);
+      await pool.query("UPDATE adv_campaign SET review_status='pending', review_note='', reviewed_at=0, submitted_at=? WHERE id=?", [Date.now(), id]); // 重提=重新进队（审核透明度口径）
     }
     // 自动审核（与建计划同一套规则，2026-10-25 修复 P0-2）：
     // 编辑后合规达标且已有可投素材 → 直接放行，不再让客户在"改了文案仍等人工"里空转。
