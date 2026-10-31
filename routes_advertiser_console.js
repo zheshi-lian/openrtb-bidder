@@ -182,6 +182,32 @@ function validatePromotionFields(n, b) {
 // 匿名可用（预填阶段可能未登录）：纯文本扫描、不落库、不返回任何平台数据；
 // IP 限流 30 次/分钟，防止被当成免费违禁词检测 API 滥用。
 const _pfHits = new Map();
+// 图片可达性探测（SSRF 防护与 routes_sample_creatives 同纪律：仅 http(s)、禁内网/本机、限时）。
+function _imgHostAllowed(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return false;
+  if (/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1|\[)/.test(h)) return false;
+  return true;
+}
+async function _probeImage(u) {
+  let parsed = null;
+  try { parsed = new URL(u); } catch (e) { return { url: u, ok: false, issue: { code: 'IMAGE_INVALID', level: 'warn', penalty: 15, detail: '图片 URL 不合法：' + u.slice(0, 80) } }; }
+  if (!_imgHostAllowed(parsed.hostname)) return { url: u, ok: false, issue: { code: 'IMAGE_HOST_BLOCKED', level: 'warn', penalty: 10, detail: '图片 URL 指向内网/本机地址，拒绝探测也禁止投放：' + parsed.hostname } };
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
+  try {
+    const resp = await fetch(parsed.href, { method: 'HEAD', redirect: 'follow', signal: ctl ? ctl.signal : undefined,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppLinkBot/1.0; preflight-image-probe)' } });
+    if (timer) clearTimeout(timer);
+    const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+    if (!resp.ok) return { url: u, ok: false, issue: { code: 'IMAGE_UNREACHABLE', level: 'warn', penalty: 12, detail: '图片 URL 探测失败（HTTP ' + resp.status + '）——投出去就是裂图：' + u.slice(0, 80) } };
+    if (ct && !ct.startsWith('image/')) return { url: u, ok: false, issue: { code: 'IMAGE_BAD_TYPE', level: 'warn', penalty: 10, detail: '该 URL 返回的不是图片（content-type: ' + ct + '）：' + u.slice(0, 80) } };
+    return { url: u, ok: true, content_type: ct || '(未返回)', content_length: Number(resp.headers.get('content-length')) || null };
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    return { url: u, ok: false, issue: { code: 'IMAGE_UNREACHABLE', level: 'warn', penalty: 12, detail: '图片 URL 探测超时/失败（' + (e.name === 'AbortError' ? '4s 超时' : e.message) + '）：' + u.slice(0, 80) } };
+  }
+}
 app.post('/api/advertiser/preflight', async (req, res) => {
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64) || 'anon';
   const bkt = Math.floor(Date.now() / 60000);
@@ -190,14 +216,29 @@ app.post('/api/advertiser/preflight', async (req, res) => {
   if (_pfHits.get(ip).n > 30) return res.status(429).json({ error: 'rate limited', hint: '预检 30 次/分钟，请稍后再试' });
   const b = req.body || {};
   try {
+    const _imgList = b.images || b.media_url || b.image_url || [];
     const r = compliancePreflight.preflight({
       title: b.title || b.name || '',
       html: [b.html, b.content, b.creative_html].filter(Boolean).join('\n'),
       landing_url: b.landing_url || b.landingUrl || '',
       app_category: b.app_category || '',
+      images: _imgList,
     });
+    // 图片可达性探测（最多 5 张、并行 4s 超时）——不阻塞预检规则结果，探测 issues 追加进同一张清单
+    const _imgUrls = (Array.isArray(_imgList) ? _imgList : String(_imgList || '').split(',')).map(x => String(x || '').trim()).filter(Boolean).slice(0, 5);
+    if (_imgUrls.length) {
+      const probes = await Promise.all(_imgUrls.map(_probeImage));
+      r.image_probes = probes.map(p => ({ url: p.url.slice(0, 120), ok: p.ok, content_type: p.content_type || undefined, issue: p.issue || undefined }));
+      for (const p of probes) if (p.issue && !r.issues.some(x => x.code === p.issue.code && x.detail === p.issue.detail)) r.issues.push(p.issue);
+      // 追加探测扣分后重算得分（同引擎扣分口径）
+      const _penalty = r.issues.reduce((s, x) => s + (Number(x.penalty) || 0), 0);
+      r.score = Math.max(0, Math.min(100, 100 - _penalty));
+      r.hard_block = r.issues.some(x => x.level === 'block');
+      r.blocked = r.hard_block || r.score < r.threshold;
+      r.ok = !r.blocked;
+    }
     res.json(Object.assign({}, r, {
-      hint: '与建计划入口（POST /api/campaign）同引擎同分；score<threshold 或命中 block 规则时提交会被 400 拦截',
+      hint: '与建计划入口（POST /api/campaign）同引擎同分；score<threshold 或命中 block 规则时提交会被 400 拦截。图片只做确定性规则+可达性探测，OCR/视觉模型审核待 vision 模型接入后启用。',
     }));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

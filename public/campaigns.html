@@ -1343,13 +1343,18 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  const _name = (document.getElementById('name').value || '');
  const _html = (document.getElementById('creative').value || '');
  const _url = (document.getElementById('url').value || '');
- const _sig = _name + '|' + _html + '|' + _url;
- if ((_name + _html + _url).trim() !== '' && _sig !== _pfLastSig){
+ // 所选素材的图片一并送检（P1 收尾）：可达性/类型/高风险域名探测在服务端做
+ const _pfCid = Number(document.getElementById('creative_id').value) || 0;
+ const _pfCids = Array.from(document.getElementById('crmulti').selectedOptions).map(function(o){ return Number(o.value); }).filter(function(x){ return x > 0; });
+ const _pfSel = _pfCids.length ? _pfCids : (_pfCid ? [_pfCid] : []);
+ const _pfImgs = _pfSel.map(function(id){ return String((_crCache[id] || {}).media_url || '').trim(); }).filter(Boolean).slice(0, 5);
+ const _sig = _name + '|' + _html + '|' + _url + '|' + _pfImgs.join(',');
+ if ((_name + _html + _url + _pfImgs.join('')).trim() !== '' && _sig !== _pfLastSig){
  _pfLastSig = _sig;
  clearTimeout(_pfTimer);
  _pfTimer = setTimeout(function(){
  fetch('/api/advertiser/preflight', { method:'POST', headers:{'Content-Type':'application/json'},
- body: JSON.stringify({ title: _name, html: _html, landing_url: _url }) })
+ body: JSON.stringify({ title: _name, html: _html, landing_url: _url, images: _pfImgs }) })
  .then(function(r){ return r.json(); })
  .then(function(d){ _pfServer = (d && d.issues) ? d : null; updatePreflight(); })
  .catch(function(){ _pfServer = null; });

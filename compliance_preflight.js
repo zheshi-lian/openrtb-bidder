@@ -86,16 +86,44 @@ function _scanLanding(url, issues) {
   }
 }
 
+// 图片 URL 扫描（P1 收尾 2026-10-31）：素材图片此前完全不参与预检。
+// 确定性三查：①URL 合法性 ②图片扩展名合理性（缺失/可疑扩展名 warn）③高风险行业域名
+// （复用落地页同一份 host 判定，命中即 block）。OCR/视觉模型另在端点层做可达性探测
+// （fetch HEAD + content-type），LLM 视觉审核等 vision 模型可用后再挂（llm.js 目前纯文本）。
+const IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|avif|bmp|svg|ico)(\?|$)/i;
+function _scanImages(rawList, issues) {
+  const urls = (Array.isArray(rawList) ? rawList : String(rawList || '').split(','))
+    .map(u => String(u || '').trim()).filter(Boolean).slice(0, 10);
+  for (const u of urls) {
+    let parsed = null;
+    try { parsed = new URL(u); } catch (e) {}
+    if (!parsed || !/^https?:$/.test(parsed.protocol)) {
+      issues.push({ code: 'IMAGE_INVALID', level: 'warn', penalty: 15, detail: '素材图片 URL 不是合法的 http(s) 地址：' + u.slice(0, 80) });
+      continue;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (/^(casino|bet|porn|sex|adult)/.test(host) || /(casino|porn)/.test(host)) {
+      issues.push({ code: 'IMAGE_BANNED_HOST', level: 'block', penalty: 45, detail: '图片托管域名命中高风险行业：' + host });
+    }
+    if (!IMAGE_EXT_RE.test(parsed.pathname)) {
+      issues.push({ code: 'IMAGE_EXT_SUSPECT', level: 'warn', penalty: 8,
+        detail: '图片 URL 无常见图片扩展名（jpg/png/webp/...）——可能是动态接口，投前请确认可达且为图片：' + u.slice(0, 80) });
+    }
+  }
+}
+
 // 主入口（纯函数、全同步；任何字段缺失都不抛异常）
 function preflight(input = {}) {
   if (!ENABLED) return { ok: true, enabled: false, skipped: true, engine: 'rules-v1', score: 100, threshold: THRESHOLD, issues: [] };
   const title = String(input.title || input.name || '').slice(0, 500);
   const html = String(input.html || input.creative_html || '').slice(0, 200000);
   const landing = String(input.landing_url || input.landingUrl || '').slice(0, 1000);
+  const images = input.images || input.media_url || input.image_url || '';
   const issues = [];
   _scanWords(title + '\n' + html, issues);
   _scanHtml(html, issues);
   _scanLanding(landing, issues);
+  _scanImages(images, issues);
   // 扣分：同 code 多条合并取最大，避免"多处重复命中"把分数打到不合理（词表本身已去重）
   const byCode = new Map();
   for (const it of issues) {
@@ -110,7 +138,8 @@ function preflight(input = {}) {
   return {
     ok: !blocked, enabled: true, engine: 'rules-v1', threshold: THRESHOLD,
     score, blocked, hard_block: hard, issues: finalIssues,
-    scanned: { title_chars: title.length, html_chars: html.length, landing_url: landing },
+    scanned: { title_chars: title.length, html_chars: html.length, landing_url: landing,
+      images: (Array.isArray(images) ? images : String(images || '').split(',')).map(x => String(x || '').trim()).filter(Boolean).length },
   };
 }
 
