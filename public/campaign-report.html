@@ -101,10 +101,14 @@ async function loadInsights(ids){
              '，eCPM′ ¥' + ((la.ecpm_prime_micros||0)/1e6).toFixed(2) + '，单元 ' + (la.ad_unit_id||'-') + '）')
           : '暂无胜出记录（计划还没有成交曝光）';
         const co = d.coefficients || {};
+        // R1 目标展示量档：该档位计划显示当日进度
+        const ip = d.impressions_progress;
+        const ipTxt = ip ? ' · 今日目标展示 <b>' + (ip.today || 0) + '</b>/' + (ip.target || 0) +
+          '（' + (ip.target ? Math.round((ip.today || 0) / ip.target * 100) : 0) + '%）' : '';
         box.innerHTML += '<div style="margin-top:6px"><b>#' + id + '</b> ' +
           (L.status==='active'?'<span class="tag ok">学习完成</span>':'<span class="tag warn">学习中 ' + Math.round((L.progress||0)*100) + '%</span>') +
           ' · 带标签样本 ' + (L.labeled_samples||0) + '/' + (L.need_samples||100) +
-          ' · 30d 曝光 ' + (L.impressions_30d||0) + ' / 点击 ' + (L.clicks_30d||0) + ' / 转化 ' + (L.conversions_30d||0) +
+          ' · 30d 曝光 ' + (L.impressions_30d||0) + ' / 点击 ' + (L.clicks_30d||0) + ' / 转化 ' + (L.conversions_30d||0) + ipTxt +
           '<br><span class="hint">' + laTxt + '｜表现系数 ×' + (co.perf_factor||1) + '，目标系数 ×' + (co.goal_multiplier||1) + '，节奏 ×' + (co.pacing_bid_adjust||1) + '</span></div>';
       }
     } catch(e) { if (cell) cell.innerHTML = '<span class="tag">—</span>'; }

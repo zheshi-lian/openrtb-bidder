@@ -231,11 +231,11 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 没有这一步，严格品类匹配无候选时 rows 直接是空数组，后面的邻接降级逻辑根本跑不到
       // （踩过：server 侧写了降级，campaign_store 却只按单个品类桶取候选 → 照样 no-bid）。
       adjacentCats: _adjacentCatsOf(ctxCats),
-      // 计划级单元定向（target_units 白名单）：请求自带 ad_unit_id 时按白名单过滤
-      unitId: String((imp.ext && (imp.ext.ad_unit_id || imp.ext.adUnitId)) || imp.tagid || ''),
-      // 自循环堵漏（2026-10-31 改版）：不再用 exclude_products 人工名单，改由「请求页面 vs
-      // 计划落地页」的 URL 推导（ownKeyOf，campaign_store 内判定）。媒体 SDK 随竞价上报
-      // site.page = location.href（pub_sdk），这里透传给 getCandidates 的 o.pageUrl。
+      // 2026-10-31：计划级单元白名单（target_units）已不再参与候选过滤 —— 哪个计划能赢
+      // 必须由相关性/预估/出价同场比出，不能在建单时就被名单写死。所以这里也不再传 unitId。
+      // 唯一保留的结构性约束：不在自家落地产品页上竞价，由「请求页面 vs 计划落地页」的
+      // URL 推导（ownKeyOf，campaign_store 内判定）。媒体 SDK 随竞价上报 site.page = location.href
+      //（pub_sdk），这里透传给 getCandidates 的 o.pageUrl。
       pageUrl: String((br.site && br.site.page) || (br.app && br.app.ext && br.app.ext.page)
         || (imp.ext && (imp.ext.page || imp.ext.page_url)) || ''),
     });
@@ -487,7 +487,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 现按出价目标分级设限：
       //   CPM 目标 → 严格不超过 target_cpm（广告主已设定目标，越界即违背预算承诺）
       //   CPA/ROAS 目标 → 允许最高 2 倍 target_cpm（目标导向出价本身需要溢价换转化，但 3 倍以上属失控）
-      const bidCeiling = base * (goalType === 'CPM' ? 1.0 : 2.0);
+      // IMPRESSIONS 档与 CPM 同限（排期语义，出价按 CPM 基准，不做目标溢价）
+      const bidCeiling = base * (goalType === 'CPM' || goalType === 'IMPRESSIONS' ? 1.0 : 2.0);
       const bd = ml.mo.bidFor({
         pred, goal, floorMicros,
         maxBidMicros: Math.min(Math.min(Number(c.target_cpm_micros) || 0, Number(c.budget_micros) || 0) * 2, bidCeiling),
@@ -556,8 +557,13 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 相关性达标优先；不足时进入兜底（仍出价并标记 lowRel 便于风控/回收），绝不空跑合法请求
       // 品类分层：strict（同品类/多品类交集/'all'）永远压过 adjacent（图谱邻接降级）；
       // 同一层内才比 eCPM′（或出价）。邻接候选的分数还要乘品类边权 —— 邻得越远，折算越狠。
+      // 平局随机（行业标准 tie-break，2026-10-31）：出价与估算完全相同时，不能让排在前面的
+      // 候选人永远胜出 —— 那样「优先级」事实上由名单/行序决定，而非引擎判断（实测：7 条同靶价
+      // 计划里永远只有第 1 条拿到曝光，其余 6 条一次也没投出去）。
+      // 幅度 ±.3%：只影响名次，不影响成交价（二价仍按第二名的真实出价清算）。
+      const _tieJitter = () => 1 + (Math.random() - 0.5) * 0.006;
       const _rankOf = (x) => (Number(deliveryEngine.ON.rank ? x.ecpmPrime : x.bidMicros) || 0)
-        * (x.catTier === 'adjacent' ? (Number(x.catEdge) || __K.CAT_ADJACENT_MIN) : 1);
+        * (x.catTier === 'adjacent' ? (Number(x.catEdge) || __K.CAT_ADJACENT_MIN) : 1) * _tieJitter();
       const _tierRank = (x) => (x && x.catTier === 'strict') ? 1 : 0;
       const _better = (a, b) => !b || (_tierRank(a) !== _tierRank(b) ? _tierRank(a) > _tierRank(b) : _rankOf(a) > _rankOf(b));
       if (score >= __K.MIN_RELEVANCE) {

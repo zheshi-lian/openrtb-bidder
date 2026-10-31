@@ -284,12 +284,32 @@ function paceEval(campaign, spentMicros, opts = {}) {
   };
 }
 
+// R1（需求定义 v1）：目标展示量档的 pacing 分母 = 当日可计费胜出展示数。
+// 与 todaySpend 同口径（billable=1），失败静默回落 0 = 不限速，绝不拖垮竞价主流程。
+async function todayImps(campaignId) {
+  try {
+    if (!pool) return 0;
+    const [[r]] = await pool.query(
+      'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND COALESCE(billable,1)=1 AND created_at >= CURDATE()',
+      [campaignId]);
+    return Number(r.n) || 0;
+  } catch (e) { return 0; }
+}
+
 // 竞价热路径一次性判定：时段 → 频控 → 预算节奏
 async function gate(campaign, spentMicros, ids = {}, opts = {}) {
   const cfg = (opts && opts.delivery) || (await delivery(campaign.id));
   if (!inDaypart(cfg.daypart, (opts && opts.now) || new Date(), cfg.timezone)) return { ok: false, reason: 'OUT_OF_DAYPART', skip: true };
   const f = await freqAllow(campaign.id, cfg, ids);
   if (!f.ok) return { ok: false, reason: f.reason, skip: true, seen: f.seen };
+  // R1：goal=IMPRESSIONS 且填了每日目标展示数 → pacing 分母切到展示数。
+  // paceEval 对单位不敏感（只比较 spent vs cap 并按同一单位算比例），直接复用曲线与 PID bidAdjust。
+  if (String(campaign.goal_type || '').toUpperCase() === 'IMPRESSIONS' && Number(campaign.target_impressions) > 0) {
+    const imps = (opts && opts.todayImps != null) ? Number(opts.todayImps) : await todayImps(campaign.id);
+    const p = paceEval({ daily_cap_micros: Number(campaign.target_impressions) }, imps, { mode: cfg.mode, ...opts });
+    if (!p.allowed) return { ok: false, reason: 'DAILY_IMPRESSIONS_TARGET_REACHED', skip: true, pace: p };
+    return { ok: true, pace: p, bidAdjust: p.bidAdjust };
+  }
   const p = paceEval(campaign, spentMicros, { mode: cfg.mode, ...opts });
   if (!p.allowed) return { ok: false, reason: p.reason, skip: true, pace: p };
   return { ok: true, pace: p, bidAdjust: p.bidAdjust };
@@ -299,6 +319,6 @@ module.exports = {
   attachPool, initTables, delivery, save, bust,
   inDaypart, daypartNormalize, parseMask, defaultMask, tzDayHour,
   expectedFraction, setHourlyCurve, hourW: () => hourW.slice(),
-  freqAllow, freqHit, paceEval, gate,
+  freqAllow, freqHit, paceEval, gate, todayImps,
   normalizeFreqCap, sessionHit,
 };

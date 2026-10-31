@@ -22,22 +22,31 @@ module.exports = function register(ctx) {
     const adv = advScopeOf(req);
     if (!adv) return res.status(400).json({ error: 'advertiser required' });
     const days = Math.min(365, Math.max(1, Number(req.query.days) || 90));
+    // R3 月结单：支持 month=YYYY-MM（优先于 days），按自然月取界；账本口径不变（adv_ledger.billable=1）
+    const _m = String(req.query.month || '').trim();
+    let _from = null, _to = null, _month = null;
+    if (/^\d{4}-\d{2}$/.test(_m)) {
+      const [yy, mm] = _m.split('-').map(Number);
+      _from = new Date(Date.UTC(yy, mm - 1, 1));
+      _to = new Date(Date.UTC(yy, mm, 1));
+      _month = _m;
+    }
     try {
       const [[bal]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]).catch(() => [[]]);
       const [charge] = await pool.query(
         `SELECT DATE(l.created_at) d, COALESCE(SUM(l.charge_micros),0) micros, COUNT(*) n
            FROM adv_ledger l JOIN adv_campaign c ON c.id=l.campaign_id
-          WHERE c.advertiser=? AND l.billable=1 AND l.created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
-          GROUP BY DATE(l.created_at) ORDER BY d DESC LIMIT 200`, [adv, days]).catch(() => [[]]);
+          WHERE c.advertiser=? AND l.billable=1 AND l.created_at >= ? AND l.created_at < ?
+          GROUP BY DATE(l.created_at) ORDER BY d DESC LIMIT 200`, [adv, _from || new Date(Date.now() - days * 86400000), _to || new Date(Date.now() + 86400000)]).catch(() => [[]]);
       const [top] = await pool.query(
         `SELECT c.id, c.name, COALESCE(SUM(l.charge_micros),0) micros, COUNT(*) n
            FROM adv_ledger l JOIN adv_campaign c ON c.id=l.campaign_id
-          WHERE c.advertiser=? AND l.billable=1 AND l.created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
-          GROUP BY c.id, c.name ORDER BY micros DESC LIMIT 50`, [adv, days]).catch(() => [[]]);
+          WHERE c.advertiser=? AND l.billable=1 AND l.created_at >= ? AND l.created_at < ?
+          GROUP BY c.id, c.name ORDER BY micros DESC LIMIT 50`, [adv, _from || new Date(Date.now() - days * 86400000), _to || new Date(Date.now() + 86400000)]).catch(() => [[]]);
       const [recharges] = await pool.query(
         'SELECT id, amount_micros, operator, note, created_at FROM adv_recharge WHERE advertiser=? ORDER BY id DESC LIMIT 50', [adv]).catch(() => [[]]);
       res.json({
-        ok: true, advertiser: adv, days,
+        ok: true, advertiser: adv, days, month: _month,
         balance_cny: (Number(bal && bal.balance_micros) || 0) / 1e6,
         total_spend_cny: charge.reduce((s, r) => s + Number(r.micros), 0) / 1e6,
         total_impressions: charge.reduce((s, r) => s + Number(r.n), 0),
@@ -53,6 +62,15 @@ module.exports = function register(ctx) {
     const adv = advScopeOf(req);
     if (!adv) return res.status(400).json({ error: 'advertiser required' });
     const days = Math.min(365, Math.max(1, Number(req.query.days) || 90));
+    // R3 月结单：支持 month=YYYY-MM（优先于 days），按自然月取界；账本口径不变（adv_ledger.billable=1）
+    const _m = String(req.query.month || '').trim();
+    let _from = null, _to = null, _month = null;
+    if (/^\d{4}-\d{2}$/.test(_m)) {
+      const [yy, mm] = _m.split('-').map(Number);
+      _from = new Date(Date.UTC(yy, mm - 1, 1));
+      _to = new Date(Date.UTC(yy, mm, 1));
+      _month = _m;
+    }
     try {
       const [rows] = await pool.query(
         `SELECT l.created_at, l.imp_id, l.req_id, c.id campaign_id, c.name campaign, l.charge_micros, l.insufficient, l.billable

@@ -202,6 +202,8 @@ class AutoBid {
     const days = Math.max(1, Math.min(90, Number((opts && opts.days) || 14)));
     const [[c]] = await this.pool.query('SELECT id,advertiser,app_category,target_cpa_micros,target_roas,goal_type FROM adv_campaign WHERE id=?', [campaignId]);
     if (!c) return { ok: false, error: 'campaign not found' };
+    // R1 目标展示量档：排期语义不按转化表现调价，学习直接跳过（multiplierFor 因 cfg 默认未启用也不生效）
+    if (String(c.goal_type || '').toUpperCase() === 'IMPRESSIONS') return { ok: false, skipped: 'IMPRESSIONS_GOAL' };
     const [rows] = await this.pool.query(
       `SELECT HOUR(w.created_at) AS h, w.ad_format AS f, w.country AS ct,
               COUNT(*) AS impressions,

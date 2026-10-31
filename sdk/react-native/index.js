@@ -1,3 +1,4 @@
+// AppLink React Native Ads SDK · version 0.9.0（版本真源：仓库 sdk_version.js PLATFORM_VERSIONS.react_native；升级时两处同步）
 // index.js —— React Native 接入参考实现（零依赖，用内置 fetch）
 //
 // 与原生 SDK 同语义：POST /ssp/bid（OpenRTB 2.6 简化）→ 取 adm 用 WebView 渲染 →

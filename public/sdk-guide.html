@@ -41,6 +41,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
 
   <div class="card">
     <h3>① 下载 SDK 源码</h3>
+    <div class="hint" id="sdkVerLine" style="margin-bottom:8px">各端版本：加载中…（真源 <code>GET /api/sdk/version</code>，发版只改 <code>sdk_version.js</code>）</div>
     <div class="grid">
       <div>
         <p class="hint">iOS（Swift，含 VAST 4.0 解析 + AVPlayer 播放 + S2S 发奖）</p>
@@ -60,7 +61,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
              max-age=31536000 immutable（缓存一年），哈希过期后媒体拿到的就是旧版 SDK。
              改为 /api/sdk/version 公示的稳定指针 ?v=stable（302 到当前真实版本，
              重定向本身只缓存 1 小时），升级 SDK 只改 pub_sdk.js 的 VERSION 即可全网跟上。 -->
-        <a class="dl alt2" href="/pub_sdk.js?v=5b77ff687b" download>⬇ pub_sdk.js</a>
+        <a class="dl alt2" href="/pub_sdk.js?v=afe96e00b9" download>⬇ pub_sdk.js</a>
       </div>
       <div>
         <p class="hint">Unity（C#，全形态 + S2S 发奖证据上报）</p>
@@ -84,7 +85,23 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
         <a class="dl alt2" href="/sdk-files/android/src/main/java/com/zhuque/adsdk/Fingerprint.kt" download>⬇ Fingerprint.kt</a>
       </div>
     </div>
-    <div class="note">推荐新接入的媒体方使用 <b>AdView.kt</b>（单文件、无外部依赖、支持 banner/interstitial/splash/icon/rewarded/native/push 全形态，激励视频走 S2S 发奖）；已有激励视频接入的媒体方可继续使用 RewardedAdSdk.kt。</div>
+    <script>
+  // R4：各端 SDK 版本展示（唯一真源 sdk_version.js，端点 /api/sdk/version）
+  (function(){
+    try{
+      fetch('/api/sdk/version').then(function(r){return r.json();}).then(function(d){
+        if(!d || !d.ok || !d.platforms) return;
+        var p = d.platforms;
+        var el = document.getElementById('sdkVerLine');
+        if (el) el.innerHTML = '各端版本：<b>Web ' + (p.web || '-') + '</b> · Android ' + (p.android || '-') +
+          ' · iOS ' + (p.ios || '-') + ' · Flutter ' + (p.flutter || '-') + ' · Unity ' + (p.unity || '-') +
+          ' · React Native ' + (p.react_native || '-') +
+          '（真源 <code>GET /api/sdk/version</code>，发版只改 <code>sdk_version.js</code>）';
+      });
+    }catch(e){}
+  })();
+  </script>
+  <div class="note">推荐新接入的媒体方使用 <b>AdView.kt</b>（单文件、无外部依赖、支持 banner/interstitial/splash/icon/rewarded/native/push 全形态，激励视频走 S2S 发奖）；已有激励视频接入的媒体方可继续使用 RewardedAdSdk.kt。</div>
     <div class="note"><b>需要 AAR（预编译包）？</b>直接用现成包接入最快：<a class="dl" href="/sdk-files/android/applink-adsdk-release.aar" download>下载 applink-adsdk-release.aar</a>（包名 <code>com.zhuque.adsdk</code>，零第三方依赖）。放入宿主工程 <code>app/libs/</code> 后依赖 <code>implementation fileTree(dir: 'libs', include: ['*.aar'])</code> 即可。<br>持续集成会自动出包：仓库 Actions 每次 push 产出 Artifacts，打 <code>v*</code> tag 自动发布到 Releases（始终是最新可用包）。也可源码工程本地构建：<code>./gradlew assembleRelease</code>，产物在 <code>build/outputs/aar/applink-adsdk-release.aar</code>。工程含 <a class="dl" href="/sdk-files/android/build.gradle" download>build.gradle</a>、<a class="dl" href="/sdk-files/android/README.md" download>README（集成文档）</a>、<a class="dl" href="/sdk-files/android/consumer-rules.pro" download>混淆规则</a>；权限已在 <code>src/main/AndroidManifest.xml</code> 声明（INTERNET / ACCESS_NETWORK_STATE）。</div>
   </div>
 

@@ -26,9 +26,22 @@ function readSdkVersion() {
 const _r = readSdkVersion();
 const VERSION = _r.version;
 
+// R4（需求定义 v1）：各端 SDK 版本唯一真源。native 各端此前无版本标记（android 1.1.0 只活在
+// aar 文件名/README 里，iOS/Flutter/Unity/RN 完全没有）——发版后无法回答"你接的是哪个版本"。
+// 统一在此登记：发版时改这里 + 对应端源文件头部注释（两处），GET /api/sdk/version 全站同步。
+const PLATFORM_VERSIONS = {
+  web: VERSION,                 // 读自 public/pub_sdk.js 的 VERSION（既有真源，不搬）
+  android: '1.1.0',             // applink-adsdk-release.aar（与 sdk/android/README.md 同步）
+  ios: '0.9.0',                 // RewardedAdSdk.swift（0.x=单文件薄壳期，功能随 web 对齐）
+  flutter: '0.9.0',             // applink_adsdk.dart
+  unity: '0.9.0',               // AppLinkAds.cs
+  react_native: '0.9.0',        // index.js
+};
+
 module.exports = {
   VERSION,
   SOURCE: _r.source,
+  PLATFORM_VERSIONS,
   /** 稳定版指针：永远指向当前稳定版，页面里写它就不用每次升级都改 HTML */
   STABLE_URL: '/pub_sdk.js?v=stable',
   /** 真实内容地址（带版本号，可被 CDN 长期 immutable 缓存） */

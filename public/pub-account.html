@@ -78,6 +78,43 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
  </div>
 
  <div class="card">
+ <h3>月结单（自助下载）</h3>
+ <div class="hint">按自然月聚合分成计提流水（与账户余额同源）；计提 ≠ 到账，出款节奏见上方结算概览。</div>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
+  <input type="month" id="stMonth">
+  <button class="b" onclick="openStatement()">生成月结单（打印 / 另存 PDF）</button>
+  <span class="hint" id="stMsg"></span>
+ </div>
+ </div>
+<script>
+async function openStatement(){
+  var m = (document.getElementById('stMonth')||{}).value || '';
+  var msg = document.getElementById('stMsg');
+  if (msg) msg.textContent = '生成中…';
+  try{
+    var r = await gfetch('/api/publisher/statement' + (m ? ('?month=' + encodeURIComponent(m)) : ''));
+    var d = await r.json();
+    if (!r.ok || !d.ok) { if (msg) msg.textContent = d.error || ('HTTP ' + r.status); return; }
+    if (msg) msg.textContent = '已生成 ' + (d.month || (d.period.from + ' ~ ' + d.period.to)) + '，合计计提 ¥' + d.total_accrual_cny.toFixed(2);
+    var rows = (d.by_day || []).map(function(x){ return '<tr><td>' + String(x.d).slice(0,10) + '</td><td style="text-align:right">' + x.accrual_cny.toFixed(4) + '</td><td style="text-align:right">' + x.entries + '</td></tr>'; }).join('');
+    var w = window.open('', '_blank');
+    if (!w) { if (msg) msg.textContent = '浏览器拦截了新窗口，请允许弹窗后重试'; return; }
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>AppLink 媒体月结单 · ' + d.publisher + '</title>' +
+      '<style>body{font-family:-apple-system,"Microsoft YaHei",sans-serif;margin:36px;color:#111}h1{font-size:18px;margin:0 0 4px}' +
+      'table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #999;padding:6px 8px;font-size:12px}' +
+      '.tot{font-weight:700;font-size:14px;margin-top:10px}.note{color:#555;font-size:11px;margin-top:18px;line-height:1.7}</style></head><body>' +
+      '<h1>AppLink 媒体月结单</h1>' +
+      '<div>媒体：' + d.publisher + ' · 周期：' + (d.month || (d.period.from + ' ~ ' + d.period.to)) + ' · 分成比例：' + (d.payout_rate ? Math.round(d.payout_rate * 100) + '%' : '-') + '</div>' +
+      '<table><thead><tr><th>日期</th><th style="text-align:right">分成计提（元）</th><th style="text-align:right">计提笔数</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="tot">合计计提：¥' + d.total_accrual_cny.toFixed(2) + '</div>' +
+      '<div class="note">' + d.caliber_note + '<br>生成时间：' + new Date().toLocaleString() + ' · 数据源：billing_txn（与账户余额流水同源，可逐笔核对）</div>' +
+      '<' + 'script>setTimeout(function(){window.print()},300)</script></body></html>');
+    w.document.close();
+  } catch(e){ if (msg) msg.textContent = e.message; }
+}
+</script>
+
+ <div class="card">
  <h3>激励视频奖励漏斗（看完有没有拿到钱）</h3>
  <div class="hint">发放/拒绝的实时分布，用于排查"用户看完了视频但没拿到奖励"的体验问题。端点 2026-10-26 上线，2026-10-27 接上本页入口。</div>
  <div id="rw-sum" class="hint" style="margin:8px 0">加载中…</div>

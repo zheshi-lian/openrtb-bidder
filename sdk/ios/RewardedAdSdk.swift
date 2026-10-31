@@ -1,3 +1,4 @@
+// AppLink iOS Rewarded Ads SDK · version 0.9.0（版本真源：仓库 sdk_version.js PLATFORM_VERSIONS.ios；升级时两处同步）
 import Foundation
 import AVKit
 import UIKit

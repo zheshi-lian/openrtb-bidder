@@ -546,11 +546,7 @@ const LEGACY_NON_AD_SKUS = ['esign', 'jijian', 'kx-learning', 'yxt-course', 'sur
   'crm', 'lv2', 'archive2', 'con-brand',
   // test_ecpm_learning.js 播种的遗留包（同为外部 SaaS 商品目录）
   'tax-month', 'logistics', 'legal', 'archive', 'brand', 'perform', 'supplier'];
-// 广告品类目录（供前端/文档对齐枚举；与 docs 里"计划与媒体必须精确等同匹配"的品类口径一致）
-app.get('/api/ecpm/catalog', (_, res) => res.json({
-  items: AD_SKU_CATALOG.map((s) => Object.assign({}, s, { evalScore: ecpm.composeEvalScore({ l1: s.l1, l2: s.l2, l3: s.l3 }) })),
-  note: '广告库存品类目录；/api/ecpm/evals 返回库内实际评测记录（含行为回流样本）',
-}));
+// GET /api/ecpm/catalog 已随 eCPM′ 域外置至 routes_ecpm.js（AD_SKU_CATALOG 仍在本文件，启动播种要用）
 
 // 管理员操作审计管道：鉴权中间件落库（含被拒绝的未授权访问）
 // actor 解析优先级（2026-10-28 数据链路走查修复）：req.admin（requireAdmin 设置）→
@@ -1593,6 +1589,11 @@ async function init() {
     // 两者齐备才能算"近 30 天平均审核时长"；缺列时端点降级为只报队列数（老库首次启动自动补列）。
     await pool.query('ALTER TABLE adv_campaign ADD COLUMN submitted_at BIGINT DEFAULT 0').catch(() => {});
     await pool.query('ALTER TABLE adv_campaign ADD COLUMN reviewed_at BIGINT DEFAULT 0').catch(() => {});
+    // R1（需求定义 v1）：target_impressions 出价目标档。goal_type='IMPRESSIONS' 时的每日目标展示数，
+    // 纯排期语义：pacing 以当日胜出展示数为分母（pacing.js gate），出价层按 CPM 基准走、不进 goalMultiplier。
+    await pool.query('ALTER TABLE adv_campaign ADD COLUMN target_impressions INT DEFAULT 0').catch(() => {});
+    // goal_type 原为 varchar(8)，装不下 'IMPRESSIONS'（Data too long → unhandledRejection → 建计划挂起），扩到 24
+    await pool.query("ALTER TABLE adv_campaign MODIFY COLUMN goal_type VARCHAR(24) DEFAULT 'CPM'").catch(() => {});
     // —— 对齐 AppLovin 的 Campaign 层必备字段（"跑真客户"缺一不可）——
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN app_id VARCHAR(128) DEFAULT ''").catch(() => {});              // App ID / Bundle ID
     await pool.query("ALTER TABLE adv_campaign ADD COLUMN conversion_event VARCHAR(32) DEFAULT 'install'").catch(() => {}); // install/purchase/roe/retention
@@ -4282,116 +4283,7 @@ app.get('/api/audience/overview', security.requireAuth('admin'), async (req, res
 // （原名 /api/advertiser/audience 与 routes_audience.js 的受众列表撞名，已改名）
 
 // ===== 报表 =====
-// ===== eCPM' 引擎（对齐 BP_v7 §2.6 / §3.3 三层评测冷启动）=====
-const numOr = (v, d) => (typeof v === 'number' ? v : d);
-
-// 用 DB 里的三层评测结果 + 归因样本回填候选 SKU：
-//   评测分(eval_score) = 冷启动先验；已积累的归因样本 = 行为数据，两者按 α 衰减融合（§2.6）
-async function enrichCandidates(candidates) {
-  const ids = candidates.map((c) => c.skuId).filter(Boolean);
-  if (!ids.length) return candidates;
-  const [ev] = await pool.query('SELECT * FROM sku_eval WHERE sku_id IN (?)', [ids]);
-  const [st] = await pool.query('SELECT * FROM sku_stats WHERE sku_id IN (?)', [ids]);
-  const evMap = {}, stMap = {};
-  ev.forEach((r) => (evMap[r.sku_id] = r));
-  st.forEach((r) => (stMap[r.sku_id] = r));
-  return candidates.map((c) => {
-    const o = { ...c };
-    const e = evMap[c.skuId];
-    if (e) {
-      o.evalScore = Number(e.eval_score);
-      o.evalDetail = { l1: +e.l1, l2: +e.l2, l3: +e.l3 };
-      if (!o.name) o.name = e.name;
-    }
-    const s = stMap[c.skuId];
-    if (s) {
-      o.nSamples = s.n_samples;
-      o.successes = s.successes;
-      o.failures = s.failures;
-      // 行为数据 = 归因回流观测到的真实商机率（T+30）
-      if (s.n_samples > 0) o.behaviorScore = s.successes / s.n_samples;
-    }
-    if (o.nSamples == null) o.nSamples = 0;
-    if (o.successes == null) o.successes = 0;
-    if (o.failures == null) o.failures = 0;
-    return o;
-  });
-}
-
-// ① 注册/更新某服务包的三层评测结果（L1 能力 / L2 效果 / L3 口碑）→ 合成冷启动评测分
-app.post('/api/ecpm/eval', async (req, res) => {
-  const { skuId, name, l1, l2, l3 } = req.body || {};
-  if (!skuId) return res.status(400).json({ error: 'skuId required' });
-  const evalScore = ecpm.composeEvalScore({ l1: numOr(l1, 0.5), l2: numOr(l2, 0.5), l3: numOr(l3, 0.5) });
-  try {
-    await pool.query(
-      `INSERT INTO sku_eval (sku_id,name,l1,l2,l3,eval_score) VALUES (?,?,?,?,?,?)
-       ON DUPLICATE KEY UPDATE name=VALUES(name), l1=VALUES(l1), l2=VALUES(l2), l3=VALUES(l3), eval_score=VALUES(eval_score)`,
-      [skuId, name || skuId, numOr(l1, 0.5), numOr(l2, 0.5), numOr(l3, 0.5), evalScore]);
-    res.json({ ok: true, skuId, evalScore, alpha: +ecpm.alpha(0).toFixed(3) });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ② 评测库一览（含已积累样本与 α 衰减状态）
-// 字段语义（避免"表/字段含义"歧义）：l1/l2/l3 = 静态分层评估分（演示表 sku_eval）；nSamples/successes/failures = 行为回流样本（演示表 sku_stats）；alpha = Wilson 置信下界，随样本量升高。两表均为公开营销演示数据，不含任何账号/经营数据。
-// 注意：保持顶层为数组（demo 页面按数组消费），仅做「新增字段」式澄清，不改变结构。
-app.get('/api/ecpm/evals', async (_, res) => {
-  try {
-    const [ev] = await pool.query('SELECT * FROM sku_eval');
-    const [st] = await pool.query('SELECT * FROM sku_stats');
-    const sm = {}; st.forEach((x) => (sm[x.sku_id] = x));
-    res.json(ev.map((r) => {
-      const s = sm[r.sku_id] || { n_samples: 0, successes: 0, failures: 0 };
-      const n = Number(s.n_samples) || 0, suc = Number(s.successes) || 0;
-      return {
-        skuId: r.sku_id, name: r.name, l1: +r.l1, l2: +r.l2, l3: +r.l3, evalScore: +r.eval_score,
-        nSamples: n, successes: suc, failures: Number(s.failures) || 0,
-        successRate: n ? +(suc / n).toFixed(4) : null, // 行为成功率（派生字段，n=0 时为 null）
-        alpha: +ecpm.alpha(n).toFixed(3),
-      };
-    }));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ③ 归因回流（T+30 商机判定回写）→ 行为数据累积，α 衰减后行为分接管排序
-app.post('/api/ecpm/feedback', async (req, res) => {
-  const { skuId, converted } = req.body || {};
-  if (!skuId) return res.status(400).json({ error: 'skuId required' });
-  const ok1 = converted ? 1 : 0;
-  try {
-    await pool.query(
-      `INSERT INTO sku_stats (sku_id,n_samples,successes,failures) VALUES (?,1,?,?)
-       ON DUPLICATE KEY UPDATE n_samples=n_samples+1, successes=successes+?, failures=failures+?`,
-      [skuId, ok1, 1 - ok1, ok1, 1 - ok1]);
-    const [[s]] = await pool.query('SELECT * FROM sku_stats WHERE sku_id=?', [skuId]);
-    res.json({
-      ok: true, skuId, nSamples: s.n_samples,
-      behaviorScore: s.n_samples ? +(s.successes / s.n_samples).toFixed(4) : null,
-      alpha: +ecpm.alpha(s.n_samples).toFixed(3),
-    });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// 清空某 SKU（或全部）的归因样本，便于重复演示"冷启动 → 学习接管"
-app.post('/api/ecpm/reset', async (req, res) => {
-  const { skuId } = req.body || {};
-  try {
-    if (skuId) await pool.query('DELETE FROM sku_stats WHERE sku_id=?', [skuId]);
-    else await pool.query('DELETE FROM sku_stats');
-    res.json({ ok: true, reset: skuId || 'ALL' });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// ④ 竞价排序：组织需求事件 → 候选服务包 SKU（已回填评测+归因）→ 统一 eCPM' 排序
-app.post('/api/ecpm/rank', async (req, res) => {
-  const { demand, candidates, slot, opts } = req.body || {};
-  if (!Array.isArray(candidates) || !candidates.length) return res.status(400).json({ error: 'candidates[] required' });
-  try {
-    const enriched = await enrichCandidates(candidates);
-    const out = ecpm.selectWinner(demand || {}, enriched, slot || {}, opts || {});
-    res.json(out);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+require('./routes_ecpm')({ app, pool, ecpm, adSkuCatalog: AD_SKU_CATALOG }); // eCPM′ 域 catalog/eval/evals/feedback/reset/rank（AD_SKU_CATALOG 留在 server.js：启动播种要用）
 
 app.get('/report', async (_, res) => {
   try {
@@ -5573,27 +5465,7 @@ app.get('/api/creative/allocation/:campaignId', security.requireAuth('admin', 'a
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ===== ⑤ 品牌安全黑名单（domain / keyword / bundle）=====
-app.get('/api/bs/blacklist', security.requireAuth('admin'), async (req, res) => {
-  try {
-    const [rows] = await pool.query('SELECT * FROM bs_blacklist ORDER BY id DESC');
-    res.json(rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/bs/blacklist', security.requireAuth('admin'), async (req, res) => {
-  const b = req.body || {};
-  if (!['domain', 'keyword', 'bundle'].includes(b.kind)) return res.status(400).json({ error: 'kind 必须是 domain / keyword / bundle' });
-  if (!String(b.value || '').trim()) return res.status(400).json({ error: 'value 必填' });
-  try {
-    const [r] = await pool.query('INSERT INTO bs_blacklist (kind,value,scope,enabled) VALUES (?,?,?,1)',
-      [b.kind, String(b.value).trim().slice(0, 190), String(b.scope || '*').trim()]);
-    res.json({ ok: true, id: r.insertId });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.delete('/api/bs/blacklist/:id', security.requireAuth('admin'), async (req, res) => {
-  try { await pool.query('DELETE FROM bs_blacklist WHERE id=?', [+req.params.id]); res.json({ ok: true }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 品牌安全黑名单 GET|POST /api/bs/blacklist、DELETE /api/bs/blacklist/:id 已并入 routes_engine_ops.js
 // ── 短链接跳转：/s/ruankao → 落地页（方便在微信/QQ/贴吧/私信里分享短链）──
 app.get('/s/ruankao', (req, res) => res.redirect('/landing/ruankao/'));
 
@@ -5752,7 +5624,7 @@ require('./routes_pacing').mount({ app, pacing, assertCampaignOwner, normTimezon
 // ===== 计费闭环控制台域（2026-10-25 拆出 → routes_billing_console.js）=====
 require('./routes_billing_console').mount({ app });
 // ===== 引擎运维域（2026-10-25 拆出 → routes_engine_ops.js）=====
-require('./routes_engine_ops').mount({ app, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift: () => _lastShadowDrift });
+require('./routes_engine_ops').mount({ app, pool, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift: () => _lastShadowDrift });
 // ===== 创意自动化：可玩广告 / 视频 / DCO / 本地化 =====
 // 创意自动化 = 广告主投放链路的一环（对标 AppLovin 创意自动化）：管理员或广告主本人可调用。
 // 原先整段挂在 ADMIN_PREFIXES 下，广告主点任何按钮都 401 → 需求侧漏斗断点。

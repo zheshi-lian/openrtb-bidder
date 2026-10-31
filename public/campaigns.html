@@ -231,7 +231,7 @@
  </optgroup>
  </select></div>
  <div><label>⭐ 营销目标</label><select id="goal" onchange="onGoalChange()">
- <option value="CPM">曝光 CPM</option><option value="CPA">转化 CPA</option><option value="OCPI">安装 oCPI（目标单次安装成本）</option><option value="ROAS">回收 ROAS（Target ROAS）</option>
+ <option value="CPM">曝光 CPM</option><option value="CPA">转化 CPA</option><option value="OCPI">安装 oCPI（目标单次安装成本）</option><option value="ROAS">回收 ROAS（Target ROAS）</option><option value="IMPRESSIONS">目标展示量（按天排期，不按转化出价）</option><option value="IMPRESSIONS">目标展示量（按天排期，不按转化出价）</option>
  </select></div>
  <!-- 与账户设置页的 target_cpm_cny 默认值一致（均为 6）：此前建计划默认 7、账户默认 6，
  用户会以为账户里设的目标 CPM 会被回填，实际不会。 -->
@@ -488,7 +488,7 @@
  <div><label style="display:block;margin-bottom:3px">总预算(元)</label><input id="e_budget" type="number" step="0.01" min="0" style="width:100%"></div>
  <div><label style="display:block;margin-bottom:3px">日预算(元)</label><input id="e_dcap" type="number" step="0.01" min="0" style="width:100%"></div>
  <!-- 与创建表单统一为 OCPI：此前这里是 OCPV，编辑一个 oCPI 计划时值不在选项里 → 下拉静默回落成 CPM → 保存后出价目标被改掉 -->
- <div><label style="display:block;margin-bottom:3px">投放目标</label><select id="e_goal" style="width:100%"><option value="CPM">CPM</option><option value="CPA">CPA</option><option value="OCPI">oCPI（目标单次安装成本）</option><option value="ROAS">ROAS</option></select></div>
+ <div><label style="display:block;margin-bottom:3px">投放目标</label><select id="e_goal" style="width:100%" onchange="onGoalChange()"><option value="CPM">CPM</option><option value="CPA">CPA</option><option value="OCPI">oCPI（目标单次安装成本）</option><option value="ROAS">ROAS</option><option value="IMPRESSIONS">目标展示量（每日）</option></select></div>
  <div><label style="display:block;margin-bottom:3px" id="e_bvl">目标 CPM(元)</label><input id="e_bv" type="number" step="0.1" min="0" style="width:100%">
  <button type="button" class="ghost" style="margin-top:4px" onclick="showBidLandscape()">查竞价环境</button>
  <div id="e_blout" class="hint" style="margin-top:4px;max-width:260px"></div></div>
@@ -837,6 +837,10 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  lab.textContent = '目标 ROAS(倍)';
  inp.placeholder = '目标 ROAS，如 1.5'; inp.min = 0; inp.step = 0.1;
  if(!inp.value) inp.value = '1.5';
+ } else if(g === 'IMPRESSIONS'){
+ lab.textContent = '每日目标展示量(次)';
+ inp.placeholder = '每日目标展示数，如 5000'; inp.min = 100; inp.step = 100;
+ if(!inp.value || Number(inp.value) < 100) inp.value = '5000';
  }
  // 底价始终显示，仅按 CPM 目标生效
  if(bidfloor) bidfloor.style.display = (g === 'CPM') ? '' : 'none';
@@ -1447,7 +1451,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  bid_value: v,
  target_cpm_cny: g === 'CPM' ? v : (v || 0),
  target_cpa_cny: (g === 'CPA' || g === 'OCPI' || g === 'CPI') ? v : 0,
- target_roas: g === 'ROAS' ? v : 0
+ target_roas: g === 'ROAS' ? v : 0,
+ target_impressions: g === 'IMPRESSIONS' ? v : 0
  };
  }
  function parseCsvInts(s){ return (s||'').split(',').map(x=>parseInt(x.trim(),10)).filter(x=>!isNaN(x)); }
@@ -1715,8 +1720,9 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  $('e_dcap').value = (c.daily_cap_cny || 0).toFixed(2) || '';
  const g = c.goal_type || 'CPM';
  $('e_goal').value = g;
- const bv = g==='CPA' ? (c.target_cpa_cny||0) : (g==='CPM' ? (c.target_cpm_cny||0) : (g==='ROAS' ? (c.target_roas||0) : (c.bid_value||0)));
+ const bv = g==='CPA' ? (c.target_cpa_cny||0) : (g==='CPM' ? (c.target_cpm_cny||0) : (g==='ROAS' ? (c.target_roas||0) : (g==='IMPRESSIONS' ? (c.target_impressions||0) : (c.bid_value||0))));
  $('e_bv').value = bv;
+ const _ebl = document.getElementById('e_bvl'); if (_ebl) _ebl.textContent = g==='IMPRESSIONS' ? '每日目标展示量(次)' : '目标 CPM(元)';
  $('e_bf').value = (c.bid_floor_cny || 0).toFixed(2);
  $('e_bs').value = c.bid_strategy || 'MAX';
  $('e_country').value = c.country || '*';

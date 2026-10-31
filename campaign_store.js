@@ -17,9 +17,16 @@ let _timer = null, _opts = null;
 
 function _add(map, k, id) { if (!map.has(k)) map.set(k, new Set()); map.get(k).add(id); }
 
-// 产品键 = 域名 + 规整化路径（去查询串/锚点/扩展名，去结尾斜杠）。
-// 用于自投自页的结构性判定：计划落地页与请求页面推导出同一产品键 = 自己买自己的曝光。
-// 例：'https://dellai.xyz/tool/astro.html?utm=x' 与 'dellai.xyz/tool/astro' → 'dellai.xyz/tool/astro'。
+// 产品键 = 「产品名」（不含域名）。同产品可能经不同入口访问（dellai.xyz / www.dellai.xyz /
+// 本地回环预览），域名不同不等于不同产品；而不同产品在 /tool、/landing 下一定不同名。
+// 用于唯一一条结构性约束：计划落地页与请求页面属于同一个产品 = 自己买自己的曝光，
+// 曝光与点击都不代表真实需求，直接不参竞（不靠任何人工白名单/排除名单）。
+// 只取 /tool|/landing 后的第一段做产品名，再抹掉命名后缀（-daily / -tool / -assistant / -free …），
+// 使同一产品的多个入口（/landing/tarot-daily/ 与 /tool/tarot.html）被认成同一件东西：
+//   'dellai.xyz/tool/tarot.html'      → 'dellai.xyz/tarot'
+//   'dellai.xyz/landing/tarot-daily/' → 'dellai.xyz/tarot'
+//   'dellai.xyz/tool/astro/aries.html'→ 'dellai.xyz/astro'（12 星座站的分站页）
+// 不在 /tool|/landing 下的页面（首页、/all-formats.html 等）返回 ''，即不参与此判定。
 // 纯字符串函数、同步、不抛异常（热路径每次 refresh × 每个计划、每次候选过滤各调一次）。
 function ownKeyOf(url) {
   const u = String(url || '').trim().toLowerCase();
@@ -27,8 +34,11 @@ function ownKeyOf(url) {
   try {
     const p = new URL(u, 'https://invalid.local');
     if (p.protocol !== 'https:' && p.protocol !== 'http:') return '';
-    const path = p.pathname.replace(/\/index\.html?$/, '/').replace(/\.html?$/, '');
-    return (p.hostname + path).replace(/\/+$/, '');
+    const m = p.pathname.replace(/\/index\.html?$/, '').match(/^\/(?:tool|landing)\/([a-z0-9_-]+)/);
+    if (!m) return '';
+    const seg = m[1].replace(/\.html?$/, '')
+      .replace(/-(daily|tool|assistant|free|pro|lite|app|page)$/, '');
+    return seg || m[1];
   } catch (e) { return ''; }
 }
 
@@ -96,6 +106,8 @@ async function refresh() {
       "SELECT id,advertiser,budget_micros,status,country,app_category,creative_html,landing_url," +
       "target_cpm_micros,intent_tags,intent_profile,review_status,intent_embed,daily_cap_micros," +
       "goal_type,target_cpa_micros,target_roas,is_test,creative_id,geo_country,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,exclude_audience," +
+      // R1 目标展示量档：快照带该列，pacing.gate 才能在热路径读到每日目标
+      "COALESCE(target_impressions,0) target_impressions," +
       // 需求 v1 · E3：事件受众。快照不取该列的话，热路径拿不到 audience_id，
       // 广告主"选了人群"在竞价侧等于没选（与 exclude_audience 曾经踩过的坑同一个形状）。
       "COALESCE(audience_id,0) audience_id," +

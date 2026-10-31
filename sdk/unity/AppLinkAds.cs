@@ -1,3 +1,4 @@
+// AppLink Unity Ads SDK · version 0.9.0（版本真源：仓库 sdk_version.js PLATFORM_VERSIONS.unity；升级时两处同步）
 // AppLinkAds.cs —— Unity 接入参考实现（Unity 2020.3+ / .NET Standard 2.0）
 //
 // 定位：与 Android(Kotlin) / iOS(Swift) SDK 同 semantics，只是宿主换成 Unity：

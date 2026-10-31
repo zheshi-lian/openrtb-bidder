@@ -252,7 +252,7 @@ app.post('/api/campaign', security.requireAuth('admin','advertiser'), async (req
   const { name, advertiser: advBody, budget_cny, country, app_category, creative_html, landing_url, target_cpm_cny, intent_tags,
           goal_type, target_cpa_cny, target_roas, daily_cap_cny, geo_country, schedule, creative_id, device_type, os, bid_floor_cny,
           retarget, retarget_window_days, freq_cap, creative_ids, interest_target, lookalike,
-          app_id, conversion_event, attribution_partner, attribution_key, start_date, end_date, bid_strategy, bid_value, exclude_audience, exclusion,
+          app_id, conversion_event, attribution_partner, attribution_key, start_date, end_date, bid_strategy, bid_value, exclude_audience, exclusion, target_impressions,
           pacing_mode, daypart, timezone, fallback_html, sandbox, is_test, isTest, sandbox_mode, sandboxMode,
           promotion_type, platform, ios_app_store_id, ios_bundle_id, android_package_name,
           // 需求 v1 · B1：CTA 不可点的处理策略。'block'（默认）直接拒绝建计划，
@@ -355,15 +355,18 @@ try {
   let _cpmCny = Number(target_cpm_cny) || 5;
   let _cpaCny = Number(target_cpa_cny) || 0;
   let _roas = Number(target_roas) || 1;
+  let _impDaily = Number(target_impressions) || 0; // R1 目标展示量档（每日目标展示数）
   if (strategy === 'CPM' && bv > 0) _cpmCny = bv;
   else if ((strategy === 'CPA' || strategy === 'OCPI' || strategy === 'CPI') && bv > 0) _cpaCny = bv;
   else if (strategy === 'ROAS' && bv > 0) _roas = bv;
+  else if (strategy === 'IMPRESSIONS' && bv > 0) _impDaily = Math.max(1, Math.round(bv));
   const budget_micros = Math.round((budget_cny || 1000) * 1e6);
   const target_cpm_micros = Math.round(_cpmCny * 1e6);
   const daily_cap_micros = Math.round((daily_cap_cny || 0) * 1e6);
   const target_cpa_micros = Math.round(_cpaCny * 1e6);
   const roas = _roas;
-  const goal = (strategy === 'OCPI' || strategy === 'CPI') ? 'CPI' : (strategy === 'ROAS' ? 'ROAS' : (strategy === 'CPA' ? 'CPA' : 'CPM'));
+  // R1：IMPRESSIONS=目标展示量（按天排期），出价层按 CPM 基准走，见 pacing.js gate 的分母切换
+  const goal = strategy === 'IMPRESSIONS' ? 'IMPRESSIONS' : ((strategy === 'OCPI' || strategy === 'CPI') ? 'CPI' : (strategy === 'ROAS' ? 'ROAS' : (strategy === 'CPA' ? 'CPA' : 'CPM')));
   const bid_floor_micros = Math.round((Number(bid_floor_cny) || 0) * 1e6);
   // ① 日期兼容：前端 <input type="date"> 传 "YYYY-MM-DD"（直接 Number() 会得到 NaN → 日期丢失），也可能传 epoch ms
   const _toMs = (v) => { if (!v) return 0; const n = Number(v); if (Number.isFinite(n) && n > 1e12) return n; const t = Date.parse(String(v)); return Number.isFinite(t) ? t : 0; };
@@ -530,6 +533,7 @@ try {
   if (_blk) return res.status(_blk.status).json(_blk.body);
   enrichCampaign(r.insertId).catch(e => console.error('[enrich]', e.message)); // 异步 LLM 抽意图
   pool.query('UPDATE adv_campaign SET submitted_at=? WHERE id=?', [Date.now(), r.insertId]).catch(() => {}); // 审核透明度：进队时间（老库缺列不致命）
+  pool.query('UPDATE adv_campaign SET target_impressions=? WHERE id=?', [Math.max(0, Math.round(Number(_impDaily) || 0)), r.insertId]).catch(() => {}); // R1 目标展示量档
   _setDedup(advertiser, name, r.insertId); // 记录幂等键
   // 【2026-10-28 走查】同名计划提醒（跨窗口重试常产生重复计划，不阻断只提示）
   let _sameNameWarn = null;
@@ -598,8 +602,8 @@ app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req
     // 【编辑字段对齐】creative_html / landing_url 此前不在返回列里：编辑弹窗回填补不进去，
     // 广告主一保存就把"兜底创意 / 落地页"清空（页面看着保存成功，实际投放素材没了）。
     // ad_formats：编辑弹窗的形态白名单回填用（复核 2026-10-30 接通幽灵下拉）。
-    ? 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url,COALESCE(ad_formats,\'\') ad_formats, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE advertiser=? AND COALESCE(deleted,0)=?'
-    : 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url,COALESCE(ad_formats,\'\') ad_formats, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE COALESCE(deleted,0)=?';
+    ? 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,COALESCE(target_impressions,0) target_impressions,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url,COALESCE(ad_formats,\'\') ad_formats, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE advertiser=? AND COALESCE(deleted,0)=?'
+    : 'SELECT id,name,advertiser,budget_micros,status,country,app_category,target_cpm_micros,intent_tags,intent_profile,review_status,review_note,is_test,goal_type,target_cpa_micros,target_roas,COALESCE(target_impressions,0) target_impressions,daily_cap_micros,geo_country,creative_id,device_type,os,bid_floor_micros,retarget,retarget_window_days,interest_target,lookalike,app_id,promotion_type,platform,ios_app_store_id,ios_bundle_id,android_package_name,conversion_event,attribution_partner,attribution_key,start_date,end_date,bid_strategy,bid_value,exclude_audience,creative_html,landing_url,COALESCE(ad_formats,\'\') ad_formats, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=c.id LIMIT 1),0) AS has_creative, COALESCE((SELECT w.price_micros FROM bid_win_log w WHERE w.campaign_id=c.id AND w.billable=1 ORDER BY w.id DESC LIMIT 1),0) AS last_bid_micros, (SELECT COUNT(*) FROM bid_win_log w2 WHERE w2.campaign_id=c.id AND w2.billable=1) AS last_win_wins FROM adv_campaign c WHERE COALESCE(deleted,0)=?';
   const [rows] = await pool.query(sql, acc.t === 'advertiser' ? [acc.s, _arch] : [_arch]);
   res.json(rows.map(c => ({
     ...c, budget_cny: c.budget_micros / 1e6, target_cpm_cny: c.target_cpm_micros / 1e6, bid_floor_cny: (c.bid_floor_micros || 0) / 1e6,
@@ -722,22 +726,26 @@ app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async 
       let _cpm = b.target_cpm_cny != null ? Number(b.target_cpm_cny) : (Number(c.target_cpm_micros) || 0) / 1e6;
       let _cpa = b.target_cpa_cny != null ? Number(b.target_cpa_cny) : (Number(c.target_cpa_micros) || 0) / 1e6;
       let _roas = b.target_roas != null ? Number(b.target_roas) : (Number(c.target_roas) || 1);
+      let _imp = b.target_impressions != null ? Number(b.target_impressions) : (Number(c.target_impressions) || 0);
       if (_bv > 0) {
         if (_s === 'CPM') _cpm = _bv;
         else if (_s === 'CPA' || _s === 'CPI' || _s === 'OCPI') _cpa = _bv;
         else if (_s === 'ROAS') _roas = _bv;
+        else if (_s === 'IMPRESSIONS') _imp = Math.max(1, Math.round(_bv));
       }
-      const _goal = (_s === 'ROAS') ? 'ROAS'
-        : ((_s === 'CPA' || _s === 'CPI' || _s === 'OCPI') ? ((_s === 'CPI' || _s === 'OCPI') ? 'CPI' : 'CPA') : 'CPM');
+      const _goal = (_s === 'IMPRESSIONS') ? 'IMPRESSIONS' : ((_s === 'ROAS') ? 'ROAS'
+        : ((_s === 'CPA' || _s === 'CPI' || _s === 'OCPI') ? ((_s === 'CPI' || _s === 'OCPI') ? 'CPI' : 'CPA') : 'CPM'));
       p('bid_strategy', _s);
       p('bid_value', _bv);
       p('goal_type', _goal);
       p('target_cpm_micros', Math.round((Number(_cpm) || 0) * 1e6));
       p('target_cpa_micros', Math.round((Number(_cpa) || 0) * 1e6));
       p('target_roas', Number(_roas) || 0);
+      p('target_impressions', Math.max(0, Math.round(Number(_imp) || 0)));
       // 出价为 0 的计划会被竞价侧 below_floor_precheck 静默跳过，表现为"一直在投但 0 曝光"。
       // 与其让它在库里烂掉，不如当场拒绝并说清原因。
-      if (_goal === 'CPM' && !(Number(_cpm) > 0)) {
+      // IMPRESSIONS 档出价层按 CPM 基准走，目标 CPM 同样必须 > 0 才能参拍
+      if ((_goal === 'CPM' || _goal === 'IMPRESSIONS') && !(Number(_cpm) > 0)) {
         return res.status(400).json({ error: '目标 CPM 需大于 0（出价为 0 的计划无法参拍）' });
       }
     }
@@ -973,8 +981,16 @@ app.get('/api/campaign/:id/bid-insight', security.requireAuth('admin', 'advertis
         ? '已积累足够带标签样本，出价由历史表现接管（perf/goalMult 生效）'
         : '冷启动：先验出价为主，转化回传越多出价校准越快（本期 ' + labeledN + '/' + LEARN_NEED + ' 条带标签样本）',
     };
+    // R1 目标展示量档：进度（当日计费胜出 vs 每日目标）；非该档位恒 null
+    let impressions_progress = null;
+    if (String(c.goal_type || '').toUpperCase() === 'IMPRESSIONS' && Number(c.target_impressions) > 0) {
+      const [[ti]] = await pool.query(
+        'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND COALESCE(billable,1)=1 AND created_at >= CURDATE()', [id]).catch(() => [[]]);
+      impressions_progress = { today: Number(ti && ti.n) || 0, target: Number(c.target_impressions) };
+    }
     res.json({
       ok: true, campaign_id: id,
+      impressions_progress,
       config: {
         bid_strategy: c.bid_strategy || c.goal_type || 'CPM',
         target_cpm_micros: Number(c.target_cpm_micros) || 0,

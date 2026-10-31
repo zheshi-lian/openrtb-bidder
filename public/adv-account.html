@@ -121,6 +121,12 @@
     <div class="stat"><div class="val" id="st_roas">—</div><div class="lbl">整体 ROAS</div></div>
   </div>
   <div class="tablewrap" style="margin-top:10px"><table id="st_tbl"><thead><tr><th>计划</th><th>状态</th><th>花费(元)</th><th>曝光</th><th>点击</th><th>转化</th><th>CPA(元)</th><th>GMV(元)</th><th>ROAS</th></tr></thead><tbody id="st_body"><tr><td colspan="9" class="hint">加载中…</td></tr></tbody></table></div>
+  <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <b style="font-size:13px">月结单</b>
+    <input type="month" id="stMonthAdv">
+    <button class="btn ghost" onclick="openAdvStatement()">生成月结单（打印 / 另存 PDF）</button>
+    <span class="hint" id="stMsgAdv"></span>
+  </div>
   </div>
 
   <div class="panel"><h3 id="sec-notice" style="scroll-margin-top:76px">③-C 通知</h3>
@@ -1000,6 +1006,34 @@ async function loadCompliance(){
     document.getElementById('compliance_alert_over').checked = d.alert_over_budget !== 0;
     document.getElementById('compliance_alert_anom').checked = d.alert_anomaly !== 0;
   } catch(e) {}
+}
+// R3 月结单：按自然月拉账本消耗，开打印视图（浏览器另存为 PDF）
+async function openAdvStatement(){
+  var m = (document.getElementById('stMonthAdv')||{}).value || '';
+  var msg = document.getElementById('stMsgAdv');
+  if (msg) msg.textContent = '生成中…';
+  try{
+    var r = await Auth.api('/api/advertiser/statement?days=90' + (m ? ('&month=' + encodeURIComponent(m)) : ''));
+    var d = await r.json();
+    if (!r.ok || !d.ok || d.error) { if (msg) msg.textContent = d.error || ('HTTP ' + r.status); return; }
+    if (msg) msg.textContent = '已生成 ' + (d.month || '近 90 天') + '，总消耗 ¥' + Number(d.total_spend_cny||0).toFixed(2);
+    var rows = (d.by_day || []).map(function(x){ return '<tr><td>' + String(x.d).slice(0,10) + '</td><td style="text-align:right">' + Number(x.spend_cny).toFixed(4) + '</td><td style="text-align:right">' + x.impressions + '</td></tr>'; }).join('');
+    var tops = (d.top_campaigns || []).slice(0, 10).map(function(x){ return '<tr><td>#' + x.id + ' ' + (x.name||'') + '</td><td style="text-align:right">' + Number(x.spend_cny).toFixed(2) + '</td><td style="text-align:right">' + x.impressions + '</td></tr>'; }).join('');
+    var w = window.open('', '_blank');
+    if (!w) { if (msg) msg.textContent = '浏览器拦截了新窗口，请允许弹窗后重试'; return; }
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>AppLink 消费月结单 · ' + d.advertiser + '</title>' +
+      '<style>body{font-family:-apple-system,"Microsoft YaHei",sans-serif;margin:36px;color:#111}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 4px}' +
+      'table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #999;padding:6px 8px;font-size:12px}' +
+      '.tot{font-weight:700;font-size:14px;margin-top:10px}.note{color:#555;font-size:11px;margin-top:18px;line-height:1.7}</style></head><body>' +
+      '<h1>AppLink 消费月结单</h1>' +
+      '<div>广告主：' + d.advertiser + ' · 周期：' + (d.month || '近 90 天') + ' · 账户余额：¥' + Number(d.balance_cny||0).toFixed(2) + '</div>' +
+      '<h2>按日消耗</h2><table><thead><tr><th>日期</th><th style="text-align:right">消耗（元）</th><th style="text-align:right">计费曝光</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="tot">合计消耗：¥' + Number(d.total_spend_cny||0).toFixed(2) + ' · 合计计费曝光：' + (d.total_impressions||0) + '</div>' +
+      '<h2>按计划 TOP10</h2><table><thead><tr><th>计划</th><th style="text-align:right">消耗（元）</th><th style="text-align:right">曝光</th></tr></thead><tbody>' + tops + '</tbody></table>' +
+      '<div class="note">口径：adv_ledger 计费账本（billable=1，二价清算）；GMV/转化见结算对账面板，本单只列消耗侧。争议以账本为准。<br>生成时间：' + new Date().toLocaleString() + '</div>' +
+      '<' + 'script>setTimeout(function(){window.print()},300)</script></body></html>');
+    w.document.close();
+  } catch(e){ if (msg) msg.textContent = e.message; }
 }
 // 结算对账：GET /api/advertiser/settlement（逐计划消耗/GMV/转化，账本口径）。端点早已实现，2026-10-27 接上入口（孤儿分诊 P1）
 async function loadSettlement(){

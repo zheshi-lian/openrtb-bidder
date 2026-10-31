@@ -1,3 +1,4 @@
+// AppLink Flutter Ads SDK · version 0.9.0（版本真源：仓库 sdk_version.js PLATFORM_VERSIONS.flutter；升级时两处同步）
 // applink_adsdk.dart —— Flutter 接入参考实现（Dart 3 / Flutter 3.x，仅依赖 http）
 //
 // 与原生 SDK 同语义：POST /ssp/bid（OpenRTB 2.6 简化）→ 取 adm 渲染 → 曝光/点击上报 →

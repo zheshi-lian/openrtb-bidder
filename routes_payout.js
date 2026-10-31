@@ -149,6 +149,46 @@ app.get('/api/publisher/payout-requests', publisherOrApiKey, requireSecretKey, a
     res.json({ publisher: dom, items: rows.map(x => Object.assign({}, x, { amount_cny: Number(x.amount_micros) / 1e6 })) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// R3 月结单（媒体侧）：按自然月聚合分成计提流水（billing_txn ACCRUE，与余额流水同源）。
+// 口径=计提≠到账：出款按「单笔 ¥100 起 + 每月 15 日出上月已审批单」节奏，见 pub-account 结算概览。
+app.get('/api/publisher/statement', publisherOrApiKey, async (req, res) => {
+  const dom = (req.account.t === 'publisher') ? req.account.s : String(req.query.publisher || '').trim();
+  if (!dom) return res.status(400).json({ error: 'publisher 必填' });
+  if (req.account.t === 'publisher' && dom !== req.account.s) return res.status(403).json({ error: '无权查看他人月结单' });
+  const _m = String(req.query.month || '').trim();
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+  let from, to, month = null;
+  if (/^\d{4}-\d{2}$/.test(_m)) {
+    const [yy, mm] = _m.split('-').map(Number);
+    from = new Date(Date.UTC(yy, mm - 1, 1));
+    to = new Date(Date.UTC(yy, mm, 1));
+    month = _m;
+  } else {
+    from = new Date(Date.now() - days * 86400000);
+    to = new Date(Date.now() + 86400000);
+  }
+  try {
+    const [rows] = await pool.query(
+      `SELECT DATE(created_at) d, COALESCE(SUM(amount_micros),0) micros, COUNT(*) n
+         FROM billing_txn
+        WHERE party_type='publisher' AND party=? AND kind='ACCRUE' AND created_at >= ? AND created_at < ?
+        GROUP BY DATE(created_at) ORDER BY d DESC LIMIT 400`, [dom, from, to]);
+    const [[prow]] = await pool.query('SELECT payout_rate, review_status FROM publishers WHERE domain=?', [dom]).catch(() => [[]]);
+    const [[bal]] = await pool.query(
+      `SELECT COALESCE(SUM(amount_micros),0) micros FROM billing_txn
+        WHERE party_type='publisher' AND party=? AND kind='ACCRUE' AND created_at >= ? AND created_at < ?`, [dom, from, to]).catch(() => [[]]);
+    const totalMicros = Number(bal && bal.micros) || 0;
+    res.json({
+      ok: true, publisher: dom, month,
+      payout_rate: Number(prow && prow.payout_rate) || 0,
+      review_status: (prow && prow.review_status) || '',
+      period: { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) },
+      total_accrual_cny: +(totalMicros / 1e6).toFixed(4),
+      by_day: rows.map(r => ({ d: r.d, accrual_cny: +((Number(r.micros) || 0) / 1e6).toFixed(4), entries: Number(r.n) })),
+      caliber_note: '口径：分成实时计提（billing_txn ACCRUE，与账户余额流水同源）；计提 ≠ 到账，出款按单笔 ¥100 起、每月 15 日出上月已审批单。',
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 // 管理员：出款单审批与出款（批准=冻结额度；出款=实际冲减媒体应付）
 app.get('/api/admin/payout-requests', security.requireAdmin('payout'), async (req, res) => {
   try {

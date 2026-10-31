@@ -110,6 +110,7 @@ function mount(c) {
     res.json({
       ok: true,
       latest: v.version, latest_source: v.source,
+      platforms: sdkVersion.PLATFORM_VERSIONS, // R4：各端 SDK 版本（web/android/ios/flutter/unity/react_native）
       min_supported: minSupported, client: cur || null,
       upgrade_required: !!(cur && lt(cur, minSupported)),
       upgrade_recommended: !!(cur && lt(cur, v.version)),
