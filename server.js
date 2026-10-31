@@ -502,10 +502,17 @@ app.get('/metrics', (req, res) => {
 app.get('/api/metrics', security.requireAuth('admin'), (req, res) => {
   try {
     const m = metrics.snapshot();
+    // cache.js 计数器并入（2026-11-01）：delivery_engine 的注释一直承诺"运营在 /metrics 看
+    // ecpm_prime_shadow_diff/same 比例"，但 cache.incr 写的是 cache.js 的内存计数，
+    // 与 metrics.js 是两套——承诺从未兑现。这里以 cache_counters 单独带出（不混入 Prometheus 口径），
+    // eCPM′ shadow 双跑评估与 _shadow_report.js 都从这里取数。
+    let cacheCounters = {};
+    try { cacheCounters = (cache.snapshot().counters) || {}; } catch (e2) {}
     res.json({
       ok: true,
       backend: 'pid=' + process.pid + (process.env.MODE === 'worker' ? ' worker#' + (process.env.WORKER_ID || '?') : ' single'),
       counters: m.counters || {},
+      cache_counters: cacheCounters,
       hist: m.hist || {},
       qps: m.qps || {},
       gauges: m.gauges || {},
@@ -3934,6 +3941,9 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
     const [rows] = await pool.query(`
       SELECT ${selExprs},
              COUNT(*) AS impressions,
+             -- 真人曝光占比（2026-11-01）：traffic_class 由反作弊门禁随胜出行落库（human/suspect/bot/unknown），
+             -- 历史行/未跑门禁的行为 unknown 不计入分子——宁缺勿错，不拿"未判定"冒充真人。
+             COALESCE(SUM(w.traffic_class='human'),0) AS human_impressions,
              COALESCE(SUM(w.price_micros),0) AS spend_micros,
              COALESCE(SUM(c.clicks),0) AS clicks,
              COALESCE(SUM(c.conversions),0) AS conversions,
@@ -3974,6 +3984,10 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
         // 需求 v1 · C2：wins 与 impressions 同源（bid_win_log 一行 = 一次胜出曝光），
         // 显式带出是因为报表里"曝光"与"胜出"常被当成两件事，口径必须写在接口上。
         wins: imp,
+        // 真人曝光占比：机器流量过半时代广告主最关心的"我买到的是不是真实人类的注意力"。
+        // 只报占比不暴露判定细节（讲所得不讲机制）；unknown 不进分子。
+        human_impressions: Number(r.human_impressions) || 0,
+        human_share: imp ? +((Number(r.human_impressions) || 0) / imp * 100).toFixed(2) : 0,
         spend_cny: +(spend / 1e6).toFixed(4),
         clicks, conversions: conv,
         gmv_cny: +(gmv / 1e6).toFixed(4),
@@ -3998,9 +4012,12 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
     });
     const sum = items.reduce((s, x) => ({
       impressions: s.impressions + x.impressions, wins: (s.wins || 0) + (Number(x.wins) || 0),
+      human_impressions: (s.human_impressions || 0) + (x.human_impressions || 0),
       spend_cny: +(s.spend_cny + x.spend_cny).toFixed(4),
       clicks: s.clicks + x.clicks, conversions: s.conversions + x.conversions, gmv_cny: +(s.gmv_cny + x.gmv_cny).toFixed(4),
-    }), { impressions: 0, wins: 0, spend_cny: 0, clicks: 0, conversions: 0, gmv_cny: 0 });
+    }), { impressions: 0, wins: 0, human_impressions: 0, spend_cny: 0, clicks: 0, conversions: 0, gmv_cny: 0 });
+    // 汇总行的真人占比按总量重算（各组分占比的加权平均 ≠ 总占比）
+    sum.human_share = sum.impressions ? +(sum.human_impressions / sum.impressions * 100).toFixed(2) : 0;
     // 频次分析：同一 imp_id（一次曝光机会）被曝光 N 次的分布（证明边际效果递减，指导频控设置）。
     // 修复：原先内层 SELECT w.req_id AS cnt 取的是请求 ID 字符串而非次数 → freq 列输出的是 req_id。
     // 正确应为 COUNT(*)：按 imp_id 分组统计该次曝光被 win 的次数。
@@ -4011,11 +4028,11 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
       ) t GROUP BY cnt ORDER BY cnt LIMIT 20`, [adv, days]).catch(() => [[]]);
     // CSV 导出（对标 AppLovin：任意维度报表可下载）。加 UTF-8 BOM 保证 Excel 打开中文不乱码。
     if (String(req.query.format || '').toLowerCase() === 'csv') {
-      const head = [...dims.map(k => PERF_DIMS[k].label), '曝光', '点击', '转化', '花费(CNY)', 'CTR(%)', 'CVR(%)', 'CPC', 'CPA', 'CPM', 'ROAS'];
+      const head = [...dims.map(k => PERF_DIMS[k].label), '曝光', '真人曝光占比(%)', '点击', '转化', '花费(CNY)', 'CTR(%)', 'CVR(%)', 'CPC', 'CPA', 'CPM', 'ROAS'];
       const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
       const lines = [head.join(',')];
       for (const x of items) {
-        lines.push([...dims.map(k => x.dims[k]), x.impressions, x.clicks, x.conversions, x.spend_cny, x.ctr, x.cvr, x.cpc_cny, x.cpa_cny, x.cpm_cny, x.roas].map(esc).join(','));
+        lines.push([...dims.map(k => x.dims[k]), x.impressions, x.human_share, x.clicks, x.conversions, x.spend_cny, x.ctr, x.cvr, x.cpc_cny, x.cpa_cny, x.cpm_cny, x.roas].map(esc).join(','));
       }
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       // ⚠ Content-Disposition 的 filename 只能是 ASCII：广告主名常是中文，
@@ -5591,123 +5608,9 @@ app.delete('/api/apps/:id', publisherOrApiKey, requireSecretKey, async (req, res
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ===== ① MMP 归因集成（AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch / SKAN）=====
-// 两个方向：点击时外发 click/impression 给 MMP；MMP 回传转化时由 /api/track/mmp-postback 入账。
-// 兼容 adv-account.html 前端字段名：partner（→provider）、app_id、key（→api_key）、skan_source_id、conversion_window_days、skan_bucket。
-// postback_url 不再是必填：SKAN/AppsFlyer 场景下用 app_id + api_key 即可，postback_url 可选（S2S 回传由平台侧代理）。
-function normMmpConfig(b) {
-  const o = Object.assign({}, b);
-  if (o.provider == null && o.partner != null) o.provider = String(o.partner).toLowerCase();
-  if (o.api_key == null && o.key != null) o.api_key = String(o.key);
-  if (o.app_id != null) o.app_id = String(o.app_id).trim().slice(0, 128);
-  if (o.api_key != null) o.api_key = String(o.api_key).trim().slice(0, 512);
-  if (o.postback_url != null) o.postback_url = String(o.postback_url).trim().slice(0, 512);
-  o.skan_source_id = Number(o.skan_source_id) || 1;
-  o.conversion_window_days = Number(o.conversion_window_days) || 7;
-  o.skan_bucket = Number(o.skan_bucket) || 14;
-  // 入向回传安全：secret（HMAC 验签密钥）与 ip_allow（MMP 出口 IP 白名单）
-  if (o.secret != null) o.secret = String(o.secret).trim().slice(0, 128);
-  if (o.ip_allow != null) o.ip_allow = String(o.ip_allow).trim().slice(0, 255);
-  return o;
-}
-app.get('/api/mmp/config', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const adv = (req.account.t === 'advertiser') ? req.account.s : String(req.query.advertiser || '').trim();
-    if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
-    const [rows] = await pool.query('SELECT * FROM mmp_configs WHERE advertiser=? ORDER BY id DESC', [adv]);
-    // 前端 adv-account.html 期望单对象；同时兼容数组模式（?all=1 返回全量）
-    if (req.query.all === '1') return res.json(rows);
-    const r = rows[0] || null;
-    if (!r) return res.json(null);
-    res.json(Object.assign({}, r, { partner: r.provider || '', key: r.api_key || '' }));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.post('/api/mmp/config', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const b = normMmpConfig(req.body || {});
-  const adv = (req.account.t === 'advertiser') ? req.account.s : String(b.advertiser || '').trim();
-  if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
-  if (!String(b.provider || b.partner || '').trim() && !String(b.app_id || '').trim() && !String(b.postback_url || '').trim()) {
-    return res.status(400).json({ error: '至少需填写 合作方 / App ID / Postback URL 之一' });
-  }
-  try {
-    const provider = String(b.provider || 'appsflyer').toLowerCase();
-    const postback_url = String(b.postback_url || '').trim().slice(0, 512);
-    // upsert：同 advertiser + provider 只保留一条（SKAN 场景常用）
-    const [[exist]] = await pool.query('SELECT id FROM mmp_configs WHERE advertiser=? AND provider=?', [adv, provider]).catch(() => [[]]);
-    if (exist) {
-      await pool.query('UPDATE mmp_configs SET postback_url=?, app_id=?, api_key=?, skan_source_id=?, conversion_window_days=?, skan_bucket=?, secret=?, ip_allow=?, enabled=1 WHERE id=?',
-        [postback_url, String(b.app_id || '').trim(), String(b.api_key || '').trim(),
-         Number(b.skan_source_id) || 1, Number(b.conversion_window_days) || 7, Number(b.skan_bucket) || 14,
-         String(b.secret || '').trim(), String(b.ip_allow || '').trim(), exist.id]);
-      return res.json({ ok: true, id: exist.id, updated: true });
-    }
-    // router_token 必须生成后再插入：mmp_configs 上有 UNIQUE KEY uk_router_token，
-    // 而该列默认 '' —— 不生成的后果是【第二家客户保存 MMP 配置必然报 Duplicate entry ''】
-    // （2026-10-27 实测：库里第一条空令牌行会让之后所有不带令牌的 INSERT 全部失败）。
-    const newToken = (b.router_token && String(b.router_token).trim())
-      ? String(b.router_token).trim().slice(0, 64)
-      : mmpHub.newToken();
-    const [r] = await pool.query('INSERT INTO mmp_configs (advertiser,provider,postback_url,app_id,api_key,skan_source_id,conversion_window_days,skan_bucket,secret,ip_allow,router_token,enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-      [adv, provider, postback_url, String(b.app_id || '').trim(), String(b.api_key || '').trim(),
-       Number(b.skan_source_id) || 1, Number(b.conversion_window_days) || 7, Number(b.skan_bucket) || 14,
-       String(b.secret || '').trim(), String(b.ip_allow || '').trim(), newToken, 1]);
-    res.json({ ok: true, id: r.insertId });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.put('/api/mmp/config/:id', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const id = +req.params.id; const b = normMmpConfig(req.body || {});
-  try {
-    const [[row]] = await pool.query('SELECT advertiser FROM mmp_configs WHERE id=?', [id]);
-    if (!row) return res.status(404).json({ error: 'not found' });
-    if (req.account.t === 'advertiser' && row.advertiser !== req.account.s) return res.status(403).json({ error: '无权修改他人配置' });
-    const set = [], val = [];
-    if (b.provider != null) { set.push('provider=?'); val.push(String(b.provider).toLowerCase()); }
-    if (b.postback_url != null) { set.push('postback_url=?'); val.push(String(b.postback_url).trim().slice(0, 512)); }
-    if (b.app_id != null) { set.push('app_id=?'); val.push(String(b.app_id).trim().slice(0, 128)); }
-    if (b.api_key != null) { set.push('api_key=?'); val.push(String(b.api_key).trim().slice(0, 512)); }
-    if (b.skan_source_id != null) { set.push('skan_source_id=?'); val.push(Number(b.skan_source_id) || 1); }
-    if (b.conversion_window_days != null) { set.push('conversion_window_days=?'); val.push(Number(b.conversion_window_days) || 7); }
-    if (b.skan_bucket != null) { set.push('skan_bucket=?'); val.push(Number(b.skan_bucket) || 14); }
-    if (b.secret != null) { set.push('secret=?'); val.push(String(b.secret).trim().slice(0, 128)); }
-    if (b.ip_allow != null) { set.push('ip_allow=?'); val.push(String(b.ip_allow).trim().slice(0, 255)); }
-    if (b.enabled != null) { set.push('enabled=?'); val.push(Number(b.enabled) ? 1 : 0); }
-    if (!set.length) return res.status(400).json({ error: '无可更新字段' });
-    val.push(id);
-    await pool.query('UPDATE mmp_configs SET ' + set.join(',') + ' WHERE id=?', val);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 前端 adv-account.html「发送测试事件」按钮调用；SKAN 场景是 dry-run（不打真实第三方），AppsFlyer/Adjust 场景实际 POST 到 postback_url。
-app.post('/api/mmp/test-event', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  try {
-    const adv = (req.account.t === 'advertiser') ? req.account.s : String((req.body || {}).advertiser || '').trim();
-    const b = req.body || {};
-    const [[cfg]] = await pool.query('SELECT * FROM mmp_configs WHERE advertiser=? AND enabled=1 ORDER BY id DESC LIMIT 1', [adv]).catch(() => [[]]);
-    if (!cfg) return res.json({ ok: true, dry_run: true, note: '未配置启用的 MMP，已 dry-run（不会真发）' });
-    const payload = { event: String(b.event || 'install'), imp_id: String(b.imp_id || 'test_' + Date.now()), ts: Date.now() };
-    if (!cfg.postback_url) {
-      return res.json({ ok: true, dry_run: true, provider: cfg.provider, note: '未填 postback_url，仅本地校验通过（SKAN 场景常见）', payload });
-    }
-    try {
-      const r = await fetch(cfg.postback_url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(5000) });
-      await pool.query('INSERT INTO mmp_postback_log (provider,advertiser,imp_id,event,url,ok) VALUES (?,?,?,?,?,?)',
-        [cfg.provider, adv, payload.imp_id, payload.event, cfg.postback_url, r.ok ? 1 : 0]).catch(() => {});
-      return res.json({ ok: true, provider: cfg.provider, status: r.status, dry_run: false, payload });
-    } catch (ee) {
-      return res.json({ ok: true, provider: cfg.provider, dry_run: true, note: '外发失败已忽略：' + ee.message, payload });
-    }
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.delete('/api/mmp/config/:id', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const id = +req.params.id;
-  try {
-    const [[row]] = await pool.query('SELECT advertiser FROM mmp_configs WHERE id=?', [id]);
-    if (!row) return res.status(404).json({ error: 'not found' });
-    if (req.account.t === 'advertiser' && row.advertiser !== req.account.s) return res.status(403).json({ error: '无权删除他人配置' });
-    await pool.query('DELETE FROM mmp_configs WHERE id=?', [id]);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// /api/mmp 域已全部收口到 routes_mmp.js（catalog/provision/health/self-test/postback-log +
+// 本次迁入的 config(GET|POST|PUT|DELETE) 与 test-event）。
+// 注意：入向「MMP 回传转化」/api/track/mmp-postback 仍在下方内联（它是归因入账，不是接入配置）。
 // ── MMP 厂商字段映射：各家回传字段名不同，先归一化再入账 ────────────────
 // 没有厂商适配层时，只有 imp_id 能被认出来，金额与事件名全部丢失 ——
 // 结果是"接了 MMP 但只能算转化数、算不了 ROAS/价值"，D 因子的归因完整度也上不去。
@@ -6260,7 +6163,8 @@ require('./routes_launchpad')({ app, pool, security, launchpad }); // A 模块�
 require('./routes_delivery')({ app, pool, security, deliveryEngine }); // C 模块：eCPM′ 交付引擎打分/排序/因子/承诺
 require('./routes_intent')({ app, pool, security, intentPrivacy, aiInteraction }); // D 模块：实时意图+OneID；E 模块：AI 交互特征
 require('./routes_smb_osint')({ app, pool, security, smbBenchmark, osintRadar }); // F 模块：SMB 同业基准 + 区域商业情报 OSINT
-require('./routes_smb_event')({ app, pool, security, smbEvent }); // K 模块：SMB 龙虾主机事件库（packs/types/ingest/events/daily/resolve，此前从未挂载 → K 段回归全 404）
+require('./routes_smb_event')({ app, pool, security, smbEvent });
+require('./routes_voc')({ app, security, vocCleanroom });
 require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor }); // P0/P1：填充率监控 / Bid Landscape / 动态底价建议（2026-10-19）
 // 需求 v1 · D3：媒体自助 ads.txt / app-ads.txt（GET /api/publisher/ads-txt、POST .../verify），
 // 以及运营侧 seller_id 格式统一与测试数据清理（POST /api/admin/trust/normalize-seller-ids）。
@@ -6336,42 +6240,9 @@ const creativeLoop = require('./creative_loop');
 require('./routes_creative_loop')({ app, pool, security, loop: creativeLoop, deps: { pool, creativeAb, llm } });
 try { console.log('[creative_loop] scheduler:', JSON.stringify(creativeLoop.startScheduler({ pool, creativeAb, llm }))); }
 catch (e) { console.warn('[creative_loop] startScheduler:', e.message); }
-app.post('/api/smb-event/acceptance', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try { res.json(await smbEvent.acceptance(req.body || {})); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 存储账：事件库 vs 全量云录像
-app.get('/api/smb-event/storage', (req, res) => res.json(smbEvent.storageSaving(Number(req.query.stores) || 1)));
-// AI 增值计费：事件库是大模型的理想输入
-app.get('/api/smb-event/ai-usage', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try { res.json(await smbEvent.aiUsage(req.query)); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 事件库 → 脱敏指标 → 同业基准（真数据闭环的入口）
-app.post('/api/smb-event/derive-metrics', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try { res.json(await smbEvent.deriveMetrics(req.body || {})); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+// /api/smb-event 的 acceptance / storage / ai-usage / derive-metrics 已并入 routes_smb_event.js
 
-// ── 模块 G：授权式 VOC 净室（Shulex 类爬评论方案的合规替代）────────────
-app.get('/api/voc/status', (_, res) => res.json(Object.assign(vocCleanroom.snapshot(), vocCleanroom.panel())));
-app.post('/api/voc/source', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try { res.json(await vocCleanroom.registerSource(req.body || {})); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 原文不落库：只保留主题标签 + 情感极性 + 掩码样例
-app.post('/api/voc/ingest', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try { res.json(await vocCleanroom.ingest(req.body || {})); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/voc/topics', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  try {
-    res.json(await vocCleanroom.topics({
-      source_id: req.query.source_id, period: req.query.period,
-      include_suppressed: req.query.suppressed === '1',
-    }));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 模块 G 授权式 VOC 净室（GET /api/voc/status|topics、POST /api/voc/source|ingest）已外置至 routes_voc.js
 
 // 源站压缩（gzip/br）：CDN 只压缩"边缘→浏览器"，回源那一跳仍是原尺寸。
 // /vendor/prebid.js 3.4MB 未压缩回源实测 27s，压缩后回源仅 ~1MB。必须挂在静态路由之前。

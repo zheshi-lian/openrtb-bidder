@@ -136,9 +136,11 @@ async function loadPerf(){
  const d = await r.json().catch(()=>({}));
  if(!r.ok || d.error){ box.textContent = '加载失败：' + (d.error || ('HTTP '+r.status)); return; }
  const t = d.total || {};
- const head = `合计 → 曝光 ${t.impressions}｜花费 ¥${(+(t.spend_cny||0)).toFixed(2)}｜点击 ${t.clicks}｜转化 ${t.conversions}｜GMV ¥${(+(t.gmv_cny||0)).toFixed(2)}｜ROAS ${(t.spend_cny?(+(t.gmv_cny/t.spend_cny)).toFixed(2):'0.00')}`;
+ // 真人曝光占比：机器流量过半时代，"买到的是真实人类的注意力"要能自己看（2026-11-01）
+ const humanHead = (t.human_impressions != null) ? ('｜真人曝光 ' + (+(t.human_share||0)).toFixed(1) + '%') : '';
+ const head = `合计 → 曝光 ${t.impressions}${humanHead}｜花费 ¥${(+(t.spend_cny||0)).toFixed(2)}｜点击 ${t.clicks}｜转化 ${t.conversions}｜GMV ¥${(+(t.gmv_cny||0)).toFixed(2)}｜ROAS ${(t.spend_cny?(+(t.gmv_cny/t.spend_cny)).toFixed(2):'0.00')}`;
  const rows = (d.items||[]).map(x=>`<tr>
- <td>${x.key}${x.creative_title?(' <span style="color:#7f8c8d">'+x.creative_title+'</span>'):''}${x.fatigue!=null?(' <span style="color:'+(x.fatigue>0.5?'#e74c3c':'#f0ad4e')+'">疲劳'+((+x.fatigue*100).toFixed(0))+'%</span>'):''}</td><td>${x.impressions}</td><td>${x.clicks}</td>
+ <td>${x.key}${x.creative_title?(' <span style="color:#7f8c8d">'+x.creative_title+'</span>'):''}${x.fatigue!=null?(' <span style="color:'+(x.fatigue>0.5?'#e74c3c':'#f0ad4e')+'">疲劳'+((+x.fatigue*100).toFixed(0))+'%</span>'):''}</td><td>${x.impressions}</td><td>${x.human_share!=null?(+x.human_share).toFixed(1)+'%':'—'}</td><td>${x.clicks}</td>
  <td>${x.conversions}</td><td>¥${x.spend_cny.toFixed(2)}</td>
  <td>${x.ctr}%</td><td>${x.cvr}%</td>
  <td>¥${x.cpc_cny.toFixed(2)}</td><td>¥${x.cpa_cny.toFixed(2)}</td>
@@ -159,9 +161,9 @@ async function loadPerf(){
  ao.innerHTML = '数据截至 ' + hh + ':' + mm + ':' + ss + '（' + (d.data_latency_note || '实时累计口径，最长延迟约 60 秒') + '）';
  }
  box.innerHTML = '<div class="hint">'+head+cidNote+tzNote+'</div>' +
- '<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>按'+(d.dim_label||dims.join('×'))+'</th><th>曝光</th><th>点击</th><th>转化</th>' +
+ '<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>按'+(d.dim_label||dims.join('×'))+'</th><th>曝光</th><th title="经平台流量验真判定为真实人类的曝光占比">真人占比</th><th>点击</th><th>转化</th>' +
  '<th>花费</th><th>CTR</th><th>CVR</th><th>CPC</th><th>CPA</th><th>CPM</th><th>ROAS</th></tr></thead><tbody>' +
- (rows || '<tr><td colspan="11" class="hint">暂无数据（需要有已通过审核的计划 + 账户余额，才会参拍产生曝光）</td></tr>') +
+ (rows || '<tr><td colspan="12" class="hint">暂无数据（需要有已通过审核的计划 + 账户余额，才会参拍产生曝光）</td></tr>') +
  '</tbody></table></div>' + freq;
  }catch(e){ box.textContent = '加载失败：'+e.message; }
 }
@@ -185,7 +187,7 @@ else document.addEventListener('DOMContentLoaded', boot);
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=76383f83cb"></script>
+<script src="/footer.js?v=bcb887968e"></script>
 <script src="/consent.js?v=760e9c14a7"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>

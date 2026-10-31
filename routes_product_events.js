@@ -105,6 +105,7 @@ function pickUtm(u) {
 module.exports = function register(ctx) {
   const { app, pool, security, publisherOrApiKey, requireSecretKey, normalizeDomain } = ctx || {};
   if (!app || !pool) throw new Error('[routes_product_events] missing ctx');
+  const anticheat = require('./anticheat');
 
   let tableReady = null;
   function ensureTable() {
@@ -142,7 +143,10 @@ module.exports = function register(ctx) {
         ['utm_campaign', "VARCHAR(64) NOT NULL DEFAULT ''"],
         ['utm_term', "VARCHAR(64) NOT NULL DEFAULT ''"],
         ['utm_content', "VARCHAR(64) NOT NULL DEFAULT ''"],
-        ['landing', "VARCHAR(200) NOT NULL DEFAULT ''"]
+        ['landing', "VARCHAR(200) NOT NULL DEFAULT ''"],
+        // 真人/代理流量分类（2026-11-01）：服务端按 UA 轻量判定（anticheat.classifyUaTraffic），
+        // 与竞价侧 bid_win_log.traffic_class 同名同口径；机器流量过半时代，媒体/平台侧也需要看到真人占比。
+        ['traffic_class', "VARCHAR(16) NOT NULL DEFAULT 'unknown'"]
       ];
       utmReady = (async () => {
         for (const [c, ddl] of cols) await pool.query(`ALTER TABLE app_event ADD COLUMN ${c} ${ddl}`).catch(() => {});
@@ -218,6 +222,7 @@ module.exports = function register(ctx) {
       const a = await resolveApp(p.domain, appName);
 
       const dev = deviceOf(req.headers['user-agent']);
+      const trafficClass = anticheat.classifyUaTraffic(req.headers['user-agent']);
       const ip16 = crypto.createHash('sha256').update((process.env.TRACK_SALT || 'applink-ops-v1') + '|' + ip).digest('hex').slice(0, 16);
       const sid = String(b.sid || '').slice(0, 48);
       const today = dayStr();
@@ -232,13 +237,13 @@ module.exports = function register(ctx) {
           String((ev && ev.ref) || '').slice(0, 200),
           dev.device, dev.browser, ip16,
           JSON.stringify(cleanProps(ev && ev.props)), today,
-          ft.utm_source, ft.utm_medium, ft.utm_campaign, ft.utm_term, ft.utm_content, landing]);
+          ft.utm_source, ft.utm_medium, ft.utm_campaign, ft.utm_term, ft.utm_content, landing, trafficClass]);
       }
       if (!rows.length) return res.json({ ok: true, accepted: 0 });
       await ensureTable();
       await pool.query(
         'INSERT INTO app_event (publisher,app,app_id,event,funnel,sid,path,ref,device,browser,ip16,props,day,' +
-        'utm_source,utm_medium,utm_campaign,utm_term,utm_content,landing) VALUES ?',
+        'utm_source,utm_medium,utm_campaign,utm_term,utm_content,landing,traffic_class) VALUES ?',
         [rows]);
       res.json({ ok: true, accepted: rows.length });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }

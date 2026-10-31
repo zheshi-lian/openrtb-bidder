@@ -202,6 +202,15 @@ function detectBotSignals(ctx) {
   return reasons;
 }
 
+// ───────── 埋点侧轻量分类（2026-11-01）─────────
+// 竞价路径有完整反作弊门禁（check），埋点/产品事件路径没有门禁，只做 UA 级轻量分类，
+// 让 app_event 也能出「真人流量占比」。与 BOT_UA_PATTERNS 保持单一事实源，勿复制正则。
+function classifyUaTraffic(ua) {
+  const s = String(ua || '').trim().toLowerCase();
+  if (!s) return 'unknown';
+  return BOT_UA_PATTERNS.some(k => s.includes(k)) ? 'bot' : 'human';
+}
+
 // ───────── 竞价热路径主检查 ─────────
 async function check(ctx) {
   const enabled = await cfgBool('enabled', true);
@@ -458,7 +467,7 @@ async function eventList(page, pageSize, filter) {
 module.exports = {
   attachPool, initTables,
   check, observeImpression, observeClick, recordBlock,
-  logEvent,
+  logEvent, classifyUaTraffic,
   blacklistAdd, blacklistRemove, blacklistList,
   getConfig, setConfig, cfgBust,
   stats, eventList,

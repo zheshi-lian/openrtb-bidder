@@ -222,6 +222,10 @@ app.post('/ssp/bid', async (req, res) => {
         intent: _sdkIntent.intent, window_min: _sdkIntent.window_min } }
     : {};
   let acWarnings = [];
+  // 真人/代理流量分类（2026-11-01）：反作弊门禁的副产品直接转成流量质量凭证。
+  // human=过门禁且无告警；suspect=有 warn 级信号；bot=有 block 级信号（仅测试链路放行）；
+  // unknown=反作弊未跑/异常。随胜出行落库，广告主报表透出为「真人曝光占比」。
+  let acVerdict = 'unknown';
   _dbg('after-intent'); const pub = await getPub(publisher); _dbg('got-pub');                 // 媒体方画像(含 supply crawler 回填的 cat/geo)
   // P2 准入审核：仅「已驳回」的媒体停止售卖（pending 仍可投放 = 宽进严管），避免把新接入的
   // 媒体直接打成 0 填充。走 Redis（跨 worker 共享 + 审核接口写库后同步失效）而非单 worker
@@ -361,6 +365,8 @@ app.post('/ssp/bid', async (req, res) => {
       }
     }
     acWarnings = (acResult.warnings || []).map(r => ({ code: r.code, detail: r.detail }));
+    const _acSev = (acResult.reasons || []).map(r => String(r.severity || 'warn'));
+    acVerdict = _acSev.includes('block') ? 'bot' : (_acSev.length ? 'suspect' : 'human');
   } catch (e) { /* 反作弊检查失败不阻塞竞价（fail-open） */ }
   if (_tAC) _sspT.ac += performance.now() - _tAC;
   // 竞价总 deadline：到点即返回已到达的出价，p99 不再被最慢的 partner 决定
@@ -791,7 +797,7 @@ app.post('/ssp/bid', async (req, res) => {
     const _claim = await claimAuction(publisher, String(br.id || ''), String(best.bid.impid), Number(bestCid) || 0);
     _dupAuction = !_claim.ok; _claimKey = _claim.key || '';
     // billable=0 的重放行保留审计轨迹（报表/对账统一只认 billable=1）
-    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64)]);
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict]);
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;
