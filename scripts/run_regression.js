@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+/**
+ * run_regression.js —— 一键回归入口
+ * ---------------------------------------------------------------------------
+ * 为什么要有这个文件（2026-11-01 回归网体检结论）：
+ *   此前回归脚本散在仓库根目录，没有统一入口，也没有"谁必须绿"的定义。后果是：
+ *   ① 脚本失效时表现为「跑不到」而不是「跑红」，没人发现（verify_media_lib 就是这样
+ *      静默失效的：CR_SPEC 未注入 → ReferenceError → 27 项一项没跑）；
+ *   ② 一堆依赖外网 / 管理员凭据 / 真实投放态的脚本与纯本地断言混在一起，
+ *      失败时无法判断"是代码坏了"还是"环境今天没那个条件"。
+ *
+ * 分层纪律（改这个文件时必须遵守）：
+ *   CORE     —— 纯本地 / 只读断言，不依赖外网、不依赖管理员凭据、不依赖"当前有真实
+ *               主体在投"。任何一条 FAIL 都必须拦住发布。
+ *   OPTIONAL —— 依赖外部条件（外网抓取、admin 登录、producing=1 主体在投、NODE_ENV 等）。
+ *               失败只告警，不阻塞退出码；但连续失败要查是不是又漂移了。
+ *
+ * 运行：node scripts/run_regression.js            跑全部
+ *       node scripts/run_regression.js --core     只跑 CORE（CI 用）
+ *       node scripts/run_regression.js --list     只列清单不执行
+ */
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const onlyCore = process.argv.includes('--core');
+const listOnly = process.argv.includes('--list');
+
+// ── CORE：本地只读断言，必须全绿 ────────────────────────────────────────────
+const CORE = [
+  // 打印型脚本：不输出 PASS 行，以「全部通过」结案，用 okPattern 判定
+  { f: 'scripts/check_inline_js.js', note: '全站页面内联 JS 语法', okPattern: /全部通过/ },
+  { f: 'scripts/verify_nav_ssot.js', note: '导航 SSOT 一致性' },
+  { f: 'scripts/verify_dirnav_render.js', note: '三级目录真渲染' },
+  { f: 'scripts/verify_media_lib.js', note: '素材库卡片/筛选/挑选' },
+  { f: 'scripts/verify_campaign_list.js', note: '计划列表状态与操作' },
+  { f: 'scripts/verify_supply_trust.js', note: '供给与信任闸门' },
+  { f: 'scripts/verify_attrib.js', note: '归因基建（只读段）' },
+  { f: 'scripts/verify_creative_report.js', note: '素材表现报表与互链' },
+  { f: 'verify_creative_auto.js', note: '创意自动化端点' },
+  { f: 'verify_creative_loop.js', note: '创意闭环' },
+  { f: 'verify_growth_p1.js', note: '增长功能 P1' },
+  { f: 'verify_ltv.js', note: 'pLTV 估算（纯计算）' },
+  { f: 'verify_p2.js', note: 'P2 功能' },
+  { f: 'verify_v5_growth.js', note: '增长能力 v5' },
+];
+
+// ── OPTIONAL：依赖外部条件，失败只告警 ──────────────────────────────────────
+const OPTIONAL = [
+  { f: 'verify_modules_abcd.js', env: {}, timeout: 240,
+    note: '四大业务模块（需外网商店抓取，易超时）' },
+  { f: 'verify_real_loop.js', env: {}, timeout: 180,
+    note: '真实闭环（需 producing=1 主体在投并扣到费）' },
+  { f: 'verify_reward_loop.js', env: {}, timeout: 180,
+    note: '激励广告闭环（同上）' },
+  { f: 'verify_dev_p1p3.js', env: {}, timeout: 180,
+    note: '开发者链路（需账户有真实余额与成交）' },
+  { f: 'verify_p0_release.js', env: {}, timeout: 180,
+    note: 'P0 发布门禁（需管理员登录凭据）' },
+  { f: 'verify_offline_recharge_auth.js', env: { NODE_ENV: 'production' }, timeout: 120,
+    note: '线下充值鉴权（脚本强制要求显式 NODE_ENV）' },
+  { f: 'smoke_test.js', env: { NODE_ENV: 'production', TRUST_PROXY_HOPS: '1' }, timeout: 120,
+    note: '服务冒烟（生产档位要求显式 TRUST_PROXY_HOPS）' },
+  { f: 'verify_rule_learning.js', env: {}, timeout: 240,
+    note: '规则学习 vs 模型（慢，依赖 finetune 产物）' },
+  { f: 'eval_harness.js', env: {}, timeout: 240,
+    note: '模型评估 harness（同上）' },
+];
+
+// 明确不纳入：破坏性 / 产出型 / 外部付费 / 一次性迁移
+// reset_accounting / migrate_* / accumulate_reallog / gen_reallog_rule / tag_creatives
+// apply_calibration / run_chain / run_ecpm_demo / export_reallog / bayes_ceiling
+// scaling_curve（会触发 finetune）/ build_bp* / walk_online_live / walkthrough_prod
+// e2e_* / bench_bid / _*_videos / _check_upstream / intent_agent* / admin_close_loop
+// 详见 scripts/REGRESSION.md
+
+function runOne(item) {
+  const started = Date.now();
+  const abs = path.join(ROOT, item.f);
+  let r;
+  try {
+    r = spawnSync(process.execPath, [item.f], {
+      cwd: ROOT,
+      env: Object.assign({}, process.env, item.env || {}),
+      timeout: item.timeout || 150000,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+  } catch (e) {
+    return { verdict: 'ERROR', p: 0, fl: 0, ms: Date.now() - started, tail: String(e.message) };
+  }
+  const out = String((r.stdout || '') + '\n' + (r.stderr || ''));
+  const p = (out.match(/^\s*PASS\s/gm) || []).length;
+  const fl = (out.match(/^\s*FAIL\s/gm) || []).length;
+  const ms = Date.now() - started;
+  let verdict;
+  if (r.error && /ETIMEDOUT|timed out/i.test(String(r.error.message))) verdict = 'TIMEOUT';
+  else if (r.status !== 0 && p === 0) verdict = 'BROKEN';
+  else if (fl > 0) verdict = 'FAIL';
+  else if (p > 0) verdict = 'OK';
+  else if (item.okPattern && item.okPattern.test(out) && r.status === 0) verdict = 'OK';
+  else verdict = 'NO_ASSERT';       // 跑完了但没有断言输出，需人工确认是不是打印型脚本
+  const lines = out.split('\n').filter(Boolean);
+  const tail = lines.slice(-3).join(' | ').slice(0, 160);
+  return { verdict, p, fl, ms, tail };
+}
+
+function runGroup(name, list, blocking) {
+  console.log('\n================ ' + name + ' ================');
+  const rows = [];
+  for (const item of list) {
+    if (listOnly) { console.log('  ' + item.f + '  — ' + item.note); continue; }
+    const r = runOne(item);
+    rows.push(Object.assign({ f: item.f }, r));
+    const tag = r.verdict === 'OK' ? '✓' : (r.verdict === 'FAIL' ? '✗' : '!');
+    console.log('  ' + tag + ' ' + item.f.padEnd(34) + ' ' + r.verdict.padEnd(9)
+      + ' P=' + String(r.p).padEnd(4) + ' F=' + String(r.fl).padEnd(4)
+      + (r.ms / 1000).toFixed(1) + 's');
+    if (r.verdict !== 'OK') console.log('      ↳ ' + r.tail);
+  }
+  if (listOnly) return { bad: 0, total: 0 };
+  const bad = rows.filter(x => x.verdict !== 'OK').length;
+  const tp = rows.reduce((s, x) => s + x.p, 0);
+  const tf = rows.reduce((s, x) => s + x.fl, 0);
+  console.log('  ---- ' + name + ': ' + (rows.length - bad) + '/' + rows.length + ' 套件通过, '
+    + tp + ' PASS / ' + tf + ' FAIL' + (blocking ? '  (阻塞)' : '  (仅告警)') + ' ----');
+  return { bad, total: rows.length, tp, tf };
+}
+
+const g1 = runGroup('CORE', CORE, true);
+const g2 = onlyCore ? { bad: 0 } : runGroup('OPTIONAL', OPTIONAL, false);
+
+if (listOnly) process.exit(0);
+
+console.log('\n================================================');
+if (g1.bad === 0) console.log('CORE 全绿 → 可以发布');
+else console.log('CORE 有 ' + g1.bad + ' 个套件未通过 → 禁止发布');
+if (!onlyCore && g2.bad) console.log('OPTIONAL ' + g2.bad + '/' + g2.total + ' 未通过（多为环境依赖，见 scripts/REGRESSION.md）');
+console.log('================================================');
+process.exit(g1.bad === 0 ? 0 : 1);

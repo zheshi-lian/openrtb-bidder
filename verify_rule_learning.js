@@ -82,7 +82,14 @@ const toCsv = (rows) => ['industry,goal,channel,creative,bid,hour,crowd,clicked,
   console.log('  Bayes 最优 AUC      = ' + bayes.toFixed(4) + '   （任何人不可能超过：标签是伯努利采样，含本征噪声）');
 
   // ② 训练前：当前生产模型在这套规则上的表现（应≈随机，因为规则是新的）
-  const MODEL = path.join(__dirname, 'models', 'reallog_finetuned.esmm.json');
+  // 本地副本（models/）不存在时回退 ml-pipeline —— finetune 的实际输出路径见 package.json
+  // 的 finetune script（--out ../ml-pipeline/models/reallog_finetuned.esmm.json）。
+  // 此前写死 models/ 下，文件不在那里 → ENOENT 直接崩，整套规则学习对比一项都跑不到。
+  const MODEL = (() => {
+    const local = path.join(__dirname, 'models', 'reallog_finetuned.esmm.json');
+    try { require.resolve(local); return local; } catch (e) {}
+    return path.join(__dirname, '..', 'ml-pipeline', 'models', 'reallog_finetuned.esmm.json');
+  })();
   const neural = require('d:/训练数据/AI广告/marketing-agent/agent-core/model/neural_cvr');
   const scoreWith = (file, model) => {
     const P = [], L = [];

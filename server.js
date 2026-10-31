@@ -79,6 +79,7 @@ const smbEvent = require('./smb_event');           // SMB 龙虾主机：事件�
 const ltvModel = require('./ltv_model');           // pLTV 预估（BP §5.6 两步走·第一步：规则版代理；第二步塔规划中）
 const eventDict = require('./event_dict');         // 需求 v1 · E3：业务事件字典（埋点契约）+ SDK 事件喂进竞价侧 + 事件受众
 const sdkVersion = require('./sdk_version');       // 需求 v1 · F2：SDK 版本号唯一真源（snippet 用 ?v=stable）
+const convAuthStat = require('./conv_auth_stat');  // 转化回传凭据统计（持久化）：判断能否切 CONV_REQUIRE_AUTH 的依据
 const InsightEngine = require('./insights');       // AI 增长看板洞察层：异常归因 + 建议 + 一句结论
 const AutoBid = require('./auto_bid');             // Auto-bid 出价侧：bid = 基础出价 × multiplier(时段×形态×市场×价值档)
 const BudgetTuner = require('./budget_tuner');     // 预算自动调优（收益→预算无人值守闭环；广告主自助入口见 routes_growth）
@@ -2460,6 +2461,7 @@ async function init() {
       ['smbEvent', smbEvent],
       ['ltvModel', ltvModel],   // 纯计算模块：无 attachPool/initTables/init，CAP_MODULES 循环会自动跳过
       ['eventDict', eventDict], // E3：事件字典（attachPool + initTables 补 sdk_event 索引）
+      ['convAuthStat', convAuthStat], // 转化回传凭据统计（落库持久化，替代重启即丢的内存计数）
     ];
     for (const [nm, mod] of CAP_MODULES) {
       try {
@@ -2467,6 +2469,7 @@ async function init() {
         if (mod.initTables) await mod.initTables();
         if (mod.init) await mod.init();
         if (nm === 'intentPrivacy' && mod.startFlush) mod.startFlush();   // 过期意图/超期审计流水物理删除
+        if (nm === 'convAuthStat' && mod.startFlush) mod.startFlush();    // 转化凭据统计 30s 批量落库
         if (nm === 'identity' && mod.load) await mod.load();
         if (nm === 'identity' && mod.startFlush) mod.startFlush();
         if (nm === 'retarget' && mod.startFlush) mod.startFlush();
@@ -4884,28 +4887,45 @@ async function convAuth(req, res, next) {
     const apiKey = String(req.headers['x-api-key'] || req.query.api_key || '').trim();
     const trackKey = String(req.headers['x-track-key'] || req.query.track_key || '').trim();
     const bearer = String(req.headers.authorization || '').trim();
+    // 观测：凭据类型落库（conv_auth_stat，30s 批量 UPSERT）。
+    // 原先只有 cache.incr('conv_auth_*')——那是【内存计数、重启即清零】，注释里却写着
+    // "先看清存量调用量再切 CONV_REQUIRE_AUTH"，两者矛盾：拿会清零的数去决策就是盲切。
+    const statCtx = () => {
+      const b = req.body || {}, q = req.query || {};
+      return {
+        imp: String(b.imp || q.imp || '').slice(0, 64),
+        pub: String(b.pub || q.pub || b.publisher || '').slice(0, 128),
+        ip: String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64),
+      };
+    };
     if (/^pub_/i.test(apiKey)) {
       const [[p]] = await pool.query('SELECT domain FROM publishers WHERE api_key=?', [apiKey]).catch(() => [[]]);
-      if (p) { req.convAuth = { mode: 'api_key', publisher: String(p.domain || ''), advertiser: '' }; return next(); }
+      if (p) { convAuthStat.record('api_key'); req.convAuth = { mode: 'api_key', publisher: String(p.domain || ''), advertiser: '' }; return next(); }
+      convAuthStat.record('bad_api_key');
       return res.status(401).json({ error: 'invalid api_key', code: 'BAD_API_KEY' });
     }
     if (/^tk_/i.test(trackKey)) {
       const [[a]] = await pool.query('SELECT advertiser FROM attrib_app WHERE track_key=? AND enabled=1', [trackKey]).catch(() => [[]]);
-      if (a) { req.convAuth = { mode: 'track_key', publisher: '', advertiser: String(a.advertiser || '') }; return next(); }
+      if (a) { convAuthStat.record('track_key'); req.convAuth = { mode: 'track_key', publisher: '', advertiser: String(a.advertiser || '') }; return next(); }
+      convAuthStat.record('bad_track_key');
       return res.status(401).json({ error: 'invalid track_key', code: 'BAD_TRACK_KEY' });
     }
     if (/^bearer\s+/i.test(bearer)) {
       const acc = security.accountFromReq(req);
       if (acc && (acc.t === 'advertiser' || acc.t === 'admin')) {
+        convAuthStat.record('token');
         req.convAuth = { mode: 'token', publisher: '', advertiser: String(acc.s || '') };
         return next();
       }
+      convAuthStat.record('bad_token');
       return res.status(401).json({ error: 'invalid token', code: 'BAD_TOKEN' });
     }
     if (process.env.CONV_REQUIRE_AUTH === '1') {
+      convAuthStat.record('blocked', statCtx());
       return res.status(401).json({ error: 'unauthorized', code: 'CONV_AUTH_REQUIRED',
         hint: '请携带 X-Api-Key: pub_xxx（媒体服务端密钥）、X-Track-Key: tk_xxx（广告主应用密钥）或 Bearer 登录令牌。' });
     }
+    convAuthStat.record('anon', statCtx());
     req.convAuth = { mode: 'anon', publisher: '', advertiser: '' };
     return next();
   } catch (e) { return res.status(500).json({ error: e.message }); }
@@ -6686,6 +6706,10 @@ require('./routes_creative_lib')({ app, pool, security });
 //    "计划全就绪却 0 曝光"散落在六七道闸口（审核/启停/余额/三粒度/出价与底价/素材/品类地域），
 //    任何一道没过都表现为同一个现象。以前排障靠猜，现在一次请求给逐项清单 + 每项"怎么解决"。
 require('./routes_campaign_diag')({ app, pool, security });
+// ④-e2 转化回传凭据统计（admin 只读）：GET /api/admin/conv-auth-stats?days=30
+//   CONV_REQUIRE_AUTH 一直不能切的根因：原来的 conv_auth_* 是内存计数、重启即清零，
+//   没有可信依据判断"存量匿名调用方有多少"。本端点读落库统计并直接给出能否切的建议。
+require('./routes_conv_auth')({ app, pool, security, convAuthStat });
 // ④-f 账号与主体的运营处置（外置）：
 //   POST /api/admin/account/change-email —— 换登录邮箱（此前无接口，只能手工改库）
 //   POST /api/admin/publisher/merge     —— 合并同一站点被建成的两个开发者主体

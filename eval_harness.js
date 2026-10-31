@@ -23,8 +23,14 @@ const calibration = require('./ml/calibration');   // 与在线 neural_bridge �
 const A = {};
 for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) A[process.argv[i].slice(2)] = process.argv[i + 1];
 
-// 默认指向本地副本（models/ 纯 ASCII 相对路径，避免 PowerShell 读取中文路径时的编码问题）
-const MODEL = A.model || process.env.NEURAL_MODEL || path.join(__dirname, 'models', 'reallog_finetuned.esmm.json');
+// 默认指向本地副本（models/ 纯 ASCII 相对路径，避免 PowerShell 读取中文路径时的编码问题）；
+// 本地副本不存在时回退 ml-pipeline（finetune 实际输出位置）。此前写死 models/ → ENOENT 直接崩。
+const _defaultModel = (() => {
+  const local = path.join(__dirname, 'models', 'reallog_finetuned.esmm.json');
+  try { require.resolve(local); return local; } catch (e) {}
+  return path.join(__dirname, '..', 'ml-pipeline', 'models', 'reallog_finetuned.esmm.json');
+})();
+const MODEL = A.model || process.env.NEURAL_MODEL || _defaultModel;
 const FILE = A.file || (A.data === 'criteo'
   ? 'd:/训练数据/AI广告/ml-pipeline/sample/criteo_sample.txt'
   : 'd:/训练数据/AI广告/ml-pipeline/sample/reallog_sample.csv');

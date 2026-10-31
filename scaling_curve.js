@@ -53,7 +53,11 @@ const toCsv = (rows) => ['industry,goal,channel,creative,bid,hour,crowd,clicked,
   const dir = path.join(__dirname, 'data'); fs.mkdirSync(dir, { recursive: true });
   const out = [];
   // 0 = 不训练（当前生产模型）
-  const BASE_MODEL = path.join(__dirname, 'models', 'reallog_finetuned.esmm.json');
+  const BASE_MODEL = (() => {
+    const local = path.join(__dirname, 'models', 'reallog_finetuned.esmm.json');
+    try { require.resolve(local); return local; } catch (e) {}
+    return path.join(__dirname, '..', 'ml-pipeline', 'models', 'reallog_finetuned.esmm.json');
+  })();
   {
     const P = [], L = [];
     for (const r of holdout) { P.push(neural.predict(BASE_MODEL, r).ctr); L.push(r.clicked); }
