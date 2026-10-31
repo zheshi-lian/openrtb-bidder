@@ -40,9 +40,10 @@
   .safe-tip{margin-top:7px;font-size:11.5px;line-height:1.7;color:#64748b;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif,sans-serif}
 </style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 <style>
-  /* 注册表单有意保持 480px 的阅读宽度：全站改为通栏左对齐后，
-     不能让注册表单被拉到整屏宽。这里在 design.css 之后覆盖，保持窄栏但改为左对齐。 */
-  body>.wrap{max-width:480px;margin:0;padding:26px 16px 60px}
+  /* 注册表单保持 480px 居中窄栏（2026-10-31 恢复用户确认版式）：
+     10-24 并行会话快照（b982dc6）把本页覆盖成 margin:0 左对齐并入库，此后一直没被恢复；
+     用户裁决的「全站通栏左对齐」只针对演示模块页面（e5d8f08），不含注册页。
+     head 里的 .wrap{margin:0 auto} 即原版居中，这里不再覆盖。 */
 </style>
 </head>
 <body>
