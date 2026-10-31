@@ -1020,6 +1020,12 @@
       var j = await r.json().catch(function () { return null; });
       out.serverVerdict = j;
       out.granted = !!(j && (j.granted === true || j.ok === true));
+      // 中继响应的透传字段（2026-10-31 修复）：媒体的发奖中继常在响应里带回业务结果
+      // （如 t2i 的 credits 余额）。此前只有演示代签路径回传 credits，生产 S2S 路径丢弃
+      // ——页面拿到 r.credits === undefined，奖励服务端已入账但 UI 不刷新（实测 image-tool
+      // 看视频 +1 显示不更新的根因；服务端 reward_log/t2i_reward 均已正常入账）。
+      if (j && j.credits != null) out.credits = j.credits;
+      if (j && j.credited != null) out.credited = j.credited;
       if (!out.granted) {
         if (j && (j.pending === 'await_s2s' || j.verdict === 'await_s2s' || j.pending === true)) { out.reason = 'AWAIT_S2S'; out.pending = true; }
         else out.reason = (j && (j.reason || j.why)) || ('HTTP_' + r.status);

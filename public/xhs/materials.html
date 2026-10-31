@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小红书素材总览 · AppLink 免费产品</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#12141a;--card:#171a23;--line:#2a2e3a;--txt:#eceef2;--mut:#9aa0ad;--acc:#c4b5fd}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:"Montserrat","PingFang SC","Microsoft YaHei",sans-serif;padding:26px 18px 60px}
+  .wrap{max-width:1100px;margin:0}
+  h1{font-size:21px;margin:0 0 6px}
+  .sub{color:var(--mut);font-size:13px;line-height:1.8;margin-bottom:22px}
+  h2{font-size:15px;margin:26px 0 10px;color:var(--acc)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .card img,.card video{width:100%;display:block;background:#0c0d12;max-height:280px;object-fit:cover}
+  .card .m{padding:9px 11px;font-size:12px;line-height:1.7;color:var(--mut)}
+  .card .m b{color:var(--txt);display:block;margin-bottom:2px}
+  .card .m code{display:block;background:#0c0d12;padding:5px 7px;border-radius:6px;margin-top:5px;color:#a5e8fb;word-break:break-all;cursor:pointer;font-size:11px}
+  .card .m .dl{display:inline-block;margin-top:6px;color:var(--acc);text-decoration:none}
+  .step{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:13px 16px;margin-bottom:10px;font-size:13px;line-height:1.9;color:var(--mut)}
+  .step b{color:var(--txt)}
+  .step a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>小红书素材总览</h1>
+  <p class="sub">全部已生成素材集中在这里（含还在别处的），图片点击可放大、右键/长按可存；<code>prompt</code> 点一下即复制。发布时统一带落地链接：<b>https://dellai.xyz/xhs/?utm_source=xhs</b>（bio 链接）。</p>
+
+  <h2>① AI 美图 · 文生图生成图（1024×1024，可直接发图）</h2>
+  <div class="grid" id="genGrid"></div>
+
+  <h2>② AI 文生视频 · 广告位成片（mp4，视频笔记用）</h2>
+  <div class="grid" id="vidGrid"></div>
+
+  <h2>③ 星座站 · 12 星座分享图（1200×630，图文笔记封面可用）</h2>
+  <div class="grid" id="ogGrid"></div>
+
+  <h2>④ 模板海报 SVG（20 张，创意自动化兜底海报）</h2>
+  <div class="grid" id="posterGrid"></div>
+
+  <h2>⑤ 需要现场生成的动态卡（每天不同，打开页面→生成→保存）</h2>
+  <div class="step"><b>每日星签（撕页卡）：</b>打开 <a href="/tool/star-cal.html" target="_blank">/tool/star-cal.html</a> → 撕开今天的签 → 「⬇ 保存图片」→ 得到当日 9:16 星签卡。每天内容不同，适合日更。</div>
+  <div class="step"><b>星座运势分享卡（9:16）：</b>打开 <a href="/tool/astro/" target="_blank">/tool/astro/</a> 选星座 → 生成运势 → 「生成分享图」→ 移动端调起系统分享 / 桌面自动下载 PNG。12 星座 × 今日/本周/本月。</div>
+  <div class="step"><b>塔罗每日一抽：</b>打开 <a href="/tool/tarot.html" target="_blank">/tool/tarot.html</a> → 抽牌后截屏结果卡（结果区自带卡片样式）。</div>
+
+  <h2>⑥ 发布规范（写在前面，省得返工）</h2>
+  <div class="step">图片文字占比别过高（平台限流）；AI 生成内容记得带「AI 生成」标注；落地链接放 bio 或评论区置顶，正文内不放外链。互动测试类笔记用「评论区扣星座名」话术引导，转化到 <a href="/xhs/" target="_blank">/xhs/</a> 落地页。</div>
+</div>
+<script>
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function card(media, title, meta, href, copyText){
+  return '<div class="card">' + media +
+    '<div class="m"><b>' + esc(title) + '</b>' + esc(meta) +
+    (copyText ? '<code onclick="try{navigator.clipboard.writeText(this.textContent);this.textContent=\\'已复制 ✓\\'}catch(e){}">' + esc(copyText) + '</code>' : '') +
+    (href ? '<a class="dl" href="' + href + '" download>⬇ 下载原图</a>' : '') +
+    '</div></div>';
+}
+var GENS = [
+  { f: 'gen_a8314b7b3fae16fa.png', p: '吉卜力风格的夏日海边小镇，午后微风，轻柔手绘动画插画风格，干净的形状与柔和的配色，画面温暖治愈，无文字' },
+  { f: 'gen_eb460d9c217fcdd1.png', p: '吉卜力风格的夏日海边小镇（同 prompt 二次生成）' },
+  { f: 'gen_e6bacc72bd980e81.png', p: '一只橘猫在窗台晒太阳，光斑缓缓移动，轻柔手绘动画插画风格，干净的形状与柔和的配色，画面温暖治愈，无文字' },
+  { f: 'gen_2fe1cc34596adca7.png', p: '（prompt 记录乱码，图仍在）' },
+  { f: 'gen_637604bf3c8248d8.png', p: '（prompt 未留档，图仍在）' },
+];
+document.getElementById('genGrid').innerHTML = GENS.map(function(g){
+  return card('<img loading="lazy" src="/uploads/' + g.f + '" alt="">', g.f.slice(0,18), '1024×1024 · /uploads/' + g.f, '/uploads/' + g.f, g.p);
+}).join('');
+var VIDS = [
+  ['t2v-塔罗-1030.mp4', '塔罗 · 成片'], ['t2v-塔罗钩子-1030.mp4', '塔罗 · 钩子开场'],
+  ['t2v-星座互动-1030.mp4', '星座 · 互动'], ['t2v-星座站-1030.mp4', '星座站 · 成片'],
+  ['t2v-紫微-1030.mp4', '紫微 · 成片'], ['t2v-紫微钩子-1030.mp4', '紫微 · 钩子开场'],
+  ['gen_295ecc4e677aa966.mp4', 'AI 生成片段'],
+];
+document.getElementById('vidGrid').innerHTML = VIDS.map(function(v){
+  return card('<video src="/uploads/' + v[0] + '" controls preload="metadata" muted></video>', v[1], '/uploads/' + v[0], '/uploads/' + v[0], '');
+}).join('');
+var SIGNS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
+var CN = { aries:'白羊', taurus:'金牛', gemini:'双子', cancer:'巨蟹', leo:'狮子', virgo:'处女', libra:'天秤', scorpio:'天蝎', sagittarius:'射手', capricorn:'摩羯', aquarius:'水瓶', pisces:'双鱼' };
+document.getElementById('ogGrid').innerHTML = SIGNS.map(function(s){
+  return card('<img loading="lazy" src="/tool/astro/og-' + s + '.png" alt="">', '星座站 OG · ' + CN[s], '1200×630 · /tool/astro/og-' + s + '.png', '/tool/astro/og-' + s + '.png', '');
+}).join('') + card('<img loading="lazy" src="/tool/astro/og.png" alt="">', '星座站 OG · 通用', '1200×630 · /tool/astro/og.png', '/tool/astro/og.png', '');
+var POSTERS = ['poster_03241ce1d324c652.svg','poster_061f8b1520fec748.svg','poster_15bab980a11048bc.svg','poster_25cc50d55014dc3f.svg','poster_2c72821d7db22d43.svg','poster_33875f855a9da374.svg','poster_35eb30ec07a8365a.svg','poster_39e0d2b966267d28.svg','poster_4251f9ae6c05bd31.svg','poster_44232d8633a315f2.svg','poster_512aecc10b8c32da.svg','poster_670eaa0ec04954a6.svg','poster_682f38b36665d1cc.svg','poster_6cc6fecb728f7a94.svg','poster_73b6a5978e3e1115.svg','poster_77d72b1c7448e021.svg','poster_9fee07a229dd47fc.svg','poster_c3dbee7e0aa97650.svg','poster_c873b37b196b8a53.svg','poster_d19917109292a8fd.svg','poster_d245f2e923bad548.svg','poster_fb26680cc37ecd9a.svg','poster_fd95c35c9353c5a2.svg'];
+document.getElementById('posterGrid').innerHTML = POSTERS.map(function(p){
+  return card('<img loading="lazy" src="/uploads/' + p + '" alt="">', p.slice(7,19), '/uploads/' + p, '/uploads/' + p, '');
+}).join('');
+</script>
+</body>
+</html>

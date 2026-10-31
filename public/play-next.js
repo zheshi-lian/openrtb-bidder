@@ -15,7 +15,7 @@
     { id: 'astrology-seo', emoji: '☾', name: '12 星座站', line: '吉凶预警与星座速配', href: '/tool/astro/' },
     { id: 'ziwei', emoji: '☯', name: 'AI 紫微斗数', line: '一张命盘看十年大运', href: '/tool/ziwei.html' },
     { id: 'tarot', emoji: '🔮', name: 'AI 塔罗', line: '抽今天的牌，翻面即解读', href: '/tool/tarot.html' },
-    { id: 'image', emoji: '◈', name: 'AI 文生视频', line: '一句话生成 5 秒成片', href: '/tool/image-tool.html' },
+    { id: 'image', emoji: '◈', name: 'AI 美图', line: '一句话生成风格插画', href: '/tool/image-tool.html' },
     { id: 'writing', emoji: '✎', name: 'AI 写作助手', line: '小红书/邮件/口播直接出稿', href: '/tool/writing-assistant.html' },
     { id: 'homework', emoji: '▤', name: '家庭作业本', line: '作业自动拆成家庭日历', href: '/tool/homework.html' }
   ];

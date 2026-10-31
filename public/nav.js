@@ -215,7 +215,7 @@ window.__APPLINK_DEMO = {
       { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽 Tarot', en: 'AI Tarot' },
       { href: '/tool/star-cal.html', label: '每日星签 · 撕一页 Daily Star Sign', en: 'Daily Star Sign' },
       { href: '/tool/ziwei.html', label: 'AI 紫微斗数 Ziwei Doushu', en: 'Zi Wei Dou Shu' },
-      { href: '/tool/image-tool.html', label: 'AI 文生视频 Text-to-Video', en: 'Text to Video' },
+      { href: '/tool/image-tool.html', label: 'AI 美图 · 一句话生成插画', en: 'Text to Image' },
       { href: '/tool/homework.html', label: '家庭作业本 · 家庭日历 Homework Planner', en: 'Family Calendar' },
       { href: '/tool/writing-assistant.html', label: 'AI 写作助手 Writing Assistant', en: 'AI Writing' },
       { href: '/app-report.html', label: 'App 情报查询', en: 'App Intel' },
