@@ -213,6 +213,7 @@ window.__APPLINK_DEMO = {
       { href: '/tool/astro/', label: 'AI 星座运势 · 12 星座站 Horoscope', en: '12 Sign Site' },
       { href: '/tool/astrology.html', label: 'AI 星座运势 · 心理版 Psych Edition', en: 'Interactive' },
       { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽 Tarot', en: 'AI Tarot' },
+      { href: '/tool/star-cal.html', label: '每日星签 · 撕一页 Daily Star Sign', en: 'Daily Star Sign' },
       { href: '/tool/ziwei.html', label: 'AI 紫微斗数 Ziwei Doushu', en: 'Zi Wei Dou Shu' },
       { href: '/tool/image-tool.html', label: 'AI 文生视频 Text-to-Video', en: 'Text to Video' },
       { href: '/tool/homework.html', label: '家庭作业本 · 家庭日历 Homework Planner', en: 'Family Calendar' },

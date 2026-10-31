@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>今日星历 · 每天撕一页，抽你的吉凶签</title>
-<meta name="description" content="每日撕一页的纸质星历：撕开今天的吉凶签，宜忌一目了然，一键生成可分享的星历卡片。每天回访，每天一张。">
+<title>每日星签 · 每天撕一页，抽你的吉凶签</title>
+<meta name="description" content="每天撕一页的纸质星签：撕开今天的吉凶签，宜忌一目了然，一键生成可分享的星签卡片。每天回访，每天一张。">
 <link rel="canonical" href="https://dellai.xyz/tool/star-cal.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="今日星历 · 每天撕一页">
+<meta property="og:title" content="每日星签 · 每天撕一页">
 <meta property="og:description" content="撕开今天的吉凶签，生成可分享的星历卡片。">
 <meta property="og:image" content="https://dellai.xyz/free-tools-og.png">
 <meta property="og:url" content="https://dellai.xyz/tool/star-cal.html">
@@ -27,6 +27,7 @@
   .cal-stack{position:relative}
   .cal-today{position:relative;background:linear-gradient(160deg,#1d1638,#120d24);border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;box-shadow:0 18px 44px -28px rgba(0,0,0,.8)}
   .cal-seal{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gold);color:#241a05;font-size:12px;font-weight:800;padding:3px 14px;border-radius:999px;letter-spacing:3px}
+  .cal-date{font-size:13px;color:var(--mut);letter-spacing:3px;margin:8px 0 2px}
   .cal-lv{font-size:26px;font-weight:800;color:var(--gold);margin:8px 0 6px}
   .cal-text{font-size:18px;color:#ece7f6;line-height:1.7;margin-bottom:14px}
   .cal-do{color:#86efac;font-size:14px;margin:3px 0}
@@ -54,12 +55,12 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>今日星历</h1>
-    <p class="sub">每天撕一页的纸质星历：撕开今天的吉凶签，宜忌一目了然，一键生成可分享的星历卡片。</p>
+    <h1>每日星签</h1>
+    <p class="sub">每天撕一页的纸质星签：撕开今天的吉凶签，宜忌一目了然，一键生成可分享的星签卡片。</p>
   </header>
 
   <div class="panel">
-    <h2>今日星历</h2>
+    <h2>每日星签</h2>
     <div class="cal-stack" id="calStack"></div>
     <div class="cal-tomorrow" id="calTomorrow"></div>
     <div class="ad-cta" id="adCta">想提前看明天？<b>看一条短视频广告，解锁明日运势签</b>
@@ -73,7 +74,7 @@
   </div>
 </div>
 
-<script src="/nav.js?v=6fe4f5d1d0"></script>
+<script src="/nav.js?v=723a652091"></script>
 <script src="/footer.js?v=76383f83cb"></script>
 <script src="/play-next.js?v=1a2d75802d" defer></script>
 <script src="/track.js?v=e18022660a" data-app="starcal" defer></script>
@@ -175,7 +176,7 @@
     x.strokeRect(40, 40, W - 80, H - 80); x.strokeRect(56, 56, W - 112, H - 112);
     x.textAlign = 'center';
     x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
-    x.fillText('今日星历 · ' + day, W / 2, 150);
+    x.fillText('每日星签 · ' + calDateInfo(0).md + ' ' + calDateInfo(0).wk, W / 2, 150);
     x.fillStyle = '#f3d98b'; x.font = '800 76px system-ui';
     x.fillText(q[1] + ' ' + q[0] + '签', W / 2, 270);
     x.fillStyle = '#ece7f6'; x.font = '400 44px system-ui';
@@ -208,14 +209,14 @@
           var file = new File([blob], 'star-calendar.png', { type: 'image/png' });
           var shared = false;
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: '今日星历' }).then(function () { track('share_success', { method: 'image_native' }); }, function () {});
+            navigator.share({ files: [file], title: '每日星签' }).then(function () { track('share_success', { method: 'image_native' }); }, function () {});
             shared = true;
           }
           var url = URL.createObjectURL(blob);
           var ov = document.createElement('div');
           ov.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,18,.8);display:grid;place-items:center;z-index:120;padding:16px';
           ov.innerHTML = '<div style="background:#151027;border:1px solid #2b2350;border-radius:16px;padding:14px;max-width:400px;width:100%;text-align:center">' +
-            '<div style="color:#ece7f6;font-weight:700;margin-bottom:10px">你的今日星历</div>' +
+            '<div style="color:#ece7f6;font-weight:700;margin-bottom:10px">你的每日星签</div>' +
             '<img src="' + url + '" style="width:100%;border-radius:12px;display:block">' +
             '<a href="' + url + '" download="star-calendar.png" style="display:block;margin-top:10px;padding:10px;border-radius:10px;background:linear-gradient(135deg,#f3d98b,#a78bfa);color:#241a05;font-weight:700;text-decoration:none">⬇ 保存图片</a>' +
             '<p style="font-size:11px;color:#9a8fb8;margin:8px 0 0">' + (shared ? '系统分享已唤起' : '长按图片也可保存/转发') + '</p>' +
@@ -226,7 +227,7 @@
           track('share_success', { method: 'image' });
         }, 'image/png');
       } catch (e) {
-        var t = '我的今日星历【' + q[0] + '】' + q[2] + ' —— 宜' + q[3][0] + '，忌' + q[4] + '。撕一页你的 👉 ' + location.origin + '/tool/star-cal/';
+        var t = '我的每日星签【' + q[0] + '】' + q[2] + ' —— 宜' + q[3][0] + '，忌' + q[4] + '。撕一页你的 👉 ' + location.origin + '/tool/star-cal/';
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { sh.textContent = '已复制 ✓'; track('share_success', { method: 'copy' }); });
       }
     };
@@ -240,6 +241,7 @@
     stack.innerHTML =
       '<div class="cal-today">' +
       '<span class="cal-seal">宜</span>' +
+      '<div class="cal-date">' + calDateInfo(0).md + ' ' + calDateInfo(0).wk + '</div>' +
       '<div class="cal-lv">' + q[1] + ' ' + q[0] + '签</div>' +
       '<div class="cal-text">' + esc(q[2]) + '</div>' +
       '<div class="cal-do">宜 · ' + esc(q[3][0]) + ' ／ ' + esc(q[3][1]) + '</div>' +

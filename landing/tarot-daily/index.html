@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>今天的牌已经替你抽好了 · 塔罗每日一抽</title>
+<meta name="description" content="每天一张塔罗牌，一秒钟看完今日指引。免费，不用注册。">
+<style>
+  :root{--bg:#070a14;--card:#101728;--line:#1f2b45;--tx:#e9eefb;--dim:#8ea0bd;--a1:#6366f1;--a2:#a78bfa;--ok:#34d399}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 50% -10%,#1b2242 0%,var(--bg) 55%);color:var(--tx);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+  .wrap{max-width:600px;margin:0 auto;padding:40px 20px 64px}
+  .tag{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--a2);border:1px solid var(--line);border-radius:999px;padding:4px 12px;margin-bottom:16px}
+  h1{font-size:27px;line-height:1.35;font-weight:700;margin-bottom:8px}
+  h1 b{background:linear-gradient(92deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--dim);margin-bottom:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px}
+  .date{font-size:12.5px;color:var(--dim);letter-spacing:.06em;margin-bottom:14px}
+  .face{display:flex;align-items:center;gap:18px}
+  .sigil{flex:0 0 92px;height:132px;border-radius:12px;border:1px solid #3b3a66;
+    background:linear-gradient(160deg,#241f4d,#12102a 60%,#0c0b18);display:flex;align-items:center;justify-content:center;font-size:38px}
+  .name{font-size:20px;font-weight:700;margin-bottom:4px}
+  .pos{font-size:12px;color:var(--a2);letter-spacing:.1em;margin-bottom:8px}
+  .mean{color:#c8d4ee;font-size:14.5px}
+  .do{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);font-size:14px;color:#c8d4ee}
+  .do b{color:var(--ok)}
+  .cta{display:block;text-align:center;text-decoration:none;background:linear-gradient(92deg,var(--a1),var(--a2));color:#0b0a18;
+    font-weight:800;font-size:16px;padding:14px;border-radius:12px;margin-top:6px}
+  .cta:hover{filter:brightness(1.07)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .slot{background:#0c1220;border:1px solid var(--line);border-radius:10px;padding:12px 10px;text-align:center}
+  .slot b{display:block;font-size:13px;margin-bottom:3px}
+  .slot span{font-size:11.5px;color:var(--dim)}
+  footer{text-align:center;color:#4d5c78;font-size:12px;margin-top:26px;line-height:1.9}
+  footer a{color:#7d8fb3}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">塔罗 · 每日一抽 · 免费</span>
+  <h1>今天的牌，<b>已经替你抽好了</b></h1>
+  <p class="sub">每天一张，一句话告诉你今天该把力气花在哪。不用注册，不用下载。</p>
+
+  <div class="card">
+    <div class="date" id="today">今天</div>
+    <div class="face">
+      <div class="sigil" id="sigil">✦</div>
+      <div>
+        <div class="name" id="cardName">正在翻牌…</div>
+        <div class="pos" id="cardPos">今日指引</div>
+        <div class="mean" id="cardMean"></div>
+      </div>
+    </div>
+    <div class="do" id="cardDo"></div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:14px;font-weight:700;margin-bottom:4px">想要更具体？加两个位置就成三牌阵</div>
+    <div style="font-size:13px;color:var(--dim)">过去 / 现在 / 未来 各一张，AI 会把三张牌连成一个完整的故事。</div>
+    <div class="grid">
+      <div class="slot"><b>过去</b><span>这件事从哪来</span></div>
+      <div class="slot"><b>现在</b><span>你正卡在哪</span></div>
+      <div class="slot"><b>未来</b><span>下一步怎么走</span></div>
+    </div>
+    <a class="cta" id="cta" href="/tool/tarot.html">继续抽三牌阵（免费）→</a>
+  </div>
+
+  <footer>
+    塔罗解读用于自我观察，不构成医疗、投资或法律建议。<br>
+    页面由 AppLink 平台自托管 · <a href="/privacy.html">隐私政策</a>
+  </footer>
+</div>
+<script src="/track.js?v=plat1" data-app="tarot" defer></script>
+<script>
+(function () {
+  // 今日牌：按日期确定性抽取，同一天所有访客看到同一张（可复核、不随机骗人）
+  var DECK = [
+    { n: '愚人', s: '🃏', m: '新的开始往往看起来像冒险。今天允许自己什么都不会就出发。', d: '适合：试一件没做过的小事；别急着做长期承诺。' },
+    { n: '魔术师', s: '🪄', m: '你手里的资源比你以为的多，缺的只是把它们摆到桌面上。', d: '适合：把想法讲给别人听；别等“准备充分”。' },
+    { n: '女祭司', s: '🌙', m: '答案在你心里，只是被噪音盖住了。今天先别问别人。', d: '适合：独处半小时；别在情绪高点回消息。' },
+    { n: '皇后', s: '🌷', m: '把精力放回“养”这件事上：人、项目、身体都需要时间。', d: '适合：照顾一件长期的事；别用消耗换进度。' },
+    { n: '皇帝', s: '🏛️', m: '模糊的地方需要一条规则来收口。你今天可以定这条规则。', d: '适合：明确边界与负责人；别用强硬掩盖没想清楚。' },
+    { n: '恋人', s: '💞', m: '真正的选择不是“都对”，而是你愿意为哪一个承担代价。', d: '适合：做一次取舍；别两头都留着。' },
+    { n: '战车', s: '🐎', m: '方向对了，速度才有意义。今天先确认方向，再踩油门。', d: '适合：推进一件拖了很久的事；别用忙碌代替判断。' },
+    { n: '力量', s: '🦁', m: '真正的力量是温和而坚定，不是把声音压过别人。', d: '适合：谈一次难谈的话；别硬碰硬。' },
+    { n: '隐者', s: '🕯️', m: '向外找答案的时间够多了，今天把灯转向里面。', d: '适合：复盘、写下来；别在人群里做决定。' },
+    { n: '命运之轮', s: '🎡', m: '有些变化不由你决定，但你可以决定怎么接。', d: '适合：顺势调整计划；别和周期对抗。' },
+    { n: '正义', s: '⚖️', m: '把该算的账算清，心里才会轻。今天适合讲事实，不适合讲情绪。', d: '适合：对齐口径与权益；别含糊过关。' },
+    { n: '星星', s: '✨', m: '希望不是盲目乐观，是你愿意再做一次的那点力气。', d: '适合：重启搁置的事；别把期待寄在别人身上。' },
+    { n: '月亮', s: '🌘', m: '看不清楚的时候，先别下结论。今天的信息可能有缺口。', d: '适合：多问一句、多核一次；别凭想象补剧情。' },
+    { n: '太阳', s: '☀️', m: '今天是表达和被看见的好日子，别把自己藏起来。', d: '适合：公开你的成果；别过度谦虚。' },
+    { n: '审判', s: '📯', m: '旧事翻出来不是为了重演，是为了做个了结。', d: '适合：给出结论；别反复回看同一段聊天记录。' }
+  ];
+  var d = new Date();
+  var key = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
+  var c = DECK[key % DECK.length];
+  var dateStr = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · 星期' + '日一二三四五六'[d.getDay()];
+  document.getElementById('today').textContent = dateStr;
+  document.getElementById('sigil').textContent = c.s;
+  document.getElementById('cardName').textContent = c.n;
+  document.getElementById('cardMean').textContent = c.m;
+  document.getElementById('cardDo').innerHTML = '<b>' + c.d.split('；')[0].replace('适合：', '今天适合：') + '</b><br>' +
+    c.d.split('；').slice(1).join('；').replace('别', '但别');
+
+  // 归因透传：广告点击带来的 imp/cid/pub 原样带进产品页，注册/深度解锁仍能回到计划
+  try {
+    var q = new URLSearchParams(location.search);
+    var keep = ['imp', 'cid', 'pub', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+    var out = [];
+    keep.forEach(function (k) { var v = q.get(k); if (v) out.push(k + '=' + encodeURIComponent(v)); });
+    if (out.length) document.getElementById('cta').href = '/tool/tarot.html?' + out.join('&');
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
