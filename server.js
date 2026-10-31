@@ -3249,7 +3249,29 @@ function ingestSdkIntel(br) {
 }
 
 app.post('/openrtb2/bid', async (req, res) => {
-  const br = req.body || {};
+  let br = req.body || {};
+  // ── 私有协议直连入口（P1-6 收尾 2026-10-31）────────────────────────────
+  // AppLovin/Pangle 私有格式请求在此识别 → 归一化 → 转成内部 OpenRTB，走同一套拍卖。
+  // 安全边界：只对「没有 imp 数组」的请求体尝试识别（标准 OpenRTB 接入方零触碰、零开销）；
+  // 识别不中或归一化失败按原样走后续流程（400/错误响应），PROTOCOL_INGEST=0 可整体关闭。
+  // 注意：响应仍是内部 OpenRTB 口径——私有协议的响应侧回译（bid response → partner 私有格式）
+  // 属对接联调范畴，待真实对方流量接入时按其规范补齐。
+  if (process.env.PROTOCOL_INGEST !== '0' && !Array.isArray(br.imp)) {
+    const _pf = require('./protocol/index');
+    const _partner = _pf.detect(req.headers, br);
+    if (_partner) {
+      const _norm = _pf.normalize(_partner, br);
+      const _rtb = _pf.toOpenRTB(_norm);
+      if (_norm.ok && _rtb) {
+        br = _rtb;
+        req.body = br;
+        cache.incr('protocol_ingest_' + _partner);
+      } else {
+        return res.status(400).json({ error: 'private protocol normalize failed', partner: _partner,
+          reason: _norm.reason || 'unknown', detail: _norm.error || '', hint: '可到 /api/protocol/normalize 用样例排查字段' });
+      }
+    }
+  }
   normalizeDeviceHints(br);   // P0-3：缺 os/w/h 先按 UA 补全，避免把 WebView 误判成 bot
   ingestSdkIntel(br);
   // ── tmax：买方给定的本次竞价预算（毫秒）──

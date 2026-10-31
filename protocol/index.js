@@ -65,4 +65,44 @@ function samples() {
   return out;
 }
 
-module.exports = { detect, normalize, samples, partners: Object.keys(adapters) };
+// 归一化结果 → 内部 OpenRTB 2.6 请求体：私有协议直连流量在竞价入口转成 br 后
+// 走同一套拍卖（bid_kernel 的特征工程只认 OpenRTB 字段，翻译在这里收口）。
+// 品类进 app.cat + imp[0].ext.cat（bid_kernel 的 ctxCats 两处都读）；形态进
+// imp[0].ext.ad_type，并按形态补 banner/video/instl 桩，保证下游格式判定不空转。
+function toOpenRTB(norm) {
+  if (!norm || !norm.ok) return null;
+  const cats = Array.isArray(norm.app.cats) ? norm.app.cats : [];
+  const placement = String(norm.imp.placement || '');
+  const impExt = {
+    ad_type: norm.imp.ad_type || 'banner',
+    cat: cats, cats,
+    partner: norm.partner,
+  };
+  if (placement) { impExt.ad_unit_id = placement; }
+  if (norm.features && norm.features.partner_ext) impExt.partner_ext = norm.features.partner_ext;
+  const imp = { id: norm.imp.id || '1', tagid: placement, bidfloor: Number(norm.imp.floor_cny) || 0, secure: 1, ext: impExt };
+  const at = impExt.ad_type;
+  if (at === 'banner' && (norm.imp.w || norm.imp.h)) imp.banner = { w: norm.imp.w || 0, h: norm.imp.h || 0 };
+  if (at === 'rewarded') imp.video = { w: norm.imp.w || 640, h: norm.imp.h || 480, mimes: ['video/mp4', 'video/webm'],
+    protocols: [2, 3, 5, 6], linearity: 1, minduration: 5, maxduration: Number(norm.imp.duration) || 30, skip: 0 };
+  if (at === 'interstitial') imp.instl = 1;
+  const out = {
+    id: norm.request.id || ('proto-' + Date.now()),
+    imp: [imp],
+    app: { bundle: norm.app.bundle || '', name: norm.app.name || '', cat: cats },
+    device: {
+      ua: norm.device.ua || '', ip: norm.device.ip || '',
+      geo: { country: norm.geo.country || '', lat: norm.geo.lat || undefined, lon: norm.geo.lon || undefined },
+      os: norm.device.platform || norm.device.os || '', osv: norm.device.osv || '',
+      make: norm.device.make || '', model: norm.device.model || '',
+      language: norm.device.language || '', w: norm.device.w || undefined, h: norm.device.h || undefined,
+    },
+    ext: { protocol: { partner: norm.partner, from: 'private_adapter', unmapped_count: (norm.unmapped || []).length } },
+  };
+  if (norm.request.tmax) out.tmax = norm.request.tmax;
+  if (norm.request.test) { out.test = 1; out.ext.test = 1; }
+  if (norm.user.id) out.user = { id: norm.user.id };
+  return out;
+}
+
+module.exports = { detect, normalize, samples, toOpenRTB, partners: Object.keys(adapters) };
