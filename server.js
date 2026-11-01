@@ -3950,9 +3950,10 @@ app.use(express.static('public', {
       // 带内容哈希的静态资源：内容变了 URL 就变，可以放心长期缓存
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     } else if (/\.html?$/i.test(filePath)) {
-      // 【2026-10-30 点击慢修复】与 home 路由同口径：浏览器 20s 短缓存 + CDN s-maxage。
-      // no-cache 时代每次跳页都打跨洋往返；现在 20s 内的重复点击 0 请求渲染，部署生效延迟 ≤20s。
-      res.setHeader('Cache-Control', 'public, max-age=20, must-revalidate, s-maxage=60, stale-while-revalidate=30');
+      // 【2026-11-02 点击慢二次修复】与 home 路由同口径（隧道税：公网 TTFB 1.2~2.2s vs 源站 31ms，
+      //   每 20s 过期一次 = 每次导航穿隧道回源校验）。现 60s 浏览器(SWR 后台刷新) + 边缘 300s + SWR 600s。
+      //   ⚠ 与 CF Browser TTL→Respect origin 配套；静态引用已全量刷 ?v=（_bump_versions.js）。
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
     }
     if (/[?&]v=[\w.-]+/.test(url) || /\.html?$/i.test(filePath)) {
       res.removeHeader('Pragma');

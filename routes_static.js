@@ -28,13 +28,13 @@ app.get(['/pub_sdk.js', '/pub-kit.js'], (req, res, next) => {
 });
 const HOME_HTML = path.join(__dirname, 'public', 'home.html');
 app.get(['/', '/home', '/home.html'], (req, res) => {
-  // 【2026-10-30 点击慢修复】HTML 缓存策略重定：
-  //   此前 no-cache → 每次点击跳页都打一次「边缘→隧道→源站」完整往返（跨洋实测 0.6~2s 起步），
-  //   且 CF 因邮箱混淆改写正文而剥掉 ETag → 重验证退化为全量重下，点击 = 1~2s 白屏。
-  //   现改为：浏览器 20s 短缓存（配合 nav/domainnav 的悬停预取，目录点击几乎 0 请求瞬时渲染）；
-  //   代价是部署后 HTML 最多 20s 旧界面（强刷绕过）——比旧事故口径（max-age=20+SWR300=5 分钟）收紧到 20s。
-  //   s-maxage/swr 给 CDN 用：配置 CF Cache Rule 缓存 HTML 后自动生效，浏览器侧不受影响。
-  res.setHeader('Cache-Control', 'public, max-age=20, must-revalidate, s-maxage=60, stale-while-revalidate=30');
+  // 【2026-11-02 点击慢二次修复】隧道税测算：源站 TTFB 31ms，公网 1.2~2.2s —— HTML max-age=20
+  //   一过，每次导航都让边缘穿隧道回源校验（REVALIDATED），跨洋 RTT≈1~2s，这就是
+  //   "免费产品点击响应慢"的病灶。现改为：浏览器 60s（SWR 后台刷新，重复点击恒瞬时）+
+  //   边缘 300s + SWR 600s（5 分钟内导航零回源）。代价：部署生效 ≤60s(浏览器)/≤300s(边缘)，
+  //   需即时生效时 Purge 或强刷。⚠ 本策略与 CF Browser TTL→Respect origin 配套（同日操作）：
+  //   源站头成为唯一真源的前提是静态引用全部带 ?v=（public/_bump_versions.js 已刷）。
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
   res.removeHeader('Pragma');
   res.removeHeader('Expires');
   res.sendFile(HOME_HTML);

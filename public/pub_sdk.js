@@ -1393,8 +1393,9 @@
       var bar = doc.createElement('div');
       bar.style.cssText = 'position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;' +
         'padding:10px 14px;color:#94a3b8;font-size:12px';
+      var _hasVid = !!ex.rw_video;   // 互动素材带广告主成片时，先播片再进互动
       var tag = doc.createElement('span');
-      tag.textContent = '广告 · 完成互动即可解锁';
+      tag.textContent = _hasVid ? '广告 · 看完再答一题即可解锁' : '广告 · 完成互动即可解锁';
       var closeBtn = doc.createElement('button');
       closeBtn.type = 'button';
       closeBtn.textContent = '✕';
@@ -1403,7 +1404,9 @@
         'width:44px;height:44px;font-size:16px;cursor:pointer';
       bar.appendChild(tag); bar.appendChild(closeBtn);
       var stage = doc.createElement('div');
-      stage.style.cssText = 'width:100%;max-width:460px;height:min(78vh,620px);background:#0b1020;' +
+      // 有真片时给更高的容器：竖屏 9:16 片子在 460×620 里只能缩成窄条，字看不清。
+      stage.style.cssText = 'width:100%;max-width:' + (_hasVid ? '520px' : '460px') + ';' +
+        'height:' + (_hasVid ? 'min(88vh,820px)' : 'min(78vh,620px)') + ';background:#0b1020;' +
         'border-radius:14px;overflow:hidden;position:relative';
       var frame = doc.createElement('iframe');
       frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
