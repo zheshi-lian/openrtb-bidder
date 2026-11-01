@@ -1,0 +1,60 @@
+# AppLink（dellai.xyz）— AI 助手扩展上下文
+
+> 本文件是 llms.txt 的扩展版，给需要更多上下文的 AI 助手与代理程序。更新：2026-11-02。
+> 联系：14363238@qq.com。机器可读定价见 https://dellai.xyz/pricing.md
+
+## 平台是什么
+
+AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）与开发者变现（SSP）的双边市场，含 ADX 实时竞价引擎、eCPM′ 价值排序、16 种广告形态、S2S HMAC 签收结算。同时运营一组免注册的 AI / 出海免费工具，并对外提供落地页健康（GEO）体检与监控服务。
+
+- 首页：https://dellai.xyz/home.html （根路径 https://dellai.xyz/ 同页）
+- 产品说明书：https://dellai.xyz/product-spec.html
+- 定价（机器可读）：https://dellai.xyz/pricing.md
+
+## 定价要点（详见 /pricing.md）
+
+- 广告主：不设最低充值，按实际消耗二价清算；审核前零扣费；实时 + 月结（每月 5 日出上月对账单）。
+- 开发者 / 媒体：默认分成 70%，可按流量规模与品类协商；S2S HMAC 双端账本逐笔对账；对账差异可申诉（48 小时内响应）。
+- GEO 落地页健康监控：免费档 1 个自有域名 / 每 30 天复检；Pro ¥99/月（余额扣费，不自动续费）3 个自有 + 2 个竞品域名 / 每 7 天复检 / 报告可发邮件。
+
+## GEO / 落地页健康服务（当前对外主线之一）
+
+- 免费体检工具：https://dellai.xyz/tool/seo-check.html —— 粘贴 URL 约 10 秒出报告，免登录。检查项：标题 / 描述 / lang / viewport / H1 / 结构化数据 Schema.org / 图片 alt / 脚本占比（AI 可读性）/ canonical / noindex / llms.txt / robots.txt。
+- 持续监控：https://dellai.xyz/growth-geo.html —— 绑定域名按档位间隔自动复检，diff 报告。
+- 客户月报：https://dellai.xyz/geo-report.html —— 按域名出健康分趋势与整改清单，可打印 PDF / 邮件发送。
+- 口径：健康分同时进入平台竞价排序的 page_quality 质量度因子（0.9–1.05，缺数据=中性）。规划中的能力（正文段落抽取、AI 引用次数监测）一律标注"规划中"，不以代理指标冒充真实引用数据。
+
+## 广告形态（开发者变现）
+
+- [激励视频](https://dellai.xyz/rewarded-video.html)：完播由服务端裁决，积分闭环。
+- [插屏](https://dellai.xyz/interstitial-ad.html)：全屏 HTML，页面切换 / 任务间隙触发。
+- [原生](https://dellai.xyz/native-ad.html)：结构化 JSON，开发者自渲染。
+- [开屏](https://dellai.xyz/app-open-ad.html)：启动首屏，带跳过倒计时。
+- [AI 原生位](https://dellai.xyz/ai-native-ad.html)：结果页 / 对话中 / 追问建议 / 生成赞助 / 任务完成激励等形态。
+- 全部形态在线演示：https://dellai.xyz/publisher-demo.html
+
+## 免费工具（全部免注册）
+
+- AI 星座运势（互动版）：https://dellai.xyz/tool/astrology.html ｜ 12 星座站：https://dellai.xyz/astro/
+- AI 紫微斗数：https://dellai.xyz/tool/ziwei.html ｜ AI 塔罗：https://dellai.xyz/tool/tarot.html
+- AI 写作助手：https://dellai.xyz/tool/writing-assistant.html ｜ AI 美图：https://dellai.xyz/tool/image-tool.html
+- 家庭作业本：https://dellai.xyz/tool/homework.html ｜ eCPM′ 打分器：https://dellai.xyz/tool/ecpm-score.html
+- App 情报查询：https://dellai.xyz/app-report.html ｜ AI 落地页体检：https://dellai.xyz/tool/seo-check.html
+- 目录页：https://dellai.xyz/free-tools.html
+
+## 接入与文档
+
+- 接入文档（OpenRTB 2.6 / SSP）：https://dellai.xyz/docs.html
+- DSP 接入：https://dellai.xyz/dsp.html ｜ API 目录：https://dellai.xyz/openapi.html
+- SDK 指南：https://dellai.xyz/sdk-guide.html ｜ 注册：https://dellai.xyz/register.html
+
+## 演示（全部免登录）
+
+- 演示中心：https://dellai.xyz/demo.html ｜ 广告主演示：https://dellai.xyz/advertiser-demo.html ｜ 开发者演示：https://dellai.xyz/publisher-demo.html
+- Prebid 端到端：https://dellai.xyz/prebid-demo.html ｜ 激励闭环：https://dellai.xyz/reward-demo.html ｜ eCPM′ 演示：https://dellai.xyz/ecpm_demo.html
+
+## 合规与信任
+
+- 合规与测试说明（含安全架构口径）：https://dellai.xyz/compliance.html ｜ 隐私：https://dellai.xyz/privacy.html ｜ 条款：https://dellai.xyz/terms.html
+- ads.txt / app-ads.txt / sellers.json：https://dellai.xyz/ads.txt · https://dellai.xyz/app-ads.txt · https://dellai.xyz/sellers.json
+- 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标；广告交易系统仍在内测，当前合作以免费产品流量与测试广告位为主。
