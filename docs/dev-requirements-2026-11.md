@@ -5,7 +5,7 @@
 
 ---
 
-## R-A · AI 交互特征进训练特征集（P0 · R10 模型护城河的对策主体）
+## R-A · AI 交互特征进训练特征集（P0 · R10 模型护城河的对策主体）【数据面 ✅ 2026-11-01 完成：ai_signals 透传 + v5 双写落库；剩余=等样本→离线训 v5 权重→灰度切在线】
 
 **背景**：9 个 AI 交互信号（session_turn_count 等）SDK 全栈采集、落 `bid_win_ai_feature` 表，但**没有进 ESMM 特征向量**（ml/feature_store FEATURES 不含）——采集了没喂模型，R10（模型优势被追平）的对策等于没开工。
 
@@ -19,7 +19,7 @@
 **验收**：同一留出集上 v5 特征 AUC(CTR) ≥ v4 + 0.01，或 AI 簇内 AUC 提升 ≥0.02；无回归则全量切 v5 并更新 ml_feature_ref 基线。
 **工作量**：特征定义+接线 2–3 天；shadow 对比窗口 1–2 周（跑在真实流量上）。
 
-## R-B · D 因子完整版（MMP 归因回传 · P1）
+## R-B · D 因子完整版（MMP 归因回传 · P1）【✅ 2026-11-01 存量核实：inbound postback/HMAC 验签/防重放/mmp_postback_log/attribOf/外发 click 宏模板（postback_url 兼 {impid}{clickid}{cid}{publisher}）全部已在——本项无需开发，直接配置广告主即可】
 
 **背景**：D 因子已用 mmp_hub.attribOf 真实化（attribution_partner 兜底），但与 Adjust/AppsFlyer 的**站外 postback 对接未做**——回传完整度 attribRate 的分子仍偏小。
 
@@ -41,7 +41,7 @@
 **验收**：留出集价值分位 top20% 用户贡献 GMV ≥50%；赔付门自动开。
 **工作量**：训练管线 3–4 天；达标看数据积累（预计 2026 Q4–2027 Q1）。
 
-## R-D · AI 应用专属类目（P1 · 低成本高显示度）
+## R-D · AI 应用专属类目（P1 · 低成本高显示度）【✅ 2026-11-01 完成：taxonomy+CATEGORY_GRAPH 强邻接+campaigns 下拉四类目；存量 tools 计划迁移向导待做】
 
 **背景**：BP 承诺 AI 应用单独建类目（ai_assistant/ai_writing/ai_image/ai_coding），现暂落通用 tools（评分最低档）——孵化器客户进来会被误伤。
 
@@ -49,7 +49,7 @@
 **验收**：ai_writing 计划在写作场景库存竞得率显著高于迁移前（对照 7 天）；9 品类三层评分扩展为 13 类目出基准。
 **工作量**：2 天（图谱/评分表都是配置型）。
 
-## R-E · Agent 广告协议沙盒（P2 · RFC 落第一步）
+## R-E · Agent 广告协议沙盒（P2 · RFC 落第一步）【✅ 2026-11-01 完成：/api/agent/tools/mcp 描述 + discover_offers（is_test 库存，实测出 2 offers）+ report_outcome 回执 + agent_tool_log 审计 + TOOLS 注册表同步；M1 客户端联调与 openapi 挂描述待做】
 
 **依赖**：docs/agent-ad-protocol-rfc.md（已立项）。
 **范围**：discover_offers / report_outcome 两个 MCP 工具的 **mock 实现**（零计费、is_test 隔离、强制 ad_label/disclosure）+ openapi 挂 MCP 描述文件 + Agent M1 作第一个客户端走通 discover→展示→report。

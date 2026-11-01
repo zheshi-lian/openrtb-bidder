@@ -548,6 +548,9 @@ module.exports = function register(ctx) {
     { name: 'insights_apply', method: 'POST', path: '/api/advertiser/insights/apply', kind: 'write·审批门(dry_run→确认→审计)', workflow: 'W3/W5' },
     { name: 'growth_templates_apply', method: 'POST', path: '/api/growth-templates/apply', kind: 'write·先 dry_run', workflow: 'W2' },
     { name: 'tickets_create', method: 'POST', path: '/api/tickets', kind: 'write·人审(工单)', workflow: 'W4' },
+    // Agent 广告协议沙盒（2026-11-01，RFC ① 阶段）：Ads as Tools——零计费，只出 is_test 沙盒库存
+    { name: 'discover_offers', method: 'POST', path: '/api/agent/tools/discover_offers', kind: 'read·沙盒(零计费,强制ad_label)', workflow: 'Agent协议①' },
+    { name: 'report_outcome', method: 'POST', path: '/api/agent/tools/report_outcome', kind: 'write·审计(不计费)', workflow: 'Agent协议①' },
   ];
   app.get('/api/agent/tools', (req, res) => {
     res.json({ ok: true, version: 'M1', workflows: [

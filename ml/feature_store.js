@@ -91,6 +91,35 @@ const FEATURES = [
   { name: 'creative_hash', dim: 1, fn: c => h(c.creativeId || '0', 32) / 32 },
 ];
 
+// ── v5 AI 交互特征（2026-11-01，R-A：把"采了没喂"的 9 信号中最稳的 6 个喂进特征集）──
+// 数据源：imp.ext.ai_signals（pub_sdk 全栈已采集，此前只落 bid_win_ai_feature 供导出，未进模型）。
+// 归一化口径与 bid_win_ai_feature 落库一致（深度/参与 0-1 原值，计数 log/clamp）。
+// 纪律：v5 只用于【离线训练与 shadow 对比】，在线打分仍走 v4 compute()——切换须 v5 AUC 达标后灰度，
+// 见 docs/dev-requirements-2026-11.md R-A 验收门。
+const AI_FEATURES = [
+  { name: 'ai_turn', dim: 1, fn: c => clamp01(Math.log1p(Number((c.aiSignals && c.aiSignals.session_turn_count) || 0)) / 4) },
+  { name: 'ai_depth', dim: 1, fn: c => clamp01((c.aiSignals && c.aiSignals.task_completion_depth) || 0) },
+  { name: 'ai_cge', dim: 1, fn: c => clamp01((c.aiSignals && c.aiSignals.content_generation_engagement) || 0) },
+  { name: 'ai_dur', dim: 1, fn: c => clamp01(Number((c.aiSignals && c.aiSignals.session_duration_sec) || 0) / 600) },
+  { name: 'ai_retry', dim: 1, fn: c => clamp01(Number((c.aiSignals && c.aiSignals.retry_count) || 0) / 5) },
+  { name: 'ai_tool', dim: 1, fn: c => clamp01(Number((c.aiSignals && c.aiSignals.tool_invocation_count) || 0) / 10) },
+];
+const AI_DIM = AI_FEATURES.reduce((s, f) => s + f.dim, 0);
+const FEATURE_VERSION_V5 = 'v5';
+
+// v5 = v4 全量特征 + AI 交互特征（前缀保持不变，离线权重可按段对齐做热迁移评估）
+// 注意：normalize() 只保留已知字段、会丢掉 aiSignals —— AI 段必须从原始 ctx 取值。
+function computeV5(ctx) {
+  const c = normalize(ctx);
+  const x = compute(c);
+  const sig = (ctx && ctx.aiSignals) || null;
+  for (const f of AI_FEATURES) {
+    const v = f.fn(Object.assign({}, c, { aiSignals: sig }));
+    x.push(Number.isFinite(v) ? v : 0);
+  }
+  return x;
+}
+
 const DIM = FEATURES.reduce((s, f) => s + f.dim, 0);
 const NAMES = FEATURES.reduce((a, f) => a.concat(f.dim > 1 ? Array.from({ length: f.dim }, (_, i) => f.name + i) : [f.name]), []);
 
@@ -130,12 +159,20 @@ function compute(ctx) {
 // ───────── 特征落库（供离线训练，天然保证一致性）─────────
 // provenance（2026-11-01）：数据溯源标记（real/shadow/synthetic/test），训练与评测只认 'real'。
 // 竞价路径默认 real；影子回放/合成数据导入时须显式传非 real 值——这是契约不是装饰。
+// v5 双写（2026-11-01，R-A）：ctx.aiSignals 存在时同时落一行 v5（v4+AI 特征），供离线对比训练；
+// 在线打分继续用 v4 compute()，v5 升级须走 R-A 验收门（AUC 对比达标后灰度）。
 async function log(entityType, entityId, ctx, impId = '', provenance = 'real') {
   if (!pool) return;
   const x = compute(ctx);
+  const prov = provenance === 'real' ? 'real' : String(provenance).slice(0, 16);
   await pool.query(
     `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features,provenance) VALUES (?,?,?,?,?,?)`,
-    [entityType, String(entityId), String(impId), FEATURE_VERSION, JSON.stringify(x), provenance === 'real' ? 'real' : String(provenance).slice(0, 16)]).catch(() => {});
+    [entityType, String(entityId), String(impId), FEATURE_VERSION, JSON.stringify(x), prov]).catch(() => {});
+  if (ctx && ctx.aiSignals) {
+    await pool.query(
+      `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features,provenance) VALUES (?,?,?,?,?,?)`,
+      [entityType, String(entityId), String(impId), FEATURE_VERSION_V5, JSON.stringify(computeV5(ctx)), prov]).catch(() => {});
+  }
   return x;
 }
 // 标签回流：点时间正确——标签只能来自"该曝光之后"的行为
@@ -236,6 +273,7 @@ async function driftReport(threshold = 0.25) {
 
 module.exports = {
   FEATURE_VERSION, DIM, NAMES, FEATURES,
+  FEATURE_VERSION_V5, AI_FEATURES, AI_DIM, computeV5,
   attachPool, initTables, compute, normalize, log, attachLabel, trainingSet,
   psi, observeOnline, saveRef, driftReport, smoothRate, clamp01, h,
 };

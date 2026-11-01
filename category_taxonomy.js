@@ -14,8 +14,11 @@
 'use strict';
 
 // 与 public/campaigns.html 下拉框一一对应（顺序即展示顺序）
+// ai_* 四类（2026-11-01）：AI 应用单独建类目，不再并入通用 tools（此前落 tools 是评分最低档，
+// 孵化器客户进来会被误伤）。图谱邻接见 server.js CATEGORY_GRAPH。
 const WEB_CATEGORIES = [
-  'tools', 'astrology', 'entertainment', 'lifestyle', 'education',
+  'tools', 'ai_assistant', 'ai_writing', 'ai_image', 'ai_coding',
+  'astrology', 'entertainment', 'lifestyle', 'education',
   'news', 'health', 'finance', 'ecommerce', 'virtual_goods',
 ];
 const APP_CATEGORIES = [
@@ -26,7 +29,8 @@ const ALL_CATEGORIES = ['all'].concat(WEB_CATEGORIES, APP_CATEGORIES);
 
 const LABELS = {
   all: '不限（所有品类）',
-  tools: '工具', astrology: '星座 / 命理', entertainment: '娱乐', lifestyle: '生活方式',
+  tools: '工具', ai_assistant: 'AI 助手 / 对话', ai_writing: 'AI 写作', ai_image: 'AI 图像 / 视频', ai_coding: 'AI 编程',
+  astrology: '星座 / 命理', entertainment: '娱乐', lifestyle: '生活方式',
   education: '教育', news: '资讯', health: '健康', finance: '金融', ecommerce: '电商',
   virtual_goods: '虚拟商品', game: '游戏（泛）', puzzle: '益智', casual: '休闲',
   social: '社交', photo_video: '拍摄 / 剪辑', productivity: '效率', music: '音乐',
@@ -57,6 +61,7 @@ const IAB_HINT = {
   game: 'IAB9-18', puzzle: 'IAB9-18', casual: 'IAB9-18', social: 'IAB14',
   music: 'IAB1-4', sports: 'IAB17', travel: 'IAB20', auto: 'IAB2',
   real_estate: 'IAB21', astrology: 'IAB9 / IAB19', photo_video: 'IAB19-8',
+  ai_assistant: 'IAB19', ai_writing: 'IAB19', ai_image: 'IAB19-8 / IAB19', ai_coding: 'IAB19',
 };
 
 // IAB 一级类 → 内部品类（标准 OpenRTB 媒体最常上报的形态）

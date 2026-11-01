@@ -2518,6 +2518,12 @@ const CATEGORY_GRAPH = {
   auto:         { news: 0.50, lifestyle: 0.45 },
   news:         { entertainment: 0.60, lifestyle: 0.50, finance: 0.45, real_estate: 0.45, auto: 0.50 },
   health:       { lifestyle: 0.55, sports: 0.70 },
+  // 2026-11-01：AI 应用四类目（R-D）。互相强邻接（同簇互推是冷启动主通道），与 tools/效率
+  // 中邻接（可承接通用工具流量），与娱乐/内容弱邻接（不错配打扰）。
+  ai_assistant: { ai_writing: 0.90, ai_image: 0.80, ai_coding: 0.80, tools: 0.75, productivity: 0.70, education: 0.45 },
+  ai_writing:   { ai_assistant: 0.90, ai_image: 0.75, ai_coding: 0.70, tools: 0.75, productivity: 0.65, education: 0.50 },
+  ai_image:     { ai_assistant: 0.80, ai_writing: 0.75, ai_coding: 0.60, tools: 0.70, photo_video: 0.65, entertainment: 0.40 },
+  ai_coding:    { ai_assistant: 0.80, ai_writing: 0.70, ai_image: 0.60, tools: 0.80, productivity: 0.75, education: 0.55 },
 };
 const CAT_ADJACENT_MIN = 0.55;   // 边权低于此值的品类不参与降级（宁可 no-bid 也不错配）
 function catAdjacency(a, b) {
@@ -5709,6 +5715,9 @@ try {
 // Agent 底座（M1：W0 晨报 / W3 诊断 / T1 工具清单 / T2 agent_action_log）——先于 routes_growth 挂载，
 // 并把 diagnose 传给 copilot.chat 的 ctx（copilot 检测到"为什么没量/没转化"意图时调用规则诊断树）。
 const AgentOpsModule = require('./routes_agent');
+// Agent 广告协议沙盒（2026-11-01，RFC ① 阶段）：Ads as Tools 的 discover/report 两工具 mock——
+// 零计费、只出 is_test 沙盒库存、强制 ad_label/disclosure，全量落 agent_tool_log 审计。
+require('./routes_agent_tools')({ app, pool, security });
 // register 返回 { diagnose, agentLog }——diagnose 必须从返回值取（agent=W3 意图路由的来源）
 const AgentOps = (typeof AgentOpsModule.register === 'function' ? AgentOpsModule.register : AgentOpsModule)({ app, pool, security, resolveAdvScope, insights, landingHealth: require('./landing_health') });
 require('./routes_growth')({ app, pool, security, resolveAdvScope, insights, autoBid, growthTemplate, budgetTuner, breakerState: () => ({ local: localBreaker, partner: partnerBreaker }),

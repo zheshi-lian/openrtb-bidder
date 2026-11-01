@@ -890,6 +890,9 @@ app.post('/ssp/bid', async (req, res) => {
       publisher, floorMicros: Math.round((imp0.bidfloor || 0) * 1e6),
       deviceType: (br.device && br.device.devicetype) || 0,
       noPersonalization: !!(br.ext && br.ext.no_personalization),
+      // R-A（2026-11-01）：AI 交互信号透传进特征管线——SDK 随请求带的 imp.ext.ai_signals
+      // 此前只落 bid_win_ai_feature（导出用），现在同时进 ml_feature_log v5 双写（喂模型）。
+      aiSignals: (imp.ext && imp.ext.ai_signals) || null,
     }).catch(() => {});
   }
   // 激励视频：服务端签发一次性签名令牌，前端 SDK 只能上报、无法自证完播
