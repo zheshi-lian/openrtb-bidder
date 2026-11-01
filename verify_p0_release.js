@@ -61,10 +61,18 @@ async function call(method, p, body, headers) {
   console.log('=== P0/P1 交付验收回归 ===  BASE=' + BASE + '  --write=' + WRITE);
   const db = await mysql.createConnection({ host: '127.0.0.1', port: 3306, user: 'test', password: 'test@fftime', database: 'zhuque' });
 
+  // 【2026-11-02 修】.env 的 PUB_API_KEY 会随密钥轮换失效（本次实测已不在 publishers 表）——
+  //   媒体侧夹具 key 改为从 DB 动态取现役 dellai.xyz 的 api_key，.env 值仅作 DB 不可用时的兜底。
+  try {
+    const [pk] = await db.query("SELECT api_key FROM publishers WHERE domain='dellai.xyz' AND api_key<>'' LIMIT 1");
+    if (pk && pk[0] && pk[0].api_key) PUB_API_KEY = pk[0].api_key;
+  } catch (e) { /* DB 不可用时沿用 .env 值 */ }
+
   // 管理员登录（requireAdmin 动作如「驳回」需要账号令牌，静态 ADMIN_TOKEN 不够）
+  // 【2026-11-02 修】密码 admin123 是早期夹具——现役测试管理员口令 123456789（可用 env ADMIN_PASSWORD 覆盖）。
   let BEARER = '';
   try {
-    const r = await call('POST', '/api/account/login', { username: 'admin', password: 'admin123' });
+    const r = await call('POST', '/api/account/login', { username: 'admin', password: process.env.ADMIN_PASSWORD || '123456789' });
     BEARER = (r.json && (r.json.token || r.json.access_token)) || '';
     ok('管理员登录（/api/account/login）', r.status === 200 && !!BEARER, 'status=' + r.status);
   } catch (e) { ok('管理员登录', false, e.message); }
