@@ -42,6 +42,10 @@ async function refresh() {
               COUNT(DISTINCT IF(c.type='conversion', c.imp_id, NULL)) convs
        FROM bid_win_log w LEFT JOIN conv_log c ON c.imp_id = w.imp_id
        WHERE w.billable=1 AND w.is_test=0
+         -- 2026-11-01 去污：只统计已分类的生产成交——unknown=历史行（分类上线前），
+         -- internal=本机/内网走查（routes_ssp R8-0 剥离），bot=机器判定。它们的 CTR
+         -- 分布不代表真人，会污染 ranking 的 base CTR 先验。
+         AND w.traffic_class NOT IN ('unknown','internal','bot')
        GROUP BY w.campaign_id, w.creative_id, w.publisher`);
     let ti = 0, tc = 0;
     const camp = new Map(), cre = new Map(), pub = new Map();
@@ -55,6 +59,31 @@ async function refresh() {
     }
     _base = ti ? tc / ti : 0.02;
     _camp = camp; _cre = cre; _pub = pub; _ts = Date.now();
+    // 2026-11-01 去污护栏：已分类样本太少（<1000 曝光）时 base/分段 CTR 会被小样本抖动——
+    // 此时回落到全量生产口径（含 unknown 历史）重算一遍并标 degraded，让消费方知道这是
+    // 过渡基线；internal 污染在样本攒够前的残余影响，好过小样本抖动。
+    if (ti < 1000) {
+      const [rows2] = await _pool.query(
+        `SELECT w.campaign_id cid, w.creative_id crid, w.publisher pub,
+                COUNT(DISTINCT w.imp_id) imps,
+                COUNT(DISTINCT IF(c.type='click', c.imp_id, NULL)) clicks,
+                COUNT(DISTINCT IF(c.type='conversion', c.imp_id, NULL)) convs
+         FROM bid_win_log w LEFT JOIN conv_log c ON c.imp_id = w.imp_id
+         WHERE w.billable=1 AND w.is_test=0
+         GROUP BY w.campaign_id, w.creative_id, w.publisher`);
+      let ti2 = 0, tc2 = 0;
+      const camp2 = new Map(), cre2 = new Map(), pub2 = new Map();
+      for (const r of (rows2 || [])) {
+        const s = { imps: Number(r.imps) || 0, clicks: Number(r.clicks) || 0, convs: Number(r.convs) || 0 };
+        ti2 += s.imps; tc2 += s.clicks;
+        bump(camp2, Number(r.cid) || 0, s); bump(cre2, Number(r.crid) || 0, s); bump(pub2, String(r.pub || ''), s);
+      }
+      if (ti2 > ti) {
+        _base = ti2 ? tc2 / ti2 : 0.02;
+        _camp = camp2; _cre = cre2; _pub = pub2;
+        return { campaigns: camp2.size, creatives: cre2.size, publishers: pub2.size, base: +_base.toFixed(4), degraded: 'classified_samples_lt_1000' };
+      }
+    }
     return { campaigns: camp.size, creatives: cre.size, publishers: pub.size, base: +_base.toFixed(4) };
   } catch (e) { return { error: e.message }; }
 }

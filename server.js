@@ -3912,6 +3912,9 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
         FROM conv_log GROUP BY imp_id
       ) c ON c.imp_id = w.imp_id
       WHERE a.advertiser = ? AND w.created_at > NOW() - INTERVAL ? DAY AND w.billable=1${cid ? ' AND w.campaign_id = ?' : ''}
+        -- 2026-11-01 去污：impressions 分母同步排除 unknown（历史未分类行）与 internal（本机/内网走查），
+        -- 否则真人占比被历史行稀释、被走查流量稀释——宁少勿错，与 GATE 口径一致。
+        AND w.traffic_class NOT IN ('unknown','internal')
       GROUP BY ${exprs.join(',')}
       ORDER BY impressions DESC
       LIMIT 500`, cid ? [adv, days, cid] : [adv, days]);
