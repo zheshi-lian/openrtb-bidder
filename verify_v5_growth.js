@@ -100,8 +100,10 @@ function live(name, res, extra) {
   for (const needle of ["require('./routes_growth_lead')", "require('./routes_mmp')", "require('./routes_sdk_collect')", "require('./routes_campaign_import')", "require('./routes_creative_loop')"]) {
     ok('server.js 挂载 ' + needle, serverSrc.indexOf(needle) >= 0);
   }
-  ok("server.js 回传端点支持 router_token（cfgByToken）", serverSrc.indexOf('cfgByToken') >= 0);
-  ok("server.js 回传端点记录 BAD_ROUTER_TOKEN 诊断日志", serverSrc.indexOf('BAD_ROUTER_TOKEN') >= 0);
+  // 批H 外置后回传端点本体在 routes_auction.js（server.js 已零路由，只查挂载）
+  const auctionSrc = fs.readFileSync(path.join(__dirname, 'routes_auction.js'), 'utf8');
+  ok("routes_auction.js 回传端点支持 router_token（cfgByToken）", auctionSrc.indexOf('cfgByToken') >= 0);
+  ok("routes_auction.js 回传端点记录 BAD_ROUTER_TOKEN 诊断日志", auctionSrc.indexOf('BAD_ROUTER_TOKEN') >= 0);
   // 演示控制台脚本白名单已被重构外置到 routes_demo.js（2026-10-27 实测：只在 server.js 找会误判丢失）
   const demoRouteSrc = (function () {
     try { return fs.readFileSync(path.join(__dirname, 'routes_demo.js'), 'utf8'); } catch (e) { return ''; }
