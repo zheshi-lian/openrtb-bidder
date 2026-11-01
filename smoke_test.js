@@ -27,6 +27,7 @@ async function postPub(p, b) {
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const put = (p, b) => fetch(BASE + p, { method: 'PUT', headers: admin, body: JSON.stringify(b || {}) }).then(r => r.json().catch(() => null));
 (async () => {
   await sleep(2500);
   // 【2026-11-02 夹具修复】campaign 1 早已不存在——动态选【停用(status=0)】计划作夹具
@@ -59,15 +60,62 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await post('/api/pacing/' + fx, { mode: 'SMOOTH', daypart: { days: [0, 1, 2, 3, 4, 5, 6], hours: Array.from({ length: 24 }, (_, i) => i) }, freqCap: null });
 
   console.log('\n[竞价链路]');
+  // ── smoke 专属 app+单元（幂等）：竞价候选需要真实 ad_unit 上下文（无 ext.ad_unit_id
+  //    时候选池恒 0 —— 与 dev_p1p3 夹具同构）。
+  let SMKAU = null;
+  {
+    const aps = await get('/api/apps');
+    const arr = Array.isArray(aps.body) ? aps.body : [];
+    let app = arr.find(a => a.name === 'SmokeApp');
+    if (!app) {
+      const cr = await post('/api/apps', { publisher: 'dellai.xyz', platform: 'web', bundle: 'smoke.test', name: 'SmokeApp' }, admin);
+      if (!cr.body || !cr.body.id) console.log('  (SmokeApp 创建响应:', JSON.stringify(cr).slice(0, 160), ')');
+      app = cr.body && cr.body.id ? { id: cr.body.id } : null;
+    }
+    if (app && app.id) {
+      const us = await get('/api/ad-units');
+      const uarr = Array.isArray(us.body) ? us.body : [];
+      const u = uarr.find(x => x.app_id === app.id) || uarr.find(x => x.name === 'SmokeUnit');
+      if (u) SMKAU = u.ad_unit_id || u.id;
+      else {
+        const cr = await post('/api/ad-units', { app_id: app.id, publisher: 'dellai.xyz', name: 'SmokeUnit', format: 'banner', size: '320x50', floor_cny: 1 }, admin);
+        if (!cr.body || !(cr.body.ad_unit_id || cr.body.id)) console.log('  (SmokeUnit 创建响应:', JSON.stringify(cr).slice(0, 160), ')');
+        SMKAU = cr.body && (cr.body.ad_unit_id || cr.body.id);
+      }
+    }
+  }
+  console.log(SMKAU ? '  (smoke unit: ' + SMKAU + ')' : '  (smoke unit 创建失败，竞价断言将 no-bid)');
   const sspReq = {
     id: 'smoke-' + RUN, at: 2,
     site: { domain: 'smoke.test', page: 'https://smoke.test/' },
     device: { ua: 'Mozilla/5.0 (iPhone)', ip: '1.2.3.4', geo: { country: 'US' }, devicetype: 1, ext: { fp: 'fp-smoke-' + RUN } },
     imp: [{ id: 'slot1', bidfloor: 1.0, ext: { ad_type: 'banner' }, banner: { w: 320, h: 50 } }],
   };
-  // 【2026-11-02 夹具债 TODO】以下两条 no-bid 红因 staging 自举库无指向 smoke.test/puzzle 的夹具计划
-  //   （候选 0）；真实胜出/扣费链路由 verify_real_loop(18/18) 在 8080 生产入口覆盖。
-  //   修法=setup 段经 API 建 is_test=1 夹具计划+素材+自动过审（campaign→creative→审核→参拍），再断言胜出。
+  // 【2026-11-02 夹具落地】幂等 smoke 夹具计划（固定名 smoke-fixture，app_category='all'）：
+  //   不存在→创建+过审；已存在（上轮跑完被驳回下架）→重新过审恢复售卖。campaignStore 快照
+  //   3s 周期刷新，等 4.5s 让两条竞价断言拿到真实胜出。跑完在收尾段驳回下架（零常驻污染）。
+  let smkCid = null;
+  {
+    const cs = await get('/api/console/report/campaigns');
+    const carr = Array.isArray(cs.body) ? cs.body : [];
+    const exist = carr.find(c => c.name === 'smoke-fixture');
+    if (exist) smkCid = exist.id;
+    else {
+      const cr = await post('/api/campaign', {
+        name: 'smoke-fixture', advertiser: '免费产品运营', budget_cny: 50,
+        app_category: 'all',
+        creative_html: '<div style="width:320px;height:50px;line-height:50px;text-align:center;background:#1b2436"><a href="https://example.com/smoke-landing" style="color:#7ee">smoke 广告</a></div>',
+        landing_url: 'https://example.com/smoke-landing', target_cpm_cny: 5,
+      }, admin);
+      smkCid = cr.body && cr.body.id;
+    }
+    if (smkCid) {
+      await put('/api/campaign/' + smkCid + '/approve', {}, admin);
+      await sleep(4500);   // 等 campaignStore 3s 快照周期
+    } else {
+      console.log('  (smoke-fixture 创建失败，竞价断言将 no-bid)');
+    }
+  }
   const ssp = await postPub('/ssp/bid', sspReq);
   check('POST /ssp/bid 返回胜出广告', ssp.status === 200 && !!(ssp.body.seatbid || []).length, ssp.body);
   const dspReq = {
@@ -76,6 +124,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     device: { geo: { country: 'US' }, devicetype: 1, ext: { fp: 'fp-dsp-' + RUN } },
     imp: [{ id: 'slot1', bidfloor: 1.0, ext: { ad_type: 'banner', cat: 'puzzle' } }],
   };
+  if (SMKAU) { sspReq.imp[0].ext.ad_unit_id = SMKAU; dspReq.imp[0].ext.ad_unit_id = SMKAU; }
   const dsp = await postPub('/openrtb2/bid', dspReq);
   const bid = dsp.body && dsp.body.seatbid && dsp.body.seatbid[0] && dsp.body.seatbid[0].bid && dsp.body.seatbid[0].bid[0];
   check('POST /openrtb2/bid 有出价', !!bid, dsp.body);
@@ -154,6 +203,12 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const slo = await get('/api/console/slo');
   check('GET /metrics/slo 返回 SLO 判定', slo.status === 200 && !!slo.body.targets && ['ok','breached'].includes(slo.body.status), slo.body);
 
+  // 收尾：驳回下架夹具计划（零常驻污染；下轮 ensure 幂等恢复）。失败不影响冒烟结论。
+  if (smkCid) {
+    try { await put('/api/campaign/' + smkCid + '/reject', { note: 'smoke 结束下架（下轮自动恢复）' }, admin);
+        await put('/api/campaign/' + smkCid, { status: 0 }, admin); }
+    catch (e) { console.error('smoke 夹具下架失败（不影响结论）:', e.message); }
+  }
   console.log(`\n冒烟通过 ${pass} / 失败 ${fail}`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('smoke error', e); process.exit(2); });

@@ -253,6 +253,12 @@ async function rq(method, path, body, token, apiKey) {
 
   let fail = 0, warn = 0;
   R.forEach((x) => { if (x[0] === 'FAIL') fail++; else if (x[0] === 'WARN') warn++; });
+  // 【2026-11-02 收尾下架】P1P3-fixture-* 是 app_category='all' 的 REAL 计划——常驻会拿
+  //   免费产品运营的真实预算参与全品类生产流量！走查结束必须驳回下架（下轮自动重建）。
+  if (FIXC) {
+    try { await rq('PUT', '/api/campaign/' + FIXC + '/reject', { note: 'P1P3 走查结束下架（下轮自动重建）' }, ADMIN); await rq('PUT', '/api/campaign/' + FIXC, { status: 0 }, ADMIN); }
+    catch (e) {}
+  }
   const sum = '==== PASS ' + (R.length - fail - warn) + ' / WARN ' + warn + ' / FAIL ' + fail + ' / TOTAL ' + R.length + ' ====';
   console.log(sum); logf(sum);
   process.exit(fail ? 1 : 0);
