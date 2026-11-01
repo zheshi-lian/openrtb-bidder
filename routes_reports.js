@@ -20,8 +20,12 @@
  */
 const { cachedJson } = require('./response_cache');
 module.exports = function register(ctx) {
-  const { app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor } = ctx || {};
+  const { app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor, rate } = ctx || {};
   if (!app || !pool || !security || !publisherOrApiKey) throw new Error('[routes_reports] missing ctx: app/pool/security/publisherOrApiKey');
+  // ⚠ rate 是 server.js 的共享助手（payout/reconciliation 亦用，单一实现经 ctx 注入）——
+  //   批C 外置时挂载行已传、本端漏接，supply/demand-quality 一调用就 ReferenceError→500
+  //   （2026-11-02 全网走查端点探针抓获；这两条不在 real_loop/core 覆盖内）。
+  if (typeof rate !== 'function') throw new Error('[routes_reports] missing ctx: rate（server.js 挂载行须传共享助手 rate）');
 
   const clampInt = (v, lo, hi, d) => {
     const n = Number(v); if (!Number.isFinite(n)) return d;
