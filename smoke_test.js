@@ -111,6 +111,7 @@ const put = (p, b) => fetch(BASE + p, { method: 'PUT', headers: admin, body: JSO
     }
     if (smkCid) {
       await put('/api/campaign/' + smkCid + '/approve', {}, admin);
+      await put('/api/campaign/' + smkCid, { status: 1 }, admin);  // 上轮收尾置 0 的开关一并恢复
       await sleep(4500);   // 等 campaignStore 3s 快照周期
     } else {
       console.log('  (smoke-fixture 创建失败，竞价断言将 no-bid)');
