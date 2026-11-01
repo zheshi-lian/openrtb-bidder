@@ -50,6 +50,20 @@ function normCreativeSpec(b) {
   o.deep_link = (b.deep_link != null) ? b.deep_link : ((b.deeplink_url != null) ? b.deeplink_url : '');
   // omid_support（前端 adv-media.html 字段名）→ omid（表列名）
   o.omid = (b.omid != null) ? (Number(b.omid) ? 1 : 0) : ((b.omid_support != null) ? (Number(b.omid_support) ? 1 : 0) : 0);
+  // 2026-11-02 真实运营轮实测修复（服务端防线，护住所有客户端入口）：
+  // ① landing_url 若被塞进产品描述等非 URL 文本（creative-auto 存入路径实测发生），
+  //    从文本中提取第一个 http(s) URL；提取不到则置空（走计划级落地页）——
+  //    否则点击落地与 landing 校验全坏，素材静默不投放。
+  // ② type='image' 纠正为 'html'：creativeFits() 只认 html/vast，image 素材永远不投放
+  //    （adv-media 上传路径注释里警告过同款坑，此处历史上复发过一次）。
+  if (o.landing_url != null) {
+    const _t = String(o.landing_url).trim();
+    if (_t && !/^https?:\/\//i.test(_t)) {
+      const m = _t.match(/https?:\/\/[^\s，。；、）)]+/i);
+      o.landing_url = m ? m[0] : '';
+    }
+  }
+  if (String(o.type || '').toLowerCase() === 'image') o.type = 'html';
   return o;
 }
 app.post('/api/creatives', security.requireAuth('admin','advertiser'), async (req, res) => {

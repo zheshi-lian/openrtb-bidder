@@ -1188,8 +1188,12 @@ async function saveMainCreative(idx){
  ? '<a href="'+_mgEsc(c.landing)+'" target="_blank" rel="noopener" style="background:#8b5cf6;color:#fff;padding:5px 14px;border-radius:6px;font-size:12px;text-decoration:none;display:inline-block">'+_mgEsc(c.idea.cta)+'</a>'
  : '<span style="background:#8b5cf6;color:#fff;padding:5px 14px;border-radius:6px;font-size:12px">'+_mgEsc(c.idea.cta)+'</span>')+'</div>':'')+
  '</div>';
- var body={ campaign_id:0, format:c.fmt, type:(c.img?'image':'html'), title:String(c.idea.title||'AI 创意').slice(0,60),
- content:content, media_url:c.img||'', landing_url:c.landing||'', creative_status:'approved' };
+ // 2026-11-02 修复（真实运营轮实测踩坑）：① type 必须 'html'（creativeFits 只认 html/vast，
+ // 'image' 会让素材永远不投放——与 adv-media 上传路径同款坑，此处复发）；
+ // ② c.landing 是产品描述文本不是 URL，落地页与点击都会坏——从文本提取真实 URL，取不到留空走计划级落地页。
+ var _lu=(function(t){ var m=String(t||'').match(/https?:\/\/[^\s，。；、）)]+/i); return m?m[0]:''; })(c.landing);
+ var body={ campaign_id:0, format:c.fmt, type:'html', title:String(c.idea.title||'AI 创意').slice(0,60),
+ content:content, media_url:c.img||'', landing_url:_lu, creative_status:'approved' };
  var r=await admApi('/api/creatives', body); var d=await r.json().catch(()=>({}));
  if(r.ok&&d.ok){ msg.textContent='✓ 已存入素材库 id='+d.id+'（版式 '+c.fmt+'），可到「素材库」查看 / 绑定计划'; if(typeof UI!=='undefined'&&UI.toast) UI.toast('已存入素材库 id='+d.id,'ok'); if(typeof UI!=='undefined'&&UI.invalidateCreativeCache) UI.invalidateCreativeCache(); }
  else { msg.textContent='存入失败：'+(d.error||''); }
