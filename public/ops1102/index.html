@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ops 运营验证媒体 · 真实运营轮接入页</title>
+<style>
+  body{margin:0;background:#0c0d12;color:#eceef2;font:14px/1.8 "Montserrat",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 80px}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:#9aa0ad;font-size:13px;margin:0 0 22px}
+  .card{background:#15171f;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:18px;margin:0 0 18px}
+  .card h2{font-size:15px;margin:0 0 8px}
+  .card p{color:#9aa0ad;font-size:12.5px;margin:0 0 12px}
+  .slot{min-height:120px;border:1px dashed rgba(139,92,246,.4);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:12px}
+  a{color:#c4b5fd}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ops 运营验证媒体</h1>
+  <p class="sub">媒体域名 ops1102.dellai.xyz · 开发者 ops1102dev@163.com · 2026-11-02 真实运营轮接入验证页。SDK 标准指令式接入：configure(siteDomain + publishable_key) → defineSlot(单元) → refresh。</p>
+
+  <div class="card">
+    <h2>原生广告位（au_mvy3y0eaczxbql · 底价 ¥4）</h2>
+    <p>多买方实时竞价，胜出创意原生渲染；展示/点击走平台归因。</p>
+    <div class="slot" id="ops-native-slot">请求中…</div>
+  </div>
+</div>
+
+<script src="/pub_sdk.js?v=stable"></script>
+<script>
+(function () {
+  function boot() {
+    if (!window.平台 || !平台.configure) { setTimeout(boot, 300); return; }
+    平台.configure({
+      siteDomain: 'ops1102.dellai.xyz',
+      apiKey: 'pk_e9ca8fe03254a65bd5ca24ad'
+    });
+    var el = document.getElementById('ops-native-slot');
+    el.textContent = '';
+    平台.defineSlot(el, { format: 'native', adUnit: 'au_mvy3y0eaczxbql', cat: 'astrology', geo: 'CN', floor: 4, placement: 'opsdemo_native', productKey: 'opsdemo' });
+    平台.refresh();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
