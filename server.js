@@ -3805,69 +3805,7 @@ app.get('/api/audience/overview', security.requireAuth('admin'), async (req, res
 // ===== 报表 =====
 require('./routes_ecpm')({ app, pool, ecpm, adSkuCatalog: AD_SKU_CATALOG }); // eCPM′ 域 catalog/eval/evals/feedback/reset/rank（AD_SKU_CATALOG 留在 server.js：启动播种要用）
 
-app.get('/report', async (_, res) => {
-  try {
-    const [rows] = await pool.query('SELECT id,name,budget_micros,status FROM adv_campaign');
-    const [[agg]] = await pool.query(
-      `SELECT COUNT(*) wins, COALESCE(SUM(p),0) spent FROM (
-         SELECT req_id, MAX(price_micros) p FROM bid_win_log
-          WHERE billable=1 AND is_test=0 GROUP BY req_id) t`);
-    res.json({ campaigns: rows.map(c => ({ ...c, budget_cny: c.budget_micros / 1e6 })), wins: agg.wins, spent_cny: Number(agg.spent) / 1e6 });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// 多广告主隔离报表：按 advertiser 聚合曝光/花费/GMV（对标 AppLuck 多客户分账）
-app.get('/api/report/advertiser', security.requireAuth('admin'), async (_, res) => {
-  try {
-    // 【P0 性能修复】原 LEFT JOIN 版：bid_win_log(266k) × conv_log(306k) 按 campaign_id 做
-    //   笛卡尔积——每计划有 43k wins × 30k conversions = 1.3亿行中间结果，直接超时。
-    //   且 SUM 被重复放大 N×M 倍，GMV 虚增上万倍。
-    // 现改为先各自 GROUP BY campaign_id 聚合成子查询，再做 LEFT JOIN（1:1 关系）。
-    // 同时排除测试链路（is_test=0）与非计费行（billable=1）。
-    const [rows] = await pool.query(`
-      SELECT a.advertiser,
-        COALESCE(b.impressions,0) impressions,
-        COALESCE(b.spent_micros,0)/1e6 spent_cny,
-        COALESCE(c.gmv,0) gmv
-      FROM adv_campaign a
-      LEFT JOIN (
-        SELECT campaign_id, COUNT(*) impressions, COALESCE(SUM(p),0) spent_micros FROM (
-          SELECT campaign_id, req_id, MAX(price_micros) p FROM bid_win_log
-           WHERE billable=1 AND is_test=0 AND campaign_id > 0 GROUP BY campaign_id, req_id) x
-        GROUP BY campaign_id
-      ) b ON b.campaign_id=a.id
-      LEFT JOIN (
-        SELECT campaign_id, COALESCE(SUM(amount),0) gmv
-        FROM conv_log WHERE type='conversion' AND campaign_id > 0
-        GROUP BY campaign_id
-      ) c ON c.campaign_id=a.id
-      GROUP BY a.advertiser, b.impressions, b.spent_micros, c.gmv`);
-    res.json(rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-// SSP 结算报表：由 bid_win_log（含 publisher 维度）实时聚合，重启不丢、按媒体方归因
-// 媒体可用（收益报表需要），但必须按自己的域名隔离：媒体只看自己那一行的收益。
-// 【修复】原先挂在 ADMIN_PREFIXES 下，媒体访问必 401；移出前缀后在此做角色+作用域隔离。
-app.get('/ssp/report', publisherOrApiKey, async (req, res) => {
-  const isPub = req.account.t === 'publisher';
-  const myDomain = req.account.s;
-  try {
-    const [rows] = await pool.query(
-      isPub
-        ? 'SELECT publisher, COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (SELECT publisher, req_id, MAX(price_micros) p FROM bid_win_log WHERE billable=1 AND is_test=0 AND publisher=? GROUP BY publisher, req_id) t GROUP BY publisher'
-        : 'SELECT publisher, COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (SELECT publisher, req_id, MAX(price_micros) p FROM bid_win_log WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) t GROUP BY publisher',
-      isPub ? [myDomain] : []);
-    const [pubs] = await pool.query('SELECT domain, payout_rate FROM publishers');
-    const rateMap = {}; pubs.forEach(p => rateMap[p.domain] = Number(p.payout_rate) || 0.7);
-    let grossAll = 0, payoutAll = 0;
-    const list = rows.map(r => {
-      const rate = rateMap[r.publisher] || 0.7; const gross = Number(r.gross);
-      const payout = Math.round(gross * rate); grossAll += gross; payoutAll += payout;
-      return { publisher: r.publisher, wins: Number(r.wins), gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6 };
-    });
-    const margin = grossAll - payoutAll;
-    res.json({ ssp: { wins: list.reduce((a, b) => a + b.wins, 0), gross_cny: grossAll / 1e6, payout_cny: payoutAll / 1e6, ssp_margin_cny: margin / 1e6, margin_rate: grossAll ? margin / grossAll : 0 }, publishers: list });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 报表三件套 GET /report、/api/report/advertiser、/ssp/report：已并入 routes_reports.js（批C）=====
 
 // ===== 公共（免登录）接口：营销漏斗 / 免费工具 / 演示可信度 =====
 // eCPM' 免费打分器（工具钩子）：复用与平台同款的 ecpm_engine，纯计算、不读敏感数据、无鉴权
@@ -4205,35 +4143,8 @@ require('./routes_reconciliation').mount({ app, pool, PERF_DIMS: advConsoleMod.P
 // 两步验证 TOTP（2fa/setup|enable|disable 与 login/2fa）已并入 routes_account_security.js；
 // TOTP 工具函数（B32/b32Encode/b32Decode/totpAt/totpValid）随迁——全库仅这 4 条路由使用。
 
-// ===== ① 填充率 / 胜率（对标 AppLovin Advanced Reporting）=====
-function rate(n, d) { return d > 0 ? Number((n / d).toFixed(4)) : null; }
-app.get('/api/reports/supply-quality', publisherOrApiKey, async (req, res) => {
-  try {
-    const acc = req.account;
-    const w = ' WHERE (is_test=0 OR is_test IS NULL)' + ((acc.t === 'publisher') ? ' AND publisher=?' : '');
-    const args = (acc.t === 'publisher') ? [acc.s] : [];
-    // 填充率按拍卖（req_id）去重：重试重放会换 imp_id，按行计数会把同一场拍卖算成多次胜出（>100%）。
-    // 分子只算 billable=1（重放行以 billable=0 留痕），分母是真实请求数。
-    const [reqs] = await pool.query('SELECT publisher, ad_unit_id, COUNT(DISTINCT req_id) reqs, MAX(created_at) last_req FROM bid_req_log' + w + ' GROUP BY publisher, ad_unit_id', args);
-    const [wins] = await pool.query('SELECT publisher, ad_unit_id, COUNT(DISTINCT req_id) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log' + w + ' AND billable=1 GROUP BY publisher, ad_unit_id', args);
-    const map = {}; wins.forEach(x => { map[x.publisher + '|' + (x.ad_unit_id || '')] = x; });
-    res.json(reqs.map(r => {
-      const x = map[r.publisher + '|' + (r.ad_unit_id || '')] || { wins: 0, gross: 0 };
-      const rq = Number(r.reqs), wn = Number(x.wins);
-      return { publisher: r.publisher, ad_unit_id: r.ad_unit_id, requests: rq,
-        wins: wn, fill_rate: rq > 0 ? +Math.min(1, wn / rq).toFixed(4) : null,
-        fill_rate_raw: rate(wn, rq), anomaly: (rq > 0 && wn > rq) ? 'WINS_EXCEED_REQUESTS' : undefined,
-        gross_cny: Number(x.gross) / 1e6, last_request_at: r.last_req };
-    }));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/reports/demand-quality', security.requireAuth('admin'), async (req, res) => {
-  try {
-    const [rows] = await pool.query("SELECT partner, COUNT(*) bids, COALESCE(SUM(won),0) wins, ROUND(AVG(price_micros)/1e6,4) avg_cpm_cny FROM bid_bid_log GROUP BY partner ORDER BY bids DESC");
-    res.json(rows.map(r => ({ partner: r.partner, bids: Number(r.bids), wins: Number(r.wins),
-      win_rate: rate(Number(r.wins), Number(r.bids)), avg_cpm_cny: Number(r.avg_cpm_cny) || 0 })));
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+function rate(n, d) { return d > 0 ? Number((n / d).toFixed(4)) : null; }  // 共享助手：payout/reconciliation/reports 三域 ctx 共用（原在填充率注释下，批C 迁出后留此）
+// ===== ① 填充率 / 胜率 supply-quality + demand-quality：已并入 routes_reports.js（批C）=====
 
 // ===== ④ 可观测报表（归因/创意/AB/计划）+ ⑤ 告警列表/SLO 断言：已并入 routes_console_reports.js（批B）=====
 
@@ -4858,43 +4769,7 @@ require('./routes_protocol')({ app, security });
 
 require('./routes_ab')({ app, pool, security, safeJson }); // ③ A/B 实验（bid_floor / demand_source / ecpm_weight）
 
-// 真频次(reach/frequency)：基于 bid_win_log.device_id（canonical 设备标识，无原始 PII）聚合
-// reach=去重设备数，frequency=人均曝光数；同时给出频次分布（1/2-3/4-5/6+ 次），支撑频次上限决策。
-async function reachFrequency({ campaignId, publisher, days = 7 } = {}) {
-  if (!pool) return { reach: 0, impressions: 0, frequency: 0, dist: {} };
-  const where = []; const params = [];
-  if (campaignId) { where.push('campaign_id=?'); params.push(Number(campaignId)); }
-  if (publisher) { where.push('publisher=?'); params.push(String(publisher)); }
-  if (days > 0) { where.push('created_at >= NOW() - INTERVAL ? DAY'); params.push(Number(days)); }
-  const wsql = where.length ? 'WHERE ' + where.join(' AND ') + ' AND device_id<>\'\'' : "WHERE device_id<>''";
-  const [[agg]] = await pool.query(
-    `SELECT COUNT(*) impressions, COUNT(DISTINCT device_id) reach FROM bid_win_log ${wsql}`, params).catch(() => [[]]);
-  const impressions = Number(agg && agg.impressions) || 0;
-  const reach = Number(agg && agg.reach) || 0;
-  const dist = {};
-  if (reach > 0) {
-    const [buckets] = await pool.query(
-      `SELECT CASE WHEN c<=1 THEN '1' WHEN c<=3 THEN '2-3' WHEN c<=5 THEN '4-5' ELSE '6+' END b,
-              COUNT(*) devices FROM (
-        SELECT device_id, COUNT(*) c FROM bid_win_log ${wsql} GROUP BY device_id
-      ) t GROUP BY b`, params).catch(() => [[]]);
-    buckets.forEach(r => { dist[r.b] = Number(r.devices); });
-  }
-  return { impressions, reach, frequency: reach ? +(impressions / reach).toFixed(3) : 0, dist };
-}
-app.get('/api/analytics/reach', security.requireAuth('admin', 'advertiser', 'publisher'), async (req, res) => {
-  const acc = req.account || {};
-  const cid = Number(req.query.campaign_id) || 0;
-  const pub = req.query.publisher ? String(req.query.publisher) : (acc.t === 'publisher' ? acc.s : '');
-  const days = Math.min(365, Math.max(1, Number(req.query.days) || 7));
-  // 广告主只能看自己的计划
-  if (acc.t === 'advertiser' && cid) {
-    const [[c]] = await pool.query('SELECT advertiser FROM adv_campaign WHERE id=?', [cid]).catch(() => [[]]);
-    if (!c || c.advertiser !== acc.s) return res.status(403).json({ error: 'forbidden' });
-  }
-  try { res.json(await reachFrequency({ campaignId: cid || null, publisher: pub || null, days })); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 真频次 reach/frequency GET /api/analytics/reach（含 reachFrequency）：已并入 routes_reports.js（批C）=====
 
 // 素材自动轮换分配快照：各创意的目标占比 vs 实际占比 + 公平权重，验证"预算/曝光自动均摊"生效
 app.get('/api/creative/allocation/:campaignId', security.requireAuth('admin', 'advertiser'), async (req, res) => {
@@ -5149,7 +5024,7 @@ require('./routes_intent')({ app, pool, security, intentPrivacy, aiInteraction }
 require('./routes_smb_osint')({ app, pool, security, smbBenchmark, osintRadar }); // F 模块：SMB 同业基准 + 区域商业情报 OSINT
 require('./routes_smb_event')({ app, pool, security, smbEvent });
 require('./routes_voc')({ app, security, vocCleanroom });
-require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor }); // P0/P1：填充率监控 / Bid Landscape / 动态底价建议（2026-10-19）
+require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor, rate }); // P0/P1：填充率监控 / Bid Landscape / 动态底价建议（2026-10-19）
 // 需求 v1 · D3：媒体自助 ads.txt / app-ads.txt（GET /api/publisher/ads-txt、POST .../verify），
 // 以及运营侧 seller_id 格式统一与测试数据清理（POST /api/admin/trust/normalize-seller-ids）。
 // 此前 /api/publisher/ads-txt 是 404 —— 媒体想授权也不知道该写哪一行、第二列填什么 ID。
