@@ -30,6 +30,11 @@ async function initTables() {
   await pool.query(`CREATE TABLE IF NOT EXISTS ml_feature_ref (
     feature_version VARCHAR(16) PRIMARY KEY, stats TEXT, samples INT DEFAULT 0,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`).catch(() => {});
+  // 数据溯源（2026-11-01，尽调三问动作 6）：real=线上真实流量 / shadow=影子回放 / synthetic=合成样本。
+  // 竞价路径天然只写 real（testMode 行不落特征、shadow_traffic 不走特征写入）——此列是给未来
+  // 合成数据导入/离线评测的契约：训练与评测 SQL 一律 WHERE provenance='real'，杜绝合成数据自评。
+  await pool.query("ALTER TABLE ml_feature_log ADD COLUMN provenance VARCHAR(16) NOT NULL DEFAULT 'real'").catch(() => {});
+  await pool.query("ALTER TABLE ml_feature_log ADD INDEX idx_provenance (provenance, feature_version)").catch(() => {});
 }
 
 // ───────── 基础变换 ─────────
@@ -123,12 +128,14 @@ function compute(ctx) {
 }
 
 // ───────── 特征落库（供离线训练，天然保证一致性）─────────
-async function log(entityType, entityId, ctx, impId = '') {
+// provenance（2026-11-01）：数据溯源标记（real/shadow/synthetic/test），训练与评测只认 'real'。
+// 竞价路径默认 real；影子回放/合成数据导入时须显式传非 real 值——这是契约不是装饰。
+async function log(entityType, entityId, ctx, impId = '', provenance = 'real') {
   if (!pool) return;
   const x = compute(ctx);
   await pool.query(
-    `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features) VALUES (?,?,?,?,?)`,
-    [entityType, String(entityId), String(impId), FEATURE_VERSION, JSON.stringify(x)]).catch(() => {});
+    `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features,provenance) VALUES (?,?,?,?,?,?)`,
+    [entityType, String(entityId), String(impId), FEATURE_VERSION, JSON.stringify(x), provenance === 'real' ? 'real' : String(provenance).slice(0, 16)]).catch(() => {});
   return x;
 }
 // 标签回流：点时间正确——标签只能来自"该曝光之后"的行为

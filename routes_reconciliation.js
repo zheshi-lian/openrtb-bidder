@@ -450,6 +450,24 @@ async function publisherReport(key, opts) {
   const [[ck]] = await pool.query("SELECT COUNT(*) clicks FROM conv_log WHERE type='click' AND publisher=?", [domain]);
   const [[cv]] = await pool.query("SELECT COUNT(*) conversions, COALESCE(SUM(amount),0) gmv FROM conv_log WHERE type='conversion' AND publisher=?", [domain]);
   const gross = Number(w.gross) || 0; const payout = Math.round(gross * rate);
+  // 真人/代理流量质量（2026-11-01）：traffic_class 随胜出行落库（与广告主报表同口径，unknown 不进分子），
+  // 媒体侧要能回答"我的流量里多少是真人的、平台帮我拦了多少 bot"——AI 时代长尾媒体的流量质量凭证。
+  let trafficQuality = null;
+  try {
+    const [[tq]] = await pool.query(
+      `SELECT COUNT(*) total, COALESCE(SUM(traffic_class='human'),0) human, COALESCE(SUM(traffic_class='suspect'),0) suspect,
+              COALESCE(SUM(traffic_class='bot'),0) bot, COALESCE(SUM(traffic_class='unknown'),0) unknown
+        FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL) AND billable=1`, [domain]);
+    const [[bl]] = await pool.query(
+      `SELECT COUNT(*) blocked FROM anticheat_event WHERE publisher=? AND action='block' AND created_at > NOW() - INTERVAL 24 HOUR`, [domain]);
+    const tqTotal = Number(tq.total) || 0;
+    trafficQuality = {
+      total: tqTotal, human: Number(tq.human) || 0, suspect: Number(tq.suspect) || 0,
+      bot: Number(tq.bot) || 0, unknown: Number(tq.unknown) || 0,
+      human_share: tqTotal ? +((Number(tq.human) || 0) / tqTotal * 100).toFixed(1) : null,
+      blocked_24h: Number(bl.blocked) || 0,
+    };
+  } catch (e) {}
   // 按广告单元拆解（对标 AppLovin Advanced Reporting 的「广告资源表现」）
   let adUnits = [];
   let adUnitDefs = [];   // 当前可见(未删除/未下线)的单元定义，供维度下钻标记 archived
@@ -584,6 +602,8 @@ async function publisherReport(key, opts) {
     },
     wins: Number(w.wins), gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6,
     view_rate: viewRate, viewable_measured: Number(vwStat && vwStat.m) || 0,
+    // 真人/代理流量质量（2026-11-01）：媒体报表透出，unknown 不进真人占比分子
+    traffic_quality: trafficQuality,
     rewarded_granted: Number(rw.granted) || 0, rewarded_total: Number(rw.total) || 0,
     clicks: Number(ck.clicks) || 0, conversions: Number(cv.conversions) || 0, gmv: Number(cv.gmv) || 0,
     receipts, s2s_enforce: process.env.S2S_ENFORCE === '1',

@@ -5025,6 +5025,25 @@ if (_runScheduler) (function () {
   setTimeout(function () { _runPatrol(); _runMonitor(); _runVis(); _runRptMail(); setInterval(() => { _runPatrol(); _runMonitor(); _runVis(); _runRptMail(); }, 30 * 60 * 1000).unref(); }, 3 * 60 * 1000).unref();
 })();
 
+// ===== PSI 特征漂移巡检（2026-11-01，尽调三问动作 4）=====
+// 每 6 小时对在线特征窗口跑一次 driftReport(0.25)，与 ml_feature_ref 基线逐维比 PSI；
+// 有漂移特征即 raiseAlert（落 alerts + webhook + SSE）——提前 1-2 周发现分布变化，触发重训评估。
+// 前提：ml_feature_ref 有当前 FEATURE_VERSION 的基线（saveRef 落），无基线时本轮跳过不告警（不编造）。
+if (_runScheduler) (function () {
+  const _runPsi = () => Promise.resolve(ml.fs.driftReport(0.25))
+    .then(function (r) {
+      if (!r || !r.ok) return;                       // NO_REFERENCE：基线未建立，静默跳过
+      if (!r.alert) { console.log('[psi-drift] clean (threshold ' + r.threshold + ')'); return; }
+      const names = (r.drifted || []).map(d => d.feature + ':' + d.psi.toFixed(2)).slice(0, 5).join(', ');
+      console.warn('[psi-drift] drifted=' + (r.drifted || []).length + ' worst=' + (r.worst && (r.worst.feature + '@' + r.worst.psi.toFixed(2))));
+      return raiseAlert({ level: 'warn', kind: 'feature_drift',
+        msg: '特征漂移 ' + (r.drifted || []).length + ' 维（PSI≥' + r.threshold + '）：' + names + '——评估触发重训',
+        metric: { version: r.version, threshold: r.threshold, drifted: r.drifted } });
+    })
+    .catch(() => {});
+  setTimeout(function () { _runPsi(); setInterval(_runPsi, 6 * 60 * 60 * 1000).unref(); }, 5 * 60 * 1000).unref();
+})();
+
 // （「⑥ 每日对账自动出账」段已并入 routes_reconciliation.js——同域的两段合一次 mount）
 // ===== 模型漂移巡检（影子流量回放）=====
 // 每天把"带真实标签"的留出样本重新送一遍在线链路，用真实 click/conv 评估在线预估的 AUC：

@@ -77,6 +77,13 @@
     <button onclick="toggleLive()" id="liveBtn" style="margin-top:8px">开启实时推送</button>
   </div>
   <div class="card" id="idCard" style="display:none"><h3 style="font-size:14px;margin:0 0 6px">跨设备身份图谱（我的流量）</h3><div id="ident"></div></div>
+  <!-- 流量质量（2026-11-01）：traffic_class 来自平台反作弊门禁随胜出行落库；真人占比 unknown 不进分子。
+       机器流量过半时代，媒体对广告主讲价时需要自己能看的"流量是真的"凭证；bot 拦截量=平台替你挡掉的量。 -->
+  <div class="card" id="tqCard" style="display:none">
+    <h3 style="font-size:14px;margin:0 0 6px">流量质量（真人占比 / bot 拦截）</h3>
+    <div class="kpi" id="tqKpi"></div>
+    <div class="hint" id="tqNote" style="margin-top:8px"></div>
+  </div>
   <div class="card" id="receiptCard" style="display:none"><h3>回执状态（结算裁决 / 媒体对账）</h3><div id="receipts"></div></div>
   <div class="card" id="nofillCard" style="display:none">
     <h3>未填充诊断（填充率低的「为什么」· 近 7 天）</h3>
@@ -334,8 +341,20 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       fillKpi(d);
       renderDrill(d);
       renderNoFill(d);
+      renderTrafficQuality(d);
       kpi.insertAdjacentHTML('beforeend', `<div>完播发奖 <b>${d.rewarded_granted}/${d.rewarded_total}</b></div><div>点击 <b>${d.clicks}</b></div><div>转化 <b>${d.conversions}</b></div><div>GMV <b>${d.gmv}</b></div>`);
       renderReceipts(d);
+    }
+    // 流量质量卡（2026-11-01）：真人占比 + bot 拦截量。无数据（老库存全 unknown）时给口径说明而非空块。
+    function renderTrafficQuality(d){
+      const card = document.getElementById('tqCard');
+      const kpiEl = document.getElementById('tqKpi');
+      const note = document.getElementById('tqNote');
+      const tq = d.traffic_quality;
+      if(!tq || !tq.total){ card.style.display='block'; kpiEl.textContent='暂无判定数据'; note.textContent='判定随新胜出行落库，历史行不回填（宁缺勿错）。'; return; }
+      card.style.display='block';
+      kpiEl.innerHTML = `<div>真人曝光占比 <b>${tq.human_share==null?'—':tq.human_share+'%'}</b></div><div>真人 <b>${tq.human}</b></div><div>可疑 <b>${tq.suspect}</b></div><div>bot <b>${tq.bot}</b></div><div>24h 拦截 <b>${tq.blocked_24h}</b></div>`;
+      note.textContent = '「真人占比」由平台流量验真判定（未判定行不计入分子）；24h 拦截 = 平台反作弊替你挡掉的违规请求量。对广告主讲价时，这是你的流量凭证。';
     }
     // 「分媒体方明细 / 刷新全局」（/ssp/report）已移除：那是运营口径，且与 /dashboard.html 重复。
     // 管理员落到本页时用同一个 /api/publisher/report（作用域 * 时即全媒体汇总），明细去 dashboard。
