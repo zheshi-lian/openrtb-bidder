@@ -88,7 +88,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- ① 预算怎么变成曝光：eCPM′ 竞价模拟器 -->
   <div class="panel" data-link="adv dev">
     <h3 style="margin:0 0 6px">① 预算怎么变成曝光：eCPM′ 竞价模拟器 <span class="tag">出价 → 排序 → 赢得曝光</span></h3>
-    <div class="sub" style="font-size:12px">eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价；<b>质量度按出价目标（品牌曝光 / 效果转化）与行业自适应，品牌场景价值=1</b>。公式公开、每个 bid 可解释。输入参数，实时看排序结果。</div>
+    <div class="sub" style="font-size:12px">eCPM′ = 质量度 × 折算出价。<b>质量度按你的出价目标与行业自适应</b>。输入参数，实时看排序结果——为什么赢、差在哪，每个因子可拆开看。</div>
     <div class="grid2">
       <div>
         <div style="margin-bottom:10px">
@@ -141,7 +141,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       </div>
     </div>
     <div class="small" style="margin-top:12px;padding:10px;background:rgba(52,211,153,.08);border-radius:8px;border:1px solid rgba(52,211,153,.2)">
-      <b style="color:var(--ok)">为什么 eCPM′ 更好？</b> 纯出价排序忽略广告质量与转化效果；黑盒 AI 排序不可解释。eCPM′ 用<b>「质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价」</b>统一衡量：质量度无量纲，乘折算出价后单位才是"元/千次"（旧式把 LTV 再乘一遍会变成"元³"，已修正）；出价高但效果差排不上去，效果好自然获得更低成本；<b>质量度按出价目标（品牌曝光 / 效果转化）与行业自适应</b>，每个 bid 可解释、可审计。
+      <b style="color:var(--ok)">为什么这样排序对你有利？</b> 只出价高、素材差 ad 排不上去——效果好的一方自然拿到更低成本；排序依据全部可解释、可审计，不是黑盒。
     </div>
   </div>
 
@@ -210,30 +210,30 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     <div class="grid">
       <div class="fcard">
         <h3>① 多目标价值预估 <span class="tag">已上线</span></h3>
-        <div class="sub">ESMM 多塔结构：<code>pCTR × pCVR × pLTV → 期望价值</code>。概率先过校准（Platt / Isotonic，ECE 监控）再进排序；小样本走贝叶斯收缩——避免「2 次曝光算出 50% CTR」式的失真。这就是 eCPM′ 里「效果预测 × 价值预测」两个因子的来源。</div>
+        <div class="sub">预估每次展示的点击率、转化率与用户长期价值，组合成每次出价的依据；数据太少时自动趋于保守，不会凭两三次点击就下重注。这是排序里「质量」两个因子的来源。</div>
       </div>
       <div class="fcard">
         <h3>② 意图匹配 <span class="tag" style="background:rgba(251,191,36,.12);color:#fbbf24">原型内测</span></h3>
-        <div class="sub">外部需求信号（Reddit / HackerNews / App Store 上新）→ LLM 抽出「谁在找什么量」→ 命中现有计划就合并意图标签并上浮出价（eCPM 更高），未命中可自动建计划。控制台已有 <code>/api/intent-match</code> 与意图标签编辑；<b>生产级信号源建设中</b>。</div>
+        <div class="sub">监测公开渠道里「谁在找什么量」：命中你在投的计划就提高出价、抢到更对的量；未命中可自动开新计划。<b>生产级信号源建设中</b>。</div>
       </div>
       <div class="fcard">
         <h3>③ 模型准入与影子评估 <span class="tag">已上线</span></h3>
-        <div class="sub">新模型先 shadow（并行打分、不生效）→ canary 1% → active；准入门槛 <code>AUC ≥ 0.65 / ECE ≤ 0.02</code>，不过 CI 不上线。模型不可用时自动回落先验规则，<b>绝不静默用错模型</b>——这是「每个 bid 可解释」的底气。</div>
+        <div class="sub">新模型先影子试跑、再小流量验证、达标才全量生效；出问题自动回到稳定规则，<b>绝不静默用错模型</b>。</div>
       </div>
       <div class="fcard">
         <h3>④ 归因矩阵 <span class="tag">报表已上线</span></h3>
-        <div class="sub">last / first / linear / time_decay / position_based + Shapley 数据驱动；VTA 浏览归因按窗口折权；SKAN 4.0 ECDSA 验签做 iOS 匿名归因。<a href="/adv-attribution.html" style="color:#c4b5fd">归因报表</a>登录即看，不依赖第三方 MMP。</div>
+        <div class="sub">支持多种归因模型（含数据驱动与 iOS 隐私归因），转化算在谁头上由你选、随时切换。<a href="/adv-attribution.html" style="color:#c4b5fd">归因报表</a>登录即看，不依赖第三方。</div>
       </div>
     </div>
     <div class="small" style="margin-top:10px;padding:10px;background:rgba(255,255,255,.04);border-radius:8px;border:1px solid var(--line)">
-      底座能力一览：品牌安全（IAB 类目 + GARM 分级 + pre-bid bcat/badv 屏蔽）· 身份归一（IDFA/GAID/OAID/Cookie 一律 HMAC 哈希，不存明文）· 漏斗不变量防刷（转化回传数不得超过计划近 30 天曝光数，超限拒收留痕）· 特征在线/离线同源（无 skew）。刻意不做：一价拍卖下的 bid shading（本平台二价清算，付次高价，无需 shading——与 MAX 的统一一价是刻意不一致）。
+      底座能力：品牌安全过滤 · 用户身份脱敏存储 · 转化防刷校验 · 特征口径统一——均为已上线能力，细节见合规与测试说明。
     </div>
   </div>
 
   <!-- ═══ 目标形态 · 进化方向（原主线「投放流程演示」整体后置为愿景推演，各步标注现状；不产生真实费用）═══ -->
   <div class="panel" data-link="adv">
     <h3 style="margin:0 0 6px">目标形态 · 进化方向 <span class="tag" style="background:rgba(251,191,36,.12);color:#fbbf24">愿景推演 · 每步标注现状 · 脚本模拟非真实数据</span></h3>
-    <div class="sub" style="font-size:12px">这是平台的<b>目标形态</b>：你只定目标，系统代管全部执行。约七成步骤已有真实能力在位（见各步现状标注），其余在路线图上——缺席或未满的能力不冒充已上线。以下过程与数字均为脚本推演，不产生真实费用；要看当下真实可验证的部分，用页首「真实沙盒竞价」。</div>
+    <div class="sub" style="font-size:12px">这是平台的<b>目标形态</b>：你只定目标，系统代管全部执行。每步都标注了当前真实状态——已上线的、没上线的，不冒充。以下数字为脚本推演，不产生真实费用。</div>
 
     <div class="journey">
       <div class="jstep"><div class="jn">1</div><h3>① 你只做一件事：定目标 <span class="tag" style="background:rgba(52,211,153,.12);color:#34d399">已上线（半自动）</span></h3><div class="jd">日预算、增长目标（激活 / 付费 / ROAS）、行业。真实实现：AI 一句话建计划（AI 拆字段、你确认后进审核）——「不选定向、不出价、不做素材」是进化目标。</div></div>
@@ -262,7 +262,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
         <div class="small">逐小时自动调优（AI 决策会写进左侧日志 · 演示估算）</div>
         <div class="trend" id="jTrend"></div>
         <div class="small" style="margin-top:10px;padding:10px;background:rgba(251,191,36,.08);border-radius:8px;border:1px solid rgba(251,191,36,.2)">
-          <b style="color:var(--warn)">这是目标形态的推演，不是当前的自动化程度</b>：CPA 爬坡、客单价等数字由脚本模拟生成。当前实际以「分工制」运行——系统做定向 / 出价 / 分发 / 对账，你做目标 / 素材 / 归因；当下真实可验证的部分见页首主线与「引擎内部」。
+          <b style="color:var(--warn)">推演数字非真实数据</b>：当前以「分工制」运行——系统做定向 / 出价 / 对账，你做目标 / 素材 / 归因。
         </div>
       </div>
     </div>
@@ -295,7 +295,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- ═══ 真实控制台对照：演示没占篇幅、但真实链路里天天在用的能力 ═══ -->
   <div class="panel" data-link="adv">
     <h3 style="margin:0 0 8px">真实控制台里你会看到什么 <span class="tag">演示没演 · 但真实存在</span></h3>
-    <div class="sub" style="font-size:12px">这些能力不性感、演示里不占篇幅，但它们是真实链路的日常——也是「对账透明」承诺的载体：</div>
+    <div class="sub" style="font-size:12px">演示里不占篇幅、但真实链路里天天在用的能力：</div>
     <ul style="margin:0;padding-left:20px;color:#9aa0ad;font-size:12.5px;line-height:2">
       <li><b style="color:#c6c9d4">提交前预检</b>——建计划前先跑合规 / 字段预检，问题逐条列出改完再提交（<a href="/campaigns.html" style="color:#c4b5fd">计划页预检清单</a>）</li>
       <li><b style="color:#c6c9d4">拒绝有原因</b>——素材 / 计划被驳回必附原因，改完一键重提，不会「一直 pending 不知道为什么」</li>

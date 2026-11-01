@@ -62,9 +62,8 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
 <div style="padding:0 22px;line-height:1.6;color:#9aa0ad">三条链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主投放</a> ｜ <b style="color:#eceef2">② 开发者变现（本页）</b> ｜ <a href="/reports.html" style="color:#c4b5fd;">③ 运营对账</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a></div>
-  <h1>开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</h1>
-  <div class="sub" style="font-size:13px;margin-bottom:10px">主线 <b>① 接入 → ② 收入公式 → ③ 库存 → ④ 竞价 → ⑤ 排序 → ⑥ 汇总验收 → ⑦ 结算到账</b> 七步连续走完约 10 分钟；「AI 原生位 / DSP 接入 / 风控 / 事件日志」收在页尾<b>进阶区</b>，按需展开。</div>
-  <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径抬升你的收益：<b>① 让更多买方同场竞价</b>（Prebid 头部竞价 + 外部 DSP 接入）；<b>② 让排序选出真正值钱的广告</b>（eCPM′ 智能排序）。下方可当场验证：从竞价 → 渲染 → 结算 → 可见性，完整链路。</div>
+  <h1>开发者演示 · 你的流量怎么卖出更高价</h1>
+  <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台用两条路径把它抬上去：<b>更多买方同场竞价</b> + <b>更聪明的排序</b>。主线七步（① 接入 → ⑦ 结算到账）每步可当场验证；进阶内容收在页尾，按需展开。</div>
 </header>
 <div style="padding:0 22px">
 
@@ -73,10 +72,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- 路线图：三条链路导览
        2026-10-28 抽成共享组件：由 /demo-roadmap.js 挂载，演示中心与本页共用同一份实现与文案
        （此前本页自有一份 LINK_DESC，改文案要改两处 = 漂移的根因）。 -->
-  <div id="demo-roadmap" data-prefer="dev"
-    data-correspond-dev="① 接入与注册 · ② 收入公式 · ③ 广告位与形态 · ④ 头部竞价 · ⑤ 排序 · ⑥ 汇总 · ⑦ 结算到账"
-    data-correspond-adv="⑤ 排序（出价怎么算）· ④ 头部竞价（买方进场）"
-    data-correspond-ops="设备指纹 · OMID 可见性 · 风控与结算可信度 · 事件日志（均在进阶区）"></div>
+  <div id="demo-roadmap" data-prefer="dev"></div>
 
   <!-- 配置 -->
   <div class="panel" data-link="dev">
@@ -101,27 +97,19 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- ① 你的收入怎么来的（媒体价值主线） -->
   <div class="panel" data-link="dev" style="margin-bottom:14px;border-color:#2f6d4d;background:linear-gradient(180deg,rgba(52,211,153,.06),transparent)">
     <h3 style="margin:0 0 6px">② 你的收入怎么来的：收入 = 展示次数 × 填充率 × eCPM <span class="tag">开发者链路 · 结果口径</span></h3>
-    <div class="sub" style="font-size:12px">
-      作为开发者（媒体），你只需要关心两个数：<b>每一千次曝光能卖多少钱（eCPM）</b>、<b>有多少曝光卖得出去（填充率）</b>。
-      <b>收入 = 展示次数 × 填充率 × eCPM ÷ 1000。</b>
-      <br>本平台抬升你收入的两条路径：
-      <b>① 让更多买方同场竞价</b>——Prebid 头部竞价 + 外部需求方接入，买方越多、出价越高（见「④」，外部买方见进阶区）；
-      <b>② 让排序选出真正值钱的广告</b>——eCPM′ 排序机制，把成交价抬上去（见「⑤」）。
-      你能提供的库存越丰富（7 种核心形态 · 引擎 19 位，见「③」），可被买走的曝光就越多；而风控、品牌安全与 S2S 结算（见进阶区「风控与结算可信度」）决定这些收入是否<b>稳定、可信、能到账</b>。
-    </div>
+    <div class="sub" style="font-size:12px">你只需要关心两个数：<b>每一千次曝光卖多少钱（eCPM）</b>、<b>多少曝光卖得出去（填充率）</b>。下面把这两个数怎么被抬高、钱怎么到账，逐步当场跑给你看。</div>
   </div>
 
   <!-- ③ 广告形式（开发者 / 媒体方渲染） · 按变现贡献分三组 -->
   <div class="panel" data-link="dev" style="margin-bottom:14px">
     <h3 style="margin:0 0 6px">③ 你的库存 · 7 种核心形态 <span class="tag">开发者链路 · 第 2 步</span></h3>
-    <div class="sub" style="font-size:12px"><b>聚合长尾流量</b> = 把大量长尾 App 开发者的广告位聚合起来，以不同<b>形态</b>呈现；下方用"假想媒体"代表被聚合的一家长尾流量，把形态跑一遍：竞价 → 渲染 →（激励视频）S2S 结算 + OMID + 设备指纹。形态 ≠ 平台，真正的"外部需求方(DSP)接入"见「外部 DSP 接入」页。<br>
-      <b>为什么要有 19 种？</b>开发者的收益 = 可竞价的「场景覆盖度」：用户在打游戏（插屏/试玩）、看内容（原生/banner）、完成任务（激励/任务奖励）、错过弹窗（开屏）——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。不是都要接：<b style="color:#34d399">主推 6 种</b>（激励/插屏/原生 + 3 个 AI 原生主力）优先接入即可覆盖大头。<br><b>目录收敛为 7 种核心形态</b>（与 MAX / AdMob 同量纲，理解零负担）：激励视频 / 插屏 / 原生 / 横幅族 / 开屏 / 试玩 / <b style="color:#34d399">AI 原生位</b>——每种都标了它的场景优势与主推理由；<b>引擎支持 19 种位</b>（含 6 种 AI 原生），长尾位折叠在下方按需开启。7 种核心全部有独立说明页，前 6 种标了「优先接入」。<br></div>
+    <div class="sub" style="font-size:12px">用户在打游戏、看内容、完成任务、错过弹窗——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。目录收敛为 <b>7 种核心形态</b>（激励视频 / 插屏 / 原生 / 横幅族 / 开屏 / 试玩 / AI 原生位），主推 6 种即可覆盖大头；引擎共支持 19 种位，长尾位在下方按需开启。点任意形态：竞价 → 渲染 → 结算当场跑一遍。</div>
   </div>
   <div class="grid" id="cards"></div>
   <!-- ④ Prebid.js 头部竞价（开发者侧）：把同一广告位同时卖给多家，抬高出价 -->
   <div class="panel" data-link="dev">
     <h3 style="margin:0 0 8px">④ 多买方竞价 · Prebid.js <span class="tag">开发者链路 · 第 3 步</span> <span id="hbStatus" class="badge">Prebid.js 未加载</span></h3>
-    <div class="sub" style="font-size:12px">开发者在页面 / App WebView 接入 <b>Prebid.js</b>，把同一广告位同时发给多个需求方——<b>本平台 ADX 作为其中一个 bidder</b> 参与竞价，谁出价高谁胜出（与「⑤ 外部需求方接入」方向相反：那里买方注册进我们拍卖；这里是我们作为买方 bidder 去参与开发者的 Header Bidding）。<b>买方越多 → 竞价越充分 → 你的 eCPM 越高。</b>点击运行，看本平台 ADX 与其他参拍方同场比价。</div>
+    <div class="sub" style="font-size:12px">把同一广告位同时发给多个需求方，<b>买方越多 → 竞价越充分 → eCPM 越高</b>。点击运行，看本平台与其他参拍方同场比价的真实出价。</div>
     <div class="row" style="margin:10px 0">
       <button id="hbRun" style="padding:10px 18px;background:linear-gradient(92deg,#a78bfa,#8b5cf6);color:#fff;border:0;border-radius:10px;font-weight:700;cursor:pointer">▶ 运行 Header Bidding 拍卖</button>
       <span class="note" style="font-size:11px;color:var(--dim)">（本平台 ADX 经 Prebid.js 真实出价；其余参拍座席取本次 <code>/openrtb2/bid</code> 真实回传，其中本地 sim 座席会如实标注）</span>
@@ -132,21 +120,14 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- ③ eCPM′ 排序机制：决定谁赢得你的广告位 -->
   <div class="panel" data-link="dev adv">
     <h3 style="margin:0 0 8px">⑤ LinkOS 排序机制 <span class="tag">开发者链路 · 第 4 步 · 决定谁赢</span></h3>
-    <div class="sub" style="font-size:12px">这一节回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。同一广告位，多个广告主带着「命中意图程度 + 素材亮点 + 一键动作」同场竞价，排序分数由 <b>效果预测（pCTR / pCVR）× 价值预测（LTV / 预测 GMV）× 出价</b> 共同决定，<b>权重按广告主的出价目标（CPM / oCPI / ROAS）与所在行业自适应</b>；再叠加品牌安全、频控、素材疲劳度等约束与降权项。<b>排序越靠前、成交价越高，你每一千次曝光拿到手的钱（eCPM）就越高</b>——这正是把流量卖出更高价格的机制本身。下方为完整演示（复用 <code>/api/ecpm/*</code> 真实引擎）。</div>
+    <div class="sub" style="font-size:12px">回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。排序 = <b>质量（效果 × 价值 × 服务可信度）× 出价</b>，权重按广告主的出价目标与行业自适应——排序越靠前，成交价越高，你拿到的 eCPM 越高。</div>
     <div class="kv" style="margin-top:10px">
       <b>排序通式</b><span><b>eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价</b>（单位：每一千次曝光能挣多少钱）</span>
-      <b>① 质量度 · 效果预测</b><span>pCTR / pCVR / 意图匹配度 / 素材体验分 —— 模型实时预估（贝叶斯融合评测先验 + 行为回流）</span>
+      <b>① 质量度 · 效果预测</b><span>点击率 / 转化率 / 意图匹配度 / 素材体验分 —— 模型实时预估</span>
       <b>② 价值预测</b><span>按广告主出价目标与行业取值：<b>CPM</b>=出价（品牌价值=1）；<b>oCPI / CPA</b>＝目标 CPA × pCVR；<b>ROAS</b>＝预测 GMV ÷ 目标 ROAS；游戏看 LTV、电商看即时 GMV</span>
       <b>③ 服务可信度（约束项，≤1 只降不升）</b><span>品牌安全、频控与素材疲劳度、投诉率、SLA 履约 —— 是<b>降权项</b>，不是可以买排名的加分项</span>
     </div>
-    <div class="note" style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.7">
-      <b>为什么这样设计，而不是"效果×LTV×出价×服务承诺"相乘：</b>
-      ① 相乘式里 <b>LTV 被算了两遍</b>（效果本身已含 LTV），且量纲会变成"元的三次方"，不再是 eCPM；
-      ② 固定四因子无法表达不同行业 —— 游戏看 <b>LTV / ROAS</b>，电商看 <b>即时 GMV</b>，<b>品牌曝光没有转化</b>必须走独立的 CPM 分支，否则会被算成 0，白白丢掉品牌预算这块收入；
-      ③ 权重与分支<b>按出价目标与行业自适应</b>，后续加入频控、疲劳度、预算平滑时也不用推翻公式。
-      <br>完整交互式模拟器（含逐因子拆解，全部为标注"示例"的估算值）见 <a href="/ecpm_demo.html" style="color:#c4b5fd">eCPM′ 演示</a>；本页只讲它与你收入的关系。
-      <br><b>公开边界</b>：我们公开公式结构与每个因子的含义（行业里少有，欢迎尽调时逐项核对），但<b>具体权重数值、模型参数、实时因子值不公开也不对外提供</b>——公开到数值级只会招来点击诱饵式的投机，最终伤害的是认真做素材的广告主和你这样的媒体的填充质量。
-    </div>
+    <div class="note" style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.7">逐因子手感和完整拆解见 <a href="/ecpm_demo.html" style="color:#c4b5fd">eCPM′ 演示</a>（真实引擎）。<b>公开边界</b>：公式结构与每个因子的含义公开（欢迎尽调逐项核对）；权重数值与模型参数不公开——公开到数值级只会招来投机出价，伤害认真做素材的广告主和你的填充质量。</div>
   </div>
 
 

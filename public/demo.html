@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>演示中心 · 三条链路，一个引擎 · AppLink</title>
-<meta name="description" content="AppLink 演示中心：平台上有三条各自独立的链路 —— ① 广告主链路（投放）、② 开发者链路（变现）、③ 运营管理链路（对账）。它们共享同一套记账口径，同一个 imp_id 串起曝光到结算，每一笔都能当场核对。">
+<meta name="description" content="AppLink 演示中心：广告主投放、开发者变现、运营对账三条链路，全部真实接口当场可验，逐笔可对账。选你的角色进入，约 5 分钟看懂一条链路。">
 <link rel="canonical" href="https://dellai.xyz/demo.html">
 <!-- 演示中心（2026-10-28 重构为「三条链路」；2026-10-30 视觉重排）
      旧口径「三个角色，一条链路 / 第 1~4 站」是错的：平台里不是一条走到底的路线，
@@ -83,9 +83,8 @@
         font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
 .sp-t{font-size:13.5px;font-weight:800;color:#eceef2;margin-bottom:5px}
 .sp-d{line-height:1.7}
-.sp-tbl{display:inline-block;margin-top:8px;font-size:10.5px;color:#c4b5fd;background:rgba(139,92,246,.1);
-        border:1px solid rgba(139,92,246,.28);border-radius:6px;padding:1px 8px;font-family:ui-monospace,Menlo,monospace}
-.sp-who{display:block;margin-top:6px;font-size:10.5px;color:#a78bfa}
+.sp-tbl{display:none}
+.sp-who{display:none}
 /* ── 实证产品 ── */
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .pcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
@@ -94,15 +93,6 @@
 .pcard .pn .fmt{font-size:10px;color:#c4b5fd;border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:1px 7px;font-weight:400}
 .pcard .pd{color:var(--gray);font-size:12px;line-height:1.7;margin-top:5px}
 .pcard .pu{color:#c4b5fd;font-size:11.5px;margin-top:7px}
-/* ── 卖点矩阵（图标 + 名称 + 一句话 + 当场验证）── */
-.live-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:11px}
-.lk{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 15px 12px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
-.lk:hover{border-color:var(--pri);transform:translateY(-2px)}
-.lk .ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;
-        font-size:18px;background:rgba(139,92,246,.13);border:1px solid rgba(139,92,246,.26);margin-bottom:9px}
-.lk .v{font-size:14.5px;font-weight:800;color:#eceef2}
-.lk .l{color:var(--gray);font-size:12px;margin-top:4px;line-height:1.6}
-.lk .w{color:#a78bfa;font-size:11.5px;margin-top:8px;display:block;font-weight:700}
 </style>
 
 <style>.wrap{padding-left:22px;padding-right:22px}</style>
@@ -112,7 +102,7 @@
 <div class="wrap">
   <div class="kicker">DEMO CENTER · 演示中心</div>
   <h1>三条链路，一个引擎，<b>每一笔都能当场核对</b>。</h1>
-  <div class="sub">平台上有<b>三条各自独立的链路</b>，不是同一件事的四个视角：广告主做投放，开发者做变现，运营做对账。它们共享同一套记账口径 —— 同一个 <code>imp_id</code> 串起曝光到结算，所以两边的数能对上。下面按链路过滤内容，先挑你所在的角色。</div>
+  <div class="sub">先挑你的角色进入对应链路演示；所有演示打的是平台真实接口，不是录屏。</div>
 
   <!-- ── 优势大数字带（能力数字，非业绩数字）── -->
   <div class="stats">
@@ -133,22 +123,16 @@
   <!-- 路线图组件 /  #live 兼容旧锚点（原先第 1 站「平台实景」） -->
   <div id="live"><div id="demo-roadmap"></div></div>
 
-  <div class="sec-h" id="links" data-link="adv dev ops"><b>三条链路 · 各自在验证什么</b><span>选一条走到底 · 每个环节落在哪张表</span></div>
+  <div class="sec-h" id="links" data-link="adv dev ops"><b>选一条链路走到底</b><span>每条约 5 分钟 · 看完就知道这套平台怎么帮你</span></div>
   <div class="route" id="linksBody" data-link="adv dev ops"><div class="sub">加载中…（演示目录）</div></div>
 
-  <div class="sec-h" id="spine" data-link="adv dev ops"><b>它们共享同一条主干：一次曝光到一次结算</b><span>三条链路在同一个 imp_id 上咬合 · 每个节点落在哪张表</span></div>
+  <div class="sec-h" id="spine" data-link="adv dev ops"><b>三条链路共享同一条主干</b><span>一次曝光，从请求到分成 · 三本账因同源而对得平</span></div>
   <div class="spine" id="spineBody" data-link="adv dev ops"><div class="sub">加载中…</div></div>
-
-  <div class="sec-h" data-link="adv dev ops"><b>六个平台级卖点 · 全部当场验证</b><span>点开即达对应演示或接口 · 不依赖信任，只看数据</span></div>
-  <div class="live-kpis" id="mechBody" data-link="adv dev ops"><div class="sub">加载中…</div></div>
 
   <div class="sec-h" data-link="adv dev ops"><b>实证 · 正在真实跑通三条链路的产品</b><span>9 个免费产品本身就是闭环的实证 · 可点开亲手体验</span></div>
   <div id="liveBody" data-link="adv dev ops"><div class="sub">加载中…（/api/demo/showcase）</div></div>
 
-  <div class="note">
-    <b>口径与合规：</b>所有演示打的都是平台真实接口（TEST MODE，不产生真实扣费），口径见 <a href="/compliance.html">合规与测试说明</a>；
-    演示里缺席的能力不冒充已上线，各演示页均标注「已上线 / 演示估算 / 规划中」。问题与建议走 <a href="/help.html">帮助中心 · 工单</a>。
-  </div>
+  <div class="note">所有演示均为真实接口（TEST MODE，不产生真实扣费）；缺席的能力不冒充已上线。口径见 <a href="/compliance.html">合规与测试说明</a>，问题与建议走 <a href="/help.html">帮助中心</a>。</div>
 </div>
 
 <script src="/sitemap.js?v=6a561c386a"></script>
@@ -167,61 +151,39 @@
   function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   var cat = window.__APPLINK_DEMO;
   if (!cat || !cat.links) { console.warn('[demo] 目录缺失：nav.js 未先加载'); return; }
-  var WHO = { adv: '① 广告主链路', dev: '② 开发者链路', ops: '③ 运营管理链路' };
-  function whoHtml(v){ return v.split(/\s+/).filter(Boolean).map(function(k){ return WHO[k] || k; }).join(' + '); }
   function put(id, html){
     var el = document.getElementById(id);
     if (el) el.innerHTML = html;
   }
 
-  // ① 三条链路卡
+  // ① 三条链路卡（访客口径：一句问题 + 一句做法；表名与技术细节留在各链路页内）
   put('linksBody', cat.links.map(function (l) {
     return '<a class="stop" href="' + esc(l.href) + '" data-link="' + esc(l.key) + '">'
       + '<div class="no">' + esc(l.no) + '</div>'
       + '<div class="t">' + esc(l.short) + ' · ' + esc(l.outcome) + '<span class="min">' + esc(l.min) + '</span></div>'
       + '<div class="d" style="margin-bottom:7px"><b style="color:var(--txt)">' + esc(l.q) + '</b></div>'
-      + '<div class="d">' + esc(l.desc) + '</div>'
-      + '<div class="d" style="margin-top:7px">' + l.pts.map(function (p) { return '· ' + esc(p); }).join('<br>') + '</div>'
-      + '<div class="tags"><span>记账表：' + esc(l.table) + '</span></div>'
+      + '<div class="d">' + esc(l.tell || l.desc) + '</div>'
       + '<span class="go">进入这条链路 →</span></a>';
   }).join(''));
 
-  // ② 共享主干：横向流程图（一次曝光到一次结算；节点 → 箭头 → 表徽章）
+  // ② 共享主干：横向流程图（一次曝光到一次分成；访客语言，节点一步一行）
   var SPINE = [
-    ['曝光请求',   'App / 网页触发广告位，OpenRTB 2.6 进引擎；反作弊与品牌安全前置', 'bid_req_log', 'dev'],
-    ['多买方竞价', '自营需求 + 外部 DSP + Prebid 同场，谁参拍当场列出', 'bid_win_log', 'dev adv'],
-    ['eCPM′ 排序', '质量度 × 折算后出价排序，逐因子可拆开看', 'bid_win_log', 'adv dev'],
-    ['二价扣费',   '赢者只按第二高价付费，逐笔记账', 'adv_ledger', 'adv ops'],
-    ['展示与点击', '可关闭 · 明示广告 · 可见性计量（OMID）', 'conv_log', 'dev'],
-    ['转化回流',   '站内事件 + MMP 六家 / SKAN 双通道，同一曝光只计一次', 'conv_log / mmp_postback_log', 'adv ops'],
-    ['分成与对账', '按约定比例入账开发者分成；三本账互相印证', 'network_ledger / 对账报表', 'dev ops'],
+    ['发起请求',   'App / 网页的广告位向引擎要一条广告，反作弊前置'],
+    ['多买方竞价', '多家买方同场出价，谁参拍当场列出'],
+    ['排序',       '按「质量 × 出价」排序，为什么赢可拆开看'],
+    ['二价扣费',   '赢者只按第二高价付费，逐笔记账'],
+    ['展示与点击', '明示是广告，可关闭，可见性有计量'],
+    ['转化回流',   '转化数据多通道回流，同一曝光只计一次'],
+    ['分成与对账', '按约定比例入账开发者，三本账互相印证'],
   ];
   put('spineBody', SPINE.map(function (s, i) {
-    return '<div class="sp-step" data-link="' + esc(s[3]) + '">'
+    return '<div class="sp-step">'
       + '<div class="sp-no">' + (i+1) + '</div>'
       + '<div class="sp-t">' + esc(s[0]) + '</div>'
-      + '<div class="sp-d">' + esc(s[1]) + '</div>'
-      + '<span class="sp-tbl">表 ' + esc(s[2]) + '</span>'
-      + '<span class="sp-who">' + esc(whoHtml(s[3])) + '</span></div>'
+      + '<div class="sp-d">' + esc(s[1]) + '</div></div>'
       + '<div class="sp-arr" style="display:flex;align-items:center;color:#8b5cf6;font-weight:800;padding:0 2px">▸</div>';
   }).join(''));
 
-  // ③ 卖点矩阵（图标 + 名称 + 一句话 + 当场验证）
-  var MECH = [
-    ['⚡', 'OpenRTB 2.6', '标准协议 · 自助参拍', '/dsp.html', 'adv dev'],
-    ['⚖️', '二价清算', '响应回传 second_price_micros', '/advertiser-demo.html', 'adv ops'],
-    ['🔏', 'S2S HMAC 双端账本', '服务端签名签收才结算 · 可审计', '/publisher-demo.html', 'dev ops'],
-    ['🧩', '7 种核心形态', '引擎支持 19 种位 · 含 6 种 AI 原生', '/publisher-demo.html', 'dev'],
-    ['📡', 'MMP 六家 + SKAN', 'AppsFlyer / Adjust 等双通道去重', '/adv-attribution.html', 'adv ops'],
-    ['🔍', '可解释排序', 'eCPM′ 逐因子可拆', '/ecpm_demo.html', 'adv dev'],
-  ];
-  put('mechBody', MECH.map(function (m) {
-    return '<a class="lk" href="' + esc(m[3]) + '" data-link="' + esc(m[4]) + '">'
-      + '<div class="ic">' + esc(m[0]) + '</div><div class="v">' + esc(m[1]) + '</div><div class="l">' + esc(m[2]) + '</div>'
-      + '<span class="w">' + esc(whoHtml(m[4])) + ' · 当场验证 →</span></a>';
-  }).join(''));
-
-  
 })();
 
 /* 实证产品：/api/demo/showcase（只读公开端点）。
