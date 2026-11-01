@@ -39,7 +39,11 @@ const CORE = [
   { f: 'scripts/verify_supply_trust.js', note: '供给与信任闸门' },
   { f: 'scripts/verify_attrib.js', note: '归因基建（只读段）' },
   { f: 'scripts/verify_creative_report.js', note: '素材表现报表与互链' },
-  { f: 'verify_creative_auto.js', note: '创意自动化端点' },
+  { f: 'verify_creative_auto.js', note: '创意自动化端点', timeout: 300000,
+    // ⚠ 300s 而非默认 150s：本套件含文生视频段（外网 LLM/阿里 wan3 中继），绿跑实测 124~150s——
+    // 贴着默认超时，外网稍慢就假红（2026-11-02 一晚 6 跑 3 超时，单跑恒 24/24 绿）。
+    // 断言本身仍阻塞发布（留在 CORE），只是给它配得上真实耗时的预算。
+  },
   { f: 'verify_creative_loop.js', note: '创意闭环' },
   { f: 'verify_growth_p1.js', note: '增长功能 P1' },
   { f: 'verify_ltv.js', note: 'pLTV 估算（纯计算）' },
