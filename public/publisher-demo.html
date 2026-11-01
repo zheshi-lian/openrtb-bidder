@@ -7,6 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</title>
 <meta name="description" content="开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化 — AppLink 增长平台">
+<link rel="canonical" href="https://dellai.xyz/publisher-demo.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 <style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .fcard{position:relative;overflow:hidden;
@@ -286,7 +288,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   </details>
 </div>
 
-<div class="push" id="push"><img decoding="async" id="pushimg" src=""><div><b id="pushtitle"></b><div id="pushbody" style="font-size:12px;color:var(--muted)"></div></div></div>
+<div class="push" id="push"><img decoding="async" id="pushimg" src="" alt="推送广告素材预览"><div><b id="pushtitle"></b><div id="pushbody" style="font-size:12px;color:var(--muted)"></div></div></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -536,7 +538,7 @@ async function runOne(fmt, simulate){
     try{ const n=JSON.parse(adm);
       fire(n.impTrackers&&n.impTrackers[0]||'');
       const d=document.createElement('div'); d.style.cssText='padding:6px';
-      d.innerHTML=`<img decoding="async" src="${n.icon}" width="48" height="48" style="border-radius:8px"><b>${n.title}</b><div style="color:#8a93a6;font-size:12px">${n.body}</div><a href="${n.clickUrl||'#'}" target="_blank" style="display:inline-block;margin-top:6px;background:#8b5cf6;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none">${n.cta||'查看'}</a>`;
+      d.innerHTML=`<img decoding="async" src="${n.icon}" width="48" height="48" style="border-radius:8px" alt="广告主图标"><b>${n.title}</b><div style="color:#8a93a6;font-size:12px">${n.body}</div><a href="${n.clickUrl||'#'}" target="_blank" style="display:inline-block;margin-top:6px;background:#8b5cf6;color:#fff;padding:6px 12px;border-radius:8px;text-decoration:none">${n.cta||'查看'}</a>`;
       render.innerHTML=''; render.appendChild(d);
     }catch(e){
       renderHtmlAd(render, adm);

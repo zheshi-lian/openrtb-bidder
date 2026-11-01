@@ -5,7 +5,19 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>定价 · AppLink</title>
-<meta name="description" content="定价 — AppLink 增长平台">
+<meta name="description" content="AppLink 定价：广告主不设最低充值、按实际消耗二价清算，审核前零扣费；开发者默认分成 70%，S2S HMAC 双端账本逐笔对账，月结每月 5 日出对账单。另有落地页健康（GEO）监控：免费档可用，Pro ¥99/月。">
+<link rel="canonical" href="https://dellai.xyz/pricing.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"广告主的出价上限是多少？","acceptedAnswer":{"@type":"Answer","text":"AppLink 不设置出价上限。广告主根据预算和目标 ROI 自行设定出价，eCPM′ 排序引擎确保出价合理转化为效果。实际胜出价格按二价清算，通常低于您的出价。"}},
+{"@type":"Question","name":"媒体的分成比例可以调整吗？","acceptedAnswer":{"@type":"Answer","text":"默认分成比例为 70%。根据媒体流量规模、品类和接入深度可协商调整，具体方案请联系运营获取定制报价。"}},
+{"@type":"Question","name":"结算周期是怎样的？","acceptedAnswer":{"@type":"Answer","text":"平台提供实时结算（按实际消耗逐笔扣费/入账）和月结两种方式。实时结算通过 S2S HMAC 签收回执确认，月结于每月 5 日生成上月对账单。"}},
+{"@type":"Question","name":"对账发现差异怎么申诉？","acceptedAnswer":{"@type":"Answer","text":"在争议申诉页提交即可：申诉自动创建为高优先级工单送达运营，48 小时内响应。竞价日志与 HMAC 签名证据由平台服务端按 imp_id 逐笔核对，不需要自己准备材料。"}},
+{"@type":"Question","name":"支持哪些支付和结算方式？","acceptedAnswer":{"@type":"Answer","text":"支持银行转账、对公账户；出海开发者的境外收款（SWIFT / IBAN）在收款账户页配置。广告主充值后按实际消耗扣费，媒体侧按月结算收益。"}},
+{"@type":"Question","name":"有账期和信用额度吗？","acceptedAnswer":{"@type":"Answer","text":"当前为预付 + 实时扣费、媒体月结。信用体系（账期分级、广告主信用额度）在规划中，真实结算流水跑通后开放。"}},
+{"@type":"Question","name":"支持跨境收款 / 多币种吗？","acceptedAnswer":{"@type":"Answer","text":"开发者侧已支持境外收款配置（SWIFT / IBAN、W-8BEN / W-9 税表）。广告主侧多币种充值与跨境收付通道在规划中，当前以人民币结算。"}},
+{"@type":"Question","name":"账本与对账机制是什么？","acceptedAnswer":{"@type":"Answer","text":"S2S HMAC 双端账本是结算唯一权威：广告主侧逐笔扣费、媒体侧逐笔入账，双向可对、逐笔可溯。月结于每月 5 日生成上月对账单。"}}
+]}</script>
 <style>.sub{color:var(--mut);margin:0 0 36px;font-size:16px}
 .pricing-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:36px}
 @media(max-width:680px){.pricing-grid{grid-template-columns:1fr}}
@@ -80,6 +92,26 @@ li b{color:var(--fg)}
       <div class="cta-row">
         <a class="btn btn-p" href="/register.html#publisher">开发者入驻 →</a>
         <a class="btn btn-g" href="/publisher_report.html">查看收益报表</a>
+      </div>
+    </div>
+    <div class="card">
+      <div class="role">GROWTH · 落地页健康</div>
+      <h3>GEO 监控（不投广告也能用）</h3>
+      <div class="metrics">
+        <div class="metric"><div class="k">免费档</div><div class="v ok">¥0</div></div>
+        <div class="metric"><div class="k">Pro</div><div class="v" style="font-size:14px">¥99/月</div></div>
+        <div class="metric"><div class="k">免费复检</div><div class="v" style="font-size:14px">每 30 天</div></div>
+        <div class="metric"><div class="k">Pro 复检</div><div class="v" style="font-size:14px">每 7 天</div></div>
+      </div>
+      <ul>
+        <li><b>免费档</b>：1 个自有域名持续监控，控制台 diff 报告。</li>
+        <li><b>Pro ¥99/月</b>：3 个自有 + 2 个竞品域名，报告可发邮件；余额扣费，不自动续费。</li>
+        <li><b>体检内容</b>：标题、描述、结构化数据、llms.txt / robots.txt、AI 可读性等，逐项打分给整改建议。</li>
+        <li><b>与投放联动</b>：健康分进入竞价质量度因子（0.9–1.05），页面可读性提升直接反映在获客成本上。</li>
+      </ul>
+      <div class="cta-row">
+        <a class="btn btn-p" href="/tool/seo-check.html">免费体检任意 URL →</a>
+        <a class="btn btn-g" href="/growth-geo.html">监控我的域名</a>
       </div>
     </div>
   </div>
