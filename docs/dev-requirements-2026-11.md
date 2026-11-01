@@ -1,0 +1,86 @@
+# C/D 档开发需求定义（2026-11-01 · 待开发清单 PRD）
+
+> 范围：上一轮盘点中 C 档「明确未开发」的 7 项，逐项定义到可排期粒度（背景/依赖/范围/数据与接口变更/验收/工作量）。
+> 优先序原则：**先喂模型（R-A/R-B）→ 再建类目与塔（R-D/R-C）→ 最后开新面（R-E/R-F/R-G）**。D 档（真实付费客户）不设开发项，由公域推广（docs/utm-playbook.md）+ 自有广告主自证承担。
+
+---
+
+## R-A · AI 交互特征进训练特征集（P0 · R10 模型护城河的对策主体）
+
+**背景**：9 个 AI 交互信号（session_turn_count 等）SDK 全栈采集、落 `bid_win_ai_feature` 表，但**没有进 ESMM 特征向量**（ml/feature_store FEATURES 不含）——采集了没喂模型，R10（模型优势被追平）的对策等于没开工。
+
+**依赖**：bid_win_ai_feature 有足够带标签样本（真实回流≥2 周后收益显现）；无其他硬依赖。
+
+**范围**：
+1. feature_store 新增 v5 特征版：把 6 个可用信号（session_turn_count / task_completion_depth / content_generation_engagement / session_duration_sec / retry_count / tool_invocation_count）做分桶/哈希并入 FEATURES；generated_units_bucket / edit_ratio / modality 视样本量二期；
+2. 竞价热路径写入点（routes_ssp.js:886 ml.onImpression 的 ctx）透传 ai_signals（已有 `imp.ext.ai_signals`，接线而非新采）；
+3. 特征版本切换走灰度：v4 基线留存，v5 先 shadow（provenance='real' 双写）对比 AUC 再切。
+
+**验收**：同一留出集上 v5 特征 AUC(CTR) ≥ v4 + 0.01，或 AI 簇内 AUC 提升 ≥0.02；无回归则全量切 v5 并更新 ml_feature_ref 基线。
+**工作量**：特征定义+接线 2–3 天；shadow 对比窗口 1–2 周（跑在真实流量上）。
+
+## R-B · D 因子完整版（MMP 归因回传 · P1）
+
+**背景**：D 因子已用 mmp_hub.attribOf 真实化（attribution_partner 兜底），但与 Adjust/AppsFlyer 的**站外 postback 对接未做**——回传完整度 attribRate 的分子仍偏小。
+
+**范围**：
+1. 新增 inbound postback 端点（/api/mmp/postback/<provider>），HMAC/回传签名校验，落 mmp_postback 表（provider, advertiser, device_id/oaids 匹配, event, ts）；
+2. attribRate 口径升级：匹配率 = postback 命中数 / 应回传曝光数（7d 窗口）；
+3. 出站 click/impression 外发（Adjust/AppsFlyer 的 click URL 模板，advertiser 配置页填 tracker URL）。
+
+**不做**：SKAN 深度对接（已有 SKAN 4.0 基础实现）；Meta/GA4（2027）。
+**验收**：沙盒环境模拟 postback → attribRate 从兜底值变为真实值；bid_kernel primeScoreOf 的 D 因子随回传完整度变化可复算。
+**工作量**：3–4 天（签名校验复用 security.js 既有工具）。
+
+## R-C · LTV 塔（pLTV 第二步 · P2）
+
+**背景**：pLTV 规则版已上线（价值档标签前置出价）；真塔需要价值标签积累。
+
+**依赖**：**真实付费客户的 GMV 回流 ≥ 数百条带金额转化**（当前 conv_log 有 purchase 但量小）——这是"等数据"项，代码可先行。
+**范围**：value 回归头挂 ESMM 第三塔（结构已在，缺训练管线：label_value_micros → 分位数分桶 → 加权回归）；训练管线 + 评估（价值分位区分度 ≥0.6）；oROAS 赔付门保持 ≥20 转化。
+**验收**：留出集价值分位 top20% 用户贡献 GMV ≥50%；赔付门自动开。
+**工作量**：训练管线 3–4 天；达标看数据积累（预计 2026 Q4–2027 Q1）。
+
+## R-D · AI 应用专属类目（P1 · 低成本高显示度）
+
+**背景**：BP 承诺 AI 应用单独建类目（ai_assistant/ai_writing/ai_image/ai_coding），现暂落通用 tools（评分最低档）——孵化器客户进来会被误伤。
+
+**范围**：brandSafety/brandPol 类目表 + 品类图谱节点扩 4 类；LR 相关性打分按新类目匹配；**存量 tools 计划迁移向导**（不自动改，给映射表+一键脚本）。
+**验收**：ai_writing 计划在写作场景库存竞得率显著高于迁移前（对照 7 天）；9 品类三层评分扩展为 13 类目出基准。
+**工作量**：2 天（图谱/评分表都是配置型）。
+
+## R-E · Agent 广告协议沙盒（P2 · RFC 落第一步）
+
+**依赖**：docs/agent-ad-protocol-rfc.md（已立项）。
+**范围**：discover_offers / report_outcome 两个 MCP 工具的 **mock 实现**（零计费、is_test 隔离、强制 ad_label/disclosure）+ openapi 挂 MCP 描述文件 + Agent M1 作第一个客户端走通 discover→展示→report。
+**不做**：真竞价、真结算、外部 agent 注册（全部 ②③ 阶段）。
+**验收**：沙盒内 M1 完成一次 discover→展示→report 回执闭环；所有响应带 disclosure；回归网全绿。
+**工作量**：4–5 天。
+
+## R-F · 留存策略包规则版（触发式立项 · 非排期项）
+
+**触发**：retarget 验证剧本（docs/retarget-verify-plan.md）pass **且** 孵化器 ≥10 家提出留存诉求。
+**范围**：频次衰减预警（同一 canonical_id 访问间隔拉长即预警）→ rewarded 召回计划自动建议（deep link 到流失风险页）→ 效果归因（召回转化 vs 自然回流 holdout）。
+**验收**：第一条"预警→召回→回流"真实链路跑通；holdout 增量 ≥0。
+**工作量**：3–4 天（retarget/身份图谱/rewarded 全部现成，纯组合）。
+
+## R-G · 走查余项（随迭代窗口清）
+
+| 项 | 内容 | 工作量 |
+|----|------|--------|
+| G2 清尾 | 演示页 sim 座席存余清理（沙箱重构后核余量） | 0.5 天 |
+| G6 | 互补矩阵 app-ads.txt 批量回填脚本化（当前一次性已回 413 条） | 1 天 |
+| G8 | SOC2 Type I 启动评估（外部顾问，12 个月内） | 管理项 |
+| G9 | 品类图谱扩产业类目（安防/消防等，与 SMB 联动） | 2 天（2027 前不做亦可） |
+
+---
+
+## 排期建议（两能力档）
+
+| 周 | 内容 |
+|----|------|
+| W1 | R-A 特征定义与接线（2–3 天）→ R-D 类目（2 天） |
+| W2 | R-B postback（3–4 天）→ R-E 沙盒启动 |
+| W3+ | R-A shadow 对比窗口（真实流量）；R-C 管线先行；R-F 等触发 |
+
+**口径纪律**：R-C/R-F 在验收门未过前，BP 中一律保持"规划中"标注；R-A 影子对比期间禁止宣称模型已升级。
