@@ -117,20 +117,11 @@ async function monitorTick(pool, runCheck, opts) {
               secure: Number(process.env.SMTP_PORT) === 465,
               auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
             });
-            const lines = [
-              '落地页健康监控报告（' + d.domain + '，' + (plan === 'pro' ? 'Pro 周检' : '免费月检') + '）',
-              '最新健康分：' + res.finalScore + '/100' + (diff != null ? ('（较上次 ' + (diff >= 0 ? '+' : '') + diff + '）') : '（首次检查）'),
-              '',
-              '本次建议：',
-              ...(res.suggestions || []).slice(0, 6).map(s => '· ' + s),
-              '',
-              '在控制台查看完整趋势：https://dellai.xyz/growth-geo.html',
-              '（本邮件由系统自动发送；健康分已进入 eCPM′ 质量度微调因子）',
-            ];
+            const lines = await buildGrowthBrief(pool, d.domain, plan, res, diff);
             await transporter.sendMail({
               from: process.env.SMTP_FROM || 'no-reply@applink.demo',
               to: d.report_email,
-              subject: '【AppLink】落地页健康报告 · ' + d.domain + ' · ' + res.finalScore + ' 分' + (diff != null ? ('（' + (diff >= 0 ? '+' : '') + diff + '）') : ''),
+              subject: '【AppLink 增长简报】' + d.domain + ' · 健康分 ' + res.finalScore + (diff != null ? ('（' + (diff >= 0 ? '+' : '') + diff + '）') : ''),
               text: lines.join('\n'),
             });
             mailed++;
@@ -140,6 +131,61 @@ async function monitorTick(pool, runCheck, opts) {
     }
     return { ok: true, checked, mailed };
   } catch (e) { return { ok: false, error: e.message, checked: 0 }; }
+}
+
+/* 增长简报（2026-11-02）：客户买的是获客与增长，健康分只是过程指标。
+ * 简报按客户货币排序：① AI 推荐感知（提及度时序）② AI 引荐流量（可计量域名才显示，0 也是基线要如实报）
+ * ③ 健康分与整改（支撑动作放最后）。口径纪律：提及度=LLM 模拟答案引擎的代理指标，如实标注；
+ * 无数据就写"尚未积累"，不编数。 */
+const AI_REF_RE = 'chatgpt|openai|perplexity|copilot|gemini\\.google|claude\\.ai|poe\\.com|you\\.com';
+async function buildGrowthBrief(pool, domain, plan, res, diff) {
+  const lines = [];
+  // ① AI 推荐感知
+  try {
+    const [vis] = await pool.query(
+      'SELECT mentioned, cited_domains, prompt, ran_at FROM ai_visibility_log WHERE target_domain=? ORDER BY ran_at DESC LIMIT 50', [domain]).catch(() => [[]]);
+    const rows = vis || [];
+    if (rows.length) {
+      const mentioned = rows.filter(r => r.mentioned).length;
+      lines.push('━━ ① AI 推荐感知（LLM 提及度 · 模拟答案引擎口径）━━');
+      lines.push('近期 ' + rows.length + ' 个推荐类问题中，' + domain + ' 被提及 ' + mentioned + ' 次（提及率 ' + Math.round(mentioned / rows.length * 100) + '%）');
+      const withCited = rows.find(r => r.cited_domains);
+      if (withCited && !mentioned) {
+        let cited = [];
+        try { cited = JSON.parse(withCited.cited_domains).slice(0, 4); } catch (e) {}
+        if (cited.length) lines.push('当前被引用的是：' + cited.join('、') + ' —— 引用位有限，先占位者得（这正是本服务要改的局面）');
+      }
+    } else {
+      lines.push('━━ ① AI 推荐感知 ━━');
+      lines.push('提及度时序尚未积累到本域名（月频采样中），下期简报开始呈现。');
+    }
+  } catch (e) { lines.push('（提及度数据暂不可用）'); }
+  lines.push('');
+  // ② AI 引荐流量：只对有平台埋点的域名可计量（当前=自有站群）
+  lines.push('━━ ② AI 引荐流量（近 30 天）━━');
+  try {
+    if (domain === 'dellai.xyz') {
+      const [tr] = await pool.query(
+        "SELECT COUNT(*) n FROM app_event WHERE created_at >= NOW() - INTERVAL 30 DAY AND (ref REGEXP ? OR utm_source REGEXP ?)",
+        [AI_REF_RE, AI_REF_RE]).catch(() => [[{ n: null }]]);
+      const n = tr && tr[0] ? Number(tr[0].n) : null;
+      lines.push(n == null ? '流量数据暂不可用。' : ('来自 AI 助手的引荐会话事件：' + n + ' 条' + (n === 0 ? '（当前为 0——这是基线，AI 渠道从 0 开始计）' : '')));
+    } else {
+      lines.push('本域名尚未接入平台埋点，AI 引荐流量暂无法计量（规划中：接入后随简报逐周呈现）。');
+    }
+  } catch (e) { lines.push('（流量数据暂不可用）'); }
+  lines.push('');
+  // ③ 健康分与整改（过程指标放最后）
+  lines.push('━━ ③ 落地页健康（支撑动作）━━');
+  lines.push('健康分：' + res.finalScore + '/100' + (diff != null ? ('（较上次 ' + (diff >= 0 ? '+' : '') + diff + '）') : '（首次检查）') + ' · ' + (plan === 'pro' ? 'Pro 周检' : '免费月检'));
+  lines.push('本次建议：');
+  lines.push(...(res.suggestions || []).slice(0, 4).map(s => '· ' + s));
+  lines.push('');
+  lines.push('整改后重跑验收：https://dellai.xyz/tool/seo-check.html');
+  lines.push('完整趋势与整改清单：https://dellai.xyz/growth-geo.html');
+  lines.push('行业基线报告（月更）：https://dellai.xyz/insights/landing-health-2026-11.html');
+  lines.push('（健康分已进入 eCPM′ 质量度微调因子——页面整改直接反映在获客成本上）');
+  return lines;
 }
 
 module.exports = function register(ctx) {
@@ -304,3 +350,4 @@ module.exports.monitorTick = monitorTick;
 module.exports.activePlan = activePlan;
 module.exports.PLAN = PLAN;
 module.exports.ensureTables = ensureTables;
+module.exports.buildGrowthBrief = buildGrowthBrief;
