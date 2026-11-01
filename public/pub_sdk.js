@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.5';
+  var VERSION = '2.3.6';
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -362,6 +362,20 @@
     },
   };
 
+  // R8-0：第一方稳定 ID。随机生成、仅存本站 localStorage、不含任何明文个人信息，
+  // 可随用户清缓存删除；同意个性化后才随竞价请求发送（见 buildRequest 的 purposes[3] 闸）。
+  function firstPartyUid() {
+    try {
+      var k = 'applink_uid';
+      var v = localStorage.getItem(k);
+      if (!v) {
+        v = 'w_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(k, v);
+      }
+      return v;
+    } catch (e) { return ''; }
+  }
+
   // 设备指纹：只用于反作弊与频控，不做跨站追踪；无同意时降级为粗粒度
   // 两种粒度分开缓存：否则"先采集事件（coarse）"会把后续竞价请求的指纹也降级，
   // 反之"先竞价（full）"会让 opt-out 后的事件带着完整指纹。同一次访问两种都稳定。
@@ -490,13 +504,23 @@
       at: 2,                                   // 二价拍卖
       tmax: cfg.timeoutMs,
       imp: [imp],
-      site: { domain: location.host, page: location.href, keywords: (st.kw || []).join(',') },
+      // siteDomain：本地回环/自有域名代理预览时显式声明发布方域名（广告单元按域名归属校验）；
+      // 缺省照旧取 location.host，不影响线上媒体。
+      site: { domain: cfg.siteDomain || location.host, page: location.href, keywords: (st.kw || []).join(',') },
       device: device,
       user: {},
       regs: {},
       source: { fd: 1, tid: rid('tid') },
       ext: { sdk: { name: '平台-pub-sdk', version: VERSION } },
     };
+    // R8-0（2026-11-01 数据核查）：第一方稳定 ID → user.buyeruid（身份图谱 web_cookie 通道）。
+    // 用途：跨会话设备稳定归一 → traffic_class=human 判定 / 频控 / CRM 人群包匹配。
+    // 隐私：随机生成、仅存本站 localStorage、可随清缓存删除、不关联任何明文个人信息；
+    // 与指纹同一道同意闸（purposes[3]），未同意个性化一律不发送，请求里只留 coarse 指纹。
+    if (c.purposes && c.purposes[3]) {
+      var _uid = firstPartyUid();
+      if (_uid) { br.user.buyeruid = _uid; br.ext.login_id = _uid; }
+    }
     if (st.cat) br.app = { cat: [st.cat] };
     if (c.gdpr) br.regs.gdpr = 1;
     if (c.consent) br.user.consent = c.consent;          // TCF 同意串透传，服务端留存合规审计
@@ -782,20 +806,29 @@
   function renderRewardedPoster(slot, bid, br, vast) {
     var el = slot.el;
     el.innerHTML = '';
+    // 互动型激励（bid.ext.rw_interactive）：文案必须说清「做什么、给什么」，
+    // 不再一律写「看视频」—— 用户点开发现是转盘，预期落空就会直接关。
+    var _ex = bid.ext || {};
+    var _isInt = Number(_ex.rw_interactive) === 1;
     var box = doc.createElement('div');
     box.style.cssText = 'position:relative;width:100%;min-height:120px;background:#0f172a;border-radius:10px;overflow:hidden;' +
       'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;box-sizing:border-box;' +
       'color:#e2e8f0;font-family:inherit;text-align:center';
     var tip = doc.createElement('div');
     // 先说清楚要看多久：用户不知道长度就不敢点（这是激励视频最大的点击流失点）。
-    // 时长取 VAST <Duration>（广告主素材真实时长），取不到就说“一段视频”，不编数字。
-    var rwSec = Math.round((durToMs(vast.duration) || 0) / 1000);
-    tip.innerHTML = '<div style="font-size:13px;font-weight:600">' +
-      (rwSec > 0 ? ('看约 ' + rwSec + ' 秒视频，领取奖励') : '看一段视频，领取奖励') + '</div>' +
-      '<div style="font-size:11px;color:#94a3b8;margin-top:4px">看完由服务端校验后才发奖（防刷量）</div>';
+    // 时长取 VAST <Duration>（广告主素材真实时长）或 rw_duration_sec，取不到就说“一段视频”，不编数字。
+    var rwSec = Math.round((durToMs(vast.duration) || 0) / 1000) || (Number(_ex.rw_duration_sec) || 0);
+    tip.innerHTML = _isInt
+      ? ('<div style="font-size:13px;font-weight:600">' +
+        esc(_ex.rw_title || '玩一个小互动，解锁奖励') + '</div>' +
+        '<div style="font-size:11px;color:#94a3b8;margin-top:4px">约 ' + rwSec + ' 秒 · ' +
+        esc(_ex.rw_cta || '完成后领取') + ' · 完成后由服务端校验</div>')
+      : ('<div style="font-size:13px;font-weight:600">' +
+        (rwSec > 0 ? ('看约 ' + rwSec + ' 秒视频，领取奖励') : '看一段视频，领取奖励') + '</div>' +
+        '<div style="font-size:11px;color:#94a3b8;margin-top:4px">看完由服务端校验后才发奖（防刷量）</div>');
     var btn = doc.createElement('button');
     btn.type = 'button';
-    btn.textContent = '▶ 观看激励视频';
+    btn.textContent = _isInt ? '▶ 开始互动' : '▶ 观看激励视频';
     btn.style.cssText = 'border:0;border-radius:8px;padding:9px 18px;background:#8b5cf6;color:#fff;font-size:13px;cursor:pointer';
     box.appendChild(tip); box.appendChild(btn);
     el.appendChild(box);
@@ -805,9 +838,11 @@
       btn.disabled = true; btn.textContent = '播放中…';
       // R8（2026-10-26）：移动端声明式激励也升级为全屏 overlay（竖版裁切+滚动锁定+44px 关闭钮），
       // 不再在 slot 卡片里内嵌小窗播放——小窗在竖屏下既看不清也点不到关闭。
-      var playP = isMobileViewport()
-        ? playRewardedOverlay(slot, bid, br, vast)
-        : playVideoTracked(bid, br, vast, el, { fit: 'cover' });
+      var playP = _isInt
+        ? playInteractiveOverlay(slot, bid, br)
+        : (isMobileViewport()
+          ? playRewardedOverlay(slot, bid, br, vast)
+          : playVideoTracked(bid, br, vast, el, { fit: 'cover' }));
       playP.then(function (w) {
         return settleReward(slot, bid, br, w);
       }).then(function (out) {
@@ -1342,6 +1377,87 @@
     });
   }
 
+  // ───────── 互动激励 overlay（2026-10-31）─────────
+  // adm 是一段自包含 HTML（大转盘 / 知识接龙），由广告主素材直接生成：转到的每一项、
+  // 答对的每一题都是该产品真实能做的事，结束时给真实 CTA 与落地页。
+  // 隔离：sandbox=allow-scripts（不给 same-origin），素材碰不到页面 DOM / cookie / localStorage。
+  // 完成仍需服务端裁决：__rwDone 只是“用户做完了”的信号，奖励走 settleReward → /ssp/reward。
+  function playInteractiveOverlay(slot, bid, br) {
+    return new Promise(function (resolve) {
+      var ex = bid.ext || {};
+      var durMs = (Number(ex.rw_duration_sec) || 0) * 1000;
+      var root = doc.createElement('div');
+      root.setAttribute('data-lk-rw', '1');
+      root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,17,.94);display:flex;' +
+        'flex-direction:column;align-items:center;justify-content:center;font-family:inherit;padding:16px;box-sizing:border-box';
+      var bar = doc.createElement('div');
+      bar.style.cssText = 'position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;' +
+        'padding:10px 14px;color:#94a3b8;font-size:12px';
+      var tag = doc.createElement('span');
+      tag.textContent = '广告 · 完成互动即可解锁';
+      var closeBtn = doc.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = '✕';
+      closeBtn.setAttribute('aria-label', '关闭');
+      closeBtn.style.cssText = 'border:0;background:rgba(148,163,184,.16);color:#e2e8f0;border-radius:10px;' +
+        'width:44px;height:44px;font-size:16px;cursor:pointer';
+      bar.appendChild(tag); bar.appendChild(closeBtn);
+      var stage = doc.createElement('div');
+      stage.style.cssText = 'width:100%;max-width:460px;height:min(78vh,620px);background:#0b1020;' +
+        'border-radius:14px;overflow:hidden;position:relative';
+      var frame = doc.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      frame.setAttribute('title', String(ex.rw_title || '互动广告'));
+      frame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#0b1020';
+      frame.srcdoc = String(bid.adm || '');
+      stage.appendChild(frame);
+      var hint = doc.createElement('div');
+      hint.style.cssText = 'margin-top:10px;color:#94a3b8;font-size:12px;text-align:center';
+      hint.textContent = '按提示完成互动后解锁；中途关闭不会发放';
+      root.appendChild(bar); root.appendChild(stage); root.appendChild(hint);
+      doc.body.appendChild(root);
+      var _prevOverflow = '';
+      try { _prevOverflow = doc.body.style.overflow || ''; doc.body.style.overflow = 'hidden'; } catch (e) {}
+      var closed = false;
+      function finish(w) {
+        if (closed) return; closed = true;
+        try { doc.body.style.overflow = _prevOverflow; } catch (e) {}
+        try { doc.body.removeChild(root); } catch (e) {}
+        global.removeEventListener('message', onMsg);
+        resolve(w);
+      }
+      closeBtn.addEventListener('click', function () {
+        finish({ completed: false, watchedMs: 0, durationMs: durMs, rewardResult: 'abandoned' });
+      });
+      function onMsg(ev) {
+        if (!ev || !ev.data) return;
+        try { if (frame.contentWindow && ev.source !== frame.contentWindow) return; } catch (e) {}
+        var d = ev.data;
+        if (d.__lkClick === 1) {
+          var href = String(d.href || '');
+          if (!/^https?:\/\//i.test(href)) href = String(ex.rw_landing || '');
+          var l = safeUrl(href, cfg.landingAllow);
+          if (l) { beacon(BASE + '/ssp/click?imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent(br.site.domain)); trackAd('ad_click', bid, br); openLanding(l, bid, br); }
+          return;
+        }
+        if (d.__rwDone === 1) {
+          // 互动时长由用户实际耗时给出，但不宣小于素材声明值（防抖/后台挂起导致偏小）
+          var usedMs = Number(d.ms) || 0;
+          var evMs = Math.max(durMs, usedMs || 0);
+          finish({ completed: true, watchedMs: evMs, durationMs: durMs || evMs, rewardResult: 'interactive_completed', kind: String(ex.rw_kind || '') });
+        }
+      }
+      global.addEventListener('message', onMsg);
+      frame.addEventListener('load', function () {
+        // 曝光口径与视频位一致：渲染即曝光（可见性由 fireImpression 的 MRC 判定另计）
+        beacon(BASE + '/ssp/imp?imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent(br.site.domain) + '&vw=1');
+        trackAd('ad_impression', bid, br);
+      });
+      if (isMobileViewport()) stage.style.height = 'min(82vh,680px)';
+    });
+  }
+
   function createRewardedAd(spec) {
     var s = rewardedSpec(spec);
     var h = { _slot: null, _bid: null, _br: null, _freq: null, _load: null, _shown: false };
@@ -1374,6 +1490,14 @@
       h._shown = true;
       if (h._freq && h._freq.cap > 0) freqBump(h._slot, h._freq.winH);
       var adm = String((h._bid && h._bid.adm) || '');
+      // 互动型激励：adm 是 HTML（大转盘 / 知识接龙），没有 VAST 也没有视频源，
+      // 此前会直接落到 NO_VAST_MEDIA 报错 → 用户点“解锁”什么都没发生。
+      if (Number((h._bid.ext || {}).rw_interactive) === 1 && adm.indexOf('<') >= 0) {
+        var w0 = await playInteractiveOverlay(h._slot, h._bid, h._br);
+        var out0 = await settleReward(h._slot, h._bid, h._br, w0);
+        h.destroy();
+        return out0;
+      }
       var vast = (adm.indexOf('<VAST') === 0 || adm.indexOf('<?xml') === 0) ? parseVast(adm) : null;
       if (!vast || !vast.media) {
         var cid0 = (h._bid.ext && h._bid.ext.cid) || h._bid.cid || 0;

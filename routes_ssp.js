@@ -23,6 +23,7 @@ const bidEng = require('./bid');
 const metrics = require('./metrics');
 const anticheat = require('./anticheat');
 const sdkVersion = require('./sdk_version');   // 需求 v1 · F2：SDK 版本号唯一真源
+const rewardInteractive = require('./reward_interactive');   // 激励位·互动解锁（大转盘 / 成语），见模块头部说明
 
 // mount 时注入
 let app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DEMAND_PARTNERS, resolveTestMode;
@@ -366,7 +367,15 @@ app.post('/ssp/bid', async (req, res) => {
     }
     acWarnings = (acResult.warnings || []).map(r => ({ code: r.code, detail: r.detail }));
     const _acSev = (acResult.reasons || []).map(r => String(r.severity || 'warn'));
-    acVerdict = _acSev.includes('block') ? 'bot' : (_acSev.length ? 'suspect' : 'human');
+    // R8-0（2026-11-01 数据核查结论）：生产成交里 suspect 占 831/834，其中 88% warn 是
+    // BOT_SIG_INVALID_IP——本机/内网走查请求（真实用户必经 Cloudflare，req.ip 为公网出口）。
+    // 新增 internal 分类：① 来源 IP 为内网/回环；② 未带 CF-Connecting-IP（直连源站，绕过代理）。
+    // internal 不进 human/suspect 生产口径（GATE 脚本同步排除），走查流量从此结构性剥离而非污染判定。
+    const _rawIp = String(ip || '');
+    const _isInternalIp = !_rawIp || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1|fc|fd)/i.test(_rawIp) || _rawIp === 'localhost';
+    const _viaProxy = !!(req.headers && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']));
+    acVerdict = _isInternalIp || !_viaProxy ? 'internal'
+      : (_acSev.includes('block') ? 'bot' : (_acSev.length ? 'suspect' : 'human'));
   } catch (e) { /* 反作弊检查失败不阻塞竞价（fail-open） */ }
   if (_tAC) _sspT.ac += performance.now() - _tAC;
   // 竞价总 deadline：到点即返回已到达的出价，p99 不再被最慢的 partner 决定
@@ -906,7 +915,38 @@ app.post('/ssp/bid', async (req, res) => {
     let rwMedia = RW_MEDIA, rwDur = RW_DURATION, rwTitle = bestCid ? ('赞助视频广告 #' + bestCid) : 'rewarded-ad';
     let rwDurSec = Math.round(String(RW_DURATION).split(':').reduce((a, x) => a * 60 + (Number(x) || 0), 0));
     let ownVast = '';
+    // ── 互动解锁优先（2026-10-31）──
+    // 5 秒成片既讲不清卖点也带不来意愿，用户看完只为拿奖励 —— 广告主的钱等于买了个过场。
+    // 激励位主路径改成真互动：素材库里若有 reward_interactive，就下发广告主自己写的
+    // 大转盘 / 知识接龙（转到的每一项、答对的每一题都是该产品真实能做的事），
+    // 结束时给真实 CTA + 落地页。完成信号仍由 SDK 回传、服务端裁决发奖，不存在“点一下就算”。
+    let _rwInt = null;
     try {
+      const _intCr = await pickCreative(bestCid, 'rw_interactive', {
+        publisher, keyword: kw.join(','), moment: _fmtCtx.moment, category: _fmtCtx.category, country: _fmtCtx.country,
+      });
+      if (_intCr && _intCr.content) {
+        _rwInt = rewardInteractive.build(_intCr.content, { landing: _intCr.landing_url || '', brand: '' });
+        if (_rwInt) winBid.crid = String(_intCr.id || winBid.crid || '');
+      }
+    } catch (e) { _rwInt = null; }
+    if (_rwInt) {
+      winBid.adm = _rwInt.html;
+      winBid.ext = Object.assign({}, best.bid.ext, {
+        rw, rw_min_ratio: RW_MIN_RATIO, rw_ttl_ms: RW_TTL_MS,
+        rw_duration_sec: _rwInt.sec,
+        rw_kind: _rwInt.kind,              // wheel | idiom（报表可按玩法治聚合）
+        rw_interactive: 1,
+        rw_title: _rwInt.title, rw_cta: _rwInt.cta, rw_landing: _rwInt.landing,
+        ad_type: 'rewarded', ad_format: 'rewarded', adm_type: 'html',
+      });
+      await pool.query('INSERT IGNORE INTO rw_token (imp_id,campaign_id,publisher,device_fp) VALUES (?,?,?,?)', [rw.impid, rw.cid, publisher, rw.fp || '']).catch(() => {});
+    }
+    // 视频次之（仅当本条计划没有互动素材）：只认广告主自己上传、时长够长的成片。
+    // 15 秒是激励位能讲清一个卖点的下限；短于它的素材（含此前的 5 秒 AI 样片）不参与竞价展示，
+    // 宁可回落到平台默认视频，也不把一条讲不出东西的片子当成「广告投了」记在账上。
+    const RW_MIN_AD_SEC = Number(process.env.RW_MIN_AD_SEC || 15);
+    if (!_rwInt) { try {
       const rwCr = await pickCreative(bestCid, 'rewarded', { publisher, keyword: kw.join(','), moment: _fmtCtx.moment, category: _fmtCtx.category, country: _fmtCtx.country });
       if (rwCr) {
         // type='vast' 不代表 content 真是 VAST：素材库里存在"标了 vast、实际是 HTML"的素材
@@ -916,7 +956,8 @@ app.post('/ssp/bid', async (req, res) => {
         const _isVast = /<VAST[\s>]/i.test(_c) || /<InLine[\s>]/i.test(_c);
         if (rwCr.type === 'vast' && _isVast) ownVast = _c;   // 真 VAST 才直接采用
         // media_url 同理：海报 svg / 图片被当成视频源会让播放器直接报错
-        if (rwCr.mediaUrl && /\.(mp4|m3u8|webm|mov)(\?|$)/i.test(String(rwCr.mediaUrl))) rwMedia = rwCr.mediaUrl;
+        const _crSec = Number(rwCr.durationSec) || 0;
+        if (rwCr.mediaUrl && /\.(mp4|m3u8|webm|mov)(\?|$)/i.test(String(rwCr.mediaUrl)) && (!_crSec || _crSec >= RW_MIN_AD_SEC)) rwMedia = rwCr.mediaUrl;
         // 时长必须跟素材走：广告主传 15 秒，VAST 却写 52 秒（平台兜底片长）时，
         // 海报上“看约 52 秒”是假的 → 用户预期错位、完播判定的分母也错。
         // 素材库 duration_sec 有值就以它为准（广告主上传时填的/探测到的真实时长）。
@@ -930,11 +971,12 @@ app.post('/ssp/bid', async (req, res) => {
         if (rwCr.id) winBid.crid = String(rwCr.id);
       }
     } catch (e) {}
+    }
     // 外部 DSP 的 sim 模式只回 `<!-- placeholder -->` 这类空壳 adm（演示里就是一个空白视频位）。
     // 胜出方没给出带 <MediaFile> 的可用 VAST 时，用广告主素材 / 平台兜底素材重建，绝不下发空壳。
     const curAdm = String(winBid.adm || '');
     const externalVastOk = curAdm.indexOf('<MediaFile') >= 0;
-    if (useVast && (ownVast || !externalVastOk)) {
+    if (!_rwInt && useVast && (ownVast || !externalVastOk)) {
       let vast = ownVast || buildVast({
         impid: rw.impid, cid: rw.cid,
         title: rwTitle, mediaUrl: rwMedia, duration: rwDur
@@ -953,7 +995,8 @@ app.post('/ssp/bid', async (req, res) => {
         });
       } catch (e) {}
     }
-    winBid.ext = Object.assign({}, best.bid.ext, {
+    // 互动素材已写好完整 ext（adm=HTML），不要再被视频口径覆盖
+    if (!_rwInt) winBid.ext = Object.assign({}, best.bid.ext, {
       rw, rw_min_ratio: RW_MIN_RATIO, rw_ttl_ms: RW_TTL_MS,
       rw_duration_sec: rwDurSec,   // 海报时长提示与完播分母的同一口源头
       ad_type: 'rewarded', ad_format: 'rewarded', adm_type: useVast ? 'vast4' : 'html'
