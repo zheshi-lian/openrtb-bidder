@@ -54,6 +54,7 @@
   #adCta{display:none;margin-top:14px;padding:14px;border:1px dashed var(--acc);border-radius:12px;background:rgba(139,92,246,.06);text-align:center;font-size:13px;color:var(--mut)}
   #adCta b{color:var(--acc)}
   #adCta .cta{margin-top:10px}
+  .chip[data-hot="1"]::after{content:'🔥 本周';margin-left:6px;font-size:10px;color:#f3d98b}
   .gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
   .gallery .thumb{position:relative;display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1/1;background:#13151c}
   .gallery .thumb img{width:100%;height:100%;object-fit:cover}
@@ -78,7 +79,7 @@
     <textarea id="prompt" placeholder="描述你想看到的画面，例如：一只橘猫在窗台晒太阳，光斑缓缓移动"></textarea>
 
     <div class="label"><span>风格</span><span class="credits">剩余 <b id="credits">…</b> 次</span></div>
-    <div class="chips" id="stylechips">
+    <div class="chips" id="stylechips">    <div id="weekTheme" style="margin:10px 0 8px;padding:8px 12px;border:1px dashed #3a2a5a;border-radius:9px;font-size:12.5px;color:#c4b5fd;background:rgba(139,92,246,.05)"></div>
       <span class="chip on" data-key="illust" data-suffix="，轻柔手绘动画插画风格，干净的形状与柔和的配色，画面温暖治愈，无文字">🌟 动画插画</span>
       <span class="chip" data-key="anime" data-suffix="，日系动漫风格，赛璐璐上色，硬边阴影，鲜明配色">🎌 日系动漫</span>
       <span class="chip" data-key="ghibli" data-suffix="，吉卜力动画风格，手绘水彩质感，自然柔光，柔和怀旧色调">🏞️ 吉卜力</span>
@@ -146,6 +147,28 @@
     catch (e) { return 's_anon'; }
   })();
   var T2I = {};                       // placements map（boot 下发）
+  // 风格挑战（2026-11-01 走查 P2）：确定性按 ISO 周轮换主题——零后台、零争议，
+  // 给每周一个「一起画同一个题目」的由头；本周风格 chip 加🔥徽标
+  (function weekTheme() {
+    var THEMES = [['illust', '🌟 动画插画'], ['anime', '🎌 日系动漫'], ['ghibli', '🏞️ 吉卜力'], ['3d', '🧊 3D 动画'], ['clay', '🧸 黏土'], ['pixel', '👾 像素'], ['ink', '🖌️ 水墨'], ['cyber', '🌆 赛博'], ['comic', '💥 美漫']];
+    try {
+      var now = new Date();
+      var t = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      var dayNum = (t.getUTCDay() + 6) % 7;
+      t.setUTCDate(t.getUTCDate() - dayNum + 3);
+      var isoWeek = 1 + Math.round(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 4))) / 86400000 - 3 + ((new Date(Date.UTC(t.getUTCFullYear(), 0, 4)).getUTCDay() + 6) % 7)) / 7);
+      var theme = THEMES[(isoWeek - 1) % THEMES.length];
+      var box = document.getElementById('weekTheme');
+      if (box) {
+        box.innerHTML = '🎨 本周风格挑战 · <b>' + theme[1] + '</b> —— 用本周主题出一张图，作品会出现在你的画廊精选里';
+      }
+      setTimeout(function () {
+        var chip = document.querySelector('#stylechips .chip[data-key=' + JSON.stringify(theme[0]) + ']');
+        if (chip) chip.setAttribute('data-hot', '1');
+      }, 200);
+    } catch (e) {}
+  })();
+
   var styleSuffix = (function () { var d = document.querySelector('#stylechips .chip.on'); return d ? (d.getAttribute('data-suffix') || '') : ''; })();
   var styleKey = (function () { var d = document.querySelector('#stylechips .chip.on'); return d ? (d.getAttribute('data-key') || '') : ''; })();
   var size = '1024x1024';

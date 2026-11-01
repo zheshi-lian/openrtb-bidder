@@ -348,4 +348,13 @@ module.exports = function register(ctx) {
       res.json({ ok: true, id, unbound_campaigns: Number(u && u.affectedRows) || 0 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+  // ── 2026-11-01 批F 并入：受众采集总览（平台级跨设备聚合，admin）──
+
+// ===== 受众自动采集概览（OS/机型/兴趣/地域，均为服务端零打扰采集）=====
+// 平台级：跨设备聚合（管理端看数，验证"受众信号自动采集"已生效）
+app.get('/api/audience/overview', security.requireAuth('admin'), async (req, res) => {
+  try { res.json(await identity.audienceAggregate()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 };

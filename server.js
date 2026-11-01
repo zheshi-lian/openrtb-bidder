@@ -3787,12 +3787,8 @@ async function assertCampaignOwner(req, cid) {
 // 再营销受众池规模 GET /api/advertiser/retarget-pool 已外置至 routes_advertiser_extra.js
 // 审核队列 GET /api/campaigns/review 已并入 routes_advertiser_console.js
 
-// ===== 受众自动采集概览（OS/机型/兴趣/地域，均为服务端零打扰采集）=====
-// 平台级：跨设备聚合（管理端看数，验证"受众信号自动采集"已生效）
-app.get('/api/audience/overview', security.requireAuth('admin'), async (req, res) => {
-  try { res.json(await identity.audienceAggregate()); }
-  catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 受众采集总览 GET /api/audience/overview：已并入 routes_audience.js（批F）=====
+
 // 广告主级受众分布 GET /api/advertiser/audience-distribution 已外置至 routes_advertiser_extra.js
 // （原名 /api/advertiser/audience 与 routes_audience.js 的受众列表撞名，已改名）
 
@@ -4291,38 +4287,9 @@ try {
 // ===== ⑥ 广告主 API key（对标 Mintegral 广告主取 API key）=====
 // GET /api/advertiser/key 与 POST /api/advertiser/key/rotate 已外置至 routes_advertiser_extra.js
 
-// ===== ⑦ 应用实体（对标 AppLovin「先添加应用」：支持 App bundle，不只 domain）=====
-app.post('/api/apps', publisherOrApiKey, requireSecretKey, async (req, res) => {
-  const b = req.body || {};
-  const pub = (req.account.t === 'publisher') ? req.account.s : String(b.publisher || '').trim();
-  if (!pub) return res.status(400).json({ error: 'publisher(域名) 必填' });
-  // 站点型媒体入驻只填了 domain、未填 bundle：回退到域名作为站点标识，避免"入驻只填 domain、建 app 又卡 bundle"
-  const bundle = String(b.bundle || '').trim() || pub;
-  try {
-    const [r] = await pool.query('INSERT INTO apps (publisher,platform,bundle,name,status) VALUES (?,?,?,?,1)',
-      [pub, String(b.platform || 'android').toLowerCase(), bundle, String(b.name || '').trim() || bundle]);
-    res.json({ ok: true, id: r.insertId });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/apps', publisherOrApiKey, requireSecretKey, async (req, res) => {
-  try {
-    const rows = (req.account.t === 'publisher')
-      ? (await pool.query('SELECT * FROM apps WHERE publisher=? ORDER BY id DESC', [req.account.s]))[0]
-      : (await pool.query('SELECT * FROM apps ORDER BY id DESC LIMIT 200'))[0];
-    res.json(rows);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.delete('/api/apps/:id', publisherOrApiKey, requireSecretKey, async (req, res) => {
-  const id = +req.params.id;
-  try {
-    if (req.account.t === 'publisher') {
-      const [[mine]] = await pool.query('SELECT id FROM apps WHERE id=? AND publisher=?', [id, req.account.s]);
-      if (!mine) return res.status(403).json({ error: '无权删除他人的应用' });
-    }
-    await pool.query('DELETE FROM apps WHERE id=?', [id]);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// ===== ⑦ 应用实体（2026-11-01 路由外置收尾·批F 拆出 → routes_apps.js）=====
+// POST/GET /api/apps、DELETE /api/apps/:id 三条外置；挂载点=原 POST /api/apps 注册位。
+require('./routes_apps')({ app, pool, publisherOrApiKey, requireSecretKey });
 
 // /api/mmp 域已全部收口到 routes_mmp.js（catalog/provision/health/self-test/postback-log +
 // 本次迁入的 config(GET|POST|PUT|DELETE) 与 test-event）。
@@ -4499,29 +4466,12 @@ require('./routes_ab')({ app, pool, security, safeJson }); // ③ A/B 实验（b
 
 // 真频次 reach/frequency GET /api/analytics/reach（含 reachFrequency）：已并入 routes_reports.js（批C）=====
 
-// 素材自动轮换分配快照：各创意的目标占比 vs 实际占比 + 公平权重，验证"预算/曝光自动均摊"生效
-app.get('/api/creative/allocation/:campaignId', security.requireAuth('admin', 'advertiser'), async (req, res) => {
-  const cid = Number(req.params.campaignId) || 0;
-  const acc = req.account || {};
-  try {
-    if (acc.t === 'advertiser') {
-      const [[c]] = await pool.query('SELECT advertiser FROM adv_campaign WHERE id=?', [cid]).catch(() => [[]]);
-      if (!c || c.advertiser !== acc.s) return res.status(403).json({ error: 'forbidden' });
-    }
-    const list = await creativeAb.variants(cid);
-    res.json({ campaign_id: cid, variants: list.length, allocation: creativeAb.allocationOf(list) });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 素材分配快照 GET /api/creative/allocation/:campaignId：已并入 routes_creative_lib.js（批F）=====
 
 // 品牌安全黑名单 GET|POST /api/bs/blacklist、DELETE /api/bs/blacklist/:id 已并入 routes_engine_ops.js
 // 短链 /s/ruankao + 分享页 /landing/ruankao/share：已并入 routes_public_leads.js（批D）=====
 
-// ===== ⑥ LLM 意图引擎状态（首页要显示真实接入状态，不能嘴上说 LLM 实际是 heuristic）=====
-app.get('/api/config/llm', async (req, res) => {
-  const hot = String(process.env.LLM_HOT_PATH || '0') !== '0';
-  res.json({ llm_enabled: !!llm.ENABLED, provider: llm.ENABLED ? 'configured' : 'none', hot_path: hot,
-    note: hot ? 'LLM 已接入竞价热路径' : 'LLM 已配置但未进热路径（默认回落启发式，避免 p99 抖动）' });
-});
+// LLM 引擎状态 GET /api/config/llm：已并入 routes_engine_ops.js（批F，引擎/平台运行状态域）=====
 
 // ===== 广告单元域（2026-10-25 拆出 → routes_ad_units.js）=====
 require('./routes_ad_units').mount({ app, pool, AD_FORMATS, PUBLIC_BASE, creativeMod, publisherOrApiKey, requireSecretKey });

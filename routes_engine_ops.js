@@ -6,6 +6,7 @@
 // 2026-10-27 补鉴权：本模块全部是引擎运维面（改策略/黑名单/模型），读开放、写必须 admin。
 // 此前 POST /api/ml/model、/api/ml/calibrate 等裸注册可匿名变更模型状态（孤儿端点分诊发现）。
 const security = require('./security');
+const llm = require('./llm'); // /api/config/llm 引擎状态（批F 并入）
 
 let app, pool, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift;
 function mount(c) {
@@ -127,6 +128,14 @@ app.delete('/api/bs/blacklist/:id', security.requireAuth('admin'), async (req, r
   try { await pool.query('DELETE FROM bs_blacklist WHERE id=?', [+req.params.id]); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
+
+// ===== ⑥ LLM 意图引擎状态（首页要显示真实接入状态，不能嘴上说 LLM 实际是 heuristic）=====
+app.get('/api/config/llm', async (req, res) => {
+  const hot = String(process.env.LLM_HOT_PATH || '0') !== '0';
+  res.json({ llm_enabled: !!llm.ENABLED, provider: llm.ENABLED ? 'configured' : 'none', hot_path: hot,
+    note: hot ? 'LLM 已接入竞价热路径' : 'LLM 已配置但未进热路径（默认回落启发式，避免 p99 抖动）' });
+});
+
 
 }
 module.exports = { mount };

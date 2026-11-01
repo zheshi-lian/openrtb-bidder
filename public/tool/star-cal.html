@@ -63,6 +63,10 @@
     <h2>每日星签</h2>
     <div class="cal-stack" id="calStack"></div>
     <div class="cal-tomorrow" id="calTomorrow"></div>
+    <div id="signPick" style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:12px;color:#9a8fb8">我的星座（影响每日签文）：</span>
+    </div>
+    <div id="calWall" style="margin-top:14px"></div>
     <div class="ad-cta" id="adCta">想提前看明天？<b>看一条短视频广告，解锁明日运势签</b>
       <button class="btn" id="tomorrowAdBtn">▶ 看广告解锁明日签</button>
     </div>
@@ -125,12 +129,61 @@
     ['吉', '💎', '打磨自己，是最稳的投资', ['练一项技能', '早睡一次'], '熬夜刷手机'],
     ['上上', '🌙', '月圆宜许愿，写在纸上', ['写下愿望', '睡前复盘'], '敷衍自己']
   ];
+  function mySign() { try { return localStorage.getItem('sc_sign') || ''; } catch (e) { return ''; } }
   function qianOf(dateStr) {
-    var s = (dateStr || day) + '|' + sid;
+    // 星座联动（2026-11-01 走查 P1）：签文盐加入用户星座——同一天白羊和天蝎撕到的签不同，
+    // 「这张签是我的」归属感来自这里。已撕开的签保持原样（撕开即定格，不因换星座重排）。
+    var s = (dateStr || day) + '|' + sid + '|' + mySign();
     var h = 0;
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return QIAN[h % QIAN.length];
   }
+  var SIGN_CN = { aries: '白羊', taurus: '金牛', gemini: '双子', cancer: '巨蟹', leo: '狮子', virgo: '处女', libra: '天秤', scorpio: '天蝎', sagittarius: '射手', capricorn: '摩羯', aquarius: '水瓶', pisces: '双鱼' };
+  function renderSignPick() {
+    var box = document.getElementById('signPick'); if (!box) return;
+    var cur = mySign();
+    var html = '<span style="font-size:12px;color:#9a8fb8">我的星座（影响每日签文）：</span>';
+    Object.keys(SIGN_CN).forEach(function (k) {
+      html += '<button type="button" data-s="' + k + '" style="padding:3px 9px;border-radius:999px;font-size:11.5px;cursor:pointer;font-family:inherit;' +
+        (k === cur ? 'border:1px solid #f3d98b;background:rgba(243,217,139,.14);color:#f3d98b' : 'border:1px solid #2b2350;background:transparent;color:#9a8fb8') + '">' + SIGN_CN[k] + '</button>';
+    });
+    box.innerHTML = html;
+    box.querySelectorAll('button[data-s]').forEach(function (b) {
+      b.onclick = function () {
+        try { localStorage.setItem('sc_sign', b.getAttribute('data-s')); } catch (e) {}
+        track('sign_pick', { sign: b.getAttribute('data-s') });
+        renderSignPick();
+        mount();   // 明天的签按新星座重排；今天已撕的保持定格
+      };
+    });
+  }
+  // 日历墙（2026-11-01 走查 P1）：本月撕页足迹——撕过的日子留印，空白日是明天再来的理由
+  function renderCalWall() {
+    var box = document.getElementById('calWall'); if (!box) return;
+    var now = new Date();
+    var y = now.getFullYear(), m = now.getMonth();
+    var first = new Date(y, m, 1);
+    var days = new Date(y, m + 1, 0).getDate();
+    var pad = (first.getDay() + 6) % 7;   // 周一开头
+    var cells = '';
+    var torn = 0;
+    var wk = ['一', '二', '三', '四', '五', '六', '日'];
+    for (var i = 0; i < pad; i++) cells += '<span style="width:30px"></span>';
+    for (var dd = 1; dd <= days; dd++) {
+      var dstr = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+      var isTorn = false;
+      try { isTorn = localStorage.getItem('sc_torn_' + dstr) === '1'; } catch (e) {}
+      var isToday = dd === now.getDate();
+      var isFuture = dstr > day;
+      if (isTorn) torn++;
+      var st = isTorn ? 'border:1px solid #f3d98b;background:rgba(243,217,139,.12);color:#f3d98b' + "\" title=\"已撕" : (isFuture ? 'border:1px dashed #2b2350;color:#4a4470' : (isToday ? 'border:1px solid #a78bfa;color:#a78bfa' : 'border:1px dashed #2b2350;color:#5a5480'));
+      cells += '<span title="' + dstr + (isTorn ? ' 已撕' : '') + '" style="' + st + ';width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-family:inherit;' + (isToday ? 'font-weight:700;' : '') + '">' + (isTorn ? '✦' : dd) + '</span>';
+    }
+    box.innerHTML = '<div style="font-size:12px;color:#9a8fb8;margin-bottom:7px">本月撕页足迹 · 已撕 <b style="color:#f3d98b">' + torn + '</b> / ' + days + ' 天' + (torn >= 3 ? ' · 🔥 坚持中' : '') + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(7,30px);gap:4px;justify-content:start">' +
+      wk.map(function (w) { return '<span style="font-size:10px;color:#574a80;text-align:center">' + w + '</span>'; }).join('') + cells + '</div>';
+  }
+
   function tearSound() {
     try {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -152,7 +205,7 @@
   }
   function tornKey(d) { return 'sc_torn_' + (d || day); }
   function tornToday() { try { return localStorage.getItem(tornKey()) === '1'; } catch (e) { return false; } }
-  function markTorn() { try { localStorage.setItem(tornKey(), '1'); } catch (e) {} }
+  function markTorn() { try { localStorage.setItem(tornKey(), '1'); } catch (e) {} try { renderCalWall(); } catch (e) {} }
   function tomorrowUnlocked() { try { return localStorage.getItem('sc_tomorrow_' + day) === '1'; } catch (e) { return false; } }
   function markTomorrow() { try { localStorage.setItem('sc_tomorrow_' + day, '1'); } catch (e) {} }
 

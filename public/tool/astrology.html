@@ -103,6 +103,7 @@
     <button class="btn btn-deep" id="deepBtn">✨ 解锁【心理相位破局报告】（观看视频解锁）</button>
     <button id="shareBtn" style="display:none;width:100%;margin-top:10px;padding:11px 20px;border:1px solid #2a2e3a;border-radius:9px;background:transparent;color:#9aa0ad;font-weight:600;font-size:14px;cursor:pointer">🔗 分享给朋友，测 TA 的相位</button>
     <button id="cardBtn" style="display:none;width:100%;margin-top:8px;padding:11px 20px;border:1px solid #3a2a5a;border-radius:9px;background:rgba(139,92,246,.08);color:#c4b5fd;font-weight:700;font-size:14px;cursor:pointer">🖼 生成分享图（3:4，可直接发小红书）</button>
+    <button id="weekBtn" style="display:none;width:100%;margin-top:8px;padding:11px 20px;border:1px solid #3a2a5a;border-radius:9px;background:rgba(74,222,128,.06);color:#86efac;font-weight:700;font-size:14px;cursor:pointer">📊 生成周报卡（本周行动战报）</button>
   </div>
   <div id="deepWrap" class="res" style="display:none;margin-top:14px"></div>
   <div id="errEl" class="err"></div>
@@ -396,6 +397,9 @@ window.PLACEMENTS = {};
       var sb = document.getElementById('shareBtn');
       if (sb) sb.style.display = 'block';
       if (cardBtn) cardBtn.style.display = 'block';
+      var _wb = document.getElementById('weekBtn');
+      if (_wb) { var _ws = weekStats(); _wb.style.display = 'block'; }
+      try { var _wb2 = document.getElementById('weekBtn'); if (_wb2) _wb2.style.opacity = (weekStats().days >= 3) ? '1' : '0.55'; } catch (e) {}
       track('generate_success', { sign: signSel.value, period: periodSel.value, ms: Date.now() - t0 });
       buildActions();
       // 2026-10-30 断点修复：此前只有「深度解锁成功」才 refresh 原生位，只走概览的用户
@@ -467,6 +471,73 @@ window.PLACEMENTS = {};
       expand();
     });
   };
+
+  /* ── 周报卡（2026-11-01 走查 P2）：本周盖章天数/完成行动数/streak 的 3:4 战报 ——
+     把「我坚持了」变成可携带的社交货币；≥3 天盖章才出现按钮 ── */
+  function weekStats() {
+    var days = 0, acts = 0;
+    try {
+      var now = new Date();
+      var mon = new Date(now);
+      mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));   // 本周一
+      for (var i = 0; i < 7; i++) {
+        var d = new Date(mon); d.setDate(mon.getDate() + i);
+        if (d > now) break;
+        var key = 'xp_actions_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        var rec = JSON.parse(localStorage.getItem(key) || 'null');
+        if (rec && rec.length) {
+          var dn = rec.filter(function (x) { return x.done; }).length;
+          if (dn >= 3) days += 1;
+          acts += dn;
+        }
+      }
+    } catch (e) {}
+    return { days: days, acts: acts };
+  }
+  var weekBtn = document.getElementById('weekBtn');
+  if (weekBtn) {
+    weekBtn.onclick = function () {
+      var st = weekStats();
+      if (st.days < 3) { weekBtn.textContent = '本周盖章满 3 天即可生成战报（当前 ' + st.days + ' 天）'; setTimeout(function () { weekBtn.textContent = '📊 生成周报卡（本周行动战报）'; }, 2600); return; }
+      track('weekly_card', { days: st.days, acts: st.acts });
+      var W = 1080, H = 1440;
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var x = cv.getContext('2d');
+      var g = x.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#171226'); g.addColorStop(0.6, '#120f1e'); g.addColorStop(1, '#0c0a14');
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.fillStyle = 'rgba(196,181,253,0.3)';
+      for (var i = 0; i < 60; i++) x.fillRect((i * 197) % W, (i * 613) % H, 2, 2);
+      x.fillStyle = '#c4b5fd'; x.font = '600 40px Montserrat,"PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('DellAI · 破局行动卡周报', 72, 130);
+      x.fillStyle = '#eceef2'; x.font = '800 92px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('本周我盖章了', 72, 270);
+      x.fillStyle = '#4ade80'; x.font = '800 200px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText(st.days + ' 天', 72, 500);
+      x.fillStyle = '#d7dbe6'; x.font = '400 44px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('完成行动 ' + st.acts + ' 件 · 每一件都是具体的小事', 72, 600);
+      x.fillStyle = 'rgba(139,92,246,0.5)'; x.fillRect(72, 660, W - 144, 3);
+      x.fillStyle = '#a78bfa'; x.font = '400 40px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('改变不是一夜之间，是一张一张卡盖出来的。', 72, 750);
+      x.fillStyle = 'rgba(196,181,253,0.9)'; x.font = '600 40px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('免费 · 免注册 · dellai.xyz 星盘相位', 72, H - 160);
+      x.fillStyle = 'rgba(148,163,184,0.7)'; x.font = '300 30px "PingFang SC","Microsoft YaHei",sans-serif';
+      x.fillText('AI 生成 · 仅供娱乐参考，不构成决策建议', 72, H - 90);
+      cv.toBlob(function (blob) {
+        if (!blob) return;
+        var file = new File([blob], '破局周报-' + Date.now() + '.png', { type: 'image/png' });
+        function done() { weekBtn.textContent = '✅ 周报已生成' + (navigator.canShare && navigator.canShare({ files: [file] }) ? '，调起分享中' : '，已开始下载'); setTimeout(function () { weekBtn.textContent = '📊 生成周报卡（本周行动战报）'; }, 2600); }
+        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          navigator.share({ files: [file], title: '我的破局周报' }).then(done).catch(function () {});
+        } else {
+          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+          done();
+        }
+      }, 'image/png');
+    };
+  }
 
   /* ── 生成分享图（3:4 1080×1440，2026-10-31）：星座+议题+简报首段+行动卡，发小红书/朋友圈 ── */
   if (cardBtn) {

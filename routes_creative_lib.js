@@ -28,6 +28,8 @@
  *   POST /api/creative-lib/sets/:id/attach     整组挂计划（add / replace）
  *   DELETE /api/creative-lib/sets/:id          删组（不删素材）
  */
+const creativeAb = require('./creative_ab');
+
 module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_creative_lib] missing ctx: app/pool/security');
@@ -522,4 +524,21 @@ module.exports = function register(ctx) {
       res.json({ ok: true, action, requested: ids.length, affected, skipped: ids.length - okIds.length });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+  // ── 2026-11-01 批F 并入：素材自动轮换分配快照（admin/advertiser，广告主只看自己计划）──
+
+// 素材自动轮换分配快照：各创意的目标占比 vs 实际占比 + 公平权重，验证"预算/曝光自动均摊"生效
+app.get('/api/creative/allocation/:campaignId', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const cid = Number(req.params.campaignId) || 0;
+  const acc = req.account || {};
+  try {
+    if (acc.t === 'advertiser') {
+      const [[c]] = await pool.query('SELECT advertiser FROM adv_campaign WHERE id=?', [cid]).catch(() => [[]]);
+      if (!c || c.advertiser !== acc.s) return res.status(403).json({ error: 'forbidden' });
+    }
+    const list = await creativeAb.variants(cid);
+    res.json({ campaign_id: cid, variants: list.length, allocation: creativeAb.allocationOf(list) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+
 };
