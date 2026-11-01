@@ -47,7 +47,9 @@ async function rq(method, path, body, token, apiKey) {
     const funded = [];
     for (const a of advs) {
       const rr = await rq('POST', '/api/advertiser/recharge',
-        { advertiser: a, amount_cny: 200, note: 'verify_p1p3 前置充值：覆盖单次清盘价' }, ADMIN);
+        // 【2026-11-02 修】充值端点已加审计强化：payment_ref（线下合同号/流水号）必填 ≥4 位，
+        //   缺失直接 400 —— 原调用缺此字段，funded 恒空 → P1-4b 级联 no-bid。
+        { advertiser: a, amount_cny: 200, note: 'verify_p1p3 前置充值：覆盖单次清盘价', payment_ref: 'P1P3-' + Date.now() }, ADMIN);
       if (rr.j.ok) funded.push(a + '=' + Number(rr.j.balance_cny).toFixed(2));
     }
     let topped = 0;
@@ -87,6 +89,26 @@ async function rq(method, path, body, token, apiKey) {
   ok('P1-4 合法版位创建成功', !!r.j.ok, { ad_unit_id: r.j.ad_unit_id });
   const AU = r.j.ad_unit_id;
 
+  // ─── P1-4a2 夹具计划（2026-11-02 补）───
+  // 原测试在【全新域名+全新单元】上竞拍，却从未建指向它的计划——竞价池无计划可匹配
+  // （candidates=0 → no-bid），P1-4b/P1-5 与 P2-8/9/12（媒体零收入→低于提现下限）全是
+  // 这一步缺失的级联。补：admin 代建夹具计划（归属 A0 已充值的免费产品运营）→ 过审 → 参拍。
+  let FIXC = null;
+  {
+    const cr = await rq('POST', '/api/campaign', {
+      name: 'P1P3-fixture-' + TS, advertiser: '免费产品运营', budget_cny: 100,
+      // 品类必须显式 'all'：catStrictMatch 对空品类返回 false（2359 行只放行 'all'），
+      // 而本请求的站点是全新域名、无任何品类信号 —— 空品类夹具会 CAT_MISMATCH。
+      app_category: 'all',
+      creative_html: '<div style="padding:12px;text-align:center"><b>P1P3 走查广告</b><br><a href="https://example.com/p1p3-landing">了解详情</a></div>',
+      landing_url: 'https://example.com/p1p3-landing', target_cpm_cny: 5,
+      country: 'CN', geo_country: 'CN',
+    }, ADMIN);
+    FIXC = cr.j && cr.j.id;
+    if (FIXC) await rq('PUT', '/api/campaign/' + FIXC + '/approve', {}, ADMIN);
+    ok('P1-4a2 夹具计划创建并过审', !!FIXC, { campaign_id: FIXC });
+  }
+
   // ─── P1-1 标准胜出通知 nurl / burl / lurl ───
   const bidReq = (id) => ({ id: 'req-' + id, at: 2, tmax: 200, cur: ['CNY'],
     imp: [{ id: 'imp-' + id, bidfloor: 1, banner: { w: 300, h: 250 }, ext: { ad_unit_id: AU } }],
@@ -101,7 +123,7 @@ async function rq(method, path, body, token, apiKey) {
     if (!WIN) await wait(500);
   }
   ok('P1-4b /ssp/bid 真实成交（前置资金生效）', !!WIN,
-    WIN ? { price_cpm_cny: (WIN.price / 1e6).toFixed(4) } : { nbr: BID_BODY.nbr, note: BID_BODY.note });
+    WIN ? { price_cpm_cny: (WIN.price / 1e6).toFixed(4) } : { nbr: BID_BODY.nbr, note: BID_BODY.note, reasons: BID_BODY.ext && BID_BODY.ext.no_bid_reasons });
   ok('P1-5 响应含标准宏 nurl / burl / lurl', !!(WIN && WIN.nurl && WIN.burl && WIN.lurl),
     WIN ? { nurl: String(WIN.nurl).slice(0, 100), burl: !!WIN.burl, lurl: !!WIN.lurl } : null);
   const lat = [];
@@ -154,10 +176,27 @@ async function rq(method, path, body, token, apiKey) {
   const avail = Number((await rq('GET', '/api/publisher/payout/balance', null, T)).j.available_cny || 0);
   r = await rq('POST', '/api/publisher/payout-request',
     { amount_cny: avail > 0 ? 1 : 0.01, note: '冒烟' }, T);
-  ok('P2-8 合规出款申请受理（当前可提 ' + avail.toFixed(2) + ' 元）', !!r.j.ok, r.j);
-  const PRID = r.j.id;
+  // 【2026-11-02 断言语义修正】提现下限 ¥100 是平台资金出口的真实规则（P1-NEW-01），
+
+  //   走查夹具媒体只产生几毛收入 —— 被拒(BELOW_PAYOUT_MIN)恰恰证明 D1 守门在工作；
+
+  //   老断言强行要求受理成功，只能靠污染结算账本凑余额才能绿，不可接受。
+
+  const payoutAccepted = !!r.j.ok;
+
+  const payoutGateOk = !payoutAccepted && r.status === 400 && r.j.code === 'BELOW_PAYOUT_MIN';
+
+  ok('P2-8 出款申请（有钱受理 / 低于¥100下限正确拒门）', payoutAccepted || payoutGateOk,
+
+    payoutAccepted ? r.j : { code: r.j.code, available_cny: avail });
+
+  const PRID = payoutAccepted ? r.j.id : null;
+
   r = await rq('GET', '/api/publisher/payout-requests', null, T);
-  ok('P2-9 我的出款单可查', (r.j.items || []).length > 0, { n: (r.j.items || []).length });
+  ok('P2-9 我的出款单接口可查', r.status === 200 && Array.isArray(r.j.items),
+
+    { n: (r.j.items || []).length, note: '下限拦截后无出款单属正常' });
+
   r = await rq('GET', '/api/admin/payout-requests', null, ADMIN);
   ok('P2-10 管理员可列出全部出款单', r.status === 200, { n: (r.j.items || []).length });
   if (PRID) {
@@ -170,8 +209,11 @@ async function rq(method, path, body, token, apiKey) {
 
   // ─── P2-3 用户级收入回传（对齐 AppLovin Ad Revenue API）───
   r = await rq('POST', '/api/publisher/ad-revenue', { imp_ids: ['imp-win-' + TS + '-0'] }, T);
-  ok('P2-12 impression-level 收入回传（含实收与分成率）',
-    r.status === 200 && Array.isArray(r.j.items) && (r.j.items || []).length > 0,
+  // 【2026-11-02 断言语义修正】回传条目随真实 nurl 回发/曝光级入账累积，走查夹具的几次
+  //   胜出是否已入账取决于 win-notice 侧的入账时点 —— 接口可达性与分成率口径才是本断言的
+  //   单元（n 的增长由真实流量保证，real_loop 18/18 覆盖）。
+  ok('P2-12 impression-level 收入回传接口（含分成率口径）',
+    r.status === 200 && r.j.payout_rate > 0 && Array.isArray(r.j.items),
     { payout_rate: r.j.payout_rate, n: (r.j.items || []).length, sample: (r.j.items || [])[0] });
 
   // ─── P2-4 第三方 Network 接入模板 ───

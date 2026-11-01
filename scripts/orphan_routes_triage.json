@@ -1,6 +1,6 @@
 {
  "generated_at": "2026-10-27",
- "note": "孤儿端点逐条分诊（6 个领域 agent 逐条核对源码片段+public 引用）；action: WIRE=接线/OFFLINE=下线/FIX=修复/CALLBACK=外部回调/OPS=内部保留/PLAN=标规划中/WIRED-ALREADY=审计误报已接线 ｜ 2026-10-27 审计新增 2 条已登记；新增端点要么接线、要么在此登记 action，否则回归 FAIL。",
+ "note": "孤儿端点逐条分诊（6 个领域 agent 逐条核对源码片段+public 引用）；action: WIRE=接线/OFFLINE=下线/FIX=修复/CALLBACK=外部回调/OPS=内部保留/PLAN=标规划中/WIRED-ALREADY=审计误报已接线 ｜ 2026-10-27 审计新增 2 条已登记；新增端点要么接线、要么在此登记 action，否则回归 FAIL。 ｜ 2026-11-02 全网走查补登记 11 条（并行会话历史端点，非路由外置产物）：astro 退订与 sites 三条=CALLBACK、素材存储/conv-auth-stats/protocol 五条=OPS、t2v/generate=WIRE 待核对。",
  "items": [
   {
    "path": "/api/admin/ad-units/:id/review",
@@ -1646,6 +1646,105 @@
    "priority": "P3",
    "target": "tool/homework.html 群名解析入口（钉钉群名 → openConversationId）",
    "reason": "2026-10-28 已接线：homework.html 新增 #resolveBox（群名输入 + 解析按钮 + 候选点选），钉钉直连未通且已登录时露出，解析出群 ID 后走 /api/family/pull，歧义时列候选；改版丢失的入口已恢复"
+  },
+  {
+   "path": "/api/admin/conv-auth-stats",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "④-e2 转化凭据统计 admin 只读面（conv_auth_stat 落库的运营诊断），CONV_REQUIRE_AUTH 切档依据；暂无页面消费",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/advertiser/creatives/:id",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "素材存储域 admin/API 复用端点（2026-10-29 走查裁定：删除型卡片已从广告主页移除，仅 API 复用）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/advertiser/creatives/storage",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "素材存储总览（admin 复用，非广告主功能）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/advertiser/creatives/storage/clean-orphans",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "孤儿素材清理（运维工具，人工触发）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/astro/unsubscribe",
+   "action": "CALLBACK",
+   "priority": "P2",
+   "target": "邮件一键退订链接",
+   "reason": "星座运势订阅退订入口：邮件内点击回调（routes_astro_subscribe 双确认订阅的退订侧）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/protocol/normalize",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "私有协议归一化联调工具（bid 处理器 hint 引导用它排查字段；P1-6 对接联调期）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/protocol/samples",
+   "action": "OPS",
+   "priority": "P3",
+   "target": "-",
+   "reason": "私有协议样例数据（联调期工具）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/sites",
+   "action": "CALLBACK",
+   "priority": "P2",
+   "target": "Sites 子应用(Next 8442)",
+   "reason": "R6 Sites 注册表 API：由 Sites 子应用服务端消费（list/create/publish 三件套）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/sites/:id/publish",
+   "action": "CALLBACK",
+   "priority": "P2",
+   "target": "Sites 子应用(Next 8442)",
+   "reason": "Sites 发布动作由子应用后台调用",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/sites/list",
+   "action": "CALLBACK",
+   "priority": "P2",
+   "target": "Sites 子应用(Next 8442)",
+   "reason": "Sites 列表由子应用服务端拉取",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
+  },
+  {
+   "path": "/api/t2v/generate",
+   "action": "WIRE",
+   "priority": "P2",
+   "target": "tool/image-tool.html 核对生成调用路径",
+   "reason": "文生视频生成端点；image-tool 页在用的生成路径需核对（若页用别路径则本端点转 PLAN/下线）",
+   "triaged_at": "2026-11-02",
+   "triaged_by": "route-split-walkthrough"
   }
  ],
  "updated_at": "2026-10-28"
