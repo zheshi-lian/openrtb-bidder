@@ -126,6 +126,7 @@
   <div class="gallery" id="gallery"><div class="muted">还没有作品，生成第一张吧</div></div>
 </div>
 
+<script src="/subscribe-card.js?v=1201f98959" data-product="image-tool" defer></script>
 <script src="/nav.js?v=f0642d5e0a"></script>
 <script src="/footer.js?v=bcb887968e"></script>
 
@@ -237,14 +238,50 @@
   }
   function shareImage(url, prompt) {
     track('t2i_share_click', {});
-    if (navigator.share) {
-      fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
-        var f = new File([blob], 'ai.png', { type: 'image/png' });
-        navigator.share({ title: '我用 AI 画了一张图', text: prompt || 'AI 生成美图', files: [f] })
-          .then(function () { track('t2i_share_success', { method: 'native' }); })
-          .catch(function () {});
-      }).catch(function () { copyLink(url); });
-    } else { copyLink(url); }
+    // 作品分享卡（2026-11-01 走查 P0）：分享的不是裸图而是合成卡——作品 + prompt + 水印。
+    // prompt 是社交货币：「这句话就能画出这图」，朋友看到会想试。同源 /uploads 无画布污染。
+    fetch(url).then(function (r) { return r.blob(); }).then(function (blob) {
+      var img = new Image();
+      img.onload = function () {
+        var W = 1080, H = 1440, pad = 60;
+        var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        var x = cv.getContext('2d');
+        x.fillStyle = '#0c0d12'; x.fillRect(0, 0, W, H);
+        var aw = W - pad * 2, ah = H - 400;
+        var sc = Math.min(aw / img.width, ah / img.height);
+        var dw = img.width * sc, dh = img.height * sc;
+        x.drawImage(img, (W - dw) / 2, pad, dw, dh);
+        x.fillStyle = '#c4b5fd'; x.font = '600 36px "PingFang SC","Microsoft YaHei",sans-serif';
+        x.fillText('我用一句话让 AI 画了这张图', pad, H - 330);
+        x.fillStyle = '#d7dbe6'; x.font = '400 34px "PingFang SC","Microsoft YaHei",sans-serif';
+        var p = String(prompt || 'AI 生成美图').slice(0, 60), line = '', ly = H - 262;
+        for (var i = 0; i < p.length; i++) {
+          var t2 = line + p[i];
+          if (x.measureText(t2).width > W - pad * 2 && line) { x.fillText(line, pad, ly); line = p[i]; ly += 50; if (ly > H - 140) break; } else line = t2;
+        }
+        if (line && ly <= H - 140) x.fillText(line, pad, ly);
+        x.fillStyle = '#8b5cf6'; x.fillRect(pad, H - 108, 48, 6);
+        x.fillStyle = '#eceef2'; x.font = '600 32px "PingFang SC","Microsoft YaHei",sans-serif';
+        x.fillText('免费 · 免注册 · dellai.xyz AI 美图', pad, H - 56);
+        cv.toBlob(function (cardBlob) {
+          if (!cardBlob) { fallbackShare(url, prompt); return; }
+          var f = new File([cardBlob], 'ai-art-card.png', { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [f] }) && navigator.share) {
+            navigator.share({ title: '我用 AI 画了一张图', text: (prompt || '') + ' #AI绘画', files: [f] })
+              .then(function () { track('t2i_share_success', { method: 'native_card' }); })
+              .catch(function () {});
+          } else {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(cardBlob); a.download = 'ai-art-card.png';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+            toast('分享卡已生成并开始下载');
+            track('t2i_share_success', { method: 'download_card' });
+          }
+        }, 'image/png');
+      };
+      img.onerror = function () { fallbackShare(url, prompt); };
+      img.src = url;
+    }).catch(function () { fallbackShare(url, prompt); });
   }
   function copyLink(url) {
     if (!navigator.clipboard) { toast('长按图片可保存/分享'); return; }

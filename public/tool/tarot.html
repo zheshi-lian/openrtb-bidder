@@ -123,6 +123,7 @@
   </div>
 </div>
 
+<script src="/subscribe-card.js?v=1201f98959" data-product="tarot" defer></script>
 <script src="/sitemap.js"></script>
 <script src="/ai-stream.js"></script>
 <script src="/nav.js?v=f0642d5e0a"></script>
@@ -393,6 +394,13 @@
     x.fillText('AI 塔罗 · 每日一抽', W / 2, 150);
     x.fillStyle = '#c4b5fd'; x.font = '800 72px system-ui';
     x.fillText(names.length > 1 ? '三牌阵' : (drawn[0] ? drawn[0].name : '塔罗'), W / 2, 260);
+    // 用户的问题印在卡上（2026-11-01 走查 P0）：问题即钩子——朋友看到会想「我也在纠结这个」
+    var askQ = String((qEl && qEl.value) || '').trim();
+    if (askQ) {
+      x.fillStyle = '#f3ecd8'; x.font = '400 38px system-ui';
+      var qLine = askQ.length > 22 ? askQ.slice(0, 21) + '…' : askQ;
+      x.fillText('TA 在问：「' + qLine + '」', W / 2, 330);
+    }
     // 中央符号
     x.font = '150px system-ui'; x.fillText(drawn[0] ? drawn[0].sym : '🔮', W / 2, 480);
     // 签文（首段截取）
