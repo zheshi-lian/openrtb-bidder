@@ -3780,15 +3780,9 @@ async function assertCampaignOwner(req, cid) {
 
 // 多素材 A/B 管理 GET|POST /api/campaign/:id/creatives 已并入 routes_advertiser_console.js
 
-// 运维/初始化回填 POST /api/admin/bind-remaining-creatives 已下线（2026-10-27 孤儿分诊）：
-// 一次性修复脚本，同逻辑保留在 scripts/bind_remaining_creatives.js；兜底走 campaigns/auto-review。410 桩带指引。
-app.post('/api/admin/bind-remaining-creatives', (req, res) => {
-  res.status(410).json({
-    ok: false, error: 'BIND_REMAINING_REMOVED',
-    message: '一次性回填已下线：同逻辑在 scripts/bind_remaining_creatives.js；运行期兜底走批量自动过审。',
-    see: ['/api/admin/campaigns/auto-review'],
-  });
-});
+// ===== admin 杂项域（2026-11-01 路由外置收尾·批E 拆出 → routes_admin_misc.js）=====
+// 5 条：bind-remaining-creatives(410桩)/account/verify-email/alert-test/budget-tune run|log。
+// ⚠ 挂载点在 budgetTuner 实例化之后（下方 mount 行），因 budgetTuner 是后置 let（TDZ）。
 
 // 再营销受众池规模 GET /api/advertiser/retarget-pool 已外置至 routes_advertiser_extra.js
 // 审核队列 GET /api/campaigns/review 已并入 routes_advertiser_console.js
@@ -3903,13 +3897,8 @@ function rate(n, d) { return d > 0 ? Number((n / d).toFixed(4)) : null; }  // �
 
 // ===== ④ 可观测报表（归因/创意/AB/计划）+ ⑤ 告警列表/SLO 断言：已并入 routes_console_reports.js（批B）=====
 
-// 运营：手动触发一次测试告警，验证飞书/企微/Slack 推送链路（pushAlertWebhook 自动识别格式）
-app.post('/api/admin/alert-test', security.requireAuth('admin'), async (req, res) => {
-  try {
-    await pushAlertWebhook({ level: 'info', kind: 'test', msg: '这是一条测试告警（验证飞书机器人推送链路是否正常）' });
-    res.json({ ok: true, webhook_configured: !!process.env.ALERT_WEBHOOK });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 测试告警 POST /api/admin/alert-test：已并入 routes_admin_misc.js（批E）；pushAlertWebhook 本体留守共用。
+
 // 业务告警外发（可选）：设置 ALERT_WEBHOOK 后，触发告警同时推送到企业微信/飞书/Slack，
 // 否则仅落库 alerts 表（控制台可见）。异常静默不阻塞主流程。
 async function pushAlertWebhook(payload, webhookUrl) {
@@ -4246,23 +4235,7 @@ sampleCreativesMod.mount({ app, pool, security });
 //    夹着 sampleCreativesMod.mount，三段挂载必须保持在原 Express 注册位置）──
 billingChain.mountRechargeSelf({ app, security });
 
-// SMTP 未配置时的兜底：验证码既发不出去、又严禁在接口里回显，客户会卡死在
-// "注册了 → 验证不了邮箱 → 充不了值"。与其把验证码回显出来（等于没有验证），
-// 不如给运营一条【线下核实身份后代为置位】的显式通道，且必须写明核实依据（合同号/通话记录）留审计。
-app.post('/api/admin/account/verify-email', security.requireAuth('admin'), async (req, res) => {
-  const b = req.body || {};
-  const username = String(b.username || '').trim();
-  const type = String(b.type || 'advertiser').toLowerCase() === 'publisher' ? 'publisher' : 'advertiser';
-  const note = String(b.note || '').trim();
-  if (!username) return res.status(400).json({ error: 'username 必填' });
-  if (note.length < 4) return res.status(400).json({ error: '必须填写身份核实依据（如：已签合同 HT-2026-001 / 电话核对）' });
-  try {
-    const [r] = await pool.query('UPDATE accounts SET email_verified=1, verify_code=NULL, verify_code_expires=0 WHERE username=? AND type=?', [username, type]);
-    if (!r.affectedRows) return res.status(404).json({ error: '账号不存在或类型不符' });
-    await security.logAudit(req, 'admin:email_verified_manual', username, 'type=' + type + ' basis=' + note.slice(0, 160));
-    res.json({ ok: true, username, type, email_verified: 1 });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
+// 人工置位邮箱 POST /api/admin/account/verify-email：已并入 routes_admin_misc.js（批E）=====
 
 // ===== ③ 媒体收款信息（对标 AppLovin Payments）=====
 // 媒体自服务鉴权：①账户令牌(Bearer/Cookie, role=admin|publisher) ②X-Api-Key（SDK 用 api_key 标识本媒体）
@@ -4712,6 +4685,8 @@ try {
   budgetTuner = new BudgetTuner(pool, { ltvModel });
   budgetTuner.initTables().catch(e => console.warn('[BudgetTuner] initTables:', e.message));
 } catch (e) { console.warn('[platform] BudgetTuner not loaded:', e.message); }
+// admin 杂项 5 条挂载（批E）：budgetTuner 可能为 null，模块内部对 budget-tune 两条自行跳过（与原 if 行为一致）
+require('./routes_admin_misc')({ app, pool, security, pushAlertWebhook, budgetTuner });
 // Agent 底座（M1：W0 晨报 / W3 诊断 / T1 工具清单 / T2 agent_action_log）——先于 routes_growth 挂载，
 // 并把 diagnose 传给 copilot.chat 的 ctx（copilot 检测到"为什么没量/没转化"意图时调用规则诊断树）。
 const AgentOpsModule = require('./routes_agent');
@@ -5018,20 +4993,8 @@ if (budgetTuner) {
   // 核心表"有历史数据但停止写入"→ alerts 表（console 告警面板可见）+ 外推机器人。
   require('./data_heartbeat').scheduleHeartbeat({ pool, pushAlert: pushAlertWebhook });
   console.log('[platform] data_heartbeat scheduled (every 10min, 7 tables)');
-  // 管理员手动触发 / 预演：?dry_run=1 只看不改（BP §4.10.4b 要求护栏与可解释）
-  app.post('/api/admin/budget-tune/run', security.requireAdmin('budgettune'), async (req, res) => {
-    try {
-      const r = await budgetTuner.run({ dryRun: req.query.dry_run === '1' || String(req.body && req.body.dry_run) === '1' });
-      res.json(r);
-    } catch (e) { res.status(500).json({ error: e.message }); }
-  });
-  app.get('/api/admin/budget-tune/log', security.requireAdmin('budgettune'), async (req, res) => {
-    try {
-      const [rows] = await pool.query('SELECT * FROM budget_tune_log ORDER BY id DESC LIMIT ?',
-        [Math.min(200, Number(req.query.limit || 50))]);
-      res.json({ ok: true, rows });
-    } catch (e) { res.status(500).json({ error: e.message }); }
-  });
+  // budget-tune run/log 两条已并入 routes_admin_misc.js（批E）；调度器与 data_heartbeat 留守本块。
+
 }
 
 
