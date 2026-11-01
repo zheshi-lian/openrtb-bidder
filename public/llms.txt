@@ -12,13 +12,14 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [AI 落地页体检（SEO / GEO）](https://dellai.xyz/tool/seo-check.html)：免费、免注册，粘贴 URL 约 10 秒出体检报告。
 - [落地页健康监控](https://dellai.xyz/growth-geo.html)：绑定域名持续监控。免费档 1 个自有域名 / 每 30 天复检；Pro ¥99/月（余额扣费，不自动续费）3 个自有 + 2 个竞品域名 / 每 7 天复检 / 报告可发邮件。
 - [客户月报](https://dellai.xyz/geo-report.html)：按域名生成健康分趋势、检查项明细与整改清单，可打印 PDF 或邮件发送，作为服务交付凭证。
+- [落地页 AI 可读性首批体检报告（2026-11）](https://dellai.xyz/insights/landing-health-2026-11.html)：首批 21 个真实落地页的聚合体检数据（90% 缺结构化数据、62% 缺 canonical），含方法论与隐私口径，每月更新一期。
 - 口径：规划中的能力（正文段落抽取、AI 引用次数监测）一律标注"规划中"，不以代理指标冒充真实引用数据。
 
 ## 免费产品目录
 
 - [全部免费产品](https://dellai.xyz/free-tools.html)：6 个免费产品 / 8 个入口的单一入口页，含产品说明、使用方式与媒体合作信息。
 - [AI 星座运势 · 互动版](https://dellai.xyz/tool/astrology.html)：选星座与周期，生成今日 / 本周 / 本月运势；分享解锁深度解析，本地保存最近看过。
-- [AI 星座运势 · 12 星座站](https://dellai.xyz/astro/)：12 个独立星座页，含性格、元素、守护星、今日运势入口与分享卡片；适合搜索长尾与社交分享。
+- [AI 星座运势 · 12 星座站](https://dellai.xyz/tool/astro/)：12 个独立星座页，含性格、元素、守护星、今日运势入口与分享卡片；适合搜索长尾与社交分享。
 - [AI 美图工具](https://dellai.xyz/tool/image-tool.html)：描述画面，生成构图、光线、风格与可复用提示词方案。
 - [家庭作业本 · 家庭日历](https://dellai.xyz/tool/homework.html)：一句话把作业拆成任务，排进家庭日历并按角色分工；登录后可同步班级群作业。
 - [AI 写作助手](https://dellai.xyz/tool/writing-assistant.html)：小红书、公众号、商务邮件、短视频口播、正式报告等风格的标题、正文与行动建议。
