@@ -22,7 +22,7 @@
   // 当前页排除（由 body[data-next-exclude] 指定，默认按路径推断）
   var here = location.pathname;
   var EXCLUDE = { '/tool/astrology.html': 'astrology-app', '/tool/ziwei.html': 'ziwei', '/tool/tarot.html': 'tarot',
-    '/tool/image-tool.html': 'image', '/tool/writing-assistant.html': 'writing', '/tool/homework.html': 'homework' };
+    '/tool/image-tool.html': 'image', '/tool/writing-assistant.html': 'writing' };
   var selfId = document.body.getAttribute('data-next-exclude') || EXCLUDE[here] || (here.indexOf('/astro/') === 0 ? 'astrology-seo' : '');
 
   var STYLE_ID = 'play-next-style';
