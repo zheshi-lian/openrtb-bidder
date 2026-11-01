@@ -105,6 +105,42 @@ function countOf(html, re) {
   return m ? m.length : 0;
 }
 
+/* AI 爬虫可达性解析（信源第一道门，2026-11-02）：
+ * 只认「整站屏蔽」（Disallow: /），部分路径限制不算——搜索与引用型爬虫只关心能不能进。
+ * 口径：搜索/引用型必须放行（GPTBot/OAI-SearchBot/ChatGPT-User/PerplexityBot/ClaudeBot/Bingbot），
+ *       纯训练型（GPTBot 兼训练、CCBot、Applebot-Extended）单独标注由站长自决。 */
+const AI_CRAWLERS = [
+  { name: 'GPTBot', kind: 'search+train' }, { name: 'OAI-SearchBot', kind: 'search' },
+  { name: 'ChatGPT-User', kind: 'user-triggered' }, { name: 'PerplexityBot', kind: 'search' },
+  { name: 'ClaudeBot', kind: 'search+train' }, { name: 'Bingbot', kind: 'search(Copilot)' },
+  { name: 'Google-Extended', kind: 'gemini-grounding' }, { name: 'CCBot', kind: 'train-only' },
+  { name: 'Applebot-Extended', kind: 'train-only' },
+];
+function parseAiCrawlerAccess(robotsTxt) {
+  const out = { blocked: [], allowed: [], note: '' };
+  if (!robotsTxt) { out.note = 'no-robots'; return out; }
+  // 按空行切组；每个组 = 连续的 User-agent 行 + 规则行
+  const groups = [];
+  let cur = null;
+  for (const raw of String(robotsTxt).split(/\r?\n/)) {
+    const line = raw.replace(/#.*$/, '').trim();
+    if (!line) { cur = null; continue; }
+    const ua = line.match(/^user-agent:\s*(.+)$/i);
+    if (ua) {
+      if (!cur || cur.rules.length) { cur = { agents: [], rules: [] }; groups.push(cur); }
+      cur.agents.push(ua[1].trim().toLowerCase());
+      continue;
+    }
+    if (cur) cur.rules.push(line);
+  }
+  for (const c of AI_CRAWLERS) {
+    const g = groups.find(gr => gr.agents.includes(c.name.toLowerCase()));
+    if (g && g.rules.some(r => /^disallow:\s*\/\s*$/i.test(r))) out.blocked.push(c.name);
+    else out.allowed.push(c.name);
+  }
+  return out;
+}
+
 // 体检项：每项 0~100 分，权重不同；拿不到就是 0 并给一条可执行建议 —— 不编造
 function audit(url, res) {
   const html = res.body || '';
@@ -214,6 +250,10 @@ module.exports = function (ctx) {
           method: 'GET', redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA }
         });
         clearTimeout(t);
+        if (p === '/robots.txt' && r.status === 200) {
+          try { data.robotsTxtBody = (await r.text()).slice(0, 32 * 1024); } catch (e) {}
+          return true;
+        }
         return r.status === 200;
       } catch (e) { return false; }
     };
@@ -221,6 +261,14 @@ module.exports = function (ctx) {
     data.hasRobotsTxt = await probe('/robots.txt');
     if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
     if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+
+    // AI 爬虫可达性（信源第一道门，2026-11-02）：被搜索型 AI 爬虫整站屏蔽 = 永远进不了信源池。
+    // 只探测不扣分（口径纪律：新增检查项先进探测，灰度后再决定是否计入健康分）。
+    data.aiCrawlerAccess = parseAiCrawlerAccess(data.robotsTxtBody || '');
+    if (data.aiCrawlerAccess.blocked.length) {
+      data.suggestions.push('robots.txt 整站屏蔽了 AI 抓取器：' + data.aiCrawlerAccess.blocked.join('、') +
+        ' —— 这些引擎将无法抓取与引用你的页面（等于退出 AI 信源池）。确认是否有意为之。');
+    }
 
     // R3.5：同一 URL 再次查询带出与上次分差——"看到自己的进步"是免费→注册的最强转化时刻
     // diff 字段必须在 cache.set 之前写入，否则 5 分钟缓存内的重复查询拿不到
@@ -243,6 +291,7 @@ module.exports = function (ctx) {
 // 2026-10-27：防护原语同时导出，供其他「抓用户任意 URL」的端点复用（webhook test 等）——
 // 防护逻辑只允许有一份，复制一份就会出现某个新端点忘带护栏。
 module.exports.safeUrl = safeUrl;
+module.exports.parseAiCrawlerAccess = parseAiCrawlerAccess;
 module.exports.hostAllowed = hostAllowed;
 module.exports.runSeoCheck = async function (raw) {
   const u = safeUrl(/^https?:\/\//i.test(raw) ? raw : ('https://' + String(raw || '').trim()));
@@ -275,13 +324,24 @@ module.exports.runSeoCheck = async function (raw) {
         method: 'GET', redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA }
       });
       clearTimeout(t);
+      if (p === '/robots.txt' && r.status === 200) {
+        try { data.robotsTxtBody = (await r.text()).slice(0, 32 * 1024); } catch (e) {}
+        return true;
+      }
       return r.status === 200;
     } catch (e) { return false; }
   };
-  data.hasLlmsTxt = await probe('/llms.txt');
-  data.hasRobotsTxt = await probe('/robots.txt');
-  if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
-  if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
-  cache.set(key, { at: Date.now(), data });
-  return data;
+    data.hasLlmsTxt = await probe('/llms.txt');
+    data.hasRobotsTxt = await probe('/robots.txt');
+    if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
+    if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+
+    // AI 爬虫可达性（与 /api/seo-check 同口径）：只探测不扣分，灰度后再议入分
+    data.aiCrawlerAccess = parseAiCrawlerAccess(data.robotsTxtBody || '');
+    if (data.aiCrawlerAccess.blocked.length) {
+      data.suggestions.push('robots.txt 整站屏蔽了 AI 抓取器：' + data.aiCrawlerAccess.blocked.join('、') +
+        ' —— 这些引擎将无法抓取与引用你的页面（等于退出 AI 信源池）。确认是否有意为之。');
+    }
+    cache.set(key, { at: Date.now(), data });
+    return data;
 };
