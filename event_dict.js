@@ -22,6 +22,10 @@
  */
 const crypto = require('crypto');
 
+// R7：CRM 人群包匹配复用 identity_graph 的 hashId（同一 HMAC 命名空间，ID 归一与竞价侧同源）
+const identity = require('./identity_graph');
+let _crmTableReady = false;
+
 const SALT = process.env.SDK_COLLECT_SALT || 'applink-sdk-collect-salt';
 /** 与 routes_sdk_collect 完全一致的哈希：两侧必须同盐，否则埋点与竞价永远对不上。 */
 function fpHash(fp) {
@@ -307,7 +311,7 @@ function evalRules(rules, match, counts) {
  * 未接 SDK 的媒体（pubHasEvents=false）一律返回 true（不拦）——
  * 没有数据就不能拦人，否则"配了受众 = 直接 0 曝光"，这正是 exclude_audience 吃过亏的地方。
  */
-async function matchAudience(audId, fpHashVal, publisher) {
+async function matchAudience(audId, fpHashVal, publisher, idReq) {
   const id = Number(audId) || 0;
   if (!id || !_pool || !fpHashVal) return true;
   const ck = id + '|' + fpHashVal;
@@ -320,6 +324,35 @@ async function matchAudience(audId, fpHashVal, publisher) {
     if (!row) { _set(_audMatch, ck, true); return true; }   // 受众被删/停用 → 不拦
     let rules = row.rules;
     if (typeof rules === 'string') { try { rules = JSON.parse(rules); } catch (e) { rules = []; } }
+    // R7 CRM 人群包分支：rules=[{type:'crm_upload'}] → 当前请求设备的身份哈希解析出 canonical
+    // → 成员表命中才放行。设备完全无可用标识 = 不命中（CRM 定向语义 = 只投名单内的人）；
+    // 表缺失/查询异常按既有纪律 fail-open（不拦），绝不因受众故障拖垮竞价。
+    if ((Array.isArray(rules) ? rules : []).some(r => r && r.type === 'crm_upload')) {
+      try {
+        if (!_crmTableReady) {
+          await _pool.query(`CREATE TABLE IF NOT EXISTS adv_crm_member (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY, audience_id INT NOT NULL,
+            advertiser VARCHAR(128) DEFAULT '', id_hash VARCHAR(96) DEFAULT '', id_type VARCHAR(24) DEFAULT '',
+            canonical_id VARCHAR(80) DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_aud (audience_id), INDEX idx_canon (canonical_id))`).catch(() => {});
+          _crmTableReady = true;
+        }
+        const hashes = [];
+        const ids = (idReq && idReq.ids) || {};
+        const pairs = [['idfa', ids.idfa], ['gaid', ids.gaid], ['ifa', ids.ifa], ['oaid', ids.oaid], ['android_id', ids.android_id], ['login_id', ids.login_id]];
+        if (ids.email) pairs.push(['email_sha', ids.email]);
+        if (ids.phone) pairs.push(['phone_sha', ids.phone]);
+        pairs.forEach(([t, vv]) => { const h = identity.hashId(t, vv); if (h) hashes.push(h); });
+        if (!hashes.length) { _set(_audMatch, ck, false); return false; }
+        const [ih] = await _pool.query('SELECT canonical_id FROM identity_node WHERE id_hash IN (' + hashes.map(() => '?').join(',') + ') LIMIT 20', hashes).catch(() => [[]]);
+        const cans = (ih || []).map(x => x.canonical_id).filter(Boolean);
+        if (!cans.length) { _set(_audMatch, ck, false); return false; }
+        const [mm] = await _pool.query('SELECT 1 AS hit FROM adv_crm_member WHERE audience_id=? AND canonical_id IN (' + cans.map(() => '?').join(',') + ') LIMIT 1', [id].concat(cans)).catch(() => [[]]);
+        val = !!(mm && mm.length);
+      } catch (e) { val = true; }
+      _set(_audMatch, ck, val);
+      return val;
+    }
     const v = validateRules(rules, row.match_mode || 'all');
     if (!v.ok || !v.rules.length) { _set(_audMatch, ck, true); return true; }
     if (!(await pubHasEvents(publisher))) { _set(_audMatch, ck, true); return true; }

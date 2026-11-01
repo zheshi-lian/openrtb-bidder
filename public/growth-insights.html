@@ -63,6 +63,20 @@
         <span class="hint" id="audDHint"></span>
       </div>
       <div id="audDetail" class="hint">输入受众 ID 后查看定义 / 规模 / 更新时间；「重估规模」强制重算并展示新规模。受众 ID 见建受众时的返回值（或运营侧提供的定向配置）。</div>
+      <!-- R7（需求定义 v1）：CRM 人群包上传。第一方 ID 名单 → HMAC 归一（不存明文）→ 平台侧匹配 → 挂计划 audience_id 真拦截。 -->
+      <div style="border-top:1px solid #262a35;margin-top:12px;padding-top:10px">
+        <div style="font-size:12.5px;color:#c8ccd6;margin-bottom:6px">上传 CRM 人群包（第一方 ID 名单 → 平台匹配 → 按设备真拦截）</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+          <input id="crmName" placeholder="人群包名称，如：老客唤醒 11 月" style="width:230px">
+          <input type="file" id="crmFile" accept=".csv,.txt" style="font-size:12px">
+        </div>
+        <textarea id="crmList" rows="4" placeholder="或直接粘贴：每行一个 IDFA / GAID / OAID / AndroidID / 邮箱 / 手机号；单次 ≤10 万行" style="width:100%;font:12px ui-monospace,monospace;background:#0d1017;color:#c8ccd6;border:1px solid #262a35;border-radius:8px;padding:8px"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+          <button onclick="Growth.uploadCrm()">上传并匹配</button>
+          <span class="hint" id="crmMsg">隐私纪律：ID 在平台侧 HMAC-SHA256 归一，不存明文、不可反解。</span>
+        </div>
+        <div id="crmOut" class="hint" style="margin-top:6px"></div>
+      </div>
     </div>
   </div>
   <!-- 投放体检（2026-10-25 · TCPL 决策树）：每条在投计划一个 KILL/KEEP/SCALE/WAIT 判决。
@@ -254,13 +268,72 @@
           (c.flags || []).forEach(function (f) {
             h += '<div class="hint" style="margin-top:4px;color:#fbbf24">⚑ ' + esc(f.msg) + '</div>';
           });
+          // R5 诊断→一键采纳：可执行判决给两段式按钮（preview → confirm），执行与服务端审计留痕
+          if (['SCALE', 'SCALE_READY', 'LOW_DELIVERY', 'KILL'].indexOf(c.verdict) >= 0) {
+            h += '<div style="margin-top:8px"><button onclick="applyDoctor(' + c.campaign_id + ', this)" '
+              + 'style="background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:6px 14px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700">'
+              + '⚡ 一键采纳（' + esc(VL[c.verdict] || c.verdict) + '）</button> '
+              + '<span class="hint" id="apMsg-' + c.campaign_id + '">服务端重跑诊断后按白名单动作执行，全程留痕</span></div>';
+          }
           h += '</div>';
         });
         box.innerHTML = h;
-        hint.textContent = '判决只读不改配置：扩/止损走目标工作台（有阶梯护栏+审计），杀计划去计划页手动暂停。';
+        hint.textContent = '可执行判决（扩量/提价/暂停）已支持一键采纳：服务端重跑诊断→白名单动作→确认执行→审计留痕；ROAS 阶梯扩/止损仍走目标工作台（有独立护栏）。';
       })
       .catch(function () { box.textContent = '体检失败'; hint.textContent = ''; });
   }
+  // R5：一键采纳——先 preview（服务端重跑诊断返回确切变更），确认后 confirm=yes 执行
+  window.applyDoctor = async function (cid, btn) {
+    var msg = document.getElementById('apMsg-' + cid);
+    var say = function (t) { if (msg) msg.textContent = t; };
+    if (btn) btn.disabled = true;
+    try {
+      var post = function (confirm) {
+        return fetch('/api/advertiser/campaign-doctor/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ((window.Auth && Auth.token) ? Auth.token() : '') },
+          body: JSON.stringify({ campaign_id: cid, confirm: confirm ? 'yes' : '' })
+        }).then(function (r) { return r.json().then(function (j) { return { code: r.status, j: j }; }); });
+      };
+      var p = await post(false);
+      if (!p.j || !p.j.ok) { say(p.j && p.j.error ? p.j.error : '预览失败'); if (btn) btn.disabled = false; return; }
+      var b = p.j.before || {}, a = p.j.after || {};
+      var diff = Object.keys(a).map(function (k) { return k + ': ' + (b[k] !== undefined ? b[k] : '—') + ' → ' + a[k]; }).join('；');
+      if (!confirm('一键采纳「' + (p.j.verdict) + '」判决，将执行：\n' + (p.j.action ? p.j.action.label : '') + '\n' + diff + '\n\n确认执行？（执行后可在审计日志查 campaign:doctor_apply）')) {
+        say('已取消'); if (btn) btn.disabled = false; return;
+      }
+      var r2 = await post(true);
+      if (r2.j && r2.j.ok && r2.j.applied) {
+        say('✓ 已执行：' + r2.j.applied.label + '（' + diff + '）——建议 24h 后回来看指标');
+        loadDoctor();
+      } else { say(r2.j && (r2.j.error || r2.j.note) || '执行失败'); if (btn) btn.disabled = false; }
+    } catch (e) { say(e.message); if (btn) btn.disabled = false; }
+  };
+  // R7：CRM 人群包上传（两段式提示：上传→匹配率→去挂计划）
+  window.uploadCrm = async function () {
+    var msg = document.getElementById('crmMsg'), out = document.getElementById('crmOut');
+    var list = String((document.getElementById('crmList') || {}).value || '');
+    var f = document.getElementById('crmFile');
+    if (f && f.files && f.files[0]) {
+      try { list = (list ? list + '\n' : '') + await f.files[0].text(); } catch (e) {}
+    }
+    var name = String((document.getElementById('crmName') || {}).value || '');
+    if (!list.trim()) { if (msg) msg.textContent = '请先粘贴名单或选择文件'; return; }
+    if (msg) msg.textContent = '上传并匹配中…';
+    try {
+      var r = await fetch('/api/advertiser/audience/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ((window.Auth && Auth.token) ? Auth.token() : '') },
+        body: JSON.stringify({ name: name, list: list })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok || !d.ok) { if (msg) msg.textContent = d.error || ('HTTP ' + r.status); return; }
+      if (msg) msg.textContent = '✓ 已入库';
+      if (out) out.innerHTML = '受众 <b>#' + d.audience_id + '</b>「' + esc(d.name || '') + '」· 名单 ' + esc(d.total_lines) + ' 行 · 有效 ID ' + esc(d.valid_ids)
+        + ' · <b style="color:#34d399">匹配设备 ' + esc(d.matched_devices) + '</b>（匹配率 ' + esc(d.match_rate) + '%）'
+        + '<br>' + esc(d.note || '');
+    } catch (e) { if (msg) msg.textContent = e.message; }
+  };
   window.loadDoctor = loadDoctor;
 })();
 </script>

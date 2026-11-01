@@ -367,7 +367,9 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 广告主自己的业务事件（看到付费墙 / 提交过任务 / 看完激励）用不上。
       // ★ 放行纪律：设备无指纹哈希，或该媒体未接 SDK（拿不到事件）时一律放行 ——
       //   没有数据就不能拦人，否则"选了人群 = 直接 0 曝光"，这正是 exclude_audience 吃过的亏。
-      if (Number(c.audience_id) > 0 && _sdkFp && !(await eventDict.matchAudience(c.audience_id, _sdkFp, _sdkPub))) { _skip('audience_mismatch'); continue; }
+      // R7：传 idReq 供 CRM 人群包按设备身份（IDFA/GAID/邮箱哈希→canonical）匹配；
+      // 事件受众在 fp 为空时 matchAudience 内部原样放行，行为不变
+      if (Number(c.audience_id) > 0 && !(await eventDict.matchAudience(c.audience_id, _sdkFp, _sdkPub, idReq))) { _skip('audience_mismatch'); continue; }
       // 再营销：campaign 开启 retarget 时，只对「近 N 天见过本广告主广告」的设备参竞（设备级受众分群池，跨 worker 共享）
       if (Number(c.retarget) === 1 && !(await retarget.inPool(c.advertiser, unitId, c.retarget_window_days))) { _skip('retarget_skip'); continue; }
       // 兴趣定向：与自动采集的 app 类目/关键词 + 身份图谱设备兴趣画像匹配

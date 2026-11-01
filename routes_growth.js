@@ -406,6 +406,73 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
   });
 
+  // ── ⑧-B 诊断→一键采纳（R5，需求定义 v1）：判决与执行此前断裂——doctor 只读，客户拿着
+  // 结论回计划页手改。现在：服务端【重跑诊断取当前判决】（绝不信任客户端传的动作参数），
+  // 只接受白名单判决→确定性动作（预算 +20% / CPM +15% / 暂停），两段式（先 preview 后 confirm），
+  // 执行后 security.logAudit 留痕。学习期 gate 已在判决逻辑里（SCALE_READY 限 +20% 小步）。
+  app.post('/api/advertiser/campaign-doctor/apply', ADV, async (req, res) => {
+    try {
+      const adv = await resolveAdvScope(req);
+      const cid = Number(req.body && req.body.campaign_id) || 0;
+      const confirm = String((req.body && req.body.confirm) || '') === 'yes';
+      if (!adv || !cid) return res.status(400).json({ error: 'campaign_id 必填' });
+      const [[c]] = await pool.query(
+        `SELECT c.id, c.name, c.advertiser, c.budget_micros, c.daily_cap_micros, c.status, c.target_cpm_micros, c.target_roas,
+                (SELECT COUNT(*) FROM creatives cr WHERE cr.campaign_id=c.id AND cr.creative_status='approved') AS active_creatives
+           FROM adv_campaign c WHERE c.id=?`, [cid]);
+      if (!c) return res.status(404).json({ error: 'campaign not found' });
+      if (c.advertiser !== adv) return res.status(403).json({ error: '无权操作他人计划' });
+      const d = await doctor.diagnose(c);
+      if (!d || d.error) return res.status(500).json({ error: (d && d.error) || '诊断失败' });
+      const v = String(d.verdict || '');
+      const ACTIONS = {
+        SCALE_READY: { kind: 'budget_up', pct: 20, label: '预算 +20%（学习期小步扩，每 5 天一档）' },
+        SCALE:       { kind: 'budget_up', pct: 20, label: '预算 +20%（单次 ≤+20%，绝不 +30%+）' },
+        LOW_DELIVERY:{ kind: 'cpm_up',   pct: 15, label: '目标 CPM +15%（提出价换送达）' },
+        KILL:        { kind: 'pause',             label: '暂停计划（结构性差，预算挪给达标计划）' },
+        STOP_LOSS:   { kind: 'pause',             label: '暂停计划（ROAS 止损）' },
+      };
+      const act = ACTIONS[v];
+      if (!act) {
+        return res.json({ ok: false, verdict: v, advice: d.action || '',
+          error: '当前判决「' + v + '」没有可自动执行的动作——' + (d.action || '按建议人工处理') });
+      }
+      let before = null, after = null, sql = null, params = null;
+      if (act.kind === 'budget_up') {
+        const b0 = Number(c.budget_micros) || 0;
+        const d0 = Number(c.daily_cap_micros) || 0;
+        const b1 = Math.max(1, Math.round(b0 * (1 + act.pct / 100)));
+        const d1 = d0 > 0 ? Math.min(b1, Math.round(d0 * (1 + act.pct / 100))) : 0;
+        before = { budget_cny: +(b0 / 1e6).toFixed(2), daily_cap_cny: d0 ? +(d0 / 1e6).toFixed(2) : null };
+        after = { budget_cny: +(b1 / 1e6).toFixed(2), daily_cap_cny: d1 ? +(d1 / 1e6).toFixed(2) : null };
+        sql = 'UPDATE adv_campaign SET budget_micros=?, daily_cap_micros=? WHERE id=?';
+        params = [b1, d1, cid];
+      } else if (act.kind === 'cpm_up') {
+        const m0 = Number(c.target_cpm_micros) || 0;
+        const m1 = Math.max(1, Math.round(m0 * (1 + act.pct / 100)));
+        before = { target_cpm_cny: +(m0 / 1e6).toFixed(2) };
+        after = { target_cpm_cny: +(m1 / 1e6).toFixed(2) };
+        // bid_value 与 target_* 保持同源（与编辑接口的一致性块同口径），引擎读 target_cpm_micros
+        sql = 'UPDATE adv_campaign SET target_cpm_micros=?, bid_value=? WHERE id=?';
+        params = [m1, +(m1 / 1e6).toFixed(2), cid];
+      } else if (act.kind === 'pause') {
+        before = { status: Number(c.status) };
+        after = { status: 0 };
+        sql = 'UPDATE adv_campaign SET status=0 WHERE id=?';
+        params = [cid];
+      }
+      if (!confirm) {
+        return res.json({ ok: true, preview: true, verdict: v, action: act, before, after,
+          note: '确认执行请带 confirm=yes 重发；判决以刚重跑的诊断为准' });
+      }
+      await pool.query(sql, params);
+      security.logAudit(req, 'campaign:doctor_apply', 'campaign#' + cid,
+        JSON.stringify({ verdict: v, kind: act.kind, before, after, reason: (d.reason || '').slice(0, 200) }));
+      res.json({ ok: true, verdict: v, applied: act, before, after,
+        note: '已执行并留痕（审计：campaign:doctor_apply）；' + v + ' 判决的后续节奏见诊断建议' });
+    } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }
+  });
+
   // ── ⑨ 实验假设库 · ICE 优先级（2026-10-25 对标 ab-testing 技能 experiment program）──
   // 断点：实验纪律此前只活在前端文案里（别提前停/单变量/结论归档），假设与结论没有落库，
   //   "实验程序"（backlog → ICE 排序 → 跑 → 归档 → 攒打法库）无从谈起。
