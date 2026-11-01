@@ -228,6 +228,9 @@
       ST.attrib = (r[3] && (r[3].partner || r[3].provider)) || '';
       ST.campaigns = Array.isArray(r[4]) ? r[4] : [];
       render();
+      // 注册瞬间余额行可能晚于首屏落库（实测新账户首屏 ¥0、稍后 /me 已有值）：
+      // 首次为 0 时延迟自愈重取一次，避免用户被假的「余额不足」卡在第一步
+      if (!(Number(ST.balance) > 0) && !load._retried) { load._retried = true; setTimeout(load, 3000); }
     }).catch(function () { render(); });
   }
 
