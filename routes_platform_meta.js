@@ -77,15 +77,29 @@ app.post('/api/platform/mode', security.requireAdmin('platform:mode'), async (re
     const orphanRatio = (servedMicros + orphanMicros) > 0 ? orphanMicros / (servedMicros + orphanMicros) : 0;
     const [[insAgg]] = await pool.query('SELECT COUNT(*) n FROM adv_ledger WHERE insufficient=1 AND billable=1');
     const insufficientN = Number(insAgg && insAgg.n) || 0;
+    // 【2026-11-02 闸门口径修正】原不变式 conv>clicks 对留资型平台不成立：
+    //   ① 留资即转化（ruankao/表单）与激励/浏览归因的转化【本来就没有 click 行】——真实业务合法地 conv>clicks；
+    //   ② MMP 合成/走查回传（provider 行、campaign_id=0）混进计数——它们不属于任何真实计划。
+    // 闸门的本意是抓"转化声称的点击链路比实际点击还多"这类归因造假（10-19 的 481.8% 漏斗）。
+    // 修正：只对【真实计划(is_test=0) 且 imp_id 确实存在对应 click 行】的转化做不变式断言；
+    //   留资/浏览归因转化单独透出（conv_lead_view）不计入断言，合成/散事件（无计划归属）整体排除。
     const [[funnel]] = await pool.query(
-      "SELECT COALESCE(SUM(type='conversion'),0) conv, COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='impression'),0) imps FROM conv_log WHERE created_at > NOW()-INTERVAL 7 DAY");
+      "SELECT COALESCE(SUM(v.type='conversion'),0) conv," +
+      " COALESCE(SUM(v.type='conversion' AND v.campaign_id>0 AND c.is_test=0 AND v.imp_id IN" +
+      "   (SELECT imp_id FROM conv_log WHERE type='click' AND created_at > NOW()-INTERVAL 7 DAY)),0) conv_via_click," +
+      " COALESCE(SUM(v.type='conversion' AND NOT (v.campaign_id>0 AND c.is_test=0)),0) conv_lead_view," +
+      " COALESCE(SUM(v.type='click' AND v.campaign_id>0 AND c.is_test=0),0) clicks," +
+      " COALESCE(SUM(v.type='impression'),0) imps" +
+      " FROM conv_log v LEFT JOIN adv_campaign c ON c.id=v.campaign_id WHERE v.created_at > NOW()-INTERVAL 7 DAY");
     const convN = Number(funnel && funnel.conv) || 0;
+    const convViaClickN = Number(funnel && funnel.conv_via_click) || 0;
+    const convLeadViewN = Number(funnel && funnel.conv_lead_view) || 0;
     const clicksN = Number(funnel && funnel.clicks) || 0;
     const impsN = Number(funnel && funnel.imps) || 0;
     const blockers = [];
     if (orphanRatio > 0.1) blockers.push('orphan_ratio_' + (+orphanRatio.toFixed(4)));
     if (insufficientN > 0) blockers.push('unpayable_' + insufficientN);
-    if (convN > clicksN) blockers.push('funnel_conv_' + convN + '_gt_clicks_' + clicksN);
+    if (convViaClickN > clicksN) blockers.push('funnel_conv_via_click_' + convViaClickN + '_gt_clicks_' + clicksN);
     if (impsN > 0 && convN > impsN) blockers.push('funnel_conv_' + convN + '_gt_imps_' + impsN);
     if (blockers.length) {
       return res.status(409).json({
@@ -95,7 +109,8 @@ app.post('/api/platform/mode', security.requireAdmin('platform:mode'), async (re
           orphan_ratio_7d: +orphanRatio.toFixed(4), orphan_cny: +(orphanMicros / 1e6).toFixed(2),
           served_cny: +(servedMicros / 1e6).toFixed(2),
           insufficient_unpayable_rows: insufficientN,
-          funnel_7d: { conversions: convN, clicks: clicksN, impressions: impsN },
+          funnel_7d: { conversions: convN, conversions_via_click: convViaClickN, conversions_lead_view: convLeadViewN, clicks: clicksN, impressions: impsN,
+            note: '断言口径=真实计划(is_test=0)且有点击链路的转化 ≤ 点击；留资/浏览归因转化不含点击行，合法地单独透出' },
         },
         hint: '先执行 POST /api/reports/reconciliation/repair?apply=1&confirm=big 隔离孤儿；补足广告主余额/预算后再切换。'
       });
