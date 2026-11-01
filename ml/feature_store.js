@@ -14,6 +14,9 @@ const crypto = require('crypto');
 
 // v4（2026-10-27）：设备行为特征三列（sdk_event 派生，见 event_dict.deviceBehaviorOf）。
 // 只扩注册表不动管线；v3 权重短维度默认 0，不会破坏线上打分。
+// ⚠版本轴勿混（2026-11-01）：本常量是【特征向量 schema 版】（v4 在线 29 维 / v5 双写 35 维），
+// 与【模型权重版本】（models/*.esmm.json，现产 v6，BP 曾误称 v7）是两套独立编号——
+// v5 特征训出的下一代模型在模型轴上才是 v7。勿在 BP/报表里把两个轴的数字互串。
 const FEATURE_VERSION = 'v4';
 const HASH_BUCKETS = 64;
 
