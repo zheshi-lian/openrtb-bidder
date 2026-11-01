@@ -122,6 +122,49 @@
 - 每档下限不破 $1,500（避免掉进"贴牌 SEO"认知区）
 - 整改验收=重跑体检分高于开单分自动通过（工单系统在位），交付可量化、纠纷有凭据
 
+### 3.4 同行拆解：$1,500–$30,000/月这个价位上，机构每月真正做什么（2026 实况）
+
+**月度交付循环（各家 playbook 的公约数）**：
+
+| # | 动作 | 说明 | 我们三档覆盖情况 |
+|---|---|---|---|
+| 1 | **AI 引用份额追踪**（Share of Model / Citation Share） | 维护品牌相关 prompt 库，每周跑 ChatGPT/Gemini/Perplexity 记录品牌被提及/被引用比例，与竞品对比 | 基础在位（llm-sim 提及度时序 + 增长简报第①栏）；真实引擎接入=P2 立项 |
+| 2 | **可摘录内容生产与刷新** | 按引文友好格式改写核心页：定义块、数据点、对比表、FAQ；**内容会衰减，引用份额会自然流失→这是 retainer 永续的结构性理由** | 成长档/企业档交付物里（每月 4–8 篇）；自家三轮整改已沉淀模板 |
+| 3 | **Digital PR / 赢得媒体** | 行业公认最高杠杆：LLM 强偏好第三方出版物引用；94% CMO 在加 GEO 预算，PR 公司都在建 GEO 实践 | **我们当前空白**——补法：原创数据月更报告 + 客户案例对外分发（xhs/知乎/行业媒体投稿），归入第③层交付与市场费用 |
+| 4 | **Reddit / Quora 播种与维护** | 在社区回答里自然植入品牌；业内提醒这只是拼图一块，全网存在感才是本体 | 中文生态对应：知乎/小红书/垂直论坛（已有 xhs 素材流水线可复用） |
+| 5 | **真实 schema 落地** | 只做描述内容的结构化数据（FAQ/HowTo/Product/Organization），拒绝"GEO 专用 schema"概念炒作 | ✅ 强项（自家 100 块 JSON-LD 全合法，模板库在位） |
+| 6 | **月度报告 + SOV 看板** | 提及率/引用份额/竞品对照/情绪与准确性 + 管道归因 | 增长简报已具备雏形；SOV 看板=visibility-admin（内部版），客户版随专业版档出 |
+| 7 | **计价模式创新** | 新兴模式：月费 ÷ 承诺引用量（commit 到 citation 数）；行业预期：引用份额等领先指标 **60–90 天**内可移动 | 可作为基础档的定价选项（"承诺 N 个引用位增量，未达顺延"），增强可感知性 |
+
+**行业水分与我们的口径纪律**（社区公开质疑声，直接决定我们的话术）：
+- `llms.txt` 被 Google 官方列入"你不需要做"清单，业界公开提醒"如果代理推荐 llms.txt，先问为什么"——**我们只把它当低权重增强项**（体检器中权重低、话术说"建议补一份"而非"必需"），绝不当卖点吹
+- "GEO 专用 schema"是概念炒作——我们只做描述内容的真实结构化数据
+- 月月"到底干了啥"是行业普遍质疑点 → **我们的差异化=每一项整改都有工单、有重跑验收、有 before/after 留痕**（透明交付对冲行业信任赤字）
+- 企业级项目行情上限可到 $25–50k/月（Hamster Garage：$5k–150k 谱系）——我们的 $30k 上限留出了向上升级空间
+
+### 3.5 客户拿到的结果指标（KPI 树，写进合同附件）
+
+```
+北极星：AI 渠道线索数（归因到 AI 引荐会话）
+├─ 领先指标（60–90 天内可见移动，对齐行业预期口径）
+│   ├─ 提及率 / Share of Model：prompt 库中被提及比例（vs 竞品）
+│   ├─ 引用份额：AI 答案里被引用为来源的次数
+│   ├─ Prompt 覆盖率：跟踪词库中出现的比例
+│   └─ 描述准确性 & 情绪：AI 是否把品牌说对、说好
+├─ 中观指标
+│   ├─ AI 引荐流量：会话数/来源引擎（埋点 SDK 计量）
+│   └─ 健康分趋势（过程指标，支撑动作）
+└─ 落地指标
+    └─ 线索数 / SQL / 获客成本变化（客户自己的账本）
+```
+
+### 3.6 这类客户给 AppLink 带来的价值（不只是月费）
+
+1. **LTV 结构好**：6–12 个月合同 + 引用份额"不维护就衰减"的行业共识=天然续约动力；美元计价毛利更高
+2. **案例资产**：每个客户的 before/after 曲线（健康分、提及率、AI 引荐流量）都是下一位客户的销售材料——0 号客户"100 分 > AppLovin 86"就是第一个
+3. **数据飞轮**：客户站点体检数据汇入月更行业报告（脱敏聚合），报告被 AI 引用又反哺获客
+4. **交叉销售**：第③层客户=广告主画像，天然是 DSP 投放潜在客户（健康分→竞价质量度闭环，两者互相强化：投得越多健康分价值越大）
+
 ## 4. 交付流程（第③层 SOP，六步循环，每客户每月）
 
 与自家狗粮是**同一个环**：体检/监控/月报/验收三个环节全自动（产品在位），"整改"环节即人力服务的价值所在，而自家 2026-11 三轮整改沉淀的物料就是交付模板库 v1。
@@ -183,7 +226,9 @@
 ## 引注（市场数据来源）
 
 - GEO 市场规模：[Presenc.ai](https://presenc.ai)（$1.8B→$13.1B/2030）、[Coherent Market Insights](https://coherentmarketinsights.com)（$2.7B→$26.9B/2033）、Dimension Market Research（US $365M→$6.4B/2034）、Global Industry Analysts（服务市场 $886M/2024）
-- 代理服务定价：[FirstPageSage](https://firstpagesage.com/seo-blog/geo-aeo-pricing-statistics)（中位 $6,850/月，+66%，比 SEO 贵 45%）、[The Digital Elevator](https://thedigitalelevator.com/blog/aeo-and-geo-pricing-guide)（$2–8k）、[Discovered Labs](https://discoveredlabs.com/blog/aeo-agency-pricing-what-10k-20k-month-buys-you-in-ai-visibility-leads)（B2B SaaS $10–20k）、[Young Company](https://youngcompany.com/knowledge-base/how-much-do-marketing-agencies-charge-for-aio-geo-and-seo-in-2026)（企业 $10–25k+）、[PierView](https://www.pierview.ai/guides/how-to-price-aeo-geo-services)、[RevVGrowth](https://www.revvgrowth.com/geo/geo-agency-pricing)、[Conductor](https://www.conductor.com/academy/seo-aeo-pricing)、[The Remarkable Agency](https://theremarkableagency.com/blog/aeo-geo-agency-cost)（<$1,500=贴牌假 GEO）
+- 代理服务定价：[FirstPageSage](https://firstpagesage.com/seo-blog/geo-aeo-pricing-statistics)（中位 $6,850/月，+66%，比 SEO 贵 45%）、[The Digital Elevator](https://thedigitalelevator.com/blog/aeo-and-geo-pricing-guide)（$2–8k）、[Discovered Labs](https://discoveredlabs.com/blog/aeo-agency-pricing-what-10k-20k-month-buys-you-in-ai-visibility-leads)（B2B SaaS $10–20k）、[Young Company](https://youngcompany.com/knowledge-base/how-much-do-marketing-agencies-charge-for-aio-geo-and-seo-in-2026)（企业 $10–25k+）、[PierView](https://www.pierview.ai/guides/how-to-price-aeo-geo-services)、[RevVGrowth](https://www.revvgrowth.com/geo/geo-agency-pricing)、[Conductor](https://www.conductor.com/academy/seo-aeo-pricing)、[The Remarkable Agency](https://theremarkableagency.com/blog/aeo-geo-agency-cost)（<$1,500=贴牌假 GEO）、[OutreachBloom](https://outreachbloom.com/aeo-geo-pricing-guide)（月费÷承诺引用量计价模式）、[Stackmatix](https://www.stackmatix.com/blog/aeo-services-pricing)、[Hamster Garage](https://www.hamstergarage.com/article/ai-visibility-agency-guide)（$5k–150k 谱系、领先指标 60–90 天）
+- 同行交付拆解：[Everything-PR](https://everything-pr.com/every-pr-firm-will-need-a-generative-engine-optimization-practice-by-2027-heres-why)（94% CMO 加预算、Digital PR 最高杠杆）、[ITWire](https://itwire.com/guest-articles/guest-opinion/geo-specialists-are-betting-on-reddit-but-the-playbook-is-still-being-written)（Reddit 只是拼图一块）、[r/LLMTraffic](https://www.reddit.com/r/LLMTraffic/comments/1wbgg75/google_published_a_what_you_dont_need_to_do_list)（Google 官方"不需要做"清单点名 llms.txt）、[DemandDrive GEO Playbook](https://www.demanddrive.com/insight/the-generative-engine-optimization-playbook)、[BrightTail GEO Playbook](https://www.brighttail.com/ebook/ai-search-optimization-geo-playbook)、[Jakob Nielsen GEO 指南](https://jakobnielsenphd.substack.com/p/geo)（引文友好内容结构）、[r/seogrowth 社区质疑](https://www.reddit.com/r/seogrowth/comments/1wxku8d/what_does_a_geo_agency_actually_do_for_you_every)（月度交付信任赤字）
+- KPI 体系：[OptimizeGeo](https://www.optimizegeo.ai/blog/ai-share-of-voice)、[Symphonic Digital](https://www.symphonicdigital.com/blog/understanding-share-of-model)（Share of Model）、[Ilya's Marketing Hub](https://ilyasmarketinghub.com/ai-search-visibility-metrics-kpis)（Prompt 覆盖率）、[Backstage SEO](https://backstageseo.com/blog/ai-visibility-metrics)（8 指标框架）、[Cairrot](https://cairrot.com/blog/aeo-reporting-guide-marketing-agencies)（代理报表口径）、[BrandLight](https://brandlight.ai/platform/ai-visibility)（Citation Impact Score）、[Evertune](https://www.evertune.ai/resources/insights-on-ai/how-to-track-brand-share-of-voice-in-ai-search-and-geo-optimization)
 - 工具定价：Otterly $29–489、Peec AI $95–495、AthenaHQ $295+、Profound 企业报价（第三方评测汇总，2026-10，实价以官方为准）
 - 流量证据：[Ahrefs](https://ahrefs.com/blog/ai-overviews-reduce-clicks-update)（#1 位 CTR -58%）、[Seer Interactive](https://www.seerinteractive.com/insights/aio-impact-on-google-ctr-2026-update)（AIO 查询自然 CTR -61%）、Similarweb（零点击 56%→69%，AIO 场景 83%）、Adobe（AI 引荐零售流量 +805% YoY）、DataDome/Boostability（ChatGPT 占 AI 引荐 80–88%）、Genero/Attrifast（B2B SaaS AI 转化 2.7% vs Google 1.4%）
 - ⚠ 以上第三方数字随时间变化频繁，对外引用前逐条复核官方原文；引用我们时注明样本口径
