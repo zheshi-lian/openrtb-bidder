@@ -23,53 +23,51 @@
   .sub{color:var(--mut);font-size:13.5px;margin:0 auto;max-width:30em}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:16px;box-shadow:0 24px 60px -36px rgba(0,0,0,.7)}
   .panel h2{font-size:15px;margin:0 0 14px;color:var(--fg);font-weight:700}
-  /* 日历堆 */
-  .cal-stack{position:relative}
-  .cal-today{position:relative;background:linear-gradient(160deg,#1d1638,#120d24);border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;box-shadow:0 18px 44px -28px rgba(0,0,0,.8)}
-  .cal-seal{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--gold);color:#241a05;font-size:12px;font-weight:800;padding:3px 14px;border-radius:999px;letter-spacing:3px}
-  .cal-date{font-size:13px;color:var(--mut);letter-spacing:3px;margin:8px 0 2px}
-  .cal-lv{font-size:26px;font-weight:800;color:var(--gold);margin:8px 0 6px}
-  .cal-text{font-size:18px;color:#ece7f6;line-height:1.7;margin-bottom:14px}
-  .cal-do{color:#86efac;font-size:14px;margin:3px 0}
-  .cal-dont{color:#fda4af;font-size:14px;margin:3px 0}
-  .cal-share{margin-top:16px;width:100%;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--gold),var(--purple));color:#241a05;font-weight:800;font-size:15px;cursor:pointer}
-  .cal-paper{margin-top:14px;background:linear-gradient(160deg,#efe6cf,#d9cba6);color:#3a2f12;border-radius:0 0 14px 14px;padding:18px;cursor:pointer;position:relative;transition:transform .35s,opacity .35s;box-shadow:0 10px 30px -16px rgba(0,0,0,.6)}
-  .cal-paper:active{transform:scale(.99)}
-  /* 齿孔撕线：纸顶部一排打孔，模拟日历撕页 */
-  .cal-paper::before{content:'';position:absolute;left:0;right:0;top:0;height:7px;
-    background-image:radial-gradient(circle at 6px 3px,rgba(12,9,22,.9) 2.6px,transparent 3px);
-    background-size:14px 7px;background-repeat:repeat-x}
-  /* 锯齿底边：撕过的茬留在上面 */
-  .cal-paper.tearing{animation:calTear .72s cubic-bezier(.25,.75,.35,1) forwards}
-  @keyframes calTear{
-    0%{transform:none;opacity:1}
-    18%{transform:translateY(3px) rotate(.4deg)}
-    45%{transform:translateY(-26px) rotate(-1.6deg);opacity:1}
-    100%{transform:translateY(-150px) rotate(-6.5deg);opacity:0}
-  }
-  /* 顶部纸条撕飞层（JS 克隆）：锯齿底边随纸条飞走 */
-  .cal-tear-strip{position:absolute;left:0;right:0;top:0;padding:18px 18px 26px;background:linear-gradient(160deg,#efe6cf,#e6d7b3);color:#3a2f12;
-    clip-path:polygon(0 0,100% 0,100% 70%,96% 80%,91% 72%,85% 84%,79% 74%,72% 86%,66% 75%,58% 87%,50% 76%,43% 86%,36% 75%,29% 85%,22% 76%,15% 84%,9% 74%,4% 82%,0 72%);
-    animation:calStripFly .72s cubic-bezier(.25,.75,.35,1) forwards;pointer-events:none;z-index:2}
-  @keyframes calStripFly{
-    0%{transform:none;opacity:1}
-    30%{transform:translateY(2px) rotate(.5deg);opacity:1}
-    100%{transform:translate(46px,-170px) rotate(9deg);opacity:0}
-  }
-  /* 撕后残茬：今日卡顶部一排锯齿纸茬 */
-  .cal-torn-edge{height:9px;margin-top:14px;border-radius:0;
-    background:linear-gradient(160deg,#e6d7b3,#d9cba6);
-    clip-path:polygon(0 100%,100% 100%,100% 30%,96% 55%,91% 28%,85% 60%,79% 32%,72% 62%,66% 34%,58% 63%,50% 35%,43% 62%,36% 33%,29% 58%,22% 35%,15% 56%,9% 30%,4% 52%,0 28%);}
-  .cal-today.pop{animation:calPop .45s cubic-bezier(.3,1.4,.5,1)}
-  @keyframes calPop{0%{transform:scale(.97)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
-  .cal-head{font-size:12px;color:#6b5a2e;letter-spacing:1px}
-  .cal-body{font-size:17px;margin-top:8px;color:#3a2f12;line-height:1.6}
-  .cal-tear-tip{position:absolute;right:14px;bottom:10px;font-size:12px;color:#8a7338}
-  .cal-note{text-align:center;color:var(--mut);font-size:12.5px;margin:12px 0 0}
-  .cal-tomorrow{margin-top:14px;background:linear-gradient(160deg,#1d1638,#120d24);border:1px dashed var(--gold);border-radius:14px;padding:16px;text-align:center;display:none}
-  .cal-tomorrow.on{display:block}
-  .cal-tomorrow .cal-lv{font-size:20px;margin:6px 0}
-  .ad-cta{margin-top:14px;padding:13px;border:1px dashed var(--line);border-radius:12px;background:rgba(167,139,250,.06);text-align:center;font-size:13px;color:var(--mut)}
+  /* 日历堆 —— 2026-11-02 还原星座站原版「神秘撕页」设计与风格（简洁）：暗紫今日卡垫底、
+     红头纸质昨日页覆在上层，撕开 = 上 62% 沿锯齿线被撕走 + 整页向左上飞出淡出 */
+  .cal-stack{position:relative;min-height:280px;margin-top:12px}
+  .cal-today{position:absolute;inset:0;border-radius:14px;padding:22px 20px 16px;
+    background:linear-gradient(168deg,#1b1534,#120e26);border:1px solid rgba(243,217,139,.45);
+    display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;
+    box-shadow:0 24px 60px -30px rgba(0,0,0,.85)}
+  .cal-seal{position:absolute;top:14px;right:14px;width:34px;height:34px;display:grid;place-items:center;
+    background:#a63a2b;color:#f7ecd9;font-size:17px;font-weight:700;border-radius:6px;
+    box-shadow:inset 0 0 0 2px rgba(247,236,217,.55);transform:rotate(6deg)}
+  .cal-date{font-size:12px;color:#9a8fb8;letter-spacing:3px}
+  .cal-lv{font-size:19px;font-weight:700;color:#f3d98b;letter-spacing:.05em}
+  .cal-text{font-size:16.5px;line-height:1.6;color:#f6f0e2;font-weight:600}
+  .cal-do{font-size:13px;color:#86efac}
+  .cal-dont{font-size:13px;color:#fda4af}
+  .cal-share{margin-top:auto;border:1px solid rgba(243,217,139,.45);background:transparent;color:#f3d98b;
+    border-radius:999px;padding:8px 18px;font-size:12.5px;cursor:pointer}
+  .cal-share:hover{background:rgba(243,217,139,.12)}
+  .cal-paper{position:absolute;inset:0;border-radius:14px;cursor:pointer;overflow:visible;
+    background:
+      radial-gradient(140px 60px at 88% 12%,rgba(150,110,40,.18),transparent 70%),
+      radial-gradient(120px 70px at 8% 88%,rgba(150,110,40,.14),transparent 70%),
+      repeating-linear-gradient(0deg,rgba(140,110,60,.05) 0 1px,transparent 1px 26px),
+      linear-gradient(170deg,#f3e9cf,#e9dcbc 62%,#e0d2ad);
+    border:1px solid rgba(120,95,45,.4);
+    box-shadow:0 16px 40px -18px rgba(0,0,0,.75), inset 0 0 44px rgba(140,110,60,.16);
+    transition:transform .7s cubic-bezier(.35,.1,.3,1),opacity .7s ease,clip-path .7s ease;
+    display:flex;flex-direction:column}
+  .cal-paper::after{content:'';position:absolute;inset:0;border-radius:14px;pointer-events:none;
+    background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.32) 50%,transparent 58%)}
+  .cal-paper:hover{transform:translateY(-2px)}
+  .cal-head{padding:12px 16px;background:linear-gradient(90deg,#a63a2b,#c04a34);color:#f7ecd9;
+    font-weight:700;font-size:14.5px;letter-spacing:.14em;
+    border-radius:13px 13px 0 0;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+  .cal-body{flex:1;display:grid;place-items:center;padding:14px 20px;
+    font-size:15px;line-height:1.75;color:#6b5a33;font-weight:600;opacity:.68;text-align:center}
+  .cal-tear-tip{padding:12px 16px;text-align:center;font-size:13px;color:#a63a2b;font-weight:700;
+    letter-spacing:.22em;animation:calBreathe 2.2s ease infinite}
+  @keyframes calBreathe{0%,100%{opacity:.55;transform:translateY(0)}50%{opacity:1;transform:translateY(3px)}}
+  .cal-paper.tearing{
+    clip-path:polygon(0 0,100% 0,100% 38%,96% 44%,92% 37%,87% 46%,82% 40%,76% 49%,70% 41%,64% 50%,57% 42%,50% 51%,44% 43%,37% 52%,30% 44%,23% 53%,16% 45%,9% 54%,4% 47%,0 52%);
+    transform:translate(-26%,-34%) rotate(-9deg);opacity:0}
+  .cal-note{margin-top:10px;text-align:center;font-size:12px;color:#8a7fae}
+  @media(max-width:520px){.cal-stack{min-height:250px}.cal-text{font-size:15px}}
+    .ad-cta{margin-top:14px;padding:13px;border:1px dashed var(--line);border-radius:12px;background:rgba(167,139,250,.06);text-align:center;font-size:13px;color:var(--mut)}
   .ad-cta b{color:var(--gold)}
   .ad-cta .btn{margin-top:10px;width:100%;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--purple),var(--gold));color:#241a05;font-weight:800;font-size:14px;cursor:pointer}
   .al-ad{max-width:540px;margin:22px auto 0;padding:0 4px}
@@ -345,25 +343,15 @@
       function doTear() {
         if (done) return; done = true;
         tearSound();
-        // 撕日历三段式：顶部纸条锯齿撕飞 → 整页上抛淡出 → 今日卡弹现 + 残茬
-        var strip = document.createElement('div');
-        strip.className = 'cal-tear-strip';
-        strip.innerHTML = "<div class='cal-head'>" + (calDateInfo(1).md + ' ' + calDateInfo(1).wk + ' · 昨日') + "</div>";
-        paper.appendChild(strip);
-        var today = stack.querySelector('.cal-today');
-        paper.classList.add('tearing');
-        track('cal_torn', { lv: q[0] });
+        tearSound(); paper.classList.add('tearing'); track('cal_torn', { lv: q[0] });
         setTimeout(function () {
           paper.remove(); markTorn();
-          var edge = document.createElement('div'); edge.className = 'cal-torn-edge';
-          stack.insertBefore(edge, stack.firstChild);
-          if (today) today.classList.add('pop');
           var note = document.createElement('p'); note.className = 'cal-note'; note.textContent = '今天撕过了 · 明天来撕新的一页';
           stack.parentNode.insertBefore(note, stack.nextSibling);
           try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
         }, 750);
       }
-      paper.addEventListener('click', doTear);
+            paper.addEventListener('click', doTear);
       paper.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') doTear(); });
     }
 
