@@ -309,6 +309,7 @@
     <a class="btn p hero-main" href="/register.html">广告主 · 开始投放</a>
     <a class="btn g" href="/register.html#publisher">开发者 · 接入变现</a>
   </div>
+  <p class="sub" style="margin-top:10px;font-size:13px">已注册？<a href="/campaigns.html" style="color:#c4b5fd">直接去建计划投放</a> · <a href="/adv-account.html#sec-billing" style="color:#c4b5fd">账户充值</a> · <a href="/login.html" style="color:#c4b5fd">登录控制台</a> —— 充值到账、计划过审即真实参拍，按二价逐笔扣费。</p>
   <div class="hero-facts">
     <span class="fact"><b>实时返回</b> · 不是录屏</span>
     <span class="fact"><b>二价清算</b> · 赢者按第二高价付费</span>
@@ -317,14 +318,16 @@
   </div>
   <!-- 演示链路胶囊（2026-10-28）：平台里是三条各自独立的链路，旧口径「第 1~4 站」已作废
        （目录真源 = nav.js 顶部 window.__APPLINK_DEMO，href 与之保持一致）。
-       Prebid 等专项演示从演示中心进阶区进入。 -->
+       Prebid 等专项演示从演示中心进阶区进入。
+       2026-11-02 重定位：演示是给「还没注册的访客/尽调」看机制用的可选路径；
+       已注册用户的真实链路（充值→建计划→投放→报表）在上面一行直达，商业化闭环优先于演示。 -->
   <div class="cta-sub">
-    <span>三条链路</span>
+    <span>还没注册？先看机制（可选）</span>
     <a href="#live" data-autobid="1">▶ 看一次真实竞价</a>
     <a href="/demo.html#links">演示中心 · 全景</a>
     <a href="/advertiser-demo.html">① 广告主 · 花钱买用户</a>
     <a href="/publisher-demo.html">② 开发者 · 把流量卖钱</a>
-    <a href="/reports.html">③ 运营管理 · 把账算平</a>
+    <a href="/operations-demo.html">③ 运营管理 · 把账算平</a>
     <a href="/demo.html">全部演示 →</a>
     <a href="#demo-request">预约演示</a>
   </div>
@@ -642,7 +645,7 @@
       <tr><td>排序规则</td><td>eCPM′ 质量度 × 折算出价，排序有依据</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
       <tr><td>清算规则</td><td>二价清算，响应回传 <code>second_price_micros</code></td><td><a href="#live" data-autobid="1">本页演示</a></td></tr>
       <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + 实时黑名单，无效流量服务端先拦</td><td><a href="/publisher-demo.html">风控层</a></td></tr>
-      <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/reports.html">结算报表</a></td></tr>
+      <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/operations-demo.html">结算报表</a></td></tr>
       <tr><td>归因与对账</td><td>UTM 规范 + 事件字典 + 站内 / MMP 双通道对账，差异可定位</td><td><a href="/adv-attribution.html">归因工作台</a></td></tr>
       <tr><td>需求方生态开放度</td><td>通用 OpenRTB 2.6 端点开箱参拍，外部 DSP 自助注册</td><td><a href="/dsp.html">DSP 接入</a></td></tr>
     </tbody>
