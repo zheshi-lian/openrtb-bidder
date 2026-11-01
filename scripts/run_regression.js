@@ -53,23 +53,23 @@ const CORE = [
 
 // ── OPTIONAL：依赖外部条件，失败只告警 ──────────────────────────────────────
 const OPTIONAL = [
-  { f: 'verify_modules_abcd.js', env: {}, timeout: 240,
+  { f: 'verify_modules_abcd.js', env: {}, timeout: 240000,
     note: '四大业务模块（需外网商店抓取，易超时）' },
-  { f: 'verify_real_loop.js', env: {}, timeout: 180,
+  { f: 'verify_real_loop.js', env: {}, timeout: 180000,
     note: '真实闭环（需 producing=1 主体在投并扣到费）' },
-  { f: 'verify_reward_loop.js', env: {}, timeout: 180,
+  { f: 'verify_reward_loop.js', env: {}, timeout: 180000,
     note: '激励广告闭环（同上）' },
-  { f: 'verify_dev_p1p3.js', env: {}, timeout: 180,
+  { f: 'verify_dev_p1p3.js', env: {}, timeout: 180000,
     note: '开发者链路（需账户有真实余额与成交）' },
-  { f: 'verify_p0_release.js', env: {}, timeout: 180,
+  { f: 'verify_p0_release.js', env: {}, timeout: 180000,
     note: 'P0 发布门禁（需管理员登录凭据）' },
-  { f: 'verify_offline_recharge_auth.js', env: { NODE_ENV: 'production' }, timeout: 120,
+  { f: 'verify_offline_recharge_auth.js', env: { NODE_ENV: 'production' }, timeout: 120000,
     note: '线下充值鉴权（脚本强制要求显式 NODE_ENV）' },
-  { f: 'smoke_test.js', env: { NODE_ENV: 'production', TRUST_PROXY_HOPS: '1' }, timeout: 120,
+  { f: 'smoke_test.js', env: { NODE_ENV: 'production', TRUST_PROXY_HOPS: '1' }, timeout: 120000,
     note: '服务冒烟（生产档位要求显式 TRUST_PROXY_HOPS）' },
-  { f: 'verify_rule_learning.js', env: {}, timeout: 240,
+  { f: 'verify_rule_learning.js', env: {}, timeout: 240000,
     note: '规则学习 vs 模型（慢，依赖 finetune 产物）' },
-  { f: 'eval_harness.js', env: {}, timeout: 240,
+  { f: 'eval_harness.js', env: {}, timeout: 240000,
     note: '模型评估 harness（同上）' },
 ];
 
