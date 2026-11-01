@@ -129,7 +129,7 @@
 
 <script src="/subscribe-card.js?v=1201f98959" data-product="image-tool" defer></script>
 <script src="/nav.js?v=f0642d5e0a"></script>
-<script src="/footer.js?v=bcb887968e"></script>
+<script src="/footer.js?v=5683c0b776"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
 <div class="al-ad" style="max-width:720px;margin:22px auto 0;padding:0 4px">
@@ -229,7 +229,15 @@
     fetch('/api/t2i/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sid: sid, prompt: p, style_tag: styleKey, size: size })
-    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    }).then(function (r) {
+      // 网关/CDN 对 5xx 会替换成自己的 HTML 错误页，json() 会抛解析错——统一兜成可读文案，
+      // 并优先透出后端已归一的 message（2026-11-01 走查 P2）
+      return r.text().then(function (t) {
+        var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
+        if (!j) throw new Error((r.status >= 500 || !r.ok) ? '生成服务暂时不可用，请稍后重试' : '网络波动，请稍后重试');
+        return { ok: r.ok, j: j };
+      });
+    })
       .then(function (x) {
         if (!x.ok) {
           if (x.j && x.j.error === 'NO_CREDIT') { credits = Number(x.j.credits) || 0; renderCredits(); toast('额度用完，看广告可 +1 次'); return; }
@@ -241,7 +249,7 @@
         track('t2i_generate_success', { style: x.j.style_tag });
         loadHistory();
       })
-      .catch(function () { showErr('网络异常，请重试'); })
+      .catch(function (e) { showErr(e && e.message || '网络异常，请重试'); })
       .then(function () { running = false; setBusy(false); });
   }
 
@@ -374,7 +382,7 @@
   }
 
   /* ── 余额 + 我的作品 ── */
-  function loadHistory() {
+  function loadHistory(retried) {
     fetch('/api/t2i/boot?sid=' + encodeURIComponent(sid))
       .then(function (r) { return r.json(); })
       .then(function (j) {
@@ -388,7 +396,10 @@
             }).join('')
           : '<div class="muted">还没有作品，生成第一张吧</div>';
       })
-      .catch(function () {});
+      .catch(function () {
+        // 网关偶发 HTML 错误页：静默重试一次，避免首屏停在"还没有作品"
+        if (!retried) setTimeout(function () { loadHistory(true); }, 1500);
+      });
   }
 
   var go = $('go'); if (go) go.onclick = generate;

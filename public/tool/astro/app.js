@@ -126,6 +126,16 @@
   function ckey() { return 'al_f2_' + day + '_' + sign + '_' + period; }   // v2：prompt 升级后旧缓存作废
   function read(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
   function write(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  // 健壮 JSON 读取：网关/CDN 偶发返回 HTML 错误页时，给用户可读文案而不是裸的解析错误
+  //（2026-11-01 走查实测：Cloudflare 偶发 HTML 响应曾把 "Unexpected token '<'" 原样吐在页面上）
+  function readJson(r) {
+    return r.text().then(function (t) {
+      var d = null;
+      try { d = JSON.parse(t); } catch (e) { d = null; }
+      if (!d) throw new Error('网络波动，请稍后重试');
+      return { ok: r.ok, status: r.status, d: d };
+    });
+  }
 
   function history() { var h = read('al_history'); return Array.isArray(h) ? h : []; }
   function saveHistory(text) {
@@ -280,7 +290,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tool: 'astrology', content: NAME[sign], sign: NAME[sign], mode: mode, style: 'mystic' })
-    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    }).then(readJson)
       .then(function (x) {
         var text = x.d && (x.d.result || x.d.fortune);
         if (!x.ok || !text) throw new Error((x.d && (x.d.message || x.d.error)) || '生成失败，请稍后再试');
@@ -308,7 +318,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tool: 'astrology', content: NAME[sign], sign: NAME[sign], mode: 'deep', style: 'mystic' })
-    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    }).then(readJson)
       .then(function (x) {
         var text = x.d && (x.d.result || x.d.fortune);
         if (!x.ok || !text) throw new Error((x.d && (x.d.message || x.d.error)) || '深度解析生成失败');
@@ -367,7 +377,7 @@
     fetch('/api/ai-tool', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tool: 'astrology', mode: 'compat', signA: aCn, signB: bCn, sign: aCn + '×' + bCn, style: 'mystic', deep: true })
-    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    }).then(readJson)
       .then(function (x) {
         var text = x.d && x.d.result;
         if (!x.ok || !text) throw new Error((x.d && (x.d.message || x.d.error)) || '生成失败，请稍后再试');
@@ -511,7 +521,7 @@
     fetch('/api/ai-tool', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tool: 'astrology', mode: 'compat', signA: NAME[a.value], signB: NAME[b.value], sign: NAME[a.value] + '×' + NAME[b.value], style: 'mystic' })
-    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    }).then(readJson)
       .then(function (x) {
         var text = x.d && x.d.result;
         if (!x.ok || !text) throw new Error((x.d && (x.d.message || x.d.error)) || '生成失败，请稍后再试');
@@ -612,7 +622,9 @@
       try {
         var r = await fetch('/api/astro/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: v, sign: sign || 'aries' }) });
-        var d = await r.json();
+        var d = null;
+        try { d = await r.json(); } catch (e) { d = null; }
+        if (!d) throw new Error('网络波动，请稍后重试');
         if (d.ok) { msg.style.color = '#34d399'; msg.textContent = d.note || '确认邮件已发送，请到邮箱点确认。'; track('subscribe', { sign: sign }); }
         else { msg.style.color = '#f87171'; msg.textContent = d.error || '订阅失败，请稍后再试'; }
       } catch (e) { msg.style.color = '#f87171'; msg.textContent = '网络异常：' + e.message; }

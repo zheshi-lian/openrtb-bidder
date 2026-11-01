@@ -70,7 +70,7 @@
 
   html += '</div>' +
     '<div class="note">报价响应、成交扣费与归因效果是不同环节；实际账务以平台服务器记录和双方对账为准。</div>' +
-    '<div class="note">联系邮箱：<a href="mailto:14363238@qq.com">14363238@qq.com</a> · 注册与合作咨询均可直接来邮。</div>' +
+    '<div class="note">注册与合作咨询：<a href="/help.html">帮助中心</a> · 合规与账务联系见<a href="/compliance.html">合规与测试说明</a>。</div>' +
     '<div class="note">© 2026 AppLink · dellai.xyz · 为广告主和开发者构建可衡量的回报闭环</div>' +
     '</div>';
 
