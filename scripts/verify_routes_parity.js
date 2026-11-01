@@ -76,5 +76,27 @@ if (dup.length) { bad += dup.length; console.log('\n❌ 重复注册 ' + dup.len
 if (added.length) { console.log('\n⚠️  新增 ' + added.length + ' 个端点（确认有意的请跑 --update）：'); added.forEach(k => console.log('   + ' + k)); }
 
 if (!missing.length && !dup.length && !added.length) console.log('\n✅ 与基线完全一致：无丢失、无重复、无新增');
+// ── 零路由不变量（2026-11-02 收官）：server.js 是纯组装根（requires + ctx 装配 + 中间件 + 启动编排），
+// 不允许出现任何路由注册 —— 新路由一律进 routes_*.js 域文件。这是结构断言，不是名单：
+// 没有白名单文件要维护、没有可漂移的第二事实源；将来若真要在 server.js 加路由，
+// 必须显式改掉本断言（一个深思熟虑的动作，而不是顺手往清单里加一行）。
+const rootRegs = [];
+{
+  const rootSrc = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const RE0 = /\bapp\.(get|post|put|delete|patch|all)\s*\(/g;
+  let m0;
+  while ((m0 = RE0.exec(rootSrc))) {
+    const line0 = rootSrc.slice(0, m0.index).split('\n').length;
+    rootRegs.push('server.js:' + line0 + '  ' + m0[0].trim());
+  }
+}
+if (rootRegs.length) {
+  bad += rootRegs.length;
+  console.log('\n❌ 零路由不变量破坏：server.js 出现 ' + rootRegs.length + ' 处路由注册（新路由一律进 routes_*.js）：');
+  rootRegs.forEach(k => console.log('   ' + k));
+} else {
+  console.log('\n✅ 零路由不变量成立：server.js 路由注册数 = 0');
+}
+
 console.log('\n结果: ' + (bad ? (bad + ' FAIL') : 'PASS'));
 process.exit(bad ? 1 : 0);
