@@ -1058,8 +1058,10 @@ app.post('/ssp/bid', async (req, res) => {
       if (cr.type === 'vast') {
         winBid.adm = cr.content;
         winBid.ext = Object.assign({}, best.bid.ext, { ad_format: fmt, adm_type: 'vast4' });
-      } else if (cr.type === 'native') {
-        const nat = Object.assign(buildNative({ cid: bestCid, impid: best.bid.impid, publisher, title: cr.title || '原生广告' }), cr.content ? safeJson(cr.content) : {});
+      } else if (cr.type === 'native' || (cr.type === 'image' && cr.mediaUrl)) {
+        // 图片素材修复（2026-11-01）：type=image 此前落进 HTML 兜底分支，media_url 从未进 adm——
+        // 现在图片原生创意与 native 同路，且把图喂进 buildNative（image 字段）
+        const nat = Object.assign(buildNative({ cid: bestCid, impid: best.bid.impid, publisher, title: cr.title || '原生广告', image: cr.mediaUrl || '' }), cr.content ? safeJson(cr.content) : {});
         winBid.adm = JSON.stringify(nat);
         winBid.ext = Object.assign({}, best.bid.ext, { ad_format: 'native', adm_type: 'native_json' });
       } else if (cr.type === 'push') {
