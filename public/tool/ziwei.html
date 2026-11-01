@@ -139,6 +139,18 @@
   var out = $('out'), errEl = $('errEl'), goBtn = $('goBtn');
   var focusSel = '综合解读';
   var payload = null, overview = '', deep = '', loading = false;
+  // 上次生辰自动回填（与 zw_last_birth 配对）
+  (function prefillBirth() {
+    try {
+      var last = JSON.parse(localStorage.getItem('zw_last_birth') || 'null');
+      if (!last) return;
+      var set = function (id, v) { var el = document.getElementById(id); if (el && v) el.value = v; };
+      set('nick', last.nick && last.nick !== '访客' ? last.nick : '');
+      set('gender', last.gender); set('birthDate', last.birthDate); set('birthTime', last.birthTime);
+      set('hour', last.hour); set('calendar', last.calendar);
+      if (last.leapMonth != null) set('leapMonth', String(last.leapMonth));
+    } catch (e) {}
+  })();
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; });
@@ -345,6 +357,8 @@
       return;
     }
     payload = currentPayload();
+    // 生辰记忆（2026-11-01）：回头客重填生辰摩擦大——本机记住，下次自动回填
+    try { localStorage.setItem('zw_last_birth', JSON.stringify({ nick: payload.nick, gender: payload.gender, birthDate: payload.birthDate, birthTime: payload.birthTime, hour: payload.hour, calendar: payload.calendar, leapMonth: payload.leapMonth, focus: payload.focus })); } catch (e) {}
     overview = ''; deep = '';
     goBtn.disabled = true; goBtn.textContent = '正在起盘…';
     showAdsEarly();
@@ -499,7 +513,7 @@
   <div class="al-slot" data-placement="ziwei_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/pub_sdk.js?v=5b77ff687b"></script>
+<script src="/pub_sdk.js?v=c13512b3db"></script>
 
 </body>
 </html>

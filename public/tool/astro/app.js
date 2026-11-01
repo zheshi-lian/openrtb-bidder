@@ -349,7 +349,7 @@
           }
           if (btn) { btn.disabled = false; btn.textContent = '看视频解锁《命运星盘详批》'; }
           var m = $('shareMsg');
-          var msg = (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') ? '要看完整个视频才能解锁哦；也可以分享给朋友免费解锁。' : '广告未完成（' + why + '）；也可以分享给朋友免费解锁。';
+          var msg = (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') ? '要看完整个视频才能解锁哦' : '广告未完成（' + why + '），稍后再试';
           if (m) m.innerHTML = '<div class="muted">' + msg + '</div>';
         }).catch(function () {
           if (btn) { btn.disabled = false; btn.textContent = '看视频解锁《命运星盘详批》'; }
@@ -408,27 +408,44 @@
     });
   }
 
+  // ── 分享（2026-10-31 诚实化重做）────────────────────────────────────────
+  // 旧版病灶：分享即解锁——native 分享被【取消】也走 catch→copy→done→doUnlock()，
+  // 桌面端没有系统分享面板更是点一下就解锁。用户裁决「分享是坏的」。
+  // 第一性原理：分享是传播动作，客户端无法验证对方是否真的看到——假装校验就是造假。
+  // 现在：分享 = 纯分享（系统分享/复制链接，如实反馈结果）；深度解析的唯一闸门 =
+  // 激励视频（服务端发奖裁决），空拍/异常已有免费兜底，不拿假分享替代。
   function share() {
     var url = location.origin + '/tool/astro/' + sign + '.html';
     var title = NAME[sign] + TITLE[period];
     var text = result ? (result.replace(/\s+/g, ' ').slice(0, 90) + '…') : title;
     track('share_click', { sign: sign, period: period });
-
-    function done(method, note) {
-      shared = true; shareNote = note; track('share_success', { sign: sign, period: period, method: method });
-      doUnlock(); render();
+    function note(html) { shareNote = html; var m = $('shareMsg'); if (m) m.innerHTML = html; }
+    function copied() {
+      shared = true;
+      track('share_success', { sign: sign, period: period, method: 'copy' });
+      note('<div class="ok">链接已复制——去微信/小红书粘贴给朋友吧</div>');
+      render();
     }
-    function manual() { done('manual', '<div class="ok">手动复制链接分享：<br><code>' + esc(url) + '</code></div>'); }
     function copy() {
-      if (!navigator.clipboard) return manual();
-      navigator.clipboard.writeText(title + '\n' + url)
-        .then(function () { done('copy', '<div class="ok">链接已复制，深度解析已解锁</div>'); })
-        .catch(manual);
+      if (!navigator.clipboard) {
+        note('<div class="ok">手动复制链接：<br><code>' + esc(url) + '</code></div>');
+        shared = true; track('share_success', { sign: sign, period: period, method: 'manual' });
+        return;
+      }
+      navigator.clipboard.writeText(title + '\n' + url).then(copied, function () {
+        note('<div class="ok">手动复制链接：<br><code>' + esc(url) + '</code></div>');
+      });
     }
     if (navigator.share) {
+      // 只有用户真正完成系统分享才算 share_success；取消/失败只是无操作，不撒谎
       navigator.share({ title: title, text: text, url: url })
-        .then(function () { done('native', '<div class="ok">已分享，深度解析已解锁</div>'); })
-        .catch(copy);
+        .then(function () {
+          shared = true;
+          track('share_success', { sign: sign, period: period, method: 'native' });
+          note('<div class="ok">已分享 ✓ 想发图更吸睛？点「生成分享图」。</div>');
+          render();
+        })
+        .catch(function () { /* 用户取消是正常操作，不降级不诱导 */ });
     } else { copy(); }
   }
 
@@ -555,225 +572,6 @@
     });
   });
 
-  /* ── 今日星历 · 撕页版（2026-10-27 C 端重构）──────────────────────────
-     出圈钩子的自己人示范：一页贴在页面上的"纸质星历"，昨天的签还贴着，
-     撕开它（撕裂音效 + 纸片飞出）才露出今天的吉凶签。撕这个动作本身就是
-     每日回访钩子——撕过的状态持久化，明天才能撕新的一页。
-     纪律：不追求复杂。一个物件、一个动作、一个奖励。 */
-var QIAN = [
-    ['上上', '✨', '云开月正明，好事近人前', ['主动出击', '见想见的人'], '犹豫'],
-    ['上上', '🌟', '东风已至，扬帆即行', ['签约启动', '表白邀约'], '观望'],
-    ['上吉', '🏮', '灯火之处，有贵人之意', ['请教前辈', '整理旧物'], '熬夜'],
-    ['上吉', '🍀', '小确幸连成线的一天', ['记录灵感', '请客破费'], '抠细节'],
-    ['上', '🌅', '破晓之光，先照勤快人', ['早起半小时', '推进搁置事'], '赖床'],
-    ['上', '🔔', '消息将至，铃声要开', ['回复消息', '核对日程'], '失联'],
-    ['上', '🧭', '方向对了，慢也是快', ['写三行计划', '散步想事'], '急转弯'],
-    ['中平', '☕', '平顺之中藏一口甜', ['认真吃早饭', '整理桌面'], '比较'],
-    ['中平', '🌧', '细雨润物，宜静不宜躁', ['读十页书', '复盘一次'], '硬碰硬'],
-    ['中平', '🪞', '照见自己，是今日课题', ['写下情绪', '独处十分钟'], '扎堆'],
-    ['中平', '🎲', '小赌怡情，见好就收', ['试个小改变', '清理订阅'], 'all in'],
-    ['中吉', '🌱', '新芽冒头，值得浇灌', ['学一点新东西', '浇花'], '拔苗'],
-    ['中吉', '🎈', '有人惦记你，回个消息', ['主动联系', '说句谢谢'], '冷战'],
-    ['中吉', '🍵', '慢火煮茶，滋味更长', ['深度工作一小时', '早点吃饭'], '赶工'],
-    ['吉', '🍬', '甜头在下午，撑住上午', ['午休二十分钟', '列明日清单'], '空腹决策'],
-    ['吉', '📚', '翻到哪页，哪页有用', ['随手翻书', '清收藏夹'], '胡思乱想'],
-    ['吉', '🛶', '顺水推舟，借势而为', ['答应邀约', '跟进进度'], '逆流硬撑'],
-    ['平', '🌫', '雾里看花，宜等风向', ['收集信息', '先问一句'], '拍板'],
-    ['平', '🕰', '旧事回头，处理即可', ['还一笔小债', '回个旧邮件'], '翻旧账'],
-    ['平', '🧦', '小麻烦别放大，先穿好袜子', ['检查细节', '备份文件'], '脑补'],
-    ['动', '🌀', '风起于青萍之末', ['换条路走', '起身动一动'], '久坐'],
-    ['动', '⚡', '今日宜破局，不宜守成', ['说一直不敢说的话', '删掉一个借口'], '拖延'],
-    ['变', '🦋', '变化不是坏事，是换幕', ['换个环境', '试条新路线'], '抗拒'],
-    ['慎', '🧊', '大事缓一缓，冰面化冻需要时间', ['只做小事', '多听少说'], '催促'],
-    ['慎', '🔇', '沉默是今日的铠甲', ['少表态', '存草稿'], '争论'],
-    ['凶转吉', '🌦', '午后云开，早间避争执', ['上午少表态', '下午行动'], '上午硬刚'],
-    ['吉', '💎', '打磨自己，是最稳的投资', ['练一项技能', '早睡一次'], '熬夜刷手机'],
-    ['上上', '🌙', '月圆宜许愿，写在纸上', ['写下愿望', '睡前复盘'], '敷衍自己']
-  ];
-  function qianOf(dateStr) {
-    var salt = '';
-    try { salt = localStorage.getItem('al_sid') || ''; } catch (e) {}
-    var s = (dateStr || day) + '|' + (sign || 'astro') + '|' + salt;
-    var h = 0;
-    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return QIAN[h % QIAN.length];
-  }
-  function tearSound() {
-    /* 撕纸音效：WebAudio 合成（噪声 + 带通 + 快速衰减），无外部音频文件 */
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      var ac = tearSound._ctx || (tearSound._ctx = new AC());
-      if (ac.state === 'suspended') ac.resume();
-      var dur = 0.45, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
-      var d = buf.getChannelData(0);
-      for (var i = 0; i < d.length; i++) {
-        var t = i / d.length;
-        d[i] = (Math.random() * 2 - 1) * (t < 0.3 ? 0.4 : 1) * Math.pow(1 - t, 0.5);
-      }
-      var srcS = ac.createBufferSource(); srcS.buffer = buf;
-      var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.7;
-      var g = ac.createGain();
-      g.gain.setValueAtTime(0.6, ac.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
-      srcS.connect(bp); bp.connect(g); g.connect(ac.destination);
-      srcS.start();
-    } catch (e) { /* 无声环境直接忽略 */ }
-  }
-  function calDateInfo(offsetDays) {
-    var dt = new Date(Date.now() - (offsetDays || 0) * 86400000);
-    var p = function (n) { return String(n).padStart(2, '0'); };
-    var dmy = dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
-    var wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()];
-    return { key: dmy, md: (dt.getMonth() + 1) + '月' + dt.getDate() + '日', wk: wk };
-  }
-  function tornToday() {
-    try { return localStorage.getItem('al_starcal_' + day) === '1'; } catch (e) { return false; }
-  }
-  function markTorn() {
-    try { localStorage.setItem('al_starcal_' + day, '1'); } catch (e) {}
-  }
-  function todayCardHtml(q, tearable) {
-    var lv = q[0], emoji = q[1], text = q[2], doArr = q[3], dont = q[4];
-    return '<div class="cal-today">' +
-      '<span class="cal-seal">宜</span>' +
-      '<div class="cal-lv">' + emoji + ' ' + lv + '签</div>' +
-      '<div class="cal-text">' + esc(text) + '</div>' +
-      '<div class="cal-do">宜 · ' + esc(doArr[0]) + ' ／ ' + esc(doArr[1]) + '</div>' +
-      '<div class="cal-dont">忌 · ' + esc(dont) + '</div>' +
-      '<button class="cal-share">分享这支签</button>' +
-      '</div>';
-  }
-  function wrapText(x, text, cx, y, maxW, lh) {
-    var line = '', yy = y;
-    for (var i = 0; i < text.length; i++) {
-      var test = line + text[i];
-      if (x.measureText(test).width > maxW && line) { x.fillText(line, cx, yy); line = text[i]; yy += lh; }
-      else line = test;
-    }
-    if (line) x.fillText(line, cx, yy);
-  }
-  function drawCalCard(q) {
-    var W = 1080, H = 1440;
-    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    var x = cv.getContext('2d');
-    var g = x.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#120d24'); g.addColorStop(0.55, '#1b1534'); g.addColorStop(1, '#0b0916');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    for (var i = 0; i < 130; i++) {
-      x.globalAlpha = Math.random() * 0.6 + 0.1;
-      x.fillStyle = '#f3ecd8';
-      x.beginPath(); x.arc(Math.random() * W, Math.random() * H, Math.random() * 2.2, 0, 6.29); x.fill();
-    }
-    x.globalAlpha = 1;
-    x.strokeStyle = 'rgba(243,217,139,.75)'; x.lineWidth = 4;
-    x.strokeRect(40, 40, W - 80, H - 80);
-    x.strokeRect(56, 56, W - 112, H - 112);
-    x.textAlign = 'center';
-    x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
-    x.fillText('今日星历 · ' + day, W / 2, 150);   // day 是字符串（=todayKey()），写成 day() 会抛 TypeError 导致整张分享图卡生成失败
-    x.fillStyle = '#f3d98b'; x.font = '800 76px system-ui';
-    x.fillText(q[1] + ' ' + q[0] + '签', W / 2, 270);
-    x.fillStyle = '#ece7f6'; x.font = '400 44px system-ui';
-    wrapText(x, '「' + q[2] + '」', W / 2, 420, W - 240, 66);
-    x.fillStyle = '#86efac'; x.font = '400 38px system-ui';
-    x.fillText('宜 · ' + q[3][0], W / 2, 640);
-    x.fillText('宜 · ' + q[3][1], W / 2, 710);
-    x.fillStyle = '#fda4af';
-    x.fillText('忌 · ' + q[4], W / 2, 780);
-    x.fillStyle = '#9a8fb8'; x.font = '400 30px system-ui';
-    x.fillText('dellai.xyz/tool/astro · 撕一页你的', W / 2, H - 210);
-    try {
-      var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/astro/'); qr.make();
-      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(230 / n)), size = cell * n;
-      var qx = (W - size) / 2, qy = H - 190;
-      x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
-      x.fillStyle = '#0b0916';
-      for (var r = 0; r < n; r++) for (var c2 = 0; c2 < n; c2++) if (qr.isDark(r, c2)) x.fillRect(qx + c2 * cell, qy + r * cell, cell, cell);
-    } catch (e) {}
-    return cv;
-  }
-  function bindShare(box) {
-    var sh = box.querySelector('.cal-share');
-    if (!sh) return;
-    sh.onclick = function (ev) {
-      ev.stopPropagation();
-      var q = box._q || qianOf();
-      track('share_click', { tool: 'starcal' });
-      try {
-        var cv = drawCalCard(q);
-        cv.toBlob(function (blob) {
-          if (!blob) return;
-          var file = new File([blob], 'star-calendar.png', { type: 'image/png' });
-          var shared = false;
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: '今日星历' }).then(function () { track('share_success', { tool: 'starcal', method: 'image_native' }); }, function () {});
-            shared = true;
-          }
-          var url = URL.createObjectURL(blob);
-          var ov = document.createElement('div');
-          ov.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,18,.8);display:grid;place-items:center;z-index:120;padding:16px';
-          ov.innerHTML = '<div style="background:#151027;border:1px solid #2b2350;border-radius:16px;padding:14px;max-width:400px;width:100%;text-align:center">' +
-            '<div style="color:#ece7f6;font-weight:700;margin-bottom:10px">你的今日星历</div>' +
-            '<img src="' + url + '" style="width:100%;border-radius:12px;display:block">' +
-            '<a href="' + url + '" download="star-calendar.png" style="display:block;margin-top:10px;padding:10px;border-radius:10px;background:linear-gradient(135deg,#f3d98b,#a78bfa);color:#241a05;font-weight:700;text-decoration:none">⬇ 保存图片</a>' +
-            '<p style="font-size:11px;color:#9a8fb8;margin:8px 0 0">' + (shared ? '系统分享已唤起' : '长按图片也可保存/转发') + '</p>' +
-            '<button style="margin-top:6px;background:none;border:0;color:#9a8fb8;cursor:pointer;font-size:13px">关闭</button></div>';
-          document.body.appendChild(ov);
-          ov.querySelector('button').onclick = function () { ov.remove(); };
-          ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
-          track('share_success', { tool: 'starcal', method: 'image' });
-        }, 'image/png');
-      } catch (e) {
-        var t = '我的今日星历【' + q[0] + '】' + q[2] + ' —— 宜' + q[3][0] + '，忌' + q[4] + '。撕一页你的 👉 ' + location.origin + '/tool/astro/';
-        if (navigator.clipboard && navigator.clipboard.writeText)
-          navigator.clipboard.writeText(t).then(function () { sh.textContent = '已复制 ✓'; track('share_success', { tool: 'starcal', method: 'copy' }); });
-      }
-    };
-  }
-  function mountStarCal() {
-    var anchor = document.getElementById('compatBox') || document.getElementById('historyBox') || out;
-    if (!anchor) return;
-    var sec = document.createElement('section');
-    sec.className = 'panel cal-panel';
-    sec.id = 'starCal';
-    var q = qianOf();
-    var torn = tornToday();
-    sec.innerHTML = '<h2 class="section-title">今日星历</h2>' +
-      '<div class="cal-stack">' +
-      todayCardHtml(q, !torn) +
-      (torn ? '' :
-        '<div class="cal-paper" id="calPaper" role="button" tabindex="0" aria-label="撕开今天的星历">' +
-        '<div class="cal-head">' + calDateInfo(1).md + ' ' + calDateInfo(1).wk + ' · 昨日</div>' +
-        '<div class="cal-body">「' + esc(qianOf(calDateInfo(1).key)[2]) + '」</div>' +
-        '<div class="cal-tear-tip">↓ 撕开今天</div>' +
-        '</div>') +
-      '</div>' +
-      (torn ? '<p class="cal-note">今天撕过了 · 明天来撕新的一页</p>' : '<p class="cal-note">每天一页 · 撕开才有今天的吉凶</p>');
-    if (anchor.parentNode) anchor.parentNode.insertBefore(sec, anchor);
-    sec._q = q;
-    bindShare(sec);
-    var paper = document.getElementById('calPaper');
-    if (!paper) return;
-    var torn = false;
-    function doTear() {
-      if (torn) return;
-      torn = true;
-      tearSound();
-      paper.classList.add('tearing');
-      track('generate_start', { tool: 'starcal' });
-      setTimeout(function () {
-        paper.remove();
-        markTorn();
-        var note = sec.querySelector('.cal-note');
-        if (note) note.textContent = '今天撕过了 · 明天来撕新的一页';
-        try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
-        track('cal_torn', { tool: 'starcal', lv: q[0] });
-      }, 750);
-    }
-    paper.addEventListener('click', doTear);
-    paper.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') doTear(); });
-  }
   /* 星穹氛围层：13 页共享一个 canvas 星空（纯装饰，见 /ambience.js） */
   (function ambience() {
     if (document.querySelector('script[src*="ambience"]')) return;
@@ -787,7 +585,6 @@ var QIAN = [
     s.src = '/qrcode.min.js'; s.defer = true;
     (document.head || document.body).appendChild(s);
   })();
-  mountStarCal();
 
   // ── 运势邮件提醒（留存通道 2026-10-31）：所有星座页共享一个订阅卡，双确认 + 一键退订 ──
   (function subscribeCard() {

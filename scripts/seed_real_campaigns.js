@@ -6,8 +6,10 @@
  *   2) 两个账号就是真实客户：星座（llihuan_3920@163.com）、免费产品运营（14363238@qq.com）。
  *   3) 19 种形态只有在该产品有已审广告位时才可能露出；无对应形态素材时服务端会合成
  *      「赞助推广 #cid」占位——所以每个形态都写一条真素材。
- *   4) 激励位只在有真实视频源时投放：用平台自己 2026-10-30 由「AI 文生视频」产出的 5 秒成片，
- *      不再落回 52 秒平台兜底样片（那支片子的标题是「赞助视频广告 #91」，等于假广告）。
+ *   4) 激励位 = 真互动（大转盘 / 知识接龙），不再靠 5 秒成片充数：用户做的是该产品真实能做的事，
+ *      奖励就是落地页里的那份内容。素材格式 `reward_interactive`，服务端优先下发（见 reward_interactive.js）。
+ *   5) 计划不带 target_units / exclude_products 人工名单：能不能赢只由引擎按相关性/预估/出价同场决定；
+ *      「不得在自家落地产品页竞价」由 URL 推导（campaign_store.ownKeyOf）结构性保证。
  *
  * 跑完即可删。
  */
@@ -52,7 +54,7 @@ const OFFERS = [
     ai: { hintT: '排盘中，先看今日相位速览', hintB: '一句话说清今天哪三件事值得做。',
       inlineT: '顺手看一眼你的相位', inlineB: '出生盘 + 今日行运，直接给三件能做的事。',
       followT: '还能追问：这周适合谈钱吗？', followB: '在 AI 星盘里继续问，不用重填生日。',
-      rewardT: '报告生成完了，还差最后一步', rewardB: '看 5 秒短片，免费解锁完整破局报告。' },
+      rewardT: '报告生成完了，还差最后一步', rewardB: '答对一题，免费解锁完整破局报告。' },
     video: { file: 't2v-星座互动-1030.mp4', sec: 5, title: '5 秒看相位，报告免费解锁' },
     // 12 星座站三个位（原生 / 激励 / 速配激励）+ 形态展示位的图标 / 开屏 / AI 追问
     units: ['au_mvr3hwf1ri0fg4', 'au_mvr3hwarz27fpb', 'au_mvr3hwdmn283un',
@@ -70,7 +72,7 @@ const OFFERS = [
     ai: { hintT: '起盘中，先看命宫主星', hintB: '填一次生日，性格 → 流年 → 十年大运。',
       inlineT: '顺便把流年也排出来', inlineB: '同一张命盘，AI 接着讲今年该抓什么。',
       followT: '还能追问：今年适合换工作吗？', followB: '在 AI 紫微里接着问，命盘不用重填。',
-      rewardT: '流年详解还没看完', rewardB: '看 5 秒短片，免费解锁十年大运。' },
+      rewardT: '流年详解还没看完', rewardB: '转一下转盘，免费解锁十年大运。' },
     video: { file: 't2v-紫微钩子-1030.mp4', sec: 5, title: '5 秒起一张命盘' },
     // 塔罗页五个位（含试玩位）：紫微给塔罗页导流，试玩换成本产品的「选时辰」小游戏
     units: ['au_mvr3hwwd69im47', 'au_mvr3hwzhgo3y4k', 'au_mvr3hx0pqvxk16', 'au_tarot_play01', 'au_mvr3hwu9zxnq8r',
@@ -93,7 +95,7 @@ const OFFERS = [
     ai: { hintT: '翻星历中，先看今日签', hintB: '12 个星座页，每天一页，撕开就是今天的提示。',
       inlineT: '顺手测一下你们的速配', inlineB: '两个星座一选，直接出配对指数和相处建议。',
       followT: '还能追问：这周哪天适合表白？', followB: '在星座站里接着问，今天的星历已经在了。',
-      rewardT: '签还没撕完', rewardB: '看 5 秒短片，免费解锁今日签。' },
+      rewardT: '签还没撕完', rewardB: '转一下星座转盘，免费解锁今日签。' },
     video: { file: 't2v-星座站-1030.mp4', sec: 5, title: '5 秒看今天的星历' },
     // 星盘相位页（原生 / AI 答案 / 激励）+ 形态展示位的互动 / 浮标 / 横幅
     units: ['au_mvr3hwj167i8j3', 'au_mvr3hwl1ox4dfl', 'au_mvr3hwgqxtqwj1',
@@ -150,8 +152,151 @@ const OFFERS = [
   },
 ];
 
-// 平台自有素材（真实产出，非占位）：见 public/uploads/t2v-*-1030.mp4
-const MEDIA = f => BASE + '/uploads/' + encodeURIComponent(f);
+// ── 激励位互动素材（按计划名）──
+// 每一条都是「产品真实能做的事」：转到的每一项、答对的每一题，都是落地页里真有的内容与结论。
+const REWARD = {
+  'REAL-塔罗今日一抽': {
+    kind: 'wheel', sec: 12, title: '转一下，看看今天先做哪件事',
+    brand: '塔罗每日一抽', prize: '今天的一张牌已解锁',
+    note: '转到哪一项，今天就先做哪一项；点下面的按钮看牌面解读。',
+    sectors: [
+      { label: '事业', line: '今天适合把拖了很久的一件事收尾。' },
+      { label: '开口', line: '今天适合开口，把没说清的话说清楚。' },
+      { label: '等待', line: '今天适合等一等，答案明天更清楚。' },
+      { label: '金钱', line: '今天适合看账，不适合做新决定。' },
+      { label: '关系', line: '今天适合主动问候一个人，而不是解释自己。' },
+      { label: '休息', line: '今天适合早一点停，别把力气用在收尾之外。' },
+    ],
+  },
+  'REAL-星盘相位': {
+    kind: 'idiom', sec: 18, title: '答对相位，解锁今天的破局报告',
+    brand: 'AI 星盘相位', prize: '今日破局报告已解锁',
+    note: '三道题都来自星盘常用语境，答完直接打开你的相位速览。',
+    rounds: [
+      { q: '「水星三分木星」最常被用来描述？', options: ['表达顺畅、机会同步', '血压高低', '股票涨跌'], answer: 0,
+        reveal: '水星三分木星：说话与机会同步，适合把话说明白的一天。' },
+      { q: '今天的相位速览，最该先看哪一层？', options: ['行运与出生盘的接触点', '星座运势的分值', '当天天气'], answer: 0,
+        reveal: '行运碰到出生盘，才会落到「你今天会怎样」，其余都只是背景。' },
+      { q: '同一个相位，落在不同宫位意味着？', options: ['影响的领域不同', '完全一样', '只看上升星座'], answer: 0,
+        reveal: '相位决定「发生什么」，宫位决定「在哪发生」—— 事业、关系、身体各不相同。' },
+    ],
+  },
+  'REAL-紫微命盘': {
+    kind: 'wheel', sec: 12, title: '转一格，先看你的命宫落在哪',
+    brand: '紫微斗数命盘', prize: '命盘与流年已解锁',
+    note: '转盘上的六项就是命盘里最先被解读的六件事。',
+    sectors: [
+      { label: '性格', line: '命宫主星定性格底色：先看它，再看别的宫。' },
+      { label: '事业', line: '官禄宫看做事方式：适合推进还是适合守。' },
+      { label: '财帛', line: '财帛宫看钱怎么进：靠能力，还是靠人脉。' },
+      { label: '感情', line: '夫妻宫看相处模式：要空间，还是要回应。' },
+      { label: '健康', line: '疾厄宫提醒身体最需要照顾的那一环。' },
+      { label: '大运', line: '十年大运看阶段：今年在爬坡，还是在收成。' },
+    ],
+  },
+  'REAL-12星座站': {
+    kind: 'wheel', sec: 12, title: '转一个星座，先看今天该防什么',
+    brand: '12 星座星历', prize: '今日星历已解锁',
+    note: '12 个星座页每天一页，转到哪个就先撕哪个。',
+    sectors: [
+      { label: '火象', line: '火象今天容易冲太快：先想清再做，省一半返工。' },
+      { label: '土象', line: '土象今天适合推进旧事：新计划先放一放。' },
+      { label: '风象', line: '风象今天信息多：挑一条真正要回的就行。' },
+      { label: '水象', line: '水象今天情绪准：跟着感觉做决定，但别急着说出口。' },
+      { label: '速配', line: '和同元素的人今天最省力；跨元素要先说明白。' },
+      { label: '宜忌', line: '今日宜收尾、忌开新局——星历页里逐条写着。' },
+    ],
+  },
+  'REAL-写作助手': {
+    kind: 'idiom', sec: 18, title: '三道题，答完直接拿一版标题',
+    brand: 'AI 写作助手', prize: '3 版标题已解锁',
+    note: '题目就是写小红书标题时真正会卡住的地方。',
+    rounds: [
+      { q: '小红书的标题，最重要的是什么？', options: ['让人想点开', '越长越好', '堆满关键词'], answer: 0,
+        reveal: '标题只有一个任务：让人有理由点开。钩子、清单、反差，都是为这个服务。' },
+      { q: '口播稿第一句最该做什么？', options: ['直接给结论或冲突', '自我介绍', '感谢平台'], answer: 0,
+        reveal: '口播前 3 秒决定留存：先给结论或冲突，再补背景。' },
+      { q: '同一件事想要三种风格，最省时的做法？', options: ['一次要三版再挑', '一版一版慢慢改', '换三个 AI 账号'], answer: 0,
+        reveal: '一次要三版再挑，比逐版返工快得多——写作助手默认就是这么给的。' },
+    ],
+  },
+  'REAL-家庭作业本': {
+    kind: 'idiom', sec: 18, title: '看懂错因，才算真的改完',
+    brand: '家庭作业本', prize: '错因清单已解锁',
+    note: '三道题对完，点开就是今天的错题清单。',
+    rounds: [
+      { q: '孩子错题里，最该先看哪一类？', options: ['知识点没掌握', '计算粗心', '字写歪了'], answer: 0,
+        reveal: '先补知识点：粗心是结果，知识点缺口才是原因。' },
+      { q: '错题整理最重要的一步是？', options: ['写清错在哪里', '抄一遍题目', '换个本子'], answer: 0,
+        reveal: '一条错题只写「错在哪一步」，比抄题十遍有用。' },
+      { q: '家长和孩子各看清单，好处是？', options: ['分工清楚、不重复催', '孩子看不见', '省纸'], answer: 0,
+        reveal: '各看各的清单：谁该做什么一目了然，家庭日历直接对得上。' },
+    ],
+  },
+  'REAL-文生视频': {
+    kind: 'wheel', sec: 12, title: '转一个画面，直接套进提示词',
+    brand: 'AI 文生视频', prize: '1 次生成额度已解锁',
+    note: '转到哪一类，就用那句话描述画面，5 秒出片。',
+    sectors: [
+      { label: '特写', line: '一句「手在翻牌的近景，暖光」就能出片。' },
+      { label: '推镜', line: '写「镜头缓慢推近窗边的人」，比写情绪更有效。' },
+      { label: '转场', line: '同一场景换机位，是最省力的转场。' },
+      { label: '光比', line: '加一句「侧逆光」，画面立刻有电影感。' },
+      { label: '空镜', line: '先给一个空镜，再接主体，节奏就出来了。' },
+      { label: '循环', line: '让结尾回到开头，5 秒也像个完整循环。' },
+    ],
+  },
+};
+
+// ── 分场景文案（真正"符合场景"的部分）──
+// 同一条文案被奷塞到所有形态，就是"素材适配"没做：开屏像横幅、图标位放一句长句、推送写成落地页副标。
+// 这里按每个位置的实际阅读场景各写一句：
+//   push    —— 手机通知栏：标题短、有当下感，正文一句说完理由
+//   icon    —— 图标下方 6 字以内
+//   splash  —— 全屏开屏：一句主张 + 一句具体利益
+//   flow    —— 浮标/横幅：在别人页面上抢注意力，一句就得成立
+//   hook/sub—— 原生/插屏/中矩形：标题给结论，副标给证据
+// 每句里都带该产品的核心词（塔罗/星盘/命盘/星座/写作/作业/视频），
+// 既让用户一眼知道这是什么，也让「文案 = 落地页」自检能对上。
+const SCENE = {
+  'REAL-塔罗今日一抽': {
+    hook: '今天的塔罗牌，已经替你抽好了', sub: '每天一张，一句话告诉你今天该把力气花在哪', flow: '今天的牌，已经替你抽好',
+    pushT: '今天的塔罗牌抽好了', pushB: '一句话告诉你，今天先做哪件事', icon: '塔罗牌',
+    splashT: '塔罗每日一抽，今天先做哪件事', splashS: '每天一张，翻转即读，免注册',
+  },
+  'REAL-星盘相位': {
+    hook: '星盘相位：30 秒看懂今天', sub: '选一个议题，行运碰到出生盘的那几处一次说清', flow: '星盘相位，今天一次看完',
+    pushT: '今天的星盘相位已更新', pushB: '选一个议题，30 秒看完今天的行运', icon: '星盘相位',
+    splashT: '星盘相位，先看今天', splashS: '出生盘 + 行运，三件今天能做的事',
+  },
+  'REAL-紫微命盘': {
+    hook: '紫微斗数：填一次生日，起一张命盘', sub: '命宫定性格，官禄看做事，十年大运看阶段', flow: '紫微斗数，起一张命盘',
+    pushT: '你的紫微命盘可以起了', pushB: '填一次生日，先看命宫落在哪', icon: '紫微斗数',
+    splashT: '紫微斗数，看十年大运', splashS: '公历农历都行，免注册',
+  },
+  'REAL-12星座站': {
+    hook: '星座速配，每天一页星历', sub: '12 个星座页 + 星座速配，同一天不会重复', flow: '星座速配，一选就出结果',
+    pushT: '今天的星座星历到了', pushB: '撕开一页，看今天该防什么', icon: '星座速配',
+    splashT: '星座速配，每天一页', splashS: '撕开今天的吉凶与速配',
+  },
+  'REAL-写作助手': {
+    hook: '小红书：给个需求就成稿', sub: '标题三种写法，正文与标签一次给全，能直接改', flow: '小红书 标题三选一',
+    pushT: '小红书成稿写好了', pushB: '标题三种写法，挑一个就能发', icon: 'AI 写作',
+    splashT: '小红书：三种标题一次给全', splashS: '写作助手：正文与标签一起出',
+  },
+  'REAL-家庭作业本': {
+    hook: '家庭作业本：错题连错因一起标', sub: '任务拆解 + 家庭日历，谁该做什么一目了然', flow: '家庭作业本，错题连错因',
+    pushT: '今天的作业错因清单', pushB: '哪题错、错在哪一步，一眼看完', icon: '作业本',
+    splashT: '家庭作业本：错因一起标出来', splashS: '家庭日历自动排，免注册',
+  },
+  // 落地页首屏承诺是「一句话，秒出风格插画」—— 文案就说这件事，
+  // 不再写“5 秒成片”这种落地页兑不了的说法（之前这条直接卡在自检上）。
+  'REAL-文生视频': {
+    hook: '一句话，秒出你自己的风格插画', sub: '9 种风格随心换，出图即下载，免注册', flow: '一句话，秒出一张插画',
+    pushT: '你的插画可以生成了', pushB: '一句话描述画面，一句换风格', icon: 'AI 美图',
+    splashT: '一句话，秒出风格插画', splashS: '9 种风格随心换，免注册',
+  },
+};
 
 const BASE_FORMATS = ['banner', 'mrec', 'interstitial', 'splash', 'app_open', 'icon', 'float',
   'interactive', 'view', 'push', 'ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task', 'native'];
@@ -221,7 +366,10 @@ function playableHtml(o) {
       '<a href="' + o.land + '" style="flex:none;background:linear-gradient(92deg,#6366f1,#a78bfa);color:#0b0918;font-size:13px;' +
       'font-weight:800;padding:8px 15px;border-radius:9px;text-decoration:none">' + o.cta + '</a></div>';
 
-    const formats = BASE_FORMATS.concat(o.video ? ['rewarded'] : [], o.play ? ['playable'] : []);
+    // reward_interactive = 激励位互动素材（形成服务端增加，见 reward_interactive.js）
+    // 'rewarded' 是激励位的形态声明（服务端优先下发 rw_interactive 互动素材），缺了它
+    // 计划级形态定向会直接把激励位拦掉（FORMAT_TARGET_SKIP）。
+    const formats = BASE_FORMATS.concat(['rewarded', 'rw_interactive'], o.play ? ['playable'] : []);
 
     const [ins] = await pool.query('INSERT INTO adv_campaign SET ?', {
       name: o.name, advertiser: o.advertiser, budget_micros: 300000000, status: 1,
@@ -230,31 +378,34 @@ function playableHtml(o) {
       review_status: 'approved', daily_cap_micros: 30000000, goal_type: 'CPM', target_roas: 1,
       is_test: 0, creative_id: 0, geo_country: 'CN', device_type: 'all', bid_floor_micros: 0,
       start_date: now, end_date: 0, bid_strategy: 'CPM', bid_value: '12.0000',
-      // 定向：只投兄弟产品的广告位（target_units 白名单）。
-      // 白名单本身就排除了「自投自页」，所以不再依赖 exclude_products（同 product_key 的两个页
-      // 会互相误杀：星盘页与 12 星座站共用一个 pk）。
-      ad_formats: formats.join(','), exclude_products: '',
-      target_units: (o.units || []).join(','),
+      // 不再写 target_units / exclude_products：参拍与否只由引擎决定，
+      // 「自家落地产品页不竞价」由 URL 推导结构性保证（campaign_store.ownKeyOf）。
+      ad_formats: formats.join(','), exclude_products: '', target_units: '',
       intent_profile: JSON.stringify({ tags: ['all', 'tarot', 'astrology', 'writing', 'homework', 'tools'], product: o.name, category: o.cat, goal: 'conversion', geo: ['CN'], locale: 'zh-CN' }),
       deleted: 0, created_at: new Date(),
     });
     const cid = ins.insertId;
 
-    // 每条素材都是「文案 = 落地页」：标题/正文/CTA 与落地页首屏同一句话。
+    // 每条素材都是「文案 = 落地页」：标题/正文/CTA 与落地页首屏同一件事；
+    // 每个形态用自己那句（S），不再一条文案塞所有位置。
+    const S = SCENE[o.name] || {
+      hook: o.title, sub: o.body, flow: o.title, pushT: o.title, pushB: o.body,
+      icon: o.title.slice(0, 6), splashT: o.title, splashS: o.body,
+    };
     const rows = [];
     const push = (format, type, title, content, note, video) => rows.push({
       advertiser: o.advertiser, campaign_id: cid, format, type, title, content,
       landing_url: o.land, note, media_url: video ? video.url : null, duration_sec: video ? video.sec : null,
     });
 
-    push('native', 'native', o.title,
-      JSON.stringify({ title: o.title, body: o.body, cta: o.cta, landingUrl: o.land }),
+    push('native', 'native', S.hook,
+      JSON.stringify({ title: S.hook, body: S.sub, cta: o.cta, landingUrl: o.land }),
       '真实投放·原生位（文案与落地页一致）');
     push('ai_result', 'text', o.title, o.body, '真实投放·AI 原生位文案');
     push('ai_task', 'html', o.title, JSON.stringify(o.task), '真实投放·AI 任务互动');
-    push('banner', 'html', o.title,
+    push('banner', 'html', S.flow,
       '<a href="' + o.land + '" style="display:flex;gap:8px;align-items:center;text-decoration:none;padding:6px 8px">' +
-      '<span style="font-size:20px">✦</span><span style="font-size:12.5px;color:#fff;font-weight:700">' + o.title + '</span>' +
+      '<span style="font-size:20px">✦</span><span style="font-size:12.5px;color:#fff;font-weight:700">' + S.flow + '</span>' +
       '<span style="margin-left:auto;font-size:11.5px;color:#a78bfa;font-weight:700">' + o.cta + ' →</span></a>', '真实投放·横幅位');
 
     const A = (t, s, extra) => '<div style="font-family:inherit;' + (extra || '') + '">' +
@@ -263,44 +414,44 @@ function playableHtml(o) {
     const BTN = '<a href="' + o.land + '" style="display:inline-block;margin-top:10px;background:linear-gradient(92deg,#6366f1,#a78bfa);' +
       'color:#0b0918;font-size:12.5px;font-weight:800;padding:8px 16px;border-radius:9px;text-decoration:none">' + o.cta + ' →</a>';
 
-    push('mrec', 'html', o.title,
+    push('mrec', 'html', S.hook,
       '<a href="' + o.land + '" style="display:flex;flex-direction:column;justify-content:space-between;width:300px;height:250px;' +
       'text-decoration:none;padding:18px;border-radius:12px;background:linear-gradient(160deg,#1c2450,#0d1226);color:#fff">' +
       '<span style="font-size:26px">✦</span>' +
-      '<span style="font-size:16px;font-weight:800;line-height:1.35">' + o.title + '</span>' +
-      '<span style="font-size:12.5px;color:#b9c6e4">' + o.body + '</span>' +
+      '<span style="font-size:16px;font-weight:800;line-height:1.35">' + S.hook + '</span>' +
+      '<span style="font-size:12.5px;color:#b9c6e4">' + S.sub + '</span>' +
       '<span style="align-self:flex-start;background:linear-gradient(92deg,#6366f1,#a78bfa);color:#0b0918;font-size:13px;' +
       'font-weight:800;padding:7px 14px;border-radius:8px">' + o.cta + ' →</span></a>', '真实投放·中矩形');
 
-    push('interstitial', 'html', o.title,
+    push('interstitial', 'html', S.hook,
       '<div style="width:300px;border-radius:16px;background:linear-gradient(160deg,#1b2450,#0b1020);padding:22px;text-align:center;' +
       'border:1px solid #2a3763">' + '<div style="font-size:30px;margin-bottom:10px">✦</div>' +
-      A(o.title, o.body, 'text-align:center') + BTN +
+      A(S.hook, S.sub, 'text-align:center') + BTN +
       '<div style="font-size:10.5px;color:#7d8cb0;margin-top:10px">广告 · 关闭按钮由媒体提供</div></div>', '真实投放·插屏');
 
-    push('app_open', 'html', o.title,
+    push('app_open', 'html', S.splashT,
       '<div style="width:320px;height:480px;border-radius:18px;background:radial-gradient(120% 80% at 50% 0%,#243063,#070b16 70%);' +
       'display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px">' +
-      '<div style="font-size:48px;margin-bottom:12px">✦</div>' + A(o.title, o.body, 'text-align:center') + BTN +
+      '<div style="font-size:48px;margin-bottom:12px">✦</div>' + A(S.splashT, S.splashS, 'text-align:center') + BTN +
       '<div style="font-size:10.5px;color:#7d8cb0;margin-top:12px">应用开屏 · 广告</div></div>', '真实投放·应用开屏');
 
-    push('splash', 'html', o.title,
+    push('splash', 'html', S.splashT,
       '<div style="width:320px;height:480px;border-radius:18px;background:radial-gradient(120% 80% at 50% 0%,#2a2f6b,#080c18 70%);' +
       'display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px">' +
-      '<div style="font-size:52px;margin-bottom:14px">✦</div>' + A(o.title, o.body, 'text-align:center') + BTN + '</div>', '真实投放·开屏');
+      '<div style="font-size:52px;margin-bottom:14px">✦</div>' + A(S.splashT, S.splashS, 'text-align:center') + BTN + '</div>', '真实投放·开屏');
 
-    push('icon', 'html', o.title,
+    push('icon', 'html', S.icon,
       '<a href="' + o.land + '" style="display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;width:96px">' +
       '<span style="width:56px;height:56px;border-radius:14px;background:linear-gradient(160deg,#3b3f9c,#141a38);display:flex;' +
       'align-items:center;justify-content:center;font-size:26px">✦</span>' +
-      '<span style="font-size:11px;color:#dfe6ff;text-align:center;line-height:1.3">' + o.title.slice(0, 12) + '</span>' +
+      '<span style="font-size:11px;color:#dfe6ff;text-align:center;line-height:1.3">' + S.icon + '</span>' +
       '<span style="font-size:9.5px;color:#7d8cb0">广告</span></a>', '真实投放·图标位');
 
     push('float', 'html', o.title,
       '<a href="' + o.land + '" style="display:flex;align-items:center;gap:9px;text-decoration:none;background:rgba(16,22,44,.94);' +
       'border:1px solid #31406b;border-radius:12px;padding:9px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45)">' +
       '<span style="font-size:18px">✦</span><span style="font-size:12px;color:#e7edff;font-weight:700;max-width:150px;line-height:1.3">' +
-      o.title + '</span><span style="font-size:11px;color:#a78bfa;font-weight:800">' + o.cta + ' →</span></a>', '真实投放·浮标位');
+      S.flow + '</span><span style="font-size:11px;color:#a78bfa;font-weight:800">' + o.cta + ' →</span></a>', '真实投放·浮标位');
 
     push('interactive', 'html', o.title,
       '<div style="width:300px;border-radius:14px;background:#0f1630;border:1px solid #2b3a63;padding:16px">' +
@@ -310,14 +461,15 @@ function playableHtml(o) {
         'border-radius:9px;padding:9px 12px;font-size:12.5px;color:#dbe4ff">' + op + '</a>'; }).join('') +
       '</div><div style="font-size:10.5px;color:#7d8cb0;margin-top:9px">选完可在落地页看到答案 · 广告</div></div>', '真实投放·互动位');
 
-    push('view', 'html', o.title,
+    push('view', 'html', S.hook,
       '<a href="' + o.land + '" style="display:flex;align-items:center;gap:10px;text-decoration:none;width:300px;height:140px;' +
       'background:linear-gradient(120deg,#151d3d,#0b1022);border-radius:12px;padding:14px;border:1px solid #293761">' +
       '<span style="font-size:30px">✦</span><span style="display:block;font-size:14px;color:#fff;font-weight:800;line-height:1.35">' +
-      o.title + '<span style="display:block;font-size:11.5px;color:#b9c6e4;font-weight:400;margin-top:5px">' + o.body.slice(0, 34) + '</span>' +
+      S.hook + '<span style="display:block;font-size:11.5px;color:#b9c6e4;font-weight:400;margin-top:5px">' + S.sub.slice(0, 34) + '</span>' +
       '<span style="display:block;font-size:11px;color:#a78bfa;font-weight:800;margin-top:7px">' + o.cta + ' →</span></span></a>', '真实投放·View 位');
 
-    push('push', 'push', o.title, o.body, '真实投放·推送位');
+    // 推送位：通知栏场景——标题短、带当下感，正文一句说完理由（不再是落地页副标的截断）
+    push('push', 'push', S.pushT, S.pushB, '真实投放·推送位（通知栏文案）');
 
     // AI 原生位：每个位置一句「符合该时刻」的文案（否则会按 id 顺序拿到别的形态的标题）
     const AI_COPY = {
@@ -330,10 +482,13 @@ function playableHtml(o) {
       push(f, 'text', AI_COPY[f][0], AI_COPY[f][1], '真实投放·' + f);
     });
 
-    // 激励位：只用平台自己产出的真实 5 秒成片（无视频素材的产品不投激励位，避免兜底样片冒充广告）
-    if (o.video) {
-      push('rewarded', 'video', o.video.title, '', '真实投放·激励位（真实 5 秒短片）',
-        { url: MEDIA(o.video.file), sec: o.video.sec });
+    // 激励位：互动解锁（大转盘 / 知识接龙）。内容就是落地页里真实有的东西，
+    // 完成之后给真实 CTA；不再用讲不清卖点的短片凑数。
+    const rwCfg = REWARD[o.name];
+    if (rwCfg) {
+      push('rw_interactive', 'html', rwCfg.title,
+        JSON.stringify(Object.assign({}, rwCfg, { landing: o.land, cta: o.cta, brand: rwCfg.brand || o.title })),
+        '真实投放·激励位（互动解锁：' + (rwCfg.kind === 'wheel' ? '大转盘' : '知识接龙') + '）');
     }
     if (o.play) {
       push('playable', 'html', o.play.prompt || '试玩一下',

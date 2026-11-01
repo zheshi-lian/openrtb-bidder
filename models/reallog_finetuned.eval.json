@@ -1,0 +1,49 @@
+{
+  "ts": 1793463598462,
+  "model": "D:\\训练数据\\AI广告\\ml-pipeline\\models\\reallog_finetuned.esmm.json",
+  "provenance": "real-db-reallog",
+  "file": "d:/训练数据/AI广告/ml-pipeline/sample/reallog_sample.csv",
+  "limit": 30000,
+  "offset": 0,
+  "metrics": {
+    "samples": 30000,
+    "clicks": 19269,
+    "base_ctr": 0.6423,
+    "auc_ctr": 0.8531,
+    "auc_cvr": 0.8693,
+    "logloss_ctr": 0.4895,
+    "logloss_baseline": 0.6521,
+    "ece_ctr": 0.0856,
+    "ndcg_ctr": 0.8357,
+    "lift_top10pct": 1.538
+  },
+  "calibration": null,
+  "gates": [
+    {
+      "name": "AUC(CTR) ≥ 0.65",
+      "ok": true,
+      "got": 0.8531
+    },
+    {
+      "name": "AUC(CVR) ≥ 0.55",
+      "ok": true,
+      "got": 0.8693
+    },
+    {
+      "name": "ECE(CTR) ≤ 0.03",
+      "ok": false,
+      "got": "0.0856（未校准）"
+    },
+    {
+      "name": "LogLoss 优于全量均值基线",
+      "ok": true,
+      "got": "0.4895 vs 0.6521"
+    },
+    {
+      "name": "provenance 非 synthetic",
+      "ok": true,
+      "got": "real-db-reallog"
+    }
+  ],
+  "pass": false
+}

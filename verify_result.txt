@@ -1,33 +1,33 @@
-PASS  PASS │ A0 前置资金（真实充值入口给在投广告主 +200 元、计划预算 +500 元） │ {"funded":["AppLink 自营投放=3399.80","DemoAI 写作助手（B 类示例客户）=799.08","家庭作业本（B 类示例客户）=499.99","vs83k6ex.qwenwork.host=499.58","8tqmc7ak.qwenwork.host=499.90"],"campaigns_topped":8}
-PASS  PASS │ A1 真实入驻（写 publishers + 下发密钥） │ {"domain":"p1p3-9062699.com","key":"pub_5064…"}
+FAIL  FAIL │ A0 前置资金（真实充值入口给在投广告主 +200 元、计划预算 +500 元） │ {"funded":[],"campaigns_topped":7}
+PASS  PASS │ A1 真实入驻（写 publishers + 下发密钥） │ {"domain":"p1p3-3265588.com","key":"pub_9d8b…"}
 PASS  PASS │ A2 邮箱登录（拿开发者作用域令牌） │ 
-PASS  PASS │ P1-1 非法 format → 400 │ format 不合法：not_a_format；可选：banner / mrec / rewarded / interstitial / splash / app_open / native / icon / push / float / interactive / playable / view / ai_result / ai_inline / ai_followup / ai_hint / ai_reward
-PASS  PASS │ P1-2 非法 size → 400 │ size 不合法（需形如 320x50 / 300x250），当前：99999x1
+PASS  PASS │ P1-1 非法 format → 400 │ format 不合法：not_a_format；可选：banner / mrec / rewarded / interstitial / splash / app_open / native / icon / push / float / interactive / playable / view / ai_result / ai_inline / ai_followup / ai_hint / ai_reward / ai_task
+PASS  PASS │ P1-2 非法 size → 400 │ size 不合法（需形如 320x50 / 300x250；自适应版位填 fluid），当前：99999x1
 PASS  PASS │ P1-3 底价超上限 → 400 │ floor_cny 过大（上限 1000 元/千次），当前：99999
-PASS  PASS │ P1-4 合法版位创建成功 │ {"ad_unit_id":"au_mve0efzbfzljrt"}
-FAIL  FAIL │ P1-4b /ssp/bid 真实成交（前置资金生效） │ {}
+PASS  PASS │ P1-4 合法版位创建成功 │ {"ad_unit_id":"au_mvwlq0wmp2ob2v"}
+FAIL  FAIL │ P1-4b /ssp/bid 真实成交（前置资金生效） │ {"nbr":2,"note":"本次无需求方出价（no bid）：链路是通的，检查底价 / 品类 / 地域与预算（详见 ext.no_bid_reasons）"}
 FAIL  FAIL │ P1-5 响应含标准宏 nurl / burl / lurl │ 
-PASS  PASS │ P1-6 竞价延迟 p50<180ms（走查前 261ms） │ {"p50":131,"p90":139,"max":141}
+PASS  PASS │ P1-6 竞价延迟 p50<180ms（走查前 261ms） │ {"p50":8,"p90":9,"max":10}
 PASS  PASS │ P1-9 媒体可查自己域名的供给链收录 │ {"in_sellers_json":true,"ads_txt":"unknown","authorized":false}
 PASS  PASS │ P1-10 查他人域名被拒（403） │ 403
 PASS  PASS │ P2-1 驳回未填原因被拒（400） │ 驳回必须填写原因（note），媒体需要据此整改
-PASS  PASS │ P2-2 管理员驳回成功（pending → rejected） │ {"ok":true,"domain":"p1p3-9062699.com","review_status":"rejected"}
+PASS  PASS │ P2-2 管理员驳回成功（pending → rejected） │ {"ok":true,"domain":"p1p3-3265588.com","review_status":"rejected"}
 PASS  PASS │ P2-3 驳回后停止售卖（nbr=3 且不返回广告） │ {"status":200,"nbr":3,"note":"该媒体未通过平台准入审核，已停止售卖其库存"}
-PASS  PASS │ P2-4 管理员审核通过（rejected → approved） │ {"ok":true,"domain":"p1p3-9062699.com","review_status":"approved"}
-FAIL  FAIL │ P2-5 审核通过后恢复售卖 │ {"seatbid":0}
+PASS  PASS │ P2-4 管理员审核通过（rejected → approved） │ {"ok":true,"domain":"p1p3-3265588.com","review_status":"approved"}
+FAIL  FAIL │ P2-5 审核通过后恢复售卖 │ {"seatbid":0,"nbr":2}
 PASS  PASS │ P2-6 已计提 / 在途 / 可提余额可查 │ {"accrued":0,"available":0,"payee_ready":false}
 PASS  PASS │ P2-7 超额申请被拒（400） │ 可提余额不足（当前可提 0.00 元）
 PASS  PASS │ P2-8b 收款信息可完善 │ {"ok":true}
-FAIL  FAIL │ P2-8 合规出款申请受理（当前可提 0.00 元） │ {"error":"可提余额不足（当前可提 0.00 元）"}
+FAIL  FAIL │ P2-8 合规出款申请受理（当前可提 0.00 元） │ {"error":"单笔提现最低 ¥100（当前规则见 /api/publisher/payout/balance 的 payout_min_cny）","code":"BELOW_PAYOUT_MIN"}
 FAIL  FAIL │ P2-9 我的出款单可查 │ {"n":0}
 PASS  PASS │ P2-10 管理员可列出全部出款单 │ {"n":0}
 FAIL  FAIL │ P2-12 impression-level 收入回传（含实收与分成率） │ {"payout_rate":0.75,"n":0}
 PASS  PASS │ P2-13 第三方 Network 接入模板可查 │ ["admob","meta","unity","ironsource","generic"]
 PASS  PASS │ P3-1 媒体可配告警规则 │ {"ok":true,"count":1}
 PASS  PASS │ P3-2 规则与告警历史可读 │ {"rules":1,"history":0}
-PASS  PASS │ P3-3 SSE 实时推送可用（服务端主动推送，非前端轮询） │ {"bytes":361,"head":"retry: 5000⏎⏎event: snapshot⏎data: {\"ts\":179233907"}
+PASS  PASS │ P3-3 SSE 实时推送可用（服务端主动推送，非前端轮询） │ {"bytes":361,"head":"retry: 5000⏎⏎event: snapshot⏎data: {\"ts\":179346327"}
 PASS  PASS │ P3-4 跨设备身份图谱（媒体可见，无 PII） │ {"devices":0,"imps":0,"freq":0}
 PASS  PASS │ P3-5 SDK 可下载（Unity） │ 200
 PASS  PASS │ P3-5 SDK 可下载（Flutter） │ 200
 PASS  PASS │ P3-5 SDK 可下载（RN） │ 200
-==== PASS 26 / WARN 0 / FAIL 6 / TOTAL 32 ====
+==== PASS 25 / WARN 0 / FAIL 7 / TOTAL 32 ====

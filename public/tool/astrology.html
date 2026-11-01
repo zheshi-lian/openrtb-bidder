@@ -130,7 +130,7 @@
 <script src="/nav.js?v=f0642d5e0a"></script>
 <script src="/footer.js?v=bcb887968e"></script>
 <script src="/track.js?v=e18022660a" data-app="astrology" defer></script>
-<script async src="/pub_sdk.js?v=5b77ff687b"></script>
+<script async src="/pub_sdk.js?v=c13512b3db"></script>
 <script>
 /* AppLink 数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发；
    publishable_key 顺带启用行为事件流；发奖走同源中继 /api/astro/reward（api_key 只在服务端）。 */
@@ -284,8 +284,24 @@ window.PLACEMENTS = {};
     function render() {
       var doneN = picked.filter(function (t) { return saved[t]; }).length;
       var openN = picked.filter(function (t) { return flipped[t]; }).length;
+      // 打卡 streak（2026-11-01）：从今天往前数连续『三张全盖章』的天数——
+      // 把「每次重来」变成「积累资产」，是行动卡最便宜的回访钩子
+      var streak = 0;
+      try {
+        var day = new Date();
+        for (;;) {
+          var key = 'xp_actions_' + day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
+          var rec = JSON.parse(localStorage.getItem(key) || 'null');
+          var all = rec && rec.length >= 3 && rec.every(function (x) { return x.done; });
+          if (!all) break;
+          streak++;
+          day.setDate(day.getDate() - 1);
+          if (streak >= 365) break;
+        }
+      } catch (e) {}
+      var streakHtml = streak > 0 ? '<span style="color:#4ade80">🔥 连续 ' + streak + ' 天</span> · ' : '';
       el.style.display = 'block';
-      el.innerHTML = '<div class="acts"><div class="acts-h"><b>🧩 破局行动卡 · 今天做这三件</b><span>' + doneN + '/3</span></div>' +
+      el.innerHTML = '<div class="acts"><div class="acts-h"><b>🧩 破局行动卡 · 今天做这三件</b><span>' + streakHtml + doneN + '/3</span></div>' +
         '<div class="acts-bar"><i style="width:' + (doneN / 3) * 100 + '%"></i></div>' +
         '<div class="acts-cards">' +
         picked.map(function (t, i) {

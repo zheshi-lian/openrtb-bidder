@@ -1,12 +1,19 @@
 /**
- * 真实投放自检（2026-10-31）
+ * 真实投放自检（2026-10-31，v2）
  *
- * 目的：把「广告承诺 = 落地页」这条规则变成可执行的检查，而不是靠人肉点击。
- * 对每个在运营免费产品的真实广告位发一次 OpenRTB 请求，断言：
+ * 把「广告承诺 = 落地页」和「引擎自己决策」这两条变成可执行检查，而不是靠人肉点击。
+ *
+ * 每个真实广告位发一次与 SDK 同构的 OpenRTB 请求（带真实 site.page），断言：
  *   1) 有填充（不是 nbr=9）；
  *   2) 标题不是平台占位（「赞助推广 #N」「通用形态素材」等）；
- *   3) 落地页 200，且落地页正文里确实出现「标题里的关键词」——防「领小样→星座站」式错配；
- *   4) 激励位必须有广告主自己的视频源（rw_media_source != platform_fallback）。
+ *   3) 落地页 200，且正文里出现「标题里的关键词」——防「领小样→星座站」式错配；
+ *   4) 激励位必须是真互动（rw_interactive=1、HTML 内含转盘/接龙与完成桥），
+ *      不再接受「5 秒样片」或平台兜底片；
+ *   5) 推送位必须带真实 title/body/clickUrl。
+ *
+ * 另有两条结构性检查：
+ *   · 同场竞争：同一广告位连发多次，胜出计划必须多于一条（否则说明结果被名单写死）；
+ *   · 自投自页：在 A 产品页上，A 自己的计划不得胜出（引擎按 URL 归属自动排除）。
  *
  * 用法：node scripts/verify_real_ads.js [baseUrl]
  * 退出码：0 全通过；1 有失败项（可直接接进发版前检查）。
@@ -15,35 +22,35 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8080';
 const PLACEHOLDER = /^(赞助推广|通用形态素材|未命名|无标题|广告|ad|creative|赞助视频广告)\s*#?\s*\d*$/i;
 
 const PLACEMENTS = [
-  ['astro_native', 'native', 'astrology'],
-  ['tarot_native', 'native', 'astrology'],
-  ['tarot_ai_result', 'ai_result', 'astrology'],
-  ['tarot_task', 'ai_task', 'astrology'],
-  ['tarot_playable', 'playable', 'astrology'],
-  ['tarot_deep_unlock', 'rewarded', 'astrology'],
-  ['ziwei_native', 'native', 'astrology'],
-  ['ziwei_ai_result', 'ai_result', 'astrology'],
-  ['ziwei_task', 'ai_task', 'astrology'],
-  ['mystic_native', 'native', 'astrology'],
-  ['t2i_native', 'native', 'tools'],
-  ['writing_native', 'native', 'tools'],
-  ['writing_ai_result', 'ai_result', 'tools'],
-  ['writing_task', 'ai_task', 'tools'],
-  ['homework_ai_result', 'ai_result', 'tools'],
-  ['homework_banner', 'banner', 'tools'],
-  // /all-formats.html（19 种形态展示页）的每一个位：不挂真实计划就只能“竞价中…”到超时
-  ['site_interstitial', 'interstitial', 'astrology'],
-  ['site_splash', 'splash', 'astrology'],
-  ['site_app_open', 'app_open', 'astrology'],
-  ['site_float', 'float', 'astrology'],
-  ['site_interactive', 'interactive', 'astrology'],
-  ['site_view', 'view', 'astrology'],
-  ['site_icon', 'icon', 'astrology'],
-  ['site_push', 'push', 'astrology'],
-  ['site_ai_inline', 'ai_inline', 'astrology'],
-  ['site_ai_followup', 'ai_followup', 'astrology'],
-  ['site_ai_reward', 'ai_reward', 'astrology'],
-  ['mystic_deep_unlock', 'rewarded', 'astrology'],
+  { name: 'astro_native', fmt: 'native', cat: 'astrology', page: '/tool/astrology.html' },
+  { name: 'tarot_native', fmt: 'native', cat: 'astrology', page: '/tool/tarot.html' },
+  { name: 'tarot_ai_result', fmt: 'ai_result', cat: 'astrology', page: '/tool/tarot.html' },
+  { name: 'tarot_task', fmt: 'ai_task', cat: 'astrology', page: '/tool/tarot.html' },
+  { name: 'tarot_playable', fmt: 'playable', cat: 'astrology', page: '/tool/tarot.html' },
+  { name: 'tarot_deep_unlock', fmt: 'rewarded', cat: 'astrology', page: '/tool/tarot.html' },
+  { name: 'ziwei_native', fmt: 'native', cat: 'astrology', page: '/tool/ziwei.html' },
+  { name: 'ziwei_ai_result', fmt: 'ai_result', cat: 'astrology', page: '/tool/ziwei.html' },
+  { name: 'ziwei_task', fmt: 'ai_task', cat: 'astrology', page: '/tool/ziwei.html' },
+  { name: 'mystic_native', fmt: 'native', cat: 'astrology', page: '/tool/astro/' },
+  { name: 't2i_native', fmt: 'native', cat: 'tools', page: '/tool/image-tool.html' },
+  { name: 'writing_native', fmt: 'native', cat: 'tools', page: '/tool/writing-assistant.html' },
+  { name: 'writing_ai_result', fmt: 'ai_result', cat: 'tools', page: '/tool/writing-assistant.html' },
+  { name: 'writing_task', fmt: 'ai_task', cat: 'tools', page: '/tool/writing-assistant.html' },
+  { name: 'homework_ai_result', fmt: 'ai_result', cat: 'tools', page: '/tool/homework.html' },
+  { name: 'homework_banner', fmt: 'banner', cat: 'tools', page: '/tool/homework.html' },
+  // /all-formats.html（19 种形态展示页）：不挂真实计划就只能「竞价中…」到超时
+  { name: 'site_interstitial', fmt: 'interstitial', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_splash', fmt: 'splash', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_app_open', fmt: 'app_open', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_float', fmt: 'float', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_interactive', fmt: 'interactive', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_view', fmt: 'view', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_icon', fmt: 'icon', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_push', fmt: 'push', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_ai_inline', fmt: 'ai_inline', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_ai_followup', fmt: 'ai_followup', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'site_ai_reward', fmt: 'ai_reward', cat: 'astrology', page: '/all-formats.html' },
+  { name: 'mystic_deep_unlock', fmt: 'rewarded', cat: 'astrology', page: '/tool/astro/' },
 ];
 
 // 文案说的主题 → 落地页必须真的在讲这个主题。
@@ -90,14 +97,61 @@ function adCopy(b, fmt) {
   const htmlBody = pick(/class="al-body"[^>]*>([\s\S]*?)<\//);
   if (htmlTitle) return [htmlTitle, htmlBody].filter(Boolean).join(' ');
   if (ext.push && ext.push.title) return [ext.push.title, ext.push.body].filter(Boolean).join(' ');
+  if (ext.rw_title) return [ext.rw_title, ext.rw_cta].filter(Boolean).join(' ');
   if (fmt === 'native') {
     try { const j = JSON.parse(b.adm); return [j.title, j.body].filter(Boolean).join(' '); } catch (e) {}
   }
   return visibleText(b.adm);
 }
 
+function buildReq(unit, fmt, cat, placement, page) {
+  // 每次一个新的设备指纹：连续本地探针复用一个 fp 会撞频控/限速，把「没填充」误读成链路坏了。
+  const fp = 'verify_' + placement + '_' + Math.random().toString(36).slice(2, 8);
+  return {
+    id: 'v-' + Math.random().toString(36).slice(2),
+    at: 2, tmax: 800,
+    imp: [impFor(fmt, unit, cat, placement)],
+    site: { domain: 'dellai.xyz', page: 'https://dellai.xyz' + page },
+    device: {
+      ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120', os: 'Windows',
+      w: 1440, h: 900, language: 'zh-CN', js: 1, devicetype: 2,
+      geo: { country: 'CN' }, ext: { fp: fp },
+    },
+    user: {}, regs: {}, source: { fd: 1, tid: 'v-' + Math.random().toString(36).slice(2) },
+  };
+}
+
+// 产品归属（与 campaign_store.ownKeyOf 同口径）：/tool|/landing 后第一段，抹掉命名后缀
+function ownKey(url) {
+  try {
+    const p = new URL(String(url || ''), 'https://x/');
+    const m = p.pathname.toLowerCase().replace(/\/index\.html?$/, '').match(/^\/(?:tool|landing)\/([a-z0-9_-]+)/);
+    if (!m) return '';
+    const seg = m[1].replace(/\.html?$/, '').replace(/-(daily|tool|assistant|free|pro|lite|app|page)$/, '');
+    return p.hostname + '/' + (seg || m[1]);
+  } catch (e) { return ''; }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function bid(br) {
+  const r = await fetch(BASE + '/ssp/bid', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(br),
+  });
+  return r.json();
+}
+
+// 探针自身被反作弊限速（同一出口 IP 每分钟请求数）时，结果不可解释：
+// 必须说清楚是「探针被拦」，而不是笼统报成「没填充」—— 否则会误诊成投放链路坏了。
+function probeBlocked(j) {
+  const e = (j && j.ext) || {};
+  return e.blocked === true && (e.reasons || []).some(r => /IP_FREQ|IP_REPUTATION|DEVICE_FREQ/.test(String(r.code)));
+}
+
 (async () => {
-  const names = PLACEMENTS.map(p => p[0]);
+  const names = PLACEMENTS.map(p => p.name);
+  const boot = await (await fetch(BASE + '/api/publisher/boot?domain=dellai.xyz&placements=' + names.join(','))).json();
+  const placements = boot.placements || {};
   const fetchRetry = async (url, tries) => {
     let last;
     for (let i = 0; i < (tries || 3); i++) {
@@ -105,48 +159,41 @@ function adCopy(b, fmt) {
     }
     throw last;
   };
-  const bootRes = await fetch(BASE + '/api/publisher/boot?domain=dellai.xyz&placements=' + names.join(','));
-  const boot = await bootRes.json();
-  const placements = boot.placements || {};
 
   let failed = 0;
-  for (const [name, fmt, cat] of PLACEMENTS) {
-    const p = placements[name];
-    if (!p || !p.ad_unit_id) { console.log('SKIP', name, '（该域名下没有此广告位）'); continue; }
-    const br = {
-      id: 'v-' + Math.random().toString(36).slice(2),
-      at: 2, tmax: 800,
-      imp: [impFor(fmt, p.ad_unit_id, cat, name)],
-      site: { domain: 'dellai.xyz', page: 'https://dellai.xyz/tool/tarot.html' },
-      device: {
-        ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120', os: 'Windows',
-        w: 1440, h: 900, language: 'zh-CN', js: 1, devicetype: 2,
-        geo: { country: 'CN' }, ext: { fp: 'verify_' + name },
-      },
-      user: {}, regs: {}, source: { fd: 1, tid: 'v-' + Math.random().toString(36).slice(2) },
-    };
+  for (const P of PLACEMENTS) {
+    const p = placements[P.name];
+    if (!p || !p.ad_unit_id) { console.log('SKIP', P.name, '（该域名下没有此广告位）'); continue; }
+    const br = buildReq(p.ad_unit_id, P.fmt, P.cat, P.name, P.page);
     let j;
-    try {
-      j = await (await fetch(BASE + '/ssp/bid', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(br),
-      })).json();
-    } catch (e) {
-      console.log('FAIL', name, '请求失败', e.message); failed++; continue;
+    try { j = await bid(br); } catch (e) { console.log('FAIL', P.name, '请求失败', e.message); failed++; continue; }
+    await sleep(150);
+    if (probeBlocked(j)) {
+      console.log('BLOCK', P.name, '| 探针被反作弊限速，本次结果无效（稍后重跑即可，不是投放链路问题）');
+      failed++; continue;
     }
     const b = j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0];
-    if (!b) { console.log('FAIL', name, '无填充 nbr=' + (j.nbr || '?'), (j.ext && j.ext.code) || ''); failed++; continue; }
+    if (!b) { console.log('FAIL', P.name, '无填充 nbr=' + (j.nbr || '?'), (j.ext && j.ext.code) || ''); failed++; continue; }
 
     const ext = b.ext || {};
-    const text = adCopy(b, fmt);
-    const title = text;
-    const landing = String(ext.landing || (ext.push && ext.push.clickUrl) || '');
-    const landingIsClickTracker = fmt === 'push';
+    const text = adCopy(b, P.fmt);
+    const landing = String(ext.landing || ext.rw_landing || (ext.push && ext.push.clickUrl) || '');
+    const landingIsClickTracker = P.fmt === 'push';
     const problems = [];
 
-    if (title && PLACEHOLDER.test(title)) problems.push('占位标题：' + title);
+    if (text && PLACEHOLDER.test(text)) problems.push('占位标题：' + text);
     if (!landing) problems.push('没有落地页');
-    if (fmt === 'rewarded' && ext.rw_media_source === 'platform_fallback') problems.push('激励位用了平台兜底样片');
-    if (fmt === 'push' && !(ext.push && ext.push.title && ext.push.clickUrl)) problems.push('推送载荷为空（成交了却没内容）');
+    if (P.fmt === 'push' && !(ext.push && ext.push.title && ext.push.clickUrl)) problems.push('推送载荷为空（成交了却没内容）');
+
+    // 激励位：必须是真互动，不能是样片
+    if (P.fmt === 'rewarded') {
+      const adm = String(b.adm || '');
+      if (Number(ext.rw_interactive) !== 1) problems.push('激励位不是互动素材（rw_interactive≠1）');
+      if (ext.rw_kind && ['wheel', 'idiom'].indexOf(String(ext.rw_kind)) < 0) problems.push('未知互动玩法：' + ext.rw_kind);
+      if (!/id="cta"/.test(adm) || !/__rwDone/.test(adm)) problems.push('互动素材缺少完成桥/CTA');
+      if (ext.rw_media_source === 'platform_fallback') problems.push('激励位落了平台兜底样片');
+      if ((Number(ext.rw_duration_sec) || 0) < 8) problems.push('声明时长不足（' + ext.rw_duration_sec + 's）');
+    }
 
     if (landing && !landingIsClickTracker) {
       try {
@@ -154,13 +201,9 @@ function adCopy(b, fmt) {
         const body = await r.text();
         if (!r.ok) problems.push('落地页 ' + r.status);
         else {
-          // ① 主题必须对得上：说塔罗就要落到塔罗页，说作业就要落到作业页
           const topic = TOPICS.find(t => t[0].test(text));
           if (topic && !topic[1].test(body)) problems.push('落地页不是同一主题（文案讲「' + text.match(topic[0])[0] + '」）');
-          // ② 文案关键词至少命中一段。
-          //    ai_task 的题干是互动题、ai_* 的文案是“此刻的一句邀请”，都不是对落地页内容的逐字承诺，
-          //    它们只受上一条「主题要对应」约束（塔罗邀请→塔罗页，而不是→星座页）。
-          if (fmt !== 'ai_task' && fmt.indexOf('ai_') !== 0) {
+          if (P.fmt !== 'ai_task' && P.fmt !== 'rewarded' && P.fmt.indexOf('ai_') !== 0) {
             const keys = String(text).split(/[，。！？、：:,.!?\s\-—|/（）()]+/).filter(s => s.length >= 3).slice(0, 4);
             if (keys.length && !keys.some(k => body.indexOf(k) >= 0)) problems.push('落地页与文案不对应（未出现「' + keys[0] + '」）');
           }
@@ -168,9 +211,47 @@ function adCopy(b, fmt) {
       } catch (e) { problems.push('落地页不可达：' + e.message); }
     }
 
-    if (problems.length) { failed++; console.log('FAIL', name, '|', problems.join('；'), '|', landing); }
-    else console.log('OK  ', name, '|', text.slice(0, 28), '->', landing.replace('https://dellai.xyz', ''));
+    if (problems.length) { failed++; console.log('FAIL', P.name, '|', problems.join('；'), '|', landing); }
+    else {
+      const tag = P.fmt === 'rewarded' ? ('互动/' + (ext.rw_kind || '?')) : '';
+      console.log('OK  ', P.name, tag, '|', text.slice(0, 30), '->', landing.replace('https://dellai.xyz', ''));
+    }
   }
+
+  // ── 结构性检查 ①：同场竞争（引擎自己决策，而不是名单写死）──
+  const comp = placements.astro_native;
+  if (comp && comp.ad_unit_id) {
+    const seen = new Map();
+    for (let i = 0; i < 12; i++) {
+      const j = await bid(buildReq(comp.ad_unit_id, 'native', 'astrology', 'astro_native', '/tool/astrology.html')).catch(() => null);
+      await sleep(300);
+      const b = j && j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0];
+      if (!b) continue;
+      const cid = String((b.ext && b.ext.cid) || b.cid || '?');
+      seen.set(cid, (seen.get(cid) || 0) + 1);
+    }
+    const dist = [...seen.entries()].map(([k, v]) => k + '×' + v).join(' ');
+    if (seen.size >= 2) console.log('OK   同场竞争 | 星盘原生位 12 次竞价胜出计划：' + dist);
+    else { failed++; console.log('FAIL 同场竞争 | 12 次竞价只有 ' + seen.size + ' 条计划胜出（' + dist + '）——结果被名单写死，不是引擎决策'); }
+  }
+
+  // ── 结构性检查 ②：自投自页（塔罗页上塔罗自己的计划不得胜出）──
+  const tarotPage = placements.tarot_native;
+  if (tarotPage && tarotPage.ad_unit_id) {
+    let selfHit = 0, total = 0;
+    for (let i = 0; i < 12; i++) {
+      const j = await bid(buildReq(tarotPage.ad_unit_id, 'native', 'astrology', 'tarot_native', '/tool/tarot.html')).catch(() => null);
+      await sleep(300);
+      const b = j && j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0];
+      if (!b) continue;
+      total++;
+      const land = String((b.ext && (b.ext.landing || b.ext.rw_landing)) || '');
+      if (ownKey(land) === 'dellai.xyz/tarot') selfHit++;
+    }
+    if (selfHit === 0) console.log('OK   自投自页 | 塔罗页 ' + total + '/' + total + ' 次竞价无塔罗自投');
+    else { failed++; console.log('FAIL 自投自页 | 塔罗页出现 ' + selfHit + '/' + total + ' 次塔罗自己的计划胜出'); }
+  }
+
   console.log(failed ? ('\n' + failed + ' 项未通过') : '\n全部通过');
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error('FATAL', e.message); process.exit(1); });
