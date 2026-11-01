@@ -101,17 +101,40 @@ async function loadReport(){
   try{
     // admin 无 publisher 作用域：后端 admin 分支强制要求 ?publisher=（2026-10-27 走查），不传必 400。
     // 管理员进入时引导填一次域名（记 sessionStorage，本会话内不再问）；媒体登录走自身作用域不受影响。
+    // 【2026-11-02 修】原实现用 prompt() 要域名 —— IAB/无头环境没有原生弹窗，直接
+    //   ReferenceError → 整卡显示"加载失败：prompt() is not supported"。换成页内选择器：
+    //   输入框 + 查看按钮 + 快捷项（自有主域 dellai.xyz / 本机 127.0.0.1），回车等同点击。
     var q = 'days=7';
     if (window.Auth && Auth.role && Auth.role() === 'admin') {
       var dom = sessionStorage.getItem('pubapps_admin_publisher') || '';
-      if (!dom) dom = (prompt('管理员视角：请输入要查看的媒体域名（如 dellai.xyz）：') || '').trim();
-      if (!dom) { document.getElementById('kpi').innerHTML = '<div class="hint">管理员需指定媒体域名才能查看应用数据。</div>'; return; }
-      sessionStorage.setItem('pubapps_admin_publisher', dom);
+      if (!dom) {
+        document.getElementById('kpi').innerHTML =
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 2px">' +
+          '<span class="hint">管理员视角：输入要查看的媒体域名</span>' +
+          '<input id="pubDomainInput" placeholder="如 dellai.xyz" style="padding:6px 10px;border-radius:8px;border:1px solid #2a3650;background:#0e1626;color:#e6edf7;min-width:220px">' +
+          '<button class="b" id="pubDomainGo" type="button">查看</button>' +
+          '<button class="b" type="button" data-dom="dellai.xyz">dellai.xyz</button>' +
+          '<button class="b" type="button" data-dom="127.0.0.1">127.0.0.1</button>' +
+          '</div>';
+        var go = function () {
+          var v = (document.getElementById('pubDomainInput').value || '').trim();
+          if (!v) return;
+          sessionStorage.setItem('pubapps_admin_publisher', v);
+          loadReport();
+        };
+        document.getElementById('pubDomainGo').onclick = go;
+        document.getElementById('pubDomainInput').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(); });
+        Array.prototype.forEach.call(document.querySelectorAll('#kpi [data-dom]'), function (chip) {
+          chip.onclick = function () { sessionStorage.setItem('pubapps_admin_publisher', chip.getAttribute('data-dom')); loadReport(); };
+        });
+        document.getElementById('pubDomainInput').focus();
+        return;
+      }
       q += '&publisher=' + encodeURIComponent(dom);
     }
     const r = await window.Auth.api('/api/apps/telemetry/report?' + q);
     const d = await r.json();
-    if(!d.ok) throw new Error(d.error||'report failed');
+    if(!d.ok){ var err=new Error(d.error||'report failed'); err.status=r.status; throw err; }
     const rows = d.rows||[];
     const tot = rows.reduce((a,x)=>({pv:a.pv+x.pv,sess:a.sess+x.sessions,rev:a.rev+x.ad_revenue_cny}),{pv:0,sess:0,rev:0});
     document.getElementById('kpi').innerHTML =
@@ -139,7 +162,10 @@ async function loadReport(){
       '<td>'+(x.clicks?Math.round(x.ad_wins_30m/x.clicks*100)+'%':'—')+'</td></tr>'
     ).join('') : '<tr><td colspan="4" class="hint">还没有星门点击数据：星门（play-next）已挂 30 个产品页，点击经 track.js 上报 product_click 后这里会出现漏斗</td></tr>';
   }catch(e){
-    document.getElementById('kpi').textContent = '加载失败：'+e.message+'（需要开发者身份登录）';
+    // 【2026-11-02 修】"（需要开发者身份登录）"只在真 401 时提示——此前任何异常都挂这句，
+    //   连 prompt() 不支持的环境错误也被误导成登录问题。
+    var isAuth = e && (e.status === 401 || e.status === 403);
+    document.getElementById('kpi').textContent = '加载失败：'+e.message+(isAuth?'（需要开发者身份登录）':'');
     var ftb = document.querySelector('#tbl tbody');
     if (ftb && /加载中/.test(ftb.innerHTML)) ftb.innerHTML = '<tr><td colspan="14" class="hint">加载失败：'+String(e.message||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];})+'</td></tr>';
   }
