@@ -298,6 +298,14 @@ app.get('/api/demo/report', async (_, res) => {
             WHERE w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at>=NOW()-INTERVAL ? DAY`, [days]);
         if (cv && Number(cv.wins) > 0) aiCover = { wins: Number(cv.wins), covered: Number(cv.covered), rate: +(Number(cv.covered) / Number(cv.wins) * 100).toFixed(1) };
       } catch (e) {}
+      // ⑥ 分形态实景（2026-11-03 真实运营轮）：AI 原生位 vs 传统形态的真实成交对比。
+      // 此前 showcase 只有平台级聚合——开发者演示页"AI 原生有什么不一样"只能靠文字叙事，
+      // 页面上拿不出数字。这里是公开只读聚合（billable 且排除测试，与结算报表同口径）。
+      const [byfmt] = await pool.query(
+        `SELECT ad_format, COUNT(*) wins, COALESCE(SUM(price_micros),0) spend,
+                COALESCE(SUM(traffic_class='human'),0) human_wins, MAX(created_at) last_win
+           FROM bid_win_log WHERE ${winWhere} AND created_at>=NOW()-INTERVAL ? DAY
+          GROUP BY ad_format ORDER BY wins DESC LIMIT 24`, [SHOWCASE_PUB, days]).catch(() => [[]]);
       const spend7 = (Number(w7 && w7.spend) || 0) / 1e6;   // price_micros → 元
       res.json({
         ok: true,
@@ -317,6 +325,11 @@ app.get('/api/demo/report', async (_, res) => {
           first_win: wall && wall.first_win, last_win: wall && wall.last_win,
           conv_events_7d: (conv || []).map(r => ({ event_name: r.event_name, n: Number(r.n) })),
           ai_feature_cover: aiCover,
+          by_format_7d: (byfmt || []).map(r => ({
+            format: r.ad_format, wins: Number(r.wins) || 0,
+            spend_cny: +((Number(r.spend) || 0) / 1e6).toFixed(4),
+            human_wins: Number(r.human_wins) || 0, last_win: r.last_win,
+          })),
         },
         caliber: {
           wins: 'bid_win_log billable=1 且排除 is_test（与结算报表同口径）',

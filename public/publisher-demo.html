@@ -138,7 +138,8 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- ⑥ 完整体验汇总：主线验收（2026-11-01 从明细格提回主线，主线七步连续） -->
   <div class="panel" data-link="dev ops" style="margin:16px 0 14px">
     <h3 style="margin:0 0 6px">⑥ 完整体验汇总 <span class="tag">开发者链路 · 第 5 步 · 验收</span></h3>
-    <div class="sub" style="font-size:12px">上面几步跑完，每种形态的请求 → 竞价 → 渲染 → 结算结果都留痕在下面这张表——你接入后每天看到的也是同一份汇总（逐笔可追溯，见页尾进阶区「事件日志」）。</div>
+    <div class="sub" style="font-size:12px">上面几步跑完，每种形态的请求 → 竞价 → 渲染 → 结算结果都留痕在下面这张表——你接入后每天看到的也是同一份汇总（逐笔可追溯，见页尾进阶区「事件日志」）。<b>打开本页会自动演示一轮</b>（每会话一次，模拟完播），也可以点上面「一次性跑完」重跑。</div>
+    <div id="liveStrip" class="hint" style="margin-top:8px">正在加载平台实景数据…</div>
     <div class="tablewrap"><table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table></div>
   </div>
 
@@ -333,13 +334,22 @@ async function post(path,body){ const r=await fetch(path,{method:'POST',headers:
 function durToMs(s){ if(!s||s.indexOf(':')<0) return 52000; const p=s.split(':').map(Number); return (p[0]*3600+p[1]*60+p[2])*1000; }
 
 /* ===== 竞价 ===== */
+/* 演示单元映射（2026-11-03）：请求带真实 demo 单元 id——此前不带，全部落「(未知)」单元桶，
+ * 媒体报表无法按单元归因。app_open/float/interactive/view/icon/push 暂无演示单元，保持不带。 */
+const DEMO_UNITS={rewarded:'au_mvtuxb1rxbx0gj',interstitial:'au_mvtuxb2oj0kwk8',native:'au_mvtuxb3usv0vau',banner:'au_mvtuxb62mv4onn',mrec:'au_mvtuxb66tdeowy',splash:'au_mvtuxb6bcv45dp',playable:'au_mvtuxb6f4c31o4',ai_result:'au_mvtuxb4ppija8z',ai_hint:'au_mvtuxb51jtfk19',ai_task:'au_mvtuxb555wbjrq',ai_inline:'au_mvtv7y0abv52z0',ai_followup:'au_mvtv7y3de288lq',ai_reward:'au_mvtv7y41gagh3f'};
 async function bid(format, extraExt){
-  const id='demo_'+format+'_'+Date.now();
+  // ⚠ 请求 id 前缀不能是 demo_/probe_/qa-/walk/test-：命中 resolveTestMode 的合成流量自声明
+  // 规则（10-30）会被整单切进测试链路——is_test=1 候选为空 → 19 形态全部 NO_FILL。
+  // 「完整体验汇总一直是空的」的根因就是这个：演示页此前一直在拿自己的 demo_ 前缀把自己关进沙箱。
+  const id='pdemo-'+format+'_'+Date.now();
   // device 必须带 ua/os/w/h：反作弊据此判 bot 信号，缺字段会被整单拦截（演示页"6 形态不显示"的真实根因）
   // session_id：AI 原生形态按会话记忆"用户关过哪个位"，关闭后本会话不再下发
+  const uid=DEMO_UNITS[format]||'';
   const extExt = Object.assign({ cat:'astrology', ad_type:format, device_fp:FP, session_id: SESSION_ID }, extraExt||{});
+  if(uid) extExt.ad_unit_id=uid;
+  const impObj={ id, bidfloor:2.0, ext:extExt }; if(uid) impObj.tagid=uid;
   const body={ id, site:{domain:PUB(),keywords:'星座,塔罗,紫微,'+format},
-    imp:[{ id, bidfloor:2.0, ext:extExt }],
+    imp:[impObj],
     device:{ ua:navigator.userAgent||'', os:(navigator.platform||'web'), w:screen.width||0, h:screen.height||0, geo:{country:'CN'} } };
   const r=await post(PLATFORM()+'/ssp/bid',body); const j=await r.json();
   const seat=j.seatbid&&j.seatbid[0]; const b=seat&&seat.bid&&seat.bid[0];
@@ -667,6 +677,39 @@ function addSummary(fmt,type,result){
   tr.innerHTML=`<td>${fmt}</td><td>${type}</td><td>${result}</td>`;
 }
 
+/* ===== 平台实景条（2026-11-03 真实运营轮）：进页即有真实数据，不再"打开是空表" =====
+ * 数据源 /api/demo/showcase（公开只读，billable 且排除测试，与结算报表同口径）。
+ * 此前汇总表只在点「一次性跑完」后才填充——访客第一眼看到的是一张空表，
+ * "演示页体会不到 AI 原生位优势"的直接原因。现在：①首屏接平台 7 天实景 +
+ * 分形态对比（ai_task/ai_result 与激励视频同台）；②每会话自动跑一轮演示。 */
+const FMT_CN_DEMO={rewarded:'激励视频',ai_task:'AI任务奖励',ai_result:'AI答案赞助',ai_inline:'AI对话流内嵌',ai_hint:'AI生成提示',ai_followup:'AI追问建议',ai_reward:'AI自愿激励',native:'原生',banner:'横幅',mrec:'中矩形',playable:'试玩',interactive:'互动',view:'信息流',interstitial:'插屏',splash:'开屏',app_open:'应用打开',push:'推送',icon:'图标',float:'浮标'};
+async function loadLiveStrip(){
+  const el=document.getElementById('liveStrip'); if(!el) return;
+  try{
+    const r=await fetch('/api/demo/showcase'); const d=await r.json().catch(()=>null);
+    if(!r.ok||!d||!d.ok||!d.platform){ el.textContent='平台实景数据暂不可用（/api/demo/showcase）'; return; }
+    const p=d.platform;
+    const fmts=p.by_format_7d||[];
+    const aiWins=fmts.filter(x=>/^ai_/.test(x.format)).reduce((s,x)=>s+x.wins,0);
+    const aiSpend=fmts.filter(x=>/^ai_/.test(x.format)).reduce((s,x)=>s+x.spend_cny,0);
+    const rw=(fmts.find(x=>x.format==='rewarded')||{}).wins||0;
+    const aiNames=fmts.filter(x=>/^ai_/.test(x.format)).map(x=>(FMT_CN_DEMO[x.format]||x.format)+' '+x.wins).join(' · ');
+    const rows=fmts.slice(0,8).map(x=>{
+      const isAi=/^ai_/.test(x.format);
+      return `<tr${isAi?' style="background:rgba(139,92,246,.08)"':''}><td>${FMT_CN_DEMO[x.format]||x.format}${isAi?' <span style="color:#a78bfa;font-size:11px">AI原生</span>':''}</td><td style="text-align:right"><b>${x.wins}</b></td><td style="text-align:right">${x.human_wins}</td><td style="text-align:right">¥${x.spend_cny.toFixed(2)}</td></tr>`;
+    }).join('');
+    el.innerHTML='<div style="border:1px solid #26324a;border-radius:8px;padding:10px 12px;background:rgba(52,211,153,.04)">'+
+      '<b style="font-size:13px">平台实景（近 7 天 · 真实成交，非模拟）</b>　'+
+      '成交 <b>'+(p.wins_7d||0)+'</b> 笔 ｜ 广告主消耗 <b>¥'+(+(p.spend_7d_cny||0)).toFixed(2)+'</b> ｜ 开发者分成('+
+      Math.round((p.payout_rate||0.7)*100)+'%) <b style="color:#34d399">¥'+(+(p.publisher_revenue_7d_cny||0)).toFixed(2)+'</b> ｜ 在投计划 <b>'+(p.campaigns_active||0)+'</b> 条 · 活跃单元 <b>'+(p.units_live||0)+'</b> 个'+
+      '<div style="margin-top:6px;font-size:12px">其中 <b style="color:#a78bfa">AI 原生位（ai_result 答案赞助 + ai_task 任务奖励）合计 '+aiWins+' 笔 / ¥'+aiSpend.toFixed(2)+
+      (rw?(' ≈ 激励视频（'+rw+' 笔）的 '+(rw?(Math.round(aiWins/Math.max(1,rw)*10)/10):'-')+' 倍'):'')+
+      '</b>（'+(aiNames||'—')+'）——这是 AppLovin MAX / TopOn 没有的形态：广告在 AI 回答旁、在任务里，而不是一条贴片。</div>'+
+      (rows?('<table style="margin-top:8px;width:100%;max-width:560px;font-size:12px"><thead><tr><th style="text-align:left">形态</th><th style="text-align:right">7天成交</th><th style="text-align:right">其中真人</th><th style="text-align:right">消耗</th></tr></thead><tbody>'+rows+'</tbody></table>'):'')+
+      '<div class="hint" style="margin-top:4px">数据截至 '+(d.generated_at||'').replace('T',' ').slice(0,16)+' · '+(d.caliber&&d.caliber.wins||'')+'</div></div>';
+  }catch(e){ el.textContent='平台实景数据加载失败：'+e.message; }
+}
+
 /* ===== 注册 ===== */
 async function join(){
   // 2026-10-27 归一：演示库存媒体=demo.dellai.xyz（专用账号），演示密钥内嵌——不再页面自注册假想媒体
@@ -679,7 +722,10 @@ async function join(){
 async function runAll(){
   $('#sim')||0; const sim=$('#sim').checked;
   log('▶ 开始一次性跑完 '+FORMATS.length+' 种形态（含 6 种 AI 原生）'+(sim?'（模拟完播）':''),'y');
-  for(const f of FORMATS){ await runOne(f.fmt,sim); await new Promise(r=>setTimeout(r,250)); }
+  // 900ms 间隔（2026-11-03）：250ms 连发会触发 Cloudflare 浏览器签名拦截（error 1010），
+  // 后半段拿到的是 CF 拦截页而非 JSON（表现为「竞价异常: Unexpected token '<'」）。
+  // 放慢到接近真人节奏；治本需要在 CF 面板给 /ssp/* 加 WAF/Bot Fight 豁免（用户操作）。
+  for(const f of FORMATS){ await runOne(f.fmt,sim); await new Promise(r=>setTimeout(r,900)); }
   // 【2026-11-02 增】汇总条：填充率一眼可见——未填充也是真实结果（底价/品类/预算如实拦截），不是页面坏了
   const rows=[...$('#summary tbody').children];
   const ok=rows.filter(x=>x.textContent.indexOf('NO_FILL')<0).length;
@@ -694,6 +740,24 @@ buildCards();
 $('#fpmax').textContent='30';
 $('#rejoin').onclick=join;
 $('#runall').onclick=runAll;
+loadLiveStrip();
+// 每会话自动演示一轮（2026-11-03）：打开即跑，汇总表不再空白。
+// 自动跑时勾选「模拟完播」——奖励结算的裁决链路照走，只是跳过等视频；
+// 想看真机完播可取消勾选再点「一次性跑完」。
+try{
+  if(!sessionStorage.getItem('pd_autorun_v1')){
+    sessionStorage.setItem('pd_autorun_v1','1');
+    setTimeout(async function(){
+      try{
+        const sim=document.getElementById('sim');
+        if(sim && !sim.checked) sim.checked=true;
+        log('▶ 自动演示：进页 1 秒后自动跑一轮（每会话一次，模拟完播；点「一次性跑完」可重跑）','y');
+        await join();
+        await runAll();
+      }catch(e){ log('自动演示失败：'+e.message,'r'); }
+    }, 1000);
+  }
+}catch(e){}
 /* ===== ④-B AI 应用原生广告：意图识别驱动 ===== */
 // 交互特征（端侧抽取后的数值，原文不出设备）：第 4 轮、任务过半、正在产出选型清单
 // AI 原生位的端侧信号（9 个字段全给，供开发者照抄；字段名与服务端 normalize() 严格一致）
@@ -954,7 +1018,7 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
   </div>
 </div>
 
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
 <script src="/demo-roadmap.js?v=4f452082b9"></script>
