@@ -4013,7 +4013,7 @@ init().then(async () => {
     } catch (e) { console.warn('[platform_ops] 初始化失败：', e.message); }
     require('./routes_billing_admin')({ app, pool, security, resolveAdvScope, emitWebhook: (t, o, ev, p) => emitWebhook && emitWebhook(t, o, ev, p) });
     // 扫码充值（支付宝/微信收款码）：只有配了收款码才会对客户展示；入账一律走同一事务与人工核验
-    require('./routes_recharge_qr')({ app, pool, security, cache, creditAdvertiserTx: billingChain.creditAdvertiserTx, emitWebhook: (t, o, ev, p) => emitWebhook && emitWebhook(t, o, ev, p) });
+    require('./routes_recharge_qr')({ app, pool, security, cache, creditAdvertiserTx: billingChain.creditAdvertiserTx, logFunnelEvent: billingChain.logFunnelEvent, emitWebhook: (t, o, ev, p) => emitWebhook && emitWebhook(t, o, ev, p) });
     // 手机号注册/登录/短信验证码（未配短信服务商时验证码入口不出现，不做假按钮）
     require('./routes_phone_auth')({ app, pool, security, cache, acctSec });
   } catch (e) {

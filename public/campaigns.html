@@ -242,6 +242,12 @@
  <div><label id="bidlabel">目标 CPM(元)</label><input id="bidvalue" type="number" value="6" oninput="updateBudgetForecast(); updatePreflight()"></div>
  <div><label>底价(元/千次, 0=不限)</label><input id="bidfloor" type="number" min="0" step="0.1" placeholder="低于此价不参拍" oninput="updatePreflight()"></div>
  </div>
+ <!-- 【首投包】创建侧竞价环境：此前建议出价只在编辑弹窗（e_blout），新广告主第一次填出价时只能盲填。
+ 复用同一 bid-landscape API（按上方所选品类过滤，无 campaign 上下文则无"本计划"段）。只展示不回填——不替用户做决定。 -->
+ <div style="margin:-2px 0 10px;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+ <button type="button" class="ghost" style="font-size:12px;padding:5px 12px" onclick="showBidLandscapeCreate()">📊 查竞价环境（按上方品类）</button>
+ <span id="bl_create_out" class="hint"></span>
+ </div>
  <div id="aiFormatHint" class="hint" style="display:none;padding:10px;background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.2);border-radius:8px;margin-bottom:12px">
  💡 <b>AI 原生形态说明</b>：专为 LLM 应用设计的五个不打扰位（结果页内嵌 / 生成中赞助提示 / 自愿激励 / 对话流 / 追问建议）。选择后本计划<b>只投这些形态的广告位</b>（其余形态不参竞）。试点期建议配合「转化 CPA」目标 + 生成完成事件（generate_success）跑首批数据。
  </div>
@@ -1690,6 +1696,21 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  });
  }
  // 竞价环境：同品类清盘价分布 → 不同出价的估算胜率
+ // 创建表单版（首投包）：无 campaign 上下文，品类取创建表单当前所选；
+ // 注意表单里 'all'=「不限」不是真实品类 → 与空值同样不传参，走后端全站混样兜底。只展示不回填。
+ async function showBidLandscapeCreate(){
+ const out = document.getElementById('bl_create_out'); if(!out) return;
+ const raw = (document.getElementById('cat')||{}).value || '';
+ const cat = (raw && raw !== 'all') ? raw : '';
+ out.textContent = '加载中…';
+ try{
+ const r = await fetch('/api/advertiser/bid-landscape' + (cat ? ('?app_category=' + encodeURIComponent(cat) + '&days=14') : '?days=14'));
+ const d = await r.json().catch(()=>({}));
+ if(!r.ok || d.error){ out.textContent = '加载失败：' + (d.error || r.status); return; }
+ const sug = d.suggested || {};
+ out.innerHTML = '<b>' + escOpt(d.category || '全站') + '</b> 近 ' + (d.days || 14) + ' 天（样本 ' + (d.sample_size || 0) + '）：胜率 50% ↔ ¥' + (sug.win_rate_50_bid_cny ?? '—') + ' · 70% ↔ ¥' + (sug.win_rate_70_bid_cny ?? '—') + ' · 90% ↔ ¥' + (sug.win_rate_90_bid_cny ?? '—') + (d.insufficient ? ' · <span style="color:#fbbf24">样本不足 20，仅供参考</span>' : '');
+ }catch(e){ out.textContent = '网络错误：' + e.message; }
+ }
  async function showBidLandscape(){
  const out = document.getElementById('e_blout'); if(!out) return;
  const cid = (typeof editCache !== 'undefined' && editCache && editCache.id) ? editCache.id : 0;
@@ -2923,7 +2944,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=38cabb7d36"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/consent.js?v=61aa2013b8"></script>

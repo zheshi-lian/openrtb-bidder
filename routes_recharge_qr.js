@@ -26,7 +26,7 @@ function isImage(buf) {
 }
 
 module.exports = function register(ctx) {
-  const { app, pool, security, cache, creditAdvertiserTx, emitWebhook } = ctx || {};
+  const { app, pool, security, cache, creditAdvertiserTx, emitWebhook, logFunnelEvent } = ctx || {};
   if (!app || !pool || !security || !creditAdvertiserTx) throw new Error('[routes_recharge_qr] missing ctx');
 
   (async () => {
@@ -61,6 +61,7 @@ module.exports = function register(ctx) {
   // ── 客户侧 ──
   app.get('/api/advertiser/recharge-qr-config', security.requireAuth('advertiser', 'admin'), async (req, res) => {
     try {
+      if (req.account && req.account.t === 'advertiser' && logFunnelEvent) logFunnelEvent(req.account.s, 'recharge_viewed', { via: 'qr_config' });
       const c = await qrConfig();
       const [[s]] = await pool.query('SELECT low_balance_threshold_cny FROM advertiser_settings WHERE advertiser=?', [req.account.s]).catch(() => [[]]);
       res.json({ ok: true, channels: c.channels, min_cny: 1, auto_credit: c.auto_credit, note: c.note,
@@ -86,6 +87,7 @@ module.exports = function register(ctx) {
         [no, req.account.s, channel, amount, ORDER_TTL_MIN]);
       await security.logAudit(req, 'advertiser:recharge_order', req.account.s, 'no=' + no + ' ch=' + channel + ' amount=' + amount);
       const AUTO_CREDIT_MAX = Number(process.env.AUTO_CREDIT_MAX_CNY || 10);
+      if (logFunnelEvent) logFunnelEvent(req.account.s, 'recharge_order_created', { channel: channel, amount_cny: amount, auto_credit_eligible: (amount <= AUTO_CREDIT_MAX && c.auto_credit) });
       res.json({ ok: true, order_no: no, channel: channel, channel_name: ch.name, amount_cny: amount,
         qr_url: ch.qr_url, ttl_minutes: ORDER_TTL_MIN, auto_credit: c.auto_credit,
         tips: ['请使用' + ch.name + '扫描上方二维码付款，金额填 ' + amount + ' 元',

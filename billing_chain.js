@@ -276,6 +276,33 @@ async function checkLowBalance(cid) {
 // 客户把钱打过来并给出合同号/汇款流水 → 运营拿银行回单核对 → 批准时入账。
 // 库里的每一分余额都必须能追到一张凭证，这正是"明年接了支付网关也不会返工"的账务底座。
 //
+// 0) 广告主漏斗事件（极简自建表）：只记账务侧动作；竞价侧以 bid_win_log 为准，不在竞价热路径埋点。
+//    原则：埋点绝不影响主链路 —— 写失败静默跳过，表结构自建自愈。
+let funnelTableReady = null;
+function ensureFunnelTable() {
+  if (!funnelTableReady) {
+    funnelTableReady = pool.query(`CREATE TABLE IF NOT EXISTS adv_funnel_event (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      advertiser VARCHAR(128) NOT NULL DEFAULT '',
+      event VARCHAR(32) NOT NULL DEFAULT '',
+      props JSON NULL,
+      day DATE NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_afe_adv_day (advertiser, day),
+      INDEX idx_afe_event_day (event, day))`)
+      .then(() => {}).catch(e => { funnelTableReady = null; throw e; });
+  }
+  return funnelTableReady;
+}
+async function logFunnelEvent(advertiser, event, props) {
+  try {
+    if (!advertiser || !event) return;
+    await ensureFunnelTable();
+    await pool.query('INSERT INTO adv_funnel_event (advertiser,event,props,day) VALUES (?,?,?,CURDATE())',
+      [String(advertiser).slice(0, 128), String(event).slice(0, 32), props ? JSON.stringify(props) : null]);
+  } catch (e) { /* 埋点失败不影响账务 */ }
+}
+
 // 1) 入账与充值流水必须在同一事务：先加余额后写流水，中途失败会变成
 //    "余额多了却没有充值记录"，对账时对不上，而且是凭空多出来的钱。
 async function creditAdvertiserTx(adv, micros, operator, note, source) {
@@ -285,6 +312,7 @@ async function creditAdvertiserTx(adv, micros, operator, note, source) {
     await conn.query('INSERT INTO adv_balance (advertiser,balance_micros) VALUES (?,?) ON DUPLICATE KEY UPDATE balance_micros=balance_micros+VALUES(balance_micros)', [adv, micros]);
     await conn.query('INSERT INTO adv_recharge (advertiser,amount_micros,operator,note,source) VALUES (?,?,?,?,?)', [adv, micros, operator || '', String(note || '').slice(0, 200), source || 'admin_credit']);
     await conn.commit();
+    logFunnelEvent(adv, 'recharge_paid', { source: source || 'admin_credit', operator: operator || '', amount_cny: +(micros / 1e6).toFixed(2) });
     const [[row]] = await conn.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]);
     // 事件外发：订阅了 recharge.credited 的客户系统能实时拿到入账通知（无订阅则静默跳过）
     const emitWebhook = getEmitWebhook();
@@ -373,7 +401,10 @@ function mountRechargeAdmin(ctx) {
   // 广告主可见的线下充值指引：收款账户 / 最低金额 / 开票与到账说明。
   // 没有这个接口，"线下转账"就只是一句口号——客户根本不知道钱打给谁、打多少、多久到账。
   app.get('/api/advertiser/recharge-info', sec.requireAuth('advertiser', 'admin'), async (req, res) => {
-    try { res.json(await readRechargeInfo()); }
+    try {
+      if (req.account && req.account.t === 'advertiser') logFunnelEvent(req.account.s, 'recharge_viewed', { via: 'offline_info' });
+      res.json(await readRechargeInfo());
+    }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.put('/api/admin/recharge-info', sec.requireAuth('admin'), async (req, res) => {
@@ -491,5 +522,5 @@ function mountRechargeSelf(ctx) {
 }
 
 module.exports = { attach, notifyCore, cpaChargeHook, notifyInternal, checkLowBalance,
-  creditAdvertiserTx, readRechargeInfo, writeRechargeInfo,
+  creditAdvertiserTx, logFunnelEvent, readRechargeInfo, writeRechargeInfo,
   mountNotify, mountRechargeAdmin, mountRechargeSelf };
