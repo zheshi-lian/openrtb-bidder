@@ -348,6 +348,9 @@
     </div>
     <div class="d" id="mode-desc">点击按钮，向竞价引擎发一个真实的 OpenRTB 2.6 请求：下面会逐步点亮整条链路，并列出本次真实参拍的买方与出价。</div>
     <div class="d" id="mktBadge" style="margin-top:6px;font-size:12px;color:var(--mut)"><span class="tagline">读取买方生态…</span></div>
+    <div id="scnChips" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:12px;color:var(--mut)">换一个流量场景，看清行业 eCPM 差异性：</span>
+    </div>
 
     <div class="stage">
       <div class="slot">
@@ -372,8 +375,14 @@
     </div>
 
     <div class="card" style="margin-top:14px">
-      <div class="ch">③ 原始报文（OpenRTB 2.6 · 请求与响应）</div>
-      <pre id="raw">等待发起…</pre>
+      <div class="ch">③ 这个价贵不贵 · 行业真实基准对照（近 90 天竞胜记录）</div>
+      <div id="bench-info"><span class="tagline">等待发起…</span></div>
+      <div id="engine-view" class="tagline" style="margin-top:8px"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="ch">④ 原始报文导读（OpenRTB 2.6）· <span id="rawToggle" style="cursor:pointer;color:#c4b5fd" onclick="toggleRaw()">展开 ▸</span></div>
+      <div id="rawGuide" class="tagline">等待发起…</div>
+      <pre id="raw" style="display:none">等待发起…</pre>
     </div>
 
     <div class="small" style="margin-top:12px">
@@ -688,6 +697,37 @@
     { t: '⑦ 渲染 + 双端记账', s: '广告主扣费 / 媒体入账，逐笔可对账' }
   ];
   var bidCount = 0, autoTimer = null, running = false;
+  /* ── 流量场景（2026-11-03）：不同形态/品类的真实底价与行业基准差异，一键对比 ── */
+  var SCNS = [
+    { key:'banner',   label:'工具站 · 横幅',     adType:'banner',   floor:0.5, cat:'tools',     kw:'AI工具,效率' },
+    { key:'native',   label:'紫微 · 原生信息流', adType:'native',   floor:2,   cat:'astrology', kw:'紫微,命理,运势' },
+    { key:'rewarded', label:'星座 · 激励视频',   adType:'rewarded', floor:5,   cat:'astrology', kw:'星座,运势,解锁' },
+    { key:'playable', label:'塔罗 · 试玩',       adType:'playable', floor:2,   cat:'astrology', kw:'塔罗,占卜' }
+  ];
+  var curScn = SCNS[0];
+  (function renderScnChips(){
+    var box = document.getElementById('scnChips'); if (!box) return;
+    SCNS.forEach(function (s) {
+      var b = document.createElement('button');
+      b.className = 'btn ' + (s.key === 'banner' ? 'p' : 'g');
+      b.style.cssText = 'padding:6px 12px;font-size:12px';
+      b.textContent = s.label;
+      b.onclick = function () {
+        curScn = s;
+        var bs = box.querySelectorAll('button');
+        for (var i = 0; i < bs.length; i++) bs[i].className = 'btn g';
+        b.className = 'btn p';
+        liveBid();
+      };
+      box.appendChild(b);
+    });
+  })();
+  function toggleRaw(){
+    var raw = document.getElementById('raw'), tg = document.getElementById('rawToggle');
+    var show = raw.style.display === 'none';
+    raw.style.display = show ? 'block' : 'none';
+    tg.textContent = show ? '收起 ▾' : '展开 ▸';
+  }
   // 买方生态徽标（2026-11-03）：买方结构与文案同源——直接读 /api/dsp/active，
   // 自营做市期如实显示「自营 ×1」，外部 DSP 接入后页面自动跟上，不再靠手改文案。
   (function () {
@@ -729,10 +769,15 @@
     pipeInit(); pipeTo(0);
     wfEl.innerHTML = '<span class="tagline">等待买方响应…</span>';
     resEl.innerHTML = '<span class="tagline">竞价中…</span>';
+    var benchEl = document.getElementById('bench-info'), evEl = document.getElementById('engine-view'), guideEl = document.getElementById('rawGuide');
+    if (benchEl) benchEl.innerHTML = '<span class="tagline">行业基准读取中…</span>';
+    if (evEl) evEl.textContent = '';
+    if (guideEl) guideEl.textContent = '等待发起…';
     rawEl.textContent = '等待响应…';
     bidCount++;
-    var body = { id: 'home-' + Date.now(), imp: [{ id: 'imp-1', banner: { w: 300, h: 250 }, bidfloor: 0.5 }],
-      site: { domain: location.hostname || 'dellai.xyz' }, device: { ua: navigator.userAgent, ip: '0.0.0.0' }, at: 2, tmax: 3000 };
+    var body = { id: 'home-' + Date.now(), imp: [{ id: 'imp-1', banner: { w: 300, h: 250 }, bidfloor: curScn.floor,
+      ext: { ad_type: curScn.adType, cat: curScn.cat } }],
+      site: { domain: location.hostname || 'dellai.xyz', keywords: curScn.kw }, device: { ua: navigator.userAgent, ip: '0.0.0.0' }, at: 2, tmax: 3000 };
     var t0 = performance.now();
     // 请求在飞行中：先把前置环节点亮（它们确实发生在服务端）
     var pre = [pipeTo(1), sleep(260).then(function(){ pipeTo(2); }), sleep(520).then(function(){ pipeTo(3); })];
@@ -814,6 +859,53 @@
           second_price_micros: wf && wf.second_price_micros, auction: wf && wf.auction } } };
       rawEl.textContent = '// 请求 POST /openrtb2/bid\n' + JSON.stringify(body, null, 2) +
         '\n\n// 响应（节选）\n' + JSON.stringify(respBrief, null, 2);
+    /* ── ③ 行业基准对照 + 引擎视线 + 报文导读（2026-11-03）：单买方也要把「价怎么来的」讲透 ── */
+    var benchEl = document.getElementById('bench-info'), evEl = document.getElementById('engine-view'), guideEl = document.getElementById('rawGuide');
+    var fmtLabel = curScn.label;
+    fetch('/api/public/ecpm-benchmark?format=' + curScn.adType + '&_ts=' + Date.now())
+      .then(function (r) { return r.json(); }).then(function (bk) {
+        if (!benchEl) return;
+        if (!bk || !bk.ok || bk.thin || !bk.p50) {
+          benchEl.innerHTML = '<div class="tagline">' + esc(fmtLabel) + '：该形态真实成交样本尚不足（' + esc(String((bk && bk.n) || 0)) + ' 条），暂不提供基准对比——宁缺勿错。</div>';
+          return;
+        }
+        var p50 = Number(bk.p50) || 0, p75 = Number(bk.p75) || 0;
+        var topBidCpm = seats.length ? Math.max.apply(null, seats.map(function (s) { return (s.bid_micros || 0) / 1e6; })) : price;
+        var scaleMax = Math.max(p75, topBidCpm) * 1.25 || 1;
+        function pos(v) { return Math.max(2, Math.min(98, v / scaleMax * 100)); }
+        var verdict = topBidCpm >= p75 ? '达到 P75（行业前 1/4）' : (topBidCpm >= p50 ? '达到 P50（行业中位）' : '低于 P50 —— 演示流量无真实上下文，兜底需求方低价保填充；真实产品单元成交见各产品页实拍');
+        benchEl.innerHTML =
+          '<div style="font-size:12px;color:var(--mut)">' + esc(bk.unit || 'CPM 元/千次') + ' · 样本 n=' + esc(String(bk.n)) + ' · 近 ' + esc(String(bk.window_days)) + ' 天（不含测试流量）</div>' +
+          '<div style="position:relative;height:26px;background:rgba(139,92,246,.08);border-radius:6px;margin-top:6px">' +
+            '<div style="position:absolute;left:' + pos(p50) + '%;top:0;bottom:0;width:2px;background:#c4b5fd" title="P50"></div>' +
+            '<div style="position:absolute;left:' + pos(p75) + '%;top:0;bottom:0;width:2px;background:#8b5cf6" title="P75"></div>' +
+            '<div style="position:absolute;left:' + pos(topBidCpm) + '%;top:2px;bottom:2px;width:3px;background:#34d399;border-radius:2px" title="本次出价"></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:14px;font-size:11px;color:var(--mut);margin-top:4px;flex-wrap:wrap">' +
+            '<span><i style="display:inline-block;width:8px;height:8px;background:#c4b5fd;border-radius:2px"></i> P50 ¥' + p50.toFixed(1) + '</span>' +
+            '<span><i style="display:inline-block;width:8px;height:8px;background:#8b5cf6;border-radius:2px"></i> P75 ¥' + p75.toFixed(1) + '</span>' +
+            '<span><i style="display:inline-block;width:8px;height:8px;background:#34d399;border-radius:2px"></i> 本次胜出 ¥' + topBidCpm.toFixed(1) + '</span>' +
+            '<span style="color:#e5e7eb">' + esc(verdict) + '</span>' +
+          '</div>';
+      }).catch(function () { if (benchEl) benchEl.innerHTML = ''; });
+    try {
+      var nbr2 = (d.ext && d.ext.no_bid_reasons) || null;
+      var skipped = 0, byReason = {};
+      if (nbr2 && nbr2.by_campaign && nbr2.by_campaign.length) {
+        skipped = nbr2.by_campaign.length;
+        nbr2.by_campaign.forEach(function (x) { byReason[x.reason] = (byReason[x.reason] || 0) + 1; });
+      }
+      var nbrTxt = Object.keys(byReason).map(function (k) { return k + '×' + byReason[k]; }).join(' · ');
+      var winCid = (d.ext && d.ext.cid) || (bid && bid.ext && bid.ext.cid) || '?';
+      evEl.innerHTML = '引擎视线：本场评估候选计划 ' + (nbr2 ? (nbr2.candidates || 0) : '—') + ' 个' +
+        (skipped ? ('，' + skipped + ' 个被规则拦下（' + esc(nbrTxt) + '）') : '，无规则拦截') +
+        (bid ? ('；胜出计划 #' + esc(String(winCid)) + ' —— 清盘价＝min(出价, 次高价＋¥0.01)') : '');
+    } catch (e) {}
+    if (guideEl) {
+      guideEl.innerHTML = '导读——请求侧看三处：<b>imp[0].bidfloor=' + curScn.floor + '</b>（底价门槛，低于它买方不报价）、' +
+        '<b>imp[0].ext.ad_type="' + esc(curScn.adType) + '"</b>（形态决定行业基准与素材）、<b>site.keywords</b>（意图信号）；' +
+        '响应侧看两处：<b>seatbid[0].price</b>（清盘价，CPM 元）、<b>ext.waterfall.seats</b>（每个买方及其出价）。';
+    }
     } catch (e) {
       pipeTo(0);
       resEl.innerHTML = '<span style="color:#f87171">❌ 请求失败：' + esc(e.message) + '</span>';
