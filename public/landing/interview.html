@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大厂面试官 1对1 模拟面试 · 试运营登记</title>
+<meta name="robots" content="noindex">
+<!-- 试投放活动落地页（首投包 P1）：付费流量入口，noindex 防自然流量污染口径 -->
+<style>
+  :root { --bg:#0f1117; --card:#171a23; --line:#2a2e3a; --tx:#e7e9f0; --sub:#9aa0ad; --acc:#8b5cf6; --acc2:#a78bfa; --ok:#34d399; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--tx); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; line-height:1.6; padding:20px 16px 48px; max-width:520px; margin:0 auto; }
+  .tag { display:inline-block; font-size:12px; color:var(--acc2); border:1px solid rgba(139,92,246,.35); border-radius:999px; padding:2px 10px; margin-bottom:12px; }
+  h1 { font-size:24px; line-height:1.35; margin-bottom:8px; }
+  h1 b { color:var(--acc2); }
+  .sub { color:var(--sub); font-size:14px; margin-bottom:18px; }
+  .points { margin:0 0 20px; padding:0; list-style:none; }
+  .points li { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; font-size:14px; }
+  .points b { color:var(--tx); }
+  .points span { color:var(--sub); font-size:12.5px; display:block; margin-top:2px; }
+  form { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:block; font-size:12.5px; color:var(--sub); margin:12px 0 4px; }
+  label:first-child { margin-top:0; }
+  label i { color:#f87171; font-style:normal; }
+  input,select { width:100%; background:#0f1117; border:1px solid var(--line); border-radius:8px; color:var(--tx); padding:10px 12px; font-size:15px; }
+  input:focus,select:focus { outline:none; border-color:var(--acc); }
+  .hp { position:absolute; left:-9999px; }
+  button { width:100%; margin-top:18px; background:var(--acc); color:#fff; border:0; border-radius:10px; padding:13px; font-size:16px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  .fine { font-size:11.5px; color:var(--sub); margin-top:12px; line-height:1.7; }
+  #msg { margin-top:10px; font-size:13px; min-height:18px; }
+  #msg.ok { color:var(--ok); } #msg.err { color:#f87171; }
+  #done { display:none; text-align:center; padding:28px 16px; }
+  #done .big { font-size:40px; margin-bottom:10px; }
+  #done h2 { font-size:18px; margin-bottom:8px; }
+  #done p { color:var(--sub); font-size:13.5px; }
+  .src { margin-top:22px; font-size:12px; color:var(--sub); text-align:center; }
+  .src a { color:var(--acc2); text-decoration:none; }
+</style>
+</head>
+<body>
+  <div id="main">
+    <span class="tag">试运营 · 名额有限</span>
+    <h1>面试总差一步？<b>大厂面试官</b>带你真刀真枪练一次</h1>
+    <p class="sub">1 对 1 匿名语音模拟面试，按你的目标公司与岗位匹配真实面试官，练完直接给反馈。</p>
+    <ul class="points">
+      <li><b>🎯 按目标岗位匹配</b><span>说清你的目标公司和岗位，匹配有对应实战经验的面试官</span></li>
+      <li><b>🎙️ 真人实战演练</b><span>不是题库背答案——完整走一遍真实面试流程</span></li>
+      <li><b>🛡️ 匿名沟通保护隐私</b><span>双向匿名，放心暴露短板，在职求职也不尴尬</span></li>
+    </ul>
+    <form id="f" autocomplete="off">
+      <label>称呼（选填）</label>
+      <input name="name" maxlength="20" placeholder="怎么称呼你">
+      <label><i>*</i> 微信号或手机号</label>
+      <input name="contact" maxlength="50" placeholder="用于面试顾问与你确认时间" required>
+      <label><i>*</i> 你当前的身份</label>
+      <select name="stage" required>
+        <option value="">请选择</option>
+        <option>应届生 · 秋招/春招</option>
+        <option>实习生 · 日常/暑期</option>
+        <option>在职 · 打算跳槽</option>
+        <option>海外留学 · 回国求职</option>
+        <option>其他</option>
+      </select>
+      <label>目标公司（选填）</label>
+      <input name="target_company" maxlength="50" placeholder="例如：字节跳动 / 腾讯 / 某银行总行">
+      <label>目标岗位（选填）</label>
+      <input name="target_role" maxlength="50" placeholder="例如：产品经理 / 后端开发 / 运营">
+      <label>期望什么时候开始</label>
+      <select name="timeline">
+        <option>一周内</option>
+        <option>一个月内</option>
+        <option>先了解，不着急</option>
+      </select>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off">
+      <button id="btn" type="submit">免费登记 · 预约模拟面试</button>
+      <div id="msg"></div>
+      <p class="fine">提交即表示同意将以上信息用于求职辅导服务匹配：顾问会与你联系确认需求与时间；你的需求也可能推荐给合作的面试辅导服务机构。信息不作其他用途，可随时要求删除。本页为试投放活动页，由 dellai.xyz 运营。</p>
+    </form>
+    <p class="src">服务形态参考：<a href="https://mymianba.com/" target="_blank" rel="noopener">面霸 · 真人模拟面试平台</a></p>
+  </div>
+  <div id="done">
+    <div class="big">✅</div>
+    <h2>登记成功</h2>
+    <p>顾问会尽快与你联系，确认目标公司和时间。<br>保持微信/手机畅通即可。</p>
+  </div>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search);
+  var imp = q.get('imp') || q.get('impid') || q.get('al_imp') || '';
+  var cid = q.get('cid') || '';
+  var pub = q.get('pub') || '';
+  document.getElementById('f').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var f = ev.target, msg = document.getElementById('msg'), btn = document.getElementById('btn');
+    msg.className = ''; msg.textContent = '';
+    if (!f.contact.value.trim() || f.contact.value.trim().length < 5) { msg.className='err'; msg.textContent='请填写有效的微信号或手机号'; return; }
+    if (!f.stage.value) { msg.className='err'; msg.textContent='请选择你的身份'; return; }
+    btn.disabled = true; btn.textContent = '提交中…';
+    fetch('/api/pilot/lead', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name: f.name.value.trim(), contact: f.contact.value.trim(), stage: f.stage.value,
+        target_company: f.target_company.value.trim(), target_role: f.target_role.value.trim(),
+        timeline: f.timeline.value, website: f.website.value,
+        imp_id: imp, campaign_id: Number(cid)||0, publisher: pub
+      })
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if (!d.ok) throw new Error(d.error || '提交失败');
+      document.getElementById('main').style.display = 'none';
+      document.getElementById('done').style.display = 'block';
+    }).catch(function(e){
+      msg.className = 'err'; msg.textContent = e.message || '网络错误，请稍后再试';
+      btn.disabled = false; btn.textContent = '免费登记 · 预约模拟面试';
+    });
+  });
+})();
+</script>
+</body>
+</html>
