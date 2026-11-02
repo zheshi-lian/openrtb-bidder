@@ -107,7 +107,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- ① 预算怎么变成曝光：eCPM′ 竞价模拟器 -->
   <div class="panel" data-link="adv dev">
     <h3 style="margin:0 0 6px">① 预算怎么变成曝光：eCPM′ 竞价模拟器 <span class="tag">出价 → 排序 → 赢得曝光</span></h3>
-    <div class="sub" style="font-size:12px">eCPM′ = 质量度 × 折算出价。<b>质量度按你的出价目标与行业自适应</b>。输入参数，实时看排序结果——为什么赢、差在哪，每个因子可拆开看。</div>
+    <div class="sub" style="font-size:12px">eCPM′ = 质量度 × 折算出价。<b>质量度按你的出价目标与行业自适应</b>。输入参数，实时看排序结果——为什么赢、差在哪，每个因子可拆开看。<br><span style="color:#fbbf24">当前线上排序按「有效出价 × 相关性 × 预算 / 频控」执行；eCPM′ 为旁路对照（shadow），启用将公告。</span></div>
     <div class="grid2">
       <div>
         <div style="margin-bottom:10px">
@@ -167,7 +167,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <!-- ② 每一分钱花在哪：实时出价瀑布流 -->
   <div class="panel" data-link="dev adv">
     <h3 style="margin:0 0 6px">② 每一分钱花在哪：实时出价瀑布流 <span class="tag">谁赢了 · 成交价多少</span></h3>
-    <div class="sub" style="font-size:12px">模拟一次竞价请求的完整流程：bid request → 多 DSP 响应 → eCPM′ 排序 → 最高价胜出 → 结算。<b>脚本示意</b>—— DSP 报价为固定剧本；要看每一次都不同的真实竞价，用页首主线「真实沙盒竞价」。</div>
+    <div class="sub" style="font-size:12px">模拟一次竞价请求的完整流程：bid request → 买方响应 → 排序 → 清盘价胜出 → 结算。<b>剧本示意（多买方为固定剧本）</b>—— 展示外部 DSP 接入后的同场形态；当前自营做市期实际参拍 1 家，每一次都不同的真实竞价用页首主线「真实沙盒竞价」。</div>
     <div class="log" id="waterfallLog">— 点击「模拟竞价请求」查看完整流程 —</div>
     <button id="simWaterfall" style="margin-top:10px">模拟一次竞价请求</button>
   </div>
@@ -499,7 +499,7 @@ function simWaterfall(){
           setTimeout(()=>{
             logWF(`⑥ eCPM′ 排序: DSP-B(¥0.92) > DSP-A(¥0.50) > DSP-C(¥0.36)`, 'g');
             setTimeout(()=>{
-              logWF(`⑦ 最高价胜出: DSP-B, eCPM′=¥0.92`, 'g');
+              logWF(`⑦ 清盘价胜出: DSP-B（结算＝min(出价, 次高价＋¥0.01)）`, 'g');
               setTimeout(()=>{
                 logWF(`⑧ 返回 bid response: adm=<VAST>..., crid=cr_xxx, price=¥5.0`, 'g');
                 setTimeout(()=>{

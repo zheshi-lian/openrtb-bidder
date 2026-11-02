@@ -54,7 +54,7 @@
     {
       "@type": "Question",
       "name": "激励视频广告的 eCPM 为什么更高？",
-      "acceptedAnswer": { "@type": "Answer", "text": "用户主动触发、看完才发奖励，完播意愿是常见广告形态里最高的一档；广告主愿意为高完播的展示付更高价。平台侧再由多 DSP 并发询价 + eCPM′ 排序 + 二价清算进一步抬高成交价。" }
+      "acceptedAnswer": { "@type": "Answer", "text": "用户主动触发、看完才发奖励，完播意愿是常见广告形态里最高的一档；广告主愿意为高完播的展示付更高价。平台侧再由买方询价 + 清盘价规则结算定价——当前自营做市期即出价成交，外部 DSP 接入后自动进入同场竞争。" }
     },
     {
       "@type": "Question",
@@ -130,7 +130,7 @@
   <section id="faq" class="faq">
     <h2>常见问题</h2>
     <details><summary>激励视频广告的 eCPM 为什么更高？</summary>
-      <p>用户主动触发、看完才发奖励，完播意愿是常见广告形态里最高的一档；广告主愿意为高完播的展示付更高价。平台侧再由多 DSP 并发询价 + eCPM′ 排序 + 二价清算进一步抬高成交价。</p></details>
+      <p>用户主动触发、看完才发奖励，完播意愿是常见广告形态里最高的一档；广告主愿意为高完播的展示付更高价。平台侧再由多 DSP 并发询价 + 同一条竞价链路 · 清盘价规则结算进一步抬高成交价。</p></details>
     <details><summary>激励视频的奖励会被刷吗？</summary>
       <p>完播结算由你的服务端发起：用 <code>api_key</code> 对完播数据做 HMAC-SHA256 签名后调用 <code>/ssp/reward</code>，平台校验通过才记成交；客户端伪造的“已看完”无法到账。<a href="/reward-demo.html">演示页</a>里能看到这条完整链路。</p></details>
     <details><summary>用户隐私怎么处理？</summary>

@@ -9,7 +9,7 @@
 <link rel="canonical" href="https://dellai.xyz/pricing.html">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"广告主的出价上限是多少？","acceptedAnswer":{"@type":"Answer","text":"AppLink 不设置出价上限。广告主根据预算和目标 ROI 自行设定出价，eCPM′ 排序引擎确保出价合理转化为效果。实际胜出价格按二价清算，通常低于您的出价。"}},
+{"@type":"Question","name":"广告主的出价上限是多少？","acceptedAnswer":{"@type":"Answer","text":"AppLink 不设置出价上限。广告主根据预算和目标 ROI 自行设定出价，出价即预算上限，实际结算按清盘价规则执行。实际结算按清盘价规则 min(胜出价, 次高价＋¥0.01)——当前自营做市期结算价即您的出价，外部 DSP 接入后恢复竞争性清盘。"}},
 {"@type":"Question","name":"媒体的分成比例可以调整吗？","acceptedAnswer":{"@type":"Answer","text":"默认分成比例为 70%。根据媒体流量规模、品类和接入深度可协商调整，具体方案请联系运营获取定制报价。"}},
 {"@type":"Question","name":"结算周期是怎样的？","acceptedAnswer":{"@type":"Answer","text":"平台提供实时结算（按实际消耗逐笔扣费/入账）和月结两种方式。实时结算通过 S2S HMAC 签收回执确认，月结于每月 5 日生成上月对账单。"}},
 {"@type":"Question","name":"对账发现差异怎么申诉？","acceptedAnswer":{"@type":"Answer","text":"在争议申诉页提交即可：申诉自动创建为高优先级工单送达运营，48 小时内响应。竞价日志与 HMAC 签名证据由平台服务端按 imp_id 逐笔核对，不需要自己准备材料。"}},
@@ -60,7 +60,7 @@ li b{color:var(--fg)}
       <div class="metrics">
         <div class="metric"><div class="k">最低充值</div><div class="v ok">无门槛</div></div>
         <div class="metric"><div class="k">结算方式</div><div class="v" style="font-size:14px">按实际消耗</div></div>
-        <div class="metric"><div class="k">计费口径</div><div class="v" style="font-size:14px">二价清算</div></div>
+        <div class="metric"><div class="k">计费口径</div><div class="v" style="font-size:14px">清盘价规则</div></div>
         <div class="metric"><div class="k">结算周期</div><div class="v" style="font-size:14px">实时 + 月结</div></div>
       </div>
       <ul>

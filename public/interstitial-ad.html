@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>插屏广告（Interstitial）· 全屏高曝光形态 · AppLink</title>
-<meta name="description" content="插屏广告：在页面切换、任务间隙弹出的一屏全屏推荐，曝光足、传达完整；创意沙箱渲染、随时可关闭。含实况演示与三步接入，与 16 种形态同场竞价、eCPM′ 排序、二价清算。">
+<meta name="description" content="插屏广告：在页面切换、任务间隙弹出的一屏全屏推荐，曝光足、传达完整；创意沙箱渲染、随时可关闭。含实况演示与三步接入，与 16 种形态同场竞价、同一条竞价链路 · 清盘价规则结算。">
 <link rel="canonical" href="https://dellai.xyz/interstitial-ad.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="插屏广告（Interstitial）· AppLink 全屏高曝光形态">
@@ -64,7 +64,7 @@
     {
       "@type": "Question",
       "name": "插屏的结算口径和其他形态一致吗？",
-      "acceptedAnswer": { "@type": "Answer", "text": "一致。所有形态走同一条竞价与结算链路：多买方同场竞价、eCPM′ 排序、二价清算，最终以服务端 S2S HMAC 签收回执记账，双端账本逐笔可对账。" }
+      "acceptedAnswer": { "@type": "Answer", "text": "一致。所有形态走同一条竞价与结算链路：多买方同场竞价、同一条竞价链路 · 清盘价规则结算，最终以服务端 S2S HMAC 签收回执记账，双端账本逐笔可对账。" }
     },
     {
       "@type": "Question",
@@ -134,7 +134,7 @@
     <details><summary>插屏会不会打扰用户体验？</summary>
       <p>建议把创意放进 iframe 沙箱渲染，并挂在页面切换或任务完成的停顿点；<a href="/publisher-demo.html">演示页</a>里插屏被限制在卡片视口内、右上角可随时关闭，同样的实现可以直接用在生产环境。</p></details>
     <details><summary>插屏的结算口径和其他形态一致吗？</summary>
-      <p>一致。所有形态走同一条竞价与结算链路：多买方同场竞价、eCPM′ 排序、二价清算，最终以服务端 S2S HMAC 签收回执记账，双端账本逐笔可对账。口径见 <a href="/compliance.html">合规与测试说明</a>。</p></details>
+      <p>一致。所有形态走同一条竞价与结算链路：多买方同场竞价、同一条竞价链路 · 清盘价规则结算，最终以服务端 S2S HMAC 签收回执记账，双端账本逐笔可对账。口径见 <a href="/compliance.html">合规与测试说明</a>。</p></details>
     <details><summary>接入插屏要多久？</summary>
       <p>与其余 HTML 创意形态一致：创建一个插屏广告位、一次竞价请求、一次曝光回传即可；完整字段与示例见 <a href="/docs.html">接入文档</a>，<a href="/publisher-demo.html">演示页</a>内当场可跑。</p></details>
   </section>
