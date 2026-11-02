@@ -37,6 +37,7 @@
       <div class="stat"><div class="v" id="ov_live">—</div><div class="l">在投计划 / 总计划</div></div>
     </div>
     <div class="hint" id="ovAt"></div>
+    <div class="hint" id="fmtStrip" style="margin-top:10px">—</div>
   </div>
 
   <div class="card">
@@ -95,11 +96,36 @@ async function loadAttr(){
     box.innerHTML=h;
   }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
 }
-window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); });
+window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); loadFmtStrip(); });
+/* 分形态效果速览（2026-11-03 真实运营轮）：KPI 是总量，形态是结构——广告主第一屏就要能
+ * 回答「ai_task/ai_result 与激励视频比怎么样」。dims=format 的 API 一直在，此前只藏在报表页；
+ * 与 adv-report「分形态效果速览」卡同源同口径。 */
+const FMT_CN_DASH = { rewarded:'激励视频', ai_task:'AI任务奖励', ai_result:'AI答案赞助', ai_inline:'AI对话流内嵌', ai_hint:'AI生成提示', ai_followup:'AI追问建议', ai_reward:'AI自愿激励', native:'原生', banner:'横幅', mrec:'中矩形', playable:'试玩', interactive:'互动', view:'信息流', interstitial:'插屏', splash:'开屏', app_open:'应用打开', push:'推送', icon:'图标', float:'浮标' };
+async function loadFmtStrip(){
+  const el = document.getElementById('fmtStrip'); if (!el) return;
+  try {
+    const d = await api('/api/advertiser/performance?dims=format&days=7');
+    if (d.error) { el.textContent = ''; return; }
+    const items = d.items || [];
+    if (!items.length) { el.textContent = '分形态：暂无曝光（需要有已过审计划 + 余额，参拍后这里会出现 ai_task/ai_result 与激励视频的对比）。'; return; }
+    const aiW = items.filter(x => /^ai_/.test(x.key)).reduce((s, x) => s + x.impressions, 0);
+    const rw = (items.find(x => x.key === 'rewarded') || {}).impressions || 0;
+    const chips = items.slice(0, 6).map(x => {
+      const isAi = /^ai_/.test(x.key);
+      return '<span style="display:inline-block;margin:2px 6px 2px 0;padding:3px 10px;border:1px solid ' + (isAi ? '#4c3a6e' : '#2a2f3a') + ';border-radius:12px;font-size:12px">'
+        + (FMT_CN_DASH[x.key] || x.key) + (isAi ? ' <span style="color:#a78bfa">AI原生</span>' : '')
+        + ' · <b>' + x.impressions + '</b> 次 · CTR ' + x.ctr + '% · eCPM ¥' + x.cpm_cny + '</span>';
+    }).join('');
+    el.innerHTML = '<b>近 7 天分形态：</b>' + chips
+      + (rw ? ('　<b style="color:#a78bfa">AI 原生合计 ' + aiW + ' 次' + (aiW >= rw ? (' ≥ 激励视频(' + rw + ')') : (' / 激励视频(' + rw + ')')) + '</b>') : '')
+      + '　<a href="/adv-report.html" style="color:#c4b5fd">完整对比 →</a>'
+      + ((d.internal_spend && d.internal_spend.wins > 0) ? ('<div style="margin-top:4px;color:#9aa0ad">另有内网/验证流量 ' + d.internal_spend.wins + ' 次 · ¥' + (+(d.internal_spend.spend_cny || 0)).toFixed(4) + '（不计入上方 KPI 口径）</div>') : '');
+  } catch (e) { el.textContent = ''; }
+}
 /* W0 · Agent 晨报已移至「我的概览」第一屏（/agent-report.js 唯一实现，2026-10-25）：
    本页不再重复拉取同一份报告；?copilot= 深链与右下角 Copilot 抽屉仍在本页可用。 */
 </script>
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/consent.js?v=61aa2013b8"></script>

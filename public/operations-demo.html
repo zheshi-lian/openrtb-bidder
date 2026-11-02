@@ -140,7 +140,7 @@
   </div>
 </div>
 
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/demo-roadmap.js?v=4f452082b9"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
@@ -176,6 +176,17 @@
       blk('③ 闭环口径（showcase）', [
         ['闭环持续', (p.loop_days||'—') + ' 天'], ['计费胜出', Number(p.wins_total||0).toLocaleString() + ' 次'],
         ['分成口径', Math.round((p.payout_rate||0.7)*100) + '%'], ['累计消耗', '¥' + Number(p.spend_total_cny||0).toFixed(2)]]) +
+      (function(){ // ④ 分形态实景（2026-11-03）：AI 原生位 vs 传统形态的真实成交结构
+        var bf = p.by_format_7d || []; if (!bf.length) return '';
+        var aiW = 0, aiS = 0, rw = 0;
+        bf.forEach(function(x){ if (/^ai_/.test(x.format)) { aiW += x.wins; aiS += x.spend_cny; } if (x.format === 'rewarded') rw = x.wins; });
+        var rows = bf.slice(0, 5).map(function(x){
+          var isAi = /^ai_/.test(x.format);
+          return '<tr><td>' + esc(x.format) + (isAi ? ' <span style="color:#a78bfa">AI原生</span>' : '') + '</td><td style="text-align:right">' + x.wins + '</td><td style="text-align:right">' + x.human_wins + '</td><td style="text-align:right">¥' + x.spend_cny.toFixed(2) + '</td></tr>';
+        }).join('');
+        return '<div class="blk"><h4>④ 近 7 天分形态实景（AI 原生合计 ' + aiW + ' 笔 / ¥' + aiS.toFixed(2) + (rw ? ' ≈ 激励视频（' + rw + ' 笔）的 ' + Math.round(aiW / Math.max(1, rw) * 10) / 10 + ' 倍' : '') + '）</h4>' +
+          '<table style="width:100%;max-width:480px;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:left">形态</th><th style="text-align:right">成交</th><th style="text-align:right">其中真人</th><th style="text-align:right">消耗</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      })() +
       (cal.label ? '<div class="blk"><h4>口径</h4><div style="font-size:12px;color:#8fa1c4">' + esc(cal.label) +
         ((cal.notes||[]).length ? '——' + esc(cal.notes[0]) : '') + '</div></div>' : '');
   }).catch(function (e) {

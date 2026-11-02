@@ -2500,6 +2500,32 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  return '<li class="'+cls+'"><b>'+icon+' '+x.label+'</b> · '+x.detail
  + (x.how ? (' <span style="color:#9aa0ad">→ '+x.how+'</span>') : '') + '</li>';
  }).join('');
+ // 增量诊断（2026-11-03 真实运营轮）：/api/campaign/:id/diagnose 给配置体检（block/warn），
+ // /api/advertiser/campaign/:id/diagnosis 给「引擎实测被拦原因 Top + 声明形态 vs 素材覆盖 +
+ // 探索保底资格」。配置对≠有量——品类填错/形态声明超素材库都会被引擎静默拦下（#220 实测
+ // 三轮调优才起量），两份数据拼在同一个弹窗里才完整。
+ let extra = '';
+ try {
+ const d2 = await (await fetch('/api/advertiser/campaign/'+cid+'/diagnosis')).json();
+ if (d2 && d2.ok) {
+ const SKIP_CN = { cat_mismatch_skip:'品类分层不匹配', no_creative_format:'素材形态缺口', format_target_skip:'形态声明未覆盖该请求', below_floor_precheck:'出价低于底价', creative_empty_precheck:'无可渲染素材', freq_cap_skip:'频控命中', pacing_skip:'日预算节奏控制', daypart_skip:'时段定向外', geo_mismatch:'地域不匹配', promo_app_vs_web:'App计划对Web流量' };
+ const skips = (d2.skips_since_boot||[]).slice(0,6).map(function(s){
+ return '<span style="display:inline-block;margin:2px 4px 0 0;padding:1px 8px;border:1px solid #3a2f2a;border-radius:10px;font-size:11px">'+_escName(SKIP_CN[s.reason]||s.reason)+' ×'+s.n+'</span>';
+ }).join('') || '<span class="hint">暂无被拦记录（本进程启动以来的计数）</span>';
+ const cr = d2.creatives||{};
+ const cov = (cr.declared_missing_coverage&&cr.declared_missing_coverage.length)
+ ? '<span style="color:#f87171">缺['+_escName(cr.declared_missing_coverage.join(','))+']</span>'
+ : '<span style="color:#34d399">覆盖完整</span>';
+ const ex = d2.explore||{};
+ extra = '<div style="margin-top:12px;border-top:1px solid #262b36;padding-top:10px">'
+ + '<div style="font-size:13px;font-weight:700;color:#c8ccd6;margin-bottom:6px">引擎实测（竞价侧真实拦截，实时）</div>'
+ + '<div style="font-size:12px;margin-bottom:4px"><b>近期被拦：</b>'+skips+'</div>'
+ + '<div style="font-size:12px;margin-bottom:4px"><b>素材覆盖：</b>已过审 '+cr.approved_count+' 条 ['+_escName((cr.formats||[]).join(','))+'] · 声明 ['+_escName((cr.declared_formats||[]).join(',')||'不限')+'] → '+cov+'</div>'
+ + '<div style="font-size:12px;margin-bottom:4px"><b>冷启动：</b>'+(ex.eligible?('探索保底生效中（剩 '+ex.days_left+' 天，每场约 '+Math.round((ex.prob||0)*100)+'% 概率新计划独占参竞）'):'不在探索期（计划须已声明开始时间且 ≤7 天）')+'</div>'
+ + ((d2.hints||[]).map(function(h){return '<div style="font-size:12px;color:#fbbf24">💡 '+_escName(h)+'</div>';}).join(''))
+ + '</div>';
+ }
+ } catch(e){}
  const overlay = document.createElement('div');
  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(3,8,20,.6);z-index:9999999;display:flex;align-items:center;justify-content:center';
  const box = document.createElement('div');
@@ -2507,7 +2533,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  box.innerHTML = '<div style="font-size:15px;font-weight:700;color:#eceef2;margin-bottom:4px">计划 #'+d.campaign.id+' · '+_escName(d.campaign.name)+' · 参拍诊断</div>'
  + '<div class="hint" style="margin-bottom:8px">结论：<b>'+_escName(d.verdict)+'</b>　（预算 ¥'+d.campaign.budget_cny+' · 目标 CPM ¥'+d.campaign.target_cpm_cny
  + ' · 品类 '+(d.campaign.app_category||'未设')+' · 地域 '+d.campaign.geo_country+'）</div>'
- + '<ul class="preflight-list">'+rows+'</ul>'
+ + '<ul class="preflight-list">'+rows+'</ul>' + extra
  + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">'
  + '<button style="background:#1e2129;color:#eceef2;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit" onclick="this.closest(\'div[style*=fixed]\').remove()">关闭</button></div>';
  overlay.appendChild(box); document.body.appendChild(overlay);
@@ -2944,7 +2970,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=38cabb7d36"></script>
+<script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
