@@ -3773,6 +3773,7 @@ require('./routes_landing_health')({ app, pool, security, resolveAdvScope }); //
 require('./routes_monitor')({ app, pool, security, resolveAdvScope }); // R2 持续监控：域名绑定/订阅/diff 报告
 require('./routes_visibility')({ app, pool, security }); // R3 AI 答案可见性（admin 看板，积累期）
 require('./routes_geo_services')({ app, pool, security, notify: pushAlertWebhook }); // 增长服务交付台：档案/月报/工单/代绑定
+require('./routes_geo_subscribe')({ app, pool, security }); // R-I：GEO 订阅/验证包自助下单（半自动收款，确认开通写交付链）
 // 免费 AI 小工具（星座运势 / AI 写作 / 家庭作业 / AI 美图）
 // 首页“免费增长小工具”入口；无需登录、不扣费，失败时走本地兜底，保证页面有结果。
 require('./routes_ai_tool')({ app, security, llm });

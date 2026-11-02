@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GEO 订阅与验证包 · 自助开通 — AppLink</title>
+<meta name="description" content="GEO 订阅（¥99–399/月）与投放验证包（¥2000）：自助下单，转账备注订单号，确认后自动开通。月报/工单/对账交付链同步启动。">
+<link rel="canonical" href="https://dellai.xyz/geo-subscribe.html">
+<style>
+  :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--line:#262a35}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1e2129 0%,var(--bg) 55%);color:var(--fg);font:14px/1.7 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 18px 70px}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 18px}
+  h2{font-size:16px;margin:22px 0 10px}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+  .plan{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;transition:border-color .15s}
+  .plan:hover{border-color:var(--acc)}
+  .plan.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+  .plan h3{margin:0 0 4px;font-size:15px}
+  .plan .p{font-size:22px;font-weight:800;color:#c4b5fd}
+  .plan .d{font-size:12px;color:var(--mut);margin-top:6px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:14px}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+  input{width:100%;padding:8px 10px;border:1px solid #343946;background:#12141a;color:var(--fg);border-radius:8px;font-size:13px}
+  button{padding:9px 18px;border:0;border-radius:8px;background:#8b5cf6;color:#fff;font-weight:700;font-size:13px;cursor:pointer;margin-top:12px}
+  button.ghost{background:transparent;border:1px solid #343946;color:var(--fg)}
+  .hint{background:#12141a;border:1px dashed #343946;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#c8ccd6;margin:10px 0;white-space:pre-wrap}
+  .ok{color:var(--ok)} .muted{color:var(--mut);font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th{color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:6px 8px;border-top:1px solid #1b2947}
+  .err{color:#f87171;font-size:13px;margin-top:8px}
+</style>
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
+</head>
+<body>
+<div class="wrap">
+  <h1>GEO 订阅与验证包 · 自助开通</h1>
+  <p class="sub">下单生成订单号 → 转账并备注订单号 → 标记已付 → 确认后自动开通（月报 / 工单 / 对账交付链同步启动）。</p>
+
+  <h2>① 选一档</h2>
+  <div class="plans" id="plans"></div>
+
+  <h2>② 下单</h2>
+  <div class="panel">
+    <label>联系方式（邮箱 / 微信号）— 开通与月报都发到这里</label>
+    <input id="contact" placeholder="you@example.com">
+    <label>要绑定的域名（可选，逗号分隔，订阅档适用）</label>
+    <input id="domains" placeholder="example.com, app.example.com">
+    <label>月数（验证包固定一次）</label>
+    <input id="months" type="number" value="1" min="1" max="12">
+    <button onclick="placeOrder()">生成订单</button>
+    <div id="orderOut"></div>
+    <div class="err" id="orderErr"></div>
+  </div>
+
+  <div class="panel" id="payPanel" style="display:none">
+    <h2 style="margin-top:0">③ 转账并标记</h2>
+    <div class="hint" id="payInfo"></div>
+    <label>转账凭证备注（转账时间 / 账号后四位，便于核对）</label>
+    <input id="payNote" placeholder="例：11-03 14:20 微信转账 尾号1234">
+    <button onclick="claimPaid()">我已转账</button>
+    <div id="claimOut"></div>
+  </div>
+
+  <h2>查进度</h2>
+  <div class="panel">
+    <label>联系方式</label>
+    <input id="qContact" placeholder="下单时填的联系方式">
+    <button class="ghost" onclick="queryStatus()">查询</button>
+    <div id="statusOut"></div>
+  </div>
+
+  <p class="muted">企业批量 / 对公转账 / 发票：联系运营走线下合同。投放额度充值（大额）走广告主后台充值通道。</p>
+</div>
+<script>
+let PLAN = null, LAST = null;
+const PAY_NAMES = { basic:'GEO 基础订阅', pro:'GEO PRO 订阅', flagship:'GEO 旗舰订阅', vpack:'投放验证包' };
+async function boot(){
+  const d = await (await fetch('/api/geo/subscribe/plans')).json();
+  const box = document.getElementById('plans');
+  box.innerHTML = '';
+  Object.entries(d.plans).forEach(([k, v]) => {
+    const div = document.createElement('div');
+    div.className = 'plan'; div.dataset.k = k;
+    div.innerHTML = '<h3>' + v.name + '</h3><div class="p">¥' + v.price_cny + '<span style="font-size:12px;color:#9aa0ad">/' + v.per + '</span></div><div class="d">' + v.desc + '</div>';
+    div.onclick = () => { document.querySelectorAll('.plan').forEach(e => e.classList.remove('on')); div.classList.add('on'); PLAN = k; };
+    box.appendChild(div);
+  });
+  document.getElementById('payInfo').textContent = d.pay_info;
+}
+async function placeOrder(){
+  const err = document.getElementById('orderErr'), out = document.getElementById('orderOut');
+  err.textContent = ''; out.innerHTML = '';
+  if (!PLAN) { err.textContent = '请先选择一档'; return; }
+  const r = await fetch('/api/geo/subscribe/order', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ plan: PLAN, contact: document.getElementById('contact').value.trim(),
+      domains: document.getElementById('domains').value.split(',').map(s=>s.trim()).filter(Boolean),
+      months: Number(document.getElementById('months').value) || 1 }) });
+  const d = await r.json();
+  if (!d.ok) { err.textContent = d.error || 'HTTP ' + r.status; return; }
+  LAST = d.order_no;
+  out.innerHTML = '<div class="ok">订单已生成：<b>' + d.order_no + '</b>（' + d.plan + '，¥' + d.amount_cny + '）</div>';
+  document.getElementById('payPanel').style.display = 'block';
+}
+async function claimPaid(){
+  const r = await fetch('/api/geo/subscribe/claim', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ order_no: LAST, pay_note: document.getElementById('payNote').value.trim() }) });
+  const d = await r.json();
+  document.getElementById('claimOut').innerHTML = d.ok ? '<div class="ok">已提交 ✓ ' + (d.note||'') + '</div>' : '<div class="err">' + d.error + '</div>';
+}
+async function queryStatus(){
+  const c = document.getElementById('qContact').value.trim();
+  if (!c) return;
+  const d = await (await fetch('/api/geo/subscribe/status?contact=' + encodeURIComponent(c))).json();
+  const rows = (d.orders||[]).map(o => '<tr><td>' + o.order_no + '</td><td>' + PAY_NAMES[o.plan] + '</td><td>¥' + o.amount_cny + '</td><td>' + o.status + '</td><td>' + (o.expires_at||'').slice(0,10) + '</td></tr>').join('');
+  document.getElementById('statusOut').innerHTML = '<table><tr><th>订单号</th><th>计划</th><th>金额</th><th>状态</th><th>到期</th></tr>' + (rows || '<tr><td colspan="5" class="muted">无订单</td></tr>') + '</table>';
+}
+boot();
+</script>
+</body>
+</html>
