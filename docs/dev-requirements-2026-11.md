@@ -118,3 +118,20 @@
 **口径纪律**：R-C/R-F/R-H 在验收门未过前，BP 中一律保持"规划中"标注；R-A 影子对比期间禁止宣称模型已升级。
 
 **2026-11-01 实施进度更新**：R-A 数据面 ✅（ai_signals 透传 + v5 双写）、R-B ✅（存量核实已实现）、R-D ✅（四类目+图谱+下拉）、R-E ✅（沙盒三端点实测）；R-C 维持等数据；R-F 触发式；R-H 待开发。
+
+---
+
+## R-J · Agent 化改造服务交付工具（2026-11-03 新增 · BP §5.0 L2，P1 小活）
+
+**背景**：AdCP/agentic commerce 标准落地（Criteo/Google/OpenAI 全在推），AI 应用与商家需要"让自己的服务被 agent 调用"——改造服务是 BP §5.0 L2 线性收入线，交付工具化才能 1 人服务 N 家。
+
+**范围**：
+1. llms.txt / llms-full 生成器（输入产品 URL → 抓取 → 输出结构化摘要，复用站群已有格式）；
+2. schema 检查器：FAQ/Product/Service 结构化数据体检（并入现有 seo-check 体检项）；
+3. AdCP 就绪报告：按 AdCP 术语逐项打勾（discover 语义/offer 字段/disclosure），给"改造前 vs 后"对比。
+
+**不做**：代客户运营 agent（咨询交付即可）；自动改客户页面（出报告与素材，客户自改或走代运营）。
+
+**验收**：一个真实客户 URL 走完 URL→llms.txt→schema 报告→AdCP 就绪报告，10 分钟内出全套装交付物。
+
+**工作量**：llms 生成器 0.5 天（复用站群脚本）/ schema 检查并入 seo-check 0.5 天 / AdCP 报告 1 天。
