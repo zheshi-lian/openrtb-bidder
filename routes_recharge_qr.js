@@ -65,7 +65,7 @@ module.exports = function register(ctx) {
       const [[s]] = await pool.query('SELECT low_balance_threshold_cny FROM advertiser_settings WHERE advertiser=?', [req.account.s]).catch(() => [[]]);
       res.json({ ok: true, channels: c.channels, min_cny: 1, auto_credit: c.auto_credit, note: c.note,
         flow: c.auto_credit
-          ? '扫码支付 → 网关回调自动入账'
+          ? '扫码支付 → 上传付款凭证 → ≤¥10 自动核账入账（每账号每日 1 单）→ 超过 ¥10 运营核对后入账'
           : '扫码支付 → 上传付款凭证 → 运营核对到账后入账（当前无支付网关，入账由运营确认）' });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -85,11 +85,14 @@ module.exports = function register(ctx) {
       await pool.query('INSERT INTO recharge_order (order_no,advertiser,channel,amount_cny,status,expires_at) VALUES (?,?,?,?,"pending",DATE_ADD(NOW(), INTERVAL ? MINUTE))',
         [no, req.account.s, channel, amount, ORDER_TTL_MIN]);
       await security.logAudit(req, 'advertiser:recharge_order', req.account.s, 'no=' + no + ' ch=' + channel + ' amount=' + amount);
+      const AUTO_CREDIT_MAX = Number(process.env.AUTO_CREDIT_MAX_CNY || 10);
       res.json({ ok: true, order_no: no, channel: channel, channel_name: ch.name, amount_cny: amount,
         qr_url: ch.qr_url, ttl_minutes: ORDER_TTL_MIN, auto_credit: c.auto_credit,
         tips: ['请使用' + ch.name + '扫描上方二维码付款，金额填 ' + amount + ' 元',
           '付款后请上传付款成功截图，并填写付款单号（微信/支付宝账单里的交易单号）',
-          '运营核对到账后余额才会增加；未上传凭证的订单不会被入账'] });
+          (amount <= AUTO_CREDIT_MAX && c.auto_credit)
+            ? '小额充值（≤¥' + AUTO_CREDIT_MAX + '，每账号每日 1 单）凭证上传即自动核账入账，无需等待运营'
+            : '运营核对到账后余额才会增加；未上传凭证的订单不会被入账'] });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.get('/api/advertiser/recharge-orders', security.requireAuth('advertiser', 'admin'), async (req, res) => {

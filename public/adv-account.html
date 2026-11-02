@@ -39,20 +39,25 @@
 
   <div class="panel"><h3 id="sec-billing" style="scroll-margin-top:76px">② 计费与支付</h3>
   <div style="background:#1e2129;border:1px solid #343946;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:12.5px;color:#c8ccd6;line-height:1.7"><b>💡 两套账的区别（极易混淆）</b><br>• <b>账户余额（钱包）</b>：决定你<b>能否参拍</b>。余额为 0 时，计划不会参与竞价、不会产生任何曝光。<br>• <b>计划预算</b>：决定<b>这条计划最多花多少</b>，是单条计划的花费上限。<br><span style="color:#9aa0ad">排查口诀：计划已充值但仍无曝光 → 先看账户余额是否为 0。</span></div>
-  <div class="grid3" id="pay_stats"><div class="stat"><div class="val" id="pay_balance">¥0</div><div class="lbl">账户余额</div></div><div class="stat"><div class="val" id="pay_threshold">¥100</div><div class="lbl">低余额提醒阈值</div></div><div class="stat"><div class="val">扫码充值</div><div class="lbl">入账方式（需运营核验）</div></div></div>
+  <div class="grid3" id="pay_stats"><div class="stat"><div class="val" id="pay_balance">¥0</div><div class="lbl">账户余额</div></div><div class="stat"><div class="val" id="pay_threshold">¥100</div><div class="lbl">低余额提醒阈值</div></div><div class="stat"><div class="val">扫码充值</div><div class="lbl">入账方式（≤¥10 自动）</div></div></div>
   <div class="row" style="margin-top:12px;align-items:end">
     <div><label>低余额提醒阈值(元)</label><input id="pm_threshold" type="number" min="0" value="100"></div>
     <div><label>&nbsp;</label><button onclick="savePayConfig()">保存提醒设置</button></div>
   </div>
   <div style="margin-top:14px"><h3 style="font-size:13px">充值</h3>
-  <div class="hint" style="margin-bottom:8px">使用<b>扫码充值</b>：用微信扫描收款码付款，上传付款截图与交易单号，运营核对到账后余额入账。</div>
+  <div class="hint" style="margin-bottom:8px">使用<b>扫码充值</b>：用微信扫描收款码付款，上传付款截图与交易单号——<b>≤¥10 小额凭证上传即自动入账</b>（每账号每日 1 单），超过 ¥10 由运营核对后入账。</div>
 
   <div id="qr_box" style="border:1px solid rgba(255,255,255,.10);border-radius:10px;padding:12px;margin-bottom:12px">
     <div style="font-weight:700;font-size:13px;margin-bottom:6px">方式一 · 扫码充值</div>
     <div id="qr_cfg" class="hint">加载中…</div>
     <div class="row" id="qr_form" style="margin-top:8px;align-items:end;display:none">
       <div><label>充值渠道</label><select id="qr_ch"></select></div>
-      <div><label>充值金额(元)</label><input id="qr_amt" type="number" min="1" step="1" placeholder="1000"></div>
+      <div><label>充值金额(元)</label><input id="qr_amt" type="number" min="1" step="0.01" placeholder="1000"></div>
+      <div><label>快捷金额</label><div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="ghost" style="padding:5px 10px;font-size:12px" onclick="qrPreset(9.9)">¥9.9 首充体验</button>
+        <button type="button" class="ghost" style="padding:5px 10px;font-size:12px" onclick="qrPreset(50)">¥50</button>
+        <button type="button" class="ghost" style="padding:5px 10px;font-size:12px" onclick="qrPreset(100)">¥100</button>
+      </div></div>
       <div><label>&nbsp;</label><button onclick="createQrOrder()" style="background:#34d399">生成充值单</button></div>
     </div>
     <div id="qr_panel" style="display:none;margin-top:10px">
@@ -67,7 +72,7 @@
           <ol class="hint" style="margin:8px 0;padding-left:18px;line-height:1.9">
             <li>用<b id="qr_ch_name2"></b>扫描左侧二维码，金额填 <b>¥<span id="qr_amount2"></span></b>（金额不符会导致无法核对）</li>
             <li>付款成功后，从微信/支付宝账单里复制<b>交易单号</b></li>
-            <li>在下方上传付款成功截图并填写交易单号，提交后等待运营核对</li>
+            <li>在下方上传付款成功截图并填写交易单号，提交后小额（≤¥10）自动核账入账，其余由运营核对</li>
           </ol>
           <div class="row" style="align-items:end">
             <div><label>交易单号</label><input id="qr_ref" placeholder="账单详情里的交易单号"></div>
@@ -360,9 +365,11 @@ async function rotateKey(){if(!confirm("重新生成后旧密钥立即失效，�
 try{const r=await Auth.api("/api/advertiser/key/rotate");const d=await r.json();
 UI.toast(d.api_key?"密钥已重新生成，请妥善保存":"生成失败",d.api_key?"ok":"err");loadKeys();}catch(e){UI.toast(e.message,"err");}}
 // ===== 扫码充值（支付宝 / 微信收款码）=====
-// 诚实口径：静态收款码没有 API，平台无法自动知道谁付了钱 → 必须"上传凭证 + 运营核对"。
-// 前端不承诺自动到账；等接入真支付网关后，这里把上传步骤换成轮询订单状态即可。
+// 诚实口径：静态收款码没有 API，平台无法自动知道谁付了钱 → 必须"上传凭证"。
+// ≤¥10 小额由后端自动核账（每账号每日 1 单，事后抽检）；超过 ¥10 仍是运营核对。
+// 等接入真支付网关后，这里把上传步骤换成轮询订单状态即可。
 let _qrTimer=null, _qrOrder=null;
+function qrPreset(v){ document.getElementById('qr_amt').value=v; createQrOrder(); }
 async function loadQrConfig(){
   const cfg=document.getElementById('qr_cfg'), form=document.getElementById('qr_form');
   try{
@@ -428,7 +435,7 @@ async function submitQrProof(){
     const data=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); });
     const r=await Auth.api('/api/advertiser/recharge-orders/'+_qrOrder.order_no+'/proof',{payer_ref:ref,screenshot:data},'POST');
     const d=await r.json().catch(()=>({}));
-    if(r.ok&&d.ok){ m.textContent='凭证已提交，等待运营核对到账（通常 1 个工作日内）。'; loadQrOrders(); }
+    if(r.ok&&d.ok){ m.textContent=(d.hint||'凭证已提交，等待运营核对到账（通常 1 个工作日内）。'); loadQrOrders(); }
     else m.textContent='提交失败：'+(d.error||'');
   }catch(e){ m.textContent='提交失败：'+e.message; }
 }
@@ -1059,7 +1066,7 @@ loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 loadSettlement();
 </script>
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=a540414d1f"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
