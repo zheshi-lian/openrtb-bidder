@@ -87,6 +87,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       <button class="ghost" id="rejoin" title="仅演示用：重新获取沙箱密钥跑通本页形态演示">重取沙箱密钥</button>
       <button class="ghost" id="runall">▶ 一次性跑完全部形态（引擎 19 位）</button>
       <label style="margin-left:8px"><input type="checkbox" id="sim"> 模拟完播(跳过看视频)</label>
+      <div id="fillbar" class="note" style="margin:10px 0 0;font-size:13px"></div>
     </div>
     <div class="kv" id="envbox">
       <b>api_key</b><span id="apikey" class="muted">— 未注册 —</span>
@@ -522,7 +523,7 @@ async function runOne(fmt, simulate){
     log(`[${fmt}] addView 入参: Activity=${viewExt.activity} @(${viewExt.x},${viewExt.y}) ${viewExt.w}×${viewExt.h}px`,'y');
   }
   let r; try{ r=await bid(fmt, viewExt); }catch(e){ st.textContent='竞价失败'; st.className='badge bad'; log('['+fmt+'] 竞价异常: '+e.message,'r'); return false; }
-  if(!r.bid){ const why=(r.raw&&r.raw.ext&&r.raw.ext.anticheat)||''; st.textContent='NO_FILL'; st.className='badge bad'; log('['+fmt+'] 无填充'+(why?('（反作弊：'+why+'）'):''),'r'); return false; }
+  if(!r.bid){ const why=(r.raw&&r.raw.ext&&r.raw.ext.anticheat)||''; st.textContent='NO_FILL'; st.className='badge bad'; log('['+fmt+'] 无填充'+(why?('（反作弊：'+why+'）'):''),'r'); addSummary(fmt,'—','NO_FILL（无买方出价——底价/品类/预算如实拦截）'); return false; }
   const adm=String(r.bid.adm||''); const ext=r.ext||{};
   st.textContent=(ext.adm_type||'-')+' · '+(ext.ad_format||'-'); st.className='badge ok';
   addSummary(fmt,(ext.adm_type||'-'),'展示成功');
@@ -679,7 +680,13 @@ async function runAll(){
   $('#sim')||0; const sim=$('#sim').checked;
   log('▶ 开始一次性跑完 '+FORMATS.length+' 种形态（含 6 种 AI 原生）'+(sim?'（模拟完播）':''),'y');
   for(const f of FORMATS){ await runOne(f.fmt,sim); await new Promise(r=>setTimeout(r,250)); }
-  log('▶ '+FORMATS.length+' 种形态演示结束，详见汇总表','g');
+  // 【2026-11-02 增】汇总条：填充率一眼可见——未填充也是真实结果（底价/品类/预算如实拦截），不是页面坏了
+  const rows=[...$('#summary tbody').children];
+  const ok=rows.filter(x=>x.textContent.indexOf('NO_FILL')<0).length;
+  const rate=Math.round(ok/FORMATS.length*100);
+  const fb=document.getElementById('fillbar');
+  if(fb) fb.innerHTML='本轮填充 <b style="color:#7ee">'+ok+'/'+FORMATS.length+'</b>（'+rate+'%）—— 未填充的形态是「真实没有买方出价」（底价/品类/预算任一不匹配都会如实展示），不是因为页面坏了。';
+  log('▶ '+FORMATS.length+' 种形态演示结束：填充 '+ok+'/'+FORMATS.length+'（'+rate+'%），详见汇总表','g');
 }
 
 /* ===== 初始化 ===== */

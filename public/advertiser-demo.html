@@ -79,7 +79,23 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <div class="journey">
     <div class="jstep"><div class="jn">1</div><h3>你定目标与预算</h3><div class="jd">日预算、出价目标（激活 / 付费 / ROAS）、行业。控制台：<a href="/growth-checklist.html" style="color:#a78bfa">开投准备清单</a> → <a href="/campaigns.html" style="color:#a78bfa">建计划</a>（支持 AI 一句话建计划：AI 拆字段、你确认后进审核）。</div></div>
     <div class="jstep"><div class="jn">2</div><h3>系统执行与调优</h3><div class="jd">定向、eCPM′ 出价、跨站流量分发、逐小时节奏调优——<b>下方「引擎内部」逐模块拆开验证</b>，每个决策可解释。</div></div>
-    <div class="jstep"><div class="jn">3</div><h3>每一笔可对账</h3><div class="jd">消耗 / 曝光 / 点击 / 转化逐笔落表。当场验证：<a href="/home.html#live" target="_blank" rel="noopener" style="color:#a78bfa">▶ 看一次真实竞价（新标签打开，不丢本页进度）</a>（参拍方、出价、二价结算、原始报文）· <a href="/operations-demo.html" style="color:#a78bfa">三本账互印</a> · 登录后看 <a href="/adv-report.html" style="color:#a78bfa">分维度报表</a>。</div></div>
+    <div class="jstep"><div class="jn">3</div><h3>每一笔可对账</h3><div class="jd">消耗 / 曝光 / 点击 / 转化逐笔落表。当场验证：<a href="/home.html#live" target="_blank" rel="noopener" style="color:#a78bfa">▶ 看一次真实竞价（新标签打开，不丢本页进度）</a>（参拍方、出价、二价结算、原始报文）· <a href="/operations-demo.html" style="color:#a78bfa">三本账互印</a> · 登录后看 <a href="/adv-report.html" style="color:#a78bfa">分维度报表</a>。· <button id="exp-ledger" style="background:none;border:1px solid #4c5a86;border-radius:999px;color:#a78bfa;padding:2px 12px;cursor:pointer;font-size:12px">⬇ 导出对账样例（JSON）</button></div></div>
+<script>
+(function(){
+  var b=document.getElementById('exp-ledger'); if(!b) return;
+  b.onclick=async function(){
+    b.textContent='导出中…';
+    try{
+      const pick=async u=>{ try{ const r=await fetch(u); return {endpoint:u,status:r.status,data:await r.json()}; }catch(e){ return {endpoint:u,error:String(e)}; } };
+      const bundle={exported_at:new Date().toISOString(),note:'公开端点真实聚合数据 · 三本账对账样例（imp_id 逐笔可追溯）',sources:[await pick('/api/demo/showcase'),await pick('/api/public/case-study')]};
+      const blob=new Blob([JSON.stringify(bundle,null,2)],{type:'application/json'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='applink-ledger-sample.json'; a.click();
+      b.textContent='✓ 已导出';
+    }catch(e){ b.textContent='导出失败:'+e.message; }
+    setTimeout(function(){ b.textContent='⬇ 导出对账样例（JSON）'; },3000);
+  };
+})();
+</script></div>
   </div>
   </div>
 </div>
