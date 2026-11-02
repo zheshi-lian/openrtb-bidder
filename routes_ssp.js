@@ -1076,7 +1076,8 @@ app.post('/ssp/bid', async (req, res) => {
         // 注意 safeJson 解析失败返回 {}（不是 null）——只判真值会让空对象通过，
         // 结果还是「成交了但 ext.push={}」。所以必须确认载荷里真的有内容。
         const _pj = cr.content ? safeJson(cr.content) : null;
-        let _pp = (_pj && typeof _pj === 'object' && !Array.isArray(_pj) && (_pj.title || _pj.body || _pj.clickUrl)) ? _pj : null;
+        let _pp = (_pj && typeof _pj === 'object' && !Array.isArray(_pj) && (_pj.title || _pj.body || _pj.clickUrl))
+          ? Object.assign(buildPush({ impid: best.bid.impid, cid: bestCid, publisher: publisher }), _pj) : null;
         if (!_pp) {
           const _pf = buildFormatAd('push', {
             impid: best.bid.impid, cid: bestCid, publisher,
