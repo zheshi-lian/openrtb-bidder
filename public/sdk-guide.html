@@ -61,7 +61,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
              max-age=31536000 immutable（缓存一年），哈希过期后媒体拿到的就是旧版 SDK。
              改为 /api/sdk/version 公示的稳定指针 ?v=stable（302 到当前真实版本，
              重定向本身只缓存 1 小时），升级 SDK 只改 pub_sdk.js 的 VERSION 即可全网跟上。 -->
-        <a class="dl alt2" href="/pub_sdk.js?v=dfc03c5bf3" download>⬇ pub_sdk.js</a>
+        <a class="dl alt2" href="/pub_sdk.js?v=4b3a72abd5" download>⬇ pub_sdk.js</a>
       </div>
       <div>
         <p class="hint">Unity（C#，全形态 + S2S 发奖证据上报）</p>
@@ -484,7 +484,7 @@ yield return AppLinkAds.Instance.Load("ai_result", onDone,
      ② admin.js 的登录门禁把【未登录访客】挡在文档外面，而 sitemap.js:241 的注释
      明确写了「SDK docs 未登录访客本来就该能看」——实现与决定相反。
      改为与同级一致的 sitemap.js + nav.js：未登录可看，且不再被判为孤儿控制台页。 -->
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=7ccd75581b"></script>

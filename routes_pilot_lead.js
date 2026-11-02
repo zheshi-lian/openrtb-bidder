@@ -90,6 +90,40 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 
+  // ── 互推落地归因（公开端点，对标 /imp 像素的公开性）────────────────────────
+  // 互推/外投点击经 openLanding 带 ?imp=&cid=&pub= 进站；pub_sdk 检测到参数即回传此处。
+  // 为什么不用 hub.ingestEvent：它会为每条事件写 conv_log type='conversion'——落地 PV
+  // 每页一条会把转化数灌水。这里直写 attrib_event（event=landing，不做 ROAS 口径）+
+  // 漏斗事件，24h 同 imp 去重。无 PII，限频与留资同思路。
+  app.post('/api/public/landing-attrib', async (req, res) => {
+    try {
+      const b = req.body || {};
+      const impId = String(b.imp_id || b.impid || '').slice(0, 64);
+      const clickId = String(b.click_id || '').slice(0, 48);
+      if (!impId && !clickId) return res.status(400).json({ ok: false, error: 'imp_id required' });
+      const ip = ip16(req);
+      await ensureTable();
+      const [[rl]] = await pool.query("SELECT COUNT(*) n FROM pilot_leads WHERE ip16=? AND created_at > NOW() - INTERVAL 1 HOUR", [ip]).catch(() => [[{ n: 0 }]]);
+      if (Number(rl && rl.n) > 60) return res.status(429).json({ ok: false, error: 'rate limited' });
+      let campaignId = Number(b.campaign_id) || 0, advertiser = '', publisher = String(b.publisher || '').slice(0, 128);
+      if (impId) {
+        const [[w]] = await pool.query(
+          'SELECT w.campaign_id, w.publisher, c.advertiser FROM bid_win_log w LEFT JOIN adv_campaign c ON c.id=w.campaign_id WHERE w.imp_id=? LIMIT 1', [impId]).catch(() => [[null]]);
+        if (w) { campaignId = campaignId || Number(w.campaign_id) || 0; publisher = publisher || String(w.publisher || ''); advertiser = String(w.advertiser || ''); }
+      }
+      if (!advertiser) return res.json({ ok: true, skipped: true, reason: 'imp 未匹配到在投计划' });
+      const [[dup]] = await pool.query(
+        "SELECT id FROM attrib_event WHERE event='landing' AND imp_id=? AND created_at > NOW() - INTERVAL 24 HOUR LIMIT 1", [impId]).catch(() => [[null]]);
+      if (dup) return res.json({ ok: true, dedup: true });
+      await pool.query(
+        "INSERT INTO attrib_event (advertiser,event_key,event,tier,click_id,imp_id,campaign_id,publisher,value_cny,currency,conversion,roas,props,consent,source,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())",
+        [advertiser, ('land_' + (impId || clickId)).slice(0, 64), 'landing', 'unmapped', clickId, impId, campaignId, publisher, 0, 'CNY', 0, 0,
+          JSON.stringify({ path: String((req.headers.referer || '')).slice(0, 200) }).slice(0, 2000), 1, 'pub_sdk']);
+      if (logFunnelEvent) logFunnelEvent(advertiser, 'landing_attrib', { campaign_id: campaignId, publisher: publisher.slice(0, 64) });
+      res.json({ ok: true, advertiser: advertiser, campaign_id: campaignId });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
+
   app.get('/api/admin/pilot/leads', security.requireAuth('admin'), async (req, res) => {
     try {
       const lim = Math.min(200, Number(req.query.limit) || 50);

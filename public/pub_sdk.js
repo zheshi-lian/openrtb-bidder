@@ -1602,6 +1602,23 @@
   try { global.dispatchEvent(new CustomEvent('al-sdk-ready', { detail: { version: VERSION } })); } catch (e) {}
   for (var qi = 0; qi < queue.length; qi++) { try { queue[qi](平台); } catch (e) { log('queued cmd error', e.message); } }
 
+  // ── 互推落地归因（2026-11-03）：URL 带 imp/cid 参数时自动回传"到达"事件 ──
+  // 互推/外投点击经 openLanding 带参数进站；此前工具页丢弃参数 → 只有点击账（/ssp/click），
+  // 没有"到达"账，互推效果无法按计划归因。会话内同一 imp 只报一次；失败静默不碰主功能。
+  (function () {
+    var lq; try { lq = new URLSearchParams(global.location.search); } catch (e) { return; }
+    var li = String(lq.get('imp') || lq.get('impid') || lq.get('al_imp') || '');
+    var lc = String(lq.get('al_click') || '');
+    if (!li && !lc) return;
+    try { if (global.sessionStorage.getItem('al_land_imp') === li) return; } catch (e2) {}
+    try { global.sessionStorage.setItem('al_land_imp', li); } catch (e3) {}
+    try {
+      fetch(BASE + '/api/public/landing-attrib', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ imp_id: li, click_id: lc, campaign_id: Number(lq.get('cid')) || 0, publisher: String(lq.get('pub') || '') }) }).catch(function () {});
+    } catch (e4) {}
+  })();
+
   // 无显式配置时自动扫描已有广告位（v1 行为兼容）
   var boot = function () {
     // 行为事件采集：publishable_key 可从脚本标签自动读；离场兜底 + 30s 周期冲刷（未满 20 条的零头）

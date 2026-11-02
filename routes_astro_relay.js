@@ -148,7 +148,8 @@ const PLACEMENTS = {
   tarot_task:           { hint: '塔罗-任务奖励位',         format: 'ai_task',   pk: 'tarot' },
   writing_ai_result:    { hint: '写作助手-AI答案赞助位',   format: 'ai_result', pk: 'writing' },
   writing_task:         { hint: '写作助手-任务奖励位',     format: 'ai_task',   pk: 'writing' },
-  homework_ai_result:   { hint: '家庭作业本-AI答案赞助位', format: 'ai_result', pk: 'homework' },
+  // homework_ai_result 已于 2026-11-03 移除：作业本页面撤下（noindex 保留），死条目无消费方
+  t2v_ai_result:        { hint: '文生视频-AI答案赞助位',   format: 'ai_result', pk: 'image' },
   t2v_ai_hint:          { hint: '文生视频-AI生成提示位',   format: 'ai_hint',   pk: 'image' },
   t2v_task:             { hint: '文生视频-任务奖励位',     format: 'ai_task',   pk: 'image' },
   astro_deep_unlock:    { hint: '星盘相位-激励位', format: 'rewarded', pk: 'astrology' },
