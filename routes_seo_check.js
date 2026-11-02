@@ -284,6 +284,121 @@ module.exports = function (ctx) {
     if (pool) landingHealth.recordCheck(pool, { url: out.finalUrl, score: data.finalScore, findings: data, source: 'public-tool' }).catch(() => {});
     res.json(Object.assign({ ok: true, cached: false }, data));
   });
+
+  // ── R-J：Agent 化改造服务交付工具（2026-11-03，BP §5.0 L2）─────────
+  // 共用守卫：safeUrl/hostAllowed/限跳——护栏只此一份，不另写抓取逻辑。
+  async function fetchFinal(raw) {
+    let u = safeUrl(/^https?:\/\//i.test(raw) ? raw : ('https://' + String(raw || '').trim()));
+    if (!u) return { error: '只支持 http/https，且不能带用户名密码' };
+    if (!(await hostAllowed(u.hostname))) return { error: '该域名解析到内网/保留地址，不予抓取（防 SSRF）' };
+    let cur = u, out = null;
+    for (let hop = 0; hop <= MAX_HOPS; hop++) {
+      const r = await grab(cur);
+      if (r.error) return { error: '抓取失败：' + r.error };
+      if (r.redirect) {
+        const nxt = safeUrl(new URL(r.redirect, cur).href);
+        if (!nxt || !(await hostAllowed(nxt.hostname))) return { error: '重定向目标不合法，已中止' };
+        cur = nxt; continue;
+      }
+      out = { res: r, finalUrl: cur.href, u: cur };
+      break;
+    }
+    return out || { error: '重定向次数超限' };
+  }
+  async function probePath(u, path) {
+    let cur = new URL(path, u);   // grab 期望 URL 对象（fetch u.href），传字符串会炸
+    for (let hop = 0; hop < 3; hop++) {
+      const r = await grab(cur);
+      if (r.error || !r.redirect) return r;
+      const nxt = safeUrl(new URL(r.redirect, cur).href);
+      if (!nxt || !(await hostAllowed(nxt.hostname))) return { status: 400, body: '' };
+      cur = nxt;
+    }
+    return { status: 400, body: '' };
+  }
+
+  // ① llms.txt 草稿生成器：URL → 站点结构化摘要（llms.txt 约定）。
+  //    交付物形态：客户把返回文本存为站点根目录 /llms.txt —— Agent 化改造 L2 线的核心交付物。
+  app.get('/api/seo/llms-generate', async (req, res) => {
+    const raw = String(req.query.url || '').trim();
+    if (!raw) return res.status(400).json({ error: 'url 必填' });
+    const f = await fetchFinal(raw);
+    if (f.error) return res.status(400).json({ ok: false, error: f.error });
+    const html = f.res.body || '';
+    const u = f.u;
+    const strip = (x) => String(x || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const title = strip(pick(html, /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i)) ||
+                  strip(pick(html, /<title[^>]*>([^<]+)<\/title>/i)) || u.hostname;
+    const desc = strip(pick(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i)) ||
+                 strip(pick(html, /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)/i)) || '';
+    const h1 = strip(pick(html, /<h1[^>]*>([\s\S]{0,200}?)<\/h1>/i)).slice(0, 120);
+    const h2s = (html.match(/<h2[^>]*>([\s\S]{0,200}?)<\/h2>/gi) || []).map(x => strip(x)).filter(Boolean).slice(0, 6);
+    const email = strip(pick(html, /[\w.+-]+@[\w-]+\.[\w.]{2,10}/)).slice(0, 80);
+    // 同源主要链接（导航/栏目），去重取前 10
+    const links = [];
+    const seenHref = new Set();
+    const re = /<a[^>]+href=["'](\/[^"#]*|https?:\/\/[^"']+)["'][^>]*>([\s\S]{0,120}?)<\/a>/gi;
+    let m;
+    while ((m = re.exec(html)) && links.length < 10) {
+      const href = m[1], t = strip(m[2]).slice(0, 60);
+      if (!t) continue;
+      const abs = href.startsWith('http') ? href : new URL(href, u).href;
+      if (!abs.startsWith(u.origin)) continue;
+      if (seenHref.has(abs)) continue;
+      seenHref.add(abs); links.push({ t, abs });
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    let out = '# ' + title + '\n\n';
+    if (desc) out += '> ' + desc + '\n\n';
+    out += '本文件是给 AI 助手与 Agent 的站点结构化摘要（llms.txt 约定）。草稿由 AppLink Agent 化改造工具于 ' + today + ' 自动生成——建议人工校对后放到站点根目录 /llms.txt。\n\n';
+    if (h1 && h1 !== title) out += '## 主页\n- [' + h1 + '](' + f.finalUrl + ')\n\n';
+    if (h2s.length) out += '## 主要内容\n' + h2s.map(h => '- ' + h).join('\n') + '\n\n';
+    if (links.length) out += '## 站点入口\n' + links.map(l => '- [' + l.t + '](' + l.abs + ')').join('\n') + '\n\n';
+    if (email) out += '## 联系\n- [联系我们](mailto:' + email + ')\n\n';
+    out += '## 给 Agent 的使用说明\n- 引用本页内容时请注明来源：' + f.finalUrl + '\n- 扩展上下文（每页正文摘要）可按 llms-full 约定扩展——如需代做，联系 AppLink。';
+    res.json({ ok: true, url: f.finalUrl, llms_txt: out,
+      usage: '将 llms_txt 内容保存为站点根目录 /llms.txt，并提交到搜索引擎与 AI 引擎可发现的位置。' });
+  });
+
+  // ② AdCP 就绪报告：按 agentic commerce 术语逐项体检，给"改造前 vs 后"的基线。
+  app.get('/api/seo/adcp-readiness', async (req, res) => {
+    const raw = String(req.query.url || '').trim();
+    if (!raw) return res.status(400).json({ error: 'url 必填' });
+    const f = await fetchFinal(raw);
+    if (f.error) return res.status(400).json({ ok: false, error: f.error });
+    const html = f.res.body || '';
+    const u = f.u;
+    const items = [];
+    const add = (item, ok, weight, fix) => items.push({ item, ok: !!ok, weight, fix: ok ? '' : fix });
+    add('HTTPS', u.protocol === 'https:', 10, '全站 HTTPS——agent 默认拒绝在非安全连接上交易');
+    let robotsTxt = '';
+    try { const rr = await probePath(u, '/robots.txt'); if (rr.body && rr.status < 300) robotsTxt = rr.body; } catch (e) {}
+    const ai = parseAiCrawlerAccess(robotsTxt);
+    const agentBlocked = ai.blocked.filter(b => /GPTBot|PerplexityBot|ClaudeBot|OAI-SearchBot/.test(b));
+    add('AI 爬虫放行（robots.txt）', agentBlocked.length === 0, 15,
+      agentBlocked.length ? 'robots.txt 屏蔽了 ' + agentBlocked.join('/') + '——引用型 agent 进不来，等于退出候选集' : '');
+    let llms = null;
+    try { const lr = await probePath(u, '/llms.txt'); if (lr.status >= 200 && lr.status < 300) llms = lr.body; } catch (e) {}
+    add('llms.txt（Agent 发现入口）', !!llms, 20, '缺 /llms.txt：agent 无法高效了解你——用本工具的 llms.txt 生成器产出草稿');
+    const hasLd = /application\/ld\+json/i.test(html);
+    add('JSON-LD 结构化数据', hasLd, 15, '缺 JSON-LD：agent 读不懂你的商品/服务——加 Product/Service/Organization 标记');
+    const ldTypes = (html.match(/"@type"\s*:\s*"([^"]+)"/g) || []).map(x => x.replace(/"@type"\s*:\s*"/, '').replace('"', ''));
+    const hasBiz = ldTypes.some(t => /product|service|organization|offer|faq/i.test(t));
+    add('商业实体标记（Product/Service/Organization）', hasBiz, 10, 'JSON-LD 里没有商业实体类型——agent 无法把你的内容当"可交易对象"');
+    const hasOg = /property=["']og:(title|description)["']/i.test(html);
+    add('OG 元数据（og:title/og:description）', hasOg, 10, '缺 OG 标签：分享与机器摘要没有可信标题');
+    const hasCanonical = /rel=["']canonical["']/i.test(html);
+    add('canonical URL', hasCanonical, 5, '缺 canonical：多 URL 副本会稀释 agent 的引用归属');
+    add('移动 viewport', /name=["']viewport["']/i.test(html), 5, '缺 viewport：agent 渲染与移动体验双输');
+    const hasContact = /mailto:|\/contact|联系我们|联系我/i.test(html);
+    add('可联系性（mailto/联系入口）', hasContact, 5, '无可联系入口：agent 无法替用户完成"联系"这个动作');
+    const hasPrice = /¥|\$|price|pricing|定价|价格/i.test(html);
+    add('价格/商品信号', hasPrice, 10, '页面无价格信号：agent 无法判断预算匹配度——哪怕"联系我们报价"也要写明');
+    const score = items.reduce((s, it) => s + (it.ok ? it.weight : 0), 0);
+    res.json({ ok: true, url: f.finalUrl, score, total: 100, items,
+      before_note: '本报告是改造前基线——整改后重跑本端点即可对比分数与逐项变化。',
+      ld_types: ldTypes.slice(0, 8), ai_crawlers: ai });
+  });
 };
 
 // 供巡检（landing_health.patrolTick）与控制台体检复用：完整跑一次体检并返回结果。
