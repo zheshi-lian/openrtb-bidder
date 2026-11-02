@@ -3818,6 +3818,7 @@ require('./routes_intent')({ app, pool, security, intentPrivacy, aiInteraction }
 require('./routes_smb_osint')({ app, pool, security, smbBenchmark, osintRadar }); // F 模块：SMB 同业基准 + 区域商业情报 OSINT
 require('./routes_smb_event')({ app, pool, security, smbEvent });
 require('./routes_voc')({ app, security, vocCleanroom });
+require('./routes_curve2_device')({ app, pool, security }); // 第二曲线实验模块：虚拟设备模拟器 + Agent 调用台账（设备为模拟器，流水为真账；仅本实验模块使用）
 require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor, rate }); // P0/P1：填充率监控 / Bid Landscape / 动态底价建议（2026-10-19）
 // 需求 v1 · D3：媒体自助 ads.txt / app-ads.txt（GET /api/publisher/ads-txt、POST .../verify），
 // 以及运营侧 seller_id 格式统一与测试数据清理（POST /api/admin/trust/normalize-seller-ids）。

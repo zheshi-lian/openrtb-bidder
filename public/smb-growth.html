@@ -4,8 +4,8 @@
 <meta charset="utf-8" />
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
-<script src="/admin.js?v=614708a5cf"></script><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>SMB 增长工作台 · 同业基准 + 区域商业情报 · AppLink</title>
+<script src="/admin.js?v=614708a5cf"></script><script>window.AUTH_NO_BAR = true;</script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SMB 增长工作台 · 第二曲线隔离区 · AppLink</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
 <style>code{background:#0c0d12;padding:1px 5px;border-radius:4px;color:#c4b5fd;font-size:12px}
@@ -18,17 +18,26 @@
 @media(max-width:900px){.grid2{grid-template-columns:1fr}.kpi{grid-template-columns:repeat(2,1fr)}}</style>
 </head>
 <body>
-<div id="ctop"></div>
-<!-- 隔离区声明：本页是做出来的【样例】，不是平台已上线能力，也不属于运营面的六个模块。
-     放在这里而不是藏在页脚，是为了让第一次点进来的人立刻知道"这是演示，不是台账"。 -->
-<header><b>示例 · SMB 增长工作台</b><span class="hint">本页是<b>示例 / 演示</b>：它展示"摄像机门店场景 + 事件库 + 同业基准 + 渠道分润"这条业务线长什么样，数据是种子数据，<b>不是平台日常运营要用的功能</b>，因此单独放在运营面六个模块之外，避免与真实的运营动作混在一起。</span></header>
+<!-- 演示说明：本页为演示环境，数据可现场灌入生成；业务口径与正式交付一致。 -->
+<header><b>演示 · SMB 增长工作台</b><span class="hint">本页数据为<b>演示数据</b>，可按各页签内的按钮现场灌入生成；
+    分润公式、验收标准、计费阶梯等业务口径与正式交付一致。本模块独立运行，与平台其他页面互不关联，
+    导航只用上方模块顶栏（未登录会先进入登录）。</span></header>
 <header><b>SMB 增长工作台</b><span class="hint">两个能力共用一套数据闭环：<b>同业基准</b>让客户为「经营结果」付费（而不是为云存储付费）；
     <b>区域商业情报</b>让渠道商从"被动等报修"变成"知道辖区正在发生什么"。<br>
-    合规底线：同业基准走 k-匿名净室（样本不足不出基准、只出分位数）；商业情报只用公开来源（不碰任何平台内用户行为）。</span></header>
+    合规底线：同业基准走 k-匿名净室（样本不足不出基准、只出分位数）；商业情报只用公开来源（不碰任何个人行为数据）。</span></header>
 <div class="wrap">
-  
 
-  <div class="tabs">
+  <!-- 机会模块横幅：本页（工作台）与对外引子页的缝合点，也是给演示人的动线入口 -->
+  <div class="card card-accent" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px">
+    <div style="flex:1 1 460px">
+      <b>向大华展示 · 机会模块</b>
+      <span class="hint">本模块 = <b>机会叙事 + 实证工作台</b>：机会逻辑（告警是门店最值钱的信号）、
+        三步路线图、试点招募与<b>演示动线脚本</b>都在引子页（模块首页）；下方 8 个页签是这套能力的实证台账。</span>
+    </div>
+    <div style="flex:0 0 auto"><a href="/second-curve.html" class="btn2" style="display:inline-block;text-decoration:none;white-space:nowrap">← 返回机会引子 / 演示动线（模块首页）</a></div>
+  </div>
+
+  <div class="tabs" id="workbench">
     <button id="tab6" class="on" onclick="showTab(6)">① 连锁总部 · 多店经营看板</button>
     <button id="tab1" onclick="showTab(1)">② 单店月报 · 指标上报</button>
     <button id="tab2" onclick="showTab(2)">③ 区域商业变动情报</button>
@@ -36,6 +45,7 @@
     <button id="tab4" onclick="showTab(4)">⑤ 真实数据源与合规治理</button>
     <button id="tab5" onclick="showTab(5)">⑥ 授权式 VOC（Shulex 替代）</button>
     <button id="tab7" onclick="showTab(7)">⑦ 龙虾主机 · 事件库与场景包验收</button>
+    <button id="tab8" onclick="showTab(8)">⑧ Agent 调用台账</button>
   </div>
 
   <!-- ② 单店月报 -->
@@ -221,7 +231,7 @@
       <div class="hint" id="vocWhy">加载中…</div>
     </div>
     <div class="card">
-      <h3>本平台的通道：只有三种，第四种在代码层拒绝</h3>
+      <h3>可用通道：只有三种，第四种在代码层拒绝</h3>
       <div class="tablewrap" id="vocChan">加载中…</div>
     </div>
     <div class="card">
@@ -330,10 +340,55 @@ App老是卡顿，登录不上很烦
       <div id="aiBox" style="margin-top:10px"></div>
     </div>
   </div>
+
+  <!-- ⑧ 值守指令台 + Agent 调用台账——设备为模拟器，流水为真账（routes_curve2_device.js） -->
+  <div class="tabpane" id="pane8">
+    <div class="card card-accent">
+      <h3>值守指令台 <span class="pill ok">现场可操作</span></h3>
+      <div class="hint">用一句自然语言指挥值守 Agent 操作设备——它解析指令、调用设备能力、把每一次调用记进台账。
+        <b>设备是模拟器（快照带 SIMULATED 水印），流水是真账（每次调用入库）。</b>
+        试试：<code>看下 3 号摄像头</code>、<code>东门有越界告警就抓图存档</code>、<code>仓库订阅告警</code>。</div>
+      <div class="row" style="margin-top:12px">
+        <div style="flex:1 1 380px"><label>对值守 Agent 下指令</label><input id="cvCmd" placeholder="如：看下 3 号摄像头 / 东门有越界告警就抓图存档" style="width:100%"></div>
+        <div style="flex:0 0 auto"><label style="visibility:hidden">.</label><br><button class="btn2" onclick="cvRunCmd()">执行</button></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label>设备</label><select id="cvDev" onchange="cvPresetOptions()"></select></div>
+        <div><label>预置位</label><select id="cvPreset"></select></div>
+        <div style="flex:0 0 auto"><label style="visibility:hidden">.</label><br>
+          <button onclick="cvQuick('snapshot')">抓图</button>
+          <button onclick="cvQuick('ptz')">云台</button>
+          <button onclick="cvQuick('subscribe')">订阅告警</button>
+          <button class="ghost" onclick="cvQuick('alarm')">触发越界告警（联动抓图）</button>
+          <button class="ghost" onclick="cvQuick('deny')">模拟未授权试探</button></div>
+      </div>
+      <div class="hint" id="cvMsg" style="margin-top:8px"></div>
+      <div id="cvSnap" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h3>Agent 调用台账（真实入库流水）</h3>
+      <div class="hint">这本账是"设备能力当服务卖"的核心凭证：设备主看得到每一笔，服务方算得清每一单，出了事三方翻同一本账。
+        分成比例示例：设备主 70% / 服务方 30%，具体按合作约定。</div>
+      <div class="kpi" id="acKpi" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:6px"><div style="flex:0 0 auto"><button class="ghost" onclick="loadCalls()">刷新台账</button></div></div>
+      <div class="tablewrap" id="acBox" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h3>计费阶梯与信任规则</h3>
+      <div class="tablewrap" id="acLadder"></div>
+      <div class="hint" style="margin-top:8px">这本账里最关键的一条规则：<b>无授权调用一律拒绝并留痕</b>——拒绝也进台账，
+        因为"谁在试探碰这台设备"本身就是设备主最想看的审计信息。</div>
+    </div>
+  </div>
 </div>
 
 <script>
-var TOKEN = (function(){ try{ return (JSON.parse(localStorage.getItem('applink_admin')||'{}')||{}).token || ''; }catch(e){ return ''; } })();
+var TOKEN = (function(){
+  // 会话读取兼容两种登录写入：login.html「记住我」写 localStorage，未勾选写 sessionStorage
+  // （此前只读 localStorage，未勾选的用户明明已登录却被本页判成未登录）。
+  try{ var raw = localStorage.getItem('applink_admin') || sessionStorage.getItem('applink_admin') || '';
+       return (JSON.parse(raw||'{}')||{}).token || ''; }catch(e){ return ''; }
+})();
 function api(path, method, body){
   var opt = { method: method||'GET', headers: { 'Authorization': 'Bearer '+TOKEN } };
   if (body) { opt.headers['Content-Type']='application/json'; opt.body = JSON.stringify(body); }
@@ -343,8 +398,24 @@ function api(path, method, body){
   });
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+/* ── 实验模块自管门禁（与 sitemap/console_top 派生门禁互为双保险）：
+   无会话一律弹登录，工作台界面对访客零透出。 ── */
+(function(){
+  if (!TOKEN) location.replace('/login.html?next=' + encodeURIComponent(location.pathname + location.search));
+})();
+/* ── #tabN 深链联动：#tabN → 激活对应页签并滚到工作台。
+   来源两处：公开引子页 /second-curve.html 的「雏形已跑通」深链按钮；本页页签栏自身的锚点直达。 ── */
+function handleHashTab(){
+  var m = (location.hash || '').match(/^#tab([1-8])$/);
+  if (!m) return;
+  showTab(Number(m[1]));
+  var el = document.getElementById('workbench');
+  if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+window.addEventListener('hashchange', handleHashTab);
+handleHashTab();
 function showTab(n){
-  for (var i=1;i<=7;i++){
+  for (var i=1;i<=8;i++){
     document.getElementById('pane'+i).className = (i===n?'tabpane on':'tabpane');
     var t=document.getElementById('tab'+i); if(t) t.className = (i===n?'on':'');
   }
@@ -460,7 +531,7 @@ async function loadOpps(){
   });
   document.getElementById('zBox').innerHTML = html + '</tbody></table></div><div class="hint" style="margin-top:6px">默认只列真实信号；演示信号已标注。</div>';
 }
-api('/api/osint/status').then(function(r){
+if (TOKEN) api('/api/osint/status').then(function(r){
   if (r.error) return;
   var html = '<div class="hint">'+esc(r.principle)+'</div>';
   (r.sources||[]).forEach(function(s){
@@ -716,7 +787,7 @@ async function loadAi(){
     '<div><b>¥'+esc(r.overage_cny)+'</b><span>本月 AI 增值费用</span></div></div>'+
     '<div class="hint" style="margin-top:8px">'+esc(r.note)+'</div>';
 }
-api('/api/smb-event/storage').then(function(s){
+if (TOKEN) api('/api/smb-event/storage').then(function(s){
   document.getElementById('eKpi').innerHTML =
     '<div><b>'+esc(s.saving_ratio)+'×</b><span>事件库 vs 全量云录像（纯事件口径）</span></div>'+
     '<div><b>'+esc(s.event_gb_month)+'GB</b><span>事件库/店/月（'+esc(s.events_per_store_month)+' 条）</span></div>'+
@@ -724,7 +795,7 @@ api('/api/smb-event/storage').then(function(s){
     '<div><b>'+esc(s.per_event_kb)+'KB</b><span>单条事件（含 30 秒片段）</span></div>';
   document.getElementById('eNote').textContent = s.note;
 });
-api('/api/smb-event/packs').then(function(ps){
+if (TOKEN) api('/api/smb-event/packs').then(function(ps){
   var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>场景包</th><th>硬件</th><th>模型</th><th>移动端</th><th>验收标准</th><th>报价</th></tr></thead><tbody>';
   (ps||[]).forEach(function(p){
     h += '<tr><td><b>'+esc(p.name)+'</b><br><span class="hint mono">'+esc(p.code)+'</span></td>'+
@@ -769,7 +840,7 @@ async function fetchReal(){
 }
 
 /* ── ④ 真实数据源治理 ── */
-api('/api/osint/sources').then(function(r){
+if (TOKEN) api('/api/osint/sources').then(function(r){
   if (r.error) return;
   var html = '';
   Object.keys(r.tiers||{}).forEach(function(k){
@@ -824,12 +895,12 @@ async function loadFetchLog(){
 }
 
 /* ── ⑤ 授权式 VOC ── */
-api('/api/voc/status').then(function(r){
+if (TOKEN) api('/api/voc/status').then(function(r){
   if (r.error) return;
   document.getElementById('vocWhy').innerHTML =
     '<b>爬电商评论的四条风险：</b><ul style="margin:6px 0 0 18px">'+(r.why_not_scrape||[]).map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>'+
     '<div style="margin-top:8px"><b>Shulex 类产品立得住，靠的是三件事：</b>'+(r.shulex_style_three_keys||[]).map(function(x){return '<span class="pill info" style="margin-right:6px">'+esc(x)+'</span>';}).join('')+'</div>'+
-    '<div style="margin-top:8px"><b>本平台净室纪律：</b>'+(r.cleanroom_rules||[]).map(function(x){return '<div class="hint">· '+esc(x)+'</div>';}).join('')+'</div>';
+    '<div style="margin-top:8px"><b>数据净室纪律：</b>'+(r.cleanroom_rules||[]).map(function(x){return '<div class="hint">· '+esc(x)+'</div>';}).join('')+'</div>';
 
   var t = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>通道</th><th>合法性</th><th>需要什么</th><th>说明</th></tr></thead><tbody>';
   Object.keys(r.our_channels||{}).forEach(function(k){
@@ -944,11 +1015,124 @@ async function readbackReport(){
   }
   box.innerHTML = html;
 }
+
+/* ── ⑧ 值守指令台 + Agent 调用台账（虚拟设备模拟器，流水真实入库）──
+   两个替换点已预留：指令解析（本地规则 → 真机阶段接 LLM）、设备（模拟器 → 大华直连 SDK）。 */
+var AGENT_CALL_LADDER = [
+  { tier: '只读', cap: '抓图（JPEG 单帧）', price: '¥0.05 / 次', note: '风险最低，默认开放给已登记 Agent' },
+  { tier: '只读', cap: '告警订阅（事件推送）', price: '¥2 / 路 / 月', note: '按日摊计入流水；只推结构化事件记录' },
+  { tier: '控制', cap: '云台（预置位 / 变焦）', price: '¥0.10 / 次', note: '需设备主逐台授权，可随时吊销' },
+  { tier: '处置', cap: '联动（派单 / 值守复核）', price: '按成交分成', note: '随结算网络开放；物理后果最高级，留痕最全' }
+];
+var CV_DEVICES = [];
+function cvCur(){
+  var id = document.getElementById('cvDev').value;
+  return CV_DEVICES.filter(function(d){ return d.id === id; })[0] || CV_DEVICES[0];
+}
+function cvPresetOptions(){
+  var d = cvCur(); if (!d) return;
+  document.getElementById('cvPreset').innerHTML = d.presets.map(function(p){ return '<option>' + esc(p) + '</option>'; }).join('');
+}
+function cvInit(){
+  api('/api/curve2/devices').then(function(r){
+    if (!r.ok) return;
+    CV_DEVICES = r.devices || [];
+    document.getElementById('cvDev').innerHTML = CV_DEVICES.map(function(d){ return '<option value="' + d.id + '">' + esc(d.label) + '</option>'; }).join('');
+    cvPresetOptions();
+    loadCalls();
+  }).catch(function(){});
+}
+function cvShow(r, snap){
+  var m = document.getElementById('cvMsg');
+  if (r.denied) m.innerHTML = '<span class="pill bad">已拒绝并留痕</span> ' + esc(r.note || '');
+  else if (r.ok === false) m.innerHTML = '<span class="pill bad">' + esc(r.error || '执行失败') + '</span>';
+  else if (snap) m.innerHTML = '<span class="pill ok">抓图成功</span> ' + esc(r.label) + ' · ' + esc(r.preset) + ' · 本次 ¥' + Number(r.fee_cny).toFixed(2) + (r.alarm ? ' · ' + esc(r.alarm) : '');
+  else m.innerHTML = '<span class="pill ok">已执行</span> ' + esc(r.label) + ' · 本次 ¥' + Number(r.fee_cny).toFixed(2) + (r.note ? ' · ' + esc(r.note) : '');
+  if (snap && r.image) document.getElementById('cvSnap').innerHTML =
+    '<img src="' + r.image + '" alt="设备快照" style="max-width:480px;width:100%;border:1px solid #2a2e3a;border-radius:8px">';
+  loadCalls();
+}
+function cvQuick(kind){
+  var d = cvCur(); if (!d) return;
+  var url = { snapshot: '/api/curve2/snapshot', ptz: '/api/curve2/ptz', subscribe: '/api/curve2/subscribe',
+              alarm: '/api/curve2/alarm', deny: '/api/curve2/deny-attempt' }[kind];
+  document.getElementById('cvMsg').textContent = '执行中…';
+  api(url, 'POST', { device: d.id, preset: document.getElementById('cvPreset').value })
+    .then(function(r){ cvShow(r, kind === 'snapshot' || kind === 'alarm'); });
+}
+/* 本地规则解析：覆盖演示语句形（「看下 3 号摄像头」「东门有越界告警就抓图存档」）；
+   真机阶段把这一段换成 LLM 意图解析，工具端点与台账不动。 */
+function cvParse(txt){
+  txt = String(txt).replace(/\s+/g, '');   // 归一化：去掉空格，让「3 号」也能命中「3号」
+  var ALIAS = [['东门','cam-03'],['西门','cam-04'],['收银','cam-01'],['后厨','cam-02'],['厨房','cam-02'],['仓库','cam-05'],
+               ['1号','cam-01'],['一号','cam-01'],['2号','cam-02'],['二号','cam-02'],['3号','cam-03'],['三号','cam-03'],
+               ['4号','cam-04'],['四号','cam-04'],['5号','cam-05'],['五号','cam-05']];
+  var dev = null, devLabel = '';
+  for (var i = 0; i < ALIAS.length; i++){ if (txt.indexOf(ALIAS[i][0]) >= 0){ dev = ALIAS[i][1]; devLabel = ALIAS[i][0]; break; } }
+  if (!dev) return null;
+  if (/越界|告警/.test(txt) && /抓图|存档|拍/.test(txt)) return { kind: 'alarm', device: dev, desc: devLabel + ' · 告警联动抓图' };
+  if (/订阅|推送/.test(txt)) return { kind: 'subscribe', device: dev, desc: devLabel + ' · 订阅告警' };
+  if (/抓图|看下|看一下|看看|查看|拍/.test(txt)) return { kind: 'snapshot', device: dev, desc: devLabel + ' · 抓图' };
+  if (/转|云台|预置位|看向/.test(txt)) return { kind: 'ptz', device: dev, desc: devLabel + ' · 云台' };
+  return null;
+}
+function cvRunCmd(){
+  var txt = document.getElementById('cvCmd').value.trim();
+  var m = document.getElementById('cvMsg');
+  if (!txt){ m.innerHTML = '<span class="pill warn">先输入一句指令</span>'; return; }
+  var cmd = cvParse(txt);
+  if (cmd) return cvExec(cmd, '规则');
+  // 本地规则没接住 → LLM 意图解析（后端 /api/curve2/parse；解析一次失败自动重试一次，
+  // 仍失败回落未识别提示——演示现场不因 LLM 抖动卡壳）
+  m.innerHTML = '<span class="pill info">解析中（LLM）…</span>';
+  function tryParse(attempt){
+    api('/api/curve2/parse', 'POST', { text: txt }).then(function(r){
+      if (r && r.ok && r.parsed) return cvExec(r.parsed, 'LLM');
+      if (attempt < 1) return setTimeout(function(){ tryParse(attempt + 1); }, 700);
+      m.innerHTML = '<span class="pill warn">指令未识别</span> 试试：看下 3 号摄像头 / 东门有越界告警就抓图存档 / 仓库订阅告警';
+    }).catch(function(){ if (attempt < 1) setTimeout(function(){ tryParse(attempt + 1); }, 700); });
+  }
+  tryParse(0);
+}
+function cvExec(cmd, via){
+  var m = document.getElementById('cvMsg');
+  m.innerHTML = '<span class="pill info">解析（' + esc(via) + '）：' + esc(cmd.desc || (cmd.device + ' · ' + cmd.kind)) + '</span> 执行中…';
+  var url = { snapshot: '/api/curve2/snapshot', ptz: '/api/curve2/ptz', subscribe: '/api/curve2/subscribe', alarm: '/api/curve2/alarm' }[cmd.kind];
+  if (!url){ m.innerHTML = '<span class="pill warn">未知能力</span>'; return; }
+  api(url, 'POST', { device: cmd.device, preset: cmd.preset || '' })
+    .then(function(r){ cvShow(r, cmd.kind === 'snapshot' || cmd.kind === 'alarm'); });
+}
+function loadCalls(){
+  api('/api/curve2/calls?limit=30').then(function(r){
+    if (!r.ok) return;
+    document.getElementById('acKpi').innerHTML =
+      '<div><b>' + r.count + '</b><span>累计调用（真实入库）</span></div>' +
+      '<div><b>¥' + Number(r.fee_total).toFixed(2) + '</b><span>累计计费（设备主得 70%）</span></div>';
+    var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>设备</th><th>能力</th><th>结果</th><th>计费</th><th>来源</th><th>审计</th></tr></thead><tbody>';
+    (r.calls || []).forEach(function(c){
+      h += '<tr><td class="mono">' + esc(String(c.created_at).slice(0, 19).replace('T', ' ')) + '</td>' +
+        '<td>' + esc(c.device_label) + '</td><td>' + esc(c.capability) + '</td><td>' + esc(c.result) + '</td>' +
+        '<td class="num">' + (Number(c.fee_cny) > 0 ? '¥' + Number(c.fee_cny).toFixed(2) : '—') + '</td>' +
+        '<td class="hint">' + esc(c.source) + '</td>' +
+        '<td>' + (c.audit === '已留痕' ? '<span class="pill bad">已留痕</span>' : '<span class="pill ok">正常</span>') + '</td></tr>';
+    });
+    if (!(r.calls || []).length) h += '<tr><td colspan="7" class="hint">暂无调用——在上方指令台下一次指令，流水立即入账。</td></tr>';
+    document.getElementById('acBox').innerHTML = h + '</tbody></table>';
+  }).catch(function(){});
+}
+cvInit();
+(function(){
+  var lh = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>风险分级</th><th>能力</th><th>计费</th><th>授权口径</th></tr></thead><tbody>';
+  AGENT_CALL_LADDER.forEach(function(x){
+    lh += '<tr><td><b>' + esc(x.tier) + '</b></td><td>' + esc(x.cap) + '</td><td class="num">' + esc(x.price) + '</td><td class="hint">' + esc(x.note) + '</td></tr>';
+  });
+  document.getElementById('acLadder').innerHTML = lh + '</tbody></table></div>';
+})();
 </script>
-<script src="/sitemap.js?v=6a561c386a"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<!-- 模块内顶栏（唯一导航）：机会引子 ↔ 实证工作台，与平台导航零关联，品牌不链官网首页；
+     本页不再引 console_top（平台 tab 条）与 domainnav（三级 pills）——实验模块只在二级目录内流转 -->
+<script src="/curve2_top.js"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

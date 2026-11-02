@@ -373,15 +373,31 @@ window.AppLinkSite = (function () {
     //   不回答上面六个问题中的任何一个，因此单独放一边，不参与运营面六个模块的比较。
     //   （同上：它也不进官网的能力清单，避免被误读成"已上线功能"。）
     // 增长服务 GEO Services（2026-10-27）：与广告投放并行的服务业务线——线索/交付/月报/SOP。
-    // 服务费走线下合同（平台不碰资金），本组是交付工具箱与证据链；SMB 工作台作为示例归入本组。
+    // 服务费走线下合同（平台不碰资金），本组是交付工具箱与证据链。
+    // ⚠ SMB 工作台（2026-11-03）已从本组移出 → 见下方「第二曲线 · SMB 隔离区」域。
     { key: 'geosvc', role: 'admin', parent: '/geo-services.html', label: '增长服务 GEO Services', sections: [],
       links: [
         { href: '/geo-services.html',    label: '服务台 · SOP' },
         { href: '/geo-report.html',      label: '客户月报 Monthly Report' },
         { href: '/leads-admin.html',     label: '线索面板 Leads Panel' },
         { href: '/lead-runbook.html',    label: '跟进手册 Follow-up Playbook' },
-        { href: '/visibility-admin.html', label: 'LLM 提及度' },
-        { href: '/smb-growth.html',      label: '示例 · SMB 增长工作台' }
+        { href: '/visibility-admin.html', label: 'LLM 提及度' }
+      ] },
+
+    // ◆ 第二曲线 · SMB 隔离区（2026-11-03 六轮终态）：向大华展示的机会模块——自足孤岛。
+    //   当日演进：geosvc 组内链接 → 独立域(二级tab+三级pills) → 完全出目录 → 纯父页挂顶栏 → 本终态。
+    //   用户最终裁定（原话）："这个 tab 跟平台其他页面都没有关系，只能在这个二级目录里流转，
+    //   可以将战略引子作为这个 tab 的首页。不要跳转到平台首页去。"
+    //   ⚠ 结构：parent = /second-curve.html（顶栏 tab 落引子页 = 模块首页）；links 仅登记工作台
+    //   （两页均不引 domainnav.js → 无 pills，避免"2 层目录"回潮）；两页均不引 console_top / nav /
+    //   footer——模块导航由 /curve2_top.js 模块顶栏承担（机会引子 ↔ 实证工作台，品牌不链官网，
+    //   不出模块，出模块只能浏览器返回）。工作台门禁 = 页内 TOKEN 自检（未登录弹登录）；
+    //   #tabN 深链（引子页雏形卡在用）。不进官网 nav（admin 域不渲染）、noindex、内容零透出。
+    //   ⑧ 调用台账为样例页签（纯前端，无接口）。
+    { key: 'curve2', role: 'admin', parent: '/second-curve.html',
+      label: '第二曲线 · SMB 隔离区', sections: [],
+      links: [
+        { href: '/smb-growth.html', label: '实证工作台' }
       ] }
   ];
 
@@ -395,6 +411,8 @@ window.AppLinkSite = (function () {
   //    ① 角色：页面实际调用的 API 前缀 / 鉴权方式，决定它属 admin / advertiser / publisher；
   //    ② 链路：它服务哪条业务链的【哪一步】（投放前 / 投放中 / 投放后 / 结算 / 服务）。
   var PENDING = [
+    // 2026-11-03 （/second-curve.html 曾短暂寄放本区作"无归属营销页"，同日已按用户裁定成为
+    //   curve2 域的 parent = 模块首页，见 DOMAINS 内 curve2 注释，不再寄放。）
     // 2026-10-19 ✓ 清空：唯一驻留项「交付引擎」已按用户拍板（候选 B）落位到「报表」域：
     //   ① 角色 advertiser（后台诊断工具，买方视角）；② 链路 = 投放中/后诊断
     //   （分维度报表 → 计划明细 → 交付引擎"为什么没量" → 赔付承诺），与「报表」域同一步骤。
