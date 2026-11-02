@@ -362,6 +362,11 @@
       <div class="pipe" id="pipe"></div>
     </div>
 
+        <div id="creativeWrap" style="display:none;margin:14px 0 4px">
+      <div class="tagline" style="margin-bottom:6px">胜出创意 · 按场景真实渲染（沙箱隔离，非示意图）</div>
+      <div id="creativeBox" style="width:300px;height:250px;margin:0 auto"></div>
+    </div>
+
     <div class="live-grid">
       <div class="card">
         <div class="ch">① 本次参拍的买方与出价（实时返回）</div>
@@ -377,7 +382,6 @@
     <div class="card" style="margin-top:14px">
       <div class="ch">③ 这个价贵不贵 · 行业真实基准对照（近 90 天竞胜记录）</div>
       <div id="bench-info"><span class="tagline">等待发起…</span></div>
-      <div id="engine-view" class="tagline" style="margin-top:8px"></div>
     </div>
     <div class="card" style="margin-top:14px">
       <div class="ch">④ 原始报文导读（OpenRTB 2.6）· <span id="rawToggle" style="cursor:pointer;color:#c4b5fd" onclick="toggleRaw()">展开 ▸</span></div>
@@ -740,7 +744,7 @@
       el.innerHTML = '当前买方生态：<b>自营做市 ×' + own + '</b>' +
         (ext ? (' · 外部 DSP ×' + ext) : '') +
         (sim ? (' · 模拟需求方 ×' + sim) : '') +
-        ' —— 外部 DSP 接入后自动进入同场拍卖，本页出价墙与结算价随实际参拍方实时变化';
+        '（外部 DSP 接入后自动同场） · 出价与结算随实际参拍方实时变化';
     }).catch(function () { el.textContent = ''; });
   })();
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
@@ -767,13 +771,14 @@
     if (btn) { btn.disabled = true; btn.textContent = '竞价中…'; }
     var wfEl = document.getElementById('waterfall'), resEl = document.getElementById('result-info'), rawEl = document.getElementById('raw');
     pipeInit(); pipeTo(0);
+    var cb0 = document.getElementById('creativeWrap'); if (cb0) cb0.style.display = 'none';
     wfEl.innerHTML = '<span class="tagline">等待买方响应…</span>';
     resEl.innerHTML = '<span class="tagline">竞价中…</span>';
     var benchEl = document.getElementById('bench-info'), evEl = document.getElementById('engine-view'), guideEl = document.getElementById('rawGuide');
     if (benchEl) benchEl.innerHTML = '<span class="tagline">行业基准读取中…</span>';
-    if (evEl) evEl.textContent = '';
     if (guideEl) guideEl.textContent = '等待发起…';
     rawEl.textContent = '等待响应…';
+    var cb1 = document.getElementById('creativeWrap'); if (cb1) cb1.style.display = 'none';
     bidCount++;
     var body = { id: 'home-' + Date.now(), imp: [{ id: 'imp-1', banner: { w: 300, h: 250 }, bidfloor: curScn.floor,
       ext: { ad_type: curScn.adType, cat: curScn.cat } }],
@@ -873,7 +878,7 @@
         var topBidCpm = seats.length ? Math.max.apply(null, seats.map(function (s) { return (s.bid_micros || 0) / 1e6; })) : price;
         var scaleMax = Math.max(p75, topBidCpm) * 1.25 || 1;
         function pos(v) { return Math.max(2, Math.min(98, v / scaleMax * 100)); }
-        var verdict = topBidCpm >= p75 ? '达到 P75（行业前 1/4）' : (topBidCpm >= p50 ? '达到 P50（行业中位）' : '低于 P50 —— 演示流量无真实上下文，兜底需求方低价保填充；真实产品单元成交见各产品页实拍');
+        var verdict = topBidCpm >= p75 ? '达到 P75（行业前 1/4）' : (topBidCpm >= p50 ? '达到 P50（行业中位）' : '演示流量 · 做市保填充价');
         benchEl.innerHTML =
           '<div style="font-size:12px;color:var(--mut)">' + esc(bk.unit || 'CPM 元/千次') + ' · 样本 n=' + esc(String(bk.n)) + ' · 近 ' + esc(String(bk.window_days)) + ' 天（不含测试流量）</div>' +
           '<div style="position:relative;height:26px;background:rgba(139,92,246,.08);border-radius:6px;margin-top:6px">' +
@@ -888,18 +893,28 @@
             '<span style="color:#e5e7eb">' + esc(verdict) + '</span>' +
           '</div>';
       }).catch(function () { if (benchEl) benchEl.innerHTML = ''; });
+    // 创意真实渲染（2026-11-03 v3）：四个场景不再共用一个灰盒子——
+    // 胜出创意按 adm_type 原样放进沙箱 iframe（无 same-origin，不可脚本逃逸），
+    // VAST 视频给播放占位卡（真实播放/结算发生在接入方页面）。
     try {
-      var nbr2 = (d.ext && d.ext.no_bid_reasons) || null;
-      var skipped = 0, byReason = {};
-      if (nbr2 && nbr2.by_campaign && nbr2.by_campaign.length) {
-        skipped = nbr2.by_campaign.length;
-        nbr2.by_campaign.forEach(function (x) { byReason[x.reason] = (byReason[x.reason] || 0) + 1; });
+      var admHtml = String((bid && bid.adm) || '');
+      var cb = document.getElementById('creativeBox'), cw2 = document.getElementById('creativeWrap');
+      if (cb && cw2 && admHtml) {
+        cw2.style.display = 'block';
+        cb.innerHTML = '';
+        if (admHtml.indexOf('<VAST') === 0 || admHtml.indexOf('<?xml') === 0) {
+          cb.style.cssText = 'width:300px;height:250px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;background:rgba(139,92,246,.10)';
+          cb.innerHTML = '<div style="font-size:34px">🎬</div><div style="font-size:12px;margin-top:8px">激励视频素材</div><div style="font-size:11px;color:var(--mut);margin-top:4px">完播结算 · 真实页面播放</div>';
+        } else {
+          cb.style.cssText = 'width:300px;height:250px;margin:0 auto;overflow:hidden;border-radius:10px';
+          var cf = document.createElement('iframe');
+          cf.setAttribute('sandbox', 'allow-scripts');
+          cf.style.cssText = 'width:300px;height:250px;border:0;background:#fff;display:block';
+          cf.setAttribute('scrolling', 'no');
+          cf.srcdoc = '<style>html,body{margin:0;padding:0;overflow:hidden}</style>' + admHtml;
+          cb.appendChild(cf);
+        }
       }
-      var nbrTxt = Object.keys(byReason).map(function (k) { return k + '×' + byReason[k]; }).join(' · ');
-      var winCid = (d.ext && d.ext.cid) || (bid && bid.ext && bid.ext.cid) || '?';
-      evEl.innerHTML = '引擎视线：本场评估候选计划 ' + (nbr2 ? (nbr2.candidates || 0) : '—') + ' 个' +
-        (skipped ? ('，' + skipped + ' 个被规则拦下（' + esc(nbrTxt) + '）') : '，无规则拦截') +
-        (bid ? ('；胜出计划 #' + esc(String(winCid)) + ' —— 清盘价＝min(出价, 次高价＋¥0.01)') : '');
     } catch (e) {}
     if (guideEl) {
       guideEl.innerHTML = '导读——请求侧看三处：<b>imp[0].bidfloor=' + curScn.floor + '</b>（底价门槛，低于它买方不报价）、' +
