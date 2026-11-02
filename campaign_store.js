@@ -259,6 +259,27 @@ function noteBid(cid, o) {
 }
 function lastBidOf(cid) { return _lastBid.get(Number(cid) || 0) || null; }
 
+// 每计划「被哪条规则挡下」计数（2026-11-03 真实运营轮）：bid_kernel._skip 逐候选调用，
+// 内存累加（进程重启清零，诊断端点如实标注口径），/api/advertiser/campaign/:id/diagnosis 读取。
+// 此前 no_bid_reasons 只随单次竞价响应回传，广告主控制台看不到"我的计划最近因为什么没量"。
+const _skips = new Map();                                     // cid → Map(reason → n)
+function noteSkip(cid, reason) {
+  try {
+    const k = Number(cid) || 0;
+    if (!k || !reason) return;
+    let m = _skips.get(k);
+    if (!m) { m = new Map(); _skips.set(k, m); }
+    m.set(reason, (m.get(reason) || 0) + 1);
+    // 上限保护：只留最近活跃的 500 个计划（诊断视角足够，防止长尾膨胀）
+    if (_skips.size > 500) { const first = _skips.keys().next().value; _skips.delete(first); }
+  } catch (e) {}
+}
+function skipsOf(cid) {
+  const m = _skips.get(Number(cid) || 0);
+  if (!m) return [];
+  return Array.from(m.entries()).map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n);
+}
+
 function start(opts) {
   _opts = opts;
   refresh().catch(() => {});                                  // 首刷不阻塞启动，~1s 内填充
@@ -267,4 +288,4 @@ function start(opts) {
 }
 function stop() { if (_timer) clearInterval(_timer); _timer = null; }
 
-module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, formatsOf, ready, snapshot, MIN_RELEVANCE, noteBid, lastBidOf, normGeo };
+module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, formatsOf, ready, snapshot, MIN_RELEVANCE, noteBid, lastBidOf, noteSkip, skipsOf, normGeo };

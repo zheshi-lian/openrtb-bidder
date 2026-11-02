@@ -532,6 +532,12 @@ function resolveTestMode(br) {
   // ④ Test AdUnit ID 体系（au_test_*）—— 最高优先级，行业标准做法
   const auId = (imp.ext && (imp.ext.ad_unit_id || imp.ext.adUnitId)) || imp.id || '';
   if (isTestAdUnit(auId)) return true;
+  // ⑥ 回环/本机域名（2026-11-03 真实运营轮）：SDK/脚本在本机直连时 site.domain 会声明成
+  //   127.0.0.1:8080 / localhost —— 此前照常参拍计费，账上落出 (未知)/127.0.0.1:8080 幽灵
+  //   publisher 桶（实测 ACCRUE ¥0.0021 一笔在案）。回环域一律按测试链路处理：引擎只匹配
+  //   is_test=1 计划、不产生真实扣费。公网流量声明的是真实域名，不受影响。
+  const _declDom = String((br.site && br.site.domain) || (br.app && br.app.bundle) || '');
+  if (/^(127\.|localhost|::1|0\.0\.0\.0|\[::1\])/i.test(_declDom)) return true;
   // ⑤ X-Test-Mode / X-Sandbox-Mode 请求头（curl/脚本友好）
   //   注意：这里无法拿到 header（调用者需从 req.headers 传入），
   //   实际由 /openrtb2/bid 端点从 req.headers 传入 opts.fromHeader

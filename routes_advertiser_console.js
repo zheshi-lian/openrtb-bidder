@@ -414,7 +414,10 @@ try {
   const bid_floor_micros = Math.round((Number(bid_floor_cny) || 0) * 1e6);
   // ① 日期兼容：前端 <input type="date"> 传 "YYYY-MM-DD"（直接 Number() 会得到 NaN → 日期丢失），也可能传 epoch ms
   const _toMs = (v) => { if (!v) return 0; const n = Number(v); if (Number.isFinite(n) && n > 1e12) return n; const t = Date.parse(String(v)); return Number.isFinite(t) ? t : 0; };
-  const startMs = _toMs(start_date);
+  // 未声明开始时间 = 立即开始（默认落当前时刻）。此前留空 → start_date=0 → 竞价侧探索流量保底
+  // （EXPLORE，≤7 天冷启动计划独占场次）视为老计划，新计划拿不到任何冷启动保护，只能靠手动
+  // 抬价破局（2026-11-03 实测 #220 起量公式=名义价≥老计划×1.4）。UI 语义"不填=马上投"本就如此。
+  const startMs = _toMs(start_date) || Date.now();
   const endMs = _toMs(end_date);
   if (startMs && endMs && endMs < startMs) return res.status(400).json({ error: '结束日期不能早于开始日期' });
   // 【品类口径统一】'*' 曾被当作"不限"写进过库（编辑弹窗的旧写法），但竞价侧只有 'all' 是显式通配：
@@ -722,6 +725,55 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
 
 // 编辑已有 Campaign（inline edit 支持：预算/日预算/出价/目标/日期/受众/排除/意图标签 等）
 // 对标 AppLovin：广告主能直接改计划，不需重建。变更 pacing/daypart/freqCap 时同步写 campaign_delivery。
+// ── 计划诊断（2026-11-03 真实运营轮）：「为什么没量」从玄学变成可读清单 ──
+// 三路数据源：① campaign_store 快照（品类/形态声明/素材覆盖/探索期资格）；
+// ② noteSkip 内存计数（进程启动以来每计划被拦原因 Top）；③ 最近一次胜出出价透视。
+// 此前品类填错 = cat_mismatch_skip 静默零曝光、声明形态没有素材 = 激励位落平台占位片，
+// 广告主侧全部不可见（#220 实测三轮调优才起量，每一轮原因都只能靠平台侧查库）。
+app.get('/api/advertiser/campaign/:id/diagnosis', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  try {
+    const [[c]] = await pool.query("SELECT id,name,advertiser,status,review_status,app_category,COALESCE(ad_formats,'') ad_formats,start_date,daily_cap_micros,target_cpm_micros,landing_url FROM adv_campaign WHERE id=?", [id]);
+    if (!c) return res.status(404).json({ error: 'not found' });
+    if (req.account.t === 'advertiser' && c.advertiser !== req.account.s) return res.status(403).json({ error: '无权查看他人计划' });
+    // 素材覆盖（与 campaign_store.formatsOf 同口径：直绑 + 关联表，只认已过审）
+    const [crs] = await pool.query(
+      "SELECT id,format,creative_status,title FROM creatives WHERE campaign_id=? AND creative_status='approved' " +
+      "UNION SELECT c.id,c.format,c.creative_status,c.title FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved'", [id, id]);
+    const fmts = Array.from(new Set((crs || []).map(r => String(r.format || '').toLowerCase()).filter(Boolean)));
+    const declared = String(c.ad_formats || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    // 声明了但素材库没有对应能力（'any' 可兜底；rewarded 可由 rw_interactive 承接）
+    const missing = declared.filter(f => f !== 'any' && !fmts.includes(f) && !(f === 'rewarded' && fmts.includes('rw_interactive')));
+    const now = Date.now();
+    const sd = Number(c.start_date) || 0;
+    const daysLeft = sd ? Math.max(0, Math.ceil((sd + 7 * 86400000 - now) / 86400000)) : 0;
+    const exploreEligible = sd > 0 && (now - sd) <= 7 * 86400000;
+    const skips = campaignStore.skipsOf(id) || [];
+    const hints = [];
+    if (!fmts.length) hints.push('计划还没有任何已过审素材：所有形态都不会参拍。请上传素材并等待审核通过。');
+    if (missing.length) hints.push('声明形态 [' + missing.join(',') + '] 没有对应已过审素材：即使胜出也投不出自己的素材（激励位会落平台占位片，2026-11-03 已在内核预检拦截）。请补素材或收紧形态声明。');
+    if (!String(c.app_category || '').trim()) hints.push('未填品类：只能匹配同样无品类的流量。建议填 all（全品类）或与落地页一致的品类（如 astrology/tools/game/education）。');
+    if (skips.some(s => s.reason === 'cat_mismatch_skip' && s.n > 5)) hints.push('近期多次被品类分层拦下（cat_mismatch）：计划品类与流量品类不一致，改品类或改 all。');
+    if (skips.some(s => s.reason === 'no_creative_format' && s.n > 5)) hints.push('近期多次因素材形态缺口被拦（no_creative_format）：激励/插屏/开屏需要对应形态素材，任务位需要任务 JSON 素材。');
+    if (exploreEligible) hints.push('冷启动探索保底生效中（剩余约 ' + daysLeft + ' 天，每场约 15% 概率新计划独占参竞）。');
+    res.json({
+      ok: true,
+      campaign: {
+        id: c.id, name: c.name, status: c.status, review_status: c.review_status,
+        app_category: c.app_category || '', ad_formats: c.ad_formats || '', start_date: sd,
+        target_cpm_cny: (Number(c.target_cpm_micros) || 0) / 1e6,
+        daily_cap_cny: (Number(c.daily_cap_micros) || 0) / 1e6,
+      },
+      creatives: { approved_count: (crs || []).length, formats: fmts, declared_formats: declared, declared_missing_coverage: missing },
+      explore: { eligible: exploreEligible, days_left: daysLeft, prob: Number(process.env.EXPLORE_PROB || 0.15) },
+      skips_since_boot: skips,
+      last_bid: campaignStore.lastBidOf(id),
+      hints,
+      note: 'skips_since_boot 为本进程启动以来的内存计数（重启清零）；品类/形态为库内实时值。',
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async (req, res) => {
   const id = Number(req.params.id);
   const b = req.body || {};
@@ -1529,9 +1581,28 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
     // 数据时效（与 /api/advertiser/overview 同口径）：竞价/账务日志按批异步落库，最长延迟约 60s。
     // 此前只有 overview 带 data_as_of、报表主接口不带 → 广告主对着报表问"刚投的钱怎么没动静"，
     // 页面上也只能靠一句静态文案解释，不随数据刷新。现在由服务端给出时间戳，前端直接显示。
+    // internal 消耗透出（2026-11-03 真实运营轮）：验证脚本/内网走查流量（traffic_class='internal'）
+    // 同样计费扣款，但被主口径排除（2026-11-01 去污）→ 广告主看到"余额在掉、报表没有"。
+    // 单独透出不混入主口径——消耗结构透明与口径纯净两头都要。真实案例：2026-11-03 验证脚本
+    // 四波消耗各家 REAL 计划 ≈¥3.97（#214 承担 ¥1.54），广告主报表此前完全不可见。
+    let internal_spend = { wins: 0, spend_cny: 0, by_campaign: [] };
+    try {
+      const [irows] = await pool.query(
+        `SELECT w.campaign_id, COUNT(*) wins, COALESCE(SUM(w.price_micros),0) micros
+         FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
+         WHERE a.advertiser = ? AND w.created_at > NOW() - INTERVAL ? DAY AND w.billable=1
+           AND w.traffic_class = 'internal'
+         GROUP BY w.campaign_id ORDER BY micros DESC LIMIT 50`, [adv, days]);
+      internal_spend.by_campaign = (irows || []).map(r => ({
+        campaign_id: r.campaign_id, wins: Number(r.wins) || 0, spend_cny: +((Number(r.micros) || 0) / 1e6).toFixed(4),
+      }));
+      internal_spend.wins = internal_spend.by_campaign.reduce((s, r) => s + r.wins, 0);
+      internal_spend.spend_cny = +internal_spend.by_campaign.reduce((s, r) => s + r.spend_cny, 0).toFixed(4);
+    } catch (e) {}
     res.json({ advertiser: adv, dim: dims[0], dims, dim_label: dims.map(k => PERF_DIMS[k].label).join('×'), days,
       unsupported_dims: unsupportedDims, supported_dims: Object.keys(PERF_DIMS),
       tz: tzOff ? String(req.query.tz) : '', campaign_id: cid, total: sum, items,
+      internal_spend,
       data_as_of: new Date().toISOString(),
       data_latency_note: '实时累计口径；竞价/账务日志批量落库，最长延迟约 60 秒。转化回传窗口与去重见 /compliance.html。',
       frequency: Array.isArray(freq) ? freq.map(f => ({ freq: Number(f.freq), users: Number(f.users) })) : [] });

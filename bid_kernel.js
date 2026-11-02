@@ -294,6 +294,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 需求 v1 · A2：计划绑定素材 content 与兜底 creative_html 都为空 → 投出去也是空白，
       // 与其记账后由 SDK collapse，不如在候选阶段就出局并给出可读原因。
       creative_empty_precheck: 'CREATIVE_EMPTY',
+      no_creative_format: 'CREATIVE_FORMAT_GAP',
       audience_mismatch: 'AUDIENCE_MISMATCH',
     };
     const _nbr = { candidates: 0, by_campaign: [] };
@@ -303,6 +304,9 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 无填充诊断维度（cache.skipStat 内存累加、30s 批量刷 Redis，热路径零 I/O）：
       // 媒体台面「未填充诊断」卡的数据源——只有全局计数器时，媒体只知道填充率低，不知道为什么。
       try { cache.skipStat(bsCtx.publisher, _skipUnit, k); } catch (e) {}
+      // 每计划 skip 计数（2026-11-03）：广告主诊断端点 /api/advertiser/campaign/:id/diagnosis 的
+      // 数据源——"我的计划最近为什么没量"从单次响应 ext 走到控制台可视。
+      try { campaignStore.noteSkip(_curCid, k); } catch (e) {}
       if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] skip id=' + _curCid + ' reason=' + k);
       // 上限 60 条：响应体不能因为池子大而膨胀（前端按原因分组，不需要全量）
       if (_nbr.by_campaign.length < 60) _nbr.by_campaign.push({ cid: _curCid, reason: NO_BID_REASON_CODE[k] || String(k).toUpperCase() });
@@ -355,6 +359,26 @@ async function scoreOwnDemand(brArg, opts = {}) {
         const _fmtReq = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
         const _fmtOk = String(c.ad_formats).toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
         if (!_fmtOk.includes(_fmtReq) && !_fmtOk.includes('any')) { _skip('format_target_skip'); continue; }
+      }
+      // P1 计费完整性（2026-11-03 真实运营轮）：形态能力预检 —— 计划必须真有该形态的可渲染素材。
+      // 背景一：胜出后素材闸（routes_ssp empty_adm / NO_RENDERABLE_CREATIVE / NO_TASK_CREATIVE）
+      //   明确跳过 rewarded/push（winFormat!=='rewarded' 分支），实测激励位胜出后无激励素材 →
+      //   扣费无展示（#220 声明 rewarded 但只有 native/banner 素材，扣 ¥0.019 后 SDK 空拍，在案）。
+      // 背景二：ai_task 需要任务 JSON 素材，占位任务卡点了没反应（胜出后闸同口径，提前拦省一场
+      //   白跑的 auction，把胜出机会让给真有任务素材的计划）。
+      // 口径：campaign_store.formatsOf 只统计已过审素材（双来源：直绑 + campaign_creative），
+      //   与 pickCreative 的取材口径一致；native 家族已有胜出后 copy 闸与跨形态降级，此处不收紧。
+      {
+        const _fmtReq2 = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
+        const _vidLike = (_fmtReq2 === 'rewarded' || _fmtReq2 === 'video' || _fmtReq2 === 'interstitial' || _fmtReq2 === 'splash' || _fmtReq2 === 'app_open');
+        if (_vidLike || _fmtReq2 === 'ai_task') {
+          const _cfmt = campaignStore.formatsOf(c.id);
+          // rewarded 的取材口径与 routes_ssp 胜出后一致：rw_interactive（互动解锁）> rewarded（视频）> 'any'
+          const _covered = _cfmt && (_fmtReq2 === 'rewarded'
+            ? (_cfmt.has('rewarded') || _cfmt.has('rw_interactive') || _cfmt.has('any'))
+            : (_cfmt.has(_fmtReq2) || _cfmt.has('any')));
+          if (!_covered) { _skip('no_creative_format'); continue; }
+        }
       }
       // 排除受众（2026-10-24 闭环补断）：installed=排除已安装该广告主 App 的设备；
       // converted=排除已转化设备；both=两者。设备集合由转化回传链路实时维护
