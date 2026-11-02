@@ -134,11 +134,24 @@ function ownKey(url) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// 消耗台账（2026-11-03 真实运营轮）：本脚本打的是真实在投计划、真实扣费（traffic_class=internal 但 billable=1）。
+// 一轮自检 ≈28+24 次竞价，过去是「无声烧钱」——internal 消耗在广告主报表不可见，也没人知道一轮自检花了多少。
+// 现在每次胜出就地累计，跑完在末尾打印本次真实消耗明细（金额=清盘价，CPM→单次=/1000）。
+const _spend = { wins: 0, micros: 0, campaigns: new Map() };
 async function bid(br) {
   const r = await fetch(BASE + '/ssp/bid', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(br),
   });
-  return r.json();
+  const j = await r.json();
+  try {
+    const b = j && j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0];
+    if (b && b.price) {
+      _spend.wins++; _spend.micros += Number(b.price) || 0;
+      const _cid = String((b.ext && b.ext.cid) || b.cid || '?');
+      _spend.campaigns.set(_cid, (_spend.campaigns.get(_cid) || 0) + (Number(b.price) || 0));
+    }
+  } catch (e) {}
+  return j;
 }
 
 // 探针自身被反作弊限速（同一出口 IP 每分钟请求数）时，结果不可解释：
@@ -275,5 +288,12 @@ function probeBlocked(j) {
   }
 
   console.log(failed ? ('\n' + failed + ' 项未通过') : '\n全部通过');
+  // 本次自检真实消耗（可见性，2026-11-03）
+  const _cny = _spend.micros / 1000 / 1e6;
+  const _camps = [..._spend.campaigns.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(function (kv) { return '#' + kv[0] + ' ¥' + (kv[1] / 1000 / 1e6).toFixed(4); }).join(' · ');
+  console.log('\n[消耗] 本轮自检产生 ' + _spend.wins + ' 次真实胜出，预计消耗 ≈¥' + _cny.toFixed(4)
+    + (_camps ? ('（按计划：' + _camps + (_spend.campaigns.size > 5 ? ' …' : '') + '）') : '')
+    + '\n       这些是真实广告主的在投预算；自检 QA 请控制频率，广告主报表 internal 段可见同口径消耗。');
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error('FATAL', e.message); process.exit(1); });

@@ -57,7 +57,22 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.6';
+  var VERSION = '2.3.7';
+
+  // SDK 级轻提示（2.3.7）：激励解锁失败（空拍/频控/网络）默认可见，防"点了没反应"。
+  // 单例 DOM：重复触发不叠层；2.6s 自动消失。页面接管提示时传 silentNoFillHint 关闭。
+  function sdkHint(msg, opts) {
+    try {
+      var old = document.getElementById('al-sdk-hint');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var d = document.createElement('div');
+      d.id = 'al-sdk-hint';
+      d.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:2147483000;background:rgba(20,22,28,.92);color:#fff;padding:10px 16px;border-radius:10px;font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:80vw;text-align:center;pointer-events:none';
+      d.textContent = String(msg || '');
+      document.body.appendChild(d);
+      setTimeout(function () { var x = document.getElementById('al-sdk-hint'); if (x && x.parentNode) x.parentNode.removeChild(x); }, (opts && opts.ms) || 2600);
+    } catch (e) {}
+  }
   var doc = global.document;
 
   // ───────── 配置 ─────────
@@ -1410,6 +1425,9 @@
         'border-radius:14px;overflow:hidden;position:relative';
       var frame = doc.createElement('iframe');
       frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+      // 沙箱 iframe 默认没有自动播放权限：成片会停在第一帧，用户以为卡住。
+      // 这里显式授权（仅 autoplay/fullscreen，不给 same-origin），片子里仍是静音自动起播。
+      frame.setAttribute('allow', 'autoplay; fullscreen');
       frame.setAttribute('referrerpolicy', 'no-referrer');
       frame.setAttribute('title', String(ex.rw_title || '互动广告'));
       frame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#0b1020';
@@ -1484,11 +1502,23 @@
       return h._load;
     };
     h.isReady = function () { return !!h._bid; };
+    // 空拍/频控默认可见提示（2026-11-03 真实运营轮）：此前 SDK 把失败原因返回给页面，
+    // 但多数页面不消费 —— 用户点「看广告解锁」后界面毫无反应，会反复点击（星签/美图实测）。
+    // SDK 级默认 toast 一次性兜底所有页面；页面想自己接管时传 { silentNoFillHint: true }。
+    var hintOf = function (reason) {
+      if (reason === 'freq_capped') return '今天已看过太多次，稍后再来解锁～';
+      if (reason === 'network_error') return '网络不太顺畅，稍后再试～';
+      return '广告暂时没有库存，稍后再试～';
+    };
     h.show = async function () {
       if (h._shown) return { ok: false, granted: false, reason: 'ALREADY_SHOWN', impid: (h._bid && h._bid.impid) || '' };
       if (!h._bid) {
         var ready = await h.load();
-        if (!ready) { h.destroy(); return { ok: false, granted: false, reason: (h._slot && h._slot.lastError) || 'no_fill', impid: '' }; }
+        if (!ready) {
+          var _rs = (h._slot && h._slot.lastError) || 'no_fill';
+          if (!(h._spec && h._spec.silentNoFillHint)) sdkHint(hintOf(_rs));
+          h.destroy(); return { ok: false, granted: false, reason: _rs, impid: '' };
+        }
       }
       h._shown = true;
       if (h._freq && h._freq.cap > 0) freqBump(h._slot, h._freq.winH);
@@ -1505,6 +1535,7 @@
       if (!vast || !vast.media) {
         var cid0 = (h._bid.ext && h._bid.ext.cid) || h._bid.cid || 0;
         var imp0 = h._bid.impid || '';
+        if (!(h._spec && h._spec.silentNoFillHint)) sdkHint('广告素材还没有准备好，稍后再试～');
         h.destroy();
         return { ok: false, granted: false, reason: 'NO_VAST_MEDIA', impid: imp0, cid: cid0 };
       }

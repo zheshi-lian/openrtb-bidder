@@ -16,8 +16,7 @@
     { id: 'ziwei', emoji: '☯', name: 'AI 紫微斗数', line: '一张命盘看十年大运', href: '/tool/ziwei.html' },
     { id: 'tarot', emoji: '🔮', name: 'AI 塔罗', line: '抽今天的牌，翻面即解读', href: '/tool/tarot.html' },
     { id: 'image', emoji: '◈', name: 'AI 美图', line: '一句话生成风格插画', href: '/tool/image-tool.html' },
-    { id: 'writing', emoji: '✎', name: 'AI 写作助手', line: '小红书/邮件/口播直接出稿', href: '/tool/writing-assistant.html' },
-    { id: 'homework', emoji: '▤', name: '家庭作业本', line: '作业自动拆成家庭日历', href: '/tool/homework.html' }
+    { id: 'writing', emoji: '✎', name: 'AI 写作助手', line: '小红书/邮件/口播直接出稿', href: '/tool/writing-assistant.html' }
   ];
   // 当前页排除（由 body[data-next-exclude] 指定，默认按路径推断）
   var here = location.pathname;

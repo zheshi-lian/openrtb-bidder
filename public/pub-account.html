@@ -435,9 +435,40 @@ var _keys = { pk: '', sk: '' };
  '<div>SSP 毛利 <b>' + (Number(d.ssp_margin_cny || 0)).toFixed(4) + '</b> 元</div>' +
  '<div>已发奖 <b>' + (d.rewarded_granted || 0) + '/' + (d.rewarded_total || 0) + '</b></div>' +
  '<div>可提余额 <b>' + (Number(d.withdrawable_cny || 0)).toFixed(2) + '</b> 元</div></div>' +
+ publisherNoFillCard(d.no_fill) +
  '<div class="hint" style="margin-top:8px">回执 / 结算裁决状态见「概览/报表」。</div>' +
  (d.publisher ? '<div class="hint" style="margin-top:6px">准入审核：<b>' + revLabel(d.publisher.review_status) + '</b>' +
  (d.publisher.review_note ? (' · 平台备注：' + esc(d.publisher.review_note)) : '') + '</div>' : '');
+ }
+ // 未填充诊断卡（2026-11-03）：API 的 no_fill.reasons/units 数据源早已就绪（cache.skipStatQuery，
+ // 按天 Redis 聚合），但台面此前只显示 total —— 媒体只知道填充率低，不知道为什么。现在把
+ // 原因 Top 与重灾单元渲染出来（原因码中文对照见 NO_FILL_REASON_CN）。
+ var NO_FILL_REASON_CN = {
+   format_target_skip: '计划形态声明未覆盖该请求（如计划只投激励，横幅请求被跳过）',
+   creative_empty_precheck: '候选计划无可渲染素材（CREATIVE_EMPTY）',
+   no_creative_format: '素材形态缺口：声明了该形态但没有对应已过审素材',
+   below_floor_precheck: '出价低于请求底价',
+   creative_format_mismatch: '素材形态与请求形态不匹配',
+   freq_cap_skip: '频控命中（该设备已看过够次数）',
+   promo_app_vs_web: '推广对象与流量面不匹配（App 计划 vs Web 流量）',
+   pacing_skip: '日预算节奏控制（pacing 暂停放量）',
+   no_renderable_creative: '胜出计划无原生素材（占位不成交不计费）',
+   win_empty_adm: '胜出后素材缺失（拒绝成交不计费）',
+   cat_mismatch_skip: '品类分层不匹配（计划品类与流量品类不一致）'
+ };
+ function publisherNoFillCard(nf){
+   if (!nf || !nf.reasons || !nf.reasons.length) return '';
+   var top = nf.reasons.slice(0, 5).map(function(r){
+     return '<tr><td>' + esc(NO_FILL_REASON_CN[r.reason] || r.reason) + '</td><td style="text-align:right"><b>' + (r.n || 0) + '</b></td></tr>';
+   }).join('');
+   var units = (nf.units || []).slice(0, 3).map(function(u){
+     return '<span style="display:inline-block;margin:2px 6px 0 0;padding:1px 8px;border:1px solid #2a2f3a;border-radius:10px;font-size:11px">' + esc(String(u.unit || '').slice(0, 22)) + ' · ' + (u.n || 0) + ' · ' + esc(String(u.top_reason || '')) + '</span>';
+   }).join('');
+   return '<div style="margin-top:10px;border:1px solid #262b36;border-radius:8px;padding:10px 12px">' +
+     '<b style="font-size:13px">未填充诊断（近 ' + (nf.days || 7) + ' 天共 ' + (nf.total || 0) + ' 次未填充）</b>' +
+     '<table style="margin-top:6px"><tbody>' + top + '</tbody></table>' +
+     (units ? '<div class="hint" style="margin-top:6px">重灾单元：' + units + '</div>' : '') +
+     '<div class="hint" style="margin-top:6px">最常见的是「计划形态声明未覆盖」：广告主计划只声明了部分形态。你无需操作；平台会据此引导广告主补全形态或放开 all。</div></div>';
  }
  function revLabel(s){
  if (s === 'approved') return '<span style="color:#34d399">已通过</span>';
@@ -648,7 +679,7 @@ var _keys = { pk: '', sk: '' };
  }
  </script>
 
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=3e147135d4"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 
 <script src="/domainnav.js?v=1926a0f337"></script><script src="/consent.js?v=61aa2013b8"></script>

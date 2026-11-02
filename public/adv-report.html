@@ -40,6 +40,13 @@
  <span class="hint" id="dimHint">默认按 素材 × 计划 交叉；最多叠加 3 个维度</span>
  </div>
  <div id="perfBox" class="hint" style="margin-top:10px">—</div>
+ <div id="internalBox" style="margin-top:8px"></div>
+ </div>
+
+ <!-- ①.5 分形态效果速览（AI 原生位差异化的量化台面，2026-11-03） -->
+ <div class="panel" data-card="format" id="card-format">
+ <div class="sec-head"><b>分形态效果速览</b><span class="hint">按广告形态对比（固定近 7 天）：ai_task 任务奖励 = 用户主动作答解锁（真互动），ai_result = AI 答案旁赞助；与激励视频/原生同场对比 CTR / CVR / eCPM。精细交叉请用上方维度芯片选「形态」。</span></div>
+ <div id="formatBox" class="hint" style="margin-top:10px">—</div>
  </div>
 
  <div class="hint" style="margin-top:10px">
@@ -97,7 +104,38 @@ function toggleDim(k){
  if (cur.includes(k)) cur = cur.filter(x => x !== k);
  else { if (cur.length >= MAX_DIMS) { if (window.UI && UI.toast) UI.toast('最多交叉 ' + MAX_DIMS + ' 个维度，已移除最早一个','warn'); cur.shift(); } cur.push(k); }
  try { localStorage.setItem('adv_dims_' + (Auth.scope()||''), JSON.stringify(cur)); } catch(e){}
- renderDimChips(); loadPerf(); loadReach();
+ renderDimChips(); loadPerf(); loadReach(); loadFormatCard();
+
+// ── 分形态效果速览（2026-11-03）：ai_task/ai_result 差异化的量化台面 ──
+// dims=format 的 API 早已存在，但藏在维度芯片后——广告主不主动选就看不到形态对比，
+// "AI 原生位有什么不一样"只能靠文字叙事。此卡固定拉 dims=format，把激励视频（被动观看）
+// 与 ai_task（主动作答）/ai_result（答案赞助）的 CTR/CVR/eCPM 并排摆出来。
+const FMT_CN = { rewarded:'激励视频(被动观看)', ai_task:'AI任务奖励(主动作答)', ai_result:'AI答案赞助', ai_inline:'AI对话流内嵌', ai_hint:'AI生成提示', ai_followup:'AI追问建议', ai_reward:'AI自愿激励', native:'原生', banner:'横幅', mrec:'中矩形', playable:'试玩', interactive:'互动', view:'信息流View', interstitial:'插屏', splash:'开屏', app_open:'应用打开', push:'推送', icon:'图标', float:'浮标' };
+async function loadFormatCard(){
+ const box = document.getElementById('formatBox'); if (!box) return;
+ try{
+ const r = await fetch('/api/advertiser/performance?dims=format&days=7');
+ const d = await r.json().catch(()=>({}));
+ if(!r.ok || d.error){ box.textContent = '加载失败：' + (d.error || ('HTTP '+r.status)); return; }
+ const items = (d.items||[]);
+ if (!items.length){ box.textContent = '暂无数据（需要有已通过审核的计划 + 账户余额，才会参拍产生曝光）'; }
+ else {
+ const rows = items.map(x=>{
+ const label = FMT_CN[x.key] || x.key;
+ const aiTag = /^ai_/.test(x.key) ? ' <span style="color:#a78bfa;font-size:11px">AI原生</span>' : '';
+ return `<tr><td>${label}${aiTag}</td><td>${x.impressions}</td><td>${(+x.human_share).toFixed(1)}%</td><td>${x.clicks}</td><td>${x.conversions}</td><td>¥${x.spend_cny.toFixed(2)}</td><td><b>${x.ctr}%</b></td><td>${x.cvr}%</td><td>¥${x.cpm_cny.toFixed(2)}</td></tr>`;
+ }).join('');
+ box.innerHTML = '<div class="tablewrap"><table><thead><tr><th>形态</th><th>曝光</th><th>真人占比</th><th>点击</th><th>转化</th><th>花费</th><th>CTR</th><th>CVR</th><th>eCPM</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+ '<div class="hint" style="margin-top:6px">读法：ai_task 的 CTR 天然高于激励视频——答错解锁不了，用户必须读懂赞助商的问题；点击即有效注意。样本量小时以趋势为准。</div>';
+ }
+ // internal 消耗行（2026-11-03）：验证/内网流量同计费但主口径排除——透明拆出，不再"余额在掉报表没有"
+ const ib = document.getElementById('internalBox');
+ const isp = d.internal_spend;
+ if (ib && isp && (isp.wins > 0)){
+ ib.innerHTML = '<div class="hint" style="border:1px dashed #3a3f4b;border-radius:6px;padding:6px 10px">另有内网/验证流量消耗（不计入上表口径）：' + isp.wins + ' 次曝光 · ¥' + (+(isp.spend_cny||0)).toFixed(4) + (isp.by_campaign && isp.by_campaign.length ? ('（' + isp.by_campaign.slice(0,3).map(c=>'#'+c.campaign_id+' ¥'+c.spend_cny.toFixed(4)).join(' · ') + (isp.by_campaign.length>3?' …':'') + '）') : '') + '</div>';
+ }
+ }catch(e){ box.textContent = '加载失败：'+e.message; }
+}
 }
 // 触达 & 频次：reach=去重设备、frequency=人均曝光、dist=频次分桶
 // 顶层定义：内联 onclick 在全局作用域解析，困在其它函数/IIFE 里就是死按钮（本次 6 条阻断里的 #1 同款病）
@@ -183,7 +221,7 @@ if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 else document.addEventListener('DOMContentLoaded', boot);
 </script>
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=3e147135d4"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
 <script src="/domainnav.js?v=1926a0f337"></script>
 <!-- 全站共享页脚（兼站点地图） -->
