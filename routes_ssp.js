@@ -940,6 +940,11 @@ app.post('/ssp/bid', async (req, res) => {
         rw_duration_sec: _rwInt.sec,
         rw_kind: _rwInt.kind,              // wheel | idiom（报表可按玩法治聚合）
         rw_interactive: 1,
+        // 真片阶段（2026-11-02）：互动素材里带了广告主自己的成片时，先播片再进互动。
+        // 时长是「片 + 互动」的总和，海报上的「约 N 秒」与完播分母共用这一个值。
+        rw_video: _rwInt.video || undefined,
+        rw_video_sec: _rwInt.videoSec || 0,
+        rw_poster: _rwInt.poster || undefined,
         rw_title: _rwInt.title, rw_cta: _rwInt.cta, rw_landing: _rwInt.landing,
         ad_type: 'rewarded', ad_format: 'rewarded', adm_type: 'html',
       });

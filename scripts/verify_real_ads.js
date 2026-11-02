@@ -185,14 +185,34 @@ function probeBlocked(j) {
     if (!landing) problems.push('没有落地页');
     if (P.fmt === 'push' && !(ext.push && ext.push.title && ext.push.clickUrl)) problems.push('推送载荷为空（成交了却没内容）');
 
-    // 激励位：必须是真互动，不能是样片
+    // 激励位：必须是「真东西」——广告主互动素材，或广告主自己的成片。
+    // 平台兜底样片（52s Sintel）只在广告主什么素材都没传时出现，那种情况要在这里暴露出来。
     if (P.fmt === 'rewarded') {
       const adm = String(b.adm || '');
-      if (Number(ext.rw_interactive) !== 1) problems.push('激励位不是互动素材（rw_interactive≠1）');
-      if (ext.rw_kind && ['wheel', 'idiom'].indexOf(String(ext.rw_kind)) < 0) problems.push('未知互动玩法：' + ext.rw_kind);
-      if (!/id="cta"/.test(adm) || !/__rwDone/.test(adm)) problems.push('互动素材缺少完成桥/CTA');
-      if (ext.rw_media_source === 'platform_fallback') problems.push('激励位落了平台兜底样片');
+      const isInt = Number(ext.rw_interactive) === 1;
+      const ownFilm = ext.rw_media_source === 'advertiser_media' || ext.rw_media_source === 'advertiser_vast';
+      if (!isInt && !ownFilm) problems.push('激励位既无互动素材也无广告主成片（只剩平台兜底样片）');
+      if (isInt) {
+        if (ext.rw_kind && ['wheel', 'idiom'].indexOf(String(ext.rw_kind)) < 0) problems.push('未知互动玩法：' + ext.rw_kind);
+        if (!/id="cta"/.test(adm) || !/__rwDone/.test(adm)) problems.push('互动素材缺少完成桥/CTA');
+      }
+      if (ownFilm && (Number(ext.rw_duration_sec) || 0) < 15) problems.push('成片时长不足 15 秒（' + ext.rw_duration_sec + 's）');
       if ((Number(ext.rw_duration_sec) || 0) < 8) problems.push('声明时长不足（' + ext.rw_duration_sec + 's）');
+      // 真片（2026-11-02）：素材里带 18 秒成片时，片必须真能播——
+      // 地址要在 adm 里、是 mp4、HTTP 200 且 Content-Type 是视频；
+      // 时长要和声明对得上（海报的「约 N 秒」、完播分母都读它）。
+      const vid = String(ext.rw_video || '');
+      if (vid) {
+        if (!/\.mp4(\?|$)/i.test(vid)) problems.push('激励位真片不是 mp4：' + vid);
+        if (adm.indexOf(vid) < 0) problems.push('真片地址没进 adm（用户看不到这支片）');
+        if ((Number(ext.rw_video_sec) || 0) < 15) problems.push('真片时长不足 15 秒：' + ext.rw_video_sec + 's');
+        try {
+          const hr = await fetch(vid, { method: 'HEAD' });
+          const ct = String(hr.headers.get('content-type') || '');
+          if (!hr.ok) problems.push('真片取不到（' + hr.status + '）');
+          else if (!/^video\//i.test(ct)) problems.push('真片 Content-Type 不是视频：' + ct);
+        } catch (e) { problems.push('真片不可达：' + e.message); }
+      }
     }
 
     if (landing && !landingIsClickTracker) {
@@ -213,7 +233,9 @@ function probeBlocked(j) {
 
     if (problems.length) { failed++; console.log('FAIL', P.name, '|', problems.join('；'), '|', landing); }
     else {
-      const tag = P.fmt === 'rewarded' ? ('互动/' + (ext.rw_kind || '?')) : '';
+      const tag = P.fmt === 'rewarded'
+        ? ('真片 ' + (ext.rw_video_sec || 0) + 's + 互动/' + (ext.rw_kind || '?'))
+        : '';
       console.log('OK  ', P.name, tag, '|', text.slice(0, 30), '->', landing.replace('https://dellai.xyz', ''));
     }
   }

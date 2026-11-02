@@ -301,6 +301,21 @@ const SCENE = {
 const BASE_FORMATS = ['banner', 'mrec', 'interstitial', 'splash', 'app_open', 'icon', 'float',
   'interactive', 'view', 'push', 'ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task', 'native'];
 
+// ── 激励位真片（2026-11-02）──
+// 18 秒竖版成片，画面主体是该产品真实页面（脚本 media_src/render_ads.py 生成，
+// 截图来自线上页面的 headless 渲染）。素材库里既存成「互动素材的片头」，
+// 也单独存一条 rewarded 视频素材 —— 没有互动素材可播时，回落的是真片而不是平台兜底片。
+const RW_VIDEO = {
+  'REAL-塔罗今日一抽': 'tarot',
+  'REAL-星盘相位': 'astro',
+  'REAL-紫微命盘': 'ziwei',
+  'REAL-12星座站': 'zodiac',
+  'REAL-写作助手': 'writing',
+  'REAL-家庭作业本': 'homework',
+  'REAL-文生视频': 'image',
+};
+const RW_VIDEO_SEC = 18;
+
 // 可玩位素材：三选一的小游戏，选完给一句真实结论，再引导去落地页
 function playableHtml(o) {
   const p = o.play || {};
@@ -453,7 +468,9 @@ function playableHtml(o) {
       '<span style="font-size:18px">✦</span><span style="font-size:12px;color:#e7edff;font-weight:700;max-width:150px;line-height:1.3">' +
       S.flow + '</span><span style="font-size:11px;color:#a78bfa;font-weight:800">' + o.cta + ' →</span></a>', '真实投放·浮标位');
 
-    push('interactive', 'html', o.title,
+    // 互动位标题用 S.flow（文案与落地页同源的那句），此前用 o.title 会出现
+    // 「每天一页星历」这种落地页里没有的说法 —— 自检正是按这条把错配抓出来的。
+    push('interactive', 'html', S.flow,
       '<div style="width:300px;border-radius:14px;background:#0f1630;border:1px solid #2b3a63;padding:16px">' +
       A(o.title, '点一下试试：' + o.task.question, '') +
       '<div style="margin-top:10px;display:flex;flex-direction:column;gap:7px">' +
@@ -482,13 +499,23 @@ function playableHtml(o) {
       push(f, 'text', AI_COPY[f][0], AI_COPY[f][1], '真实投放·' + f);
     });
 
-    // 激励位：互动解锁（大转盘 / 知识接龙）。内容就是落地页里真实有的东西，
-    // 完成之后给真实 CTA；不再用讲不清卖点的短片凑数。
+    // 激励位：真片 + 互动（转盘 / 接龙）。片头讲清一个卖点，互动是解锁条件。
     const rwCfg = REWARD[o.name];
     if (rwCfg) {
+      const vkey = RW_VIDEO[o.name];
+      const vid = vkey ? {
+        video: BASE + '/media/ads/' + vkey + '.mp4',
+        poster: BASE + '/media/ads/' + vkey + '-poster.jpg',
+        videoSec: RW_VIDEO_SEC,
+      } : null;
       push('rw_interactive', 'html', rwCfg.title,
-        JSON.stringify(Object.assign({}, rwCfg, { landing: o.land, cta: o.cta, brand: rwCfg.brand || o.title })),
-        '真实投放·激励位（互动解锁：' + (rwCfg.kind === 'wheel' ? '大转盘' : '知识接龙') + '）');
+        JSON.stringify(Object.assign({}, rwCfg, vid || {}, { landing: o.land, cta: o.cta, brand: rwCfg.brand || o.title })),
+        '真实投放·激励位（' + (vid ? RW_VIDEO_SEC + ' 秒真片 + ' : '') + (rwCfg.kind === 'wheel' ? '大转盘' : '知识接龙') + '）');
+      if (vid) {
+        // 纯视频回退：计划若有互动素材会优先用互动，这条只在没有互动素材时才被取到。
+        push('rewarded', 'video', rwCfg.title, '',
+          '真实投放·激励视频（' + RW_VIDEO_SEC + ' 秒成片，互动素材缺位时的回退）', { url: vid.video, sec: RW_VIDEO_SEC });
+      }
     }
     if (o.play) {
       push('playable', 'html', o.play.prompt || '试玩一下',
@@ -503,6 +530,51 @@ function playableHtml(o) {
     }
     console.log('campaign', cid, o.name, 'creatives:', rows.length, '| landing', o.land, '| formats', formats.length);
   }
+  // 5) 补挂真片（2026-11-02）
+  // 指向同一产品的其它真实计划（例如运营手动建的 ops1102 星座站计划）只持一条
+  // 「示例素材·激励视频」占位卡：它能在激励位胜出，但播不了任何东西 → 平台兜底样片，
+  // 用户看 52 秒 Sintel 预告片，广告主的钱买了个过场。这里给它挂上同产品的真片 + 互动，
+  // 只补缺、不改出价、不改原有素材（旧的还能在其他形态用）。
+  const offerByLand = {};
+  for (const o of OFFERS) offerByLand[o.land] = o;
+  const [others] = await pool.query(
+    "SELECT id,name,advertiser,landing_url FROM adv_campaign WHERE deleted=0 AND status=1 AND name NOT LIKE 'REAL-%'");
+  let patched = 0;
+  for (const c of others) {
+    const o = offerByLand[String(c.landing_url || '').replace(/\/$/, '/')] ||
+      OFFERS.find(x => String(c.landing_url || '').indexOf(x.land.replace(BASE, '')) === 0);
+    if (!o) continue;
+    const vkey = RW_VIDEO[o.name];
+    const rwCfg = REWARD[o.name];
+    if (!vkey || !rwCfg) continue;
+    const S = SCENE[o.name] || { flow: o.title };
+    // 幂等：先拿掉上一次补挂的三条
+    await pool.query("DELETE FROM creatives WHERE campaign_id=? AND review_note LIKE '真实投放·补挂%'", [c.id]);
+    const vid = { url: BASE + '/media/ads/' + vkey + '.mp4', sec: RW_VIDEO_SEC };
+    const ins = async (format, type, title, content, note, media) => pool.query(
+      'INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,media_url,duration_sec,landing_url,width,height,review_note,landing_type,creative_status) VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?,?)',
+      [c.advertiser, c.id, format, type, title, content, media ? media.url : null, media ? media.sec : null,
+       o.land, note, 'h5', 'approved']);
+    await ins('rewarded', 'video', rwCfg.title, '', '真实投放·补挂真片（激励视频回退位）', vid);
+    await ins('rw_interactive', 'html', rwCfg.title,
+      JSON.stringify(Object.assign({}, rwCfg, {
+        video: vid.url, poster: BASE + '/media/ads/' + vkey + '-poster.jpg', videoSec: RW_VIDEO_SEC,
+        landing: o.land, cta: o.cta, brand: rwCfg.brand || o.title,
+      })), '真实投放·补挂互动（真片 + 转盘/接龙）');
+    await ins('interactive', 'html', S.flow,
+      '<div style="width:300px;border-radius:14px;background:#0f1630;border:1px solid #2b3a63;padding:16px">' +
+      '<div style="font-size:15px;font-weight:800;color:#fff;line-height:1.35">' + S.flow + '</div>' +
+      '<div style="font-size:12.5px;color:#c3cdea;margin-top:6px">点一下试试：' + o.task.question + '</div>' +
+      '<div style="margin-top:10px;display:flex;flex-direction:column;gap:7px">' +
+      o.task.options.map(function (op) { return '<a href="' + o.land + '" style="display:block;text-decoration:none;background:#16203c;border:1px solid #2b3a63;' +
+        'border-radius:9px;padding:9px 12px;font-size:12.5px;color:#dbe4ff">' + op + '</a>'; }).join('') +
+      '</div><div style="font-size:10.5px;color:#7d8cb0;margin-top:9px">选完可在落地页看到答案 · 广告</div></div>',
+      '真实投放·补挂互动位（文案与落地页一致）');
+    patched++;
+    console.log('patched campaign', c.id, c.name, '->', vkey + '.mp4 +', rwCfg.kind);
+  }
+  console.log('non-REAL campaigns patched:', patched);
+
   await pool.end();
   console.log('done');
 })().catch(e => { console.error('FATAL', e.message); process.exit(1); });

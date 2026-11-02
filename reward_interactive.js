@@ -42,14 +42,20 @@ function parse(content, ctx) {
   const brand = String(o.brand || c.brand || '').trim();
   const note = String(o.note || '').trim();
   const prize = String(o.prize || '奖励已解锁').trim();
-  const sec = Math.max(8, Math.min(45, Math.round(Number(o.sec) || (kind === 'wheel' ? 12 : 18))));
+  const gameSec = Math.max(8, Math.min(45, Math.round(Number(o.sec) || (kind === 'wheel' ? 12 : 18))));
+  // 真片：只认同域/绝对 http(s) 地址，且必须是视频扩展名 —— 图片/网页不当视频源。
+  const video = /^https?:\/\/[^\s'"]+\.(mp4|webm|mov)(\?|$)/i.test(String(o.video || '')) ? String(o.video) : '';
+  const poster = /^https?:\/\/[^\s'"]+\.(jpg|jpeg|png|webp)(\?|$)/i.test(String(o.poster || '')) ? String(o.poster) : '';
+  const videoSec = video ? Math.max(8, Math.min(45, Math.round(Number(o.videoSec) || 15))) : 0;
+  // sec = 真片 + 互动的总时长：海报上的「约 N 秒」与完播分母都读这一个值
+  const sec = gameSec + videoSec;
 
   if (kind === 'wheel') {
     const sectors = (Array.isArray(o.sectors) ? o.sectors : []).map(s => (
       typeof s === 'string' ? { label: s, line: '' } : { label: String((s && s.label) || ''), line: String((s && s.line) || '') }
     )).filter(s => s.label);
     if (sectors.length < 3 || sectors.length > 8) return null;
-    return { kind, title, cta, brand, note, prize, sec, landing, sectors };
+    return { kind, title, cta, brand, note, prize, sec, gameSec, video, videoSec, poster, landing, sectors };
   }
   const rounds = (Array.isArray(o.rounds) ? o.rounds : []).map(r => {
     const options = (Array.isArray(r && r.options) ? r.options : []).map(x => String(x || '').trim()).filter(Boolean);
@@ -62,7 +68,7 @@ function parse(content, ctx) {
     };
   }).filter(r => r.q && r.options.length >= 2 && r.answer >= 0 && r.answer < r.options.length);
   if (!rounds.length || rounds.length > 5) return null;
-  return { kind, title, cta, brand, note, prize, sec, landing, rounds };
+  return { kind, title, cta, brand, note, prize, sec, gameSec, video, videoSec, poster, landing, rounds };
 }
 
 const STYLE = `
@@ -103,24 +109,47 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   border-left:7px solid transparent;border-right:7px solid transparent;border-top:12px solid #a78bfa;
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .hint{font-size:11px;color:#7d8cb0}
+/* ── 真片阶段（2026-11-02）：先放广告主自己的成片，再进互动 ── */
+.vwrap{position:absolute;inset:0;background:#05070f;overflow:hidden}
+.vwrap.hide{display:none}
+.vwrap video{width:100%;height:100%;object-fit:contain;display:block;background:#05070f}
+.card.hide{display:none}
+.vtop{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:11px 13px;
+  font-size:11px;color:#cbd5e1;background:linear-gradient(180deg,rgba(2,6,17,.78),rgba(2,6,17,0))}
+.vprog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.16)}
+.vprog>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6366f1,#a78bfa);transition:width .25s linear}
+.vsnd{position:absolute;right:12px;bottom:16px;border:1px solid rgba(255,255,255,.24);background:rgba(2,6,17,.6);
+  color:#e2e8f0;border-radius:999px;padding:6px 12px;font-size:11.5px;cursor:pointer}
+body.has-video{padding:0}
 `;
 
 function shell(cfg, stageHtml, script) {
-  const pct = cfg.kind === 'wheel' ? 0 : 0;
+  const hasVideo = !!cfg.video;
+  const videoMarkup = hasVideo ? (
+    '<div class="vwrap" id="vwrap">' +
+    '<video id="adv" playsinline preload="auto" muted' + (cfg.poster ? ' poster="' + esc(cfg.poster) + '"' : '') +
+    ' src="' + esc(cfg.video) + '"></video>' +
+    '<div class="vtop"><span class="badge">广告</span><span class="brand">' + esc(cfg.brand) + '</span>' +
+    '<span style="margin-left:auto">看 ' + cfg.videoSec + ' 秒 · 答一题解锁</span></div>' +
+    '<div class="vprog"><i id="vp"></i></div>' +
+    '<button class="vsnd" id="vsnd" type="button">🔊 开声音</button>' +
+    '</div>') : '';
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">' +
-    '<title>' + esc(cfg.title) + '</title><style>' + STYLE + '</style></head><body>' +
-    '<div class="card">' +
+    '<title>' + esc(cfg.title) + '</title><style>' + STYLE + '</style></head><body' + (hasVideo ? ' class="has-video"' : '') + '>' +
+    videoMarkup +
+    '<div class="card' + (hasVideo ? ' hide' : '') + '" id="card">' +
     '<div class="top"><span class="badge">广告</span><span class="brand">' + esc(cfg.brand) + '</span>' +
     '<span style="margin-left:auto">' + esc(cfg.prize) + '</span></div>' +
     '<div class="head">' + esc(cfg.title) + '</div>' +
-    '<div class="bar"><i id="bar" style="width:' + pct + '%"></i></div>' +
+    '<div class="bar"><i id="bar" style="width:0%"></i></div>' +
     '<div class="stage" id="stage">' + stageHtml + '</div>' +
     (cfg.note ? '<div class="note">' + esc(cfg.note) + '</div>' : '') +
     '<button class="cta" id="cta" disabled>' + esc(cfg.cta) + ' →</button>' +
     '<div class="hint" id="hint">完成上面的互动即可解锁</div>' +
     '</div><script>(function(){' +
     'var LAND=' + JSON.stringify(cfg.landing) + ';var SEC=' + cfg.sec + ';' +
+    'var VID=' + JSON.stringify(cfg.video || '') + ';var VSEC=' + (cfg.videoSec || 0) + ';' +
     'var done=false,t0=Date.now();' +
     'function $(id){return document.getElementById(id)}' +
     'function bar(p){$("bar").style.width=Math.max(0,Math.min(100,p))+"%"} ' +
@@ -132,6 +161,20 @@ function shell(cfg, stageHtml, script) {
     '$("cta").addEventListener("click",function(){' +
     'if(window.parent&&window.parent!==window){send({__lkClick:1,href:LAND})}else{location.href=LAND}});' +
     'window.__rwComplete=complete;' +
+    // ── 真片 → 互动 ──
+    // 先播广告主自己的成片（18 秒，讲清一个卖点），播完再露出互动；\n' +
+    // 完成仍要答对/转完才发奖，所以「看片」不是免单券。无法播放时 1.5 秒后直接进互动，不把用户困在黑屏。
+    'function startGame(){var c=$("card");if(c)c.classList.remove("hide");var v=$("vwrap");if(v)v.classList.add("hide")}' +
+    'if(VID){var adv=$("adv"),vOver=false;' +
+    'function vDone(){if(vOver)return;vOver=true;startGame()}' +
+    'try{adv.muted=true}catch(e){}' +
+    'var pr=adv.play();if(pr&&pr.catch){pr.catch(function(){setTimeout(function(){if(adv.readyState<2)vDone()},1500)})}' +
+    'adv.addEventListener("ended",vDone);adv.addEventListener("error",vDone);' +
+    'var vt=setInterval(function(){if(adv.duration){$("vp").style.width=Math.min(100,adv.currentTime/adv.duration*100)+"%"}if(vOver)clearInterval(vt)},200);' +
+    'setTimeout(function(){if(!vOver)vDone()},(VSEC+10)*1000);' +
+    'var sb=$("vsnd");if(sb)sb.addEventListener("click",function(){adv.muted=!adv.muted;' +
+    'sb.textContent=adv.muted?"🔊 开声音":"🔈 静音";if(!adv.muted&&adv.paused){try{adv.play()}catch(e){}}});' +
+    '}' +
     script +
     '})();</script></body></html>';
 }
@@ -199,8 +242,9 @@ function build(content, ctx) {
   if (!cfg) return null;
   const out = cfg.kind === 'wheel' ? buildWheel(cfg) : buildIdiom(cfg);
   return {
-    html: out.html, sec: cfg.sec, kind: cfg.kind, title: cfg.title,
+    html: out.html, sec: cfg.sec, gameSec: cfg.gameSec, kind: cfg.kind, title: cfg.title,
     cta: cfg.cta, landing: cfg.landing, brand: cfg.brand,
+    video: cfg.video || '', poster: cfg.poster || '', videoSec: cfg.videoSec || 0,
   };
 }
 
