@@ -78,7 +78,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- 配置 -->
   <div class="panel" data-link="dev">
-    <h3 style="margin:0 0 6px">① 接入与注册 <span class="tag">开发者链路 · 第 1 步</span></h3>
+    <h3 style="margin:0 0 6px">① 接入与注册 <span class="tag">开发者链路 · 起点</span></h3>
     <div class="row" style="margin-bottom:10px">
       <label>平台地址</label><input id="platform" placeholder="默认=当前域名" value="">
       <label>媒体服务端</label><input id="ms" placeholder="默认=当前域名/ms" value="">
@@ -105,13 +105,13 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ③ 广告形式（开发者 / 媒体方渲染） · 按变现贡献分三组 -->
   <div class="panel" data-link="dev" style="margin-bottom:14px">
-    <h3 style="margin:0 0 6px">③ 你的库存 · 7 种核心形态 <span class="tag">开发者链路 · 第 2 步</span></h3>
+    <h3 style="margin:0 0 6px">③ 你的库存 · 7 种核心形态 <span class="tag">开发者链路 · 库存形态</span></h3>
     <div class="sub" style="font-size:12px">用户在打游戏、看内容、完成任务、错过弹窗——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。目录收敛为 <b>7 种核心形态</b>（激励视频 / 插屏 / 原生 / 横幅族 / 开屏 / 试玩 / AI 原生位），主推 6 种即可覆盖大头；引擎共支持 19 种位，长尾位在下方按需开启。点任意形态：竞价 → 渲染 → 结算当场跑一遍。</div>
   </div>
   <div class="grid" id="cards"></div>
   <!-- ④ Prebid.js 头部竞价（开发者侧）：把同一广告位同时卖给多家，抬高出价 -->
   <div class="panel" data-link="dev">
-    <h3 style="margin:0 0 8px">④ 多买方竞价 · Prebid.js <span class="tag">开发者链路 · 第 3 步</span> <span id="hbStatus" class="badge">Prebid.js 未加载</span></h3>
+    <h3 style="margin:0 0 8px">④ 多买方竞价 · Prebid.js <span class="tag">开发者链路 · 接入竞价</span> <span id="hbStatus" class="badge">Prebid.js 未加载</span></h3>
     <div class="sub" style="font-size:12px">把同一广告位同时发给多个需求方，<b>买方越多 → 竞价越充分 → eCPM 越高</b>。点击运行，看本平台与其他参拍方同场比价的真实出价。</div>
     <div class="row" style="margin:10px 0">
       <button id="hbRun" style="padding:10px 18px;background:linear-gradient(92deg,#a78bfa,#8b5cf6);color:#fff;border:0;border-radius:10px;font-weight:700;cursor:pointer">▶ 运行 Header Bidding 拍卖</button>
@@ -122,7 +122,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ③ eCPM′ 排序机制：决定谁赢得你的广告位 -->
   <div class="panel" data-link="dev adv">
-    <h3 style="margin:0 0 8px">⑤ LinkOS 排序机制 <span class="tag">开发者链路 · 第 4 步 · 决定谁赢</span></h3>
+    <h3 style="margin:0 0 8px">⑤ LinkOS 排序机制 <span class="tag">开发者链路 · 决定谁赢</span></h3>
     <div class="sub" style="font-size:12px">回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。排序 = <b>质量（效果 × 价值 × 服务可信度）× 出价</b>，权重按广告主的出价目标与行业自适应——排序越靠前，成交价越高，你拿到的 eCPM 越高。</div>
     <div class="kv" style="margin-top:10px">
       <b>排序通式</b><span><b>eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价</b>（单位：每一千次曝光能挣多少钱）</span>
@@ -137,7 +137,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ⑥ 完整体验汇总：主线验收（2026-11-01 从明细格提回主线，主线七步连续） -->
   <div class="panel" data-link="dev ops" style="margin:16px 0 14px">
-    <h3 style="margin:0 0 6px">⑥ 完整体验汇总 <span class="tag">开发者链路 · 第 5 步 · 验收</span></h3>
+    <h3 style="margin:0 0 6px">⑥ 完整体验汇总 <span class="tag">开发者链路 · 验收</span></h3>
     <div class="sub" style="font-size:12px">上面几步跑完，每种形态的请求 → 竞价 → 渲染 → 结算结果都留痕在下面这张表——你接入后每天看到的也是同一份汇总（逐笔可追溯，见页尾进阶区「事件日志」）。<b>打开本页会自动演示一轮</b>（每会话一次，模拟完播），也可以点上面「一次性跑完」重跑。</div>
     <div id="liveStrip" class="hint" style="margin-top:8px">正在加载平台实景数据…</div>
     <div class="tablewrap"><table id="summary"><thead><tr><th>形态</th><th>adm_type</th><th>结果</th></tr></thead><tbody></tbody></table></div>
@@ -145,7 +145,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ⑦ 结算与到账：价值链最后一环（钱什么时候动，口径直接给） -->
   <div class="panel" data-link="dev ops" style="margin:16px 0 14px;border-color:#2f6d4d;background:linear-gradient(180deg,rgba(52,211,153,.06),transparent)">
-    <h3 style="margin:0 0 6px">⑦ 结算与到账 <span class="tag">开发者链路 · 第 6 步 · 钱什么时候动</span></h3>
+    <h3 style="margin:0 0 6px">⑦ 结算与到账 <span class="tag">开发者链路 · 钱什么时候动</span></h3>
     <div class="sub" style="font-size:12px">"能卖多少钱"之后是"钱什么时候到"，这一步同样不让你猜：<b>分成实时计提</b>（与单元审核状态无关，pending 照常参拍、收益照常计提）；提现<b>单笔 ¥100 起</b>；<b>每月 15 日</b>出款上月已审批单；<b>计提 ≠ 到账</b>，两笔在报表里分列不混算。逐单进度见 <a href="/pub-account.html" style="color:#c4b5fd">账户与结算</a>；对账等式与公开样例见 <a href="/operations-demo.html" style="color:#c4b5fd">运营·对账演示</a>「结算节奏的真话」。</div>
   </div>
 
@@ -686,7 +686,7 @@ const FMT_CN_DEMO={rewarded:'激励视频',ai_task:'AI任务奖励',ai_result:'A
 async function loadLiveStrip(){
   const el=document.getElementById('liveStrip'); if(!el) return;
   try{
-    const r=await fetch('/api/demo/showcase'); const d=await r.json().catch(()=>null);
+    const r=await fetch('/api/demo/showcase?_ts=' + Date.now()); const d=await r.json().catch(()=>null);
     if(!r.ok||!d||!d.ok||!d.platform){ el.textContent='平台实景数据暂不可用（/api/demo/showcase）'; return; }
     const p=d.platform;
     const fmts=p.by_format_7d||[];
@@ -1021,7 +1021,7 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
-<script src="/demo-roadmap.js?v=4f452082b9"></script>
+<script src="/demo-roadmap.js?v=0654317a16"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
 
 <!-- 全站共享页脚（兼站点地图） -->

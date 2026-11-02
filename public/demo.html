@@ -91,7 +91,7 @@
 .pcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
 .pcard:hover{border-color:var(--pri);transform:translateY(-2px)}
 .pcard .pn{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:6px}
-.pcard .pn .fmt{font-size:10px;color:#c4b5fd;border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:1px 7px;font-weight:400}
+.pcard .pn .fmt{font-size:10px;color:#c4b5fd;border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:1px 7px;font-weight:400;white-space:nowrap}
 .pcard .pd{color:var(--gray);font-size:12px;line-height:1.7;margin-top:5px}
 .pcard .pu{color:#c4b5fd;font-size:11.5px;margin-top:7px}
 </style>
@@ -111,7 +111,7 @@
     <div class="stat"><div class="n">6<i>种</i></div><div class="l">核心形态兜底覆盖<br>激励 / 原生 / 横幅 / 插屏</div></div>
     <div class="stat"><div class="n">3<i>本账</i></div><div class="l">计费 / 分成 / 归因<br>当场互相印证</div></div>
     <div class="stat"><div class="n">2<i>条</i></div><div class="l">抬升收益路径<br>多买方竞价 + eCPM′ 排序</div></div>
-    <div class="stat"><div class="n">9<i>个</i></div><div class="l">免费产品真实跑通<br>本身就是闭环实证</div></div>
+    <div class="stat"><div class="n" id="statProducts">—<i>个</i></div><div class="l">免费产品真实跑通<br>本身就是闭环实证</div></div>
     <div class="stat"><div class="n">100<i>%</i></div><div class="l">当场可验证<br>真实接口 · 非录屏</div></div>
   </div>
 
@@ -130,16 +130,16 @@
   <div class="sec-h" id="spine" data-link="adv dev ops"><b>三条链路共享同一条主干</b><span>一次曝光，从请求到分成 · 三本账因同源而对得平</span></div>
   <div class="spine" id="spineBody" data-link="adv dev ops"><div class="sub">加载中…</div></div>
 
-  <div class="sec-h" data-link="adv dev ops"><b>实证 · 正在真实跑通三条链路的产品</b><span>9 个免费产品本身就是闭环的实证 · 可点开亲手体验</span></div>
+  <div class="sec-h" data-link="adv dev ops"><b>实证 · 正在真实跑通三条链路的产品</b><span>在跑的免费产品本身就是闭环的实证 · 可点开亲手体验</span></div>
   <div id="liveBody" data-link="adv dev ops"><div class="sub">加载中…（/api/demo/showcase）</div></div>
 
-  <div class="note">所有演示均为真实接口（TEST MODE，不产生真实扣费）；缺席的能力不冒充已上线。口径见 <a href="/compliance.html">合规与测试说明</a>，问题与建议走 <a href="/help.html">帮助中心</a>。</div>
+  <div class="note">所有演示均为真实接口（测试链路，不产生真实扣费）；缺席的能力不冒充已上线。口径见 <a href="/compliance.html">合规与测试说明</a>，问题与建议走 <a href="/help.html">帮助中心</a>。</div>
 </div>
 
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/demo-map.js?v=11de32f4cf"></script>
-<script src="/demo-roadmap.js?v=4f452082b9"></script>
+<script src="/demo-roadmap.js?v=0654317a16"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
 <script src="/footer.js?v=7ccd75581b"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
@@ -194,11 +194,13 @@
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   var FMT_CN = { rewarded: '激励', native: '原生', banner: '横幅', mrec: '中矩形', video: '视频', interstitial: '插屏' };
   function fmtCn(f){ return FMT_CN[String(f||'')] || f; }
-  fetch('/api/demo/showcase').then(function(r){ return r.json(); }).then(function(d){
+  fetch('/api/demo/showcase?_ts=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
     var box = document.getElementById('liveBody'); if (!box) return;
     if (!d || d.error || !d.ok) { box.innerHTML = '<div class="sub">实证数据加载失败：' + esc((d && d.error) || '未知错误') + '</div>'; return; }
     box.innerHTML = '<div class="pgrid">' + (d.products || []).map(function(pr){
       var fmts = (pr.formats || []).map(fmtCn).join('/');
+      var sp = document.getElementById('statProducts');
+      if (sp) sp.innerHTML = (d.products || []).length + '<i>个</i>';
       return '<a class="pcard" href="' + esc(pr.url) + '">'
         + '<div class="pn">' + esc(pr.name) + ' <span class="fmt">' + esc(fmts || '—') + ' · ' + pr.units_total + ' 位</span></div>'
         + '<div class="pd">' + esc(pr.scene || '') + '</div>'

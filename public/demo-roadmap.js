@@ -83,7 +83,7 @@
 
     function descOf(k) {
       if (k === 'all') {
-        return '<b>三条链路怎么咬合：</b>' + esc(cat.spine || '') +
+        return esc(cat.spine || '') +   // 标题已写「三条链路怎么咬合」，正文不再重复短语（2026-11-03 走查）
           '<br>看同一笔钱在对面怎么记账，两处能对上，才是真的跑通。';
       }
       var l = null;

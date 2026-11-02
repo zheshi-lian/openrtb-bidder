@@ -251,7 +251,6 @@ app.get('/api/demo/report', async (_, res) => {
     { key: 'ziwei',    name: 'AI 紫微斗数',          url: '/tool/ziwei.html',        match: ['紫微斗数'], scene: '命盘排盘，激励位解锁格局定性 + 转运指南' },
     { key: 't2v',      name: 'AI 文生视频',          url: '/tool/image-tool.html',   match: ['美图工具'], scene: '文生视频/图片工具，激励位换生成额度' },
     { key: 'writing',  name: 'AI 写作助手',          url: '/tool/writing-assistant.html', match: ['写作助手'], scene: 'AI 文案引擎，激励位解锁多版本成稿' },
-    { key: 'homework', name: '家庭作业本',          url: '/tool/homework.html',     match: ['家庭作业本'], scene: '作业 + 家庭日历，激励位解锁 AI 导师讲解' },
     { key: 'seochk',   name: 'AI 落地页体检',        url: '/tool/seo-check.html',    match: ['落地页体检'], scene: 'SEO/GEO 打分，激励位解锁深度整改方案' },
     { key: 'appintel', name: 'App 技术栈情报',       url: '/app-report.html',        match: ['App情报'],  scene: '查任意 App 接了哪些广告平台，横幅位变现' },
     { key: 'ecpm',     name: "eCPM′ 打分器",        url: '/tool/ecpm-score.html',   match: ['eCPM打分器'], scene: '投放前估出价，中矩形位变现' },
@@ -259,7 +258,7 @@ app.get('/api/demo/report', async (_, res) => {
   app.get('/api/demo/showcase', async (_, res) => {
     try {
       const days = 7;
-      // ① 单元接入事实（9 产品 × 17 单元，全部经运营审核）
+      // ① 单元接入事实（在跑产品 × 各自单元，全部经运营审核；家庭作业本已撤下不再列入）
       const [units] = await pool.query(
         'SELECT id, ad_unit_id, name, format, status, review_status FROM ad_units WHERE publisher=? ORDER BY id', [SHOWCASE_PUB]).catch(() => [[]]);
       const unitRows = units || [];

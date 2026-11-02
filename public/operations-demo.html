@@ -142,7 +142,7 @@
 
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
-<script src="/demo-roadmap.js?v=4f452082b9"></script>
+<script src="/demo-roadmap.js?v=0654317a16"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
 <script src="/footer.js?v=7ccd75581b"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
@@ -156,7 +156,7 @@
   var body = document.getElementById('gsBody');
   Promise.all([
     fetch('/api/public/case-study').then(function(r){return r.json();}).catch(function(){return {};}),
-    fetch('/api/demo/showcase').then(function(r){return r.json();}).catch(function(){return {};})
+    fetch('/api/demo/showcase?_ts=' + Date.now()).then(function(r){return r.json();}).catch(function(){return {};})
   ]).then(function (rs) {
     var cs = rs[0] || {}, sc = rs[1] || {}, o = cs.overview || {}, cal = cs.caliber || {},
           c = (cs.cases || []).filter(function (x) { return !x.error; })[0] || {}, p = sc.platform || {};
