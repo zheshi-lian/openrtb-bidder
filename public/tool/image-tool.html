@@ -128,6 +128,7 @@
 </div>
 
 <script src="/subscribe-card.js?v=1201f98959" data-product="image-tool" defer></script>
+<script src="/qrcode.min.js"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/footer.js?v=7ccd75581b"></script>
 
@@ -286,11 +287,25 @@
         x.fillText('我用一句话让 AI 画了这张图', pad, H - 330);
         x.fillStyle = '#d7dbe6'; x.font = '400 34px "PingFang SC","Microsoft YaHei",sans-serif';
         var p = String(prompt || 'AI 生成美图').slice(0, 60), line = '', ly = H - 262;
+        // 2026-11-02：右下角补二维码入口（此前分享卡没有任何可点击入口），prompt 文案宽度让位
+        var qrW = 210;
         for (var i = 0; i < p.length; i++) {
           var t2 = line + p[i];
-          if (x.measureText(t2).width > W - pad * 2 && line) { x.fillText(line, pad, ly); line = p[i]; ly += 50; if (ly > H - 140) break; } else line = t2;
+          if (x.measureText(t2).width > W - pad * 2 - qrW && line) { x.fillText(line, pad, ly); line = p[i]; ly += 50; if (ly > H - 140) break; } else line = t2;
         }
         if (line && ly <= H - 140) x.fillText(line, pad, ly);
+        try {
+          var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/image-tool.html'); qr.make();
+          var qn = qr.getModuleCount(), qc = Math.max(2, Math.floor(160 / qn)), qs = qc * qn;
+          var qx = W - pad - qs, qy = H - 322;
+          x.fillStyle = '#fff'; x.fillRect(qx - 10, qy - 10, qs + 20, qs + 20);
+          x.fillStyle = '#0b0916';
+          for (var r = 0; r < qn; r++) for (var c2 = 0; c2 < qn; c2++) if (qr.isDark(r, c2)) x.fillRect(qx + c2 * qc, qy + r * qc, qc, qc);
+          x.fillStyle = '#c4b5fd'; x.font = '600 26px "PingFang SC","Microsoft YaHei",sans-serif';
+          x.textAlign = 'right';
+          x.fillText('扫码 · 用 AI 画你的', W - pad, H - 96);
+          x.textAlign = 'left';
+        } catch (e) {}
         x.fillStyle = '#8b5cf6'; x.fillRect(pad, H - 108, 48, 6);
         x.fillStyle = '#eceef2'; x.font = '600 32px "PingFang SC","Microsoft YaHei",sans-serif';
         x.fillText('免费 · 免注册 · dellai.xyz AI 美图', pad, H - 56);

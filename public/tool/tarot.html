@@ -368,60 +368,61 @@
   /* ── 图片分享卡（2026-10-27）：出圈产品的传播单位是图，不是文本 ──
      canvas 绘制 1080×1440 深空卡：星点、金框、牌名、一句牌义、二维码（本地生成）。
      产出即下载 + 系统 share（带图片文件），文本复制只作兜底。 */
-  function drawTarotCard() {
+      function drawTarotCard() {
     var W = 1080, H = 1440;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var x = cv.getContext('2d');
-    // 深空底
     var g = x.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, '#120d24'); g.addColorStop(0.55, '#1b1534'); g.addColorStop(1, '#0b0916');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
-    // 星点
     for (var i = 0; i < 130; i++) {
       x.globalAlpha = Math.random() * 0.6 + 0.1;
       x.fillStyle = '#f3ecd8';
       x.beginPath(); x.arc(Math.random() * W, Math.random() * H, Math.random() * 2.2, 0, 6.29); x.fill();
     }
     x.globalAlpha = 1;
-    // 金框
     x.strokeStyle = 'rgba(196,181,253,.75)'; x.lineWidth = 4;
     x.strokeRect(40, 40, W - 80, H - 80);
     x.strokeRect(56, 56, W - 112, H - 112);
-    // 牌名区
-    var names = drawn.map(function (c) { return c.name + (c.reversed ? '（逆位）' : ''); });
     x.textAlign = 'center';
     x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
-    x.fillText('AI 塔罗 · 每日一抽', W / 2, 150);
-    x.fillStyle = '#c4b5fd'; x.font = '800 72px system-ui';
-    x.fillText(names.length > 1 ? '三牌阵' : (drawn[0] ? drawn[0].name : '塔罗'), W / 2, 260);
-    // 用户的问题印在卡上（2026-11-01 走查 P0）：问题即钩子——朋友看到会想「我也在纠结这个」
-    var askQ = String((qEl && qEl.value) || '').trim();
-    if (askQ) {
-      x.fillStyle = '#f3ecd8'; x.font = '400 38px system-ui';
-      var qLine = askQ.length > 22 ? askQ.slice(0, 21) + '…' : askQ;
-      x.fillText('TA 在问：「' + qLine + '」', W / 2, 330);
-    }
-    // 中央符号
-    x.font = '150px system-ui'; x.fillText(drawn[0] ? drawn[0].sym : '🔮', W / 2, 480);
-    // 签文（首段截取）
-    var quote = (lastReading || '翻面即解读').replace(/[【】\n]/g, ' ').slice(0, 90);
-    x.fillStyle = '#ece7f6'; x.font = '400 40px system-ui';
-    wrapText(x, '「' + quote + '」', W / 2, 640, W - 260, 62);
-    // 落款
+    x.fillText('A I 塔罗 · 每 日 一 抽', W / 2, 148);
+    x.strokeStyle = 'rgba(243,217,139,.55)'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(W / 2 - 90, 176); x.lineTo(W / 2 + 90, 176); x.stroke();
+    var c0 = drawn[0] || { name: '塔罗', sym: '🔮', up: '新的开始，轻装上路', re: '冲动冒险，先看清脚下', reversed: false };
+    var names = drawn.map(function (c) { return c.name + (c.reversed ? '（逆）' : ''); });
+    x.fillStyle = '#f3ecd8'; x.font = '800 76px system-ui';
+    x.fillText(names.length > 1 ? '三牌阵 · ' + names.length + ' 张牌' : names[0], W / 2, 262);
+    var orient = names.length > 1 ? names.join(' · ') : (c0.reversed ? '逆位 · 换个角度看' : '正位 · 顺流而行');
     x.fillStyle = '#9a8fb8'; x.font = '400 30px system-ui';
-    x.fillText(new Date().toISOString().slice(0, 10) + ' · dellai.xyz/tool/tarot', W / 2, H - 210);
-    // 二维码（本地 qrcode-generator）
+    x.fillText(new Date().toISOString().slice(0, 10) + ' · ' + orient, W / 2, 318);
+    x.font = '150px system-ui'; x.fillText(c0.sym, W / 2, 490);
+    // 解读：AI 解读 → 牌义库兜底，绝不再出现占位文案（2026-11-02 用户实测踩坑）
+    var quote = String(lastReading || '').replace(/[【】]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!quote) quote = (c0.reversed ? c0.re : c0.up) + '——AI 已为 TA 生成完整解读';
+    if (quote.length > 110) quote = quote.slice(0, 109) + '…';
+    x.fillStyle = '#ece7f6'; x.font = '400 40px system-ui';
+    wrapText(x, '「' + quote + '」', W / 2, 620, W - 280, 62);
+    x.strokeStyle = 'rgba(243,217,139,.45)'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(140, 940); x.lineTo(W - 140, 940); x.stroke();
+    x.fillStyle = '#f3d98b'; x.font = '600 34px system-ui';
+    x.fillText('免费 · 免注册 · 每天一抽，AI 为你解读', W / 2, 1006);
+    // QR：2026-11-02 修复（原 y=H-190 底边≈1465 超出画布 1440 被裁）
     try {
       var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/tarot.html'); qr.make();
       var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(230 / n)), size = cell * n;
-      var qx = (W - size) / 2, qy = H - 190;
+      var qx = (W - size) / 2, qy = H - 330;
       x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
       x.fillStyle = '#0b0916';
       for (var r = 0; r < n; r++) for (var c2 = 0; c2 < n; c2++) if (qr.isDark(r, c2)) x.fillRect(qx + c2 * cell, qy + r * cell, cell, cell);
     } catch (e) {}
+    x.fillStyle = '#c4b5fd'; x.font = '600 36px system-ui';
+    x.fillText('扫码 · 抽你的今日牌', W / 2, H - 66);
+    x.fillStyle = '#9a8fb8'; x.font = '400 28px system-ui';
+    x.fillText('dellai.xyz/tool/tarot', W / 2, H - 98);
     return cv;
   }
-  function wrapText(x, text, cx, y, maxW, lh) {
+function wrapText(x, text, cx, y, maxW, lh) {
     var line = '', yy = y;
     for (var i = 0; i < text.length; i++) {
       var test = line + text[i];
