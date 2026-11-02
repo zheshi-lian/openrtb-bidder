@@ -23,8 +23,8 @@
 | 14 | Creative Studio | /creative-auto.html 200 | ✅ |
 | 15 | 任务完成→转化相关性 | /api/advertiser/correlation 200 | ✅ |
 | 16 | 首页口径与 BP 一致 | home.html 五卡含「ESMM 三塔」表述 | ✅ |
-| 17 | **订阅自助收款** | adv-account 无自助订阅支付入口 | ⚠️ GAP = R-I（排期本周，BP 状态列已标"进行中"措辞校准） |
-| 18 | **验证包 SKU 页** | 无独立购买页（现走人工开通） | ⚠️ GAP = 随 R-I 上 SKU；BP 定价列已标注"线下/人工开通"口径 |
+| 17 | **订阅自助收款** | /geo-subscribe.html 上线（2026-11-03）：选档→下单→转账标记→admin 确认→自动开通，全链路实测（¥199 订单 expires 2026-12-02） | ✅ 复验 PASS（半自动口径：转账+确认，wechat/stripe 商户号到位后切回调） |
+| 18 | **验证包 SKU 页** | geo-subscribe.html 含验证包 ¥2000 档（自助下单，人工确认开通走充值通道） | ✅ 复验 PASS |
 
 ## 结论
 
