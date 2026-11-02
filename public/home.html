@@ -5,7 +5,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AppLink · AI 驱动的全自动增长平台（广告主增长 · 开发者变现）</title>
-<meta name="description" content="AppLink：AI 驱动的全自动增长平台。广告主定目标与预算，定向、出价、调优由系统代管；开发者多买方竞价抬升 eCPM。另有增长诊断与 GEO 体检两项服务，不投广告也能用。">
+<meta name="description" content="AppLink：AI 驱动的全自动增长平台。广告主定目标与预算，定向、出价、调优由系统代管；开发者流量由自营需求方保底填充，外部 DSP 接入后自动同场竞价。另有增长诊断与 GEO 体检两项服务，不投广告也能用。">
 <meta property="og:title" content="AppLink · AI 驱动的全自动增长平台">
 <meta property="og:description" content="广告主：更低的 CPA、更高的 ROAS；开发者：更高的 eCPM、更稳的填充。实时竞价 + AI 增长工作台，现场可验证。">
 <meta property="og:type" content="website">
@@ -312,7 +312,7 @@
   <p class="sub" style="margin-top:10px;font-size:13px">已注册？<a href="/campaigns.html" style="color:#c4b5fd">直接去建计划投放</a> · <a href="/adv-account.html#sec-billing" style="color:#c4b5fd">账户充值</a> · <a href="/login.html" style="color:#c4b5fd">登录控制台</a> —— 充值到账、计划过审即真实参拍，按二价逐笔扣费。</p>
   <div class="hero-facts">
     <span class="fact"><b>实时返回</b> · 不是录屏</span>
-    <span class="fact"><b>二价清算</b> · 赢者按第二高价付费</span>
+    <span class="fact"><b>清盘价透明</b> · 结算规则当场可查</span>
     <span class="fact"><b>服务端结算</b> · S2S HMAC 签收</span>
     <span class="fact"><b>OpenRTB 2.6</b> · 标准接入</span>
   </div>
@@ -347,6 +347,7 @@
       <button class="btn g" id="autoBtn" onclick="toggleAuto()" style="padding:9px 14px;font-size:13.5px">自动连播</button>
     </div>
     <div class="d" id="mode-desc">点击按钮，向竞价引擎发一个真实的 OpenRTB 2.6 请求：下面会逐步点亮整条链路，并列出本次真实参拍的买方与出价。</div>
+    <div class="d" id="mktBadge" style="margin-top:6px;font-size:12px;color:var(--mut)"><span class="tagline">读取买方生态…</span></div>
 
     <div class="stage">
       <div class="slot">
@@ -398,7 +399,7 @@
       <h3>你定目标，执行交给系统</h3>
       <div class="vp-kpi">你做的：定目标、给预算、审素材｜系统做的：定向、出价、调优、对账</div>
       <ul>
-        <li class="vp-li"><span class="vp-num">1</span><div><b>成本规则透明</b><span class="d">二价清算，赢者按第二高价付费；按实际消耗结算，无最低充值</span></div></li>
+        <li class="vp-li"><span class="vp-num">1</span><div><b>成本规则透明</b><span class="d">清盘价＝min(胜出价, 次高价＋¥0.01)，自营做市期间即按出价成交；按实际消耗结算，无最低充值</span></div></li>
         <li class="vp-li"><span class="vp-num">2</span><div><b>转化数据实时回流</b><span class="d">站内与 AppsFlyer / Adjust 双通道对账——回传越完整，系统出价越准，你的成本越低</span></div></li>
         <li class="vp-li"><span class="vp-num">3</span><div><b>结算可对账</b><span class="d">S2S HMAC 签名 + 双端账本，每一分钱说得清去向</span></div></li>
       </ul>
@@ -408,7 +409,7 @@
       <h3>更高的 eCPM，更稳的填充</h3>
       <div class="vp-kpi">你做的：接入一次、建好广告位｜系统做的：竞价、排序、反作弊、结算</div>
       <ul>
-        <li class="vp-li"><span class="vp-num">1</span><div><b>一次接入，多家买方帮你抬价</b><span class="d">每一次曝光都有多个买方实时出价、价高者得——不用逐家广告平台对接，价格由竞争决定</span></div></li>
+        <li class="vp-li"><span class="vp-num">1</span><div><b>一次接入，引擎替你卖流量</b><span class="d">买方名单当场列出：当前自营需求方做市保填充，外部 DSP 接入后自动同场竞价——卖多少钱、谁买的，逐笔可查</span></div></li>
         <li class="vp-li"><span class="vp-num">2</span><div><b>旗舰形态：AI 原生广告，行业没有</b><span class="d">任务奖励（用户完成任务、S2S 签收才计费）与答案赞助（长在 AI 回答里、明确标注可关闭）；另有激励 / 原生 / 横幅 / 插屏等 6 种核心形态兜底覆盖</span></div></li>
         <li class="vp-li"><span class="vp-num">3</span><div><b>收益实时入账，逐笔能对到曝光</b><span class="d">分成实时记账、月度结算；每笔签名防刷，出了问题能追到具体那一次展示</span></div></li>
       </ul>
@@ -431,7 +432,7 @@
     <div class="cap reveal">
       <div class="ic">⚡</div>
       <h3>实时竞价引擎 <span class="pill">已上线</span></h3>
-      <p>多买方同场竞价、二价清算，<b>ESMM 三塔（pCTR × pCVR × pLTV）按预估收益排序</b>；LLM 主动检索 Reddit / HN / AppStore 挖广告主意图——命中上浮出价、未命中自动建 campaign，<b>不用等广告主上门</b>。</p>
+      <p>清盘价规则透明，<b>ESMM 三塔（pCTR × pCVR × pLTV）的预估收益进入出价调整</b>；LLM 主动检索 Reddit / HN / AppStore 挖广告主意图——命中上浮出价、未命中自动建 campaign，<b>不用等广告主上门</b>。</p>
       <a class="go" href="#live" data-autobid="1">本页当场验证 →</a>
     </div>
     <div class="cap reveal">
@@ -533,12 +534,12 @@
         <rect x="414" y="46" width="172" height="18" rx="6" fill="rgba(56,189,248,.1)" stroke="rgba(56,189,248,.25)" stroke-width="1"/>
         <text x="500" y="59" text-anchor="middle" font-size="9" fill="#8b5cf6" font-weight="700" letter-spacing=".1em">CORE ENGINE</text>
         <text x="500" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#e8eefc">③ 竞价引擎</text>
-        <text x="500" y="104" text-anchor="middle" font-size="10.5" fill="#93a3c4">多买方同场竞价 · 按预估收益排序</text>
+        <text x="500" y="104" text-anchor="middle" font-size="10.5" fill="#93a3c4">买方同场竞价 · 名单实时可查</text>
         <text x="500" y="120" text-anchor="middle" font-size="10.5" fill="#a78bfa">毫秒级响应（p99）</text>
         <text x="500" y="136" text-anchor="middle" font-size="10" fill="#93a3c4">第二高价清算</text>
         <rect x="630" y="52" width="170" height="88" rx="12" fill="url(#figNode)" stroke="#2b3c66" stroke-width="1.5"/>
         <text x="715" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#e8eefc">④ 二价清算</text>
-        <text x="715" y="98" text-anchor="middle" font-size="10.5" fill="#93a3c4">赢者按第二高价付费</text>
+        <text x="715" y="98" text-anchor="middle" font-size="10.5" fill="#93a3c4">赢者按清盘价结算</text>
         <text x="715" y="114" text-anchor="middle" font-size="10.5" fill="#93a3c4">差额留在广告主预算</text>
         <rect x="830" y="52" width="170" height="88" rx="12" fill="url(#figNode)" stroke="#2b3c66" stroke-width="1.5"/>
         <text x="915" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#e8eefc">⑤ 双端账本</text>
@@ -680,13 +681,28 @@
   var PIPE = [
     { t: '① 媒体发起请求', s: 'OpenRTB 2.6 · 300×250 · 底价 ¥0.5 CPM' },
     { t: '② 反作弊 / 品牌安全过滤', s: '设备指纹 · 频次 · 类目合规' },
-    { t: '③ 多家买方并发出价', s: '自有 DSP + 外部需求方' },
-    { t: "④ 按预估收益排序", s: '质量度 × 折算出价' },
-    { t: '⑤ 二价清算定价', s: '赢者按第二高价付费' },
+    { t: '③ 需求方出价', s: '当前自营 DSP 做市 · 外部需求方接入后并出' },
+    { t: "④ 按有效出价排序", s: '出价 × 相关性 × 预算 / 频控' },
+    { t: '⑤ 清盘价定价', s: 'min(出价, 次高价＋¥0.01)' },
     { t: '⑥ 返回胜出广告', s: 'ADM + nurl / burl 签收回执' },
     { t: '⑦ 渲染 + 双端记账', s: '广告主扣费 / 媒体入账，逐笔可对账' }
   ];
   var bidCount = 0, autoTimer = null, running = false;
+  // 买方生态徽标（2026-11-03）：买方结构与文案同源——直接读 /api/dsp/active，
+  // 自营做市期如实显示「自营 ×1」，外部 DSP 接入后页面自动跟上，不再靠手改文案。
+  (function () {
+    var el = document.getElementById('mktBadge'); if (!el) return;
+    fetch('/api/dsp/active').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.partners) { el.textContent = ''; return; }
+      var own = d.partners.filter(function (p) { return p.isOwn; }).length;
+      var ext = d.partners.filter(function (p) { return !p.isOwn; }).length;
+      var sim = d.external_simulated_count || 0;
+      el.innerHTML = '当前买方生态：<b>自营做市 ×' + own + '</b>' +
+        (ext ? (' · 外部 DSP ×' + ext) : '') +
+        (sim ? (' · 模拟需求方 ×' + sim) : '') +
+        ' —— 外部 DSP 接入后自动进入同场拍卖，本页出价墙与结算价随实际参拍方实时变化';
+    }).catch(function () { el.textContent = ''; });
+  })();
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function pipeInit(){
     var box = document.getElementById('pipe'); if (!box) return;
@@ -754,8 +770,8 @@
         var meta = document.createElement('div');
         meta.className = 'tagline';
         meta.innerHTML = '共 ' + (wf.participant_count || seats.length) + ' 家参拍 · 清算方式 ' +
-          (wf.auction === 'second_price' ? '二价（second-price）' : '一价（first-price）') +
-          '<br>条形长度是<b>出价</b>；谁能赢看的是 <b>eCPM\'（质量度 × 折算出价）</b>，两者不等价。';
+          (wf.auction === 'second_price' ? '清盘价＝min(出价, 次高价＋¥0.01)' : '一价（first-price）') +
+          '<br>条形长度是<b>出价</b>；谁能赢由「有效出价 × 相关性 × 预算 / 频控」决定——<b>eCPM′ 质量分当前在旁路对照（shadow），不参与排序</b>。';
         wfEl.appendChild(meta);
       }
 
@@ -776,11 +792,11 @@
         var ex = document.createElement('div');
         ex.className = 'explain';
         ex.innerHTML = '<b>一句话看懂这次结果：</b>' +
-          esc(winner || '买方') + ' 报了 ¥' + topBid.toFixed(2) + '，按<b>' + (isSecondPrice ? '二价清算' : '单家出价按一价') + '</b>只付 ¥' + price.toFixed(2);
+          esc(winner || '买方') + ' 报了 ¥' + topBid.toFixed(2) + '，按<b>' + (seats.length > 1 ? '清盘价结算' : '做市价成交（自营 DSP 保填充，清盘规则上限＝自身出价）') + '</b>付 ¥' + price.toFixed(2);
         if (isSecondPrice && save > 0) {
           ex.innerHTML += ' —— 这 ¥' + save.toFixed(2) + ' 的差额留在广告主预算里，不需要申请返还，规则本就如此。';
-        } else if (!isSecondPrice) {
-          ex.innerHTML += '（本次仅一家参拍，无次高价，按出价成交）。';
+        } else if (!isSecondPrice && seats.length > 1) {
+          ex.innerHTML += '（无次高价，按出价成交）。';
         }
         if (isSecondPrice && price >= topBid) {
           ex.innerHTML += '<br><span style="color:#fbbf24">⚠ 次高价等于或高于出价，实际按出价封顶。</span>';
@@ -929,7 +945,7 @@
 })();
 </script>
 
-<script src="/sitemap.js?v=6a561c386a"></script>
+<script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/track.js?v=e18022660a" data-app="site" defer></script>
