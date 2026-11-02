@@ -64,6 +64,20 @@ function normCreativeSpec(b) {
     }
   }
   if (String(o.type || '').toLowerCase() === 'image') o.type = 'html';
+  // ③ content 内 anchor href 若被塞进非 URL 文本（creative-auto 描述文本入 href，
+  //    2026-11-03 真实运营轮实测：2289-2300 整批 content 死链点击，landing 字段干净
+  //    也救不了点击——SDK openLanding 读的是 anchor href），归一为 landing_url；
+  //    landing 本身非 URL 时摘除该 anchor 的 href 属性，宁可丢跳转不可死链。
+  {
+    const _c = String(o.content || '');
+    if (_c && /<a[^>]*href=/i.test(_c)) {
+      const _land = (/^https?:\/\//i.test(String(o.landing_url || '').trim())) ? String(o.landing_url).trim() : '';
+      o.content = _c.replace(/(<a[^>]*?)href="([^"]*)"/gi, (all, pre, href) => {
+        if (/^(https?:\/\/|javascript:|#)/i.test(href)) return all;
+        return _land ? (pre + 'href="' + _land + '"') : (pre + 'href="#"');
+      });
+    }
+  }
   return o;
 }
 app.post('/api/creatives', security.requireAuth('admin','advertiser'), async (req, res) => {
