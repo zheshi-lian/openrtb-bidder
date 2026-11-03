@@ -4,6 +4,8 @@
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
 const security = require('./security');
 
 let app, pool, creativeAb, AD_FORMATS;
@@ -514,6 +516,31 @@ app.post('/api/admin/review/batch', security.requireAuth('admin'), async (req, r
 });
 
 }
+
+// ── 音轨完整性探针（2026-11-04 用户拍板"审核加音轨门槛"）────────────────────
+// 视频素材（rewarded/rw_interactive/video）无音轨或峰值响度 ≤ -30dB → 判"完整性欠缺"：
+// review_flagged=1 + 审核注记显性标记（不改变通过态——素材可投放，但媒体/运营在列表可见瑕疵）。
+// 只探本地媒体（/uploads、/media 下 mp4/webm/mov/m4a）；外链与探测失败一律跳过，绝不阻塞审核主流程。
+const AUDIO_FFMPEG_DIR = process.env.FFMPEG_DIR || 'C:/ffmpeg/bin';
+function _probeAudioIntegrity(c) {
+  try {
+    const fmt = String(c.format || '').toLowerCase();
+    const isVideo = ['rewarded', 'rw_interactive', 'video'].includes(fmt);
+    const mu = String(c.media_url || '');
+    if (!isVideo || !/^\/(uploads|media)\/.+\.(mp4|webm|mov|m4a)$/i.test(mu)) return null;
+    const fp = path.join(__dirname, 'public', mu.split('?')[0]);
+    if (!fs.existsSync(fp)) return null;
+    const FP = path.join(AUDIO_FFMPEG_DIR, 'ffprobe.exe').replace(/\\/g, '/');
+    const FM = path.join(AUDIO_FFMPEG_DIR, 'ffmpeg.exe').replace(/\\/g, '/');
+    const j = JSON.parse(execSync(`"${FP}" -v quiet -print_format json -show_streams "${fp}"`, { timeout: 8000 }).toString());
+    const hasAudio = (j.streams || []).some(s => s.codec_type === 'audio');
+    if (!hasAudio) return { hasAudio: false, maxDb: -Infinity };
+    const o = execSync(`"${FM}" -i "${fp}" -map 0:a:0 -af volumedetect -f null NUL 2>&1 | findstr volume`, { timeout: 15000, shell: 'cmd.exe' }).toString();
+    const max = /max_volume:\s*([-\d.]+) dB/.exec(o);
+    return { hasAudio: true, maxDb: max ? Number(max[1]) : 0 };
+  } catch { return null; }
+}
+
 async function autoReviewCreative(id) {
   const [[c]] = await pool.query('SELECT * FROM creatives WHERE id=?', [id]);
   if (!c) return { ok: false, error: 'creative not found' };
@@ -525,6 +552,13 @@ async function autoReviewCreative(id) {
   if (decision === 'auto_reject') { status = 'rejected'; note = '规则引擎自动驳回：' + reasons.map(r => r.name).join('; '); }
   else if (decision === 'auto_approve') { status = 'approved'; note = '规则引擎自动通过：' + reasons.map(r => r.name).join('; '); }
   else if (decision === 'flag') { flagged = 1; status = 'pending'; note = '规则命中需人工复核：' + reasons.map(r => r.name).join('; '); }
+  // 音轨完整性门槛（探测失败/外链跳过；flag 不改通过态，只在列表显性标记）
+  const audio = _probeAudioIntegrity(c);
+  if (audio && (!audio.hasAudio || audio.maxDb <= -30)) {
+    flagged = 1;
+    const why = audio.hasAudio ? `音轨峰值仅 ${audio.maxDb} dB（≤-30dB 等效静音）` : '未检测到音轨';
+    note = (note ? note + '；' : '') + `完整性欠缺：${why}——建议配乐/旁白后重提（上线不受阻，本条为质量标记）`;
+  }
   await pool.query('UPDATE creatives SET creative_status=?, review_note=?, review_flagged=?, review_matched=? WHERE id=?',
     [status, note, flagged, JSON.stringify(reasons), id]);
   if (c.campaign_id) creativeAb.bust(Number(c.campaign_id) || 0);

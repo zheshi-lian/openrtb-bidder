@@ -433,24 +433,38 @@ def encode(spec, kit):
     if proc.returncode != 0:
         raise RuntimeError('ffmpeg video failed: ' + spec['key'])
 
-    # 音床：原创（三个正弦 + 延迟 + 低通），结束时一声轻铃；无第三方素材
-    pad = ('[1:a]volume=0.10,tremolo=f=0.16:d=0.35[a0];'
-           '[2:a]volume=0.07,tremolo=f=0.11:d=0.4[a1];'
-           '[3:a]volume=0.05[a2];'
-           '[4:a]volume=0.05,adelay=13900|13900[b1];'
-           '[a0][a1][a2]amix=inputs=3:normalize=0[pad];'
-           '[pad][b1]amix=inputs=2:normalize=0,aecho=0.85:0.9:280|540:0.22|0.12,'
-           'lowpass=f=2000,afade=t=in:st=0:d=1.2,afade=t=out:st=16.2:d=1.7[a]')
-    mux = [FFMPEG, '-y', '-hide_banner', '-loglevel', 'error',
-           '-i', silent,
-           '-f', 'lavfi', '-i', f'sine=frequency=220:duration={DUR}',
-           '-f', 'lavfi', '-i', f'sine=frequency=277.18:duration={DUR}',
-           '-f', 'lavfi', '-i', f'sine=frequency=329.63:duration={DUR}',
-           '-f', 'lavfi', '-i', 'sine=frequency=880:duration=1.1',
-           '-filter_complex', pad, '-map', '0:v', '-map', '[a]',
-           '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k', '-shortest',
-           '-movflags', '+faststart', mp4]
-    subprocess.run(mux, check=True)
+    # 音床：优先平台标准音床 media_src/bed_master.m4a（loudnorm I=-16 归一，
+    # 曲目 Meditation Impromptu 01 · Kevin MacLeod / incompetech，CC-BY 4.0——书面署名见 /attributions.html）；
+    # 标准音床缺失时回落到下面的原创正弦音床（无第三方素材，音量明显偏低，仅应急用）。
+    bed = os.path.join(HERE, 'bed_master.m4a')
+    if os.path.exists(bed):
+        fade_out = max(0.5, DUR - 1.0)
+        mux = [FFMPEG, '-y', '-hide_banner', '-loglevel', 'error',
+               '-i', silent,
+               '-i', bed,
+               '-map', '0:v', '-map', '1:a:0',
+               '-af', f'atrim=0:{DUR}.6,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.35,afade=t=out:st={fade_out}:d=1.0',
+               '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-shortest',
+               '-movflags', '+faststart', mp4]
+        subprocess.run(mux, check=True)
+    else:
+        pad = ('[1:a]volume=0.10,tremolo=f=0.16:d=0.35[a0];'
+               '[2:a]volume=0.07,tremolo=f=0.11:d=0.4[a1];'
+               '[3:a]volume=0.05[a2];'
+               '[4:a]volume=0.05,adelay=13900|13900[b1];'
+               '[a0][a1][a2]amix=inputs=3:normalize=0[pad];'
+               '[pad][b1]amix=inputs=2:normalize=0,aecho=0.85:0.9:280|540:0.22|0.12,'
+               'lowpass=f=2000,afade=t=in:st=0:d=1.2,afade=t=out:st=16.2:d=1.7[a]')
+        mux = [FFMPEG, '-y', '-hide_banner', '-loglevel', 'error',
+               '-i', silent,
+               '-f', 'lavfi', '-i', f'sine=frequency=220:duration={DUR}',
+               '-f', 'lavfi', '-i', f'sine=frequency=277.18:duration={DUR}',
+               '-f', 'lavfi', '-i', f'sine=frequency=329.63:duration={DUR}',
+               '-f', 'lavfi', '-i', 'sine=frequency=880:duration=1.1',
+               '-filter_complex', pad, '-map', '0:v', '-map', '[a]',
+               '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k', '-shortest',
+               '-movflags', '+faststart', mp4]
+        subprocess.run(mux, check=True)
 
     poster = os.path.join(OUT, spec['key'] + '-poster.jpg')
     frame_at(2.2, kit).convert('RGB').save(poster, quality=88)

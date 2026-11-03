@@ -51,6 +51,7 @@
     ]],
     ['信任', [
       ['/compliance.html', '合规与测试说明'],
+      ['/attributions.html', '素材署名'],
       ['/ads.txt', 'ads.txt'],
       ['/app-ads.txt', 'app-ads.txt'],
       ['/sellers.json', 'sellers.json']
