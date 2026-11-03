@@ -19,7 +19,7 @@ export default async function Home() {
       <div style={{ fontSize: 12, letterSpacing: '.2em', color: '#8fbcff', fontWeight: 800, marginBottom: 10 }}>APPLINK SITES · 子应用 v0.1</div>
       <h1 style={{ fontSize: 28, margin: '0 0 8px' }}>免费建站，<b style={{ color: '#7dd3fc' }}>独立发布</b>。</h1>
       <p style={{ color: '#8fa1c4', lineHeight: 1.8, marginTop: 0 }}>
-        本子应用运行在 Next 15.5 + React 19 上，与主站（14.2.4）零共享依赖——主站只经 API 消费站点注册表，经 /sites/* 分流入口对外。
+        本子应用运行在 Next 15.5 + React 19 上，与主站（Express）零共享依赖——主站只经 API 消费站点注册表，经 /sites/* 分流入口对外。
       </p>
       <h2 style={{ fontSize: 16, marginTop: 32, color: '#cbe6ff' }}>已发布站点（{sites.length}）</h2>
       {sites.length === 0 ? (
