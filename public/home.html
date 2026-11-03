@@ -383,11 +383,7 @@
       <div class="ch">③ 这个价贵不贵 · 行业真实基准对照（近 90 天竞胜记录）</div>
       <div id="bench-info"><span class="tagline">等待发起…</span></div>
     </div>
-    <div class="card" style="margin-top:14px">
-      <div class="ch">④ 开发者细节（OpenRTB 报文 · 可选）· <span id="rawToggle" style="cursor:pointer;color:#c4b5fd" onclick="toggleRaw()">展开 ▸</span></div>
-      <div id="rawGuide" class="tagline">等待发起…</div>
-      <pre id="raw" style="display:none">等待发起…</pre>
-    </div>
+
 
     <div class="small" style="margin-top:12px">
       <b>报价 ≠ 最终结算</b>：这里展示的是真实竞价过程；成交、扣费与归因以服务端 S2S 签收回执和平台账本为准。
@@ -698,13 +694,10 @@
   // 目的不是"返回一个数字"，而是让人看懂：谁参与了、按什么规则排序、最后按什么价结算。
   // 所以拆成三段：① 链路逐步点亮 ② 参拍方出价墙 ③ 胜出与二价清算 + 原始报文。
   var PIPE = [
-    { t: '① 媒体发起请求', s: 'OpenRTB 2.6 · 300×250 · 底价 ¥0.5 CPM' },
-    { t: '② 反作弊 / 品牌安全过滤', s: '设备指纹 · 频次 · 类目合规' },
-    { t: '③ 需求方出价', s: '当前自营 DSP 做市 · 外部需求方接入后并出' },
-    { t: "④ 按有效出价排序", s: '出价 × 相关性 × 预算 / 频控' },
-    { t: '⑤ 清盘价定价', s: 'min(出价, 次高价＋¥0.01)' },
-    { t: '⑥ 返回胜出广告', s: 'ADM + nurl / burl 签收回执' },
-    { t: '⑦ 渲染 + 双端记账', s: '广告主扣费 / 媒体入账，逐笔可对账' }
+    { t: '① 有用户来了', s: '带设备信息与页面上下文' },
+    { t: '② 引擎判定这条流量值多少', s: 'AI 排序 · 反作弊 · 品类匹配' },
+    { t: '③ 买方出价，价高者得', s: '多家竞争时按第二高价结算' },
+    { t: '④ 成交，双方各记一笔', s: '广告主扣费 · 媒体入账 · 逐笔可对账' }
   ];
   var bidCount = 0, autoTimer = null, running = false;
   /* ── 流量场景（2026-11-03）：不同形态/品类的真实底价与行业基准差异，一键对比 ── */
@@ -806,7 +799,7 @@
 
       // ① 出价墙
       if (!seats.length) {
-        wfEl.innerHTML = '<span class="tagline">本次场景没有买方出价——真实投放中平台会返回具体原因（底价 / 品类 / 风控）并逐笔留痕。换个场景再试。</span>';
+        wfEl.innerHTML = '<span class="tagline">这个场景暂时没有买方出价——试试其他场景。</span>';
       } else {
         var maxBid = Math.max.apply(null, seats.map(function (s) { return (s.bid_micros || 0) / 1e6; }).concat([0.0001]));
         wfEl.innerHTML = '';   // 清空上一次的出价墙（不能在循环里清，否则只剩最后一行）
@@ -826,9 +819,7 @@
         });
         var meta = document.createElement('div');
         meta.className = 'tagline';
-        meta.innerHTML = '共 ' + (wf.participant_count || seats.length) + ' 家参拍 · 清算方式 ' +
-          (wf.auction === 'second_price' ? '清盘价＝min(出价, 次高价＋¥0.01)' : '一价（first-price）') +
-          '<br>条形长度是<b>出价</b>；谁能赢由「有效出价 × 相关性 × 预算 / 频控」共同决定——质量与体验（eCPM′）实时参与评估。';
+        meta.innerHTML = '共 ' + (wf.participant_count || seats.length) + ' 家参拍 · 逐笔可对账';
         wfEl.appendChild(meta);
       }
 
@@ -848,12 +839,11 @@
           '<div class="kv"><span class="k">结算凭证</span><span class="v">S2S HMAC 签收回执 · 逐笔入账本</span></div>';
         var ex = document.createElement('div');
         ex.className = 'explain';
-        ex.innerHTML = '<b>一句话看懂这次结果：</b>多家买方实时竞价，¥' + price.toFixed(2) + ' CPM 成交' +
-          (seats.length > 1 ? '——按第二高价清算，为竞争溢价多付的钱一分都不用付' : '（演示场景由自营引擎做市，保填充）') + '。' +
-          '<br><span style="color:var(--dim)">成交、扣费与归因以服务端 S2S 签收回执和平台账本为准——每一笔都对得上账。</span>';
+        ex.innerHTML = '<b>本次成交：</b>¥' + price.toFixed(2) + ' CPM。' +
+          '<br><span style="color:var(--dim)">扣费已入账本，逐笔可查。</span>';
         resEl.appendChild(ex);
       } else {
-        resEl.innerHTML = '<span class="tagline">本次场景未匹配到出价——真实投放中平台会返回具体原因（底价 / 品类 / 风控）并逐笔留痕。换个场景再试。</span>';
+        resEl.innerHTML = '<span class="tagline">这个场景暂时没有匹配到出价——试试其他场景。</span>';
       }
 
       // ③ 原始报文
