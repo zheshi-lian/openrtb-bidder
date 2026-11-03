@@ -115,7 +115,8 @@ function mount(c) {
       upgrade_required: !!(cur && lt(cur, minSupported)),
       upgrade_recommended: !!(cur && lt(cur, v.version)),
       web_stable_url: sdkVersion.STABLE_URL,
-      android_aar: { name: 'applink-adsdk-release.aar', url: '/sdk/android/applink-adsdk-release.aar', note: 'Android SDK 以 aar 发布；升级以 latest 为准，upgrade_required=true 时必须升级' },
+      // 2026-11-03 走查修复：此前 url 写 /sdk/android/...（404）；AAR 实际由 /sdk-files 静态映射提供（server.js: app.use('/sdk-files', express.static(sdk/))）
+      android_aar: { name: 'applink-adsdk-release.aar', url: '/sdk-files/android/applink-adsdk-release.aar', note: 'Android SDK 以 aar 发布；升级以 latest 为准，upgrade_required=true 时必须升级' },
     });
     } catch (e) { res.status(500).json({ error: e.message, stack: String(e.stack || '').split('\n').slice(0, 3).join(' | ') }); }
   });

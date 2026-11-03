@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=243219c174"></script>
+<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=e2462be6f6"></script>
 <title>广告单元预览 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>
@@ -25,7 +25,9 @@ pre.raw{max-height:300px;overflow:auto;background:#0c0d12;border:1px solid #2326
         <option value="banner">banner</option><option value="mrec">mrec</option><option value="native">native</option>
         <option value="rewarded">rewarded</option><option value="interstitial">interstitial</option>
         <option value="splash">splash</option><option value="app_open">app_open</option>
+        <option value="ai_result">ai_result</option><option value="ai_task">ai_task</option><option value="ai_hint">ai_hint</option>
       </select></div>
+      <!-- 2026-11-03 走查：补 3 个主推 ai_* 形态（其余 ai_inline/ai_followup/ai_reward 走指令式，详见 sdk-guide），预览走 /ssp/bid 真实竞价 -->
       <div><label>底价（元/千次，0=不设）</label><input id="floor" type="number" value="0" min="0" step="0.5"></div>
       <div><label>媒体域名（用于归属校验）</label><input id="dom" placeholder="你的站点域名"></div>
     </div>
@@ -118,7 +120,7 @@ function loadSdk(cb){
   window.平台.cmd.push(cb);
   if (window.__pkSdkLoading) return;
   window.__pkSdkLoading = true;
-  var s = document.createElement('script'); s.async = true; s.src = '/pub_sdk.js?v=c1eccffef5.3.2'; document.body.appendChild(s);
+  var s = document.createElement('script'); s.async = true; s.src = '/pub_sdk.js?v=stable'; document.body.appendChild(s); // 稳定指针（2026-11-03 走查修复：此前写死已过期哈希，升级后会拿旧缓存跑旧 SDK）
 }
 function renderSdk(btn){
   var u = unit();

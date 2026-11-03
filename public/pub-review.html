@@ -65,10 +65,10 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
   </div>
 
   <div class="card">
-    <h3>广告主屏蔽申请（<span style="color:#fbbf24">本地草稿：不会自动送达运营</span>）</h3>
-    <div class="hint">填写你不想展示其广告的广告主作用域（逗号分隔）。例如：<code>blocked_adv1, blocked_adv2</code><br>
-      <b>说明：</b>这里只会保存在你这台浏览器里当作草稿——<b>运营端目前没有入口接收它</b>。要真正生效，请点「复制诉求」后走
-      <a href="/csm.html" style="color:#c4b5fd">CSM 客户成功</a> 或 <a href="/dispute.html" style="color:#c4b5fd">争议申诉</a> 提交，运营会按你的作用域清单处理。</div>
+    <h3>广告主屏蔽申请（自助实时生效版在「账户与结算」）</h3>
+    <div class="hint"><b>推荐：</b>到 <a href="/pub-account.html#sec-block" style="color:#c4b5fd">账户与结算 → 屏蔽广告主</a> 直接添加——<b>竞价热路径真实过滤、立即生效</b>，无需运营介入。<br>
+      下面的表单只是<b>本地草稿</b>（只存你这台浏览器，运营端没有入口接收它），适合先拟好作用域清单再复制走
+      <a href="/csm.html" style="color:#c4b5fd">CSM 客户成功</a> 或 <a href="/dispute.html" style="color:#c4b5fd">争议申诉</a> 提交批量申请。</div>
     <textarea id="block" placeholder="广告主作用域，逗号分隔"></textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
       <button onclick="saveBlock()">保存到本机</button>
@@ -161,8 +161,12 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
       var h = '<div style="font-size:15px"><span style="color:' + color + ';font-weight:700">' + label + '</span>' +
         ' <span class="hint">· 结算账户 ' + (d.payment_status === 'active' ? '<span style="color:#34d399">已启用</span>' : '已停用') + '</span></div>';
       if (note) h += '<div class="hint" style="margin-top:6px">平台备注：' + esc(note) + '</div>';
-      if (st !== 'approved') {
-        h += '<div class="hint" style="margin-top:6px;color:#fbbf24">当前库存已停止售卖。请修正上述问题后到「审核台」提交复核；复核通过后立即恢复售卖，无需重新接入。</div>';
+      // P1 修复（2026-11-03 走查）：此前 st!=='approved' 就提示「库存已停止售卖」，pending 也中招——
+      // 新入驻媒体一进审核页就被误告知停售。全站口径：pending 照常参拍、收益照常实时计提（pub-kit/routes_ssp 同口径）；仅 rejected 才停售。
+      if (st === 'rejected') {
+        h += '<div class="hint" style="margin-top:6px;color:#f87171">当前库存已停止售卖。请修正上述问题后到「审核台」提交复核；复核通过后立即恢复售卖，无需重新接入。</div>';
+      } else if (st === 'pending') {
+        h += '<div class="hint" style="margin-top:6px">审核期间<b>照常参拍、收益照常实时计提</b>（分成入账不依赖审核状态；审核是质量门槛，建议尽早过审，结果与驳回原因在本页可见）。</div>';
       }
       el.innerHTML = h;
     }

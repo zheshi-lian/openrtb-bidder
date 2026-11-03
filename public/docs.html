@@ -32,7 +32,7 @@ pre{background:#12141a;border:1px solid #23262f;color:#7ee787;padding:14px;borde
     <a href="#quickstart">⑦ 最小可跑通样例</a>
     <a href="#imperative">⑧ 激励视频 · 指令式集成</a>
     <a href="#enum">⑨ 品类枚举与归因对接</a>
-    <a href="#agent">⑩ Agent / MCP 接入（规划中）</a>
+    <a href="#agent">⑩ Agent / MCP 接入（沙盒已上线）</a>
   </div>
 
   <h2 id="media">① 开发者 · 变现（SSP）</h2>
@@ -84,20 +84,20 @@ pre{background:#12141a;border:1px solid #23262f;color:#7ee787;padding:14px;borde
 CPC：unified = bid × CTR
 CPA：unified = bid × CTR × 商机率
 ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
-  <p>免费试算：<a href="/tool/ecpm-score.html">eCPM′ 打分器</a>。同一引擎跑在生产 <code>/openrtb2/bid</code> 里。</p>
+  <p>免费试算：<a href="/tool/ecpm-score.html">eCPM′ 打分器</a>。该公式当前在生产竞价内核内<b>旁路计算（shadow）</b>，不参与排序；切换生效将在本页与公告同步。</p>
   </div>
 
   <h2 id="quickstart">⑦ 最小可跑通样例（粘贴即填充）</h2>
   <p>从「粘贴代码」到「看到填充」的端到端可复制步骤。假设你的媒体域名是 <code>mygame.example.com</code>，已在 <a href="/register.html#publisher">开发者入驻</a> 拿到 <code>publishable_key（pk_）</code> 并创建了广告单元 <code>au_demo_001</code>。</p>
   <ol style="font-size:14px;line-height:1.9">
-    <li>在页面放一个广告位容器，并引入 SDK（SDK 会自动向 <code>/openrtb2/bid</code> 竞价、渲染胜出广告、上报曝光/点击）：</li>
+    <li>在页面放一个广告位容器，并引入 SDK（SDK 会自动向 <code>/ssp/bid</code> 竞价、渲染胜出广告、上报曝光/点击；<code>v=stable</code> 是稳定版指针，服务端 302 到当前版本，升级 SDK 不用改已贴出的代码）：</li>
   </ol>
 <pre>&lt;div class="ad-slot" data-ad-unit="au_demo_001" data-format="native" data-floor="0"&gt;&lt;/div&gt;
-&lt;script src="https://dellai.xyz/pub_sdk.js?v=c1eccffef5.3.2"&gt;&lt;/script&gt;</pre>
-  <p class="note"><b>激励视频不要用 div</b>：rewarded 必须用 <code>平台.cmd</code> + <code>平台.createRewardedAd().load()/show()</code> 指令式接入，点按钮才弹全屏视频；用 <code>div</code> 自动播放会变成页内海报，且违反无效流量政策（见下文 ④）。</p>
+&lt;script src="https://dellai.xyz/pub_sdk.js?v=stable"&gt;&lt;/script&gt;</pre>
+  <p class="note"><b>激励视频不要用 div</b>：rewarded 必须用 <code>平台.cmd</code> + <code>平台.createRewardedAd().load()/show()</code> 指令式接入，点按钮才弹全屏视频；用 <code>div</code> 自动播放会变成页内海报，且违反无效流量政策（见下文 ⑧）。</p>
   <ol start="2" style="font-size:14px;line-height:1.9">
     <li>打开 <a href="/integrity.html">集成自检</a>：登录后会自动跑一轮，看到「收到请求 / 有胜出」；点「发一次真实竞价」可主动触发；点「用真实 SDK 渲染测试位」可验证浏览器侧渲染。</li>
-    <li>想立刻看效果，去 <a href="/index.html">Prebid 演示页</a> 点「重新竞价」——有需求返回真实广告，无需求返回保底测试广告。</li>
+    <li>想立刻看效果，去 <a href="/prebid-demo.html">Prebid 演示页</a> 点「重新竞价」——有需求返回真实广告，无需求返回保底测试广告。</li>
   </ol>
   <p class="note">进阶：原生 App 见 <a href="/sdk-guide.html">原生 SDK 接入（iOS / Android）</a>；密钥/收款/结算见 <a href="/pub-account.html">账户与结算</a>。</p>
 
@@ -105,7 +105,7 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
   <p>声明式 <code>&lt;div class="ad-slot" data-format="rewarded"&gt;</code> 渲染的是「点击观看」海报，不会自动播放完整视频（那是无效流量政策红线）。
     产品里的标准用法是<b>指令式</b>：用户点按钮 → SDK 弹全屏视频 → 完播 → <b>你的服务端</b>裁决发奖 → 你的代码解锁。与 AppLovin MAX 的 load / show 分离一致：</p>
 <pre>&lt;script&gt;window.平台 = window.平台 || { cmd: [] };&lt;/script&gt;
-&lt;script async src="https://dellai.xyz/pub_sdk.js?v=c1eccffef5.3.2"&gt;&lt;/script&gt;
+&lt;script async src="https://dellai.xyz/pub_sdk.js?v=stable"&gt;&lt;/script&gt;
 &lt;button id="unlock" disabled&gt;看一段视频，解锁深度解析&lt;/button&gt;
 &lt;script&gt;
   // SDK 异步加载：必须先进 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError
@@ -132,13 +132,13 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
   <p>竞价侧按计划的 <code>app_category</code> 与竞价请求的 <code>imp.ext.cat</code> 做<strong>精确等同匹配</strong>：二者不一致的计划不会参拍（<code>nbr=2</code>）。请保证二者在同一枚举内取值。</p>
   <pre>计划品类（建计划表单 / 账户品类）枚举：
   tools（工具）· puzzle（益智）· casual（休闲）· game（游戏）· social（社交）· ecommerce（电商）· finance（金融）
-演示竞价请求（media-demo.html / index.html）统一使用 cat=game；
-因此新建计划保持默认 game 即可直连命中，也可改用上述任一值并让媒体侧 cat 与之相同。</pre>
+演示竞价请求（publisher-demo.html / prebid-demo.html）统一使用 cat=astrology；
+因此新建计划保持默认 astrology（星座内容）即可直连命中，也可改用上述任一值并让媒体侧 cat 与之相同。</pre>
   <p><b>第三方归因（MMP）</b>：平台已内置 AppsFlyer / Adjust / Singular / Kochava / Tenjin / Branch 对接。广告主可在后台「<a href="/adv-attribution.html">归因/追踪</a>」页配置回传地址（postback_url）与归因窗口/去重规则，并获取点击/曝光监测链接模板与 macro（<code>{impid} {clickid} {cid} {publisher}</code>）。S2S 转化回传入账端点：<code>POST/GET /api/track/mmp-postback?impid={impid}</code>。</p>
 
-  <h2 id="agent">⑩ Agent / MCP 接入（规划中 · 2027）</h2>
-  <p>平台正在把撮合层向 <b>AI agent 开放</b>：买方 agent（带预算自动竞价，Auto-bid 的 agent 化）与卖方 agent（媒体侧自动定价库存）都将作为一等交易参与方进入同一套 OpenRTB 拍卖与 eCPM′ 排序——平台不下场当买方，做的是「所有 agent 的交易所」，授权、限额、频控与结算由平台裁决。</p>
-  <p><b>当前可用</b>：外部 DSP 已可经 <code>/api/dsp/register</code> 自助参拍（见 <a href="#dsp">② 广告主 · 投放</a>）；全部服务端端点见 <a href="/openapi.html">API 目录</a>。<b>规划中（2027）</b>：MCP 接入通道、agent 专用鉴权与限额体系、只读竞价数据沙盒、半自动出价——逐步开放，节奏以 <a href="/openapi.html">openapi.html</a> 公告为准。agent 间高频交易与人工投放走同一套二价清算与 S2S HMAC 双端账本，无差别对待。</p>
+  <h2 id="agent">⑩ Agent / MCP 接入（沙盒已上线 · 2027 全面开放）</h2>
+  <p>平台正在把撮合层向 <b>AI agent 开放</b>：买方 agent（带预算自动竞价，Auto-bid 的 agent 化）与卖方 agent（媒体侧自动定价库存）都将作为一等交易参与方进入同一套 OpenRTB 拍卖与排序——平台不下场当买方，做的是「所有 agent 的交易所」，授权、限额、频控与结算由平台裁决。</p>
+  <p><b>当前可用（沙盒）</b>：① 外部 DSP 已可经 <code>/api/dsp/register</code> 自助参拍（见 <a href="#dsp">② 广告主 · 投放</a>）；② Agent 工具面三端点已上线——<code>GET /api/agent/tools/mcp</code>（MCP tools/list 兼容描述）、<code>POST /api/agent/tools/discover_offers</code>（意图 → 结构化候选集）、<code>POST /api/agent/tools/report_outcome</code>（展示/点击/转化意图回执），沙盒库存、鉴权接入见 <a href="/openapi.html">API 目录</a>。<b>规划中（2027）</b>：agent 专用鉴权与限额体系、只读竞价数据沙盒扩容、半自动出价——逐步开放，节奏以 <a href="/openapi.html">openapi.html</a> 公告为准。agent 间高频交易与人工投放走同一套二价清算与 S2S HMAC 双端账本，无差别对待。</p>
 </div>
 
 <script src="/sitemap.js?v=d8edef123e"></script>

@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=243219c174"></script><title>收益报表</title>
+<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=e2462be6f6"></script><title>收益报表</title>
 <meta name="robots" content="noindex">
 <style>.kpi div{background:#0c0d12;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
@@ -481,7 +481,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
         note.innerHTML = '口径说明：我的数据=你自己站点的真实成交；大盘=全站各需求方近 7 日平均出价（' +
           (rows.length ? (rows.length + ' 个需求方，最高 ¥' + Number(mktMax).toFixed(2)) : '暂无数据') +
           '）。两者品类与流量结构不同，<b>不能直接比较高低</b>，只用来看趋势：我的成交价长期明显低于大盘，先查底价与填充率（去 ' +
-          '<a href="/publisher.html" style="color:#c4b5fd">接入引导 · 底价与填充率</a>）。';
+          '<a href="/ad_units.html#create" style="color:#c4b5fd">单元底价与建议（2026-11-03 走查修正：此前误链接入引导页，该页无底价/填充率章节）</a> · <a href="/integrity.html" style="color:#c4b5fd">填充自检</a>）。';
       } catch (e) { note.textContent = '基准加载失败：' + e.message; }
     }
     // ── 跨设备身份图谱（我的流量）──

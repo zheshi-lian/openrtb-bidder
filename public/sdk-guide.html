@@ -23,7 +23,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
 <div class="wrap">
   <div class="hint" style="border:1px solid #5b21b6;background:#12141a;color:#c7d6f5;border-radius:8px;padding:10px 12px;line-height:1.8;margin-bottom:14px">
     <b>供给侧承诺</b>：iOS / Android / Unity / Flutter / Web 全栈 SDK，<b>目标 7 天接入出量</b>（卡在哪一步用
-    <a href="/integrity.html" style="color:#c4b5fd">集成自检</a> 逐项排查）。接入后与其他需求方走<b>同一条拍卖、同一套 eCPM′ 排序</b>，
+    <a href="/integrity.html" style="color:#c4b5fd">集成自检</a> 逐项排查）。接入后与其他需求方走<b>同一条拍卖、同一套排序</b>（线上排序=有效出价×相关性×预算/频控；eCPM′ 为影子对照，启用将公告），
     不锁定、不设排他：Waterfall ↔ Bidding 随时切换（<a href="/waterfall.html" style="color:#c4b5fd">配置</a>）。
     变现收益可提现，也可按 <b>1:1.2</b> 兑换成投放额度（<a href="/growth-network.html" style="color:#c4b5fd">互推网络</a>）。
   </div>
@@ -61,7 +61,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
              max-age=31536000 immutable（缓存一年），哈希过期后媒体拿到的就是旧版 SDK。
              改为 /api/sdk/version 公示的稳定指针 ?v=stable（302 到当前真实版本，
              重定向本身只缓存 1 小时），升级 SDK 只改 pub_sdk.js 的 VERSION 即可全网跟上。 -->
-        <a class="dl alt2" href="/pub_sdk.js?v=4b3a72abd5" download>⬇ pub_sdk.js</a>
+        <a class="dl alt2" href="/pub_sdk.js?v=stable" download>⬇ pub_sdk.js</a> <!-- 2026-11-03 走查：与本行上方注释对齐，实际仍写死当日哈希，下次 bump 即静默过期 -->
       </div>
       <div>
         <p class="hint">Unity（C#，全形态 + S2S 发奖证据上报）</p>
@@ -103,6 +103,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
   </script>
   <div class="note">推荐新接入的媒体方使用 <b>AdView.kt</b>（单文件、无外部依赖、支持 banner/interstitial/splash/icon/rewarded/native/push 全形态，激励视频走 S2S 发奖）；已有激励视频接入的媒体方可继续使用 RewardedAdSdk.kt。</div>
     <div class="note"><b>需要 AAR（预编译包）？</b>直接用现成包接入最快：<a class="dl" href="/sdk-files/android/applink-adsdk-release.aar" download>下载 applink-adsdk-release.aar</a>（包名 <code>com.zhuque.adsdk</code>，零第三方依赖）。放入宿主工程 <code>app/libs/</code> 后依赖 <code>implementation fileTree(dir: 'libs', include: ['*.aar'])</code> 即可。<br>持续集成会自动出包：仓库 Actions 每次 push 产出 Artifacts，打 <code>v*</code> tag 自动发布到 Releases（始终是最新可用包）。也可源码工程本地构建：<code>./gradlew assembleRelease</code>，产物在 <code>build/outputs/aar/applink-adsdk-release.aar</code>。工程含 <a class="dl" href="/sdk-files/android/build.gradle" download>build.gradle</a>、<a class="dl" href="/sdk-files/android/README.md" download>README（集成文档）</a>、<a class="dl" href="/sdk-files/android/consumer-rules.pro" download>混淆规则</a>；权限已在 <code>src/main/AndroidManifest.xml</code> 声明（INTERNET / ACCESS_NETWORK_STATE）。</div>
+    <div class="note"><b>⚠ Android 广告 ID（GAID / AD_ID）</b>：SDK 清单仅声明 <code>INTERNET</code> / <code>ACCESS_NETWORK_STATE</code>，<b>未声明</b> <code>com.google.android.gms.permission.AD_ID</code>。面向 Google Play 发布、且希望拿到 GAID（<code>device.ifa</code>）做定向 / 归因匹配的宿主 App，请自行在宿主清单加上该权限；不加时 Android 13+ 上 GAID 会<b>静默为空</b>（不报错），SDK 自动回退到指纹弱信号，定向与匹配精度会下降。隐私优先的媒体可不加——平台以 <code>device.ifa</code> 为空也能正常参拍。</div>
   </div>
 
   <div class="card">
@@ -369,8 +370,8 @@ s.modality = "text"
 
 let cfg = RewardedAdSdk.Config(
     adxBase: "https://dellai.xyz",
-    siteDomain: "dellai.xyz",
-    appServerRewardUrl: "https://your.api/s2s/reward",
+    siteDomain: "media.example.com",        // ⚠ 填你自己的媒体域名（域名归属校验用），不要照抄示例
+    appServerRewardUrl: "https://your.api/reward",  // ⚠ 填你服务端的发奖回调（HMAC），不是平台端点；平台代签中继见 Web 章节
     aiSignals: s)</pre></div>
 
       <div><b style="font-size:13px">Flutter / React Native / Unity</b>

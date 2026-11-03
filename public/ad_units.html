@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="/admin.js?v=614708a5cf"></script><script src="/onboarding.js?v=a8c806f552"></script>
-<script src="/pub-kit.js?v=243219c174"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
+<script src="/pub-kit.js?v=e2462be6f6"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>button.bad{background:#c0392b}
 pre{background:#0c0d12;color:#7ee787;padding:10px;border-radius:6px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:10px}
@@ -76,7 +76,15 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
         <option value="interactive">interactive · 互动</option>
         <option value="playable">playable · 试玩</option>
         <option value="view">view · 应用内 View</option>
+        <option value="ai_result">ai_result · AI 结果页内嵌（答案赞助）</option>
+        <option value="ai_task">ai_task · AI 任务奖励（答对解锁）</option>
+        <option value="ai_hint">ai_hint · AI 生成赞助提示</option>
+        <option value="ai_inline">ai_inline · AI 对话流内嵌</option>
+        <option value="ai_followup">ai_followup · AI 追问建议</option>
+        <option value="ai_reward">ai_reward · AI 自愿激励</option>
       </select></div>
+      <!-- 2026-11-03 走查：此前表单只列 13 种经典形态，与"引擎 19 位（含 6 AI 原生）"的产品叙事脱节，
+           AI 应用开发者按演示页学会的 ai_* 形态在后台建不了位。服务端 AD_FORMATS 早已放行 ai_*（server.js 注释"现已补齐"），这里补齐下拉。 -->
       <div><label>归属应用</label><select id="au-app"><option value="0">（不绑定）</option></select></div>
       <div><label>底价 floor（元 / 千次，0 = 不设底价）</label><input id="au-floor" type="number" value="0" min="0" step="0.5"></div>
     </div>
@@ -109,7 +117,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
     <div class="hint" id="au-floor-tip" style="margin-top:6px">新接入建议先填 <b>0</b>（不设底价）验证填充；有稳定成交后再按建议值逐步提价。底价高于成交价会直接没量。</div>
     <div class="hint" style="margin-top:8px">
       <b>配置校验（保存即校验，不合规直接拒绝）</b>——规则与服务端 <code>validateAdUnit()</code> 完全一致：
-      ① format 必须是平台形态表 13 个之一：<code>banner mrec rewarded interstitial splash app_open native icon push float interactive playable view</code>，其他值没有 DSP 接、直接拒保；
+      ① format 必须是平台形态表 19 个之一：13 经典 <code>banner mrec rewarded interstitial splash app_open native icon push float interactive playable view</code> + 6 AI 原生 <code>ai_result ai_task ai_hint ai_inline ai_followup ai_reward</code>（2026-11-03 走查补记：ai_* 服务端早已放行，此前文案只写 13 个），其他值没有 DSP 接、直接拒保；
       ② size 必须是 <code>宽x高</code> 纯数字、每段 2–5 位（如 <code>320x50</code>、<code>300x250</code>）；
       ③ 底价 <code>0–1000</code> 元 CPM，负数拒保；
       ④ 投放策略仅 <code>bidding / header_bidding / waterfall</code>。

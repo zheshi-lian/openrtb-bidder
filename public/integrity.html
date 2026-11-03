@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=243219c174"></script>
+<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=e2462be6f6"></script>
 <title>集成自检 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>.ok{color:#34d399;font-weight:700}
@@ -234,7 +234,7 @@ pre.raw{max-height:260px;overflow:auto;background:#0c0d12;border:1px solid #2326
       window.平台.cmd.push(cb);
       var s = document.createElement('script');
       s.async = true;
-      s.src = '/pub_sdk.js?v=c1eccffef5.3.2';
+      s.src = '/pub_sdk.js?v=stable'; // 稳定指针：302 到当前版本，SDK 升级后自检不跑旧缓存（2026-11-03 走查修复：此前写死已过期哈希）
       s.onload = function(){ setTimeout(function(){ try { if (window.平台 && 平台.refresh) 平台.refresh(); } catch (e) {} }, 50); };
       document.body.appendChild(s);
     }

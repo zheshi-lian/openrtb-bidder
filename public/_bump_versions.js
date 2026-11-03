@@ -23,7 +23,8 @@ for (const fp of htmlFiles) {
   const before = h;
   for (const [a, cur] of Object.entries(assets)) {
     const re = new RegExp('((?:src|href)="/' + a.replace(/[.]/g, '\\.') + '\\?v=)([\\w.-]+)"', 'g');
-    h = h.replace(re, (m, p1, p2) => { if (p2 === cur) return m; repls++; return p1 + cur + '"'; });
+    // ?v=stable 是 sdk_version.js 的稳定版指针（302 到当前版本），永不改写——否则升级哈希会把指针机制打回写死旧哈希
+    h = h.replace(re, (m, p1, p2) => { if (p2 === cur || p2 === 'stable') return m; repls++; return p1 + cur + '"'; });
   }
   if (h !== before) { fs.writeFileSync(fp, h); files++; }
 }

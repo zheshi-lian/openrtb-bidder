@@ -41,7 +41,8 @@ for (const pg of pages) {
       if (!/^\/(vendor|sdk-files|ms)\//.test('/' + file)) bad('资源缺失', '/' + file);
       continue;
     }
-    if (v && v !== assetHash[file]) bad('版本过期', `${file} 引用=${v} 当前=${assetHash[file]}`);
+    // ?v=stable 是稳定版指针（server.js 302 到当前版本），不参与哈希比对
+    if (v && v !== 'stable' && v !== assetHash[file]) bad('版本过期', `${file} 引用=${v} 当前=${assetHash[file]}`);
   }
 
   for (const m of h.matchAll(/href="(\/[^"#?]*?\.html)(?:[?#][^"]*)?"/g)) {

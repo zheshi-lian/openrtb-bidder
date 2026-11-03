@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=243219c174"></script><title>接入指南 · 开发者变现</title>
+<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=e2462be6f6"></script><title>接入指南 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>pre{background:#0c0d12;color:#7ee787;padding:10px 74px 10px 10px;border-radius:6px;overflow:auto;font-size:12px}
 code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
@@ -23,11 +23,11 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
 </head>
 <body>
 <div id="ctop"></div>
-<header><b>接入指南</b><span class="hint">每一步怎么做（文档）；完成进度在 <a href="/publisher_report.html#onb" style="color:#c4b5fd">概览 · 上手引导</a> 自动跟踪<span class="hint">唯一 6 步：入驻与密钥 → 添加应用 → 创建广告单元 → 接入 SDK/埋点 → 集成自检 → 收款与结算</span></header>
+<header><b>接入指南</b><span class="hint">每一步怎么做（文档）；完成进度在 <a href="/publisher_report.html#onb" style="color:#c4b5fd">概览 · 上手引导</a> 自动跟踪</span><span class="hint">唯一 6 步：入驻与密钥 → 添加应用 → 创建广告单元 → 接入 SDK/埋点 → 集成自检 → 收款与结算</span></header>
 <div class="wrap">
   <div class="hint" style="border:1px solid #5b21b6;background:#12141a;color:#c7d6f5;border-radius:8px;padding:10px 12px;line-height:1.8;margin-bottom:14px">
     <b>供给侧承诺</b>：目标 <b>7 天接入出量</b>——照着下面 6 步走，卡住就用 <a href="/integrity.html" style="color:#c4b5fd">集成自检</a>（10 分钟内能看到真实曝光）。
-    平台是<b>中立聚合</b>：自有需求方与 MAX / AdMob / TopOn / TradPlus 等外部 Network 走同一条拍卖、同一套 eCPM′ 排序，不锁定、不排他；
+    平台是<b>中立聚合</b>：自有需求方与 MAX / AdMob / TopOn / TradPlus 等外部 Network 走同一条拍卖、同一套排序（eCPM′ 为影子对照，启用将公告），不锁定、不排他；
     变现收益可提现，也可按 <b>1:1.2</b> 兑换成投放额度（<a href="/growth-network.html" style="color:#c4b5fd">互推网络</a>）。
     出海开发者收款配置（SWIFT / IBAN / W-8BEN）见 <a href="/pub-account.html" style="color:#c4b5fd">收款账户</a>。
   </div>
@@ -323,7 +323,9 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       });
       pick('html');
     }
-    whoami(); renderImp(); loadUnits(); loadReport(); gtLoad(); whereInit(); loadFloorSuggest();
+    whoami(); renderImp(); loadUnits(); loadReport(); gtLoad(); whereInit();
+    // P1（2026-11-03 走查）：此处曾调用本页不存在的 loadFloorSuggest()（那是 ad_units.html 的函数）
+    // → ReferenceError 中断本脚本块，「接入进度」与审核横幅永不渲染。已移除。
     if (window.PubKit) {
       PubKit.currentStep('pubSteps', 'sdk');
       PubKit.reviewBanner('pubReview');

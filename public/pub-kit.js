@@ -220,7 +220,10 @@ window.PubKit = (function () {
     return { title: row[0], hint: row[1] };
   }
 
-  // ── 代码生成（与服务端 buildAdUnitSnippet 保持一致）──────────
+  // ── 代码生成（与 routes_ad_units.js buildAdUnitSnippet 逐行对齐；冲突时以服务端为权威）──
+  // P1（2026-11-03 全站走查）：此前兜底版写死 ?v=2.1.2、不带媒体品类、rewardUrl 是占位符——
+  // 服务端 2026-10-27 修掉的「无品类 → cat_mismatch 0 填充」坑会从「复制接入代码」通道复活，
+  // 且 server.js 对 ?v= 版本资源回 immutable 一年缓存，旧版本号会把旧 SDK 钉死在浏览器。
   function snippet(u) {
     if (!u) return '';
     u = typeof u === 'string' ? { ad_unit_id: u } : u;
@@ -228,29 +231,35 @@ window.PubKit = (function () {
     var fmt = String(u.format || u.adFormat || 'rewarded').toLowerCase();
     var f = Number(u.floor_cny != null ? u.floor_cny : u.floor);
     var floor = (isFinite(f) && f >= 0) ? f : 0;
-    var sdk = BASE + '/pub_sdk.js?v=2.1.2';
+    var cat = String(u.cat || '').trim().toLowerCase();
+    var catNote = cat ? '' : '\n<!-- ⚠ 该媒体尚未申报品类：先到「账户与结算」补填，否则非「不限」计划不会投你。 -->';
+    var sdk = BASE + '/pub_sdk.js?v=stable'; // 稳定指针：服务端 302 到当前版本，升级 SDK 不用改已贴出的代码
     if (fmt === 'rewarded') {
-      return '<!-- 激励视频 · 指令式接入（全站只引一次 SDK，不需要放 div） -->\n' +
+      return '<!-- 激励视频 · 指令式接入（全站只引一次 SDK，不需要放 div） -->' + catNote + '\n' +
         '<script>window.平台 = window.平台 || { cmd: [] };</script>\n' +
         '<script async src="' + sdk + '"></script>\n' +
         '<button id="unlockBtn" disabled>看一段视频，解锁奖励</button>\n' +
         '<script>\n' +
+        '  // SDK 异步加载：必须先把回调塞进 平台.cmd 队列，直接调用 平台.xxx 会 ReferenceError\n' +
         '  平台.cmd.push(function () {\n' +
-        "    平台.configure({ rewardUrl: 'https://你的服务端/reward' });  // 服务端持 api_key 签名，唯一发奖权威\n" +
-        "    var rwAd = 平台.createRewardedAd({ adUnit: '" + id + "', floor: " + floor + ", placement: 'unlock' });\n" +
+        "    // ① 发奖通道：默认走平台同源中继 " + BASE + "/api/astro/reward（api_key 平台代持代签，联调零后端）；\n" +
+        "    //    上生产流量前按 PUBLISHER-GUIDE「迁移到自建」换成你的服务端 HMAC 回调，绝不要把 api_key 带到浏览器。\n" +
+        "    平台.configure({ rewardUrl: '" + BASE + "/api/astro/reward' });\n" +
+        "    // ② 创建广告对象（floor 已按底价填入；0 = 不设底价；cat = 媒体申报品类）\n" +
+        "    var rwAd = 平台.createRewardedAd({ adUnit: '" + id + "', floor: " + floor + (cat ? ", cat: '" + cat + "'" : '') + ", placement: 'unlock' });\n" +
         "    rwAd.load().then(function (ready) { document.getElementById('unlockBtn').disabled = !ready; });\n" +
         "    document.getElementById('unlockBtn').onclick = function () {\n" +
         '      rwAd.show().then(function (r) {\n' +
-        '        if (r.granted) { /* 发奖成功 */ }\n' +
+        '        if (r.granted) { /* 发奖成功：unlockReward(); */ }\n' +
         "        else console.warn('未发奖：', r.reason);\n" +
         '      });\n' +
         '    };\n' +
         '  });\n' +
         '</script>\n' +
-        '<!-- 没有 rewardUrl 时 SDK 只返回 granted:false，不会假装发奖。 -->';
+        '<!-- 没配 rewardUrl 时 SDK 只返回 granted:false，不会假装发奖。默认 rewardUrl 是平台同源中继（联调零后端）；生产请迁移到自建 HMAC 服务，绝不要把 api_key 带到浏览器。 -->';
     }
-    return '<!-- 声明式接入：广告就渲染在这个 div 的位置 -->\n' +
-      '<div class="ad-slot" data-ad-unit="' + id + '" data-format="' + fmt + '" data-floor="' + floor + '"></div>\n' +
+    return '<!-- 声明式接入：广告就渲染在这个 div 的位置（banner / 信息流 / 原生） -->' + catNote + '\n' +
+      '<div class="ad-slot" data-ad-unit="' + id + '" data-format="' + fmt + '" data-floor="' + floor + '"' + (cat ? ' data-cat="' + cat + '"' : '') + '></div>\n' +
       '<script async src="' + sdk + '"></script>';
   }
 
