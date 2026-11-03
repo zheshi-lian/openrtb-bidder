@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>产品说明书 · AppLink</title>
-<meta name="description" content="AppLink 产品说明书：完整能力清单、尽调清单与竞品对标。OpenRTB 2.6 实时竞价引擎、eCPM′ 价值排序、16 种广告形态、S2S HMAC 结算对账，以及落地页健康（GEO）体检与监控服务，全部页面可在线验证。">
+<meta name="description" content="AppLink 产品说明书：完整能力清单、尽调清单与竞品对标。OpenRTB 2.6 实时竞价引擎、二价清算（eCPM′ 影子对照）、19 种广告形态（13 经典 + 6 AI 原生）、S2S HMAC 结算对账，以及落地页健康（GEO）体检与监控服务，全部页面可在线验证。">
 <link rel="canonical" href="https://dellai.xyz/product-spec.html">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 <style>.hero{padding:60px 0 36px;text-align:center}
@@ -267,8 +267,8 @@ tr:last-child td{border-bottom:0}
         <ul>
           <li><b>✓ 已跑通</b> — 广告主注册 → 建计划 → OpenRTB 出价 → 开发者入驻 → SDK 集成 → 结算。5 分钟可跑完最短闭环。</li>
           <li><b>✓ 已跑通</b> — 竞价模型真在跑：p_win / pctcvr / garm_tier / canonical_id 反作弊指纹，非启发式。</li>
-          <li><b>✓ 已跑通</b> — 16 种广告形态（含 5 种 AI 原生）+ Prebid.js Header Bidding + eCPM′ 演示，可当场验证。</li>
-          <li><b>△ 开发中</b> — MMP 外部对接配置面板、运营/服务端控制台对外入口、结算报表 UI、A/B 实验平台。（注：AI 创意自动化 UI 与归因报表 UI 已上线）</li>
+          <li><b>✓ 已跑通</b> — 19 种广告形态（13 经典 + 6 AI 原生）+ Prebid.js Header Bidding + eCPM′ 演示，可当场验证。</li>
+          <li><b>△ 开发中</b> — A/B 实验平台。（注：MMP 对接已内置六家、AI 创意自动化 UI、归因报表 UI、结算对账均已上线——2026-11-03 走查与本行对齐）</li>
         </ul>
       </div>
       <div class="step">
@@ -334,7 +334,7 @@ tr:last-child td{border-bottom:0}
         <tr><td>① 开发者入驻</td><td><a href="/register.html#publisher">register.html</a></td><td class="ok">✓ 跑通</td><td>提交域名 + 流量信息，审核后开通</td></tr>
         <tr><td>② 创建广告单元</td><td><a href="/ad_units.html">ad_units.html</a></td><td class="ok">✓ 跑通</td><td>管理应用与广告位，获取 API Key</td></tr>
         <tr><td>③ SDK 集成</td><td><a href="/sdk-guide.html">sdk-guide.html</a></td><td class="ok">✓ 跑通</td><td>iOS Swift / Android Kotlin / Web media-server</td></tr>
-        <tr><td>④ 形态演示</td><td><a href="/publisher-demo.html">media-demo.html</a></td><td class="ok">✓ 跑通</td><td>16 种广告形态实时渲染演示（含 5 种 AI 原生 + 意图识别演示）</td></tr>
+        <tr><td>④ 形态演示</td><td><a href="/publisher-demo.html">publisher-demo.html</a></td><td class="ok">✓ 跑通</td><td>19 种广告形态实时渲染演示（13 经典 + 6 AI 原生 + 意图识别演示）</td></tr>
         <tr><td>⑤ 实时竞价</td><td><code>/ssp/bid</code> · <code>/openrtb2/bid</code></td><td class="ok">✓ 跑通</td><td>多 DSP 并发询价 + 二价清算</td></tr>
         <tr><td>⑥ 收益报表</td><td><a href="/publisher_report.html">publisher_report.html</a></td><td class="ok">✓ 跑通</td><td>收益/展示/点击/eCPM 实时看板</td></tr>
         <tr><td>⑦ 结算提现</td><td><a href="/pub-account.html">pub-account.html</a></td><td class="ok">✓ 跑通</td><td>账单系统 + 账龄管理</td></tr>
@@ -390,11 +390,11 @@ tr:last-child td{border-bottom:0}
       <div class="pcell"><div class="pn">域 01</div><h4>广告交易引擎</h4>
         <ul>
           <li>多 DSP 并发询价</li>
-          <li>二价清算 / eCPM′ 排序</li>
-          <li>16 种广告形态渲染（含 5 种 AI 原生形态）</li>
+          <li>二价清算（eCPM′ 影子对照中，启用将公告）</li>
+          <li>19 种广告形态渲染（13 经典 + 6 AI 原生）</li>
           <li>Prebid.js Header Bidding</li>
         </ul>
-        <a href="/index.html">Prebid 演示</a> · <a href="/ecpm_demo.html">eCPM 演示</a><span class="status st-live">✓ 已跑通</span>
+        <a href="/prebid-demo.html">Prebid 演示</a> · <a href="/ecpm_demo.html">eCPM 演示</a><span class="status st-live">✓ 已跑通</span>
       </div>
       <div class="pcell"><div class="pn">域 02</div><h4>广告主投放</h4>
         <ul>
@@ -718,9 +718,9 @@ tr:last-child td{border-bottom:0}
       <thead><tr><th>验证维度</th><th>AppLink 实际表现</th><th>当场验证</th></tr></thead>
       <tbody>
         <tr><td>竞价是否真的在跑</td><td>演示台直接打 <code>/openrtb2/bid</code>，返回真实参拍方与出价</td><td><a href="/home.html#live">首页演示</a></td></tr>
-        <tr><td>eCPM′ 排序</td><td>质量度 × 折算出价，排序有依据；权重策略内部调优，以效果数据为准</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
+        <tr><td>eCPM′ 排序</td><td>质量度 × 折算出价，当前为影子对照（不参与排序，启用将公告）；线上排序=有效出价×相关性×预算/频控</td><td><a href="/ecpm_demo.html">eCPM′ 演示</a></td></tr>
         <tr><td>清算规则</td><td>二价清算（second-price），响应回传 <code>second_price_micros</code></td><td><a href="/home.html#live">首页演示</a></td></tr>
-        <tr><td>广告形态覆盖</td><td>16 种：banner / 激励 / 插屏 / 开屏 / 原生 / 浮标 / 互动 / View / icon / push / 试玩 + 5 种 AI 原生</td><td><a href="/publisher-demo.html">形态演示</a></td></tr>
+        <tr><td>广告形态覆盖</td><td>19 种：13 经典（banner / mrec / 激励 / 插屏 / 开屏×2 / 原生 / 浮标 / 互动 / View / icon / push / 试玩）+ 6 种 AI 原生（ai_result / ai_task / ai_hint / ai_inline / ai_followup / ai_reward）</td><td><a href="/publisher-demo.html">形态演示</a></td></tr>
         <tr><td>可见性度量</td><td>VAST 4.0 + OMID 几何可见性 ≥50% 连续 1s</td><td><a href="/publisher-demo.html">开发者侧渲染</a></td></tr>
         <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + Redis 实时黑名单</td><td><a href="/publisher-demo.html">风控层</a></td></tr>
         <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/reports.html">结算报表</a></td></tr>

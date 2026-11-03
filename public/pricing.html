@@ -66,7 +66,7 @@ li b{color:var(--fg)}
       <ul>
         <li><b>不设最低充值</b>：账户充值后即可参拍，按实际消耗结算，不设最低门槛。</li>
         <li><b>审核前零扣费</b>：广告系列未通过审核 + 未充值前不产生任何扣费。</li>
-        <li><b>eCPM′ 价值排序</b>：出价按 eCPM′ 可解释排序参与二价清算，ROI 越准越省。</li>
+        <li><b>可解释出价</b>：出价参与二价清算（实际成交=清盘价，通常低于出价）；eCPM′ 价值排序为影子对照，生效将公告。</li>
         <li><b>双端账本对账</b>：每笔消耗可追溯，支持与媒体侧逐笔核对。</li>
       </ul>
       <div class="cta-row">
@@ -118,17 +118,16 @@ li b{color:var(--fg)}
 
   <div class="faq">
     <h2>结算与信用</h2>
-    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">账本与对账机制是什么？<span class="arrow">▶</span></div><div class="faq-a">S2S HMAC 双端账本是结算唯一权威：广告主侧逐笔扣费、媒体侧逐笔入账，双向可对、逐笔可溯。月结于每月 5 日生成上月对账单；对账有差异可直接发起申诉（见下）。</div></div>
-    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">对账发现差异怎么申诉？<span class="arrow">▶</span></div><div class="faq-a">在 <a href="/dispute.html" style="color:#c4b5fd">争议申诉</a> 页提交即可：申诉自动创建为高优先级工单送达运营，48 小时内响应。竞价日志与 HMAC 签名证据由平台服务端按 imp_id 逐笔核对，不需要你自己准备材料。合同与电子签（含分成协议）见 <a href="/contracts.html" style="color:#c4b5fd">合同与电子签</a>。</div></div>
+    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">账本与对账机制是什么？<span class="arrow">▶</span></div><div class="faq-a">S2S HMAC 双端账本是结算唯一权威：广告主侧逐笔扣费、媒体侧逐笔入账，双向可对、逐笔可溯。月结于每月 5 日生成上月对账单；对账有差异直接走「常见问题 → 申诉」入口。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">有账期和信用额度吗？<span class="arrow">▶</span></div><div class="faq-a">当前为预付 + 实时扣费、媒体月结。信用体系（账期分级、广告主信用额度）在规划中——真实结算流水跑通后开放，历史对账记录与申诉履约情况将作为信用依据。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">支持跨境收款 / 多币种吗？<span class="arrow">▶</span></div><div class="faq-a">开发者侧已支持境外收款配置（SWIFT / IBAN、W-8BEN / W-9 税表），在 <a href="/pub-account.html" style="color:#c4b5fd">收款账户</a> 设置。广告主侧多币种充值与跨境收付通道在规划中（2026 Q4 起），当前以人民币结算。</div></div>
   </div>
   <div class="faq">
     <h2>常见问题</h2>
-    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">广告主的出价上限是多少？<span class="arrow">▶</span></div><div class="faq-a">AppLink 不设置出价上限。广告主根据预算和目标 ROI 自行设定出价，eCPM′ 排序引擎会确保出价合理转化为效果。实际胜出价格按二价清算，通常低于您的出价。</div></div>
+    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">广告主的出价上限是多少？<span class="arrow">▶</span></div><div class="faq-a">AppLink 不设置出价上限。广告主根据预算和目标 ROI 自行设定出价，按「有效出价 × 相关性 × 频控」排序（eCPM′ 价值排序为影子对照，生效将公告）。实际胜出价格按二价清算，通常低于您的出价。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">媒体的分成比例可以调整吗？<span class="arrow">▶</span></div><div class="faq-a">默认分成比例为 70%。根据媒体流量规模、品类和接入深度，可协商调整分成比例。具体方案请联系运营获取定制报价。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">结算周期是怎样的？<span class="arrow">▶</span></div><div class="faq-a">平台提供实时结算（按实际消耗逐笔扣费/入账）和月结两种方式。实时结算通过 S2S HMAC 签收回执确认，月结于每月 5 日生成上月对账单。</div></div>
-    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">如果我对账发现差异怎么办？<span class="arrow">▶</span></div><div class="faq-a">在 <a href="/dispute.html" style="color:#c4b5fd">争议申诉</a> 页提交：申诉自动创建为工单送达运营，竞价日志 + HMAC 签名证据由平台服务端逐笔核对，运营团队 48 小时内响应。</div></div>
+    <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">如果我对账发现差异怎么办？<span class="arrow">▶</span></div><div class="faq-a">在 <a href="/dispute.html" style="color:#c4b5fd">争议申诉</a> 页提交：申诉自动创建为高优先级工单送达运营，48 小时内响应。竞价日志 + HMAC 签名证据由平台服务端按 imp_id 逐笔核对，不需要你自己准备材料。合同与电子签（含分成协议）见 <a href="/contracts.html" style="color:#c4b5fd">合同与电子签</a>。</div></div>
     <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">支持哪些支付和结算方式？<span class="arrow">▶</span></div><div class="faq-a">支持银行转账、对公账户；出海开发者的境外收款（SWIFT / IBAN）在收款账户页配置。广告主充值后按实际消耗扣费，媒体侧按月结算收益。</div></div>
   </div>
   <div class="note">

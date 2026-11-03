@@ -79,7 +79,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
   <div class="journey">
     <div class="jstep"><div class="jn">1</div><h3>你定目标与预算</h3><div class="jd">日预算、出价目标（激活 / 付费 / ROAS）、行业。控制台：<a href="/growth-checklist.html" style="color:#a78bfa">开投准备清单</a> → <a href="/campaigns.html" style="color:#a78bfa">建计划</a>（支持 AI 一句话建计划：AI 拆字段、你确认后进审核）。</div></div>
     <div class="jstep"><div class="jn">2</div><h3>系统执行与调优</h3><div class="jd">定向、eCPM′ 出价、跨站流量分发、逐小时节奏调优——<b>下方「引擎内部」逐模块拆开验证</b>，每个决策可解释。</div></div>
-    <div class="jstep"><div class="jn">3</div><h3>每一笔可对账</h3><div class="jd">消耗 / 曝光 / 点击 / 转化逐笔落表。当场验证：<a href="/home.html#live" target="_blank" rel="noopener" style="color:#a78bfa">▶ 看一次真实竞价（新标签打开，不丢本页进度）</a>（参拍方、出价、二价结算、原始报文）· <a href="/operations-demo.html" style="color:#a78bfa">三本账互印</a> · 登录后看 <a href="/adv-report.html" style="color:#a78bfa">分维度报表</a>。· <button id="exp-ledger" style="background:none;border:1px solid #4c5a86;border-radius:999px;color:#a78bfa;padding:2px 12px;cursor:pointer;font-size:12px">⬇ 导出对账样例（JSON）</button></div></div>
+    <div class="jstep"><div class="jn">3</div><h3>每一笔可对账</h3><div class="jd">消耗 / 曝光 / 点击 / 转化逐笔落表。当场验证：<a href="/home.html#live" target="_blank" rel="noopener" style="color:#a78bfa">▶ 看一次真实竞价（新标签打开，不丢本页进度）</a>（参拍方、出价、二价结算、原始报文）· <a href="/operations-demo.html" style="color:#a78bfa">三本账互印</a> · 登录后看 <a href="/adv-report.html" style="color:#a78bfa">分维度报表</a> <button id="exp-ledger" style="background:none;border:1px solid #4c5a86;border-radius:999px;color:#a78bfa;padding:2px 12px;cursor:pointer;font-size:12px">⬇ 导出对账样例（JSON）</button></div></div>
 <script>
 (function(){
   var b=document.getElementById('exp-ledger'); if(!b) return;
@@ -303,7 +303,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
         <tr><td style="border:1px solid #23262f;padding:6px">对账方式</td><td style="border:1px solid #23262f;padding:6px;text-align:center">月度对账单 / 需商务介入</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ S2S 逐笔对账</b> + 三本账公开端点互印（访客可核）</td></tr>
         <tr><td style="border:1px solid #23262f;padding:6px">审核体验</td><td style="border:1px solid #23262f;padding:6px;text-align:center">只有状态，时长与原因常不可见</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 拒绝必附原因；队列数与近 30 天平均审核时长实时透出；预检达标自动放行</td></tr>
         <tr><td style="border:1px solid #23262f;padding:6px">归因能力</td><td style="border:1px solid #23262f;padding:6px;text-align:center">依赖第三方 MMP 或收购补齐</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 自研归因报表：S2S 回传 + 多触点 + SKAN，不依赖外部 MMP</td></tr>
-        <tr><td style="border:1px solid #23262f;padding:6px">广告形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center">多形态覆盖</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 7 种核心（与 MAX / AdMob 同量纲）+ 6 种 AI 原生（引擎 19 位）</td></tr>
+        <tr><td style="border:1px solid #23262f;padding:6px">广告形态</td><td style="border:1px solid #23262f;padding:6px;text-align:center">多形态覆盖</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 13 种经典（与 MAX / AdMob 同量纲）+ 6 种 AI 原生（引擎 19 位）</td></tr>
         <tr><td style="border:1px solid #23262f;padding:6px">在线演示</td><td style="border:1px solid #23262f;padding:6px;text-align:center">无在线 demo，靠销售演示</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok"><b>✓ 全部演示页真实接口</b>，见 <a href="/demo.html" style="color:#c4b5fd">演示中心</a></td></tr>
         <tr><td style="border:1px solid #23262f;padding:6px">反作弊</td><td style="border:1px solid #23262f;padding:6px;text-align:center">✓ 行业标配</td><td style="border:1px solid #23262f;padding:6px;text-align:center" class="ok">✓ 设备指纹 + 漏斗不变量（转化数不得超过近 30 天曝光）</td></tr>
       </tbody>
@@ -375,9 +375,9 @@ async function journeyRun(){
   const steps = [
     [`① 读取增长目标：${goalTxt} · 日预算 ¥${budget.toLocaleString()} · 行业「${industry}」`, 'y'],
     [`② AI 建计划（已上线）：自动拆分 3 组创意 × 4 档出价，深度事件作为转化目标——真实实现 = 一句话建计划，AI 拆字段、你确认后进审核`, ''],
-    [`③ AI 素材工厂（已上线）：按 7 种核心形态 + 6 种 AI 原生位（引擎 19 位）生成与挑选素材——新素材一律进人工审核`, ''],
+    [`③ AI 素材工厂（已上线）：按 13 种经典形态 + 6 种 AI 原生位（引擎 19 位）生成与挑选素材——新素材一律进人工审核`, ''],
     [`④ 自动圈人群（原型内测）：意图匹配已接真实外部信号源（Reddit / HN / App Store），LLM 抽意图后合并到计划——生产信号源建设中`, ''],
-    [`⑤ eCPM′ 自动出价（已上线）：质量度(效果×价值×可信) × 折算出价，公式公开、逐 bid 可解释`, 'g'],
+    [`⑤ eCPM′ 自动出价（影子对照中）：质量度(效果×价值×可信) × 折算出价，公式公开、逐 bid 可解释；线上排序当前=有效出价×相关性×预算/频控，eCPM′ 生效将公告`, 'g'],
     [`⑥ 流量分发（已上线）：跨 9 产品 · 27 个广告位实时竞价，填充率与胜率逐步爬坡`, ''],
     [`⑦ 开始逐小时调优（部分在位：节奏调优在引擎内；全自动决策日志入口排期中）——`, 'y'],
   ];
@@ -387,7 +387,7 @@ async function journeyRun(){
     h=>`AI 决策(第${h}小时)：素材B 的 CTR 高 38% → 预算向 B 倾斜 +40%`,
     h=>`AI 决策(第${h}小时)：星座产品流量 ROAS 2.3x → 提价扩量，eCPM′ 出价 +15%`,
     h=>`AI 决策(第${h}小时)：写作助手流量 CPA 超目标 22% → 降价，出价 -12%`,
-    h=>`AI 决策(第${h}小时)：作业本流量转化率翻倍 → 新增预算 ¥${Math.round(budget*0.15).toLocaleString()}`,
+    h=>`AI 决策(第${h}小时)：星签流量转化率翻倍 → 新增预算 ¥${Math.round(budget*0.15).toLocaleString()}`,
     h=>`AI 决策(第${h}小时)：素材C 连续 3 小时低效 → 自动暂停，素材库轮换新素材`,
     h=>`AI 决策(第${h}小时)：整体 ROAS 达标 → 稳步放量，日预算逐步爬向 ¥${(budget*1.4).toLocaleString()}`,
   ];
@@ -488,7 +488,7 @@ function simWaterfall(){
   const logWF = (msg,cls) => log(msg,cls,wfLog);
   logWF(`① 收到 bid request: impid=req_${Date.now().toString(36)}, publisher=demo.dellai.xyz, bidfloor=¥2.0`, 'y');
   setTimeout(()=>{
-    logWF(`② 分发到 3 个外部 DSP 端点 (OpenRTB 2.5)`, '');
+    logWF(`② 分发到外部 DSP 端点 (OpenRTB 2.6，在拍名单见 /api/dsp/active)`, '');
     setTimeout(()=>{
       // eCPM′ 与上方模块①同一公式：质量度(quality×effect×value×trust) × bid，数值可复算
       logWF(`③ DSP-A 响应: bid=¥3.5, quality=0.7, effect=0.12 → eCPM′=¥0.50`, '');
@@ -547,7 +547,7 @@ log('广告主演示页就绪：投放三步（定目标 → 系统执行 → �
 <!-- ═══ 从演示到上手（2026-10-28：弥合"演示理想路径"与"实际操作"的预期差）═══ -->
 <div style="padding:0 22px">
   <div style="border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px 20px;background:rgba(13,20,38,.6)">
-</div><!-- /统一沟距容器（2026-10-30） -->
+    <!-- P2 修复（2026-11-03 走查）：容器闭合此前落在 550 行（紧随开标签），正文全部掉到样式盒外且多吞一层祖先容器 → 页面顶端出现空盒。现闭合移到内容结束处。 -->
     <b style="font-size:14px">从演示到上手：一次性步骤</b>
     <p style="margin:8px 0 10px;color:#9aa0ad;font-size:12.5px;line-height:1.8">本页能看到引擎与账本的机制；真实投放从建计划到跑出数据以小时和天计。系统代管的是<b style="color:#eceef2">执行过程</b>（定向、出价、调优、对账），以下五步仍需你做一次——都在控制台自助完成，且与 <a href="/growth-checklist.html" style="color:#a78bfa;text-decoration:none">开投准备清单</a> 同一步骤编号：</p>
     <ol style="margin:0;padding-left:20px;color:#9aa0ad;font-size:12.5px;line-height:2">
@@ -558,7 +558,7 @@ log('广告主演示页就绪：投放三步（定目标 → 系统执行 → �
       <li><a href="/adv-attribution.html" style="color:#a78bfa;text-decoration:none">接归因回传</a>——MMP 或 S2S；回传越完整，D 因子越高，成本越低</li>
     </ol>
     <p style="margin:10px 0 0;color:#9aa0ad;font-size:12.5px">之后日常只需要每周看一次 <a href="/growth-overview.html" style="color:#a78bfa;text-decoration:none">增长报告</a> 与 <a href="/adv-report.html" style="color:#a78bfa;text-decoration:none">投放报表</a>；调价、换素材这类动作系统会给建议，你确认即可。</p>
-  </div>
+  </div><!-- /统一沟距容器（2026-10-30） -->
 </div>
 
 <script src="/sitemap.js?v=d8edef123e"></script>

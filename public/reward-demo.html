@@ -66,7 +66,7 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
         <option value="aiwriter.demo.app">AI 写作助手（aiwriter.demo.app）</option>
         <option value="familyhw.demo.app">家庭作业本（familyhw.demo.app）</option>
       </select>
-      <input id="key" style="max-width:340px" placeholder="媒体 api_key（演示已预填，生产请从后台复制）">
+      <input id="key" style="max-width:340px" placeholder="publishable_key（pk_，打开页面自动从 boot 接口填充）">
       <input id="uid" style="max-width:200px" placeholder="用户标识（演示用）">
       <button class="ghost" id="newuid">换个用户</button>
     </div>
@@ -204,7 +204,7 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
       id: 'rwreq_' + Date.now(),
       site: { domain: app(), page: location.origin + location.pathname, keywords: 'AI写作,效率,家庭' },
       imp: [{ id: impId, bidfloor: 2, ext: { cat: cfg().cat, ad_type: 'rewarded', ad_unit_id: cfg().au, ai_signals: { session_turn_count: 9, task_completion_depth: 0.88, content_generation_engagement: 0.75, session_duration_sec: 540, retry_count: 0, tool_invocation_count: 2, generated_units_bucket: 2, edit_ratio: 0.2, modality: 'text' } } }],
-      device: { ua: navigator.userAgent, os: /iPhone|iPad|Android/i.test(navigator.userAgent) ? 'iOS' : 'desktop', w: window.innerWidth, h: window.innerHeight, geo: { country: 'CN' } },
+      device: { ua: navigator.userAgent, os: /iPhone|iPad/i.test(navigator.userAgent) ? 'iOS' : (/Android/i.test(navigator.userAgent) ? 'Android' : 'desktop'), w: window.innerWidth, h: window.innerHeight, geo: { country: 'CN' } },
     };
     say('请求 /ssp/bid …');
     return fetch('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(br) })

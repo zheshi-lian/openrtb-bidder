@@ -108,7 +108,7 @@
   <!-- ── 优势大数字带（能力数字，非业绩数字）── -->
   <div class="stats">
     <div class="stat"><div class="n">1<i>个旗舰</i></div><div class="l"><b style="color:#c4b5fd">AI 原生广告</b><br>任务奖励 · 按完成 S2S 计费<br>答案赞助 · 长在 AI 回答里</div></div>
-    <div class="stat"><div class="n">6<i>种</i></div><div class="l">核心形态兜底覆盖<br>激励 / 原生 / 横幅 / 插屏</div></div>
+    <div class="stat"><div class="n">13<i>种</i></div><div class="l">经典形态兜底覆盖<br>激励 / 原生 / 横幅 / 插屏<br>（引擎共 19 位）</div></div>
     <div class="stat"><div class="n">3<i>本账</i></div><div class="l">计费 / 分成 / 归因<br>当场互相印证</div></div>
     <div class="stat"><div class="n">2<i>条</i></div><div class="l">抬升收益路径<br>竞价引擎 · 清盘价透明</div></div>
     <div class="stat"><div class="n" id="statProducts">—<i>个</i></div><div class="l">免费产品真实跑通<br>本身就是闭环实证</div></div>
@@ -117,7 +117,7 @@
 
   <div class="roles">
     <a class="role" href="/advertiser-demo.html"><span class="ic">🎯</span><em>① ADVERTISER · 投放</em><b>广告主：给目标，成本可预期</b><i>我的预算怎么花、花到哪、效果怎么证明？—— 看一次真实竞价、三本账当场互印，逐笔对账。</i><span class="go">进入链路演示</span></a>
-    <a class="role" href="/publisher-demo.html"><span class="ic">💰</span><em>② PUBLISHER · 变现</em><b>开发者：一次接入，多方抬价</b><i>我的流量怎么卖出更高价、钱什么时候到账？—— 7 种核心形态当场跑，收益公式当场算。</i><span class="go">进入链路演示</span></a>
+    <a class="role" href="/publisher-demo.html"><span class="ic">💰</span><em>② PUBLISHER · 变现</em><b>开发者：一次接入，多方抬价</b><i>我的流量怎么卖出更高价、钱什么时候到账？—— 7 组核心形态当场跑（引擎 19 位），收益公式当场算。</i><span class="go">进入链路演示</span></a>
     <a class="role" href="/operations-demo.html"><span class="ic">⚖️</span><em>③ OPERATIONS · 对账</em><b>运营：三本账，当场互印</b><i>两边的钱和数，怎么证明对得上？—— 公开对账样例访客可看，逐笔真表登录即达。</i><span class="go">进入链路演示</span></a>
   </div>
 
@@ -178,11 +178,12 @@
     ['分成与对账', '按约定比例入账开发者，三本账互相印证'],
   ];
   put('spineBody', SPINE.map(function (s, i) {
+    // P3 修复（2026-11-03 走查）：JS 注入的 .sp-arr 与 CSS .sp-step::after 箭头重复渲染，
+    // 且 :last-child 失效（末步后面是 sp-arr）→ 尾部多一支箭头。删 JS 注入，保留 CSS 方案。
     return '<div class="sp-step">'
       + '<div class="sp-no">' + (i+1) + '</div>'
       + '<div class="sp-t">' + esc(s[0]) + '</div>'
-      + '<div class="sp-d">' + esc(s[1]) + '</div></div>'
-      + '<div class="sp-arr" style="display:flex;align-items:center;color:#8b5cf6;font-weight:800;padding:0 2px">▸</div>';
+      + '<div class="sp-d">' + esc(s[1]) + '</div></div>';
   }).join(''));
 
 })();

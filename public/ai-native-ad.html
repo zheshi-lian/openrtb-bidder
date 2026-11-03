@@ -6,11 +6,11 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 原生广告位（AI Native）· 让广告成为答案的一部分 · AppLink</title>
-<meta name="description" content="AI 原生广告位：结果页内嵌 / 对话流内嵌 / 追问建议 / 生成赞助提示 / 任务完成激励 5 种形态；按交互特征判定任务阶段、把打断成本计入 eCPM′，只在“不打扰”的时刻出现。附实况演示与隐私红线说明。">
+<meta name="description" content="AI 原生广告位：结果页内嵌 / 对话流内嵌 / 追问建议 / 生成赞助提示 / 任务完成激励 / 任务奖励问答 6 种形态；按交互特征判定任务阶段、把打断成本计入 eCPM′，只在“不打扰”的时刻出现。附实况演示与隐私红线说明。">
 <link rel="canonical" href="https://dellai.xyz/ai-native-ad.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI 原生广告位（AI Native）· AppLink 新一代形态">
-<meta property="og:description" content="5 种原生位 + 交互特征定时刻；只收数值不收原文。附实况演示与红线说明。">
+<meta property="og:description" content="6 种原生位 + 交互特征定时刻；只收数值不收原文。附实况演示与红线说明。">
 <meta property="og:url" content="https://dellai.xyz/ai-native-ad.html">
 <style>
   /* 页内样式在前，design.css 在后（全站约定：设计系统对同优先级选择器有最终决定权）。
@@ -80,11 +80,11 @@
 <div class="wrap">
 
   <header class="hero">
-    <span class="tag">广告形态 · AI Native ×5</span>
+    <span class="tag">广告形态 · AI Native ×6</span>
     <h1>AI 原生广告位</h1>
-    <p class="sub">在 AI 应用里，广告不该是“打断”，而该是“答案的一部分”。平台按 5 个原生位与一组交互特征（轮次 / 任务深度 / 重试 / 生成量…）回答同一个问题：此刻，出不出？出哪个？</p>
+    <p class="sub">在 AI 应用里，广告不该是“打断”，而该是“答案的一部分”。平台按 6 个原生位与一组交互特征（轮次 / 任务深度 / 重试 / 生成量…）回答同一个问题：此刻，出不出？出哪个？</p>
     <div class="cta-row">
-      <a class="cta-btn" href="/ai-native-demo.html">▶ 打开实况演示（5 种原生位）</a>
+      <a class="cta-btn" href="/ai-native-demo.html">▶ 打开实况演示（6 种原生位）</a>
       <a class="cta-btn g" href="/tool/astro/">体验真实的 AI 产品（星座运势）</a>
     </div>
     <p class="small">演示免登录：拖动滑杆改变交互特征，实时看阶段判定、打断成本与建议形态。</p>
@@ -94,7 +94,7 @@
     <h2>为什么说这是“变现的下一档”</h2>
     <p class="small" style="margin-bottom:14px">AI 应用的用户在执行任务，注意力比信息流场景贵得多——原生位是把它变现、而不是把它打碎的方法。</p>
     <div class="grid3">
-      <div class="card"><h3>🧩 5 个原生位，尺寸即“一层内容”</h3><p>结果页内嵌（≤96px）/ 对话流内嵌（≤60px）/ 追问建议（≤44px）/ 生成赞助提示（≤40px）/ 任务完成激励（≤132px）。不够一份内容，就不出。</p></div>
+      <div class="card"><h3>🧩 6 个原生位，尺寸即“一层内容”</h3><p>结果页内嵌（≤96px）/ 对话流内嵌（≤60px）/ 追问建议（≤44px）/ 生成赞助提示（≤40px）/ 任务完成激励（≤132px）/ 任务奖励问答 ai_task（答对解锁）。不够一份内容，就不出。</p></div>
       <div class="card"><h3>🧠 交互特征定“时刻”</h3><p><code>session_turn_count / task_completion_depth / content_generation_engagement / retry_count / generated_units_bucket</code> 判定任务阶段，把打断成本计入 eCPM′ 的 UX_cost：越接近完成、越不打扰时出。</p></div>
       <div class="card"><h3>🔐 红线：只收数值，不收原文</h3><p>带原文（对话 / 生成文本 / 提示词）的请求会被整包拒绝；被用户关过的位，按会话记忆不再出现。</p></div>
     </div>

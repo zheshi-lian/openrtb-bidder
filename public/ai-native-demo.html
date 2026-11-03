@@ -32,7 +32,7 @@ iframe{border:0;width:100%;display:block}</style>
          ① <h1> 会盖掉 design.css 的页头字号；② 页头里挂 <a> 让它看着像第三条导航条。
          那个链接没丢，只是下沉到内容区（见下方 .box 里的入口行）。 -->
     <b>AI 应用原生广告位预览</b>
-    <span class="hint">五个位都不遮挡答案、可关闭、明示广告，并由「AI 交互特征」决定此刻该出哪一个。用真实 bid 响应渲染，不是静态图片。</span>
+    <span class="hint">六个位都不遮挡答案、可关闭、明示广告，并由「AI 交互特征」决定此刻该出哪一个。用真实 bid 响应渲染，不是静态图片。</span>
   </header>
 
 <div class="box" style="padding:10px 14px">
@@ -141,8 +141,8 @@ async function renderAll(){
     : '';
   screen.innerHTML = badge + '<div class="msg ai"><span class="avatar"></span>正在生成…</div>';
 
-  // 5 个 AI 原生位全部真实竞价拉取（ad_type 决定形态）
-  var SLOTS = ['ai_result','ai_inline','ai_followup','ai_hint','ai_reward'];
+  // 6 个 AI 原生位全部真实竞价拉取（ad_type 决定形态）；2026-11-03 走查补 ai_task（此前页文案说 6 实渲 5）
+  var SLOTS = ['ai_result','ai_inline','ai_followup','ai_hint','ai_reward','ai_task'];
   var ads = {};
   for (var i=0;i<SLOTS.length;i++) ads[SLOTS[i]] = await fetchAd(SLOTS[i]);
 
@@ -159,9 +159,11 @@ async function renderAll(){
     '<div class="slot"><div class="slot-label">位 3 · AI 追问建议位 ai_followup（"你可能还想问"旁，≤44px）</div><div id="s3"></div></div>' +
     '<div class="slot"><div class="slot-label">位 4 · AI 生成赞助提示位 ai_hint（内容旁一行建议，≤40px）</div><div id="s4"></div></div>' +
     '<div class="msg ai"><span class="avatar"></span>已完成，要不要导出为 PDF？</div>' +
-    '<div class="slot"><div class="slot-label">位 5 · AI 任务完成激励位 ai_reward（看广告换奖励，≤132px）</div><div id="s5"></div></div>';
+    '<div class="slot"><div class="slot-label">位 5 · AI 任务完成激励位 ai_reward（看广告换奖励，≤132px）</div><div id="s5"></div></div>' +
+    '<div class="msg me">帮我出一道关于这段文案的选择题考考我</div>' +
+    '<div class="slot"><div class="slot-label">位 6 · AI 任务奖励位 ai_task（答对赞助商的问题才解锁，≤96px）</div><div id="s6"></div></div>';
 
-  var ids = ['s1','s2','s3','s4','s5'];
+  var ids = ['s1','s2','s3','s4','s5','s6'];
   for (var k=0;k<SLOTS.length;k++){
     inject(ids[k], ads[SLOTS[k]], SLOTS[k], !allowed(SLOTS[k]));
   }
@@ -181,7 +183,7 @@ function inject(id, ad, slot, blocked){
   if(blocked){ el.innerHTML = '<div style="font-size:11.5px;color:#f59e0b;padding:6px;border:1px dashed #78350f;border-radius:8px">'
     + '已勾选「尊重阶段判定」：当前阶段（'+esc(AI_RES?AI_RES.moment_label:'—')+'）不建议该形态，服务端开启 AI_AD_RESPECT_MOMENT=1 时不下发。</div>'; return; }
   if(!ad || !ad.adm){ el.innerHTML = '<div style="font-size:11.5px;color:#94a3b8;padding:6px;border:1px dashed #334155;border-radius:8px">该位暂无广告'+(ad&&ad.ext&&ad.ext.closed?'（你刚关闭过本会话的这个位）':'')+'</div>'; return; }
-  var H = { ai_result:'96', ai_inline:'60', ai_followup:'44', ai_hint:'40', ai_reward:'132' };
+  var H = { ai_result:'96', ai_inline:'60', ai_followup:'44', ai_hint:'40', ai_reward:'132', ai_task:'96' };
   var f = document.createElement('iframe');
   f.style.height = (H[slot]||'96')+'px';
   f.srcdoc = ad.adm;

@@ -5,8 +5,8 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化</title>
-<meta name="description" content="开发者演示 · 7 种核心形态（引擎 19 位，含 6 种 AI 原生）· LinkOS 排序 · 收益可视化 — AppLink 增长平台">
+<title>开发者演示 · 7 组核心形态（引擎 19 位 = 13 经典 + 6 AI 原生）· 收益可视化</title>
+<meta name="description" content="开发者演示 · 7 组核心形态（引擎 19 位 = 13 经典 + 6 AI 原生）· 收益可视化 — AppLink 增长平台">
 <link rel="canonical" href="https://dellai.xyz/publisher-demo.html">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 <style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
@@ -105,8 +105,8 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 
   <!-- ③ 广告形式（开发者 / 媒体方渲染） · 按变现贡献分三组 -->
   <div class="panel" data-link="dev" style="margin-bottom:14px">
-    <h3 style="margin:0 0 6px">③ 你的库存 · 7 种核心形态 <span class="tag">开发者链路 · 库存形态</span></h3>
-    <div class="sub" style="font-size:12px">用户在打游戏、看内容、完成任务、错过弹窗——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。目录收敛为 <b>7 种核心形态</b>（激励视频 / 插屏 / 原生 / 横幅族 / 开屏 / 试玩 / AI 原生位），主推 6 种即可覆盖大头；引擎共支持 19 种位，长尾位在下方按需开启。点任意形态：竞价 → 渲染 → 结算当场跑一遍。</div>
+    <h3 style="margin:0 0 6px">③ 你的库存 · 7 组核心形态 <span class="tag">开发者链路 · 库存形态</span></h3>
+    <div class="sub" style="font-size:12px">用户在打游戏、看内容、完成任务、错过弹窗——<b>场景越多，买方竞争越充分，你的 eCPM 越高</b>。目录收敛为 <b>7 组核心形态</b>（激励视频 / 插屏 / 原生 / 横幅族 / 开屏 / 试玩 / AI 原生族），主推 6 组经典即可覆盖大头；引擎共 <b>19 位 = 13 种经典形态 + 6 种 AI 原生</b>，另有 5 个长尾位在下方按需开启。点任意形态：竞价 → 渲染 → 结算当场跑一遍。</div>
   </div>
   <div class="grid" id="cards"></div>
   <!-- ④ Prebid.js 头部竞价（开发者侧）：把同一广告位同时卖给多家，抬高出价 -->
@@ -120,10 +120,10 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
     <div id="hbOut"><div class="note">尚未运行。</div></div>
   </div>
 
-  <!-- ③ eCPM′ 排序机制：决定谁赢得你的广告位 -->
+  <!-- ③ 排序机制：谁赢得你的广告位（eCPM′ 当前为影子对照，启用将公告） -->
   <div class="panel" data-link="dev adv">
-    <h3 style="margin:0 0 8px">⑤ LinkOS 排序机制 <span class="tag">开发者链路 · 决定谁赢</span></h3>
-    <div class="sub" style="font-size:12px">回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。排序 = <b>质量（效果 × 价值 × 服务可信度）× 出价</b>，权重按广告主的出价目标与行业自适应——排序越靠前，成交价越高，你拿到的 eCPM 越高。</div>
+    <h3 style="margin:0 0 8px">⑤ 排序机制 <span class="tag">开发者链路 · 决定谁赢</span></h3>
+    <div class="sub" style="font-size:12px">回答媒体最关心的问题：<b>「我的广告位为什么能卖出这个价」</b>。线上排序 = <b>有效出价 × 相关性 × 预算 / 频控</b>；质量分（效果 × 价值 × 服务可信度）× 出价即 <b>eCPM′</b>，当前为<b>影子对照</b>（逐 bid 并行计算、不参与排序，启用将公告）——权重按广告主的出价目标与行业自适应，启用后排序越靠前，成交价越高，你拿到的 eCPM 越高。</div>
     <div class="kv" style="margin-top:10px">
       <b>排序通式</b><span><b>eCPM′ = 质量度(效果预测 × 价值预测 × 服务可信度) × 折算出价</b>（单位：每一千次曝光能挣多少钱）</span>
       <b>① 质量度 · 效果预测</b><span>点击率 / 转化率 / 意图匹配度 / 素材体验分 —— 模型实时预估</span>
@@ -198,8 +198,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
           <a href="/ai-native-demo.html" style="color:#c4b5fd">AI 原生位详细演示台</a>。<br>
           <b>激励广告变现（看完广告得积分 → 换大模型额度，含服务端完播结算与积分流水）</b> →
           <a href="/reward-demo.html" style="color:#c4b5fd">激励广告变现演示</a>；
-          <b>真实客户示例：家庭作业本（MCP 接钉钉班级群 → 家庭日历 → 角色任务）</b> →
-          <a href="/tool/homework.html" style="color:#c4b5fd">家庭作业本（真实产品）</a>；
+          <b>内部案例（2026-11-02 已下架，仅作链路示意）：家庭作业本（MCP 接钉钉班级群 → 家庭日历 → 角色任务）</b>；
           <b>广告主 × 开发者全链路实跑控制台（含一键回归）</b> →
           <a href="/demo-console.html" style="color:#c4b5fd">演示控制台</a>。<br>
           <b>全部演示的入口与推荐路线（先总览 → 按角色 → 用户视角）</b> →
@@ -273,7 +272,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
           <tr><td>外部需求方(DSP)接入（OpenRTB 出价端点）</td><td style="text-align:center">✓ 可注册接入</td><td style="text-align:center">△ 以聚合为主</td></tr>
           <tr><td>长尾流量聚合（SSP 核心）</td><td style="text-align:center">✓ 核心能力</td><td style="text-align:center">✓</td></tr>
           <tr><td>开户与结算灵活性</td><td style="text-align:center">✓ 不设最低充值</td><td style="text-align:center">✓ 类似</td></tr>
-          <tr><td>多形态广告（7 种核心 + 6 种 AI 原生）</td><td style="text-align:center">✓ 引擎 19 位</td><td style="text-align:center">✓</td></tr>
+          <tr><td>多形态广告（13 种经典 + 6 种 AI 原生）</td><td style="text-align:center">✓ 引擎 19 位</td><td style="text-align:center">✓</td></tr>
           <tr><td>反作弊 / 数据安全体系</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
         </tbody>
       </table>
@@ -682,7 +681,7 @@ function addSummary(fmt,type,result){
  * 此前汇总表只在点「一次性跑完」后才填充——访客第一眼看到的是一张空表，
  * "演示页体会不到 AI 原生位优势"的直接原因。现在：①首屏接平台 7 天实景 +
  * 分形态对比（ai_task/ai_result 与激励视频同台）；②每会话自动跑一轮演示。 */
-const FMT_CN_DEMO={rewarded:'激励视频',ai_task:'AI任务奖励',ai_result:'AI答案赞助',ai_inline:'AI对话流内嵌',ai_hint:'AI生成提示',ai_followup:'AI追问建议',ai_reward:'AI自愿激励',native:'原生',banner:'横幅',mrec:'中矩形',playable:'试玩',interactive:'互动',view:'信息流',interstitial:'插屏',splash:'开屏',app_open:'应用打开',push:'推送',icon:'图标',float:'浮标'};
+const FMT_CN_DEMO={rewarded:'激励视频',ai_task:'AI任务奖励',ai_result:'AI答案赞助',ai_inline:'AI对话流内嵌',ai_hint:'AI生成提示',ai_followup:'AI追问建议',ai_reward:'AI自愿激励',native:'原生',banner:'横幅',mrec:'中矩形',playable:'试玩',interactive:'互动',view:'应用内 View',interstitial:'插屏',splash:'开屏',app_open:'应用开屏',push:'推送',icon:'图标',float:'浮标'};
 async function loadLiveStrip(){
   const el=document.getElementById('liveStrip'); if(!el) return;
   try{
@@ -1001,7 +1000,7 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
       <li><a href="/register.html#publisher" style="color:#a78bfa;text-decoration:none">注册开发者账号</a>——一个账户管接入与结算</li>
       <li><a href="/docs.html" style="color:#a78bfa;text-decoration:none">按接入文档</a>填域名，取 <code style="color:#c4b5fd">api_key</code> 与埋点代码——不改业务逻辑；
         <b>原生 App 另见</b> <a href="/sdk-guide.html" style="color:#a78bfa;text-decoration:none">原生 SDK 接入</a>（iOS / Android / Unity / Flutter / React Native，含 AAR 预编译包）</li>
-      <li>在 <a href="/pub-apps.html" style="color:#a78bfa;text-decoration:none">应用与广告位</a> 建位、过审——7 种核心形态按需选（引擎 19 位）</li>
+      <li>在 <a href="/ad_units.html#create" style="color:#a78bfa;text-decoration:none">应用 / 广告单元</a> 建位、过审——核心形态按需选（引擎 19 位；2026-11-03 走查修正：此前误链到埋点页 pub-apps）</li>
       <li>竞价自动开始；收益在 <a href="/publisher_report.html" style="color:#a78bfa;text-decoration:none">收益报表</a> 逐笔对账，月度结算</li>
     </ol>
     <!-- 2026-10-31 同步；2026-11-01 编号口径跟进（AI 演示已移入进阶区）：
