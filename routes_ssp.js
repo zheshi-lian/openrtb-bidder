@@ -708,6 +708,9 @@ app.post('/ssp/bid', async (req, res) => {
   const winBid = { ...best.bid, price: winMicros };
   const bestCid = best.bid.cid || (best.bid.ext && best.bid.ext.cid);
   const winFeat = (best.bid.ext && Array.isArray(best.bid.ext.feat)) ? JSON.stringify(best.bid.ext.feat) : null;
+  // ml 决策向量（29 维 v4，bid_kernel 经 bid.ext.feat_ml 原样回传）：落胜出行，供点击/转化回流时
+  // attachLabel 回填带标签样本 + learnFromLog 学习。此前只有旧单模型 8 维 feat，维度不符 → 回填静默全挂。
+  const winFeatMl = (best.bid.ext && Array.isArray(best.bid.ext.feat_ml)) ? JSON.stringify(best.bid.ext.feat_ml) : null;
   // 引擎现在回传唯一 impid（ext.req_imp_id 才是请求侧 imp.id）——反查 imp 时优先按 req_imp_id 匹配
   const _reqImpId = String((best.bid.ext && best.bid.ext.req_imp_id) || best.bid.impid || '');
   var winImp = null;
@@ -806,7 +809,7 @@ app.post('/ssp/bid', async (req, res) => {
     const _claim = await claimAuction(publisher, String(br.id || ''), String(best.bid.impid), Number(bestCid) || 0);
     _dupAuction = !_claim.ok; _claimKey = _claim.key || '';
     // billable=0 的重放行保留审计轨迹（报表/对账统一只认 billable=1）
-    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict]);
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, winFeatMl, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict]);
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;
@@ -877,13 +880,28 @@ app.post('/ssp/bid', async (req, res) => {
   // 赢价日志已在上方「胜出行必须先于扣费落库」处写并即刻落库（解决自有 DSP 胜出不扣费的 P0 账务漏洞），
   // 这里不再重复 enqueue，避免与上面的 const 声明冲突（重复声明会导致整个文件 SyntaxError、进程起不来）。
   anticheat.observeImpression(winDeviceId).catch(() => {}); // 反作弊：更新设备 24h 曝光计数
-  creativeAb.bump(String(best.bid.impid), 'impressions').catch(() => {}); // A/B：本次曝光计入所服务创意版本
-  // 素材自动轮换：按创意 id 直接记账曝光+花费，驱动"预算/曝光在多素材间自动分配"（fairness 权重）
-  creativeAb.credit(Number(best.bid.crid) || 0, { impressions: 1, spendMicros: (testMode || _dupAuction) ? 0 : grossMicros }).catch(() => {}); // 测试链路只计曝光、不计花费，避免 A/B 分配被假花费带偏
-  // 特征落库（离线训练样本源）：写入即与在线同一套 compute()，天然无 training-serving skew。
-  // 采样写入，避免高 QPS 下把特征日志表打爆（采样率随负载自适应）
+  // 创意曝光记账（2026-11-04 修复双计 + 互动归因）：
+  // ① 此前 bump(imp,'impressions') 与 credit(impressions:1) 对同一次曝光各计一次
+  //    → creatives.impressions 恒为真实胜出的 2 倍（实测 4/4 素材精确 2×），Thompson/fair 权重全被稀释；
+  // ② rewarded 位"互动解锁优先"会在下方改写 crid（视频→互动），而记账发生在改写之前
+  //    → 互动曝光全被记到视频素材头上（实测：响应 crid=互动2637、库里=视频2636，互动臂 0 曝光）。
+  // 现口径：曝光/花费一次性记在【最终服务的创意】上——rewarded 分支尾部归一后记账，
+  // 非 rewarded 形态 crid 不改写、就地记账；bump(imp,'impressions') 撤销（与 credit 重复）。
+  const fmt = String((imp.ext && imp.ext.ad_type) || ((imp.ext && imp.ext.reward) ? 'rewarded' : '') || 'banner');
+  const _impCredit = { impressions: 1, spendMicros: (testMode || _dupAuction) ? 0 : grossMicros };   // 测试链路只计曝光、不计花费
+  if (fmt !== 'rewarded') creativeAb.credit(Number(best.bid.crid) || 0, _impCredit).catch(() => {});
+  // ── 数据飞轮（2026-11-04）：曝光负样本学习，每次真实胜出都学，不采样 ──
+  // CTR 塔必须看到大量"没点"的曝光才能学出真实 CTR；采样只限制特征【落库】频率，不限制【学习】。
+  // 纯内存 SGD（mo.learn），无 I/O，不影响热路径时延。向量 = 竞价决策用的那个（bid.ext.feat_ml 原样回传）。
+  if (!testMode && !_dupAuction && best.bid.ext && Array.isArray(best.bid.ext.feat_ml)) {
+    ml.onWin(Number(bestCid) || 0, best.bid.ext.feat_ml).catch(() => {});
+  }
+  // 特征落库（离线训练样本源 + 标签回流锚点）：写入即与在线同一套 compute()，天然无 training-serving skew。
+  // 采样写入，避免高 QPS 下把特征日志表打爆（采样率随负载自适应）。
+  // 2026-11-04：v4 行优先落"竞价决策用的那个向量"（feat_ml），消灭"落库特征 ≠ 决策特征"的残余 skew
+  // （旧路径在 ssp 侧用另一套精简 ctx 重算，relScore/行为特征等与决策时不一致）；feat_ml 缺失时回落旧路径。
   if (!testMode && Math.random() < bidEng.throttle.sampleRate('feature_log', Number(process.env.FEATURE_LOG_RATE || 0.2))) {
-    ml.onImpression(String(best.bid.impid), Number(bestCid) || 0, {
+    const _mlImpCtx = {
       campaign: { app_category: imp.ext && imp.ext.cat, target_cpm_micros: 0 },
       ctxCat: (imp.ext && imp.ext.cat) || '', format: String((imp.ext && imp.ext.ad_type) || 'banner'),
       geo: (br.device && br.device.geo && br.device.geo.country) || '',
@@ -893,10 +911,15 @@ app.post('/ssp/bid', async (req, res) => {
       // R-A（2026-11-01）：AI 交互信号透传进特征管线——SDK 随请求带的 imp.ext.ai_signals
       // 此前只落 bid_win_ai_feature（导出用），现在同时进 ml_feature_log v5 双写（喂模型）。
       aiSignals: (imp.ext && imp.ext.ai_signals) || null,
-    }).catch(() => {});
+    };
+    if (best.bid.ext && Array.isArray(best.bid.ext.feat_ml)) {
+      ml.onImpressionVec(String(best.bid.impid), Number(bestCid) || 0, best.bid.ext.feat_ml, _mlImpCtx).catch(() => {});
+    } else {
+      ml.onImpression(String(best.bid.impid), Number(bestCid) || 0, _mlImpCtx).catch(() => {});
+    }
   }
   // 激励视频：服务端签发一次性签名令牌，前端 SDK 只能上报、无法自证完播
-  const fmt = String((imp.ext && imp.ext.ad_type) || ((imp.ext && imp.ext.reward) ? 'rewarded' : '') || 'banner');
+  // （fmt 已在上方创意记账处声明——rewarded 分支尾部要复用它做创意归一）
   // 设备指纹：SDK/客户端随竞价上报，写入令牌实现"设备绑定"，跨设备重放将被拒
   const rwFp = (imp.ext && imp.ext.device_fp) || (br.device && br.device.ext && br.device.ext.fp) || '';
   // 上下文动态文案的请求侧上下文：阶段取 ai_interaction 的实时判定（peek，不清缓冲 ——
@@ -1011,6 +1034,16 @@ app.post('/ssp/bid', async (req, res) => {
       ad_type: 'rewarded', ad_format: 'rewarded', adm_type: useVast ? 'vast4' : 'html'
     });
     await pool.query('INSERT IGNORE INTO rw_token (imp_id,campaign_id,publisher,device_fp) VALUES (?,?,?,?)', [rw.impid, rw.cid, publisher, rw.fp || '']).catch(() => {});
+    // ── 创意归一（2026-11-04）：互动解锁/视频重选改写的是 winBid.crid（响应层），
+    // 而胜出行落库(814)与创意记账发生在此之前、读的是 best.bid.crid（改写前）——
+    // 互动曝光从此全被记到视频素材头上，creativeAb 的 Thompson 把互动的转化表现算进视频后验。
+    // 三处归一到【最终服务的创意】：① 响应 winBid.crid（已有）② 胜出行 UPDATE ③ 曝光/花费 credit。
+    const _finalCrid = Number(winBid.crid) || Number(best.bid.crid) || 0;
+    if (_finalCrid && _finalCrid !== Number(best.bid.crid)) {
+      best.bid.crid = _finalCrid;
+      await pool.query('UPDATE bid_win_log SET creative_id=? WHERE imp_id=?', [_finalCrid, String(best.bid.impid)]).catch(() => {});
+    }
+    creativeAb.credit(_finalCrid, _impCredit).catch(() => {});
   } else if (fmt !== 'banner') {
     // 其它形态：插屏 / 开屏 / 原生 / icon / push（优先用素材库真实创意，否则合成占位）
     const [[ccRow]] = await pool.query('SELECT creative_id FROM adv_campaign WHERE id=?', [bestCid]).catch(() => [[]]);
