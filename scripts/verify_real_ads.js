@@ -18,6 +18,10 @@
  * 用法：node scripts/verify_real_ads.js [baseUrl]
  * 退出码：0 全通过；1 有失败项（可直接接进发版前检查）。
  */
+// 本机到公网 IPv6 不稳定（dellai.xyz 在 Cloudflare 后面，AAAA 经常连超时），
+// Node 的 fetch 会先试 IPv6，于是落地页检查会冒出「不可达」的假失败。测试固定走 IPv4。
+require('dns').setDefaultResultOrder('ipv4first');
+
 const BASE = process.argv[2] || 'http://127.0.0.1:8080';
 const PLACEHOLDER = /^(赞助推广|通用形态素材|未命名|无标题|广告|ad|creative|赞助视频广告)\s*#?\s*\d*$/i;
 

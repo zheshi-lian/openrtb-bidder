@@ -1,4 +1,8 @@
 // 激励广告商业化链路端到端实测：竞价 → 曝光 → 点击 → 完播 → S2S 裁决 → 发奖 → 账本/分成
+//
+// 本机到公网 IPv6 不稳定（dellai.xyz 在 Cloudflare 后面，AAAA 经常连超时），
+// 而 Node 的 fetch 会先试 IPv6，导致「片子播不了」这种假失败。测试固定走 IPv4。
+require('dns').setDefaultResultOrder('ipv4first');
 const mysql = require('mysql2/promise');
 const BASE = 'http://127.0.0.1:8080';
 const PUB = 'dellai.xyz';
@@ -67,10 +71,40 @@ async function j(method, path, body, headers) {
   const cid = Number(ext.cid || b0.cid || 0);
   ok(!!rwToken, '令牌可提取');
   ok(cid > 0, '胜出计划 cid=' + cid);
-  const admIsVast = /<VAST|<\?xml/i.test(String(b0.adm || '')) && String(b0.adm || '').indexOf('<MediaFile') >= 0;
-  ok(admIsVast, 'adm 是带 <MediaFile> 的可播放 VAST（激励视频）');
-  console.log('       视频来源：' + (ext.rw_media_source || '(未标注)') + ' ' + (ext.rw_media || ''));
-  const mediaUrl = ((String(b0.adm || '').match(/<!\[CDATA\[(https?:[^"\]]+)/) || [])[1]) || ((String(b0.adm || '').match(/<MediaFile[^>]*>\s*<!\[CDATA\[([^\]]+)/) || [])[1]) || '';
+  // 激励位有两种合法载体（2026-11-02）：
+  //   · VAST + <MediaFile>：纯视频（广告主 VAST 或只有成片时）
+  //   · 互动 HTML + 成片：rw_interactive=1，adm 里先播 18 秒真片、再进转盘/知识接龙
+  // 后者是当前主路径，不能再用「必须是 VAST」判它失败；但「能否真播」仍要验：
+  // 成片地址必须进 adm、是 mp4、HTTP 200 且 Content-Type 是视频。
+  const adm = String(b0.adm || '');
+  const admIsVast = /<VAST|<\?xml/i.test(adm) && adm.indexOf('<MediaFile') >= 0;
+  const isInteractive = Number(ext.rw_interactive) === 1;
+  const film = String(ext.rw_video || '');
+  let filmOk = false;
+  if (isInteractive) {
+    ok(film && adm.indexOf(film) >= 0, '互动素材里带广告主成片（' + (film || '缺失') + '）');
+    if (film) {
+      // 公网域名在 Cloudflare 后面，单次 HEAD 偶发连接超时（尤其 IPv6），重试两次再判定，
+      // 免得把「网络抖一下」记成「片子播不了」。
+      let hr = null, lastErr = '';
+      for (let i = 0; i < 3 && !hr; i++) {
+        try {
+          const r0 = await fetch(film, { method: 'HEAD', signal: AbortSignal.timeout(12000) });
+          if (r0.status < 500) hr = r0; else lastErr = 'HTTP ' + r0.status;
+        } catch (e) { lastErr = String((e && e.cause && e.cause.code) || (e && e.name) || e); }
+        if (!hr) await new Promise(r => setTimeout(r, 1200));
+      }
+      const ct = hr ? String(hr.headers.get('content-type') || '') : '';
+      filmOk = !!(hr && hr.ok && /^video\//i.test(ct));
+      ok(filmOk, '成片可播（' + (hr ? hr.status + ' ' + ct : '不可达 ' + lastErr) + '）');
+      ok(Number(ext.rw_video_sec || 0) >= 15, '成片时长 ≥ 15 秒（' + (ext.rw_video_sec || 0) + 's）');
+    }
+  } else {
+    ok(admIsVast, 'adm 是带 <MediaFile> 的可播放 VAST（激励视频）');
+  }
+  ok(admIsVast || (isInteractive && filmOk), '激励位 adm 可播（' + (admIsVast ? 'VAST' : '互动+成片') + '）');
+  console.log('       视频来源：' + (ext.rw_media_source || (isInteractive ? 'interactive_video' : '(未标注)')) + ' ' + (ext.rw_media || film));
+  const mediaUrl = film || '';
   console.log('       媒体地址：' + (mediaUrl || '(未解析)'));
 
   console.log('\n[3] 曝光上报 /ssp/imp + 点击上报 /ssp/click（广告数据的两条命脉）');
@@ -78,8 +112,15 @@ async function j(method, path, body, headers) {
   const tkImp = String(b0.impid || impid);
   const impR = await fetch(BASE + '/ssp/imp?imp=' + encodeURIComponent(tkImp) + '&price=' + encodeURIComponent(b0.price || 0) + '&pub=' + PUB, { headers: { 'X-Forwarded-For': XFF, 'X-Forwarded-Host': PUB } });
   ok(impR.status === 204, '/ssp/imp 返回 204（实际 ' + impR.status + '）');
-  const clkR = await fetch(BASE + '/ssp/click?cid=' + cid + '&imp=' + encodeURIComponent(tkImp) + '&pub=' + PUB, { headers: { 'X-Forwarded-For': XFF, 'X-Forwarded-Host': PUB } });
-  ok([200, 204].indexOf(clkR.status) >= 0, '/ssp/click 受理（' + clkR.status + '）');
+  // redirect:'manual'：点击接口本身就是 302 到落地页，跟着跳会去公网拉落地页，
+  // 既慢又会把网络超时误判成「点击没受理」。这里只验链路自己的响应。
+  const clkR = await fetch(BASE + '/ssp/click?cid=' + cid + '&imp=' + encodeURIComponent(tkImp) + '&pub=' + PUB, { headers: { 'X-Forwarded-For': XFF, 'X-Forwarded-Host': PUB }, redirect: 'manual' });
+  // 点击接口正常行为是 302 跳落地页（200/204 也接受，看部署策略）；重点是落库 + 跳对地方。
+  ok([200, 204, 302].indexOf(clkR.status) >= 0, '/ssp/click 受理（' + clkR.status + '）');
+  if (clkR.status === 302) {
+    const loc = String(clkR.headers.get('location') || '');
+    ok(/^https?:\/\//i.test(loc), '点击 302 指向落地页（' + loc.slice(0, 80) + '）');
+  }
   await new Promise(r => setTimeout(r, 600));
   const clicks = await q("SELECT COUNT(*) c FROM conv_log WHERE imp_id=? AND type='click'", [tkImp]);
   ok(Number((clicks[0] || {}).c) > 0, 'conv_log 落了 click 行（点击可统计）');

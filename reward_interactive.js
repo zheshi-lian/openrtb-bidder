@@ -120,6 +120,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .vprog>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6366f1,#a78bfa);transition:width .25s linear}
 .vsnd{position:absolute;right:12px;bottom:16px;border:1px solid rgba(255,255,255,.24);background:rgba(2,6,17,.6);
   color:#e2e8f0;border-radius:999px;padding:6px 12px;font-size:11.5px;cursor:pointer}
+/* 自动播放被浏览器拦下时（无用户手势/省电模式），必须给一个明确的“播放”按钮：
+   否则用户看到的是钉在第一帧的静帧，既不知道片子在等什么，也不会进互动。 */
+.vplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:0;cursor:pointer;
+  background:rgba(99,102,241,.94);color:#0b1020;font-weight:800;font-size:14px;
+  border-radius:999px;padding:13px 22px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.vplay:active{transform:translate(-50%,-50%) scale(.98)}
 body.has-video{padding:0}
 `;
 
@@ -165,10 +171,21 @@ function shell(cfg, stageHtml, script) {
     // 先播广告主自己的成片（18 秒，讲清一个卖点），播完再露出互动；\n' +
     // 完成仍要答对/转完才发奖，所以「看片」不是免单券。无法播放时 1.5 秒后直接进互动，不把用户困在黑屏。
     'function startGame(){var c=$("card");if(c)c.classList.remove("hide");var v=$("vwrap");if(v)v.classList.add("hide")}' +
-    'if(VID){var adv=$("adv"),vOver=false;' +
+    'if(VID){var adv=$("adv"),vOver=false,wrap=$("vwrap");' +
     'function vDone(){if(vOver)return;vOver=true;startGame()}' +
     'try{adv.muted=true}catch(e){}' +
-    'var pr=adv.play();if(pr&&pr.catch){pr.catch(function(){setTimeout(function(){if(adv.readyState<2)vDone()},1500)})}' +
+    // 显式播放按钮：自动播放被拦时，用户至少能自己按下播放，而不是盯着静帧等 28 秒。
+    'function showPlay(){if($("vplay")||vOver)return;var b=document.createElement("button");' +
+    'b.id="vplay";b.className="vplay";b.type="button";b.textContent="▶ 播放 "+VSEC+" 秒视频";' +
+    'b.addEventListener("click",function(){b.remove();tryPlay()});wrap.appendChild(b)}' +
+    'function tryPlay(){try{var p=adv.play();if(p&&p.catch)p.catch(function(){showPlay()})}catch(e){showPlay()}}' +
+    'adv.addEventListener("playing",function(){var b=$("vplay");if(b)b.remove()});' +
+    'adv.addEventListener("pause",function(){if(!vOver&&!adv.ended&&adv.currentTime<VSEC-0.4)showPlay()});' +
+    'wrap.addEventListener("click",function(e){if(e.target.id!=="vsnd"&&adv.paused&&!vOver)tryPlay()});' +
+    'tryPlay();' +
+    // 自动播放多半在 load 后 1~2 帧才被拒（readyState 已够、只是没起播），所以不能只等 error，
+    // 1.2 秒后确认「没在播也没播完」就亮出播放按钮。
+    'setTimeout(function(){if(!vOver&&adv.paused&&adv.currentTime<0.2)showPlay()},1200);' +
     'adv.addEventListener("ended",vDone);adv.addEventListener("error",vDone);' +
     'var vt=setInterval(function(){if(adv.duration){$("vp").style.width=Math.min(100,adv.currentTime/adv.duration*100)+"%"}if(vOver)clearInterval(vt)},200);' +
     'setTimeout(function(){if(!vOver)vDone()},(VSEC+10)*1000);' +
