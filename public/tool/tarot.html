@@ -203,7 +203,16 @@
     return { name: ARCANA[idx][0], sym: ARCANA[idx][1], up: ARCANA[idx][2], re: ARCANA[idx][3], reversed: rev };
   }
 
+  var flipHintEl = null;
+  function ensureFlipHint() {
+    if (flipHintEl && flipHintEl.parentNode) return;
+    flipHintEl = document.createElement('div');
+    flipHintEl.id = 'flipHint';
+    flipHintEl.style.cssText = 'text-align:center;font-size:13px;color:#c4b5fd;margin-top:10px;min-height:20px';
+    if (tableEl.parentNode) tableEl.parentNode.insertBefore(flipHintEl, tableEl.nextSibling);
+  }
   function renderTable() {
+    ensureFlipHint();
     tableEl.innerHTML = '';
     var n = spread === 'daily' ? 1 : 3;
     var slots = spread === 'daily' ? ['今日牌'] : ['过去', '现在', '未来'];
@@ -213,19 +222,55 @@
         '<div class="face back">✦<small>TAROT</small></div>' +
         '<div class="face front"><div class="sym"></div><div><div class="nm"></div><div class="pos"></div></div></div></div>';
       d.onclick = (function (card, el) {
-        return function () {
-          if (el.classList.contains('flip') || !card) return;
-          el.querySelector('.sym').textContent = card.sym;
-          el.querySelector('.nm').textContent = card.name;
-          var pos = el.querySelector('.pos');
-          pos.textContent = card.reversed ? '逆位 · ' + card.re : '正位 · ' + card.up;
-          pos.className = 'pos' + (card.reversed ? ' rev' : '');
-          el.querySelector('.front').className = 'face front' + (card.reversed ? ' reved' : '');
-          el.classList.add('flip');
-        };
+        return function () { doFlip(el, card, true); };
       })(drawn[i], d);
       tableEl.appendChild(d);
     }
+    // 翻牌提示（发牌后显示，翻完由流程隐藏）
+    var fh = document.getElementById('flipHint');
+    if (fh) fh.textContent = '';
+  }
+
+  /* ── 亲手翻牌（2026-11-03）：仪式感 + 互动数据闭环 ──
+     每次翻牌带 manual/dwell_ms/顺序 埋点落 app_event——
+     翻牌节奏与正逆位关注是兴趣信号，经 SDK collect 进入意图画像，
+     反哺 ai_result/ai_task 广告的相关性加权：玩得越投入，推荐越准。 */
+  var flipWait = { timer: null, done: 0, need: 0, t0: 0 };
+  // 翻完牌之后要做的事（发解读、亮广告位）。挂在外部作用域：doFlip 在 goBtn.onclick 之外，
+  // 以前把它写成 onclick 内部的 function 声明，doFlip 调 afterFlip 直接 ReferenceError，
+  // 用户翻完牌页面毫无反应——主流程断在这里。
+  var onAllFlipped = null;
+  function clearFlipWait() { if (flipWait.timer) { clearTimeout(flipWait.timer); flipWait.timer = null; } }
+  function doFlip(el, card, manual) {
+    if (el.classList.contains('flip') || !card) return;
+    el.querySelector('.sym').textContent = card.sym;
+    el.querySelector('.nm').textContent = card.name;
+    var pos = el.querySelector('.pos');
+    pos.textContent = card.reversed ? '逆位 · ' + card.re : '正位 · ' + card.up;
+    pos.className = 'pos' + (card.reversed ? ' rev' : '');
+    el.querySelector('.front').className = 'face front' + (card.reversed ? ' reved' : '');
+    el.classList.add('flip');
+    track('card_flip', { tool: 'tarot', spread: spread, manual: manual ? 1 : 0,
+      dwell_ms: Date.now() - flipWait.t0, done: ++flipWait.done, need: flipWait.need });
+    if (flipWait.done >= flipWait.need) {
+      var fh = document.getElementById('flipHint');
+      if (fh) fh.textContent = '';
+      clearFlipWait();
+      if (typeof onAllFlipped === 'function') onAllFlipped();
+      return;
+    }
+    if (!manual) {  // 自动补翻后，若仍有未翻牌，继续温和补翻（6s 一张）
+      flipWait.timer = setTimeout(function () { idleNudge(); }, 6000);
+    }
+  }
+  function idleNudge() {
+    var unflipped = tableEl.querySelectorAll('.tcard:not(.flip)');
+    if (!unflipped.length) return;
+    var kids = [];
+    for (var k = 0; k < tableEl.children.length; k++) kids.push(tableEl.children[k]);
+    var el = unflipped[0];
+    var card = drawn[kids.indexOf(el)];
+    if (card) doFlip(el, card, false);
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('#spreadSel button'), function (b) {
@@ -233,6 +278,8 @@
       Array.prototype.forEach.call(document.querySelectorAll('#spreadSel button'), function (x) { x.classList.remove('on'); });
       b.classList.add('on');
       spread = b.getAttribute('data-s');
+      clearFlipWait();
+      track('spread_pick', { tool: 'tarot', spread: spread });
       drawn = []; hideErr(); resetRes(); renderTable(); resetBtn();
     };
   });
@@ -288,12 +335,17 @@
     drawn = pickCards();
     renderTable();
     track('generate_start', { tool: 'tarot', spread: spread, q: qEl.value.trim() ? 1 : 0 });
-    goBtn.disabled = true; goBtn.textContent = '洗牌中…';
-    var flips = 0;
-    Array.prototype.forEach.call(tableEl.children, function (el, i) {
-      setTimeout(function () { el.click(); flips++; if (flips === tableEl.children.length) afterFlip(); }, 350 + i * 420);
-    });
-    function afterFlip() {
+    goBtn.disabled = true; goBtn.className = 'cta'; goBtn.textContent = '洗牌中…';
+    // 发牌 → 「亲手翻牌」环节：用户点牌面翻牌（12s 无动作自动补翻，被动用户不卡死）
+    clearFlipWait();
+    flipWait.done = 0; flipWait.need = tableEl.children.length; flipWait.t0 = Date.now();
+    var hintEl = document.getElementById('flipHint');
+    setTimeout(function () {
+      goBtn.textContent = '翻完牌自动解读';
+      if (hintEl) hintEl.textContent = '👇 点击牌面，亲手翻开你的牌';
+      flipWait.timer = setTimeout(function () { idleNudge(); }, 12000);
+    }, 500);
+    onAllFlipped = function () {
       try { if (typeof window.__tarotMarkSeen === 'function') window.__tarotMarkSeen(drawn[0] ? drawn[0].name : ''); } catch (e) {}
       resTitle.textContent = spread === 'daily' ? '今日牌 · ' + drawn[0].name + (drawn[0].reversed ? '（逆位）' : '') : '三牌阵解读';
       $('again').textContent = spread === 'daily' ? '✨ 再抽一次今日牌' : '✨ 再抽一次阵型';
@@ -324,7 +376,7 @@
         resetBtn();
         track('generate_fail', { tool: 'tarot', spread: spread });
       });
-    }
+    };
   };
 
   /* ── 三牌阵完整解读：激励视频解锁（空拍/异常回落免费展开，不让空拍挡用户）── */
