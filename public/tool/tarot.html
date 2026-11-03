@@ -123,7 +123,7 @@
   </div>
 </div>
 
-<script src="/share-card-core.js?v=f54cc0de72"></script>
+<script src="/share-card-core.js?v=b5f831fa41"></script>
 <script src="/subscribe-card.js?v=1201f98959" data-product="tarot" defer></script>
 <script src="/sitemap.js"></script>
 <script src="/ai-stream.js"></script>
@@ -491,6 +491,50 @@
       track('share_fail', { tool: 'tarot', err: String(e && e.message || '').slice(0, 60) });
     });
   };
+
+  /* ── 意图闭环 v1（2026-11-04）：用户意图→广告相关性，全程红线合规 ──
+     原文不出设备：本地词典把提问/关注分类成意图码（love/career/wealth/study/health/decision/general），
+     分类码走两条路：① slot kw → 竞价请求 site.keywords → interestTargetMatch（相关性加权）
+                     ② intent_declared 事件 → app_event（意图数据集，喂画像与报表）
+     广告主侧：计划 interest_target 填意图词即可吃到对应意图流量。 */
+  var INTENT_CUR = 'general';
+  function classifyIntent(text) {
+    var s = String(text || '');
+    if (/感情|恋爱|复合|脱单|桃花|缘分|他|她|喜欢的人/.test(s)) return 'love';
+    if (/事业|工作|升职|跳槽|领导|同事|创业/.test(s)) return 'career';
+    if (/财|钱|投资|收入|负债|生意/.test(s)) return 'wealth';
+    if (/学业|考试|论文|升学|复习|考研/.test(s)) return 'study';
+    if (/健康|身体|失眠|焦虑|情绪|压力/.test(s)) return 'health';
+    if (/该不该|选择|纠结|决定|要不要/.test(s)) return 'decision';
+    return 'general';
+  }
+  function setIntentKw(cat) {
+    if (!cat || cat === INTENT_CUR) return;
+    INTENT_CUR = cat;
+    try { track('intent_declared', { tool: document.body.getAttribute('data-tool') || 'app', category: cat }); } catch (e) {}
+    try {
+      if (!(window.平台 && 平台.defineSlot && 平台.refresh)) return;
+      var nativeIds = [];
+      document.querySelectorAll('.al-slot[data-defined]').forEach(function (el) {
+        el.removeAttribute('data-defined');
+        var spec = el.__alSpec;
+        if (!spec) return;
+        spec.kw = [cat];
+        var s = 平台.defineSlot(el, spec);
+        if (s && s.id && (spec.format === 'native' || spec.format === 'ai_result' || spec.format === 'ai_task')) nativeIds.push(s.id);
+      });
+      if (nativeIds.length) 平台.refresh(nativeIds);
+    } catch (e) {}
+  }
+
+  document.body.setAttribute('data-tool', 'tarot');
+  var qElTarot = document.getElementById('q');
+  $('go').addEventListener('click', function () {
+    try {
+      var cat = classifyIntent(qElTarot ? qElTarot.value : '');
+      setIntentKw(cat);
+    } catch (e) {}
+  });
   $('again').onclick = function () {
     // 2026-11-03 体验修复：此前只重置回顶部——用户看到的是「跳回每日一抽、要重选阵型再点抽牌」。
     // 现在：保持当前阵型、顶部选择态强制同步、立即重抽（同阵型换一批牌），结果区原地刷新。
@@ -537,6 +581,9 @@
                   // 场景埋点：placement 随竞价与曝光事件上报，报表能按「页面位置」而不是只按页面归因
                   placement: el.getAttribute('data-placement') || '',
                   productKey: p.product_key || '' });
+                el.__alSpec = { format: p.format || 'native', adUnit: p.ad_unit_id,
+                  cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+                  placement: el.getAttribute('data-placement') || '', productKey: p.product_key || '' };
                 if (s && s.id) {
                   var _pf = p.format || 'native';
                   if (_pf === 'native' || _pf === 'ai_result' || _pf === 'ai_task' || _pf === 'playable') nativeIds.push(s.id);

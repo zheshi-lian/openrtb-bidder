@@ -95,7 +95,7 @@
   @keyframes zwSheen{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 </style>
 <link rel="canonical" href="https://dellai.xyz/tool/ziwei.html">
-<script src="/share-card-core.js?v=f54cc0de72"></script>
+<script src="/share-card-core.js?v=b5f831fa41"></script>
 <script defer src="/qrcode.min.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 </head>
@@ -173,6 +173,43 @@
     return { pillar: gan[((y - 4) % 10 + 10) % 10] + zhi[((y - 4) % 12 + 12) % 12], zodiac: animal[((y - 4) % 12 + 12) % 12] };
   }
 
+
+  /* ── 意图闭环 v1（2026-11-04）：用户意图→广告相关性，全程红线合规 ──
+     原文不出设备：本地词典把提问/关注分类成意图码（love/career/wealth/study/health/decision/general），
+     分类码走两条路：① slot kw → 竞价请求 site.keywords → interestTargetMatch（相关性加权）
+                     ② intent_declared 事件 → app_event（意图数据集，喂画像与报表）
+     广告主侧：计划 interest_target 填意图词即可吃到对应意图流量。 */
+  var INTENT_CUR = 'general';
+  function classifyIntent(text) {
+    var s = String(text || '');
+    if (/感情|恋爱|复合|脱单|桃花|缘分|他|她|喜欢的人/.test(s)) return 'love';
+    if (/事业|工作|升职|跳槽|领导|同事|创业/.test(s)) return 'career';
+    if (/财|钱|投资|收入|负债|生意/.test(s)) return 'wealth';
+    if (/学业|考试|论文|升学|复习|考研/.test(s)) return 'study';
+    if (/健康|身体|失眠|焦虑|情绪|压力/.test(s)) return 'health';
+    if (/该不该|选择|纠结|决定|要不要/.test(s)) return 'decision';
+    return 'general';
+  }
+  function setIntentKw(cat) {
+    if (!cat || cat === INTENT_CUR) return;
+    INTENT_CUR = cat;
+    try { track('intent_declared', { tool: document.body.getAttribute('data-tool') || 'app', category: cat }); } catch (e) {}
+    try {
+      if (!(window.平台 && 平台.defineSlot && 平台.refresh)) return;
+      var nativeIds = [];
+      document.querySelectorAll('.al-slot[data-defined]').forEach(function (el) {
+        el.removeAttribute('data-defined');
+        var spec = el.__alSpec;
+        if (!spec) return;
+        spec.kw = [cat];
+        var s = 平台.defineSlot(el, spec);
+        if (s && s.id && (spec.format === 'native' || spec.format === 'ai_result' || spec.format === 'ai_task')) nativeIds.push(s.id);
+      });
+      if (nativeIds.length) 平台.refresh(nativeIds);
+    } catch (e) {}
+  }
+
+  var ZW_INTENT_MAP = { '综合解读': 'general', '事业财运': 'career', '感情人际': 'love', '健康提醒': 'health', '当下决策': 'decision' };
   function buildChips() {
     var box = $('focus');
     FOCUS.forEach(function (f) {
@@ -181,6 +218,7 @@
       b.textContent = f;
       b.onclick = function () {
         focusSel = f;
+        try { setIntentKw(ZW_INTENT_MAP[f] || 'general'); } catch (e) {}
         Array.prototype.forEach.call(box.children, function (c) { c.className = 'chip' + (c.textContent === f ? ' on' : ''); });
       };
       box.appendChild(b);
@@ -407,6 +445,9 @@
                   cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
                   placement: el.getAttribute('data-placement') || '',
                   productKey: p.product_key || '' });   // R5：产品键随请求透传，流水按产品归因
+                el.__alSpec = { format: p.format || 'native', adUnit: p.ad_unit_id,
+                  cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
+                  placement: el.getAttribute('data-placement') || '', productKey: p.product_key || '' };
                 if (s && s.id) {
                   var _pf = p.format || 'native';
                   if (_pf === 'native' || _pf === 'ai_result' || _pf === 'ai_task') nativeIds.push(s.id);
