@@ -58,6 +58,12 @@
       <button id="btnBind">代客户绑定并首检</button>
       <span class="muted" id="bOut"></span>
     </div>
+
+  <div class="panel">
+    <h2>订阅订单（geo-subscribe 自助下单）</h2>
+    <div class="muted" style="margin-bottom:8px">待确认（pending_confirm）= 客户已标已付、等核账；确认后自动写监控档位与有效期。</div>
+    <div id="subOrders" class="muted">加载中…</div>
+  </div>
     <table>
       <thead><tr><th>客户</th><th>域名</th><th>角色</th><th>档位</th><th>最新分</th><th>上次检查</th><th>状态</th><th>操作</th></tr></thead>
       <tbody id="rows"><tr><td colspan="8" class="empty">加载中…</td></tr></tbody>
@@ -66,6 +72,7 @@
 
   <div class="panel">
     <h2 style="margin-top:0">📋 服务 SOP（六步循环 · 每客户每月）</h2>
+    <div class="step"><div class="n">0</div><div><b>下单收款</b>：客户在 <a href="/geo-subscribe.html">/geo-subscribe.html</a> 自助下单（GEO 订阅 / 验证包），转账备注订单号；下方「订阅订单」里确认到账 → 自动建档 + 写监控档位（本页档案 / 到期提醒随之生效）。</div></div>
     <div class="step"><div class="n">1</div><div><b>接入建档</b>：上面表单代客户绑定自有域名 + 竞品域名，填月报邮箱；绑定即自动首检出基线分。合同与报价走线下（模板见 <a href="/contracts.html">合同与电子签 › 广告主服务协议</a>）。</div></div>
     <div class="step"><div class="n">2</div><div><b>基线与目标</b>：首检分即服务起点。和客户约定目标（例如 3 个月内 60→85 分），写进合同附件。</div></div>
     <div class="step"><div class="n">3</div><div><b>月度检查</b>：自动发生（Pro 周检 / 免费月检），无需人工。异常（断检、分数骤降）出现在「今日待办」。</div></div>
@@ -119,12 +126,40 @@
           '<td>'+fmtD(s.checked_at)+'</td><td>'+status+'</td>'+
           '<td><a href="/geo-report.html?domain='+encodeURIComponent(s.domain)+'">月报</a> · <button style="padding:3px 8px;font-size:11px;background:#26304a;color:#cbd5e1" data-un="'+esc(s.domain)+'">解绑</button></td></tr>';
       }).join('');
+      loadSubOrders();
       document.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{
         if(!confirm('解绑 '+b.getAttribute('data-un')+'？'))return;
         await fetch('/api/admin/geo/unbind',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:b.getAttribute('data-un')})});
         load();
       });
     }catch(e){ $('rows').innerHTML='<tr><td colspan="8" class="empty">加载失败：'+esc(e.message)+'（401 请先登录 admin）</td></tr>'; $('todo').textContent=''; }
+  }
+  async function loadSubOrders(){
+    try{
+      const r=await fetch('/api/admin/geo/sub-orders'), d=await r.json();
+      const box=document.getElementById('subOrders');
+      const rows=(d.orders||[]).filter(function(o){return o.status==='pending_confirm'||o.status==='pending';});
+      const done=(d.orders||[]).filter(function(o){return o.status==='paid_active';});
+      if(!rows.length&&!done.length){ box.innerHTML='<span class="muted">暂无订阅订单。客户在 /geo-subscribe.html 下单后出现在这里。</span>'; return; }
+      let h='';
+      if(rows.length){
+        h+='<table><tr><th>订单号</th><th>联系</th><th>计划</th><th>金额</th><th>域名</th><th>凭证</th><th></th></tr>'+rows.map(function(o){
+          var doms=[]; try{ doms=(typeof o.domains==='string')?JSON.parse(o.domains):(o.domains||[]); }catch(e){}
+          return '<tr><td>'+o.order_no+'</td><td>'+esc(o.contact)+'</td><td>'+(o.plan==='vpack'?'验证包':o.plan+'×'+o.months)+'</td><td>¥'+o.amount_cny+'</td><td>'+esc(doms.join(', ')||'—')+'</td><td class="muted">'+esc(o.pay_note||'—')+'</td>'+
+            '<td><button style="padding:3px 10px;font-size:11px" data-confirm="'+o.order_no+'">确认到账</button></td></tr>';
+        }).join('')+'</table>';
+      }
+      if(done.length){ h+='<div class="muted" style="margin-top:8px">已开通：'+done.map(function(o){return o.order_no+'（至 '+(o.expires_at||'').slice(0,10)+'）';}).join('、')+'</div>'; }
+      box.innerHTML=h;
+      box.querySelectorAll('[data-confirm]').forEach(function(b){ b.onclick=async function(){
+        if(!confirm('确认订单 '+b.getAttribute('data-confirm')+' 已到账？确认后自动建档开通。'))return;
+        b.disabled=true;
+        const r=await fetch('/api/admin/geo/sub-orders/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_no:b.getAttribute('data-confirm')})});
+        const d=await r.json();
+        if(d.ok){ alert('已开通 ✓ 到期 '+(d.expires_at||'').slice(0,10)+'，绑定域名 '+d.domains_bound+' 个'); load(); }
+        else { alert('失败：'+(d.error||('HTTP '+r.status))); b.disabled=false; }
+      };});
+    }catch(e){ document.getElementById('subOrders').innerHTML='<span style="color:#f87171">加载失败：'+esc(e.message)+'（401 请先登录 admin）</span>'; }
   }
   $('btnBind').onclick=async()=>{
     const adv=$('bAdv').value.trim(), domain=$('bDomain').value.trim();

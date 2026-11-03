@@ -130,6 +130,13 @@ module.exports = function register(ctx) {
       if (typeof domains === 'string') { try { domains = JSON.parse(domains); } catch (e) { domains = []; } }
       const expires = new Date(Date.now() + (o.plan === 'vpack' ? 90 : o.months * 30) * 86400000);
       await pool.query("UPDATE geo_sub_order SET status='paid_active', activated_at=NOW(), expires_at=? WHERE order_no=?", [expires, no]);
+      // 打通交付台：订阅（非验证包）同步写 monitor_subscriptions——geo-services 档案总览、
+      // 7 天到期飞书提醒、Pro 在约卡片全部依赖这张表。验证包是一次性投放额度，不占监控档位。
+      if (o.plan !== 'vpack') {
+        await pool.query(
+          "INSERT INTO monitor_subscriptions (advertiser,plan,price_micros,expires_at,status,note) VALUES (?,?,?,?, 'active', ?)",
+          [o.contact, 'pro', Math.round(o.amount_cny * 1000000 / Math.max(1, o.months)), expires, '订阅单 ' + no]).catch(() => {});
+      }
       for (const d of domains) {
         await pool.query(
           'INSERT INTO monitor_domains (advertiser,domain,role,report_email) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE status=\'active\', report_email=VALUES(report_email)',
