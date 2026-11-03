@@ -629,16 +629,36 @@ var QIAN = [
       ev.stopPropagation();
       var q = box._q || qianOf();
       track('share_click', { tool: 'starcal' });
-      try {
+      // 2026-11-04：canvas 手绘退役 → ShareCard 平台组件（QR 回流归因自动打标；
+      // 组件缺失时动态加载 /share-card-core.js，加载失败回落旧手绘 drawCalCard 保底）
+      function doShare() {
+        ShareCard.render({
+          tool: 'starcal',
+          eyebrow: '今 日 星 历 · ' + day,
+          title: q[1] + ' ' + q[0] + '签',
+          meta: 'dellai.xyz/tool/astro · 每天一页',
+          keywords: ['宜 · ' + q[3][0], '宜 · ' + q[3][1], '忌 · ' + q[4]],
+          quoteSource: q[2],
+          quoteFallback: q[2],
+          qrTarget: '/tool/astro/',
+          medium: 'starcal_card',
+          cta: '扫码 · 撕一页你的今日星历',
+          domain: 'dellai.xyz/tool/astro',
+          previewTitle: '你的今日星历',
+          file: 'star-calendar',
+          brandLine: '免费 · 免注册 · 每天一页'
+        }).catch(function (e) { console.warn('[starcal] 分享卡失败：', e && e.message); });
+      }
+      if (window.ShareCard) { doShare(); return; }
+      var scs = document.createElement('script');
+      scs.src = '/share-card-core.js?v=a294660752';
+      scs.onload = function () { doShare(); };
+      scs.onerror = function () { fallbackDraw(); };
+      document.head.appendChild(scs);
+      function fallbackDraw() {
         var cv = drawCalCard(q);
         cv.toBlob(function (blob) {
           if (!blob) return;
-          var file = new File([blob], 'star-calendar.png', { type: 'image/png' });
-          var shared = false;
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: '今日星历' }).then(function () { track('share_success', { tool: 'starcal', method: 'image_native' }); }, function () {});
-            shared = true;
-          }
           var url = URL.createObjectURL(blob);
           var ov = document.createElement('div');
           ov.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,18,.8);display:grid;place-items:center;z-index:120;padding:16px';
@@ -646,19 +666,12 @@ var QIAN = [
             '<div style="color:#ece7f6;font-weight:700;margin-bottom:10px">你的今日星历</div>' +
             '<img src="' + url + '" style="width:100%;border-radius:12px;display:block">' +
             '<a href="' + url + '" download="star-calendar.png" style="display:block;margin-top:10px;padding:10px;border-radius:10px;background:linear-gradient(135deg,#f3d98b,#a78bfa);color:#241a05;font-weight:700;text-decoration:none">⬇ 保存图片</a>' +
-            '<p style="font-size:11px;color:#9a8fb8;margin:8px 0 0">' + (shared ? '系统分享已唤起' : '长按图片也可保存/转发') + '</p>' +
             '<button style="margin-top:6px;background:none;border:0;color:#9a8fb8;cursor:pointer;font-size:13px">关闭</button></div>';
           document.body.appendChild(ov);
           ov.querySelector('button').onclick = function () { ov.remove(); };
-          ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
-          track('share_success', { tool: 'starcal', method: 'image' });
         }, 'image/png');
-      } catch (e) {
-        var t = '我的今日星历【' + q[0] + '】' + q[2] + ' —— 宜' + q[3][0] + '，忌' + q[4] + '。撕一页你的 👉 ' + location.origin + '/tool/astro/';
-        if (navigator.clipboard && navigator.clipboard.writeText)
-          navigator.clipboard.writeText(t).then(function () { sh.textContent = '已复制 ✓'; track('share_success', { tool: 'starcal', method: 'copy' }); });
       }
-    };
+    };;
   }
   function mountStarCal() {
     var anchor = document.getElementById('compatBox') || document.getElementById('historyBox') || out;

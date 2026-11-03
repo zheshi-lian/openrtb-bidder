@@ -76,6 +76,7 @@
   .acts-tip .cheer{color:#c4b5fd}
 </style>
 <link rel="canonical" href="https://dellai.xyz/tool/astrology.html">
+<script src="/share-card-core.js?v=f54cc0de72"></script>
 <script defer src="/qrcode.min.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"AI 星盘相位 · 深度运势解析","url":"https://dellai.xyz/tool/astrology.html","dateModified":"2026-11-02"}</script>
@@ -134,7 +135,7 @@
 <script src="/sitemap.js"></script>
 <script src="/ai-stream.js"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
-<script src="/footer.js?v=7ccd75581b"></script>
+<script src="/footer.js?v=41bcfbb9bc"></script>
 <script src="/track.js?v=1de411a34b" data-app="astrology" defer></script>
 <script async src="/pub_sdk.js?v=53a61c741d"></script>
 <script>
@@ -545,101 +546,58 @@ window.PLACEMENTS = {};
 
   /* ── 生成分享图（3:4 1080×1440，2026-10-31）：星座+议题+简报首段+行动卡，发小红书/朋友圈 ── */
   if (cardBtn) {
-    cardBtn.onclick = function () {
+        cardBtn.onclick = function () {
       if (!textEl.textContent) return;
       track('share_card', { tool: 'astrology', sign: signSel.value, period: periodSel.value, topic: TOPIC });
-      var W = 1080, H = 1440;
-      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      var ctx = cv.getContext('2d');
-      var g = ctx.createLinearGradient(0, 0, W, H);
-      g.addColorStop(0, '#1c1430'); g.addColorStop(0.6, '#141022'); g.addColorStop(1, '#0c0a14');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(196,181,253,0.3)';
-      for (var i = 0; i < 60; i++) ctx.fillRect((i * 211) % W, (i * 547) % H, 2, 2);
-      var CN = { aries: '白羊座', taurus: '金牛座', gemini: '双子座', cancer: '巨蟹座', leo: '狮子座', virgo: '处女座', libra: '天秤座', scorpio: '天蝎座', sagittarius: '射手座', capricorn: '摩羯座', aquarius: '水瓶座', pisces: '双鱼座' };
-      ctx.fillStyle = '#c4b5fd'; ctx.font = '600 40px Montserrat,"PingFang SC","Microsoft YaHei",sans-serif';
-      ctx.fillText('DellAI · AI 星盘相位', 72, 120);
-      ctx.fillStyle = '#eceef2'; ctx.font = '800 96px "PingFang SC","Microsoft YaHei",sans-serif';
-      ctx.fillText((CN[signSel.value] || signSel.value) + ' · ' + (TOPIC === '综合' ? '今日破局' : TOPIC), 72, 250);
-      try {
-        var ds = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
-        ctx.fillStyle = '#a78bfa'; ctx.font = '500 38px "PingFang SC","Microsoft YaHei",sans-serif';
-        ctx.fillText(ds, 72, 322);
-      } catch (e) {}
-      ctx.fillStyle = 'rgba(139,92,246,0.5)'; ctx.fillRect(72, 366, W - 144, 3);
-      /* ── v2（2026-11-04）：①摘录取首句（到句号截止 ≤120 字，永不悬挂省略号——旧版 420 字
-         15 行占满卡面）；②星轨徽记（双轨道+行星+星）；③补 QR 回流入口（旧版分享零回流）── */
-      function firstSentence2(s, cap) {
-        var m = String(s || '').replace(/【[^】]*】/g, ' ').replace(/\s+/g, ' ').trim();
-        var cut = m.split(/[。！？\n]/)[0] || '';
-        if (cut.length > cap) cut = cut.slice(0, cap - 1);
-        cut = cut.replace(/[：、，；,.\s]+$/, '');
-        return cut.trim();
-      }
-      (function orbits() {
-        var cx = 540, cy = 540;
-        var glow = ctx.createRadialGradient(cx, cy, 20, cx, cy, 300);
+      function art(x, zone) {
+        var cx = zone.W / 2, cy = zone.cy;
+        var glow = x.createRadialGradient(cx, cy, 20, cx, cy, 300);
         glow.addColorStop(0, 'rgba(139,92,246,.18)'); glow.addColorStop(1, 'rgba(139,92,246,0)');
-        ctx.fillStyle = glow; ctx.fillRect(cx - 320, cy - 320, 640, 640);
-        ctx.strokeStyle = 'rgba(196,181,253,.55)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(cx, cy, 240, 90, -0.35, 0, 6.29); ctx.stroke();
-        ctx.strokeStyle = 'rgba(196,181,253,.35)';
-        ctx.beginPath(); ctx.ellipse(cx, cy, 170, 62, -0.35, 0, 6.29); ctx.stroke();
-        ctx.fillStyle = '#c4b5fd'; ctx.beginPath(); ctx.arc(cx + 210, cy - 108, 10, 0, 6.29); ctx.fill();
-        ctx.fillStyle = 'rgba(196,181,253,.4)'; ctx.beginPath(); ctx.arc(cx + 210, cy - 108, 18, 0, 6.29); ctx.fill();
-        ctx.fillStyle = '#f3d98b'; ctx.beginPath(); ctx.arc(cx - 130, cy + 44, 7, 0, 6.29); ctx.fill();
-        ctx.fillStyle = '#eceef2';
-        ctx.beginPath();
+        x.fillStyle = glow; x.fillRect(cx - 320, cy - 320, 640, 640);
+        x.strokeStyle = 'rgba(196,181,253,.55)'; x.lineWidth = 1.5;
+        x.beginPath(); x.ellipse(cx, cy, 240, 90, -0.35, 0, 6.29); x.stroke();
+        x.strokeStyle = 'rgba(196,181,253,.35)';
+        x.beginPath(); x.ellipse(cx, cy, 170, 62, -0.35, 0, 6.29); x.stroke();
+        x.fillStyle = '#c4b5fd'; x.beginPath(); x.arc(cx + 210, cy - 108, 10, 0, 6.29); x.fill();
+        x.fillStyle = 'rgba(196,181,253,.4)'; x.beginPath(); x.arc(cx + 210, cy - 108, 18, 0, 6.29); x.fill();
+        x.fillStyle = '#f3d98b'; x.beginPath(); x.arc(cx - 130, cy + 44, 7, 0, 6.29); x.fill();
+        x.fillStyle = '#eceef2';
+        x.beginPath();
         var sx = cx + 46, sy = cy - 34, sr = 14;
         for (var k = 0; k < 5; k++) {
           var a1 = -Math.PI / 2 + k * 2.513, a2 = a1 + 1.257;
-          ctx.lineTo(sx + Math.cos(a1) * sr * 2.2, sy + Math.sin(a1) * sr * 2.2);
-          ctx.lineTo(sx + Math.cos(a2) * sr, sy + Math.sin(a2) * sr);
+          x.lineTo(sx + Math.cos(a1) * sr * 2.2, sy + Math.sin(a1) * sr * 2.2);
+          x.lineTo(sx + Math.cos(a2) * sr, sy + Math.sin(a2) * sr);
         }
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#8f9bb3'; ctx.font = '400 24px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('ASTRO · ORBIT OF YOU', cx, cy + 170);
-        ctx.textAlign = 'left';
-      })();
-      var s1 = firstSentence2(textEl.textContent, 66);
-      if (!s1) s1 = '今日相位已排布：能量、相位与破局之策，展开即是答案。';
-      var lines = [], cur = '';
-      ctx.font = '400 37px "PingFang SC","Microsoft YaHei",sans-serif';
-      for (var j = 0; j < s1.length; j++) {
-        var tt = cur + s1[j];
-        if (ctx.measureText(tt).width > W - 144 && cur) { lines.push(cur); cur = s1[j]; if (lines.length >= 4) break; } else cur = tt;
+        x.closePath(); x.fill();
+        x.fillStyle = '#8f9bb3'; x.font = '400 24px "PingFang SC","Microsoft YaHei",sans-serif'; x.textAlign = 'center';
+        x.fillText('ASTRO · ORBIT OF YOU', cx, cy + 170);
+        x.textAlign = 'left';
       }
-      if (cur && lines.length < 4) lines.push(cur);
-      ctx.fillStyle = '#d7dbe6';
-      var y = 860; for (var k2 = 0; k2 < lines.length; k2++) { ctx.fillText(lines[k2], 72, y); y += 62; }
-      ctx.fillStyle = 'rgba(139,92,246,0.5)'; ctx.fillRect(72, 1030, W - 144, 3);
-      try {
-        var qr = qrcode(0, 'M'); qr.addData('https://dellai.xyz/tool/astrology.html?utm_source=share&utm_medium=astrology_cover&utm_campaign=share_backflow'); qr.make();
-        var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(190 / n)), size = cell * n;
-        var qx = (1080 - size) / 2, qy = 1072;
-        ctx.fillStyle = '#fff'; ctx.fillRect(qx - 12, qy - 12, size + 24, size + 24);
-        ctx.fillStyle = '#0c0a14';
-        for (var r = 0; r < n; r++) for (var c2 = 0; c2 < n; c2++) if (qr.isDark(r, c2)) ctx.fillRect(qx + c2 * cell, qy + r * cell, cell, cell);
-      } catch (e) {}
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(196,181,253,0.9)'; ctx.font = '600 40px "PingFang SC","Microsoft YaHei",sans-serif';
-      ctx.fillText('扫码 · 看你的相位破局', 540, 1330);
-      ctx.fillStyle = 'rgba(148,163,184,0.7)'; ctx.font = '300 28px "PingFang SC","Microsoft YaHei",sans-serif';
-      ctx.fillText('AI 生成 · 仅供娱乐参考 · dellai.xyz', 540, 1388);
-      ctx.textAlign = 'left';
-      cv.toBlob(function (blob) {
-        if (!blob) return;
-        var file = new File([blob], '星盘相位-' + (CN[signSel.value] || signSel.value) + '-' + Date.now() + '.png', { type: 'image/png' });
-        function done() { cardBtn.textContent = '✅ 已生成' + (navigator.canShare && navigator.canShare({ files: [file] }) ? '，调起分享中' : '，已开始下载'); setTimeout(function () { cardBtn.textContent = '🖼 生成分享图（3:4，可直接发小红书）'; }, 2600); }
-        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-          navigator.share({ files: [file], title: 'AI 星盘相位' }).then(done).catch(function () {});
-        } else {
-          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name;
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-          done();
-        }
-      }, 'image/png');
+      var CN = { aries: '白羊座', taurus: '金牛座', gemini: '双子座', cancer: '巨蟹座', leo: '狮子座', virgo: '处女座', libra: '天秤座', scorpio: '天蝎座', sagittarius: '射手座', capricorn: '摩羯座', aquarius: '水瓶座', pisces: '双鱼座' };
+      return ShareCard.render({
+        tool: 'astrology',
+        eyebrow: 'D e l l A I · AI 星盘相位',
+        title: (CN[signSel.value] || signSel.value) + ' · ' + (TOPIC === '综合' ? '今日破局' : TOPIC),
+        meta: (function () { try { return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date()); } catch (e) { return ''; } })(),
+        art: art,
+        keywords: [(CN[signSel.value] || signSel.value)],
+        quoteSource: textEl.textContent,
+        quoteFallback: '今日相位已排布：能量、相位与破局之策，展开即是答案。',
+        qrTarget: '/tool/astrology.html',
+        medium: 'astrology_cover',
+        cta: '扫码 · 看你的相位破局',
+        domain: 'dellai.xyz',
+        previewTitle: '你的星盘分享图',
+        file: 'astrology-cover-' + Date.now(),
+        brandLine: '免费 · 免注册 · dellai.xyz 星盘相位',
+        theme: { bg: ['#1c1430', '#141022', '#0c0a14'], gold: '#c4b5fd', accent: '#c4b5fd', frame: 'rgba(196,181,253,.6)', frame2: 'rgba(196,181,253,.3)', star: 'rgba(196,181,253,.5)', pill: 'rgba(196,181,253,.55)' }
+      }).then(function () {
+        cardBtn.textContent = '✅ 已生成（预览层已唤起）';
+        setTimeout(function () { cardBtn.textContent = '🖼 生成分享图（3:4，可直接发小红书）'; }, 2600);
+      }).catch(function (e) {
+        cardBtn.textContent = '⚠ ' + String(e.message || '').replace('ShareCardError: ', '');
+      });
     };
   }
 
