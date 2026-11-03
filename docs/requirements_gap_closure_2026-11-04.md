@@ -9,11 +9,11 @@
 |---|---|---|---|---|---|
 | REQ-G1 | 底价自动优化建议器（MAX Auto-CPM 等价） | P2 | 1.5–2 天 | ✅ 已实现 2026-11-04 | 建议有证据、一键采纳、>50% 变动二次确认 |
 | REQ-G2 | SKAN ECDSA 验签启用 | P1 | 0.5 天 | ✅ 已实现 2026-11-04（16/16 测试；真钥待用户配 SKAN_PUBKEY_FILE） | 无效签名被拒留痕、有效签名入库、无密钥不 crash |
-| REQ-G3 | 归因回传凭据强校验切换（CONV_REQUIRE_AUTH） | P2 | 0.5 天+观察周 | 待触发 | 阈值达标才切、切换后转化无损、可一键回滚 |
+| REQ-G3 | 归因回传凭据强校验切换（CONV_REQUIRE_AUTH） | P2 | 0.5 天+观察周 | 待触发（11-04 实测 5 天 18 笔 < 50 门槛、匿名占比 50%，端点已有 routes_conv_auth.js，继续观测） | 阈值达标才切、切换后转化无损、可一键回滚 |
 | REQ-G4 | user-level ad revenue API（对标 MAX User-Level API） | P1 | 1–1.5 天 | ✅ 已实现 2026-11-04 | 曝光级→用户级标准接口，MMP 可直连，对账与 bid_win_log 一致 |
 | REQ-G5 | OpenAPI 机器契约（openapi.yaml） | P1 | 1.5–2 天 | ✅ 已实现 2026-11-04 | yaml 通过校验器、抽查端点与实现一致、MCP tools 同源 |
 | REQ-G6 | MMP 集成补 Branch | P3 | 0.5 天 | 待触发 | self-test 过、test-event 端到端 |
-| REQ-G7a | MCP 阶段③「agent 半自动出价」（create_campaign+get_report） | P1（战略） | 2–3 天 | ⚠ 部分被并行会话的 mcp/server.js（928f4be）覆盖：三工具已包装，计费与限额参数仍待拍板 | 外部 agent 可带预算上限开户投放、逐笔可对账 |
+| REQ-G7a | MCP 阶段③「agent 半自动出价」（create_campaign+get_report） | P1（战略） | 2–3 天 | ✅ 护栏落地 2026-11-04（用户拍板：零门槛+单 agent 日预算帽 ¥50/天+仅 AI 原生位；mcp/server.js 三工具已由并行会话包装 928f4be，护栏参数校验前置，env 旋钮 APPLINK_AGENT_DAILY_CAP / APPLINK_ALLOWED_FORMATS） | 外部 agent 可带预算上限开户投放、逐笔可对账 |
 | REQ-G7b | 外部流量配套（BD 动作，非单点开发） | — | — | BD | 目标 N 家外部媒体上线（指标，非交付物） |
 
 开发总量（G1–G6）：约 5.5–7.5 天。G7a 是生态解锁件，与其余无代码依赖，仅 G5 是其前置。
