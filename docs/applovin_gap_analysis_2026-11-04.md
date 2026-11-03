@@ -118,12 +118,13 @@
 ## 五、缺口清单（本版全量）
 
 **功能缺口（按优先级）**
-1. ⚠️ Auto-CPM 等价物：底价自动优化建议器（P3 维持，量级触发；只建议不自动改）
-2. ⚠️ SKAN 验签启用（SKAN_PUBKEY_PEM）+ CONV_REQUIRE_AUTH 切换（攒数据中，非开发项）
-3. ⚠️ user-level ad revenue API（喂 MMP 的标准接口；曝光级已有，包一层即可）
-4. ⚠️ OpenAPI 机器契约（openapi.html 手写页→openapi.yaml，agent 生态前置件）
-5. ⚠️ 报表 country 维度拆分（P3 维持）
-6. ⚠️ MMP 集成补 Branch（P3）
+1. ⚠️ Auto-CPM 等价物：底价自动优化建议器 → **已实现 2026-11-04**（REQ-G1，routes_floor_advisor.js + waterfall.html 第⑤卡）
+2. ⚠️ SKAN 验签启用（SKAN_PUBKEY_PEM）→ **已实现 fail-closed 机制**（REQ-G2；真钥待配 SKAN_PUBKEY_FILE）
+3. ⚠️ user-level ad revenue API → **已实现 2026-11-04**（REQ-G4，/api/publisher/adrevenue/user-level）
+4. ⚠️ OpenAPI 机器契约 → **已实现 2026-11-04**（REQ-G5，/openapi.yaml + _audit_openapi.js）
+5. ~~报表 country 维度拆分~~ → **核查后撤销此缺口**：10-27 已收口（PERF_DIMS.geo=country 列 + publisher report 独立 country 维，routes_reconciliation.js:407-409）——判缺失前先 grep 的教训再次应验
+6. ⚠️ MMP 集成补 Branch（P3，待触发）
+7. ⚠️ CONV_REQUIRE_AUTH 切换（运营动作：11-04 实测 5 天 18 笔 < 50 门槛，继续观测）
 
 **生态差距（非本仓单点可解）**
 7. 外部需求方/外部流量/agent 投放入口——与 [[MCP 战略]]"差三步"同一条，是 MAX"20+ 网络"与 AXON 燃料的共同缺口。
