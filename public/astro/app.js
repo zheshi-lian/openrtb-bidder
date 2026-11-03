@@ -608,16 +608,18 @@ var QIAN = [
     x.fillText('宜 · ' + q[3][1], W / 2, 710);
     x.fillStyle = '#fda4af';
     x.fillText('忌 · ' + q[4], W / 2, 780);
-    x.fillStyle = '#9a8fb8'; x.font = '400 30px system-ui';
-    x.fillText('dellai.xyz/tool/astro · 撕一页你的', W / 2, H - 210);
+    // 2026-11-04：QR 安全区修复——旧位 H-190 时白卡底边≈H+30 超出画布被裁（扫码扫不出，
+    // star-cal 同款 bug 在星座站内星历卡复发）。按算式落位：白卡高≈222，qy=H-348 → box 1080..1302。
     try {
       var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/astro/'); qr.make();
-      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(230 / n)), size = cell * n;
-      var qx = (W - size) / 2, qy = H - 190;
+      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(200 / n)), size = cell * n;
+      var qx = (W - size) / 2, qy = H - 348;
       x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
       x.fillStyle = '#0b0916';
       for (var r = 0; r < n; r++) for (var c2 = 0; c2 < n; c2++) if (qr.isDark(r, c2)) x.fillRect(qx + c2 * cell, qy + r * cell, cell, cell);
     } catch (e) {}
+    x.fillStyle = '#c4b5fd'; x.font = '600 34px system-ui';
+    x.fillText('dellai.xyz/tool/astro · 撕一页你的今日星历', W / 2, H - 76);
     return cv;
   }
   function bindShare(box) {

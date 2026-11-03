@@ -95,6 +95,7 @@
   @keyframes zwSheen{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 </style>
 <link rel="canonical" href="https://dellai.xyz/tool/ziwei.html">
+<script defer src="/qrcode.min.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 </head>
 <body data-consumer="1">
@@ -262,19 +263,66 @@
       x.fillText((payload.focus || '事业 · 财帛 · 感情') + ' · ' + (payload.hour || ''), 80, 366);
     }
     x.fillStyle = 'rgba(243,217,139,0.45)'; x.fillRect(80, 412, 920, 3);
-    var raw = String(overview || '').replace(/【[^】]*】/g, '').trim().slice(0, 400);
-    x.fillStyle = '#e8ddc6'; x.font = '37px "PingFang SC","Microsoft YaHei",sans-serif';
-    var lines = [], cur = '';
-    for (var j = 0; j < raw.length; j++) {
-      var tt = cur + raw[j];
-      if (x.measureText(tt).width > 920 && cur) { lines.push(cur); cur = raw[j]; if (lines.length >= 14) { lines[13] += '…'; break; } } else cur = tt;
+    /* ── v2（2026-11-04）：①摘录取首句（到句号截止，≤120 字，永不悬挂省略号——
+       旧版 400 字硬切 14 行占满卡面）；②北斗七星徽记（canvas 手绘连线，替代文字堆砌）；
+       ③补 QR 回流入口（旧版分享出去没有任何可扫入口）④布局分层（徽记/摘录/QR 各归其位）── */
+    function firstSentence(s, cap) {
+      var m = String(s || '').replace(/【[^】]*】/g, ' ').replace(/\s+/g, ' ').trim();
+      var cut = m.split(/[。！？\n]/)[0] || '';
+      if (cut.length > cap) cut = cut.slice(0, cap - 1);
+      cut = cut.replace(/[：、，；,.\s]+$/, '');
+      return cut.trim();
     }
-    if (cur && lines.length < 14) lines.push(cur);
-    var y = 500; lines.forEach(function (l) { x.fillText(l, 80, y); y += 64; });
+    // 北斗七星徽记：七星连线（勺形）+ 光晕
+    (function dipper() {
+      var cx = 540, cy = 560, s = 1.6;
+      var pts = [[-150, 60], [-90, 20], [-30, 30], [30, 60], [95, 45], [140, 90], [200, 60]];
+      var glow = x.createRadialGradient(cx, cy, 20, cx, cy, 320);
+      glow.addColorStop(0, 'rgba(243,217,139,.16)'); glow.addColorStop(1, 'rgba(243,217,139,0)');
+      x.fillStyle = glow; x.fillRect(cx - 340, cy - 340, 680, 680);
+      x.strokeStyle = 'rgba(243,217,139,.7)'; x.lineWidth = 2;
+      x.beginPath();
+      for (var k = 0; k < pts.length; k++) {
+        var px = cx + pts[k][0] * s, py = cy + pts[k][1] * s;
+        if (k === 0) x.moveTo(px, py); else x.lineTo(px, py);
+      }
+      x.stroke();
+      for (var k = 0; k < pts.length; k++) {
+        var px = cx + pts[k][0] * s, py = cy + pts[k][1] * s, rr = k === 0 ? 9 : 6;
+        x.fillStyle = '#f3ecd8'; x.beginPath(); x.arc(px, py, rr, 0, 6.29); x.fill();
+        x.fillStyle = 'rgba(243,217,139,.35)'; x.beginPath(); x.arc(px, py, rr + 6, 0, 6.29); x.fill();
+      }
+      x.fillStyle = '#d8c9a8'; x.font = '400 26px "PingFang SC","Microsoft YaHei",sans-serif'; x.textAlign = 'center';
+      x.fillText('紫微 · 北斗 · 命盘中天', cx, cy + 220);
+      x.textAlign = 'left';
+    })();
+    // 摘录：首句（≤120 字），两段以内
+    var s1 = firstSentence(overview, 66);
+    if (!s1) s1 = '命盘已排布：性格、流年与大运，等待逐层展开。';
+    x.fillStyle = '#e8ddc6'; x.font = '38px "PingFang SC","Microsoft YaHei",sans-serif';
+    var lines = [], cur = '';
+    for (var j = 0; j < s1.length; j++) {
+      var tt = cur + s1[j];
+      if (x.measureText(tt).width > 920 && cur) { lines.push(cur); cur = s1[j]; if (lines.length >= 4) break; } else cur = tt;
+    }
+    if (cur && lines.length < 4) lines.push(cur);
+    var y = 860; lines.forEach(function (l) { x.fillText(l, 80, y); y += 62; });
+    x.fillStyle = 'rgba(243,217,139,0.45)'; x.fillRect(80, 1030, 920, 3);
+    // QR 回流入口（白卡内嵌，安全区：box 1060..1282）
+    try {
+      var qr = qrcode(0, 'M'); qr.addData('https://dellai.xyz/tool/ziwei.html'); qr.make();
+      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(190 / n)), size = cell * n;
+      var qx = (1080 - size) / 2, qy = 1072;
+      x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
+      x.fillStyle = '#0d0709';
+      for (var r = 0; r < n; r++) for (var c2 = 0; c2 < n; c2++) if (qr.isDark(r, c2)) x.fillRect(qx + c2 * cell, qy + r * cell, cell, cell);
+    } catch (e) {}
+    x.textAlign = 'center';
     x.fillStyle = '#f3d98b'; x.font = '600 40px "PingFang SC","Microsoft YaHei",sans-serif';
-    x.fillText('免费排盘 · 免注册 · dellai.xyz 紫微斗数', 80, 1330);
-    x.fillStyle = 'rgba(216,201,168,0.6)'; x.font = '300 30px "PingFang SC","Microsoft YaHei",sans-serif';
-    x.fillText('AI 生成 · 仅供娱乐参考，不构成决策建议', 80, 1395);
+    x.fillText('扫码 · 排你的命盘', 540, 1330);
+    x.fillStyle = 'rgba(216,201,168,0.6)'; x.font = '300 28px "PingFang SC","Microsoft YaHei",sans-serif';
+    x.fillText('AI 生成 · 仅供娱乐参考，不构成决策建议 · dellai.xyz', 540, 1388);
+    x.textAlign = 'left';
     c.toBlob(function (blob) {
       if (!blob) return;
       var file = new File([blob], '紫微命盘-' + who.slice(0, 6) + '-' + Date.now() + '.png', { type: 'image/png' });
