@@ -547,7 +547,7 @@ window.PLACEMENTS = {};
   if (cardBtn) {
     cardBtn.onclick = function () {
       if (!textEl.textContent) return;
-      track('share_card', { sign: signSel.value, period: periodSel.value, topic: TOPIC });
+      track('share_card', { tool: 'astrology', sign: signSel.value, period: periodSel.value, topic: TOPIC });
       var W = 1080, H = 1440;
       var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       var ctx = cv.getContext('2d');

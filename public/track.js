@@ -120,6 +120,30 @@
   var keyState = 0;            // 0=未取 1=取到了 2=取失败待重试
   var queue = [];
   var flushTimer = null;
+  /* ── 断电续传（2026-11-04）：KEY 未取到的短会话里，队列此前会随关页静默蒸发——
+     实测 2026-11-03 某时段全部 share 事件 0 落库。现在：pagehide 无 KEY 时把队列
+     持久化到 localStorage，下次页面加载恢复合并补发（≤200 条、24h 内有效）。 ── */
+  var PENDING_KEY = 'al_track_pending';
+  function savePending() {
+    try {
+      if (!queue.length) return;
+      var now = Date.now();
+      var keep = queue.filter(function (e) { return now - (e.ts || now) < 86400000; }).slice(-200);
+      if (keep.length) localStorage.setItem(PENDING_KEY, JSON.stringify({ ts: now, events: keep }));
+    } catch (e) {}
+  }
+  function restorePending() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+      if (!raw || !raw.events || !raw.events.length) return;
+      var now = Date.now();
+      var keep = raw.events.filter(function (e) { return now - (e.ts || 0) < 86400000; });
+      localStorage.removeItem(PENDING_KEY);
+      if (!keep.length) return;
+      queue = keep.concat(queue).slice(-200);
+      console.info('[track] 恢复上次未上报事件 ' + keep.length + ' 条');
+    } catch (e) {}
+  }
 
   function fetchKey() {
     if (keyState === 1) return Promise.resolve(true);
@@ -137,7 +161,14 @@
         }
         keyState = 2; return false;
       })
-      .catch(function () { keyState = 2; return false; });
+      .catch(function () { keyState = 2; return false; })
+      .then(function (ok) {
+        if (!ok && keyState === 2) {
+          if (!window.__trackKeyRetry) window.__trackKeyRetry = 0;
+          if (window.__trackKeyRetry < 3) { window.__trackKeyRetry++; setTimeout(function () { fetchKey().then(function (ok2) { if (ok2 && queue.length) flush(false); }); }, 8000 * window.__trackKeyRetry); }
+        }
+        return ok;
+      });
   }
 
   function send(batch) {
@@ -164,7 +195,13 @@
 
   function flush(sync) {
     if (!queue.length) return;
-    if (!KEY) return;                          // 钥匙没取到：不发废请求，队列留给下一次触发（config 通常 <100ms 返回）
+    if (!KEY) {
+      // 2026-11-04：此前此处直接 return——短会话关页 = 队列静默蒸发。现在持久化待补发。
+      window.__trackPending = (window.__trackPending || 0) + queue.length;
+      try { if (!window.__trackPendingWarned) { window.__trackPendingWarned = 1; console.warn('[track] key 未就绪，' + queue.length + ' 条事件已持久化待补发'); } } catch (e) {}
+      savePending();
+      return;
+    }
     var batch = queue.splice(0, 30);
     var ok = send(batch);
     if (!ok && !sync) queue = batch.concat(queue);   // beacon 拒收（队满等）：塞回下次再发
@@ -192,8 +229,11 @@
     } catch (e) { /* 埋点失败不影响页面 */ }
   }
 
+  restorePending();
   window.alTrack = track;
-  try { window.addEventListener('pagehide', function () { flush(true); }); } catch (e) {}
+  try {
+    window.addEventListener('pagehide', function () { flush(true); savePending(); });
+  } catch (e) {}
   track('page_view', { page: location.pathname });
 
   document.addEventListener('click', function (e) {

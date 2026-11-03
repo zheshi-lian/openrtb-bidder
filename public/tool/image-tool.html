@@ -177,12 +177,11 @@
 
   function $(id) { return document.getElementById(id); }
   function toast(msg) { var t = $('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 2200); }
+  /* 2026-11-04：私有管道退役（同 star-cal——/api/track/event 已 410，t2i 全部产品
+     事件被静默丢弃 10 天）。委托平台 alTrack，事件名不变。 */
   function track(ev, props) {
-    try {
-      var p = JSON.stringify({ app: 't2i', event: ev, path: location.pathname, sid: sid, props: props || {} });
-      if (navigator.sendBeacon) navigator.sendBeacon('/api/track/event', new Blob([p], { type: 'application/json' }));
-      else fetch('/api/track/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: p, keepalive: true }).catch(function () {});
-    } catch (e) {}
+    props = props || {}; props.app = 't2i'; props.tool = 'image-tool';
+    try { if (window.alTrack) return window.alTrack(ev, props); } catch (e) {}
   }
   function showErr(m) { var e = $('err'); if (!e) return; e.textContent = m; e.classList.add('on'); }
   function hideErr() { var e = $('err'); if (e) e.classList.remove('on'); }

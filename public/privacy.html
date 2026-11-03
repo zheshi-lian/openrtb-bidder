@@ -67,7 +67,7 @@ footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 </tbody>
 </table></div>
 <p>在国内我们用 PIPL 的口径对待上述存储：属于履行合同/提供服务所必需的部分不需另行取得同意；非必需的分析用途关闭即不可写。</p>
-<p>免费工具页面会向 <code>/api/track/event</code> 发送第一方匿名事件（页面路径、事件名、匿名会话标识、来源页、粗粒度 UA、IP 哈希），用于判断产品是否可用；<b>不采集输入正文、不跨站追踪、不用于广告画像</b>。原始事件日志保留 90 天，之后仅保留聚合计数。</p>
+<p>免费工具页面会向平台遥测端点（<code>/api/apps/telemetry/events</code>，publishable_key 鉴权）发送第一方匿名事件（页面路径、事件名、匿名会话标识、来源页、粗粒度 UA、IP 哈希），用于判断产品是否可用；<b>不采集输入正文、不跨站追踪、不用于广告画像</b>。原始事件日志保留 90 天，之后仅保留聚合计数。</p>
 <p>你可以在任意页面 URL 后加 <code>?notrack=1</code> 关闭匿名统计，加 <code>?track=1</code> 恢复；关闭后仍可正常使用全部免费工具。</p>
 
 <h2>5. 留存期限</h2>
