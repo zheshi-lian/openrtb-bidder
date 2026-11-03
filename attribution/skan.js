@@ -13,9 +13,32 @@
 //   ⑤ 聚合还原：把带噪声的 CV 分布还原成"估计真实转化数"，供出价模型消费
 
 const crypto = require('crypto');
+const fs = require('fs');
 
 const COARSE = { low: { min: 0, max: 2 }, medium: { min: 3, max: 5 }, high: { min: 6, max: 63 } };
-const SKAN_PUBKEY_PEM = process.env.SKAN_PUBKEY_PEM || '';
+
+// 公钥解析（2026-11-04 REQ-G2）：支持两种配置——
+//   SKAN_PUBKEY_PEM  直接内联 PEM（注意换行在 Windows 环境变量里难维护）
+//   SKAN_PUBKEY_FILE PEM 文件路径（推荐；按 mtime 缓存，覆盖文件即完成轮换，无需重启）
+// 取证路径：App Store Connect → 用户与访问 → 集成 →（SKAdNetwork 4.0）证书/公钥下载。
+function resolvePem() {
+  const inline = process.env.SKAN_PUBKEY_PEM || '';
+  if (inline) return inline;
+  const file = process.env.SKAN_PUBKEY_FILE || '';
+  if (!file) return '';
+  try {
+    const st = fs.statSync(file);
+    if (_pemCache.file === file && st.mtimeMs === _pemCache.mtime) return _pemCache.pem;
+    const pem = fs.readFileSync(file, 'utf8');
+    _pemCache = { file, mtime: st.mtimeMs, pem };
+    return pem;
+  } catch (e) { return ''; }
+}
+let _pemCache = { file: '', mtime: 0, pem: '' };
+
+// fail-closed 开关：配置了公钥时，验签失败的回传一律拒收（SKAN_VERIFY=off 回退旧行为=只标记不拒收）。
+// 未配置公钥时永远走旧行为（verified=0 落表留痕），保证"无钥不 crash、行为=现状"。
+function strictVerifyOn() { return String(process.env.SKAN_VERIFY || '').toLowerCase() !== 'off'; }
 
 let pool = null;
 function attachPool(p) { pool = p; }
@@ -117,13 +140,14 @@ function decode(schema, payload) {
 
 // ───────── 回传验签（Apple SKAN 4）─────────
 // Apple 用 ECDSA-P256 对 postback JSON 原文签名；公钥从 Apple 提供的 endpoint 取（PEM）。
-function verifyPostback(payloadJson, signatureB64, pem = SKAN_PUBKEY_PEM) {
-  if (!pem) return { verified: false, reason: 'NO_PUBKEY', hint: '设置 SKAN_PUBKEY_PEM（Apple 提供的 P-256 公钥 PEM）' };
+function verifyPostback(payloadJson, signatureB64, pem) {
+  const key = pem !== undefined ? pem : resolvePem();
+  if (!key) return { verified: false, reason: 'NO_PUBKEY', hint: '设置 SKAN_PUBKEY_PEM 或 SKAN_PUBKEY_FILE（Apple 提供的 P-256 公钥）' };
   try {
     const verifier = crypto.createVerify('SHA256');
     verifier.update(Buffer.from(payloadJson, 'utf8'));
     verifier.end();
-    const ok = verifier.verify(pem, Buffer.from(String(signatureB64 || ''), 'base64'));
+    const ok = verifier.verify(key, Buffer.from(String(signatureB64 || ''), 'base64'));
     return { verified: !!ok, reason: ok ? '' : 'BAD_SIGNATURE' };
   } catch (e) { return { verified: false, reason: 'VERIFY_ERROR:' + e.message }; }
 }
@@ -133,6 +157,10 @@ async function ingest(body, opts = {}) {
   const schema = opts.campaignId != null ? await getSchema(opts.campaignId, body.version || body.postback_version || '4.0', body.app_id || '') : null;
   const payloadJson = typeof body.payload === 'string' ? body.payload : JSON.stringify(body.payload || body);
   const v = opts.skipVerify ? { verified: false, reason: 'SKIPPED' } : verifyPostback(payloadJson, body.signature, opts.pem);
+  // fail-closed（REQ-G2）：配了公钥且开 strict 时，验签失败=拒收（rejected:true → 端点回 400，
+  // 不写 conv_log、不进聚合的有效口径；skan_postback 照落留痕，不静默丢弃）。
+  const rejected = !opts.skipVerify && strictVerifyOn()
+    && v.reason !== 'NO_PUBKEY' && v.reason !== 'SKIPPED' && !v.verified;
   const d = schema ? decode(schema, body) : { events: [], estimatedValueMicros: 0, version: body.version || '4.0', noisy: body.fidelity === 1 };
   // 去重键：同一 (source_id, campaign, app) 的多轮回传只保留信息量最高的一次
   const dedupeKey = [body.source_id || body.source_app || '', opts.campaignId || body.campaign_id || 0, body.app_id || ''].join('|');
@@ -149,21 +177,22 @@ async function ingest(body, opts = {}) {
           payloadJson.slice(0, 8000), v.verified ? 1 : 0, JSON.stringify(d), dedupeKey]);
     } catch (e) { /* 唯一键冲突 = 已去重，忽略 */ }
   }
-  return { ok: true, verified: v.verified, reason: v.reason, decoded: d, dedupeKey };
+  return { ok: true, verified: v.verified, rejected, reason: v.reason, decoded: d, dedupeKey };
 }
 
 // 聚合还原：把带噪声的 CV 分布还原成可用于出价的"估计转化数 / 估计价值"
 async function aggregate({ campaignId, days = 7 } = {}) {
   if (!pool) return { ok: false, reason: 'NO_DB' };
   const [rows] = await pool.query(
-    `SELECT conversion_value, coarse_value, fidelity, COUNT(*) n FROM skan_postback
-     WHERE campaign_id=? AND created_at > NOW() - INTERVAL ? DAY GROUP BY conversion_value, coarse_value, fidelity`,
+    `SELECT conversion_value, coarse_value, fidelity, verified, COUNT(*) n FROM skan_postback
+     WHERE campaign_id=? AND created_at > NOW() - INTERVAL ? DAY GROUP BY conversion_value, coarse_value, fidelity, verified`,
     [Number(campaignId) || 0, Number(days)]);
   const schema = await getSchema(campaignId);
-  let estimatedConversions = 0, estimatedValueMicros = 0, n = 0, noisy = 0;
+  let estimatedConversions = 0, estimatedValueMicros = 0, n = 0, noisy = 0, verifiedN = 0, unverifiedN = 0;
   for (const r of rows) {
     const c = Number(r.n);
     n += c;
+    if (Number(r.verified) === 1) verifiedN += c; else unverifiedN += c;
     const d = schema ? decode(schema, r) : { estimatedValueMicros: 0 };
     estimatedValueMicros += Number(d.estimatedValueMicros || 0) * c;
     if (Number(r.fidelity) === 1 || Number(r.conversion_value) < 0) noisy += c;
@@ -172,11 +201,12 @@ async function aggregate({ campaignId, days = 7 } = {}) {
   return {
     ok: true, campaignId, postbacks: n, estimated_conversions: estimatedConversions,
     estimated_value_micros: estimatedValueMicros, noisy_share: n ? +(noisy / n).toFixed(3) : 0,
+    verified_n: verifiedN, unverified_n: unverifiedN,
     note: 'SKAN 为聚合+延迟+带噪数据，仅可作模型弱信号，不能替代确定性归因做实时优化',
   };
 }
 
 module.exports = {
   attachPool, initTables, defineSchema, getSchema, encode, decode,
-  verifyPostback, ingest, aggregate, COARSE,
+  verifyPostback, ingest, aggregate, resolvePem, strictVerifyOn, COARSE,
 };

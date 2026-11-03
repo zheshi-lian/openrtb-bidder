@@ -44,7 +44,7 @@
 | # | AppLovin 能力 | dellai 现状（证据，根目录=openrtb-bidder） | 判定 |
 |---|---|---|---|
 | A1 | 出价目标 CPM/CPA/ROAS/CPI 类 | 全部在代码：goal_type 分支 bid_kernel.js:509-512；CPA/ROAS 出价公式 ml/multi_objective.js:128-150；oCPI 由 launchpad 折算（launchpad.js:428-441）；tROAS 实际 ROAS 反馈乘子 bid_kernel.js:570-574 | ✅ 对标（注意：CPA/ROAS 现无在投计划，代码在位、燃料待量级） |
-| A2 | AXON 全自动出价/优化 | budget_tuner 阶梯调优+审计（budget_tuner.js）；auto_bid 分段乘子热路径（bid_kernel.js:459-469）；pacing/daypart（pacing.js:131-172）；Copilot 提案（copilot.js，灰度） | ✅ 对标（dellai 是"自动+可解释"双轨） |
+| A2 | AXON 全自动出价/优化 | budget_tuner 阶梯调优+审计（budget_tuner.js）；auto_bid 分段乘子热路径（bid_kernel.js:459-469）；pacing/daypart（pacing.js:131-172）；Copilot 提案（copilot.js，灰度） | ✅ 对标（"自动+可解释"双轨；预算调优默认跑全部 active 计划，auto_bid 乘子逐计划 opt-in——MIN_CONV=20 门槛下默认开也无料，诚实设计） |
 | A3 | 定向 | AppLovin 无手动定向；dellai 13 维热路径定向（品类图谱/geo/OS/设备/事件受众/CRM 人群包/排除/再营销/兴趣/lookalike，bid_kernel.js:319-406） | ✅ 超对标（差异=是否保留可选约束层，见 〇；决策层同为引擎全自动） |
 | A4 | Creative Studio / SparkLabs | AI Creative Studio 生成/DCO/i18n（routes_creative_auto.js）+ creative_batch + t2v 文生视频（wan3.0，routes_t2v.js）+ 创意 A/B Thompson（creative_ab.js） | ✅ 对标；弱项=playable 立体模板（P3 维持） |
 | A5 | Shopify/Catalogs/DPA 商品目录 | 无。dellai 的对应打法是 AI 原生形态（答完学会赞助产品=广告即 onboarding），不做电商目录 | ⚠️ 有意不做（AI 原生旗舰路线替代） |
@@ -84,7 +84,7 @@
 
 | 环节 | AXON 2 | dellai 现状 | 判定 |
 |---|---|---|---|
-| 信号采集 | MAX 竞价全景+Adjust 事件 | bid_win_log 逐笔+app_event/sdk_event（777 条）+AI 交互信号落库（bid_win_ai_feature 156 行） | ✅ 同构 |
+| 信号采集 | MAX 竞价全景+Adjust 事件 | **bid_bid_log 竞价全景含败者出价**（每请求逐条落 partner+price+won，routes_ssp.js:688-695）+ bid_win_log 赢家带 feat_ml 上下文（imp_id 可 join 全景）+ app_event/sdk_event（777 条）+ AI 交互信号（bid_win_ai_feature 156 行） | ✅ 同构且视角更全（拍卖主持人天然看全景；MAX 只见接入自己的网络） |
 | 特征 | 大规模稀疏+行为 | v4 29 维在线/v5 35 维双写；决策向量=落库向量零 skew；PSI 漂移监控>0.25 告警 | ✅ 同构+口径诚实 |
 | 模型 | 深度学习+RL | 三塔 LR（pCTR/pCVR/pLTV）在线 SGD+计划塔冷启动融合+神经先验覆盖热路径 | ⚠️ 表达力低一代（有意：小样本下 LR 是正确选择；升级骨架 registry/灰度已在） |
 | 曝光反馈 | RL 特征放大环 | onWin 每胜出必学负样本不采样；onClick/onConversion 六处接线（含 rewarded_complete） | ✅ 闭合 |

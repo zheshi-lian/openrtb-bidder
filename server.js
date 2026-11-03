@@ -3213,6 +3213,9 @@ creativeMod.mount({ app, pool, creativeAb, AD_FORMATS });
 // ===== 对账/结算/报表域（2026-10-25 拆出 → routes_reconciliation.js；_runScheduler 内联计算避免引用后置 const 的 TDZ）=====
 require('./routes_reconciliation').mount({ app, pool, PERF_DIMS: advConsoleMod.PERF_DIMS, S2S_ENFORCE, notifyCore: billingChain.notifyCore, publisherOrApiKey, requireSecretKey, rate,
   _runScheduler: process.env.MODE !== 'worker' || process.env.WORKER_INDEX === '0' });
+// ===== 底价建议器域（REQ-G1 2026-11-04 → routes_floor_advisor.js；每周一 03:30 重算，只建议不自动改，对标 MAX Auto-CPM）=====
+require('./routes_floor_advisor').mount({ app, pool, security, metrics,
+  _runScheduler: process.env.MODE !== 'worker' || process.env.WORKER_INDEX === '0' });
 // 两步验证 TOTP（2fa/setup|enable|disable 与 login/2fa）已并入 routes_account_security.js；
 // TOTP 工具函数（B32/b32Encode/b32Decode/totpAt/totpValid）随迁——全库仅这 4 条路由使用。
 

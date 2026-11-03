@@ -101,6 +101,27 @@ tr:hover{background:#1a2744}
     · 本表是<b>已发生</b>的报价事实，不含任何预测；没有数据就是没有询价，不填占位数字。
   </p>
 </div>
+
+<!-- ⑤ 底价优化建议器（REQ-G1 2026-11-04，对标 MAX Auto-CPM）：只建议不自动改，只升不降（胜出价截断分布，降底价无证据） -->
+<div class="panel" id="floorPanel" style="display:none">
+  <h3>⑤ 底价优化建议器（每周一自动重算 · 只建议不自动改）</h3>
+  <p class="hint">
+    · 建议值 = 近 14 天胜出 CPM 的 <b>P25</b>（封顶 P50）：把底价抬到「四分之一分位」，吃掉低端尾部而不伤主流成交。<br>
+    · <b>只升不降</b>是诚实约束：低于底价的出价进不了拍卖（数据截断），降底价没有证据支撑。<br>
+    · 每条建议带样本量与分位证据；采纳 &gt;50% 涨幅需二次确认。样本不足的位显示「不建议」，不填占位数字。<br>
+    · 采纳落点：有 Waterfall 规则 → 同步规则行 floor_cny；无规则 → 回写广告位 floor_cny。全程审计留痕。
+  </p>
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+    <button class="btn ghost" style="padding:6px 14px;font-size:13px" onclick="refreshFloors()">立即重算（管理员）</button>
+    <span class="hint" id="floorMsg"></span>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr>
+      <th>广告位</th><th>国家</th><th>现底价(元)</th><th>建议(元)</th><th>P25</th><th>P50</th><th>P90</th><th>样本(场)</th><th>状态</th><th>操作</th>
+    </tr></thead>
+    <tbody id="floorBody"><tr><td colspan="10" class="empty">加载中…</td></tr></tbody>
+  </table></div>
+</div>
 </div>
 
 <script>
@@ -233,8 +254,59 @@ async function loadCompare(){
   }).join('');
   if (msg) msg.textContent = '共 ' + rows.length + ' 个需求方 · 窗口 ' + days + ' 天';
 }
+// ⑤ 底价优化建议器（REQ-G1）：管理员可见；媒体账号 403 → 整卡保持隐藏
+async function loadFloors(){
+  const panel=document.getElementById('floorPanel'); if(!panel) return;
+  const tb=document.getElementById('floorBody');
+  let d=null;
+  try {
+    const r=await fetch('/api/ops/floor/suggestions',{headers:{'Accept':'application/json'}});
+    if(!r.ok) return; // 403（媒体账号）或失败：卡片保持隐藏，不弹错
+    d=await r.json();
+  } catch(e){ return; }
+  panel.style.display='';
+  const rows=(d&&d.rows)||[];
+  const pend=rows.filter(function(x){return x.status==='pending'&&Number(x.suggested_floor)>0;});
+  if(!pend.length){ tb.innerHTML='<tr><td colspan="10" class="empty">当前无待采纳建议（样本不足或已处理）。<br>可点「立即重算」手动触发；每周一 03:30 自动重算。</td></tr>'; return; }
+  tb.innerHTML=pend.map(function(x){
+    const cur=Number(x.current_floor), sug=Number(x.suggested_floor);
+    const lift=(cur>0)?Math.round((sug/cur-1)*100)+'%':'新增';
+    const hot=(cur>0&&sug/cur>1.5);
+    return '<tr><td>'+esc(x.ad_unit_id)+'</td><td>'+esc(x.country)+'</td><td>¥'+esc(cur)+'</td>'+
+      '<td><b style="color:#c4b5fd">¥'+esc(sug)+'</b> <span class="tag '+(hot?'no':'ok')+'">'+esc(lift)+'</span></td>'+
+      '<td>¥'+esc(Number(x.p25).toFixed(2))+'</td><td>¥'+esc(Number(x.p50).toFixed(2))+'</td><td>¥'+esc(Number(x.p90).toFixed(2))+'</td>'+
+      '<td>'+esc(x.win_n)+'</td><td><span class="tag ok">待采纳</span></td>'+
+      '<td><button class="btn primary" style="padding:3px 10px;font-size:12px" onclick="adoptFloor('+x.id+','+(hot?'true':'false')+')">采纳'+(hot?'（大涨幅）':'')+'</button> '+
+      '<button class="btn ghost" style="padding:3px 10px;font-size:12px" onclick="dismissFloor('+x.id+')">忽略</button></td></tr>';
+  }).join('');
+  document.getElementById('floorMsg').textContent='待采纳 '+pend.length+' 条 · 轮次 '+esc((rows[0]&&rows[0].round_date)||'');
+}
+async function refreshFloors(){
+  const m=document.getElementById('floorMsg'); m.textContent='重算中…（近 14 天胜出价，按拍卖去重）';
+  try {
+    const r=await fetch('/api/ops/floor/suggestions/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const d=await r.json();
+    if(!r.ok){ m.textContent='失败：'+esc(d.error||r.status); return; }
+    m.textContent='完成：'+(d.suggestions||0)+' 条建议 / '+(d.units_seen||0)+' 个位';
+    loadFloors();
+  } catch(e){ m.textContent='失败：'+esc(e.message); }
+}
+async function adoptFloor(id, needConfirm){
+  if(needConfirm && !window.confirm('该建议涨幅超过 50%，确认按建议底价执行？（审计留痕）')) return;
+  try {
+    const r=await fetch('/api/ops/floor/suggestions/'+id+'/adopt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:!!needConfirm})});
+    const d=await r.json();
+    if(!r.ok){ window.alert('采纳失败：'+(d.hint||d.error||r.status)); return; }
+    loadFloors(); loadWf();
+  } catch(e){ window.alert('采纳失败：'+e.message); }
+}
+async function dismissFloor(id){
+  try { await fetch('/api/ops/floor/suggestions/'+id+'/dismiss',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); loadFloors(); }
+  catch(e){ window.alert('忽略失败：'+e.message); }
+}
 loadWf();
 loadCompare();
+loadFloors();
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>

@@ -3,6 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const billing = require('./billing');
 const metrics = require('./metrics');
 const cache = require('./cache');
@@ -654,6 +655,115 @@ app.get('/api/publisher/report', cachedJson(60000), (req, res, next) => {
 }, async (req, res) => {
   try { res.json(await publisherReport(req.pubScope || req.query.api_key, { dims: req.query.dims || req.query.dim, days: req.query.days })); }
   catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+// ===== ⑤-b 用户级收益 API（REQ-G4，2026-11-04，对标 MAX User-Level Ad Revenue API）=====
+// 口径纪律（与 publisherReport / 三账对账严格一致，否则 MMP 拿到的收益对不上账）：
+//   · 按拍卖去重（req_id）：重试行不同 imp_id 同 req_id，一场拍卖只出一行（MAX 成交价、并列取 MIN(id)）；
+//     直接逐行输出会把重放算成多笔，与媒体应得对不上。
+//   · 只认 billable=1 且排除测试行（is_test=0/NULL）；重放行 billable=0 留痕不进收益。all=1 可放开（审计用）。
+//   · user_id 永不输出明文设备号：仅 consent=1 且有 device_id 时输出 HMAC-SHA256 伪匿名
+//     （键=stableSecret('ADREV_USER_HASH')，跨重启稳定，MMP 侧可按用户聚合 LTV）。
+//   · revenue_cny=清盘价折单次曝光（price_micros/1000/1e6）；publisher_revenue_cny=媒体分成口径；
+//     revenue_usd 按 REVENUE_FX_CNY_PER_USD 固定换算率（默认 7.2，口径随 openapi.yaml 公布）。
+const ADREV_FX = Number(process.env.REVENUE_FX_CNY_PER_USD) || 7.2;
+function adRevUserHash(deviceId) {
+  const key = security.stableSecret('ADREV_USER_HASH');
+  return crypto.createHmac('sha256', key).update(String(deviceId || '')).digest('hex').slice(0, 32);
+}
+app.get('/api/publisher/adrevenue/user-level', (req, res, next) => {
+  // pk_ 是 publishable 钥匙（SDK 埋点用），收益数据必须服务端密钥（pub_）或媒体登录令牌——与 /api/publisher/report 同一闸门
+  if (/^pk_/i.test(String(req.query.api_key || ''))) {
+    return res.status(403).json({ error: 'SECRET_KEY_REQUIRED', code: 'SECRET_KEY_REQUIRED',
+      hint: '用户级收益需要服务端密钥 api_key（pub_），浏览器请使用 publishable_key（pk_）做 SDK 埋点。' });
+  }
+  const a = security.accountFromReq(req);
+  if (a && a.t === 'publisher') { req.pubScope = a.s; return next(); }
+  if (req.query.api_key) return next();
+  return res.status(401).json({ error: 'unauthorized', hint: '请登录媒体账号或携带 api_key（pub_）' });
+}, async (req, res) => {
+  try {
+    const key = req.pubScope || String(req.query.api_key || '');
+    const [[p]] = await pool.query('SELECT domain, payout_rate FROM publishers WHERE api_key=? OR domain=?', [key, key]);
+    if (!p) { const e = new Error('invalid api_key or domain'); e.status = 403; throw e; }
+    const domain = p.domain; const rate = Number(p.payout_rate) || 0.7;
+
+    const days = Math.min(31, Math.max(1, Number(req.query.days) || 1));
+    const date = String(req.query.date || '').trim();
+    const all = req.query.all === '1';
+    const limit = Math.min(5000, Math.max(1, Number(req.query.limit) || 1000));
+    const cursor = Math.max(0, Number(req.query.cursor) || 0);
+    const wantCsv = String(req.query.format || '').toLowerCase() === 'csv';
+
+    const conds = ['{p}publisher = ?', '({p}is_test = 0 OR {p}is_test IS NULL)'];
+    const params = [domain];
+    if (!all) conds.push('{p}billable = 1');
+    if (date) { conds.push('DATE({p}created_at) = ?'); params.push(date); }
+    else { conds.push('{p}created_at >= NOW() - INTERVAL ? DAY'); params.push(days); }
+    const where = (alias) => conds.map(c => c.split('{p}').join(alias)).join(' AND ');
+
+    // 两级聚合：先按 req_id 取 MAX(price_micros)（=该场拍卖成交价），再在并列成交价中取 MIN(id) 保证一拍卖一行
+    const listSql =
+      `SELECT w.id, w.imp_id, w.req_id, w.created_at, w.ad_unit_id, w.ad_format, w.partner,
+              w.country, w.device_type, w.price_micros, w.viewable, w.consent, w.device_id
+         FROM bid_win_log w
+         JOIN (
+           SELECT w2.req_id AS rid, MAX(w2.price_micros) AS mp, MIN(w2.id) AS mid
+             FROM bid_win_log w2
+            WHERE ${where('w2.')} AND w2.id > ?
+            GROUP BY w2.req_id
+         ) t ON w.id = t.mid
+        ORDER BY w.id ASC
+        LIMIT ?`;
+    function rowOf(w) {
+      const grossMicros = Math.round(Number(w.price_micros) / 1000); // CPM micros → 单次曝光 micros
+      const grossCny = grossMicros / 1e6;
+      const pubCny = Math.round(grossMicros * rate) / 1e6;
+      return {
+        impression_id: w.imp_id, req_id: w.req_id, ts: w.created_at,
+        ad_unit_id: w.ad_unit_id, ad_format: w.ad_format || '', network: w.partner || '',
+        country: w.country || '', device_type: w.device_type || '',
+        revenue_cny: +grossCny.toFixed(6),
+        publisher_revenue_cny: +pubCny.toFixed(6),
+        revenue_usd: +(grossCny / ADREV_FX).toFixed(6),
+        user_id: (Number(w.consent) === 1 && w.device_id) ? adRevUserHash(w.device_id) : '',
+        viewable: Number(w.viewable) === 1 ? 1 : 0,
+        consent: Number(w.consent) === 1 ? 1 : 0,
+      };
+    }
+
+    if (wantCsv) {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="adrevenue_userlevel.csv"');
+      res.write('impression_id,req_id,ts,ad_unit_id,ad_format,network,country,device_type,revenue_cny,publisher_revenue_cny,revenue_usd,user_id,viewable,consent\n');
+      let cur = cursor, total = 0;
+      const CAP = 200000; // 上限护栏：CSV 全量导出最多 20 万行，再大请按 date 分窗
+      while (total < CAP) {
+        const [rows] = await pool.query(listSql, [...params, cur, 5000]);
+        if (!rows.length) break;
+        for (const w of rows) {
+          const r = rowOf(w);
+          if (r.ts instanceof Date) r.ts = r.ts.toISOString(); // CSV 里时间统一 ISO，不输出本地化格式
+          res.write([r.impression_id, r.req_id, r.ts, r.ad_unit_id, r.ad_format, r.network, r.country, r.device_type,
+            r.revenue_cny, r.publisher_revenue_cny, r.revenue_usd, r.user_id, r.viewable, r.consent]
+            .map(v => String(v == null ? '' : v).replace(/[",\n]/g, ' ')).join(',') + '\n');
+        }
+        total += rows.length;
+        cur = rows[rows.length - 1].id;
+        if (rows.length < 5000) break;
+      }
+      return res.end();
+    }
+
+    const [rows] = await pool.query(listSql, [...params, cursor, limit]);
+    res.json({
+      publisher: domain, fx_cny_per_usd: ADREV_FX, payout_rate: rate,
+      window: date ? { date } : { days }, billable_only: !all, cursor, limit,
+      rows: rows.map(rowOf),
+      next_cursor: rows.length === limit ? rows[rows.length - 1].id : null,
+      note: '按拍卖去重（req_id 取 MAX 成交价，一拍卖一行）；revenue_cny=清盘价折单次曝光；publisher_revenue_cny=媒体分成口径（与 /api/publisher/report 应得同源）；user_id=consent=1 时 device_id 的 HMAC 伪匿名，永不输出明文设备号；format=csv 可全量流式导出（上限 20 万行）',
+    });
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 
 // ===== ⑥ 每日对账自动出账（Point 6）=====

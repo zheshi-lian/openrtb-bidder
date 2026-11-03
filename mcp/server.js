@@ -173,7 +173,7 @@ function handleRequest(msg) {
       reply({
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'applink-ad-exchange', version: '0.1.0' },
+        serverInfo: { name: 'applink-ad-exchange', version: '0.1.0', docs: BASE + '/openapi.yaml' },
       });
       break;
     case 'tools/list':
@@ -182,6 +182,8 @@ function handleRequest(msg) {
           name,
           description: t.description,
           inputSchema: t.inputSchema,
+          // 单一事实源（REQ-G5）：工具描述的口径以平台机器契约为准
+          spec: BASE + '/openapi.yaml',
         })),
       });
       break;

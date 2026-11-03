@@ -18,6 +18,7 @@
  */
 'use strict';
 const skanMod = require('./attribution/skan');
+const metrics = require('./metrics');
 
 function mount(c) {
   const app = c.app, pool = c.pool, security = c.security, attribution = c.attribution,
@@ -29,8 +30,9 @@ function mount(c) {
   }
 
   // ── SKAN 回传入账端点（此前 skan.js 有验签与解码实现，但没有任何接收路由 → 链路是断的）──
-  // Apple 把回传 POST 到这里：验签（SKAN_PUBKEY_PEM）→ 解码 CV → 落 skan_postback → 聚合还原。
+  // Apple 把回传 POST 到这里：验签（SKAN_PUBKEY_PEM / SKAN_PUBKEY_FILE）→ 解码 CV → 落 skan_postback → 聚合还原。
   // 未配置公钥时可置 SKAN_SKIP_VERIFY=1 做联调（响应里如实标注 verified=false）。
+  // REQ-G2 fail-closed：配置公钥后，验签失败的回传回 400 拒收（SKAN_VERIFY=off 回退旧口径），指标透出 verify_pass/reject。
   app.post('/api/attribution/skan/postback', async (req, res) => {
     const b = req.body || {};
     try {
@@ -38,8 +40,17 @@ function mount(c) {
       const out = await skanMod.ingest(b, {
         campaignId: cid,
         skipVerify: process.env.SKAN_SKIP_VERIFY === '1',
-        pem: process.env.SKAN_PUBKEY_PEM || '',
       });
+      if (!skanMod.resolvePem()) metrics.incr('skan_verify_unconfigured');
+      else if (out.verified) metrics.incr('skan_verify_pass');
+      else if (out.rejected) metrics.incr('skan_verify_reject');
+      else metrics.incr('skan_verify_unverified');
+      // fail-closed：签名无效 → 400 拒收。skan_postback 已落留痕（verified=0），但
+      // ①不写 conv_log（不进转化口径）②聚合侧 verified 分列可查。
+      if (out.rejected) {
+        return res.status(400).json({ ok: false, rejected: true, campaign_id: cid, reason: out.reason || 'BAD_SIGNATURE',
+          note: 'SKAN 验签 fail-closed：签名无效的回传不进转化口径。联调置 SKAN_SKIP_VERIFY=1，回退旧口径置 SKAN_VERIFY=off' });
+      }
       // 解码出明确事件（如 purchase/subscribe）时才写 conv_log，供报表与出价侧消费；
       // SKAN 是聚合+延迟+带噪数据，只作弱信号，不参与实时扣费。
       const ev = (out.decoded && out.decoded.events && out.decoded.events[0]) || '';
@@ -174,8 +185,12 @@ function mount(c) {
   app.post('/api/skan/postback', async (req, res) => {
     const b = req.body || {};
     if (!b.dsp_domain && !b.campaign_id) return res.status(400).json({ error: 'dsp_domain/campaign_id required' });
-    try { res.json(await attribution.skan.ingest(b, { campaignId: b.campaign_id, skipVerify: process.env.SKAN_SKIP_VERIFY === '1' })); }
-    catch (e) { res.status(500).json({ error: e.message }); }
+    try {
+      const out = await attribution.skan.ingest(b, { campaignId: b.campaign_id, skipVerify: process.env.SKAN_SKIP_VERIFY === '1' });
+      if (out.rejected) return res.status(400).json({ ok: false, rejected: true, reason: out.reason || 'BAD_SIGNATURE',
+        note: 'SKAN 验签 fail-closed：签名无效的回传不进转化口径（SKAN_VERIFY=off 回退旧口径）' });
+      res.json(out);
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   // ===== 增量度量：holdout / ghost ads / geo-lift =====

@@ -7,16 +7,17 @@
 
 | ID | 需求 | 优先级 | 预估 | 状态 | 一句话验收 |
 |---|---|---|---|---|---|
-| REQ-G1 | 底价自动优化建议器（MAX Auto-CPM 等价） | P2 | 1.5–2 天 | 可立即排 | 建议有证据、一键采纳、>50% 变动二次确认 |
-| REQ-G2 | SKAN ECDSA 验签启用 | P1 | 0.5 天 | 可立即排 | 无效签名被拒留痕、有效签名入库、无密钥不 crash |
+| REQ-G1 | 底价自动优化建议器（MAX Auto-CPM 等价） | P2 | 1.5–2 天 | ✅ 已实现 2026-11-04 | 建议有证据、一键采纳、>50% 变动二次确认 |
+| REQ-G2 | SKAN ECDSA 验签启用 | P1 | 0.5 天 | ✅ 已实现 2026-11-04（16/16 测试；真钥待用户配 SKAN_PUBKEY_FILE） | 无效签名被拒留痕、有效签名入库、无密钥不 crash |
 | REQ-G3 | 归因回传凭据强校验切换（CONV_REQUIRE_AUTH） | P2 | 0.5 天+观察周 | 待触发 | 阈值达标才切、切换后转化无损、可一键回滚 |
-| REQ-G4 | user-level ad revenue API（对标 MAX User-Level API） | P1 | 1–1.5 天 | 可立即排 | 曝光级→用户级标准接口，MMP 可直连，对账与 bid_win_log 一致 |
-| REQ-G5 | OpenAPI 机器契约（openapi.yaml） | P1 | 1.5–2 天 | 可立即排 | yaml 通过校验器、抽查端点与实现一致、MCP tools 同源 |
+| REQ-G4 | user-level ad revenue API（对标 MAX User-Level API） | P1 | 1–1.5 天 | ✅ 已实现 2026-11-04 | 曝光级→用户级标准接口，MMP 可直连，对账与 bid_win_log 一致 |
+| REQ-G5 | OpenAPI 机器契约（openapi.yaml） | P1 | 1.5–2 天 | ✅ 已实现 2026-11-04 | yaml 通过校验器、抽查端点与实现一致、MCP tools 同源 |
 | REQ-G6 | MMP 集成补 Branch | P3 | 0.5 天 | 待触发 | self-test 过、test-event 端到端 |
-| REQ-G7a | MCP 阶段③「agent 半自动出价」（create_campaign+get_report） | P1（战略） | 2–3 天 | 待拍板 | 外部 agent 可带预算上限开户投放、逐笔可对账 |
+| REQ-G7a | MCP 阶段③「agent 半自动出价」（create_campaign+get_report） | P1（战略） | 2–3 天 | ⚠ 部分被并行会话的 mcp/server.js（928f4be）覆盖：三工具已包装，计费与限额参数仍待拍板 | 外部 agent 可带预算上限开户投放、逐笔可对账 |
 | REQ-G7b | 外部流量配套（BD 动作，非单点开发） | — | — | BD | 目标 N 家外部媒体上线（指标，非交付物） |
 
 开发总量（G1–G6）：约 5.5–7.5 天。G7a 是生态解锁件，与其余无代码依赖，仅 G5 是其前置。
+**2026-11-04 实施记录**：G1/G2/G4/G5 当日全部落地并重启验证（`_test_skan_verify.js` 16/16、`_audit_openapi.js` 0 error、`verify_real_loop.js` 18/18；G4 与 publisherReport 聚合口径逐分对齐 3504 行/41004388 micros）。G1 台面=waterfall.html 第⑤卡（管理员可见，媒体账号 403 自动隐藏）；G1 裁决修正：ad_unit_id 全链为字符串（au_*）非 INT。
 
 ---
 

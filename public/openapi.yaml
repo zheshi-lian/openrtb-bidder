@@ -1,0 +1,491 @@
+openapi: 3.0.3
+info:
+  title: dellai.xyz Open Platform API
+  version: 1.0.0
+  description: |
+    dellai 开放平台机器契约（REQ-G5，2026-11-04）。单一事实源：MCP tools/list 的 `spec` 字段与 docs.html 均指向本文件。
+
+    覆盖面：广告主投放 / 流量主变现 / 归因与回传 / Agent 工具面（MCP） / 平台元信息 / Trust 文件。
+    收录原则：只收对外公共面；管理员内部台面（console/admin/*）不在本契约内。
+
+    口径三约定（与本站对账纪律一致）：
+    1. 拍卖为二价清算：响应 `price` = 清盘价（CPM micros），`ext.second_price_micros` = 二价；重试行同 req_id 不同 imp_id，收益一律按拍卖去重。
+    2. 收益金额：`revenue_cny` = 清盘价折单次曝光（price_micros/1000/1e6）；媒体分成口径字段名带 `publisher_` 前缀；美元按 `REVENUE_FX_CNY_PER_USD` 固定换算率（默认 7.2）。
+    3. 测试隔离：测试行（is_test=1 / demo_ 前缀）默认不进收益与报表；`all=1` 仅审计用。
+
+    凭据：`X-Api-Key`（pub_ 服务端密钥）与 `Authorization: Bearer`（账号令牌）二选一；pk_ 为浏览器 publishable 钥匙，只能用于 SDK 埋点，读收益一律 403。
+servers:
+  - url: https://dellai.xyz
+    description: 生产源站
+  - url: http://127.0.0.1:8080
+    description: 本机源站（静态即改即生效）
+tags:
+  - name: platform
+    description: 元信息与健康
+  - name: exchange
+    description: 竞价入口（OpenRTB 2.x 惯例，二价清算）
+  - name: advertiser
+    description: 广告主投放面
+  - name: publisher
+    description: 流量主变现面
+  - name: tracking
+    description: 转化/回传/发奖（S2S）
+  - name: attribution
+    description: MMP / SKAN / 归因配置
+  - name: agent
+    description: Agent 工具面（MCP 同源）
+  - name: trust
+    description: 供应链信任文件
+paths:
+  /health:
+    get:
+      tags: [platform]
+      summary: 存活探针
+      responses:
+        '200': { description: 服务健康 }
+  /api/env:
+    get:
+      tags: [platform]
+      summary: 环境与模式自描述
+      responses:
+        '200': { description: 环境/模式/开关面（不含敏感值） }
+  /api/metrics:
+    get:
+      tags: [platform]
+      summary: 实时大盘（需管理员）
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 计数器/直方图/QPS/SLO }
+        '401': { description: unauthorized }
+  /ssp/bid:
+    post:
+      tags: [exchange]
+      summary: SSP 统一拍卖询价（OpenRTB 2.x 惯例）
+      description: 多需求同场拍卖；响应含 price / second_price_micros / ext.wfTrace / ext.no_bid_reasons。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenRTBBidRequest' }
+      responses:
+        '200':
+          description: 出价或 no-bid（nbr + 原因码）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenRTBBidResponse' }
+  /openrtb2/bid:
+    post:
+      tags: [exchange]
+      summary: 外部 DSP 入向询价
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenRTBBidRequest' }
+      responses:
+        '200': { description: 出价或 no-bid }
+  /ads.txt:
+    get: { tags: [trust], summary: ads.txt, responses: { '200': { description: text/plain } } }
+  /app-ads.txt:
+    get: { tags: [trust], summary: app-ads.txt, responses: { '200': { description: text/plain } } }
+  /sellers.json:
+    get: { tags: [trust], summary: sellers.json, responses: { '200': { description: application/json } } }
+  /api/account/register:
+    post:
+      tags: [advertiser]
+      summary: 注册（一步注册：公司名选填）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [username, password], properties: { username: { type: string }, password: { type: string }, company: { type: string }, role: { type: string, enum: [advertiser, publisher] } } }
+      responses:
+        '200': { description: 注册结果（含下一步引导） }
+  /api/campaigns:
+    get:
+      tags: [advertiser]
+      summary: 计划列表
+      security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 计划数组 }
+  /api/campaign:
+    post:
+      tags: [advertiser]
+      summary: 创建计划（CPM/CPA/ROAS/oCPI 目标；19 形态；13 维定向）
+      security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, target_cpm_cny]
+              properties:
+                name: { type: string }
+                goal_type: { type: string, enum: [CPM, CPA, ROAS, OCPI, IMPRESSIONS] }
+                target_cpm_cny: { type: number, description: 目标 CPM（元） }
+                target_cpa_cny: { type: number }
+                target_roas: { type: number }
+                budget_micros: { type: integer, description: 日预算（micros，1 元=1e6） }
+                ad_formats: { type: array, items: { type: string }, description: 19 形态子集 }
+                country: { type: string, description: 逗号分隔多国 }
+                app_category: { type: string }
+                targeting: { type: object, description: 13 维定向（品类/OS/设备/受众/排除/再营销/兴趣/lookalike 等） }
+                store_url: { type: string, description: App Store / Google Play 链接，服务端自动解析填单 }
+      responses:
+        '200': { description: 计划 id（进合规预检 → 竞价） }
+  /api/campaigns/review:
+    get:
+      tags: [advertiser]
+      summary: 审核状态
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 审核队列/三级状态 } }
+  /api/campaign/{id}/diagnose:
+    get:
+      tags: [advertiser]
+      summary: 计划诊断（no-bid 原因码逐条）
+      security: [{ BearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { description: 诊断报告 } }
+  /api/campaign/{id}/bid-insight:
+    get:
+      tags: [advertiser]
+      summary: 出价透视（逐请求快照：pCTR/pCVR/乘子/裁剪）
+      security: [{ BearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { description: 出价决策明细 } }
+  /api/creatives:
+    get:
+      tags: [advertiser]
+      summary: 素材列表
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 素材数组 } }
+    post:
+      tags: [advertiser]
+      summary: 上传素材（image/video/native/playable；AI 素材走 creative-auto）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 素材 id } }
+  /api/creative-auto/capabilities:
+    get:
+      tags: [advertiser]
+      summary: AI Creative Studio 能力面（生成/DCO/i18n/可玩）
+      responses: { '200': { description: 能力清单 } }
+  /api/advertiser/insights:
+    get:
+      tags: [advertiser]
+      summary: 智能建议（只读提案，写操作走 /apply dry_run→确认）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 建议数组 } }
+  /api/copilot/status:
+    get:
+      tags: [advertiser]
+      summary: Copilot 灰度状态
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: enabled/配额 } }
+  /api/copilot/chat:
+    post:
+      tags: [advertiser]
+      summary: Copilot 对话（只读+提案白名单；5 次/分钟）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 回复与提案 } }
+  /api/publisher/report:
+    get:
+      tags: [publisher]
+      summary: 媒体报表（15 维：geo/device/format/network/partner/hour 等）
+      security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]
+      parameters:
+        - { name: dims, in: query, schema: { type: string }, description: 逗号分隔维度 }
+        - { name: days, in: query, schema: { type: integer, default: 7 } }
+      responses: { '200': { description: 分维度聚合（按拍卖去重，billable=1 口径） } }
+  /api/publisher/adrevenue/user-level:
+    get:
+      tags: [publisher]
+      summary: 用户级收益 API（对标 MAX User-Level Ad Revenue；MMP 对接入口）
+      description: |
+        按拍卖去重（req_id 一行）；user_id 为 consent=1 时 device_id 的 HMAC 伪匿名（键跨重启稳定），永不输出明文设备号；
+        revenue_usd 按 REVENUE_FX_CNY_PER_USD 固定换算率（默认 7.2）。
+      security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]
+      parameters:
+        - { name: days, in: query, schema: { type: integer, default: 1, maximum: 31 } }
+        - { name: date, in: query, schema: { type: string }, description: 具体某天（服务器时区），给 date 时忽略 days }
+        - { name: limit, in: query, schema: { type: integer, default: 1000, maximum: 5000 } }
+        - { name: cursor, in: query, schema: { type: integer }, description: keyset 分页（上一页 next_cursor） }
+        - { name: all, in: query, schema: { type: string, enum: ['0', '1'] }, description: all=1 放开 billable 过滤（审计用） }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv] }, description: csv 为全量流式导出（上限 20 万行） }
+      responses:
+        '200':
+          description: 收益行（json）或 text/csv 流
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  publisher: { type: string }
+                  fx_cny_per_usd: { type: number }
+                  payout_rate: { type: number }
+                  rows:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdRevenueRow' }
+                  next_cursor: { type: integer, nullable: true }
+            text/csv:
+              schema: { type: string }
+        '401': { description: unauthorized }
+        '403': { description: SECRET_KEY_REQUIRED（pk_ 钥匙）或 invalid key }
+  /api/ad-units:
+    get:
+      tags: [publisher]
+      summary: 广告位列表
+      security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]
+      responses: { '200': { description: 广告位数组 } }
+    post:
+      tags: [publisher]
+      summary: 创建广告位（19 形态 / 底价 / 频控）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 广告位 id } }
+  /api/ad-units/{id}:
+    delete:
+      tags: [publisher]
+      summary: 删除广告位
+      security: [{ BearerAuth: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { description: ok } }
+  /api/ad-units/{adunit}/snippet:
+    get:
+      tags: [publisher]
+      summary: 接入代码片段
+      security: [{ ApiKeyAuth: [] }]
+      parameters: [{ name: adunit, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: boot 调用代码 } }
+  /api/publisher/payout/balance:
+    get:
+      tags: [publisher]
+      summary: 可提余额（已计提-已出款-在途）
+      security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]
+      responses: { '200': { description: 余额（micros） } }
+  /api/publisher/payout-requests:
+    get:
+      tags: [publisher]
+      summary: 出款申请列表
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 申请状态机 } }
+  /api/publisher/ads-txt/verify:
+    post:
+      tags: [publisher]
+      summary: ads.txt 自助验证（生成→抓取→核验）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 验证结果 } }
+  /api/publisher/ads-txt/status:
+    get:
+      tags: [publisher]
+      summary: ads.txt 状态
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: verified/pending } }
+  /api/publisher/domain-verify/status:
+    get:
+      tags: [publisher]
+      summary: 域名 DNS TXT 验证状态
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: verified/pending + token } }
+  /api/webhooks:
+    get:
+      tags: [publisher]
+      summary: Webhooks 列表
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 钩子数组 } }
+  /api/track/conversion:
+    post:
+      tags: [tracking]
+      summary: 转化上报（S2S）
+      description: 2026-11-01 起支持凭据校验+URL 重写；CONV_REQUIRE_AUTH 切换前凭据可选，切换后必填。
+      responses: { '200': { description: 归因结果 } }
+  /api/track/mmp-postback:
+    post:
+      tags: [tracking]
+      summary: MMP 入向回传（验签/白名单/窗口/去重）
+      responses: { '200': { description: 入账结果 } }
+  /s2s/reward:
+    post:
+      tags: [tracking]
+      summary: S2S 激励发奖（imp_id 唯一防重放；设备指纹绑定）
+      responses: { '200': { description: 发奖结果 } }
+  /api/attribution/skan/postback:
+    post:
+      tags: [attribution]
+      summary: SKAN 回传入账（ECDSA P-256 验签，fail-closed）
+      description: |
+        配置 SKAN_PUBKEY_PEM / SKAN_PUBKEY_FILE 后：签名无效回 400 拒收（SKAN_VERIFY=off 回退旧口径）；
+        未配置公钥时行为=现状（verified=0 落表留痕）。SKAN_POSTBACK 不可能带本平台令牌——凭据就是签名本身。
+      responses:
+        '200': { description: verified=true 入账 }
+        '400': { description: rejected（fail-closed，签名无效；skan_postback 已留痕） }
+  /api/attribution/skan/{campaignId}:
+    get:
+      tags: [attribution]
+      summary: SKAN 聚合还原（估计转化/价值/噪声占比；verified 分列）
+      security: [{ BearerAuth: [] }]
+      parameters: [{ name: campaignId, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { description: 聚合结果 } }
+  /api/attribution/config:
+    get:
+      tags: [attribution]
+      summary: 归因窗口/去重配置
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 配置 } }
+  /api/mmp/catalog:
+    get:
+      tags: [attribution]
+      summary: MMP 目录（AppsFlyer/Adjust/Singular/Kochava/Tenjin，双拼写兼容）
+      responses: { '200': { description: 目录 } }
+  /api/mmp/provision:
+    post:
+      tags: [attribution]
+      summary: 开通 MMP 对接
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: provision 结果 } }
+  /api/mmp/self-test:
+    post:
+      tags: [attribution]
+      summary: MMP 链路自检
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 自检报告 } }
+  /api/mmp/health:
+    get:
+      tags: [attribution]
+      summary: MMP 健康面
+      responses: { '200': { description: 健康 } }
+  /api/mmp/postback-log:
+    get:
+      tags: [attribution]
+      summary: 出向 postback 日志（点击即外发，失败留痕）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 日志 } }
+  /api/agent/tools/mcp:
+    get:
+      tags: [agent]
+      summary: MCP tools/list（同源契约：本文件）
+      responses: { '200': { description: 工具清单（含 spec 指针） } }
+  /api/agent/tools/discover_offers:
+    post:
+      tags: [agent]
+      summary: 发现真实在投 offer（30s 过期；零计费）
+      responses: { '200': { description: offer 数组 } }
+  /api/agent/tools/report_outcome:
+    post:
+      tags: [agent]
+      summary: 上报 offer 结果（强制 ad_label 留痕）
+      responses: { '200': { description: 记账结果 } }
+  /api/agent/morning-report:
+    get:
+      tags: [agent]
+      summary: Agent 晨报
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 晨报 } }
+  /api/agent/diagnose:
+    post:
+      tags: [agent]
+      summary: Agent 诊断
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 诊断 } }
+  /api/reports/reconciliation:
+    get:
+      tags: [publisher]
+      summary: 三方差对账（应收 vs 已投放）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 按计划聚合差异 } }
+  /api/reports/settlement:
+    get:
+      tags: [publisher]
+      summary: 结算单（含 SSP 毛利透出）
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 结算 } }
+  /api/reports/fillrate:
+    get:
+      tags: [publisher]
+      summary: 填充率报表
+      security: [{ BearerAuth: [] }]
+      responses: { '200': { description: 分母=询价次数 } }
+  /api/reports/publisher:
+    get:
+      tags: [publisher]
+      summary: 媒体报表（管理/密钥入口，等价 /api/publisher/report）
+      security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]
+      responses: { '200': { description: 报表 } }
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: 服务端密钥（pub_）。也可用 query 参数 api_key 传递（与现网行为一致）。
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    TrackKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Track-Key
+      description: 埋点密钥（tk_）。
+  schemas:
+    OpenRTBBidRequest:
+      type: object
+      description: OpenRTB 2.x BidRequest 惯例子集（id/imp/device/app/ext；imp.ext.skadn 支持 SKAN）。
+      properties:
+        id: { type: string }
+        imp:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              banner: { type: object }
+              video: { type: object }
+              native: { type: object }
+              ext: { type: object }
+        device: { type: object }
+        app: { type: object }
+        ext: { type: object }
+    OpenRTBBidResponse:
+      type: object
+      properties:
+        id: { type: string }
+        seatbid:
+          type: array
+          items:
+            type: object
+            properties:
+              bid:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    impid: { type: string }
+                    price: { type: number, description: 清盘价（CPM micros 口径随平台二价约定） }
+                    adm: { type: string }
+                    ext: { type: object }
+        nbr: { type: integer, description: no-bid 原因码 }
+        ext:
+          type: object
+          properties:
+            second_price_micros: { type: integer }
+            wfTrace: { type: object }
+            no_bid_reasons: { type: object }
+    AdRevenueRow:
+      type: object
+      properties:
+        impression_id: { type: string }
+        req_id: { type: string, description: 拍卖 id（同 req_id 一行） }
+        ts: { type: string, format: date-time }
+        ad_unit_id: { type: integer }
+        ad_format: { type: string }
+        network: { type: string, description: 胜出需求方（partner） }
+        country: { type: string }
+        device_type: { type: string }
+        revenue_cny: { type: number, description: 清盘价折单次曝光（元） }
+        publisher_revenue_cny: { type: number, description: 媒体分成口径（与 /api/publisher/report 同源） }
+        revenue_usd: { type: number, description: 固定换算率（fx_cny_per_usd） }
+        user_id: { type: string, description: consent=1 时 device_id 的 HMAC 伪匿名；否则空串。永不输出明文 }
+        viewable: { type: integer, enum: [0, 1] }
+        consent: { type: integer, enum: [0, 1] }
