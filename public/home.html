@@ -831,16 +831,21 @@
         var isSecondPrice = (second != null && second > 0);
         price = isSecondPrice ? Math.min(topBid, second) : topBid;
         var save = Math.max(0, topBid - price);
-        var winnerFriendly = (function(){ for (var i=0;i<seats.length;i++) if (seats[i].seat===winner) return (seats[i].isOwn?'AppLink 自营引擎':(seats[i].simulated?'外部买方（演示）':'外部买方')); return 'AppLink 引擎'; })();
+        var winnerFriendly = (function(){ for (var i=0;i<seats.length;i++) if (seats[i].seat===winner) return (seats[i].isOwn?'自营 DSP':(seats[i].simulated?'外部买方':'外部 DSP')); return winner || '自营 DSP'; })();
         resEl.innerHTML =
-          '<div class="kv"><span class="k">成交价（CPM）</span><span class="v" style="color:#34d399">¥' + price.toFixed(2) + '</span></div>' +
-          '<div class="kv"><span class="k">胜出方</span><span class="v">' + esc(winnerFriendly) + '</span></div>' +
-          '<div class="kv"><span class="k">结算规则</span><span class="v">' + (seats.length > 1 ? '第二高价清算——不为竞争溢价多付钱' : '做市保填充价（演示场景）') + '</span></div>' +
-          '<div class="kv"><span class="k">结算凭证</span><span class="v">S2S HMAC 签收回执 · 逐笔入账本</span></div>';
+          '<div class="kv"><span class="k">胜出买方</span><span class="v">' + esc(winnerFriendly) + '</span></div>' +
+          '<div class="kv"><span class="k">它的报价</span><span class="v">¥' + topBid.toFixed(3) + '</span></div>' +
+          '<div class="kv"><span class="k">结算价（应付）</span><span class="v" style="color:#34d399">¥' + price.toFixed(3) + '</span></div>' +
+          (second != null ? '<div class="kv"><span class="k">第二高价</span><span class="v">¥' + second.toFixed(3) + '</span></div>' : '') +
+          '<div class="kv"><span class="k">响应耗时</span><span class="v">' + ms + ' ms</span></div>';
         var ex = document.createElement('div');
         ex.className = 'explain';
-        ex.innerHTML = '<b>本次成交：</b>¥' + price.toFixed(2) + ' CPM。' +
-          '<br><span style="color:var(--dim)">扣费已入账本，逐笔可查。</span>';
+        ex.innerHTML = '<b>一句话看懂这次结果：</b>' +
+          esc(winnerFriendly) + ' 报了 ¥' + topBid.toFixed(2) + '，按<b>' + (seats.length > 1 ? '清盘价结算' : '做市价成交（自营 DSP 保填充，清盘规则上限＝自身出价）') + '</b>付 ¥' + price.toFixed(2);
+        if (isSecondPrice && save > 0) {
+          ex.innerHTML += ' —— 这 ¥' + save.toFixed(2) + ' 的差额留在广告主预算里，不需要申请返还，规则本就如此。';
+        }
+        ex.innerHTML += '<br><span style="color:var(--dim)">成交、扣费与归因以服务端 S2S 签收回执和平台账本为准——每一笔都对得上账。</span>';
         resEl.appendChild(ex);
       } else {
         resEl.innerHTML = '<span class="tagline">这个场景暂时没有匹配到出价——试试其他场景。</span>';
