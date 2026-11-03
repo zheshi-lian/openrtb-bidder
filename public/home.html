@@ -303,8 +303,8 @@
      免费产品（验证链路用）一律不上首页——首页只放平台能力与演示功能。 -->
 <div class="hero"><div class="wrap">
   <span class="tag"><i></i>实时竞价 · 按效果计费 · Agent 可调用</span>
-  <h1>AI 驱动的<b>增长平台</b>——从实时竞价到 Agent 接口</h1>
-  <p class="sub">广告主自助建计划参拍，AI 引擎完成排序与归因——<b>每一分消耗都逐笔对得上账</b>。开发者接入 SDK 即变现。往「只给目标、全自动投放」与 Agent 接口演进。</p>
+  <h1>AI 驱动的<b>增长平台</b></h1>
+  <p class="sub">广告主自助建计划参拍，AI 引擎完成排序、反作弊与归因——<b>每一分消耗都逐笔对得上账</b>。开发者接入 SDK 即变现。</p>
   <div class="cta">
     <a class="btn p hero-main" href="/register.html">广告主 · 开始投放</a>
     <a class="btn g" href="/register.html#publisher">开发者 · 接入变现</a>
@@ -897,7 +897,7 @@
     try {
       var admHtml = String((bid && bid.adm) || '');
       var cb = document.getElementById('creativeBox'), cw2 = document.getElementById('creativeWrap');
-      if (cb && cw2 && admHtml) {
+      if (false && cb && cw2 && admHtml) {
         cw2.style.display = 'block';
         cb.innerHTML = '';
         if (admHtml.indexOf('<VAST') === 0 || admHtml.indexOf('<?xml') === 0) {
