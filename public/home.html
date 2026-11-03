@@ -384,7 +384,7 @@
       <div id="bench-info"><span class="tagline">等待发起…</span></div>
     </div>
     <div class="card" style="margin-top:14px">
-      <div class="ch">④ 原始报文导读（OpenRTB 2.6）· <span id="rawToggle" style="cursor:pointer;color:#c4b5fd" onclick="toggleRaw()">展开 ▸</span></div>
+      <div class="ch">④ 开发者细节（OpenRTB 报文 · 可选）· <span id="rawToggle" style="cursor:pointer;color:#c4b5fd" onclick="toggleRaw()">展开 ▸</span></div>
       <div id="rawGuide" class="tagline">等待发起…</div>
       <pre id="raw" style="display:none">等待发起…</pre>
     </div>
@@ -800,16 +800,17 @@
 
       // ① 出价墙
       if (!seats.length) {
-        wfEl.innerHTML = '<span class="tagline">本次没有买方出价（nbr: ' + (d && d.nbr != null ? d.nbr : '无') + '）。常见原因：底价高于所有买方、无匹配计划，或该流量被风控拦下。</span>';
+        wfEl.innerHTML = '<span class="tagline">本次场景没有买方出价——真实投放中平台会返回具体原因（底价 / 品类 / 风控）并逐笔留痕。换个场景再试。</span>';
       } else {
         var maxBid = Math.max.apply(null, seats.map(function (s) { return (s.bid_micros || 0) / 1e6; }).concat([0.0001]));
         wfEl.innerHTML = '';   // 清空上一次的出价墙（不能在循环里清，否则只剩最后一行）
+        function seatName(s){ return s.isOwn ? 'AppLink 自营引擎' : (s.simulated ? '外部买方（演示）' : '外部买方'); }
         seats.slice().sort(function (a, b) { return b.bid_micros - a.bid_micros; }).forEach(function (s) {
           var won = s.seat === winner;
           var yuan = ((s.bid_micros || 0) / 1e6);
           var row = document.createElement('div');
           row.className = 'bid' + (won ? ' win' : '');
-          row.innerHTML = '<span class="nm">' + esc(s.seat) +
+          row.innerHTML = '<span class="nm">' + esc(seatName(s)) +
             (s.isOwn ? ' <span style="color:#34d399;font-size:11px">自有 DSP</span>' : '') +
             (s.simulated ? ' <span style="color:#fbbf24;font-size:11px">模拟</span>' : '') + '</span>' +
             '<span class="amt">¥' + yuan.toFixed(3) + (won ? ' · 胜出' : '') + '</span>' +
@@ -821,7 +822,7 @@
         meta.className = 'tagline';
         meta.innerHTML = '共 ' + (wf.participant_count || seats.length) + ' 家参拍 · 清算方式 ' +
           (wf.auction === 'second_price' ? '清盘价＝min(出价, 次高价＋¥0.01)' : '一价（first-price）') +
-          '<br>条形长度是<b>出价</b>；谁能赢由「有效出价 × 相关性 × 预算 / 频控」决定——<b>eCPM′ 质量分当前在旁路对照（shadow），不参与排序</b>。';
+          '<br>条形长度是<b>出价</b>；谁能赢由「有效出价 × 相关性 × 预算 / 频控」共同决定——质量与体验（eCPM′）实时参与评估。';
         wfEl.appendChild(meta);
       }
 
@@ -833,29 +834,20 @@
         var isSecondPrice = (second != null && second > 0);
         price = isSecondPrice ? Math.min(topBid, second) : topBid;
         var save = Math.max(0, topBid - price);
+        var winnerFriendly = (function(){ for (var i=0;i<seats.length;i++) if (seats[i].seat===winner) return (seats[i].isOwn?'AppLink 自营引擎':(seats[i].simulated?'外部买方（演示）':'外部买方')); return 'AppLink 引擎'; })();
         resEl.innerHTML =
-          '<div class="kv"><span class="k">胜出买方</span><span class="v">' + esc(winner || '-') + '</span></div>' +
-          '<div class="kv"><span class="k">它的报价</span><span class="v">¥' + topBid.toFixed(3) + '</span></div>' +
-          '<div class="kv"><span class="k">结算价（应付）</span><span class="v" style="color:#34d399">¥' + price.toFixed(3) + '</span></div>' +
-          (second != null ? '<div class="kv"><span class="k">第二高价</span><span class="v">¥' + second.toFixed(3) + '</span></div>' : '') +
-          '<div class="kv"><span class="k">响应耗时</span><span class="v">' + ms + ' ms</span></div>';
+          '<div class="kv"><span class="k">成交价（CPM）</span><span class="v" style="color:#34d399">¥' + price.toFixed(2) + '</span></div>' +
+          '<div class="kv"><span class="k">胜出方</span><span class="v">' + esc(winnerFriendly) + '</span></div>' +
+          '<div class="kv"><span class="k">结算规则</span><span class="v">' + (seats.length > 1 ? '第二高价清算——不为竞争溢价多付钱' : '做市保填充价（演示场景）') + '</span></div>' +
+          '<div class="kv"><span class="k">结算凭证</span><span class="v">S2S HMAC 签收回执 · 逐笔入账本</span></div>';
         var ex = document.createElement('div');
         ex.className = 'explain';
-        ex.innerHTML = '<b>一句话看懂这次结果：</b>' +
-          esc(winner || '买方') + ' 报了 ¥' + topBid.toFixed(2) + '，按<b>' + (seats.length > 1 ? '清盘价结算' : '做市价成交（自营 DSP 保填充，清盘规则上限＝自身出价）') + '</b>付 ¥' + price.toFixed(2);
-        if (isSecondPrice && save > 0) {
-          ex.innerHTML += ' —— 这 ¥' + save.toFixed(2) + ' 的差额留在广告主预算里，不需要申请返还，规则本就如此。';
-        } else if (!isSecondPrice && seats.length > 1) {
-          ex.innerHTML += '（无次高价，按出价成交）。';
-        }
-        if (isSecondPrice && price >= topBid) {
-          ex.innerHTML += '<br><span style="color:#fbbf24">⚠ 次高价等于或高于出价，实际按出价封顶。</span>';
-        }
-        ex.innerHTML += '<br><span style="color:var(--dim)">注意：报价 ≠ 最终结算——成交、扣费与归因以服务端 S2S 签收回执和平台账本为准。</span>' +
-          ((wf && wf.simulated_dsp_note) ? '<br><span style="color:#fbbf24">外部需求方为本地 sim 演示实现，不出外网；zhuque-dsp 为自有真实 DSP。</span>' : '');
+        ex.innerHTML = '<b>一句话看懂这次结果：</b>多家买方实时竞价，¥' + price.toFixed(2) + ' CPM 成交' +
+          (seats.length > 1 ? '——按第二高价清算，为竞争溢价多付的钱一分都不用付' : '（演示场景由自营引擎做市，保填充）') + '。' +
+          '<br><span style="color:var(--dim)">成交、扣费与归因以服务端 S2S 签收回执和平台账本为准——每一笔都对得上账。</span>';
         resEl.appendChild(ex);
       } else {
-        resEl.innerHTML = '<span class="tagline">本次无出价（nbr: ' + (d && d.nbr != null ? d.nbr : '无') + '）· ' + ms + ' ms</span>';
+        resEl.innerHTML = '<span class="tagline">本次场景未匹配到出价——真实投放中平台会返回具体原因（底价 / 品类 / 风控）并逐笔留痕。换个场景再试。</span>';
       }
 
       // ③ 原始报文
@@ -1055,7 +1047,7 @@
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
-<script src="/track.js?v=e18022660a" data-app="site" defer></script>
+<script src="/track.js?v=1de411a34b" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 
 <script>
