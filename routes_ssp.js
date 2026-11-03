@@ -987,7 +987,8 @@ app.post('/ssp/bid', async (req, res) => {
     if (!_rwInt && useVast && (ownVast || !externalVastOk)) {
       let vast = ownVast || buildVast({
         impid: rw.impid, cid: rw.cid,
-        title: rwTitle, mediaUrl: rwMedia, duration: rwDur
+        title: rwTitle, mediaUrl: rwMedia, duration: rwDur,
+        pub: publisher
       });
       // 第三方可见性验证（IAS / DoubleVerify / Moat / OMID）注入 VAST <AdVerifications>
       const bpol = await brandSafety.policy(bestCid).catch(() => brandSafety.DEFAULT_POLICY);

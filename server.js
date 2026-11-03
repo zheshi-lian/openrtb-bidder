@@ -1324,6 +1324,10 @@ function buildVast(o) {
   const q = (ev) => `${PUBLIC_BASE}/vast/track?impid=${encodeURIComponent(o.impid)}&cid=${o.cid}&event=${ev}`;
   const T = [[ 'start', 'start' ], [ 'firstQuartile', 'firstQuartile' ], [ 'midpoint', 'midpoint' ], [ 'thirdQuartile', 'thirdQuartile' ], [ 'complete', 'complete' ]]
     .map(([ ev, name ]) => `<Tracking event="${name}"><![CDATA[${q(ev)}]]></Tracking>`).join('\n              ');
+  // 2026-11-04 素材完整性走查：此前 Linear 无 VideoClicks —— 纯视频激励"看得见推什么、点不出链接"。
+  // ClickThrough 直接指 /ssp/click（GET document → 记账 + 302 到素材/计划落地页，B2 收尾逻辑），
+  // 一个 URL 同时完成点击记账与跳转；pub 仅在已知时附加。
+  const clickThrough = `${PUBLIC_BASE}/ssp/click?cid=${o.cid}&imp=${encodeURIComponent(o.impid)}${o.pub ? '&pub=' + encodeURIComponent(o.pub) : ''}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <VAST xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4.0">
   <Ad id="${o.cid}">
@@ -1345,6 +1349,9 @@ function buildVast(o) {
             <TrackingEvents>
               ${T}
             </TrackingEvents>
+            <VideoClicks>
+              <ClickThrough><![CDATA[${clickThrough}]]></ClickThrough>
+            </VideoClicks>
             <MediaFiles>
               <MediaFile id="1" delivery="progressive" type="video/mp4" bitrate="800" width="1280" height="720" scalable="true" maintainAspectRatio="true">
                 <![CDATA[${o.mediaUrl || RW_MEDIA}]]>

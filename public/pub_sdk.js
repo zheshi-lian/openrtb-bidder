@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.7';
+  var VERSION = '2.3.8';
 
   // SDK 级轻提示（2.3.7）：激励解锁失败（空拍/频控/网络）默认可见，防"点了没反应"。
   // 单例 DOM：重复触发不叠层；2.6s 自动消失。页面接管提示时传 silentNoFillHint 关闭。
@@ -584,6 +584,7 @@
       }
       return {
         media: media, tracking: tracking, impressions: imps,
+        adTitle: (function () { var t = x.querySelector('AdTitle'); return t ? (t.textContent || '').trim() : ''; })(),
         clickThrough: click ? (click.textContent || '').trim() : '',
         clickTracking: clickTrack,
         duration: dur ? (dur.textContent || '').trim() : '00:00:00',
@@ -1357,7 +1358,29 @@
       var hint = doc.createElement('div');
       hint.style.cssText = 'margin-top:10px;color:#94a3b8;font-size:12px;text-align:center';
       hint.textContent = '播放完成后由服务端校验发奖；中途关闭不会发放';
-      root.appendChild(bar); root.appendChild(stage); root.appendChild(hint);
+      // 2026-11-04 素材完整性走查：纯视频激励此前只有关闭按钮——看得见推什么、点不出链接。
+      // 常驻 CTA 条（品牌名来自 VAST AdTitle）：点击 → VAST ClickThrough（=平台 /ssp/click，
+      // GET 记账 + 302 到素材/计划落地页）；无 ClickThrough 时本地拼同款 URL 兜底，链路不空转。
+      var brandName = (vast && vast.adTitle) ? String(vast.adTitle).trim() : '';
+      var ctaRow = doc.createElement('div');
+      ctaRow.style.cssText = 'margin-top:12px;display:flex;align-items:center;gap:10px;width:100%;max-width:720px';
+      var ctaBtn = doc.createElement('button');
+      ctaBtn.type = 'button';
+      ctaBtn.textContent = (brandName ? brandName + ' · ' : '') + '了解详情 →';
+      ctaBtn.style.cssText = 'flex:1;border:0;background:linear-gradient(92deg,#6366f1,#a78bfa);color:#0b0918;' +
+        'font-weight:800;font-size:15px;padding:13px 18px;border-radius:12px;cursor:pointer;font-family:inherit';
+      ctaBtn.addEventListener('click', function () {
+        var target = (vast && vast.clickThrough && /^https?:\/\//i.test(vast.clickThrough)) ? vast.clickThrough : '';
+        if (!target) {
+          target = BASE + '/ssp/click?cid=' + encodeURIComponent((bid.ext && bid.ext.cid) || bid.cid || 0) +
+            '&imp=' + encodeURIComponent(bid.impid) + '&pub=' + encodeURIComponent((br && br.site && br.site.domain) || '');
+        }
+        var w = null;
+        try { w = global.open(target, '_blank', 'noopener'); } catch (e) { w = null; }
+        if (!w) { try { global.location.assign(target); } catch (e2) {} }
+      });
+      ctaRow.appendChild(ctaBtn);
+      root.appendChild(bar); root.appendChild(stage); root.appendChild(ctaRow); root.appendChild(hint);
       doc.body.appendChild(root);
       // 方向感知：竖屏 3:4（视频 cover 填充、避免小窗+大片留白），横屏 16:9
       function layoutForOrientation() {
