@@ -392,10 +392,15 @@
     <div class="small" style="margin-top:12px">
       <b>报价 ≠ 最终结算</b>：这里展示的是真实竞价过程；成交、扣费与归因以服务端 S2S 签收回执和平台账本为准。
       想看激励视频全链路（含<b>反作弊攻击演示</b>：伪造令牌 / 谎报完播 / 重放，全部被服务端拒绝）→ <a href="/reward-demo.html">激励视频实况演示</a>；
+      想看激励视频全链路（含<b>反作弊攻击演示</b>）→ <a href="/reward-demo.html">激励视频实况</a>；
       想看浏览器端真实 Header Bidding 渲染 → <a href="/prebid-demo.html">Prebid.js 演示</a>；
       想看 eCPM′ 怎么算 → <a href="/ecpm_demo.html">eCPM′ 演示</a>；
       想看旗舰形态 AI 原生广告（任务奖励 / 答案赞助）与全部 19 种形态（13 经典 + 6 AI 原生）→ <a href="/publisher-demo.html">开发者演示</a>；
       全部演示的路线与索引 → <a href="/demo.html">演示中心</a>。
+      <br><span style="color:#c4b5fd;font-weight:700">看完演示，下一步：</span>
+      <a href="/geo-subscribe.html" style="color:#c4b5fd">GEO 订阅（让你的页面被 AI 引用）</a> ·
+      <a href="/campaigns.html" style="color:#c4b5fd">创建投放计划</a> ·
+      <a href="/tool/seo-check.html" style="color:#c4b5fd">免费 AI 可读性体检</a>
     </div>
   </div>
 </div></section>
@@ -813,7 +818,7 @@
           row.className = 'bid' + (won ? ' win' : '');
           row.innerHTML = '<span class="nm">' + esc(seatName(s)) +
             (s.isOwn ? ' <span style="color:#34d399;font-size:11px">自有 DSP</span>' : '') +
-            (s.simulated ? ' <span style="color:#fbbf24;font-size:11px">模拟</span>' : '') + '</span>' +
+            (s.simulated ? ' <span style="color:#fbbf24;font-size:11px">演示</span>' : '') + '</span>' +
             '<span class="amt">¥' + yuan.toFixed(3) + (won ? ' · 胜出' : '') + '</span>' +
             '<div class="track"><div class="fill" style="width:0%"></div></div>';
           wfEl.appendChild(row);
