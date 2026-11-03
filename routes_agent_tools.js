@@ -1,14 +1,15 @@
-/* routes_agent_tools.js —— Agent 广告协议沙盒（2026-11-01，RFC 第一阶段落地）
+/* routes_agent_tools.js —— Agent 广告协议（2026-11-01 RFC 第一阶段 → 2026-11-04 升级 ② 只读真实库存）
  *
- * docs/agent-ad-protocol-rfc.md 的「① 沙盒」阶段：把广告位定义成 agent 可调用的工具。
- * 纪律（与 RFC 一致）：
- *   · 零计费——只出 is_test=1 的沙盒计划，绝不碰生产库存；
+ * docs/agent-ad-protocol-rfc.md 的阶段推进：把广告位定义成 agent 可调用的工具。
+ * 纪律：
+ *   · ② 只读真实库存——discover_offers 候选来自 is_test=0 的真实在投计划（approved）+ 其 approved 素材；
+ *     discover/report 仍零计费（不做真竞价、不写账），真实计费要等 ③ 半自动出价（另立项，须过 AUC 门与限额）；
  *   · 所有 offer 强制 ad_label（明示广告）+ disclosure（排序依据摘要）；
  *   · offer 秒级过期（expires_at），discover 不落库、report 落审计表 agent_tool_log；
- *   · 不做真竞价、不做外部 agent 注册（② 只读 / ③ 半自动阶段另立项）。
+ *   · 不做外部 agent 注册（③ 阶段另立项）。
  * 端点：
- *   GET  /api/agent/tools/mcp            MCP tools/list 兼容描述（本沙盒两工具的 schema）
- *   POST /api/agent/tools/discover_offers  意图 → 结构化候选集（沙盒库存）
+ *   GET  /api/agent/tools/mcp            MCP tools/list 兼容描述（本两工具的 schema）
+ *   POST /api/agent/tools/discover_offers  意图 → 结构化候选集（真实在投库存，只读）
  *   POST /api/agent/tools/report_outcome   agent 回传展示/点击/转化意图 → 回执
  */
 'use strict';
@@ -37,16 +38,16 @@ module.exports = function register(ctx) {
 
   const OFFER_TTL_MS = 30 * 1000;   // 秒级过期：防转售/防缓存，与实时意图同纪律
 
-  // MCP tools/list 兼容描述：外部 agent 据此发现工具面（沙盒阶段零计费）
+  // MCP tools/list 兼容描述：外部 agent 据此发现工具面（② 只读真实库存，零计费）
   app.get('/api/agent/tools/mcp', AUTH, (req, res) => {
     res.json({
       ok: true,
-      protocol: 'applink.ads-as-tools/sandbox',
-      stage: '① 沙盒（零计费 · is_test 库存）',
+      protocol: 'applink.ads-as-tools/readonly-real',
+      stage: '② 只读真实库存（discover 出真实在投计划 · 零计费 · ③ 半自动出价另立项）',
       tools: [
         {
           name: 'discover_offers',
-          description: '按用户意图返回结构化广告候选集（沙盒库存）。每个 offer 带 ad_label 与 disclosure；agent 展示时必须保留明示广告标识。',
+          description: '按用户意图返回结构化广告候选集（真实在投库存）。每个 offer 带 ad_label 与 disclosure；agent 展示时必须保留明示广告标识。',
           inputSchema: {
             type: 'object',
             properties: {
@@ -77,7 +78,7 @@ module.exports = function register(ctx) {
     });
   });
 
-  // ── discover_offers：意图 → 沙盒候选集（零计费）────────────────────────
+  // ── discover_offers：意图 → 真实在投候选集（② 只读，零计费）────────────────
   app.post('/api/agent/tools/discover_offers', AUTH, async (req, res) => {
     try {
       const b = req.body || {};
@@ -86,29 +87,31 @@ module.exports = function register(ctx) {
       const category = String(b.category || '').trim().toLowerCase();
       const region = String(b.region || '').trim().toUpperCase();
       const max = Math.min(5, Math.max(1, Number(b.max_offers) || 3));
-      // 沙盒隔离：只出 is_test=1 的已过审计划 + 其 approved 素材（绝不碰生产库存）
+      // ② 只读真实库存（2026-11-04 用户拍板切换）：is_test=0 的真实在投计划 + 其 approved 素材。
+      // 仍零计费：discover 只是"看货"，不竞价不写账；agent 真实采购=③ 半自动出价（另立项）。
       const [rows] = await pool.query(
         `SELECT c.id campaign_id, c.name campaign, c.app_category, c.landing_url,
                 cr.id offer_id, cr.title, cr.format
            FROM adv_campaign c JOIN creatives cr ON cr.campaign_id=c.id
-          WHERE c.is_test=1 AND c.status=1 AND c.review_status='approved'
+          WHERE c.is_test=0 AND c.status=1 AND c.review_status='approved' AND c.deleted=0
             AND cr.creative_status='approved'
             AND (c.app_category=? OR ?='all')
           ORDER BY RAND() LIMIT ?`, [category || 'all', category || 'all', max]);
       const reqId = 'agts_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
       const offers = rows.map(r => ({
         offer_id: 'off_' + r.offer_id,
+        campaign_id: r.campaign_id,
         title: r.title || '(未命名素材)',
         landing: r.landing_url || '',
         format: r.format,
         category: r.app_category,
         ad_label: 'sponsored',                        // 强制：明示广告
-        disclosure: '沙盒候选集：按类目匹配随机抽样（非竞价排序），演示用零计费库存',
+        disclosure: '真实在投库存候选：按类目匹配随机抽样（非竞价排序，不占竞价名额）；展示必须带 ad_label。',
       }));
       const resp = {
         ok: true, offers,
-        auction_meta: { req_id: reqId, expires_at: new Date(Date.now() + OFFER_TTL_MS).toISOString(), sandbox: true },
-        disclosure: '沙盒阶段不参与真实竞价：候选来自 is_test 演示库存，展示时必须带 ad_label。',
+        auction_meta: { req_id: reqId, expires_at: new Date(Date.now() + OFFER_TTL_MS).toISOString(), sandbox: false, inventory: 'real_readonly' },
+        disclosure: '只读阶段不参与真实竞价：候选来自真实在投计划（is_test=0），展示必须带 ad_label；计费将在 ③ 半自动出价阶段按真实竞价接账。',
       };
       pool.query('INSERT INTO agent_tool_log (tool,caller,req,resp) VALUES (?,?,?,?)',
         ['discover_offers', String((req.account && req.account.u) || ''), JSON.stringify(b || {}), JSON.stringify(resp)]).catch(() => {});
@@ -128,7 +131,7 @@ module.exports = function register(ctx) {
       }
       const receiptId = 'rcp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
       const resp = { ok: true, receipt_id: receiptId, accepted: outcome,
-        note: '沙盒回执仅进审计账本（agent_tool_log），不触发任何计费。' };
+        note: '只读阶段回执仅进审计账本（agent_tool_log），不触发任何计费；计费接入=③ 半自动出价阶段。' };
       pool.query('INSERT INTO agent_tool_log (tool,caller,req,resp) VALUES (?,?,?,?)',
         ['report_outcome', String((req.account && req.account.u) || ''), JSON.stringify(b || {}), JSON.stringify(resp)]).catch(() => {});
       res.json(resp);
