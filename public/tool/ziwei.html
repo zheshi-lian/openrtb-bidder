@@ -310,7 +310,7 @@
     x.fillStyle = 'rgba(243,217,139,0.45)'; x.fillRect(80, 1030, 920, 3);
     // QR 回流入口（白卡内嵌，安全区：box 1060..1282）
     try {
-      var qr = qrcode(0, 'M'); qr.addData('https://dellai.xyz/tool/ziwei.html'); qr.make();
+      var qr = qrcode(0, 'M'); qr.addData('https://dellai.xyz/tool/ziwei.html?utm_source=share&utm_medium=ziwei_cover&utm_campaign=share_backflow'); qr.make();
       var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(190 / n)), size = cell * n;
       var qx = (1080 - size) / 2, qy = 1072;
       x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
@@ -543,7 +543,7 @@
 <script src="/nav.js?v=38dbc66d9d"></script>
 <script src="/footer.js?v=7ccd75581b"></script>
 <script src="/play-next.js?v=0ea64f3637" defer></script>
-<script src="/track.js?v=e18022660a" data-app="ziwei" defer></script>
+<script src="/track.js?v=1de411a34b" data-app="ziwei" defer></script>
 <script src="/ambience.js?v=a918997a79" defer></script>
 
 <script>
@@ -564,7 +564,7 @@
   <div class="al-slot" data-placement="ziwei_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
   <div style="font-size:11px;color:#8496b3;text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
 </div>
-<script src="/pub_sdk.js?v=4b3a72abd5"></script>
+<script src="/pub_sdk.js?v=53a61c741d"></script>
 
 </body>
 </html>

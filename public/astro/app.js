@@ -611,7 +611,7 @@ var QIAN = [
     // 2026-11-04：QR 安全区修复——旧位 H-190 时白卡底边≈H+30 超出画布被裁（扫码扫不出，
     // star-cal 同款 bug 在星座站内星历卡复发）。按算式落位：白卡高≈222，qy=H-348 → box 1080..1302。
     try {
-      var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/astro/'); qr.make();
+      var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/astro/?utm_source=share&utm_medium=starcal_card&utm_campaign=share_backflow'); qr.make();
       var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(200 / n)), size = cell * n;
       var qx = (W - size) / 2, qy = H - 348;
       x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
