@@ -5,19 +5,20 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI 原生广告位（AI Native）· 让广告成为答案的一部分 · AppLink</title>
-<meta name="description" content="AI 原生广告位：结果页内嵌 / 对话流内嵌 / 追问建议 / 生成赞助提示 / 任务完成激励 / 任务奖励问答 6 种形态；按交互特征判定任务阶段、把打断成本计入 eCPM′，只在“不打扰”的时刻出现。附实况演示与隐私红线说明。">
+<title>AI 原生广告 · 解锁的钥匙就是读懂你的产品 · AppLink</title>
+<meta name="description" content="贴片广告打断用户；AI 原生广告成为用户当下任务的一部分——任务奖励问答按 S2S 完成计费、答案赞助与用户意图相邻。Google 与 OpenAI 正验证广告进 AI 回答的模式，Perplexity 的失败证明形态就是生死线。附真实在投案例、实况演示与隐私红线。">
 <link rel="canonical" href="https://dellai.xyz/ai-native-ad.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="AI 原生广告位（AI Native）· AppLink 新一代形态">
-<meta property="og:description" content="6 种原生位 + 交互特征定时刻；只收数值不收原文。附实况演示与红线说明。">
+<meta property="og:title" content="AI 原生广告 · 解锁的钥匙就是读懂你的产品 · AppLink">
+<meta property="og:description" content="任务奖励问答（答对解锁）+ 答案赞助（与意图相邻）。Google/OpenAI 正验证广告进 AI 回答；我们把它做成中小 AI 应用可接的标准，广告主可买的标准。">
 <meta property="og:url" content="https://dellai.xyz/ai-native-ad.html">
 <style>
   /* 页内样式在前，design.css 在后（全站约定：设计系统对同优先级选择器有最终决定权）。
      这里只写 design.css 没有的页面专属结构与文案级样式，组件一律复用全站类。 */
   .hero{padding:46px 0 4px}
-  .hero h1{font-size:32px;line-height:1.3;margin:14px 0 12px;letter-spacing:-.01em}
-  .hero .sub{color:var(--muted);font-size:15.5px;max-width:780px;margin:0 0 20px}
+  .hero h1{font-size:30px;line-height:1.45;margin:14px 0 12px;letter-spacing:-.01em;max-width:860px}
+  .hero .pos{color:#c4b5fd;font-weight:800;font-size:20px;margin:0 0 14px}
+  .hero .sub{color:var(--muted);font-size:15.5px;max-width:800px;margin:0 0 20px}
   .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 8px}
   .cta-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;
     font-size:14px;font-weight:700;text-decoration:none;background:var(--accent-grad);color:#0c0d12;
@@ -27,6 +28,21 @@
   .cta-btn.g:hover{color:#c4b5fd;border-color:var(--accent)}
   .small{color:var(--muted);font-size:12.5px}
   section{padding:26px 0 0}
+  .mkt{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:760px){.mkt{grid-template-columns:1fr}}
+  .mkt .card h3{font-size:14.5px;margin-bottom:6px}
+  .mkt .card p{color:#c3c7d1;font-size:13px;line-height:1.7}
+  .persp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.persp{grid-template-columns:1fr}}
+  .case{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:900px){.case{grid-template-columns:1fr}}
+  .case-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:10px}
+  .case-card .tag{display:inline-block;font-size:11px;padding:2px 10px;border-radius:99px;background:rgba(139,92,246,.14);color:#c4b5fd;width:max-content}
+  .case-card .q{font-weight:700;color:#eceef2;font-size:14.5px;line-height:1.6}
+  .case-card .a{color:#c3c7d1;font-size:13px;line-height:1.7}
+  .case-card .a b{color:#34d399}
+  .case-card .why{color:#9a8fb8;font-size:12.5px;line-height:1.7;border-top:1px dashed var(--line);padding-top:8px;margin-top:auto}
+  .case-card .live{color:var(--accent-2);font-weight:800;font-size:13px;text-decoration:none}
   .how{margin:0;padding-left:24px;color:#c3c7d1;font-size:14px;line-height:2.05}
   .how b{color:#f3f4f6}
   .how code,.card code{background:var(--card-soft);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-size:12.5px}
@@ -54,12 +70,12 @@
     {
       "@type": "Question",
       "name": "AI 原生位和普通信息流广告有什么区别？",
-      "acceptedAnswer": { "@type": "Answer", "text": "信息流在“刷内容”里插入；AI 原生位在“执行任务”里出现，因此先要回答“此刻出不出”——平台用交互特征判定任务阶段，把打断成本量化进 eCPM′ 的 UX_cost，越不该打扰的时刻，广告越难胜出。" }
+      "acceptedAnswer": { "@type": "Answer", "text": "信息流在「刷内容」里插入，用户划走即可；AI 原生位在「执行任务」里出现——任务奖励问答要求用户读懂广告主的产品才能解锁，注意力是被使用的，不是被消耗的。" }
     },
     {
       "@type": "Question",
       "name": "会不会打扰用户？",
-      "acceptedAnswer": { "@type": "Answer", "text": "打断成本参与定价排序；用户的每一次关闭都会被按会话记忆（关过的位不再出现，刷新也不复活）。尊重“此刻”，是这套机制的第一原则。" }
+      "acceptedAnswer": { "@type": "Answer", "text": "打断成本参与定价排序；用户的每一次关闭都会被按会话记忆（关过的位不再出现，刷新也不复活）。Perplexity 用打断式广告在订阅产品里失败离场——形态选择是生死线，这正是我们做任务集成而非贴片的原因。" }
     },
     {
       "@type": "Question",
@@ -68,8 +84,8 @@
     },
     {
       "@type": "Question",
-      "name": "从哪里可以体验 AI 原生位？",
-      "acceptedAnswer": { "@type": "Answer", "text": "打开 AI 原生位演示台，拖动滑杆改变交互特征，实时看阶段判定与建议形态；再到真实的 AI 产品里看载体：星座深度解锁、紫微命盘解读的生成流程中，AI 原生位按任务深度决定是否出现，任务完成走 S2S 签收计费。" }
+      "name": "这个市场被验证了吗？",
+      "acceptedAnswer": { "@type": "Answer", "text": "ChatGPT Ads 年化收入已达 10 亿美元（2026 年 8 月），Google 正把赞助内容塞进 AI Overviews；Perplexity 的打断式广告失败离场，恰好证明形态决定成败。中小 AI 应用目前没有可用的变现标准——这是我们做这件事的位置。" }
     }
   ]
 }
@@ -80,23 +96,67 @@
 <div class="wrap">
 
   <header class="hero">
-    <span class="tag">广告形态 · AI Native ×6</span>
-    <h1>AI 原生广告位</h1>
-    <p class="sub">在 AI 应用里，广告不该是“打断”，而该是“答案的一部分”。平台按 6 个原生位与一组交互特征（轮次 / 任务深度 / 重试 / 生成量…）回答同一个问题：此刻，出不出？出哪个？</p>
+    <span class="tag">广告形态 · AI Native ×6 · 真实在投</span>
+    <p class="pos">贴片广告打断用户；AI 原生广告成为用户当下任务的一部分——解锁的钥匙就是读懂你的产品。</p>
+    <h1>AI 原生广告：广告即 Onboarding</h1>
+    <p class="sub">用户在 AI 应用里执行任务（排盘、写作、生成）。任务奖励问答（ai_task）要求用户读懂广告主的产品才能解锁；答案赞助（ai_result）出现在意图刚表达的回答旁。两种形态都在真实在投，逐笔 S2S 计费、可对账。</p>
     <div class="cta-row">
-      <a class="cta-btn" href="/ai-native-demo.html">▶ 打开实况演示（6 种原生位）</a>
-      <a class="cta-btn g" href="/tool/astro/">体验真实的 AI 产品（星座运势）</a>
+      <a class="cta-btn" href="#cases">▶ 看真实在投案例</a>
+      <a class="cta-btn g" href="/ai-native-demo.html">打开实况演示台（6 种原生位）</a>
     </div>
-    <p class="small">演示免登录：拖动滑杆改变交互特征，实时看阶段判定、打断成本与建议形态。</p>
+    <p class="small">下面的案例不是效果图——是平台真实竞价成交的任务与赞助结果，可在对应产品页现场体验。</p>
   </header>
 
-  <section>
-    <h2>为什么说这是“变现的下一档”</h2>
-    <p class="small" style="margin-bottom:14px">AI 应用的用户在执行任务，注意力比信息流场景贵得多——原生位是把它变现、而不是把它打碎的方法。</p>
-    <div class="grid3">
-      <div class="card"><h3>🧩 6 个原生位，尺寸即“一层内容”</h3><p>结果页内嵌（≤96px）/ 对话流内嵌（≤60px）/ 追问建议（≤44px）/ 生成赞助提示（≤40px）/ 任务完成激励（≤132px）/ 任务奖励问答 ai_task（答对解锁）。不够一份内容，就不出。</p></div>
-      <div class="card"><h3>🧠 交互特征定“时刻”</h3><p><code>session_turn_count / task_completion_depth / content_generation_engagement / retry_count / generated_units_bucket</code> 判定任务阶段，把打断成本计入 eCPM′ 的 UX_cost：越接近完成、越不打扰时出。</p></div>
-      <div class="card"><h3>🔐 红线：只收数值，不收原文</h3><p>带原文（对话 / 生成文本 / 提示词）的请求会被整包拒绝；被用户关过的位，按会话记忆不再出现。</p></div>
+  <section id="market">
+    <h2>这个市场正在被巨头验证</h2>
+    <p class="small" style="margin-bottom:14px">「广告进 AI 回答」不是我们的发明——是 2025-2026 全球广告业最大的新变量。巨头验证了收入，也验证了形态决定生死。</p>
+    <div class="mkt">
+      <div class="card"><h3>ChatGPT Ads：$10 亿年化</h3><p>OpenAI 广告业务 2026 年 8 月宣布年化收入突破 10 亿美元，2026 年目标 25 亿；平均 ROI 约 5.3x。广告进 AI 回答的收入模式被验证。</p></div>
+      <div class="card"><h3>Google：赞助进 AI Overviews</h3><p>Google 正把 sponsored 内容直接放进 AI Overviews 与 AI Mode 的追问流，全球扩展。搜索预算正在向 AI 回答迁移。</p></div>
+      <div class="card"><h3>Perplexity：打断式广告失败离场</h3><p>2026 年 2 月放弃广告转订阅——在订阅产品里塞「打断式」广告水土不服。<b style="color:#34d399">反证：形态就是生死线，任务集成才是对的。</b></p></div>
+    </div>
+    <p class="small" style="margin-top:12px">巨头服务自家闭环；<b style="color:#c4b5fd">中小 AI 应用至今没有一套可接的变现标准，广告主也没有跨 AI 应用的任务广告可买</b>——这是 AppLink 做这件事的位置。</p>
+  </section>
+
+  <section id="cases">
+    <h2>真实在投案例：广告成为任务的一部分</h2>
+    <p class="small" style="margin-bottom:14px">以下三例为平台真实竞价成交的任务与赞助结果（内部做市期数据，7 天 ai_result 250 笔 / ai_task 191 笔），可在对应产品页现场体验。</p>
+    <div class="case">
+      <div class="case-card">
+        <span class="tag">ai_task · 紫微命盘页在投</span>
+        <div class="q">「紫微斗数里，命宫主要看什么？」</div>
+        <div class="a">用户排完命盘 → 解锁完整详批的两个选项之一：<b>答对赞助商的题</b>。正确答案「先天性格与格局」本身就是紫微的第一课。</div>
+        <div class="why">为什么有价值：用户必须读懂这道紫微入门题才能解锁——赞助=产品教学，答完即完成 onboarding 第一步。按 S2S 完成计费。</div>
+        <a class="live" href="/tool/ziwei.html">▶ 现场体验（排盘后出现）</a>
+      </div>
+      <div class="case-card">
+        <span class="tag">ai_task · 写作助手页在投</span>
+        <div class="q">「想生成一条短视频，最该先想清楚什么？」</div>
+        <div class="a">用户拿到成稿 → 解锁 AI 文案引擎 → 答对：<b>A 画面里发生什么</b>。这道题教的是文生视频产品的正确打开方式。</div>
+        <div class="why">为什么有价值：答完这道题，用户已经学会了赞助商产品的使用方法——广告即 onboarding，转化路径比落地页短一步。</div>
+        <a class="live" href="/tool/writing-assistant.html">▶ 现场体验（成稿后出现）</a>
+      </div>
+      <div class="case-card">
+        <span class="tag">ai_result · 紫微页回答旁在投</span>
+        <div class="q">「星座速配一键查，缘分深浅 AI 说了算」</div>
+        <div class="a">用户刚问完紫微命盘（意图刚表达）→ 回答旁出现意图相邻的赞助结果（星座速配 / 免费生成插画轮换）。</div>
+        <div class="why">为什么有价值：与用户当下的意图相邻——这是「搜索广告」在 AI 回答场景的对应物，而不是无关贴片。</div>
+        <a class="live" href="/tool/astro/">▶ 现场体验（生成运势后）</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="value">
+    <h2>三个视角，各自得到什么</h2>
+    <div class="persp">
+      <div class="card">
+        <h3>📢 广告主：注意力被使用，不是被消耗</h3>
+        <p style="color:#c3c7d1;font-size:13.5px;line-height:1.8">任务奖励问答 = 把产品 onboarding 做成解锁条件：用户必须读懂你的产品才能继续。<b style="color:#c4b5fd">按 S2S 任务完成计费</b>（不是按曝光），完成即转化信号，逐笔可对账。</p>
+      </div>
+      <div class="card">
+        <h3>🧩 开发者：变现长在对话流里</h3>
+        <p style="color:#c3c7d1;font-size:13.5px;line-height:1.8">不打断你的 AI 体验——6 种原生位按任务深度决定出不出，打断成本计入定价；用户完成任务的奖励走 S2S 签收，<b style="color:#c4b5fd">分成 70%，收入实时入账</b>。</p>
+      </div>
     </div>
   </section>
 
@@ -105,7 +165,7 @@
     <p class="small" style="margin-bottom:14px">三步，每一步都能在演示台里逐项调参验证。</p>
     <ol class="how">
       <li><b>上报交互特征</b>：请求里带一组数值 / 分档特征（如轮次、任务深度、生成量），不带任何原文——带原文会被红线整包拒绝。</li>
-      <li><b>阶段判定与出价</b>：平台判定当前处于哪个任务阶段，把打断成本计入 eCPM′ 的 UX_cost，与广告主出价一起决定“出不出、出哪个”。</li>
+      <li><b>阶段判定与出价</b>：平台判定当前处于哪个任务阶段，把打断成本计入定价，与广告主出价一起决定「出不出、出哪个」。</li>
       <li><b>按幕渲染与关闭</b>：按返回的建议渲染对应原生位；用户点 ✕ 后按会话记忆——本会话该位不再出现，刷新也不复活。</li>
     </ol>
   </section>
@@ -125,31 +185,34 @@
         <span class="play">▶ 体验真实产品</span>
       </a>
     </div>
-    <p class="small" style="margin-top:12px">6 种形态在 <a href="/publisher-demo.html">开发者 (Publisher) 演示 · 19 种广告形态</a> 里也有对照渲染。</p>
+    <p class="small" style="margin-top:12px">6 种形态在 <a href="/publisher-demo.html">开发者 (Publisher) 演示 · 19 种广告形态</a> 里也有对照渲染；分形态真实成交数据见 <a href="/adv-report.html">分形态效果报表</a>。</p>
   </section>
 
   <section id="faq" class="faq">
     <h2>常见问题</h2>
     <details><summary>AI 原生位和普通信息流广告有什么区别？</summary>
-      <p>信息流在“刷内容”里插入；AI 原生位在“执行任务”里出现，因此先要回答“此刻出不出”——平台用交互特征判定任务阶段，把打断成本量化进 eCPM′ 的 UX_cost，越不该打扰的时刻，广告越难胜出。</p></details>
+      <p>信息流在「刷内容」里插入，用户划走即可；AI 原生位在「执行任务」里出现——任务奖励问答要求用户读懂广告主的产品才能解锁，注意力是被使用的，不是被消耗的。</p></details>
     <details><summary>会不会打扰用户？</summary>
-      <p>打断成本参与定价排序；用户的每一次关闭都会被按会话记忆（关过的位不再出现，<a href="/ai-native-demo.html">演示台</a>里刷新也不复活）。尊重“此刻”，是这套机制的第一原则。</p></details>
+      <p>打断成本参与定价排序；用户的每一次关闭都会被按会话记忆（关过的位不再出现，<a href="/ai-native-demo.html">演示台</a>里刷新也不复活）。尊重「此刻」，是这套机制的第一原则。</p></details>
+    <details><summary>这个市场被验证了吗？</summary>
+      <p>ChatGPT Ads 年化 10 亿美元、Google 赞助进 AI Overviews——收入模式被巨头验证；Perplexity 的打断式广告失败离场，证明形态决定成败。中小 AI 应用没有可接的变现标准，这是我们做这件事的位置。</p></details>
     <details><summary>隐私怎么处理？</summary>
       <p>只接受数值 / 分档特征（轮次、任务深度、生成量等）；带原文（对话、生成文本、提示词）的请求会被整包拒绝。平台不接收、不存储用户内容原文，口径见 <a href="/compliance.html">合规与测试说明</a>。</p></details>
     <details><summary>从哪里可以体验 AI 原生位？</summary>
-      <p>打开 <a href="/ai-native-demo.html">AI 原生位演示台</a>，拖动滑杆改变交互特征，实时看阶段判定与建议形态；再到 <a href="/tool/astro/">AI 星座运势（真实产品）</a>——深度解锁流程中 AI 原生位按任务深度出现、任务完成 S2S 签收计费。</p></details>
+      <p>打开 <a href="/ai-native-demo.html">AI 原生位演示台</a>，拖动滑杆改变交互特征，实时看阶段判定与建议形态；再到 <a href="/tool/ziwei.html">AI 紫微命盘</a> 或 <a href="/tool/writing-assistant.html">AI 写作助手</a>——真实任务与赞助结果正在投，任务完成 S2S 签收计费。</p></details>
   </section>
 
   <section>
     <div class="final">
-      <h2>把你的 AI 应用接进来</h2>
-      <p class="small" style="margin-bottom:16px">有 AI 助手 / 生成式应用即可接入；不设最低量级门槛，默认分成 70%，S2S HMAC 逐笔防刷结算。</p>
+      <h2>两条接入路径</h2>
+      <p class="small" style="margin-bottom:16px">有 AI 应用 → 接进来卖任务广告（开发者，分成 70%，S2S 逐笔结算）；有产品要推广 → 买任务广告（广告主，按任务完成计费，逐笔可对账）。</p>
       <div class="cta-row" style="justify-content:center">
         <a class="cta-btn" href="/register.html#publisher">开发者入驻 →</a>
+        <a class="cta-btn" href="/register.html">广告主投放 →</a>
         <a class="cta-btn g" href="/docs.html">接入文档</a>
       </div>
       <p class="small" style="margin-top:12px">有疑问也可以直接邮件：<a href="mailto:14363238@qq.com">14363238@qq.com</a></p>
-      <p class="small" style="margin-top:10px">相关形态：<a href="/rewarded-video.html">激励视频</a> · <a href="/interstitial-ad.html">插屏</a> · <a href="/native-ad.html">原生</a> · <a href="/app-open-ad.html">开屏</a> · <a href="/publisher-demo.html">全部 19 种（含演示）</a></p>
+      <p class="small" style="margin-top:10px">相关形态：<a href="/rewarded-video.html">激励视频</a> · <a href="/interstitial-ad.html">插屏</a> · <a href="/native-ad.html">原生</a> · <a href="/publisher-demo.html">全部 19 种（含演示）</a></p>
     </div>
   </section>
 
@@ -159,6 +222,6 @@
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=41bcfbb9bc"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
-<script src="/perf.js?v=7294c8ae91" defer></script>
+<script src="/perf.js?v=729c8ae91" defer></script>
 </body>
 </html>
