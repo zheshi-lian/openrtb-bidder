@@ -296,7 +296,28 @@
     }
   })();
 
-  function boot() { wire(); load(); }
+  // ── 自动启动素材（2026-11-03 走查拍板 C 方案）────────────────────────
+  // onboarding.js 的 maybeAutoStarter 一直是死代码（全站无页面挂 advertiser 引导），
+  // 其能力——素材库为空时自动发一次启动创意——现接到本页素材步：
+  // opt-in（advertiser_settings.auto_creative 默认开，可在账户设置关）、服务端幂等
+  // （已有素材返回 already 不重复灌）；skipped/already 静默，真生成才提示并刷新状态。
+  // 手动「一键生成示例素材」按钮保留作兜底（自动被关掉时仍可一键获取）。
+  var _autoStarterTried = false;
+  function autoStarterOnce(){
+    if (_autoStarterTried) return; _autoStarterTried = true;
+    api('/api/advertiser/auto-starter', {})
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return [r, d]; }); })
+      .then(function (rs) {
+        var r = rs[0], d = rs[1] || {};
+        if (!r.ok || !d.ok || d.skipped || d.already) return;
+        var m = $('ob2-sample-msg');
+        if (m) { m.style.color = '#34d399'; m.textContent = '✓ ' + (d.message || ('已自动生成 ' + (d.count || 3) + ' 支启动创意')); }
+        load();
+      })
+      .catch(function () {});
+  }
+
+  function boot() { wire(); load(); autoStarterOnce(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>

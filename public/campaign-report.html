@@ -90,8 +90,10 @@ async function loadInsights(ids){
       const d = await r.json().catch(()=>({}));
       if (!r.ok || !d.ok) { if (cell) cell.innerHTML = '<span class="tag">—</span>'; continue; }
       const L = d.learning || {};
+      // P2 修复（2026-11-03 走查）：服务端语义 status='active'=带标签样本已达标（学习完成）、'learning'=学习中；
+      // 此前表格两支都写"学习中"，与下方出价透视（active→学习完成）同页相反。现统一映射。
       if (cell) cell.innerHTML = L.status === 'active'
-        ? '<span class="tag ok">学习中 ' + Math.round((L.progress||0)*100) + '%</span>'
+        ? '<span class="tag ok">学习完成</span>'
         : '<span class="tag warn">学习中 ' + Math.round((L.progress||0)*100) + '%</span>';
       if (box) {
         const la = d.last_auction;

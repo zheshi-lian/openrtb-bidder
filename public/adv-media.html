@@ -284,7 +284,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
           <div><label>VAST 版本（仅 type=vast 生效）</label><select id="vast_version"><option value="">—</option><option value="3.0">VAST 3.0</option><option value="4.0">VAST 4.0（推荐，支持 OMID）</option></select></div>
           <div><label>OMID 可见性追踪</label><select id="omid"><option value="0">不支持</option><option value="1">支持 OMID（≥50% 连续 1s）</option></select></div>
           <div><label>视频时长（秒，仅视频类）</label><input id="video_duration" type="number" min="1" max="180" placeholder="如 15"></div>
-          <div><label>文件大小（KB，分 format 上限）</label><input id="file_size_kb" type="number" min="0" placeholder="banner ≤150 · 激励视频 ≤30720"></div>
+          <div><label>文件大小（KB，分 format 上限）</label><input id="file_size_kb" type="number" min="0" placeholder="banner/原生 ≤500 · 开屏 ≤3072 · 插屏/激励视频 ≤8192"></div>
         </div>
         <div class="row">
           <div><label>落地页类型</label><select id="landing_type"><option value="H5">H5 网页</option><option value="AppStore">App Store</option><option value="UniversalLink">Universal Link</option><option value="DeepLink">Deep Link</option></select></div>

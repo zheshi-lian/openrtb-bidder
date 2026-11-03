@@ -30,7 +30,7 @@ pre{background:#0c0d12;border:1px solid var(--line);border-radius:8px;padding:10
   <div class="panel">
     <h3>排序口径</h3>
     <div class="formula">eCPM′ = Bid × pCTR × pCVR × 1000 × Q × D × C − UX<sub>cost</sub></div>
-    <div class="hint" style="margin-top:8px">本页用于解释“为什么没量 / 被降权”和做试算。真实赢家当前仍按出价排序（<code>ECPM_PRIME_RANK=0</code>）；只有显式开闸后 eCPM′ 才参与真实排序，届时本页会自动显示为 active。</div>
+    <div class="hint" style="margin-top:8px">本页用于解释“为什么没量 / 被降权”和做试算。真实赢家当前仍按出价排序（<code>ECPM_PRIME_RANK=0</code>）；只有显式开闸后 eCPM′ 才参与真实排序，届时本页会自动显示为 active。<b>口径说明</b>：本页是完整公示公式；<a href="/bid-monitor.html">竞价监控</a>页展示的是演示探测的简化口径（质量度三因子合并），以本页为准。</div>
   </div>
 
   <div class="panel">
@@ -97,8 +97,11 @@ pre{background:#0c0d12;border:1px solid var(--line);border-radius:8px;padding:10
 <script>
 var TOKEN = (window.Auth && Auth.token) ? Auth.token() : '';
 var IS_ADMIN = !!(window.Auth && Auth.role && Auth.role() === 'admin');
+// P3 修复（2026-11-03 走查）：TOKEN 在脚本解析期固化——admin.js 异步注入会话时取不到 token，
+// 已登录用户也会被当成未登录（同域 competitor-benchmark 已修同款并留注释）。现每次调用现取。
+function tok(){ return (window.Auth && Auth.token) ? (Auth.token() || '') : TOKEN; }
 function api(path, method, body){
-  var opt = { method: method||'GET', headers: { 'Authorization': 'Bearer '+TOKEN } };
+  var opt = { method: method||'GET', headers: { 'Authorization': 'Bearer '+tok() } };
   if (body) { opt.headers['Content-Type']='application/json'; opt.body = JSON.stringify(body); }
   return fetch(path, opt).then(function(r){
     if (r.status===401){ window.location.href='/login.html'; throw new Error('未登录'); }
@@ -110,7 +113,7 @@ function numv(id, d){ var v=Number(document.getElementById(id).value); return is
 
 function loadStatus(){
   var el = document.getElementById('modeLine');
-  if (!TOKEN) { el.textContent = '未登录：请先登录后查看排序模式。'; return; }
+  if (!tok()) { el.textContent = '未登录：请先登录后查看排序模式。'; return; }
   api('/api/delivery/status').then(function(s){
     if (!s || s.error) { el.textContent = '无法读取排序模式：' + ((s && s.error) || '未知错误'); return; }
     var rank = !!(s.on && s.on.rank);

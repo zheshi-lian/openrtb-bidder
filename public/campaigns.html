@@ -181,11 +181,10 @@
  <div><label>⭐ 转化事件（Conversion Event）</label><select id="event_type" onchange="onEventChange()">
  <option value="" selected>未配置（仅 CPM 目标可用）</option>
  <option value="page_view">page_view · 页面访问</option>
- <option value="generate">generate · 生成 / 使用工具</option>
+ <option value="generate_success">generate_success · 生成 / 使用工具</option>
  <option value="share">share · 分享</option>
  <option value="return_d1">return_d1 · 次日回访</option>
- <option value="registration">registration · 注册</option>
- <option value="lead">lead · 留资</option>
+ <option value="signup">signup · 注册</option>
  <option value="purchase">purchase · 付费</option>
  <option value="__custom">自定义事件…</option>
  </select>
@@ -235,7 +234,7 @@
  </optgroup>
  </select></div>
  <div><label>⭐ 营销目标</label><select id="goal" onchange="onGoalChange()">
- <option value="CPM">曝光 CPM</option><option value="CPA">转化 CPA</option><option value="OCPI">安装 oCPI（目标单次安装成本）</option><option value="ROAS">回收 ROAS（Target ROAS）</option><option value="IMPRESSIONS">目标展示量（按天排期，不按转化出价）</option><option value="IMPRESSIONS">目标展示量（按天排期，不按转化出价）</option>
+ <option value="CPM">曝光 CPM</option><option value="CPA">转化 CPA</option><option value="OCPI">安装 oCPI（目标单次安装成本）</option><option value="ROAS">回收 ROAS（Target ROAS）</option><option value="IMPRESSIONS">目标展示量（按天排期，不按转化出价）</option>
  </select></div>
  <!-- 与账户设置页的 target_cpm_cny 默认值一致（均为 6）：此前建计划默认 7、账户默认 6，
  用户会以为账户里设的目标 CPM 会被回填，实际不会。 -->
@@ -498,7 +497,7 @@
  <div><label style="display:block;margin-bottom:3px">总预算(元)</label><input id="e_budget" type="number" step="0.01" min="0" style="width:100%"></div>
  <div><label style="display:block;margin-bottom:3px">日预算(元)</label><input id="e_dcap" type="number" step="0.01" min="0" style="width:100%"></div>
  <!-- 与创建表单统一为 OCPI：此前这里是 OCPV，编辑一个 oCPI 计划时值不在选项里 → 下拉静默回落成 CPM → 保存后出价目标被改掉 -->
- <div><label style="display:block;margin-bottom:3px">投放目标</label><select id="e_goal" style="width:100%" onchange="onGoalChange()"><option value="CPM">CPM</option><option value="CPA">CPA</option><option value="OCPI">oCPI（目标单次安装成本）</option><option value="ROAS">ROAS</option><option value="IMPRESSIONS">目标展示量（每日）</option></select></div>
+ <div><label style="display:block;margin-bottom:3px">投放目标</label><select id="e_goal" style="width:100%" onchange="onEditGoalChange()"><option value="CPM">CPM</option><option value="CPA">CPA</option><option value="OCPI">oCPI（目标单次安装成本）</option><option value="ROAS">ROAS</option><option value="IMPRESSIONS">目标展示量（每日）</option></select></div>
  <div><label style="display:block;margin-bottom:3px" id="e_bvl">目标 CPM(元)</label><input id="e_bv" type="number" step="0.1" min="0" style="width:100%">
  <button type="button" class="ghost" style="margin-top:4px" onclick="showBidLandscape()">查竞价环境</button>
  <div id="e_blout" class="hint" style="margin-top:4px;max-width:260px"></div></div>
@@ -526,7 +525,7 @@
  <div><label style="display:block;margin-bottom:3px">MMP Partner</label><select id="e_mmp" style="width:100%"><option value="">—</option><option value="appsflyer">AppsFlyer</option><option value="adjust">Adjust</option><option value="singular">Singular</option><option value="kochava">Kochava</option><option value="tenjin">Tenjin</option><option value="branch">Branch</option><option value="skan">Apple SKAN 4.0</option><option value="none">无第三方</option></select></div>
  <div><label style="display:block;margin-bottom:3px">转化事件</label><input id="e_conv_event" list="editEventList" placeholder="page_view / install / purchase" style="width:100%"><!-- 事件名与服务端字典保持一致（字典加载后会用真实字典重建这份 datalist）：
  旧的 generate/registration/roe/ltv7 字典里没有，填了会被标 tier=unmapped、不计入 ROAS。 -->
-<datalist id="editEventList"><option value="page_view"><option value="generate_success"><option value="deep_unlock"><option value="return_d1"><option value="share"><option value="signup"><option value="lead"><option value="install"><option value="purchase"></datalist></div>
+<datalist id="editEventList"><option value="page_view"><option value="generate_success"><option value="deep_unlock"><option value="return_d1"><option value="share"><option value="signup"><option value="install"><option value="purchase"></datalist></div>
  <div><label style="display:block;margin-bottom:3px">Pacing 节奏</label><select id="e_pacing" style="width:100%"><option value="SMOOTH">匀速</option><option value="ASAP">尽快</option><option value="EVEN">均速</option></select></div>
  <div><label style="display:block;margin-bottom:3px">⭐ 投放时区（时段定向按此判定）</label><select id="e_tz" style="width:100%">
  <option value="">服务端本地时区</option>
@@ -833,8 +832,9 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if(!lab || !inp) return;
  if(g === 'CPM'){
  lab.textContent = '目标 CPM(元)';
- inp.placeholder = '目标 CPM，如 7'; inp.min = 0; inp.step = 0.1;
- if(!inp.value) inp.value = '7';
+ // P2 修复（2026-11-03 走查）：默认值/占位与全站统一为 6（账户页 target_cpm_cny=6、注释与表单默认均为 6），此前回填 7 造成口径漂移
+ inp.placeholder = '目标 CPM，如 6'; inp.min = 0; inp.step = 0.1;
+ if(!inp.value) inp.value = '6';
  } else if(g === 'CPA'){
  lab.textContent = '目标 CPA(元)';
  inp.placeholder = '目标 CPA，如 3'; inp.min = 0; inp.step = 0.1;
@@ -856,6 +856,18 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if(bidfloor) bidfloor.style.display = (g === 'CPM') ? '' : 'none';
  if (typeof updateBudgetForecast === 'function') updateBudgetForecast();
  if (typeof updatePreflight === 'function') updatePreflight();
+ }
+ // P2 修复（2026-11-03 走查）：编辑弹窗此前复用 onGoalChange()——那套函数读写的是【创建表单】的
+ // #goal/#bidlabel/#bidvalue：在编辑弹窗里切投放目标不会更新弹窗标签，反而暗改创建表单。
+ // 现改为编辑弹窗独立的 label 联动，且四种出价目标各自有正确名称（此前只区分 IMPRESSIONS/CPM）。
+ function editGoalLabel(g){
+ return g==='CPA' ? '目标 CPA(元)' : g==='OCPI' ? '目标 oCPI(元/安装)' : g==='ROAS' ? '目标 ROAS(倍)'
+ : g==='IMPRESSIONS' ? '每日目标展示量(次)' : '目标 CPM(元)';
+ }
+ function onEditGoalChange(){
+ const g = document.getElementById('e_goal').value;
+ const lab = document.getElementById('e_bvl');
+ if (lab) lab.textContent = editGoalLabel(g);
  }
  // 形态白名单联动（2026-10-30 改多选）：选试玩/互动/AI 形态时显示对应提示
  function onAdTypeChange(){
@@ -885,7 +897,9 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  { event: 'return_d1', label: '次日回访', conversion: true, roas: false },
  { event: 'share', label: '分享', conversion: false, roas: false },
  { event: 'signup', label: '注册', conversion: true, roas: false },
- { event: 'lead', label: '留资', conversion: true, roas: false },
+ // P2 修复（2026-11-03 走查）：删除 'lead'——服务端 event_dict.js 键集无 lead，
+ // 字典失败时选"留资"会落 tier=unmapped 不计 ROAS，与上面注释宣称的目标相悖。
+ // 留资类需求走「自定义」事件（界面会当场说明不计入 ROAS）；若服务端字典将来收编 lead，在此补回。
  { event: 'purchase', label: '付费', conversion: true, roas: true },
  { event: 'install', label: 'App 安装', conversion: true, roas: false },
  ];
@@ -1747,7 +1761,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  $('e_goal').value = g;
  const bv = g==='CPA' ? (c.target_cpa_cny||0) : (g==='CPM' ? (c.target_cpm_cny||0) : (g==='ROAS' ? (c.target_roas||0) : (g==='IMPRESSIONS' ? (c.target_impressions||0) : (c.bid_value||0))));
  $('e_bv').value = bv;
- const _ebl = document.getElementById('e_bvl'); if (_ebl) _ebl.textContent = g==='IMPRESSIONS' ? '每日目标展示量(次)' : '目标 CPM(元)';
+ const _ebl = document.getElementById('e_bvl'); if (_ebl) _ebl.textContent = editGoalLabel(g);
  $('e_bf').value = (c.bid_floor_cny || 0).toFixed(2);
  $('e_bs').value = c.bid_strategy || 'MAX';
  $('e_country').value = c.country || '*';
@@ -2116,9 +2130,11 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  function _crPreviewHtml(c){
  if(!c) return '';
  var t = c.type || '';
+ // P3 修复（2026-11-03 走查）：style 属性内的字体名此前带双引号，直接截断 style="…" 属性，
+ // 2134 行还残留无配对的 </a>、2135 行缺分号——预览样式降级。现改用单引号字体名。
  if (c.media_url && t === 'image') return '<img decoding="async" src="'+c.media_url+'" style="max-width:100%;max-height:130px;display:block;margin:0 auto">';
- if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial')) return '<div style="padding:18px;text-align:center;color:#a5aab5;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif>'+c.media_url+'</a></div>';
- if (t === 'native' || t === 'push') return '<div style="padding:16px;color:#eceef2;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serifcolor:#a5aab5;margin-top:6px;white-space:pre-wrap">'+String(c.content||'')+'</div></div>';
+ if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial')) return '<div style="padding:18px;text-align:center;color:#a5aab5;font-family:\'Montserrat\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'PingFang SC\',\'Microsoft YaHei\',sans-serif">'+c.media_url+'</div>';
+ if (t === 'native' || t === 'push') return '<div style="padding:16px;color:#eceef2;font-family:\'Montserrat\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'PingFang SC\',\'Microsoft YaHei\',sans-serif;margin-top:6px;white-space:pre-wrap">'+String(c.content||'')+'</div>';
  return String(c.content || '');
  }
  function updateCreativePreview(){
@@ -2137,7 +2153,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  else { title='（未配置创意）'; meta='请选择素材库创意，或填写兜底 HTML'; html=''; } }
  if(titleEl) titleEl.textContent=title;
  if(metaEl) metaEl.textContent=meta;
- if(frame) frame.srcdoc = html || '<div style="padding:16px;color:#9aa0ad;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif>（无可预览内容）</div>';
+ if(frame) frame.srcdoc = html || '<div style="padding:16px;color:#9aa0ad;font-family:\'Montserrat\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'PingFang SC\',\'Microsoft YaHei\',sans-serif">（无可预览内容）</div>';
  }catch(e){}
  }
  // 从素材库「挑选模式」返回：一次读取（含来源）后即清，避免刷新后重复套用。
@@ -2250,9 +2266,10 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  const cid = Number(td.getAttribute('data-cid')) || 0;
  if (!map[cid]) return;
  // 只给"投放中的生产计划"加徽标：campState 已渲染在同行，重算一次状态判断即可
+ // P2 修复（2026-11-03 走查）：投放状态在第 14 列（0 基），此前读 cells[13]（LLM意图画像列）→ 徽标永不渲染
  const tr = td.closest('tr');
  if (!tr) return;
- const stTxt = (tr.cells[13] || {}).textContent || '';
+ const stTxt = (tr.cells[14] || {}).textContent || '';
  if (!/投放中/.test(stTxt) || /沙箱/.test(stTxt)) return;
  td.insertAdjacentHTML('beforeend', learnBadge(map[cid]));
  });
@@ -2727,7 +2744,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  (d.skipped ? '<div style="color:#fbbf24;font-size:12px;margin-bottom:8px">⚠ 共 ' + d.total_rows + ' 行，超过单次上限，仅处理前 ' + (d.max_rows || 100) + ' 行；其余 ' + d.skipped + ' 行请另存一份 CSV 再导入。</div>' : '') +
  '<div style="font-size:12px;margin-bottom:4px;color:#9aa0ad">已识别列：</div><div style="margin-bottom:8px">' + mapChips + '</div>' +
  '<div style="font-size:12px;margin-bottom:4px;color:#9aa0ad">未识别列（保留但不参与建计划）：</div><div style="margin-bottom:10px">' + unmapped + '</div>' +
- '<div style="max-height:280px;overflow:auto"><div class="tablewrap"><table style="margin-top:0"><thead><tr><th>#</th><th>计划名</th><th>预算(元)</th><th>日预算</th><th>出价</th><th>国家</th><th>校验</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div></div>';
+ '<div style="max-height:280px;overflow:auto"><div class="tablewrap"><table style="margin-top:0"><thead><tr><th>#</th><th>计划名</th><th>预算(元)</th><th>日预算</th><th>出价</th><th>最近实际出价</th><th>国家</th><th>校验</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div></div>';
  box.style.display = 'block';
  cbtn.disabled = !d.valid_count;
  cbtn.textContent = d.valid_count ? ('确认导入 ' + d.valid_count + ' 条') : '确认导入';

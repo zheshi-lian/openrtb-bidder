@@ -45,7 +45,7 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 <pre>POST /openrtb2/bid
 { "id":"req-ai-1",
   "imp":[{"id":"1","banner":{"w":320,"h":50},
-          "ext":{ "ad_type":"ai_hint",            // 形态：ai_result / ai_inline / ai_followup / ai_hint / ai_reward
+          "ext":{ "ad_type":"ai_hint",            // 形态：ai_result / ai_inline / ai_followup / ai_hint / ai_reward / ai_task
                   "ai_context":{
                     "task_type":"writing",         // 此刻任务类型（自由词，作相关性关键词）
                     "moment":"generating",         // browsing / generating / task_completed / reviewing
@@ -55,18 +55,18 @@ footer{padding:24px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
   "app":{"bundle":"com.your.llmapp","name":"YourLLMApp"},
   "device":{"ua":"…","ip":"203.0.113.9"} }</pre>
 <ul style="color:var(--mut);font-size:13px;padding-left:20px;margin:0">
-<li><b>ai_result</b> 结果页内嵌（≤96px，任务完成后的黄金时刻）｜<b>ai_hint</b> 生成中赞助提示（≤40px，不打断生成）｜<b>ai_reward</b> 自愿激励位｜<b>ai_inline</b> 对话流内嵌｜<b>ai_followup</b> 追问建议位。</li>
+<li>6 个 AI 原生形态：<b>ai_result</b> 结果页内嵌（≤96px，任务完成后的黄金时刻）｜<b>ai_hint</b> 生成中赞助提示（≤40px，不打断生成）｜<b>ai_task</b> 任务奖励位（答对赞助商的问题才解锁，主动注意）｜<b>ai_reward</b> 自愿激励位｜<b>ai_inline</b> 对话流内嵌｜<b>ai_followup</b> 追问建议位。</li>
 <li>响应 <code>ext.intent_rt</code> 回显平台据此解析的实时意图（<code>source:"ai_context"</code>）；无成交时该字段也会返回，便于接入自检。</li>
 <li>更深的端侧交互特征（对话轮次/任务深度）可选接 <code>imp.ext.ai_signals</code>，打断成本会真实进排序（UX_cost）。</li>
 <li><b>优先级</b>：<code>ext.intent_token</code>（一次性）&gt; <code>ai_context</code>（媒体声明）&gt; SDK 行为事件（端侧推断）。</li>
 </ul>
 </div>
 <div class="card">
-<h2 style="margin-top:0">Agent / MCP 接入（规划中 · 2027）</h2>
+<h2 style="margin-top:0">Agent / MCP 接入（沙盒已上线 · 2027 全面开放）</h2>
 <p class="hint" style="margin:0 0 8px">平台正在把撮合层向 <b>AI agent 开放</b>：买方 agent（带预算自动竞价）与卖方 agent（媒体侧自动定价库存）将作为一等交易参与方，进入与人工投放<b>同一套</b> OpenRTB 拍卖、同一条竞价链路 · 清盘价规则结算与 S2S HMAC 双端账本——平台不下场当买方，做的是「所有 agent 的交易所」；授权、限额、频控与结算由平台裁决。</p>
 <ul style="color:var(--mut);font-size:13px;padding-left:20px;margin:0">
-<li><b>现在可用</b>：外部 DSP 自助注册参拍 <code>/api/dsp/register</code>；全部已注册端点见下方目录；接入文档含 <a href="/docs.html#agent" style="color:#c4b5fd">Agent / MCP 章节</a>。</li>
-<li><b>规划中（2027，节奏以此页公告为准）</b>：MCP 接入通道 → agent 专用鉴权与限额体系 → 只读竞价数据沙盒 → 半自动出价 → agent 市场开市。</li>
+<li><b>现在可用（沙盒）</b>：Agent 工具面三端点已上线——<code>GET /api/agent/tools/mcp</code>（MCP tools/list 兼容描述）、<code>POST /api/agent/tools/discover_offers</code>（意图 → 结构化候选集）、<code>POST /api/agent/tools/report_outcome</code>（展示/点击/转化意图回执）；外部 DSP 自助注册参拍 <code>/api/dsp/register</code>；全部已注册端点见下方目录；接入文档含 <a href="/docs.html#agent" style="color:#c4b5fd">Agent / MCP 章节</a>。</li>
+<li><b>规划中（2027，节奏以此页公告为准）</b>：agent 专用鉴权与限额体系 → 只读竞价数据沙盒扩容 → 半自动出价 → agent 市场开市。</li>
 <li><b>原则</b>：agent 与人工同场同规则，无差别对待；竞价参与方类型会在竞价监控中可区分、可审计。</li>
 </ul>
 </div>

@@ -224,9 +224,15 @@ loadDemos();
   try{ var j=localStorage.getItem('applink_admin')||sessionStorage.getItem('applink_admin'); s=j?JSON.parse(j):null; }catch(e){ s=null; }
   if(!s||!s.token){ box.innerHTML=''; return; }
   var M={admin:{cn:'平台运营',home:'/console.html',tone:'#f59e0b'},
-         advertiser:{cn:'广告主',home:'/campaigns.html',tone:'#8b5cf6'},
+         advertiser:{cn:'广告主',home:'/growth-checklist.html?from=login',tone:'#8b5cf6'},
          publisher:{cn:'媒体开发者',home:'/publisher_report.html',tone:'#22c55e'}};
   var m=M[s.type]||{cn:s.type,home:'/home.html',tone:'#64748b'};
+  // P2 修复（2026-11-03 走查）：广告主会话卡此前硬编码跳 /campaigns.html——绕过登录主流程的智能分流
+  // （没开投→开投准备 / 已开投→增长概览），新广告主从会话卡进入仍落一张空计划列表。
+  // 现默认给开投准备，异步用 advertiserHome() 复核：已开投则升级为增长概览。
+  if (s.type === 'advertiser' && typeof advertiserHome === 'function') {
+    advertiserHome(s.token).then(function(h){ var a=document.getElementById('sess-go'); if(a) a.setAttribute('href', h); }).catch(function(){});
+  }
   var other = s.type==='advertiser'
     ? { cn:'媒体开发者', reg:'/register.html#publisher' }
     : (s.type==='publisher' ? { cn:'广告主', reg:'/register.html#advertiser' } : null);
@@ -236,7 +242,7 @@ loadDemos();
     +(other? '需要用到'+other.cn+'链路，请切换账号或<a href="'+other.reg+'" style="color:#c4b5fd">另行注册</a>；两套账号不互通。' : '')
     +'</div>'
     +'<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap">'
-    +'<a href="'+m.home+'" style="background:#8b5cf6;color:#fff;border-radius:7px;padding:6px 13px;text-decoration:none;font-weight:700">继续进入'+m.cn+'后台</a>'
+    +'<a id="sess-go" href="'+m.home+'" style="background:#8b5cf6;color:#fff;border-radius:7px;padding:6px 13px;text-decoration:none;font-weight:700">继续进入'+m.cn+'后台</a>'
     +'<button type="button" id="sess-out" style="background:#1e2129;color:#eceef2;border:1px solid #2a2e3a;border-radius:7px;padding:6px 13px;cursor:pointer;font:inherit">登出并切换账号</button>'
     +'</div></div>';
   var ob=document.getElementById('sess-out');
