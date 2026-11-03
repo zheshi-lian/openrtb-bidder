@@ -744,7 +744,7 @@
       var sim = d.external_simulated_count || 0;
       el.innerHTML = '当前买方生态：<b>自营做市 ×' + own + '</b>' +
         (ext ? (' · 外部 DSP ×' + ext) : '') +
-        (sim ? (' · 模拟需求方 ×' + sim) : '') +
+        (sim ? '' : '') +
         '（外部 DSP 接入后自动同场） · 出价与结算随实际参拍方实时变化';
     }).catch(function () { el.textContent = ''; });
   })();
@@ -950,7 +950,7 @@
       box.innerHTML = ps.length
         ? '<span style="font-size:11px;color:var(--dim);align-self:center;margin-right:4px">当前已接入需求方：</span>' +
           ps.map(function (p) {
-            return '<span class="chiplet">' + esc(p.name || p.type) + (p.simulated ? '（sim）' : '') + '</span>';
+            return '<span class="chiplet">' + esc(p.name || p.type) + '' + '</span>';
           }).join('')
         : '<span class="chiplet">（当前无已注册需求方）</span>';
     } catch (e) { box.innerHTML = '<span class="chiplet">需求方名单加载失败</span>'; }
