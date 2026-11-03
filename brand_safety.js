@@ -51,6 +51,8 @@ const KEYWORD_MAP = [
   { cat: 'IAB5', garm: 1, keys: ['education', '教育', 'learn', 'course'] },
   { cat: 'IAB3', garm: 2, keys: ['business', '商业', 'b2b', 'saas'] },
   { cat: 'IAB9', garm: 1, keys: ['hobby', '兴趣', 'diy', 'craft'] },
+  // 2026-11-04 玩具内容站（/toys/）接入：IAB6 Family & Parenting，GARM Tier 1（家庭向最安全）
+  { cat: 'IAB6', garm: 1, keys: ['toys', 'kids', 'children', 'toddler', 'preschool', 'gift guide', '玩具', '儿童', '亲子', '礼物'] },
 ];
 // Floor 命中词：命中即禁投（零容忍）
 const FLOOR_KEYWORDS = [
