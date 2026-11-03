@@ -130,6 +130,18 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
         <div class="tablewrap"><table><thead><tr><th>类型</th><th>积分</th><th>曝光</th><th>时间</th></tr></thead><tbody id="ledger"><tr><td colspan="4" class="dim">暂无</td></tr></tbody></table></div>
       </div>
 
+      <div class="card" style="border-color:#5c2020">
+        <h3 style="color:#f87171">② 反作弊验证（亲自攻击一下——全部会被服务端拒绝）</h3>
+        <div class="dim" style="margin-bottom:10px">先正常看完一次广告拿到令牌，再点下面的按钮伪造请求。服务端的裁决理由会原样展示——<b>客户端声称"已看完"没有用，令牌与签名说了算</b>。</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="ghost" id="atk1" style="border-color:#5c2020;color:#f87171">伪造：不带令牌</button>
+          <button class="ghost" id="atk2" style="border-color:#5c2020;color:#f87171">伪造：篡改令牌</button>
+          <button class="ghost" id="atk3" style="border-color:#5c2020;color:#f87171">伪造：谎报完播时长</button>
+          <button class="ghost" id="atk4" style="border-color:#5c2020;color:#f87171">重放：令牌二次兑换</button>
+        </div>
+        <pre id="atkLog" style="margin-top:10px">先完成一次正常完播 ↑</pre>
+      </div>
+
       <div class="card">
         <h3>最近一次请求/响应</h3>
         <pre id="log">—</pre>
@@ -239,6 +251,30 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
       .then(function () { step(2, 'run'); $('watchState').textContent = '播放中（看完才发积分）'; $('skip').disabled = false; })
       .catch(function (e) { say('竞价失败: ' + e.message); });
   }
+
+  // ── 反作弊攻击演示（2026-11-03 收编）：四种伪造全部被服务端拒绝 ──
+  function atk(name, payloadOverride, expectPass) {
+    if (!CUR.impid) { $('atkLog').textContent = '请先正常看完一次广告（拿到真实令牌），再攻击。'; return; }
+    var payload = { publisher: app(), imp_id: CUR.impid, cid: CUR.cid, rw: CUR.rw, watched_ms: CUR.duration || 15000, duration_ms: CUR.duration || 15000, device_fp: 'demo_fp_' + subjectHash() };
+    if (payloadOverride) { for (var k in payloadOverride) payload[k] = payloadOverride[k]; }
+    return fetch('/api/reward/demo-complete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Api-Key': key() },
+      body: JSON.stringify(payload),
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      $('atkLog').textContent = name + '\n→ 服务端裁决：' + (j.ok ? '⚠ 意外通过（这不该发生，请报告）' : '已拒绝 ✓ 理由：' + (j.why || j.error || '校验不通过')) + '\n\n提交内容：' + JSON.stringify(payloadOverride || payload, null, 1);
+      refresh();
+    }).catch(function (e) { $('atkLog').textContent = name + '\n→ 请求失败：' + e.message; });
+  }
+  document.getElementById('atk1').onclick = function () { atk('攻击 1 · 不带令牌', { rw: null }); };
+  document.getElementById('atk2').onclick = function () {
+    var parts = (CUR.rw || 'a.b.c').split('.');
+    var sig = parts[1] || '';
+    var flipped = sig ? sig.replace(/.$/, function (c) { return c === 'a' ? 'b' : 'a'; }) : 'tampered';
+    parts[1] = flipped;
+    atk('攻击 2 · 篡改令牌签名', { rw: parts.join('.') });
+  };
+  document.getElementById('atk3').onclick = function () { atk('攻击 3 · 谎报完播（只看了 1ms）', { watched_ms: 1 }); };
+  document.getElementById('atk4').onclick = function () { atk('攻击 4 · 令牌重放（二次兑换）', {}); };
 
   // ③ 完播 → 服务端结算 → ④ 发积分
   function settle() {
