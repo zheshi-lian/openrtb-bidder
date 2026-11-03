@@ -32,9 +32,20 @@ async function initTables() {
     PRIMARY KEY (campaign_id, objective))`).catch(() => {});
 }
 function key(cid, obj) { return `${Number(cid) || 0}:${obj}`; }
+// 偏置项播种（2026-11-04 数据飞轮）：新塔权重全 0 → sigmoid(0)=0.5，一旦开始学习，
+// pCTR 会从行业先验 1% 瞬间跳到 ~50% 再慢慢走回来（在线首小时出价被放大数十倍）。
+// 把 bias 特征（x[0] 恒 1）播种到先验的 log-odds / 先验值，第一次学习前 predict 恒等于
+// 行业先验（与 DEFAULT_* 分支数值一致），学习后平滑偏离——零行为突变。
 function wOf(cid, obj) {
   let m = towers.get(key(cid, obj));
-  if (!m) { m = { w: new Array(fs.DIM).fill(0), n: 0, dirty: false }; towers.set(key(cid, obj), m); }
+  if (!m) {
+    const w = new Array(fs.DIM).fill(0);
+    if (obj === 'ctr') w[0] = Math.log(DEFAULT_PCTR / (1 - DEFAULT_PCTR));        // log-odds(1%) ≈ -4.595
+    else if (obj === 'cvr') w[0] = Math.log(DEFAULT_PCVR / (1 - DEFAULT_PCVR));   // log-odds(5%) ≈ -2.944
+    else if (obj === 'val') w[0] = DEFAULT_PLTV_CNY;                              // 价值塔线性输出，单位 CNY
+    m = { w, n: 0, dirty: false };
+    towers.set(key(cid, obj), m);
+  }
   return m;
 }
 function sigmoid(z) { return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z)))); }
@@ -94,8 +105,10 @@ function learn(cid, x, sample) {
   for (let i = 0; i < gv.w.length; i++) gv.w[i] += LR.cvr * ev * (x[i] || 0) - L2 * gv.w[i];
   gv.n++; gv.dirty = true;
 
-  // 价值塔：仅转化样本，回归到 CNY（除以 1e6 量纲，避免梯度爆炸）
-  if (conv) {
+  // 价值塔：仅【有金额】的转化样本，回归到 CNY（除以 1e6 量纲，避免梯度爆炸）。
+  // 0 金额转化（rewarded_complete 等互动转化，conv_log.amount=0）只进 CTR/CVR 塔教"转化概率"，
+  // 不进价值塔——否则 46% 的转化都带着 y=0 学价值，pLTV 会被系统性拖向 0，ROAS 出价随之塌缩。
+  if (conv && Number(valueMicros) > 0) {
     const l = wOf(cid, 'val');
     const y = Number(valueMicros || 0) / 1e6;
     const el = y - dot(l.w, x);

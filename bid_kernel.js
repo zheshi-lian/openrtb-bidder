@@ -476,11 +476,14 @@ async function scoreOwnDemand(brArg, opts = {}) {
         floorMicros, targetCpm: c.target_cpm_micros, bidMicros: base,
         publisher: bsCtx.publisher, creativeId: 0,
         noPersonalization: !!(br.ext && br.ext.no_personalization),
-        stats: { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 },
+        // 真实历史表现计数（2026-11-04 数据飞轮）：campaign_store 快照内取近 7 天 曝光/点击/转化。
+        // 此前硬编码全 0 → campaign_ctr/campaign_cvr 特征与 pCVR 物理平滑兜底永远等于先验常数。
+        stats: campaignStore.statsOf(c.id),
         behavior: _beh,                                   // v4 行为特征（缺失=全 0，冷启动中性）
         hour: new Date().getHours(),
       };
-      const pred = ml.mo.predict(c.id, ml.fs.compute(mlCtx));
+      const mx = ml.fs.compute(mlCtx);                    // 本次决策用的 v4 特征向量：随胜出行落 bid_win_log.feat_ml，
+      const pred = ml.mo.predict(c.id, mx);               // 点击/转化回流时 attachLabel 用它回填带标签样本（学习也从它来）
       // 离线预训练权重接入在线：用真实公开集训(cold-start 先验)的 pCTR/pCVR 覆盖 LR 先验
       // v3：把本次请求的 AI 交互特征透传给神经模型（与导出/训练侧同口径）
       const np = neuralBridge.predict(c, { base, format: (imp.ext && imp.ext.ad_type) || 'banner', hour: mlCtx.hour, ai: _ai });
@@ -539,6 +542,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // （原先对全部候选各算一次 featureVector+modelMul，纯属浪费 CPU）
       const cand = {
         c, bidMicros, score, source: rel.source,
+        mx,   // 决策向量（与 pred 同一 compute 结果）——胜出后进 bid.ext.feat_ml，数据飞轮标签回填的数据源
         pcvr: pred.pcvr, pctr: pred.pctr, pltv: pred.pltv_micros, pctcvr: pred.pctcvr,
         neural: !!pred.neural,   // 是否由神经预估驱动（回落 LR 时为 false），用于响应可解释性
         shade: shaded.shade, pWin: shaded.pWin, basis: bd.basis, bidAdjust: gate.bidAdjust, lowRel: score < __K.MIN_RELEVANCE,
@@ -705,6 +709,9 @@ async function scoreOwnDemand(brArg, opts = {}) {
             cid: best.c.id, advertiser: best.c.advertiser || '',
             intent_score: best.score, intent_source: best.source,
             model_mul: Number(best.modelMul.toFixed(3)), pcvr: Number(best.pcvr.toFixed(4)), feat: best.fx, landing,
+            // ml 决策向量（29 维 v4）：回流侧 attachLabel/学习的特征源。旧 feat 是旧单模型 8 维向量，
+            // 与 ml 特征空间不同维度——此前标签回填按 29 维闸门校验 feat，静默全挂（79% 转化进不了模型）
+            feat_ml: Array.isArray(best.mx) ? best.mx : null,
             variant_id: cv ? cv.id : null,
             adm_type: (imp.ext && imp.ext.ad_type) || (cv ? cv.format : 'html'),
             ad_format: cv ? String(cv.format) : (best.c.format || 'html'),

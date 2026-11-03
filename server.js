@@ -717,10 +717,12 @@ function flushLog(kind) {
   // product_key（2026-10-26）：产品维度归因列，SSP 请求/胜出行各带一份（详见 schema 处注释）。
   // cats（2026-10-27）：请求侧生效品类并集（逗号分隔），品类库存覆盖/cat_missing_rate 的数据源。
   // traffic_class（2026-11-01）：真人/代理流量分类（human/suspect/bot/unknown），反作弊门禁副产品，广告主报表透出真人曝光占比。
-  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+  // feat_ml（2026-11-04 数据飞轮）：竞价决策用的 ml v4 29 维特征向量——点击/转化回流时
+  // attachLabel 用它回填带标签训练样本（feat 是旧单模型 8 维向量，维度不符 ml 特征空间，不可混用）。
+  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
   const sql = 'INSERT INTO ' + t + ' ' +
     (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test,product_key,cats)'
-                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner,traffic_class)') +
+                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,feat_ml,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner,traffic_class)') +
     ' VALUES ' + rows.map(() => ph).join(',');
   // 【P0 修复：日志可靠性】原实现 `.catch(() => {})` 静默吞掉落库失败，导致"已扣费但无胜出行"
   // 的永久孤儿账本（走查发现孤儿 ¥175,929 = 平台级总额 3.27 倍）。现改为记录失败并暴露指标，
@@ -1386,6 +1388,9 @@ async function init() {
     await pool.query(`CREATE TABLE IF NOT EXISTS bid_win_log (
       id BIGINT AUTO_INCREMENT PRIMARY KEY, campaign_id INT, creative_id INT,
       imp_id VARCHAR(64), price_micros BIGINT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);
+    // ml 决策向量（2026-11-04 数据飞轮）：29 维 v4 特征向量随胜出行落库，
+    // 点击/转化回流时 attachLabel 用它回填带标签训练样本（旧 feat 是 8 维旧模型向量，不可混用）
+    await pool.query('ALTER TABLE bid_win_log ADD COLUMN feat_ml MEDIUMTEXT NULL').catch(() => {});
     // 激励视频令牌表：issued 记录签发，used 防重放（同一 impid 只能兑换一次奖励）
     // device_fp：令牌与设备指纹绑定，跨设备重放直接拒绝（S2S 仍挡不住"多设备构造真实播放"，靠指纹层兜底）
     await pool.query(`CREATE TABLE IF NOT EXISTS rw_token (
@@ -2474,7 +2479,12 @@ async function embedCached(text) {
   return v;
 }
 
-// 学习化 eCPM：基于近 7 天历史转化表现动态调整出价系数（冷启动先验=1，样本足时由行为接管）
+// 学习化 eCPM：基于近 7 天历史转化表现动态调整出价系数（冷启动先验=1，样本足时由行为接管）。
+// 2026-11-04 改贝叶斯收缩：原硬阈值 `clicks>=20 才生效` 在小流量平台等于永不生效
+//（全平台 7 天仅 16 次点击，没有任何计划能过线）。现在用 Beta-Binomial 收缩估计点击→转化率：
+//   cvrS = (conv + p0·k) / (clicks + k)，p0=0.05（先验 CVR），k=20（先验强度）
+// 0 点击 → cvrS=p0 → factor 恰为 1（先验即中性）；样本越多越接近实测 CVR，方向与旧公式一致。
+const PERF_PRIOR_CVR = 0.05, PERF_PRIOR_K = 20;
 const perfCache = new Map();
 async function perfFactor(cid) {
   const now = Date.now();
@@ -2485,8 +2495,8 @@ async function perfFactor(cid) {
       "SELECT COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='conversion'),0) conv FROM conv_log WHERE campaign_id=? AND created_at > NOW()-INTERVAL 7 DAY",
       [cid]);
     const clicks = Number(s.clicks) || 0, conv = Number(s.conv) || 0;
-    let factor = 1;
-    if (clicks >= 20) factor = Math.max(0.7, Math.min(1.3, 0.7 + (conv / clicks) * 6));
+    const cvrS = (conv + PERF_PRIOR_CVR * PERF_PRIOR_K) / (clicks + PERF_PRIOR_K);
+    const factor = Math.max(0.7, Math.min(1.3, 0.7 + cvrS * 6));
     perfCache.set(cid, { factor, ts: now });
     return factor;
   } catch (e) { return 1; }

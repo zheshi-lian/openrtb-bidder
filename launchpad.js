@@ -17,6 +17,7 @@ const llm = require('./llm');
 const storeIntel = require('./store_intel');
 const aiGrowth = require('./ai_growth');
 const i18n = require('./creative/i18n');
+const ml = require('./ml');   // 数据飞轮（2026-11-04）：launchpad 归因转化同步喂多目标塔（与 conv_log 入账同口径）
 
 let pool = null;
 function attachPool(p) { pool = p; }
@@ -501,9 +502,13 @@ async function ingestAttribution({ runId, partner, payload, query, ip }) {
     [rid, cid, impId, clickId, p, event.slice(0, 32), revenue, dedupe.slice(0, 128), JSON.stringify({ body, query, ip }).slice(0, 4000)]);
   // 同步写平台归因事实表（conv_log），让既有 ML/报表口径可用
   if (cid > 0 && r.affectedRows > 0 && (event === 'install' || event === 'purchase')) {
+    // ⚠2026-11-04 修复两处：① conv_log.amount 口径是【元】（perfFactor/goalMultiplier/ROAS 全按元读），
+    //   原来写 Math.round(revenue*1e6) 把元当 micros 放大了一百万倍，一条 ¥5 purchase 能把该计划
+    //   ROAS 抬到天文数字；② 此前不喂 ml 塔 → launchpad 转化永远进不了模型。
     await pool.query(
       `INSERT INTO conv_log (imp_id,campaign_id,type,amount,created_at) VALUES (?,?,?,?,NOW())`,
-      [impId || dedupe, cid, event === 'install' ? 'conversion' : 'conversion', Math.round(revenue * 1e6)]).catch(() => {});
+      [impId || dedupe, cid, 'conversion', Math.max(0, Number(revenue) || 0)]).catch(() => {});
+    try { ml.onConversion(String(impId || dedupe), Math.round((Number(revenue) || 0) * 1e6)).catch(() => {}); } catch (e) {}
   }
   return { ok: true, inserted: r.affectedRows, event, run_id: rid, dedupe_key: dedupe };
 }

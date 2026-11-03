@@ -4,6 +4,8 @@
 'use strict';
 const crypto = require('crypto');
 const security = require('./security');
+const ml = require('./ml');   // 数据飞轮（2026-11-04）：完播=conv_log 里的转化事实（占全平台转化 ~46%），
+                              // 此前只喂 bidModel/creativeAb，多目标塔收不到这批正样本 → CVR 学习断流
 
 let app, pool, PORT, S2S_ENFORCE, S2S_TTL_MS, RW_MIN_RATIO, RW_MAX_RATIO, s2sSign, rwVerify,
   advertiserOfImp, fpRisk, bidModel, creativeAb, retarget, demoMod, astroRelayMod, publisherOrApiKey, normalizeDomain;
@@ -57,6 +59,7 @@ app.post('/s2s/reward', async (req, res) => {
       await pool.query("INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,event_name) VALUES ('conversion',?,?,?,?,?)", [cid ? Number(cid) : null, pub, String(impid), 0, 'rewarded_complete']);
       bidModel.trainConversion(String(impid)).catch(() => {});
       creativeAb.bump(String(impid), 'conversions').catch(() => {});
+      ml.onConversion(String(impid), 0).catch(() => {});   // 数据飞轮：完播转化进塔（amount=0，价值塔按 >0 金额门槛跳过，只教 CVR）
       // 排除受众回填（2026-10-24）：S2S 完播=转化，设备进"已转化"集合
       try {
         const [[srow]] = await pool.query('SELECT device_id FROM bid_win_log WHERE imp_id=?', [String(impid)]).catch(() => [[]]);
@@ -311,6 +314,7 @@ app.post('/ssp/reward', async (req, res) => {
       await pool.query("INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,event_name) VALUES ('conversion',?,?,?,?,?)", [cid ? Number(cid) : null, pub, String(impid), 0, 'rewarded_complete']);
       bidModel.trainConversion(String(impid)).catch(() => {});
       creativeAb.bump(String(impid), 'conversions').catch(() => {});
+      ml.onConversion(String(impid), 0).catch(() => {});   // 数据飞轮：完播转化进塔（amount=0，价值塔按 >0 金额门槛跳过，只教 CVR）
       // 排除受众回填（2026-10-24）：完播=转化，设备进"已转化"集合（与其它转化入账点同一口径）
       try {
         const [[rrow]] = await pool.query('SELECT device_id FROM bid_win_log WHERE imp_id=?', [String(impid)]).catch(() => [[]]);

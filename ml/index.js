@@ -54,6 +54,12 @@ function bid(cid, ctx, opts = {}) {
 }
 
 // ───────── 回流学习 ─────────
+// 三事件学习轴（2026-11-04 数据飞轮收口，此前 ml.learn 全仓无生产调用者 → 五张 ML 表恒 0 行）：
+//   曝光 → onWin：负样本，纯内存 SGD 无 I/O，每次胜出都学（CTR 塔负例的唯一来源；采样只限【落库】不限【学习】）
+//   点击 → onClick：标签回填/落库 + 从落库向量学正样本
+//   转化 → onConversion：同上（CVR/价值塔正样本）
+// 已知取舍：同一曝光先学负样本、后到点击再学正样本 = 每个点击多一条幻影负例，
+// 偏差量级 ≤ 点击率（~1%），方向为系统性低估、可被校准层吸收；换来的是零缓冲的实时学习。
 async function learn(cid, ctx, sample) {
   const x = fs.compute(ctx);
   mo.learn(cid, x, sample);
@@ -61,12 +67,41 @@ async function learn(cid, ctx, sample) {
   const m = registry.active('pCVR') || { model_id: 'pCVR:default' };
   registry.logPrediction(m.model_id, mo.predict(cid, x).pcvr, sample && sample.conv ? 1 : 0);
 }
+// 从落库特征行学习：点击/转化发生时请求上下文已不在现场，学习只能用落库向量——
+// 这正是"落库向量必须=决策向量"（feat_ml / logVec）的原因。
+async function learnFromLog(impId, sample) {
+  const row = await fs.rowForImp(impId);
+  if (!row) return false;
+  const cid = Number(row.entityId) || 0;
+  mo.learn(cid, row.x, sample);
+  const m = registry.active('pCVR') || { model_id: 'pCVR:default' };
+  try { registry.logPrediction(m.model_id, mo.predict(cid, row.x).pcvr, sample && sample.conv ? 1 : 0); } catch (e) {}
+  return true;
+}
+// 曝光胜出即学负样本（bid_kernel 决策向量经 bid.ext.feat_ml 原样回传，不落库、不采样）
+async function onWin(cid, x) {
+  if (!Array.isArray(x) || x.length !== fs.DIM) return false;
+  mo.learn(Number(cid) || 0, x, { click: 0, conv: 0 });
+  return true;
+}
 async function onImpression(impId, cid, ctx) {
   const x = fs.compute(ctx);
   return fs.log('campaign', cid, ctx, impId) || x;
 }
-async function onClick(impId) { await fs.attachLabel(impId, { click: 1 }); }
-async function onConversion(impId, valueMicros) { await fs.attachLabel(impId, { click: 1, conv: 1, valueMicros }); }
+// 落"决策用的那个向量"（feat_ml 回传路径），v5 双写按请求侧 ai_signals 补算
+async function onImpressionVec(impId, cid, x, ctx5) {
+  return fs.logVec('campaign', cid, impId, x, { ctx5 });
+}
+async function onClick(impId) {
+  const r = await fs.attachLabel(impId, { click: 1 });
+  await learnFromLog(impId, { click: 1, conv: 0 });
+  return r;
+}
+async function onConversion(impId, valueMicros) {
+  const r = await fs.attachLabel(impId, { click: 1, conv: 1, valueMicros });
+  await learnFromLog(impId, { click: 1, conv: 1, valueMicros });
+  return r;
+}
 
 async function refitCalibration() {
   const rows = await fs.trainingSet({ sinceDays: 7, limit: 50000 });
@@ -113,7 +148,7 @@ function snapshot() {
 }
 
 module.exports = {
-  attachPool, init, startWorkers, score, bid, learn,
-  onImpression, onClick, onConversion, refitCalibration, snapshot,
+  attachPool, init, startWorkers, score, bid, learn, learnFromLog, onWin,
+  onImpression, onImpressionVec, onClick, onConversion, refitCalibration, snapshot,
   fs, mo, cal, bandit, registry, neuralBridge,
 };

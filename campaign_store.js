@@ -11,6 +11,7 @@ const MIN_RELEVANCE = 0.05;
 let _snap = {
   byId: new Map(), byCat: new Map(), byGeo: new Map(),
   pol: new Map(), spend: new Map(), perf: new Map(), del: new Map(), cv: new Map(), gm: new Map(), cids: new Map(), cfmt: new Map(),
+  st: new Map(),   // ml 特征 stats（近 7 天 曝光/点击/转化 + 计划年龄；首刷前为空 → statsOf 回落全 0）
   ts: 0, ok: false,
 };
 let _timer = null, _opts = null;
@@ -149,7 +150,36 @@ async function refresh() {
       for (const g of geoKeys) _add(byGeo, g, c.id);                            // '*' = 不限国家匹配任意请求
     }
     const pol = new Map(), spend = new Map(), perf = new Map(), del = new Map(), cv = new Map(), gm = new Map();
+    // ── ml 特征 stats（2026-11-04 数据飞轮）：近 7 天 曝光(以胜出行计)/点击/转化 真实计数 + 计划年龄 ──
+    // 喂 feature_store 的 campaign_ctr/campaign_cvr 特征与 bid_kernel 的 pCVR 物理平滑兜底。
+    // 此前 bid_kernel.mlCtx.stats 硬编码全 0 → 模型永远把"计划历史表现"看成先验常数。
+    // 两次 GROUP BY 批量取全量计划，随快照 3s 周期刷新，热路径 statsOf 同步读零 I/O。
+    const st = new Map();
+    try {
+      const [impRows] = await pool.query(
+        "SELECT campaign_id cid, COUNT(*) n FROM bid_win_log WHERE campaign_id>0 AND created_at > NOW() - INTERVAL 7 DAY GROUP BY campaign_id");
+      (impRows || []).forEach(r => {
+        const k = Number(r.cid) || 0;
+        if (k) { if (!st.has(k)) st.set(k, { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 }); st.get(k).cImps = Number(r.n) || 0; }
+      });
+      const [cvRows] = await pool.query(
+        "SELECT campaign_id cid, SUM(type='click') clicks, SUM(type='conversion') conv FROM conv_log WHERE campaign_id>0 AND created_at > NOW() - INTERVAL 7 DAY GROUP BY campaign_id");
+      (cvRows || []).forEach(r => {
+        const k = Number(r.cid) || 0;
+        if (k) {
+          if (!st.has(k)) st.set(k, { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 });
+          const s = st.get(k);
+          s.cClicks = Number(r.clicks) || 0; s.cConv = Number(r.conv) || 0;
+        }
+      });
+    } catch (e) {}   // stats 查询失败 → 全 0（与旧行为一致），绝不影响快照主流程
     for (const c of rows) {
+      { // 计划年龄（start_date 为 ms 纪元；0/缺失 = 0，冷启动中性）
+        const s = st.get(c.id) || { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 };
+        const _sd = c.start_date instanceof Date ? c.start_date.getTime() : (Number(c.start_date) || 0);
+        s.ageDays = _sd > 0 ? Math.max(0, (Date.now() - _sd) / 86400000) : 0;
+        st.set(c.id, s);
+      }
       try { pol.set(c.id, await brandSafety.policy(c.id)); } catch (e) { pol.set(c.id, null); }
       try { spend.set(c.id, Number(c.daily_cap_micros) > 0 ? await todaySpend(c.id) : 0); } catch (e) { spend.set(c.id, 0); }
       try { perf.set(c.id, await perfFactor(c.id)); } catch (e) { perf.set(c.id, 1); }
@@ -190,7 +220,7 @@ async function refresh() {
         if (r.format) cfmt.get(r.campaign_id).add(String(r.format).toLowerCase());
       });
     } catch (e) {}
-    _snap = { byId, byCat, byGeo, pol, spend, perf, del, cv, gm, cids, cfmt, ts: Date.now(), ok: true };
+    _snap = { byId, byCat, byGeo, pol, spend, perf, del, cv, gm, cids, cfmt, st, ts: Date.now(), ok: true };
   } catch (e) { console.error('[campaignStore] refresh failed:', e.message); }
 }
 
@@ -239,6 +269,8 @@ function getCandidates(ctxCat, ctxCountry, test, opts) {
 
 const policyOf = (id) => _snap.pol.get(id);
 const spendOf = (id) => _snap.spend.get(id) || 0;
+// 计划近 7 天真实表现计数（ml 特征 stats；无数据=全 0 冷启动中性）
+const statsOf = (id) => _snap.st.get(Number(id) || 0) || { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 };
 const perfOf = (id) => _snap.perf.get(id);
 const goalMultOf = (id) => _snap.gm.get(id) || 1;
 const deliveryOf = (id) => _snap.del.get(id);
@@ -288,4 +320,4 @@ function start(opts) {
 }
 function stop() { if (_timer) clearInterval(_timer); _timer = null; }
 
-module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, formatsOf, ready, snapshot, MIN_RELEVANCE, noteBid, lastBidOf, noteSkip, skipsOf, normGeo };
+module.exports = { start, stop, refresh, getCandidates, policyOf, spendOf, statsOf, perfOf, goalMultOf, deliveryOf, creativeOf, creativeIdsOf, formatsOf, ready, snapshot, MIN_RELEVANCE, noteBid, lastBidOf, noteSkip, skipsOf, normGeo };

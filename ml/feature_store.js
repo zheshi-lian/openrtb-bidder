@@ -178,26 +178,64 @@ async function log(entityType, entityId, ctx, impId = '', provenance = 'real') {
   }
   return x;
 }
+// 直接落"已算好的向量"（2026-11-04 数据飞轮）：竞价决策时 bid_kernel 已算出本次用的 v4 向量，
+// 随胜出行落 bid_win_log.feat_ml 后回流侧原样回传——落库行与决策行严格同一向量，零 skew。
+// ctx5 仅用于 v5 双写（请求侧 ai_signals 段），不影响 v4 行本身。
+async function logVec(entityType, entityId, impId, x, opts = {}) {
+  if (!pool) return null;
+  const v = (Array.isArray(x) && x.length === DIM) ? x : null;
+  if (!v) return null;
+  const prov = (!opts.provenance || opts.provenance === 'real') ? 'real' : String(opts.provenance).slice(0, 16);
+  await pool.query(
+    `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features,provenance) VALUES (?,?,?,?,?,?)`,
+    [entityType, String(entityId), String(impId), FEATURE_VERSION, JSON.stringify(v), prov]).catch(() => {});
+  if (opts.ctx5 && opts.ctx5.aiSignals) {
+    await pool.query(
+      `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features,provenance) VALUES (?,?,?,?,?,?)`,
+      [entityType, String(entityId), String(impId), FEATURE_VERSION_V5, JSON.stringify(computeV5(opts.ctx5)), prov]).catch(() => {});
+  }
+  return v;
+}
+// 取某次曝光已落库的 v4 特征行（标签回流后喂塔学：点击/转化事件发生时 ctx 已不在现场，
+// 学习只能从落库向量来——这也是"落库向量必须=决策向量"的原因）。
+async function rowForImp(impId) {
+  if (!pool || !impId) return null;
+  const [rows] = await pool.query(
+    `SELECT entity_id, features FROM ml_feature_log WHERE imp_id=? AND feature_version=? AND label_click IS NOT NULL ORDER BY id DESC LIMIT 1`,
+    [String(impId), FEATURE_VERSION]).catch(() => [[]]);
+  const r = rows && rows[0];
+  if (!r) return null;
+  const x = safeJson(r.features);
+  if (!Array.isArray(x) || x.length !== DIM) return null;
+  return { entityId: r.entity_id, x };
+}
 // 标签回流：点时间正确——标签只能来自"该曝光之后"的行为
+// 返回 {matched, backfilled} 供上层判断（matched=已有特征行被打上标签；backfilled=从胜出行补了一条带标签样本）
 async function attachLabel(impId, { click, conv, valueMicros }) {
-  if (!pool || !impId) return;
+  if (!pool || !impId) return { matched: false, backfilled: false };
   const [r] = await pool.query(
     `UPDATE ml_feature_log SET label_click=?, label_conv=?, label_value_micros=? WHERE imp_id=?`,
     [click == null ? null : (click ? 1 : 0), conv == null ? null : (conv ? 1 : 0), conv ? (valueMicros || 0) : 0, String(impId)]).catch(() => [{}]);
   // 闭环补漏：曝光特征按采样率落库（默认 20%），未采中的曝光被点击/转化时 UPDATE 匹配不到行，
-  // 标签就此丢失（约 80% 的正样本进不了训练集）。bid_win_log.feat 保存了胜出时的同一套特征向量
-  // （在线 compute() 写入，无 skew），这里用它回填一条带标签的完整样本。
+  // 标签就此丢失（约 80% 的正样本进不了训练集）。bid_win_log.feat_ml 保存了胜出决策用的同一套
+  // v4 向量（bid_kernel compute() 写入，零 skew），这里用它回填一条带标签的完整样本。
+  // ⚠2026-11-04 修复：此前读的是 feat（旧单模型 8 维向量），长度 ≠ DIM(29) 闸门永假 →
+  //   回填静默全挂，70 条转化只有 15 条进了特征表（其余 55 条全靠采样命中）。
+  let backfilled = false;
   if (r && r.affectedRows === 0) {
     try {
-      const [[w]] = await pool.query('SELECT campaign_id, feat FROM bid_win_log WHERE imp_id=? LIMIT 1', [String(impId)]);
-      if (w && w.feat && safeJson(w.feat) && Array.isArray(safeJson(w.feat)) && safeJson(w.feat).length === DIM) {
+      const [[w]] = await pool.query('SELECT campaign_id, feat_ml FROM bid_win_log WHERE imp_id=? LIMIT 1', [String(impId)]);
+      const vec = w ? safeJson(w.feat_ml) : null;
+      if (Array.isArray(vec) && vec.length === DIM) {
         await pool.query(
           `INSERT INTO ml_feature_log (entity_type,entity_id,imp_id,feature_version,features,label_click,label_conv,label_value_micros) VALUES ('campaign',?,?,?,?,?,?,?)`,
-          [String(w.campaign_id || 0), String(impId), FEATURE_VERSION, w.feat,
+          [String(w.campaign_id || 0), String(impId), FEATURE_VERSION, JSON.stringify(vec),
            click == null ? null : (click ? 1 : 0), conv == null ? null : (conv ? 1 : 0), conv ? (valueMicros || 0) : 0]).catch(() => {});
+        backfilled = true;
       }
     } catch (e) { /* 回填失败不影响主链路 */ }
   }
+  return { matched: !!(r && r.affectedRows > 0), backfilled };
 }
 async function trainingSet({ sinceDays = 7, limit = 50000, objective = 'conv' } = {}) {
   if (!pool) return [];
@@ -213,7 +251,15 @@ async function trainingSet({ sinceDays = 7, limit = 50000, objective = 'conv' } 
     valueMicros: Number(r.label_value_micros) || 0,
   })).filter(r => Array.isArray(r.x) && r.x.length === DIM);
 }
-function safeJson(s) { try { return JSON.parse(s); } catch (e) { return null; } }
+// JSON 列兼容解析（2026-11-04 修复）：mysql2 会把 JSON 类型列自动解析成 JS 对象/数组，
+// 此前对它再 JSON.parse(String(arr)) 必然抛错 → 返回 null → rowForImp/trainingSet/saveRef
+// 全部静默空转（点击/转化的 learnFromLog 学不到向量，校准与 PSI 也永远拿不到训练集）。
+// MEDIUMTEXT 列（如 bid_win_log.feat_ml）仍是字符串，走正常 parse。
+function safeJson(s) {
+  if (s == null) return null;
+  if (Array.isArray(s) || typeof s === 'object') return s;
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
 
 // ───────── 漂移监控：PSI（Population Stability Index）─────────
 // 经验阈值：<0.1 稳定；0.1~0.25 需关注；>0.25 显著漂移（该重训了）
@@ -277,6 +323,6 @@ async function driftReport(threshold = 0.25) {
 module.exports = {
   FEATURE_VERSION, DIM, NAMES, FEATURES,
   FEATURE_VERSION_V5, AI_FEATURES, AI_DIM, computeV5,
-  attachPool, initTables, compute, normalize, log, attachLabel, trainingSet,
+  attachPool, initTables, compute, normalize, log, logVec, rowForImp, attachLabel, trainingSet,
   psi, observeOnline, saveRef, driftReport, smoothRate, clamp01, h,
 };
