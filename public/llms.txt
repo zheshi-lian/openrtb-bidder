@@ -21,6 +21,7 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [全部免费产品](https://dellai.xyz/free-tools.html)：10 个免费工具的单一入口页，含产品说明、使用方式与媒体合作信息。
 - [AI 星座运势 · 互动版](https://dellai.xyz/tool/astrology.html)：选星座与周期，生成今日 / 本周 / 本月运势；分享解锁深度解析，本地保存最近看过。
 - [AI 星座运势 · 12 星座站](https://dellai.xyz/tool/astro/)：12 个独立星座页，含性格、元素、守护星、今日运势入口与分享卡片；适合搜索长尾与社交分享。
+- [Daily Horoscope AI（English）](https://dellai.xyz/en/horoscope/)：English edition of the 12-sign AI horoscope site — daily / weekly / monthly readings, free, no signup.
 - [AI 塔罗](https://dellai.xyz/tool/tarot.html)：每日一抽与三牌阵，牌面解读与行动建议，免费免注册。
 - [AI 紫微斗数](https://dellai.xyz/tool/ziwei.html)：填一次生日排命盘，性格、流年与大运解读。
 - [每日星签](https://dellai.xyz/tool/star-cal.html)：每天撕一页抽吉凶签，生成可分享的星签图。
