@@ -22,7 +22,7 @@
 <header><b>演示 · SMB 增长工作台</b><span class="hint">本页数据为<b>演示数据</b>，可按各页签内的按钮现场灌入生成；
     分润公式、验收标准、计费阶梯等业务口径与正式交付一致。本模块独立运行，与平台其他页面互不关联，
     导航只用上方模块顶栏（未登录会先进入登录）。<b>例外：页签⑨「AI 增长 SOP」为真实扣费实证</b>——
-    dellai 用自己的广告系统给自己的开发者注册页投流（真实参拍、日帽 ¥50、归因走平台真实账本），其余页签均为演示口径。</span></header>
+    把龙虾主机场景包投到平台真实流量给门店主获客（真实参拍、日帽 ¥50、归因走真实账本），其余页签均为演示口径。</span></header>
 <header><b>SMB 增长工作台</b><span class="hint">两个能力共用一套数据闭环：<b>同业基准</b>让客户为「经营结果」付费（而不是为云存储付费）；
     <b>区域商业情报</b>让渠道商从"被动等报修"变成"知道辖区正在发生什么"。<br>
     合规底线：同业基准走 k-匿名净室（样本不足不出基准、只出分位数）；商业情报只用公开来源（不碰任何个人行为数据）。</span></header>
@@ -383,16 +383,16 @@ App老是卡顿，登录不上很烦
     </div>
   </div>
 
-  <!-- ⑨ AI 增长 SOP · 自投工作台：dellai 用自己的广告系统给自己的开发者注册页投流。
+  <!-- ⑨ AI 增长 SOP · 自投工作台：把「龙虾主机 · 场景包」投到平台真实流量，给门店主获客。
        与其他页签不同：本页签是真实扣费实证（is_test=0、日帽¥50），计划创建/审核/计费走平台真实链路；
-       归因三层全用既有单一事实源（bid_win_log / conv_log / accounts.reg_utm_* / agent_tool_log），不新建口径。 -->
+       归因四层全用真账（bid_win_log / conv_log / accounts.reg_utm_* / curve2_device_call 订阅台账），不新建口径。 -->
   <div class="tabpane" id="pane9">
     <div class="card">
       <h3>SOP ① 目标事件：漏斗定义与配置</h3>
-      <div class="hint">触点（曝光）→ 点击 → <b>注册</b>（reg_utm first-touch 归因）→ <b>MCP 首次调用（aha）</b>。
-        优化目标=aha：注册太浅招羊毛、充值太深样本慢——首次调用才说明开发者真的开始用了。</div>
+      <div class="hint">触点（曝光）→ 点击 → <b>门店开通</b>（reg_utm first-touch 归因）→ <b>首次告警订阅（aha）</b>。
+        优化目标=aha：开通留资太浅、7 日验收续费太深——<b>订阅 ¥2/路/月才是「值守真跑起来」的第一笔账</b>（按日摊进⑧页签调用台账）。</div>
       <div class="row">
-        <div><label>目标注册 CPA（元）</label><input id="gsCpa" type="number" step="1" min="1"></div>
+        <div><label>目标单店成本（元）</label><input id="gsCpa" type="number" step="1" min="1"></div>
         <div><label>总预算（元）</label><input id="gsBudget" type="number" step="1" min="1"></div>
         <div><label>日帽（元）</label><input id="gsCap" type="number" step="1" min="1"></div>
         <div><label>建议名义 CPM（元）</label><input id="gsCpm" type="number" step="1" min="1"></div>
@@ -403,27 +403,29 @@ App老是卡顿，登录不上很烦
 
     <div class="card">
       <h3>SOP ② 素材：LLM 生成变体（多臂实验）</h3>
-      <div class="hint">每个变体分配独立 utm_content（sopv1/sopv2/…），注册归因按变体分组——素材好坏交给数据收敛，不靠拍脑袋。素材禁带任何联系方式。</div>
+      <div class="hint">面向门店主的痛点文案（夜里出事/脱岗/为没人在看的录像付费），每个变体分配独立 utm_content（sopv1/sopv2/…），
+        门店开通归因按变体分组——素材好坏交给数据收敛，不靠拍脑袋。素材禁带任何联系方式。</div>
       <button class="btn2" onclick="gsGen()">生成 3 条变体</button>
       <div id="gsVariants" style="margin-top:10px"></div>
     </div>
 
     <div class="card">
       <h3>SOP ③ 投放：一键建计划（真实扣费）</h3>
-      <div class="hint">走平台既有 <b>POST /api/campaign</b>（合规预检 / ownKeyOf 反自投 / start_date 默认立即，全部复用既有校验）：
-        is_test=0 真实参拍、日帽¥50、落地页 dellai.xyz/register.html 带 utm 归因参数（合规预检要求 http(s) 绝对路径）。创建后需<b>素材审核通过</b>才参拍。</div>
+      <div class="hint">推广对象 = <b>龙虾主机 · 场景包</b>（门店包/明厨亮灶包/工厂安全包/仓储值守包），走平台既有 <b>POST /api/campaign</b>
+        （合规预检 / ownKeyOf 反自投 / start_date 默认立即，全部复用既有校验）：is_test=0 真实参拍、日帽¥50、
+        落地页 = 公开引子页 second-curve.html 带 utm 归因参数（合规预检要求 http(s) 绝对路径）。创建后需<b>素材审核通过</b>才参拍。</div>
       <button class="btn2" onclick="gsLaunch()">用选中变体创建真实计划</button>
       <div id="gsLaunchMsg" class="hint" style="margin-top:10px"></div>
     </div>
 
     <div class="card">
-      <h3>SOP ④ 漏斗：曝光 → 点击 → 注册 → MCP 首调</h3>
+      <h3>SOP ④ 漏斗：曝光 → 点击 → 门店开通 → 首次订阅</h3>
       <div id="gsFunnel" class="hint">加载中…（30 秒自动刷新）</div>
     </div>
 
     <div class="card">
       <h3>SOP ⑤ 学习：护栏动作（确定性规则）</h3>
-      <div class="hint">CPA 超阈值 → 建议暂停；曝光足量 0 注册 → 建议提价（×1.4 起量公式口径）；CTR 低于 0.5% 基线 → 建议换变体。动作只作用于绑定的那一条计划，全程审计。</div>
+      <div class="hint">单店成本超阈值 → 建议暂停；曝光足量 0 开通 → 建议提价（×1.4 起量公式口径）；CTR 低于 0.5% 基线 → 建议换变体。动作只作用于绑定的那一条计划，全程审计。</div>
       <div style="margin-top:8px">
         <button class="btn2" onclick="gsAction('pause')">暂停计划</button>
         <button class="btn2" onclick="gsAction('resume')">恢复计划</button>
@@ -1259,7 +1261,7 @@ function gsLaunch(){
   if (!v) { msg.innerHTML = '<span class="pill warn">请先生成并选中一个素材变体（②步）</span>'; return; }
   var cfg = GS_CFG || {};
   var budget = Number(cfg.budget_cny || 50), cap = Number(cfg.daily_cap_cny || 50), cpm = Number(cfg.target_cpm_cny || 15);
-  var landing = 'https://dellai.xyz/register.html?utm_source=dellai-sop&utm_medium=self&utm_campaign=sop_selfdev&utm_content=' + encodeURIComponent(v.id) + '#publisher';
+  var landing = 'https://dellai.xyz/second-curve.html?utm_source=dellai-sop&utm_medium=self&utm_campaign=sop_smb&utm_content=' + encodeURIComponent(v.id);
   // 素材容器：带「推广」明示标识（ad_label 纪律），文案来自选中变体；禁邮箱已由后端生成闸门过滤
   var creative = '<div style="font-family:inherit;padding:14px 16px;border-radius:10px;background:linear-gradient(135deg,#1b1d2a,#2a2340);color:#eee">'
     + '<span style="display:inline-block;font-size:11px;border:1px solid #8b5cf6;color:#c4b5fd;border-radius:4px;padding:1px 6px;margin-bottom:8px">推广</span>'
@@ -1269,7 +1271,7 @@ function gsLaunch(){
     + '</div>';
   msg.innerHTML = '<span class="hint">创建真实计划中…（合规预检不过会原样返回，不绕过）</span>';
   api('/api/campaign', 'POST', {
-    name: 'SOP-自投开发者获客-' + new Date().toISOString().slice(0, 10),
+    name: 'SOP-自投龙虾主机场景包-' + new Date().toISOString().slice(0, 10),
     advertiser: 'dellai.xyz',
     budget_cny: budget, daily_cap_cny: cap, target_cpm_cny: cpm,
     creative_html: creative, fallback_html: creative,
@@ -1299,10 +1301,10 @@ function gsRenderFunnel(f){
   };
   var h = bar('曝光（bid_win_log）', f.impressions, '花费 ¥' + f.spend_cny)
     + bar('点击（conv_log）', f.clicks, 'CTR ' + (f.ctr * 100).toFixed(2) + '%')
-    + bar('注册（accounts.reg_utm）', f.registers, f.cpa_register_cny != null ? '注册 CPA ¥' + f.cpa_register_cny : '')
-    + bar('MCP 首调（agent_tool_log）', f.aha_calls, f.cpa_aha_cny != null ? 'aha CPA ¥' + f.cpa_aha_cny : '');
+    + bar('门店开通（accounts.reg_utm）', f.registers, f.cpa_register_cny != null ? '单店成本 ¥' + f.cpa_register_cny : '')
+    + bar('首次订阅（curve2 台账，¥2/路/月按日摊）', f.aha_calls, f.cpa_aha_cny != null ? '单订阅成本 ¥' + f.cpa_aha_cny : '');
   if ((f.by_variant || []).length) {
-    h += '<div class="hint" style="margin-top:8px">变体归因：' + f.by_variant.map(function(x){ return '[' + esc(x.utm_content) + '] ' + x.registers + ' 注册'; }).join('　') + '</div>';
+    h += '<div class="hint" style="margin-top:8px">变体归因：' + f.by_variant.map(function(x){ return '[' + esc(x.utm_content) + '] ' + x.registers + ' 门店'; }).join('　') + '</div>';
   }
   document.getElementById('gsFunnel').innerHTML = h + '<div class="hint">统计窗口：近 ' + f.window_days + ' 天（30 秒自动刷新）</div>';
 }

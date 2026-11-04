@@ -18,21 +18,22 @@ const llm = require('./llm');
 
 const UTM_SOURCE = 'dellai-sop';
 const UTM_MEDIUM = 'self';
-const UTM_CAMPAIGN = 'sop_selfdev';
+const UTM_CAMPAIGN = 'sop_smb';
 
 const DEFAULT_CONFIG = {
-  target_cpa_cny: 30,      // 单注册成本阈值：超过即出「建议暂停/提价」
+  target_cpa_cny: 30,      // 单店开通成本阈值：超过即出「建议暂停/提价」
   budget_cny: 50,          // 总预算（元）
   daily_cap_cny: 50,       // 日帽（元）——真实扣费护栏，对齐 MCP 护栏口径
   target_cpm_cny: 15,      // 建议名义价：起量公式口径（≥ 同场老计划 × 1.4）
   cpm_max_cny: 40,         // 提价动作上限（防手滑把 CPM 抬上天）
 };
 
-// LLM 不可用时的启发式兜底文案（开发者受众，禁邮箱/联系方式）
+// LLM 不可用时的启发式兜底文案（受众=SMB 门店主/渠道商，禁邮箱/联系方式；口径对齐引子页②段：
+// 信号免费流失 → AI 能看懂能处置 → 卖经营结果不卖录像）
 const FALLBACK_VARIANTS = [
-  { title: '让你的 AI 产品自己赚钱', subtitle: 'AI 原生广告位：答案赞助、任务奖励、意图闭环，注册即接 API。', cta: '免费接入' },
-  { title: '广告主找上门，你只管接', subtitle: '平台已带真实在投计划，开发者入驻后当天可跑通首笔分成。', cta: '注册开发者' },
-  { title: '把 Agent 变现的最短路径', subtitle: 'MCP 工具面 + S2S 归因 + 透明对账，从注册到首笔成交全链路打通。', cta: '开始接入' },
+  { title: '夜里门店出事，AI 先知道', subtitle: '龙虾主机场景包：告警自动判定 + 取证 + 日报，7 天验收整改闭环。', cta: '预约开通' },
+  { title: '收银区脱岗 17 分钟，谁告诉你？', subtitle: '越界/脱岗/烟火告警自动复核，值守 Agent 全天在岗，处置有据可查。', cta: '开通值守' },
+  { title: '别再为没人看的录像付费', subtitle: '事件库一条记录 + 30 秒片段，存储成本降一个量级，AI 增值按条分成。', cta: '了解事件库' },
 ];
 
 module.exports = function register(ctx) {
@@ -93,8 +94,8 @@ module.exports = function register(ctx) {
     const [clk] = await q("SELECT COUNT(*) AS n FROM conv_log WHERE campaign_id=? AND type='click' AND created_at>=?", [campaignId, sinceStr]);
     const regs = await q('SELECT COALESCE(reg_utm_content,\'\') AS v, COUNT(*) AS n FROM accounts WHERE reg_utm_campaign=? AND reg_utm_source=? AND created_at>=? GROUP BY reg_utm_content', [UTM_CAMPAIGN, UTM_SOURCE, sinceStr]);
     const regTotal = regs.reduce((s, r) => s + Number(r.n || 0), 0);
-    // aha = 注册账号的首次 MCP 调用（agent_tool_log.caller 即登录账号标识）
-    const [aha] = await q('SELECT COUNT(DISTINCT l.caller) AS n FROM agent_tool_log l WHERE l.caller IN (SELECT username FROM accounts WHERE reg_utm_campaign=? AND reg_utm_source=?) AND l.created_at>=?', [UTM_CAMPAIGN, UTM_SOURCE, sinceStr]);
+    // aha = 首次告警订阅（curve2 台账真实入库：capability='subscribe'，¥2/路/月按日摊计费）
+    const [aha] = await q("SELECT COUNT(*) AS n FROM curve2_device_call WHERE capability='subscribe' AND created_at>=?", [sinceStr]);
     const spendCny = Number(win.spend || 0) / 1e6;
     const impressions = Number(win.n || 0), clicks = Number(clk.n || 0);
     return {
@@ -153,7 +154,7 @@ module.exports = function register(ctx) {
   // ② 素材生成：LLM 批量变体（generateAbVariants 内部已带启发式回落），逐条去联系方式
   app.post('/api/growth-sop/creative/gen', AUTH, wrap(async (req) => {
     const b = req.body || {};
-    const desc = String(b.product_desc || 'dellai（AppLink）AI 原生广告平台面向开发者的入驻推广：把广告做成 AI 产品里的答案赞助与任务奖励，开发者注册后接 API/MCP 即可获得真实在投广告主与透明分成。').trim();
+    const desc = String(b.product_desc || '龙虾主机 · SMB 场景包（大华安防第二曲线）：面向餐饮/零售/工厂/仓储门店主，把摄像头告警从"手机看一眼"升级成 AI 值守服务——告警自动判定、抓图取证、生成日报、整改闭环，按事件与订阅计费，渠道商装设备就分润。推广目标：让门店主预约开通门店包/明厨亮灶包/工厂安全包/仓储值守包。').trim();
     const n = Math.min(5, Math.max(2, Number(b.n || 3)));
     let ideas = [];
     try { ideas = await llm.generateAbVariants(desc, ['native'], n, { app_category: 'tools', goal: 'signup' }); }
@@ -238,26 +239,26 @@ module.exports = function register(ctx) {
       if (camp && Number(camp.is_test) === 1) push('warn', '该计划 is_test=1（合成流量不计费），不是真实扣费口径，请检查创建参数。', null);
       if (today.impressions > 0) {
         if (today.registers > 0) {
-          push('info', '今日注册 ' + today.registers + ' · 注册 CPA ¥' + today.cpa_register_cny + (today.aha_calls ? ' · MCP 首调 ' + today.aha_calls : '（尚无 MCP 首调，aha 未点亮）'));
+          push('info', '今日门店开通 ' + today.registers + ' · 单店成本 ¥' + today.cpa_register_cny + (today.aha_calls ? ' · 首次订阅 ' + today.aha_calls + ' 路（¥2/路/月按日摊入台账）' : '（尚无告警订阅，aha 未点亮——门店包价值主张还没被兑现）'));
         } else if (today.clicks > 500) {
-          push('warn', '点击很多但 0 注册：检查注册页转化路径与落地参数。', null);
+          push('warn', '点击很多但 0 门店开通：检查引子页转化路径与 utm 传递。', null);
         } else if (today.impressions > 500 && today.registers === 0) {
-          push('warn', '曝光足量但 0 注册：建议提名义价（×1.4 起量公式）或更换素材变体。', 'raise_price');
+          push('warn', '曝光足量但 0 门店开通：建议提名义价（×1.4 起量公式）或换场景包素材变体。', 'raise_price');
         }
         if (today.registers > 0 && today.cpa_register_cny > cfg.target_cpa_cny) {
-          push('warn', '注册 CPA ¥' + today.cpa_register_cny + ' 超过目标 ¥' + cfg.target_cpa_cny + '：建议暂停观察或降出价。', 'pause');
+          push('warn', '单店开通成本 ¥' + today.cpa_register_cny + ' 超过目标 ¥' + cfg.target_cpa_cny + '：建议暂停观察或降出价。', 'pause');
         }
         if (today.impressions > 500 && today.ctr < 0.005) {
           push('warn', 'CTR ' + (today.ctr * 100).toFixed(2) + '% 低于 0.5% 基线：建议换素材变体（回到②步重新生成）。', 'regen');
         }
         const best = (today.by_variant || []).slice().sort((a, b2) => b2.registers - a.registers)[0];
         if (best && best.registers > 0 && (today.by_variant || []).length > 1) {
-          push('info', '变体归因：最优 = ' + best.utm_content + '（' + best.registers + ' 注册），建议预算向其倾斜。');
+          push('info', '变体归因：最优 = ' + best.utm_content + '（' + best.registers + ' 门店），建议预算向其倾斜。');
         }
       } else {
         push('info', '今日尚无曝光：计划刚建或竞价未胜出，属冷启动，观察 24h 再动。');
       }
-      if (week.registers > 0) push('info', '近 7 天累计：曝光 ' + week.impressions + ' · 注册 ' + week.registers + ' · 花费 ¥' + week.spend_cny);
+      if (week.registers > 0) push('info', '近 7 天累计：曝光 ' + week.impressions + ' · 门店开通 ' + week.registers + ' · 订阅 ' + week.aha_calls + ' 路 · 花费 ¥' + week.spend_cny);
     }
     return { ok: true, lines };
   }));
