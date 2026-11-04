@@ -171,17 +171,20 @@ function mount(c) {
   });
 
   // SKAN conversion schema 管理：事件→conversion value 的编码必须版本化，否则历史数据不可比
-  app.post('/api/skan/schema', async (req, res) => {
+  // 2026-11-05 IA/权限审计 P3：ROLE_PREFIXES 前缀守卫没盖到 /api/skan/*（邻域 incrementality/
+  // identity 都被前缀中间件拦了），schema/aggregate 此前对访客开放（任意 campaign_id 可读）。
+  // 补上与邻路由一致的 requireAuth——Apple 回传走 POST /api/skan/postback（ECDSA 验签），不受影响。
+  app.post('/api/skan/schema', security.requireAuth('admin', 'advertiser'), async (req, res) => {
     const b = req.body || {};
     if (!b.campaign_id) return res.status(400).json({ error: 'campaign_id required' });
     try { res.json(await attribution.skan.defineSchema(b.campaign_id, b)); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
-  app.get('/api/skan/schema/:cid', async (req, res) => {
+  app.get('/api/skan/schema/:cid', security.requireAuth('admin', 'advertiser'), async (req, res) => {
     try { res.json((await attribution.skan.getSchema(Number(req.params.cid), String(req.query.version || '4.0'), String(req.query.app_id || ''))) || { none: true }); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
-  app.get('/api/skan/aggregate', async (req, res) => {
+  app.get('/api/skan/aggregate', security.requireAuth('admin', 'advertiser'), async (req, res) => {
     try { res.json(await attribution.skan.aggregate({ campaignId: Number(req.query.campaign_id) || 0, days: Number(req.query.days) || 7 })); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });

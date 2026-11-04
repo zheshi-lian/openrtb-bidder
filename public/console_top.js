@@ -219,8 +219,13 @@ window.ConsoleTop = (function () {
     var m = {};
     Object.keys(EXTRA_PAGE_ROLE).forEach(function (p) { m[p] = EXTRA_PAGE_ROLE[p]; });
     SITE.DOMAINS.forEach(function (d) {
-      m[SITE.pathOf(d.parent)] = d.role;
-      d.links.forEach(function (l) {
+      var links = d.links || [];
+      var parentPath = SITE.pathOf(d.parent);
+      // 域父页若同时被本域某个 public 链接指到（如 reports.html 的访客对账样例），
+      // 该页豁免门禁——否则父页条目会把 public 豁免覆盖掉（2026-11-05 实测踩坑）。
+      var parentPublic = links.some(function (l) { return l.public && SITE.pathOf(l.href) === parentPath; });
+      if (!parentPublic) m[parentPath] = d.role;
+      links.forEach(function (l) {
         // 公开文档页（如 SDK 接入 / 接入引导）不设门禁：
         // "在某个域的目录里" ≠ "必须登录"，两者混同会把访客堵在登录页外面。
         if (l.public) return;
@@ -291,7 +296,10 @@ window.ConsoleTop = (function () {
       location.replace('/login.html?next=' + encodeURIComponent(location.pathname + (location.search || '')));
       return false;
     }
-    if (req !== 'admin' && me.type !== req && me.type !== 'admin') {
+    // 2026-11-05 IA 审计修复：admin 域页面此前只查登录不查角色（req==='admin' 短路了下面的
+    // 跨链路判断），广告主/开发者账号撞运营台会看到整页空壳 + 满屏 401。现在 admin 域要求
+    // me.type==='admin'，其他角色走 blockCross 说明层（链路隔离不是故障，是权限设计）。
+    if (me.type !== req && me.type !== 'admin') {
       blockCross(me, req);
       return false;
     }

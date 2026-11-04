@@ -342,7 +342,11 @@ window.AppLinkSite = (function () {
     //          ② 链路 = 结算的【最前一步】（先有钱进账，才有结算与开票）。
     { key: 'reports', role: 'admin', parent: '/reports.html', label: '结算与合同 Billing', sections: [],
       links: [
-        { href: '/reports.html',        label: '结算报表 Settlement Reports' },
+        // public:true = 豁免 console_top.gate() 的登录跳转（PAGE_ROLE 构建时跳过 public 项）：
+        // 本页访客模式（演示路线第④站 · 公开对账样例）是刻意设计（2026-10-30「演示模块访客可见原则」），
+        // 此前被 gate 误杀——访客被踢到登录页、公开样例永不可见（2026-11-05 IA 审计实测）。
+        // 豁免只放行页面壳，写操作仍由服务端鉴权。
+        { href: '/reports.html',        label: '结算报表 Settlement Reports', public: true },
         { href: '/contracts.html',      label: '合同与电子签 Contracts & E-Sign' },
         { href: '/admin-recharge.html', label: '充值与入账 Top-up & Deposits' }
       ] },
