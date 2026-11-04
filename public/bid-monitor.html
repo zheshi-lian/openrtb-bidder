@@ -123,8 +123,8 @@ async function loadBidSnapshot(){
  }catch(e){ st.textContent='网络错误'; out.textContent=e.message; }
 }
 </script>
-<script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/sitemap.js?v=f395e85746"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 <script>
 function log(msg,cls){const d=document.querySelector('#log');const t=new Date().toLocaleTimeString();const el=document.createElement('div');el.innerHTML=`<span class="t">[${t}]</span> <span class="${cls||''}">${msg}</span>`;d.appendChild(el);d.scrollTop=d.scrollHeight;}
 let stats={total:0,win:0,ownWin:0,extWin:0,totalEcpm:0,bidCount:0,latencies:[]};
@@ -171,7 +171,7 @@ document.querySelector('#stopBtn').onclick=function(){isMonitor=false;if(timer){
 document.querySelector('#testBtn').onclick=async function(){await execBid();};
 log("eCPM′ 实时竞价监控就绪",'g');
 </script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>

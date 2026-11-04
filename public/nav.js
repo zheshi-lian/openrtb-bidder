@@ -12,11 +12,26 @@
  *     ① 广告主链路：充值 → 建计划 → 竞价 → 二价扣费 → 归因 → 越投越准（投放）
  *     ② 开发者链路：接 SDK → 广告位 → 多买方竞价 → 展示计量 → 分成结算（变现）
  *     ③ 运营管理链路：准入合规 → 反作弊 → 模型门禁 → 双端账本 → 结算风控（把两边的账对平）
- *   三者互相依赖但不合并：同一个 imp_id 会在三条链路上各落下一条记录，这才是对账能平的原因。
+ *   三者互相依赖但不合并：同一笔曝光的唯一编号会在三条链路上各落下一条记录，这才是对账能平的原因。
  *   编号全站唯一，不得在某一页里另排一套：① 广告主 ② 开发者 ③ 运营管理。
+ *
+ * ★ 三层内容边界（2026-11-05 重新梳理，改动前先确认内容该落在哪一层）：
+ *   ① 首页 /home.html —— 只回答「值不值得继续了解」：一句利益 + CTA、AI 增长闭环、
+ *      一次 LIVE 实跑、核心机制、双边价值、可验证结论、定价与尽调索引。
+ *      不放：示例页清单、需登录的控制台功能页、noindex 内部验证台、字段名/端点/表名。
+ *      去演示层只留一个入口 /demo.html；去示例层从 /demo.html#special 进。
+ *   ② 演示层 /demo.html + advertiser-demo / publisher-demo / operations-demo 三页 ——
+ *      只回答「平台怎么跑一遍」：三条角色链路 + 主干七步 + 数据口径三档 + 示例层索引。
+ *      全部免登录、不产生真实费用；不放：可写操作、内部回归、价值主张铺陈。
+ *   ③ 示例层 special 清单 —— 只回答「单个机制能不能亲手试」：eCPM′ / AI 原生位 /
+ *      激励闭环 / Prebid / 回归控制台等可实跑样例，示例估算必须在页内标注。
+ *   ◆ 控制台（/campaigns.html、/adv-media.html 等需登录的真实功能页）不属以上三层，
+ *      首页不得把控制台页当「示例」直链；/tool/* 归官网 Resources 免费工具，也不算示例。
+ *   唯一真源：本对象的 links（三条链路）与 special（示例层）；demo-map.js、
+ *      demo-roadmap.js、demo.html 只消费，不另维护第二份清单。
  * ==========================================================================*/
 window.__APPLINK_DEMO = {
-  // 2026-10-30：进阶专区撤出演示中心目录呈现（用户裁决：无更高价值点不占版面）；special 清单保留供 publisher-demo 等页引用，仅不在 demo.html 呈现。
+  // 2026-11-05：special = 示例层清单；demo.html 的 #special 与 publisher-demo 进阶专区共同消费，不再另排目录。
   links: [
     { key: 'adv', no: '①', href: '/advertiser-demo.html', min: '约 5 分钟',
       label: '① 广告主链路 Advertiser · 投放', short: '广告主链路', title: '广告主 · 投放流程演示',
@@ -36,14 +51,14 @@ window.__APPLINK_DEMO = {
       tell: '一次请求让所有买家抢，谁给得多谁上，按约定比例实时入账。',
       pts: ['自营需求 + 外部 DSP + Prebid 头部竞价同场，不再一家垄断定价',
             '19 种广告形态（含 6 种 AI 原生位），按 cron 场景各取所需',
-            '服务端 S2S HMAC 签收才结算；收益可 1:1.2 转为投放额度'],
+            '服务端 S2S HMAC 签收才结算；变现收益可转为投放额度'],
       table: 'ad_units · bid_win_log · network_ledger' },
     { key: 'ops', no: '③', href: '/operations-demo.html', min: '约 5 分钟',
       label: '③ 运营管理链路 Ops · 对账', short: '运营管理链路', title: '运营 · 三本账互印演示',
       outcome: '把两边的账对平',
       q: '两边的钱和数，怎么证明对得上？',
-      desc: '广告生意最容易扯皮的是「数对不上」——用两条独立账本 + 同一条 imp_id 串起曝光到结算，逐笔可追溯。',
-      tell: '一样东西记两本账、用同一个 imp_id 串起来，所以对不对得上当场就能查。',
+      desc: '广告生意最容易扯皮的是「数对不上」——用两条独立账本 + 同一笔曝光的唯一编号串起曝光到结算，逐笔可追溯。',
+      tell: '一样东西记两本账，用同一个编号串起来，所以对不对得上当场就能查。',
       pts: ['准入合规 → 反作弊 → 模型门禁 → 结算风控，六道闸都留痕',
             '计费账本 / 媒体分成 / 归因流水三本账互相印证',
             '对账报表给出每一笔差异的来源，而不是只给一个总数'],
@@ -220,6 +235,9 @@ window.__APPLINK_DEMO = {
       { href: '/app-report.html', label: 'App 情报查询', en: 'App Intel' },
       { href: '/tool/ecpm-score.html', label: 'eCPM′ 打分器', en: 'eCPM Scorer' },
       { href: '/tool/seo-check.html', label: 'AI 落地页体检 Landing Audit', en: 'Landing Audit' },
+      // 2026-11-05 用户裁定（IA/权限审计轮）：SMB 与平台隔离，第二曲线入口从 admin 平台导航
+      // （sitemap DOMAINS curve2 域）移入免费产品组——引子页访客可见；工作台登录门禁、从引子页进入。
+      { href: '/second-curve.html', label: 'SMB 增长实验 · 第二曲线', en: 'SMB Growth Lab' },
     ]},
     // 5️⃣ 演示与示例（非角色主链路，不占一级目录）
     // 一级入口 = 演示中心 /demo.html（三条链路全景 + 专项演示索引）；本组标题即链接。
@@ -235,7 +253,7 @@ window.__APPLINK_DEMO = {
     //   一级菜单 = 演示中心 + ①②③ 三条链路 + 专项演示索引（去掉了原来的「第 N 站」线性编号，
     //   因为平台里并不是一条走到底的路线：三条链路各自独立，谁先看都行）。
     { label: 'Demo · 演示与示例', home: '/demo.html',
-      desc: '演示中心：AI 自动增长四件套 + 三条角色链路（① 投放 / ② 变现 / ③ 对账）；全部免登录，数据来自真实接口。',
+      desc: '演示中心：三条角色链路（① 投放 / ② 变现 / ③ 对账）+ 主干七步 + 示例清单；全部免登录，数据来自真实接口。',
       items: ([{ href: '/demo.html', label: '演示中心 Demo Center' }])
         .concat(window.__APPLINK_DEMO.links.map(function (x) { return { href: x.href, label: x.label }; }))
     ,

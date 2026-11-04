@@ -384,21 +384,18 @@ window.AppLinkSite = (function () {
         { href: '/visibility-admin.html', label: 'LLM 提及度' }
       ] },
 
-    // ◆ 第二曲线 · SMB 隔离区（2026-11-03 六轮终态）：向大华展示的机会模块——自足孤岛。
-    //   当日演进：geosvc 组内链接 → 独立域(二级tab+三级pills) → 完全出目录 → 纯父页挂顶栏 → 本终态。
-    //   用户最终裁定（原话）："这个 tab 跟平台其他页面都没有关系，只能在这个二级目录里流转，
+    // ◆ 第二曲线 · SMB 隔离区（2026-11-03 六轮终态 → 2026-11-05 再次裁定移出平台导航）：
+    //   2026-11-03 用户裁定（原话）："这个 tab 跟平台其他页面都没有关系，只能在这个二级目录里流转，
     //   可以将战略引子作为这个 tab 的首页。不要跳转到平台首页去。"
-    //   ⚠ 结构：parent = /second-curve.html（顶栏 tab 落引子页 = 模块首页）；links 仅登记工作台
-    //   （两页均不引 domainnav.js → 无 pills，避免"2 层目录"回潮）；两页均不引 console_top / nav /
-    //   footer——模块导航由 /curve2_top.js 模块顶栏承担（机会引子 ↔ 实证工作台，品牌不链官网，
-    //   不出模块，出模块只能浏览器返回）。工作台门禁 = 页内 TOKEN 自检（未登录弹登录）；
-    //   #tabN 深链（引子页雏形卡在用）。不进官网 nav（admin 域不渲染）、noindex、内容零透出。
+    //   2026-11-05 用户裁定（IA/权限审计轮，原话）："smb 跟平台是隔离的，你可以也移到免费产品里。"
+    //   → curve2 域条目自 DOMAINS 移除：admin 控制台顶栏不再出现「第二曲线 · SMB 隔离区」平台 tab
+    //   （SMB 与平台隔离，不再与引擎配置/研究台并列）；公开入口移至 nav.js「Resources · 免费产品」组
+    //   （指向访客可见的引子页 /second-curve.html；工作台 /smb-growth.html 保持登录门禁、不进公共导航）。
+    //   模块内部结构不变：两页均不引 console_top / nav / footer，导航由 /curve2_top.js 模块顶栏承担，
+    //   出模块只能浏览器返回；noindex 保留；工作台门禁 = 页内 TOKEN 自检。
     //   ⑧ 调用台账为样例页签（纯前端，无接口）。
-    { key: 'curve2', role: 'admin', parent: '/second-curve.html',
-      label: '第二曲线 · SMB 隔离区', sections: [],
-      links: [
-        { href: '/smb-growth.html', label: '实证工作台' }
-      ] }
+    //   （原 DOMAINS 条目：{ key:'curve2', role:'admin', parent:'/second-curve.html',
+    //     label:'第二曲线 · SMB 隔离区', sections:[], links:[{href:'/smb-growth.html',label:'实证工作台'}] }）
   ];
 
   // ── 待归置 PENDING：已从导航移出 / 尚未决定归属的页面（寄放区，只登记不渲染）──────
@@ -411,6 +408,11 @@ window.AppLinkSite = (function () {
   //    ① 角色：页面实际调用的 API 前缀 / 鉴权方式，决定它属 admin / advertiser / publisher；
   //    ② 链路：它服务哪条业务链的【哪一步】（投放前 / 投放中 / 投放后 / 结算 / 服务）。
   var PENDING = [
+    // 2026-11-05 curve2 出平台导航（用户裁定"smb 跟平台是隔离的，可以也移到免费产品里"）：
+    //   /second-curve.html → 已落 nav.js「Resources · 免费产品」组（公开引子页，noindex 保留）；
+    //   /smb-growth.html   → 不进公共导航（登录门禁工作台），唯一入口 = second-curve 引子页内链，
+    //   登记于此防孤儿化。模块结构见 DOMAINS 内 curve2 注释块。
+    { href: '/smb-growth.html', label: 'SMB 实证工作台（curve2，入口=引子页）', note: '2026-11-05 移出平台导航' },
     // 2026-11-03 （/second-curve.html 曾短暂寄放本区作"无归属营销页"，同日已按用户裁定成为
     //   curve2 域的 parent = 模块首页，见 DOMAINS 内 curve2 注释，不再寄放。）
     // 2026-10-19 ✓ 清空：唯一驻留项「交付引擎」已按用户拍板（候选 B）落位到「报表」域：
