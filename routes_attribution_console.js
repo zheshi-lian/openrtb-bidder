@@ -53,9 +53,13 @@ function mount(c) {
       }
       // 解码出明确事件（如 purchase/subscribe）时才写 conv_log，供报表与出价侧消费；
       // SKAN 是聚合+延迟+带噪数据，只作弱信号，不参与实时扣费。
+      // 2026-11-04 收紧：未验证（无钥/验签未过但 off 模式放行）的回传只留痕 skan_postback，
+      // 不写 conv_log——G2 初衷是"未验证的转化不进口径"，此前无钥期仍会写，口子封闭。
+      // 联调需要旧口径时置 SKAN_SKIP_VERIFY=1。
       const ev = (out.decoded && out.decoded.events && out.decoded.events[0]) || '';
       const amount = Number(out.decoded && out.decoded.estimatedValueMicros || 0) / 1e6;
-      if (cid > 0 && ev && !String(ev).startsWith('coarse_')) {
+      const convTrusted = out.verified || process.env.SKAN_SKIP_VERIFY === '1';
+      if (convTrusted && cid > 0 && ev && !String(ev).startsWith('coarse_')) {
         await pool.query("INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,provider,event_name) VALUES ('conversion',?,'',?,?,?,?)",
           [cid, 'skan:' + (b.source_id || '') + ':' + Date.now(), amount, 'skan', String(ev).slice(0, 64)]).catch(() => {});
       }
