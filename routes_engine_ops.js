@@ -31,10 +31,13 @@ app.post('/api/brand-safety/classify', (req, res) => {
 });
 
 // ===== 反作弊：统计 / 事件 / 黑名单 / 配置 =====
-app.get('/api/anticheat/stats', async (_, res) => {
+// 2026-11-05 收紧为 admin-only：此前"读开放"会把全平台拦截事件流（任意媒体 device_id/IP）
+// 和阈值配置全文（=作弊校准说明书）泄露给任意登录广告主/媒体（11-05 广告主走查 P0 实证：
+// 广告主令牌 200 / 匿名 401）。写接口本就是 admin，此处读对齐。
+app.get('/api/anticheat/stats', security.requireAuth('admin'), async (_, res) => {
   try { res.json(await anticheat.stats()); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.get('/api/anticheat/events', async (req, res) => {
+app.get('/api/anticheat/events', security.requireAuth('admin'), async (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const pageSize = parseInt(req.query.pageSize) || 50;
   const filter = {};
@@ -44,7 +47,7 @@ app.get('/api/anticheat/events', async (req, res) => {
   if (req.query.ip) filter.ip = req.query.ip;
   try { res.json(await anticheat.eventList(page, pageSize, filter)); } catch (e) { res.status(500).json({ error: e.message, items: [] }); }
 });
-app.get('/api/anticheat/blacklist', async (_, res) => {
+app.get('/api/anticheat/blacklist', security.requireAuth('admin'), async (_, res) => {
   try { res.json(await anticheat.blacklistList()); } catch (e) { res.status(500).json({ error: e.message, items: [] }); }
 });
 app.post('/api/anticheat/blacklist', security.requireAuth('admin'), async (req, res) => {
@@ -58,7 +61,7 @@ app.delete('/api/anticheat/blacklist', security.requireAuth('admin'), async (req
   try { res.json(await anticheat.blacklistRemove(b.kind, b.value)); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.get('/api/anticheat/config', async (_, res) => {
+app.get('/api/anticheat/config', security.requireAuth('admin'), async (_, res) => {
   try { res.json(await anticheat.getConfig()); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.put('/api/anticheat/config', security.requireAuth('admin'), async (req, res) => {

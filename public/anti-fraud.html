@@ -25,11 +25,11 @@ tr:hover{background:#1a2744}
 <header><b>反作弊 <span class="badge">P2 高级功能</span></b><span class="hint">实时流量质量监控 · 作弊检测与过滤 · 保护广告主预算安全</span></header>
 <div class="container">
 
-<div class="panel" style="padding:10px 14px;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)">
+<div class="panel" id="afRealBanner" style="padding:10px 14px;border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)">
  <div style="font-size:12.5px;color:#fbbf24;line-height:1.7">⚠ <b>⓪ 引擎实时面板为真实数据</b>（2026-10-27 已接入实时统计接口）；下方 ①②③ 为<b>静态示例</b>，仅用于说明检测口径与处置方式，实际拦截量请以<a href="/bid-monitor.html" style="color:#c4b5fd">竞价监控</a>与报表页为准。</div>
 </div>
 
-<div class="panel">
+<div class="panel" id="afEnginePanel">
 <h3>⓪ 引擎实时面板（真实数据 · 2026-10-27 接线）</h3>
 <p class="hint" style="margin-top:0">下面接的是反作弊引擎的真实数据面（anticheat 事件/黑名单/阈值配置，admin 鉴权）。下方 ①②③ 为口径说明的静态示例。</p>
 <div class="grid" id="afStats">
@@ -140,9 +140,28 @@ function demoOnly(what){
 
 // ── 引擎实时面板──
 function _afEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+// 2026-11-05 配套后端收紧（anticheat 读接口 admin-only）：非 admin 账号整面板降级为指引，
+// 不再渲染一排"加载失败：unauthorized"的死面板。下方 ①②③ 静态口径示例保留。
+let _afLocked=false;
+function afNoPerm(){
+ _afLocked=true;
+ const p=document.getElementById('afEnginePanel');
+ if(p) p.innerHTML='<h3>⓪ 引擎实时面板（平台运营专属）</h3><p class="hint" style="margin-top:0">该面板含<b>全平台</b>拦截事件与阈值配置，仅对平台运营（admin）开放；广告主/媒体账号不再展示。</p>'+
+ '<p class="hint">投放效果请以 <a href="/adv-report.html">分维度报表</a> 与 <a href="/bid-monitor.html">竞价监控</a> 为准；本页下方 ①②③ 为检测口径的静态示例，继续往下看即可。</p>';
+ const b=document.getElementById('afRealBanner'); if(b) b.style.display='none';
+}
+// Auth.api 对 401/403 是【抛错】而非返回 Response（admin.js api()：401→"会话已过期"、403→"权限不足（403）"），
+// 所以降级判定要认错误文案，而不是检查 r.status。
+function _afIsAuthErr(e){
+ const m=String((e&&e.message)||e||'');
+ return m.indexOf('会话已过期')>=0 || m.indexOf('权限不足')>=0 || /unauthorized|forbidden|401|403/i.test(m);
+}
 async function loadAfStats(){
+ if(_afLocked) return;
  try{
- const r=await Auth.api('/api/anticheat/stats'); const d=await r.json().catch(()=>({}));
+ const r=await Auth.api('/api/anticheat/stats');
+ if(r.status===401||r.status===403){ afNoPerm(); return; }
+ const d=await r.json().catch(()=>({}));
  if(!r.ok||d.error){ document.getElementById('afBlocked').textContent='加载失败'; return; }
  document.getElementById('afBlocked').textContent=Number(d.blocked24h||0).toLocaleString();
  document.getElementById('afWarned').textContent=Number(d.warned24h||0).toLocaleString();
@@ -151,9 +170,10 @@ async function loadAfStats(){
  document.getElementById('afBackend').textContent=d.backend==='redis'?'Redis':'内存';
  const tb=document.querySelector('#afReasons tbody');
  tb.innerHTML=(d.byReason||[]).length?d.byReason.map(x=>'<tr><td>'+_afEsc(x.reason)+'</td><td>'+Number(x.n).toLocaleString()+'</td><td class="hint">'+_afEsc(String(x.last_seen||'').slice(0,19))+'</td></tr>').join(''):'<tr><td colspan="3" class="hint">24h 内没有拦截</td></tr>';
- }catch(e){ document.getElementById('afBlocked').textContent='网络错误'; }
+ }catch(e){ if(_afIsAuthErr(e)){ afNoPerm(); return; } document.getElementById('afBlocked').textContent='网络错误'; }
 }
 async function loadAfEvents(){
+ if(_afLocked) return;
  const q=new URLSearchParams(); const a=document.getElementById('afAction').value; const rs=document.getElementById('afReason').value.trim();
  if(a) q.set('action',a); if(rs) q.set('reason',rs); q.set('pageSize','30');
  const tb=document.querySelector('#afEvents tbody'), m=document.getElementById('afEvMsg');
@@ -163,16 +183,17 @@ async function loadAfEvents(){
  const items=d.items||d.events||[];
  tb.innerHTML=items.length?items.map(x=>'<tr><td class="hint">'+_afEsc(String(x.created_at||'').slice(0,19))+'</td><td>'+_afEsc(x.action)+'</td><td>'+_afEsc(x.reason)+'</td><td class="hint" style="max-width:180px;word-break:break-all">'+_afEsc(x.device_id||x.ip||'')+'</td><td class="hint">'+_afEsc(x.detail||x.msg||'')+'</td></tr>').join(''):'<tr><td colspan="5" class="hint">没有匹配的事件</td></tr>';
  m.textContent='共 '+(d.total||items.length)+' 条（显示前 30）';
- }catch(e){ m.textContent='加载失败：'+e.message; }
+ }catch(e){ if(_afIsAuthErr(e)){ afNoPerm(); return; } m.textContent='加载失败：'+e.message; }
 }
 async function loadAfBlacklist(){
+ if(_afLocked) return;
  const tb=document.querySelector('#afBlTable tbody');
  try{
  const r=await Auth.api('/api/anticheat/blacklist'); const d=await r.json().catch(()=>({}));
  if(!r.ok||d.error){ tb.innerHTML='<tr><td colspan="4" class="hint">加载失败：'+_afEsc(d.error||r.status)+'</td></tr>'; return; }
  const items=d.items||[];
  tb.innerHTML=(Array.isArray(items)&&items.length)?items.map(x=>'<tr><td>'+_afEsc(x.kind)+'</td><td class="mono" style="max-width:160px;word-break:break-all">'+_afEsc(x.value)+'</td><td class="hint">'+_afEsc(x.reason||'')+'</td><td><button class="btn ghost" onclick="afBlDel(\''+_afEsc(x.kind)+'\',\''+_afEsc(String(x.value).replace(/'/g,''))+'\')">移除</button></td></tr>').join(''):'<tr><td colspan="4" class="hint">黑名单为空</td></tr>';
- }catch(e){ tb.innerHTML='<tr><td colspan="4" class="hint">加载失败：'+_afEsc(e.message)+'</td></tr>'; }
+ }catch(e){ if(_afIsAuthErr(e)){ afNoPerm(); return; } tb.innerHTML='<tr><td colspan="4" class="hint">加载失败：'+_afEsc(e.message)+'</td></tr>'; }
 }
 async function afBlAdd(){
  const kind=document.getElementById('afBlKind').value, value=document.getElementById('afBlValue').value.trim(), reason=document.getElementById('afBlReason').value.trim();
@@ -191,12 +212,13 @@ async function afBlDel(kind,value){
  loadAfBlacklist(); loadAfStats();
 }
 async function loadAfConfig(){
+ if(_afLocked) return;
  const el=document.getElementById('afCfg');
  try{
  const r=await Auth.api('/api/anticheat/config'); const d=await r.json().catch(()=>({}));
  const cfg=d.config||d||{};
  el.innerHTML=Object.entries(cfg).length?Object.entries(cfg).map(([k,v])=>'<div style="display:flex;gap:8px;padding:2px 0"><code style="min-width:150px">'+_afEsc(k)+'</code><span class="hint">'+_afEsc(JSON.stringify(v))+'</span></div>').join(''):'空配置';
- }catch(e){ el.textContent='加载失败：'+e.message; }
+ }catch(e){ if(window._afIsAuthErr && _afIsAuthErr(e)){ afNoPerm(); return; } el.textContent='加载失败：'+e.message; }
 }
 async function afCfgSave(){
  const k=document.getElementById('afCfgKey').value.trim(), v=document.getElementById('afCfgVal').value.trim();
@@ -213,7 +235,7 @@ loadAfStats(); loadAfEvents(); loadAfBlacklist(); loadAfConfig();
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
