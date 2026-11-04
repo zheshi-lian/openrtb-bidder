@@ -106,7 +106,7 @@ details.card>summary::marker{color:#c4b5fd}</style><link rel="stylesheet" href="
 
 
  <div id="s2" data-path="mmp" class="card stepsec">
- <h3>步骤 2 · 监测链接模板与 macro（填进 MMP 的「跟踪链接」）</h3>
+ <h3>步骤 2 · 监测链接模板与 macro（填进 MMP 的「跟踪链接」） <span class="seg" style="background:#27ae60;color:#fff">App/MMP 路径</span></h3>
  <p class="hint">平台在投放时向以下宏注入实时值。填进 MMP 后台即可打通点击/曝光归因；<b>如果用了步骤 1 生成的接入包，这里通常不用改</b>——接入包已经带了这些参数。</p>
  <!-- 监测链接按当前站点域名生成：此前写死 dellai.xyz，自建部署的用户照抄会打错域名、归因全丢 -->
  <pre id="macroBox">点击监测（Click）： {ORIGIN}/click?impid={impid}&cid={cid}&pub={publisher}&clickid={clickid}
@@ -181,7 +181,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
 
  <details class="card" data-path="mmp">
- <summary>步骤 2（可选）· 联调工具：测试设备 ID</summary>
+ <summary>步骤 2 附件 · 联调工具：测试设备 ID（可选）</summary>
  <p class="hint">填入一台测试设备的 ID（如 IDFA/GAID 或指纹），联调时可用它绕过频次控制、强制命中，验证归因与回传链路。下方可复制或导出二维码供手机扫码。</p>
  <div class="row">
  <div style="flex:5"><label>测试设备 ID</label><input id="testDev" class="mono" placeholder="如 IDFA-TEST-DEVICE-001"></div>
@@ -193,7 +193,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
 
 
  <div id="s3" data-path="web mmp" class="card stepsec" style="border:2px solid #8b5cf6">
- <h3>步骤 3 · UTM 规范 + 投放链接生成器 <span class="seg" style="background:#8b5cf6;color:#fff">Web 推广的主路径</span></h3>
+ <h3>步骤 3 · UTM 规范 + 投放链接生成器 <span class="seg" style="background:#8b5cf6;color:#fff">Web 路径主步骤</span></h3>
  <p class="hint">为什么必须先做这一步：同一个计划如果被人写成 <code>source=Google / google / Google-Search</code>，报表就会裂成三行 —— 量越小碎得越狠，接了 MMP 也只是把垃圾搬过去。生成器强制必填三项、medium 走受控词表、UTM 里检测到手机号/邮箱直接拒绝。</p>
  <div class="row">
  <div style="flex:3"><label>落地页 URL</label><input id="uTarget" placeholder="https://your.app/landing"></div>
@@ -218,7 +218,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
 
  <div class="card" data-path="web mmp" style="border:2px solid #27ae60">
- <h3>步骤 3 · 事件字典 + 服务端埋点</h3>
+ <h3>步骤 3 · 事件字典 + 服务端埋点 <span class="seg" style="background:#27ae60;color:#fff">口径层 · 两路通用</span></h3>
  <p class="hint">没有字典时 <code>purchase / pay / order_paid</code> 会并存，ROAS 口径天然不一致。字典把每个事件声明为「是否计转化数」和「是否计金额」两件事（install 计转化不计金额，purchase 两者都计），并给出各家 MMP 对应的事件名，去 MMP 后台配 postback 时照抄即可。</p>
  <div id="dictBox" class="hint">加载中…</div>
  <h3 style="margin-top:14px">应用与埋点密钥（服务端到服务端用）</h3>
@@ -242,7 +242,7 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
 
  <div id="s4" data-path="web mmp" class="card stepsec" style="border:2px solid #f59e0b">
- <h3>步骤 4 · 双通道对账（站内 vs MMP）</h3>
+ <h3>步骤 4-1 · 双通道对账（站内 vs MMP） <span class="seg" style="background:#27ae60;color:#fff">App/MMP 验收主用</span></h3>
  <p class="hint">接 MMP 之前先看这张表：两个通道按 <code>imp_id</code> 逐条比。<b>差异稳定低于 5% 才说明 MMP 数据可用</b>；&gt;20% 时买任何付费套餐都是在为不准确付费。</p>
  <div class="row">
  <div style="flex:1"><label>回看天数</label><input id="rcDays" type="number" value="7" min="1" max="90"></div>
@@ -267,13 +267,13 @@ S2S 转化回传（MMP→本平台）： {ORIGIN}/api/track/mmp-postback?impid={
  </div>
 
  <div class="card" data-path="web mmp">
- <h3>步骤 4 · 投放漏斗（按 utm_source 拆）</h3>
+ <h3>步骤 4-2 · 投放漏斗（按 utm_source 拆） <span class="seg" style="background:#8b5cf6;color:#fff">Web 验收主用</span></h3>
  <p class="hint">曝光 → 点击 → 落地到达 → 站内事件 → 收入事件，哪一环掉得厉害就先修哪一环。分组里出现 <code>(空)</code> 说明这批流量的 UTM 没透传到服务端 —— 它的量会被归到"未标记"，报表必然对不上。</p>
  <div id="funnelOut" class="hint"></div>
  </div>
 
  <div class="card" data-path="web mmp">
- <h3>步骤 4 · 归因事件明细</h3>
+ <h3>步骤 4-3 · 归因事件明细 <span class="seg">两路通用</span></h3>
  <p class="hint">站内归因事件流水（attrib_event，最近 50 条）。排查「回传了但报表没数」先看这里：有事件却不进报表，多半是 <code>tier=unmapped</code>（事件名不在字典里，不计入 ROAS 口径）。</p>
  <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">
  <select id="evFilter"><option value="">全部事件</option><option value="subscribe">subscribe</option><option value="purchase">purchase</option><option value="renewal">renewal</option><option value="trial">trial</option></select>
@@ -844,8 +844,8 @@ async function loadFunnel(){
 </script>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
