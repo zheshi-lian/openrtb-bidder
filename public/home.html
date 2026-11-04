@@ -5,7 +5,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AppLink · AI 驱动的增长平台（广告主增长 · 开发者变现）</title>
-<meta name="description" content="AppLink：AI 驱动的增长平台，从实时竞价起步。广告主自助建计划参拍，AI 引擎完成排序与归因，每一分消耗逐笔对得上账；开发者接入 SDK 即变现。另有 GEO 订阅与增长诊断，不投广告也能用。">
+<meta name="description" content="AppLink：AI 驱动的增长平台。从定目标事件、生产素材、出价投放，到归因回收与复盘，结论带回下一轮；实时竞价与双端账本逐笔可复算，开发者接入 SDK 即变现。另有 GEO 体检与增长诊断，不投广告也能用。">
 <meta property="og:title" content="AppLink · AI 驱动的增长平台">
 <meta property="og:description" content="广告主：更低的 CPA、更高的 ROAS；开发者：更高的 eCPM、更稳的填充。实时竞价 + AI 增长工作台，现场可验证。">
 <meta property="og:type" content="website">
@@ -86,9 +86,11 @@
   .fact{font-size:12px;color:var(--mut);border:1px solid var(--line);background:rgba(255,255,255,.03);
     padding:5px 14px;border-radius:99px}
   .fact b{color:#c4b5fd;font-weight:600}
-  .cta-sub{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;align-items:center;margin-top:18px;font-size:12.5px;color:var(--dim)}
-  .cta-sub a{color:var(--mut);border-bottom:1px solid transparent;padding-bottom:1px}
-  .cta-sub a:hover{color:#a78bfa;border-bottom-color:rgba(167,139,250,.5)}
+  .hero-read{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;align-items:center;
+    margin-top:20px;font-size:12px;color:var(--dim)}
+  .hero-read a{color:var(--mut);border-bottom:1px solid rgba(167,139,250,.28);padding-bottom:2px}
+  .hero-read a:hover{color:#c4b5fd;border-bottom-color:#8b5cf6}
+  .hero-read span{color:#565b66}
 
   /* ═══ 章节节奏 ═══ */
   section{padding:56px 0}
@@ -180,14 +182,42 @@
   .explain b{color:var(--fg)}
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   .chiplet{font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut);background:rgba(255,255,255,.03)}
-  /* 价值飞轮：一行循环条，机制可讲、规模不编 */
-  .fw-loop{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px;margin:14px 0 0}
-  .fw-node{flex:1 1 178px;min-width:168px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
-  .fw-node b{display:block;font-size:13px;color:#ddd6fe;margin-bottom:5px}
-  .fw-node span{font-size:11.5px;color:var(--mut);line-height:1.65;display:block}
-  .fw-arrow{display:flex;align-items:center;color:#8b5cf6;font-size:17px;font-weight:800;animation:fwFlow 1.8s ease-in-out infinite}
-  @keyframes fwFlow{50%{transform:translateX(3px);opacity:.55}}
-  .fw-arrow.back{color:#34d399}
+  /* 增长闭环：六环卡 + 回环条（2026-11-05 v16） */
+  .sop-grid{display:grid;grid-template-columns:repeat(3,minmax(238px,1fr));gap:10px;margin:14px 0 0}
+  @media(max-width:900px){.sop-grid{grid-template-columns:1fr}}
+  .sop-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 15px 13px;
+    transition:border-color .18s ease,background .18s ease}
+  .sop-card:hover{border-color:rgba(167,139,250,.42);background:var(--panel-hi)}
+  .sop-no{font-size:10.5px;letter-spacing:.12em;color:#a78bfa;font-weight:800;margin-bottom:7px}
+  .sop-card h3{font-size:14.5px;margin:0 0 7px;color:var(--fg)}
+  .sop-card p{margin:0 0 9px;font-size:12.2px;line-height:1.78;color:var(--mut)}
+  .sop-links{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}
+  .sop-loop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:11px;padding:11px 14px;
+    border:1px dashed rgba(139,92,246,.45);border-radius:12px;background:rgba(139,92,246,.07);
+    font-size:12.5px;color:var(--mut)}
+  .sop-loop .sop-loop-a{color:#ddd6fe;font-weight:700}
+  .sop-loop-arrow{color:#8b5cf6;font-weight:800}
+  .sop-loop a{color:#c4b5fd;font-size:12px}
+  .sop-loop .sop-loop-go{margin-left:auto}
+  .sop-loop .btn{margin-left:0}
+  .sop-note{font-size:12px;color:var(--dim);line-height:1.8;margin:10px 0 0}
+  .sop-more{font-size:12px;color:var(--dim);margin-top:8px}
+  .sop-more a{color:#c4b5fd}
+  /* 核心机制：三层卡（数据同源口径已并入案例区） */
+  .mech-grid{display:grid;grid-template-columns:repeat(3,minmax(238px,1fr));gap:10px;margin:14px 0 0}
+  @media(max-width:900px){.mech-grid{grid-template-columns:1fr}}
+  .mech-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .mech-no{font-size:10.5px;letter-spacing:.12em;color:#a78bfa;font-weight:800;margin-bottom:7px}
+  .mech-card h3{font-size:14px;margin:0 0 9px;color:var(--fg)}
+  .mech-card ul{margin:0;padding-left:16px;color:var(--mut);font-size:12px;line-height:1.8}
+  .mech-card li{margin-bottom:5px}
+  .mech-card a{color:#c4b5fd;font-size:12px;text-decoration:none}
+  .mech-card a:hover{text-decoration:underline}
+  .case-proof{margin:0 0 14px;border:1px solid rgba(52,211,153,.28);background:rgba(52,211,153,.05);
+    border-radius:12px;padding:11px 14px}
+  .case-proof-hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mut);line-height:1.8}
+  .case-proof-hd b{font-size:13px;color:#a7f3d0}
+  .case-proof-who{margin-top:5px;font-size:12px;color:var(--mut);line-height:1.8}
 
 
   /* ═══ 双边价值 ═══ */
@@ -283,10 +313,8 @@
   .fnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
   .fnav .fk{display:block;font-size:10.5px;letter-spacing:.14em;color:#565b66;margin-bottom:4px}
   .fnav a{display:inline-block;margin-right:14px;font-size:12.5px;line-height:2}
-  code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px 6px;border-radius:6px;font-size:12px;
-    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#c4b5fd}
   .small{font-size:12px;color:var(--dim)}
-  #live{scroll-margin-top:84px}
+  #sop,#live{scroll-margin-top:84px}
   #demo-request{scroll-margin-top:84px}
   a:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #8b5cf6;outline-offset:3px}
 
@@ -331,11 +359,11 @@
 <body><div id="applink-nav"></div>
 
 <!-- ═══════════ HERO ═══════════
-     定位口径（v13 · 2026-11-04）：对外是「AI 驱动的增长平台，从实时竞价起步」。
-     对标 AppLovin 的表达纪律：一句利益 + 立刻 CTA。当前没有可公开的具体效果数据，
-     因此用「更低的 CPA / 更高的 eCPM」表达方向，不写具体百分比。
-     「按效果计费 / Agent 可调用」是价值主张，不因记账链路现状而弱化。
-     互动压缩到第二屏，演示入口收拢到全景页。 -->
+     定位口径（v15 · 2026-11-05）：平台初衷是「增长和营销」，不是帮谁省钱或赚钱。
+     对标 AppLovin「GROW YOUR BUSINESS + Launch a campaign」与 Mintegral「TURN ENGAGEMENT INTO GROWTH」：
+     主语是客户要达成的增长结果，一句利益 + 立刻 CTA，机制退到第二层。
+     h1 与「更低的 CPA / 更高的 ROAS；更高的 eCPM」是用户定稿口径，不改动。
+     第二屏 = AI 增长闭环；LIVE 是「出价投放」环节的实跑验证器，不自报步骤编号。 -->
 <div class="hero"><div class="wrap">
   <span class="tag"><i></i>实时竞价 · 按效果计费 · Agent 可调用</span>
   <h1>AI 驱动的<b>增长平台</b></h1>
@@ -347,83 +375,171 @@
   <p class="sub" style="margin-top:10px;font-size:13px">已注册？<a href="/campaigns.html" style="color:#c4b5fd">直接去建计划投放</a> · <a href="/adv-account.html#sec-billing" style="color:#c4b5fd">账户充值</a> · <a href="/login.html" style="color:#c4b5fd">登录控制台</a> —— 充值到账、计划过审即参与竞价，按清盘价逐笔结算。</p>
   <div class="hero-facts">
     <span class="fact"><b>实时竞价</b> · 当场可发起</span>
-    <span class="fact"><b>双端账本</b> · 逐笔可追溯</span>
+    <span class="fact"><b>数据同源</b> · 逐笔可复算</span>
     <span class="fact"><b>任务位按完成结算</b> · 需真人参与的互动</span>
     <span class="fact"><b>OpenRTB 兼容端点</b> · 标准接入</span>
   </div>
-  <!-- 机制入口（2026-11-04）：只留两个——当场看一次竞价、三条链路全景。
-       三条链路的具体入口由全景页承当，首页不再重复铺一遍。 -->
-  <div class="cta-sub">
-    <span>想先验机制？</span>
-    <a href="#live" data-autobid="1">▶ 看一次实时竞价</a>
-    <a href="/demo.html#links">三条链路全景</a>
-    <a href="#demo-request">联系我们</a>
+  <!-- 本页导读（2026-11-05 v20）：只做页内顺序引导，不承担 CTA / 跨层入口 / 转化终点。
+       主 CTA 保持唯一一对；「联系我们」只在页尾留资表单出现；演示层入口只在内容结束处出现一次。
+       序号只属于 #sop 六环，LIVE 不自报第几步，避免访客倒回去找不存在的 ①②。 -->
+  <div class="hero-read">
+    <a href="#sop">增长怎么跑</a><span>→</span>
+    <a href="#live">一次真实竞价</a><span>→</span>
+    <a href="#cases">结果能核对</a>
   </div>
 </div></div>
 
-<!-- ═══════════ 第二屏：一次竞价，三个核心价值点（2026-11-04 v13）═══════════
+<!-- ═══════════ 第二屏：AI 增长闭环（2026-11-05 v16）═══════════
+     行业口径复核：AppLovin 首页只给「一句利益 + 立刻 CTA」，上手是 3 步
+     （连接网站/App → 上传素材 → 设定目标与预算并启动）；支持中心按 Campaign structure /
+     Creative-first flow / Launch checklist → Track & Optimize（事件、归因、度量）→ Reporting API 组织。
+     行业没有统一的「六步 SOP」编号，共识只是「目标事件 → 素材 → 投放出价 → 度量归因 → 优化」这一圈。
+     所以这里不自称行业标准 SOP、不写「全自动」：六个环节是平台现有能力串起来的一轮，
+     每环都有已注册端点与可打开页面；引擎侧动作（学习、简报）不与客户动作混称标准步骤。
+     对标 AppLovin / Mintegral 首页纪律：主语是客户要达成的增长结果，机制退到第二层。
+     自动化边界：出价有样本门槛与护栏，预算变更 / 提案先预览再人审确认。 -->
+<section id="sop"><div class="wrap">
+  <span class="eyebrow">AI 增长闭环 · 目标到复盘</span>
+  <h2>从定目标到复盘，增长自己跑一圈</h2>
+  <p class="h2sub">你给目标和预算，素材、出价、归因、复盘接在同一套数据上，结论自动带回下一轮。<b>每一步都有能直接打开的功能入口</b>。</p>
+  <div class="sop-grid">
+    <div class="sop-card">
+      <div class="sop-no">01 · 定目标</div>
+      <h3>定目标事件</h3>
+      <p>选转化事件、设目标 CPA / ROAS。事件字典统一口径：哪些事件计转化、哪些计金额，收入事件必须带金额与币种。</p>
+      <div class="sop-links"><a href="/campaigns.html">建计划设定目标 →</a><a href="/adv-attribution.html">事件字典 →</a></div>
+    </div>
+    <div class="sop-card">
+      <div class="sop-no">02 · 做创意</div>
+      <h3>生产素材</h3>
+      <p>创意工作台批量生成多语言文案、图片与视频变体；素材组整组挂计划，创意级 A/B 把胜出语料回写。</p>
+      <div class="sop-links"><a href="/creative-auto.html">创意工作台 →</a><a href="/adv-media.html">素材库 →</a></div>
+    </div>
+    <div class="sop-card">
+      <div class="sop-no">03 · 投放</div>
+      <h3>出价投放</h3>
+      <p>按目标逐曝光算价，自动出价带样本门槛与护栏；预算调优先给预览、确认后执行。本页可当场发起一次真实竞价。</p>
+      <div class="sop-links"><a href="#live" data-autobid="1">当场跑一次 →</a><a href="/growth-workbench.html">目标工作台 →</a></div>
+    </div>
+    <div class="sop-card">
+      <div class="sop-no">04 · 回收</div>
+      <h3>归因回收</h3>
+      <p>站内与 MMP 双通道对账，同一曝光只计一次转化；UTM / SKAN / S2S 回传统一进 ROAS 口径。</p>
+      <div class="sop-links"><a href="/adv-attribution.html">归因工作台 →</a><a href="/operations-demo.html">对账链路 →</a></div>
+    </div>
+    <div class="sop-card">
+      <div class="sop-no">05 · 学习</div>
+      <h3>数据飞轮学习</h3>
+      <p>竞价全景（含败者价）与转化标签回填在线学习；模型注册有特征版本与评测门禁，合成数据不得进入闭环。</p>
+      <div class="sop-links"><a href="/advanced.html">引擎与模型健康 →</a><a href="/ecpm_demo.html">eCPM′ 怎么算 →</a></div>
+    </div>
+    <div class="sop-card">
+      <div class="sop-no">06 · 复盘</div>
+      <h3>简报复盘</h3>
+      <p>今日结论、分维度报表与同业基准自动汇总；Agent 提案先进人审队列，确认后才改目标与预算。</p>
+      <div class="sop-links"><a href="/growth-overview.html">增长看板 →</a><a href="/adv-report.html">分维度报表 →</a></div>
+    </div>
+  </div>
+  <div class="sop-loop">
+    <span class="sop-loop-a">⑥ 复盘结论</span><span class="sop-loop-arrow">→</span>
+    <span>回到 ①：调整目标事件与素材，开始下一轮</span>
+    <a class="sop-loop-go" href="/growth-insights.html">看 AI 洞察 →</a>
+    <a class="btn p" href="/register.html" style="padding:8px 16px;font-size:12.5px">开始第一轮 →</a>
+  </div>
+  <p class="sop-note">自动化的边界说清楚：出价调整有样本门槛，预算变更与 Agent 提案先给预览、由人确认；样本不足时如实返回「数据不足」，不会替你猜一个结论。</p>
+  <div class="sop-more">想逐个机制动手试：<a href="/demo.html#special">演示与示例中心 →</a></div>
+</div></section>
+
+<!-- ═══════════ 第三屏：LIVE 实跑验证（2026-11-05 v20）═══════════
+     序号纪律：首页只保留一套流程序号（#sop 六环 01–06）。LIVE 是「出价投放」的实跑验证器，
+     不自报「第 N 步」；三张价值卡也不带编号，否则与六环撞号、看起来像漏了 ①②。
+     7 步横条是「一次竞价内部」的动作序列，视觉嵌套在本模块内，与页面主线不同层级。
      ① 7 步横条（完整链路，横向自适应）② 形态预览随 4 个流量场景切换（实测 crid/adm/价格都不同）
      ③ 三张卡只讲价值主张：多买方同场 / 二价清算 / 按效果计费与数据回流；
-        分成比例、90 天分位等内部记账细节撤出首页（payout_rate 可按媒体配置，写死 70% 会失真）
-     ④ 二价展示：服务端 second_price_micros 在只有 1 家买方时为 0，本次按报价成交，
+        分成比例、90 天分位等内部记账细节撤出首页（分成比例可按媒体配置，写死 70% 会失真）
+     ④ 二价展示：服务端次高价字段在只有 1 家买方时为 0，本次按报价成交，
         必须把「平台规则是二价」与「本次无第二高价」分开说，避免被读成一价。 -->
 <section id="live-sec"><div class="wrap">
   <div class="live" id="live">
     <div class="live-hd">
       <span class="pulse" title="实时请求"><i></i>LIVE</span>
-      <h3>一次竞价，看懂这套平台怎么赚钱、怎么省钱</h3>
+      <h3>一次真实竞价，当场看结果</h3>
       <span id="mode-badge" style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(52,211,153,.15);color:#34d399;border:1px solid rgba(52,211,153,.3)">实时环境</span>
       <span class="sp"></span>
       <button class="btn p" id="bidBtn" onclick="liveBid()" style="padding:8px 16px;font-size:13px">▶ 发起一次竞价</button>
     </div>
-    <div class="d" id="mode-desc">点击按钮发起一次竞价请求，下面三张卡会同步给出结果。</div>
-    <p class="live-intro">每次展示都由买方出价，平台按<b>二价清算</b>；任务位按效果计费，转化数据回流到下一次出价。当前由自营需求方做市保填充，外部 DSP 接入后同场竞价。换一个流量场景，可以直接看形态、素材与价格怎么变。</p>
+    <div class="d" id="mode-desc">这是闭环里「出价投放」的真实结果：点击按钮发起一次竞价请求，下面三张卡同步给出结果。</div>
+    <p class="live-intro">每次展示都由买方出价，平台按<b>二价清算</b>；任务位按效果计费，转化数据回流到下一次出价。<b>多买方同场竞价，自有需求方不享受优待</b>；换一个流量场景，可以直接看形态、素材与价格怎么变。</p>
     <div id="scnChips" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;color:var(--mut)">流量场景：</span></div>
     <div class="slot-preview" id="slotPreview"></div>
     <div class="pipe" id="pipe"></div>
     <div class="live-grid">
       <div class="card">
-        <div class="ch">① 多买方同场竞价 · 谁在出价</div>
+        <div class="ch">多买方同场竞价 · 谁在出价</div>
         <div id="waterfall"><span class="tagline">等待发起…</span></div>
         <div class="chips" id="wf-seats"></div>
       </div>
       <div class="card">
-        <div class="ch">② 二价清算 · 报价不等于成交价</div>
+        <div class="ch">二价清算 · 报价不等于成交价</div>
         <div id="result-info"><span class="tagline">等待发起…</span></div>
       </div>
       <div class="card">
-        <div class="ch">③ 按效果计费 · 数据回流</div>
+        <div class="ch">按效果计费 · 数据回流</div>
         <div id="value-info"><span class="tagline">等待发起…</span></div>
       </div>
     </div>
     <div class="small" style="margin-top:10px">
       价格单位均为 CPM（元/千次）；成交、扣费与归因以服务端签收回执和平台账本为准。
-      继续验证：<a href="/demo.html">三条链路全景</a> · <a href="/ecpm_demo.html">eCPM′ 怎么算</a> · <a href="/adv-attribution.html">归因工作台</a>。
+      想看完整链路：<a href="/demo.html">演示与示例中心 →</a>
     </div>
   </div>
 </div></section>
 
 <div class="wrap"><div class="sep"></div></div>
 
-<!-- ═══════════ 价值飞轮：收益再投 + 数据反馈（2026-11-04 新增）═══════════
-     真实链路：/api/network/exchange（1:1.2 兑换）→ 站内/MMP 转化回流 → ESMM 三塔预估。
-     只讲机制，不编规模数据；一句「规模随客户接入增长」把现状说清。 -->
-<section id="flywheel"><div class="wrap">
-  <span class="eyebrow">增长飞轮 · 变现即获客</span>
-  <h2>一次变现，接上下一次增长</h2>
-  <p class="h2sub">机制已在平台上接通；效果随接入客户与样本量累积逐步显现。</p>
-  <div class="fw-loop">
-    <div class="fw-node"><b>① 流量变现</b><span>广告位多买方竞价成交，收益进入媒体钱包</span></div>
-    <div class="fw-arrow">→</div>
-    <div class="fw-node"><b>② 收益再投</b><span>按 1:1.2 兑换投放额度，不必先掏现金起量</span></div>
-    <div class="fw-arrow">→</div>
-    <div class="fw-node"><b>③ 转化回流</b><span>站内与 MMP 双通道回传，同一曝光只计一次</span></div>
-    <div class="fw-arrow">→</div>
-    <div class="fw-node"><b>④ 回流进模型</b><span>转化样本进入 ESMM 三塔预估，用于下一次出价</span></div>
-    <div class="fw-arrow back">↺</div>
+<!-- ═══════════ 核心机制：对标的是机制，不是体量（2026-11-04 v14）═══════════
+     依据 docs/applovin_gap_analysis_2026-11-04.md：需求侧 / 供给侧 / 数据引擎三层主链路在位，
+     数据引擎机制闭合但统计成熟度待样本。首页只讲机制与可验证性。
+     运营活动性质的额度兑换与流转不进首页；这里只讲决定成交与出价的机制。 -->
+<section id="mechanism"><div class="wrap">
+  <span class="eyebrow">核心机制 · 机制完备，可逐笔复算</span>
+  <h2>同一台引擎，三层机制</h2>
+  <p class="h2sub">需求侧按目标逐曝光算价，供给侧统一实时二价竞价，数据引擎把竞价全景与转化回流接回出价。模型效果随接入客户与回流样本累积逐步显现。</p>
+  <div class="mech-grid">
+    <div class="mech-card">
+      <div class="mech-no">需求侧</div>
+      <h3>你给目标，引擎逐曝光算价</h3>
+      <ul>
+        <li>CPM / CPA / oCPI / ROAS / 目标展示量五类投放目标</li>
+        <li>ESMM 三塔（pCTR × pCVR × pLTV）逐曝光算价，预估收益进入出价调整；自动出价带护栏，样本不足回落基础出价</li>
+        <li>Creative-first：素材组整组挂计划、批量生成变体、创意级 A/B</li>
+      </ul>
+      <a href="/campaigns.html">建计划 →</a> · <a href="/creative-auto.html">创意工作台 →</a>
+    </div>
+    <div class="mech-card">
+      <div class="mech-no">供给侧</div>
+      <h3>统一实时竞价，按二价清算</h3>
+      <ul>
+        <li>双入口同场竞价，买方报价逐家留痕（含未胜出的报价）</li>
+        <li>清盘价＝次高价＋¥0.01，且不超过自己的报价；报价与应付分开，成本可预期</li>
+        <li>19 种广告形态（13 经典 + 6 AI 原生）、素材审核与品牌安全、曝光级与用户级收益 API、MMP / SKAN 回传</li>
+      </ul>
+      <a href="/publisher-demo.html">开发者链路 →</a> · <a href="/operations-demo.html">对账链路 →</a>
+    </div>
+    <div class="mech-card">
+      <div class="mech-no">数据引擎</div>
+      <h3>竞价全景 + 转化回流 → 下一次出价</h3>
+      <ul>
+        <li>竞价全景（含败者价）与胜出决策向量落库，供训练样本与复盘复算</li>
+        <li>曝光 / 点击 / 转化标签回填在线学习；样本来源校验拒绝合成数据进入闭环</li>
+        <li>机制已接通；统计成熟度取决于回流样本量</li>
+      </ul>
+      <a href="/adv-attribution.html">归因工作台 →</a>
+    </div>
   </div>
-  <div class="small" style="margin-top:10px">链路入口：<a href="/growth-network.html">互推网络</a> · <a href="/adv-attribution.html">归因工作台</a> · <a href="/campaigns.html">投放计划</a>。额度兑换与回流均为记账口径，规模随客户接入增长。</div>
+
 </div></section>
+
 
 <!-- ═══════════ 双边价值：一台引擎，两本可验证的账 ═══════════ -->
 <section><div class="wrap">
@@ -438,7 +554,7 @@
       <ul>
         <li class="vp-li"><span class="vp-num">1</span><div><b>成本规则透明</b><span class="d">清盘价＝min(出价, 次高价＋¥0.01)；单买方做市时按自身报价成交。按成交逐笔扣费，无最低充值</span></div></li>
         <li class="vp-li"><span class="vp-num">2</span><div><b>转化数据回流</b><span class="d">站内与 AppsFlyer / Adjust 等 MMP 双通道对账，同一曝光只计一次转化；回传数据进入预估模型</span></div></li>
-        <li class="vp-li"><span class="vp-num">3</span><div><b>结算可对账</b><span class="d">S2S 签收回执 + 双端账本，每一笔可追溯到 imp_id</span></div></li>
+        <li class="vp-li"><span class="vp-num">3</span><div><b>结算可对账</b><span class="d">S2S 签收回执 + 双端账本，每一笔可追溯到那次曝光</span></div></li>
       </ul>
     </div>
     <div class="vp vp-pub">
@@ -446,52 +562,13 @@
       <h3>让买方同场竞价，收益逐笔可查</h3>
       <div class="vp-kpi">你做的：接入一次、建好广告位｜系统做的：竞价、排序、反作弊、结算</div>
       <ul>
-        <li class="vp-li"><span class="vp-num">1</span><div><b>一次接入，买方同场出价</b><span class="d">买方名单当场列出：当前由自营需求方做市保填充，外部 DSP 注册后同场竞价；谁买的、成交多少，逐笔可查</span></div></li>
+        <li class="vp-li"><span class="vp-num">1</span><div><b>一次接入，买方同场出价</b><span class="d">买方名单当场列出：多买方同场竞价，自有需求方不享受优待；谁买的、成交多少，逐笔可查</span></div></li>
         <li class="vp-li"><span class="vp-num">2</span><div><b>AI 原生位：任务奖励与答案赞助</b><span class="d">任务奖励（用户完成任务、服务端签收才计费）与答案赞助（出现在 AI 回答里，标注广告且可关闭）；另有激励 / 原生 / 横幅 / 插屏等经典形态，引擎共 19 个广告位形态</span></div></li>
         <li class="vp-li"><span class="vp-num">3</span><div><b>分成实时计提，逐笔能对到曝光</b><span class="d">按曝光计提、出款按月结算；每笔签名防刷，可追溯到具体那一次展示</span></div></li>
       </ul>
     </div>
   </div>
   </div></section>
-
-<!-- ═══════════ 增长平台能力：按"能帮你做什么"组织，不按技术模块 ═══════════ -->
-<section style="padding-top:10px"><div class="wrap">
-  <span class="eyebrow">平台能力</span>
-  <h2>一个账户，五项能力逐项可验证</h2>
-  <p class="h2sub">创意、竞价、AI 原生位、归因、GEO——同一账户、同一套数据，注册后逐项可用。</p>
-  <div class="caps">
-    <div class="cap reveal">
-      <div class="ic">🎨</div>
-      <h3>AI Creative Studio <span class="pill">已上线</span></h3>
-      <p>输入 App 链接或投放目标，批量生成多语言素材；素材审核通过后投放，自动 A/B 并回写胜出语料。</p>
-      <a class="go" href="/creative-auto.html">进入创意工作台 →</a>
-    </div>
-    <div class="cap reveal">
-      <div class="ic">⚡</div>
-      <h3>实时竞价引擎 <span class="pill">已上线</span></h3>
-      <p>清盘价规则透明，<b>ESMM 三塔（pCTR × pCVR × pLTV）的预估收益进入出价调整</b>；参拍方、出价与结算价逐笔可查，成交与扣费以服务端账本为准。</p>
-      <a class="go" href="#live" data-autobid="1">本页当场验证 →</a>
-    </div>
-    <div class="cap reveal">
-      <div class="ic">🧩</div>
-      <h3>AI 原生广告 + 交互特征 <span class="pill">已上线</span></h3>
-      <p>广告出现在 AI 回答与生成流程里：不遮挡内容、明确标注广告、可一键关闭；系统按交互阶段选择出现时机，按完成或转化结算，结算链路已在记账环境跑通。</p>
-      <a class="go" href="/ai-native-demo.html">看 AI 原生位 →</a>
-    </div>
-    <div class="cap reveal">
-      <div class="ic">📈</div>
-      <h3>归因与增长度量 <span class="pill">已上线</span></h3>
-      <p>兼容 AppsFlyer / Adjust 等 6 家 MMP 回传，站内与 MMP 双通道对账；行为回流进入预估模型，同一曝光只计一次转化。</p>
-      <a class="go" href="/adv-attribution.html">进入归因工作台 →</a>
-    </div>
-    <div class="cap reveal">
-      <div class="ic">🔍</div>
-      <h3>GEO 落地页体检 <span class="pill">已上线</span></h3>
-      <p>AI 搜索正在改变流量入口。按标题、描述、结构化数据、robots 等规则抓取落地页逐项打分，给出可执行的修改项；绑定域名可定期复查。</p>
-      <a class="go" href="/growth-geo.html">体检我的落地页 →</a>
-    </div>
-  </div>
-</div></section>
 
 <!-- ═══════════ 两项增长服务：不投广告也能用 ═══════════
      2026-10-28：冷启动期不摆数据，摆服务；讲清"投入什么、得到什么、改变什么决策"，不喊口号。 -->
@@ -518,7 +595,9 @@
 
 <div class="wrap"><div class="sep"></div></div>
 
-<!-- ═══════════ 尽调清单：不问"谁更大"，问"我的钱花到哪里去了" ═══════════ -->
+<!-- ═══════════ 尽调清单：不问"谁更大"，问"我的钱花到哪里去了" ═══════════
+     2026-11-05 v18：字段名 / 端点 / 表名 / 脚本路径属于接入文档，不在营销页出现；
+     这里只写业务语言与可验证结论，技术口径保留在 /docs.html 与 API 文档。 -->
 
 
 
@@ -526,11 +605,17 @@
 <!-- ═══════════ 案例：可复现的证据，而不是形容词 ═══════════
      为什么这里的数字都不写"提升 X%"：平台没有在任何真实付费客户上跑过接前/接后对照，
      编一个百分比就是虚假陈述，尽调一定被推翻。所以只写已发生的事实 + 怎么自己算一遍。
-     数据来源：GET /api/public/case-study（匿名），与 scripts/case_study_data.js 同一个引擎。 -->
+     数据来源：GET /api/public/case-study（匿名），与 scripts/case_study_data.js 同一个引擎。
+     2026-11-05 v17：机制区原本独立的「数据同源证据链」并入这里，口径说明与真实数字同屏，
+     信息不丢，首页少一整块重复内容。 -->
 <section id="cases" style="padding-top:10px"><div class="wrap">
   <span class="eyebrow">案例 · 现场可复现</span>
-  <h2>数据同源可验证</h2>
-  <p class="h2sub">以下每个案例都由平台<b>记账数据</b>生成，与后台报表同源，随时可以复算。每项都标了来源表，欢迎逐条核对。</p>
+  <h2>一次投放的结果，逐笔都能复算</h2>
+  <p class="h2sub">下面每个数字都来自平台记账数据：广告主看实扣、开发者看分成、运营看三方逐笔对账。</p>
+  <div class="case-proof">
+    <div class="case-proof-hd"><b>数据同源，逐笔可验证</b><span>同一笔曝光的唯一编号串起：竞价日志（含败者报价）→ 广告主账本（实扣金额）→ 转化 / 归因（点击与金额）→ 训练样本（标签回填）</span></div>
+    <div class="case-proof-who">广告主复算胜出价、实扣与转化 · 开发者复算清盘价、二价一致性与分成 · 平台证明同一场拍卖只计一次费</div>
+  </div>
   <!-- 口径标签由 /api/public/case-study 的 caliber 字段渲染：数字与性质说明必须同屏。 -->
   <div class="calbox" id="caseCaliber"></div>
   <div class="ovrow" id="caseOv"><span class="small">正在读取记账数据…</span></div>
@@ -542,7 +627,7 @@
 <section style="padding-top:10px"><div class="wrap">
   <span class="eyebrow">数据链路</span>
   <h2>一次广告展示，中间到底发生了什么</h2>
-  <p class="h2sub">一图看完：从 App 空出一个广告位，到广告主扣费、媒体入账。第二屏的每次竞价，都对应图上的这些环节。</p>
+  <p class="h2sub">一图看完：从 App 空出一个广告位，到广告主扣费、媒体入账。上面 LIVE 区的每次竞价，都对应图上的这些环节。</p>
 
   <!-- 原理图：一张图承载整条链路，信息密度高也不啰嗦 -->
   <div class="fig">
@@ -627,9 +712,9 @@
   <table>
     <thead><tr><th style="width:180px">验证维度</th><th>AppLink 实际表现</th><th style="width:130px">如何验证</th></tr></thead>
     <tbody>
-      <tr><td>竞价是否真的在跑</td><td>首页实时竞价直接打 <code>/openrtb2/bid</code>，返回真实参拍方与出价</td><td><a href="#live" data-autobid="1">本页实跑</a></td></tr>
+      <tr><td>竞价是否真的在跑</td><td>本页实时竞价直接发起一次标准竞价请求，返回真实参拍方与出价</td><td><a href="#live" data-autobid="1">本页实跑</a></td></tr>
       <tr><td>排序规则</td><td>eCPM′ 质量度 × 折算出价，排序有依据</td><td><a href="/ecpm_demo.html">eCPM′ 计算</a></td></tr>
-      <tr><td>清算规则</td><td>清盘价＝min(出价, 次高价＋¥0.01)，响应回传 <code>second_price_micros</code></td><td><a href="#live" data-autobid="1">本页实跑</a></td></tr>
+      <tr><td>清算规则</td><td>清盘价＝min(出价, 次高价＋¥0.01)，响应同时回传次高价与清盘价</td><td><a href="#live" data-autobid="1">本页实跑</a></td></tr>
       <tr><td>反作弊深度</td><td>设备指纹 + 跨设备重放拦截 + 实时黑名单，无效流量服务端先拦</td><td><a href="/publisher-demo.html">风控层</a></td></tr>
       <tr><td>结算可审计性</td><td>S2S HMAC 签收回执 + 双端账本逐笔对账</td><td><a href="/operations-demo.html">结算报表</a></td></tr>
       <tr><td>归因与对账</td><td>UTM 规范 + 事件字典 + 站内 / MMP 双通道对账，差异可定位</td><td><a href="/adv-attribution.html">登录后可查</a></td></tr>
@@ -854,7 +939,7 @@
           var meta = document.createElement('div');
           meta.className = 'tagline';
           meta.textContent = '共 ' + (wf.participant_count || seats.length) + ' 家参拍 · 报价与结算逐笔可查' +
-            (seats.length <= 1 ? '（当前只有自营需求方做市；外部 DSP 注册接入后，同场出价会一并列出）' : '');
+            (seats.length <= 1 ? '（本次只有 1 家买方出价；多买方接入后，同场报价会一并列出）' : '');
           wfEl.appendChild(meta);
         }
       }
@@ -1002,8 +1087,8 @@
 })();
 </script>
 
-<script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/nav.js?v=38dbc66d9d"></script>
+<script src="/sitemap.js?v=f395e85746"></script>
+<script src="/nav.js?v=477c7f7b6c"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/track.js?v=1de411a34b" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
@@ -1018,6 +1103,14 @@
   if (!ov || !list) return;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+  // 对外展示脱敏：字段名、端点与脚本属于接入文档，首页只给业务语言。
+  // 接口与 CLI 仍保留技术口径，这里只替换展示文本，不改数据。
+  function bizNote(n) {
+    return String(n == null ? '' : n)
+      .split('adv_recharge + adv_balance').join('充值流水与余额账本')
+      .split('platform_mode=production + 账号 producing_mode=1 + 计划 is_test=0').join('平台生产模式 + 账号生产授权 + 计划非沙箱')
+      .split('可自行复现的脚本').join('可自行复现的核对路径');
+  }
   function dl(items) {
     return '<dl>' + (items || []).map(function (f) {
       return '<dt>' + esc(f.label) + '</dt><dd>' + esc(f.value) + (f.unit ? ' ' + esc(f.unit) : '') + '</dd>';
@@ -1033,7 +1126,7 @@
         cb.innerHTML = (cal.label ? '<span class="pill cal">' + esc(cal.label) + '</span> ' : '')
           + (notes.length
             ? '<details><summary>口径说明（' + notes.length + ' 条 · 引用这些数字前请先读）</summary><ul>'
-              + notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>'
+              + notes.map(function (n) { return '<li>' + esc(bizNote(n)) + '</li>'; }).join('') + '</ul></details>'
             : '');
       }
       var o = j.overview || {};
@@ -1055,7 +1148,7 @@
           '<div class="scen">' + esc(c.scenario) + '</div>' +
           '<div class="grp">供给侧</div>' + supply +
           '<div class="grp">市场结构</div>' + market + demand +
-          '<div class="repro">复现：' + (c.verify || []).map(esc).join(' ｜ ') + '</div>' +
+          '<div class="repro">复现：登录控制台，按同一媒体与时间范围导出报表，可逐笔核对以上数字。</div>' +
           '</div>';
       }).join('');
       // 补 reveal 进场：本段是异步渲染的，页面初始化时的 observer 早就跑完了
@@ -1070,8 +1163,7 @@
     })
     .catch(function (e) {
       if (sec) sec.querySelector('.h2sub').innerHTML =
-        '案例数据暂时无法读取（' + esc(e.message) + '）。你可以直接跑 <code>node scripts/case_study_data.js</code>，'
-        + '或到 <a href="/demo-console.html" style="color:var(--acc2)">回归控制台</a> 一键实跑，结果是一样的。';
+        '案例数据暂时无法读取，请稍后刷新或<a href="#demo-request" style="color:var(--acc2)">联系我们</a>核对。';
       list.innerHTML = '';
       ov.innerHTML = '';
       var cb2 = document.getElementById('caseCaliber'); if (cb2) cb2.innerHTML = '';
@@ -1079,4 +1171,5 @@
 })();
 
 </script>
+<script src="/ask-widget.js?v=20261105" defer></script>
 </body></html>
