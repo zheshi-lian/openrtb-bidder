@@ -35,9 +35,18 @@
  <option value="Asia/Singapore">新加坡 UTC+8</option><option value="Asia/Kolkata">印度 UTC+5:30</option>
  <option value="Europe/London">英国</option><option value="America/New_York">美东</option>
  <option value="America/Los_Angeles">美西</option><option value="UTC">UTC ±0</option></select></div>
+ <div><label>&nbsp;</label><label style="display:flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap"><input type="checkbox" id="perfCompare" onchange="loadPerf()"> 环比上一周期</label></div>
  <div><label>&nbsp;</label><button onclick="loadPerf()">刷新</button></div>
  <div><label>&nbsp;</label><button class="ghost" onclick="exportCsv()">导出 CSV</button></div>
  <span class="hint" id="dimHint">默认按 素材 × 计划 交叉；最多叠加 3 个维度</span>
+ </div>
+ <!-- 保存报表（2026-11-05 对标 AppLovin Saved Reports）：存视图参数，取回按当下数据重拉 -->
+ <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:8px">
+ <div><label>保存当前视图为</label><input id="perfSaveName" placeholder="如：素材×计划·周报" style="width:180px" maxlength="40"></div>
+ <div><label>&nbsp;</label><button class="ghost" onclick="saveReportView()">保存视图</button></div>
+ <div><label>我的保存报表</label><select id="perfPresets" onchange="applyReportPreset(this.value)" style="min-width:170px"><option value="">— 选择已保存视图 —</option></select></div>
+ <div><label>&nbsp;</label><button class="ghost" onclick="deleteReportPreset()">删除所选</button></div>
+ <span class="hint">计划下钻(?cid)不入预设；同名保存=覆盖</span>
  </div>
  <div id="perfBox" class="hint" style="margin-top:10px">—</div>
  <div id="internalBox" style="margin-top:8px"></div>
@@ -166,25 +175,54 @@ function perfQuery(){
  return 'dims=' + encodeURIComponent(dims.join(',')) + '&days=' + days +
  (tz ? ('&tz=' + encodeURIComponent(tz)) : '') + (cid ? ('&campaign_id=' + encodeURIComponent(cid)) : '');
 }
+// ── 环比 Δ 渲染（2026-11-05 日期对比）──
+// 纪律与 insights 环比门控一致：上期=0 时不给 +100% 噪声，显示「新增」；上期有量才算真实环比。
+function _deltaChip(cur, prev){
+ cur = Number(cur)||0; prev = Number(prev)||0;
+ if (!prev) return cur > 0 ? ' <span style="font-size:11px;color:#34d399">新增</span>' : '';
+ if (cur === prev) return '';
+ const pct = +((cur - prev) / prev * 100).toFixed(1);
+ const up = pct > 0;
+ return ' <span style="font-size:11px;color:' + (up ? '#34d399' : '#f87171') + '">' + (up?'↑':'↓') + Math.abs(pct) + '%</span>';
+}
 async function loadPerf(){
  const box = document.getElementById('perfBox'); if(!box) return;
  const dims = getSelectedDims();
+ const compare = !!(document.getElementById('perfCompare') && document.getElementById('perfCompare').checked);
  box.innerHTML = '加载中…';
  try{
- const r = await fetch('/api/advertiser/performance?'+perfQuery());
+ const q = perfQuery();
+ const [r, rp] = await Promise.all([
+ fetch('/api/advertiser/performance?'+q),
+ compare ? fetch('/api/advertiser/performance?'+q+'&offset_days='+(($('perfDays')&&$('perfDays').value)||'7'))
+ : Promise.resolve(null)
+ ]);
  const d = await r.json().catch(()=>({}));
  if(!r.ok || d.error){ box.textContent = '加载失败：' + (d.error || ('HTTP '+r.status)); return; }
+ let prevItems = [], prevTotal = null;
+ if (rp) {
+ const dp = await rp.json().catch(()=>({}));
+ if (rp.ok && !dp.error) { prevItems = dp.items || []; prevTotal = dp.total || null; }
+ }
+ const prevByKey = {}; prevItems.forEach(x => { prevByKey[x.key] = x; });
+ let vanished = 0;
+ prevItems.forEach(x => { if (!(d.items||[]).some(y => y.key === x.key)) vanished++; });
  const t = d.total || {};
+ const tp = prevTotal || {};
  // 真人曝光占比：机器流量过半时代，"买到的是真实人类的注意力"要能自己看（2026-11-01）
  const humanHead = (t.human_impressions != null) ? ('｜真人曝光 ' + (+(t.human_share||0)).toFixed(1) + '%') : '';
- const head = `合计 → 曝光 ${t.impressions}${humanHead}｜花费 ¥${(+(t.spend_cny||0)).toFixed(2)}｜点击 ${t.clicks}｜转化 ${t.conversions}｜GMV ¥${(+(t.gmv_cny||0)).toFixed(2)}｜ROAS ${(t.spend_cny?(+(t.gmv_cny/t.spend_cny)).toFixed(2):'0.00')}`;
- const rows = (d.items||[]).map(x=>`<tr>
- <td>${x.key}${x.creative_title?(' <span style="color:#7f8c8d">'+x.creative_title+'</span>'):''}${x.fatigue!=null?(' <span style="color:'+(x.fatigue>0.5?'#e74c3c':'#f0ad4e')+'">疲劳'+((+x.fatigue*100).toFixed(0))+'%</span>'):''}</td><td>${x.impressions}</td><td>${x.human_share!=null?(+x.human_share).toFixed(1)+'%':'—'}</td><td>${x.clicks}</td>
- <td>${x.conversions}</td><td>¥${x.spend_cny.toFixed(2)}</td>
+ const head = `合计 → 曝光 ${t.impressions}${humanHead}${compare?_deltaChip(t.impressions,tp.impressions):''}｜花费 ¥${(+(t.spend_cny||0)).toFixed(2)}${compare?_deltaChip(t.spend_cny,tp.spend_cny):''}｜点击 ${t.clicks}${compare?_deltaChip(t.clicks,tp.clicks):''}｜转化 ${t.conversions}${compare?_deltaChip(t.conversions,tp.conversions):''}｜GMV ¥${(+(t.gmv_cny||0)).toFixed(2)}${compare?_deltaChip(t.gmv_cny,tp.gmv_cny):''}｜ROAS ${(t.spend_cny?(+(t.gmv_cny/t.spend_cny)).toFixed(2):'0.00')}`;
+ const rows = (d.items||[]).map(x=>{
+ const p = prevByKey[x.key];
+ const cc = compare && p;
+ return `<tr>
+ <td>${x.key}${x.creative_title?(' <span style="color:#7f8c8d">'+x.creative_title+'</span>'):''}${x.fatigue!=null?(' <span style="color:'+(x.fatigue>0.5?'#e74c3c':'#f0ad4e')+'">疲劳'+((+x.fatigue*100).toFixed(0))+'%</span>'):''}</td><td>${x.impressions}${cc?_deltaChip(x.impressions,p.impressions):''}</td><td>${x.human_share!=null?(+x.human_share).toFixed(1)+'%':'—'}</td><td>${x.clicks}${cc?_deltaChip(x.clicks,p.clicks):''}</td>
+ <td>${x.conversions}${cc?_deltaChip(x.conversions,p.conversions):''}</td><td>¥${x.spend_cny.toFixed(2)}${cc?_deltaChip(x.spend_cny,p.spend_cny):''}</td>
  <td>${x.ctr}%</td><td>${x.cvr}%</td>
  <td>¥${x.cpc_cny.toFixed(2)}</td><td>¥${x.cpa_cny.toFixed(2)}</td>
  <td>¥${x.cpm_cny.toFixed(2)}</td>
- <td><b>${(+x.roas).toFixed(2)}</b></td></tr>`).join('');
+ <td><b>${(+x.roas).toFixed(2)}</b></td></tr>`; }).join('');
+ const cmpNote = compare ? ('<span style="color:#c4b5fd"> · 环比上一' + (($('perfDays')&&$('perfDays').value)||'7') + ' 天</span>' + (vanished ? ('<span style="color:#9aa0ad"> · 上期有量本期消失 ' + vanished + ' 行</span>') : '')) : '';
  const freq = (d.frequency||[]).length
  ? ('<div class="hint" style="margin-top:8px">频次分布（曝光次数 → 用户数）：' +
  d.frequency.map(f=>f.freq+'次:'+f.users).join(' · ') + '</div>')
@@ -199,12 +237,69 @@ async function loadPerf(){
  const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0'), ss = String(t.getSeconds()).padStart(2,'0');
  ao.innerHTML = '数据截至 ' + hh + ':' + mm + ':' + ss + '（' + (d.data_latency_note || '实时累计口径，最长延迟约 60 秒') + '）';
  }
- box.innerHTML = '<div class="hint">'+head+cidNote+tzNote+'</div>' +
+ box.innerHTML = '<div class="hint">'+head+cidNote+tzNote+cmpNote+'</div>' +
  '<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>按'+(d.dim_label||dims.join('×'))+'</th><th>曝光</th><th title="经平台流量验真判定为真实人类的曝光占比">真人占比</th><th>点击</th><th>转化</th>' +
  '<th>花费</th><th>CTR</th><th>CVR</th><th>CPC</th><th>CPA</th><th>CPM</th><th>ROAS</th></tr></thead><tbody>' +
  (rows || '<tr><td colspan="12" class="hint">暂无数据（需要有已通过审核的计划 + 账户余额，才会参拍产生曝光）</td></tr>') +
  '</tbody></table></div>' + freq;
  }catch(e){ box.textContent = '加载失败：'+e.message; }
+}
+// ── 保存报表（2026-11-05）：存视图参数（dims/days/compare/tz），取回按当下数据重拉 ──
+async function loadReportPresets(){
+ const sel = document.getElementById('perfPresets'); if (!sel) return;
+ try {
+ const r = await fetch('/api/advertiser/saved-reports');
+ const d = await r.json().catch(()=>({}));
+ const items = (d && d.items) || [];
+ sel.innerHTML = '<option value="">— 选择已保存视图 —</option>' +
+ items.map(x => '<option value="' + x.id + '">' + escHtml(x.name) + '</option>').join('');
+ } catch(e){}
+}
+function escHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+async function saveReportView(){
+ const nameEl = document.getElementById('perfSaveName');
+ const name = (nameEl && nameEl.value || '').trim();
+ if (!name) { if (window.UI && UI.toast) UI.toast('先填报表名再保存','warn'); return; }
+ try {
+ const r = await fetch('/api/advertiser/saved-reports', { method:'POST', headers:{'Content-Type':'application/json'},
+ body: JSON.stringify({ name, dims: getSelectedDims(), days: Number(($('perfDays')||{}).value)||7,
+ compare: !!(document.getElementById('perfCompare')&&document.getElementById('perfCompare').checked),
+ tz: ($('perfTz')&&$('perfTz').value)||'' }) });
+ const d = await r.json().catch(()=>({}));
+ if (r.ok && d.ok) { if (window.UI && UI.toast) UI.toast('已保存视图「'+name+'」','ok'); loadReportPresets(); }
+ else if (window.UI && UI.toast) UI.toast('保存失败：' + (d.error || r.status), 'err');
+ } catch(e){ if (window.UI && UI.toast) UI.toast('网络错误：'+e.message,'err'); }
+}
+let _presetsCache = {};
+async function applyReportPreset(id){
+ if (!id) return;
+ try {
+ const r = await fetch('/api/advertiser/saved-reports');
+ const d = await r.json().catch(()=>({}));
+ const item = ((d && d.items) || []).find(x => String(x.id) === String(id));
+ if (!item) return;
+ _presetsCache[item.id] = item.params;
+ const p = item.params || {};
+ // 维度：走与手选同一条持久化路径（localStorage），芯片与表格同步生效
+ try { localStorage.setItem('adv_dims_' + (Auth.scope()||''), JSON.stringify(Array.isArray(p.dims)&&p.dims.length?p.dims:['creative','campaign'])); } catch(e){}
+ if ($('perfDays')) $('perfDays').value = String(p.days || 7);
+ if ($('perfTz') && p.tz) $('perfTz').value = p.tz;
+ if (document.getElementById('perfCompare')) document.getElementById('perfCompare').checked = !!p.compare;
+ renderDimChips(); loadPerf();
+ if (window.UI && UI.toast) UI.toast('已套用视图「'+item.name+'」','ok');
+ } catch(e){ if (window.UI && UI.toast) UI.toast('网络错误：'+e.message,'err'); }
+}
+async function deleteReportPreset(){
+ const sel = document.getElementById('perfPresets');
+ const id = sel && sel.value;
+ if (!id) { if (window.UI && UI.toast) UI.toast('先在下拉里选中要删除的视图','warn'); return; }
+ if (!confirm('删除这个保存的报表视图？')) return;
+ try {
+ const r = await fetch('/api/advertiser/saved-reports?id=' + encodeURIComponent(id), { method:'DELETE' });
+ const d = await r.json().catch(()=>({}));
+ if (r.ok && d.ok) { if (window.UI && UI.toast) UI.toast('已删除','ok'); loadReportPresets(); }
+ else if (window.UI && UI.toast) UI.toast('删除失败：' + (d.error || r.status), 'err');
+ } catch(e){ if (window.UI && UI.toast) UI.toast('网络错误：'+e.message,'err'); }
 }
 function exportCsv(){
  const url = '/api/advertiser/performance?format=csv&'+perfQuery();
@@ -218,14 +313,15 @@ function boot(){
  try { renderDimChips(); } catch(e){}
  loadPerf();
  try { loadFormatCard(); } catch(e){}
+ try { loadReportPresets(); } catch(e){}
 }
 if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 else document.addEventListener('DOMContentLoaded', boot);
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=f836565f16"></script>
 <script src="/consent.js?v=61aa2013b8"></script>

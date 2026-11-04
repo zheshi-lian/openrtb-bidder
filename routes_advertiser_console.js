@@ -1468,6 +1468,9 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
   const rawDims = rawDimList.filter(s => PERF_DIMS[s]);
   const dims = rawDims.length ? rawDims : ['creative'];
   const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
+  // 日期对比（2026-11-05 对标 AppLovin date compare）：?offset_days=N 把整个窗口前移——
+  // 窗口 = (now-offset-days, now-offset]。前端"环比上一周期"勾选后带 offset_days=days 拉上期再并排算 Δ。
+  const offset = Math.min(180, Math.max(0, Number(req.query.offset_days) || 0));
   // 计划级下钻：?campaign_id=N 只看该计划（广告主从计划列表「报表」直达）
   const cid = Math.max(0, Number(req.query.campaign_id) || 0);
   // 时区：?tz=Asia/Shanghai → 时段/日期维度按广告主当地时间切分（否则看到的是服务端 UTC 的时段）
@@ -1500,13 +1503,13 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
                SUM(CASE WHEN type='conversion' THEN amount*1000000 ELSE 0 END) AS gmv_micros
         FROM conv_log GROUP BY imp_id
       ) c ON c.imp_id = w.imp_id
-      WHERE a.advertiser = ? AND w.created_at > NOW() - INTERVAL ? DAY AND w.billable=1${cid ? ' AND w.campaign_id = ?' : ''}
+      WHERE a.advertiser = ? AND w.created_at > NOW() - INTERVAL ? DAY AND w.created_at <= NOW() - INTERVAL ? DAY AND w.billable=1${cid ? ' AND w.campaign_id = ?' : ''}
         -- 2026-11-01 去污：impressions 分母同步排除 unknown（历史未分类行）与 internal（本机/内网走查），
         -- 否则真人占比被历史行稀释、被走查流量稀释——宁少勿错，与 GATE 口径一致。
         AND w.traffic_class NOT IN ('unknown','internal')
       GROUP BY ${exprs.join(',')}
       ORDER BY impressions DESC
-      LIMIT 500`, cid ? [adv, days, cid] : [adv, days]);
+      LIMIT 500`, cid ? [adv, offset + days, offset, cid] : [adv, offset + days, offset]);
     // 素材维度：附上标题/形态/实时疲劳度（创意级 A/B 与疲劳度的可视化）
     const creativeIdx = dims.indexOf('creative');
     let creativeMeta = {};
@@ -1611,12 +1614,70 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
       internal_spend.spend_cny = +internal_spend.by_campaign.reduce((s, r) => s + r.spend_cny, 0).toFixed(4);
     } catch (e) {}
     res.json({ advertiser: adv, dim: dims[0], dims, dim_label: dims.map(k => PERF_DIMS[k].label).join('×'), days,
+      window: { days, offset_days: offset },
       unsupported_dims: unsupportedDims, supported_dims: Object.keys(PERF_DIMS),
       tz: tzOff ? String(req.query.tz) : '', campaign_id: cid, total: sum, items,
       internal_spend,
       data_as_of: new Date().toISOString(),
       data_latency_note: '实时累计口径；竞价/账务日志批量落库，最长延迟约 60 秒。转化回传窗口与去重见 /compliance.html。',
       frequency: Array.isArray(freq) ? freq.map(f => ({ freq: Number(f.freq), users: Number(f.users) })) : [] });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── 保存报表（2026-11-05 对标 AppLovin Saved Reports：当前视图一键存/取，跨会话复用）──
+// 存的是【视图参数】不是数据快照：dims/days/compare/tz —— 取回时按当下数据重新拉取，
+// 不存在"报表过期"问题。同名保存=覆盖（upsert），删除校验归属。
+let _srTableReady = false;
+async function ensureSavedReportTable() {
+  if (_srTableReady) return;
+  await pool.query(`CREATE TABLE IF NOT EXISTS adv_saved_report (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    advertiser VARCHAR(128) NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    params_json TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_adv_name (advertiser, name))`);
+  _srTableReady = true;
+}
+app.get('/api/advertiser/saved-reports', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = await resolveAdvScope(req);
+  if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
+  try {
+    await ensureSavedReportTable();
+    const [rows] = await pool.query('SELECT id,name,params_json,created_at FROM adv_saved_report WHERE advertiser=? ORDER BY id DESC LIMIT 50', [adv]);
+    res.json({ ok: true, items: (rows || []).map(r => {
+      let p = {};
+      try { p = JSON.parse(r.params_json || '{}'); } catch (e) {}
+      return { id: r.id, name: r.name, params: p, created_at: r.created_at };
+    }) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/advertiser/saved-reports', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = await resolveAdvScope(req);
+  if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
+  const b = req.body || {};
+  const name = String(b.name || '').trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: '报表名必填' });
+  const params = { dims: Array.isArray(b.dims) ? b.dims.slice(0, 3) : [], days: Number(b.days) || 7,
+    compare: !!b.compare, tz: String(b.tz || '') };
+  try {
+    await ensureSavedReportTable();
+    await pool.query(
+      'INSERT INTO adv_saved_report (advertiser,name,params_json) VALUES (?,?,?) ' +
+      'ON DUPLICATE KEY UPDATE params_json=VALUES(params_json)',
+      [adv, name, JSON.stringify(params)]);
+    res.json({ ok: true, name, params, note: '同名保存=覆盖；存的是视图参数，取回时按当下数据重拉。' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.delete('/api/advertiser/saved-reports', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = await resolveAdvScope(req);
+  if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
+  const id = Number((req.body && req.body.id) || req.query.id) || 0;
+  if (!id) return res.status(400).json({ error: 'id 必填' });
+  try {
+    await ensureSavedReportTable();
+    const [r] = await pool.query('DELETE FROM adv_saved_report WHERE id=? AND advertiser=?', [id, adv]);
+    res.json({ ok: true, removed: r.affectedRows || 0 });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
