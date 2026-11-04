@@ -22,7 +22,10 @@
   .btn:hover{transform:translateY(-1px)}
   .btn:disabled{opacity:.6;cursor:wait}
   .btn-deep{background:linear-gradient(92deg,#8b5cf6,#a855f7);margin-top:12px;display:none}
-  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#12141a;margin-top:18px;white-space:pre-wrap;line-height:1.9;font-size:14.5px;color:#d7dbe6}
+  .res{display:none;border:1px solid var(--line);border-radius:12px;padding:18px;background:#12141a;margin-top:18px;line-height:1.9;font-size:14.5px;color:#d7dbe6}
+  /* 2026-11-05 走查：pre-wrap 放在 .res 容器级会让源码标签间换行渲染成空白行（结果头下 64px 空隙）。
+     pre-wrap 只留给纯文本容器 #textEl / #deepText。 */
+  #textEl,#deepText{white-space:pre-wrap}
   .res.on{display:block}
   .res-head{display:flex;justify-content:space-between;margin-bottom:10px}
   .badge{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid #343946;color:var(--mut)}
@@ -131,10 +134,10 @@
   </div>
 </div>
 
-<script src="/subscribe-card.js?v=1201f98959" data-product="astrology" defer></script>
+<script src="/subscribe-card.js?v=20261105b" data-product="astrology" defer></script>
 <script src="/sitemap.js"></script>
 <script src="/ai-stream.js"></script>
-<script src="/nav.js?v=6362ee6ca2"></script>
+<script src="/nav.js?v=08d72ee5e7"></script>
 <script src="/footer.js?v=f836565f16"></script>
 <script src="/track.js?v=1de411a34b" data-app="astrology" defer></script>
 <script async src="/pub_sdk.js?v=53a61c741d"></script>
@@ -370,7 +373,8 @@ window.PLACEMENTS = {};
         onDone: function (j) {
           if (!j || (!j.result && !j.fortune)) throw new Error((j && (j.message || j.error)) || '生成失败');
           finalText = j.result || j.fortune;
-          tEl.textContent = prefix + finalText;   // done 为准（可能被换成兜底文案）
+          // pre-wrap 容器：首尾空行/连续空行会渲染成大段空白（2026-11-05 走查），done 为准（可能被换成兜底文案）
+          tEl.textContent = prefix + String(finalText).replace(/^\s+/, '').replace(/\s+$/, '').replace(/\n{3,}/g, '\n\n');
         }
       }).then(function () { return finalText; });
     }
@@ -394,7 +398,8 @@ window.PLACEMENTS = {};
     track('generate_start', { sign: signSel.value, period: periodSel.value });
     try {
       var result = await callAi(periodSel.value);
-      textEl.textContent = result;
+      // 2026-11-05 走查：.res 是 pre-wrap，接口文本首尾空行会渲染成大段空白，收紧
+      textEl.textContent = String(result || '').replace(/^\s+/, '').replace(/\s+$/, '').replace(/\n{3,}/g, '\n\n');
       out.classList.add('on');
       deepBtn.style.display = 'block';
       deepBtn.disabled = false;

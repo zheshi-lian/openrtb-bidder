@@ -20,7 +20,11 @@
 
   ready(function () {
     if (document.getElementById('globalSubCard')) return;
-    var footer = document.querySelector('.site-footer') || document.querySelector('footer') || document.body;
+    // 2026-11-05 走查 P0：footer.js 与本脚本同为 DOMContentLoaded 且排在本脚本之后，
+    // 旧兜底 `|| document.body` 会把卡片 insertBefore 到 <body> 之前——压住首屏。
+    // 兜底改为「无 footer 就挂 body 末尾」，订阅卡永远不进首屏。
+    var footer = document.querySelector('.site-footer') || document.querySelector('footer');
+    var atEnd = !footer;
 
     // 主题自适应：data-theme 显式指定优先；否则按 body 底色亮度探测
     var light = false;
@@ -39,7 +43,7 @@
 
     var box = document.createElement('section');
     box.id = 'globalSubCard';
-    box.style.cssText = 'margin:18px 16px 8px;padding:14px 16px;border:1px solid ' + C.bd +
+    box.style.cssText = 'margin:18px 16px ' + (atEnd ? '22px' : '8px') + ';padding:14px 16px;border:1px solid ' + C.bd +
       ';border-radius:12px;background:' + C.boxBg + ';font-family:inherit';
     var inputStyle = 'flex:1;min-width:210px;padding:10px 12px;border:1px solid ' + C.inBd +
       ';border-radius:8px;background:' + C.inBg + ';color:' + C.inFg + ';font-family:inherit';
@@ -50,7 +54,8 @@
       '<input id="gscEmail" type="email" placeholder="you@example.com" style="' + inputStyle + '">' +
       '<button id="gscBtn" style="padding:10px 16px;border:0;border-radius:8px;background:#8b5cf6;color:#fff;font-weight:700;cursor:pointer;font-family:inherit">订阅提醒</button></div>' +
       '<div id="gscMsg" style="font-size:12px;color:' + C.mut + ';margin-top:8px;min-height:16px"></div>';
-    footer.parentNode.insertBefore(box, footer);
+    if (atEnd) document.body.appendChild(box);
+    else footer.parentNode.insertBefore(box, footer);
 
     var btn = document.getElementById('gscBtn');
     if (!btn) return;
