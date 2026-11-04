@@ -187,11 +187,23 @@
         host.appendChild(tip);
       }
       function activate(id, push) {
+        // 2026-11-05 修复（adv-account「API 密钥」tab 空白实证）：存在 panel 嵌套时，
+        // 某分区的"面板"可能是另一分区面板的祖先（如计费大面板同时是 ④⑤⑥⑦ 分区的容器）。
+        // 激活子分区时必须保住祖先 panel 链可见，否则子面板被藏进 display:none 的容器 → 整页空白。
+        var ancPanels = [];
         secs.forEach(function (s) {
-          var on = s.id === id;
+          if (s.id !== id) return;
+          var p = s.panel.parentElement;
+          while (p && p !== document.body) {
+            if (p.classList && p.classList.contains('panel')) ancPanels.push(p);
+            p = p.parentElement;
+          }
+        });
+        secs.forEach(function (s) {
+          var on = s.id === id || ancPanels.indexOf(s.panel) >= 0;
           s.panel.style.display = on ? '' : 'none';
-          if (s.btn) s.btn.classList.toggle('on', on);
-          if (on && tip) tip.textContent = s.meta.tip || d.secTip || '';
+          if (s.btn) s.btn.classList.toggle('on', s.id === id);
+          if (s.id === id && tip) tip.textContent = s.meta.tip || d.secTip || '';
         });
         // 分区切换回调：页面可以注册 window.__dirnavOnActivate(id) 做【切到哪个区才拉哪个区的数据】。
         //   没有它，带分区的页面只能首屏把 5 个区的接口一起打出去 —— 用户只看得到第一个区，

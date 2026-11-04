@@ -140,6 +140,11 @@
   </div>
   <div id="notice_list" class="hint">加载中…</div>
   </div>
+  </div>
+  </div><!-- /2026-11-05 补：②计费与支付 panel 此前漏闭合（内容层与面板层各缺一个 </div>），
+               吞掉其后全部分区——切到 ④API密钥 等 tab 时该大面板被 domainnav 藏掉 → 整页空白（走查 P1 实证）。
+               闭合点放在 ③-C 通知之后：②-B 结算/③-C 通知 随计费 tab 显隐，
+               团队/邮箱验证/真实扣费授权/账户安全/④⑤⑥⑦ 恢复为独立顶层分区。 -->
 
   <div class="panel"><h3 id="sec-team" style="scroll-margin-top:76px">③ 团队与权限（子账号）</h3>
   <p class="hint">子账号登录后看到的是<b>同一主体</b>的数据（账单/计划/报表一致），区别只在<b>能做什么</b>：角色决定能否改投放、能否申请充值、能否管理成员。</p>
@@ -376,7 +381,7 @@ async function loadQrConfig(){
     const d=await (await Auth.api('/api/advertiser/recharge-qr-config')).json().catch(()=>({}));
     const chs=Array.isArray(d.channels)?d.channels:[];
     if(!chs.length){
-      cfg.innerHTML='扫码充值暂未开通（运营尚未上传收款码）。如需充值，请邮件联系 <b>14363238@qq.com</b>。';
+      cfg.innerHTML='扫码充值暂未开通（运营尚未上传收款码）。如需充值，请通过 <a href="/csm.html">CSM 客户成功</a> 或 <a href="/dispute.html">争议申诉</a> 工单联系运营。';
       form.style.display='none'; return;
     }
     const sel=document.getElementById('qr_ch'); sel.innerHTML='';
@@ -461,7 +466,7 @@ async function loadRechargeInfo(){
     const mEl=document.getElementById('off_min'); if(mEl) mEl.textContent=String(min);
     const amtEl=document.getElementById('off_amt'); if(amtEl&&!amtEl.value) amtEl.min=String(min);
     if(!d.configured){
-      el.innerHTML='收款账户尚未配置，请先在「账号信息」里联系运营（邮件 <b>14363238@qq.com</b>）获取对公账户后再提交申请。';
+      el.innerHTML='收款账户尚未配置，请先通过 <a href="/csm.html">CSM 客户成功</a> 联系运营获取对公账户，再回到这里提交申请。';
       return;
     }
     el.innerHTML=[
@@ -1068,7 +1073,7 @@ loadSettlement();
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
