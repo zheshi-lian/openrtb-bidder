@@ -5,53 +5,35 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>演示中心 · 你定目标，AI 引擎自动增长 · AppLink</title>
-<meta name="description" content="AppLink 演示中心：看懂 AI 自动增长的每一环——自动出价与调优、AI 素材、AI 原生广告（答案赞助/任务奖励）、线索回流 CRM 人群资产。按广告主/开发者/运营三条角色链路进入，真实接口驱动、逐笔可查。">
+<title>演示地图 · 先看链路，再看数据 · AppLink</title>
+<meta name="description" content="AppLink 演示地图：按角色（广告主投放/开发者变现/运营对账）走一条真实链路，先看流程，再查数据；另有 AI 原生、eCPM′ 竞价、Prebid 等专项演示支线。全程免登录、不产生真实费用。">
 <link rel="canonical" href="https://dellai.xyz/demo.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的自动增长平台：自动出价与调优、AI 原生广告（答案赞助/任务奖励）、广告主投放与开发者变现双边市场，全程逐笔可查。","email":"14363238@qq.com"}</script>
-<!-- 演示中心（2026-11-05 重构：价值主张优先）
-     ① 首屏回答「AI 全自动增长具体怎么实现」：引擎自动做的四件事（自动出价/自动调优/素材自动/全程可查）
-     ② AI 营销＝AI 原生广告两形态（答案赞助/任务奖励），指向旗舰页
-     ③ CRM 结合＝线索回流→人群包→再营销/排除/扩量
-     ④ 数据口径说明整体移至 /data-caliber.html，本页只留页尾一行入口（不打断链路）
-     ⑤ 链路卡仍渲染自 nav.js 顶部 window.__APPLINK_DEMO（单一真源）
-     旧版口径语言（一次曝光走到底/选一条链路走到底/三条链路共享同一条主干）已全部移除。 -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的自动增长平台：广告主投放与开发者变现双边市场，演示全程逐笔可查。","email":"14363238@qq.com"}</script>
+<!-- 演示地图（2026-11-05 二次重构，用户裁定：演示中心=地图导引，先看链路再看数据）
+     ① 本页只做导引：三张角色卡（主体）+ 共享主干 + 专项支线 + 在跑产品 + 口径页脚一行
+     ② 价值主张内容（引擎四件事/AI 营销/CRM 结合）已迁至 advertiser-demo.html（属于投放链路，不在地图堆放）
+     ③ 数字带撤下（数据到链路里看，地图不摆数据卡）
+     ④ 链路卡真源=nav.js 顶部 window.__APPLINK_DEMO；专项支线=cat.special 渲染 -->
 <style><!--token-fix-->:root{--gray:#9aa0ad;--panel:#15171f;--pri:#8b5cf6;--panel2:#13151c}
 .sub{color:var(--gray);line-height:1.8;margin:0 0 6px;max-width:920px}
 .sec-h{display:flex;align-items:baseline;gap:10px;margin:30px 0 14px;border-top:1px solid var(--line);padding-top:18px}
 .sec-h b{font-size:17px}
 .sec-h span{color:var(--gray);font-size:12.5px}
-/* ── 引擎自动做的四件事 ── */
-.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-.vcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 16px 13px}
-.vcard .vt{font-size:14px;font-weight:800;color:#eceef2;display:flex;align-items:center;gap:8px;margin-bottom:7px}
-.vcard .vt .vi{width:26px;height:26px;border-radius:8px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3);
-      display:inline-flex;align-items:center;justify-content:center;font-size:14px}
-.vcard .vd{color:var(--gray);font-size:12.5px;line-height:1.8}
-.vcard .vd b{color:#c4b5fd;font-weight:700}
-/* ── 能力数字带 ── */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 6px}
-.stat{position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(139,92,246,.10),rgba(139,92,246,.03));
-      border:1px solid rgba(139,92,246,.28);border-radius:14px;padding:14px 16px 12px}
-.stat::before{content:'';position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,#a78bfa,#8b5cf6)}
-.stat .n{font-size:26px;font-weight:800;color:#eceef2;letter-spacing:-.02em;line-height:1.1}
-.stat .n i{font-style:normal;font-size:14px;font-weight:700;color:#c4b5fd;margin-left:2px}
-.stat .l{font-size:11.5px;color:var(--gray);margin-top:5px;line-height:1.55}
-/* ── 角色链路卡（由 nav.js 的 __APPLINK_DEMO.links 渲染）── */
-.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:16px 0 4px}
-.role{position:relative;display:block;padding:18px 18px 16px;border:1px solid var(--line);border-radius:14px;
+/* ── 角色链路卡（地图主体，由 nav.js 的 __APPLINK_DEMO.links 渲染）── */
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0 4px}
+.role{position:relative;display:block;padding:20px 20px 18px;border:1px solid var(--line);border-radius:16px;
       background:var(--panel);text-decoration:none;color:var(--txt);overflow:hidden;
       transition:border-color .16s ease,transform .16s ease,box-shadow .16s ease}
 .role::after{content:'→';position:absolute;right:16px;top:16px;color:#a78bfa;font-weight:800;opacity:0;transition:opacity .16s ease}
 .role:hover{border-color:var(--pri);transform:translateY(-3px);box-shadow:0 14px 30px -18px rgba(139,92,246,.5)}
 .role:hover::after{opacity:1}
-.role .ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
-      font-size:22px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3);margin-bottom:11px}
+.role .ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+      font-size:23px;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.3);margin-bottom:12px}
 .role em{display:block;font-style:normal;font-size:10.5px;color:#a78bfa;letter-spacing:.12em;font-weight:800;margin-bottom:6px}
-.role b{font-size:15.5px;display:block;margin-bottom:5px;letter-spacing:-.01em}
-.role i{font-style:normal;font-size:12.5px;color:var(--gray);line-height:1.75;display:block}
-.role .go{display:inline-block;margin-top:10px;font-size:12px;font-weight:700;color:#a78bfa}
-/* ── 真实旅程：横向流程图 ── */
+.role b{font-size:16.5px;display:block;margin-bottom:6px;letter-spacing:-.01em}
+.role i{font-style:normal;font-size:12.5px;color:var(--gray);line-height:1.8;display:block}
+.role .go{display:inline-block;margin-top:12px;font-size:12.5px;font-weight:700;color:#a78bfa}
+/* ── 主干：横向流程图 ── */
 .spine{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:6px 2px 14px}
 .sp-step{flex:1 1 168px;min-width:168px;position:relative;background:var(--panel);border:1px solid var(--line);
         border-radius:12px;padding:13px 13px 11px;font-size:12px;color:var(--gray);line-height:1.7}
@@ -62,6 +44,12 @@
         font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
 .sp-t{font-size:13.5px;font-weight:800;color:#eceef2;margin-bottom:5px}
 .sp-d{line-height:1.7}
+/* ── 专项支线（地图的"小路"）── */
+.side{display:flex;flex-wrap:wrap;gap:8px}
+.side a{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;
+      background:var(--panel2);text-decoration:none;color:var(--txt);font-size:12.5px;transition:border-color .16s ease,color .16s ease}
+.side a:hover{border-color:var(--pri);color:#ddd6fe}
+.side a .si{font-size:14px}
 /* ── 在跑的产品 ── */
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .pcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
@@ -70,7 +58,7 @@
 .pcard .pn .fmt{font-size:10px;color:#c4b5fd;border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:1px 7px;font-weight:400;white-space:nowrap}
 .pcard .pd{color:var(--gray);font-size:12px;line-height:1.7;margin-top:5px}
 .pcard .pu{color:#c4b5fd;font-size:11.5px;margin-top:7px}
-/* ── 页尾口径入口（一行，不打断正文）── */
+/* ── 页尾口径入口（一行）── */
 .footnote{margin:26px 0 0;padding:12px 16px;border:1px dashed var(--line);border-radius:11px;color:var(--gray);font-size:12px;line-height:1.8}
 .footnote a{color:#c4b5fd;text-decoration:none}
 .footnote a:hover{text-decoration:underline}
@@ -81,58 +69,23 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="kicker">DEMO CENTER · 演示中心</div>
-  <h1>你定目标，<b>AI 引擎自动增长</b></h1>
-  <div class="sub">增长要盯的活——出价、调价、扩量、选素材——全部交给引擎；你保留的是目标、预算与最终判断。以下每一项都能在演示里亲手验证，真实接口驱动，逐笔可查。</div>
+  <div class="kicker">DEMO MAP · 演示地图</div>
+  <h1>先看链路，<b>再看数据</b></h1>
+  <div class="sub">每条链路约 5 分钟：先走一遍真实流程，最后查每一笔数据。全程免登录、不产生真实费用；从任何一站都能回到这张地图。</div>
 
-  <!-- ① AI 全自动增长：具体怎么实现 -->
-  <div class="sec-h"><b>AI 怎么做增长：引擎自动做的四件事</b><span>每件事都有对应演示，点进去亲手操作</span></div>
-  <div class="vgrid">
-    <div class="vcard"><div class="vt"><span class="vi">🎯</span>自动出价</div>
-      <div class="vd">你只设目标——<b>按曝光、按行动或按回报</b>付钱；引擎逐次竞价实时出价，冷启动计划有保底展示量，不因新计划而饿死。</div></div>
-    <div class="vcard"><div class="vt"><span class="vi">📈</span>自动调优</div>
-      <div class="vd">达到目标自动<b>扩量</b>，不达标自动<b>止损</b>；计划拿不到量时，<b>每一条原因都可查</b>——哪个定向、哪个底价挡住了你，不黑盒。</div></div>
-    <div class="vcard"><div class="vt"><span class="vi">🎨</span>素材自动</div>
-      <div class="vd">AI 生成图文与<b>视频素材</b>、多语言批量适配；多版本同时投放，引擎按真实点击<b>自动优选赢家</b>。</div></div>
-    <div class="vcard"><div class="vt"><span class="vi">🔍</span>全程可查</div>
-      <div class="vd">每次扣费、每笔分成、每个转化<b>三本账同源互印</b>；对不对得上，当场逐笔核对——这是演示里反复出现的主题。</div></div>
-  </div>
-
-  <!-- ② AI 营销：AI 原生广告 -->
-  <div class="sec-h"><b>AI 营销：广告长在产品体验里</b><span>AI 原生形态——不是把横幅塞进 AI 应用，而是成为回答与任务本身</span></div>
-  <div class="vgrid">
-    <div class="vcard"><div class="vt"><span class="vi">💡</span>答案赞助</div>
-      <div class="vd">用户的 AI 助手给出回答时，<b>赞助产品作为答案的一部分出现</b>——与问题意图匹配，而不是页面角落的横幅。</div></div>
-    <div class="vcard"><div class="vt"><span class="vi">🧩</span>任务奖励</div>
-      <div class="vd">用户<b>完成任务并学会你的产品用法</b>后才计费——广告即上手教学，费用按完成走服务端确认，无法刷量。</div></div>
-  </div>
-  <div class="sub" style="margin-top:10px">旗舰介绍与真实形态演示 → <a href="/ai-native-ad.html" style="color:#c4b5fd;text-decoration:none">AI 原生广告旗舰页</a> ｜ 交互式演示台 → <a href="/ai-native-demo.html" style="color:#c4b5fd;text-decoration:none">AI 原生演示台</a></div>
-
-  <!-- ③ CRM 结合 -->
-  <div class="sec-h"><b>线索不浪费：接进你的 CRM</b><span>广告结束的地方，客户资产开始的地方</span></div>
-  <div class="vgrid">
-    <div class="vcard"><div class="vt"><span class="vi">📥</span>线索自动归集</div>
-      <div class="vd">留资表单与任务完成的用户<b>自动成为线索</b>，管理台直接查看，<b>一键导出 CSV</b> 进你的 CRM 或私域工具。</div></div>
-    <div class="vcard"><div class="vt"><span class="vi">🔁</span>人群回流投放</div>
-      <div class="vd">把客户名单<b>上传为人群包</b>：对老客<b>再营销</b>、找相似人群<b>扩大触达</b>、已转化的自动<b>排除</b>——钱不花在已经买过的人身上。</div></div>
-    <div class="vcard"><div class="vt"><span class="vi">🧭</span>行为即信号</div>
-      <div class="vd">用户在 AI 应用里的<b>意图与任务行为成为投放信号</b>：下次出价时，引擎已经知道这类人对你更值钱。</div></div>
-  </div>
-
-  <!-- 能力数字带：结构性数字，非业绩数字 -->
-  <div class="stats">
-    <a class="stat" href="/ai-native-ad.html" style="display:block;text-decoration:none;transition:border-color .2s" title="打开 AI 原生广告旗舰页"><div class="n">1<i>个旗舰</i></div><div class="l"><b style="color:#c4b5fd">AI 原生广告</b><br>答案赞助 · 任务奖励<br><span style="color:var(--accent-2);font-weight:700">旗舰页 →</span></div></a>
-    <div class="stat"><div class="n">19<i>种</i></div><div class="l">广告形态<br>13 种经典 + 6 种 AI 原生<br>激励 / 原生 / 插屏 / 横幅…</div></div>
-    <div class="stat"><div class="n">3<i>本账</i></div><div class="l">计费 / 分成 / 归因<br>同源互印 · 逐笔可核</div></div>
-    <div class="stat"><div class="n">5<i>家</i></div><div class="l">主流归因平台对接<br>回传即入账 · 凭据校验</div></div>
-  </div>
-
-  <div class="sec-h" id="links" data-link="adv dev ops"><b>按角色进入 · 约 5 分钟看懂你的收益</b><span>投放（买增长）· 变现（卖流量）· 对账（查每一笔）</span></div>
+  <!-- 地图主体：三张角色链路卡 -->
+  <div class="sec-h" id="links" data-link="adv dev ops"><b>挑你的角色，走一条真实链路</b><span>投放（买增长）· 变现（卖流量）· 对账（查每一笔）</span></div>
   <div class="roles" id="linksBody" data-link="adv dev ops"><div class="sub">加载中…（链路目录）</div></div>
 
-  <div class="sec-h" id="live" data-link="adv dev ops"><b>一条广告的真实旅程</b><span>从请求到分成共七步 · 每步都给证据</span></div>
+  <!-- 主干：所有链路共享的一段真实旅程 -->
+  <div class="sec-h" id="live" data-link="adv dev ops"><b>主干：一条广告的真实旅程</b><span>三条链路都经过它 · 七步各给一句证据</span></div>
   <div class="spine" id="spineBody" data-link="adv dev ops"><div class="sub">加载中…</div></div>
 
+  <!-- 专项支线：想拆机制再看 -->
+  <div class="sec-h" id="special"><b>专项演示（支线）</b><span>对某个机制感兴趣再进 · 主链路不受影响</span></div>
+  <div class="side" id="specialBody" data-link="adv dev ops"><div class="sub">加载中…</div></div>
+
+  <!-- 地图的"实体店"：真实在跑的产品 -->
   <div class="sec-h" data-link="adv dev ops"><b>已在跑的产品</b><span>共 <b id="productCount">—</b> 个 · 点开即可体验</span></div>
   <div id="liveBody" data-link="adv dev ops"><div class="sub">加载中…（/api/demo/showcase）</div></div>
 
@@ -143,12 +96,12 @@
 <script src="/nav.js?v=6362ee6ca2"></script>
 <script src="/demo-map.js?v=c61a9a0481"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
-<script src="/footer.js?v=41bcfbb9bc"></script>
+<script src="/footer.js?v=f836565f16"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script>
-/* ══════ 演示中心渲染 ══════
-   链路卡唯一真源 = nav.js 顶部的 window.__APPLINK_DEMO（links）；本文件不维护第二份清单。 */
+/* ══════ 演示地图渲染 ══════
+   链路卡/专项支线真源 = nav.js 顶部的 window.__APPLINK_DEMO（links / special）；本文件不维护第二份清单。 */
 (function () {
   function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   var cat = window.__APPLINK_DEMO;
@@ -158,7 +111,7 @@
     if (el) el.innerHTML = html;
   }
 
-  // ① 角色链路卡
+  // ① 角色链路卡（地图主体）
   var ICON = { adv: '🎯', dev: '💰', ops: '⚖️' };
   var EN = { adv: 'ADVERTISER · 投放', dev: 'PUBLISHER · 变现', ops: 'OPERATIONS · 对账' };
   put('linksBody', cat.links.map(function (l) {
@@ -170,7 +123,7 @@
       + '<span class="go">进入这条链路 →</span></a>';
   }).join(''));
 
-  // ② 真实旅程：横向流程图（访客语言，每步给一句"证据"）
+  // ② 主干：一条广告的真实旅程（七步，访客语言）
   var SPINE = [
     ['发起请求',   'App / 网页的广告位向引擎要一条广告，反作弊前置'],
     ['需求方出价', '买方名单当场列出（自营需求方做市，外部 DSP 接入后同场竞价）'],
@@ -186,10 +139,18 @@
       + '<div class="sp-t">' + esc(s[0]) + '</div>'
       + '<div class="sp-d">' + esc(s[1]) + '</div></div>';
   }).join(''));
+
+  // ③ 专项支线（cat.special；想拆机制再看）
+  var SICON = { 'ai-native-demo': '🧩', 'ecpm_demo': '📊', 'prebid': '🔗', 'reward': '🎁', 'console': '🛠' };
+  put('specialBody', (cat.special || []).map(function (s) {
+    var key = String(s.href || ''), ic = '▸';
+    for (var k in SICON) { if (key.indexOf(k) >= 0) { ic = SICON[k]; break; } }
+    return '<a href="' + esc(s.href) + '" title="' + esc(s.desc || s.title || '') + '">'
+      + '<span class="si">' + ic + '</span>' + esc(s.title) + '</a>';
+  }).join(''));
 })();
 
-/* 在跑的产品：/api/demo/showcase（只读公开端点）。
-   只取产品卡（结构性证据）；KPI 结果数字不对外展示，真实账目留在登录后的控制台报表。 */
+/* 在跑的产品：/api/demo/showcase（只读公开端点） */
 (function () {
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   var FMT_CN = { rewarded: '激励', native: '原生', banner: '横幅', mrec: '中矩形', video: '视频', interstitial: '插屏' };
