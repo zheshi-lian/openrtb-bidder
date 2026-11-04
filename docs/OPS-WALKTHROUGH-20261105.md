@@ -203,3 +203,22 @@ admin 访问时开发者区正确显示「尚未登录开发者账号」引导�
 - IAB 自动化首击吞掉现象再现：登录页前 2 次点击无效、ops-intel 第 1 次无效、ops-lab 4 次全灭——**页面级「点击无效」结论必须标注自动化环境因素**（同 10-30 adv-account pill 教训）；页面无报错、elementFromPoint 命中时优先怀疑环境。
 - 对 conv_log/click_log 全表 COUNT 会长时间挂起（无索引/表大）——运营 KPI 端点应已在用聚合表，复核口径时用 LIMIT 或聚合表。
 - 服务 PID 22668（03:58 启动）本轮未重启；并行会话 WIP 在制，修复轮实施时按文件域分工协议提交。
+
+## 七、修复轮（同日，commit 19e8cdb）
+
+**勘误（最重要）**：ops-lab「tabs 不可达」**不是页面 bug**——独立标签复测 + 事件路径探针（document capture 无事件到达）+ DOM 级 `pill.click()`（秒切 sec-mixed）三步定位：页面逻辑 100% 正常，是 IAB 合成指针未投递到页面（当时用户正在共用同一标签页浏览，加剧混淆）。真 bug 只有下条。
+
+**已修（前端即改即生效 + 后端重启后生效，均已浏览器验证）**：
+1. **P1 对账红条键名错位**：summary 真实键是 `undercharged/orphan_ledger/...`，旧代码读 `amount_mismatch`（不存在）恒 0——红条上的「15 条」其实只是孤儿数，40 条 UNDERCHARGED 根本没进告警。改为分类计数（40 应收≠实扣 -3.29 元 · 15 孤儿 · 1 重复拍卖）+ 双下钻（本页逐行三账 tab / reports 计划级明细）+ 口径互释。
+2. **P1 下钻落地**：reports.html 新增「计划级账实不符」表（#sec-planmismatch，55 行含 #24 等已删计划名显示为 —、is_test 徽标、信任闸门状态）；后端 recon rows 补 `campaign_name/is_test`。
+3. **P1 告警刷屏**：console 业务告警同文案聚合为 ×N 一行 + 最近时间（实测「去重后 25 类 / 原始 100 条」）。
+4. **P1 测试/生产过滤**：console 计划表/媒体方表加「隐藏测试/演示」默认勾选（载荷补 `c.is_test` + publisher `acct_class` 子查询，名称启发式兜底）；账户分类批量清洗 31 条（25 test / 5 A_internal / 1 B_external，zodiac-vercel 从 🧪测试 纠正为 A·自有）。
+5. **P2 运营台趋势图**：新增 `/api/console/trend`（生产链路按日聚合，DATE() 本地零点坑沿用广告主侧注释）+ 内联 SVG 三线图（消耗/毛利同轴 + 胜出次数独立归一）。
+6. **P2 激励审计下钻**：切进分区懒加载 `/api/reward/log`，被拒明细（时间/状态/imp/计划/观看时长）+ 手动刷新。
+7. **P2 反作弊自检分流（前端层）**：事件流加「隐藏自检流量」默认勾选（回环 IP/无 UA/无 OS 特征），实测首屏 30 条全为自检时显示说明文案。
+8. **P2 研究台首屏空白 ×2**：ops-intel/ops-lab 补 init（无 hash 时对默认分区幂等触发一次切换）；页内 tab 切换同时触发 `__dirnavOnActivate` 数据钩子（此前切区不拉数）。
+9. **P3 小件**：KPI「转化>点击」口径脚注（conv_log type=click vs conversion 全来源）；Agent 审计/对账明细/孤儿表 ISO 时间本地化（fmtT）。
+
+**数据运营（走查动作项代办，全部留痕）**：dellai.xyz / demo.dellai.xyz / ops1102 三媒体补 `site_url`（AI 供给画像解锁）；合同模板预置 2 个（广告主服务协议 / 开发者分成协议，id 1/2）；3 张 10-23 走查遗留工单回复+结案（resolved）。
+
+**未动（待拍板/后续轮）**：40 条 UNDERCHARGED 的处置策略（修复 vs 阈值抬高 vs ack 机制——合计 -3.29 元，多为 10 月已删计划的分厘级差）；reports 日期对比/保存报表；建议引擎样本门；工单分配/批量操作；审核行内素材预览；真实拍卖全景视图。
