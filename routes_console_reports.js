@@ -30,7 +30,7 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
     // 曾用名 balance_micros 会让运营误以为看到的是钱包余额——已正名，前端列名同步改为「计划预算(元)」。
     // （别在 SQL 模板串里写 // 注释：MySQL 不认 //，会直接语法报错。）
     const [advRows] = await pool.query(`
-      SELECT c.id, c.name, c.advertiser, c.app_category, c.review_status, c.status,
+      SELECT c.id, c.name, c.advertiser, c.app_category, c.review_status, c.status, c.is_test,
              c.budget_micros,
              COALESCE(t.filled_micros,0) AS spend_micros,
              COALESCE(t.impressions,0) AS impressions,
@@ -50,7 +50,14 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
     const [[conv]] = await pool.query("SELECT COALESCE(SUM(type='conversion'),0) AS conversions, COALESCE(SUM(type='click'),0) AS clicks FROM conv_log");
     // S2S_GRANTED / GRANTED / CLIENT_CLAIM_... 都算数：旧写法只等值匹配 'GRANTED'，报表恒为 0
     const [[rw]] = await pool.query("SELECT COALESCE(SUM(status LIKE '%GRANTED%'),0) AS granted, COALESCE(SUM(status LIKE 'REJECT%'),0) AS rejected, COUNT(*) AS total FROM reward_log");
-    const [pubRows] = await pool.query('SELECT domain,name,payout_rate,cat,geo FROM publishers ORDER BY domain DESC LIMIT 50');
+    // 2026-11-05 走查：媒体清单带账户分类（account.html 的 A·自有/B·客户/demo/test）——
+    // 运营台的"隐藏测试/演示"过滤与徽标都靠它；同一域名的多账号取最新一条分类。
+    const [pubRows] = await pool.query(`
+      SELECT p.domain, p.name, p.payout_rate, p.cat, p.geo,
+             (SELECT a.account_class FROM accounts a
+               WHERE a.type='publisher' AND a.scope=p.domain AND a.account_class IS NOT NULL
+               ORDER BY a.id DESC LIMIT 1) AS acct_class
+      FROM publishers p ORDER BY p.domain DESC LIMIT 50`);
     const [todayRows] = await pool.query(
       `SELECT COUNT(*) AS impressions, COALESCE(SUM(p),0) AS gross_micros FROM (
          SELECT req_id, MAX(price_micros) p FROM bid_win_log
@@ -90,6 +97,52 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
       reward: { granted: Number(rw.granted) || 0, rejected: Number(rw.rejected) || 0, total: Number(rw.total) || 0 },
       advertisers: advRows, publisherList: pubRows
     });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ===== 运营台趋势（2026-11-05 走查 P2：运营台此前 0 张时序图，广告主侧 trend 端点同款思路）=====
+// 生产链路（billable=1 且 is_test=0）按日聚合：胜出次数 / 消耗 / 分成 / 平台毛利 / 点击 / 转化。
+// 供给端组织口径与 /api/console/overview 的 ssp 聚合一致（req_id 去重、payout 按 publisher 费率）。
+app.get('/api/console/trend', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const days = Math.min(30, Math.max(1, Number(req.query.days) || 14));
+    const [wins] = await pool.query(`
+      SELECT DATE(w.created_at) d, COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross,
+             COALESCE(SUM(ROUND(w.price_micros * COALESCE(p.payout_rate,0.7))),0) payout
+      FROM (SELECT publisher, req_id, MAX(price_micros) price_micros, MAX(created_at) created_at
+             FROM bid_win_log WHERE billable=1 AND is_test=0
+               AND created_at > NOW() - INTERVAL ? DAY
+             GROUP BY publisher, req_id, DATE(created_at)) w
+      LEFT JOIN publishers p ON p.domain=w.publisher
+      GROUP BY DATE(w.created_at)`, [days]);
+    const [clk] = await pool.query(`
+      SELECT DATE(c.created_at) d, COALESCE(SUM(c.type='click'),0) clicks, COALESCE(SUM(c.type='conversion'),0) conv
+      FROM conv_log c WHERE c.created_at > NOW() - INTERVAL ? DAY GROUP BY DATE(c.created_at)`, [days]);
+    // mysql2 把 DATE() 返回成本地零点 Date——必须本地时区格式化，否则键错位图表全空
+    // （2026-11-05 广告主侧 trend 端点实测踩过同一坑，见 routes_advertiser_console.js 注释）。
+    const dkey = (d) => {
+      if (d instanceof Date) return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      return String(d).slice(0, 10);
+    };
+    const wMap = new Map((wins || []).map(r => [dkey(r.d), r]));
+    const cMap = new Map((clk || []).map(r => [dkey(r.d), r]));
+    const series = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400000);
+      const key = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+      const w = wMap.get(key) || {}, c = cMap.get(key) || {};
+      const gross = Number(w.gross) || 0, payout = Number(w.payout) || 0;
+      series.push({
+        date: key,
+        wins: Number(w.wins) || 0,
+        cost_cny: +(gross / 1e6).toFixed(4),
+        payout_cny: +(payout / 1e6).toFixed(4),
+        margin_cny: +((gross - payout) / 1e6).toFixed(4),
+        clicks: Number(c.clicks) || 0,
+        conversions: Number(c.conv) || 0,
+      });
+    }
+    res.json({ days, series });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

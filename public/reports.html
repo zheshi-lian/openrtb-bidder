@@ -45,6 +45,20 @@ li{margin:6px 0}
  </table></div>
  </div>
 
+ <!-- 2026-11-05 走查修复：console 对账红条此前链到本页，但本页没有计划级 mismatch——
+ "查看对账详情"落空。现补计划级账实不符明细（数据源 /api/reports/reconciliation，
+ 与 console 红条同一端点），锚点 #sec-planmismatch 供红条直链。 -->
+ <div class="card" id="sec-planmismatch">
+ <h3>计划级账实不符 <span class="tag" style="color:#fbbf24">对账告警下钻</span></h3>
+ <div class="hint" style="margin-bottom:6px">计划级口径：bid_win_log 胜出应收 vs adv_ledger 广告主实扣，按计划聚合（仅实质性偏差 &gt;5% 才报，1 分钱级四舍五入不误报）；
+ 逐行三账（imp 级）在 <a href="/console.html" style="color:#c4b5fd">运营台 › 对账明细</a>。修复动作（孤儿隔离/补记漏记）在运营台先干跑后执行。</div>
+ <div id="pm-summary" class="hint" style="margin-bottom:6px">加载中…</div>
+ <div class="tablewrap"><table id="pm-table">
+ <thead><tr><th>计划</th><th>名称</th><th>链路</th><th>胜出</th><th>账本行</th><th>应收(元)</th><th>实扣(元)</th><th>差额(元)</th><th>问题</th></tr></thead>
+ <tbody><tr><td colspan="9" class="muted">加载中…</td></tr></tbody>
+ </table></div>
+ </div>
+
  <!-- 2026-10-27 接线：demand-quality / console/report/campaigns / console/report/attribution
  三个真库聚合端点此前无任何页面入口 -->
  <div class="card">
@@ -113,7 +127,7 @@ li{margin:6px 0}
 </div>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 <script>
  (function () {
  fetch('/api/reports/settlement', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -171,9 +185,33 @@ li{margin:6px 0}
  return '<tr><td style="max-width:260px;word-break:break-all">' + esc(r.title) + '</td><td>#' + r.campaign_id + '</td><td>' + esc(r.format) + '</td><td>' + r.impressions + '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + (r.impressions ? (r.ctr * 100).toFixed(2) + '%' : '—') + '</td><td>' + (r.cvr == null ? '—' : (r.cvr * 100).toFixed(2) + '%') + '</td></tr>';
  }).join(''), 8);
  }).catch(function () { fill('dq-creatives', '<tr><td colspan="8" class="muted">加载失败（网络错误）</td></tr>', 8); });
+
+ // ── 计划级账实不符（console 红条「计划级明细」的下钻落地，2026-11-05 走查修复）──
+ // 与 console 红条同一端点 /api/reports/reconciliation：此前红条链过来本页没有这张表，
+ // "查看对账详情"落空。campaign_name/is_test 为后端补的字段，未重启前名称列显示 #ID。
+ (function () {
+ function yuan4(v) { return (Number(v || 0) / 1e6).toFixed(4); }
+ fetch('/api/reports/reconciliation', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!d || d.error) { fill('pm-table', '<tr><td colspan="9" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 9); return; }
+ var s = d.summary || {};
+ document.getElementById('pm-summary').innerHTML =
+ '生产计划 ' + (s.campaigns || 0) + ' 个 · 应收≠实扣 <b>' + ((s.undercharged || 0) + (s.overcharged || 0) + (s.wins_without_ledger || 0)) + '</b> 条（差 ¥' + (s.diff_cny || 0).toFixed(2) + '） · ' +
+ '孤儿扣费 <b>' + (s.orphan_ledger || 0) + '</b> 条（¥' + (s.orphan_cny || 0).toFixed(2) + '） · 重复拍卖 ' + (s.duplicate_auction || 0) +
+ ' ／ 信任闸门：' + esc((d.trust_gate || {}).status || '—');
+ var rows = (d.rows || []).filter(function (r) { return r.issue && r.issue !== 'NO_DATA'; });
+ fill('pm-table', rows.map(function (r) {
+ return '<tr><td>#' + r.campaign_id + '</td><td style="max-width:220px;word-break:break-all">' + esc(r.campaign_name || '—') + '</td>' +
+ '<td>' + (Number(r.is_test) === 1 ? '<span class="tag" style="color:#fbbf24">🧪 测试</span>' : '<span class="tag" style="color:#34d399">生产</span>') + '</td>' +
+ '<td>' + (r.win_n || 0) + '</td><td>' + (r.ledger_n || 0) + '</td>' +
+ '<td>' + yuan4(r.served_micros) + '</td><td>' + yuan4(r.charged_micros) + '</td>' +
+ '<td style="color:' + (r.diff_micros > 0 ? '#fbbf24' : '#f87171') + '">' + yuan4(r.diff_micros) + '</td>' +
+ '<td style="font-size:12px;color:#fbbf24">' + esc(r.issue) + '</td></tr>';
+ }).join(''), 9);
+ }).catch(function () { fill('pm-table', '<tr><td colspan="9" class="muted">加载失败（网络错误）</td></tr>', 9); });
+ })();
  })();
 </script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <!-- 演示路线第 ④ 站：站间导航（本页未引入 nav.js，demo-nav.js 用内置兜底目录） -->
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
 <script src="/consent.js?v=61aa2013b8"></script>

@@ -48,14 +48,37 @@ input.w{width:220px}
 </div>
 
 <!-- 对账告警：单个容器，只有一个 id（此前这里重复了一个开标签且外层未闭合，
- 把后面所有数据面板都包进了 display:none 的容器里 —— 表现就是"数据页面都没了"） -->
+ 把后面所有数据面板都包进了 display:none 的容器里 —— 表现就是"数据页面都没了"）。
+ 2026-11-05 走查修复：① 键名错位——summary 的键是 undercharged/orphan_ledger，
+ 前端读的 amount_mismatch 恒 undefined，红条上的"15 条"其实只是孤儿数，40 条 UNDERCHARGED
+ 根本没进告警；② 下钻落空——"查看对账详情"链到 reports.html，但那页并不渲染计划级
+ mismatch。现在分类计数 + 双下钻（本页逐行三账 tab / reports 计划级明细）。 -->
 <div id="recon-alert" style="display:none;margin:12px 0 0;background:#7f1d1d;border:1px solid #b91c1c;color:#fee2e2;border-radius:10px;padding:10px 14px;font-size:13px">
- ⚠ 对账告警：<b id="recon-cnt">0</b> 条广告计划账实不符，金额差异 <b id="recon-diff">0</b> 元（另有 <b id="recon-orphan">0</b> 条无胜出记录的扣费）
- → <a href="/reports.html" style="color:#fecaca;text-decoration:underline">查看对账详情</a>
+ <div>⚠ 对账告警（计划级口径：胜出应收 vs 广告主实扣）：
+ <b id="recon-unc">0</b> 条应收≠实扣（差 <b id="recon-diff">0</b> 元） ·
+ <b id="recon-orphan">0</b> 条孤儿扣费（¥<span id="recon-orphan-cny">0</span>，可隔离） ·
+ <span id="recon-extra" class="muted"></span></div>
+ <div style="margin-top:6px;font-size:12.5px">
+ → <a href="/reports.html#sec-planmismatch" style="color:#fecaca;text-decoration:underline">计划级明细（哪 40 条、各差多少）</a>
+ 　<a href="javascript:void(0)" id="recon-goto-lines" style="color:#fecaca;text-decoration:underline">本页逐行三账（imp 级对齐）</a>
+ 　<span class="muted">两处口径不同：计划级=按计划汇总的应计/实扣差；逐行=同 imp_id+req_id 三账对齐。</span></div>
 </div>
 
 <div id="sec-overview" class="panel secpanel">
  <div class="kpis" id="kpis"></div>
+ <!-- 2026-11-05 走查 P2：运营台此前 0 张时序图（AppLovin/MAX 报表首页即趋势图）。
+ 数据源 /api/console/trend（admin，生产链路按日聚合），内联 SVG 零依赖。 -->
+ <div class="box" id="trendCard">
+ <h3 style="display:flex;justify-content:space-between;align-items:center">
+ <span>📈 近 14 天趋势 <span class="muted" style="font-weight:400;font-size:12px">（生产链路 · 按日）</span></span>
+ <span style="display:flex;gap:10px;align-items:center;font-size:12px">
+ <span><span style="color:#8b5cf6">━</span> 广告主消耗</span>
+ <span><span style="color:#22c55e">━</span> 平台毛利</span>
+ <span><span style="color:#f59e0b">┄</span> 胜出次数（独立比例）</span>
+ </span>
+ </h3>
+ <div id="trendBox" class="muted" style="font-size:12.5px">加载中…</div>
+ </div>
  <!-- W6 · Agent 运营日报（M1）：只读巡检——审核队列/没量计划/回传不稳/零消耗客户/工单积压。
  交互与广告主晨报同一套：严重度徽标 + 一句话 + 证据链接；写操作必须人做。 -->
  <div class="box" id="opsAgentCard">
@@ -101,6 +124,7 @@ input.w{width:220px}
  <h3>广告主 / 广告计划 <span class="muted" id="advCnt" style="font-size:12px"></span></h3>
  <div class="filter">
  <input id="advFilter" class="w" placeholder="筛选：计划名 / 广告主" oninput="renderAdv()">
+ <label style="font-size:12.5px"><input type="checkbox" id="advHideTest" checked onchange="renderAdv()"> 隐藏测试/演示</label>
  <span class="muted" style="font-size:12px">输入即时过滤，只看当前结果</span>
  </div>
  <div class="tablewrap">
@@ -138,6 +162,7 @@ input.w{width:220px}
  <h3>媒体方（供给） <span class="muted" id="pubCnt" style="font-size:12px"></span></h3>
  <div class="filter">
  <input id="pubFilter" class="w" placeholder="筛选：域名 / 名称" oninput="renderPub()">
+ <label style="font-size:12.5px"><input type="checkbox" id="pubHideTest" checked onchange="renderPub()"> 隐藏测试/演示</label>
  </div>
  <div class="tablewrap">
  <table id="pubTable"><thead><tr><th>域名</th><th>名称</th><th>类目</th><th>地区</th><th>分成比例</th><th class="muted">实时</th></tr></thead><tbody></tbody></table>
@@ -150,6 +175,9 @@ input.w{width:220px}
  <div class="box">
  <h3>激励视频奖励审计</h3>
  <div id="rwBox" class="muted">加载中…</div>
+ <!-- 被拒下钻（2026-11-05 走查）：此前只有一行汇总，被拒请求是潜在作弊案例，
+ 运营却看不到任何一条。GET /api/reward/log（admin）现成，切进分区懒加载。 -->
+ <div id="rwDetail" style="margin-top:10px"></div>
  </div>
 </div>
 
@@ -185,34 +213,51 @@ var BASE = location.origin;
  // 明细数据先落内存，筛选只做本地重渲染 —— 不必每敲一个字就打后端
  var advRows = [], pubRows = [];
 
+ // 测试/演示识别（2026-11-05 走查）：优先用载荷里的显式标记（is_test / acct_class，
+ // 后端 routes_console_reports.js 已补），载荷没有时退回名称启发式——正则只打
+ // 走查/冒烟/沙箱类词，避免误伤「AI 星座（Vercel 独立部署）」这类真实主体。
+ var TEST_RE = /(^p1p3[-_]|demo_|r1test|smoke|沙箱|走查|fixture|演练)/i;
+ function isTestCampaign(c) {
+ return Number(c.is_test) === 1 || TEST_RE.test(String(c.name || '') + ' ' + String(c.advertiser || ''));
+ }
+ function isTestPub(u) {
+ return u.acct_class === 'test' || u.acct_class === 'demo' || TEST_RE.test(String(u.domain || '') + ' ' + String(u.name || ''));
+ }
+
  function rowAdv(c) {
  return '<tr><td>' + c.id + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.advertiser) + '</td><td>' + esc(c.app_category || '-') +
- '</td><td><span class="tag' + (String(c.review_status) === 'approved' ? '' : ' off') + '">' + esc(c.review_status) + '</span></td>' +
+ '</td><td><span class="tag' + (String(c.review_status) === 'approved' ? '' : ' off') + '">' + esc(c.review_status) + '</span>' +
+ (Number(c.is_test) === 1 ? ' <span class="tag off" title="is_test=1 测试链路">🧪</span>' : '') + '</td>' +
  '<td>' + yuan(c.budget_micros) + '</td><td>' + yuan(c.spend_micros) + '</td><td>' + c.impressions + '</td><td>' + c.clicks +
  '</td><td>' + c.conversions + '</td></tr>';
  }
  function renderAdv() {
  var kw = ((document.getElementById('advFilter') || {}).value || '').trim().toLowerCase();
+ var hideTest = !!(document.getElementById('advHideTest') || {}).checked;
  var list = advRows.filter(function (c) {
+ if (hideTest && isTestCampaign(c)) return false;
  return !kw || (String(c.name) + ' ' + String(c.advertiser)).toLowerCase().indexOf(kw) >= 0;
  });
  var cnt = document.getElementById('advCnt');
- if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + advRows.length + '）';
+ if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + advRows.length + (hideTest && list.length !== advRows.length ? '，已隐藏测试/演示 ' + (advRows.length - list.length) + ' 条' : '') + '）';
  document.querySelector('#advTable tbody').innerHTML = list.map(rowAdv).join('');
  }
 
+ var CLASS_CN = { A_internal: 'A·自有', B_external: 'B·客户', demo: 'demo', test: 'test' };
  function rowPub(u, L) {
- return '<tr><td>' + esc(u.domain) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.cat || '-') + '</td><td>' + esc(u.geo || '-') +
+ return '<tr><td>' + esc(u.domain) + (u.acct_class ? ' <span class="tag' + (u.acct_class === 'A_internal' ? '' : ' off') + '" title="账户分类（account.html 可改）">' + esc(CLASS_CN[u.acct_class] || u.acct_class) + '</span>' : '') + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.cat || '-') + '</td><td>' + esc(u.geo || '-') +
  '</td><td>' + Math.round((u.payout_rate || 0) * 100) + '%</td><td class="muted">' +
  (L ? ('赢价 ' + L.wins + ' / 点击 ' + L.clicks + ' / 转化 ' + L.conversions) : '暂无') + '</td></tr>';
  }
  function renderPub() {
  var kw = ((document.getElementById('pubFilter') || {}).value || '').trim().toLowerCase();
+ var hideTest = !!(document.getElementById('pubHideTest') || {}).checked;
  var list = pubRows.filter(function (r) {
+ if (hideTest && isTestPub(r.u)) return false;
  return !kw || (String(r.u.domain) + ' ' + String(r.u.name)).toLowerCase().indexOf(kw) >= 0;
  });
  var cnt = document.getElementById('pubCnt');
- if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + pubRows.length + '）';
+ if (cnt) cnt.textContent = '（显示 ' + list.length + ' / 共 ' + pubRows.length + (hideTest && list.length !== pubRows.length ? '，已隐藏测试/演示 ' + (pubRows.length - list.length) + ' 条' : '') + '）';
  document.querySelector('#pubTable tbody').innerHTML = list.map(function (r) { return rowPub(r.u, r.L); }).join('');
  }
 
@@ -223,7 +268,8 @@ var BASE = location.origin;
  kpi('今日曝光', p.todayImpressions) + kpi('今日消耗(元)', yuan(p.todayGrossMicros)) +
  kpi('累计曝光', p.impressions) + kpi('累计消耗(元)', yuan(p.grossMicros)) +
  kpi('点击', p.clicks) + kpi('转化', p.conversions) +
- kpi('平台毛利(元)', yuan((p.ssp && p.ssp.grossMicros || 0) - (p.ssp && p.ssp.payoutMicros || 0)));
+ kpi('平台毛利(元)', yuan((p.ssp && p.ssp.grossMicros || 0) - (p.ssp && p.ssp.payoutMicros || 0))) +
+ '<div class="muted" style="flex-basis:100%;width:100%;font-size:11.5px;line-height:1.6">口径：转化含 AI 任务完成 / 展示归因等<b>非点击链路</b>事件，可能大于点击数（点击取自 conv_log type=click，转化含 type=conversion 全部来源）；点击/转化统计为全量累计，曝光/消耗只计 billable=1 且 is_test=0 的生产链路。</div>';
  document.getElementById('ts').textContent = '更新时间 ' + new Date().toLocaleTimeString() + '（可见时每 5 秒刷新）';
  document.getElementById('live').textContent = 'SSP 赢价 ' + (p.ssp ? p.ssp.wins : 0) + ' 次';
 
@@ -247,6 +293,9 @@ var BASE = location.origin;
  // Fix-03：把对账告警显式暴露给运营。
  // 此前 /api/reports/reconciliation 已经在返回 AMOUNT_MISMATCH（差 ¥1900），但后台页面上没有任何提示 ——
  // "平台自己知道账本不一致，运营却看不见"（走查报告 N-P0-5）。
+ // 2026-11-05 走查二修：summary 的真实键是 undercharged/overcharged/wins_without_ledger/
+ // orphan_ledger/duplicate_auction —— 旧代码读 amount_mismatch（不存在）恒 0，红条上的数字
+ // 其实只是孤儿数。改为分类计数，并接上两处下钻。
  function loadReconAlert() {
  fetch(BASE + '/api/reports/reconciliation', { credentials: 'include' })
  .then(function (r) { return r.ok ? r.json() : null; })
@@ -254,15 +303,35 @@ var BASE = location.origin;
  var box = document.getElementById('recon-alert');
  if (!box || !d) return;
  var s = d.summary || {};
- var bad = (s.amount_mismatch || 0) + (s.orphan_ledger || 0);
+ var unc = Number(s.undercharged) || 0, ovc = Number(s.overcharged) || 0,
+ wwl = Number(s.wins_without_ledger) || 0, orph = Number(s.orphan_ledger) || 0,
+ dup = Number(s.duplicate_auction) || 0;
+ var bad = unc + ovc + wwl + orph;
  if (!bad) { box.style.display = 'none'; return; }
- document.getElementById('recon-cnt').textContent = bad;
+ document.getElementById('recon-unc').textContent = unc + ovc + wwl;
  document.getElementById('recon-diff').textContent = (s.diff_cny || 0).toFixed(2);
- document.getElementById('recon-orphan').textContent = s.orphan_ledger || 0;
+ document.getElementById('recon-orphan').textContent = orph;
+ document.getElementById('recon-orphan-cny').textContent = (s.orphan_cny || 0).toFixed(2);
+ var extras = [];
+ if (wwl) extras.push('其中 ' + wwl + ' 条为收入漏记（可用「补记漏记」修复）');
+ if (ovc) extras.push('超额计费 ' + ovc + ' 条');
+ if (dup) extras.push('重复拍卖 ' + dup + ' 条');
+ document.getElementById('recon-extra').textContent = extras.join(' · ');
  box.style.display = 'block';
  })
  .catch(function () {});
  }
+ // 红条第二下钻：切到本页「对账明细」分区（domainnav 渲染的页内 tab）
+ (function () {
+ var a = document.getElementById('recon-goto-lines');
+ if (!a) return;
+ a.addEventListener('click', function () {
+ var btn = document.querySelector('#dirnav button[data-sec="sec-recon"]');
+ if (btn) { btn.click(); return; }
+ var p = document.getElementById('sec-recon');
+ if (p) { document.querySelectorAll('.panel.secpanel').forEach(function (x) { x.style.display = 'none'; }); p.style.display = ''; loadReconLines(); }
+ });
+ })();
 
  // ===== 平台运行模式 UI =====
  async function loadPlatformMode() {
@@ -327,6 +396,15 @@ var BASE = location.origin;
  // ── 对账逐行明细──
  function micros(v) { return (Number(v || 0) / 1e6).toFixed(4); }
  function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+ // ISO 时间 → 本地 'YYYY-MM-DD HH:MM'（2026-11-05 走查：Agent 审计表/对账明细显示原始
+ // '2026-11-04T17:30:23.000Z'，与同页已本地化的工单时间格式不一致）
+ function fmtT(s) {
+ if (!s) return '';
+ var d = new Date(s);
+ if (isNaN(d)) return String(s).slice(0, 16);
+ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') +
+ ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+ }
  function loadReconLines() {
  var days = document.getElementById('reconDays').value;
  var only = document.getElementById('reconOnlyBad').checked ? '&only=mismatch' : '';
@@ -344,7 +422,7 @@ var BASE = location.origin;
  var rows = d.rows || [];
  tb.innerHTML = rows.length ? rows.map(function (x) {
  var bad = x.status !== 'OK';
- return '<tr><td>' + escHtml(String(x.created_at || '').slice(0, 19)) + '</td><td style="max-width:140px;word-break:break-all">' + escHtml(x.imp_id) + '</td>' +
+ return '<tr><td>' + escHtml(fmtT(x.created_at)) + '</td><td style="max-width:140px;word-break:break-all">' + escHtml(x.imp_id) + '</td>' +
  '<td>' + x.campaign_id + '</td><td>' + escHtml(x.publisher) + '</td>' +
  '<td>' + micros(x.served_micros) + '</td><td>' + micros(x.charged_micros) + '</td><td>' + micros(x.payout_micros) + '</td><td>' + micros(x.expected_payout_micros) + '</td>' +
  '<td style="color:' + (bad ? '#fbbf24' : '#34d399') + ';font-size:12px">' + escHtml(x.status) + '</td></tr>';
@@ -353,7 +431,7 @@ var BASE = location.origin;
  document.getElementById('reconOrphans').innerHTML = orph.length
  ? '<b style="font-size:13px">孤儿账本（扣了钱但没有胜出行）</b><div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>imp_id</th><th>req_id</th><th>计划</th><th>金额(元)</th><th>时间</th></tr></thead><tbody>' +
  orph.slice(0, 50).map(function (o) {
- return '<tr><td style="max-width:140px;word-break:break-all">' + escHtml(o.imp_id) + '</td><td>' + escHtml(o.req_id) + '</td><td>' + o.campaign_id + '</td><td>' + micros(o.charge_micros) + '</td><td>' + escHtml(String(o.created_at || '').slice(0, 19)) + '</td></tr>';
+ return '<tr><td style="max-width:140px;word-break:break-all">' + escHtml(o.imp_id) + '</td><td>' + escHtml(o.req_id) + '</td><td>' + o.campaign_id + '</td><td>' + micros(o.charge_micros) + '</td><td>' + escHtml(fmtT(o.created_at)) + '</td></tr>';
  }).join('') + '</tbody></table></div>'
  : '';
  })
@@ -429,14 +507,26 @@ var BASE = location.origin;
  var el = document.getElementById('alertsBox'); if (!el) return;
  if (!Array.isArray(d)) { el.textContent = '告警加载失败'; return; }
  if (!d.length) { el.innerHTML = '<span style="color:#34d399">● 无告警</span>'; return; }
+ // 去重聚合（2026-11-05 走查）：同文案告警此前每 10 分钟落一条，100 条里同一句话刷满屏，
+ // 真信号（如 LLM 不可用）被淹没。现按 msg 聚合为 ×N 一行 + 最近发生时间，按最新排序。
+ var seen = {};
+ d.forEach(function (a) {
+ var k = String(a.msg || '');
+ if (!seen[k]) seen[k] = { msg: k, level: a.level, n: 0, latest: '' };
+ seen[k].n++;
+ if (String(a.created_at || '') > seen[k].latest) seen[k].latest = String(a.created_at || '');
+ });
+ var agg = Object.keys(seen).map(function (k) { return seen[k]; })
+ .sort(function (a, b) { return b.latest.localeCompare(a.latest); });
  var COLOR = { error: '#f87171', warn: '#fbbf24', info: '#9aa0ad', critical: '#f87171' };
- el.innerHTML = d.slice(0, 20).map(function (a) {
+ el.innerHTML = agg.slice(0, 20).map(function (a) {
  var c = COLOR[a.level] || '#9aa0ad';
  return '<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid #23262f;font-size:12.5px">' +
  '<span style="color:' + c + ';flex:0 0 auto;font-weight:700">' + escHtml(a.level || 'info') + '</span>' +
- '<span style="flex:1">' + escHtml(a.msg || '') + '</span>' +
- '<span class="muted" style="flex:0 0 auto">' + escHtml(String(a.created_at || '').slice(0, 16)) + '</span></div>';
- }).join('') + '<div class="muted" style="margin-top:4px">共 ' + d.length + ' 条（最多显示 20）</div>';
+ '<span style="flex:1">' + escHtml(a.msg || '') + (a.n > 1 ? ' <span class="tag" style="font-size:11px">×' + a.n + '</span>' : '') + '</span>' +
+ '<span class="muted" style="flex:0 0 auto">最近 ' + escHtml(fmtT(a.latest).slice(5, 16)) + '</span></div>';
+ }).join('') +
+ '<div class="muted" style="margin-top:4px">去重后 ' + agg.length + ' 类 / 原始 ' + d.length + ' 条（同文案聚合 · 最多显示 20 类）</div>';
  }).catch(function () {});
  }
  loadConsoleHealth();
@@ -453,7 +543,7 @@ var BASE = location.origin;
  var cnt = document.getElementById('agentAuditCnt');
  if (cnt) cnt.textContent = '（最近 ' + rows.length + ' 条）';
  tb.innerHTML = rows.length ? rows.map(function (x) {
- return '<tr><td class="muted">' + esc(String(x.created_at || '').slice(0, 19)) + '</td><td>' + esc(x.agent) + '</td>' +
+ return '<tr><td class="muted">' + esc(fmtT(x.created_at)) + '</td><td>' + esc(x.agent) + '</td>' +
  '<td><span class="tag">' + esc(x.action) + '</span></td><td>' + esc(x.account) + '</td>' +
  '<td style="max-width:420px;word-break:break-all">' + esc(x.summary) + '</td></tr>';
  }).join('') : '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
@@ -530,14 +620,92 @@ var BASE = location.origin;
  if (document.hidden) return;
  load(); loadPlatformMode(); loadReconAlert();
  });
+
+ // ── 近 14 天趋势（/api/console/trend，admin）：内联 SVG 三线图，零依赖。
+ // 消耗/毛利共用金额比例；胜出次数量纲不同，独立归一（图上注明）。
+ function loadTrend() {
+ var box = document.getElementById('trendBox');
+ if (!box) return;
+ fetch('/api/console/trend?days=14', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!d || d.error || !Array.isArray(d.series)) { box.textContent = '趋势加载失败：' + ((d && d.error) || 'unknown'); return; }
+ var s = d.series || [];
+ if (!s.length) { box.textContent = '暂无数据。'; return; }
+ var W = 760, H = 190, PL = 46, PR = 46, PT = 12, PB = 24;
+ var iw = W - PL - PR, ih = H - PT - PB;
+ var maxMoney = 0, maxWins = 0;
+ s.forEach(function (p) { maxMoney = Math.max(maxMoney, p.cost_cny || 0, p.margin_cny || 0); maxWins = Math.max(maxWins, p.wins || 0); });
+ function xAt(i) { return PL + (s.length > 1 ? (iw * i / (s.length - 1)) : iw / 2); }
+ function yMoney(v) { return PT + ih - (maxMoney > 0 ? (ih * v / maxMoney) : 0); }
+ function yWins(v) { return PT + ih - (maxWins > 0 ? (ih * v / maxWins) : 0); }
+ function line(key, yf) {
+ return s.map(function (p, i) { return (i ? 'L' : 'M') + xAt(i).toFixed(1) + ',' + yf(p[key] || 0).toFixed(1); }).join(' ');
+ }
+ var grid = '', labels = '';
+ for (var g = 0; g <= 3; g++) {
+ var gy = PT + ih - ih * g / 3;
+ grid += '<line x1="' + PL + '" y1="' + gy + '" x2="' + (W - PR) + '" y2="' + gy + '" stroke="#23262f" stroke-width="1"/>' +
+ '<text x="' + (PL - 6) + '" y="' + (gy + 3) + '" fill="#6b7280" font-size="9" text-anchor="end">' + (maxMoney * g / 3 >= 100 ? Math.round(maxMoney * g / 3) : (maxMoney * g / 3).toFixed(2)) + '</text>';
+ }
+ var step = Math.ceil(s.length / 7);
+ s.forEach(function (p, i) {
+ if (i % step === 0 || i === s.length - 1) labels += '<text x="' + xAt(i) + '" y="' + (H - 8) + '" fill="#6b7280" font-size="9" text-anchor="middle">' + escHtml(p.date.slice(5)) + '</text>';
+ });
+ box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="近14天消耗毛利趋势">' +
+ grid +
+ '<path d="' + line('cost_cny', yMoney) + '" fill="none" stroke="#8b5cf6" stroke-width="2"/>' +
+ '<path d="' + line('margin_cny', yMoney) + '" fill="none" stroke="#22c55e" stroke-width="2"/>' +
+ '<path d="' + line('wins', yWins) + '" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+ labels + '</svg>' +
+ '<div class="muted" style="font-size:11.5px;margin-top:4px">左轴=金额(元，消耗/毛利共用)；橙色虚线=胜出次数，按自身峰值归一（峰值 ' + maxWins.toLocaleString() + ' 次/日）。生产链路（billable=1 且 is_test=0）。</div>';
+ }).catch(function (e) { box.textContent = '趋势加载失败：' + e.message; });
+ }
+ loadTrend();
+ setInterval(function () { if (!document.hidden) loadTrend(); }, 300000);
+
+ // ── 激励审计被拒下钻（GET /api/reward/log，admin）：切进「激励审计」分区拉一次 + 手动刷新。
+ // 被拒请求（REJECT*）是潜在作弊案例，此前只有一行汇总数字看不到任何一条。
+ function loadRwDetail() {
+ var box = document.getElementById('rwDetail');
+ if (!box) return;
+ fetch('/api/reward/log?limit=60', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ if (!d || d.error) { box.innerHTML = '<div class="muted" style="font-size:12px">被拒明细加载失败：' + escHtml((d && d.error) || 'unknown') + '</div>'; return; }
+ var rows = d.rows || [];
+ var rej = rows.filter(function (x) { return String(x.status || '').indexOf('REJECT') === 0; });
+ var head = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="font-size:13px">奖励请求明细</b>' +
+ '<span class="muted" style="font-size:12px">最近 ' + rows.length + ' 条 · 被拒 ' + rej.length + ' 条</span>' +
+ '<button class="ghost" onclick="loadRwDetail()">刷新</button></div>';
+ if (!rows.length) { box.innerHTML = head + '<div class="muted" style="font-size:12px">暂无记录。</div>'; return; }
+ box.innerHTML = head + '<div class="tablewrap"><table><thead><tr><th>时间</th><th>状态</th><th>imp_id</th><th>计划</th><th>媒体</th><th>观看/时长(ms)</th><th>比例</th></tr></thead><tbody>' +
+ rows.slice(0, 30).map(function (x) {
+ var isRej = String(x.status || '').indexOf('REJECT') === 0;
+ return '<tr><td>' + escHtml(fmtT(x.created_at)) + '</td>' +
+ '<td><span class="tag' + (isRej ? ' off' : '') + '">' + escHtml(x.status) + '</span></td>' +
+ '<td style="max-width:150px;word-break:break-all">' + escHtml(x.imp_id || '') + '</td><td>' + escHtml(x.campaign_id || '') + '</td><td>' + escHtml(x.publisher || '') + '</td>' +
+ '<td class="muted">' + Number(x.watched_ms || 0) + ' / ' + Number(x.duration_ms || 0) + '</td><td class="muted">' + escHtml(x.ratio || '') + '</td></tr>';
+ }).join('') + '</tbody></table></div>' +
+ (rows.length > 30 ? '<div class="muted" style="font-size:12px;margin-top:4px">仅显示前 30 条，完整记录在 reward_log 表。</div>' : '');
+ }).catch(function (e) {
+ var box2 = document.getElementById('rwDetail');
+ if (box2) box2.innerHTML = '<div class="muted" style="font-size:12px">被拒明细加载失败：' + escHtml(e.message) + '</div>';
+ });
+ }
+ // 与对账明细同一套 MutationObserver 懒加载：切进激励审计分区才拉一次
+ (function () {
+ var obs = new MutationObserver(function () {
+ var p = document.getElementById('sec-rw');
+ if (p && p.style.display !== 'none' && !p.dataset.loaded) { p.dataset.loaded = '1'; loadRwDetail(); }
+ });
+ var panel = document.getElementById('sec-rw');
+ if (panel) obs.observe(panel, { attributes: true, attributeFilter: ['style'] });
+ })();
 </script>
 
 
 </div>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>

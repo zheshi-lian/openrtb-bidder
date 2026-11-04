@@ -204,6 +204,8 @@ var BASE = location.origin;
         var el = document.getElementById(s);
         if (el) el.classList.toggle('sec-hide', s !== id);
       });
+      // 切到哪个区才拉哪个区的数据（与 ops-lab 同款：页内 tab 切换也要触发页面注册的钩子）
+      if (id && typeof window.__dirnavOnActivate === 'function') { try { window.__dirnavOnActivate(id); } catch (err) {} }
       // 用 replaceState 而不是 location.hash：写 hash 会让浏览器滚动到该元素（又是一次"跳一下"）
       try { history.replaceState(null, '', '#' + id); } catch (err) {}
     });
@@ -211,6 +213,11 @@ var BASE = location.origin;
     if (h && document.getElementById(h)) {
       var target = bar.querySelector('[data-sec="' + h + '"]');
       if (target) target.click();
+    } else {
+      // 首屏 init（2026-11-05 运营链路走查）：默认 pill 标了 .on 但全部分区带 sec-hide，
+      // 不补这一步首访就是 tab 条下面一整块空白。对默认分区幂等触发一次切换。
+      var def = bar.querySelector('.dir-pill.on') || bar.querySelector('.dir-pill');
+      if (def && def.getAttribute('data-sec')) def.click();
     }
   })();
   function sdkChips(list, kind) {
@@ -583,7 +590,7 @@ var BASE = location.origin;
 </script>
 </div>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

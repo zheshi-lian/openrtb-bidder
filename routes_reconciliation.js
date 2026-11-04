@@ -134,6 +134,21 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
     const tCharged = rows.reduce((s, r) => s + r.charged_micros, 0);
     const tServed = rows.reduce((s, r) => s + r.served_micros, 0);
     const tOrphan = rows.reduce((s, r) => s + r.orphan_ledger_micros, 0);
+    // 2026-11-05 走查：计划级行补名称与测试链路标记——运营要能看出"这 40 条是谁、是不是
+    // 测试计划"，否则告警永远停在"40 条 -3.29 元"没法处置。
+    try {
+      const ids = rows.map(r => r.campaign_id).filter(Boolean);
+      if (ids.length) {
+        const [cs] = await pool.query(
+          `SELECT id, name, is_test FROM adv_campaign WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+        const cmap = new Map((cs || []).map(c => [c.id, c]));
+        rows.forEach(r => {
+          const c = cmap.get(r.campaign_id);
+          r.campaign_name = c ? c.name : null;
+          r.is_test = c ? (Number(c.is_test) || 0) : 0;
+        });
+      }
+    } catch (e) { /* 名称补全失败不阻塞对账主口径 */ }
     const bad = rows.filter(r => r.issue && r.issue !== 'NO_DATA');
     // 【P0 兜底：数据可信度闸门】孤儿占应收比例过高时把整份报表标记为不可用，
     // 防止广告主基于被污染的合计做预算/ROI 决策（走查发现孤儿 ¥175,929 = 总额 3.27 倍）。
