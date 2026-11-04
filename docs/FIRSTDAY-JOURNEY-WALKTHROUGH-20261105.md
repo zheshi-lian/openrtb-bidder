@@ -100,3 +100,30 @@
 | 7 | P3 六项 | P3 | 各 ≤1 小时 | 顺手批处理 |
 
 > 走查与建议轮到此收口，未改任何代码（与并行会话 WIP 避让；78 个未提交在制文件未触碰）。测试账户与应用/单元/计划 #246 保留在库，可作空态回归夹具，无需清理。
+
+---
+
+## 六、修复轮（同日，用户拍板"执行以上修复"后）
+
+P1×2 + P2×4 + P3×5 全部落地，commit **23dcc17**（10 文件）。并行会话在 ~05:41 重启了后端（含其 server.js WIP），我的两个后端修复顺带上线。
+
+| 项 | 修复 | 验证 |
+|---|---|---|
+| P1-1 落地页死胡同 | growth-checklist 被拦时**原位展开内联输入框**+「保存并生成」闭环（PUT profile 只传 landing_url→已确认路由部分更新语义→自动复用主按钮生成路径）；adv-media 报错追加「去账号与服务 → 账户信息补填」链接（`#sec-profile` 锚点已存在），成功路径自动收起 | **API 契约链 4/4**：① NEED_LANDING 400（need_landing/error/hint/save_endpoint 齐全）②③ PUT 部分更新→3 支下发 ④ 全链通过；线上静态核验通过 |
+| P1-2 表单竞态 | loadProfile 脏检查（`_profTouched`：用户改过的字段异步回填不覆盖）+ saveProfile 持久化回显「✓ 已保存（默认落地页: …）」+ try/catch 写 p_msg（失败不再只有瞬时 toast） | 代码+PUT 语义实测；UI 点击复验受阻见下 |
+| P2-2 login 默认管理员 | 根因改判：defaultRole 逻辑本正确（会话→上次手选→广告主），我看到的 admin 默认是本浏览器残留 `login_role_hint=admin`（此前走查 admin 登录所致）。修复=**admin 不作为 hint 持久化**（removeItem），admin 便捷入口走会话或 #admin 直达 | 线上 grep ✓ |
+| P2-3 管理员 tab | 移出公共漏斗（`data-r="admin"` 按钮删除）；`/register.html#admin` hash 直达本就支持（register.html:301），运营入口无损 | 线上 served HTML 无 admin 按钮 ✓ |
+| P2-4 Agent 门户 | `GET /api/agent/tools/mcp` 去鉴权（纯 schema；discover/report 仍鉴权）+ llms.txt 新增「Agent / MCP 接入（机器可读接口）」段 | **实测匿名 HTTP 200** ✓（重启已带上线）；llms.txt 可抓取 ✓ |
+| P2-5 品牌混牌 | footer.js 去掉「· LinkOS」+37 页引用刷 `v=a3f27b58d1` | 登录页截图确认页脚已净 ✓ |
+| P3-1 绿勾×0 | 后端 auto-starter 对 need_landing 返回 `{ok,skipped,reason:'need_landing',count:0}`（不再吞成成功）；前端灰字说明 | **API 实测 skipped+need_landing** ✓（重启已带上线） |
+| P3-2 邮件兜底 | 开投准备验证步加「没收到？查垃圾箱 / 60 秒冷却 / 运营代验」 | growth-checklist 快照可见 ✓ |
+| P3-3 bundle 星标 | ad_units 应用表单「包名 / 站点标识 bundle *」 | 线上 grep ✓ |
+| P3-4 目标默认 | register 填了落地页（=Web 推广）且未手选 goal 时自动切「品牌曝光」；实测切换前 Install 状态 | 代码+切换前状态实测 |
+| P3-5 角色导航残留 | register 页 CSS 隐藏 `.ct-tab`（公共漏斗不渲染控制台角色 tab；账户芯片保留，匿名头不受影响） | 线上 grep ✓ |
+
+**避让与遗留**：
+- P3-6（首页 LIVE 买方名单标注）**未修**：home.html 有并行会话 310 行 WIP，同文件避让（同 competitor-benchmark 先例）。
+- 37 页 footer 刷 v 中 **35 页未提交**：这些文件与并行会话 WIP 同文件（numstat>1 行），按协议避让；刷 v 已在线上生效（静态即改即生效），等并行会话收尾时随其提交，勿丢失。
+- ad_units.html/register.html 提交时各卷入 2 行并行会话的版本指针（sitemap/console_top v=，当前在线版本的良性对齐）。
+
+**复验受阻记录**：并行会话 ~05:41 重启期间 IAB 输入注入桥损坏（重启窗口 ERR_CONNECTION_REFUSED 后，所有合成点击全域 no-op；evaluate 通道同批失效）——点击级 UI 复验（内联行展开、保存回显 toast、login 默认 tab）本轮未能跑通。API 契约链已覆盖行为正确性，页面服务内容与磁盘逐字节一致（diff=0）。**真人点击不受影响**（用户手动走一遍 `growth-checklist → 一键生成` 即可目验 P1-1 内联闭环）；建议下轮走查先重启 IAB 再补点击级复验。
