@@ -83,3 +83,21 @@
 - 反作弊越权用 curl 复验（匿名 401 / 广告主 200 对照），非仅页面观察。
 - 截图证据：`C:\Users\Administrator\.zcode\cli\artifacts\sess_c122eaec-…\`（每页 1-3 张，本文结论均有一致 DOM+截图双证据）。
 - 遗留观察（不阻塞）：adv-account 页 pill 在自动化点击下超时（疑似 sticky 头遮挡判定），真人点击待复验 1 次。
+
+---
+
+## 七、修复记录（同日第二轮，用户拍板"修掉以上问题"后执行）
+
+| 问题 | 修复 | 验证 | Commit |
+|---|---|---|---|
+| P0 anticheat 越权 | `routes_engine_ops.js` 四个 GET 补 `requireAuth('admin')` | 广告主 401×4 / admin 200×4 / 匿名 401 | 7aad4e7 |
+| P0 配套 | `anti-fraud.html` 非 admin 整面板降级为指引（认 Auth.api 抛错的文案，因 401/403 是抛错不是 Response） | 广告主打开该页显示"平台运营专属"卡片，黄条消失 | 7aad4e7 |
+| P1 付费汇总裸报错 | 根因=`req.account.scope`（令牌 payload 属性是 `s`）恒 undefined → 一律 400；`routes_ltv.js`×2 + `routes_creative_auto.js` 改 `s\|\|scope` | revenue-summary 返回诚实 NO_REVENUE_EVENTS+回传指引 | f483b89 |
+| P1 概览口径污染 | **真因比走查判断更深**：me/settlement 聚合的 JOIN 扇出乘法（bid_win_log 百行×conv 子查询一行 → SUM 被胜出行数放大，1点击×44胜出=44点击）+ 无 is_test 过滤。改为双子查询各自聚到计划粒度再 JOIN + 子查询内 is_test=0 + 排除 deleted | me.stats 点击4/转化4 与账本精确一致（修复前 56/96，CVR≈94%）；概览行"计划数10/曝光142/点击4/转化4" | f0a5ff0 |
+| P1 API密钥 tab 空白 | 根因=billing 面板**漏两个 `</div>`**（内容层+面板层），把 ③~⑦ 全吞进去；补闭合 + `domainnav.js` activate() 保祖先 panel 链（防御同款嵌套） | #sec-keys 直达/点击均显示密钥+重新生成按钮；billing tab=billing+结算+通知；默认=账户信息+常显三节 | 91fb6a3 |
+| 环比 +100% 噪声 | `insights.js rules()` 基线门控（上期≤0→null，前端已有 null 不画箭头）+ ctr/cvr 2 位精度 | insights KPI 无箭头，CTR 1.48% | f0a5ff0 |
+| 运营邮箱硬编码 | adv-account 两处 14363238@qq.com（=该广告主登录邮箱）改为 CSM/争议申诉入口 | billing 页新文案+链接渲染 | 91fb6a3 |
+| R1TEST #181 | 核库发现**已被归档**（deleted=1，并行会话或既有操作），deleted 过滤后列表/概览均不再出现 | campaigns 列表 10 行无 R1TEST | — |
+
+**延期项**：竞品对标 CVR 190% 基线门控（competitor-benchmark.html 有并行会话在制品，按文件域分工避让）；素材缩略图/趋势图/列表行内指标=功能建设项（报告第五节）。
+**修复后回归**：campaigns 表单+列表正常、billing/keys/默认三种 tab 组合全验、cohort 卡诚实渲染、反作弊降级、洞察无箭头、服务 health 200。
