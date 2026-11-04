@@ -4,7 +4,7 @@
  *
  * 端点：
  *   POST /api/ai-tool
- *   body: { tool: 'astrology'|'writing'|'homework'|'image'|'ziwei', content, mode: 'overview'|'deep', ... }
+ *   body: { tool: 'astrology'|'writing'|'image'|'ziwei'|'seocheck'|'tarot', content, mode: 'overview'|'deep', ... }
  *         ziwei 富载荷：content = JSON 字符串 { nick, gender, birthDate, birthTime, calendar, leapMonth, focus }
  *         ziwei 旧平铺字段仍兼容：birth=YYYY-MM-DD（必填）、hour=十二时辰、gender、content=focus
  *
@@ -23,7 +23,9 @@ const crypto = require('crypto');
 
 const SIGNS = ['白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座', '摩羯座', '水瓶座', '双鱼座'];
 const PERIODS = { daily: '今日', weekly: '本周', monthly: '本月' };
-const TOOLS = ['astrology', 'writing', 'homework', 'image', 'ziwei', 'seocheck', 'tarot'];
+// 2026-11-05 IA 审计：homework（家庭作业本）已于 11-02 撤下，不再作为可用工具透出
+// （页面保留 noindex；MODES 中的 homework 项一并移除，传 tool=homework 会得到 UNKNOWN_TOOL）。
+const TOOLS = ['astrology', 'writing', 'image', 'ziwei', 'seocheck', 'tarot'];
 // 紫微斗数：出生时辰（十二时辰）与性别（顺逆行运）是解读的两个关键输入
 const ZIWEI_HOURS = ['子时', '丑时', '寅时', '卯时', '辰时', '巳时', '午时', '未时', '申时', '酉时', '戌时', '亥时', '不清楚'];
 const ZIWEI_GENDERS = ['男', '女', '不便透露'];
@@ -44,7 +46,6 @@ const TOOL_MODES = {
   ziwei: ['overview', 'deep'],
   image: ['overview', 'deep'],
   writing: ['overview', 'deep'],
-  homework: ['overview', 'deep'],
   seocheck: ['overview'],
   // 2026-10-30：tarot 此前漏登记 → resolveMode 把 mode='deep' 静默降级成 'overview'，
   // 而 buildPrompt 的 tarot 分支（:842）其实已经写好了 500–800 字四段详批。

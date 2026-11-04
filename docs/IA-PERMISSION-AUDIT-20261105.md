@@ -26,11 +26,11 @@
 | POST /api/ai-tool | 400 UNKNOWN_TOOL | 设计如此（免费工具网关）；**tools 列表仍含已撤下的 homework** | P3：下线 homework 注册 |
 | GET/POST /api/skan/schema（+GET /:cid） | 200 返回任意 campaign_id 的 SKAN 配置 | **弱敏感**：广告主转化事件映射可被任意枚举（245 返回空 schema，属未配置） | P3：加 campaign 归属校验（仅本人/运营可读） |
 | GET /api/skan/aggregate | 200 聚合统计 | 同上弱敏感（聚合+噪声口径，危害低） | 随上条一并收 |
-| POST /api/anticheat/debug | 200 返回引擎判定（reasons 明细） | **P2**：反作弊判定口对访客开放=作弊者可探测拦截规则（「作弊校准说明书」面）；反作弊页是访客可达页 | 限流（IP 级）或要求会话/仅登录可用 |
+| POST /api/anticheat/debug | 200 返回引擎判定（reasons 明细） | **勘误（修复轮复核）**：该端点**刻意不鉴权是有记录的设计决定**（注释：冷启动开发者的第一触点）且已有 clientIp 级限流 10 次/分钟（server.js antiProbeOk）+ 响应只回"是否被拦+原因码+字段检查"，不回内部状态或名单——**维持原设计，无需改** | 无 |
 | POST /api/advertiser/preflight | 200（threshold=60、issue codes） | 设计如此（落地页预检 API，公开工具属性）；threshold 泄露危害低 | 可选：issue 文案不给码只给动作 |
 | GET /api/platform/mode | 200（production） | 设计如此（模式徽标用） | 无需改 |
-| GET /api/env | 200 **内容过宽** | **P2**：向访客公开 `ecpm_prime_rank:false`（=质量度排序未生效）、`supply_real`、SOC2 进度、外部 DSP 开关等引擎内部状态——递刀给客户与竞品 | 收窄为 `{is_prod, test_mode}`；其余字段移到 auth 后或独立 /api/env/internal（console 用） |
-| GET /api/openapi/routes | 200 **枚举 756 条路由** | **P2**：全量路由地图（含 /api/admin/* 名单）=攻击侦察图；openapi.html 公开「API 目录」本身合理（AppLovin 也公开 API 文档），但公开层应只列开放 API | 公开层只回 openapi.yaml 的 50 条开放路径；全量枚举 requireAuth('admin') |
+| GET /api/env | ~~200 内容过宽~~ **已收窄（修复轮）** | ~~向访客公开 ecpm_prime_rank:false / supply_real / SOC2 进度等~~ → 实测 4 个零消费字段（ecpm_prime_rank/supply_real/demand_real/external_dsp_http_count）全站无公共引用，已从公开响应移除；页面徽标所需字段（is_prod/test_mode/platform_mode/soc2_status/external_dsp_enabled）保留 | ✅ 已修（routes_platform_meta.js） |
+| GET /api/openapi/routes | ~~200 枚举 756 条路由~~ **已分层（修复轮）** | ~~全量路由地图（含 /api/admin/*）公开~~ → 访客只回 openapi.yaml 声明的开放 API 实测 44 条（0 条 admin 路径泄漏），管理员登录后仍见全量 757 条（openapi.html 管理员视角不变） | ✅ 已修（routes_platform_ops.js，security.resolveAccount 判 admin） |
 
 ### 2.2 实测已闸端点（抽查 30 条，全部 401/404/410）
 
@@ -65,7 +65,14 @@
 ### 3.3 已执行（本轮）
 
 - **SMB/第二曲线移出平台导航**（99aa16c）：sitemap 删 curve2 平台域 → admin 控制台顶栏 8 tab 收为 7（总览/客户与服务/审核与风控/结算与合同/引擎配置/研究台/增长服务）；nav.js 免费产品组加「SMB 增长实验 · 第二曲线」（引子页访客可见、noindex 保留；工作台登录门禁不进公共导航、PENDING 登记防孤儿）；_bump_versions 全量刷 94 页 ?v=（immutable 缓存纪律）。
+- **/api/env 收窄**（修复轮）：4 个零消费引擎内部字段从公开响应移除，实测访客响应无泄漏。
+- **/api/openapi/routes 分层**（修复轮）：访客 44 条开放 API（0 admin 泄漏）/ admin 757 全量，浏览器与 curl 双验。
+- **ai-tool homework 下线**（P3 修复轮）：TOOLS/MODES 移除（11-02 已撤下的产品不再透出），实测工具表已更新。
 - 首页文案未动 ✅；术语统一确认进行中（并行会话的 1:1.2 删除、imp_id→唯一编号 等切换随 99aa16c 一并落地）。
+
+### 3.4 修复轮勘误
+
+- **anticheat/debug 撤销立项**：修复轮读码发现该端点已有 IP 级限流（10 次/分钟，server.js antiProbeOk）+ 响应范围刻意收窄，且代码注释记录了「故意不鉴权」的冷启动权衡——审计时未读实现误报为 P2。教训入档：**端点级审计结论必须先读 handler 实现**（中间件扫描会双误报：漏 handler 内鉴权，也漏已有限流）。
 
 ---
 

@@ -141,10 +141,10 @@ app.get('/api/env', async (_, res) => {
     // 2026-10-27：sim 需求方已删除，external_dsp_simulated/sim_enabled 字段随之移除
     // （nav.js 等前端对缺字段按 falsy 处理，不会报错）。外部需求方只剩 type=http 真实询价一种形态。
     external_dsp_enabled: !!EXTERNAL_DSP_ON,
-    external_dsp_http_count: listPartners().filter(p => p.type === 'http').length,
-    ecpm_prime_rank: process.env.ECPM_PRIME_RANK === '1',
-    supply_real: false,   // 当前供给端（媒体流量）与需求端（广告主预算）均为演示/测试数据
-    demand_real: false,
+    // 2026-11-05 IA/权限审计 P2 收窄：以下引擎内部字段全站 0 个公共消费方，且对访客暴露
+    // 引擎真实状态（ecpm_prime_rank=false 等于公开"质量度排序未生效"），从公开响应移除。
+    // 若管理台将来要用，挂到 requireAdmin 的端点，勿加回公开 /api/env：
+    //   external_dsp_http_count / ecpm_prime_rank / supply_real / demand_real
     all_accounts_test: !security.IS_PROD,   // 非生产环境：所有账号默认测试身份
     test_ad_unit_prefix: 'au_test_',
     test_ad_unit_ids: Object.keys(TEST_AD_UNIT_IDS),

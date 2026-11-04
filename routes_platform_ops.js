@@ -7,6 +7,8 @@
  *   ③ Webhook 是真发送：HMAC-SHA256 签名、失败重试、投递记录可查，不是配置完就没下文。
  */
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 module.exports = function register(ctx) {
   const { app, pool, security, cache } = ctx || {};
@@ -178,6 +180,14 @@ module.exports = function register(ctx) {
   app.set('emitWebhook', emitWebhook);
 
   // ── ④ API 目录（从真实注册的路由生成，不手抄、不会过期）──
+  // 2026-11-05 IA/权限审计 P2 收窄：全量路由地图（含 /api/admin/* 名单）是攻击侦察图，
+  // 不对访客公开。公开层只回 openapi.yaml 声明的开放 API（对集成方的真实契约，50 条）；
+  // 管理员登录后仍可看全量枚举（openapi.html 管理员视角不变）。
+  let OPENAPI_PUBLIC_PATHS = new Set();
+  try {
+    const yaml = fs.readFileSync(path.join(process.cwd(), 'public', 'openapi.yaml'), 'utf8');
+    OPENAPI_PUBLIC_PATHS = new Set([...yaml.matchAll(/^ {2}(\/[^\s:]+):/gm)].map(m => m[1]));
+  } catch (e) { /* yaml 缺失时公开层退化为空集，不影响 admin 全量 */ }
   app.get('/api/openapi/routes', (req, res) => {
     const out = [];
     const walk = (stack, prefix) => {
@@ -196,7 +206,14 @@ module.exports = function register(ctx) {
     try { walk(app._router && app._router.stack, ''); } catch (e) { return res.status(500).json({ error: e.message }); }
     const cleaned = out.filter(r => r.path.startsWith('/api') || r.path.startsWith('/ssp') || r.path.startsWith('/openrtb') || r.path.startsWith('/notify'))
       .map(r => ({ path: r.path.replace(/\/$/, ''), methods: r.methods }));
-    res.json({ ok: true, count: cleaned.length, routes: cleaned });
+    const isAdmin = !!(security.resolveAccount && security.resolveAccount(req) && security.resolveAccount(req).t === 'admin');
+    if (!isAdmin) {
+      const pub = cleaned.filter(r => OPENAPI_PUBLIC_PATHS.has(r.path));
+      return res.json({ ok: true, count: pub.length, routes: pub, scope: 'public',
+        note: '公开层仅列 openapi.yaml 声明的开放 API；全量路由目录需管理员登录',
+        total_registered: cleaned.length });
+    }
+    res.json({ ok: true, count: cleaned.length, routes: cleaned, scope: 'admin' });
   });
 
   return { emitWebhook, deliver };
