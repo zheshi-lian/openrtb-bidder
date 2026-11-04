@@ -26,6 +26,10 @@ const DEFAULT_CONFIG = {
   daily_cap_cny: 50,       // 日帽（元）——真实扣费护栏，对齐 MCP 护栏口径
   target_cpm_cny: 15,      // 建议名义价：起量公式口径（≥ 同场老计划 × 1.4）
   cpm_max_cny: 40,         // 提价动作上限（防手滑把 CPM 抬上天）
+  // 触点源白名单（reg_utm_source ∈ 白名单即进本漏斗）：自投只是源之一。
+  // 免费产品页自投库存小且受众错配，真实获客靠全渠道——AI 引荐/内容渠道/互推都带
+  // utm_campaign=sop_smb 进同一漏斗，归因/学习/护栏/简报全套照用（确定性的是闭环，不是触点源）。
+  source_whitelist: ['dellai-sop', 'ai-referral', 'content', 'interlink'],
 };
 
 // LLM 不可用时的启发式兜底文案（受众=SMB 门店主/渠道商，禁邮箱/联系方式；口径对齐引子页②段：
@@ -87,17 +91,23 @@ module.exports = function register(ctx) {
   // 每层独立 try/catch：表/列缺失（首日无人调用 MCP 等）降级为 0，不让整条漏斗挂掉。
   async function q(sql, args) { try { const [rows] = await pool.query(sql, args); return rows; } catch (e) { return []; } }
 
-  async function computeFunnel(campaignId, days) {
+  async function computeFunnel(campaignId, days, srcWl) {
     const since = new Date(Date.now() - days * 86400000);
     const sinceStr = since.toISOString().slice(0, 19).replace('T', ' ');
+    const wl = Array.isArray(srcWl) && srcWl.length ? srcWl : [UTM_SOURCE];
     const [win] = await q('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN billable=1 THEN price_micros ELSE 0 END),0) AS spend FROM bid_win_log WHERE campaign_id=? AND created_at>=?', [campaignId, sinceStr]);
     const [clk] = await q("SELECT COUNT(*) AS n FROM conv_log WHERE campaign_id=? AND type='click' AND created_at>=?", [campaignId, sinceStr]);
-    const regs = await q('SELECT COALESCE(reg_utm_content,\'\') AS v, COUNT(*) AS n FROM accounts WHERE reg_utm_campaign=? AND reg_utm_source=? AND created_at>=? GROUP BY reg_utm_content', [UTM_CAMPAIGN, UTM_SOURCE, sinceStr]);
+    // 触点源白名单：reg_utm_campaign=sop_smb 的注册，reg_utm_source ∈ 白名单即进漏斗——
+    // 自投/AI 引荐/内容渠道/互推全部汇入同一本增长总账
+    const regsAll = await q('SELECT COALESCE(reg_utm_content,\'\') AS v, COALESCE(reg_utm_source,\'\') AS src, COUNT(*) AS n FROM accounts WHERE reg_utm_campaign=? AND created_at>=? GROUP BY reg_utm_content, reg_utm_source', [UTM_CAMPAIGN, sinceStr]);
+    const regs = regsAll.filter(r => wl.includes(String(r.src || '')));
     const regTotal = regs.reduce((s, r) => s + Number(r.n || 0), 0);
     // aha = 首次告警订阅（curve2 台账真实入库：capability='subscribe'，¥2/路/月按日摊计费）
     const [aha] = await q("SELECT COUNT(*) AS n FROM curve2_device_call WHERE capability='subscribe' AND created_at>=?", [sinceStr]);
     const spendCny = Number(win.spend || 0) / 1e6;
     const impressions = Number(win.n || 0), clicks = Number(clk.n || 0);
+    const srcAgg = {};
+    regs.forEach(r => { const k = r.src || '(空)'; srcAgg[k] = (srcAgg[k] || 0) + Number(r.n || 0); });
     return {
       window_days: days,
       impressions, clicks, registers: regTotal, aha_calls: Number(aha.n || 0),
@@ -106,6 +116,7 @@ module.exports = function register(ctx) {
       cpa_register_cny: regTotal ? Math.round(spendCny / regTotal * 100) / 100 : null,
       cpa_aha_cny: Number(aha.n || 0) ? Math.round(spendCny / Number(aha.n) * 100) / 100 : null,
       by_variant: regs.map(r => ({ utm_content: r.v || '(空)', registers: Number(r.n || 0) })),
+      by_source: Object.keys(srcAgg).map(k => ({ source: k, registers: srcAgg[k] })),
     };
   }
 
@@ -119,7 +130,7 @@ module.exports = function register(ctx) {
   app.get('/api/growth-sop/status', AUTH, wrap(async (req) => {
     const st = await loadState();
     const camp = await campaignRow(st.campaign_id);
-    const funnel = camp ? await computeFunnel(st.campaign_id, 1) : null; // 当日快照，护栏用
+    const funnel = camp ? await computeFunnel(st.campaign_id, 1, st.config.source_whitelist) : null; // 当日快照，护栏用
     const steps = {
       s1_goal: true,
       s2_creative: (st.variants || []).length > 0,
@@ -145,6 +156,12 @@ module.exports = function register(ctx) {
     const next = Object.assign({}, st.config);
     for (const k of ['target_cpa_cny', 'budget_cny', 'daily_cap_cny', 'target_cpm_cny', 'cpm_max_cny']) {
       if (b[k] != null) { const v = Number(b[k]); if (Number.isFinite(v) && v >= 0) next[k] = v; }
+    }
+    // 触点源白名单：字符串或字符串数组均可，逐个清洗
+    if (b.source_whitelist != null) {
+      const arr = Array.isArray(b.source_whitelist) ? b.source_whitelist : String(b.source_whitelist).split(',');
+      const clean = arr.map(s => String(s || '').trim()).filter(Boolean).slice(0, 12);
+      if (clean.length) next.source_whitelist = clean;
     }
     await saveState({ config: next });
     await appendLog(req, 'config', JSON.stringify(next));
@@ -219,7 +236,7 @@ module.exports = function register(ctx) {
     const st = await loadState();
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
     if (!st.campaign_id) return { ok: true, bound: false, hint: '先完成第③步：生成素材并创建计划' };
-    return { ok: true, bound: true, campaign_id: st.campaign_id, funnel: await computeFunnel(st.campaign_id, days) };
+    return { ok: true, bound: true, campaign_id: st.campaign_id, funnel: await computeFunnel(st.campaign_id, days, st.config.source_whitelist) };
   }));
 
   app.get('/api/growth-sop/brief', AUTH, wrap(async (req) => {
@@ -231,9 +248,15 @@ module.exports = function register(ctx) {
       push('warn', '尚未绑定计划：完成②③步（生成素材 → 一键建计划）后本简报才开始出数。', 'launch');
     } else {
       const camp = await campaignRow(st.campaign_id);
-      const today = await computeFunnel(st.campaign_id, 1);
-      const week = await computeFunnel(st.campaign_id, 7);
+      const wl = st.config.source_whitelist;
+      const today = await computeFunnel(st.campaign_id, 1, wl);
+      const week = await computeFunnel(st.campaign_id, 7, wl);
       push('info', '计划 #' + st.campaign_id + '「' + ((camp && camp.name) || '') + '」今日曝光 ' + today.impressions + ' · 花费 ¥' + today.spend_cny + ' / 日帽 ¥' + cfg.daily_cap_cny);
+      if ((today.by_source || []).length) {
+        push('info', '触点源：' + today.by_source.map(s => s.source + ' ' + s.registers + ' 店').join(' · ') + '（白名单：' + wl.join('/') + '）');
+      } else {
+        push('info', '触点源：自投只是源之一——AI 引荐/内容渠道/互推带 utm_campaign=sop_smb 进引子页即入本漏斗（白名单：' + wl.join('/') + '）');
+      }
       if (camp && camp.review_status !== 'approved') push('warn', '素材审核状态=' + camp.review_status + '：审核通过前不参拍，请到计划列表完成审核。', null);
       if (camp && Number(camp.status) !== 1) push('warn', '计划处于暂停状态。', 'resume');
       if (camp && Number(camp.is_test) === 1) push('warn', '该计划 is_test=1（合成流量不计费），不是真实扣费口径，请检查创建参数。', null);

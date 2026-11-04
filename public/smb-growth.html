@@ -419,7 +419,8 @@ App老是卡顿，登录不上很烦
     </div>
 
     <div class="card">
-      <h3>SOP ④ 漏斗：曝光 → 点击 → 门店开通 → 首次订阅</h3>
+      <h3>SOP ④ 漏斗：曝光 → 点击 → 门店开通 → 首次订阅（全渠道总账）</h3>
+      <div class="hint">自投只是触点源之一：AI 引荐 / 内容渠道 / 互推，任何渠道带 <code>utm_campaign=sop_smb</code> 进引子页，门店开通都归入本漏斗（source 白名单可在①步配置）。花费列只含自投计划——外部免费渠道的开通会把「单店成本」摊薄。</div>
       <div id="gsFunnel" class="hint">加载中…（30 秒自动刷新）</div>
     </div>
 
@@ -1305,6 +1306,9 @@ function gsRenderFunnel(f){
     + bar('首次订阅（curve2 台账，¥2/路/月按日摊）', f.aha_calls, f.cpa_aha_cny != null ? '单订阅成本 ¥' + f.cpa_aha_cny : '');
   if ((f.by_variant || []).length) {
     h += '<div class="hint" style="margin-top:8px">变体归因：' + f.by_variant.map(function(x){ return '[' + esc(x.utm_content) + '] ' + x.registers + ' 门店'; }).join('　') + '</div>';
+  }
+  if ((f.by_source || []).length) {
+    h += '<div class="hint">触点源：' + f.by_source.map(function(x){ return '[' + esc(x.source) + '] ' + x.registers + ' 门店'; }).join('　') + '</div>';
   }
   document.getElementById('gsFunnel').innerHTML = h + '<div class="hint">统计窗口：近 ' + f.window_days + ' 天（30 秒自动刷新）</div>';
 }
