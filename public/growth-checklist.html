@@ -38,6 +38,7 @@
   border-radius:var(--radius-sm);padding:10px 13px;font-size:13px;line-height:1.7;margin-bottom:14px}
 .ob2-group{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.4px;margin:16px 0 8px}
 </style>
+<script src="/creative-thumb.js?v=33075e9d6d"></script>
 </head>
 <body>
 <div id="ctop"></div>
@@ -151,12 +152,19 @@
     if (!host) return;
     var mine = (ST.creatives || []).filter(function (c) { return String(c.advertiser || '') === advScope(); });
     if (!mine.length) { host.innerHTML = ''; return; }
+    var byId = {};
+    mine.forEach(function (c) { byId[c.id] = c; });
     host.innerHTML = mine.slice(0, 6).map(function (c) {
+      // 2026-11-05 缩略图升级：视频出首帧、HTML 出沙箱快照（creative-thumb.js 可见时挂载，
+      // 替换旧的全量 srcdoc iframe——视频素材 content 为空时旧写法就是一块黑底）。
+      var body = (window.CreativeThumb ? window.CreativeThumb.html(c)
+        : '<iframe sandbox="allow-scripts" title="素材预览" srcdoc="' + esc(c.content || '') + '"></iframe>');
       return '<div class="ob2-card"><div class="hd"><span class="pill ok">' + esc(c.creative_status || '') + '</span>' +
         '<span class="tag">' + esc(c.format || '') + '</span>' +
         '<span style="margin-left:auto;color:var(--muted)">#' + c.id + '</span></div>' +
-        '<iframe sandbox="allow-scripts" title="素材预览" srcdoc="' + esc(c.content || '') + '"></iframe></div>';
+        '<div class="ob2-thumb" style="height:158px;overflow:hidden;background:#12141a">' + body + '</div></div>';
     }).join('');
+    if (window.CreativeThumb) window.CreativeThumb.enhance(host, function (id) { return byId[id]; });
   }
 
   function advScope() {
@@ -322,8 +330,8 @@
 })();
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/footer.js?v=f836565f16"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

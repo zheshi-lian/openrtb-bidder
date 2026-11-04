@@ -72,6 +72,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
 #crDWSection .panel{border:0;padding:0;background:transparent}
 #crDWSection .panel h3{font-size:13px}
 </style>
+<script src="/creative-thumb.js?v=33075e9d6d"></script>
 </head>
 <body>
 <div id="ctop"></div>
@@ -590,13 +591,16 @@ function crPerf(c){
 // 用函数声明而不是挂在 window 上：回归脚本会把这段源码抽到 Node 里真跑，那里没有 window。
 function isImgUrl(u){ return /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(String(u||'')); }
 function crThumbHtml(c){
+  // 2026-11-05 升级：视频出首帧、HTML 出沙箱快照——由 creative-thumb.js 的占位+可见时挂载实现
+  // （离屏不预载，一屏几十卡不拖垮页面）。本函数保持占位字符串语义（回归脚本在 Node 里抽源码真跑，
+  // 那里没有 window → 脚本未加载时回落到旧占位逻辑，行为不劣化）。
+  if (typeof window !== 'undefined' && window.CreativeThumb) return window.CreativeThumb.html(c);
   const t = String(c.type||'');
   if (c.media_url && isImgUrl(c.media_url)) return '<img decoding="async" loading="lazy" src="'+_esc(c.media_url)+'" alt="">';
   if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial'))
     return '<div>🎬 视频 / VAST' + ((c.video_duration||c.duration_sec) ? ('<br><span style="font-size:11px;color:#7f8c8d">'+(c.video_duration||c.duration_sec)+'s</span>') : '') + '</div>';
   if (t === 'native' || t === 'push')
     return '<div style="text-align:left;width:100%;padding:0 8px"><b style="color:#eceef2">'+_esc(String(c.title||''))+'</b><div style="margin-top:4px">'+_esc(String(c.content||'').slice(0,60))+'</div></div>';
-  // HTML 素材刻意不放 iframe：一屏几十个 iframe 会把页面拖垮，交给抽屉按需预览
   return '<div style="color:#a5aab5">HTML 素材<br><span style="font-size:11px;color:#7f8c8d">点卡片看真实样式</span></div>';
 }
 function crCardHtml(c){
@@ -892,6 +896,7 @@ function renderLib(){
     : '<div class="hint" style="grid-column:1/-1;padding:14px 0">没有符合条件的素材。'
       + '<a href="javascript:void(0)" style="color:#c4b5fd" onclick="document.getElementById(\'crStatus\').value=\'\';document.getElementById(\'crSearch\').value=\'\';document.getElementById(\'crFormat\').value=\'\';renderLib()">清除筛选条件</a></div>';
   LAST_FILTERED = list.map(function(c){ return Number(c.id); });
+  if (window.CreativeThumb) CreativeThumb.enhance(grid, function(id){ return _advCrCache[id]; });
   autoDiag();   // 未过审/被驳回的素材进门就把诊断摊开（"为什么不能投"不该让人自己找）
   const cnt = document.getElementById('crCount');
   if (cnt){
@@ -1880,10 +1885,10 @@ load(); loadCampaignOptions();
 </script>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 <!-- 高级工具折叠已改为页面内的静态 <details id="advTools">（见 body），
      此前这段脚本会在 tab-lib 末尾再生成一个（可能为空的）折叠容器，现已移除。 -->
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
