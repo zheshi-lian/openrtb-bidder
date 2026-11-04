@@ -26,7 +26,7 @@ const INDEXNOW_KEY = '18cc7714426ceed049aff467f82db344';
 const root = path.resolve(__dirname, '..');
 
 function readSitemapUrls() {
-  const files = ['public/sitemap.xml', 'public/astro/sitemap.xml'];
+  const files = ['public/sitemap.xml', 'public/tool/astro/sitemap.xml', 'public/en/horoscope/sitemap.xml', 'public/sitemap-guides.xml', 'public/sitemap-insights.xml'];
   const urls = new Set();
   for (const rel of files) {
     const file = path.join(root, rel);

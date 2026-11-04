@@ -12,6 +12,7 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [AI 落地页体检（SEO / GEO）](https://dellai.xyz/tool/seo-check.html)：免费、免注册，粘贴 URL 约 10 秒出体检报告。
 - [落地页健康监控](https://dellai.xyz/growth-geo.html)：绑定域名持续监控。免费档 1 个自有域名 / 每 30 天复检；Pro ¥99/月（余额扣费，不自动续费）3 个自有 + 2 个竞品域名 / 每 7 天复检 / 报告可发邮件。
 - [客户月报](https://dellai.xyz/geo-report.html)：按域名生成健康分趋势、检查项明细与整改清单，可打印 PDF 或邮件发送，作为服务交付凭证。
+- [GEO 订阅与验证包 · 自助开通](https://dellai.xyz/geo-subscribe.html)：订阅档位与验证包自助下单，绑定域名后进入监控与月报节奏。
 - [落地页 AI 可读性首批体检报告（2026-11）](https://dellai.xyz/insights/landing-health-2026-11.html)：首批 21 个真实落地页的聚合体检数据（90% 缺结构化数据、62% 缺 canonical），含方法论与隐私口径，每月更新一期。
 - [AI 值守事件库账本（2026-11）](https://dellai.xyz/insights/ai-guard-event-ledger-2026-11.html)：门店安防成本测算——8 路门店连续录像月存约 5.2TB vs 事件库约 4.5GB（≈1/1000，透明算术），AI 值守计费阶梯（抓图 ¥0.05/次、云台 ¥0.10/次、订阅 ¥2/路/月、联动按成交分成），含演示环境真实调用流水与口径说明。
 - 口径：规划中的能力（正文段落抽取、AI 引用次数监测）一律标注"规划中"，不以代理指标冒充真实引用数据。
@@ -40,6 +41,14 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [接入文档](https://dellai.xyz/docs.html)：OpenRTB 2.6 / SSP 接口字段与示例。
 - [SDK 接入](https://dellai.xyz/sdk-guide.html) · [DSP 接入](https://dellai.xyz/dsp.html)：两条角色的接入路径。
 - [注册](https://dellai.xyz/register.html)：广告主注册 / 开发者入驻 / 平台运营，三套彼此独立的账号体系。
+
+## 接入指南与内容
+
+- [AI 原生广告接入指南](https://dellai.xyz/ai-native-guide.html)：3 行接入 AI 原生位（任务奖励 / 答案赞助），含参数说明与验收口径。
+- [AI 塔罗指南](https://dellai.xyz/guide/ai-tarot.html)：塔罗牌义、每日一抽玩法与 AI 解读入口。
+- [AI 星座运势指南](https://dellai.xyz/guide/ai-astrology.html)：12 星座运势工具的用法与分享玩法。
+- [AI 紫微斗数指南](https://dellai.xyz/guide/ai-ziwei.html)：命盘参数说明与流年大运解读入口。
+- [AI 星盘指南](https://dellai.xyz/guide/ai-natal-chart.html)：本命盘相位与 AI 解读入口。
 
 ## 广告形态（开发者变现）
 
