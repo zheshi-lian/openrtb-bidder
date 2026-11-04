@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 值守事件库账本：门店安防从「卖录像」到「按次计费」的成本测算 · 2026 年 11 月 · AppLink</title>
+<meta name="description" content="8 路门店连续录像每月约 5.2TB，事件库口径约 4.5GB（≈1/1000）。AI 值守按次计费：抓图 ¥0.05/次、云台 ¥0.10/次、告警订阅 ¥2/路/月、联动处置按成交分成（设备主 70%）。含透明算术、计费口径与演示环境真实流水。">
+<link rel="canonical" href="https://dellai.xyz/insights/ai-guard-event-ledger-2026-11.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"AI 值守事件库账本：8 路门店存储量从 5.2TB 降到 4.5GB，按次计费有价签","datePublished":"2026-11-05","dateModified":"2026-11-05","inLanguage":"zh-CN","author":{"@type":"Organization","name":"AppLink","url":"https://dellai.xyz/"},"publisher":{"@type":"Organization","name":"AppLink","url":"https://dellai.xyz/"},"description":"门店安防的成本账：连续录像与事件库的存储量对比（透明算术）、AI 值守能力的计费阶梯（抓图/云台/订阅/联动）、以及演示环境真实入库的调用流水。","mainEntityOfPage":"https://dellai.xyz/insights/ai-guard-event-ledger-2026-11.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"餐饮店的监控存储费用怎么降？","acceptedAnswer":{"@type":"Answer","text":"把「按路数×天数存全部录像」换成「只存事件」：一条结构化事件记录约 2KB 加一段 30 秒片段约 7.5MB。按每天 20 条有效事件计，8 路门店的月存储量从连续录像的约 5.2TB 降到约 4.5GB，约为原来的 1/1000。存储量降了，云存储月费与扩容成本同比例下降。"}},
+{"@type":"Question","name":"AI 值守服务怎么收费？","acceptedAnswer":{"@type":"Answer","text":"按能力分级计价：抓图 ¥0.05/次，云台转到指定预置位 ¥0.10/次，告警订阅 ¥2/路/月（按日摊入流水），告警触发本身不计费，联动处置（派单/值守复核）按成交分成——示例分成比例为设备主 70% / 服务方 30%，具体按合作约定。每一次调用都进台账，设备主可逐笔核对。"}},
+{"@type":"Question","name":"监控告警误报太多，AI 值守怎么处理？","acceptedAnswer":{"@type":"Answer","text":"AI 先对告警做有效/误报判定，只把有效事件推送并入库（一条结构化记录+30 秒片段），误报不产生存储与打扰。交付有验收标准：开通后 7 日内生成每日事件日报、有效事件识别、整改闭环率达到 80% 才算验收通过——卖的不是录像容量，是经营结果的闭环。"}}
+]}</script>
+<style>
+ :root{--bg:#0c0d12;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--line:#262a35}
+ *{box-sizing:border-box}
+ body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1e2129 0%,var(--bg) 55%);color:var(--fg);font:15px/1.8 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+ .wrap{max-width:820px;margin:0 auto;padding:50px 20px 90px}
+ h1{font-size:28px;margin:0 0 6px;line-height:1.35}
+ .sub{color:var(--mut);margin:0 0 28px;font-size:14px}
+ h2{font-size:19px;margin:34px 0 12px}
+ p{margin:10px 0}
+ .lead{border-left:3px solid var(--acc2);background:var(--card);padding:14px 16px;border-radius:8px;font-size:15.5px}
+ table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+ th{color:var(--mut);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-weight:600}
+ td{padding:9px 10px;border-top:1px solid #1b2947}
+ .num{font-weight:800;color:var(--fg);font-size:15px}
+ .note{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:14px 16px;font-size:13.5px;color:#c8ccd6;margin:14px 0}
+ ul{padding-left:22px;margin:10px 0}li{margin:6px 0}
+ a{color:var(--acc2)}
+ .muted{color:var(--mut);font-size:13px}
+ .cta{margin-top:30px;padding:16px 18px;background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.25);border-radius:12px}
+ .kbd{background:#1b1d2a;border:1px solid #2a2e3a;border-radius:4px;padding:0 6px;font-family:Consolas,monospace;font-size:13px}
+</style>
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
+</head>
+<body data-consumer="1">
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <h1>AI 值守事件库账本（2026 年 11 月）</h1>
+  <p class="sub">口径：成本算术为透明公式 · 计费阶梯为产品在用口径 · 调用流水来自演示环境真实入库账本（设备为模拟器，流水为真账） · 下期更新：2026-12 月初</p>
+
+  <p class="lead">一家 8 路摄像头的门店，连续录像口径每月产生约 <b>5.2TB</b> 存储；换成「只存事件」口径约 <b>4.5GB</b>——约为原来的 <b>1/1000</b>。事件库之上，AI 值守的每一次能力调用都有价签：<b>抓图 ¥0.05/次、云台 ¥0.10/次、告警订阅 ¥2/路/月、联动处置按成交分成（示例：设备主 70%）</b>。设备行业缺的不是又一个 AI 功能，是把「调用」变成生意的那本账。</p>
+
+  <h2>① 存储算术：连续录像 vs 事件库（透明公式，可自行验算）</h2>
+  <table>
+    <thead><tr><th>口径</th><th>算式</th><th style="width:120px">月存储量</th></tr></thead>
+    <tbody>
+      <tr><td>连续录像（行业现状）</td><td class="num">8 路 × 24h × 2Mbps</td><td class="num">≈ 5.2 TB</td></tr>
+      <tr><td>事件库（结构化记录 + 30 秒片段）</td><td class="num">20 条/天 × (2KB 记录 + 7.5MB 片段)</td><td class="num">≈ 4.5 GB</td></tr>
+    </tbody>
+  </table>
+  <p>换算过程：2Mbps × 86,400 秒 ≈ 21.6GB/天/路，8 路约 172.8GB/天、约 5.2TB/月；事件库按一条记录约 2KB、30 秒片段 2Mbps 约 7.5MB，每天 20 条有效事件约 150MB/天、约 4.5GB/月。<b>存储量差三个数量级，云存储月费与扩容成本同比例下降——这是事件库替代云录像的经济底座。</b></p>
+
+  <h2>② 计费阶梯：每一次能力调用都有价签</h2>
+  <table>
+    <thead><tr><th>风险分级</th><th>能力</th><th style="width:150px">计费</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>只读</td><td>抓图（JPEG 单帧）</td><td class="num">¥0.05 / 次</td><td>风险最低，默认开放给已登记 Agent</td></tr>
+      <tr><td>只读</td><td>告警订阅（事件推送）</td><td class="num">¥2 / 路 / 月</td><td>按日摊计入流水；只推结构化事件记录</td></tr>
+      <tr><td>控制</td><td>云台（预置位 / 变焦）</td><td class="num">¥0.10 / 次</td><td>需设备主逐台授权，可随时吊销</td></tr>
+      <tr><td>处置</td><td>联动（派单 / 值守复核）</td><td class="num">按成交分成</td><td>示例：设备主 70% / 服务方 30%，按合作约定</td></tr>
+    </tbody>
+  </table>
+  <p>告警触发本身不计费，计费的是<b>处置动作</b>（联动取证、复核、派单）。授权分级与留痕规则：<b>无授权调用一律拒绝并留痕</b>——「谁在试探碰这台设备」本身就是设备主最想看的审计信息。</p>
+
+  <h2>③ 演示环境真实流水（设备为模拟器，流水为真账）</h2>
+  <table>
+    <thead><tr><th>能力</th><th style="width:100px">笔数</th><th style="width:110px">费用</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>抓图</td><td>7</td><td class="num">¥0.35</td><td>含告警联动自动取证</td></tr>
+      <tr><td>云台</td><td>2</td><td class="num">¥0.10</td><td>预置位调用</td></tr>
+      <tr><td>告警订阅</td><td>1</td><td class="num">¥0.07</td><td>¥2/路/月按日摊的首日费用</td></tr>
+      <tr><td>越界告警</td><td>3</td><td class="num">¥0.00</td><td>告警本身不计费</td></tr>
+      <tr><td><b>合计</b></td><td><b>13 笔</b></td><td class="num"><b>¥0.52</b></td><td>3 台设备 · 2026-11-02 至 11-03</td></tr>
+    </tbody>
+  </table>
+  <p class="muted">口径说明：上表来自演示环境的设备调用台账（虚拟设备模拟器，每次调用真实入库）。发布它的目的不是展示规模，而是展示<b>账的形状</b>——每一笔有设备、有能力、有费用、有审计状态，三方（设备主/服务方/调用方）翻同一本账。</p>
+
+  <h2>④ 方法论与局限（说在前面）</h2>
+  <ul>
+    <li><b>成本算术</b>是透明公式（参数：路数、码率、事件频次），门店可按自己的实际参数重算；不同码率/事件量结论会变，但数量级差不变。</li>
+    <li><b>计费阶梯</b>是产品在用口径（与调用台账逐笔一致），分成比例按合作约定，示例值不代表行业标准。</li>
+    <li><b>流水样本</b>n=13，来自演示环境模拟设备，量级不构成行业统计——发布它是为了展示账本结构，不是规模结论。</li>
+    <li><b>隐私</b>：不发布任何客户域名或门店可识别信息。</li>
+  </ul>
+
+  <div class="cta">
+    <b>想看这套账本怎么在设备上跑起来？</b>
+    <p style="margin:8px 0 0"><a href="/second-curve.html">打开第二增长曲线提案（含现场可点的实证工作台）→</a></p>
+  </div>
+
+  <p class="muted" style="margin-top:26px">报告由 AppLink 设备调用台账与计费系统生成 · 发布日期 2026-11-05 · 流水数据窗口 2026-11-02 至 2026-11-03 · 想引用本文数据或合作试点，来信 14363238@qq.com</p>
+</div>
+<script src="/sitemap.js?v=d8edef123e"></script>
+<script src="/footer.js?v=f836565f16"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>

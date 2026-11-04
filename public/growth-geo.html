@@ -61,6 +61,17 @@
   </div>
 
   <div class="panel">
+    <h3>②b AI 爬虫来访台账（入站 · 谁来抓过、抓了哪些页）</h3>
+    <div class="hint">此前的探测是出站口径（对方 robots.txt 允不允许抓）；本台账记录<b>真实到访</b>：9 家 AI 爬虫
+      （GPTBot / OAI-SearchBot / PerplexityBot / ClaudeBot / Bingbot(Copilot) 等）每次抓取按 bot×URL×小时去重入账。
+      验证闭环：发布内容 → 推 IndexNow → 看本台账——<b>爬虫到了才算进入信源池，进了信源池才谈被引用</b>。</div>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:0 0 auto"><button onclick="loadCrawlerLog()">刷新台账（近 30 天）</button></div>
+    </div>
+    <div id="crawlBox" style="margin-top:10px"><span class="hint">加载中…</span></div>
+  </div>
+
+  <div class="panel">
     <h3>③ GEO 与 SEO 的差别（为什么要单独一页）</h3>
     <div class="hint" style="line-height:2">
       · <b>SEO</b> 优化的是"在搜索结果里排第几"——关键词、外链、收录。<br>
@@ -243,13 +254,36 @@ $('btnPro').onclick = async () => {
   } catch(e){ alert(e.message); }
 };
 
-function boot(){ loadHealth(); loadMonitor(); } // 首屏自动加载历史（不触发抓外部站点）；抓取只在点「立即体检全部」时发生
+// ── ②b AI 爬虫来访台账（入站）────────────────────────────────────────
+async function loadCrawlerLog(){
+  const box = $('crawlBox');
+  try {
+    const d = await jget('/api/seo/ai-crawler-hits?days=30');
+    if (!d || !d.ok) { box.innerHTML = '<span class="hint">台账暂不可用：' + esc(d && d.error || '') + '</span>'; return; }
+    let h = '';
+    const bots = d.by_bot || [];
+    if (bots.length) {
+      h += '<div class="hint">按爬虫：' + bots.map(b => '<b>' + esc(b.bot) + '</b> ' + b.hits + ' 次 / ' + b.urls + ' 页').join(' · ') + '</div>';
+      h += '<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>爬虫</th><th>页面</th><th>次数</th><th>最近到访</th></tr></thead><tbody>';
+      (d.by_bot_url || []).slice(0, 50).forEach(r => {
+        h += '<tr><td>' + esc(r.bot) + '</td><td class="mono" style="font-size:12px;word-break:break-all">' + esc(r.url) + '</td><td>' + r.hits + '</td><td>' + esc(String(r.last_seen).slice(0, 16).replace('T', ' ')) + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+    } else {
+      h += '<div class="hint">近 30 天暂无 AI 爬虫到访记录——先确认 robots.txt 放行（用上面体检跑一次）、推送 IndexNow，再回来对台账。</div>';
+    }
+    if ((d.never_seen || []).length) h += '<div class="hint" style="margin-top:6px">从未到访过的爬虫：' + d.never_seen.map(esc).join('、') + '</div>';
+    box.innerHTML = h;
+  } catch(e){ box.innerHTML = '<span class="hint">加载失败：' + esc(e.message) + '</span>'; }
+}
+
+function boot(){ loadHealth(); loadMonitor(); loadCrawlerLog(); } // 首屏自动加载历史（不触发抓外部站点）；抓取只在点「立即体检全部」时发生
 if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/footer.js?v=f836565f16"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

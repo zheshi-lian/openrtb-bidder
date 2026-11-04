@@ -208,6 +208,7 @@ function audit(url, res) {
 
 module.exports = function (ctx) {
   const { app, pool } = ctx;
+  const _sec = ctx.security || null;
 
   app.get('/api/seo-check', async (req, res) => {
     const raw = String(req.query.url || '').trim();
@@ -399,6 +400,29 @@ module.exports = function (ctx) {
       before_note: '本报告是改造前基线——整改后重跑本端点即可对比分数与逐项变化。',
       ld_types: ldTypes.slice(0, 8), ai_crawlers: ai });
   });
+
+  // ── AI 爬虫来访台账（2026-11-05，入站）────────────────────────────────
+  // 出站探测（上面）只回答「对方允许不允许抓」，本端点回答「谁来抓过、抓了哪些页」——
+  // 数据由 server.js 的 UA 中间件落 ai_crawler_hit（按 bot×url×小时幂等去重）。
+  // 发布内容后的验证闭环：跑 IndexNow → 看本台账 → 爬虫到了才算进入信源池。
+  app.get('/api/seo/ai-crawler-hits', (_sec ? _sec.requireAuth('admin', 'advertiser') : (req, res, next) => next()), async (req, res) => {
+    try {
+      const days = Math.min(180, Math.max(1, Number(req.query.days) || 30));
+      // 窗口用 DB 侧 NOW() 算：JS Date 传 mysql2 会被按连接时区序列化成字符串，与列存 UTC 有 8h 错位，
+      // 边界处整批数据被滤空（2026-11-05 实测踩坑）——NOW() 在 DB 会话内自洽，无序列化环节。
+      const [byBotUrl] = await pool.query('SELECT bot, url, COUNT(*) hits, MAX(created_at) last_seen FROM ai_crawler_hit WHERE created_at>=DATE_SUB(NOW(), INTERVAL ? DAY) GROUP BY bot, url ORDER BY last_seen DESC LIMIT 200', [days]);
+      const [byBot] = await pool.query('SELECT bot, COUNT(*) hits, COUNT(DISTINCT url) urls, MAX(created_at) last_seen FROM ai_crawler_hit WHERE created_at>=DATE_SUB(NOW(), INTERVAL ? DAY) GROUP BY bot ORDER BY hits DESC', [days]);
+      const [byDay] = await pool.query('SELECT DATE(created_at) d, COUNT(*) hits FROM ai_crawler_hit WHERE created_at>=DATE_SUB(NOW(), INTERVAL ? DAY) GROUP BY DATE(created_at) ORDER BY d DESC LIMIT 60', [days]);
+      const known = AI_CRAWLERS.map(c => c.name);
+      return res.json({
+        ok: true, window_days: days,
+        by_bot_url: byBotUrl, by_bot: byBot,
+        by_day: byDay.map(r => ({ d: r.d, hits: r.hits })),
+        crawlers: AI_CRAWLERS,
+        never_seen: known.filter(b => !(byBot || []).some(r => r.bot === b)),
+      });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  });
 };
 
 // 供巡检（landing_health.patrolTick）与控制台体检复用：完整跑一次体检并返回结果。
@@ -407,6 +431,7 @@ module.exports = function (ctx) {
 // 防护逻辑只允许有一份，复制一份就会出现某个新端点忘带护栏。
 module.exports.safeUrl = safeUrl;
 module.exports.parseAiCrawlerAccess = parseAiCrawlerAccess;
+module.exports.AI_CRAWLERS = AI_CRAWLERS;   // 入站来访台账（server.js UA 中间件）复用同一份名单——勿另抄一份
 module.exports.hostAllowed = hostAllowed;
 module.exports.runSeoCheck = async function (raw) {
   const u = safeUrl(/^https?:\/\//i.test(raw) ? raw : ('https://' + String(raw || '').trim()));

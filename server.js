@@ -119,6 +119,45 @@ function clientIp(req) {
 // 且前端只看到 catch 里的报错。放宽到 10mb 以支撑真实素材文件。
 app.use(express.json({ limit: '10mb' }));
 
+// ===== AI 爬虫来访台账（2026-11-05 · 信源第一道门的入站验证仪表）=====
+// 此前的 AI 爬虫探测是【出站】口径（routes_seo_check 查第三方 robots.txt 允不允许我们被抓），
+// 没有「谁来抓过、抓了哪些页」的记录。这里补【入站】：识别 9 家 AI 爬虫 UA，
+// 按 (bot,url,小时) 幂等去重落 ai_crawler_hit。fire-and-forget：台账失败绝不阻塞请求。
+// 验证闭环：发布内容 → 跑 submit_search.js → 看本台账 → 爬虫到了才算进入信源池。
+// UA 名单复用 routes_seo_check.AI_CRAWLERS（同一份名单，勿另抄）。
+const _aiCrawlLog = (function () {
+  let ready = null;
+  function ensureTable() {
+    if (!ready) {
+      ready = pool.query(`CREATE TABLE IF NOT EXISTS ai_crawler_hit (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        bot VARCHAR(48) NOT NULL DEFAULT '',
+        url VARCHAR(256) NOT NULL DEFAULT '',
+        hit_hour CHAR(10) NOT NULL DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uk_bot_url_hour (bot, hit_hour, url(200))
+      )`).catch(e => { ready = null; throw e; });
+    }
+    return ready;
+  }
+  const _crawlers = (require('./routes_seo_check').AI_CRAWLERS) || [];
+  return function aiCrawlerLog(req, res, next) {
+    try {
+      const ua = String(req.headers['user-agent'] || '');
+      if (ua) {
+        const hit = _crawlers.find(c => ua.toLowerCase().indexOf(c.name.toLowerCase()) >= 0);
+        if (hit) {
+          const url = String(req.originalUrl || req.url || '').slice(0, 256);
+          const hour = new Date().toISOString().slice(0, 13).replace(/[-:T]/g, '');
+          ensureTable().then(() => pool.query('INSERT IGNORE INTO ai_crawler_hit (bot, url, hit_hour) VALUES (?,?,?)', [hit.name, url, hour])).catch(() => {});
+        }
+      }
+    } catch (e) { /* 日志永不阻塞 */ }
+    next();
+  };
+})();
+app.use(_aiCrawlLog);
+
 // ===== 转化回传接口别名（2026-10-24 · 需求 v1 B3）=====
 // 对外文档与客户历来按行业惯例调 POST /api/conversion、/api/advertiser/postback，
 // 而平台真实实现在 /api/track/conversion。这里做的是【URL 重写】，不是复制第二份实现：
