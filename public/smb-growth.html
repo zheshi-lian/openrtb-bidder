@@ -382,6 +382,63 @@ App老是卡顿，登录不上很烦
         因为"谁在试探碰这台设备"本身就是设备主最想看的审计信息。</div>
     </div>
   </div>
+
+  <!-- ⑨ AI 增长 SOP · 自投工作台：dellai 用自己的广告系统给自己的开发者注册页投流。
+       与其他页签不同：本页签是真实扣费实证（is_test=0、日帽¥50），计划创建/审核/计费走平台真实链路；
+       归因三层全用既有单一事实源（bid_win_log / conv_log / accounts.reg_utm_* / agent_tool_log），不新建口径。 -->
+  <div class="tabpane" id="pane9">
+    <div class="card">
+      <h3>SOP ① 目标事件：漏斗定义与配置</h3>
+      <div class="hint">触点（曝光）→ 点击 → <b>注册</b>（reg_utm first-touch 归因）→ <b>MCP 首次调用（aha）</b>。
+        优化目标=aha：注册太浅招羊毛、充值太深样本慢——首次调用才说明开发者真的开始用了。</div>
+      <div class="row">
+        <div><label>目标注册 CPA（元）</label><input id="gsCpa" type="number" step="1" min="1"></div>
+        <div><label>总预算（元）</label><input id="gsBudget" type="number" step="1" min="1"></div>
+        <div><label>日帽（元）</label><input id="gsCap" type="number" step="1" min="1"></div>
+        <div><label>建议名义 CPM（元）</label><input id="gsCpm" type="number" step="1" min="1"></div>
+        <div style="align-self:flex-end"><button class="btn2" onclick="gsSaveConfig()">保存配置</button></div>
+      </div>
+      <div id="gsCfgMsg" class="hint"></div>
+    </div>
+
+    <div class="card">
+      <h3>SOP ② 素材：LLM 生成变体（多臂实验）</h3>
+      <div class="hint">每个变体分配独立 utm_content（sopv1/sopv2/…），注册归因按变体分组——素材好坏交给数据收敛，不靠拍脑袋。素材禁带任何联系方式。</div>
+      <button class="btn2" onclick="gsGen()">生成 3 条变体</button>
+      <div id="gsVariants" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h3>SOP ③ 投放：一键建计划（真实扣费）</h3>
+      <div class="hint">走平台既有 <b>POST /api/campaign</b>（合规预检 / ownKeyOf 反自投 / start_date 默认立即，全部复用既有校验）：
+        is_test=0 真实参拍、日帽¥50、落地页 dellai.xyz/register.html 带 utm 归因参数（合规预检要求 http(s) 绝对路径）。创建后需<b>素材审核通过</b>才参拍。</div>
+      <button class="btn2" onclick="gsLaunch()">用选中变体创建真实计划</button>
+      <div id="gsLaunchMsg" class="hint" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h3>SOP ④ 漏斗：曝光 → 点击 → 注册 → MCP 首调</h3>
+      <div id="gsFunnel" class="hint">加载中…（30 秒自动刷新）</div>
+    </div>
+
+    <div class="card">
+      <h3>SOP ⑤ 学习：护栏动作（确定性规则）</h3>
+      <div class="hint">CPA 超阈值 → 建议暂停；曝光足量 0 注册 → 建议提价（×1.4 起量公式口径）；CTR 低于 0.5% 基线 → 建议换变体。动作只作用于绑定的那一条计划，全程审计。</div>
+      <div style="margin-top:8px">
+        <button class="btn2" onclick="gsAction('pause')">暂停计划</button>
+        <button class="btn2" onclick="gsAction('resume')">恢复计划</button>
+        <button class="btn2" onclick="gsAction('raise_price')">提名义价 ×1.2</button>
+      </div>
+      <div id="gsActMsg" class="hint"></div>
+    </div>
+
+    <div class="card">
+      <h3>SOP ⑥ 简报：当日状态与下一步</h3>
+      <div id="gsBrief" class="hint">加载中…</div>
+      <button class="btn2" style="margin-top:8px" onclick="gsBriefCopy()">复制简报文本</button>
+      <div id="gsSteps" class="hint" style="margin-top:8px"></div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -408,7 +465,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
 /* ── #tabN 深链联动：#tabN → 激活对应页签并滚到工作台。
    来源两处：公开引子页 /second-curve.html 的「雏形已跑通」深链按钮；本页页签栏自身的锚点直达。 ── */
 function handleHashTab(){
-  var m = (location.hash || '').match(/^#tab([1-8])$/);
+  var m = (location.hash || '').match(/^#tab([1-9])$/);
   if (!m) return;
   showTab(Number(m[1]));
   var el = document.getElementById('workbench');
@@ -417,7 +474,7 @@ function handleHashTab(){
 window.addEventListener('hashchange', handleHashTab);
 handleHashTab();
 function showTab(n){
-  for (var i=1;i<=8;i++){
+  for (var i=1;i<=9;i++){
     document.getElementById('pane'+i).className = (i===n?'tabpane on':'tabpane');
     var t=document.getElementById('tab'+i); if(t) t.className = (i===n?'on':'');
   }
@@ -1130,6 +1187,156 @@ cvInit();
   });
   document.getElementById('acLadder').innerHTML = lh + '</tbody></table></div>';
 })();
+
+/* ══ ⑨ AI 增长 SOP · 自投工作台 ════════════════════════════════════════
+   六步闭环：①配置目标事件 → ②LLM 素材变体 → ③建真实计划（/api/campaign）
+   → ④漏斗归因 → ⑤护栏动作 → ⑥简报。后端 routes_growth_sop.js 只做编排与只读聚合。 */
+var GS_BRIEF_TEXT = '';
+var GS_CFG = null;
+function gsCfgFill(c){
+  GS_CFG = c || {};
+  document.getElementById('gsCpa').value = GS_CFG.target_cpa_cny != null ? GS_CFG.target_cpa_cny : 30;
+  document.getElementById('gsBudget').value = GS_CFG.budget_cny != null ? GS_CFG.budget_cny : 50;
+  document.getElementById('gsCap').value = GS_CFG.daily_cap_cny != null ? GS_CFG.daily_cap_cny : 50;
+  document.getElementById('gsCpm').value = GS_CFG.target_cpm_cny != null ? GS_CFG.target_cpm_cny : 15;
+}
+function gsRenderStatus(r){
+  var camp = r.campaign;
+  var html = '';
+  if (!camp) html = '<span class="pill warn">未绑定计划——完成②③步后漏斗开始出数</span>';
+  else {
+    html = '<span class="pill ' + (Number(camp.status) === 1 ? 'ok' : 'bad') + '">投放 ' + (Number(camp.status) === 1 ? '进行中' : '已暂停') + '</span> '
+      + '<span class="pill ' + (camp.review_status === 'approved' ? 'ok' : 'warn') + '">审核 ' + esc(camp.review_status) + '</span> '
+      + (Number(camp.is_test) === 1 ? '<span class="pill bad">is_test=1（非真实扣费）</span>' : '<span class="pill info">真实扣费</span> ')
+      + '<span class="hint">计划 #' + camp.id + '「' + esc(camp.name) + '」 日帽 ¥' + (Number(camp.daily_cap_micros || 0) / 1e6).toFixed(0) + '</span>';
+  }
+  var st = r.steps || {};
+  var names = { s1_goal: '①目标', s2_creative: '②素材', s3_launch: '③计划', s4_funnel: '④漏斗', s5_learn: '⑤学习', s6_brief: '⑥简报' };
+  var sh = Object.keys(names).map(function(k){
+    return '<span class="pill ' + (st[k] ? 'ok' : 'warn') + '">' + names[k] + (st[k] ? ' ✓' : ' …') + '</span>';
+  }).join(' ');
+  document.getElementById('gsSteps').innerHTML = 'SOP 进度：' + sh + '　' + html;
+  if (r.config) gsCfgFill(r.config);
+  if (r.variants && r.variants.length && !document.getElementById('gsVariants').innerHTML) gsRenderVariants(r.variants);
+}
+function gsSaveConfig(){
+  api('/api/growth-sop/config', 'POST', {
+    target_cpa_cny: Number(document.getElementById('gsCpa').value || 0),
+    budget_cny: Number(document.getElementById('gsBudget').value || 0),
+    daily_cap_cny: Number(document.getElementById('gsCap').value || 0),
+    target_cpm_cny: Number(document.getElementById('gsCpm').value || 0),
+  }).then(function(r){
+    document.getElementById('gsCfgMsg').innerHTML = r.ok ? '<span class="pill ok">配置已保存</span>' : '<span class="pill bad">' + esc(r.error || '保存失败') + '</span>';
+  });
+}
+var GS_VARIANTS = [];
+function gsRenderVariants(vs){
+  GS_VARIANTS = vs || [];
+  var h = '';
+  (vs || []).forEach(function(v, i){
+    h += '<label style="display:block;margin:6px 0;cursor:pointer"><input type="radio" name="gsV" value="' + esc(v.id) + '"' + (i === 0 ? ' checked' : '') + '> '
+      + '<b>' + esc(v.title) + '</b>　' + esc(v.subtitle) + '　<span class="hint">[' + esc(v.id) + ' · CTA:' + esc(v.cta) + ']</span></label>';
+  });
+  document.getElementById('gsVariants').innerHTML = h || '<span class="hint">暂无变体</span>';
+}
+function gsGen(){
+  var box = document.getElementById('gsVariants');
+  box.innerHTML = '<span class="hint">LLM 生成中…（未配 Key / 熔断时自动回落启发式模板）</span>';
+  api('/api/growth-sop/creative/gen', 'POST', { n: 3 }).then(function(r){
+    if (!r.ok) { box.innerHTML = '<span class="pill bad">' + esc(r.error || '生成失败') + '</span>'; return; }
+    gsRenderVariants(r.variants);
+  });
+}
+function gsSelVariant(){
+  var el = document.querySelector('input[name="gsV"]:checked');
+  if (!el || !GS_VARIANTS.length) return null;
+  for (var i = 0; i < GS_VARIANTS.length; i++) if (GS_VARIANTS[i].id === el.value) return GS_VARIANTS[i];
+  return null;
+}
+function gsLaunch(){
+  var msg = document.getElementById('gsLaunchMsg');
+  var v = gsSelVariant();
+  if (!v) { msg.innerHTML = '<span class="pill warn">请先生成并选中一个素材变体（②步）</span>'; return; }
+  var cfg = GS_CFG || {};
+  var budget = Number(cfg.budget_cny || 50), cap = Number(cfg.daily_cap_cny || 50), cpm = Number(cfg.target_cpm_cny || 15);
+  var landing = 'https://dellai.xyz/register.html?utm_source=dellai-sop&utm_medium=self&utm_campaign=sop_selfdev&utm_content=' + encodeURIComponent(v.id) + '#publisher';
+  // 素材容器：带「推广」明示标识（ad_label 纪律），文案来自选中变体；禁邮箱已由后端生成闸门过滤
+  var creative = '<div style="font-family:inherit;padding:14px 16px;border-radius:10px;background:linear-gradient(135deg,#1b1d2a,#2a2340);color:#eee">'
+    + '<span style="display:inline-block;font-size:11px;border:1px solid #8b5cf6;color:#c4b5fd;border-radius:4px;padding:1px 6px;margin-bottom:8px">推广</span>'
+    + '<div style="font-size:17px;font-weight:700;margin-bottom:6px">' + esc(v.title) + '</div>'
+    + '<div style="font-size:13px;color:#bbb;margin-bottom:10px">' + esc(v.subtitle) + '</div>'
+    + '<a href="' + esc(landing) + '" style="display:inline-block;background:#8b5cf6;color:#fff;border-radius:6px;padding:6px 14px;text-decoration:none;font-size:13px">' + esc(v.cta) + '</a>'
+    + '</div>';
+  msg.innerHTML = '<span class="hint">创建真实计划中…（合规预检不过会原样返回，不绕过）</span>';
+  api('/api/campaign', 'POST', {
+    name: 'SOP-自投开发者获客-' + new Date().toISOString().slice(0, 10),
+    advertiser: 'dellai.xyz',
+    budget_cny: budget, daily_cap_cny: cap, target_cpm_cny: cpm,
+    creative_html: creative, fallback_html: creative,
+    landing_url: landing, is_test: 0, goal_type: 'CPM',
+    app_category: 'tools', promotion_type: 'web', platform: 'web',
+  }).then(function(r){
+    if (!r.ok && !r.id) {
+      // 合规预检 400 等：原样透出，不重试不绕过
+      msg.innerHTML = '<span class="pill bad">创建失败：' + esc(r.error || JSON.stringify(r)).slice(0, 300) + '</span>';
+      return;
+    }
+    var cid = Number(r.id || (r.campaign && r.campaign.id) || 0);
+    if (!cid) { msg.innerHTML = '<span class="pill bad">创建返回未带 id：' + esc(JSON.stringify(r)).slice(0, 200) + '</span>'; return; }
+    api('/api/growth-sop/bind', 'POST', { campaign_id: cid }).then(function(rb){
+      msg.innerHTML = rb.ok
+        ? '<span class="pill ok">计划 #' + cid + ' 已创建并绑定</span> <span class="hint">素材审核通过后自动参拍；漏斗面板将开始出数。</span>'
+        : '<span class="pill warn">计划 #' + cid + ' 已创建，绑定失败：' + esc(rb.error || '') + '（可重试③步）</span>';
+      gsRefresh();
+    });
+  }).catch(function(e){ msg.innerHTML = '<span class="pill bad">请求异常：' + esc(e.message) + '</span>'; });
+}
+function gsRenderFunnel(f){
+  var max = Math.max(f.impressions, 1);
+  var bar = function(label, val, sub){
+    return '<div style="margin:8px 0"><div style="margin-bottom:3px">' + label + '：<b>' + val + '</b> ' + (sub || '') + '</div>'
+      + '<div class="bar" style="height:10px"><i style="width:' + Math.max(1.5, val / max * 100) + '%"></i></div></div>';
+  };
+  var h = bar('曝光（bid_win_log）', f.impressions, '花费 ¥' + f.spend_cny)
+    + bar('点击（conv_log）', f.clicks, 'CTR ' + (f.ctr * 100).toFixed(2) + '%')
+    + bar('注册（accounts.reg_utm）', f.registers, f.cpa_register_cny != null ? '注册 CPA ¥' + f.cpa_register_cny : '')
+    + bar('MCP 首调（agent_tool_log）', f.aha_calls, f.cpa_aha_cny != null ? 'aha CPA ¥' + f.cpa_aha_cny : '');
+  if ((f.by_variant || []).length) {
+    h += '<div class="hint" style="margin-top:8px">变体归因：' + f.by_variant.map(function(x){ return '[' + esc(x.utm_content) + '] ' + x.registers + ' 注册'; }).join('　') + '</div>';
+  }
+  document.getElementById('gsFunnel').innerHTML = h + '<div class="hint">统计窗口：近 ' + f.window_days + ' 天（30 秒自动刷新）</div>';
+}
+function gsAction(type){
+  api('/api/growth-sop/action', 'POST', { type: type }).then(function(r){
+    document.getElementById('gsActMsg').innerHTML = r.ok ? '<span class="pill ok">已执行：' + esc(type) + '</span>' : '<span class="pill bad">' + esc(r.error || '执行失败') + '</span>';
+    gsRefresh();
+  });
+}
+function gsRefresh(){
+  api('/api/growth-sop/status').then(function(r){ if (r.ok) gsRenderStatus(r); });
+  api('/api/growth-sop/funnel?days=7').then(function(r){
+    if (r.ok && r.funnel) gsRenderFunnel(r.funnel);
+    else if (r.ok) document.getElementById('gsFunnel').innerHTML = '<span class="hint">' + esc(r.hint || '未绑定计划') + '</span>';
+  });
+  api('/api/growth-sop/brief').then(function(r){
+    if (!r.ok) return;
+    var icon = { info: '·', warn: '▲', bad: '✖' };
+    GS_BRIEF_TEXT = (r.lines || []).map(function(l){ return icon[l.level] + ' ' + l.text; }).join('\n');
+    document.getElementById('gsBrief').innerHTML = (r.lines || []).map(function(l){
+      return '<div style="margin:4px 0"><span class="pill ' + (l.level === 'warn' ? 'warn' : l.level === 'bad' ? 'bad' : 'info') + '">' + icon[l.level] + '</span> ' + esc(l.text)
+        + (l.action ? ' <button class="btn2" style="padding:2px 10px;font-size:12px" onclick="gsAction(\'' + esc(l.action) + '\')">执行</button>' : '') + '</div>';
+    }).join('') || '<span class="hint">暂无简报</span>';
+  });
+}
+function gsBriefCopy(){
+  if (!GS_BRIEF_TEXT) return;
+  if (navigator.clipboard) navigator.clipboard.writeText(GS_BRIEF_TEXT);
+}
+gsInit = function(){
+  gsRefresh();
+  setInterval(gsRefresh, 30000);
+};
+gsInit();
 </script>
 <!-- 模块内顶栏（唯一导航）：机会引子 ↔ 实证工作台，与平台导航零关联，品牌不链官网首页；
      本页不再引 console_top（平台 tab 条）与 domainnav（三级 pills）——实验模块只在二级目录内流转 -->
