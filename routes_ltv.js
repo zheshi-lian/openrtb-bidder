@@ -69,7 +69,7 @@ module.exports = function register(ctx) {
   // 批量是刚需：客户后端补数时一次几百条，逐条 POST 既不现实也会打爆连接池。
   app.post('/api/ltv/revenue-event', AUTH, async (req, res) => {
     const b = req.body || {};
-    const advertiser = String(b.advertiser || (req.account && req.account.scope) || '').trim();
+    const advertiser = String(b.advertiser || (req.account && (req.account.s || req.account.scope)) || '').trim();
     const batch = Array.isArray(b.events) ? b.events : null;
     const amount = Number(b.amount_cny || b.amount || 0);
     const type = String(b.event_type || b.type || '').trim();
@@ -112,7 +112,7 @@ module.exports = function register(ctx) {
 
   // 汇总 → 规则版代理（续费率反推留存 / 人均付费摊 ARPDAU）
   app.get('/api/ltv/revenue-summary', AUTH, async (req, res) => {
-    const advertiser = String(req.query.advertiser || (req.account && req.account.scope) || '').trim();
+    const advertiser = String(req.query.advertiser || (req.account && (req.account.s || req.account.scope)) || '').trim();
     const days = Math.max(1, Math.min(720, Number(req.query.days || 90)));
     if (!advertiser) return res.status(400).json({ error: 'advertiser required' });
     try {

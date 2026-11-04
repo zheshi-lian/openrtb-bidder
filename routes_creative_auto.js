@@ -632,7 +632,7 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
         country: String(b.geo || '').trim(),
         goal: String(b.goal || '').trim(),
         interest: String(b.interest || '').trim(),
-        advertiser: (req.account && req.account.scope) || '',
+        advertiser: (req.account && (req.account.s || req.account.scope)) || '',
       };
       if (!campaign.name) return res.status(400).json({ error: 'product 或 url 至少填一个' });
       const ex = await llm.extractDemandIntent(campaign);
