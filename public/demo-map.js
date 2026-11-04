@@ -6,9 +6,9 @@
  *       再按角色进实景，最后按需进专项演示。
  * 链路（2026-10-28）：① 广告主 · 花钱买用户 → ② 开发者 · 把流量卖钱 → ③ 运营管理 · 把账算平
  *       三条各自独立，谁先看都行 —— 旧口径「一条主线、第 1~4 站」已作废（平台里不是一条走到底的路线）。
- *       进阶专区（激励闭环 / eCPM′ / AI 原生位 / Prebid / 价值链对照）收在演示中心 #special，内部工具（回归控制台）不进对外主线。
+ *       进阶专区（激励闭环 / eCPM′ / AI 原生位 / Prebid / 回归控制台）由本条胶囊指向开发者演示页进阶区；演示中心不再单独呈现进阶清单（2026-10-30 口径）。
  * 维护（2026-10-27 归一）：目录唯一真源 = nav.js 顶部的 window.__APPLINK_DEMO；本文件只消费，不再维护第二份清单。
- *       「专项」不是死标签：它是通往演示中心专项索引（/demo.html#special）的入口（2026-10-19）。
+ *       2026-11-04 修死链：原 /demo.html#special 在全景页并不存在，改指 /publisher-demo.html#advanced。
  *       页面在 nav.js 之后挂本脚本；当前页自动以实心胶囊高亮（pathname 匹配，含 query/hash 容错）。
  * 样式：全部内联注入（不依赖 design.css），深色口径与本组演示页一致。
  * ==========================================================================*/
@@ -18,10 +18,10 @@
   var PILLS = (function () {
     var cat = window.__APPLINK_DEMO;
     if (!cat || !cat.links) { return [ { href: '/demo.html', label: '演示中心' } ]; }   // nav.js 未加载时的兜底
-    var pills = [ { href: '/demo.html', label: '演示中心', tip: '全部演示的入口：三条链路全景 + 进阶专区索引' } ];
+    var pills = [ { href: '/demo.html', label: '三条链路全景', tip: '按角色进入对应链路' } ];
     cat.links.forEach(function (x) { pills.push({ href: x.href, label: x.label, tip: x.q || x.desc }); });
     pills.push({ sep: true });
-    pills.push({ href: '/demo.html#special', label: '进阶专区 →', always: true,
+    pills.push({ href: '/publisher-demo.html#advanced', label: '进阶专区 →', always: true,
       tip: cat.special.map(function (x) { return x.title; }).join(' / ') + '（想拆机制再看）' });
     return pills;
   })();

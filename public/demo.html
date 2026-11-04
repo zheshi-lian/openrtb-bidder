@@ -5,27 +5,27 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>演示中心 · 三条链路，一个引擎 · AppLink</title>
-<meta name="description" content="AppLink 演示中心：广告主投放、开发者变现、运营对账三条链路，全部真实接口当场可验，逐笔可对账。选你的角色进入，约 5 分钟看懂一条链路。">
+<title>三条链路全景 · 一个引擎 · AppLink</title>
+<meta name="description" content="AppLink 三条链路全景：广告主投放、开发者变现、运营对账，全部由平台真实接口驱动，逐笔可核对。按角色进入，约 5 分钟看懂一条链路。">
 <link rel="canonical" href="https://dellai.xyz/demo.html">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
-<!-- 演示中心（2026-10-28 重构为「三条链路」；2026-10-30 视觉重排）
-     旧口径「三个角色，一条链路 / 第 1~4 站」是错的：平台里不是一条走到底的路线，
-     而是三条各自独立的链路（各自有入口页、角色问题、验证步骤与落库表），
-     三者在同一个 imp_id 上咬合，所以对账能对平 —— 这一页就是把这个结构说清楚。
-     目录唯一真源 = nav.js 顶部的 window.__APPLINK_DEMO：链路卡、主干、专项索引全部由它渲染，加页只改 nav.js。
-     路线图组件 = /demo-roadmap.js（同一份实现也挂在 publisher-demo.html，避免两份文案漂移）。
-     冷启动口径：不对外摆 KPI 结果数字（样本小反而是减分项），结构性证据用
-       「9 个免费产品正在真实跑通三条链路」+ 能力数字（形态/链路/账本），真实账目在登录后的报表。
-     2026-10-30 视觉重排（用户：全是文字没有重点）：
-       ① hero 优势大数字带（能力数字，非业绩数字）② 三角色升级视觉卡
-       ③ 共享主干改横向流程图（节点+箭头+表徽章）④ 机制卡升级为图标卖点矩阵。 -->
+<!-- 三条链路全景（2026-11-04 走查重构）
+     结构：口径说明 → 能力数字 → 三条链路（唯一一组入口）→ 共享主干 → 在跑的产品 → 页尾导航。
+     旧版重复点：① 三张硬编码角色卡 + 由 nav.js 再渲染的三张链路卡（同一组入口两遍）
+                   ② 两组入口之间夹着 demo-roadmap.js 路线图（又列一遍三条链路）
+                   ③ 数字带「免费产品真实跑通」与页尾「实证产品」来自同一个接口、重复计数
+                   ④ 口径说明放在最末尾，与首屏数字分离。
+     现在：链路卡从 window.__APPLINK_DEMO.links 单一真源渲染；主干只保留一份七步流程；
+     产品数量只在「在跑的产品」标题上出现一次；口径说明与标题同屏。
+     目录唯一真源 = nav.js 顶部的 window.__APPLINK_DEMO，加链路只改 nav.js。
+     进阶专项不单独占版面（2026-10-30 口径），入口由 demo-map.js 胶囊指向开发者演示页进阶区。
+     #live 保留为兼容锚点，直接挂到「共享主干」区块上。 -->
 <style><!--token-fix-->:root{--gray:#9aa0ad;--panel:#15171f;--pri:#8b5cf6;--panel2:#13151c}
 .sub{color:var(--gray);line-height:1.8;margin:0 0 6px;max-width:920px}
 .sec-h{display:flex;align-items:baseline;gap:10px;margin:30px 0 14px;border-top:1px solid var(--line);padding-top:18px}
 .sec-h b{font-size:17px}
 .sec-h span{color:var(--gray);font-size:12.5px}
-/* ── 优势大数字带（能力数字，非业绩数字）── */
+/* ── 能力数字带（能力数字，非业绩数字）── */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 6px}
 .stat{position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(139,92,246,.10),rgba(139,92,246,.03));
       border:1px solid rgba(139,92,246,.28);border-radius:14px;padding:14px 16px 12px}
@@ -33,7 +33,7 @@
 .stat .n{font-size:26px;font-weight:800;color:#eceef2;letter-spacing:-.02em;line-height:1.1}
 .stat .n i{font-style:normal;font-size:14px;font-weight:700;color:#c4b5fd;margin-left:2px}
 .stat .l{font-size:11.5px;color:var(--gray);margin-top:5px;line-height:1.55}
-/* ── 三链路视觉卡 ── */
+/* ── 三条链路卡（由 nav.js 的 __APPLINK_DEMO.links 渲染）── */
 .roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:16px 0 4px}
 .role{position:relative;display:block;padding:18px 18px 16px;border:1px solid var(--line);border-radius:14px;
       background:var(--panel);text-decoration:none;color:var(--txt);overflow:hidden;
@@ -47,32 +47,6 @@
 .role b{font-size:15.5px;display:block;margin-bottom:5px;letter-spacing:-.01em}
 .role i{font-style:normal;font-size:12.5px;color:var(--gray);line-height:1.75;display:block}
 .role .go{display:inline-block;margin-top:10px;font-size:12px;font-weight:700;color:#a78bfa}
-.route{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
-.stop{display:block;background:var(--panel);border:1px solid var(--line);border-radius:13px;
-        padding:15px 16px 14px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
-.stop:hover{border-color:var(--pri);transform:translateY(-2px)}
-.stop .no{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#8b5cf6);
-        color:#1a1030;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;margin-bottom:9px}
-.stop .t{font-size:14.5px;font-weight:700;margin-bottom:6px}
-.stop .min{color:var(--gray);font-size:11.5px;font-weight:400;margin-left:7px}
-.stop .d{color:var(--gray);line-height:1.75;font-size:12.5px}
-.stop .go{display:inline-block;margin-top:11px;color:#a78bfa;font-size:12px;font-weight:700}
-.tags{margin-top:10px}
-.tags span{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:#9aa0ad;margin-right:6px}
-.dcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:11px;
-        padding:12px 14px;text-decoration:none;color:var(--txt);transition:border-color .16s ease}
-.dcard:hover{border-color:var(--pri)}
-.dcard b{font-size:13px;display:block;margin-bottom:4px}
-.dcard span.c{color:var(--gray);font-size:12px;line-height:1.7;display:block}
-.dcard .lb{display:inline-block;margin-top:8px;font-size:11px;color:#a78bfa;border:1px solid rgba(167,139,250,.3);
-        background:rgba(167,139,250,.08);border-radius:999px;padding:1px 8px}
-.scard{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:11px}
-.note{margin-top:22px;padding:13px 16px;border:1px dashed var(--line);border-radius:11px;color:var(--gray);font-size:12.5px;line-height:1.85}
-.note b{color:var(--txt)}
-.note a{color:#c4b5fd;text-decoration:none}
-.note a:hover{text-decoration:underline}
-.note ol{margin:8px 0 0;padding-left:20px}
-.note li{margin:3px 0}
 /* ── 共享主干：横向流程图 ── */
 .spine{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:6px 2px 14px}
 .sp-step{flex:1 1 168px;min-width:168px;position:relative;background:var(--panel);border:1px solid var(--line);
@@ -84,9 +58,7 @@
         font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
 .sp-t{font-size:13.5px;font-weight:800;color:#eceef2;margin-bottom:5px}
 .sp-d{line-height:1.7}
-.sp-tbl{display:none}
-.sp-who{display:none}
-/* ── 实证产品 ── */
+/* ── 在跑的产品 ── */
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .pcard{display:block;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 13px;text-decoration:none;color:var(--txt);transition:border-color .16s ease,transform .16s ease}
 .pcard:hover{border-color:var(--pri);transform:translateY(-2px)}
@@ -94,6 +66,11 @@
 .pcard .pn .fmt{font-size:10px;color:#c4b5fd;border:1px solid rgba(167,139,250,.35);border-radius:999px;padding:1px 7px;font-weight:400;white-space:nowrap}
 .pcard .pd{color:var(--gray);font-size:12px;line-height:1.7;margin-top:5px}
 .pcard .pu{color:#c4b5fd;font-size:11.5px;margin-top:7px}
+/* ── 口径说明（与标题同屏）── */
+.note{margin:14px 0 0;padding:13px 16px;border:1px dashed var(--line);border-radius:11px;color:var(--gray);font-size:12.5px;line-height:1.85}
+.note b{color:var(--txt)}
+.note a{color:#c4b5fd;text-decoration:none}
+.note a:hover{text-decoration:underline}
 </style>
 
 <style>.wrap{padding-left:22px;padding-right:22px}</style>
@@ -101,53 +78,48 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="kicker">DEMO CENTER · 演示中心</div>
-  <h1>三条链路，一个引擎，<b>每一笔都能当场核对</b></h1>
-  <div class="sub">先挑你的角色进入对应链路演示；所有演示打的是平台真实接口，不是录屏。</div>
+  <div class="kicker">PLATFORM · 三条链路全景</div>
+  <h1>三条链路，一个引擎，<b>一次曝光走到底</b></h1>
+  <div class="sub">按角色进入对应链路；请求、结算与记账结果逐步展开，每一步的数据口径在下方标明。</div>
 
-  <!-- ── 优势大数字带（能力数字，非业绩数字）── -->
+  <div class="note">
+    <b>数据口径分三档，页面上按标签区分：</b>
+    <span style="color:#34d399">● 真实账本</span>（竞价、扣费、分成取自服务端记录）·
+    <span style="color:#c4b5fd">● 公开端点聚合</span>（产品与形态清单实时读取）·
+    <span style="color:#fbbf24">● 流程示意</span>（只说明链路顺序，不写回数据库）。<br>
+    链路请求不产生真实费用。账务口径见 <a href="/compliance.html">合规与测试说明</a>，问题与建议走 <a href="/help.html">帮助中心</a>。
+  </div>
+
+  <!-- 能力数字带：只放结构性数字，不放业绩数字，也不与下文产品清单重复计数 -->
   <div class="stats">
     <a class="stat" href="/ai-native-ad.html" style="display:block;text-decoration:none;transition:border-color .2s" title="打开 AI 原生广告旗舰页"><div class="n">1<i>个旗舰</i></div><div class="l"><b style="color:#c4b5fd">AI 原生广告</b><br>任务奖励 · 按完成 S2S 计费<br>答案赞助 · 长在 AI 回答里<br><span style="color:var(--accent-2);font-weight:700">旗舰页 →</span></div></a>
-    <div class="stat"><div class="n">13<i>种</i></div><div class="l">经典形态兜底覆盖<br>激励 / 原生 / 横幅 / 插屏<br>（引擎共 19 位）</div></div>
+    <div class="stat"><div class="n">19<i>位</i></div><div class="l">广告位形态<br>13 种经典 + 6 种 AI 原生<br>激励 / 原生 / 答案赞助 / 任务奖励</div></div>
     <div class="stat"><div class="n">3<i>本账</i></div><div class="l">计费 / 分成 / 归因<br>当场互相印证</div></div>
     <div class="stat"><div class="n">2<i>条</i></div><div class="l">抬升收益路径<br>竞价引擎 · 清盘价透明</div></div>
-    <div class="stat"><div class="n" id="statProducts">—<i>个</i></div><div class="l">免费产品真实跑通<br>本身就是闭环实证</div></div>
-    <div class="stat"><div class="n">100<i>%</i></div><div class="l">当场可验证<br>真实接口 · 非录屏</div></div>
   </div>
 
-  <div class="roles">
-    <a class="role" href="/advertiser-demo.html"><span class="ic">🎯</span><em>① ADVERTISER · 投放</em><b>广告主：给目标，成本可预期</b><i>我的预算怎么花、花到哪、效果怎么证明？—— 看一次真实竞价、三本账当场互印，逐笔对账。</i><span class="go">进入链路演示</span></a>
-    <a class="role" href="/publisher-demo.html"><span class="ic">💰</span><em>② PUBLISHER · 变现</em><b>开发者：一次接入，多方抬价</b><i>我的流量怎么卖出更高价、钱什么时候到账？—— 7 组核心形态当场跑（引擎 19 位），收益公式当场算。</i><span class="go">进入链路演示</span></a>
-    <a class="role" href="/operations-demo.html"><span class="ic">⚖️</span><em>③ OPERATIONS · 对账</em><b>运营：三本账，当场互印</b><i>两边的钱和数，怎么证明对得上？—— 公开对账样例访客可看，逐笔真表登录即达。</i><span class="go">进入链路演示</span></a>
-  </div>
+  <div class="sec-h" id="links" data-link="adv dev ops"><b>选一条链路走到底</b><span>每条约 5 分钟 · 看完就知道这条链路怎么走</span></div>
+  <div class="roles" id="linksBody" data-link="adv dev ops"><div class="sub">加载中…（链路目录）</div></div>
 
-  <!-- 路线图组件 /  #live 兼容旧锚点（原先第 1 站「平台实景」） -->
-  <div id="live"><div id="demo-roadmap"></div></div>
-
-  <div class="sec-h" id="links" data-link="adv dev ops"><b>选一条链路走到底</b><span>每条约 5 分钟 · 看完就知道这套平台怎么帮你</span></div>
-  <div class="route" id="linksBody" data-link="adv dev ops"><div class="sub">加载中…（演示目录）</div></div>
-
-  <div class="sec-h" id="spine" data-link="adv dev ops"><b>三条链路共享同一条主干</b><span>一次曝光，从请求到分成 · 三本账因同源而对得平</span></div>
+  <!-- #live 兼容旧锚点；路线图组件已撤（全景页不需要再列一遍三条链路） -->
+  <div class="sec-h" id="live" data-link="adv dev ops"><b>三条链路共享同一条主干</b><span>一次曝光，从请求到分成 · 三本账同源因而对得平</span></div>
   <div class="spine" id="spineBody" data-link="adv dev ops"><div class="sub">加载中…</div></div>
 
-  <div class="sec-h" data-link="adv dev ops"><b>实证 · 正在真实跑通三条链路的产品</b><span>在跑的免费产品本身就是闭环的实证 · 可点开亲手体验</span></div>
+  <div class="sec-h" data-link="adv dev ops"><b>已在跑的产品</b><span>共 <b id="productCount">—</b> 个 · 点开即可体验</span></div>
   <div id="liveBody" data-link="adv dev ops"><div class="sub">加载中…（/api/demo/showcase）</div></div>
-
-  <div class="note">所有演示均为真实接口（测试链路，不产生真实扣费）；缺席的能力不冒充已上线。口径见 <a href="/compliance.html">合规与测试说明</a>，问题与建议走 <a href="/help.html">帮助中心</a>。</div>
 </div>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
 <script src="/nav.js?v=38dbc66d9d"></script>
-<script src="/demo-map.js?v=11de32f4cf"></script>
-<script src="/demo-roadmap.js?v=0654317a16"></script>
+<script src="/demo-map.js?v=a6945c5069"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>
 <script src="/footer.js?v=41bcfbb9bc"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script>
-/* ══════ 演示中心渲染 ══════
+/* ══════ 全景页渲染 ══════
    唯一真源 = nav.js 顶部的 window.__APPLINK_DEMO（links / special / spine）。
-   加演示页只改 nav.js；本文件不维护第二份清单。 */
+   加链路只改 nav.js；本文件不维护第二份清单。 */
 (function () {
   function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   var cat = window.__APPLINK_DEMO;
@@ -157,20 +129,22 @@
     if (el) el.innerHTML = html;
   }
 
-  // ① 三条链路卡（访客口径：一句问题 + 一句做法；表名与技术细节留在各链路页内）
+  // ① 三条链路卡：唯一一组入口，文案全部取自 __APPLINK_DEMO.links
+  var ICON = { adv: '🎯', dev: '💰', ops: '⚖️' };
+  var EN = { adv: 'ADVERTISER · 投放', dev: 'PUBLISHER · 变现', ops: 'OPERATIONS · 对账' };
   put('linksBody', cat.links.map(function (l) {
-    return '<a class="stop" href="' + esc(l.href) + '" data-link="' + esc(l.key) + '">'
-      + '<div class="no">' + esc(l.no) + '</div>'
-      + '<div class="t">' + esc(l.short) + ' · ' + esc(l.outcome) + '<span class="min">' + esc(l.min) + '</span></div>'
-      + '<div class="d" style="margin-bottom:7px"><b style="color:var(--txt)">' + esc(l.q) + '</b></div>'
-      + '<div class="d">' + esc(l.tell || l.desc) + '</div>'
+    return '<a class="role" href="' + esc(l.href) + '" data-link="' + esc(l.key) + '">'
+      + '<span class="ic">' + (ICON[l.key] || '▸') + '</span>'
+      + '<em>' + esc(l.no) + ' ' + esc(EN[l.key] || l.short) + '</em>'
+      + '<b>' + esc(l.short) + '：' + esc(l.outcome) + '</b>'
+      + '<i>' + esc(l.q) + '<br>' + esc(l.tell || l.desc) + '</i>'
       + '<span class="go">进入这条链路 →</span></a>';
   }).join(''));
 
   // ② 共享主干：横向流程图（一次曝光到一次分成；访客语言，节点一步一行）
   var SPINE = [
     ['发起请求',   'App / 网页的广告位向引擎要一条广告，反作弊前置'],
-    ['需求方出价', '买方名单当场列出（当前自营做市，外部 DSP 接入后同场）'],
+    ['需求方出价', '买方名单当场列出（自营需求方做市，外部 DSP 接入后同场竞价）'],
     ['排序',       '按「质量 × 出价」排序，为什么赢可拆开看'],
     ['清盘价结算', '按 min(出价, 次高价＋¥0.01) 结算，逐笔记账'],
     ['展示与点击', '明示是广告，可关闭，可见性有计量'],
@@ -178,30 +152,28 @@
     ['分成与对账', '按约定比例入账开发者，三本账互相印证'],
   ];
   put('spineBody', SPINE.map(function (s, i) {
-    // P3 修复（2026-11-03 走查）：JS 注入的 .sp-arr 与 CSS .sp-step::after 箭头重复渲染，
-    // 且 :last-child 失效（末步后面是 sp-arr）→ 尾部多一支箭头。删 JS 注入，保留 CSS 方案。
+    // 箭头由 CSS .sp-step::after 渲染，末步由 :last-child 收尾；JS 不再注入重复箭头。
     return '<div class="sp-step">'
       + '<div class="sp-no">' + (i+1) + '</div>'
       + '<div class="sp-t">' + esc(s[0]) + '</div>'
       + '<div class="sp-d">' + esc(s[1]) + '</div></div>';
   }).join(''));
-
 })();
 
-/* 实证产品：/api/demo/showcase（只读公开端点）。
-   冷启动口径：只取产品卡（结构性证据）；KPI 结果数字不对外展示，
-   真实账目留在登录后的控制台报表里，对账透明度定位不变。 */
+/* 在跑的产品：/api/demo/showcase（只读公开端点）。
+   只取产品卡（结构性证据）；KPI 结果数字不对外展示，真实账目留在登录后的控制台报表。 */
 (function () {
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   var FMT_CN = { rewarded: '激励', native: '原生', banner: '横幅', mrec: '中矩形', video: '视频', interstitial: '插屏' };
   function fmtCn(f){ return FMT_CN[String(f||'')] || f; }
   fetch('/api/demo/showcase?_ts=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
     var box = document.getElementById('liveBody'); if (!box) return;
-    if (!d || d.error || !d.ok) { box.innerHTML = '<div class="sub">实证数据加载失败：' + esc((d && d.error) || '未知错误') + '</div>'; return; }
-    box.innerHTML = '<div class="pgrid">' + (d.products || []).map(function(pr){
+    if (!d || d.error || !d.ok) { box.innerHTML = '<div class="sub">产品数据加载失败：' + esc((d && d.error) || '未知错误') + '</div>'; return; }
+    var products = d.products || [];
+    var pc = document.getElementById('productCount');
+    if (pc) pc.textContent = products.length + ' 个';
+    box.innerHTML = '<div class="pgrid">' + products.map(function(pr){
       var fmts = (pr.formats || []).map(fmtCn).join('/');
-      var sp = document.getElementById('statProducts');
-      if (sp) sp.innerHTML = (d.products || []).length + '<i>个</i>';
       return '<a class="pcard" href="' + esc(pr.url) + '">'
         + '<div class="pn">' + esc(pr.name) + ' <span class="fmt">' + esc(fmts || '—') + ' · ' + pr.units_total + ' 位</span></div>'
         + '<div class="pd">' + esc(pr.scene || '') + '</div>'
@@ -209,7 +181,7 @@
     }).join('') + '</div>';
   }).catch(function(e){
     var box = document.getElementById('liveBody');
-    if (box) box.innerHTML = '<div class="sub">实证数据加载失败：' + esc(e.message) + '</div>';
+    if (box) box.innerHTML = '<div class="sub">产品数据加载失败：' + esc(e.message) + '</div>';
   });
 })();
 </script>
