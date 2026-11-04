@@ -58,8 +58,8 @@ class InsightEngine {
     const gmvCny = (Number(r.gmv_micros) || 0) / 1e6;
     return {
       impressions, clicks, conversions: conv, spend_cny: +spendCny.toFixed(4), gmv_cny: +gmvCny.toFixed(4),
-      ctr: impressions ? +(clicks / impressions * 100).toFixed(3) : 0,
-      cvr: clicks ? +(conv / clicks * 100).toFixed(3) : 0,
+      ctr: impressions ? +(clicks / impressions * 100).toFixed(2) : 0,
+      cvr: clicks ? +(conv / clicks * 100).toFixed(2) : 0,
       cpm: impressions ? +(spendCny / impressions * 1000).toFixed(4) : 0,
       ecpi: conv ? +(spendCny / conv).toFixed(4) : 0,
       roas: spendCny ? +(gmvCny / spendCny).toFixed(3) : 0,
@@ -129,15 +129,19 @@ class InsightEngine {
   }
 
   rules(cur, prev, engagement) {
+    // 2026-11-05 环比基线门控：上期值≤0 时环比无意义（0→N 恒被 pct() 记为 +100%，纯采样噪声）。
+    // 返回 null → 前端不画箭头（growth-cards.js loadInsights 对 null 已有处理）。
+    // 与"样本不足不下结论"同一条纪律：没有基线就没有环比。
+    const pctGated = (c, p) => (Number(p) > 0 ? this.pct(c, p) : null);
     const d = {
-      impressions: this.pct(cur.impressions, prev.impressions),
-      clicks: this.pct(cur.clicks, prev.clicks),
-      conversions: this.pct(cur.conversions, prev.conversions),
-      spend_cny: this.pct(cur.spend_cny, prev.spend_cny),
-      ctr: this.pct(cur.ctr, prev.ctr),
-      cvr: this.pct(cur.cvr, prev.cvr),
-      cpm: this.pct(cur.cpm, prev.cpm),
-      roas: this.pct(cur.roas, prev.roas),
+      impressions: pctGated(cur.impressions, prev.impressions),
+      clicks: pctGated(cur.clicks, prev.clicks),
+      conversions: pctGated(cur.conversions, prev.conversions),
+      spend_cny: pctGated(cur.spend_cny, prev.spend_cny),
+      ctr: pctGated(cur.ctr, prev.ctr),
+      cvr: pctGated(cur.cvr, prev.cvr),
+      cpm: pctGated(cur.cpm, prev.cpm),
+      roas: pctGated(cur.roas, prev.roas),
     };
     const anomalies = [];
     const push = async (metric, delta, severity, why, fix) => {

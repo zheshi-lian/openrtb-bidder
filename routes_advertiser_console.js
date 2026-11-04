@@ -1186,17 +1186,26 @@ app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async
   const adv = await resolveAdvScope(req);
   try {
     await ensureAdvCampaignPromoColumns();
-    const [rows] = await pool.query('SELECT id,name,advertiser,budget_micros,status,review_status,country,app_category,target_cpm_micros,app_id,promotion_type,platform,landing_url,conversion_event,attribution_partner,creative_id,is_test, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=adv_campaign.id LIMIT 1),0) AS has_creative FROM adv_campaign WHERE advertiser=?', [adv]);
+    const [rows] = await pool.query('SELECT id,name,advertiser,budget_micros,status,review_status,country,app_category,target_cpm_micros,app_id,promotion_type,platform,landing_url,conversion_event,attribution_partner,creative_id,is_test, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=adv_campaign.id LIMIT 1),0) AS has_creative FROM adv_campaign WHERE advertiser=? AND COALESCE(deleted,0)=0', [adv]);
     // 概览聚合：对标 AppLovin 首屏 Performance 概览，补齐 clicks/conversions/CTR/ROAS（原先只有曝光/消耗/GMV）。
-    // 用子聚合 conv 避免 join 扇出把 bid_win_log 的 price 重复累加。
+    // 2026-11-05 两处口径修复：
+    // ① 扇出乘法 bug：旧写法 bid_win_log（一计划百行）与 conv 子查询（一计划一行）同层 JOIN，
+    //    SUM(c.clicks/c.conversions/c.amount) 被胜出行数重复累加（实测 1 点击 × 44 次胜出 = 44 点击，
+    //    生命周期 CVR 显示 ≈94% 直接击穿数据可信度）。
+    // ② 测试隔离：排除 is_test=1（沙箱/走查）与已归档计划；is_test 落在子查询内部，
+    //    不能写外层 WHERE（LEFT JOIN 语义下会把无曝光的活计划整行滤掉）。
+    // 正确形态：两个子查询各自聚合到【计划粒度一行】，再在计划层 JOIN——无扇出。
     const [[agg]] = await pool.query(`
-      SELECT COUNT(DISTINCT b.imp_id) impressions,
-             COALESCE(SUM(b.price_micros),0)/1e6 spent_cny,
+      SELECT COALESCE(SUM(b.imp),0) impressions,
+             COALESCE(SUM(b.spent),0)/1e6 spent_cny,
              COALESCE(SUM(c.amount),0) gmv,
              COALESCE(SUM(c.clicks),0) clicks,
              COALESCE(SUM(c.conversions),0) conversions
       FROM adv_campaign a
-      LEFT JOIN bid_win_log b ON b.campaign_id=a.id
+      LEFT JOIN (
+        SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
+        FROM bid_win_log WHERE is_test=0 GROUP BY campaign_id
+      ) b ON b.campaign_id = a.id
       LEFT JOIN (
         SELECT campaign_id,
                SUM(type='click') AS clicks,
@@ -1204,7 +1213,7 @@ app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async
                SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) AS amount
         FROM conv_log GROUP BY campaign_id
       ) c ON c.campaign_id = a.id
-      WHERE a.advertiser LIKE ?`, [adv]);
+      WHERE a.advertiser LIKE ? AND a.is_test=0`, [adv]);
     const [[prof]] = await pool.query('SELECT company,tax_id,app_category,target_cpm_cny,landing_url FROM advertiser_profile WHERE advertiser=?', [adv]).catch(() => [[]]);
     // 余额必须随 profile 一起回：growth-cards/delivery 的投放检查清单读 profile.balance_cny，
     // 此前只查 advertiser_profile（无余额列）→ 恒为 undefined → 永远显示"账户余额不足"。
@@ -1213,8 +1222,8 @@ app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async
     const clicks = Number(agg.clicks) || 0, conv = Number(agg.conversions) || 0;
     res.json({ advertiser: adv, profile: Object.assign({ balance_cny: ((bal && bal.balance_micros) || 0) / 1e6 }, prof || null), campaigns: rows.map(c => ({ ...c, budget_cny: c.budget_micros / 1e6 })),
       stats: { impressions: imp, spent_cny: spend, gmv, clicks, conversions: conv,
-        ctr: imp ? +(clicks / imp * 100).toFixed(3) : 0,
-        cpa_cny: conv ? +(spend / conv).toFixed(4) : 0,
+        ctr: imp ? +(clicks / imp * 100).toFixed(2) : 0,
+        cpa_cny: conv ? +(spend / conv).toFixed(2) : 0,
         roas: spend ? +(gmv / spend).toFixed(4) : 0 } });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -1225,16 +1234,18 @@ app.get('/api/advertiser/settlement', security.requireAuth('admin', 'advertiser'
   const adv = req.account.t === 'advertiser' ? req.account.s : String(req.query.advertiser || '').trim();
   if (!adv) return res.status(400).json({ error: 'advertiser required' });
   try {
+    // 2026-11-05 修扇出乘法：bid_win_log 与 conv 子查询同层 JOIN 时 SUM(cv.*) 被胜出行数放大，
+    // 与 /api/advertiser/me 同款 bug。改为两个子查询各自聚到计划粒度再 JOIN。
     const [rows] = await pool.query(`SELECT c.id,c.name,c.status,c.budget_micros,c.target_cpm_micros,
-      COALESCE(SUM(b.price_micros),0)/1e6 spent_cny,
-      COALESCE(SUM(cv.amount),0) gmv,
-      COUNT(DISTINCT b.imp_id) impressions,
-      COALESCE(SUM(cv.clicks),0) clicks,
-      COALESCE(SUM(cv.conversions),0) conversions
+      COALESCE(b.spent,0)/1e6 spent_cny,
+      COALESCE(cv.amount,0) gmv,
+      COALESCE(b.imp,0) impressions,
+      COALESCE(cv.clicks,0) clicks,
+      COALESCE(cv.conversions,0) conversions
       FROM adv_campaign c
-      LEFT JOIN bid_win_log b ON b.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent FROM bid_win_log WHERE is_test=0 GROUP BY campaign_id) b ON b.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, SUM(type='click') clicks, SUM(type='conversion') conversions, SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) amount FROM conv_log GROUP BY campaign_id) cv ON cv.campaign_id=c.id
-      WHERE c.advertiser=? GROUP BY c.id ORDER BY c.id DESC`, [adv]);
+      WHERE c.advertiser=? AND c.is_test=0 AND COALESCE(c.deleted,0)=0 ORDER BY c.id DESC`, [adv]);
     let totalSpent = 0, totalGmv = 0;
     const list = rows.map(function (c) {
       const s = Number(c.spent_cny) || 0, g = Number(c.gmv) || 0; totalSpent += s; totalGmv += g;
@@ -1686,8 +1697,8 @@ app.get('/api/advertiser/overview', security.requireAuth('admin', 'advertiser'),
       spend_cny: +(spend / 1e6).toFixed(2),
       clicks: clkN, conversions: conv,
       campaigns_total: Number(camp.total) || 0, campaigns_live: Number(camp.live) || 0,
-      ctr: imp ? +(clkN / imp * 100).toFixed(3) : 0,
-      cpa_cny: conv ? +(spend / 1e6 / conv).toFixed(4) : 0,
+      ctr: imp ? +(clkN / imp * 100).toFixed(2) : 0,
+      cpa_cny: conv ? +(spend / 1e6 / conv).toFixed(2) : 0,
       roas: spend ? +((Number(agg.gross_micros) || 0) / spend).toFixed(4) : 0,
       // 数据时效（P1）：竞价/账务日志按批异步落库（enqueued log 定时 flush），报表口径最长延迟 ~60s；
       // 明示延迟口径减少"刚投的钱怎么还没动"类客诉（AppLovin 明示 48h 信任窗口同理）。
