@@ -97,3 +97,24 @@
 - 截图证据：`C:\Users\Administrator\devwalk-shots\`（02_report_top/trend/s2s/mid、03_growth_network、04_ad_units_list、05_pub_apps、06_unit_preview_bid、07_all_formats 等）。
 - 数据快照：胜出 3,537 / 毛流水 ¥41.4564 / 分成 ¥29.0195 / 可提 ¥34.84 / 近 7 日请求 3,849→成交 3,404→SDK 曝光 554（填充率 88.4%）/ 真人占比 11.8% / 发奖率 16.8%。
 - 遗留观察（不阻塞）：all-formats 与 unit-preview 的 Playwright 点击超时为工具侧误报（按钮几何未遮挡、dom_cua 可点），与广告主轮 adv-account pill 同源，真人操作不受影响。
+
+---
+
+## 八、修复轮（同日，走查报告发布后）
+
+P1+P2+可顺手 P3 全部收口，逐项浏览器复验通过（截图 devwalk-shots/fix_*.png）：
+
+| 项 | 修复 | 验证 |
+|---|---|---|
+| P1 console_top 假未登录 | `render()` 改 `window.Auth \|\| session()` 兜底（console_top.js:115-119），全站 60 页引用刷至 `?v=caadd2bca0` | all-formats 头部显示 lihuan_3920 ✓ |
+| P2-1 回执无动作列 | publisher_report 回执表新增「你可以做什么」列（BAD_S2S_SIGNATURE 给出真实算法 `sig=HMAC-SHA256(api_key, impid\|cid\|watchedMs\|durationMs\|ts)`+sdk-guide#s2s 链接）+补齐 S2S_REJECT_BAD_S2S_SIGNATURE/TIMESTAMP_EXPIRED 等人话名；pub-account 奖励漏斗 chips 逐条挂动作+尾部总结提示 | 表头四列 ✓、Top1 拒绝动作=签名算法 ✓、chips 带提示 ✓ |
+| P2-2 all-formats 静默空台面 | boot 404/非 ok 时渲染「台面加载失败」卡（原因+从 dellai.xyz 访问+去单元页自检的指引）；修复 .render flex 布局把文本打散的二次问题 | 127.0.0.1 访问显示完整错误卡 ✓ |
+| P2-3 单元行内无指标 | ad_units 表新增「近7日胜出/近7日分成¥」两列（数据=/api/publisher/report?dims=ad_unit，与下钻同源）；`bidding · bidding · P1` 去重为 `bidding · P1`；创建表单归属应用隐藏已撤下的 homework | 表头 12 列 ✓、首行 `bidding · P1` ✓、下拉无 homework ✓ |
+| P2-4 收款断点 CTA | publisher.html 可申请出款旁接 /api/publisher/payout/balance 的 block_reason/block_hint/available_cny：「💰 账面已计提 ¥34.8446（最低提现 ¥100，还差 ¥65.1554）——请先填写收款信息…去补填收款信息 →」 | 实测文案精确 ✓ |
+| P2-5 测试数据 | network_swap 15 条 partner-demo proposed→declined（走新增 swapDecline 代码路径，备份 `_改前备份_devwalk20261105_swap_smoke.json`）；SmokeApp 空 dup（id36，0 单元）删除、id37 带 1 单元保留；homework 不再进创建下拉 | DB 状态 declined ✓（列表过滤待重启生效，见下） |
+| P3 批 | ①报表 KPI 重复「点击」→改「可见率 32.1%」②pub-review「结算账户 已停用」→「收款信息 未填写（去补填）」③AI 供给画像卡非管理员整卡隐藏④pub-apps 解锁率样本门（n<10 出"—"+title 样本量）⑤基准对照补 eCPM 口径脚注（胜出当曝光 vs MAX 回报曝光口径）⑥下钻空维度「(未知)」→「(未标注)」与 product/partner 同口径 | 全部实测 ✓ |
+
+**勘误（走查报告两条误报，撤回）**：①互推"兑换/提现预填 100"实为 placeholder（ARIA 快照将占位符显示为值），非真实预填，未修；②floor-suggest `note` "乱码"是我方终端管道显示伪象——API 返回字节为合法 UTF-8（node 解析复验 `所有候选都会把填充率打掉超过 20%`），未修。
+
+**待重启生效（2 处，后端）**：`growth_network.js`/`routes_network.js` 的 `POST /api/network/swap/:id/decline`（自助婉拒端点+列表默认过滤 declined）与 `routes_reconciliation.js` 的"(未标注)"标签。修复轮**有意不重启**：并行会话 routes_advertiser_console.js 有未提交在制品（+63 行），此刻重启会连带上线；两处改动已 node --check 通过，下次任意重启自然生效（数据清理本身已即时生效）。
+

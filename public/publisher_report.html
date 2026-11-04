@@ -111,7 +111,8 @@
   <script>
     function fillKpi(d){
       const fillRate = d.impressions ? '' : '';
-kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成） <b>${d.payout_cny.toFixed(4)}</b> 元</div><div>平台结算流水 <b>${d.gross_cny.toFixed(4)}</b> 元</div><div>点击 <b>${d.clicks||0}</b></div>`;
+// 首组第4卡=可见率（2026-11-05 走查：此前与第二组"点击"重复；可见率=已度量曝光里 viewable=1 占比，判断版位是否被折叠/首屏外）
+kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成） <b>${d.payout_cny.toFixed(4)}</b> 元</div><div>平台结算流水 <b>${d.gross_cny.toFixed(4)}</b> 元</div><div>可见率 <b>${(d.view_rate!=null&&d.view_rate!=='')?(Number(d.view_rate)*100).toFixed(1)+'%':'—'}</b></div>`;
       renderFirstRevenue(d);
     }
     // 首日收益引导（2026-10-30 对标建议②）：第一笔分成入账是 activation 时刻，
@@ -142,11 +143,25 @@ kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成）
       receiptCard.style.display='block';
       let h = `<div class="kpi" style="margin-top:8px"><div>已发放 <b>${rc.granted||0}</b></div><div>待S2S回执 <b>${rc.pending||0}</b></div><div>已拒绝 <b>${rc.rejected||0}</b></div><div>完播发奖 <b>${d.rewarded_granted||0}/${d.rewarded_total||0}</b></div></div>`;
       const bs = rc.byStatus||{}; const keys = Object.keys(bs);
-      const VERDICT = { S2S_GRANTED:'回执结算成功', CLIENT_CLAIM_AWAITING_S2S:'等待媒体服务端回执', REJECT_BAD_SIGNATURE:'签名验证失败（检查 api_key）', REJECT_TOKEN_REPLAYED:'令牌重复使用', REJECT_INCOMPLETE_WATCH:'未看完激励视频', REJECT_NO_IMPRESSION:'无对应曝光记录', REJECT_MISSING_TOKEN:'回执缺少令牌', S2S_REJECT_TOKEN_ALREADY_SETTLED:'令牌已结算过（重复回执）', S2S_REJECT_DEVICE_FP_MISMATCH:'设备指纹不匹配', S2S_REJECT_NO_REWARD_TOKEN:'回执无奖励令牌', REJECT_TOKEN_CID_MISMATCH:'令牌与计划不匹配' };
+      const VERDICT = { S2S_GRANTED:'回执结算成功', CLIENT_CLAIM_AWAITING_S2S:'等待媒体服务端回执', REJECT_BAD_SIGNATURE:'签名验证失败（检查 api_key）', REJECT_TOKEN_REPLAYED:'令牌重复使用', REJECT_INCOMPLETE_WATCH:'未看完激励视频', REJECT_NO_IMPRESSION:'无对应曝光记录', REJECT_MISSING_TOKEN:'回执缺少令牌', S2S_REJECT_BAD_S2S_SIGNATURE:'S2S 签名验证失败', S2S_REJECT_TIMESTAMP_EXPIRED:'回执时间窗过期', REJECT_TOKEN_EXPIRED:'奖励令牌过期', S2S_REJECT_TOKEN_ALREADY_SETTLED:'令牌已结算过（重复回执）', S2S_REJECT_DEVICE_FP_MISMATCH:'设备指纹不匹配', S2S_REJECT_NO_REWARD_TOKEN:'回执无奖励令牌', REJECT_TOKEN_CID_MISMATCH:'令牌与计划不匹配' };
+      // 每种裁决给一条"你可以做什么"（2026-11-05 开发者走查 P2：BAD_S2S_SIGNATURE 占 50% 却无处置指引）
+      const ACT = {
+        S2S_GRANTED: '正常入账，无需处理。',
+        CLIENT_CLAIM_AWAITING_S2S: '等你的服务端调 <code>POST /s2s/reward</code> 确认；长期停留在这格 = 你的服务端没回执，去查发奖中继日志。',
+        S2S_REJECT_BAD_S2S_SIGNATURE: '检查你服务端的签名算法：<code>sig = HMAC-SHA256(api_key, impid|cid|watchedMs|durationMs|ts)</code>（hex），api_key 用 pub_ 那把；完整示例见 <a href="/sdk-guide.html#s2s">S2S 发奖文档</a>。',
+        S2S_REJECT_TIMESTAMP_EXPIRED: '回执超出时间窗：领奖后要尽快回执，并检查你服务器的系统时间同步（NTP）。',
+        REJECT_TOKEN_EXPIRED: '奖励令牌过期：同上，缩短领奖→回执的延迟即可。',
+        S2S_REJECT_TOKEN_ALREADY_SETTLED: '同一回执重复提交，已按首次入账；如果大量出现，检查你服务端的重试逻辑（不要对已成功的回执重发）。',
+        S2S_REJECT_DEVICE_FP_MISMATCH: '签发与结算设备不一致（跨设备重放）：确认不要在服务端侧改写 device_fp。',
+        S2S_REJECT_NO_REWARD_TOKEN: '该曝光不是激励曝光（或 impid 有误）：确认只对 rewarded 版位的完播调回执。',
+        REJECT_NO_IMPRESSION: '平台没有这条曝光记录：检查 impid 是否原样透传。',
+        REJECT_INCOMPLETE_WATCH: '观看时长不足完播比例，正常拦截。',
+        REJECT_BAD_SIGNATURE: '检查 api_key 与签名算法，见 <a href="/sdk-guide.html#s2s">S2S 发奖文档</a>。'
+      };
 const tot = keys.reduce((a,k)=>a+bs[k],0) || 1;
-if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thead><tr><th>裁决状态</th><th>次数</th><th>占比</th></tr></thead><tbody>';
+if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thead><tr><th>裁决状态</th><th>次数</th><th>占比</th><th>你可以做什么</th></tr></thead><tbody>';
   keys.sort((a,b)=>bs[b]-bs[a]).forEach(k=>{ const pct=Math.round(bs[k]/tot*100); const bar='<span style="display:inline-block;height:8px;background:#2a2e3a;border-radius:4px;width:'+Math.max(2,pct)+'px;vertical-align:middle"></span>';
-    h+=`<tr><td>${VERDICT[k]||k}<span class="muted" style="font-size:11px"> ${k}</span></td><td>${bs[k]}</td><td>${pct}% ${bar}</td></tr>`; });
+    h+=`<tr><td>${VERDICT[k]||k}<span class="muted" style="font-size:11px"> ${k}</span></td><td>${bs[k]}</td><td>${pct}% ${bar}</td><td style="font-size:12px;color:#9fb4dc;max-width:380px">${ACT[k]||'—'}</td></tr>`; });
   h+='</tbody></table></div>'; }
       if(d.s2s_enforce) h+='<div class="hint" style="margin-top:8px">当前开启服务端结算校验：客户端领奖只是信号，必须由你的服务端持 api_key 调回执接口确认后才真正入账（二次防刷，保护你的收益不被冒领）。</div>';
       receipts.innerHTML = h;
@@ -481,7 +496,9 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
         note.innerHTML = '口径说明：我的数据=你自己站点的真实成交；大盘=全站各需求方近 7 日平均出价（' +
           (rows.length ? (rows.length + ' 个需求方，最高 ¥' + Number(mktMax).toFixed(2)) : '暂无数据') +
           '）。两者品类与流量结构不同，<b>不能直接比较高低</b>，只用来看趋势：我的成交价长期明显低于大盘，先查底价与填充率（去 ' +
-          '<a href="/ad_units.html#create" style="color:#c4b5fd">单元底价与建议（2026-11-03 走查修正：此前误链接入引导页，该页无底价/填充率章节）</a> · <a href="/integrity.html" style="color:#c4b5fd">填充自检</a>）。';
+          '<a href="/ad_units.html#create" style="color:#c4b5fd">单元底价与建议（2026-11-03 走查修正：此前误链接入引导页，该页无底价/填充率章节）</a> · <a href="/integrity.html" style="color:#c4b5fd">填充自检</a>）。' +
+          '<br>⚠ 我的 eCPM = 成交流水 ÷ 胜出数 × 1000（把一次胜出当作一次曝光的口径，因为 SDK 回报曝光远少于成交）；'
+          + 'MAX 式"每千次<b>回报曝光</b>收入"口径请看下方下钻表的「请求 eCPM」列。';
       } catch (e) { note.textContent = '基准加载失败：' + e.message; }
     }
     // ── 跨设备身份图谱（我的流量）──
@@ -515,12 +532,12 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
 </div>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 <script src="/onboarding.js?v=a8c806f552"></script>
 <script>Onboarding.mount('publisher','onb');
 if (window.PubKit) PubKit.reviewBanner('pubReview');</script>
 
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <!-- 「混合变现看板」与其占位说明卡均已移除：
      空壳看板会被当成 bug，"规划中/等数据源"式路线图说明不属于产品页面。
      运营侧实现仍在 /ops-lab.html（GET /api/admin/monetization/mixed）；

@@ -161,16 +161,17 @@ function swaps(){
       return '<tr><td>'+s.id+'</td><td>'+esc(s.a_party)+' ↔ '+esc(s.b_party)+'</td><td>'+st+'</td>'+
         '<td>'+esc(s.target_imps)+' / ¥'+esc(s.unit_cpm_cny)+'</td><td>'+esc(s.a_campaign_id||'-')+'</td><td>'+esc(s.b_campaign_id||'-')+'</td>'+
         '<td class="hint">按双方实际展示等值清算</td>'+
-        '<td>' + (s.status==='proposed'?'<button class="btn2" style="padding:4px 10px" onclick="act('+s.id+',\'accept\')">接受并建计划</button> ':'') +
+        '<td>' + (s.status==='proposed'?'<button class="btn2" style="padding:4px 10px" onclick="act('+s.id+',\'accept\')">接受并建计划</button> <button class="ghost" style="padding:4px 10px" onclick="act('+s.id+',\'decline\')">婉拒</button> ':'') +
         (s.status==='active'?'<button class="ghost" style="padding:4px 10px" onclick="act('+s.id+',\'settle\')">清算</button>':'') + '</td></tr>';
     }).join('') || '<tr><td colspan="8" class="hint">暂无互推记录</td></tr>';
   }).catch(function(e){ document.getElementById('swBody').innerHTML='<tr><td colspan="8">'+e.message+'</td></tr>'; });
 }
 function act(id, kind){
-  var url = kind==='accept' ? '/api/network/swap/'+id+'/accept' : '/api/network/swap/'+id+'/settle';
+  var url = kind==='accept' ? '/api/network/swap/'+id+'/accept' : (kind==='decline' ? '/api/network/swap/'+id+'/decline' : '/api/network/swap/'+id+'/settle');
   api(url,'POST',{ party: PARTY }).then(function(j){
     document.getElementById('swMsg').innerHTML = j.ok
       ? (kind==='accept' ? '✅ 双方交叉推广计划已建立：A#'+j.a_campaign_id+' / B#'+j.b_campaign_id
+        : kind==='decline' ? '✅ 已婉拒并从列表移除（留审计记录，对方可见状态）'
         : '✅ 已清算：已投估值 ¥'+yuan(j.settled_micros)+'，差额 ¥'+yuan(j.difference_micros)+(j.owes?'（'+esc(j.owes)+' 需补量/结算）':'（双方已等额，无需补差）'))
       : '失败：'+esc(j.reason||'');
     swaps(); wallet();
@@ -187,8 +188,8 @@ function summary(){
 wallet(); swaps(); summary();
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script><script src="/consent.js?v=61aa2013b8"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script><script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
 </body>

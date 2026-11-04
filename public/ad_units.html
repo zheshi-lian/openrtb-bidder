@@ -135,7 +135,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
 
   <div class="card">
     <h3>我的广告单元<span class="hint" style="font-weight:400">（第 3 步的产出，在此复制代码 / 自检 / 暂停）</span></h3>
-    <div class="tablewrap"><table id="tbl"><thead><tr><th>ad_unit_id</th><th>名称</th><th>格式</th><th>底价</th><th>应用</th><th>⭐ 策略/需求源</th><th>⭐ Geo</th><th>审核</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+    <div class="tablewrap"><table id="tbl"><thead><tr><th>ad_unit_id</th><th>名称</th><th>格式</th><th>底价</th><th>应用</th><th>⭐ 策略/需求源</th><th>⭐ Geo</th><th>近7日胜出</th><th>近7日分成¥</th><th>审核</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     <div class="hint">把 <code>data-ad-unit</code> 埋进页面后，曝光与收益会归到对应单元；报表在「概览/报表」按单元拆解。<br>
     ⭐ 新字段：<code>bid_strategy</code>（bidding/header_bidding/waterfall）决定竞价机制；<code>network</code> 决定接哪些需求源；<code>geo</code> 国家定向（空=不限）；<code>waterfall_priority</code> 瀑布流优先级。</div>
   </div>
@@ -280,6 +280,9 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       } else {
         var cb2 = document.getElementById('au-create'); if (cb2) cb2.disabled = false;
         (apps || []).forEach(function (a) {
+          // 家庭作业本 2026-11-02 已撤下（个人产品，见 docs 决定）——不再出现在"新建单元"的归属选择里；
+          // 其既有单元与历史报表保持原样（app 表仍列出，只是不能在上面再建新位）。
+          if (String(a.name || '') === 'homework' || String(a.bundle || '') === 'homework') return;
           var o = document.createElement('option'); o.value = a.id;
           o.textContent = (a.name || a.bundle) + '（' + a.platform + '）';
           asel.appendChild(o);
@@ -436,9 +439,17 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       } catch (e) {}
       var rows = await (await fetch('/api/ad-units')).json().catch(function(){ return []; });
       window._unitRows = rows || [];   // 编辑功能的数据源
+      // 行内投放指标（2026-11-05 走查 P2：此前配置列表无任何指标，看数据必须跳报表页）：
+      // 数据与「概览/报表」细分下钻同源（/api/publisher/report?dims=ad_unit），一处口径两处呈现。
+      var metrics = {};
+      try {
+        var rpt = await (await fetch('/api/publisher/report?dims=ad_unit&days=7')).json();
+        (rpt.rows || []).forEach(function (r) { metrics[r.key] = r; });
+      } catch (e) {}
       var tb = document.querySelector('#tbl tbody'); tb.innerHTML = '';
       (rows || []).forEach(function (u) {
         unitMap[u.ad_unit_id] = u;
+        var mt = metrics[u.ad_unit_id];
         var rv = String(u.review_status || 'approved');
         var rvCell = rv === 'approved'
           ? '<span class="tag" style="color:#34d399;border-color:#234a35">已通过</span>'
@@ -446,11 +457,17 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
             ? '<span class="tag" style="color:#f87171;border-color:#7f1d1d" title="' + esc(u.review_note || '') + '">已驳回</span>'
             : '<span class="tag" style="color:#fbbf24;border-color:#7c5a12" title="pending 仍可投放；审核通过后结算更顺">待审核</span>');
         var tr = document.createElement('tr');
+        // 策略/需求源：network 与 bid_strategy 相同值时不再重复显示（此前渲染成 "bidding · bidding · P1"）
+        var netCell = '<span class="tag">' + esc(u.bid_strategy || 'bidding') + '</span>' +
+          (u.network && u.network !== (u.bid_strategy || 'bidding') ? ' · ' + esc(u.network) : '') +
+          (u.waterfall_priority ? ' · P' + esc(u.waterfall_priority) : '');
         tr.innerHTML = '<td><code>' + esc(u.ad_unit_id) + '</code></td><td>' + esc(u.name || '') + '</td>' +
           '<td><span class="tag">' + esc(u.format) + '</span></td><td>' + esc(u.floor_cny) + '</td>' +
           '<td>' + esc(u.app_id ? (appNames[u.app_id] || ('#' + u.app_id)) : '—') + '</td>' +
-          '<td><span class="tag">' + esc(u.bid_strategy || 'bidding') + '</span> · ' + esc(u.network || 'bidding') + (u.waterfall_priority ? ' · P' + esc(u.waterfall_priority) : '') + '</td>' +
+          '<td>' + netCell + '</td>' +
           '<td>' + (u.geo ? esc(u.geo.length > 12 ? u.geo.slice(0,12)+'…' : u.geo) : '<span class="hint">不限</span>') + '</td>' +
+          '<td>' + (mt ? esc(mt.wins) : '<span class="hint">0</span>') + '</td>' +
+          '<td>' + (mt ? esc(Number(mt.payout_cny).toFixed(4)) : '<span class="hint">0.0000</span>') + '</td>' +
           '<td>' + rvCell + '</td>' +
           '<td>' + (Number(u.status) === 1 ? '启用' : '暂停') + '</td>' +
           '<td><button class="ghost" onclick="copyUnitCode(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\',' + (Number(u.floor_cny) || 0) + ', this)">复制代码</button> ' +
@@ -718,9 +735,9 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
   </script>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 
-<script src="/domainnav.js?v=1926a0f337"></script><script src="/consent.js?v=61aa2013b8"></script>
+<script src="/domainnav.js?v=78df9f6420"></script><script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
 </body></html>

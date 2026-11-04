@@ -317,9 +317,23 @@ var _keys = { pk: '', sk: '' };
  var total = Number(d.total || 0), granted = Number(d.granted || 0), rejected = Number(d.rejected || 0);
  var rate = total ? (granted / total * 100).toFixed(1) + '%' : '—';
  el.innerHTML = '总观看 <b>' + total + '</b> · 已发放 <b style="color:#34d399">' + granted + '</b> · 被拒 <b style="color:#f87171">' + rejected + '</b> · 发放率 <b>' + rate + '</b>';
+ // 被拒原因给动作指引（2026-11-05 走查：BAD_S2S_SIGNATURE 常占大头，媒体需要知道怎么修）
+ var RW_ACT = {
+ S2S_REJECT_BAD_S2S_SIGNATURE: '签名不对：sig=HMAC-SHA256(api_key, impid|cid|watchedMs|durationMs|ts)，用 pub_ 钥匙，见 <a href="/sdk-guide.html#s2s">S2S 文档</a>',
+ S2S_REJECT_TIMESTAMP_EXPIRED: '回执超时间窗：领奖后尽快回执 + 检查服务器时间同步',
+ S2S_REJECT_TOKEN_ALREADY_SETTLED: '重复回执（已按首次入账）：检查你服务端不要重发已成功的回执',
+ REJECT_TOKEN_EXPIRED: '令牌过期：缩短领奖→回执延迟',
+ S2S_REJECT_NO_REWARD_TOKEN: '非激励曝光或 impid 有误：只对 rewarded 完播调回执',
+ S2S_REJECT_DEVICE_FP_MISMATCH: '跨设备重放：确认未在服务端改写 device_fp',
+ CLIENT_CLAIM_AWAITING_S2S: '等待你的服务端回执确认，长期停留请查发奖中继日志',
+ S2S_GRANTED: '正常入账'
+ };
  rs.innerHTML = (d.by_status || []).slice(0, 8).map(function(x){
- return '<span class="tag" style="margin:2px 4px 2px 0">' + String(x.status).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }) + ' × ' + x.n + '</span>';
+ var esc = String(x.status).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; });
+ var act = RW_ACT[x.status] ? '<span style="color:#9fb4dc;font-size:11px;margin-left:6px">' + RW_ACT[x.status] + '</span>' : '';
+ return '<span class="tag" style="margin:2px 4px 2px 0">' + esc + ' × ' + x.n + act + '</span>';
  }).join('') || '暂无明细';
+ rs.innerHTML += '<div class="hint" style="margin-top:8px">发奖率低的大头通常是「签名不对」或「服务端没回执」——按上条提示对照 <a href="/sdk-guide.html#s2s">S2S 发奖文档</a> 修；你的服务端参考模板见仓库 docs/reward-server-template.js。</div>';
  }
  // ── 事件回调 Webhook──
  async function loadWh(){
@@ -680,9 +694,9 @@ var _keys = { pk: '', sk: '' };
  </script>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 
-<script src="/domainnav.js?v=1926a0f337"></script><script src="/consent.js?v=61aa2013b8"></script>
+<script src="/domainnav.js?v=78df9f6420"></script><script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
 </body></html>

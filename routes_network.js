@@ -65,7 +65,12 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.get('/api/network/swaps', AUTH, async (req, res) => {
-    try { res.json(await GN.swaps(partyOf(req), Number(req.query.limit) || 50)); }
+    try { res.json(await GN.swaps(partyOf(req), Number(req.query.limit) || 50, req.query.include_declined === '1')); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  // 婉拒/撤回 proposed 邀约（仅邀约双方；软删留审计，列表默认不再显示 declined）
+  app.post('/api/network/swap/:id/decline', AUTH, async (req, res) => {
+    try { res.json(await GN.swapDecline(Number(req.params.id), String((req.body && req.body.party) || partyOf(req)))); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.post('/api/network/swap/:id/accept', AUTH, async (req, res) => {

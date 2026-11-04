@@ -112,7 +112,10 @@ window.ConsoleTop = (function () {
     var bodyMargin = parseFloat(getComputedStyle(document.body).marginTop) || 0;
     setTheme(h, isDark(), bodyMargin > 0);
 
-    var me = (window.Auth && Auth.get()) || null;
+    // ⚠ 与下方 session() 同源：页面没引 admin.js 时（all-formats / lead-runbook），
+    //   window.Auth 为 undefined → 这里若只看 Auth 就会把已登录用户渲染成"登录"。
+    //   10-20 修"三级目录跳登录页"时只修了 gate()，render() 漏接（2026-11-05 开发者走查 P1）。
+    var me = (window.Auth && typeof Auth.get === 'function' && Auth.get()) || session() || null;
     var here = location.pathname;
 
     // 未登录：品牌 + 官网出口 + 登录

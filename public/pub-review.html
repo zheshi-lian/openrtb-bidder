@@ -47,7 +47,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="supplyCard" style="display:none">
     <h3>AI 供给画像（管理员 · LLM 供给标签回填）</h3>
     <div class="hint">抓取媒体自声明的 site_url，由 LLM 提取品类 / 地域 / 关键词并回填媒体档案（竞价侧随后即可按真实品类出价）。仅管理员可触发；媒体需先在「应用与版位」声明 site_url。</div>
     <div id="supply-list"><span class="hint">加载中…</span></div>
@@ -159,7 +159,9 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
       var color = st === 'approved' ? '#34d399' : (st === 'pending' ? '#fbbf24' : '#f87171');
       var label = { approved: '已通过', pending: '审核中', rejected: '未通过' }[st] || st;
       var h = '<div style="font-size:15px"><span style="color:' + color + ';font-weight:700">' + label + '</span>' +
-        ' <span class="hint">· 结算账户 ' + (d.payment_status === 'active' ? '<span style="color:#34d399">已启用</span>' : '已停用') + '</span></div>';
+        ' <span class="hint">· 收款信息 ' + (d.payment_status === 'active'
+          ? '<span style="color:#34d399">已填写</span>'
+          : '未填写（有收益也无法结算）——<a href="/pub-account.html#pay" style="color:#c4b5fd">去补填</a>') + '</span></div>';
       if (note) h += '<div class="hint" style="margin-top:6px">平台备注：' + esc(note) + '</div>';
       // P1 修复（2026-11-03 走查）：此前 st!=='approved' 就提示「库存已停止售卖」，pending 也中招——
       // 新入驻媒体一进审核页就被误告知停售。全站口径：pending 照常参拍、收益照常实时计提（pub-kit/routes_ssp 同口径）；仅 rejected 才停售。
@@ -239,7 +241,12 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
     // ── AI 供给画像（管理员）：列出媒体 → 每行触发 POST /api/publisher/:domain/crawl → 展示回填结果 ──
     async function loadSupply(){
       var el = document.getElementById('supply-list');
-      if (!(window.Auth && Auth.is && Auth.is('admin'))) { el.innerHTML = '<span class="hint">本卡仅管理员可用：请用管理员账号登录后查看媒体列表并触发画像。</span>'; return; }
+      // 2026-11-05 走查 P3：管理员工具卡此前对开发者渲染占位文案（"请用管理员账号登录…"），
+      // 纯噪音——非管理员整卡隐藏（卡默认 display:none，仅管理员显示）。
+      var isAdmin = !!(window.Auth && Auth.is && Auth.is('admin'));
+      var card = document.getElementById('supplyCard');
+      if (card) card.style.display = isAdmin ? '' : 'none';
+      if (!isAdmin) return;
       var resp = await fetch('/api/publishers').catch(function(){ return null; });
       var rows = resp ? await resp.json().catch(function(){ return null; }) : null;
       if (!resp || !resp.ok || !Array.isArray(rows)) { el.innerHTML = errHtml(resp, rows); return; }
@@ -282,9 +289,9 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}</style>
   </script>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 
-<script src="/domainnav.js?v=1926a0f337"></script><script src="/consent.js?v=61aa2013b8"></script>
+<script src="/domainnav.js?v=78df9f6420"></script><script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>
 </body></html>

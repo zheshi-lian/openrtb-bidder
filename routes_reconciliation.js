@@ -581,8 +581,10 @@ async function publisherReport(key, opts) {
         if (_au && !adUnitDefs.some(function (d) { return String(d.ad_unit_id) === _au; })) _archived = true;
       }
       return {
-        key: vals.map(function (v) { return v === '' ? '(未知)' : v; }).join(' / '),
-        dims: Object.fromEntries(repDims.map(function (dk, i) { return [dk, vals[i] === '' ? '(未知)' : vals[i]]; })),
+        // 空维度统一"(未标注)"——与 :403 product/partner 的 SQL COALESCE 同口径；
+        // ad_unit 空值=曝光未带 data-ad-unit（integrity 页的"未归因"同源），此前显示"(未知)"易误读为故障。
+        key: vals.map(function (v) { return v === '' ? '(未标注)' : v; }).join(' / '),
+        dims: Object.fromEntries(repDims.map(function (dk, i) { return [dk, vals[i] === '' ? '(未标注)' : vals[i]]; })),
         archived: _archived || undefined,
         requests: reqs, wins: wins,
         fill_rate: reqs > 0 ? +Math.min(1, wins / reqs).toFixed(4) : null,

@@ -55,9 +55,20 @@
   };
   var PL = {}, results = {};
   fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + PLACEMENTS.join(','))
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (!d || !d.ok) return;
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (res) {
+      var d = res.d;
+      // 2026-11-05 走查 P2：boot 404（如经 127.0.0.1/局域网 IP 访问，域名不是任何入驻媒体）时
+      // 此前静默 return → 版位网格全空且无提示。现在把失败原因与去处写出来。
+      if (!res.ok || !d || !d.ok) {
+        var wrap = document.getElementById('cards');
+        var why = (d && (d.error || d.hint)) ? String(d.error || '') + (d.hint ? '（' + d.hint + '）' : '') : '网络或服务异常';
+        wrap.innerHTML = '<div class="fcard"><h3>台面加载失败</h3>' +
+          '<div style="font-size:12.5px;color:#9fb4dc;line-height:1.8;text-align:left">当前访问域名 <code>' + String(location.hostname).replace(/[&<>"]/g, '') + '</code> 没有对应的入驻媒体：' + why +
+          '<br>本验证台展示的是<b>平台自有媒体 dellai.xyz 的真实单元</b>（页首「dellai.xyz 真实库存」即此意）——请从 <a href="https://dellai.xyz/all-formats.html">dellai.xyz 访问本页</a>；' +
+          '自己的单元请到 <a href="/ad_units.html">应用 / 广告单元</a> 用「自检 / 预览」逐个验证（同一套真实竞价诊断）。</div></div>';
+        return;
+      }
       PL = d.placements || {};
       var built = false;
       var t = setInterval(function () {
@@ -123,7 +134,7 @@
 })();
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 </body>
 </html>

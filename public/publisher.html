@@ -234,6 +234,25 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
           '<div>转化 <b>' + num(x.conversions) + '</b></div>' +
           '<div>激励完播发奖 <b>' + num(x.rewarded_granted) + ' / ' + num(x.rewarded_total) + '</b></div>' +
           '<div>可申请出款 <b>' + money(x.withdrawable_cny) + '</b></div>';
+        // 收款断点 CTA（2026-11-05 走查 P2：可提 ¥34.84 卡在"收款未填+邮箱未验证+低于最低提现"三重阻断，
+        // 但数字旁没有下一步动作）。数据源 = 出款余额端点已有的 block_reason（代码）/ block_hint（人话）。
+        try {
+          var bal = await (await fetch('/api/publisher/payout/balance')).json().catch(function () { return {}; });
+          if (bal && bal.error === undefined) {
+            var avail = Number(bal.available_cny || 0);
+            var minC = Number(bal.payout_min_cny || 100);
+            var bcode = String(bal.block_reason || '');
+            var act = bcode === 'PAYEE_NOT_READY' ? '<a href="/pub-account.html#pay" style="color:#c4b5fd">去补填收款信息 →</a>'
+              : bcode === 'EMAIL_NOT_VERIFIED' ? '<a href="/pub-account.html#sec-email" style="color:#c4b5fd">去验证邮箱 →</a>'
+              : '<a href="/pub-account.html#pay" style="color:#c4b5fd">查看结算账户 →</a>';
+            if (bcode) {
+              kpi.insertAdjacentHTML('afterend',
+                '<div class="hint" style="margin-top:6px">💰 账面已计提 <b>' + money(avail) + '</b>' +
+                (minC ? '（最低提现 ¥' + minC + '，还差 <b>' + money(Math.max(0, minC - avail)) + '</b>）' : '') +
+                '——' + esc(bal.block_hint || '') + '，' + act + '</div>');
+            }
+          }
+        } catch (e) {}
         var units = x.ad_units || [];
         if (ub) ub.innerHTML = units.length
           ? '<div class="hint" style="margin-bottom:4px">分广告位明细（与报表口径一致，按 ad_unit_id 拆分）</div>' +
@@ -393,8 +412,8 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
   </script>
 
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
 
-<script src="/domainnav.js?v=1926a0f337"></script><script src="/consent.js?v=61aa2013b8"></script>
+<script src="/domainnav.js?v=78df9f6420"></script><script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

@@ -210,6 +210,18 @@ async function swapPropose({ aParty, bParty, aBundle, bBundle, targetImps = 1000
   return { ok: true, swap_id: r.insertId, value_cny: value };
 }
 
+// 婉拒/撤回互推邀约（2026-11-05 开发者走查 P2：此前 proposed 行无任何删除入口，
+// 测试/误发的邀约会永远挂在列表里污染真实视图）。软删：status='declined' 留审计，
+// swaps() 默认不再返回 declined 行。
+async function swapDecline(swapId, actor) {
+  const [[s]] = await pool.query('SELECT * FROM network_swap WHERE id=?', [Number(swapId)]);
+  if (!s) return { ok: false, reason: 'SWAP_NOT_FOUND' };
+  if (s.status !== 'proposed') return { ok: false, reason: 'STATUS_' + s.status };
+  if (String(actor || '') !== s.a_party && String(actor || '') !== s.b_party) return { ok: false, reason: 'NOT_PARTY' };
+  await pool.query("UPDATE network_swap SET status='declined', note=CONCAT(note,' | declined by ',?) WHERE id=?", [String(actor || '').slice(0, 60), Number(swapId)]);
+  return { ok: true, id: Number(swapId), status: 'declined' };
+}
+
 // 接受互推：为双方各建一条真实的交叉推广计划（对方 App 的商店页作落地页）
 async function swapAccept(swapId, actor) {
   const [[s]] = await pool.query('SELECT * FROM network_swap WHERE id=?', [Number(swapId)]);
@@ -280,13 +292,14 @@ async function swapSettle(swapId) {
   return { ok: true, ...d, status: 'settled' };
 }
 
-async function swaps(party, limit = 50) {
+async function swaps(party, limit = 50, includeDeclined = false) {
   const p = String(party || '');
+  const noDecl = includeDeclined ? '' : " AND status<>'declined'";
   if (!p) {
-    const [rows] = await pool.query('SELECT * FROM network_swap ORDER BY id DESC LIMIT ?', [Number(limit) || 50]);
+    const [rows] = await pool.query('SELECT * FROM network_swap WHERE 1=1' + noDecl + ' ORDER BY id DESC LIMIT ?', [Number(limit) || 50]);
     return rows;
   }
-  const [rows] = await pool.query('SELECT * FROM network_swap WHERE a_party=? OR b_party=? ORDER BY id DESC LIMIT ?', [p, p, Number(limit) || 50]);
+  const [rows] = await pool.query('SELECT * FROM network_swap WHERE (a_party=? OR b_party=?)' + noDecl + ' ORDER BY id DESC LIMIT ?', [p, p, Number(limit) || 50]);
   return rows;
 }
 
@@ -366,6 +379,6 @@ async function summary() {
 module.exports = {
   attachPool, initTables, init, snapshot,
   EXCHANGE_RATIO, ensureDual, dualOf, wallet, exchange, cashout, ledger, earnedMicros,
-  swapPropose, swapAccept, swapDelivered, swapSettle, swaps, swapValue,
+  swapPropose, swapAccept, swapDecline, swapDelivered, swapSettle, swaps, swapValue,
   matrixRecommend, summary, COMPLEMENT,
 };

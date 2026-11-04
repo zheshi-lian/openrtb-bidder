@@ -11,8 +11,8 @@
      两个容器都在，却没有脚本去渲染它们，进到这一屏是"没有顶栏、没有三级目录"的裸页
      （verify_nav_ssot 报 sitemap/domainnav/order 全 false）。新增页面必须同批挂三件套。 -->
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <style>
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -55,7 +55,7 @@ input,select{background:#13151c;border:1px solid var(--line);color:var(--fg);bor
       <tbody><tr><td colspan="14" class="hint">加载中…</td></tr></tbody>
     </table>
     </div>
-    <p class="hint" style="margin-bottom:0">解锁率 = 解锁成功 ÷ 解锁点击；单会话收入 = 该应用 product_key 的广告收入 ÷ 去重会话。收入为媒体毛收入（分成前）。</p>
+    <p class="hint" style="margin-bottom:0">解锁率 = 解锁成功 ÷ 解锁点击（解锁点击 &lt;10 次不出比率——样本太小只会误导）；单会话收入 = 该应用 product_key 的广告收入 ÷ 去重会话。收入为媒体毛收入（分成前）。</p>
   </div>
 
   <div class="card">
@@ -144,10 +144,13 @@ async function loadReport(){
       '<div><b>'+fmtN((d.apps||[]).length)+'</b><span>注册应用数</span></div>';
     const tb = document.querySelector('#tbl tbody');
     tb.innerHTML = rows.length ? rows.map(x=>{
-      const rate = x.unlock_click ? Math.round(x.unlock_ok/x.unlock_click*100)+'%' : '—';
+      // 样本门（2026-11-05 走查 P3）：点击数 <10 时比率纯噪声（1/1 也显示 100%），
+      // 与广告主侧"样本不足不下结论"纪律对齐——显示"—"并把样本量写进 title。
+      const rate = x.unlock_click >= 10 ? Math.round(x.unlock_ok/x.unlock_click*100)+'%' : '—';
+      const rateTitle = x.unlock_click >= 10 ? '' : ' title="解锁点击 ' + fmtN(x.unlock_click) + ' 次，样本不足 10 不出比率"';
       return '<tr><td><b>'+esc(x.app)+'</b></td><td>'+fmtN(x.pv)+'</td><td>'+fmtN(x.sessions)+'</td>'+
         '<td>'+fmtN(x.gen_start)+'</td><td>'+fmtN(x.gen_ok)+'</td>'+
-        '<td>'+fmtN(x.unlock_click)+'</td><td>'+fmtN(x.unlock_ok)+'</td><td>'+rate+'</td><td>'+fmtN(x.share_ok)+'</td>'+
+        '<td>'+fmtN(x.unlock_click)+'</td><td>'+fmtN(x.unlock_ok)+'</td><td'+rateTitle+'>'+rate+'</td><td>'+fmtN(x.share_ok)+'</td>'+
         '<td>'+fmtN(x.flip_sess)+'</td><td>'+fmtN(x.done_sess)+'</td><td>'+fmtN(x.streak_sess)+'</td>'+
         '<td>'+fmtC(x.ad_revenue_cny)+'</td><td>'+fmtC(x.rev_per_session_cny)+'</td></tr>';
     }).join('') : '<tr><td colspan="14" class="hint">还没有事件：确认产品页已引入 /track.js?v=plat1 且 data-app 正确</td></tr>';
