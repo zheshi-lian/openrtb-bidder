@@ -57,8 +57,8 @@ window.__APPLINK_DEMO = {
     { href: '/prebid-demo.html', link: 'dev', title: 'Prebid.js 端到端竞价', desc: '浏览器端 Header Bidding 实跑：AppLink 以 Bidder 身份接入，多需求方同场竞价。' },
     { href: '/demo-console.html', link: 'adv dev ops', title: '全链路回归控制台', desc: '广告主 × 开发者全链路一键实跑（内部验证工具，写操作需管理员登录）。' },
   ],
-  // 一句话说清三条链路怎么咬合（用于演示总览与路线图"全部"视图）
-  spine: '一次曝光会同时在三条链路上各落一条记录：开发者侧成交这笔钱、广告主侧扣这笔钱、运营侧把两笔数对齐——同一个 imp_id 串起来，所以账能对平。',
+  // 一句话说清一笔交易怎么在三本账间咬合（用于演示总览与路线图"全部"视图）
+  spine: '同一笔交易，三方各记一本账：开发者记收入、广告主记消耗、运营把两本对齐——同一个 ID 串起来，对不对得上当场逐笔可查。',
 };
 /* nav.js —— AppLink 全站唯一顶部导航（v2：按角色分组，替代各页散落的旧 header 导航）
  * 用法：页面 </body> 前引入 <script src="/nav.js?v=内容哈希（md5前10位）"></script>
@@ -235,8 +235,8 @@ window.__APPLINK_DEMO = {
     //   一级菜单 = 演示中心 + ①②③ 三条链路 + 专项演示索引（去掉了原来的「第 N 站」线性编号，
     //   因为平台里并不是一条走到底的路线：三条链路各自独立，谁先看都行）。
     { label: 'Demo · 演示与示例', home: '/demo.html',
-      desc: '演示中心：三条链路（① 广告主投放 / ② 开发者变现 / ③ 运营对账）；全部免登录，数据来自真实接口。',
-      items: ([{ href: '/demo.html', label: '演示中心 · 三条链路全景 Demo Center' }])
+      desc: '演示中心：AI 自动增长四件套 + 三条角色链路（① 投放 / ② 变现 / ③ 对账）；全部免登录，数据来自真实接口。',
+      items: ([{ href: '/demo.html', label: '演示中心 Demo Center' }])
         .concat(window.__APPLINK_DEMO.links.map(function (x) { return { href: x.href, label: x.label }; }))
     ,
       // 归位记录（2026-10-19）：6 个需登录的后台页已移去控制台三级目录，见 sitemap.js 底部注释。

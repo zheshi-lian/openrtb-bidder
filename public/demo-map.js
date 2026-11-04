@@ -18,7 +18,7 @@
   var PILLS = (function () {
     var cat = window.__APPLINK_DEMO;
     if (!cat || !cat.links) { return [ { href: '/demo.html', label: '演示中心' } ]; }   // nav.js 未加载时的兜底
-    var pills = [ { href: '/demo.html', label: '三条链路全景', tip: '按角色进入对应链路' } ];
+    var pills = [ { href: '/demo.html', label: '演示中心', tip: '看懂 AI 自动增长：自动出价 · AI 原生广告 · 线索接 CRM' } ];
     cat.links.forEach(function (x) { pills.push({ href: x.href, label: x.label, tip: x.q || x.desc }); });
     pills.push({ sep: true });
     pills.push({ href: '/publisher-demo.html#advanced', label: '进阶专区 →', always: true,
@@ -53,7 +53,7 @@
     var box = document.createElement('div');
     box.id = 'demo-map';
     var html = '<div class="dm-in"><span class="dm-k">演示地图</span>' +
-      '<span class="dm-h">平台有三条链路：先挑你的角色，随时可切</span>';
+      '<span class="dm-h">挑你的角色，5 分钟看懂收益 · 随时可切</span>';
     PILLS.forEach(function (p) {
       if (p.sep) { html += '<span class="dm-sep">｜</span>'; return; }
       if (p.head) { html += '<span class="dm-h">' + p.head + '</span>'; return; }

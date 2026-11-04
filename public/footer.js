@@ -1,14 +1,18 @@
-/* footer.js —— 全站共享页脚（兼站点地图）
+/* footer.js —— 全站共享页脚（信任与转化兜底）
  *
- * 为什么做成自包含组件：
- *   全站 56 个页面里只有 3 个有 <footer>，站点地图无从谈起。
- *   逐个页面手写会让文案与链接再次分散成 56 份（和导航曾经的问题一模一样），
- *   所以这里做成一个零依赖、自带样式的组件，页面只需在 </body> 前引入一次。
+ * 定位（2026-11-05 收紧，用户裁定）：
+ *   页脚不是第二套导航——全量链接由顶部导航（nav.js，同页挂载）承担，
+ *   页脚只保留两类：①转化兜底（注册 / 演示 / 定价 / 文档）②信任合规（法律文件）。
+ *   免费产品=跑通平台的示例，不逐个进页脚，只保留 1 个目录入口 /free-tools.html
+ *   （免费产品详情由 nav.js「Resources」组与目录页承担）。
+ *   ads.txt / app-ads.txt / sellers.json / 素材署名 下沉到 /compliance.html「透明度文件」段
+ *   （机器按固定根路径直读，人工入口在合规页，页脚不再占位）。
  *
  * 覆盖范围：只挂在【公开页面】（官网 / 文档 / 免费工具 / 演示）。
  *   控制台页面不挂——那些是需要登录的操作界面，页脚会干扰操作，且无 SEO 价值。
  *
  * 用法：<script src="/footer.js?v=内容哈希（md5前10位）"></script>（放在 </body> 前即可，位置自挂载）
+ *   ⚠ 改完必须全量刷 ?v=（带 ?v= 的静态资源是 immutable 长缓存，漏一页该页访客看一年旧页脚）。
  */
 (function () {
   if (document.getElementById('applink-footer')) return;   // 页面已有手写页脚时不叠加
@@ -26,40 +30,24 @@
     '@media(max-width:640px){#applink-footer .fnav{gap:14px}}';
 
   var GROUPS = [
-    ['产品', [
-      ['/home.html', '首页'],
+    ['平台', [
       ['/demo.html', '演示中心'],
-      ['/product-spec.html', '产品说明书'],
       ['/pricing.html', '定价'],
-      ['/publisher-demo.html', '开发者演示平台']
-    ]],
-    ['接入', [
       ['/register.html', '广告主注册'],
       ['/register.html#publisher', '开发者入驻'],
       ['/docs.html', '接入文档'],
-      ['/sdk-guide.html', 'SDK 接入'],
-      ['/dsp.html', 'DSP 接入']
-    ]],
-    ['免费产品', [
-      ['/free-tools.html', '全部免费产品'],
-      ['/astro/', 'AI 星座运势'],
-      ['/tool/ziwei.html', 'AI 紫微斗数'],
-      ['/tool/image-tool.html', 'AI 美图 · 文生图'],
-      ['/tool/writing-assistant.html', 'AI 写作'],
-      ['/app-report.html', 'App 情报查询'],
-      ['/tool/ecpm-score.html', 'eCPM′ 打分器']
+      ['/free-tools.html', '免费产品体验']
     ]],
     ['信任', [
       ['/compliance.html', '合规与测试说明'],
-      ['/attributions.html', '素材署名'],
-      ['/ads.txt', 'ads.txt'],
-      ['/app-ads.txt', 'app-ads.txt'],
-      ['/sellers.json', 'sellers.json']
+      ['/privacy.html', '隐私政策'],
+      ['/terms.html', '服务条款'],
+      ['/help.html', '帮助中心']
     ]]
   ];
 
   var html = '<div class="fin">' +
-    '<div>AppLink · LinkOS · AI 驱动的全自动增长平台（广告主增长 · 开发者变现 · LinkOS 竞价引擎）</div>' +
+    '<div><a class="fk" href="/home.html">AppLink · LinkOS</a> · AI 驱动的全自动增长平台（广告主增长 · 开发者变现 · 竞价引擎）</div>' +
     '<div class="fnav">';
 
   GROUPS.forEach(function (g) {
@@ -70,7 +58,6 @@
 
   html += '</div>' +
     '<div class="note">报价响应、成交扣费与归因效果是不同环节；实际账务以平台服务器记录和双方对账为准。</div>' +
-    '<div class="note">注册与合作咨询：<a href="/help.html">帮助中心</a> · 合规与账务联系见<a href="/compliance.html">合规与测试说明</a>。</div>' +
     '<div class="note">© 2026 AppLink · dellai.xyz · 为广告主和开发者构建可衡量的回报闭环</div>' +
         '</div>';
 

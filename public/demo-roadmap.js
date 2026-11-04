@@ -62,7 +62,7 @@
     var btns = '';
     // 「全部」：全景页本身 → 高亮；链路页 → 跳回演示中心
     if (curKey === 'all') btns += '<span class="rm-b on" aria-current="page">全部 · 全景（本页）</span>';
-    else btns += '<a class="rm-b" data-key="all" href="/demo.html" title="回演示中心看三条链路全景">全部 · 全景</a>';
+    else btns += '<a class="rm-b" data-key="all" href="/demo.html" title="回演示中心">全部 · 全景</a>';
     cat.links.forEach(function (l) {
       if (l.key === curKey) btns += '<span class="rm-b on" aria-current="page">' + esc(l.no + ' ' + l.short + '（本页）') + '</span>';
       else btns += '<a class="rm-b" data-key="' + esc(l.key) + '" href="' + esc(l.href) + '" title="跳转到：' + esc(l.title || l.short) + '">' + esc(l.no + ' ' + l.short) + '</a>';
@@ -71,8 +71,8 @@
       return '<b>' + esc(l.no + ' ' + l.short) + '</b>（' + esc(l.outcome || '') + '）';
     }).join(' · ');
     box.innerHTML =
-      '<h3 class="rm-h">三条链路怎么咬合</h3>' +
-      '<div class="rm-d">三条链路<b>共享同一套记账口径</b>：' + intro + '。</div>' +
+      '<h3 class="rm-h">三条角色链路，一本总账</h3>' +
+      '<div class="rm-d">同一笔交易，三方各记一本账、<b>当场逐笔互查</b>：' + intro + '。</div>' +
       '<div class="rm-row rm-btns">' + btns + '</div>' +
       '<div class="rm-d" id="demoRmDesc"></div>';
     if (host.parentNode) host.parentNode.replaceChild(box, host);

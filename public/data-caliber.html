@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark" id="early-dark-meta">
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据口径说明 · AppLink</title>
+<meta name="description" content="AppLink 演示页数据口径说明：真实账本 / 公开端点聚合 / 流程示意三档标注的定义，为什么演示不摆业绩数字，以及链路请求不产生真实费用的边界。">
+<link rel="canonical" href="https://dellai.xyz/data-caliber.html">
+<style>
+:root{--gray:#9aa0ad;--panel:#15171f;--pri:#8b5cf6}
+.sub{color:var(--gray);line-height:1.8;margin:0 0 6px;max-width:900px}
+.sec-h{display:flex;align-items:baseline;gap:10px;margin:30px 0 14px;border-top:1px solid var(--line);padding-top:18px}
+.sec-h b{font-size:17px}
+.cbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 12px}
+.cbox .ct{font-size:14px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.cbox .cd{color:var(--gray);font-size:12.5px;line-height:1.9}
+.cbox .cd b{color:#c4b5fd}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:2px}
+a{color:#c4b5fd;text-decoration:none}
+a:hover{text-decoration:underline}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+td,th{border:1px solid #23262f;padding:7px 10px;text-align:left;color:var(--gray);line-height:1.7}
+th{color:#eceef2;background:#12141a}
+</style>
+<style>.wrap{padding-left:22px;padding-right:22px}</style>
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">DATA NOTES · 演示数据口径</div>
+  <h1>演示页的数据口径说明</h1>
+  <div class="sub">演示页的一切数字与流程都标注来源。看懂这三档标注，就知道哪里是真实账本、哪里是实时读取、哪里只是流程示意。</div>
+
+  <div class="sec-h"><b>三档数据标注</b></div>
+  <div class="cbox"><div class="ct"><span class="dot" style="background:#34d399"></span>真实账本</div>
+    <div class="cd">竞价、扣费、分成、归因数据<b>取自服务端记录</b>，与登录控制台后看到的报表同源。演示中出现的账目数字都来自这条通道。</div></div>
+  <div class="cbox"><div class="ct"><span class="dot" style="background:#c4b5fd"></span>公开端点聚合</div>
+    <div class="cd">产品清单、广告形态、能力数量等<b>实时读取公开接口</b>（如 /api/demo/showcase），不写回数据库，也不含任何客户私有数据。</div></div>
+  <div class="cbox"><div class="ct"><span class="dot" style="background:#fbbf24"></span>流程示意</div>
+    <div class="cd">只说明<b>链路顺序与机制</b>（如七步旅程、排序因子），不写回数据库、不代表任何一笔真实交易。页面上以"流程示意"标签区分。</div></div>
+
+  <div class="sec-h"><b>为什么演示里不摆业绩数字</b></div>
+  <div class="cbox"><div class="cd">广告业务的业绩数字属于<b>投放它的客户</b>——平台不把任何客户的消耗、回报拿来做对外展示。你在演示里看到的是<b>机制与能力</b>的真实运转；登录后的控制台报表里，你看到的是<b>你自己的</b>真实账目。</div></div>
+
+  <div class="sec-h"><b>演示请求会不会产生真实费用</b></div>
+  <div class="cbox"><div class="cd"><b>不会。</b>演示链路的请求不产生真实费用、不写真实扣费账目。资金相关的不变式（宁少扣不误扣、逐笔幂等）与账务口径，见 <a href="/compliance.html">合规与测试说明</a>。</div></div>
+
+  <div class="sec-h"><b>各演示页的标注约定</b></div>
+  <table>
+    <tr><th>页面</th><th>主要数据档位</th></tr>
+    <tr><td><a href="/demo.html">演示中心</a></td><td>能力数字=公开端点聚合；七步旅程=流程示意；产品清单=公开端点聚合</td></tr>
+    <tr><td><a href="/advertiser-demo.html">广告主投放演示</a></td><td>竞价/扣费/计划诊断=真实账本（演示账户）</td></tr>
+    <tr><td><a href="/publisher-demo.html">开发者变现演示</a></td><td>填充/结算=真实账本（演示广告位）；接入流程=流程示意</td></tr>
+    <tr><td><a href="/operations-demo.html">运营对账演示</a></td><td>三账核对=真实账本（逐笔 imp_id 串联）</td></tr>
+    <tr><td><a href="/ecpm_demo.html">eCPM′ 价值竞价演示</a></td><td>排序因子=演示示例估算（页面已标注）</td></tr>
+  </table>
+
+  <div class="sec-h"><b>发现数字对不上？</b></div>
+  <div class="cbox"><div class="cd">这正是演示想让你做的事——<b>逐笔核对</b>。任何一笔账都可以用 imp_id 串起来查证；发现问题请走 <a href="/help.html">帮助中心</a> 或 <a href="/compliance.html">合规与账务联系</a>。</div></div>
+</div>
+
+<script src="/sitemap.js?v=d8edef123e"></script>
+<script src="/nav.js?v=6362ee6ca2"></script>
+<script src="/footer.js?v=41bcfbb9bc"></script>
+<script src="/consent.js?v=61aa2013b8"></script>
+<script src="/perf.js?v=7294c8ae91" defer></script>
+</body>
+</html>
