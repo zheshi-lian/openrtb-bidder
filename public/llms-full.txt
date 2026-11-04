@@ -40,7 +40,7 @@ AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）�
 - AI 星座运势（互动版）：https://dellai.xyz/tool/astrology.html ｜ 12 星座站：https://dellai.xyz/tool/astro/
 - AI 紫微斗数：https://dellai.xyz/tool/ziwei.html ｜ AI 塔罗：https://dellai.xyz/tool/tarot.html
 - AI 写作助手：https://dellai.xyz/tool/writing-assistant.html ｜ AI 美图：https://dellai.xyz/tool/image-tool.html
-- 家庭作业本：https://dellai.xyz/tool/homework.html ｜ eCPM′ 打分器：https://dellai.xyz/tool/ecpm-score.html
+- eCPM′ 打分器：https://dellai.xyz/tool/ecpm-score.html
 - App 情报查询：https://dellai.xyz/app-report.html ｜ AI 落地页体检：https://dellai.xyz/tool/seo-check.html
 - 目录页：https://dellai.xyz/free-tools.html
 

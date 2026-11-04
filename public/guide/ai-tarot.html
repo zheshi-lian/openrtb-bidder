@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 塔罗是什么？原理、玩法与边界（附免费在线工具）</title>
+<meta name="description" content="AI 塔罗用人工智能解读塔罗牌面：抽牌、结合你的问题生成结构化解读。本文讲清它怎么工作、什么时候用、和真人塔罗师的区别，并附免费免注册的在线工具。">
+<link rel="canonical" href="https://dellai.xyz/guide/ai-tarot.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI 塔罗是什么？原理、玩法与边界（附免费在线工具）">
+<meta property="og:description" content="AI 塔罗用人工智能解读塔罗牌面：抽牌、结合你的问题生成结构化解读。本文讲清它怎么工作、什么时候用、和真人塔罗师的区别，并附免费免注册的在线工具。">
+<meta property="og:url" content="https://dellai.xyz/guide/ai-tarot.html">
+<style>
+  :root{--bg:#0b1020;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--line:#2a2e3a}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1e2129 0%,var(--bg) 55%);color:var(--fg);font:15px/1.85 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:780px;margin:0 auto;padding:56px 20px 90px}
+  h1{font-size:30px;margin:0 0 10px;background:linear-gradient(to right,#fff,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--mut);margin:0 0 26px;font-size:14px}
+  h2{font-size:19px;margin:34px 0 12px}
+  p{margin:0 0 14px}
+  .def{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:12px;padding:16px 18px;margin:0 0 8px;color:#d7dbe6}
+  ol,ul{margin:0 0 14px;padding-left:22px}
+  li{margin-bottom:6px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:700;font-size:14.5px}
+  details p{color:var(--mut);margin:10px 0 2px;font-size:14px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+  @media(max-width:620px){.tools{grid-template-columns:1fr}}
+  .tool{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--fg);transition:.15s}
+  .tool:hover{border-color:var(--acc);transform:translateY(-1px)}
+  .tool b{display:block;margin-bottom:4px}
+  .tool span{font-size:12.5px;color:var(--mut)}
+  .cta{display:inline-block;margin-top:6px;padding:11px 22px;border-radius:9px;background:linear-gradient(92deg,#8b5cf6,#a855f7);color:#fff;font-weight:700;text-decoration:none}
+  .fine{margin-top:26px;font-size:12.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:14px}
+  .crumb{font-size:12px;color:var(--mut);margin-bottom:18px}
+  .crumb a{color:var(--mut);text-decoration:none}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"AI 塔罗准吗？","acceptedAnswer":{"@type":"Answer","text":"塔罗本身不是预测工具，而是聚焦问题的自我觉察工具。AI 塔罗的「准」，指的是解读能否命中你的真实处境——这取决于牌面含义与你的问题是否具体。把它当视角，不要当答案。"}},{"@type":"Question","name":"免费吗？需要注册吗？","acceptedAnswer":{"@type":"Answer","text":"AppLink 的 AI 塔罗完全免费、免注册：网页打开即用，每日一抽与三牌阵都不收费，深度解读通过观看一段赞助视频解锁，不需要付钱。"}},{"@type":"Question","name":"我提的问题会被保存吗？","acceptedAnswer":{"@type":"Answer","text":"AppLink 塔罗不会保存你输入的问题正文，只记录匿名的「打开 / 抽牌 / 翻牌 / 分享」等事件用于改进产品，详见隐私政策。"}},{"@type":"Question","name":"每天抽到的牌会变吗？","acceptedAnswer":{"@type":"Answer","text":"每日一抽是当天固定的：同一设备同一天重复打开看到同一张牌。这是刻意设计——给一天一个主题，而不是无限重抽到满意为止。"}}]}</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
+{"@type":"ListItem","position":1,"name":"免费产品","item":"https://dellai.xyz/free-tools.html"},
+{"@type":"ListItem","position":2,"name":"AI 塔罗指南","item":"https://dellai.xyz/guide/ai-tarot.html"}]}
+</script>
+</head>
+<body>
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <div class="crumb"><a href="/free-tools.html">免费产品</a> › AI 塔罗指南</div>
+  <h1>AI 塔罗是什么</h1>
+  <p class="sub">原理 · 玩法 · 与真人占卜的区别 · 常见问题</p>
+
+  <div class="def"><b>AI 塔罗，是用人工智能代替塔罗师完成「抽牌 → 解读」的在线工具。</b>你提出一个问题（也可以不问），系统从标准塔罗牌库中抽出一张或三张牌，再由 AI 把牌面的正逆位、象征含义与你的问题语境结合，生成一段结构化的解读——通常包含牌面含义、处境分析与可执行的建议。</div>
+
+  <h2>它是怎么工作的</h2>
+  <ol>
+    <li><b>抽牌：</b>系统从标准大阿卡纳牌库中随机抽牌。正规实现会做「当日确定性」——同一天同一设备抽到的牌相同，给这一天一个固定主题，而不是无限重抽刷到满意为止。</li>
+    <li><b>结合问题：</b>你在抽牌前可以写下一句话问题（如「这周的工作节奏该怎么安排」）。AI 会把问题语境纳入解读，而不是给你一段谁都能用的套话。</li>
+    <li><b>结构化解读：</b>输出通常包含牌名与正逆位、象征含义、结合问题的处境分析、以及一条今天就能做的行动建议。好解读的标志是「具体」——落到行为，而不是停在玄学形容词。</li>
+    <li><b>深入解锁（可选）：</b>不少工具用「看一段赞助视频解锁深度解读」的模式维持免费——这也是 AppLink 塔罗保持零付费的方式。</li>
+  </ol>
+
+  <h2>和真人塔罗师有什么区别</h2>
+  <p>真人塔罗的价值在于仪式感、对话与陪伴：牌师会追问你的处境，帮你把模糊的情绪聊清楚。AI 塔罗换来了三样东西——<b>即时</b>（几秒出解读）、<b>免费</b>、<b>无评判</b>（有些问题你不好意思开口问人）。</p>
+  <p>合理的定位是：<b>塔罗是一面镜子，不是预言。</b>它帮你把注意力聚焦到当前真正在意的问题上；AI 把这面镜子变得更便宜、更随手。重大决策请永远结合现实信息自己判断。</p>
+
+  <h2>什么时候用它最合适</h2>
+  <ul>
+    <li><b>每日一抽</b>：当一天的「主题锚点」，像翻日历一样给自己一个觉察的切入点。</li>
+    <li><b>三牌阵</b>：过去 / 现在 / 未来的结构，适合梳理一件正在纠结的事的来龙去脉。</li>
+    <li><b>决策前自问</b>：不是问「会不会成功」，而是问「我在这件事里回避了什么」——这类问题 AI 解读反而更直接。</li>
+  </ul>
+
+  <h2>常见问题</h2>
+  <details><summary>AI 塔罗准吗？</summary><p>塔罗本身不是预测工具，而是聚焦问题的自我觉察工具。AI 塔罗的「准」，指的是解读能否命中你的真实处境——这取决于牌面含义与你的问题是否具体。把它当视角，不要当答案。</p></details>
+  <details><summary>免费吗？需要注册吗？</summary><p>AppLink 的 AI 塔罗完全免费、免注册：网页打开即用，每日一抽与三牌阵都不收费，深度解读通过观看一段赞助视频解锁，不需要付钱。</p></details>
+  <details><summary>我提的问题会被保存吗？</summary><p>AppLink 塔罗不会保存你输入的问题正文，只记录匿名的「打开 / 抽牌 / 翻牌 / 分享」等事件用于改进产品，详见隐私政策。</p></details>
+  <details><summary>每天抽到的牌会变吗？</summary><p>每日一抽是当天固定的：同一设备同一天重复打开看到同一张牌。这是刻意设计——给一天一个主题，而不是无限重抽到满意为止。</p></details>
+
+  <h2>免费试一试</h2>
+  <div class="tools">
+    <a class="tool" href="/tool/tarot.html"><b>🔮 AI 塔罗 · 每日一抽</b><span>每天一张牌，翻面即解读；三牌阵看过去/现在/未来</span></a>
+    <a class="tool" href="/tool/star-cal.html"><b>📜 每日星签 · 撕一页</b><span>纸质撕页质感的每日吉凶签，27 条签文带宜忌</span></a>
+  </div>
+  <p style="margin-top:18px"><a class="cta" href="/tool/tarot.html">免费抽今天的牌（免注册） →</a></p>
+
+  <p class="fine">内容由 AI 生成，仅供娱乐与自我觉察，不构成任何决策建议。AppLink · dellai.xyz</p>
+</div>
+<script src="/nav.js"></script>
+<script src="/footer.js"></script>
+<script src="/track.js" data-app="guide" defer></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 > AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）与开发者变现（SSP）的双边市场，包含 ADX 实时竞价引擎、eCPM′ 价值排序、16 种广告形态、S2S HMAC 签收结算。站点同时运营一组免注册的 AI / 出海免费工具，用来验证“搜索 + 分享 → 使用 → 留存 → 广告”的真实链路。
 
-本文件是给 AI 助手与生成式搜索引擎的结构化摘要（GEO / llms.txt 约定）。更新：2026-11-02。联系：14363238@qq.com
+本文件是给 AI 助手与生成式搜索引擎的结构化摘要（GEO / llms.txt 约定）。更新：2026-11-05。联系：14363238@qq.com
 扩展版（给需要完整上下文的 AI 助手与代理程序）：https://dellai.xyz/llms-full.txt
 
 ## GEO / 落地页健康服务
@@ -25,7 +25,6 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [AI 紫微斗数](https://dellai.xyz/tool/ziwei.html)：填一次生日排命盘，性格、流年与大运解读。
 - [每日星签](https://dellai.xyz/tool/star-cal.html)：每天撕一页抽吉凶签，生成可分享的星签图。
 - [AI 美图工具](https://dellai.xyz/tool/image-tool.html)：描述画面，生成构图、光线、风格与可复用提示词方案。
-- [家庭作业本 · 家庭日历](https://dellai.xyz/tool/homework.html)：一句话把作业拆成任务，排进家庭日历并按角色分工；登录后可同步班级群作业。
 - [AI 写作助手](https://dellai.xyz/tool/writing-assistant.html)：小红书、公众号、商务邮件、短视频口播、正式报告等风格的标题、正文与行动建议。
 - [App 情报查询](https://dellai.xyz/app-report.html)：输入包名，实时抓取 App 官网 app-ads.txt 与商店信息，查看 SDK、授权平台与竞品对标。
 - [eCPM′ 打分器](https://dellai.xyz/tool/ecpm-score.html)：输入广告位、出价与转化参数，得到统一的 eCPM′ 排序分与区间。
@@ -56,7 +55,6 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [平台实景 · 价值链](https://dellai.xyz/ai-app-demo.html)：一次竞价、两边一起增长；两个真实 App 的接入前 / 接入后对照。
 - [广告主演示平台](https://dellai.xyz/advertiser-demo.html)：eCPM′ 竞价 + S2S 结算 + 实时效果。
 - [开发者演示平台](https://dellai.xyz/media-demo.html)：16 种形态 + eCPM′ 排序 + 收益可视化。
-- [家庭作业本 · 用户视角](https://dellai.xyz/family-homework.html)：MCP × 钉钉的作业解析 App 原型，广告位在任务完成时请求。
 - 专项：[激励闭环](https://dellai.xyz/reward-demo.html) · [eCPM′ 演示](https://dellai.xyz/ecpm_demo.html) · [AI 原生位演示台](https://dellai.xyz/ai-native-demo.html) · [Prebid 端到端](https://dellai.xyz/index.html) · [全链路回归控制台](https://dellai.xyz/demo-console.html)。
 
 ## 合规与信任
