@@ -489,7 +489,17 @@ try {
     if (_ctaIds.length) {
       const _issues = await detectCreativeClickIssues(advertiser || '', _ctaIds, _ctaLand).catch(function () { return []; });
       const _blk = ctaBlockResponse(_issues, cta_policy);
-      if (_blk) return res.status(_blk.status).json(Object.assign({ hint: "给素材按钮加 <a href=落地页>，或提交 cta_policy:'warn' 明确接受" }, _blk));
+      if (_blk) {
+        // 刚插入的计划已被 CTA 硬阻断：归档而不是留僵尸 pending（2026-11-05 运营实测：
+        // 400 里没有 id、列表里却多出一条永远待审的同名计划，广告主无法自助清理）。
+        // 只归档"刚创建+未过审"的本条；已有 approved 计划不受影响。
+        try { await pool.query('UPDATE adv_campaign SET deleted=1 WHERE id=? AND (review_status IS NULL OR review_status<>"approved")', [r.insertId]); } catch (e) {}
+        return res.status(_blk.status).json(Object.assign({
+          hint: "给素材按钮加 <a href=落地页>，或提交 cta_policy:'warn' 明确接受",
+          campaign_id: r.insertId,
+          note: '本次创建的计划已随阻断一并归档；修复素材可点性后请重新创建',
+        }, _blk));
+      }
     }
   }
   const bindIds = cids.length ? cids : (cid > 0 ? [cid] : []);

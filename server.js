@@ -1195,13 +1195,20 @@ async function detectCreativeClickIssues(advertiser, ids, selfLanding) {
   const lpSelf = /^https?:\/\//i.test(String(selfLanding || '').trim());
   const list = (ids || []).map(Number).filter(x => x > 0);
   if (list.length) {
-    const [crs] = await pool.query('SELECT id,type,content,landing_url FROM creatives WHERE id IN (?) AND advertiser=?', [list, advertiser]).catch(() => [[]]);
+    const [crs] = await pool.query('SELECT id,format,type,content,landing_url FROM creatives WHERE id IN (?) AND advertiser=?', [list, advertiser]).catch(() => [[]]);
     const rows = crs || [];
     if (rows.length) {
       const noLp = rows.filter(c => !/^https?:\/\//i.test(String(c.landing_url || '').trim()));
       if (noLp.length === rows.length && !lpSelf) out.push('NO_LANDING：计划与所选素材都没有落地页，点击不会跳转、CTR 恒为 0');
     }
+    // AI 原生位家族（ai_result/ai_inline/ai_followup/ai_hint/ai_reward/ai_task）由平台模板渲染，
+    // 模板自动挂落地页链接（routes_ssp buildFormatAd 传 landingUrl）——其 content 本就应为纯文本
+    // （ai_native 口径：标题+正文，不套 HTML 设计稿，保证可关闭/明示广告）。静态 <a> 检查对它们误伤：
+    // 实测纯文本 ai_result 素材被 CTA_NOT_CLICKABLE 拦，广告主被迫 warn 放行或拆绑定（2026-11-05）。
+    // 豁免之；HTML 类素材维持原检查（CTA 不可点=零点击+归因断链，该拦还是拦）。
+    const _AI_FMTS = ['ai_result', 'ai_inline', 'ai_followup', 'ai_hint', 'ai_reward', 'ai_task'];
     const dead = rows.filter(function (c) {
+      if (_AI_FMTS.indexOf(String(c.format || '').toLowerCase()) >= 0) return false;
       const h = String(c.content || '');
       return String(c.type || '').toLowerCase() === 'html' && h && !/<a\s/i.test(h) && !/onclick/i.test(h);
     });
