@@ -3836,6 +3836,8 @@ require('./routes_geo_subscribe')({ app, pool, security }); // R-I：GEO 订阅/
 // 免费 AI 小工具（星座运势 / AI 写作 / 家庭作业 / AI 美图）
 // 首页“免费增长小工具”入口；无需登录、不扣费，失败时走本地兜底，保证页面有结果。
 require('./routes_ai_tool')({ app, security, llm });
+// 匿名访客问答「Ask AppLink」（2026-11-05：ask_eval 10题实测零幻觉/均3.8s 达标后上线，见 routes_ask.js 头注）
+require('./routes_ask')({ app, llm });
 // 第一方匿名埋点：旧 JSONL 通道已下线（保留 410 提示，防旧缓存页面静默丢数）
 require('./routes_ops')({ app });
 // 产品埋点平台化（2026-10-27）：应用注册 → pk_ 鉴权上报 → app_event 主库 → 漏斗×收入报表。
