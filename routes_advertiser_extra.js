@@ -158,7 +158,11 @@ module.exports = function register(ctx) {
       const [[cnt]] = await pool.query('SELECT COUNT(*) c FROM creatives WHERE advertiser=?', [adv]).catch(() => [[{ c: 0 }]]);
       if (Number(cnt && cnt.c) > 0) return res.json({ ok: true, already: true, count: Number(cnt.c) });
       const r = await sampleCreativesMod.issueSampleCreatives(adv);
-      await security.logAudit(req, 'advertiser:auto_starter', adv, 'count=' + r.count).catch(() => {});
+      await security.logAudit(req, 'advertiser:auto_starter', adv, 'count=' + r.count + ' need_landing=' + (!!r.need_landing)).catch(() => {});
+      // need_landing 不再吞成「已自动生成 0 支」（2026-11-05 走查 P3-1）：
+      // 以 skipped+reason 诚实返回，前端灰字说明，不再出现绿勾×0 支的自相矛盾
+      if (r.need_landing) return res.json({ ok: true, skipped: true, reason: 'need_landing', count: 0,
+        message: '示例素材需要一个落地页才能参拍——填好落地页后一键生成（见素材步入口）' });
       res.json({ ok: true, count: r.count, already: r.already,
         message: r.already ? '你已有素材' : ('已自动生成 ' + r.count + ' 支启动创意（横幅 / 激励视频 / 原生），可直接绑定投放；可到素材库查看样式') });
     } catch (e) { res.status(500).json({ error: e.message }); }

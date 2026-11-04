@@ -44,6 +44,10 @@
      10-24 并行会话快照（b982dc6）把本页覆盖成 margin:0 左对齐并入库，此后一直没被恢复；
      用户裁决的「全站通栏左对齐」只针对演示模块页面（e5d8f08），不含注册页。
      head 里的 .wrap{margin:0 auto} 即原版居中，这里不再覆盖。 */
+  /* 公共漏斗页不渲染控制台角色导航（2026-11-05 走查 P3-5）：已登录用户在注册页
+     会看到另一角色的整套控制台 tab（如广告主会话+开发者注册成功页），跨链路瞬间易错乱；
+     账户芯片（登出/切换）保留，仅隐藏角色 tab。匿名访客头原本就没有 .ct-tab，不受影响。 */
+  .ct-tab{display:none!important}
 </style>
 </head>
 <body>
@@ -56,7 +60,8 @@
   <div class="roles" id="roles">
     <button type="button" data-r="advertiser" class="on">广告主注册</button>
     <button type="button" data-r="publisher">开发者入驻</button>
-    <button type="button" data-r="admin">平台运营（管理员）</button>
+    <!-- 平台运营（管理员）不再出现在公共漏斗 tab（2026-11-05 走查 P2-3）：向所有访客宣示管理面徒增困惑与探测面。
+         运营开通入口保留：/register.html#admin 直达（hash 路由本就支持，见下方 init）。 -->
   </div>
 
   <div id="sess-rule"></div>
@@ -82,7 +87,7 @@
     </select>
     <label class="cbx"><input type="checkbox" id="a-terms"> 我已阅读并同意 <a href="/terms.html" target="_blank" rel="noopener">服务条款</a>、<a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a> 与 <a href="/privacy.html#rtb" target="_blank" rel="noopener">RTB 数据处理说明</a></label>
     <div class="hint-box"><strong>广告主注册后自动获得：</strong>
-      <ul><li>广告主后台账号与 API Key</li><li>示例素材（进入后台「开投准备」可一键获取，直接绑定投放——2026-11-03 走查修正导航名）</li><li>推广目标、网站、支付方式可后续补全</li></ul>
+      <ul><li>广告主后台账号与 API Key</li><li>示例素材（进入后台「开投准备」可一键获取，直接绑定投放）</li><li>推广目标、网站、支付方式可后续补全</li></ul>
     </div>
     <button class="go" id="a-btn" onclick="regAdv()">完成注册 →</button>
     <div class="msg" id="a-msg"></div>
@@ -303,6 +308,15 @@ function renderSessRule(r){
   if(h.indexOf('admin')>-1) setRole('admin');
   else if(h.indexOf('pub')>-1) setRole('publisher');
   else setRole('advertiser');
+})();
+
+// 推广目标默认值跟随落地页（2026-11-05 走查 P3-4）：填了落地页 = Web 推广，
+// 默认 Install 是 App 口径——用户没手选过目标时自动切「品牌曝光」；手选过则尊重用户选择。
+(function(){
+  var u=$('a-url'), g=$('a-goal'); if(!u||!g) return;
+  var touched=false;
+  g.addEventListener('change',function(){touched=true;});
+  u.addEventListener('change',function(){ if(!touched && u.value.trim()) g.value='brand'; });
 })();
 
 function saveSession(k,v,rem){ (rem?localStorage:sessionStorage).setItem(k,v); }
@@ -552,12 +566,12 @@ async function regAdmin(){
   } catch (e) {}
 })();
 </script>
-<script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
+<script src="/sitemap.js?v=56c71c4c76"></script>
+<script src="/console_top.js?v=8d21d9665d"></script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=f836565f16"></script>
+<script src="/footer.js?v=cc20e2a95a"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>

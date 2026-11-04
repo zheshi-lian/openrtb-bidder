@@ -38,8 +38,10 @@ module.exports = function register(ctx) {
 
   const OFFER_TTL_MS = 30 * 1000;   // 秒级过期：防转售/防缓存，与实时意图同纪律
 
-  // MCP tools/list 兼容描述：外部 agent 据此发现工具面（② 只读真实库存，零计费）
-  app.get('/api/agent/tools/mcp', AUTH, (req, res) => {
+  // MCP tools/list 兼容描述：外部 agent 据此发现工具面（② 只读真实库存，零计费）。
+  // 匿名可读（2026-11-05 走查 P2-4）：工具面 schema 无敏感数据——Agent 和人一样先"逛店"再开户，
+  // 开户前机读不到工具面=入口等于不存在；discover/report 两个调用端点仍需鉴权（护栏不变）。
+  app.get('/api/agent/tools/mcp', (req, res) => {
     res.json({
       ok: true,
       protocol: 'applink.ads-as-tools/readonly-real',

@@ -103,6 +103,7 @@ iframe{border:1px solid var(--line);border-radius:8px;background:#12141a;width:1
             <button class="ghost" type="button" onclick="getSamples(true)">♻ 重新生成/替换</button>
           </div>
           <span class="hint" id="sample_msg"></span>
+          <a id="sample_land_hint" href="/adv-account.html#sec-profile" style="display:none;margin-left:8px">去「账号与服务 → 账户信息」补填默认落地页 →</a>
         </div>
         <div class="pick">
           <div class="pick-h"><b>上传真实素材</b><span class="pill">图片 / 视频</span></div>
@@ -443,11 +444,16 @@ async function getSamples(replace){
     const d = await r.json().catch(() => ({}));
     if (btn) btn.disabled = false;
     if (d && d.ok) {
+      var hlOk = document.getElementById('sample_land_hint'); if (hlOk) hlOk.style.display = 'none';
       if (m) { m.style.color = '#34d399'; m.textContent = d.already
         ? ('✓ 素材库已有 ' + (d.count || 0) + ' 支可投放素材，见下方 ② 素材库（可用「♻ 重新生成/替换」覆盖旧示例）')
         : ('✓ ' + (d.message || ('已生成 ' + d.count + ' 支示例素材')) + '，见下方 ② 素材库'); }
       if (UI && UI.toast) UI.toast(d.already ? '已有素材，未重复生成' : '示例素材已就绪', 'ok');
       load();
+    } else if (d && d.need_landing) {
+      // NEED_LANDING 给出行动出口（2026-11-05 走查 P1-1）：上方可直接填落地页 URL，或跳账户页补填默认值
+      if (m) { m.style.color = '#fbbf24'; m.textContent = ((d && d.error) || '示例素材需要一个落地页才能参拍') + ' —— 可在上方直接填「落地页 URL」再点生成，或'; }
+      var hl = document.getElementById('sample_land_hint'); if (hl) hl.style.display = '';
     } else if (m) { m.style.color = '#f87171'; m.textContent = (d && d.error) || '生成失败'; }
   } catch (e) { if (btn) btn.disabled = false; if (m) { m.style.color = '#f87171'; m.textContent = '请求失败：' + e.message; } }
 }
@@ -1884,8 +1890,8 @@ load(); loadCampaignOptions();
 })();
 </script>
 
-<script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/sitemap.js?v=56c71c4c76"></script>
+<script src="/console_top.js?v=8d21d9665d"></script>
 <!-- 高级工具折叠已改为页面内的静态 <details id="advTools">（见 body），
      此前这段脚本会在 tab-lib 末尾再生成一个（可能为空的）折叠容器，现已移除。 -->
 <script src="/domainnav.js?v=78df9f6420"></script>

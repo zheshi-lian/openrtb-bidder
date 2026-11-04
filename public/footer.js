@@ -47,7 +47,7 @@
   ];
 
   var html = '<div class="fin">' +
-    '<div><a class="fk" href="/home.html">AppLink · LinkOS</a> · AI 驱动的全自动增长平台（广告主增长 · 开发者变现 · 竞价引擎）</div>' +
+    '<div><a class="fk" href="/home.html">AppLink</a> · AI 驱动的全自动增长平台（广告主增长 · 开发者变现 · 竞价引擎）</div>' +
     '<div class="fnav">';
 
   GROUPS.forEach(function (g) {

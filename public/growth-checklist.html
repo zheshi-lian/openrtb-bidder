@@ -70,6 +70,7 @@
             <button id="ob2-resend-btn" type="button" class="ghost">重发验证码</button>
             <span class="ob2-msg" id="ob2-verify-msg"></span>
           </div>
+          <div class="ob2-d" style="color:#9aa0ad;font-size:12px">没收到邮件？先查一下垃圾箱；仍收不到可稍后点「重发验证码」（60 秒冷却），或联系运营核实身份后代为验证——验证不影响上面其他步骤。</div>
         </div>
       </div>
 
@@ -83,6 +84,12 @@
             <a href="/creative-auto.html" class="pill">✨ 用 AI 生成专属创意</a>
             <a href="/creative-batch.html" class="pill">🏭 批量生产（12–50 条）</a>
             <span class="ob2-msg" id="ob2-sample-msg"></span>
+          </div>
+          <!-- 落地页内联补填（2026-11-05 走查 P1-1）：被 NEED_LANDING 拦下时在此原位填、原位生成，不再让用户自己猜去哪补 -->
+          <div class="ob2-act" id="ob2-land-row" style="display:none">
+            <input id="ob2-land" type="url" placeholder="https://你的落地页（生成时会抓它的标题/主图）" style="flex:1;min-width:230px;padding:8px 10px;border:1px solid var(--line,#24304d);border-radius:8px;background:var(--bg,#0b1020);color:var(--fg,#e5e7eb)">
+            <button id="ob2-land-save" type="button" class="ghost">保存并生成</button>
+            <span class="ob2-msg" id="ob2-land-msg"></span>
           </div>
           <div class="ob2-samples" id="ob2-samples"></div>
         </div>
@@ -284,10 +291,33 @@
             m.textContent = d.already
               ? ('✓ 素材库已有 ' + (d.count || 0) + ' 支可投放素材，下面可直接预览')
               : ('✓ ' + (d.message || ('已生成 ' + d.count + ' 支示例素材')) + ' · 可在下方预览并进入素材库');
+          } else if (d && d.need_landing) {
+            // NEED_LANDING 不再是死胡同（2026-11-05 走查 P1-1）：原位展开落地页输入框，填完「保存并生成」闭环
+            m.style.color = '#fbbf24';
+            m.textContent = ((d && d.error) || '示例素材需要一个落地页才能参拍') + '——已在下方给你输入框：';
+            var row = $('ob2-land-row'); if (row) row.style.display = 'flex';
+            var inp = $('ob2-land'); if (inp) inp.focus();
           } else { m.style.color = '#f87171'; m.textContent = (d && d.error) || '生成失败'; }
           load();
         })
         .catch(function (e) { sb.disabled = false; m.style.color = '#f87171'; m.textContent = '请求失败：' + e.message; });
+    };
+    // 内联「保存并生成」：PUT profile（路由只更新本次传的字段，不影响其他资料）→ 复用主按钮的生成路径
+    var ls = $('ob2-land-save');
+    if (ls) ls.onclick = function () {
+      var lm = $('ob2-land-msg'), inp = $('ob2-land');
+      var url = (inp && inp.value || '').trim();
+      if (!/^https?:\/\//i.test(url)) { lm.style.color = '#f87171'; lm.textContent = '请填写 http(s) 开头的落地页 URL'; return; }
+      lm.style.color = 'var(--muted)'; lm.textContent = '保存中…'; ls.disabled = true;
+      api('/api/advertiser/profile', { landing_url: url }, 'PUT')
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (pd) {
+          if (!pd || !pd.ok) { ls.disabled = false; lm.style.color = '#f87171'; lm.textContent = '保存失败：' + ((pd && pd.error) || 'HTTP 错误'); return; }
+          lm.style.color = '#34d399'; lm.textContent = '✓ 落地页已保存，正在生成示例素材…';
+          var row = $('ob2-land-row'); if (row) row.style.display = 'none';
+          var sb2 = $('ob2-sample-btn'); if (sb2) sb2.click(); else ls.disabled = false;
+        })
+        .catch(function (e) { ls.disabled = false; lm.style.color = '#f87171'; lm.textContent = '请求失败：' + e.message; });
     };
   }
 
@@ -317,8 +347,14 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return [r, d]; }); })
       .then(function (rs) {
         var r = rs[0], d = rs[1] || {};
-        if (!r.ok || !d.ok || d.skipped || d.already) return;
+        if (!r.ok || !d.ok) return;
         var m = $('ob2-sample-msg');
+        // need_landing 跳过时给一句灰字说明（2026-11-05 P3-1：不再出现「✓ 已自动生成 0 支」绿勾+0 的自相矛盾）
+        if (d.skipped) {
+          if (d.reason === 'need_landing' && m) { m.style.color = '#9aa0ad'; m.textContent = '还没生成：示例素材需要一个落地页才能参拍——填好落地页（见下方入口）后再点「一键生成示例素材」。'; }
+          return;
+        }
+        if (d.already) return;
         if (m) { m.style.color = '#34d399'; m.textContent = '✓ ' + (d.message || ('已自动生成 ' + (d.count || 3) + ' 支启动创意')); }
         load();
       })
@@ -329,10 +365,10 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
-<script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/sitemap.js?v=56c71c4c76"></script>
+<script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
-<script src="/footer.js?v=f836565f16"></script>
+<script src="/footer.js?v=cc20e2a95a"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body></html>

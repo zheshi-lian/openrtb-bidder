@@ -322,12 +322,19 @@
 // 全页公用的转义：所有从服务端取回并插入 DOM 的文本都要过这一层
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
+// 资料表单脏检查（2026-11-05 走查 P1-2）：异步回填不得覆盖用户已改动的字段——
+// 此前"页面加载后立刻输入"会被晚到的 profile 回填悄悄抹掉，保存还报成功。
+var _profTouched={};
+["p_company","p_tax","p_cat","p_land","p_cpm"].forEach(function(id){
+var el=document.getElementById(id);if(!el)return;
+["input","change"].forEach(function(ev){el.addEventListener(ev,function(){_profTouched[id]=true;});});
+});
 async function loadProfile(){try{const r=await Auth.api("/api/advertiser/profile");const p=await r.json();if(!p)return;
-if(p.company)document.getElementById("p_company").value=p.company;
-if(p.tax_id)document.getElementById("p_tax").value=p.tax_id;
-if(p.app_category)document.getElementById("p_cat").value=p.app_category;
-if(p.landing_url)document.getElementById("p_land").value=p.landing_url;
-if(p.target_cpm_cny)document.getElementById("p_cpm").value=p.target_cpm_cny;}catch(e){}}
+if(p.company&&!_profTouched.p_company)document.getElementById("p_company").value=p.company;
+if(p.tax_id&&!_profTouched.p_tax)document.getElementById("p_tax").value=p.tax_id;
+if(p.app_category&&!_profTouched.p_cat)document.getElementById("p_cat").value=p.app_category;
+if(p.landing_url&&!_profTouched.p_land)document.getElementById("p_land").value=p.landing_url;
+if(p.target_cpm_cny&&!_profTouched.p_cpm)document.getElementById("p_cpm").value=p.target_cpm_cny;}catch(e){}}
 // 自助改密：POST /api/account/password 早已实现，2026-10-27 才接上入口（孤儿端点分诊 P1）
 async function changePassword(){
 const o=document.getElementById("pw-old").value,n=document.getElementById("pw-new").value,n2=document.getElementById("pw-new2").value,msg=document.getElementById("pw-msg");
@@ -344,8 +351,17 @@ else{msg.textContent="修改失败: "+(d.error||"");UI.toast("修改失败: "+(d
 async function saveProfile(){
 const btn=document.querySelector("button[onclick=\"saveProfile()\"]");
 UI.withLoading(btn,async()=>{
+try{
 const r=await Auth.api("/api/advertiser/profile",{company:document.getElementById("p_company").value,tax_id:document.getElementById("p_tax").value,app_category:document.getElementById("p_cat").value,landing_url:document.getElementById("p_land").value,target_cpm_cny:Number(document.getElementById("p_cpm").value)||6},"PUT");
-const d=await r.json();UI.toast(d.ok?"账户信息已保存":"保存失败: "+(d.error||""),d.ok?"ok":"err");});}
+const d=await r.json();
+// 成功回显实际落库的落地页（2026-11-05 P1-2：让「已保存」可自证，不再只弹一个瞬时 toast）
+const pm=document.getElementById("p_msg");
+if(d.ok){const lu=(document.getElementById("p_land").value||"").trim();
+if(pm)pm.textContent="✓ 已保存（默认落地页: "+(lu||"未填")+"）";
+UI.toast("账户信息已保存","ok");}
+else{if(pm)pm.textContent="✗ 保存失败: "+(d.error||"");UI.toast("保存失败: "+(d.error||""),"err");}
+}catch(e){const pm=document.getElementById("p_msg");if(pm)pm.textContent="✗ 保存失败: "+(e&&e.message||e);throw e;}
+});}
 
 // 计费与支付：余额/阈值/自动充值/支付方式 统一走落库接口 /api/advertiser/settings
 async function loadSettings(){
@@ -1071,8 +1087,8 @@ loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 loadSettlement();
 </script>
-<script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/sitemap.js?v=56c71c4c76"></script>
+<script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

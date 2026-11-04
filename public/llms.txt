@@ -58,6 +58,11 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [开发者演示平台](https://dellai.xyz/media-demo.html)：19 种形态 + eCPM′ 排序 + 收益可视化。
 - 专项：[激励闭环](https://dellai.xyz/reward-demo.html) · [eCPM′ 演示](https://dellai.xyz/ecpm_demo.html) · [AI 原生位演示台](https://dellai.xyz/ai-native-demo.html) · [Prebid 端到端](https://dellai.xyz/index.html) · [全链路回归控制台](https://dellai.xyz/demo-console.html)。
 
+## Agent / MCP 接入（机器可读接口）
+
+- [Agent 工具面描述](https://dellai.xyz/api/agent/tools/mcp)：MCP tools/list 兼容 JSON，匿名可读。两个工具：discover_offers（用户意图 → 真实在投广告候选集，只读零计费，offer 带明示广告标识）、report_outcome（shown/clicked/converted 回执，进平台审计账本）。
+- 调用 discover_offers / report_outcome 需要账号令牌（先注册广告主并充值）；接入文档：[Agent / MCP 章节](https://dellai.xyz/docs.html#agent) · [OpenAPI 全目录](https://dellai.xyz/openapi.html)。
+
 ## 合规与信任
 
 - [合规与测试说明](https://dellai.xyz/compliance.html) · [安全](https://dellai.xyz/security.html) · [隐私政策](https://dellai.xyz/privacy.html) · [服务条款](https://dellai.xyz/terms.html)

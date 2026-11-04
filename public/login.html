@@ -165,7 +165,11 @@ function defaultRole(){
 }
 let role=defaultRole();
 function setRole(r){
-  role=r; localStorage.setItem('login_role_hint',r);
+  role=r;
+  // 管理员是内部身份，不作为「上次角色」持久化（2026-11-05 走查 P2-2）：
+  // 否则内网机器上用过一次 admin，之后每个访客打开登录页都默认停在管理员 tab——
+  // 正是 2026-10-20 走查要修的场景。admin 便捷进入走会话角色或 /login.html#admin 直达。
+  if(r==='admin') localStorage.removeItem('login_role_hint'); else localStorage.setItem('login_role_hint',r);
   [...$('roles').children].forEach(b=>b.classList.toggle('on',b.dataset.r===r));
   $('u').placeholder = r==='admin'?'管理员用户名':(r==='advertiser'?'广告主用户名（如 demobrand）':'开发者登录邮箱（如 you@example.com）');
   $('uh').textContent = r==='admin'?'全量后台 / 控制台 / 结算' : (r==='advertiser'?'登录后只看自己广告主的计划与数据' :'登录用邮箱，不是域名；登录后只看自己域名的流量与收益');
@@ -531,7 +535,7 @@ async function handleSSOCallback(){
 initSSO(); handleSSOCallback();
 </script>
 <!-- 全站共享页脚（兼站点地图） -->
-<script src="/footer.js?v=f836565f16"></script>
+<script src="/footer.js?v=cc20e2a95a"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>
 </html>
