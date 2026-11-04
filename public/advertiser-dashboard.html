@@ -24,7 +24,7 @@
   <div class="card">
     <div class="row">
       <div><label>回看天数</label><input id="ovDays" type="number" value="7" min="1" max="90"></div>
-      <div style="flex:0 0 auto"><button class="btn2" onclick="loadOverview()">刷新概览</button></div>
+      <div style="flex:0 0 auto"><button class="btn2" onclick="loadOverview();loadTrend()">刷新概览</button></div>
     </div>
     <div class="grid" id="ovGrid">
       <div class="stat"><div class="v" id="ov_imp">—</div><div class="l">曝光</div></div>
@@ -38,6 +38,16 @@
     </div>
     <div class="hint" id="ovAt"></div>
     <div class="hint" id="fmtStrip" style="margin-top:10px">—</div>
+  </div>
+
+  <!-- 逐日趋势（2026-11-05 走查：全站 0 时序图是对标 AppLovin dashboard 的最大呈现差距）。
+       数据 /api/advertiser/trend 与概览同口径（is_test=0），SVG 内联绘制零依赖。 -->
+  <div class="card">
+    <div class="row" style="align-items:center">
+      <h3 style="margin:0;font-size:14px;color:#c8ccd6">逐日趋势 <span class="hint" style="font-weight:400">（与概览同口径 · is_test=0）</span></h3>
+      <span class="hint" id="trNote" style="margin-left:auto"></span>
+    </div>
+    <div id="trBox" style="margin-top:10px" class="hint">加载中…</div>
   </div>
 
   <div class="card">
@@ -96,7 +106,57 @@ async function loadAttr(){
     box.innerHTML=h;
   }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
 }
-window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); loadFmtStrip(); });
+window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); loadFmtStrip(); loadTrend(); });
+
+/* ── 逐日趋势（SVG 内联，零依赖）────────────────────────────────────
+ * 曝光=紫线+浅紫面积（主指标，量级最大）；点击=绿线；转化=金线。
+ * 数据零时显示诚实空态；当天柱是截至当前的实时累计。刷新按钮联动 ovDays。 */
+const TR_COLORS = { impressions: '#a78bfa', clicks: '#34d399', conversions: '#fbbf24' };
+async function loadTrend(){
+  const box = document.getElementById('trBox');
+  if (!box) return;
+  const days = document.getElementById('ovDays').value || 7;
+  const d = await api('/api/advertiser/trend?days=' + encodeURIComponent(days));
+  if (d.error) { box.innerHTML = '<span style="color:#f87171">加载失败：' + d.error + '</span>'; return; }
+  const s = d.series || [];
+  const note = document.getElementById('trNote');
+  if (note) note.textContent = '近 ' + d.days + ' 天 · 当天为截至当前实时累计（日志落库最长延迟约 60 秒）';
+  const totImp = s.reduce((a, x) => a + x.impressions, 0);
+  if (!totImp) { box.innerHTML = '近 ' + d.days + ' 天暂无曝光——需要有已过审计划 + 余额才会参拍；有量后这里会出现逐日曲线。'; return; }
+  const W = 720, H = 180, PADL = 8, PADR = 8, PADT = 14, PADB = 26;
+  const iw = W - PADL - PADR, ih = H - PADT - PADB;
+  const maxImp = Math.max(...s.map(x => x.impressions), 1);
+  const X = i => s.length > 1 ? PADL + i * (iw / (s.length - 1)) : PADL + iw / 2;
+  const Y = (v, max) => PADT + ih - (v / max) * ih;
+  const line = (key, max) => s.map((x, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(x[key], max).toFixed(1)).join(' ');
+  const area = 'M' + PADL + ',' + (PADT + ih) + ' ' + line('impressions', maxImp).replace(/^M/, 'L') + ' L' + (PADL + iw) + ',' + (PADT + ih) + ' Z';
+  // 网格线（3 条）+ 日期轴（首/中/尾三个刻度，天多时隔一个标）
+  let grid = '';
+  for (let g = 0; g < 3; g++) {
+    const gy = PADT + ih * (g / 2);
+    grid += '<line x1="' + PADL + '" y1="' + gy + '" x2="' + (W - PADR) + '" y2="' + gy + '" stroke="#232733" stroke-width="1"/>';
+  }
+  const lblStep = s.length > 8 ? Math.ceil(s.length / 4) : 1;
+  let labels = '';
+  s.forEach((x, i) => {
+    if (i % lblStep !== 0 && i !== s.length - 1) return;
+    labels += '<text x="' + X(i) + '" y="' + (H - 8) + '" fill="#7f8c8d" font-size="10" text-anchor="middle">' + x.date.slice(5) + '</text>';
+  });
+  const dots = s.map((x, i) => '<circle cx="' + X(i) + '" cy="' + Y(x.impressions, maxImp) + '" r="2.5" fill="' + TR_COLORS.impressions + '"><title>' + x.date + ' 曝光 ' + x.impressions + ' · 花费 ¥' + x.spend_cny.toFixed(2) + '</title></circle>').join('');
+  const legend = '<span style="margin-right:14px"><span style="display:inline-block;width:10px;height:3px;background:' + TR_COLORS.impressions + ';vertical-align:middle;border-radius:2px"></span> 曝光</span>'
+    + '<span style="margin-right:14px"><span style="display:inline-block;width:10px;height:3px;background:' + TR_COLORS.clicks + ';vertical-align:middle;border-radius:2px"></span> 点击 ' + s.reduce((a, x) => a + x.clicks, 0) + '</span>'
+    + '<span style="margin-right:14px"><span style="display:inline-block;width:10px;height:3px;background:' + TR_COLORS.conversions + ';vertical-align:middle;border-radius:2px"></span> 转化 ' + s.reduce((a, x) => a + x.conversions, 0) + '</span>'
+    + '<span class="hint">合计花费 ¥' + s.reduce((a, x) => a + x.spend_cny, 0).toFixed(2) + '</span>';
+  box.innerHTML = '<div style="overflow-x:auto"><svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;min-width:520px;height:auto;display:block" role="img" aria-label="逐日投放趋势">'
+    + grid
+    + '<path d="' + area + '" fill="rgba(167,139,250,.12)"/>'
+    + '<path d="' + line('impressions', maxImp) + '" fill="none" stroke="' + TR_COLORS.impressions + '" stroke-width="2"/>'
+    + '<path d="' + line('clicks', maxImp) + '" fill="none" stroke="' + TR_COLORS.clicks + '" stroke-width="1.5"/>'
+    + '<path d="' + line('conversions', maxImp) + '" fill="none" stroke="' + TR_COLORS.conversions + '" stroke-width="1.5"/>'
+    + dots + labels
+    + '</svg></div>'
+    + '<div style="font-size:12px;color:#9aa0ad;margin-top:6px">' + legend + '</div>';
+}
 /* 分形态效果速览（2026-11-03 真实运营轮）：KPI 是总量，形态是结构——广告主第一屏就要能
  * 回答「ai_task/ai_result 与激励视频比怎么样」。dims=format 的 API 一直在，此前只藏在报表页；
  * 与 adv-report「分形态效果速览」卡同源同口径。 */
@@ -126,8 +186,8 @@ async function loadFmtStrip(){
    本页不再重复拉取同一份报告；?copilot= 深链与右下角 Copilot 抽屉仍在本页可用。 */
 </script>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/copilot-widget.js?v=7defda2696"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

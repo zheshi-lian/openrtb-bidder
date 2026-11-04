@@ -1708,6 +1708,79 @@ app.get('/api/advertiser/overview', security.requireAuth('admin', 'advertiser'),
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ── 逐日趋势（2026-11-05 走查 P1：全站 0 时序图，AppLovin dashboard 是图表优先）──
+// 口径与 /overview 完全一致（is_test=0 + 广告主作用域），只是按天拆开；缺数日补零，
+// 前端不用自己拼时间轴。双子查询各自按天聚合，避免扇出乘法（同 me 端点教训）。
+app.get('/api/advertiser/trend', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = await resolveAdvScope(req);
+  if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前账号无任何广告主计划）' });
+  const days = Math.min(30, Math.max(1, Number(req.query.days) || 7));
+  try {
+    const [imp] = await pool.query(`
+      SELECT DATE(w.created_at) d, COUNT(DISTINCT w.imp_id) imp, COALESCE(SUM(w.price_micros),0) spend
+      FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
+      WHERE a.advertiser LIKE ? AND w.is_test=0 AND w.created_at > NOW()-INTERVAL ? DAY
+      GROUP BY DATE(w.created_at)`, [adv, days]).catch(() => []);
+    const [clk] = await pool.query(`
+      SELECT DATE(c.created_at) d, COALESCE(SUM(c.type='click'),0) clicks, COALESCE(SUM(c.type='conversion'),0) conv
+      FROM conv_log c JOIN adv_campaign a ON a.id=c.campaign_id
+      WHERE a.advertiser LIKE ? AND c.created_at > NOW()-INTERVAL ? DAY
+      GROUP BY DATE(c.created_at)`, [adv, days]).catch(() => []);
+    // mysql2 把 DATE() 返回成本地零点的 Date 对象——必须用本地时区格式化回 YYYY-MM-DD，
+    // 不能 String(r.d)（会得到 "Wed Nov 05 2026 00:00:00 GMT+0800"），也不能 toISOString
+    // （本地零点转 UTC 会倒退一天）。键不一致 = 合并全空 = 图表永远空态（2026-11-05 实测踩坑）。
+    const dkey = (d) => {
+      if (d instanceof Date) return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      return String(d).slice(0, 10);
+    };
+    const impMap = new Map((imp || []).map(r => [dkey(r.d), r]));
+    const clkMap = new Map((clk || []).map(r => [dkey(r.d), r]));
+    const series = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400000);
+      const key = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+      const wi = impMap.get(key) || {}, wc = clkMap.get(key) || {};
+      series.push({
+        date: key,
+        impressions: Number(wi.imp) || 0,
+        spend_cny: +(Number(wi.spend) || 0) / 1e6,
+        clicks: Number(wc.clicks) || 0,
+        conversions: Number(wc.conv) || 0,
+      });
+    }
+    res.json({ ok: true, advertiser: adv, days, series,
+      note: '逐日口径与概览一致（is_test=0）；当天为截至当前的实时累计，日志批量落库最长延迟约 60 秒。' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── 计划行内指标（2026-11-05 走查：AppLovin 列表行内即花费/曝光/CTR，dellai 要跳报表才知道）──
+// 供 campaigns.html 列表异步装饰（同学习期徽标模式）；双子查询防扇出，口径 is_test=0。
+app.get('/api/advertiser/campaign-metrics', security.requireAuth('admin', 'advertiser'), async (req, res) => {
+  const adv = await resolveAdvScope(req);
+  if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前账号无任何广告主计划）' });
+  const days = Math.min(30, Math.max(1, Number(req.query.days) || 7));
+  try {
+    const [rows] = await pool.query(`
+      SELECT a.id,
+             COALESCE(b.imp,0) impressions,
+             COALESCE(b.spent,0)/1e6 spend_cny,
+             COALESCE(cv.clicks,0) clicks,
+             COALESCE(cv.conversions,0) conversions
+      FROM adv_campaign a
+      LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
+                 FROM bid_win_log WHERE is_test=0 AND created_at > NOW()-INTERVAL ? DAY GROUP BY campaign_id) b ON b.campaign_id=a.id
+      LEFT JOIN (SELECT campaign_id, SUM(type='click') clicks, SUM(type='conversion') conversions
+                 FROM conv_log WHERE created_at > NOW()-INTERVAL ? DAY GROUP BY campaign_id) cv ON cv.campaign_id=a.id
+      WHERE a.advertiser LIKE ? AND a.is_test=0 AND COALESCE(a.deleted,0)=0`, [days, days, adv]);
+    const list = (rows || []).map(r => {
+      const imp = Number(r.impressions) || 0, clk = Number(r.clicks) || 0;
+      return { id: Number(r.id), impressions: imp, spend_cny: +(Number(r.spend_cny) || 0).toFixed(2),
+        clicks: clk, conversions: Number(r.conversions) || 0, ctr: imp ? +(clk / imp * 100).toFixed(2) : 0 };
+    });
+    res.json({ ok: true, advertiser: adv, days, campaigns: list });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── 留存 Cohort（对标 AppLovin Cohort：D0/D7/D14/D28）──
 // 第一性原理：广告主打的是"用户终身价值"，只有看清「获客日 → 第 N 日仍活跃」的留存曲线，
 // 才能把 CPM/CPA 出价校准到真实 LTV，否则 ROI 预测永远是拍脑袋。
