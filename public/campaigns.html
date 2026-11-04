@@ -2221,6 +2221,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  + (list.length && !_shown ? '（该状态下没有计划）' : '');
  updateBulkCnt(); // 行重建后勾选计数要跟着重置
  decorateLearning(); // 学习期徽标（异步，不阻塞列表渲染）
+ decorateMetrics(); // 行内 7 日投放指标（异步，不阻塞列表渲染）
  lastCreatedId = 0; // 高亮一次后重置
  renderTodoBar(list);
  renderReadyBar(list); // 不 await：清单里有独立的余额请求，别拖慢列表渲染
@@ -2272,6 +2273,46 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  const stTxt = (tr.cells[14] || {}).textContent || '';
  if (!/投放中/.test(stTxt) || /沙箱/.test(stTxt)) return;
  td.insertAdjacentHTML('beforeend', learnBadge(map[cid]));
+ });
+ }
+ // ════════════════════════════════════════════════════════════════════
+ // 行内投放指标（2026-11-05 走查对标 AppLovin：列表行内即花费/曝光/CTR，不用跳报表）。
+ // 同 decorateLearning 模式：列表先渲染，指标异步装饰进「剩余预算」格，5 分钟缓存。
+ // 数据 /api/advertiser/campaign-metrics 与概览同口径（is_test=0、双子查询防扇出）。
+ // ════════════════════════════════════════════════════════════════════
+ let _mtrCache = { ts: 0, map: {}, days: 7 };
+ async function loadMetricsMap(){
+ const days = 7;
+ if (Date.now() - _mtrCache.ts < 300000 && _mtrCache.days === days) return _mtrCache.map;
+ try {
+ const d = await fetch('/api/advertiser/campaign-metrics?days=' + days).then(r=>r.json());
+ if (d && d.ok && Array.isArray(d.campaigns)) {
+ const m = {};
+ d.campaigns.forEach(x => { m[x.id] = x; });
+ _mtrCache = { ts: Date.now(), map: m, days: days };
+ }
+ } catch(e){}
+ return _mtrCache.map;
+ }
+ async function decorateMetrics(){
+ const map = await loadMetricsMap();
+ document.querySelectorAll('#tbl tbody tr').forEach(tr => {
+ if (tr.dataset.mtr) return;
+ const ck = tr.querySelector('input.campck');
+ if (!ck) return;
+ const cid = Number(ck.value) || 0;
+ const m = map[cid];
+ if (!m) return;
+ tr.dataset.mtr = '1';
+ const td = tr.cells[3]; // 剩余预算(元) 格
+ if (!td) return;
+ const has = m.impressions > 0 || m.clicks > 0 || m.conversions > 0 || m.spend_cny > 0;
+ const line = has
+ ? ('7日: ¥' + Number(m.spend_cny||0).toFixed(2) + ' · ' + m.impressions + '曝光'
+ + (m.clicks ? (' · CTR ' + m.ctr + '%') : '')
+ + (m.conversions ? (' · ' + m.conversions + '转化') : ''))
+ : '7日: 暂无投放';
+ td.insertAdjacentHTML('beforeend', '<div style="font-size:10.5px;color:' + (has ? '#9aa0ad' : '#5b6270') + ';margin-top:3px;white-space:nowrap">' + line + '</div>');
  });
  }
  async function archiveCampaign(id, archived){
@@ -2988,8 +3029,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 </div>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/console_top.js?v=c9df5d9130"></script>
-<script src="/domainnav.js?v=1926a0f337"></script>
+<script src="/console_top.js?v=caadd2bca0"></script>
+<script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/copilot-widget.js?v=7defda2696"></script>
