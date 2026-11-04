@@ -66,6 +66,10 @@
   /* 生成中转圈 */
   .spinner{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin:20px auto}
   @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 2026-11-05 走查：主按钮加载态只有文字变化——disabled 时加内联 spinner（不影响其他按钮） */
+  #go:disabled::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:alSpin .8s linear infinite}
+  @keyframes alSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -127,7 +131,7 @@
   <div class="gallery" id="gallery"><div class="muted">还没有作品，生成第一张吧</div></div>
 </div>
 
-<script src="/subscribe-card.js?v=20261105b" data-product="image-tool" defer></script>
+<script src="/subscribe-card.js?v=59619093c1" data-product="image-tool" defer></script>
 <script src="/qrcode.min.js"></script>
 <script src="/nav.js?v=08d72ee5e7"></script>
 <script src="/footer.js?v=f836565f16"></script>

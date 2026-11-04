@@ -77,6 +77,10 @@
   @keyframes cardBounce{0%{transform:scale(1)}45%{transform:scale(1.045)}100%{transform:scale(1)}}
   .acts-tip{margin:6px 0 0;font-size:12px;color:#9aa0ad}
   .acts-tip .cheer{color:#c4b5fd}
+
+  /* 2026-11-05 走查：主按钮加载态只有文字变化——disabled 时加内联 spinner（不影响其他按钮） */
+  #goBtn:disabled::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:alSpin .8s linear infinite}
+  @keyframes alSpin{to{transform:rotate(360deg)}}
 </style>
 <link rel="canonical" href="https://dellai.xyz/tool/astrology.html">
 <script src="/share-card-core.js?v=b5f831fa41"></script>
@@ -134,7 +138,7 @@
   </div>
 </div>
 
-<script src="/subscribe-card.js?v=20261105b" data-product="astrology" defer></script>
+<script src="/subscribe-card.js?v=59619093c1" data-product="astrology" defer></script>
 <script src="/sitemap.js"></script>
 <script src="/ai-stream.js"></script>
 <script src="/nav.js?v=08d72ee5e7"></script>

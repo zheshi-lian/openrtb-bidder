@@ -59,6 +59,10 @@
     background:#13151c;color:#c8ccd6;font-size:13px;cursor:pointer;font-family:inherit;transition:.15s}
   .pub:hover{border-color:var(--acc2);color:#fff}
   .pub.hot{background:rgba(139,92,246,.16);border-color:#8b5cf6;color:#c4b5fd;font-weight:600}
+
+  /* 2026-11-05 走查：主按钮加载态只有文字变化——disabled 时加内联 spinner（不影响其他按钮） */
+  #go:disabled::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:alSpin .8s linear infinite}
+  @keyframes alSpin{to{transform:rotate(360deg)}}
 </style>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
 <link rel="canonical" href="https://dellai.xyz/tool/writing-assistant.html">
@@ -418,7 +422,7 @@
   };
 })();
 </script>
-<script src="/subscribe-card.js?v=20261105b" data-product="writing" defer></script>
+<script src="/subscribe-card.js?v=59619093c1" data-product="writing" defer></script>
 <script src="/sitemap.js"></script>
 <script src="/ai-stream.js"></script>
 <script src="/nav.js?v=08d72ee5e7"></script>

@@ -78,13 +78,21 @@ app.post('/api/public/app-report', async (req, res) => {
   }
 
   // 逐个抓 app-ads.txt，取授权关系最多的那个（同一开发者常有多个候选域名）
+  // 2026-11-05 走查修复：6 候选串行 × 每域最多 2 次 × 8s 超时，外网受限时最坏 96s+，
+  // 而前端承诺「约需 3-10 秒」。改为：候选域并行抓取 + 商店两区查询与抓取并行，
+  // 总耗时被单次抓取超时封顶（≤16s），不再随候选数量线性放大。
+  const [crawlResults, storeResults] = await Promise.all([
+    Promise.all(cands.slice(0, 6).map(d => sdkIntel.crawlAppAdsTxtSmart(d))),
+    Promise.all(['cn', 'us'].map(cc =>
+      storeIntel.fetchStore({ bundle, name, country: cc }).catch(e => ({ error: String(e && e.message || e) })))),
+  ]);
   const attempts = [];
   let best = null;
-  for (const d of cands.slice(0, 6)) {
-    const r = await sdkIntel.crawlAppAdsTxtSmart(d);
+  cands.slice(0, 6).forEach((d, i) => {
+    const r = crawlResults[i];
     attempts.push({ domain: d, ok: !r.error, count: r.count || 0, url: r.url, systems: r.systems || [], error: r.error });
     if (!r.error && (!best || (r.count || 0) > (best.count || 0))) best = r;
-  }
+  });
 
   // 商店元数据（iTunes 官方 API，公开可用）
   // ⚠ 必须校验 bundleId：iTunes 是按【名称】模糊搜索的，搜 "Spotify" 会返回
@@ -92,17 +100,14 @@ app.post('/api/public/app-report', async (req, res) => {
   // 别的 App 的信息当成查询结果呈现 —— 那是在制造假情报，比没有更糟。
   // 所以：bundleId 不匹配时只提示"未匹配到同名 App"，不展示其名称/开发者。
   let store = null, storeError = '', storeMismatch = false;
-  // 商店查询走两个区：很多 App 的 bundleId 只在美区能按名称搜到（cn 区搜 "Duolingo"
-  // 返回的不是本体）。宁可多一次公开 API 调用，也不要给出查不到的结果。
-  for (const cc of ['cn', 'us']) {
-    try {
-      const rec = await storeIntel.fetchStore({ bundle, name, country: cc });
-      if (rec && rec.found && rec.bundle_matched) { store = rec; storeError = ''; break; }
-      if (rec && rec.found && !storeMismatch) {
-        storeMismatch = true;
-        storeError = 'iTunes 未按包名精确匹配到（名称搜索返回的是 ' + rec.store_name + '，已拒纳）';
-      } else if (!storeError) storeError = (rec && rec.error) || '未找到';
-    } catch (e) { if (!storeError) storeError = String(e && e.message || e); }
+  // 商店查询走两个区（上面已与抓取并行发出）：很多 App 的 bundleId 只在美区能按名称搜到
+  //（cn 区搜 "Duolingo" 返回的不是本体）。宁可多一次公开 API 调用，也不要给出查不到的结果。
+  for (const rec of storeResults) {
+    if (rec && rec.found && rec.bundle_matched) { store = rec; storeError = ''; break; }
+    if (rec && rec.found && !storeMismatch) {
+      storeMismatch = true;
+      storeError = 'iTunes 未按包名精确匹配到（名称搜索返回的是 ' + rec.store_name + '，已拒纳）';
+    } else if (!storeError) storeError = (rec && rec.error) || '未找到';
   }
 
   // 是否授权我方（dellai.xyz）：这是 BD 判定的核心信号

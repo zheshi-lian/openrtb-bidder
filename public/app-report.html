@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark" id="early-dark-meta">
-<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
+<style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}
+  /* 2026-11-05 走查：主按钮加载态只有文字变化——disabled 时加内联 spinner（不影响其他按钮） */
+  #btnGo:disabled::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:alSpin .8s linear infinite}
+  @keyframes alSpin{to{transform:rotate(360deg)}}
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App 广告技术栈情报 · 免费查询</title>
 <meta name="description" content="免费查询任意 App 的广告技术栈：输入包名，实时抓取官网 app-ads.txt 与商店信息，看它接了哪些广告 SDK、授权了哪些买方平台，并对标竞品变现配置。免注册。">
@@ -401,7 +405,7 @@ function renderTelemetry(b){
 </script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/sitemap.js?v=d8edef123e"></script>
-<script src="/nav.js?v=6362ee6ca2"></script>
+<script src="/nav.js?v=08d72ee5e7"></script>
 <script src="/footer.js?v=f836565f16"></script>
 <script src="/track.js?v=1de411a34b" data-app="site" defer></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>

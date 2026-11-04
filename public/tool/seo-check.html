@@ -30,6 +30,10 @@
  .rep b{color:var(--fg)}
  .small{font-size:12px;color:var(--mut)}
  a{color:var(--acc2)}
+
+  /* 2026-11-05 走查：主按钮加载态只有文字变化——disabled 时加内联 spinner（不影响其他按钮） */
+  #btn-seo-check:disabled::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:alSpin .8s linear infinite}
+  @keyframes alSpin{to{transform:rotate(360deg)}}
 </style>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
@@ -247,7 +251,7 @@
  })();
 </script>
 <script src="/sitemap.js"></script>
-<script src="/nav.js?v=6362ee6ca2"></script>
+<script src="/nav.js?v=08d72ee5e7"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=f836565f16"></script>
 

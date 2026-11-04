@@ -124,7 +124,7 @@
 </div>
 
 <script src="/share-card-core.js?v=b5f831fa41"></script>
-<script src="/subscribe-card.js?v=20261105b" data-product="tarot" defer></script>
+<script src="/subscribe-card.js?v=59619093c1" data-product="tarot" defer></script>
 <script src="/sitemap.js"></script>
 <script src="/ai-stream.js"></script>
 <script src="/nav.js?v=08d72ee5e7"></script>
@@ -223,7 +223,13 @@
         '<div class="face back">✦<small>TAROT</small></div>' +
         '<div class="face front"><div class="sym"></div><div><div class="nm"></div><div class="pos"></div></div></div></div>';
       d.onclick = (function (card, el) {
-        return function () { doFlip(el, card, true); };
+        return function () {
+          // 2026-11-05 走查：未抽牌（或「再抽一次」后）点牌面原是静默 no-op——
+          // 用户对牌的唯一直觉就是点它。改为就地触发抽牌（500ms 洗牌仪式保留，二击翻牌）；
+          // goBtn 洗牌中为 disabled，连点天然防重入。
+          if (!card) { try { goBtn.click(); } catch (e) {} return; }
+          doFlip(el, card, true);
+        };
       })(drawn[i], d);
       tableEl.appendChild(d);
     }
