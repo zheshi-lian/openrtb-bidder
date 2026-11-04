@@ -74,6 +74,17 @@
 
 - **anticheat/debug 撤销立项**：修复轮读码发现该端点已有 IP 级限流（10 次/分钟，server.js antiProbeOk）+ 响应范围刻意收窄，且代码注释记录了「故意不鉴权」的冷启动权衡——审计时未读实现误报为 P2。教训入档：**端点级审计结论必须先读 handler 实现**（中间件扫描会双误报：漏 handler 内鉴权，也漏已有限流）。
 
+### 3.5 修复轮二（164ba54 + 92da0aa）——gate 层两处真问题
+
+浏览器实测发现审计报告 2.3 的「访客直进 admin 域=空壳」表述不准：**console_top.gate() 一直在跑且访客会被跳登录页**。实测揪出两个真问题并修复：
+
+1. **reports.html 访客模式被 gate 误杀（回归）**：演示路线第④站的「公开对账样例」是 10-30 刻意设计（演示模块访客可见原则），但 gate 把访客踢到登录页——设计能力实际已死。修复：sitemap 该 links 加 `public: true`（PAGE_ROLE 构建器跳过 public 项）+ 构建器补「域父页被 public 链接指到时同样豁免」（reports.html 即域父页，只改链接不生效的坑）。实测：访客可见公开样例 + 16 行结算表。
+2. **admin 域只查登录不查角色**：gate 条件 `req !== 'admin' && ...` 短路了 admin 页的角色检查——广告主/开发者账号撞运营台直接放行（看到整页空壳 + 满屏 401）。修复：admin 域要求 `me.type==='admin'`，其他角色走 blockCross 说明层（讲清链路隔离 + 回工作台/切换账号按钮）。实测：publisher 撞 /console.html 出说明层，admin 正常。
+
+另：**skan/schema + aggregate 补 requireAuth('admin','advertiser')**——ROLE_PREFIXES 前缀守卫没盖到 /api/skan/*（同域 incrementality/identity 都被拦），任意 campaign_id 可读；Apple 回传走 POST /api/skan/postback（ECDSA 验签）不受影响。
+
+**缓存注意**：HTML 仍是 60s+SWR 的刻意缓存策略（10-30 目录页点击速度优化），改完验证要用 cache-buster 或等 ≤15 分钟传播；本次验证全程用 `?_=ts` 穿透。
+
 ---
 
 ## 四、对标小结（AppLovin 会公开什么，我们公开什么）
