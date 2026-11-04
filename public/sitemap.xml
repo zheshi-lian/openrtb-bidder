@@ -149,6 +149,18 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://dellai.xyz/tool/tarot.html</loc>
+    <lastmod>2026-11-05</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://dellai.xyz/tool/star-cal.html</loc>
+    <lastmod>2026-11-05</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://dellai.xyz/tool/writing-assistant.html</loc>
     <lastmod>2026-10-20</lastmod>
     <changefreq>weekly</changefreq>
