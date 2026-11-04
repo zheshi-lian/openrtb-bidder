@@ -3840,6 +3840,7 @@ require('./routes_smb_osint')({ app, pool, security, smbBenchmark, osintRadar })
 require('./routes_smb_event')({ app, pool, security, smbEvent });
 require('./routes_voc')({ app, security, vocCleanroom });
 require('./routes_curve2_device')({ app, pool, security }); // 第二曲线实验模块：虚拟设备模拟器 + Agent 调用台账（设备为模拟器，流水为真账；仅本实验模块使用）
+require('./routes_growth_sop')({ app, pool, security }); // AI 增长 SOP 自投工作台：dellai 自投开发者获客实证（真实扣费¥50日帽；只做编排+漏斗只读聚合，计划创建走既有 /api/campaign）
 require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor, rate }); // P0/P1：填充率监控 / Bid Landscape / 动态底价建议（2026-10-19）
 // 需求 v1 · D3：媒体自助 ads.txt / app-ads.txt（GET /api/publisher/ads-txt、POST .../verify），
 // 以及运营侧 seller_id 格式统一与测试数据清理（POST /api/admin/trust/normalize-seller-ids）。

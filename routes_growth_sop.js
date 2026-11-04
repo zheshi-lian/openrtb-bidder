@@ -1,0 +1,264 @@
+/**
+ * AI 增长 SOP · 自投工作台（2026-11-05）—— HTTP 路由
+ * ---------------------------------------------------------------
+ * 上一轮对话把「AI 增长确定性 SOP」定为对外叙事，本路由是其第一次端到端实证：
+ * dellai 用自己的广告系统给自己的开发者注册页投流（真实扣费、¥50 日帽）。
+ *
+ * 边界纪律：
+ *  · 编排层，不碰竞价/计费内核：计划创建走既有 POST /api/campaign（前端直调，
+ *    合规预检/ownKeyOf/start_date 默认全部复用）；本文件只做状态机与漏斗只读聚合。
+ *  · 归因不新建口径（密度轮曝光双计教训）：曝光/花费=bid_win_log(billable=1)、
+ *    点击=conv_log(type='click')、注册=accounts.reg_utm_*（reg_attrib first-touch）、
+ *    aha(MCP 首次调用)=agent_tool_log.caller（= req.account.u，可与注册账号 join）。
+ *  · state 用 TEXT 列存 JSON（不用 JSON 列，规避 safeJson 双重解析坑），自行 parse。
+ *
+ * 挂载（server.js）：require('./routes_growth_sop')({ app, pool, security });
+ */
+const llm = require('./llm');
+
+const UTM_SOURCE = 'dellai-sop';
+const UTM_MEDIUM = 'self';
+const UTM_CAMPAIGN = 'sop_selfdev';
+
+const DEFAULT_CONFIG = {
+  target_cpa_cny: 30,      // 单注册成本阈值：超过即出「建议暂停/提价」
+  budget_cny: 50,          // 总预算（元）
+  daily_cap_cny: 50,       // 日帽（元）——真实扣费护栏，对齐 MCP 护栏口径
+  target_cpm_cny: 15,      // 建议名义价：起量公式口径（≥ 同场老计划 × 1.4）
+  cpm_max_cny: 40,         // 提价动作上限（防手滑把 CPM 抬上天）
+};
+
+// LLM 不可用时的启发式兜底文案（开发者受众，禁邮箱/联系方式）
+const FALLBACK_VARIANTS = [
+  { title: '让你的 AI 产品自己赚钱', subtitle: 'AI 原生广告位：答案赞助、任务奖励、意图闭环，注册即接 API。', cta: '免费接入' },
+  { title: '广告主找上门，你只管接', subtitle: '平台已带真实在投计划，开发者入驻后当天可跑通首笔分成。', cta: '注册开发者' },
+  { title: '把 Agent 变现的最短路径', subtitle: 'MCP 工具面 + S2S 归因 + 透明对账，从注册到首笔成交全链路打通。', cta: '开始接入' },
+];
+
+module.exports = function register(ctx) {
+  const { app, pool, security } = ctx || {};
+  if (!app || !pool || !security) throw new Error('[routes_growth_sop] missing ctx: app/pool/security');
+  const AUTH = security.requireAuth('admin', 'advertiser');
+  const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ ok: false, error: e.message }); } };
+
+  // ── state（单行表，TEXT 存 JSON 自行 parse，规避 JSON 列双重解析）─────────
+  let ready = null;
+  function ensureTable() {
+    if (!ready) {
+      ready = pool.query(`CREATE TABLE IF NOT EXISTS growth_sop_state (
+        id INT PRIMARY KEY,
+        config TEXT NULL,
+        variants TEXT NULL,
+        campaign_id INT DEFAULT 0,
+        log MEDIUMTEXT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )`).then(() => pool.query('INSERT IGNORE INTO growth_sop_state (id, config) VALUES (1, ?)', [JSON.stringify(DEFAULT_CONFIG)])).catch(e => { ready = null; throw e; });
+    }
+    return ready;
+  }
+  function safeParse(s, fallback) {
+    try { const v = typeof s === 'string' ? JSON.parse(s) : s; return (v && typeof v === 'object') ? v : fallback; } catch (e) { return fallback; }
+  }
+  async function loadState() {
+    await ensureTable();
+    const [[r]] = await pool.query('SELECT * FROM growth_sop_state WHERE id=1');
+    return {
+      config: Object.assign({}, DEFAULT_CONFIG, safeParse(r && r.config, {})),
+      variants: safeParse(r && r.variants, []),
+      campaign_id: Number((r && r.campaign_id) || 0),
+      log: safeParse(r && r.log, []),
+    };
+  }
+  async function saveState(patch) {
+    const cur = await loadState();
+    const next = Object.assign({}, cur, patch);
+    await pool.query('UPDATE growth_sop_state SET config=?, variants=?, campaign_id=?, log=? WHERE id=1',
+      [JSON.stringify(next.config), JSON.stringify(next.variants), next.campaign_id, JSON.stringify((next.log || []).slice(-50))]);
+    return next;
+  }
+  async function appendLog(req, action, detail) {
+    const cur = await loadState();
+    const entry = { ts: new Date().toISOString(), by: String((req.account && req.account.u) || ''), action, detail: detail || '' };
+    return saveState({ log: (cur.log || []).concat([entry]).slice(-50) });
+  }
+
+  // ── 漏斗只读聚合（三层归因全用既有单一事实源）─────────────────────────
+  // 每层独立 try/catch：表/列缺失（首日无人调用 MCP 等）降级为 0，不让整条漏斗挂掉。
+  async function q(sql, args) { try { const [rows] = await pool.query(sql, args); return rows; } catch (e) { return []; } }
+
+  async function computeFunnel(campaignId, days) {
+    const since = new Date(Date.now() - days * 86400000);
+    const sinceStr = since.toISOString().slice(0, 19).replace('T', ' ');
+    const [win] = await q('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN billable=1 THEN price_micros ELSE 0 END),0) AS spend FROM bid_win_log WHERE campaign_id=? AND created_at>=?', [campaignId, sinceStr]);
+    const [clk] = await q("SELECT COUNT(*) AS n FROM conv_log WHERE campaign_id=? AND type='click' AND created_at>=?", [campaignId, sinceStr]);
+    const regs = await q('SELECT COALESCE(reg_utm_content,\'\') AS v, COUNT(*) AS n FROM accounts WHERE reg_utm_campaign=? AND reg_utm_source=? AND created_at>=? GROUP BY reg_utm_content', [UTM_CAMPAIGN, UTM_SOURCE, sinceStr]);
+    const regTotal = regs.reduce((s, r) => s + Number(r.n || 0), 0);
+    // aha = 注册账号的首次 MCP 调用（agent_tool_log.caller 即登录账号标识）
+    const [aha] = await q('SELECT COUNT(DISTINCT l.caller) AS n FROM agent_tool_log l WHERE l.caller IN (SELECT username FROM accounts WHERE reg_utm_campaign=? AND reg_utm_source=?) AND l.created_at>=?', [UTM_CAMPAIGN, UTM_SOURCE, sinceStr]);
+    const spendCny = Number(win.spend || 0) / 1e6;
+    const impressions = Number(win.n || 0), clicks = Number(clk.n || 0);
+    return {
+      window_days: days,
+      impressions, clicks, registers: regTotal, aha_calls: Number(aha.n || 0),
+      spend_cny: Math.round(spendCny * 1000) / 1000,
+      ctr: impressions ? Math.round(clicks / impressions * 10000) / 10000 : 0,
+      cpa_register_cny: regTotal ? Math.round(spendCny / regTotal * 100) / 100 : null,
+      cpa_aha_cny: Number(aha.n || 0) ? Math.round(spendCny / Number(aha.n) * 100) / 100 : null,
+      by_variant: regs.map(r => ({ utm_content: r.v || '(空)', registers: Number(r.n || 0) })),
+    };
+  }
+
+  async function campaignRow(campaignId) {
+    if (!campaignId) return null;
+    const [c] = await q('SELECT id,name,advertiser,status,review_status,is_test,budget_micros,daily_cap_micros,target_cpm_micros,landing_url FROM adv_campaign WHERE id=? AND COALESCE(deleted,0)=0', [campaignId]);
+    return c || null;
+  }
+
+  // ── 端点 ─────────────────────────────────────────────────────────────
+  app.get('/api/growth-sop/status', AUTH, wrap(async (req) => {
+    const st = await loadState();
+    const camp = await campaignRow(st.campaign_id);
+    const funnel = camp ? await computeFunnel(st.campaign_id, 1) : null; // 当日快照，护栏用
+    const steps = {
+      s1_goal: true,
+      s2_creative: (st.variants || []).length > 0,
+      s3_launch: !!camp,
+      s4_funnel: !!camp && !!funnel,
+      s5_learn: !!(camp && funnel && funnel.impressions > 0),
+      s6_brief: !!(camp && funnel && funnel.impressions > 0),
+    };
+    return {
+      ok: true, config: st.config, variants: st.variants, campaign: camp, log: st.log, steps,
+      guard: camp && funnel ? {
+        spend_today_cny: funnel.spend_cny,
+        daily_cap_cny: Number(camp.daily_cap_micros || 0) / 1e6,
+        cpa_register_cny: funnel.cpa_register_cny,
+        review_status: camp.review_status, delivery_status: Number(camp.status) === 1 ? 'on' : 'paused',
+      } : null,
+    };
+  }));
+
+  app.post('/api/growth-sop/config', AUTH, wrap(async (req) => {
+    const b = req.body || {};
+    const st = await loadState();
+    const next = Object.assign({}, st.config);
+    for (const k of ['target_cpa_cny', 'budget_cny', 'daily_cap_cny', 'target_cpm_cny', 'cpm_max_cny']) {
+      if (b[k] != null) { const v = Number(b[k]); if (Number.isFinite(v) && v >= 0) next[k] = v; }
+    }
+    await saveState({ config: next });
+    await appendLog(req, 'config', JSON.stringify(next));
+    return { ok: true, config: next };
+  }));
+
+  // ② 素材生成：LLM 批量变体（generateAbVariants 内部已带启发式回落），逐条去联系方式
+  app.post('/api/growth-sop/creative/gen', AUTH, wrap(async (req) => {
+    const b = req.body || {};
+    const desc = String(b.product_desc || 'dellai（AppLink）AI 原生广告平台面向开发者的入驻推广：把广告做成 AI 产品里的答案赞助与任务奖励，开发者注册后接 API/MCP 即可获得真实在投广告主与透明分成。').trim();
+    const n = Math.min(5, Math.max(2, Number(b.n || 3)));
+    let ideas = [];
+    try { ideas = await llm.generateAbVariants(desc, ['native'], n, { app_category: 'tools', goal: 'signup' }); }
+    catch (e) { ideas = []; }
+    if (!Array.isArray(ideas)) ideas = [];
+    // 质量闸门：启发式回落会产出「整段产品描述当标题 + 通用营销话术」的变体，
+    // 演示时不能见人。标题过长/话术撞黑名单/复述产品描述的一律丢弃，不足 2 条则整体用兜底文案。
+    const generic = /(效率提升|专业高效|快速抢占|千万用户|共同选择|限时|仅限前)/;
+    ideas = ideas.filter(v => v && v.title && String(v.title).length <= 40 && !generic.test(String(v.title) + String(v.subtitle || ''))
+      && String(v.title).indexOf('dellai（AppLink）') < 0);
+    if (ideas.length < 2) ideas = FALLBACK_VARIANTS.slice(0, n);
+    const bad = /(mailto:|[\w.+-]+@[\w-]+\.[a-z]{2,})/i;   // 禁邮箱/联系方式进素材（既有纪律）
+    const variants = ideas.filter(Boolean).map((v, i) => ({
+      id: 'sopv' + (i + 1),
+      title: String(v.title || '').slice(0, 60),
+      subtitle: String(v.subtitle || v.body || '').slice(0, 120),
+      cta: String(v.cta || '免费接入').slice(0, 16),
+    })).filter(v => v.title && !bad.test(v.title + v.subtitle + v.cta));
+    if (!variants.length) variants = FALLBACK_VARIANTS.slice(0, n).map((v, i) => Object.assign({ id: 'sopv' + (i + 1) }, v));
+    await saveState({ variants });
+    await appendLog(req, 'creative_gen', variants.length + ' 个变体');
+    return { ok: true, variants };
+  }));
+
+  // ③ bind：前端用既有 POST /api/campaign 建好真实计划后回填 id（校验存在且未删）
+  app.post('/api/growth-sop/bind', AUTH, wrap(async (req) => {
+    const cid = Number((req.body || {}).campaign_id) || 0;
+    const camp = await campaignRow(cid);
+    if (!camp) return { ok: false, error: 'campaign_not_found' };
+    await saveState({ campaign_id: cid });
+    await appendLog(req, 'bind', 'campaign #' + cid + ' ' + camp.name);
+    return { ok: true, campaign: camp };
+  }));
+
+  // ⑤ 护栏动作：只允许操作绑定的那一条计划；暂停/恢复/提价，全程审计
+  app.post('/api/growth-sop/action', AUTH, wrap(async (req) => {
+    const b = req.body || {};
+    const st = await loadState();
+    if (!st.campaign_id) return { ok: false, error: 'no_bound_campaign' };
+    const type = String(b.type || '');
+    if (type === 'pause') {
+      await pool.query('UPDATE adv_campaign SET status=0 WHERE id=?', [st.campaign_id]);
+    } else if (type === 'resume') {
+      await pool.query('UPDATE adv_campaign SET status=1 WHERE id=?', [st.campaign_id]);
+    } else if (type === 'raise_price') {
+      const camp = await campaignRow(st.campaign_id);
+      if (!camp) return { ok: false, error: 'campaign_not_found' };
+      const next = Math.min(Number(st.config.cpm_max_cny || 40) * 1e6, Math.round(Number(camp.target_cpm_micros || 0) * 1.2) || Number(st.config.target_cpm_cny || 15) * 1e6);
+      await pool.query('UPDATE adv_campaign SET target_cpm_micros=? WHERE id=?', [next, st.campaign_id]);
+      await appendLog(req, 'raise_price', 'target_cpm → ' + (next / 1e6) + ' CNY');
+      return { ok: true, target_cpm_cny: next / 1e6 };
+    } else {
+      return { ok: false, error: 'unknown_action' };
+    }
+    await appendLog(req, type, 'campaign #' + st.campaign_id);
+    if (security.logAudit) { try { security.logAudit(req, 'growth-sop:' + type, 'adv_campaign', String(st.campaign_id)); } catch (e) {} }
+    return { ok: true };
+  }));
+
+  // ④/⑥ 漏斗 + 简报（规则化护栏建议，确定性口径）
+  app.get('/api/growth-sop/funnel', AUTH, wrap(async (req) => {
+    const st = await loadState();
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
+    if (!st.campaign_id) return { ok: true, bound: false, hint: '先完成第③步：生成素材并创建计划' };
+    return { ok: true, bound: true, campaign_id: st.campaign_id, funnel: await computeFunnel(st.campaign_id, days) };
+  }));
+
+  app.get('/api/growth-sop/brief', AUTH, wrap(async (req) => {
+    const st = await loadState();
+    const cfg = st.config;
+    const lines = [];
+    const push = (level, text, action) => lines.push({ level, text, action: action || null });
+    if (!st.campaign_id) {
+      push('warn', '尚未绑定计划：完成②③步（生成素材 → 一键建计划）后本简报才开始出数。', 'launch');
+    } else {
+      const camp = await campaignRow(st.campaign_id);
+      const today = await computeFunnel(st.campaign_id, 1);
+      const week = await computeFunnel(st.campaign_id, 7);
+      push('info', '计划 #' + st.campaign_id + '「' + ((camp && camp.name) || '') + '」今日曝光 ' + today.impressions + ' · 花费 ¥' + today.spend_cny + ' / 日帽 ¥' + cfg.daily_cap_cny);
+      if (camp && camp.review_status !== 'approved') push('warn', '素材审核状态=' + camp.review_status + '：审核通过前不参拍，请到计划列表完成审核。', null);
+      if (camp && Number(camp.status) !== 1) push('warn', '计划处于暂停状态。', 'resume');
+      if (camp && Number(camp.is_test) === 1) push('warn', '该计划 is_test=1（合成流量不计费），不是真实扣费口径，请检查创建参数。', null);
+      if (today.impressions > 0) {
+        if (today.registers > 0) {
+          push('info', '今日注册 ' + today.registers + ' · 注册 CPA ¥' + today.cpa_register_cny + (today.aha_calls ? ' · MCP 首调 ' + today.aha_calls : '（尚无 MCP 首调，aha 未点亮）'));
+        } else if (today.clicks > 500) {
+          push('warn', '点击很多但 0 注册：检查注册页转化路径与落地参数。', null);
+        } else if (today.impressions > 500 && today.registers === 0) {
+          push('warn', '曝光足量但 0 注册：建议提名义价（×1.4 起量公式）或更换素材变体。', 'raise_price');
+        }
+        if (today.registers > 0 && today.cpa_register_cny > cfg.target_cpa_cny) {
+          push('warn', '注册 CPA ¥' + today.cpa_register_cny + ' 超过目标 ¥' + cfg.target_cpa_cny + '：建议暂停观察或降出价。', 'pause');
+        }
+        if (today.impressions > 500 && today.ctr < 0.005) {
+          push('warn', 'CTR ' + (today.ctr * 100).toFixed(2) + '% 低于 0.5% 基线：建议换素材变体（回到②步重新生成）。', 'regen');
+        }
+        const best = (today.by_variant || []).slice().sort((a, b2) => b2.registers - a.registers)[0];
+        if (best && best.registers > 0 && (today.by_variant || []).length > 1) {
+          push('info', '变体归因：最优 = ' + best.utm_content + '（' + best.registers + ' 注册），建议预算向其倾斜。');
+        }
+      } else {
+        push('info', '今日尚无曝光：计划刚建或竞价未胜出，属冷启动，观察 24h 再动。');
+      }
+      if (week.registers > 0) push('info', '近 7 天累计：曝光 ' + week.impressions + ' · 注册 ' + week.registers + ' · 花费 ¥' + week.spend_cny);
+    }
+    return { ok: true, lines };
+  }));
+};
