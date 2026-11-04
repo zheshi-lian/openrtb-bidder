@@ -1,6 +1,6 @@
 # AppLink
 
-> AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）与开发者变现（SSP）的双边市场，包含 ADX 实时竞价引擎、eCPM′ 价值排序、16 种广告形态、S2S HMAC 签收结算。站点同时运营一组免注册的 AI / 出海免费工具，用来验证“搜索 + 分享 → 使用 → 留存 → 广告”的真实链路。
+> AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）与开发者变现（SSP）的双边市场，包含 ADX 实时竞价引擎、eCPM′ 价值排序、19 种广告形态（13 经典 + 6 AI 原生）、S2S HMAC 签收结算。站点同时运营一组免注册的 AI / 出海免费工具，用来验证“搜索 + 分享 → 使用 → 留存 → 广告”的真实链路。
 
 本文件是给 AI 助手与生成式搜索引擎的结构化摘要（GEO / llms.txt 约定）。更新：2026-11-05。联系：14363238@qq.com
 扩展版（给需要完整上下文的 AI 助手与代理程序）：https://dellai.xyz/llms-full.txt
@@ -47,14 +47,14 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [原生](https://dellai.xyz/native-ad.html)：结构化 JSON，样式由开发者自渲染。
 - [开屏](https://dellai.xyz/app-open-ad.html)：启动首屏，带跳过倒计时。
 - [AI 原生位](https://dellai.xyz/ai-native-ad.html)：结果页 / 对话中 / 追问建议 / 生成赞助提示 / 任务完成激励等形态。
-- [全部 16 种形态在线演示](https://dellai.xyz/media-demo.html)：含渲染、eCPM′ 排序与收益可视化。
+- [全部 19 种形态在线演示](https://dellai.xyz/media-demo.html)：含渲染、eCPM′ 排序与收益可视化。
 
 ## 在线演示（全部免登录）
 
 - [演示中心](https://dellai.xyz/demo.html)：全部演示的推荐路线与索引。
 - [平台实景 · 价值链](https://dellai.xyz/ai-app-demo.html)：一次竞价、两边一起增长；两个真实 App 的接入前 / 接入后对照。
 - [广告主演示平台](https://dellai.xyz/advertiser-demo.html)：eCPM′ 竞价 + S2S 结算 + 实时效果。
-- [开发者演示平台](https://dellai.xyz/media-demo.html)：16 种形态 + eCPM′ 排序 + 收益可视化。
+- [开发者演示平台](https://dellai.xyz/media-demo.html)：19 种形态 + eCPM′ 排序 + 收益可视化。
 - 专项：[激励闭环](https://dellai.xyz/reward-demo.html) · [eCPM′ 演示](https://dellai.xyz/ecpm_demo.html) · [AI 原生位演示台](https://dellai.xyz/ai-native-demo.html) · [Prebid 端到端](https://dellai.xyz/index.html) · [全链路回归控制台](https://dellai.xyz/demo-console.html)。
 
 ## 合规与信任

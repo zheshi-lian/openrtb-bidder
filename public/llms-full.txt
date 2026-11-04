@@ -5,7 +5,7 @@
 
 ## 平台是什么
 
-AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）与开发者变现（SSP）的双边市场，含 ADX 实时竞价引擎、eCPM′ 价值排序、16 种广告形态、S2S HMAC 签收结算。同时运营一组免注册的 AI / 出海免费工具，并对外提供落地页健康（GEO）体检与监控服务。
+AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）与开发者变现（SSP）的双边市场，含 ADX 实时竞价引擎、eCPM′ 价值排序、19 种广告形态（13 经典 + 6 AI 原生）、S2S HMAC 签收结算。同时运营一组免注册的 AI / 出海免费工具，并对外提供落地页健康（GEO）体检与监控服务。
 
 - 首页：https://dellai.xyz/home.html （根路径 https://dellai.xyz/ 同页）
 - 产品说明书：https://dellai.xyz/product-spec.html

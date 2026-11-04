@@ -12,3 +12,4 @@ Disallow: /favicon-64.png$
 
 Sitemap: https://dellai.xyz/sitemap.xml
 Sitemap: https://dellai.xyz/tool/astro/sitemap.xml
+Sitemap: https://dellai.xyz/en/horoscope/sitemap.xml
