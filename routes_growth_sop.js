@@ -19,6 +19,8 @@ const llm = require('./llm');
 const UTM_SOURCE = 'dellai-sop';
 const UTM_MEDIUM = 'self';
 const UTM_CAMPAIGN = 'sop_smb';
+// AI 引荐正则：与 routes_monitor.js:140 的 AI_REF_RE 保持同一口径（勿另立）
+const AI_REF_RE = /chatgpt|openai|perplexity|copilot|gemini\.google|claude\.ai|poe\.com|you\.com/i;
 
 const DEFAULT_CONFIG = {
   target_cpa_cny: 30,      // 单店开通成本阈值：超过即出「建议暂停/提价」
@@ -26,10 +28,10 @@ const DEFAULT_CONFIG = {
   daily_cap_cny: 50,       // 日帽（元）——真实扣费护栏，对齐 MCP 护栏口径
   target_cpm_cny: 15,      // 建议名义价：起量公式口径（≥ 同场老计划 × 1.4）
   cpm_max_cny: 40,         // 提价动作上限（防手滑把 CPM 抬上天）
-  // 触点源白名单（reg_utm_source ∈ 白名单即进本漏斗）：自投只是源之一。
-  // 免费产品页自投库存小且受众错配，真实获客靠全渠道——AI 引荐/内容渠道/互推都带
-  // utm_campaign=sop_smb 进同一漏斗，归因/学习/护栏/简报全套照用（确定性的是闭环，不是触点源）。
-  source_whitelist: ['dellai-sop', 'ai-referral', 'content', 'interlink'],
+  // 触点源准入（确定性口径）：utm 源走白名单；ai-referral（referrer 命中 AI 正则）与
+  // brand-search（无 utm 且首次落地=引子页）为内置源不占白名单——AI 引用页时不带 utm，
+  // 品牌搜索承接（「搜龙虾主机」）也不带链接，这两层靠 reg_ref / reg_landing 识别。
+  source_whitelist: ['dellai-sop', 'content', 'interlink'],
 };
 
 // LLM 不可用时的启发式兜底文案（受众=SMB 门店主/渠道商，禁邮箱/联系方式；口径对齐引子页②段：
@@ -97,17 +99,30 @@ module.exports = function register(ctx) {
     const wl = Array.isArray(srcWl) && srcWl.length ? srcWl : [UTM_SOURCE];
     const [win] = await q('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN billable=1 THEN price_micros ELSE 0 END),0) AS spend FROM bid_win_log WHERE campaign_id=? AND created_at>=?', [campaignId, sinceStr]);
     const [clk] = await q("SELECT COUNT(*) AS n FROM conv_log WHERE campaign_id=? AND type='click' AND created_at>=?", [campaignId, sinceStr]);
-    // 触点源白名单：reg_utm_campaign=sop_smb 的注册，reg_utm_source ∈ 白名单即进漏斗——
-    // 自投/AI 引荐/内容渠道/互推全部汇入同一本增长总账
-    const regsAll = await q('SELECT COALESCE(reg_utm_content,\'\') AS v, COALESCE(reg_utm_source,\'\') AS src, COUNT(*) AS n FROM accounts WHERE reg_utm_campaign=? AND created_at>=? GROUP BY reg_utm_content, reg_utm_source', [UTM_CAMPAIGN, sinceStr]);
-    const regs = regsAll.filter(r => wl.includes(String(r.src || '')));
-    const regTotal = regs.reduce((s, r) => s + Number(r.n || 0), 0);
+    // 触点源三层准入（确定性口径）：
+    //  ① utm 源：reg_utm_campaign=sop_smb 且 reg_utm_source ∈ 白名单（自投/内容渠道/互推）
+    //  ② AI 引荐：无 utm，但 reg_ref（首次触点 referrer）命中 AI 引擎正则——AI 引用页时不带
+    //     utm 参数，只能靠 referrer 识别；正则与 routes_monitor.js 同一口径
+    //  ③ 品牌搜索源：无 utm，但首次落地就是引子页（内容里只给品牌词「搜龙虾主机」的承接路径，
+    //     track.js 在落地时记 reg_landing）——品牌搜索不需要链接，限流环境下唯一可规模化的承接
+    const regsAll = await q("SELECT COALESCE(reg_utm_content,'') AS v, COALESCE(reg_utm_source,'') AS src, COALESCE(reg_ref,'') AS ref, COALESCE(reg_landing,'') AS landing FROM accounts WHERE created_at>=? AND (reg_utm_campaign=? OR reg_utm_source='' OR reg_utm_campaign='')", [sinceStr, UTM_CAMPAIGN]);
+    const regs = [];
+    const srcAgg = {};
+    for (const r of regsAll) {
+      let src = null;
+      const u = String(r.src || '');
+      if (u) src = wl.includes(u) ? u : null;
+      else if (AI_REF_RE.test(String(r.ref || ''))) src = 'ai-referral';
+      else if (/second-curve\.html/.test(String(r.landing || ''))) src = 'brand-search';
+      if (!src) continue;
+      regs.push({ v: String(r.v || ''), src, n: 1 });
+      srcAgg[src] = (srcAgg[src] || 0) + 1;
+    }
+    const regTotal = regs.length;
     // aha = 首次告警订阅（curve2 台账真实入库：capability='subscribe'，¥2/路/月按日摊计费）
     const [aha] = await q("SELECT COUNT(*) AS n FROM curve2_device_call WHERE capability='subscribe' AND created_at>=?", [sinceStr]);
     const spendCny = Number(win.spend || 0) / 1e6;
     const impressions = Number(win.n || 0), clicks = Number(clk.n || 0);
-    const srcAgg = {};
-    regs.forEach(r => { const k = r.src || '(空)'; srcAgg[k] = (srcAgg[k] || 0) + Number(r.n || 0); });
     return {
       window_days: days,
       impressions, clicks, registers: regTotal, aha_calls: Number(aha.n || 0),
@@ -116,7 +131,7 @@ module.exports = function register(ctx) {
       cpa_register_cny: regTotal ? Math.round(spendCny / regTotal * 100) / 100 : null,
       cpa_aha_cny: Number(aha.n || 0) ? Math.round(spendCny / Number(aha.n) * 100) / 100 : null,
       by_variant: regs.map(r => ({ utm_content: r.v || '(空)', registers: Number(r.n || 0) })),
-      by_source: Object.keys(srcAgg).map(k => ({ source: k, registers: srcAgg[k] })),
+      by_source: Object.keys(srcAgg).map(k => ({ source: k, registers: srcAgg[k] })).sort((a, b) => b.registers - a.registers),
     };
   }
 
@@ -253,9 +268,9 @@ module.exports = function register(ctx) {
       const week = await computeFunnel(st.campaign_id, 7, wl);
       push('info', '计划 #' + st.campaign_id + '「' + ((camp && camp.name) || '') + '」今日曝光 ' + today.impressions + ' · 花费 ¥' + today.spend_cny + ' / 日帽 ¥' + cfg.daily_cap_cny);
       if ((today.by_source || []).length) {
-        push('info', '触点源：' + today.by_source.map(s => s.source + ' ' + s.registers + ' 店').join(' · ') + '（白名单：' + wl.join('/') + '）');
+        push('info', '触点源：' + today.by_source.map(s => s.source + ' ' + s.registers + ' 店').join(' · ') + '（utm 白名单：' + wl.join('/') + '；ai-referral=referrer 识别 / brand-search=引子页落地识别）');
       } else {
-        push('info', '触点源：自投只是源之一——AI 引荐/内容渠道/互推带 utm_campaign=sop_smb 进引子页即入本漏斗（白名单：' + wl.join('/') + '）');
+        push('info', '触点源：自投只是源之一——utm 白名单 ' + wl.join('/') + '；AI 引荐靠 referrer 识别；「搜龙虾主机」品牌搜索靠引子页落地识别');
       }
       if (camp && camp.review_status !== 'approved') push('warn', '素材审核状态=' + camp.review_status + '：审核通过前不参拍，请到计划列表完成审核。', null);
       if (camp && Number(camp.status) !== 1) push('warn', '计划处于暂停状态。', 'resume');
