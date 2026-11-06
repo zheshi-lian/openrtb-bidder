@@ -18,6 +18,16 @@
 //   clicked  ← 该 imp_id 是否存在 conv_log(type='click')
 //   converted← 该 imp_id 是否存在 conv_log(type='conversion')
 //
+// 2026-11-06 追加 pLTV 训练标签（此前只有 clicked/converted，没有任何金额列，
+// 第三塔根本无 label 可训）：按 imp_id 把 conv_log 的转化金额聚合到曝光后的
+// 7/30/180 天窗口，并显式标记右删失。金额单位 = 元（conv_log.amount，不是 micros）。
+// 追加在 CSV 末尾，readRealLog 按【列名】取值，旧 ctr/cvr 训练完全不受影响。
+//   ltv_d7/d30/d180     曝光后该窗口内确认的转化金额合计（元）
+//   ltv_horizon_days    主标签窗口（--ltv-horizon，默认 180）
+//   ltv_censored        1 = 该曝光距今不足 horizon 天，窗口未观察完整（右删失）
+//   provenance          导出侧固定 real-db-reallog，防止拼接公开集时来源混淆
+// ⚠ 右删失样本不能当作 LTV=0 训练；ltv_head.js 会按此列过滤主标签。
+//
 // 用法：
 //   node export_reallog.js --dry                 预演（打印行数与正负样本比，不写文件）
 //   node export_reallog.js --out data/reallog_real.csv
@@ -45,6 +55,14 @@ const MIN_ROWS = Number(A['min-rows'] || 1000);
 // 混在一起训练会让 Bayes 上限失去定义，A/B 对比也没有意义。不传则导出全部。
 const PFX = A['imp-prefix'] || process.env.REALLOG_PREFIX || '';
 const BID_MIN = 0.5, BID_MAX = 5.5;   // 训练分布支持区间（见 ml-pipeline/preprocess.js normDense）
+// pLTV 标签窗口：三档同时导出，短窗口先跑通链路，长窗口等数据积累。
+// ★ 默认必须与 --days 配套：默认只回看 90 天，若主窗口取 180 天，则所有曝光距今
+//   都不足 180 天 → ltv_censored 全为 1 → CSV 一行都训不了（2026-11-07 --dry 实测）。
+//   要 180 天标签必须同时 --days 200 以上；ltv_head.js 还会校验 CSV 窗口与 --horizon 一致。
+const LTV_HORIZONS = [7, 30, 180];
+const LTV_HORIZON = Number(A['ltv-horizon'] || 7);
+if (!LTV_HORIZONS.includes(LTV_HORIZON)) { console.error('--ltv-horizon 只支持 7 / 30 / 180'); process.exit(2); }
+const DAY_MS = 86400000;
 const FMT2CRE = { banner: 'A', interstitial: 'B', rewarded: 'C', rewarded_video: 'C', native: 'D', splash: 'B', icon: 'D', push: 'D', playable: 'C' };
 // 若 ad_format 本身已经是 A~D（影子流量/采集链路就是按 A~D 上报的），必须原样透传。
 // 否则 'A'/'B'/'C' 会被当成未知格式一律落到 'D'，创意维度（规律里权重最大的项之一）在导出时被整个抹平，
@@ -110,6 +128,30 @@ const dmp = require('./ml/dmp');
   }
   const clickSet = await idsByType('click');
   const convSet = await idsByType('conversion');
+
+  // ── pLTV 标签：按曝光聚合「有金额」的转化回传 ────────────────────────────
+  // 只取 amount>0 的转化事件：0 金额互动转化（rewarded_complete 等）是转化概率的正样本，
+  // 但【不是】收入，混进 LTV 标签会把价值塔系统性拖向 0（与在线 learn() 同一条纪律）。
+  // user_revenue_event 只有 subject_hash、没有 imp_id，无法直接对齐一次曝光，故此处不并入。
+  const revByImp = new Map();
+  for (let i = 0; i < impIds.length; i += 5000) {
+    const part = impIds.slice(i, i + 5000);
+    if (!part.length) continue;
+    let rows = [];
+    try {
+      const [r] = await pool.query(
+        `SELECT imp_id, amount, created_at FROM conv_log
+         WHERE type='conversion' AND amount > 0 AND imp_id IN (${part.map(() => '?').join(',')})`, part);
+      rows = r || [];
+    } catch (e) { console.log('  ⚠ conv_log 金额列不可用，pLTV 标签将全为 0：' + e.message); break; }
+    for (const r of rows) {
+      if (!revByImp.has(r.imp_id)) revByImp.set(r.imp_id, []);
+      revByImp.get(r.imp_id).push({
+        amount: Number(r.amount) || 0,
+        at: new Date(r.created_at).getTime(),
+      });
+    }
+  }
 
   // ── DMP 人群：先算全局基准与四分位切点，再按时间升序逐行滚动打标（点时间正确）──
   const devImp = new Map(), devClk = new Map();
@@ -186,8 +228,14 @@ for (const w of wins) {
   //   ai_turn/ai_depth/ai_cge/ai_dur/ai_retry/ai_tool/ai_units/ai_edit/ai_interrupt/ai_intent（稠密）
   // 缺失不是错误：只有接入了 ai_signals 的媒体才会带这些特征；没带的曝光对模型来说就是"未知交互态"，
   // 用中性值 + 独立 moment='none' 桶表达，避免用 0 冒充"刚开场"造成语义污染。
+  // 新列一律追加在末尾：readRealLog 按【列名】取值，旧 ctr/cvr 训练读到的槽位不变。
   const lines = ['industry,goal,channel,creative,bid,hour,crowd,adunit,os,ctag,freq,camp_ctr,cre_ctr,pub_ctr,dow,pub_adnet,truecrowd,' +
-    'ai_moment,ai_modality,ai_turn,ai_depth,ai_cge,ai_dur,ai_retry,ai_tool,ai_units,ai_edit,ai_interrupt,ai_intent,clicked,converted'];
+    'ai_moment,ai_modality,ai_turn,ai_depth,ai_cge,ai_dur,ai_retry,ai_tool,ai_units,ai_edit,ai_interrupt,ai_intent,clicked,converted,' +
+    'ltv_d7,ltv_d30,ltv_d180,ltv_horizon_days,ltv_censored,provenance'];
+  // 点击数改为循环内直接累加。旧实现靠 CSV 行的字符串后缀猜最后两列，追加 pLTV 列后
+  // 后缀恒不匹配 → 点击率会被误报成 0（看起来像流量没了）。
+  let clickCount = 0, paidRows = 0, ltvSum = 0, censoredRows = 0;
+  const nowMs = Date.now();
   // 输出按时间【升序】：这样"末尾 N 行"= 最新样本，留出集才是"用过去预测未来"。
   // 之前的倒序让留出集落在最早的样本上——那里的设备几乎没有历史，DMP 全是冷启动档位，
   // 等于拿一个退化的特征去评估，而且方向上是"用未来预测过去"。
@@ -202,6 +250,21 @@ for (const w of wins) {
     const hour = new Date(w.created_at).getHours();
     const clicked = clickSet.has(w.imp_id) ? 1 : 0;
     const converted = convSet.has(w.imp_id) ? 1 : 0;
+    if (clicked) clickCount++;
+    // pLTV 标签：以【本次曝光时刻】为原点聚合 7/30/180 天的收入，绝不使用未来窗口之外的事件。
+    const winAt = new Date(w.created_at).getTime();
+    const events = revByImp.get(w.imp_id) || [];
+    const ltvs = {};
+    for (const hd of LTV_HORIZONS) {
+      let sum = 0;
+      for (const e of events) if (e.at >= winAt && e.at < winAt + hd * DAY_MS) sum += e.amount;
+      ltvs[hd] = sum;
+    }
+    // 右删失：曝光距今不足主窗口 → 未来收入还没发生，不能当 0 训。
+    const observedDays = (nowMs - winAt) / DAY_MS;
+    const censored = observedDays < LTV_HORIZON ? 1 : 0;
+    if (ltvs[LTV_HORIZON] > 0) { paidRows++; ltvSum += ltvs[LTV_HORIZON]; }
+    if (censored) censoredRows++;
     const adunit = String(w.ad_unit_id || 'unknown').trim().toLowerCase();
     const os = String(w.os || 'unknown').trim().toLowerCase();
     const h = histOf.get(w.imp_id) || { freq: 0, camp_ctr: 0.5, cre_ctr: 0.5, pub_ctr: 0.5, dow: 0 };
@@ -219,14 +282,21 @@ for (const w of wins) {
       Math.round(Number(w.ai_turn) || 0), f4(w.ai_depth), f4(w.ai_cge), Math.round(Number(w.ai_dur) || 0),
       Math.round(Number(w.ai_retry) || 0), Math.round(Number(w.ai_tool) || 0), Math.round(Number(w.ai_units) || 0),
       f4(w.ai_edit), f4(w.ai_interrupt), f4(w.ai_intent),
-      clicked, converted].join(','));
+      clicked, converted,
+      ltvs[7].toFixed(2), ltvs[30].toFixed(2), ltvs[180].toFixed(2),
+      LTV_HORIZON, censored, 'real-db-reallog'].join(','));
   }
 
-  const pos = lines.slice(1).filter(l => l.endsWith(',1,0') || l.endsWith(',1,1') || /,1(,0|,1)$/.test(l)).length;
+  const total = lines.length - 1;
   console.log('真实回流导出' + (DRY ? '（预演）' : ''));
+  if (DAYS < LTV_HORIZON) console.log('  ⚠ 导出窗口 ' + DAYS + ' 天 < 主标签窗口 ' + LTV_HORIZON
+    + ' 天：样本会被大量判为右删失，请加大 --days 或减小 --ltv-horizon');
   console.log('  胜出行(真实计费) = ' + wins.length + '  近 ' + DAYS + ' 天');
   console.log('  点击样本         = ' + clickSet.size + '   转化样本 = ' + convSet.size);
-  console.log('  导出样本         = ' + (lines.length - 1) + '   点击率 ≈ ' + ((lines.length - 1) ? (pos / (lines.length - 1)).toFixed(4) : 0));
+  console.log('  导出样本         = ' + total + '   点击率 ≈ ' + (total ? (clickCount / total).toFixed(4) : 0));
+  console.log('  pLTV 标签(' + LTV_HORIZON + '天)  = 有金额 ' + paidRows + ' 行 / ¥' + ltvSum.toFixed(2)
+    + '   右删失 ' + censoredRows + ' 行（不进主标签训练）');
+  if (!paidRows) console.log('  ⚠ 没有任何带金额的转化回传：先接收入事件（value + currency）或 MMP revenue，否则 LTV 塔无 label 可训');
   console.log('  输出             = ' + OUT);
 
   if (lines.length - 1 < MIN_ROWS) {

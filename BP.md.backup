@@ -816,11 +816,11 @@ MMP / SKAN 归因回传 → D 因子达标 → per-campaign 模型 → Auto-bid�
 
 **为什么游戏必须有 LTV 塔**：游戏是**混合变现**（内购 IAP + 广告），买量的经济性完全由 LTV 决定——可承受 CPI ≈ pLTV × 目标回收比例。**没有 LTV 预估时只能按"激活 / 注册"事件出价**，后果是：高 LTV 的长线产品被系统性低估（出价上不去、买不到量），低 LTV 的短命产品被系统性高估（买一堆不付费的用户）。游戏是最重要的品类（§3.3），**这一块不是可选项**。
 
-**数据集选型（诚实的结论：没有现成的游戏 LTV 公开集）**
+**数据集选型（2026-11-06 复核：公开集只能验证方法，生产标签必须自有）**
 
 | 候选 | 能不能用 | 说明 |
 |------|---------|------|
-| 公开游戏 LTV 数据集 | **没有** | 用户级 LTV 的公开游戏样本集基本不存在（公开的多是留存 / AB 测试数据，不带收入标签） |
+| 公开游戏 LTV 数据集 | **有，但只作方法验证** | Kaggle「Mobile Game LTV Forecasting Challenge」（2026）用安装后前 7 天 in-app 事件（session / IAP / 广告展示）预测 `ltv_d8_d180`，标签窗口与 180 天 LTV 口径对齐；但**不含曝光 / 出价 / 归因特征**（输入是"已安装用户的行为"，不是"一次曝光"），竞赛讨论区已指出标签与用户特征不恒定、训练/测试粒度不一致，且受竞赛许可约束。可用于验证 ZILN / Tweedie loss 与 head 结构，**不能替代本站真实回流日志**，provenance 只能标 `real-public` |
 | **Criteo** | 可作 **pGMV 先验** | 含 conversion + sales value，可先验"点击后 30 天成交金额"，但域是电商、非游戏 |
 | 阿里妈妈 / 腾讯 | 仅作跨域先验 | 电商 / 社交域，同上 |
 | **平台自有游戏第一方回流日志** | **不依赖**（自有游戏前提已取消） | 改由**第一批客户的授权回流日志**提供标签源——订阅制 AI 应用的续费日志与游戏 IAP 同构，同样能训 LTV 塔 |
@@ -832,7 +832,13 @@ MMP / SKAN 归因回传 → D 因子达标 → per-campaign 模型 → Auto-bid�
 | 阶段 | 做什么 | 状态 | 周期 |
 |------|--------|------|------|
 | **第一步 · 规则版 LTV 代理** | `LTV ≈ ARPDAU × ∫retention`，用 D1/D7 留存 + 会话次数 + 广告观看次数估算；无留存信号时回落行业先验（带 `confidence=low`） | ✅ **已落地**：`ltv_model.js`，`/api/ltv/status` + `POST /api/ltv/estimate` 可当场跑 | 已完成 |
-| **第二步 · LTV 塔** | 用第一批客户（订阅制 AI 应用 / 若有游戏客户）的授权回流日志训第三塔，shadow→canary→active；CI 门禁复用 AUC / ECE 纪律，provenance 必须 `real-db-reallog` | 🔄 规划 | 3–6 个月（依赖第一批客户日志） |
+| **第二步 · LTV 塔** | 用第一批客户（订阅制 AI 应用 / 若有游戏客户）的授权回流日志训第三塔，shadow→canary→active；CI 门禁复用 AUC / ECE 纪律，provenance 必须 `real-db-reallog`。**训练脚手架已落地**：`export_reallog.js` 导出 `ltv_d7/d30/d180` + 右删失标记，`ml-pipeline/ltv_head.js` 提供独立 ZILN / Tweedie head，`scripts/verify_ltv_head.js` 做门禁回归 | 🔄 脚手架已就绪，等带金额的回流标签 | 标签依赖 3–6 个月（第一批客户日志） |
+
+**2026-11-07 实测（脚手架第一次真跑通，门禁如实拒绝上线）**：`export_reallog.js` 近 90 天导出 3964 行胜出，7 天窗口有金额 34 行 / ¥389.60。修掉一个会让它完全跑不起来的口径 bug：默认主标签窗口 180 天配默认回看 90 天 → 所有曝光距今都不足 180 天 → `ltv_censored` 全为 1、一行都训不了；改为默认 7 天后可用样本 818 行。`ml-pipeline/ltv_head.js` 用真实回流 CSV 端到端跑通（shadow=true、provenance=`real-db-reallog`、不触碰 ctr/cvr 两塔），但留出 100 行里 0 个正样本 → `gate.pass=false (NO_RANKING_GAIN, MAE_WORSE_THAN_BASELINE)`，产物明确标注「仅离线方法验证，不得替换线上价值预估」。距 `TOWER_MIN_PAYERS=50 / TOWER_MIN_RENEWS=20` 仍差得远 —— **卡点已从「没有金额标签」变成「标签太少」，下一步是接收入事件回传（value + currency）与 MMP revenue，而不是去找更大的公开集**。
+
+**三塔的耦合关系（2026-11-06 代码核验）**：在线 LR 的 ctr / cvr / val 三套权重**彼此独立**、各自 SGD、不互传梯度，只在输出层按 `expected_value = pCTR × pCVR × pLTV` 相乘；但**离线 ESMM 共享 embedding 与 MLP 主干**，`backwardOne` 把多个 loss 的梯度累加到同一参数表——只要让 pLTV 共享主干联合训练，就必然改动已训好的 ctr / cvr。而 CTR 已达 Bayes 上限 99.8%、CVR 97.2%，没有可让渡的余量。因此 LTV head 采用**独立权重、独立产物、shadow 标记**的隔离结构，冻结主干，绝不联合反传。
+
+**链路是显式的，不自动切换**：一次曝光固定过三塔并相乘；回流侧的路由是硬编码条件——ctr / cvr 用全量曝光，价值塔仅用 `conv && valueMicros>0` 的样本（0 金额互动转化绝不进价值塔，否则 pLTV 被系统性拖向 0）；离线侧由 `ltv_censored` 与 `--horizon` 决定主标签，右删失样本不参与训练。**自动切换恰恰是危险的**：它会把"没有收入标签"或"窗口未观察完"的样本当成 LTV=0 学，使 ROAS 出价塌缩。
 
 **边界（写在代码里）**：规则版代理**只用于预估与 pacing，不用于赔付**——`oROAS` 赔付仍需 LTV 塔 + 累计 ≥20 转化（§4.4）。所以游戏客户现在能按 **oCPI 接单**，LTV 数字用于**定价参考与预算 pacing**，不写进任何赔付承诺。
 
