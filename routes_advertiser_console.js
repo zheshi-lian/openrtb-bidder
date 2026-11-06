@@ -6,6 +6,7 @@
 // 与 server.js 同一批模块（Node 模块缓存保证同实例）
 const cache = require('./cache');
 const attribution = require('./attribution');
+const roasGate = require('./roas_gate');
 
 // ── 分维度效果看板（对标 AppLovin Performance Dashboard）──
 // 第一性原理：平台的护城河是"ROI 预测比对手更准"，而前提是广告主能看清
@@ -411,6 +412,14 @@ try {
   const roas = _roas;
   // R1：IMPRESSIONS=目标展示量（按天排期），出价层按 CPM 基准走，见 pacing.js gate 的分母切换
   const goal = strategy === 'IMPRESSIONS' ? 'IMPRESSIONS' : ((strategy === 'OCPI' || strategy === 'CPI') ? 'CPI' : (strategy === 'ROAS' ? 'ROAS' : (strategy === 'CPA' ? 'CPA' : 'CPM')));
+  // pLTV 塔未训练前，ROAS 计划只允许管理员显式确认后创建（判据见 roas_gate.js）。
+  const _rg = roasGate.assertGoalAllowed({
+    account: req.account, goal, confirm: (req.body || {}).roas_confirm,
+  });
+  if (!_rg.ok) return res.status(_rg.status).json({
+    code: _rg.error, error: _rg.error, message: _rg.message,
+    how: _rg.how, pltv_source: _rg.pltv_source,
+  });
   const bid_floor_micros = Math.round((Number(bid_floor_cny) || 0) * 1e6);
   // ① 日期兼容：前端 <input type="date"> 传 "YYYY-MM-DD"（直接 Number() 会得到 NaN → 日期丢失），也可能传 epoch ms
   const _toMs = (v) => { if (!v) return 0; const n = Number(v); if (Number.isFinite(n) && n > 1e12) return n; const t = Date.parse(String(v)); return Number.isFinite(t) ? t : 0; };
@@ -841,6 +850,17 @@ app.put('/api/campaign/:id', security.requireAuth('admin', 'advertiser'), async 
       }
       const _goal = (_s === 'IMPRESSIONS') ? 'IMPRESSIONS' : ((_s === 'ROAS') ? 'ROAS'
         : ((_s === 'CPA' || _s === 'CPI' || _s === 'OCPI') ? ((_s === 'CPI' || _s === 'OCPI') ? 'CPI' : 'CPA') : 'CPM'));
+      // 只在【本次显式改了出价策略】时闸；改预算/素材但沿用既有 ROAS 计划不重复拦。
+      const _strategyTouched = b.bid_strategy != null || b.goal_type != null;
+      const _rg = roasGate.assertGoalAllowed({
+        account: req.account,
+        goal: _strategyTouched ? _goal : '',
+        confirm: b.roas_confirm,
+      });
+      if (!_rg.ok) return res.status(_rg.status).json({
+        code: _rg.error, error: _rg.error, message: _rg.message,
+        how: _rg.how, pltv_source: _rg.pltv_source,
+      });
       p('bid_strategy', _s);
       p('bid_value', _bv);
       p('goal_type', _goal);

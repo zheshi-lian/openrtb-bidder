@@ -18,6 +18,16 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const ML = path.join(__dirname, '..', '..', 'ml-pipeline');
+// 跨仓库硬依赖：ml-pipeline 是独立仓库（根仓库 .gitignore 用 * 忽略整个 AI广告/）。
+// 缺目录时给可执行的提示，而不是让 require 抛一句看不懂的 MODULE_NOT_FOUND。
+for (const f of ['ltv_head.js', 'preprocess.js']) {
+  if (!fs.existsSync(path.join(ML, f))) {
+    console.error('[verify_ltv_head] 缺少 ml-pipeline/' + f);
+    console.error('  pLTV 训练器在同级的 ml-pipeline 独立仓库，部署/回归时两个目录必须同时在位。');
+    console.error('  见 ml-pipeline/README.md「仓库边界与跨仓库依赖」。');
+    process.exit(2);
+  }
+}
 const LTV = require(path.join(ML, 'ltv_head.js'));
 const PRE = require(path.join(ML, 'preprocess.js'));
 
@@ -196,6 +206,98 @@ function csvOf(rows, cols) {
   const bp = path.join(ROOT, 'BP.md.backup');
   ok('F6 BP §5.6 已更新公开游戏 LTV 数据集结论',
     fs.existsSync(bp) && /Mobile Game LTV Forecasting Challenge/.test(read(bp)));
+
+  // ══════════ G · 公开集跨域方法验证的边界（2026-11-07）══════════
+  // UCI Online Retail II 只用来验证 ZILN/Tweedie 在真实重尾金额上的行为，
+  // 绝不许把 retail 权重当成广告域 pLTV 塔。以下都是可跑的结构事实。
+  const rcols = LTV.featureCols('retail');
+  const acols = LTV.featureCols();
+  ok('G1 retail 与 reallog 是两套不相交的特征空间',
+    rcols.space === 'retail' && acols.space === 'reallog'
+    && rcols.dense.every(c => !acols.dense.includes(c))
+    && rcols.sparse.every(c => !acols.sparse.includes(c)),
+    JSON.stringify({ retail: rcols.dense, reallog: acols.dense }));
+  const rrow = {};
+  for (const c of rcols.dense) rrow[c] = '0.42';
+  for (const c of rcols.sparse) rrow[c] = 'mid';
+  const rx = LTV.rowToX(rrow, rcols);
+  ok('G2 retail 特征不被 reallog 归一化静默清零',
+    rx.length === rcols.dim && rx.slice(0, rcols.dense.length).every(v => Math.abs(v - 0.42) < 1e-9),
+    JSON.stringify(rx.slice(0, 3)));
+  const rSamples = u.samples.slice(0, 120).map(s => ({ row: rrow, y: s.y }));
+  const rRes = LTV.train(rSamples, { holdout: 40, epochs: 2, lr: 0.01, loss: 'ziln', featureSpace: 'retail' });
+  const rArt = LTV.buildArtifact(rRes, { horizon: 30, provenance: 'real-public' });
+  ok('G3 公开集产物标 domain=retail / 不可迁移 / 永远 shadow',
+    rArt.spec.domain === 'retail' && rArt.spec.feature_space === 'retail'
+    && rArt.spec.transferable === false && rArt.spec.shadow === true && rArt.spec.live === false
+    && rArt.spec.forbidden_use.indexOf('transfer_to_reallog') >= 0,
+    JSON.stringify(rArt.spec).slice(0, 220));
+  ok('G4 公开集产物同样不含 ctr/cvr 塔权重',
+    !/head_ctr|head_cvr|embSparse|emb_sparse/.test(JSON.stringify(rArt)));
+  const headSrc = read(path.join(ML, 'ltv_head.js'));
+  ok('G5 retail 域强制 real-public，不许伪装成自有回流',
+    /retail 域强制 provenance=real-public/.test(headSrc)
+    && /featureSpace === 'retail'/.test(headSrc));
+  ok('G6 适配器输出固定 provenance=real-public',
+    has(path.join(ML, 'tools/retail_ltv.py'), "'provenance': 'real-public'"));
+  // G7：即使 CLI 显式伪造 provenance，产物也必须是 real-public
+  const tmpRetail = path.join(os.tmpdir(), 'applink_verify_retail_' + process.pid + '.csv');
+  const tmpRetailOut = path.join(os.tmpdir(), 'applink_verify_retail_' + process.pid + '.json');
+  try {
+    const rh = rcols.dense.concat(rcols.sparse,
+      ['ltv_d7', 'ltv_d30', 'ltv_d180', 'ltv_horizon_days', 'ltv_censored', 'provenance']);
+    const rl = [rh.join(',')];
+    for (let i = 0; i < 120; i++) {
+      const o = {};
+      for (const c of rcols.dense) o[c] = ((i % 10) / 10).toFixed(2);
+      for (const c of rcols.sparse) o[c] = i % 3 === 0 ? 'high' : 'low';
+      const y = i % 4 === 0 ? (10 + i).toFixed(2) : '0';
+      o.ltv_d7 = y; o.ltv_d30 = y; o.ltv_d180 = y;
+      o.ltv_horizon_days = '30'; o.ltv_censored = '0'; o.provenance = 'real-public';
+      rl.push(rh.map(h => o[h]).join(','));
+    }
+    fs.writeFileSync(tmpRetail, rl.join('\n') + '\n');
+    execFileSync(process.execPath, [path.join(ML, 'ltv_head.js'),
+      '--file', tmpRetail, '--horizon', '30', '--feature-space', 'retail',
+      '--holdout', '40', '--provenance', 'real-db-reallog', '--out', tmpRetailOut],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const rOut = JSON.parse(fs.readFileSync(tmpRetailOut, 'utf8'));
+    ok('G7 显式伪造 provenance 也被强制为 real-public',
+      rOut.spec.provenance === 'real-public' && rOut.spec.domain === 'retail'
+      && rOut.spec.transferable === false && rOut.spec.live === false,
+      JSON.stringify(rOut.spec).slice(0, 220));
+  } catch (e) {
+    ok('G7 显式伪造 provenance 也被强制为 real-public', false,
+      String((e && e.stderr) || (e && e.message) || '').slice(0, 200));
+  } finally {
+    for (const f of [tmpRetail, tmpRetailOut]) { try { fs.unlinkSync(f); } catch (e) {} }
+  }
+
+  // ══════════ H · pLTV 未训练时，ROAS 出价必须被闸住 ══════════
+  const RG = require(path.join(ROOT, 'roas_gate.js'));
+  ok('H1 pltv_source 单一真源：只有 ROAS 标 prior_not_model',
+    RG.pltvSourceOf('ROAS') === RG.PLTV_SOURCE_PRIOR
+    && RG.pltvSourceOf('roas') === RG.PLTV_SOURCE_PRIOR
+    && RG.pltvSourceOf('CPM') === 'none' && RG.pltvSourceOf('') === 'none');
+  const adv = RG.assertGoalAllowed({ account: { t: 'advertiser' }, goal: 'ROAS' });
+  ok('H2 广告主设 ROAS 被拒（403 ROAS_ADMIN_ONLY）',
+    !adv.ok && adv.status === 403 && adv.error === RG.REASON_ADMIN
+    && adv.pltv_source === RG.PLTV_SOURCE_PRIOR);
+  const adm = RG.assertGoalAllowed({ account: { t: 'admin' }, goal: 'ROAS' });
+  ok('H3 管理员未显式确认也被拒（409 ROAS_CONFIRM_REQUIRED）',
+    !adm.ok && adm.status === 409 && adm.error === RG.REASON_CONFIRM);
+  const admOk = RG.assertGoalAllowed({ account: { t: 'admin' }, goal: 'ROAS', confirm: 1 });
+  ok('H4 管理员确认后放行，但明确不得用于赔付/结算',
+    admOk.ok && admOk.gated && /不得用于赔付\/结算/.test(admOk.note || ''));
+  ok('H5 PUT 只改预算（未传策略）不重复拦',
+    RG.assertGoalAllowed({ account: { t: 'advertiser' }, goal: '' }).ok
+    && RG.assertGoalAllowed({ account: { t: 'advertiser' }, goal: 'CPM' }).ok);
+  const consoleSrc = read(path.join(ROOT, 'routes_advertiser_console.js'));
+  const kernelSrc2 = read(path.join(ROOT, 'bid_kernel.js'));
+  ok('H6 建计划/改计划/竞价响应三处都接了这道闸',
+    (consoleSrc.match(/assertGoalAllowed\(/g) || []).length === 2
+    && /pltv_source: roasGate\.pltvSourceOf\(/.test(kernelSrc2)
+    && /const roasGate = require\('\.\/roas_gate'\)/.test(consoleSrc));
 
   console.log('---- ltv_head 留出指标 ' + JSON.stringify(rZ.metrics.holdout) + ' ----');
   console.log('\n---- verify_ltv_head: ' + P + ' PASS / ' + F + ' FAIL ----');

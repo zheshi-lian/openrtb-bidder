@@ -18,6 +18,7 @@
 
 const catTax = require('./category_taxonomy');
 const noBid = require('./no_bid_reasons');   // 原因码单一真源（竞价响应 / 运营报表 / 空拍 note 共用）
+const roasGate = require('./roas_gate');     // ROAS 出价闸：pLTV 未训练前显式标注 prior_not_model
 
 function makeKernel(__K) {
   const {
@@ -539,6 +540,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
         c, bidMicros, score, source: rel.source,
         mx,   // 决策向量（与 pred 同一 compute 结果）——胜出后进 bid.ext.feat_ml，数据飞轮标签回填的数据源
         pcvr: pred.pcvr, pctr: pred.pctr, pltv: pred.pltv_micros, pctcvr: pred.pctcvr,
+        // ROAS 计划的价值预估算子不是模型，必须在响应里如实标注（见 roas_gate.js）。
+        pltvSource: roasGate.pltvSourceOf(String(c.goal_type || '').toUpperCase()),
         neural: !!pred.neural,   // 是否由神经预估驱动（回落 LR 时为 false），用于响应可解释性
         shade: shaded.shade, pWin: shaded.pWin, basis: bd.basis, bidAdjust: gate.bidAdjust, lowRel: score < __K.MIN_RELEVANCE,
         catTier, catEdge,       // 品类分层：strict=同品类/多品类交集/'all'；adjacent=图谱邻接降级（附边权）
@@ -740,6 +743,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
             ad_format: cv ? String(cv.format) : (best.c.format || 'html'),
             // 新增：多目标预估与 shading 可解释字段（买方/广告主审计用）
             pctr: best.pctr, pctcvr: best.pctcvr, pltv_micros: best.pltv,
+      // ROAS 出价时如实标注「价值预估不是模型」，避免把常数先验当成可承诺的 LTV。
+      pltv_source: roasGate.pltvSourceOf(String((best.c && best.c.goal_type) || '').toUpperCase()),
             neural: !!best.neural,   // 明示本次 pCTR/pCVR 来自神经预估还是 LR 先验（可审计）
             bid_basis: best.basis, shade: best.shade, p_win: best.pWin, bid_adjust: best.bidAdjust,
             canonical_id: idRes.canonicalId, garm_tier: bsSupply.garmTier,
