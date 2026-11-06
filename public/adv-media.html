@@ -902,7 +902,9 @@ function renderLib(){
     : '<div class="hint" style="grid-column:1/-1;padding:14px 0">没有符合条件的素材。'
       + '<a href="javascript:void(0)" style="color:#c4b5fd" onclick="document.getElementById(\'crStatus\').value=\'\';document.getElementById(\'crSearch\').value=\'\';document.getElementById(\'crFormat\').value=\'\';renderLib()">清除筛选条件</a></div>';
   LAST_FILTERED = list.map(function(c){ return Number(c.id); });
-  if (window.CreativeThumb) CreativeThumb.enhance(grid, function(id){ return _advCrCache[id]; });
+  // typeof 守卫：verify_media_lib.js 会把 renderLib 抽进 Node 里真跑（那里没有 window），
+  // 裸写 window.CreativeThumb 会让整个 CORE 套件崩在 ReferenceError 上。与 isImgUrl 同款纪律。
+  if (typeof window !== 'undefined' && window.CreativeThumb) window.CreativeThumb.enhance(grid, function(id){ return _advCrCache[id]; });
   autoDiag();   // 未过审/被驳回的素材进门就把诊断摊开（"为什么不能投"不该让人自己找）
   const cnt = document.getElementById('crCount');
   if (cnt){

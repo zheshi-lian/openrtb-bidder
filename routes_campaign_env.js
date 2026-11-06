@@ -27,10 +27,18 @@
  *
  *   管理员仍可随时回收：POST /api/campaign/deauthorize（或后台账号页开关）。
  *
- * GET  /api/campaign/env          → 三粒度状态 + 授权清单（只读诊断）
+ * GET  /api/campaign/env          → 三粒度状态 + 授权清单 + 转化信号自检（只读诊断）
  * POST /api/campaign/authorize    → 自助开通生产授权（幂等）
  * POST /api/campaign/deauthorize  → 回收生产授权（广告主自己也能随时退出真实扣费）
+ * GET  /api/campaign/conversion-readiness → 转化信号前置自检（只读，建计划前即可调用）
+ *
+ * 2026-11-06 转化信号前置：竞品把 Pixel / tracking / MMP 验证放在【建计划之前】，
+ *   本平台此前只在投后做归因，于是 ROAS 与自动调优要等客户投了两周、发现报表恒为 0
+ *   才补。自检结果随 /api/campaign/env 一并返回（campaigns.html 就绪清单直接可见），
+ *   并单独提供端点供开投清单页调用。只读，不制造任何假转化。
  */
+const convReadiness = require('./conversion_readiness');
+
 module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_campaign_env] missing ctx: app/pool/security');
@@ -129,6 +137,15 @@ module.exports = function register(ctx) {
             ? '平台与账号均已开通生产：计划关闭沙箱后即进入真实拍卖并真实扣费'
             : '平台已处于生产模式（管理员视角，账号级授权以各广告主账号为准）');
 
+      // 转化信号与三粒度是【两件不同的事】：三粒度决定"会不会真扣费"，
+      // 转化信号决定"扣了钱之后能不能算清 ROAS"。两者都在开投前自检，
+      // 但绝不把"还没有转化"当成投放阻塞项（新账户本来就没有转化）。
+      let conversion = null;
+      if (isAdv && adv) {
+        try { conversion = await convReadiness.readiness(pool, adv); }
+        catch (e) { conversion = { ok: false, error: e.message, preflight: { ready: false, checks: [] }, roas_ready: false }; }
+      }
+
       res.json({
         ok: true, advertiser: adv, platform_mode: pm, account_producing: producing,
         can_production: blockers.length === 0, blockers, note,
@@ -142,7 +159,24 @@ module.exports = function register(ctx) {
             ? '条件已满足：可立即开通真实扣费授权（开通后计划关闭沙箱即真实扣费）'
             : '还有阻塞项未满足；补齐后即可自助开通，不需要提工单',
         } : null,
+        // 转化信号前置自检（广告主视角；管理员请用下面的独立端点并带 ?advertiser=）
+        conversion,
       });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // 建计划前的独立自检入口：不需要先有计划，注册完就能查"ROAS 口径装好了没有"。
+  // 广告主强制只查自己（令牌作用域），管理员可指定任意主体。
+  app.get('/api/campaign/conversion-readiness', AUTH, async (req, res) => {
+    try {
+      const isAdv = !!req.account && req.account.t === 'advertiser';
+      const adv = isAdv
+        ? String(req.account.s || '').trim()
+        : String((req.query && req.query.advertiser) || '').trim();
+      if (!adv) return res.status(400).json({
+        error: 'advertiser required', hint: '管理员请带 ?advertiser=<广告主 scope>；广告主登录态自动取自己的主体',
+      });
+      res.json(await convReadiness.readiness(pool, adv));
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

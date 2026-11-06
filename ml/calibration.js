@@ -131,6 +131,9 @@ function logLoss(pairs) {
 
 // ───────── 注册表：model_id -> calibrator ──────────
 const models = new Map();
+// 是否存在该校准器：调用方必须用它判空，而不是用 apply() 的返回值 ——
+// apply 在缺失时原样返回入参，`apply(a,s) || apply(b,s)` 的回退分支永远走不到。
+function has(modelId) { return models.has(modelId); }
 function apply(modelId, score) {
   const m = models.get(modelId);
   if (!m) return score;
@@ -143,7 +146,13 @@ function apply(modelId, score) {
 async function fit(modelId, pairs) {
   if (!pairs || pairs.length < 50) return { ok: false, reason: 'INSUFFICIENT_SAMPLES', n: (pairs || []).length };
   const before = ece(pairs).ece;
-  const cand = pairs.length >= 2000 ? fitIsotonic(pairs) : fitPlatt(pairs);
+  // 退化保护（2026-11-06 端到端验证发现）：模型输出几乎全并列时（典型场景=塔权重未训练，
+  // sigmoid(0) 恒 0.5，2051 个样本分数全相同），isotonic 只能在并列值上按插入顺序做 PAVA，
+  // 拟合出一条"阶梯假曲线"：实测 cvr:0 把 raw≤0.505 全压成 1.78%、>0.505 全抬成 100%，
+  // 出价随之恒定或放大数十倍。并列分数上保序回归本无解，此时退回 Platt（只会拟合截距，
+  // 输出落在真实基率附近），并要求足够多的分数档位才允许 isotonic。
+  const distinct = new Set(pairs.map(p => +Number(p.score).toFixed(6))).size;
+  const cand = (pairs.length >= 2000 && distinct >= 200) ? fitIsotonic(pairs) : fitPlatt(pairs);
   const afterPairs = pairs.map(p => ({ score: cand.type === 'isotonic' ? isotonic(cand, p.score) : platt(cand, p.score), label: p.label }));
   const after = ece(afterPairs).ece;
   // 校准后反而更差就不上（常见于样本极少时 isotonic 过拟合）
@@ -172,5 +181,5 @@ function snapshot() {
 
 module.exports = {
   attachPool, initTables, fitPlatt, platt, fitLogitPlatt, logitPlatt, fitIsotonic, isotonic,
-  ece, logLoss, apply, fit, load, snapshot, _models: models,
+  ece, logLoss, has, apply, fit, load, snapshot, _models: models,
 };

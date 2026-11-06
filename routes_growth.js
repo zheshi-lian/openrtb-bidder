@@ -131,7 +131,16 @@ module.exports = function register(ctx) {
 
       if (action === 'budget_tune') {
         if (!budgetTuner) return res.status(503).json({ error: 'budget tuner unavailable' });
-        result = await budgetTuner.run({ dryRun, advertiser: adv });
+        // 2026-11-06：写通路必须「预览 → 显式确认」。Copilot / 洞察卡的执行按钮
+        // 以前只发 dry_run:false，服务端无从判断客户是否真的看过建议；现在缺 confirm
+        // 直接 409 并附上这次的预览结果（改动仍为零）。
+        const confirmed = b.confirm === true || String(b.confirm) === '1';
+        if (!dryRun && !confirmed) {
+          const preview = await budgetTuner.run({ dryRun: true, advertiser: adv });
+          return res.status(409).json({ ok: false, error: 'CONFIRM_REQUIRED', code: 'CONFIRM_REQUIRED',
+            preview, hint: '先预览建议，再由本人显式确认（confirm=true）才会修改预算' });
+        }
+        result = await budgetTuner.run({ dryRun, confirm: confirmed, advertiser: adv });
       } else {
         // auto_bid_enable / auto_bid_disable：作用于单条计划，必须校验归属
         const cid = Number(b.campaign_id || 0);
@@ -344,10 +353,20 @@ module.exports = function register(ctx) {
       try {
         const adv = await resolveAdvScope(req);
         if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
-        const dryRun = (req.body && req.body.dry_run != null) ? !!req.body.dry_run : true;   // 默认预览，安全
-        const r = await budgetTuner.run({ dryRun, advertiser: adv });
+        const b = req.body || {};
+        const dryRun = b.dry_run != null ? !!b.dry_run : true;   // 默认预览，安全
+        const confirmed = b.confirm === true || String(b.confirm) === '1';
+        const onlyCampaigns = Array.isArray(b.campaign_ids) ? b.campaign_ids : null;
+        // 只调「预览里勾选过的那几条」：此前确认按钮不带清单，服务端会把全部建议都执行，
+        // 客户勾 2 条却改了 5 条 —— 预览与执行不是同一件事。
+        if (!dryRun && !confirmed) {
+          const preview = await budgetTuner.run({ dryRun: true, advertiser: adv, onlyCampaigns });
+          return res.status(409).json({ ok: false, error: 'CONFIRM_REQUIRED', code: 'CONFIRM_REQUIRED',
+            preview, hint: '先预览建议，再由本人显式确认（confirm=true）才会修改预算' });
+        }
+        const r = await budgetTuner.run({ dryRun, confirm: confirmed, advertiser: adv, onlyCampaigns });
         res.json(Object.assign({}, r, {
-          note: dryRun ? '预览模式：未修改任何预算。确认后带 dry_run=false 再执行（每次调整都会留审计）。'
+          note: dryRun ? '预览模式：未修改任何预算。确认后带 dry_run=false + confirm=true 再执行（每次调整都会留审计）。'
             : '已执行：每次调整都记入 budget_tune_log（含 before/after/ROAS/依据），可在「投放监控」回看。',
         }));
       } catch (e) { res.status(500).json({ error: 'Internal server error', message: e.message }); }

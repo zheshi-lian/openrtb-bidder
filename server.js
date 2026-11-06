@@ -3265,7 +3265,8 @@ require('./routes_floor_advisor').mount({ app, pool, security, metrics,
 // 两步验证 TOTP（2fa/setup|enable|disable 与 login/2fa）已并入 routes_account_security.js；
 // TOTP 工具函数（B32/b32Encode/b32Decode/totpAt/totpValid）随迁——全库仅这 4 条路由使用。
 
-function rate(n, d) { return d > 0 ? Number((n / d).toFixed(4)) : null; }  // 共享助手：payout/reconciliation/reports 三域 ctx 共用（原在填充率注释下，批C 迁出后留此）
+function rate(n, d) { return d > 0 ? Number((n / d).toFixed(4)) : null; }
+  // 共享助手：payout/reconciliation/reports 三域 ctx 共用（原在填充率注释下，批C 迁出后留此）
 // ===== ① 填充率 / 胜率 supply-quality + demand-quality：已并入 routes_reports.js（批C）=====
 
 // ===== ④ 可观测报表（归因/创意/AB/计划）+ ⑤ 告警列表/SLO 断言：已并入 routes_console_reports.js（批B）=====
@@ -4148,11 +4149,19 @@ if (budgetTuner) {
     return t - now;
   };
   const scheduleNext = () => setTimeout(() => {
-    budgetTuner.run().catch(e => console.error('[BudgetTuner]', e.message));
+    // 2026-11-06：无人值守 ≠ 无人确认。默认只生成建议 + 审计（dry_run=1），
+    // 真实改预算必须由运营在调优台「预览 → 确认」，或部署级显式授权
+    // BUDGET_TUNER_AUTO_APPLY=1（启动日志写明档位，责任可追溯）。
+    // 此前这里直接 budgetTuner.run() 实跑，与调优台前端的"先预览后确认"承诺相反。
+    const autoApply = String(process.env.BUDGET_TUNER_AUTO_APPLY || '') === '1';
+    budgetTuner.run({ dryRun: !autoApply, confirm: autoApply, source: 'scheduled' })
+      .then(r => console.log('[BudgetTuner] scheduled ' + (r && r.mode) + ' checked=' + ((r && r.checked) || 0)))
+      .catch(e => console.error('[BudgetTuner]', e.message));
     scheduleNext();
   }, msToNext03()).unref();
   scheduleNext();
-  console.log('[platform] BudgetAutoTuner scheduled (daily 03:00)');
+  console.log('[platform] BudgetAutoTuner scheduled (daily 03:00, default=preview, auto_apply='
+    + (String(process.env.BUDGET_TUNER_AUTO_APPLY || '') === '1' ? 'ON' : 'OFF') + ')');
   // ── 数据链路心跳巡检（2026-10-27 数据策略 P0-1）──
   // 起因：埋点平台化上线后 app_event 全库 0 条、无任何机制告警（外部走查才发现）。
   // 核心表"有历史数据但停止写入"→ alerts 表（console 告警面板可见）+ 外推机器人。

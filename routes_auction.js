@@ -26,6 +26,7 @@ const creativeAb = require('./creative_ab');
 const billingChain = require('./billing_chain');
 const security = require('./security');
 const retarget = require('./retarget');
+const noBid = require('./no_bid_reasons');   // 空拍原因码单一真源
 const campaignStore = require('./campaign_store');
 const sdkIntel = require('./sdk_intel');
 const storeIntel = require('./store_intel');
@@ -292,13 +293,28 @@ app.post('/openrtb2/bid', async (req, res) => {
     extResp.note = '测试链路：不扣真实预算/余额、不计媒体分成/平台收入；仅用于端到端联调。';
   }
   if (!cands.length) {
-    // 空拍时把自有 DSP 的"每个候选被哪条规则挡下"回传给调用方：
-    // 媒体/广告主据此自查（品类？地域？设备？底价？），而不是只看到一句"检查底价/品类/地域与预算"。
-    if (body.ext && body.ext.no_bid_reasons) extResp.no_bid_reasons = body.ext.no_bid_reasons;
+    // 空拍必须带原因。内核正常时用它的真实清单；内核异常降级、或自有 DSP 根本没回时，
+    // 用同一份 SSOT 生成兜底原因——绝不退回"检查底价/品类/地域与预算"那句万能误导。
+    // 2026-11-06 前：scoreOwnDemand 被 catch 降级成 {nbr:8,_degraded:true} 时 ext 里
+    // 完全没有 no_bid_reasons，调用方只能看到"没广告"，看不到"内核异常"这个真原因。
+    let _nbr = (body.ext && body.ext.no_bid_reasons) || null;
+    if (!_nbr) {
+      const d = noBid.fallback({ degraded: !!body._degraded, noOwnResponse: !body._degraded });
+      _nbr = { candidates: 0, by_campaign: [], reasons: d.reasons, primary: d.primary, summary: d.summary };
+    }
+    extResp.no_bid_reasons = _nbr;
     // P1-5（2026-10-27 排期）：intent_rt 回显（ai_context / intent_token / sdk_event 的解析结果），
     // AI 应用据此自检"我声明的上下文平台收到了没有"。
     if (body.ext && body.ext.intent_rt) extResp.intent_rt = body.ext.intent_rt;
-    return res.json(Object.assign({}, body, { ext: extResp }));
+    const _note = String(_nbr.summary || body.note || '本次无买方出价（原因见 ext.no_bid_reasons）');
+    extResp.bid_note = _note;
+    // waterfall.note 原本写死"无有效自有 campaign，按价格排序胜出"——空拍时并没有胜出，
+    // 这句会把"没库存"和"内核异常"都误报成配置问题，必须按本次真实原因改写。
+    if (extResp.waterfall) extResp.waterfall.note = '本次空拍：' + _note;
+    return res.json(Object.assign({}, body, {
+      ext: extResp,
+      note: _impTest ? (extResp.note || body.note || _note) : _note,
+    }));
   }
   const win = cands[0];
   const wbid = Object.assign({}, win.bid, { impid });

@@ -365,7 +365,7 @@
           try {
             const r = await (await fetch('/api/advertiser/insights/apply', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: s.apply_action, dry_run: !confirming }),
+              body: JSON.stringify({ action: s.apply_action, dry_run: !confirming, confirm: confirming }),
             })).json();
             if (r.error) { out.innerHTML = '<div style="color:#f87171;font-size:12px">' + esc(r.error) + (r.hint ? '——' + esc(r.hint) : '') + '</div>'; btn.dataset.confirm = ''; btn.textContent = '⚡预览执行'; return; }
             const res = r.result || {}, ch = res.changes || [], sk = res.skipped || [];

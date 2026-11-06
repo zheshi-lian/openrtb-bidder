@@ -52,7 +52,9 @@ function sigmoid(z) { return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))))
 function dot(w, x) { let z = 0; for (let i = 0; i < w.length && i < x.length; i++) z += w[i] * x[i]; return z; }
 
 // ───────── 预测 ─────────
-function predict(cid, x) {
+// forward()：未校准的塔输出（含冷启动融合与行业先验兜底）。
+// predict() 与 predictRaw() 必须共用它——否则两套口径会漂移，校准器拟合的分布与线上不一致。
+function forward(cid, x) {
   const gc = wOf(0, 'ctr'), gv = wOf(0, 'cvr'), gl = wOf(0, 'val');
   const cc = wOf(cid, 'ctr'), cv = wOf(cid, 'cvr'), cl = wOf(cid, 'val');
   // 冷启动融合：样本越少越信任全局模型
@@ -63,21 +65,38 @@ function predict(cid, x) {
 
   let pctr = sigmoid(zC), pcvr = sigmoid(zV);
   let pltv = Math.max(0, zL) * 1e6;                       // CNY → micros
-  // 校准：先取 campaign 级校准器，无则回退全局
-  pctr = calibration.apply(`ctr:${cid}`, pctr) || calibration.apply('ctr:0', pctr);
-  pcvr = calibration.apply(`cvr:${cid}`, pcvr) || calibration.apply('cvr:0', pcvr);
   // 无训练信号时给行业先验，避免 0 出价
   if (!cc.n && !gc.n) pctr = DEFAULT_PCTR;
   if (!cv.n && !gv.n) pcvr = DEFAULT_PCVR;
   if (!cl.n && !gl.n) pltv = DEFAULT_PLTV_CNY * 1e6;
-
+  return { pctr, pcvr, pltv, cold: (cc.n + cv.n) < N0, n: { ctr: cc.n, cvr: cv.n, val: cl.n } };
+}
+function predict(cid, x) {
+  const f = forward(cid, x);
+  // 校准：先取 campaign 级校准器，无则回退全局。
+  // ⚠`apply()` 无校准器时原样返回入参（真值），不能用 `||` 判空——那样回退分支永远不会执行，
+  //   全局校准器形同虚设（2026-11-06 实测：计划级缺失时线上直接用未校准概率）。
+  const pctr = calibration.has(`ctr:${cid}`) ? calibration.apply(`ctr:${cid}`, f.pctr) : calibration.apply('ctr:0', f.pctr);
+  const pcvr = calibration.has(`cvr:${cid}`) ? calibration.apply(`cvr:${cid}`, f.pcvr) : calibration.apply('cvr:0', f.pcvr);
   const pctcvr = pctr * pcvr;
   return {
     pctr: +pctr.toFixed(6), pcvr: +pcvr.toFixed(6), pctcvr: +pctcvr.toFixed(8),
-    pltv_micros: Math.round(pltv),
-    expected_value_micros: Math.round(pctcvr * pltv),
-    cold: (cc.n + cv.n) < N0,
-    n: { ctr: cc.n, cvr: cv.n, val: cl.n },
+    pltv_micros: Math.round(f.pltv),
+    expected_value_micros: Math.round(pctcvr * f.pltv),
+    cold: f.cold, n: f.n,
+  };
+}
+// 未校准预估：校准器拟合、校准度评估的输入必须是它。
+// 用 predict()（已校准）去拟合校准器 = 在已变换的输出上再拟合一阶，每轮 refit 都会叠一层；
+// 一旦某轮退化成常数（如塔未训练时 sigmoid(0)=0.5 上的保序回归），排序信号就被永久抹平。
+function predictRaw(cid, x) {
+  const f = forward(cid, x);
+  const pctcvr = f.pctr * f.pcvr;
+  return {
+    pctr: +f.pctr.toFixed(6), pcvr: +f.pcvr.toFixed(6), pctcvr: +pctcvr.toFixed(8),
+    pltv_micros: Math.round(f.pltv),
+    expected_value_micros: Math.round(pctcvr * f.pltv),
+    cold: f.cold, n: f.n,
   };
 }
 
@@ -185,6 +204,6 @@ function snapshot() {
 }
 
 module.exports = {
-  attachPool, initTables, load, flush, predict, learn, bidFor, snapshot,
+  attachPool, initTables, load, flush, predict, predictRaw, learn, bidFor, snapshot,
   DEFAULT_PCTR, DEFAULT_PCVR, DEFAULT_PLTV_CNY, N0, _towers: towers,
 };

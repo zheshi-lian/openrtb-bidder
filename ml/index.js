@@ -115,18 +115,29 @@ async function refitCalibration() {
   const out = [];
   for (const [cid, list] of byCid) {
     if (list.length < 100) continue;
-    const preds = list.map(r => ({ score: mo.predict(cid, r.x).pcvr, label: r.yConv }));
+    // ⚠必须用未校准输出拟合：predict() 内部会再过一层校准，用它当输入等于"校准的校准"，
+    // 每轮 refit 叠一层，且一旦某轮退化成常数就永久抹平排序信号（2026-11-06 实测）。
+    const preds = list.map(r => ({ score: mo.predictRaw(cid, r.x).pcvr, label: r.yConv }));
     const res = await cal.fit(`cvr:${cid}`, preds);
     if (res.ok) out.push(res);
+    // CTR 塔同样必须校准：实测线上 pCTR 吐 0.9878（真实 CTR ~1~4%），
+    // CPA 出价 = pCTR×pCVR×目标CPA，这一项不校准就直接虚高一个数量级。
+    const ctrPreds = list.map(r => ({ score: mo.predictRaw(cid, r.x).pctr, label: r.yClick }));
+    const rc = await cal.fit(`ctr:${cid}`, ctrPreds);
+    if (rc.ok) out.push(rc);
   }
   // 全局校准器（新 campaign 冷启动用）
-  const globals = rows.map(r => ({ score: mo.predict(0, r.x).pcvr, label: r.yConv }));
+  const globals = rows.map(r => ({ score: mo.predictRaw(0, r.x).pcvr, label: r.yConv }));
+  const globalCtr = rows.map(r => ({ score: mo.predictRaw(0, r.x).pctr, label: r.yClick }));
+  const gc = await cal.fit('ctr:0', globalCtr);
+  if (gc.ok) out.push(gc);
   // 神经引擎(cold-start 先验)校准：用真实回流标签拟合 neural:ctr / neural:cvr 全局校准器，
   // 修正神经输出过度自信（早期观察到 pctr≈0.98）。需 NEURAL_ENGINE 开启且模型可服务才生效。
   if (neuralBridge.isEnabled()) {
     const ctrPairs = [], cvrPairs = [];
     for (const r of rows) {
-      const s = neuralBridge.scoreFeatures(r.x);
+      // raw：拿神经网未校准输出拟合，否则每轮 refit 都在已校准值上再叠一层
+      const s = neuralBridge.scoreFeatures(r.x, null, { raw: true });
       if (!s) continue;
       ctrPairs.push({ score: s.pctr, label: r.yClick });
       cvrPairs.push({ score: s.pcvr, label: r.yConv });

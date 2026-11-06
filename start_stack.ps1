@@ -136,14 +136,25 @@ function Start-Node($label, $script, $port, $workdir) {
     $err = Join-Path $root ($safe + '.err')
     # 轮转保留上一次的日志（2026-10-28）：此前直接 Clear-Content，崩溃证据在下次启动时被清空，
     # 导致"服务反复重启却查不到原因"。改为重命名归档，并只保留最近 3 份避免堆积。
-    foreach ($f in @($log, $err)) {
-      if (Test-Path $f) {
-        Move-Item $f ($f + '.' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.bak') -Force -ErrorAction SilentlyContinue
-        Get-ChildItem ($f + '.*.bak') -ErrorAction SilentlyContinue |
-          Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 |
-          Remove-Item -Force -ErrorAction SilentlyContinue
+    # 2026-11-06 修：日志轮转的失败绝不允许阻止服务启动。
+    #   PowerShell 5.1 里 Get-ChildItem 无匹配时会输出 $null，@() 会把它包成一个
+    #   「长度 1 的数组」→ Remove-Item 收到空路径报 missing path operand → 异常中断
+    #   整个 Start-Node 的 try 块 → Start-Process 从未执行，只能靠看门狗兜底（已实测复现）。
+    #   两道防线：① 过滤空值 ② 轮转单独 try/catch，任何异常都只告警、继续拉服务。
+    try {
+      foreach ($f in @($log, $err)) {
+        if (Test-Path $f) {
+          Move-Item $f ($f + '.' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.bak') -Force -ErrorAction SilentlyContinue
+          $bak = @(Get-ChildItem ($f + '.*.bak') -ErrorAction SilentlyContinue | Where-Object { $_ })
+          $old = @($bak | Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 | Where-Object { $_ })
+          # 不走管道 Remove-Item：5.1 在管道里偶发把 Path 绑成空串（missing path operand）。
+          # 显式取 FullName 并用 -LiteralPath，路径一定非空。
+          foreach ($item in $old) {
+            if ($item -and $item.FullName) { Remove-Item -LiteralPath $item.FullName -Force -ErrorAction SilentlyContinue }
+          }
+        }
       }
-    }
+    } catch { Write-Host "    [warn] log rotate skipped: $_" }
     $p = Start-Process -FilePath $NODE -ArgumentList $script -WorkingDirectory $workdir `
          -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
     Write-Host "    -> PID=$($p.Id)  log=$log"

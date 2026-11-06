@@ -2467,6 +2467,22 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  : (' <span style="color:#9aa0ad">' + s.act + '</span>')) : '')
  + '</li>').join('')
  + '</ul>';
+ // 2026-11-06 转化信号前置：不放进上面「投出去」的 4 步。
+ // 它不是投放闸门，而是「ROAS 从第一天成立」的口径闸门；混在一起会让新账户
+ // 以为必须先有转化才能开投（那是另一种口径错误）。数据来自 /api/campaign/env，不额外打接口。
+ const cv = ENV && ENV.conversion;
+ if (cv && cv.ok) {
+  const cvOk = !!(cv.preflight && cv.preflight.ready);
+  const ob = cv.observed || {};
+  box.innerHTML += '<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,.18);line-height:1.8">'
+  + '<span style="color:' + (cvOk ? '#34d399' : '#fbbf24') + '">' + (cvOk ? '✓' : '○') + '</span> '
+  + '<b>转化信号</b>：' + escAi(cv.verdict || '')
+  + ' <span class="hint">（近 ' + Number(ob.window_days || 30) + ' 天 '
+  + Number(ob.conversions_30d || 0) + ' 笔转化 / ¥' + Number(ob.revenue_cny_30d || 0).toFixed(2) + ' 金额）</span>'
+  + ' <a href="/adv-attribution.html" style="color:#c4b5fd">去归因工作台自检 →</a>'
+  + (cv.roas_ready ? '' : '<br><span class="hint">· ' + escAi(cv.budget_tune_impact || '') + '</span>')
+  + '</div>';
+ }
  }
  // 待办汇总：列表有几十行时，"哪几条还差一步"必须一眼看到，处理按钮就在那一行
  function renderTodoBar(list){
@@ -3033,7 +3049,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/copilot-widget.js?v=7defda2696"></script>
+<script src="/copilot-widget.js?v=4e998fd9d9"></script>
 <script>
 /* W2 · Agent 代建（M1）：两段式——brief-plan 生成提案（字段可编辑）→ brief-apply 校验落库。
  纪律上墙：创建的计划进「待审核」人审队列；apply 只校验不调 AI，预览什么确认就是什么。 */

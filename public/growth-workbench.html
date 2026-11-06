@@ -133,11 +133,17 @@ async function tuneExec(){
     return;
   }
   btn.disabled = true; btn.textContent = '执行中…';
-  const r = await api('/api/advertiser/budget-tune/run', { dry_run: false });
+  // 2026-11-06：二次点击的确认必须真的传到服务端，且只执行勾选的那几条。
+  // 此前确认按钮只发 dry_run:false、不带清单 → 服务端把全部建议都执行了，
+  // 「预览里勾 2 条」和「实际改 5 条」不是同一件事；服务端现在也会拒收没有 confirm 的实跑。
+  const r = await api('/api/advertiser/budget-tune/run', {
+    dry_run: false, confirm: true,
+    campaign_ids: picks.map(c => Number(c.campaign_id)),
+  });
   btn.disabled = false; btn.dataset.confirm = ''; btn.textContent = '确认执行（将修改真实预算）'; btn.style.display = 'none';
-  if (r.error){ UI.toast('执行失败：'+r.error, 'err'); return; }
+  if (r.error){ UI.toast('执行失败：'+r.error + (r.hint ? '（'+r.hint+'）' : ''), 'err'); return; }
   diff.style.display = 'none';
-  UI.toast('已执行：'+(r.changed||0)+' 条调整已写入审计', 'ok');
+  UI.toast('已执行 '+(r.changed||0)+' 条（仅勾选计划），已写入审计', 'ok');
   await tuneLoad(); logLoad();
   document.getElementById('zoneC').scrollIntoView({behavior:'smooth'});
 }
@@ -293,6 +299,6 @@ else setTimeout(function(){ tuneLoad(); abInit(); logLoad(); applyLogLoad(); }, 
 <script src="/footer.js?v=cc20e2a95a"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
-<script src="/copilot-widget.js?v=7defda2696"></script>
+<script src="/copilot-widget.js?v=4e998fd9d9"></script>
 <script src="/tablepager.js?v=08294183e1"></script>
 </body></html>

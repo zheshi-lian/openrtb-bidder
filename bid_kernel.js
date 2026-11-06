@@ -17,6 +17,7 @@
 'use strict';
 
 const catTax = require('./category_taxonomy');
+const noBid = require('./no_bid_reasons');   // 原因码单一真源（竞价响应 / 运营报表 / 空拍 note 共用）
 
 function makeKernel(__K) {
   const {
@@ -284,20 +285,14 @@ async function scoreOwnDemand(brArg, opts = {}) {
     // 让「为什么没广告」从玄学变成可读的清单 —— 排障不该靠猜，也不该每次来问平台。
     // 2026-10-24（需求 v1 · A1）补两级：① by_campaign 逐计划原因码（固定词表，前端直接渲染中文）；
     // ② 原实现只有计数器、没有"是谁" —— 用 _curCid 记录当前正在评估的计划即可，零额外查询。
-    const NO_BID_REASON_CODE = {
-      cat_mismatch_skip: 'CAT_MISMATCH', promo_web_vs_app: 'SURFACE_MISMATCH', promo_app_vs_web: 'SURFACE_MISMATCH',
-      promo_platform_mismatch: 'OS_MISMATCH', geo_mismatch: 'GEO_MISMATCH', device_target_skip: 'DEVICE_MISMATCH',
-      os_target_skip: 'OS_MISMATCH', exclude_audience_skip: 'AUDIENCE_EXCLUDED', retarget_skip: 'RETARGET_NOT_IN_POOL',
-      interest_mismatch: 'INTEREST_MISMATCH', lookalike_skip: 'LOOKALIKE_MISS', below_floor_precheck: 'BELOW_FLOOR',
-      bid_below_floor: 'BELOW_FLOOR', brand_safety_skip: 'BRAND_SAFETY', freq_cap_skip: 'FREQ_CAP',
-      freq_cap_session_skip: 'FREQ_CAP_SESSION', daypart_skip: 'OUT_OF_DAYPART', pacing_skip: 'PACING_HOLD',
-      // 需求 v1 · A2：计划绑定素材 content 与兜底 creative_html 都为空 → 投出去也是空白，
-      // 与其记账后由 SDK collapse，不如在候选阶段就出局并给出可读原因。
-      creative_empty_precheck: 'CREATIVE_EMPTY',
-      no_creative_format: 'CREATIVE_FORMAT_GAP',
-      audience_mismatch: 'AUDIENCE_MISMATCH',
-    };
+    // 原因码词表统一由 no_bid_reasons.js 提供。此前这里与 data_pipeline.js 各写一份，
+    // 且漏了 format_target_skip / creative_format_mismatch / bid_shading_skip / bid_floor_skip
+    // 等后加的计数器 —— 同一个 no-bid 在竞价响应里是裸计数器名、在报表里却是中文名，对不上。
+    const NO_BID_REASON_CODE = noBid.COUNTER_TO_REASON;
     const _nbr = { candidates: 0, by_campaign: [] };
+    // 本场候选里最高的目标 CPM：底价过高时给出「底价 ¥X vs 最高目标 CPM ¥Y」的真实数字，
+    // 而不是笼统一句"检查底价"。
+    const _maxTargetCpmCny = rows.reduce((mx, r) => Math.max(mx, Number(r.target_cpm_micros) || 0), 0) / 1e6;
     let _curCid = 0;
     const _skip = (k) => {
       cache.incr(k); _nbr[k] = (_nbr[k] || 0) + 1;
@@ -309,7 +304,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
       try { campaignStore.noteSkip(_curCid, k); } catch (e) {}
       if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] skip id=' + _curCid + ' reason=' + k);
       // 上限 60 条：响应体不能因为池子大而膨胀（前端按原因分组，不需要全量）
-      if (_nbr.by_campaign.length < 60) _nbr.by_campaign.push({ cid: _curCid, reason: NO_BID_REASON_CODE[k] || String(k).toUpperCase() });
+      if (_nbr.by_campaign.length < 60) _nbr.by_campaign.push({ cid: _curCid, reason: noBid.codeOf(k) });
     };
     const _loopT0 = Date.now();
     for (const c of rows) {
@@ -625,13 +620,41 @@ async function scoreOwnDemand(brArg, opts = {}) {
     }
     // E3：no-bid 响应也带 intent_rt —— "采了要喂"是采集→消费的闭环，与本次有没有广告胜出无关。
     // 媒体排查"我埋的点你吃到没有"不能依赖恰好有一条能胜出的计划（零余额/审核中/底价过高都会全场 no-bid）。
-    if (!best) return {
-      id: br.id, seatbid: [], nbr: 2,
-      ext: {
-        no_bid_reasons: _nbr,
-        intent_rt: rtIntent ? { source: rtIntent.source, tags: rtIntent.tags, topic: rtIntent.topic } : null,
-      },
-    };   // nbr=2 无效竞价请求（无广告可投）
+    if (!best) {
+      // 2026-11-06：把「为什么没广告」从一堆计数器折成稳定、真实、可执行的原因清单。
+      // 不新增任何判断、不改变决策，只把本次已经观测到的状态说清楚：冷快照、请求未自报品类、
+      // 该品类桶里没有库存、底价过高的真实数字，以及每条 _skip 的真实计数。
+      // candidates=0 时计数器全是 0，旧响应等于「没有原因」—— 这是排障最大的黑洞。
+      let _snapCats = [], _snapCampaigns = -1, _snapReady = null;
+      try {
+        _snapReady = campaignStore.ready();
+        const _snap = campaignStore.snapshot ? campaignStore.snapshot() : null;
+        if (_snap && _snap.byId) _snapCampaigns = _snap.byId.size;
+        if (_snap && _snap.byCat) _snapCats = Array.from(_snap.byCat.keys());
+      } catch (e) {}
+      // ⚠ context 会被挂进 _nbr 一起 JSON 序列化，绝不能把 counters 指回 _nbr 自身（循环引用）。
+      // summarize 需要计数时由调用方显式传；context 只保留可序列化的观测状态。
+      const _diagState = {
+        candidates: _nbr.candidates,
+        ctxCats: Array.from(ctxCats),
+        snapshotReady: _snapReady, snapshotCampaigns: _snapCampaigns, snapshotCats: _snapCats,
+        floorCny: floorMicros / 1e6, maxTargetCpmCny: _maxTargetCpmCny,
+      };
+      const _diag = noBid.summarize(Object.assign({ counters: _nbr }, _diagState));
+      _nbr.reasons = _diag.reasons;
+      _nbr.primary = _diag.primary;
+      _nbr.summary = _diag.summary;
+      // context 供 SSP 空拍分支追加库级统计后重算（同一份判定，不在两处各写一套）
+      _nbr.context = _diagState;
+      return {
+        id: br.id, seatbid: [], nbr: 2,
+        ext: {
+          no_bid_reasons: _nbr,
+          intent_rt: rtIntent ? { source: rtIntent.source, tags: rtIntent.tags, topic: rtIntent.topic } : null,
+        },
+        note: _diag.summary,
+      };   // nbr=2 无效竞价请求（无广告可投）
+    }
     // 可选（默认关，AI_AD_RESPECT_MOMENT=1 开启）：服务端直接尊重交互阶段判定 ——
     // 深度工作/卡顿时即便有广告也不下发 AI 原生位。默认只"建议、不阻断"，
     // 避免突然改变线上变现行为；由 SDK/媒体拿到 should_serve=false 自行决定不拉。

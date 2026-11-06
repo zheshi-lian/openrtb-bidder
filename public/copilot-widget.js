@@ -156,7 +156,8 @@
         if (btn.dataset.confirm === '1') {
           btn.disabled = true; btn.textContent = '执行中…';
           var r2 = await api('/api/advertiser/insights/apply',
-            { action: p.action, campaign_id: Number(p.campaign_id) || undefined, dry_run: false });
+            { action: p.action, campaign_id: Number(p.campaign_id) || undefined,
+              dry_run: false, confirm: true });
           btn.dataset.confirm = ''; btn.textContent = '预览执行（dry_run）'; btn.disabled = false;
           out.innerHTML = (r2.error)
             ? '<span style="color:#f87171">执行失败：' + esc(r2.error) + '</span>'

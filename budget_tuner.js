@@ -34,7 +34,11 @@ class BudgetAutoTuner {
     this.pool = pool;
     this.opts = opts || {};
     this.attributionWindowHours = Number(this.opts.attributionWindowHours || 24);  // C. 归因时延补偿：只看 24h 之前的数据（窗口内转化还没回来）
-    this.dryRun = !!this.opts.dryRun;
+    // 2026-11-06：默认预览，不再默认实跑。此前定时任务 budgetTuner.run() 与 admin 路由
+    // 不带 dry_run 就真的 UPDATE adv_campaign.budget_micros，而调优台前端却写着
+    //「预览 → 确认执行」—— 承诺与实现不一致：无人值守 ≠ 无人确认。
+    // 现在任何未显式声明的调用都是只读预演；实跑必须同时 dryRun:false + confirm:true。
+    this.dryRun = this.opts.dryRun === undefined ? true : !!this.opts.dryRun;
     // pLTV 代理（可选，BP §5.6 第一步）：只用于【信息展示与口径提示】，不参与调优决策
     // （规则版代理 not_for_billing；决策必须等真实金额回传或 LTV 塔）。见 run() 里 pltv 字段。
     this.ltvModel = this.opts.ltvModel || null;
@@ -94,17 +98,36 @@ class BudgetAutoTuner {
   }
 
   async run(opts) {
-    const dryRun = opts && opts.dryRun != null ? !!opts.dryRun : this.dryRun;
+    const requestedDry = opts && opts.dryRun != null ? !!opts.dryRun : this.dryRun;
+    // 硬闸：实跑必须显式确认。任何新调用方漏传 confirm 都自动降级为预览，
+    // 绝不允许「一次 POST 就改了客户预算」以任何默认路径重新出现。
+    const confirmed = !!(opts && (opts.confirm === true || opts.apply === true));
+    const dryRun = requestedDry || !confirmed;
+    const forcedPreview = !requestedDry && !confirmed;
     const onlyAdv = (opts && opts.advertiser) ? String(opts.advertiser) : '';   // 广告主自助：只能调自己的计划
-    const out = { ran_at: new Date().toISOString(), dry_run: dryRun, checked: 0, changed: 0, skipped: [], changes: [] };
+    // 只执行/预览指定计划：调优台里客户逐条勾选，确认时回传同样的清单，
+    // 避免「预览勾选 2 条、点确认却把全部建议都执行」的口径不一致。
+    const onlyRaw = opts && (opts.onlyCampaigns || opts.campaign_ids);
+    const onlySet = Array.isArray(onlyRaw) && onlyRaw.length
+      ? new Set(onlyRaw.map(x => Number(x)).filter(n => n > 0)) : null;
+    const out = {
+      ran_at: new Date().toISOString(), dry_run: dryRun,
+      mode: dryRun ? 'preview' : 'applied', confirmed,
+      forced_preview: forcedPreview,
+      only_campaigns: onlySet ? Array.from(onlySet) : null,
+      checked: 0, changed: 0, skipped: [], changes: [],
+    };
+    if (forcedPreview) out.note = '实跑请求缺少显式确认，已按预览处理（未修改任何预算）。先预览建议，再带 confirm=true 执行。';
     if (onlyAdv) out.advertiser = onlyAdv;
-    console.log('[BudgetTuner] run start (dry_run=' + dryRun + (onlyAdv ? ', advertiser=' + onlyAdv : '') + ')');
+    console.log('[BudgetTuner] run start (mode=' + out.mode + (forcedPreview ? ', forced_preview=1' : '')
+      + (onlyAdv ? ', advertiser=' + onlyAdv : '') + ')');
     try {
       const [campaigns] = await this.pool.query(onlyAdv
         ? 'SELECT id, advertiser, budget_micros, target_roas, goal_type, app_category FROM adv_campaign WHERE status = 1 AND advertiser = ?'
         : 'SELECT id, advertiser, budget_micros, target_roas, goal_type, app_category FROM adv_campaign WHERE status = 1', onlyAdv ? [onlyAdv] : []);
 
-      for (const c of campaigns) {
+      const picked = onlySet ? campaigns.filter(c => onlySet.has(Number(c.id))) : campaigns;
+      for (const c of picked) {
         out.checked++;
         const currentCny = Number(c.budget_micros || 0) / 1e6;
         const targetRoas = Number(c.target_roas) > 0 ? Number(c.target_roas) : 2.0;

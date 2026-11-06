@@ -24,6 +24,7 @@ const metrics = require('./metrics');
 const anticheat = require('./anticheat');
 const sdkVersion = require('./sdk_version');   // 需求 v1 · F2：SDK 版本号唯一真源
 const rewardInteractive = require('./reward_interactive');   // 激励位·互动解锁（大转盘 / 成语），见模块头部说明
+const noBid = require('./no_bid_reasons');                  // 空拍原因码单一真源（与竞价内核 / 运营报表共用）
 
 // mount 时注入
 let app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DEMAND_PARTNERS, resolveTestMode;
@@ -627,12 +628,14 @@ app.post('/ssp/bid', async (req, res) => {
     // 空拍透出原因（2026-10-23）：把自有 DSP 的候选级 skip 计数回传给调用方。
     // 此前只回一句"检查底价/品类/地域与预算"——媒体与广告主看到这句话仍然不知道该改什么，
     // 只能来问平台。现在 ext.no_bid_reasons 直接给出"每个候选被哪条规则挡下"的计数。
-    let _ownReasons = null;
+    let _ownReasons = null, _ownDegraded = false;
     // E3：自有 DSP 回的 intent_rt 也要透传到顶层 ext —— 没有它，"埋点后 bid 响应 intent_rt 非空"
     // 这条验收只有在恰好有计划胜出时才可能通过，零余额/审核中导致的空拍会把信号一起吞掉。
     let _ownIntentRt;
     try {
       for (const [, resp] of respByName) {
+        // nbr=8 = 内核异常降级 / 容量节流；两者都不是"没库存"，原因必须区分开
+        if (resp && (resp._degraded || Number(resp.nbr) === 8)) _ownDegraded = true;
         if (resp && resp.ext && resp.ext.no_bid_reasons && !_ownReasons) _ownReasons = resp.ext.no_bid_reasons;
         if (resp && resp.ext && resp.ext.intent_rt != null && _ownIntentRt === undefined) _ownIntentRt = resp.ext.intent_rt;
         if (_ownReasons && _ownIntentRt !== undefined) break;
@@ -664,6 +667,27 @@ app.post('/ssp/bid', async (req, res) => {
             : '池子里有在投计划，但都被请求侧条件挡下 → 看 by_campaign 与各计数器');
       } catch (e) { /* 诊断失败绝不影响竞价响应 */ }
     }
+    // 2026-11-06：自有 DSP 没给可诊断结果时，用同一份 SSOT 补真实原因。
+    // 旧实现这里 _ownReasons=null → ext 里没有 no_bid_reasons，note 却写死"检查底价/品类/地域与预算"，
+    // 把内核异常 / 需求方超时统统误报成客户的配置问题。
+    if (!_ownReasons) {
+      const _d0 = noBid.fallback({ degraded: _ownDegraded, noOwnResponse: !_ownDegraded });
+      _ownReasons = { candidates: 0, by_campaign: [], reasons: _d0.reasons, primary: _d0.primary, summary: _d0.summary };
+    }
+    // 池级统计补进来后用【同一份判定】重算摘要：否则会出现 pool_hint 说"卡在审核"、
+    // summary 却说"检查底价"的两套口径。context 由内核在 no-bid 时一并给出（无循环引用）。
+    {
+      const _state = Object.assign({}, _ownReasons.context || {}, {
+        candidates: Number(_ownReasons.candidates) || 0,
+        counters: _ownReasons,
+        pool: _ownReasons.pool || null,
+        degraded: _ownDegraded,
+      });
+      const _d = noBid.summarize(_state);
+      _ownReasons.reasons = _d.reasons;
+      _ownReasons.primary = _d.primary;
+      _ownReasons.summary = _d.summary;
+    }
     const _extOut = Object.assign({},
       acWarnings.length ? { warnings: acWarnings } : {},
       _intentExt,
@@ -680,7 +704,7 @@ app.post('/ssp/bid', async (req, res) => {
         } });
     return res.json({ id: br.id, seatbid: [], nbr: 2,
       ...(Object.keys(_extOut).length ? { ext: _extOut } : {}),
-      note: '本次无需求方出价（no bid）：链路是通的，检查底价 / 品类 / 地域与预算' + (_ownReasons ? '（详见 ext.no_bid_reasons）' : '') });
+      note: String(_ownReasons.summary || '本次无需求方出价（原因见 ext.no_bid_reasons）') + '（详见 ext.no_bid_reasons）' });
   }
   allBids.sort((a, b) => b.micros - a.micros);
   const best = allBids[0];

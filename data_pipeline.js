@@ -30,53 +30,14 @@ const D = (n) => (n == null ? null : Number(n) || 0);
 const eventDict = require('./event_dict');
 
 // ── 淘汰原因码词表（A1 固定枚举，前端直接渲染中文）─────────────────────────────
-const REASON_DICT = {
-  NO_CAMPAIGN: '没有任何在投计划',
-  ACCOUNT_NOT_AUTHORIZED: '广告主未完成生产扣费授权（计划只能是沙箱）',
-  PAUSED: '计划已暂停',
-  REVIEW_PENDING: '计划/素材审核未通过',
-  BUDGET_EXHAUSTED: '账户余额或计划预算耗尽',
-  DAILY_CAP: '触达日预算上限',
-  FREQ_CAP: '触达频次上限',
-  FREQ_CAP_SESSION: '同会话频次上限',
-  OUT_OF_DAYPART: '不在投放时段',
-  PACING_HOLD: '预算节奏控制（pacing）暂缓',
-  CAT_MISMATCH: '品类不匹配',
-  GEO_MISMATCH: '地域不匹配',
-  DEVICE_MISMATCH: '设备类型不匹配',
-  OS_MISMATCH: '操作系统不匹配',
-  INTEREST_MISMATCH: '兴趣定向不匹配',
-  SURFACE_MISMATCH: '推广对象与库存类型不匹配（Web/App）',
-  AUDIENCE_EXCLUDED: '命中排除受众（已安装/已转化）',
-  RETARGET_NOT_IN_POOL: '再营销：设备不在受众池',
-  LOOKALIKE_MISS: '相似人群不匹配',
-  BELOW_FLOOR: '低于底价',
-  BRAND_SAFETY: '品牌安全拦截',
-  CREATIVE_EMPTY: '创意内容为空（不允许成交）',
-  NO_CREATIVE: '计划没有可用素材',
-};
-
-// 热路径计数器 → 原因码（与 /ssp/bid scoreOwnDemand 的 _skip(k) 键一一对应）
-const COUNTER_TO_REASON = {
-  cat_mismatch_skip: 'CAT_MISMATCH',
-  promo_web_vs_app: 'SURFACE_MISMATCH',
-  promo_app_vs_web: 'SURFACE_MISMATCH',
-  promo_platform_mismatch: 'OS_MISMATCH',
-  geo_mismatch: 'GEO_MISMATCH',
-  device_target_skip: 'DEVICE_MISMATCH',
-  os_target_skip: 'OS_MISMATCH',
-  exclude_audience_skip: 'AUDIENCE_EXCLUDED',
-  retarget_skip: 'RETARGET_NOT_IN_POOL',
-  interest_mismatch: 'INTEREST_MISMATCH',
-  lookalike_skip: 'LOOKALIKE_MISS',
-  below_floor_precheck: 'BELOW_FLOOR',
-  bid_below_floor: 'BELOW_FLOOR',
-  brand_safety_skip: 'BRAND_SAFETY',
-  freq_cap_skip: 'FREQ_CAP',
-  freq_cap_session_skip: 'FREQ_CAP_SESSION',
-  daypart_skip: 'OUT_OF_DAYPART',
-  pacing_skip: 'PACING_HOLD',
-};
+// 2026-11-06 起唯一真源 = no_bid_reasons.js。此前本文件与 bid_kernel.js 各写一份，
+// 且这里漏了 format_target_skip / creative_empty_precheck / bid_shading_skip 等后加计数器，
+// 于是 /api/ops/no-bid-explain 与竞价响应 ext.no_bid_reasons 对同一场空拍给出不同解释。
+// 现在竞价热路径、运营报表、指标字典、空拍 note 全部引用同一份常量 + 同一份「怎么解决」hint。
+const noBid = require('./no_bid_reasons');
+const REASON_DICT = noBid.REASON_DICT;
+const COUNTER_TO_REASON = noBid.COUNTER_TO_REASON;
+const REASON_HINT = noBid.REASON_HINT;
 
 // ── 指标字典（C5）：每个指标的口径 / 分子分母 / 数据源 ─────────────────────────
 const METRIC_DICT = {
@@ -311,6 +272,10 @@ module.exports = function register(ctx) {
         : '所有计划都被静态条件挡下 → 先按 by_reason 修配置（这是新手最常见的一类"平台没流量"）',
       reason_dict: REASON_DICT,
       counter_map: COUNTER_TO_REASON,
+      reason_hints: REASON_HINT,
+      summarize_example: noBid.summarize({
+        candidates: 0, ctxCats: [], snapshotReady: false, snapshotCampaigns: -1,
+      }).summary,
     });
   });
 

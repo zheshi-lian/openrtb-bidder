@@ -118,10 +118,19 @@
     <ul class="checklist" id="checklist"><li class="no">加载中...</li></ul>
     <p class="hint" style="margin-top:10px">检查项：已建计划 → 计划审核通过 → 素材可用 → 归因/转化事件 → 落地页 → App ID（App 计划）→ 品类匹配 → 账户余额 → 已有曝光。任何一项不过，竞价侧就不会产生真实扣费（平台按三粒度判定：生产模式 + 账号授权 + 计划非沙箱）。Web 推广不需要 App ID / SKAN，但落地页和转化事件仍要配。</p>
   </div>
+
+  <!-- ============ 转化信号前置自检（2026-11-06）============
+       竞品把 Pixel / tracking / MMP 验证放在建计划【之前】；这里同样在建计划前
+       就能看到「第一条转化回来能不能算 ROAS」，而不是投了两周才发现报表恒为 0。
+       只读自检，不制造假转化。 -->
+  <div class="panel" data-card="conversion" id="card-conversion" style="margin-top:12px">
+    <h3>转化信号自检（开投前，决定 ROAS 能不能从第一天算起）</h3>
+    <div id="convReadiness" class="hint">读取中…</div>
+  </div>
 </div>
 
 <script src="/ui.js?v=3cc1c00d93"></script>
-<script src="/growth-cards.js?v=5fce977b34"></script>
+<script src="/growth-cards.js?v=aabece61b9"></script>
 <script>Growth.boot(['delivery']);</script>
 <script>
 /* ============================================================
@@ -200,6 +209,32 @@
     }).join('');
   }
 
+  /* 转化信号自检结果：配置就绪（开投前该齐）与实收数据（投后才有）分开呈现，
+     绝不把「新账户还没有转化」显示成阻塞投放 —— 那会变成另一种口径错误。 */
+  function renderConv() {
+    var box = $('convReadiness');
+    if (!box) return;
+    var d = ST.conv;
+    if (!d || !d.ok) {
+      box.innerHTML = '自检暂不可用（未登录或接口异常）。<a href="/adv-attribution.html" style="color:#c4b5fd">去归因工作台 →</a>';
+      return;
+    }
+    var checks = (d.preflight && d.preflight.checks) || [];
+    var rows = checks.map(function (c) {
+      return '<li style="margin:4px 0">'
+        + (c.ok ? '<span style="color:#34d399">✓</span>' : '<span style="color:#fbbf24">○</span>')
+        + ' ' + esc(c.label)
+        + (c.ok ? '' : '<div class="hint" style="padding-left:16px">' + esc(c.how) + '</div>')
+        + '</li>';
+    }).join('');
+    box.innerHTML = '<div style="margin-bottom:8px;font-size:13px;color:'
+      + (d.preflight && d.preflight.ready ? '#34d399' : '#fbbf24') + '">'
+      + esc(d.verdict || '') + '</div>'
+      + '<ul style="margin:0;padding-left:18px;line-height:1.8;font-size:12px">' + rows + '</ul>'
+      + '<p class="hint" style="margin-top:8px">' + esc(d.budget_tune_impact || '')
+      + ' · <a href="/adv-attribution.html" style="color:#c4b5fd">去配置归因与收入事件 →</a></p>';
+  }
+
   function render() {
     var hasCreative = (ST.creatives || []).length > 0;
     var done = [ST.verified, hasCreative, hasCreative].filter(Boolean).length;
@@ -227,6 +262,7 @@
 
     renderSamples();
     renderRest();
+    renderConv();
   }
 
   function load() {
@@ -235,13 +271,16 @@
       get('/api/creatives'),
       get('/api/advertiser/settings'),
       get('/api/mmp/config'),
-      get('/api/campaigns')
+      get('/api/campaigns'),
+      // 建计划前的转化信号自检：不需要先有计划，注册完就能查
+      get('/api/campaign/conversion-readiness')
     ]).then(function (r) {
       ST.verified = !!(r[0] && Number(r[0].email_verified) === 1);
       ST.creatives = Array.isArray(r[1]) ? r[1] : [];
       ST.balance = (r[2] && r[2].balance_cny) || 0;
       ST.attrib = (r[3] && (r[3].partner || r[3].provider)) || '';
       ST.campaigns = Array.isArray(r[4]) ? r[4] : [];
+      ST.conv = r[5] || null;
       render();
       // 注册瞬间余额行可能晚于首屏落库（实测新账户首屏 ¥0、稍后 /me 已有值）：
       // 首次为 0 时延迟自愈重取一次，避免用户被假的「余额不足」卡在第一步

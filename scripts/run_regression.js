@@ -39,6 +39,9 @@ const CORE = [
   { f: 'scripts/verify_supply_trust.js', note: '供给与信任闸门' },
   { f: 'scripts/verify_attrib.js', note: '归因基建（只读段）' },
   { f: 'scripts/verify_creative_report.js', note: '素材表现报表与互链' },
+  // 2026-11-06「把实现做实」专项：no-bid 真实原因 / 转化信号前置 / 预算调优默认预览+确认闸 /
+  // 计划诊断真 bug。纯本地真跑四个模块（mock pool/app），不依赖 8080 与 DB。
+  { f: 'scripts/verify_growth_correctness.js', note: '增长口径正确性与确认闸' },
   { f: 'verify_creative_auto.js', note: '创意自动化端点', timeout: 300000,
     // ⚠ 300s 而非默认 150s：本套件含文生视频段（外网 LLM/阿里 wan3 中继），绿跑实测 124~150s——
     // 贴着默认超时，外网稍慢就假红（2026-11-02 一晚 6 跑 3 超时，单跑恒 24/24 绿）。

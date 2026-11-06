@@ -144,7 +144,9 @@ function metricsSaturation() {
 
 // 供校准重拟合(refitCalibration)使用：由 4 维特征向量 x=[industry,goal,channel,creative] 计算并校准神经预估。
 // trainingSet 只存 4 维 x，dense(bid/hour/crowd) 用标称值重建——校准是单调变换，标称值不影响拟合质量。
-function scoreFeatures(x, dense) {
+// opts.raw=true：跳过校准，返回神经网原始输出。
+// 校准器拟合必须用原始值——用已校准值再拟合一次就是"校准的校准"，每轮 refit 叠一层（与 LR 塔同一坑）。
+function scoreFeatures(x, dense, opts) {
   if (!enabled) return null;
   if (!initialized) tryInit();
   if (!healthy) return null;
@@ -168,8 +170,9 @@ function scoreFeatures(x, dense) {
       ctag: (x && String(x[6])) || 'unknown',
     };
     const p = neuralCvr.predict(MODEL, row);
-    const pctr = calibration.apply('neural:ctr', p.ctr);
-    const pcvr = calibration.apply('neural:cvr', p.cvr);
+    const raw = !!(opts && opts.raw);
+    const pctr = raw ? p.ctr : calibration.apply('neural:ctr', p.ctr);
+    const pcvr = raw ? p.cvr : calibration.apply('neural:cvr', p.cvr);
     return { pctr, pcvr, pctcvr: pctr * pcvr };
   } catch (e) { return null; }
 }
