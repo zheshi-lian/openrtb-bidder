@@ -44,6 +44,8 @@ const CORE = [
   { f: 'scripts/verify_growth_correctness.js', note: '增长口径正确性与确认闸' },
   // pLTV head：金额标签路由 / ZILN / 与 ctr-cvr 两塔物理隔离 / 门禁 / 端到端（纯本地）
   { f: 'scripts/verify_ltv_head.js', note: 'pLTV 独立 head 与金额标签' },
+  // 收入回传接入自检：口径 SSOT 纯函数 + 四处接线 + 库内来源分布/开塔门槛（只读，DB 不可达时跳过查库段）
+  { f: 'scripts/verify_revenue_ingest.js', note: '收入回传口径与可信标签守门' },
   { f: 'verify_creative_auto.js', note: '创意自动化端点', timeout: 300000,
     // ⚠ 300s 而非默认 150s：本套件含文生视频段（外网 LLM/阿里 wan3 中继），绿跑实测 124~150s——
     // 贴着默认超时，外网稍慢就假红（2026-11-02 一晚 6 跑 3 超时，单跑恒 24/24 绿）。

@@ -26,6 +26,7 @@
  *   consent=false 时 props 丢弃（只留事件名 + 时间 + 哈希主体）。
  */
 const crypto = require('crypto');
+const convLog = require('./conv_log_schema');   // 收入回传口径 SSOT（站内埋点同样要标 source）
 
 const SALT = process.env.ATTRIB_SUBJECT_SALT || 'applink-attrib-subject-salt';
 
@@ -623,9 +624,12 @@ async function ingestEvent(pool, body, opts, deps) {
       dup = true; existing = { id: prev.id, provider: prev.provider || '', event_name: prev.event_name || '', amount_cny: +Number(prev.amount || 0).toFixed(4) };
       accounting = 'duplicate_not_counted';
     } else {
-      await pool.query(
-        "INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,provider,event_name) VALUES ('conversion',?,?,?,?,?,?)",
-        [campaignId || null, publisher, key, isRefund ? 0 : Math.abs(money.value_cny), 'site', v.event]).catch(() => {});
+      // money.value_cny 已由事件字典归一为 CNY；source=attrib 让导出侧认这条为可信收入。
+      await convLog.insertConversion(pool, {
+        campaign_id: campaignId || null, publisher, imp_id: key,
+        amount: isRefund ? 0 : Math.abs(money.value_cny),
+        provider: 'site', event_name: v.event, source: 'attrib', currency: 'CNY',
+      }, { mmp: true }).catch(() => {});
       accounting = 'counted';
       // 回流在线模型/素材 A/B（与 mmp-postback 同口径；失败不影响入账）
       try {

@@ -80,6 +80,7 @@ function creativeOf(fmt) {
 // ——等于把真值当成特征喂给模型（oracle feature），实出来的 AUC 有一部分是虚的。
 // 注意导出必须按时间【升序】逐行滚动统计，否则会用到"未来"的点击 → 数据泄漏。
 const dmp = require('./ml/dmp');
+const convLog = require('./conv_log_schema');   // 收入回传可信来源/币种口径 SSOT
 
 (async () => {
   const pool = await mysql.createPool({
@@ -87,6 +88,12 @@ const dmp = require('./ml/dmp');
     user: process.env.DB_USER || 'test', password: process.env.DB_PASSWORD || 'test@fftime',
     database: process.env.DB_NAME || 'zhuque', waitForConnections: true, connectionLimit: 4,
   });
+  // 导出前幂等补列：老库没有 currency/fx_source/source 时 SELECT 会整批失败。
+  const _schema = await convLog.ensure(pool).catch(e => {
+    console.log('  ⚠ conv_log 补列失败：' + e.message + '（将按旧口径，金额一律不计入可信标签）');
+    return { added: [], ready: false };
+  });
+  if (_schema.added.length) console.log('  conv_log 已补列：' + _schema.added.join(', '));
 
   // 只取"真实计费、非测试、有有效计划"的胜出行
   const [wins] = await pool.query(
@@ -133,21 +140,37 @@ const dmp = require('./ml/dmp');
   // 只取 amount>0 的转化事件：0 金额互动转化（rewarded_complete 等）是转化概率的正样本，
   // 但【不是】收入，混进 LTV 标签会把价值塔系统性拖向 0（与在线 learn() 同一条纪律）。
   // user_revenue_event 只有 subject_hash、没有 imp_id，无法直接对齐一次曝光，故此处不并入。
+  // 只把【来源可信 + 币种可解释】的金额计入 LTV 标签。
+  // 联调/自测回传（source=self_test 或历史空值）与未折算的外币一律排除，
+  // 否则 provenance=real-db-reallog 会把测试金额冒充真实收入（2026-11-07 库里
+  // 35 笔 appsflyer/purchase 全是脚本造的 12.50/6.60/9.90）。
   const revByImp = new Map();
+  const labelSourceByImp = new Map();
+  const revenueStats = { total: 0, trusted: 0, untrusted_source: 0, fx_unresolved: 0 };
   for (let i = 0; i < impIds.length; i += 5000) {
     const part = impIds.slice(i, i + 5000);
     if (!part.length) continue;
     let rows = [];
     try {
       const [r] = await pool.query(
-        `SELECT imp_id, amount, created_at FROM conv_log
+        `SELECT imp_id, amount, created_at, currency, fx_source, source FROM conv_log
          WHERE type='conversion' AND amount > 0 AND imp_id IN (${part.map(() => '?').join(',')})`, part);
       rows = r || [];
-    } catch (e) { console.log('  ⚠ conv_log 金额列不可用，pLTV 标签将全为 0：' + e.message); break; }
+    } catch (e) { console.log('  ⚠ conv_log 金额/口径列不可用，pLTV 标签将全为 0：' + e.message); break; }
     for (const r of rows) {
+      revenueStats.total++;
+      const lab = convLog.labelOf(r);
+      if (!lab.ok) {
+        if (lab.reason === 'FX_UNRESOLVED') revenueStats.fx_unresolved++;
+        else revenueStats.untrusted_source++;
+        if (!labelSourceByImp.has(r.imp_id)) labelSourceByImp.set(r.imp_id, 'untrusted');
+        continue;
+      }
+      revenueStats.trusted++;
+      labelSourceByImp.set(r.imp_id, 'trusted');
       if (!revByImp.has(r.imp_id)) revByImp.set(r.imp_id, []);
       revByImp.get(r.imp_id).push({
-        amount: Number(r.amount) || 0,
+        amount: lab.amount_cny,
         at: new Date(r.created_at).getTime(),
       });
     }
@@ -231,7 +254,7 @@ for (const w of wins) {
   // 新列一律追加在末尾：readRealLog 按【列名】取值，旧 ctr/cvr 训练读到的槽位不变。
   const lines = ['industry,goal,channel,creative,bid,hour,crowd,adunit,os,ctag,freq,camp_ctr,cre_ctr,pub_ctr,dow,pub_adnet,truecrowd,' +
     'ai_moment,ai_modality,ai_turn,ai_depth,ai_cge,ai_dur,ai_retry,ai_tool,ai_units,ai_edit,ai_interrupt,ai_intent,clicked,converted,' +
-    'ltv_d7,ltv_d30,ltv_d180,ltv_horizon_days,ltv_censored,provenance'];
+    'ltv_d7,ltv_d30,ltv_d180,ltv_horizon_days,ltv_censored,provenance,label_source'];
   // 点击数改为循环内直接累加。旧实现靠 CSV 行的字符串后缀猜最后两列，追加 pLTV 列后
   // 后缀恒不匹配 → 点击率会被误报成 0（看起来像流量没了）。
   let clickCount = 0, paidRows = 0, ltvSum = 0, censoredRows = 0;
@@ -284,7 +307,7 @@ for (const w of wins) {
       f4(w.ai_edit), f4(w.ai_interrupt), f4(w.ai_intent),
       clicked, converted,
       ltvs[7].toFixed(2), ltvs[30].toFixed(2), ltvs[180].toFixed(2),
-      LTV_HORIZON, censored, 'real-db-reallog'].join(','));
+      LTV_HORIZON, censored, 'real-db-reallog', labelSourceByImp.get(w.imp_id) || 'none'].join(','));
   }
 
   const total = lines.length - 1;
@@ -294,9 +317,15 @@ for (const w of wins) {
   console.log('  胜出行(真实计费) = ' + wins.length + '  近 ' + DAYS + ' 天');
   console.log('  点击样本         = ' + clickSet.size + '   转化样本 = ' + convSet.size);
   console.log('  导出样本         = ' + total + '   点击率 ≈ ' + (total ? (clickCount / total).toFixed(4) : 0));
+  console.log('  金额回传         = ' + revenueStats.total + ' 行 → 可信 ' + revenueStats.trusted
+    + ' 行（排除：来源未标记/联调 ' + revenueStats.untrusted_source
+    + '、币种未解 ' + revenueStats.fx_unresolved + '）');
   console.log('  pLTV 标签(' + LTV_HORIZON + '天)  = 有金额 ' + paidRows + ' 行 / ¥' + ltvSum.toFixed(2)
     + '   右删失 ' + censoredRows + ' 行（不进主标签训练）');
-  if (!paidRows) console.log('  ⚠ 没有任何带金额的转化回传：先接收入事件（value + currency）或 MMP revenue，否则 LTV 塔无 label 可训');
+  if (!revenueStats.trusted) {
+    console.log('  ⚠ 可信收入回传 0 行：pLTV 列将全为 0，不得据此宣称第三塔已训练。');
+    console.log('    先接真实回传：POST /api/track/conversion（source=s2s）或 MMP postback（source=mmp），并带 currency/fx_source。');
+  }
   console.log('  输出             = ' + OUT);
 
   if (lines.length - 1 < MIN_ROWS) {

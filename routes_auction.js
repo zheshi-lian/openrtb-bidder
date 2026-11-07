@@ -37,6 +37,7 @@ const crypto = require('crypto'); // mmpHmac/mmpSigOk 用；不显式 require �
 const { normalizeDeviceHints } = require('./account_shared'); // P0-3 设备提示补全（与 server.js 同一模块实例）
 const growthLead = require('./growth_lead');
 const mmpHub = require('./mmp_hub');
+const convLog = require('./conv_log_schema');   // 收入回传币种/来源口径 SSOT
 
 module.exports = function register(ctx) {
   const { app, pool, clientIp, AUCTION, scoreOwnDemand, isTestAdUnit, extractTestDeviceHit,
@@ -49,6 +50,9 @@ module.exports = function register(ctx) {
     gatherExternalBids, ingestSdkIntel, convAuth, rate, getAttribCfg, attribDup, advertiserOfImp];
   if (!app || !pool || !AUCTION || !scoreOwnDemand || needFn.some(f => typeof f !== 'function'))
     throw new Error('[routes_auction] missing ctx —— 对照文件头挂载清单逐项核对 server.js mount 行');
+  // 收入回传三列幂等迁移。只告警不阻塞：insertConversion 会探测列并回退旧 INSERT，
+  // 绝不因 schema 迁移让竞价热路径 500。
+  convLog.ensure(pool).catch(e => console.error('[conv_log_schema] ensure:', e && e.message));
 
 app.post('/api/public/app-report', async (req, res) => {
   if (!pubProbeOk(clientIp(req))) {
@@ -578,7 +582,12 @@ app.post('/api/track/conversion', convAuth, async (req, res) => {
   }
 
   try {
-    await pool.query('INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,event_name) VALUES (?,?,?,?,?,?)', ['conversion', cid ? +cid : null, pub, imp, amt, trackEventName]);
+    await convLog.insertConversion(pool, {
+      campaign_id: cid ? +cid : null, publisher: pub, imp_id: imp, amount: amt,
+      event_name: trackEventName, source: 's2s',
+      currency: (req.body && (req.body.currency || req.body.curr)) || '',
+      fx_source: (req.body && req.body.fx_source) || '',
+    });
     // P2-9：AI 形态 CPA 计划在站内转化到达时同样结算（与 MMP 回传同一钩子，幂等）
     billingChain.cpaChargeHook(imp, 'track:' + trackEventName).then(function (r) {
       if (r && r.charged) { try { metrics.incr('cpa_charged'); } catch (e2) {} }
@@ -667,8 +676,11 @@ app.all('/api/track/mmp-postback', async (req, res) => {
     // 演示 / 联调态：合成 impid（带 test 标记或 imp_(test|flow|sandbox)_ 前缀）无需真实曝光事实源，直接登记转化用于端到端联调
     const isTest = q.test === '1' || q.test === true || q.test === 1 || /^imp_(test|flow|sandbox)_/i.test(imp);
     if (isTest) {
-      await pool.query("INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,provider,event_name) VALUES ('conversion',?,'',?,?,?,?)",
-        [Number(q.campaign) || 0, imp, amountCny, provider, eventName]);
+      await convLog.insertConversion(pool, {
+        campaign_id: Number(q.campaign) || 0, publisher: '', imp_id: imp, amount: amountCny,
+        provider, event_name: eventName, source: 'self_test',
+        currency: q.event_currency || q.currency || '', fx_source: q.fx_source || '',
+      }, { mmp: true });
       // 合成曝光也要落回传日志（inbound=1）：/api/mmp/self-test 的最终证据就是这行。
       // 此前 test 分支直接 return，日志为空 → 自检永远"链路未通"，明明端点已经通了。
       await pool.query('INSERT INTO mmp_postback_log (provider,advertiser,imp_id,event,url,ok,inbound,amount_cny,sig_ok) VALUES (?,?,?,?,?,1,1,?,0)',
@@ -727,8 +739,11 @@ app.all('/api/track/mmp-postback', async (req, res) => {
       return res.json({ ok: true, dup: true, rule: mmpCfg.dedup_rule, dedup_window_minutes: mmpCfg.dedup_window_minutes });
     }
     // ④ 入账：金额 / 事件名 / 来源一起落，ROAS 才可能算出来
-    await pool.query("INSERT INTO conv_log (type,campaign_id,publisher,imp_id,amount,provider,event_name) VALUES ('conversion',?,'',?,?,?,?)",
-      [Number(win.campaign_id) || 0, imp, amountCny, provider, eventName]);
+    await convLog.insertConversion(pool, {
+      campaign_id: Number(win.campaign_id) || 0, publisher: '', imp_id: imp, amount: amountCny,
+      provider, event_name: eventName, source: 'mmp',
+      currency: q.event_currency || q.currency || '', fx_source: q.fx_source || '',
+    }, { mmp: true });
     // P2-9：AI 形态 CPA 计划在此结算（MMP 回传 = 广告主侧最权威的转化事实）
     billingChain.cpaChargeHook(imp, 'mmp:' + provider + ':' + eventName).then(function (r) {
       if (r && r.charged) { try { metrics.incr('cpa_charged'); } catch (e2) {} }

@@ -141,6 +141,9 @@ function csvOf(rows, cols) {
   ok('C4 provenance 显式可审计', art.spec.provenance === 'real-public' && /horizon_days/.test(artJson));
   ok('C5 独立脚本不 require core/ml 的 buildESMM（无参数共享）',
     !/buildESMM|copyParamsInto|serializeModel/.test(read(path.join(ML, 'ltv_head.js'))));
+  ok('C6 产物自带数据集来源（多个公开集实验被覆盖后仍可追溯）',
+    art.spec.dataset === 'unspecified'
+    && LTV.buildArtifact(rZ, { horizon: 7, provenance: 'real-public', dataset: 'avs_ltv.csv' }).spec.dataset === 'avs_ltv.csv');
 
   // ══════════ D · 门禁 ══════════
   ok('D1 有效样本上门禁通过', rZ.gate.pass === true, JSON.stringify(rZ.gate));
@@ -164,6 +167,8 @@ function csvOf(rows, cols) {
     const out = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
     ok('E1 CLI 产物可解析且标注 shadow/provenance',
       out.spec.shadow === true && out.spec.provenance === 'real-public' && out.spec.task === 'ltv');
+    ok('E1b CLI 产物 dataset 默认取 CSV 文件名（不传 --dataset 也有来源）',
+      out.spec.dataset === path.basename(tmpCsv), String(out.spec.dataset));
     ok('E2 CLI 剔除右删失样本', /右删失剔除 40/.test(stdout), stdout.split('\n')[0]);
     ok('E3 CLI 产物路径独立于 production 模型', !/production\.esmm\.json/.test(tmpOut));
     // E4：显式要求写 production 必须被拒（进程会 exit(2)，execFileSync 抛错属预期）
@@ -298,6 +303,94 @@ function csvOf(rows, cols) {
     (consoleSrc.match(/assertGoalAllowed\(/g) || []).length === 2
     && /pltv_source: roasGate\.pltvSourceOf\(/.test(kernelSrc2)
     && /const roasGate = require\('\.\/roas_gate'\)/.test(consoleSrc));
+
+  // ══════════ I · 游戏域竞赛集：第三套独立空间 + provenance 硬闸 ══════════
+  const gcols = LTV.featureCols('game');
+  ok('I1 game 是第三套独立特征空间，列名不与 retail / reallog 重叠',
+    gcols.space === 'game' && gcols.dense.length === LTV.GAME_DENSE.length
+    && gcols.dense.every(c => /^gm_/.test(c))
+    && LTV.RETAIL_DENSE.every(c => gcols.dense.indexOf(c) < 0)
+    && cols.dense.every(c => gcols.dense.indexOf(c) < 0));
+  const gArt = LTV.buildArtifact(
+    { loss: 'ziln', cols: gcols, model: {}, metrics: {}, gate: { pass: false, reasons: [] } },
+    { horizon: 180, provenance: 'competition-restricted',
+      licenseNote: 'Kaggle 竞赛数据：仅离线方法验证' });
+  ok('I2 game 产物 domain=game / 不可迁移 / 禁止回灌 reallog / 许可可审计',
+    gArt.spec.domain === 'game' && gArt.spec.feature_space === 'game'
+    && gArt.spec.transferable === false && gArt.spec.shadow === true
+    && gArt.spec.live === false && gArt.spec.provenance === 'competition-restricted'
+    && gArt.spec.forbidden_use.indexOf('transfer_to_reallog') >= 0
+    && /竞赛/.test(gArt.spec.license_note));
+  ok('I3 game 产物同样不含 ctr/cvr 塔权重',
+    !/head_ctr|head_cvr|embSparse|emb_sparse/.test(JSON.stringify(gArt)));
+  const gsrc = read(path.join(ML, 'tools/game_ltv.py'));
+  ok('I4 适配器固定 competition-restricted，不冒充公开集或自有回流',
+    gsrc.indexOf("PROVENANCE = 'competition-restricted'") >= 0);
+  // 全量实测：149392 个连续块里 73928 个是重复 user_id；且块内标签恒定、块间不同，
+  // 所以样本单位是「连续块」，user_id 不全局唯一。跳过重复块会丢掉一半玩家。
+  ok('I9 适配器按连续块聚合，重复 user_id 的块各自成样本（不丢弃）',
+    /绝不跳过重复 user_id 的块/.test(gsrc) && !/dup_groups/.test(gsrc));
+  ok('I10 适配器校验块内标签恒定，不把不同玩家的标签混在一起',
+    /块内标签必须恒定/.test(gsrc) && /样本单位假设不成立/.test(gsrc));
+  ok('I5 训练器对所有非 reallog 空间都有 provenance 硬闸',
+    /featureSpace !== 'reallog' && provenance === 'real-db-reallog'/.test(headSrc)
+    && /不得标成 real-db-reallog/.test(headSrc));
+
+  const tmpGame = path.join(os.tmpdir(), 'applink_verify_game_' + process.pid + '.csv');
+  const tmpGameOut = path.join(os.tmpdir(), 'applink_verify_game_' + process.pid + '.json');
+  const tmpNoGm = path.join(os.tmpdir(), 'applink_verify_nogm_' + process.pid + '.csv');
+  try {
+    const gh = gcols.dense.concat(gcols.sparse,
+      ['ltv_d180', 'ltv_horizon_days', 'ltv_censored', 'provenance']);
+    const gl = [gh.join(',')];
+    for (let i = 0; i < 120; i++) {
+      const o = {};
+      for (const c of gcols.dense) o[c] = ((i % 10) / 10).toFixed(2);
+      for (const c of gcols.sparse) o[c] = i % 3 === 0 ? 'a' : 'b';
+      const y = i % 4 === 0 ? (10 + i).toFixed(2) : '0';
+      o.ltv_d180 = y; o.ltv_horizon_days = '180'; o.ltv_censored = '0';
+      o.provenance = 'competition-restricted';
+      gl.push(gh.map(h => o[h]).join(','));
+    }
+    fs.writeFileSync(tmpGame, gl.join('\n') + '\n');
+    fs.writeFileSync(tmpNoGm,
+      'ltv_d180,ltv_horizon_days,ltv_censored,provenance\n0,180,0,competition-restricted\n');
+
+    let forgeErr = '';
+    try {
+      execFileSync(process.execPath, [path.join(ML, 'ltv_head.js'),
+        '--file', tmpGame, '--horizon', '180', '--feature-space', 'game',
+        '--holdout', '40', '--provenance', 'real-db-reallog', '--out', tmpGameOut],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) { forgeErr = String((e && e.stderr) || ''); }
+    ok('I6 game 显式伪造 real-db-reallog 被硬闸拒绝',
+      /不得标成 real-db-reallog/.test(forgeErr), forgeErr.slice(0, 160));
+
+    let noGmErr = '';
+    try {
+      execFileSync(process.execPath, [path.join(ML, 'ltv_head.js'),
+        '--file', tmpNoGm, '--horizon', '180', '--feature-space', 'game', '--out', tmpGameOut],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) { noGmErr = String((e && e.stderr) || ''); }
+    ok('I7 非 game CSV 不能冒充 game 特征空间（缺 gm_events）',
+      /缺 gm_events 列/.test(noGmErr), noGmErr.slice(0, 160));
+
+    execFileSync(process.execPath, [path.join(ML, 'ltv_head.js'),
+      '--file', tmpGame, '--horizon', '180', '--feature-space', 'game',
+      '--holdout', '40', '--epochs', '2', '--out', tmpGameOut],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const gOut = JSON.parse(fs.readFileSync(tmpGameOut, 'utf8'));
+    ok('I8 CLI game 产物 provenance / domain / 隔离口径正确',
+      gOut.spec.provenance === 'competition-restricted'
+      && gOut.spec.domain === 'game' && gOut.spec.feature_space === 'game'
+      && gOut.spec.transferable === false && gOut.spec.live === false,
+      JSON.stringify(gOut.spec).slice(0, 220));
+  } catch (e) {
+    ok('I8 CLI game 产物 provenance / domain / 隔离口径正确', false,
+      String((e && e.stderr) || (e && e.message) || '').slice(0, 200));
+  } finally {
+    for (const f of [tmpGame, tmpGameOut, tmpNoGm]) { try { fs.unlinkSync(f); } catch (e) {} }
+  }
 
   console.log('---- ltv_head 留出指标 ' + JSON.stringify(rZ.metrics.holdout) + ' ----');
   console.log('\n---- verify_ltv_head: ' + P + ' PASS / ' + F + ' FAIL ----');
