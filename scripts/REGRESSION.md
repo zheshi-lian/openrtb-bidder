@@ -105,3 +105,24 @@
    该文件实际由 `finetune` 输出到 ml-pipeline，脚本一启动就 ENOENT 崩。
 3. `run_regression.js` 支持 `okPattern`，兼容打印型脚本。
 4. OPTIONAL 层按需注入 `NODE_ENV` / `TRUST_PROXY_HOPS`。
+5. **运行期模型准入闸门（2026-11-09）**：新增 `ml/model_gate.js`，在 `neural_bridge.tryInit()` 里
+   于打分之前校验「形状 / 来源 / 配套留出评估」。此前 `NEURAL_MODEL` 可以直指任意文件，
+   provenance 白名单只回答「能不能算」——实测把 `ml-pipeline` 的 finetune 产物（3 稠密 + 4 稀疏）
+   挂上去，是 `real-db-reallog`、白名单放行、快照 `healthy=true`，而 AUC(CTR)=0.5065（随机）、
+   LogLoss 1.6166、ECE 0.3908，排序整段垮掉却没有任何告警。现在被拒即【不出价也不留痕】
+   （垃圾 raw 分会污染 `neural:*` 校准拟合），`lastReason=GATE_<code>`，启动日志打印期望/实测 spec。
+   `baseline_signoff.checkCandidate` 同步改为委托 `model_gate.admit`，CI 门禁与运行期门禁同一套口径。
+   验收 A18–A24 在 `scripts/verify_release_gates.js`（67 → 74 条断言）：形状不一致 /
+   评估与权重不符（`EVAL_STALE_MODEL`）/ 用训练段自评（`EVAL_SPLIT_MISMATCH`）均被拒，
+   同时保留一条正例对照，防止闸门退化成「一律拒绝」。
+   闸门同时认两种评估产物命名：`<name>.eval.json`（promote_candidate 写法）与
+   `<basename 去掉 .esmm>.eval.json`（eval_harness 的 `--json` 默认值，production 就是这对）。
+6. **重训升级包对齐（2026-11-09）**：错位的不是代码 —— `ml-pipeline/preprocess.js` 的 reallog spec
+   早已是 v2（9 稠密 + 7 稀疏），真正过时的是 `models/reallog_finetuned.esmm.json`（10 月 10 日的旧档位产物）。
+   新增 `scripts/verify_feature_contract.js` 的 C32/C32b 跨仓库断言：训练侧**默认档位**产出的 spec
+   必须与线上生产权重逐项一致（含槽位顺序、embedDim、hidden），ml-pipeline 不在位时明确 SKIP。
+   据此重训一份候选（训练 0–54000 / 留出 54000–60000，与生产同一留出段、不重训不改权重）：
+   `AUC(CTR) 0.7640 / AUC(CVR|click) 0.6316 / ECE 0.0229 / LogLoss 0.5761`
+   vs 基线 `0.7629 / 0.6174 / 0.03 / 0.6882` → `model_gate.admit = OK`，
+   `promote_candidate.js` dry-run = ACCEPT。产物 `models/candidates/reallog_v2.json`
+   仅作证据，未签收，`NEURAL_MODEL` 仍指向 production 权重。

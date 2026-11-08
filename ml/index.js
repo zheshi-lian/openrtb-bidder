@@ -204,6 +204,9 @@ function snapshot() {
     // bidding 与 enabled 必须分开看：enabled=true 只说明"模型加载好了"；
     // 真正参与出价还需要两条校准曲线可用 + 基线签收（三道闸缺一不可）。
     neural: { enabled: neuralBridge.isEnabled(), traceable: neuralBridge.isTraceable(), healthy: neuralBridge.isHealthy(),
+      // 准入闸门（ml/model_gate.js）：healthy 只说明"能算"，admitted 才说明"可信"。
+      // 被拒时 model_gate.code 直接给出拒绝理由（形状/来源/评估），last_reason 同步为 GATE_<code>。
+      admitted: neuralBridge.isAdmitted(), model_gate: neuralBridge.gate(),
       bidding: !!(neuralBridge.isEnabled() && cal.has('neural:ctr') && cal.has('neural:cvr') && releaseGate.allow('neural_bidding')),
       bidding_gate: { engine_enabled: neuralBridge.isEnabled(),
         cal_neural_ctr: cal.has('neural:ctr'), cal_neural_cvr: cal.has('neural:cvr'),

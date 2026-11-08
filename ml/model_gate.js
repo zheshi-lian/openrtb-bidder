@@ -1,0 +1,205 @@
+'use strict';
+/**
+ * ml/model_gate.js —— 运行期模型准入闸门（runtime admission gate）
+ * ============================================================================
+ * 为什么要有这一层（2026-11-09 实测反例）：
+ *   provenance 白名单（neural_runtime.load）与特征契约只回答「这个文件能不能加载」，
+ *   不回答「这段权重是不是在这套特征空间上训的、在留出段上是否还达标」。
+ *
+ *   实测：ml-pipeline 的 finetune 产物是 3 稠密 + 4 稀疏，而在线的 buildRow 恒输出
+ *   9 稠密 + 7 稀疏。把它挂到 NEURAL_MODEL 后：
+ *       AUC(CTR) 0.5065（随机） LogLoss 1.6166（常数基线 0.6885） ECE 0.3908
+ *   可它的 provenance 是 real-db-reallog —— 白名单痛快放行，
+ *   /api/ml/snapshot 显示 healthy=true，出价排序整段垮掉，看板仍然全绿。
+ *   这就是「静默降级」，也是本文件唯一要消灭的东西。
+ *
+ * 职责切分：
+ *   能不能算  → neural_runtime.load（provenance 白名单 + 特征契约）
+ *   能不能用  → 本文件（形状 / 来源 / 配套留出评估），任一不满足即【拒绝采用】
+ *
+ * 判定口径与 scripts/baseline_signoff.js 的 checkCandidate **同源**（后者委托到这里），
+ * 防止「CI 门禁」和「运行期门禁」各写一套、随时间漂开。
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const PINNED_WEIGHT = path.join(ROOT, 'models', 'production.esmm.json');
+const PINNED_EVAL = path.join(ROOT, 'models', 'production.eval.json');
+
+// 与 neural_runtime 的白名单同口径：只有真实回流训出来的权重才允许进生产。
+const TRUSTED_PROVENANCE = Object.freeze(['real-db-reallog']);
+const ECE_MAX = 0.03;
+const TOL = 1e-9;
+
+function readJson(p) {
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; }
+}
+
+/**
+ * 评估产物的两种落盘约定（仓库里同时存在，必须都能认，否则会假报「无评估」）：
+ *   · scripts/promote_candidate.js：<name>.json + <name>.eval.json
+ *     → 权重叫 foo.esmm.json 时产物是 foo.esmm.eval.json
+ *   · eval_harness.js 的 --json 默认值：<basename 去掉 .esmm>.eval.json
+ *     → 权重叫 foo.esmm.json 时产物是 foo.eval.json（production 就是这么一对）
+ * 返回按优先级排列的候选路径（只列，不判存在）。
+ */
+function evalCandidatesOf(weightPath) {
+  const dir = path.dirname(weightPath);
+  const base = path.basename(weightPath);
+  const stem = base.replace(/\.json$/, '');
+  const list = [path.join(dir, stem + '.eval.json')];
+  const bare = base.replace(/\.esmm\.json$/, '');
+  if (bare !== base) list.push(path.join(dir, bare + '.eval.json'));
+  return list;
+}
+
+/** 实际存在的那个评估产物；都不存在时返回最后一个（供报错时指向更通用的位置）。 */
+function evalPathOf(weightPath) {
+  const list = evalCandidatesOf(weightPath);
+  for (const p of list) if (fs.existsSync(p)) return p;
+  return list[list.length - 1];
+}
+
+function shapeOf(spec) {
+  const s = spec || {};
+  return {
+    nDense: Number(s.nDense) || 0,
+    nSparse: Number(s.nSparse) || 0,
+    fields: Array.isArray(s.fields) ? s.fields.map(String) : [],
+    denseCols: Array.isArray(s.denseCols) ? s.denseCols.map(String) : [],
+  };
+}
+
+// 基线只在文件变化时重读：admit() 会在启动与每次冷却重试里被调用，别反复 parse 5MB 权重。
+// 键里带评估产物的 mtime —— 单独重跑评估（不动权重）也必须让缓存失效，否则拿旧基线比新候选。
+let _base = null, _baseKey = '';
+function baseline() {
+  let st, et;
+  try { st = fs.statSync(PINNED_WEIGHT); } catch (e) { return null; }
+  try { et = fs.statSync(PINNED_EVAL).mtimeMs; } catch (e) { et = 0; }
+  const key = st.size + ':' + st.mtimeMs + ':' + et;
+  if (_base && _baseKey === key) return _base;
+  const w = readJson(PINNED_WEIGHT);
+  if (!w) return null;
+  _base = { spec: shapeOf(w.spec), eval: readJson(PINNED_EVAL) };
+  _baseKey = key;
+  return _base;
+}
+
+/**
+ * 准入判定。纯只读，不缓存判定结果（文件可能在运行期被替换）。
+ * @param {string} weightPath 权重文件
+ * @param {object} [opts] { evalPath } 显式指定评估产物（checkCandidate 的旧签名兼容）
+ * @returns {{ok:boolean, code:string, detail:string, weight:string, eval_path:string,
+ *            schema:object|null, baseline:object|null}}
+ *   code 只在 ok=false 时有意义，并会被 neural_bridge 原样写进 lastReason（'GATE_'+code），
+ *   所以它必须自己就能说明问题，不需要运维去翻代码。
+ */
+function admit(weightPath, opts) {
+  const o = opts || {};
+  const p = weightPath ? path.resolve(weightPath) : '';
+  const res = {
+    ok: false, code: '', detail: '', weight: p, eval_path: '',
+    schema: null, baseline: null,
+  };
+  const base = baseline();
+  if (base) res.baseline = base.spec;
+
+  const reject = (code, detail) => Object.assign(res, { code, detail });
+
+  if (!p) return reject('NO_WEIGHT_FILE', '未指定权重路径（NEURAL_MODEL 为空）');
+  if (!fs.existsSync(p)) return reject('NO_WEIGHT_FILE', '权重文件不存在: ' + p);
+
+  const w = readJson(p);
+  if (!w) return reject('WEIGHT_NOT_JSON', '权重不是合法 JSON（文件可能被截断/占位）: ' + p);
+  const spec = w.spec || {};
+  res.schema = shapeOf(spec);
+
+  const prov = spec.provenance == null ? 'undefined' : String(spec.provenance);
+  if (!TRUSTED_PROVENANCE.includes(prov)) {
+    return reject('PROVENANCE_NOT_TRUSTED',
+      'provenance=' + prov + '，仅接受 ' + TRUSTED_PROVENANCE.join(' / '));
+  }
+
+  if (!base) {
+    return reject('NO_BASELINE', '读不到生产基线权重或评估产物，无法与线上特征空间比对: '
+      + PINNED_WEIGHT + ' / ' + PINNED_EVAL);
+  }
+
+  // ① 形状必须与在线 buildRow 输出的特征空间逐项一致。
+  //    这一步拦住的正是「旧版本训练产物直接顶替线上权重」——它不会报错，只会让排序变随机。
+  for (const k of ['nDense', 'nSparse']) {
+    if (Number(res.schema[k]) !== Number(base.spec[k])) {
+      return reject('SHAPE_MISMATCH_' + k,
+        k + '=' + res.schema[k] + '，在线期望 ' + base.spec[k]
+        + '（在线 buildRow 恒输出 ' + base.spec.nDense + ' 稠密 + ' + base.spec.nSparse + ' 稀疏）');
+    }
+  }
+  for (const k of ['fields', 'denseCols']) {
+    const got = JSON.stringify(res.schema[k]);
+    const exp = JSON.stringify(base.spec[k]);
+    if (got !== exp) return reject('SHAPE_MISMATCH_' + k, k + '=' + got + '，在线期望 ' + exp);
+  }
+
+  // ② 必须配套留出评估产物。没有评估就没有放行依据，一律拒绝（fail-closed）。
+  const ep = o.evalPath || evalPathOf(p);
+  res.eval_path = path.resolve(ep);
+  if (!fs.existsSync(res.eval_path)) {
+    return reject('NO_EVAL', '缺配套留出评估产物: ' + res.eval_path
+      + '（先跑 node eval_harness.js --model <权重> --offset <留出起点>）');
+  }
+  const ev = readJson(res.eval_path);
+  if (!ev) return reject('EVAL_NOT_JSON', '评估产物不是合法 JSON: ' + res.eval_path);
+
+  // ③ 评估产物必须真的是评这份权重，且用在同一个留出段上——否则数字不可比。
+  //    只换权重不重跑评估 → 指标是上一份模型的，AUC 好看却与这段权重无关。
+  if (ev.model) {
+    const evModel = path.resolve(ROOT, String(ev.model));
+    if (evModel !== p) {
+      return reject('EVAL_STALE_MODEL', '评估产物评的是 ' + evModel + '，不是 ' + p + '（评估已过期）');
+    }
+  }
+  if (!base.eval) return reject('NO_BASELINE_EVAL', '读不到生产基线评估产物，无法比对: ' + PINNED_EVAL);
+  const bm = base.eval.metrics || {};
+  const m = ev.metrics || {};
+  const baseOffset = Number(base.eval.offset);
+  const evOffset = Number(ev.offset);
+  // 只比起点不比条数：起点相同 = 同一留出段（多评几条仍是同分布）；起点不同 = 不可比。
+  // 这条护栏正对着「用训练段自评」这个陷阱（offset=0 会让训练行混进留出，AUC 虚高）。
+  if (Number.isFinite(baseOffset) && Number.isFinite(evOffset) && baseOffset !== evOffset) {
+    return reject('EVAL_SPLIT_MISMATCH',
+      '留出起点 offset=' + evOffset + '，生产基线是 ' + baseOffset + '；不同留出段的 AUC 不可比'
+      + '（用训练段自评会虚高）');
+  }
+
+  if (ev.pass !== true) {
+    const failed = (Array.isArray(ev.gates) ? ev.gates : []).filter(g => !g.ok)
+      .map(g => g.name + '=' + g.got).join('; ');
+    return reject('EVAL_GATES_NOT_PASS', '评估结论 pass≠true' + (failed ? '：' + failed : ''));
+  }
+  if (!(Number(m.auc_ctr) >= Number(bm.auc_ctr) - TOL)) {
+    return reject('AUC_CTR_BELOW_BASELINE',
+      'AUC(CTR)=' + m.auc_ctr + ' < 生产基线 ' + bm.auc_ctr);
+  }
+  if (!(Number(m.auc_cvr) >= Number(bm.auc_cvr) - TOL)) {
+    return reject('AUC_CVR_BELOW_BASELINE',
+      'AUC(CVR)=' + m.auc_cvr + ' < 生产基线 ' + bm.auc_cvr);
+  }
+  const ece = m.ece_ctr_calibrated != null ? m.ece_ctr_calibrated : m.ece_ctr;
+  if (!(Number(ece) <= ECE_MAX + TOL)) {
+    return reject('ECE_TOO_HIGH', 'ECE(CTR)=' + ece + ' > ' + ECE_MAX);
+  }
+
+  return Object.assign(res, {
+    ok: true, code: 'OK',
+    detail: 'shape / provenance / holdout eval 全部对齐'
+      + '（AUC_CTR=' + m.auc_ctr + ' ≥ ' + bm.auc_ctr + '，AUC_CVR=' + m.auc_cvr + ' ≥ ' + bm.auc_cvr
+      + '，ECE=' + ece + ' ≤ ' + ECE_MAX + '，offset=' + evOffset + '）',
+  });
+}
+
+module.exports = {
+  admit, evalPathOf, evalCandidatesOf, shapeOf, baseline,
+  PINNED_WEIGHT, PINNED_EVAL, TRUSTED_PROVENANCE, ECE_MAX,
+};

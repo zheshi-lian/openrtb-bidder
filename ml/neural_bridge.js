@@ -7,7 +7,12 @@
 //   · enabled  ：仅当 NEURAL_ENGINE==='1' 且模型健康且校准器可用，才允许用神经概率覆盖 LR 出价。
 //   · neural_cvr.load 内置 provenance 白名单：仅 real-public / real-db-reallog 可加载，
 //     synthetic / undefined 一律抛错 → 此处捕获后回落 LR（绝不静默用错模型）。
-//   · 离线 reallog 真实回流后，把 NEURAL_MODEL 指向 train_neural.js 产出的 reallog.esmm.json(real-db-reallog) 即可无缝升级。
+//   · 「能加载」≠「可信」：provenance 白名单 + 特征契约只回答文件能不能算，不回答这段权重是不是
+//     在这套特征空间上训的、留出段上是否还达标。所以 tryInit 里还有第二道闸门 ml/model_gate.js：
+//     spec 必须与生产基线逐项一致、必须配套 *.eval.json 且 pass=true / AUC 不低于基线 / 同一留出段。
+//     任一条不满足即【拒绝采用并回落 LR】，拒绝码写进 lastReason 与 /api/ml/snapshot，绝不静默降级。
+//     实测反例：把 ml-pipeline 的 finetune 产物当升级包挂上 NEURAL_MODEL → AUC(CTR)=0.5065（随机）、
+//     LogLoss 1.6166、ECE 0.3908，而它是 real-db-reallog，白名单会痛快放行。这就是第二道闸门的由来。
 // 校准：神经输出与 LR 共用同一 calibration 单例（calibration.load 从 DB 加载后共享），
 //       predict/scoreRow 出栈即过 calibration.apply('neural:ctr'/'neural:cvr')；
 //       没有【可用】（单调不减且有分辨力）的曲线时 pctr/pcvr 恒为 null（回落 LR），
@@ -30,6 +35,7 @@ try {
 const calibration = require('./calibration');
 const dmp = require('./dmp');   // 自建人群标签（真实流量在线查画像）
 const hs = require('./hist_stats'); // 历史表现特征（campaign/creative/publisher CTR）
+const modelGate = require('./model_gate'); // 准入闸门：形状 / 来源 / 留出评估，任一不符即拒绝采用
 
 const BIDDER_ROOT = path.resolve(__dirname, '..');
 // 模型路径不再依赖每个启动脚本都注入 NEURAL_MODEL：缺省取仓库内 production.esmm.json，
@@ -45,6 +51,8 @@ const enabled = process.env.NEURAL_ENGINE === '1' && traceable;
 let initialized = false, healthy = false;
 let traceFailUntil = 0;   // 模型不可解析时冷却 60s，避免热路径每次请求都抛异常
 let lastReason = null;    // 最近一次回落原因，供 /api/ml/snapshot 观测
+let admitted = null;      // null=未判定 / true=通过准入闸门 / false=被拒绝（拒绝后既不出价也不留痕）
+let gateState = null;     // 最近一次准入判定明细（code/detail/schema/baseline），供快照与启动日志
 
 // 由 campaign + 请求上下文构造 reallog 特征空间输入：industry/goal/channel/creative + bid/hour/crowd
 // 训练分布支持区间（来自 reallog 留样实测，见 ml-pipeline/preprocess.js 的 normDense）：
@@ -114,8 +122,42 @@ function buildRow(c, ctx) {
   };
 }
 
+// 未健康时对外暴露的回落原因：准入拒绝要如实报 GATE_<code>，不能被笼统的 UNHEALTHY 盖掉
+// （否则快照只会说"模型没健康"，运维分不清是文件坏了、还是形状不对被闸门拦下）。
+function unhealthyReason() {
+  return (admitted === false && gateState && gateState.code) ? 'GATE_' + gateState.code : 'UNHEALTHY';
+}
+
 function tryInit() {
   if (!traceable) { initialized = true; healthy = false; lastReason = 'NO_MODEL'; return false; }
+  // ★ 第二道闸门：准入。模型被拒绝时【既不计算也不留痕】——
+  // 用错特征空间的权重产出的 raw 分是垃圾，落库只会污染 neural:* 校准拟合，
+  // 那等于用一个坏模型去教另一条曲线。宁可整条神经通道停摆，回落 LR。
+  gateState = modelGate.admit(MODEL);
+  if (!gateState.ok) {
+    healthy = false;
+    admitted = false;
+    lastReason = 'GATE_' + gateState.code;
+    // 60s 后重试：更换权重文件 / 补评估产物 / 修正 NEURAL_MODEL 都该能自愈，不必重启进程。
+    traceFailUntil = Date.now() + 60000;
+    console.warn('[neural_bridge] 模型未通过准入闸门，拒绝采用并回落 LR'
+      + '\n  code    = ' + gateState.code
+      + '\n  detail  = ' + gateState.detail
+      + '\n  model   = ' + MODEL
+      + (gateState.baseline
+        ? '\n  expect  = nDense=' + gateState.baseline.nDense + ' nSparse=' + gateState.baseline.nSparse
+          + ' fields=[' + gateState.baseline.fields.join(',') + ']'
+          + ' denseCols=[' + gateState.baseline.denseCols.join(',') + ']'
+        : '')
+      + (gateState.schema
+        ? '\n  got     = nDense=' + gateState.schema.nDense + ' nSparse=' + gateState.schema.nSparse
+          + ' fields=[' + gateState.schema.fields.join(',') + ']'
+          + ' denseCols=[' + gateState.schema.denseCols.join(',') + ']'
+        : ''));
+    initialized = true;
+    return false;
+  }
+  admitted = true;
   try {
     // 触发一次 load（含 provenance 白名单校验），用最小 row 验证可服务。
     // 这里只判「模型能不能算」，不判「能不能出价」：禁用出价时同样需要它来产出 raw 留痕。
@@ -176,7 +218,7 @@ function predict(c, ctx) {
   }
   // 冷却结束后允许重试一次 init：避免一次瞬时加载失败让模型永久停在 unhealthy。
   if (!initialized || (!healthy && Date.now() >= traceFailUntil)) tryInit();
-  if (!healthy) return rawTrace(c, ctx, 'UNHEALTHY');
+  if (!healthy) return rawTrace(c, ctx, unhealthyReason());
   if (!enabled) return rawTrace(c, ctx, 'ENGINE_DISABLED');
   try {
     const row = buildRow(c, ctx);
@@ -255,6 +297,9 @@ module.exports = {
   isEnabled: () => enabled,
   isTraceable: () => traceable,
   isHealthy: () => healthy,
+  // 准入状态与明细：/api/ml/snapshot 用它替代"healthy=false 但不知道为什么"
+  isAdmitted: () => admitted === true,
+  gate: () => gateState,
   lastReason: () => lastReason,
   cooldownUntil: () => traceFailUntil,
   model: MODEL,

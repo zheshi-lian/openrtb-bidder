@@ -122,6 +122,42 @@ WIN_FILTER = COALESCE(w.is_test,0)=0
 - A13 `deploy/env_profiles.js` 的 `NEURAL_MODEL` 不指向 `candidates/` 或 `reallog_v3_smoke`。
 - A14 当前无候选权重时脚本如实输出 `NO_CANDIDATE`，不算通过也不算失败（未就绪，不是错误）。
 
+### R4b 运行期模型准入闸门（P0，2026-11-09 实现）
+
+**问题**：A12–A14 守的是「候选 → 生产」这条路，但 `NEURAL_MODEL` 允许在启动时直接指向
+任意文件，**完全绕开** `models/candidates/`。而 `neural_runtime.load()` 的 provenance 白名单
+只回答「这个文件能不能算」，不回答「这段权重是不是在这套特征空间上训的」。
+
+实测反例：把 `ml-pipeline` 的 finetune 产物（3 稠密 + 4 稀疏；在线 `buildRow` 恒输出 9 + 7）
+挂上 `NEURAL_MODEL` —— provenance 是 `real-db-reallog`，白名单痛快放行，
+`/api/ml/snapshot` 显示 `healthy=true`，而实测 AUC(CTR)=0.5065（随机）、
+LogLoss 1.6166（常数基线 0.6885）、ECE 0.3908。**排序整段垮掉，看板全绿** —— 这就是静默降级。
+
+**做法**：`ml/model_gate.js`，在 `neural_bridge.tryInit()` 里、真正打分之前调用：
+- 权重 spec 必须与 `models/production.esmm.json` 逐项一致（`nDense / nSparse / fields / denseCols`）；
+- `provenance` 必须是 `real-db-reallog`；
+- 必须配套 `<权重名>.eval.json`，且 `pass === true`、`AUC(CTR)` / `AUC(CVR)` 不低于生产基线、`ECE ≤ 0.03`；
+- 评估产物的 `model` 字段必须指向这份权重本身（防止换了权重沿用旧指标），
+  `offset` 必须与生产基线相同（不同留出段的 AUC 不可比，也挡掉「用训练段自评」的虚高）；
+- 被拒时**既不出价也不留痕**（错特征空间产出的 raw 分是垃圾，落库会污染 `neural:*` 校准拟合），
+  `lastReason = GATE_<code>`，启动日志同时打印期望与实测 spec，60s 后自动重试以支持热替换。
+- `scripts/baseline_signoff.js` 的 `checkCandidate` 改为委托 `model_gate.admit`，
+  CI 门禁与运行期闸门共用一套判定，拒绝码沿用原字符串。
+
+**职责边界**：能不能算 → `neural_runtime`（provenance + 特征契约）；能不能用 → `model_gate`。
+`eval_harness.js` 走 `neural_runtime` 直连，不受闸门限制 —— 否则「先评一份候选」这件事
+会被自己要产出的评估产物卡住（鸡生蛋），而离线评估本来就不该进生产路径。
+
+**验收**（`scripts/verify_release_gates.js`，A18–A24）
+- A18 生产权重通过运行期闸门（`ok=true`）。
+- A19 真实 finetune 产物被拒，码为 `SHAPE_MISMATCH_nDense`（若 ml-pipeline 不在位则用构造的旧形状权重）。
+- A20 同一份权重在 CI 门禁与运行期闸门的判决一致。
+- A21 子进程真跑：被拒模型 `healthy=false / admitted=false / pctr=null / raw=null`，
+  `reason` 以 `GATE_` 开头 —— 证明是「拒绝采用」而不是「静默降级」。
+- A22 换了权重却沿用旧评估产物 → `EVAL_STALE_MODEL`。
+- A23 用训练段自评（`offset=0`）→ `EVAL_SPLIT_MISMATCH`。
+- A24 正例对照：形状/来源/评估全对齐时必须放行，防止闸门退化成「一律拒绝」。
+
 ### R5 基线签收 / 演进 / 回滚（P0，本轮实现）
 
 **做法**：`scripts/baseline_signoff.js`

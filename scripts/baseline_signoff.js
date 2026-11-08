@@ -16,6 +16,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const LOG = path.join(ROOT, 'docs', 'baseline_signoff.log');
 const gate = require('../release_gate');
+const modelGate = require('../ml/model_gate');
 const OVERRIDE_FILE = gate.OVERRIDE_FILE;
 const { BASELINE, checks } = require('../model_baseline');
 
@@ -29,33 +30,17 @@ const GATE_CAP = Object.freeze({
 function capOf(name) { return BASELINE.capabilities.find(c => c.key === GATE_CAP[name]); }
 function isSignedInCode(name) { const c = capOf(name); return !!(c && c.state === 'active'); }
 
-/** 候选权重门禁（R4）：形状 / 来源 / 离线评估全部对齐才 ACCEPT。 */
+/**
+ * 候选权重门禁（R4）：形状 / 来源 / 离线评估全部对齐才 ACCEPT。
+ * 判定逻辑已下沉到 ml/model_gate.js —— 运行期准入闸门与 CI 候选门禁必须是同一套口径，
+ * 否则会出现「CI 说可以上、运行期却拒绝」或反过来的漂移，而两边的断言都还是绿的。
+ * 这里只做 verdict 映射，拒绝码沿用原有字符串（NO_WEIGHT_FILE / SHAPE_MISMATCH_* …）。
+ */
 function checkCandidate(weightPath, evalPath) {
-  const reject = reason => ({ verdict: 'REJECT', reason });
-  if (!weightPath || !fs.existsSync(weightPath)) return reject('NO_WEIGHT_FILE');
-  let w;
-  try { w = JSON.parse(fs.readFileSync(weightPath, 'utf8')); }
-  catch (e) { return reject('WEIGHT_NOT_JSON'); }
-  const prod = JSON.parse(fs.readFileSync(path.join(ROOT, 'models/production.esmm.json'), 'utf8'));
-  const ps = prod.spec || {}, cs = w.spec || {};
-  for (const k of ['nDense', 'nSparse']) {
-    if (Number(cs[k]) !== Number(ps[k])) return reject('SHAPE_MISMATCH_' + k);
-  }
-  for (const k of ['fields', 'denseCols']) {
-    if (JSON.stringify(cs[k] || []) !== JSON.stringify(ps[k] || [])) return reject('SHAPE_MISMATCH_' + k);
-  }
-  if (String(cs.provenance) !== 'real-db-reallog') return reject('PROVENANCE_NOT_TRUSTED');
-  if (!evalPath || !fs.existsSync(evalPath)) return reject('NO_EVAL');
-  let ev;
-  try { ev = JSON.parse(fs.readFileSync(evalPath, 'utf8')); }
-  catch (e) { return reject('EVAL_NOT_JSON'); }
-  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'models/production.eval.json'), 'utf8'));
-  const m = ev.metrics || {}, bm = base.metrics || {};
-  if (ev.pass !== true) return reject('EVAL_GATES_NOT_PASS');
-  if (!(Number(m.auc_ctr) >= Number(bm.auc_ctr))) return reject('AUC_CTR_BELOW_BASELINE');
-  if (!(Number(m.auc_cvr) >= Number(bm.auc_cvr))) return reject('AUC_CVR_BELOW_BASELINE');
-  if (!(Number(m.ece_ctr_calibrated) <= 0.03)) return reject('ECE_TOO_HIGH');
-  return { verdict: 'ACCEPT', reason: 'shape / provenance / eval all aligned' };
+  const r = modelGate.admit(weightPath, { evalPath });
+  return r.ok
+    ? { verdict: 'ACCEPT', reason: 'shape / provenance / eval all aligned', detail: r.detail }
+    : { verdict: 'REJECT', reason: r.code, detail: r.detail };
 }
 
 function listCandidates() {

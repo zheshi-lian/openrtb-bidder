@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 let P = 0, F = 0;
 function ok(name, cond, detail) {
@@ -181,6 +182,79 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
     && (cands.length === 0 || cands.every(c => c.verdict !== 'UNKNOWN')),
     'NO_CANDIDATE 是未就绪，不是错误；当前候选数 ' + cands.length);
   fs.rmSync(tmp, { recursive: true, force: true });
+
+  // ── A18–A21  R4b 运行期准入闸门（ml/model_gate.js）────────────────────────
+  // A12–A14 守的是「候选 → 生产」这条路；但 NEURAL_MODEL 可以在启动时直接指向任意文件，
+  // 完完全全绕开 models/candidates/。2026-11-09 实测：把 ml-pipeline 的 finetune 产物
+  // （3 稠密 + 4 稀疏）挂上 NEURAL_MODEL，provenance 是 real-db-reallog、白名单痛快放行、
+  // /api/ml/snapshot 显示 healthy=true，而 AUC(CTR)=0.5065（随机）、LogLoss 1.6166、ECE 0.3908。
+  // 闸门就装在 tryInit 里，负责拦住这次绕行。
+  const modelGate = require('../ml/model_gate');
+  const prodW = path.join(ROOT, 'models/production.esmm.json');
+  const prodE = path.join(ROOT, 'models/production.eval.json');
+  const prodAdm = modelGate.admit(prodW);
+  ok('A18_production_weight_passes_runtime_gate', prodAdm.ok === true,
+    prodAdm.code + ' — ' + prodAdm.detail);
+
+  const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), 'applink-gate-'));
+  const finetune = path.join(ROOT, '..', 'ml-pipeline', 'models', 'reallog_finetuned.esmm.json');
+  const badWeight = fs.existsSync(finetune) ? finetune
+    : writeJ(path.join(tmp2, 'legacy.esmm.json'), Object.assign({}, prod, {
+      spec: Object.assign({}, prod.spec, {
+        nDense: 3, nSparse: 4, denseCols: ['bid', 'hour', 'crowd'],
+        fields: ['industry', 'goal', 'channel', 'creative'],
+      }),
+    }));
+  const badAdm = modelGate.admit(badWeight);
+  ok('A19_stale_shape_rejected_by_runtime_gate',
+    badAdm.ok === false && badAdm.code === 'SHAPE_MISMATCH_nDense',
+    badAdm.code + ' — ' + badAdm.detail + '（来源: ' + (fs.existsSync(finetune) ? '真实 finetune 产物' : '构造的旧形状权重') + '）');
+  // 闸门与 CI 门禁同源：同一份权重两边判决必须一致，否则「CI 绿、运行期拒」无从定位。
+  ok('A20_gate_and_ci_candidate_agree',
+    signoff.checkCandidate(badWeight, null).reason === badAdm.code
+    && signoff.checkCandidate(prodW, prodE).verdict === 'ACCEPT',
+    'ci=' + signoff.checkCandidate(badWeight, null).reason + ' runtime=' + badAdm.code);
+  // 真跑：被拒的权重在运行期【既不出价也不留痕】，且拒绝码可见（不是笼统的 UNHEALTHY）。
+  // 子进程隔离，避免把本进程里已 require 的 neural_bridge 缓存搅乱。
+  const childSrc = [
+    "const nb = require('./ml/neural_bridge');",
+    'nb.init();',
+    "const p = nb.predict({ app_category: 'gaming', goal_type: 'CPA', target_cpm_micros: 25000000 },",
+    "  { base: 25000000, format: 'interstitial', hour: 14 });",
+    'process.stdout.write(JSON.stringify({ healthy: nb.isHealthy(), admitted: nb.isAdmitted(),',
+    '  pctr: p.pctr, raw: p.raw_ctr, reason: nb.lastReason(), code: (nb.gate() || {}).code }));',
+  ].join('\n');
+  const child = spawnSync(process.execPath, ['-e', childSrc], {
+    cwd: ROOT,
+    env: Object.assign({}, process.env, { NEURAL_MODEL: badWeight, NEURAL_ENGINE: '1' }),
+    encoding: 'utf8', timeout: 60000, windowsHide: true,
+  });
+  let childRes = null;
+  try { childRes = JSON.parse(String(child.stdout || '').trim() || 'null'); } catch (e) { childRes = null; }
+  ok('A21_rejected_model_is_fail_closed_at_runtime',
+    !!childRes && childRes.healthy === false && childRes.admitted === false
+    && childRes.pctr === null && childRes.raw === null
+    && /^GATE_/.test(String(childRes.reason)) && childRes.code === 'SHAPE_MISMATCH_nDense',
+    JSON.stringify(childRes || String(child.stderr || '').slice(-160)));
+  // 评估产物本身的三条闸：形状/来源都对、只换评估文件，验证不会"一律拒绝"。
+  // 权重内容与生产基线完全相同（copy），所以下面三条只会撞上评估相关分支。
+  const sameW = path.join(tmp2, 'same.esmm.json');
+  fs.copyFileSync(prodW, sameW);
+  const sameEp = path.join(tmp2, 'same.eval.json');
+  const baseEv = JSON.parse(read('models/production.eval.json'));
+  // 换了权重却沿用旧评估：指标是上一份模型的，AUC 好看但与这段权重无关。
+  writeJ(sameEp, Object.assign({}, baseEv, { model: 'models/production.esmm.json' }));
+  ok('A22_stale_eval_artifact_rejected',
+    modelGate.admit(sameW).code === 'EVAL_STALE_MODEL', modelGate.admit(sameW).detail);
+  // 用训练段自评（offset=0）：留出集混入训练行，AUC 必然虚高，与基线不可比。
+  writeJ(sameEp, Object.assign({}, baseEv, { model: sameW, offset: 0 }));
+  ok('A23_train_split_self_eval_rejected',
+    modelGate.admit(sameW).code === 'EVAL_SPLIT_MISMATCH', modelGate.admit(sameW).detail);
+  // 正例对照：上面三条全对时必须放行，否则闸门退化成"一律拒绝"也就没人看拒绝码了。
+  writeJ(sameEp, Object.assign({}, baseEv, { model: sameW }));
+  ok('A24_aligned_weight_accepted_as_positive_control',
+    modelGate.admit(sameW).ok === true, modelGate.admit(sameW).code + ' — ' + modelGate.admit(sameW).detail);
+  fs.rmSync(tmp2, { recursive: true, force: true });
 
   // ── A15–A17  R5 签收 / 演进 / 回滚 ─────────────────────────────────────
   const blocked = signoff.checkGate('neural_bidding',

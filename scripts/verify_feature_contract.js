@@ -133,6 +133,36 @@ if (!fs.existsSync(trainPre) || !fs.existsSync(trainCore)) {
   ok('C27 esmm_core.js 是训练侧内核的逐字快照',
     sha(path.join(ROOT, 'ml', 'esmm_core.js')) === sha(trainCore),
     '快照哈希不一致：整体重新 vendor，不要手改快照');
+
+  // C32 升级包兼容性：训练侧【现在】会产出什么 spec，必须与线上生产权重逐项一致。
+  // 只比 nDense/nSparse 不够 —— 槽位顺序变了 embedding 就错位，不报错、只让排序变随机。
+  // 2026-11-09 实测教训：models/reallog_finetuned.esmm.json 是 3 稠密 + 4 稀疏的旧档位产物，
+  // 与线上 9+7 直接错位，AUC(CTR)=0.5065（随机）。代价是这条断言必须盯住「默认档位」而不是源码字面量。
+  try {
+    const savedV1 = process.env.REALLOG_V1, savedV3 = process.env.REALLOG_V3;
+    delete process.env.REALLOG_V1; delete process.env.REALLOG_V3;   // 强制默认档位（v2）
+    const preMod = require(trainPre);
+    const fresh = preMod.SPECS.reallog();
+    if (savedV1 !== undefined) process.env.REALLOG_V1 = savedV1;
+    if (savedV3 !== undefined) process.env.REALLOG_V3 = savedV3;
+    const diffs = [];
+    for (const k of ['nDense', 'nSparse']) {
+      if (Number(fresh[k]) !== Number(spec[k])) diffs.push(k + ': 训练侧 ' + fresh[k] + ' ≠ 线上 ' + spec[k]);
+    }
+    for (const k of ['fields', 'denseCols']) {
+      if (JSON.stringify(fresh[k]) !== JSON.stringify(spec[k])) {
+        diffs.push(k + ' 槽位顺序不一致: 训练侧 ' + JSON.stringify(fresh[k]) + ' ≠ 线上 ' + JSON.stringify(spec[k]));
+      }
+    }
+    ok('C32 训练侧默认档位产出的 spec 与线上生产权重逐项一致', diffs.length === 0, diffs.join('; '));
+    ok('C32b 训练侧超参与生产权重一致（embedDim / hidden）',
+      Number(fresh.embedDim) === Number(spec.embedDim)
+        && JSON.stringify(fresh.hidden) === JSON.stringify(spec.hidden),
+      '训练侧 ' + fresh.embedDim + '/' + JSON.stringify(fresh.hidden)
+        + ' ≠ 线上 ' + spec.embedDim + '/' + JSON.stringify(spec.hidden));
+  } catch (e) {
+    ok('C32 训练侧默认档位产出的 spec 与线上生产权重逐项一致', false, e && e.message);
+  }
 }
 
 // ── 8. CORE 单仓库下限：所有护栏只靠本仓库就能跑 ───────────────────────
