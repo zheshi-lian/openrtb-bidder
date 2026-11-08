@@ -135,7 +135,7 @@
 | 判定层 | 问的是什么 | 当前结论 |
 |--------|-----------|---------|
 | ① 机制在位 | 代码里有没有这条链路 | ✅ 5/5（§4.1） |
-| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口：特征契约护栏 31/31、CORE 26/26 套件全绿（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 745/745、`server.js` 内联路由 0 |
+| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口：特征契约护栏 31/31、CORE 27/27 套件全绿（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 745/745、`server.js` 内联路由 0 |
 | ③ 运行时可用 | 生产档位是否在跑、逐笔可验 | ✅ `is_prod=true` / `platform_mode=production`；竞价、二价清算、双端账本、归因在线 |
 | ④ 能力签收投产 | 神经 / v5 / eCPM′ / pLTV / 品类亲和是否转正 | ❌ `production_ready=false`，四个 gate 全部 `allowed=false` |
 
@@ -174,7 +174,7 @@
 
 **要让模型真的变强，下一步只能是数据**（按收益排序）：① 让真实客户转化走 `POST /api/track/conversion` 并带 `source=s2s/mmp` + 金额；② 历史联调数据标 `source=test` 隔离，**不要删**；③ 可信金额 ≥50 笔后跑 `export_reallog.js --ltv-horizon 30` → `ltv_head.js --feature-space reallog --decode calibrated`，产物才允许标 `real-db-reallog`。在那之前，任何「第三塔已上线」的说法都不成立。
 
-**验证（本机真跑，2026-11-09）**：`verify_ltv_prior.js` 58/0 · `verify_ltv_head.js` 74/0 · `verify_ltv_value_effect.js` 11/0/1 SKIP（可信样本 <5，无法做留一法） · `run_regression.js --core` **26/26 套件全绿**（套件数 / PASS 明细见脚本输出，由文档 SSOT 护栏盯同步）。
+**验证（本机真跑，2026-11-09）**：`verify_ltv_prior.js` 58/0 · `verify_ltv_head.js` 74/0 · `verify_ltv_value_effect.js` 11/0/1 SKIP（可信样本 <5，无法做留一法） · `run_regression.js --core` **27/27 套件全绿**（套件数 / PASS 明细见脚本输出，由文档 SSOT 护栏盯同步）。
 
 ---
 

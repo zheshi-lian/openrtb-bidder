@@ -14,7 +14,7 @@
 
 const fs = require('./feature_store');
 const calibration = require('./calibration');
-const ltvPrior = require('./ltv_prior');   // 价值塔冷启动先验（默认关闭，见文件头三道闸）
+const ltvPrior = require('./ltv_prior');   // 价值先验冷启动（默认关闭，见文件头三道闸）
 const releaseGate = require('../release_gate'); // 放行闸门：apply 未经基线签收一律降级 shadow
 
 const LR = { ctr: 0.05, cvr: 0.05, val: 0.01 };
@@ -231,11 +231,12 @@ function bidFor(o) {
   const goal = o.goal || { type: 'CPM' };
   let bid = 0, basis = '';
   if (goal.type === 'ROAS') {
-    // ROAS 出价：出价上限 = 期望收入 / 目标 ROAS（这是效果广告最主流的出价方式）
+    // ROAS 出价 = 期望收入 / 目标 ROAS；expected_value_micros 是 per-impression，需 ×1000 折算 CPM micros 才能当 bid.price
     const roas = Number(goal.targetRoas) || 1;
-    bid = (p.expected_value_micros || 0) / roas; basis = 'evalue/roas';
+    bid = ((p.expected_value_micros || 0) / roas) * 1000; basis = 'evalue/roas';
   } else if (goal.type === 'CPA') {
-    bid = (p.pctcvr || 0) * Number(goal.targetCpaMicros || 0); basis = 'pctcvr*cpa';
+    // pctcvr 是 per-impression 概率、targetCpaMicros 是 per-conversion，乘积为 per-impression 出价 → ×1000 升 CPM micros
+    bid = (p.pctcvr || 0) * Number(goal.targetCpaMicros || 0) * 1000; basis = 'pctcvr*cpa';
   } else {
     bid = Number(goal.targetCpmMicros || 0); basis = 'target_cpm';
   }

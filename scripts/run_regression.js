@@ -79,6 +79,8 @@ const CORE = [
   // 2026-11-09 文档事实 SSOT：此前 CORE 全部盯代码、0 个盯文档，BP 里的
   // 页数/套件数/DB 行数/表名是手写快照，漂移不会让任何回归变红。
   { f: 'scripts/verify_doc_ssot.js', note: '文档事实 SSOT（BP 静态事实/状态词/指针与代码真源一致）' },
+  // 2026-11-09 出价单位契约：bidFor 三目标统一返回 CPM micros，防 ROAS/CPA 分支 per-impression 量纲漂移
+  { f: 'scripts/verify_bid_units.js', note: '出价单位契约（ROAS/CPA/CPM 均返回 CPM micros）' },
 ];
 
 // ── OPTIONAL：依赖外部条件，失败只告警 ──────────────────────────────────────

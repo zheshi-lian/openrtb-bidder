@@ -216,12 +216,12 @@ function section(s) { results.push('\n[' + s + ']'); }
     assert.ok(after.pctr > before.pctr, '正样本回流后 pCTR 应上升');
     assert.ok(after.pltv_micros > before.pltv_micros, 'pLTV 应学到价值');
   });
-  t('出价：ROAS / CPA / CPM 三种目标口径正确', () => {
+  t('出价：ROAS / CPA / CPM 三种目标口径均为 CPM micros', () => {
     const pred = { pctr: 0.02, pcvr: 0.1, pctcvr: 0.002, pltv_micros: 100e6, expected_value_micros: 200000, cold: false };
     const roas = ml.mo.bidFor({ pred, goal: { type: 'ROAS', targetRoas: 2 }, floorMicros: 0 });
-    assert.strictEqual(roas.bidMicros, 100000, '出价 = 期望价值 / 目标 ROAS');
+    assert.strictEqual(roas.bidMicros, 100000000, '出价 = 期望价值 / 目标 ROAS（per-imp ×1000 → CPM micros）');
     const cpa = ml.mo.bidFor({ pred, goal: { type: 'CPA', targetCpaMicros: 50e6 }, floorMicros: 0 });
-    assert.strictEqual(cpa.bidMicros, 100000, '出价 = pCTCVR × 目标 CPA');
+    assert.strictEqual(cpa.bidMicros, 100000000, '出价 = pCTCVR × 目标 CPA（per-imp ×1000 → CPM micros）');
     const cpm = ml.mo.bidFor({ pred, goal: { type: 'CPM', targetCpmMicros: 5e6 }, floorMicros: 6e6 });
     assert.strictEqual(cpm.bidMicros, 6e6, 'CPM 目标也要过底价');
   });
