@@ -222,7 +222,7 @@ module.exports = function register(ctx) {
         });
       }
       const auid = String(req.body.ad_unit_id || '').trim();
-      enqueueLog('win', [1, 1, 'test-' + Date.now(), 'test-req-' + Date.now(), impressionMicros(1000000), dom, '', '', auid || '', '', '', 'banner', '', '', '', 1, 1, String(req.body.product_key || '').slice(0, 64)]); // 媒体自检测试胜出：显式 is_test=1（billable=1 但报表按 is_test 排除）
+      enqueueLog('win', [1, 1, 'test-' + Date.now(), 'test-req-' + Date.now(), impressionMicros(1000000), dom, '', '', null /* feat_ml */, auid || '', '', '', 'banner', '', '', '', 1, 1, String(req.body.product_key || '').slice(0, 64), null, null, null, null]); // 媒体自检测试胜出：显式 is_test=1（billable=1 但报表按 is_test 排除）
       res.json({ ok: true, fake: true, note: '这是一条 is_test=1 的测试胜出，不参与真实结算；仅用于验证报表链路是否连通。' });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });

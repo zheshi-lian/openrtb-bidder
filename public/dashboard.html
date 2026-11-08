@@ -36,6 +36,8 @@ pre{background:#0f172a;color:#a8c7ff;padding:12px;border-radius:10px;overflow:au
   <div class="tablewrap"><table id="ssp"><thead><tr><th>媒体方</th><th>胜出</th><th>总流水(元)</th><th>分成(元)</th><th>SSP毛利(元)</th></tr></thead><tbody></tbody></table></div>
   <h3>激励视频发放</h3>
   <div class="tablewrap"><table id="rw"><thead><tr><th>状态</th><th>次数</th></tr></thead><tbody></tbody></table></div>
+  <h3>模型与数据门槛 <span class="muted" id="gateVerdict"></span></h3>
+  <div id="gateBoard" class="hint">加载中…</div>
 </div>
 <script>
 function renderMetrics(ms){
@@ -101,8 +103,38 @@ async function load(){
   }
   loadMetrics();
 }
+// 模型与数据门槛：让「等数据」变成可观测进度条。独立 try/catch，失败不许拖垮整页。
+async function loadGates(){
+  const el=document.getElementById('gateBoard');
+  const v=document.getElementById('gateVerdict');
+  if(!el) return;
+  try{
+    const r=await fetch('/api/ml/snapshot',{credentials:'include'});
+    if(!r.ok){ el.textContent='门槛数据需要登录（HTTP '+r.status+'）'; return; }
+    const d=await r.json();
+    const rd=d.readiness;
+    const B=(d.baseline&&d.baseline.baseline)||{};
+    if(!rd||!rd.ok){ el.textContent='门槛数据暂不可用（不影响下方经营数据）'; return; }
+    if(v) v.textContent=(rd.production_ready?'可投产':'未投产')+' · '+(rd.verdict==='ready'?'全部达标':(rd.verdict==='accumulating'?'累积中':'冷启动'));
+    el.innerHTML=(rd.gates||[]).map(function(g){
+      return '<div style="display:flex;gap:8px;align-items:center;margin:5px 0;flex-wrap:wrap">'
+        +'<span class="pill '+(g.ok?'ok':'warn')+'">'+(g.ok?'达标':'待累积')+'</span>'
+        +'<span style="min-width:160px">'+g.label+'</span>'
+        +'<b>'+g.now+' / '+g.need+'</b>'
+        +'<div style="flex:1;min-width:80px;background:#1e293b;height:6px;border-radius:3px;overflow:hidden"><div style="width:'+g.pct+'%;height:100%;background:'+(g.ok?'#22c55e':'#f59e0b')+'"></div></div>'
+        +'<span class="muted" style="font-size:11px">'+g.how+'</span></div>';
+    }).join('')
+      +'<div class="muted" style="margin-top:6px">'+rd.note+'</div>'
+      +'<div class="muted">基线 '+B.id+' · 实际出价通道：'+(rd.bidding_channel||'lr')+' · 阻断项 '+(rd.blockers||[]).length+' 条 · 未收拢优势 '+((B.capabilities||[]).filter(function(c){return c.state!=='active'}).length)+' 项</div>'
+      +'<div class="muted">'+(rd.production_ready?'能力门槛已达标':'当前为安全回落态：神经权重只留痕、AI 特征未进模型输入、eCPM′ 未切正赛')+'</div>'
+      +'<div class="muted">放行闸门 '+Object.keys((d.release_gate&&d.release_gate.gates)||{}).map(function(k){var g=d.release_gate.gates[k];return k+'='+(g.allowed?'已签收':g.reason)}).join(' · ')+'</div>'
+      +(d.channel_drift&&!d.channel_drift.ok?'<div class="pill bad" style="margin-top:6px;display:inline-block">通道漂移：'+d.channel_drift.note+'</div>':'');
+  }catch(e){ el.textContent='门槛数据加载失败：'+e.message; }
+}
 load();
+loadGates();
 setInterval(load, 10000);
+setInterval(loadGates, 60000);
 </script>
 
 <script src="/sitemap.js?v=56c71c4c76"></script>

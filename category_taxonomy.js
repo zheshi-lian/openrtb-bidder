@@ -16,7 +16,12 @@
 // 与 public/campaigns.html 下拉框一一对应（顺序即展示顺序）
 // ai_* 四类（2026-11-01）：AI 应用单独建类目，不再并入通用 tools（此前落 tools 是评分最低档，
 // 孵化器客户进来会被误伤）。图谱邻接见 server.js CATEGORY_GRAPH。
+// 2026-11-08：战略聚焦簇切到「漫剧 / 短剧」（BP §3.2 与此处同源）。
+// 沿用 AI 四类目的既有范式：一个簇 = 多个枚举 + 品类图谱内的强邻接边，簇内互投是冷启动主通道，
+// 不是把两个形态揉成一个"大杂烩"类目。放数组最前 = campaigns.html 下拉第一屏就能看到聚焦簇。
+const FOCUS_CLUSTER = ['short_drama', 'comic_drama'];
 const WEB_CATEGORIES = [
+  'short_drama', 'comic_drama',
   'tools', 'ai_assistant', 'ai_writing', 'ai_image', 'ai_coding',
   'astrology', 'entertainment', 'lifestyle', 'education',
   'news', 'health', 'finance', 'ecommerce', 'virtual_goods',
@@ -29,6 +34,7 @@ const ALL_CATEGORIES = ['all'].concat(WEB_CATEGORIES, APP_CATEGORIES);
 
 const LABELS = {
   all: '不限（所有品类）',
+  short_drama: '短剧 / 微短剧', comic_drama: '漫剧 / 动态漫',
   tools: '工具', ai_assistant: 'AI 助手 / 对话', ai_writing: 'AI 写作', ai_image: 'AI 图像 / 视频', ai_coding: 'AI 编程',
   astrology: '星座 / 命理', entertainment: '娱乐', lifestyle: '生活方式',
   education: '教育', news: '资讯', health: '健康', finance: '金融', ecommerce: '电商',
@@ -39,6 +45,10 @@ const LABELS = {
 
 // 历史枚举 / 商店品类 → 平台内部品类。存量数据与外部接入仍可能带旧值。
 const ALIASES = {
+  // 2026-11-08 聚焦簇：外部接入/商店品类的常见写法归一到两个枚举
+  manju: 'comic_drama', comic: 'comic_drama', dongman: 'comic_drama', motion_comic: 'comic_drama',
+  duanju: 'short_drama', mini_drama: 'short_drama', micro_drama: 'short_drama',
+  vertical_drama: 'short_drama', web_drama: 'short_drama', short_video_drama: 'short_drama',
   puzzle_game: 'puzzle',
   casual_game: 'casual',
   hybrid_game: 'game',
@@ -62,8 +72,13 @@ const IAB_HINT = {
   music: 'IAB1-4', sports: 'IAB17', travel: 'IAB20', auto: 'IAB2',
   real_estate: 'IAB21', astrology: 'IAB9 / IAB19', photo_video: 'IAB19-8',
   ai_assistant: 'IAB19', ai_writing: 'IAB19', ai_image: 'IAB19-8 / IAB19', ai_coding: 'IAB19',
+  short_drama: 'IAB1 / IAB9（媒体多报 IAB1；建议自报 cat=short_drama）',
+  comic_drama: 'IAB1 / IAB9（漫画动画多报 IAB1；建议自报 cat=comic_drama）',
 };
 
+// 刻意不改 IAB_BASE.iab1：把 short_drama 塞进 IAB1 兜底会让所有娱乐流量把短剧计划判成
+// 「严格匹配」而绕过邻接降级 = 错配。与 astrology 同纪律：内容型品类要求媒体自报 cat，
+// 只报 IAB 一级类时走 CATEGORY_GRAPH 邻接降级（short_drama ↔ entertainment 0.70）。
 // IAB 一级类 → 内部品类（标准 OpenRTB 媒体最常上报的形态）
 const IAB_BASE = {
   iab1: ['entertainment', 'music'],       // Arts & Entertainment
@@ -156,6 +171,8 @@ function enumText(opts) {
 }
 
 module.exports = {
+  // FOCUS_CLUSTER 是「第一批交易闭环双边客户」的口径 SSOT（BP §3.2 与之同源）。
+  FOCUS_CLUSTER,
   WEB_CATEGORIES, APP_CATEGORIES, ALL_CATEGORIES, LABELS, ALIASES,
   IAB_HINT, IAB_BASE, IAB_SUB,
   normalizeCat, normalizeCatList, isKnownCat, isDeclarableCat, labelOf, iabToCats, enumText,

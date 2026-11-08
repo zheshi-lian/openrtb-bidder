@@ -1,6 +1,8 @@
 {
   "ts": 1791786898415,
-  "model": "models/v6.esmm.json",
+  "model": "models/production.esmm.json",
+  "baseline_id": "applink-prod-1",
+  "baseline_note": "model 曾写 models/v6.esmm.json（该文件不存在）；统一指向生产基线 applink-prod-1 的神经通道权重 models/production.esmm.json。基线是『一套融合口径 + 两个打分通道』，不是一个模型文件；当前该通道只留痕、不出价。file 字段仍是数据快照批次名，不是模型版本。",
   "provenance": "real-db-reallog",
   "file": "data/reallog_v6.csv",
   "limit": 6000,

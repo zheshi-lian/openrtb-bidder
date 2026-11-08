@@ -131,7 +131,7 @@ module.exports = function register(ctx) {
     const payloads = Array.isArray(b.batch) ? b.batch.slice(0, MAX_BATCH_DEVICES) : [b];
     try {
       await ensureTables(pool);
-      let devices = 0, events = 0;
+      let devices = 0, events = 0, conversionEvents = 0;
       // E4（需求 v1）：此前缺 bundle/fp 的载荷直接 continue —— 返回 200 {ok:true, devices:0, events:0}，
       // 接入方完全无感，以为自己接好了。现在把每一条被丢的载荷及其原因回传（dropped），
       // 但【不改成 400】——真实 SDK 在隐私模式 / 首次冷启动时确实可能没有可归属字段，
@@ -171,6 +171,16 @@ module.exports = function register(ctx) {
           await pool.query(
             'INSERT INTO sdk_event (publisher,bundle,fp,event,props,session_id,app_version,privacy_mode,ts) VALUES ' + ph, vals).catch(() => {});
           events += n.events.length;
+          // 2026-11-08 接线判定：这里【刻意不镜像】conv_log / attrib_event。
+          // SDK 行为事件是端侧信号：没有 imp_id，也没有服务端归因窗口/去重/裁决，
+          // 直接落转化会造出「没有曝光的幽灵转化」并绕过双通道去重纪律。
+          // 转化入账只走 /api/track/conversion、POST /api/attrib/event、MMP postback 三个服务端入口
+          // （反向镜像在 conv_log_schema.mirrorToAttrib，event_key 按 imp_id+event 幂等）。
+          // 这里只按事件字典把 conversion 标记回显给接入方，让他们看得见「哪些事件会计转化」，不写库。
+          conversionEvents += n.events.filter(function (e) {
+            const d = eventDict.EVENT_DICT[e.event];
+            return !!(d && d.conversion);
+          }).length;
           // E3：立刻置位该媒体的「有事件」闸门，否则竞价侧要等 pubHasEvents 的 5 分钟负缓存
           // 过期才开始消费 —— 验收口径是「埋点后 1 分钟内 intent_rt 非空」。
           if (publisher) eventDict.notePubEvents(publisher);
@@ -179,7 +189,8 @@ module.exports = function register(ctx) {
       if (strict && devices === 0 && dropped.length) {
         return res.status(400).json({ error: 'MISSING_FIELD', field: dropped[0].field, dropped, detail: dropped[0].reason });
       }
-      res.json({ ok: true, devices, events,
+      res.json({ ok: true, devices, events, conversion_events: conversionEvents,
+        conversion_note: '本端点只采集端侧行为事件，不计转化；转化须由服务端入口 (/api/track/conversion、/api/attrib/event、MMP postback) 带 imp_id 回传',
         dropped, missing_optional: missingOptional,
         ...(dropped.length ? { warning: '有 ' + dropped.length + ' 条载荷被丢弃（见 dropped）；ok:true 只代表服务端处理成功，不代表数据已落库' } : {}),
         note: '指纹以加盐哈希存储；隐私模式下 props 与 IP 不落库' });

@@ -292,8 +292,8 @@ function utmSpec() {
 // install 是 conversion 不是 roas；purchase/subscribe 两者都是。
 // MMP 后台配 postback 时要按事件名勾选，mmp 映射让这一步从「猜」变成「照抄」。
 const EVENT_DICT = {
-  version: '1.0',
-  updated_at: '2026-10-21',
+  version: '1.1',
+  updated_at: '2026-11-08',
   events: {
     install:      { label: '安装', stage: 'acquisition', conversion: true, roas: false, required: [], optional: ['platform', 'app_version'], mmp: { appsflyer: 'install', adjust: 'install' } },
     signup:       { label: '注册', stage: 'activation',  conversion: true, roas: false, required: [], optional: ['channel'],              mmp: { appsflyer: 'af_complete_registration', adjust: 'signup' } },
@@ -313,19 +313,70 @@ const EVENT_DICT = {
     // 但这本「转化字典」里没有它们 → 建计划页选到的事件全部判 tier=unmapped，
     // 不计入转化数也不计入金额，广告主看到"报表有转化、ROAS 为 0"却查不出原因。
     // 补录后事件名与 event_dict.js（SDK 侧埋点字典）一致，两侧不再各说各话。
+    // landing 是 /api/public/landing-attrib 直写的互推落地事件（PV 不计转化，避免灌水）；
+    // 此前未登记 → 硬编码 tier='unmapped'，看板上 6 条全是 unmapped。登记后由 validateEvent 判 'dict'。
+    landing:          { label: '落地页到达（互推 PV）', stage: 'activation', conversion: false, roas: false, required: [], optional: ['url'], mmp: {} },
     page_view:        { label: '落地页到达', stage: 'activation', conversion: true,  roas: false, required: [], optional: ['url'],           mmp: {} },
     generate_success: { label: '生成成功（AI 工具）', stage: 'activation', conversion: true, roas: false, required: [], optional: ['tool'], mmp: {} },
     t2v_generate:     { label: '视频生成成功', stage: 'activation', conversion: true, roas: false, required: [], optional: ['tool'],      mmp: {} },
     deep_unlock:      { label: '深度解锁',   stage: 'retention',  conversion: true,  roas: false, required: [], optional: ['feature'],     mmp: {} },
     share:            { label: '分享',       stage: 'retention',  conversion: false, roas: false, required: [], optional: [],               mmp: {} },
-    return_d1:        { label: '次日回访',   stage: 'retention',  conversion: true,  roas: false, required: [], optional: [],               mmp: {} },
+    return_d1:        { label: '次日回访/次日留存', stage: 'retention', conversion: true, roas: false, required: [], optional: [], ltv_signal: true, mmp: {} },
     lead:             { label: '留资',       stage: 'activation', conversion: true,  roas: false, required: [], optional: ['form'],          mmp: {} },
+    // ── 聚焦簇「漫剧 / 短剧」三类真实价值事件（2026-11-08）────────────────
+    // LTV 塔与校准器的燃料不是更深的网络，是【同簇可信标签】。此前 rewarded_complete
+    // 只存在于 SDK 埋点字典（event_dict.js），转化字典不认 → 激励完播回传进库却标
+    // tier=unmapped，不计转化、不喂 pLTV；单集解锁同样没有标准口径。
+    // 三者 conversion=true 才会写 conv_log（ingestEvent 的入账闸门）。
+    // mmp 一律留空：MMP 侧事件名由客户后台自定义，平台不编造厂商事件名；
+    // 只有 episode_purchase 复用标准购买事件。
+    episode_unlock:   { label: '单集解锁（看广告/免费）', stage: 'retention', conversion: true, roas: false, required: [], optional: ['episode_no', 'unlock_type'], ltv_signal: true, mmp: {} },
+    episode_purchase: { label: '单集付费解锁', stage: 'revenue', conversion: true, roas: true, required: ['value', 'currency'], optional: ['episode_no', 'sku'], mmp: { appsflyer: 'af_purchase', adjust: 'purchase' } },
+    rewarded_complete:{ label: '激励视频完播', stage: 'engagement', conversion: true, roas: false, required: [], optional: ['ad_unit_id', 'reward_type'], ltv_signal: true, mmp: {} },
   },
   // 路由的图片 map 与 appsflyer 事件名需要配套才能在 AF 后台勾选；上表已填各家默认名
-  note: '未知事件默认允许入库但标 tier=unmapped（不静默丢弃，也不让它混进 ROAS 口径）；require_dictionary=1 时按 422 拒绝。',
+  note: '未知事件默认允许入库但标 tier=unmapped（不静默丢弃，也不让它混进 ROAS 口径）；require_dictionary=1 时按 422 拒绝。2026-11-08 起短剧簇三类事件（单集解锁/激励完播/次日留存）conversion=true，会写 conv_log 并作为 LTV 标签源；ltv_signal 只作标记，不改变入账口径。',
 };
 
 const EVENT_NAME_RE = /^[a-z][a-z0-9_]{1,39}$/;
+
+// 2026-11-08：roas 事件 → user_revenue_event，补齐 pLTV 的收入标签通路。
+// 此前 growth_attrib 的 roas 标记与两条 pLTV 数据路径（user_revenue_event / conv_log 金额）
+// 都不相交：字典标了 roas=true 只影响报表口径，LTV 模型一行收入标签都拿不到。
+// imp_id 一并落下，让 export_reallog 能按曝光并入 reallog（此前因无 imp_id 被明确排除）。
+let _revReady = false;
+async function mirrorRevenue(pool, r) {
+  try {
+    if (!_revReady) {
+      await pool.query("ALTER TABLE user_revenue_event ADD COLUMN imp_id VARCHAR(64) NOT NULL DEFAULT ''").catch(() => {});
+      await pool.query('ALTER TABLE user_revenue_event ADD INDEX idx_imp (imp_id)').catch(() => {});
+      _revReady = true;
+    }
+    await pool.query(
+      `INSERT IGNORE INTO user_revenue_event
+        (advertiser,app_bundle,campaign_id,subject_hash,event_type,amount_cny,period_days,currency,source,raw_ref,imp_id,occurred_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [String(r.advertiser || ''), String(r.app_bundle || ''), r.campaign_id || 0,
+        String(r.subject_hash || ''), String(r.event_type || ''), Number(r.amount_cny) || 0,
+        Number(r.period_days) || 30, String(r.currency || 'CNY'), 'attrib',
+        String(r.raw_ref || ''), String(r.imp_id || ''), new Date()]);
+    return true;
+  } catch (e) { return false; }   // 收入镜像失败不影响转化入账
+}
+
+/**
+ * 2026-11-08：归因侧写 conv_log 时也继承胜出行的 product_key。
+ * 此前只有 /api/track/conversion 与 MMP 回传带产品键，/api/attrib/event 落下的转化
+ * 产品归因永远为空 —— 同一张 conv_log 里出现两种口径。查不到（click_id 回填 / 老数据）返回空串，
+ * 绝不猜产品，历史行由 scripts/backfill_conv_product_key.js 精确回填。
+ */
+async function productKeyOf(pool, impId) {
+  if (!impId) return '';
+  try {
+    const [[w]] = await pool.query("SELECT COALESCE(product_key,'') AS product_key FROM bid_win_log WHERE imp_id=? LIMIT 1", [String(impId)]);
+    return (w && w.product_key) || '';
+  } catch (e) { return ''; }
+}
 
 function eventDict() {
   return { ok: true, version: EVENT_DICT.version, updated_at: EVENT_DICT.updated_at, events: EVENT_DICT.events, note: EVENT_DICT.note };
@@ -629,8 +680,18 @@ async function ingestEvent(pool, body, opts, deps) {
         campaign_id: campaignId || null, publisher, imp_id: key,
         amount: isRefund ? 0 : Math.abs(money.value_cny),
         provider: 'site', event_name: v.event, source: 'attrib', currency: 'CNY',
+        product_key: await productKeyOf(pool, key),
       }, { mmp: true }).catch(() => {});
       accounting = 'counted';
+      // 收入事件同步写 pLTV 标签源（失败不影响入账；refund 负值走冲减）
+      if (def.roas && Math.abs(money.value_cny) > 0) {
+        await mirrorRevenue(pool, {
+          advertiser: ctx.advertiser || '', app_bundle: b.app_id || ctx.app_id || '',
+          campaign_id: campaignId || 0, subject_hash: subjectHash, event_type: v.event,
+          amount_cny: isRefund ? -Math.abs(money.value_cny) : money.value_cny,
+          currency: money.currency || 'CNY', imp_id: key, raw_ref: eventKey,
+        });
+      }
       // 回流在线模型/素材 A/B（与 mmp-postback 同口径；失败不影响入账）
       try {
         const d = deps || {};

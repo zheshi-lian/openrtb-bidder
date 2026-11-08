@@ -605,8 +605,8 @@ window.__APPLINK_DEMO = {
       var badge = document.getElementById('test-mode-badge');
       if (!badge) return;
       // 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标：
-      // 这些页面不参与竞价，徽标只会让普通用户/媒体审核误以为整站是测试站。
-      // 广告交易系统仍在内测这一事实，在 /free-tools.html 的"媒体合作"区块明确披露。
+      // 徽标面向控制台 / 审核场景，普通用户在内容页看到只会误以为整站是测试站。
+      // 免费产品页的广告位由平台配置下发并参与真实竞价，状态以控制台与 /api/env 为准。
       if (document.body && document.body.getAttribute('data-consumer') === '1') {
         badge.style.display = 'none';
         return;

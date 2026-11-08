@@ -121,6 +121,23 @@
 
 ---
 
+## 补记 · 2026-11-08 聚焦簇切换为「漫剧 / 短剧」（口径变更，非新增开发项）
+
+`BP_AI_ERA_v11.2_full.md` §3.2 / §5.3 的第一批双边客户簇由「AI 创作/文本工具」改为「漫剧 / 短剧」。沿用 R-D 的既有范式：**一个簇 = 多个枚举 + 图谱强邻接边**，不新增大杂烩类目。
+
+| 文件 | 改动 |
+|----|----|
+| `category_taxonomy.js` | `FOCUS_CLUSTER=['short_drama','comic_drama']`；两枚举进 `WEB_CATEGORIES`（排最前）、`LABELS`、10 个别名、`IAB_HINT`；导出 `FOCUS_CLUSTER` |
+| `public/campaigns.html` | 新增「★ 聚焦簇」optgroup（`data-surface="web"` 必须保留，`applyCatSurface()` 依赖）+ `CAT_IAB_HINT` 两条 |
+| `server.js` | `CATEGORY_GRAPH` 两节点：互相 0.92，娱乐 0.70 / 拍摄剪辑 0.60 / 虚拟商品 0.55 / 游戏 ≤0.45（不互投）；`AD_SKU_CATALOG` 两条**冷启动占位**（无真实样本，不得对外引用） |
+| `routes_agent.js` | `CAT_HINTS` 关键词放最前，Agent 代建计划优先落聚焦簇 |
+
+**纪律**：① 刻意不改 `IAB_BASE.iab1`——把 `short_drama` 塞进 IAB1 兜底会让所有娱乐流量把短剧计划判成严格匹配，绕过邻接降级 = 错配；与 `astrology` 同口径，内容型品类要求媒体自报 `cat`。② 切换的只是**交易闭环第一阶段**的双边客户，工具线（GEO / Agent 化改造）仍面向 AI 应用。③ 簇年流水不编数，等 `bid_win_log` + `conv_log` 自有回流实测校准。
+
+**验收**：`node --check` 四个改动 JS；`category_taxonomy.normalizeCatList('short_drama,comic_drama,manju,duanju')` 归一到两个枚举；`catAdjacency('short_drama','comic_drama')=0.92 ≥ CAT_ADJACENT_MIN`；CORE 回归不新增 FAIL。
+
+---
+
 ## R-J · Agent 化改造服务交付工具（2026-11-03 新增 · BP §5.0 L2，P1 小活）
 
 **背景**：AdCP/agentic commerce 标准落地（Criteo/Google/OpenAI 全在推），AI 应用与商家需要"让自己的服务被 agent 调用"——改造服务是 BP §5.0 L2 线性收入线，交付工具化才能 1 人服务 N 家。

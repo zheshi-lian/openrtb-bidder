@@ -135,6 +135,12 @@
  此前默认选中 tools，广告主忘了改就锁死在 tools，而自己的站是别的品类 → 直接 0 曝光。
  定向字段的默认值应当是【全量】，收窄是广告主主动做的选择，且要能一眼看到"我收窄了什么"。 -->
  <option value="all" selected>不限（推荐）· 所有品类都能投</option>
+ <!-- 2026-11-08 聚焦簇：漫剧 / 短剧（BP §3.2 / category_taxonomy.FOCUS_CLUSTER 同源）。
+      data-surface="web" 必须保留：applyCatSurface() 按这个属性切 App / Web 形态。 -->
+ <optgroup label="★ 聚焦簇 · 漫剧 / 短剧" data-surface="web">
+ <option value="short_drama">short_drama · 短剧 / 微短剧</option>
+ <option value="comic_drama">comic_drama · 漫剧 / 动态漫</option>
+ </optgroup>
  <optgroup label="Web / 工具 / 内容" data-surface="web">
  <option value="tools">tools · 工具</option>
  <option value="ai_assistant">ai_assistant · AI 助手 / 对话</option>
@@ -1117,6 +1123,8 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  // R1（2026-10-26）：选定品类时展示对应的 IAB 2.x 编号——标准 OpenRTB 媒体上报的是 IAB 枚举，
  // 广告主知道自己的品类对应哪些 IAB 编号，才能判断"媒体上报 IAB19 时我的计划能不能投出去"。
  const CAT_IAB_HINT = {
+ short_drama: '（无直接对应，媒体多报 IAB1/IAB9；建议自报 cat=short_drama 走严格匹配）',
+ comic_drama: '（无直接对应，漫画动画多报 IAB1；建议自报 cat=comic_drama 走严格匹配）',
  tools: 'IAB19', productivity: 'IAB19', education: 'IAB5 / IAB4 / IAB15', entertainment: 'IAB1',
  lifestyle: 'IAB6 / IAB8 / IAB10 / IAB18', news: 'IAB12 / IAB11', health: 'IAB7',
  finance: 'IAB13', ecommerce: 'IAB22', game: '（IAB 无游戏一级类，游戏媒体常报 IAB9-18）',

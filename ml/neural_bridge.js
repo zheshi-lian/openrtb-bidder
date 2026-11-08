@@ -2,21 +2,28 @@
 // ml/neural_bridge.js —— 把 ml-pipeline「离线真实公开集预训练」的 ESMM 权重接入在线出价热路径。
 //
 // 角色：作为 per-campaign LR 的「冷启动先验」覆盖 pCTR/pCVR，使离线训练成果(含阿里妈妈 CVR 头)在线生效。
-// 安全闸门：
-//   - 仅当 NEURAL_ENGINE==='1' 且 NEURAL_MODEL 指向合法模型时启用；默认关闭，完全回落 LR 先验。
-//   - neural_cvr.load 内置 provenance 白名单：仅 real-public / real-db-reallog 可加载，
+// 安全闸门（2026-11-08 两态语义）：
+//   · traceable：模型文件存在且可加载 → 无论 NEURAL_ENGINE 是否开启，都计算 raw 分并留痕（shadow_only）。
+//   · enabled  ：仅当 NEURAL_ENGINE==='1' 且模型健康且校准器可用，才允许用神经概率覆盖 LR 出价。
+//   · neural_cvr.load 内置 provenance 白名单：仅 real-public / real-db-reallog 可加载，
 //     synthetic / undefined 一律抛错 → 此处捕获后回落 LR（绝不静默用错模型）。
-//   - 离线 reallog 真实回流后，把 NEURAL_MODEL 指向 train_neural.js 产出的 reallog.esmm.json(real-db-reallog) 即可无缝升级。
+//   · 离线 reallog 真实回流后，把 NEURAL_MODEL 指向 train_neural.js 产出的 reallog.esmm.json(real-db-reallog) 即可无缝升级。
 // 校准：神经输出与 LR 共用同一 calibration 单例（calibration.load 从 DB 加载后共享），
-//       predict/scoreFeatures 出栈即过 calibration.apply('neural:ctr'/'neural:cvr')，无拟合时原样返回。
+//       predict/scoreRow 出栈即过 calibration.apply('neural:ctr'/'neural:cvr')；
+//       没有【可用】（单调不减且有分辨力）的曲线时 pctr/pcvr 恒为 null（回落 LR），
+//       但 raw_* 仍回传给落库链路 —— 校准器必须先有样本才可能被拟合出来。
 
 const path = require('path');
+const fs = require('fs');
 let neuralCvr = null;
 try {
-  // marketing-agent 已内置 ESMM JSON 加载器 + provenance 白名单，直接复用，避免重复实现。
-  neuralCvr = require(path.resolve(__dirname, '../../marketing-agent/agent-core/model/neural_cvr'));
+  // 2026-11-08 架构收口：在线运行时只 require 仓库内模块。
+  // 旧实现跨两个独立 git 仓库 require（marketing-agent/neural_cvr → ml-pipeline/core/ml），
+  // 单独部署 bidder 时会静默回落 LR。现在 esmm_core.js 是那份内核的逐字 vendor 快照，
+  // feature_contract.js 是特征归一的单一真源（同时修掉旧 normDense 只认三列的 skew）。
+  neuralCvr = require('./neural_runtime');
 } catch (e) {
-  console.warn('[neural_bridge] 无法加载 neural_cvr 模块，回落 LR: ' + (e && e.message));
+  console.warn('[neural_bridge] 无法加载 neural_runtime，回落 LR: ' + (e && e.message));
   neuralCvr = null;
 }
 // 与 LR 共用同一校准单例：calibration.load() 从 DB 加载后，两套预估共享同一组校准器
@@ -24,9 +31,20 @@ const calibration = require('./calibration');
 const dmp = require('./dmp');   // 自建人群标签（真实流量在线查画像）
 const hs = require('./hist_stats'); // 历史表现特征（campaign/creative/publisher CTR）
 
-const MODEL = process.env.NEURAL_MODEL || '';
-const enabled = process.env.NEURAL_ENGINE === '1' && !!neuralCvr && !!MODEL;
+const BIDDER_ROOT = path.resolve(__dirname, '..');
+// 模型路径不再依赖每个启动脚本都注入 NEURAL_MODEL：缺省取仓库内 production.esmm.json，
+// 相对路径按 bidder 根目录解析（从别的 cwd 拉起也能找到；provenance 仍由 neural_cvr 白名单把关）。
+const MODEL = path.resolve(BIDDER_ROOT, process.env.NEURAL_MODEL || 'models/production.esmm.json');
+// ★ 2026-11-08 死锁根除：把【出价开关】与【留痕能力】拆成两个概念。
+// 旧实现让 NEURAL_ENGINE 同时决定「是否用神经分出价」和「是否落 raw 分」：
+// 关掉出价 → feat_nn 永不落库 → neural:* 校准器永远拟合不出来 → 更不敢启用，形成闭环死锁。
+// 正确语义：只要模型文件存在且可加载就尽量算 raw 并留痕（shadow_only，绝不参与出价）；
+// 只有 NEURAL_ENGINE=1 且模型健康且校准器可用时，才允许覆盖 LR 预估值。
+const traceable = !!neuralCvr && fs.existsSync(MODEL);
+const enabled = process.env.NEURAL_ENGINE === '1' && traceable;
 let initialized = false, healthy = false;
+let traceFailUntil = 0;   // 模型不可解析时冷却 60s，避免热路径每次请求都抛异常
+let lastReason = null;    // 最近一次回落原因，供 /api/ml/snapshot 观测
 
 // 由 campaign + 请求上下文构造 reallog 特征空间输入：industry/goal/channel/creative + bid/hour/crowd
 // 训练分布支持区间（来自 reallog 留样实测，见 ml-pipeline/preprocess.js 的 normDense）：
@@ -97,86 +115,147 @@ function buildRow(c, ctx) {
 }
 
 function tryInit() {
-  if (!enabled) return false;
+  if (!traceable) { initialized = true; healthy = false; lastReason = 'NO_MODEL'; return false; }
   try {
-    // 触发一次 load（含 provenance 白名单校验），用最小 row 验证可服务
-    neuralCvr.predict(MODEL, { industry: 'unknown', goal: 'CPM', channel: 'display', creative: 'banner', bid: 5, hour: 12, crowd: 0 });
+    // 触发一次 load（含 provenance 白名单校验），用最小 row 验证可服务。
+    // 这里只判「模型能不能算」，不判「能不能出价」：禁用出价时同样需要它来产出 raw 留痕。
+    const p = neuralCvr.predict(MODEL, { industry: 'unknown', goal: 'CPM', channel: 'display', creative: 'banner', bid: 5, hour: 12, crowd: 0 });
+    if (!Number.isFinite(p.ctr) || !Number.isFinite(p.cvr)) throw new Error('模型输出非有限值');
     healthy = true;
-    console.log('[neural_bridge] 离线预训练权重已接入在线出价: ' + MODEL);
+    lastReason = 'OK';
+    traceFailUntil = 0;
+    console.log(enabled
+      ? '[neural_bridge] 离线预训练权重已接入在线出价: ' + MODEL
+      : '[neural_bridge] 仅影子留痕（NEURAL_ENGINE!=1，不参与出价）: ' + MODEL);
   } catch (e) {
     healthy = false;
+    lastReason = 'INIT_FAILED';
+    // 允许 60s 后自愈：路径临时替换、模型文件重挂、provenance 修正都不该要求重启进程。
+    traceFailUntil = Date.now() + 60000;
     console.warn('[neural_bridge] 模型不可服务，回落 LR 先验: ' + (e && e.message));
   }
   initialized = true;
   return healthy;
 }
 
-// 返回 {pctr,pcvr,pctcvr} 或 null（未启用/不可服务时回落 LR）。输出经 calibration.apply 校准，
-// 与 LR 共用 'neural:ctr'/'neural:cvr' 校准器（无拟合时原样返回，安全回落）。
-function predict(c, ctx) {
-  if (!enabled) return null;
-  if (!initialized) tryInit();
-  if (!healthy) return null;
+/**
+ * 「禁用但仍留痕」：只要模型可加载，就计算未校准的 raw 分并回传，
+ * 但 pctr/pcvr 一律为 null（调用方绝不拿它出价），并带 reason 便于排查。
+ * 这是打破死锁的唯一合法手段 —— 绝不伪造分数（旧 scoreFeatures/x[0..6] 的教训），
+ * 模型真的不可解析时只返回结构化状态，落库侧会写成 NULL 而不是 0。
+ */
+function rawTrace(c, ctx, reason) {
+  lastReason = reason;
+  const empty = { pctr: null, pcvr: null, pctcvr: null, raw_ctr: null, raw_cvr: null,
+    uncalibrated: true, shadow_only: true, reason };
+  if (!traceable || !healthy || Date.now() < traceFailUntil) return empty;
   try {
     const row = buildRow(c, ctx);
     const p = neuralCvr.predict(MODEL, row);
+    if (!Number.isFinite(p.ctr) || !Number.isFinite(p.cvr)) {
+      traceFailUntil = Date.now() + 60000;
+      lastReason = 'NON_FINITE_RAW';
+      return Object.assign({}, empty, { reason: 'NON_FINITE_RAW' });
+    }
+    return Object.assign({}, empty, { raw_ctr: p.ctr, raw_cvr: p.cvr, ood_bid: !!row._ood_bid });
+  } catch (e) {
+    traceFailUntil = Date.now() + 60000;
+    lastReason = 'MODEL_UNAVAILABLE';
+    return Object.assign({}, empty, { reason: 'MODEL_UNAVAILABLE' });
+  }
+}
+
+// 返回结构（恒非 null）：pctr/pcvr 仅在【可安全出价】时非 null。
+// raw_* 在引擎禁用 / 无校准器 / 饱和 / 预测异常时都尽量保留，
+// 保证 feat_nn 持续落库 → neural:* 校准器能积累样本 → 有机会从禁用变成可用。
+function predict(c, ctx) {
+  if (!traceable) {
+    lastReason = 'NO_MODEL';
+    return { pctr: null, pcvr: null, pctcvr: null, raw_ctr: null, raw_cvr: null,
+      uncalibrated: true, shadow_only: true, reason: 'NO_MODEL' };
+  }
+  // 冷却结束后允许重试一次 init：避免一次瞬时加载失败让模型永久停在 unhealthy。
+  if (!initialized || (!healthy && Date.now() >= traceFailUntil)) tryInit();
+  if (!healthy) return rawTrace(c, ctx, 'UNHEALTHY');
+  if (!enabled) return rawTrace(c, ctx, 'ENGINE_DISABLED');
+  try {
+    const row = buildRow(c, ctx);
+    const p = neuralCvr.predict(MODEL, row);
+    if (!Number.isFinite(p.ctr) || !Number.isFinite(p.cvr)) {
+      traceFailUntil = Date.now() + 60000;
+      lastReason = 'NON_FINITE_RAW';
+      return Object.assign({ pctr: null, pcvr: null, pctcvr: null,
+        uncalibrated: true, shadow_only: true, reason: 'NON_FINITE_RAW' },
+      { raw_ctr: null, raw_cvr: null, ood_bid: !!row._ood_bid });
+    }
+    const base = { raw_ctr: p.ctr, raw_cvr: p.cvr, ood_bid: !!row._ood_bid };
+    // 校准闸门：神经塔是「冷启动先验」，输出必须过一条可用的、单调不减的曲线才能当概率用。
+    // 实测 neural:ctr 曾出现 A=-0.41，把「更可能点击」估成更低 pCTR，CPA 出价往反方向抬。
+    const usableCal = calibration.has('neural:ctr') && calibration.has('neural:cvr');
+    if (!usableCal) {
+      lastReason = 'NO_CALIBRATION';
+      return Object.assign({ pctr: null, pcvr: null, pctcvr: null,
+        uncalibrated: true, shadow_only: true, reason: 'NO_CALIBRATION' }, base);
+    }
     const pctr = calibration.apply('neural:ctr', p.ctr);
     const pcvr = calibration.apply('neural:cvr', p.cvr);
-    // 饱和防护：即使做了 bid 裁剪，OOD 的 industry/creative（训练集里没有的品类/形态）
-    // 仍可能让 sigmoid 顶到 1。概率饱和 = 预估失去区分度，且会把 pCTCVR 与出价顶满，
-    // 因此直接判为不可信 → 返回 null 回落 LR，绝不把 1.0 当真实预估用。
-    // 阈值取 0.9999 而非 0.995：模型在该分布上本就偏"高点击"，校准后 0.9990~0.9997 是正常输出且 ECE 合格，
-    // 按 0.995 拒掉会把相当一部分正常流量打回常量（实测回退率 11%~28%，直接把在线 AUC 拖到 0.55）。
+    // 饱和防护：OOD 品类/形态会让 sigmoid 顶到 1，pCTCVR 与出价被顶满。
+    // 阈值 0.9999：按 0.995 拒掉会把正常流量打回常量（实测回退率 11%~28%，在线 AUC 掉到 0.55）。
+    // ⚠即使拒绝出价也必须保留 raw（旧实现 return null 会切断样本流）。
     if (!(pctr > 0) || pctr >= 0.9999 || pcvr >= 0.9999) {
       try { metricsSaturation(); } catch (e) {}
-      return null;
+      lastReason = 'SATURATED';
+      return Object.assign({ pctr: null, pcvr: null, pctcvr: null,
+        uncalibrated: true, shadow_only: true, reason: 'SATURATED' }, base);
     }
-    return { pctr, pcvr, pctcvr: pctr * pcvr, ood_bid: !!row._ood_bid };
-  } catch (e) { return null; }
+    lastReason = 'OK';
+    // raw_* 是决策时刻的真实分，调用方原样落库，refit 用它拟合而不是事后重算。
+    return Object.assign({ pctr, pcvr, pctcvr: pctr * pcvr,
+      uncalibrated: false, shadow_only: false }, base);
+  } catch (e) { return rawTrace(c, ctx, 'PREDICT_ERROR'); }
 }
 let _satWarned = 0;
 function metricsSaturation() {
   _satWarned++;
   if (_satWarned === 1 || _satWarned % 500 === 0) {
-    console.warn('[neural_bridge] 预估饱和(≥0.995)已回落 LR，累计 ' + _satWarned + ' 次；多为训练分布外的品类/形态');
+    console.warn('[neural_bridge] 预估饱和(≥0.9999)已回落 LR，累计 ' + _satWarned + ' 次；多为训练分布外的品类/形态');
   }
 }
 
-// 供校准重拟合(refitCalibration)使用：由 4 维特征向量 x=[industry,goal,channel,creative] 计算并校准神经预估。
-// trainingSet 只存 4 维 x，dense(bid/hour/crowd) 用标称值重建——校准是单调变换，标称值不影响拟合质量。
-// opts.raw=true：跳过校准，返回神经网原始输出。
-// 校准器拟合必须用原始值——用已校准值再拟合一次就是"校准的校准"，每轮 refit 叠一层（与 LR 塔同一坑）。
-function scoreFeatures(x, dense, opts) {
-  if (!enabled) return null;
-  if (!initialized) tryInit();
+// 神经网的输入是 7 个稀疏字段（industry/goal/channel/creative/adunit/os/ctag）+ 9 个稠密列。
+// 它们【不可】从 29 维 v4 特征向量反推：x[0] 是 bias=1、x[1..3] 是品类命中标志、x[26] 只是
+// 类目哈希取模值 —— 早期版本按 x[0..6] 拼神经输入，等于把所有流量都喂成 industry="1"、
+// goal="0"、channel="1"，神经输出自然在 0.52~0.55 之间几乎不动，再拿去拟合校准器只能得到
+// 一条无斜率（甚至负斜率）的废曲线。
+// 正确做法（现在采用）：决策时刻用同一个 buildRow 算出的行 + 原始分数随曝光落库，
+// 拟合时直接用落库值 —— 与特征向量"落库即决策"是同一条纪律。
+// 此函数保留为唯一能显式构造输入行的入口：必须传真实 campaign + 请求上下文。
+function scoreRow(c, ctx, opts) {
+  if (!traceable) return null;
+  if (!initialized || (!healthy && Date.now() >= traceFailUntil)) tryInit();
   if (!healthy) return null;
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;   // 拒绝旧的 x 数组误用
   try {
-    const row = {
-      industry: (x && String(x[0])) || 'unknown',
-      goal: (x && String(x[1])) || 'CPM',
-      channel: (x && String(x[2])) || 'display',
-      creative: (x && String(x[3])) || 'banner',
-      bid: (dense && dense.bid != null) ? Number(dense.bid) / 1e6 : 5,
-      hour: (dense && dense.hour != null) ? Number(dense.hour) : 12,
-      crowd: (dense && dense.crowd != null) ? Number(dense.crowd) : 0,
-      freq: (dense && dense.freq != null) ? Number(dense.freq) : 0,
-      camp_ctr: (dense && dense.camp_ctr != null) ? Number(dense.camp_ctr) : 0.5,
-      cre_ctr: (dense && dense.cre_ctr != null) ? Number(dense.cre_ctr) : 0.5,
-      pub_ctr: (dense && dense.pub_ctr != null) ? Number(dense.pub_ctr) : 0.5,
-      dow: (dense && dense.dow != null) ? Number(dense.dow) : 0,
-      pub_adnet: (dense && dense.pub_adnet != null) ? Number(dense.pub_adnet) : 0,
-      adunit: (x && String(x[4])) || 'unknown',
-      os: (x && String(x[5])) || 'unknown',
-      ctag: (x && String(x[6])) || 'unknown',
-    };
-    const p = neuralCvr.predict(MODEL, row);
+    const p = neuralCvr.predict(MODEL, buildRow(c, ctx));
+    if (!Number.isFinite(p.ctr) || !Number.isFinite(p.cvr)) return null;
     const raw = !!(opts && opts.raw);
+    // 禁用出价时仍允许 raw 回放/自检，但绝不返回可参与出价的校准概率。
+    const ok = enabled && calibration.has('neural:ctr') && calibration.has('neural:cvr');
+    if (!raw && !ok) return null;
     const pctr = raw ? p.ctr : calibration.apply('neural:ctr', p.ctr);
     const pcvr = raw ? p.cvr : calibration.apply('neural:cvr', p.cvr);
-    return { pctr, pcvr, pctcvr: pctr * pcvr };
+    return { pctr, pcvr, pctcvr: pctr * pcvr, raw_ctr: p.ctr, raw_cvr: p.cvr };
   } catch (e) { return null; }
 }
 
 function init() { return tryInit(); }
 // 导出 buildRow 供 train/serve 同构自检（ml-pipeline/verify_v3_features.js 会比对字段与归一规则）
-module.exports = { init, predict, scoreFeatures, isEnabled: () => enabled, isHealthy: () => healthy, model: MODEL, buildRow };
+module.exports = {
+  init, predict, scoreRow, buildRow,
+  isEnabled: () => enabled,
+  isTraceable: () => traceable,
+  isHealthy: () => healthy,
+  lastReason: () => lastReason,
+  cooldownUntil: () => traceFailUntil,
+  model: MODEL,
+};

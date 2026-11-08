@@ -20,7 +20,8 @@ const TRUSTED_SOURCES = ['s2s', 'mmp', 'attrib', 'manual'];
 const FX_ASSUMED = 'assumed_1to1';
 const FX_CLIENT_CONVERTED = 'client_converted_cny';
 const FX_UNRESOLVED = 'unresolved';
-const EXTRA_COLUMNS = ['currency', 'fx_source', 'source'];
+// product_key（2026-11-08）：转化从胜出行继承的产品键，修「有转化没产品归因」的断链。
+const EXTRA_COLUMNS = ['currency', 'fx_source', 'source', 'product_key'];
 
 function isTrustedSource(s) {
   return TRUSTED_SOURCES.indexOf(String(s == null ? '' : s).trim().toLowerCase()) >= 0;
@@ -66,6 +67,7 @@ async function ensure(pool) {
     currency: "ADD COLUMN currency VARCHAR(8) NOT NULL DEFAULT 'CNY'",
     fx_source: "ADD COLUMN fx_source VARCHAR(32) NOT NULL DEFAULT 'assumed_1to1'",
     source: "ADD COLUMN source VARCHAR(24) NOT NULL DEFAULT ''",
+    product_key: "ADD COLUMN product_key VARCHAR(64) NOT NULL DEFAULT ''",
   };
   await pool.query('ALTER TABLE conv_log ' + missing.map(c => defs[c]).join(', '));
   return { added: missing, ready: true };
@@ -86,28 +88,66 @@ async function hasExtraColumns(pool) {
 /**
  * 统一写入转化。opts.mmp=true 时保留原有的 provider 列写法（行为不变）。
  * source 由调用方按入口显式标注：s2s / mmp / attrib / self_test。
+ * product_key（2026-11-08）：从胜出行继承的产品键，随转化落库。列未迁移时自动退回旧 INSERT，
+ * 探测结果进程内缓存，绝不因加列让热路径 500。
  */
+let _pkReady = null;
+async function hasProductKey(pool) {
+  if (_pkReady !== null) return _pkReady;
+  try {
+    const [r] = await pool.query("SHOW COLUMNS FROM conv_log LIKE 'product_key'");
+    _pkReady = !!(r && r.length);
+  } catch (e) { _pkReady = false; }
+  return _pkReady;
+}
 async function insertConversion(pool, row, opts) {
   const o = opts || {};
   const r = row || {};
   const extra = await hasExtraColumns(pool);
+  const pk = await hasProductKey(pool);
   const baseCols = o.mmp
     ? 'type,campaign_id,publisher,imp_id,amount,provider,event_name'
     : 'type,campaign_id,publisher,imp_id,amount,event_name';
   const baseVals = o.mmp
     ? ['conversion', r.campaign_id || null, r.publisher || '', r.imp_id || '', r.amount || 0, r.provider || '', r.event_name || '']
     : ['conversion', r.campaign_id || null, r.publisher || '', r.imp_id || '', r.amount || 0, r.event_name || ''];
-  if (!extra) {
-    return pool.query('INSERT INTO conv_log (' + baseCols + ') VALUES (' + baseVals.map(() => '?').join(',') + ')', baseVals);
+  let cols = baseCols, vals = baseVals.slice();
+  if (extra) {
+    const fx = fxOf(r);
+    cols += ',currency,fx_source,source';
+    vals = vals.concat([fx.currency, fx.fx_source, r.source || '']);
   }
-  const fx = fxOf(r);
-  return pool.query(
-    'INSERT INTO conv_log (' + baseCols + ',currency,fx_source,source) VALUES (' +
-      baseVals.map(() => '?').join(',') + ',?,?,?)',
-    baseVals.concat([fx.currency, fx.fx_source, r.source || '']));
+  if (pk) { cols += ',product_key'; vals = vals.concat([String(r.product_key || '').slice(0, 64)]); }
+  return pool.query('INSERT INTO conv_log (' + cols + ') VALUES (' + vals.map(() => '?').join(',') + ')', vals);
+}
+
+/**
+ * conv_log → attrib_event 反向镜像（2026-11-08）。
+ * 此前只有 attrib_event→conv_log 单向桥：/api/track/conversion 与 MMP 回传写进 conv_log 的转化
+ * 在归因表里看不到，双通道对账永远缺一边，事件字典侧也拿不到这些标签。
+ * 纪律：只 INSERT IGNORE attrib_event，绝不回写 conv_log（双计风险）；失败吞掉，不影响入账。
+ */
+async function mirrorToAttrib(pool, r) {
+  const row = r || {};
+  const imp = String(row.imp_id || '').slice(0, 64);
+  const ev = String(row.event_name || '').trim().toLowerCase().slice(0, 40);
+  if (!imp || !ev) return { ok: false, reason: 'NO_IMP_OR_EVENT' };
+  try {
+    const [res] = await pool.query(
+      `INSERT IGNORE INTO attrib_event
+        (advertiser,event_key,event,tier,imp_id,campaign_id,publisher,value_cny,currency,conversion,roas,source,occurred_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW())`,
+      [String(row.advertiser || '').slice(0, 128), ('mirror_' + imp + '_' + ev).slice(0, 64),
+        ev, row.tier || 'dict', imp, row.campaign_id || null,
+        String(row.publisher || '').slice(0, 128), Number(row.amount) || 0,
+        String(row.currency || 'CNY').slice(0, 8), row.conversion ? 1 : 0, row.roas ? 1 : 0,
+        String(row.source || 's2s_mirror').slice(0, 16)]);
+    return { ok: true, inserted: !!(res && res.affectedRows) };
+  } catch (e) { return { ok: false, reason: e.message }; }
 }
 
 module.exports = {
   BASE_CURRENCY, TRUSTED_SOURCES, FX_ASSUMED, FX_CLIENT_CONVERTED, FX_UNRESOLVED,
-  EXTRA_COLUMNS, isTrustedSource, fxOf, labelOf, ensure, hasExtraColumns, insertConversion,
+  EXTRA_COLUMNS, isTrustedSource, fxOf, labelOf, ensure, hasExtraColumns, hasProductKey,
+  insertConversion, mirrorToAttrib,
 };

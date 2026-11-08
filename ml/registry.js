@@ -40,8 +40,10 @@ async function register(rec) {
   }
   models.set(r.model_id, r);
   if (pool) {
+    // 2026-11-08：切特征档位时同步刷新 version / feature_version，否则库里仍是旧 v4，
+    // 重启后 load() 读到的注册版本与线上打分版本不一致（登记表与运行时漂移）。
     await pool.query(`INSERT INTO ml_model (model_id,name,version,kind,feature_version,params,metrics,status,traffic_pct)
-      VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE metrics=VALUES(metrics), status=VALUES(status), traffic_pct=VALUES(traffic_pct), params=VALUES(params)`,
+      VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE metrics=VALUES(metrics), status=VALUES(status), traffic_pct=VALUES(traffic_pct), params=VALUES(params), version=VALUES(version), feature_version=VALUES(feature_version)`,
       [r.model_id, r.name, r.version, r.kind, r.feature_version, JSON.stringify(r.params), JSON.stringify(r.metrics), r.status, r.trafficPct]).catch(() => {});
   }
   return { ok: true, model: r };
@@ -108,6 +110,47 @@ async function evaluate(modelId) {
   return { ok: true, ...rec };
 }
 
+// ───────── 评估窗口落库（2026-11-06）─────────
+// 此前 logPrediction 只写内存 shadowBuckets，evaluate() 又只能手动调 ——
+// ml_model / ml_eval_log 长期 0 行，AUC 与漂移没有任何历史，"上线回归对比"无从做起。
+// 现由 startWorkers 每 30 分钟调一次：样本够就落一条窗口记录，日志表不会被逐条打爆。
+async function flushWindows(minSamples = 100) {
+  const out = [];
+  if (!pool) return out;
+  const drift = await fs.driftReport().catch(() => ({ ok: false }));
+  const psi = drift.ok && drift.worst ? drift.worst.psi : null;
+  for (const [modelId, b] of shadowBuckets) {
+    if (!b || b.pairs.length < minSamples) continue;
+    const a = auc(b.pairs), ll = logLoss(b.pairs);
+    const rec = { model_id: modelId, window_start: Date.now() - 1800000, window_end: Date.now(), n: b.pairs.length, auc: a, log_loss: ll, psi };
+    await pool.query(
+      `INSERT INTO ml_eval_log (model_id,window_start,window_end,n,auc,log_loss,ece,psi,note) VALUES (?,?,?,?,?,?,NULL,?,?)`,
+      [modelId, rec.window_start, rec.window_end, rec.n, a, ll, psi, 'auto-window']).catch(() => {});
+    b.pairs = []; b.n = 0;
+    out.push(rec);
+  }
+  return out;
+}
+
+// 内置模型登记：让 ml_model / health() 能看见实际在服务的三套预估，
+// 而不是只有手动 register() 过的那些（当前生命期从未注册 → ml_model 恒 0 行）。
+async function ensureDefaults() {
+  // 版本号必须跟随 feature_store 的当前档位，不能写死 v4；切到 v5 时同步刷新已登记行。
+  const defs = [
+    { modelId: 'pCTR:lr-tower', name: 'pCTR', version: fs.FEATURE_VERSION, kind: 'lr' },
+    { modelId: 'pCVR:lr-tower', name: 'pCVR', version: fs.FEATURE_VERSION, kind: 'lr' },
+    { modelId: 'pLTV:lr-tower', name: 'pLTV', version: fs.FEATURE_VERSION, kind: 'linear' },
+  ];
+  const out = [];
+  for (const d of defs) {
+    const cur = models.get(d.modelId);
+    if (cur && cur.version === fs.FEATURE_VERSION && cur.feature_version === fs.FEATURE_VERSION) continue;
+    const r = await register({ ...d, status: cur ? cur.status : 'active', trafficPct: cur ? cur.trafficPct : 100 });
+    if (r.ok) out.push(d.modelId);
+  }
+  return out;
+}
+
 // 健康度总览：一次看清"模型有没有退化"
 async function health() {
   const drift = await fs.driftReport();
@@ -137,5 +180,5 @@ async function load() {
 
 module.exports = {
   attachPool, initTables, load, register, promote, active, list,
-  logPrediction, evaluate, health, auc, logLoss, _models: models,
+  logPrediction, evaluate, flushWindows, ensureDefaults, health, auc, logLoss, _models: models,
 };

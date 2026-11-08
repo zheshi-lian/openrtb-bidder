@@ -46,6 +46,13 @@ const CORE = [
   { f: 'scripts/verify_ltv_head.js', note: 'pLTV 独立 head 与金额标签' },
   // 收入回传接入自检：口径 SSOT 纯函数 + 四处接线 + 库内来源分布/开塔门槛（只读，DB 不可达时跳过查库段）
   { f: 'scripts/verify_revenue_ingest.js', note: '收入回传口径与可信标签守门' },
+  // 价值塔冷启动先验：产物门禁 / 默认关闭零影响 / shadow 不改出价 / 来源闸 / 单位闸 / 界限（纯本地）
+  { f: 'scripts/verify_ltv_prior.js', note: 'LTV 冷启动先验与来源/单位闸' },
+  // 价值预估有效性：【能报数字的地方就报数字】
+  //   ③ 价值头四种解码口径在分组留出集上的 MAE/偏差/Spearman（读离线产物，纯本地）
+  //   ④ 生产模型 AUC/ECE/Lift 是否仍达门槛（读 production.eval.json）
+  //   ①② 真实金额标签审计与 LOO 口径对比（查 DB；不可达时明示 SKIP，不伪造数字）
+  { f: 'scripts/verify_ltv_value_effect.js', note: '价值预估口径与真实金额有效性' },
   { f: 'verify_creative_auto.js', note: '创意自动化端点', timeout: 300000,
     // ⚠ 300s 而非默认 150s：本套件含文生视频段（外网 LLM/阿里 wan3 中继），绿跑实测 124~150s——
     // 贴着默认超时，外网稍慢就假红（2026-11-02 一晚 6 跑 3 超时，单跑恒 24/24 绿）。
@@ -56,10 +63,25 @@ const CORE = [
   { f: 'verify_ltv.js', note: 'pLTV 估算（纯计算）' },
   { f: 'verify_p2.js', note: 'P2 功能' },
   { f: 'verify_v5_growth.js', note: '增长能力 v5' },
+  // 2026-11-08 神经塔死锁根除：纯本地真跑模型 + 校准 + 禁用留痕 + NULL raw 不落 0
+  { f: 'verify_neural_calibration.js', note: '神经校准与影子留痕' },
+  // 胜出日志是神经 raw 分的唯一事实源，少列/串列会让整批 INSERT 丢行
+  { f: 'scripts/verify_win_log_shape.js', note: 'bid_win_log 23 列形状' },
+  // 2026-11-08 架构收口：神经塔特征契约 / vendor 内核哈希 / 运行时零跨仓库 require /
+  // 训练产物不得直写 production 权重。单仓库可跑，ml-pipeline 不在位时跨仓库段明确 SKIP。
+  { f: 'scripts/verify_feature_contract.js', note: '神经塔特征契约与仓库边界' },
+  // 2026-11-08：唯一模型基线 + 竞价核心去人工先验（防止把 v4/v5/v6 接成第二套权重、
+  // 或把无依据的人工乘子重新塞回在线出价）
+  { f: 'scripts/verify_model_baseline.js', note: '生产基线双通道与竞价核心去人工先验' },
+  // 2026-11-08 放行前置需求 R1–R6：签收闸门 / 四项开关联锁 / 可信样本 / 候选权重门禁 /
+  // 签收回滚（纯本地只读 + 真跑联锁 + mock pool 拦 SQL，不打 8080 不需要 DB）
+  { f: 'scripts/verify_release_gates.js', note: '放行前置需求与基线治理验收' },
 ];
 
 // ── OPTIONAL：依赖外部条件，失败只告警 ──────────────────────────────────────
 const OPTIONAL = [
+  { f: 'verify_neural_e2e.js', env: {}, timeout: 180000,
+    note: '神经传动轴端到端（需 8080/DB/管理员凭据）' },
   { f: 'verify_modules_abcd.js', env: {}, timeout: 240000,
     note: '四大业务模块（需外网商店抓取，易超时）' },
   { f: 'verify_real_loop.js', env: {}, timeout: 180000,
@@ -105,6 +127,9 @@ function runOne(item) {
   const out = String((r.stdout || '') + '\n' + (r.stderr || ''));
   const p = (out.match(/^\s*PASS\s/gm) || []).length;
   const fl = (out.match(/^\s*FAIL\s/gm) || []).length;
+  // 单仓库（CI）模式：脚本显式声明「跨仓库训练器真跑段未执行」。
+  // 必须同时满足退出码 0、零 FAIL、有显式标记，否则一律按 BROKEN/FAIL 处理，杜绝假绿。
+  const standaloneSkip = r.status === 0 && fl === 0 && /STANDALONE_SKIP:/.test(out);
   const ms = Date.now() - started;
   let verdict;
   // ⚠ 崩溃必须算失败：脚本中途抛异常时前面的 PASS 已经打印了，只数 PASS/FAIL 会把它判成
@@ -115,6 +140,7 @@ function runOne(item) {
   if (r.error && /ETIMEDOUT|timed out/i.test(String(r.error.message))) verdict = 'TIMEOUT';
   else if (crashed && !(item.okPattern && item.okPattern.test(out))) verdict = 'BROKEN';
   else if (fl > 0) verdict = 'FAIL';
+  else if (standaloneSkip) verdict = 'SKIP';
   else if (p > 0) verdict = 'OK';
   else if (item.okPattern && item.okPattern.test(out) && r.status === 0) verdict = 'OK';
   else verdict = 'NO_ASSERT';       // 跑完了但没有断言输出，需人工确认是不是打印型脚本
@@ -130,19 +156,22 @@ function runGroup(name, list, blocking) {
     if (listOnly) { console.log('  ' + item.f + '  — ' + item.note); continue; }
     const r = runOne(item);
     rows.push(Object.assign({ f: item.f }, r));
-    const tag = r.verdict === 'OK' ? '✓' : (r.verdict === 'FAIL' ? '✗' : '!');
+    const tag = r.verdict === 'OK' ? '✓' : (r.verdict === 'SKIP' ? '-' : (r.verdict === 'FAIL' ? '✗' : '!'));
     console.log('  ' + tag + ' ' + item.f.padEnd(34) + ' ' + r.verdict.padEnd(9)
       + ' P=' + String(r.p).padEnd(4) + ' F=' + String(r.fl).padEnd(4)
       + (r.ms / 1000).toFixed(1) + 's');
     if (r.verdict !== 'OK') console.log('      ↳ ' + r.tail);
   }
-  if (listOnly) return { bad: 0, total: 0 };
-  const bad = rows.filter(x => x.verdict !== 'OK').length;
+  if (listOnly) return { bad: 0, total: 0, skipped: 0 };
+  const skipped = rows.filter(x => x.verdict === 'SKIP').length;
+  const bad = rows.filter(x => x.verdict !== 'OK' && x.verdict !== 'SKIP').length;
   const tp = rows.reduce((s, x) => s + x.p, 0);
   const tf = rows.reduce((s, x) => s + x.fl, 0);
   console.log('  ---- ' + name + ': ' + (rows.length - bad) + '/' + rows.length + ' 套件通过, '
-    + tp + ' PASS / ' + tf + ' FAIL' + (blocking ? '  (阻塞)' : '  (仅告警)') + ' ----');
-  return { bad, total: rows.length, tp, tf };
+    + tp + ' PASS / ' + tf + ' FAIL'
+    + (skipped ? '；' + skipped + ' 套件 STANDALONE_SKIP（跨仓库真跑段未执行）' : '')
+    + (blocking ? '  (阻塞)' : '  (仅告警)') + ' ----');
+  return { bad, total: rows.length, tp, tf, skipped };
 }
 
 const g1 = runGroup('CORE', CORE, true);
@@ -151,8 +180,10 @@ const g2 = onlyCore ? { bad: 0 } : runGroup('OPTIONAL', OPTIONAL, false);
 if (listOnly) process.exit(0);
 
 console.log('\n================================================');
-if (g1.bad === 0) console.log('CORE 全绿 → 可以发布');
+if (g1.bad === 0) console.log('CORE 全绿 → 可以发布代码（仅工程回归口径；模型/数据能力能否投产以 /api/ml/snapshot 的 readiness.production_ready 为准，二者不是一回事）');
 else console.log('CORE 有 ' + g1.bad + ' 个套件未通过 → 禁止发布');
+if (g1.skipped) console.log('注意: CORE 有 ' + g1.skipped + ' 个套件在单仓库模式跳过跨仓库真跑段；'
+  + '发布前请在完整布局（ml-pipeline 同级在位）下复跑 CORE，SKIP 不等于全绿认证');
 if (!onlyCore && g2.bad) console.log('OPTIONAL ' + g2.bad + '/' + g2.total + ' 未通过（多为环境依赖，见 scripts/REGRESSION.md）');
 console.log('================================================');
 process.exit(g1.bad === 0 ? 0 : 1);

@@ -347,8 +347,9 @@ app.get('/api/demo/report', async (_, res) => {
   const b = req.body || {};
   enqueueLog('win', [Number(b.cid) || 1, Number(b.crid) || 1, String(b.impid || ('demo-' + Date.now())),
     String(b.reqid || ('req-' + Date.now())), impressionMicros(b.price_micros || 1000000), 'dellai.xyz',
-    String(b.consent || ''), String(b.feat || ''), String(b.ad_unit_id || ''), String(b.device_type || ''),
-    String(b.country || ''), String(b.ad_format || 'banner'), String(b.os || ''), String(b.device_model || ''), String(b.device_id || ''), 1, 1, String(b.product_key || '').slice(0, 64)]); // is_test=1 + billable=1：demo 保底填充，不计入真实收入/曝光报表
+    String(b.consent || ''), String(b.feat || ''), null /* feat_ml */, String(b.ad_unit_id || ''), String(b.device_type || ''),
+    String(b.country || ''), String(b.ad_format || 'banner'), String(b.os || ''), String(b.device_model || ''), String(b.device_id || ''), 1, 1, String(b.product_key || '').slice(0, 64),
+    null /* partner */, null /* traffic_class */, null /* nn_ctr_raw */, null /* nn_cvr_raw */]); // is_test=1 + billable=1：demo 保底填充，不计入真实收入/曝光报表
   res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
   });

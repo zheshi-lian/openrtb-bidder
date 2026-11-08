@@ -3,14 +3,17 @@
 // 在带标签的 reallog 留样上计算 AUC(CTR) / AUC(CVR)，验证预训练权重是否具备区分度。
 // 用法：node eval_pretrained.js
 const fs = require('fs');
+const path = require('path');
 
-const MODEL = 'd:/训练数据/AI广告/ml-pipeline/models/reallog_merged.esmm.json';
-const SAMPLE = 'd:/训练数据/AI广告/ml-pipeline/sample/reallog_sample.csv';
+// 2026-11-08：训练产物可以跨仓库【只读】（离线评测工具），但不能写死本机绝对路径；
+// 推理实现一律用 bidder 仓库内的运行时，保证与在线打分同一份特征契约。
+const TRAIN = path.resolve(__dirname, '..', 'ml-pipeline');
+const MODEL = process.env.MODEL || path.join(TRAIN, 'models', 'reallog_merged.esmm.json');
+const SAMPLE = process.env.SAMPLE || path.join(TRAIN, 'sample', 'reallog_sample.csv');
 
-// neural_cvr.predict 复用与在线 bidding 完全一致的 translateRow（特征工程对齐），
 // load() 内含 provenance 白名单：reallog_merged 为 real-public，可加载。
-const neural = require('d:/训练数据/AI广告/marketing-agent/agent-core/model/neural_cvr');
-const ml = require('d:/训练数据/AI广告/ml-pipeline/core/ml');
+const neural = require('./ml/neural_runtime');
+const ml = require('./ml/esmm_core');
 
 console.log('加载预训练权重:', MODEL);
 let art;

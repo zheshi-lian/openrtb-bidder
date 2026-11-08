@@ -137,6 +137,85 @@
 
 ---
 
+## 六、2026-11-08 补记：现在就能做的追赶动作（按「零风险 → 需流量」排序）
+
+> 起因三问：聚焦簇换成漫剧/短剧、意图强度进竞价会不会拖速度、v4/v5/v6 版本线。以下动作都不需要新增模型塔，也不需要等外部客户。
+
+### 6.1 速度实测（本机 8080 `/openrtb2/bid`，400 请求并发 10，同批交错 on/off）
+
+| 项 | 实测 |
+|----|----|
+| `aiInteraction.analyze()` 纯内存单次 | **2.6–6.7 μs**（10 万次循环） |
+| 分组 ABBA 首轮 | OFF p50 64.8ms / p95 357.6ms；ON p50 44.4ms / p95 123.2ms（**OFF 反而慢 31%~66%**） |
+| 交错复测 | OFF p50 63.1ms / p95 252.0ms / p99 327.2ms；ON p50 78.1ms / p95 260.0ms / p99 333.9ms（ON 慢 23.8% / 3.2% / 2.1%） |
+
+**判读**：两轮差异**方向反转** → 差异来自引擎 DB/IO 抖动，不是 `ai_signals`。纯函数 6.7 μs 相对 60ms 量级 <0.02%，不构成拖累。当前 p50 约 60ms 远高于历史本地 6–10ms 基准，热路径里真正的 I/O 是：`blockedAdvertisersOf()`（每请求）、`mmpAttrib()` + `landingHealth.pageQualityFor()` + 全量 `primeScoreOf()`（每候选，且 `ECPM_PRIME_RANK=0` 关掉正赛时**照样跑**）。
+
+### 6.2 结论：意图强度不应该进竞价
+
+代码事实：`intent_strength` 只算出来、回传给开发者、随 `feat_ml` 落训练特征；不进 `score`、不进 `bidMicros`、不进 eCPM′。实际进热路径的是 `interruption_cost`（eCPM′ 的 UX_cost，shadow）与 `categoryBoost`（相关性最多 +0.25，真实影响出价）。把 `intent_strength` 再塞进排序公式 = 逐曝光多一个没有标签校准的乘子，既增加不可解释性又增加博弈面，**这才是「差异化变拖累」的唯一现实路径**。AXON 的做法是把逐曝光深特征放离线/近线、在线只做查表打分——交互特征的正确位置是训练特征集（v5 shadow）与标签，不是实时公式。
+
+### 6.3 现在就能做（零风险，按优先级）
+
+| # | 动作 | 为什么排这里 | 状态 |
+|---|------|-------------|------|
+| 1 | 聚焦簇切到漫剧/短剧：两个枚举 + 图谱准入 + 建计划下拉 + eCPM 目录 + Agent 关键词 | 换簇不改引擎，是最快的「缩小样本空间」动作；同簇买量与变现结构同构 | ✅ 已落盘 |
+| 2 | 把单集解锁 / 激励完播 / 次日留存接进 `conv_log` 事件字典 | 唯一能缩小与 AXON 差距的是**可信标签**，不是换更深网络 | ✅ 已落盘（`growth_attrib` 1.1 + `event_dict` 同名） |
+| 3 | 影子观测的两次 await DB 从热路径挪走 | p50 抖动主因；正赛未开时这些因子只喂影子分数 | ✅ 已落盘（同步 peek + fire-and-forget 补热） |
+| 4 | 三根版本轴收敛成**一条基线** | 避免把 v4/v5 误判成「模型回退」、把 v3 训练 spec 当线上权重 | ✅ 已落盘（`model_baseline.js` + CORE 护栏） |
+| 5 | 门槛看板 | 让「等数据」变成可观测进度条，而不是一句口头话 | ✅ 已落盘（`/api/ml/snapshot.readiness` + `dashboard.html`） |
+| 6 | **竞价核心去人工先验**（用户追问后加做） | `CATEGORY_GRAPH` 的 0.30/0.45/0.70 无数据依据却乘进排序分；`categoryBoost` / `interruption_cost` 是无标签校准的实时乘子 | ✅ 已落盘，见 6.5 |
+| 7 | 数据驱动品类亲和度 | 不是删掉权重就完事，要给出「权重从哪来」的答案 | ✅ 已落盘（`category_affinity.js`，默认中性关闭） |
+| 8 | 不做：换更深网络 / 用 Kaggle 竞赛权重 / 合成样本凑 200 门槛 | production ESMM 已达 Bayes 上限 99.8% / 97.2%，差距在燃料不在结构；竞赛权重 provenance 不合规 | ❌ 明确不做 |
+
+### 6.5 竞价核心应该怎么改（2026-11-08 第二轮，已实施）
+
+用户追问：「不是为了 15ms 噪声改竞价核心，而是竞价核心应该怎么改」「与游戏 0.30–0.45 这些数据是什么依据」。
+
+**诚实回答：0.30 / 0.45 / 0.70 / 0.92 全部是按语义拍的人工先验，没有任何真实成交或转化数据支撑**。它们此前做了两件事：① `catEdge` 直接乘进 `_rankOf()` 的排序分；② 缺失时还用 `CAT_ADJACENT_MIN=0.55` 兜底再乘一次。这等于让一个没依据的常数决定谁赢，正是「差异化变拖累」的结构原因。
+
+改完的分工：**准入靠规则，排序靠引擎**。
+
+| 位置 | 原来 | 现在 |
+|----|----|----|
+| `server.js catAdjacency()` | 返回人工边权数值 | 只在这里折算一次成 `0\|1`（准入/不准入），`CAT_ADJACENT_MIN` 变成准入线而非权重下限 |
+| `bid_kernel._rankOf()` | `* (Number(x.catEdge) \|\| 0.55)` | `* (Number(x.catAffinity) \|\| 1)`，默认恒 1 = 排序完全由出价 / eCPM′ / 相关性决定 |
+| `bid_kernel.score` | `rel.score + categoryBoost(cge*0.25)`，经 `bidAdjust=(1+0.5*score)` 真实改出价 | `rel.score` 只由 LR 相关性决定；boost 降为 `cand.aiCategoryBoost` 影子字段 |
+| `primeScoreOf.interruptionCost` | `_ai.interruption_cost`（人工时刻系数 × uxCost 0.30） | 恒 0，降为 `cand.aiInterruptionCost` 影子字段 |
+| MMP / 落地页健康 | 每候选 `await` 两次 SQL | 同步 `attribPeek` / `pageQualityPeek` + fire-and-forget 补热，热路径零 await |
+
+`category_affinity.js` 回答「那权重应该从哪来」：近 30 天 `bid_win_log.cats × adv_campaign.app_category` 曝光 + `conv_log` 转化，按全局基率做贝叶斯平滑，单个品类对 ≥200 次真实曝光才采信；`CAT_AFFINITY_APPLY=1` 才参与排序，默认关闭（冷启动中性 1.0）。**没有数据时不编差异，有数据时由数据说话，人不再填系数。**
+
+边界：LR 相关性向量是在线模型先验（有 `production.eval.json` 门禁与 Bayes 上限验证）；`delivery_engine` 的参数表仍在 shadow，切正赛另有 5000 影子样本门槛。这次移除的是「无数据依据且我按语义拍的品类边权 + AI 交互乘子」，不是把所有模型参数都删掉。
+
+### 6.4 与 AXON 的差距没变，但路径更短了
+
+AXON 的护城河是「MAX 全景出价 + Adjust 安装后事件 + 逐曝光 LTV 出价」的**量级**（日 150 亿请求量级），本平台是 8 天 4,281 胜出 / 73 转化。换一个聚焦簇不会缩小量级差，但会把有限转化集中在**同一个可复用的价值模型**里（单集付费 / 会员 / 激励完播），让 LTV 塔的标签更早达标。这就是现在唯一有意义的「追赶」：不是追模型，是追**同簇可信标签密度**。
+
+### 6.6 生产就绪复核（2026-11-08 第三轮）：答案是「还没有」
+
+用户问「不追求 AXON 的规模和深度，但目前是否真的完全准备好投入生产」「各版本优势是否都收拢到基线」。独立复核后必须把两件事分开：
+
+| 层 | 判定 | 证据 |
+|----|----|----|
+| 工程层（不崩、不编数、可回滚、可观测） | ✅ 基本就绪 | CORE 23/23、798 PASS / 0 FAIL；所有新模块 fail-soft；门槛看板如实显示未达标 |
+| 模型能力层（宣称的优势是否兑现） | ❌ **未就绪** | 见下 |
+
+复核查出的四个硬事实（都是上一轮"一条基线"结论里被掩盖的）：
+
+1. **`models/v6.esmm.json` 根本不存在**。它只是 `production.eval.json` 里一个悬空的 `model` 字段名。所谓"把 v6 设成基线"是误解——设的是 `models/production.esmm.json`（文件内 `version: 1`，**v2 形状 7 稀疏+9 稠密**）。
+2. **在线是两个打分器，不是一个**。`bid_kernel` 先算 LR（29 维 v4）再用神经 ESMM 覆盖；覆盖前提是 `neural:ctr/neural:cvr` 两条校准曲线都在。实测 `CAL_KEYS=ctr:0,cvr:0`，`neural:*` 缺失 → **神经分不参与出价，`neural.enabled=true` 是命名误导**，已加 `neural.bidding` 区分。
+3. **v5 / v3 / ai_signals 的优势确实没收拢**。`buildRow` 算了 12 个 `ai_*` 字段，但 `neural_cvr.translateRow` 严格按权重 `spec.fields/denseCols` 取值，生产权重是 v2 形状 → **全被丢弃**；`ml-pipeline/models/reallog_v3_smoke.json` 是唯一 v3 权重（1 epoch、未评估、未上线）。`verify_v3_features.js` 只校验字段名/归一规则同构，**不校验生产权重吃不吃这些字段**，校验通过容易误读成"已接通"。
+4. **上一版 `model_baseline.js` 是假绿**：把 LR 的 29 维和神经的 9 稠密放进同一个 `BASELINE` 并同时断言两者"一致"，9 项全绿其实是两个不相干模型各对了一半。
+
+已修：`model_baseline.js` 重写为 `channels`（LR / neural_v2，各带 `bidding`）+ `capabilities`（逐项 `active / shadow_only / not_wired / computed_but_ignored / evaluation_only`）+ `production_ready=false` + `blockers`；`/api/ml/snapshot` 增加 `neural.bidding` 与 `readiness.production_ready / blockers / bidding_channel`；`dashboard.html` 标题区分「可投产」与「达标进度」；`verify_model_baseline.js` 增加"未收拢项必须如实声明""恰好一个通道出价""v6 不是权重文件""smoke 权重不得上线"等断言。
+
+**现在能对外说什么**：可以接真实流量、账务与竞价不会因模型改动出错；**不能**宣称神经模型/AI 交互特征/eCPM′ 正赛已带来效果，也不能用 `production.eval.json` 的 AUC 代表含 v3 AI 特征的下一代模型。
+
+**距离投产还差什么（不是换更深网络，是补燃料与接线）**：① `neural:*` 校准样本 5→200（等 48h 窗口真实回流，禁止合成凑数）② 用 v3 spec 正式训练 + 评估 + 灰度，把 AI 特征真正接进权重（当前 smoke 权重不可直接切）③ eCPM′ 影子 0→5000 再评估切正赛 ④ 聚焦簇可信转化 0→50 ⑤ 品类亲和度 1→10 对达标后才考虑 `CAT_AFFINITY_APPLY=1`。
+
+---
+
 ## Sources
 
 - [AppLovin Monetization（MAX 产品页）](https://www.applovin.com/en/monetization)

@@ -7,11 +7,19 @@
 // 此前 POST /api/ml/model、/api/ml/calibrate 等裸注册可匿名变更模型状态（孤儿端点分诊发现）。
 const security = require('./security');
 const llm = require('./llm'); // /api/config/llm 引擎状态（批F 并入）
+const catAffinity = require('./category_affinity');   // 数据驱动品类亲和度（替代人工边权）
+const mlReadiness = require('./ml_readiness');        // 模型/数据门槛看板
 
 let app, pool, brandSafety, anticheat, ml, runShadowDrift, lastShadowDrift;
 function mount(c) {
   app = c.app; pool = c.pool; brandSafety = c.brandSafety; anticheat = c.anticheat; ml = c.ml;
   runShadowDrift = c.runShadowDrift; lastShadowDrift = c.lastShadowDrift;
+  // 亲和度与门槛看板共用同一个 pool；只在这里 attach，不在热路径查库。
+  catAffinity.attachPool(pool);
+  mlReadiness.attachPool(pool);
+  catAffinity.refresh().catch(() => {});
+  const _t = setInterval(() => catAffinity.refresh().catch(() => {}), 5 * 60 * 1000);
+  if (_t.unref) _t.unref();
 // ===== 品牌安全策略 =====
 app.get('/api/brand-safety/:cid', async (req, res) => {
   try { res.json(await brandSafety.policy(Number(req.params.cid))); }
@@ -81,7 +89,25 @@ app.put('/api/anticheat/config', security.requireAuth('admin'), async (req, res)
 });
 
 // ===== ML 平台：快照 / 校准 / 漂移 / 健康度 / 模型注册 =====
-app.get('/api/ml/snapshot', (_, res) => res.json(ml.snapshot()));
+// 2026-11-08：快照扩展为「生产基线（双通道）+ 门槛进度 + 数据驱动亲和度」三合一看板。
+// 不新增端点（不触碰 route_baseline），所有附加查询都是 fail-soft 且带缓存。
+app.get('/api/ml/snapshot', async (_, res) => {
+  const base = ml.snapshot();
+  // 通道漂移观测（2026-11-08）：NEURAL_ENGINE=1 时，refitCalibration 一旦把 neural:*
+  // 校准器拟合出来，神经分就会自动覆盖 LR 出价，而基线可能仍声明 neural_v2.bidding=false。
+  // 这里只观测、不改热路径；不一致时必须先评估并更新 model_baseline.js 才允许投产。
+  const declared = (((base.baseline || {}).baseline || {}).channels) || {};
+  const declaredBidding = Object.keys(declared).filter(k => declared[k] && declared[k].bidding);
+  const runtimeNeural = !!(base.neural && base.neural.bidding);
+  const gateState = require('./release_gate').state();
+  const channel_drift = (runtimeNeural && declaredBidding.indexOf('neural_v2') < 0)
+    ? { ok: false, runtime_neural_bidding: true, declared_bidding: declaredBidding,
+        note: '运行时神经分已参与出价，但生产基线未签收 neural_v2.bidding；请先评估在线 AUC/校准并更新 model_baseline.js，不要带漂移投产。' }
+    : { ok: true, runtime_neural_bidding: runtimeNeural, declared_bidding: declaredBidding,
+        neural_gate: gateState.gates.neural_bidding.reason };
+  const readiness = await mlReadiness.snapshot().catch(() => null);
+  res.json(Object.assign({}, base, { readiness, channel_drift, cat_affinity: catAffinity.snapshot(), release_gate: gateState }));
+});
 app.post('/api/ml/calibrate', security.requireAuth('admin'), async (_, res) => { try { res.json(await ml.refitCalibration()); } catch (e) { res.status(500).json({ error: e.message }); } });
 // 模型漂移巡检（影子流量回放）：机器人/控制台可手动触发与查看最近一次结果
 app.get('/api/ml/shadow-drift', (_, res) => res.json({

@@ -47,7 +47,13 @@ const EVENT_DICT = {
   tool_result:       { label: '拿到结果',    group: 'funnel',       tags: ['tool', 'task_completed'], intent: 0.50, value: false, conversion: false },
   paywall_view:      { label: '看到付费墙',  group: 'monetization', tags: ['paywall', 'intent_strong'], intent: 0.80, value: false, conversion: false },
   rewarded_start:    { label: '开始看激励',  group: 'monetization', tags: ['rewarded', 'ad_engaged'],  intent: 0.30, value: false, conversion: false },
-  rewarded_complete: { label: '看完激励',    group: 'monetization', tags: ['rewarded', 'ad_completed'], intent: 0.30, value: false, conversion: false },
+  // 2026-11-08：与 growth_attrib.EVENT_DICT.events.rewarded_complete 对齐为 conversion=true
+  // （那边 conversion=true 才会写 conv_log / 作为 LTV 标签源；此前两侧相反，埋点侧把它当非转化）。
+  rewarded_complete: { label: '看完激励',    group: 'monetization', tags: ['rewarded', 'ad_completed'], intent: 0.30, value: false, conversion: true },
+  // 2026-11-08 聚焦簇「漫剧 / 短剧」：与 growth_attrib 的转化字典同名同义，
+  // 否则 SDK 埋点侧认不出 episode_*，回传会在转化字典里判 tier=unmapped。
+  episode_unlock:    { label: '单集解锁',    group: 'monetization', tags: ['episode', 'unlocked'],      intent: 0.75, value: false, conversion: true },
+  episode_purchase:  { label: '单集付费解锁', group: 'monetization', tags: ['episode', 'payer'],         intent: 0.90, value: true,  conversion: true },
   share:             { label: '分享',        group: 'growth',       tags: ['share', 'viral'],          intent: 0.40, value: false, conversion: false },
   // return_d1：与 growth_attrib 的转化字典同名同义（此前只在那边有、这边没有 →
   // 埋点侧不认识这个事件名，建计划侧却允许选它，两侧对不上）。

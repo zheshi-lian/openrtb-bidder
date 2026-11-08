@@ -28,6 +28,8 @@ module.exports = {
         ALLOW_SELF_RECHARGE: '0',
         ECPM_PRIME_RANK: '0',
         ECPM_FACTOR_LOG: '1',
+        NEURAL_ENGINE: '1',
+        NEURAL_MODEL: 'models/production.esmm.json',
         // 生产必须显式设置：ADMIN_TOKEN / RW_SECRET / DB_PASSWORD / REDIS_URL
         // 缺失时 security.js 会直接拒绝启动。
       },
@@ -41,6 +43,8 @@ module.exports = {
         ALLOW_SELF_RECHARGE: '1',
         ECPM_PRIME_RANK: '0',
         ECPM_FACTOR_LOG: '1',
+        NEURAL_ENGINE: '1',
+        NEURAL_MODEL: 'models/production.esmm.json',
       },
       error_file: path.join(__dirname, '..', 'logs', 'adx-error.log'),
       out_file: path.join(__dirname, '..', 'logs', 'adx-out.log'),

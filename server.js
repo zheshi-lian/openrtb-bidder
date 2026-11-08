@@ -391,6 +391,11 @@ const AD_SKU_CATALOG = [
   { skuId: 'social', name: '社交', l1: 0.80, l2: 0.70, l3: 0.62 },
   { skuId: 'tools', name: '工具', l1: 0.65, l2: 0.55, l3: 0.50 },
   { skuId: 'education', name: '教育', l1: 0.75, l2: 0.62, l3: 0.55 },
+  // 2026-11-08 聚焦簇「漫剧 / 短剧」：冷启动中性占位。l2（历史效果）/l3（口碑）当前【没有真实样本】，
+  // 只是让 /api/ecpm/catalog 有该品类可比条目，不得作为实测 eCPM 或对外报价引用；
+  // 等簇内真实转化回流后走 /api/ecpm/feedback 校准。
+  { skuId: 'short_drama', name: '短剧 / 微短剧', l1: 0.70, l2: 0.55, l3: 0.60 },
+  { skuId: 'comic_drama', name: '漫剧 / 动态漫', l1: 0.68, l2: 0.55, l3: 0.60 },
 ];
 // 历史遗留的非广告品类（外部 SaaS 商品目录）：启动时清理，避免 /api/ecpm/evals 再返回错位语义
 const LEGACY_NON_AD_SKUS = ['esign', 'jijian', 'kx-learning', 'yxt-course', 'survey', 'cert', 'live-brand',
@@ -434,12 +439,14 @@ const scoreOwnDemand = require('./bid_kernel').makeKernel({
   campaignStore,
   catAdjacentMatch,
   catStrictMatch,
+  catAffinityOf: require('./category_affinity').affinityOf,
   contextualEstimate,
   creativeAb,
   crypto,
   dayElapsedFrac,
   deliveryEngine,
   landingHealth: require('./landing_health'),
+  landingHealthPeek: require('./landing_health').pageQualityPeek,
   deviceTargetMatch,
   ensureClickableAdm,
   eventDict,
@@ -452,6 +459,7 @@ const scoreOwnDemand = require('./bid_kernel').makeKernel({
   metrics,
   ml,
   mmpAttrib: require('./mmp_hub').attribOf,
+  mmpAttribPeek: require('./mmp_hub').attribPeek,
   neuralBridge,
   osTargetMatch,
   pacing,
@@ -686,6 +694,8 @@ function recordSsp(gross, payout, publisher) {
 // 把 /ssp/bid 吞吐钉在百级 QPS。改为内存缓冲 + 定时/满批单条多值 INSERT（RTB 标准异步批量日志）。
 // 归因/点击/转化均为独立 HTTP 回调（人为延迟 ≫ 200ms 批量窗口），故无竞态。
 const LOG_BATCH_MAX = 300, LOG_FLUSH_MS = 200;
+// bid_win_log 固定 23 列；共享 200ms 缓冲里只要混入一条少列/串列行，整批 INSERT 就会参数错位。
+const WIN_LOG_COLS = 23;
 const _logBuf = { req: [], win: [] };
 let _logTimer = null;
 function enqueueLog(kind, row) {
@@ -748,7 +758,19 @@ function flushAiFeature(winRows) {
 function flushLog(kind) {
   const buf = _logBuf[kind];
   if (!buf.length) return;
-  const rows = buf.splice(0, buf.length);
+  let rows = buf.splice(0, buf.length);
+  // 【P0】win 行形状护栏（2026-11-08）：bid_win_log 已扩到 23 列，而演示/媒体自检两条老路径
+  // 仍按 18 列写入。共享 200ms 缓冲里只要混入一条短行，整批 INSERT 参数就错位、真实胜出行
+  // （含 nn_*_raw 神经样本）一起丢。宁可丢弃畸形行并告警，也不能让好行陪葬。
+  if (kind === 'win') {
+    const valid = rows.filter(r => Array.isArray(r) && r.length === WIN_LOG_COLS);
+    if (valid.length !== rows.length) {
+      console.warn('[log-flush] 丢弃 ' + (rows.length - valid.length) + ' 条列数不等于 ' + WIN_LOG_COLS + ' 的 win 行');
+      try { metrics.incr('log_flush_shape_mismatch'); } catch (e) {}
+    }
+    rows = valid;
+    if (!rows.length) return;
+  }
   if (kind === 'win') flushAiFeature(rows);   // 特征随胜出行一起落，不额外占用热路径
   const t = kind === 'req' ? 'bid_req_log' : 'bid_win_log';
   // req 行第 4 列 is_test：测试请求单独计数，不进入生产填充率分母（媒体自检仍可看到）。
@@ -758,10 +780,12 @@ function flushLog(kind) {
   // traffic_class（2026-11-01）：真人/代理流量分类（human/suspect/bot/unknown），反作弊门禁副产品，广告主报表透出真人曝光占比。
   // feat_ml（2026-11-04 数据飞轮）：竞价决策用的 ml v4 29 维特征向量——点击/转化回流时
   // attachLabel 用它回填带标签训练样本（feat 是旧单模型 8 维向量，维度不符 ml 特征空间，不可混用）。
-  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
+  // nn_ctr_raw/nn_cvr_raw（2026-11-06）：神经网决策时刻的未校准原始分，每次胜出都落一行。
+  // 它是 neural:* 校准器的整流样本源（ml_feature_log 是 20% 抽样，凑不够 200 条带标签样本）。
+  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(' + Array(WIN_LOG_COLS).fill('?').join(',') + ')';
   const sql = 'INSERT INTO ' + t + ' ' +
     (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test,product_key,cats)'
-                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,feat_ml,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner,traffic_class)') +
+                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,feat_ml,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner,traffic_class,nn_ctr_raw,nn_cvr_raw)') +
     ' VALUES ' + rows.map(() => ph).join(',');
   // 【P0 修复：日志可靠性】原实现 `.catch(() => {})` 静默吞掉落库失败，导致"已扣费但无胜出行"
   // 的永久孤儿账本（走查发现孤儿 ¥175,929 = 平台级总额 3.27 倍）。现改为记录失败并暴露指标，
@@ -1437,6 +1461,12 @@ async function init() {
     // ml 决策向量（2026-11-04 数据飞轮）：29 维 v4 特征向量随胜出行落库，
     // 点击/转化回流时 attachLabel 用它回填带标签训练样本（旧 feat 是 8 维旧模型向量，不可混用）
     await pool.query('ALTER TABLE bid_win_log ADD COLUMN feat_ml MEDIUMTEXT NULL').catch(() => {});
+    // 神经网决策时刻的【未校准】原始分（2026-11-06）：随每一次胜出落库。
+    // 为什么不能只靠 ml_feature_log：那张表是抽样写入（默认 20%），而 neural:* 校准器需要
+    // ≥200 条【带标签】样本。抽样 × 低流量 × 只有点击/转化才打标签 = 几乎永远凑不够，
+    // 神经塔会永久停在“禁用”状态。胜出行每次都有，这里拿它当整流样本源。
+    await pool.query('ALTER TABLE bid_win_log ADD COLUMN nn_ctr_raw DECIMAL(9,8) NULL').catch(() => {});
+    await pool.query('ALTER TABLE bid_win_log ADD COLUMN nn_cvr_raw DECIMAL(9,8) NULL').catch(() => {});
     // 激励视频令牌表：issued 记录签发，used 防重放（同一 impid 只能兑换一次奖励）
     // device_fp：令牌与设备指纹绑定，跨设备重放直接拒绝（S2S 仍挡不住"多设备构造真实播放"，靠指纹层兜底）
     await pool.query(`CREATE TABLE IF NOT EXISTS rw_token (
@@ -2374,9 +2404,10 @@ function _queryEncode() { return null; }
 //   同一个用户在写作业的场景里同样会接受效率工具广告。
 // 因此引入两级匹配：
 //   ① 严格匹配（同品类 / 多品类交集 / 'all'）—— 永远优先
-//   ② 邻接降级（图谱边权 ≥ CAT_ADJACENT_MIN）—— 仅当严格匹配没有任何合格候选时启用，
-//      且排序分按边权折算（邻得越远，折算越狠），并用 cache 计数暴露降级比例
-// 不相关品类（无边或边权不足）仍然不投：游戏广告不会跑到金融资讯里去。
+//   ② 邻接准入（2026-11-08）：图谱有边即 0|1；CAT_ADJACENT_MIN 只是"有没有边"的准入线，
+//      不再作为排序权重。能不能进候选池由这里决定，谁赢完全交给引擎。
+//      人工边权已从排序分移除，数据驱动替代见 category_affinity.js。
+// 不相关品类（无边）仍然不投：游戏广告不会跑到金融资讯里去。
 const CATEGORY_GRAPH = {
   game:         { puzzle_game: 0.70, casual_game: 0.80, hybrid_game: 0.85, social: 0.40, virtual_goods: 0.45 },
   puzzle_game:  { game: 0.70, casual_game: 0.60, hybrid_game: 0.70, education: 0.50, tools: 0.45 },
@@ -2409,13 +2440,27 @@ const CATEGORY_GRAPH = {
   ai_writing:   { ai_assistant: 0.90, ai_image: 0.75, ai_coding: 0.70, tools: 0.75, productivity: 0.65, education: 0.50 },
   ai_image:     { ai_assistant: 0.80, ai_writing: 0.75, ai_coding: 0.60, tools: 0.70, photo_video: 0.65, entertainment: 0.40 },
   ai_coding:    { ai_assistant: 0.80, ai_writing: 0.70, ai_image: 0.60, tools: 0.80, productivity: 0.75, education: 0.55 },
+  // 2026-11-08 聚焦簇「漫剧 / 短剧」（BP §3.2 / category_taxonomy.FOCUS_CLUSTER）：
+  //   两形态同簇 0.92 强邻接（簇内互投）；娱乐内容 0.70、拍摄剪辑 0.60、虚拟商品 0.55
+  //   （单集/会员付费解锁与激励位同构）；游戏 0.30/0.45 低于 CAT_ADJACENT_MIN，不与游戏互投。
+  //   catAdjacency 取两侧 max，单向声明即可对称生效，不必改动上面已有行。
+  short_drama:  { comic_drama: 0.92, entertainment: 0.70, photo_video: 0.60, virtual_goods: 0.55, lifestyle: 0.45, game: 0.30 },
+  comic_drama:  { short_drama: 0.92, entertainment: 0.70, photo_video: 0.60, virtual_goods: 0.55, game: 0.45, lifestyle: 0.40 },
 };
-const CAT_ADJACENT_MIN = 0.55;   // 边权低于此值的品类不参与降级（宁可 no-bid 也不错配）
+// 2026-11-08：CATEGORY_GRAPH 里的 0.30 / 0.45 / 0.70 / 0.92 是【历史人工先验】，
+// 没有任何真实成交/转化数据支撑，此前却被直接乘进排序分（bid_kernel 的 catEdge）。
+// 现在只在这里被折算一次成「准入 / 不准入」的 0|1，绝不再流向排序：
+//   · 准入是业务约束（游戏广告不投金融资讯），可审计、可解释；
+//   · 排序是引擎的事（出价 / eCPM′ / 相关性），默认不乘任何品类权重；
+//   · 只有 CAT_AFFINITY_APPLY=1 且真实样本达标，才由 category_affinity.js 的经验 lift 参与。
+// 因此 CAT_ADJACENT_MIN 现在是【准入线】，不是【排序权重下限】。
+const CAT_ADJACENT_MIN = 0.55;
 function catAdjacency(a, b) {
   if (!a || !b || a === b) return 0;
   const x = CATEGORY_GRAPH[a] || {};
   const y = CATEGORY_GRAPH[b] || {};
-  return Math.max(Number(x[b]) || 0, Number(y[a]) || 0);
+  const w = Math.max(Number(x[b]) || 0, Number(y[a]) || 0);
+  return w >= CAT_ADJACENT_MIN ? 1 : 0;
 }
 // 严格匹配：计划品类（可多品类，逗号分隔）与请求品类集合（可多值）有交集；'all' 显式通配
 function catStrictMatch(campCat, ctxCats) {
@@ -2434,7 +2479,8 @@ function catAdjacentMatch(campCat, ctxCats) {
   const camps = cc.split(',').map(s => s.trim()).filter(Boolean);
   let best = 0;
   for (const c of camps) { for (const q of ctxCats) { best = Math.max(best, catAdjacency(c, q)); } }
-  return best >= CAT_ADJACENT_MIN ? best : 0;
+  // catAdjacency 已返回 0|1 准入布尔，别再拿 0.55 当权重门槛比（能跑但语义误导）
+  return best;
 }
 // 请求品类集合的【全部邻接品类】：供 campaign_store 把对应计划桶并进候选池。
 // 没有它，严格匹配无候选时候选池就是空的，server 侧的邻接降级逻辑再完善也跑不到。
@@ -2444,8 +2490,8 @@ function _adjacentCatsOf(ctxCats) {
   for (const q of ctxCats) {
     for (const k in CATEGORY_GRAPH) {
       if (ctxCats.has(k)) continue;
-      const w = catAdjacency(q, k);
-      if (w >= CAT_ADJACENT_MIN && out.indexOf(k) < 0) out.push(k);
+      // catAdjacency 返回 0|1 准入布尔；不要再拿 0.55 当权重比较
+      if (catAdjacency(q, k) === 1 && out.indexOf(k) < 0) out.push(k);
     }
   }
   return out;
@@ -2779,8 +2825,8 @@ function osTargetMatch(campaignOs, reqOsVal) {
 // 与「服务端自动采集的兴趣」= app 类目 + 上下文关键词 + 身份图谱设备画像 做交集匹配（广告主零额外填写）
 // 三级命中（2026-10-24 补齐；此前只有①，且上下文无信号时直接误杀整条计划）：
 //   ① 字面等值：标签 ∩（类目 + 上下文关键词 + 设备兴趣画像）
-//   ② 品类知识图谱邻接：标签与任一上下文品类有边且边权 ≥ CAT_ADJACENT_MIN（astrology↔tools=0.55 等）
-//      —— 与品类定向共用同一张 CATEGORY_GRAPH、同一个阈值，兴趣与品类口径一致
+//   ② 品类知识图谱邻接：标签与任一上下文品类有边即命中（catAdjacency 返回 0|1）
+//      —— 与品类定向共用同一张 CATEGORY_GRAPH、同一个准入线，兴趣与品类口径一致
 //   ③ 无信号兜底：上下文与设备画像都为空时按「不限」放行并计数——此时排除等于"零信息判决"，
 //      排序层的相关性分仍会偏向真正匹配的计划；真实事故：星座计划带 astrology 标签，
 //      在 App 情报页（cat=tools、无关键词）的请求上全军覆没 0 参竞，广告主端表现为"计划在投但永远 0 曝光"。
@@ -2793,7 +2839,7 @@ function interestTargetMatch(campaignInterest, ctxCat, keywords, deviceInterests
   if (!tokens.length) { cache.incr('interest_nosignal_pass'); return true; }
   for (const w of want) {
     for (const t of tokens) {
-      if (catAdjacency(w, t) >= CAT_ADJACENT_MIN) { cache.incr('interest_graph_hit'); return true; }
+      if (catAdjacency(w, t) === 1) { cache.incr('interest_graph_hit'); return true; }
     }
   }
   return false;

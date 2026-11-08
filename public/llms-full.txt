@@ -68,4 +68,4 @@ AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）�
 
 - 合规与测试说明（含安全架构口径）：https://dellai.xyz/compliance.html ｜ 隐私：https://dellai.xyz/privacy.html ｜ 条款：https://dellai.xyz/terms.html
 - ads.txt / app-ads.txt / sellers.json：https://dellai.xyz/ads.txt · https://dellai.xyz/app-ads.txt · https://dellai.xyz/sellers.json
-- 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标；广告交易系统仍在内测，当前合作以免费产品流量与测试广告位为主。
+- 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标；免费产品广告位由平台配置下发，参与真实竞价与分成，账务以服务器记录和双方对账为准。

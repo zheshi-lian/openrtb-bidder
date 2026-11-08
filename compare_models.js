@@ -3,7 +3,8 @@
 // 用法：node compare_models.js [样本文件] [留出集行数] [模型1,模型2,...]
 'use strict';
 const fs = require('fs'), path = require('path');
-const neural = process.env.NEURAL_CVR || 'd:/训练数据/AI广告/marketing-agent/agent-core/model/neural_cvr';
+// 2026-11-08：去掉本机绝对路径 / 仓库外 require，默认走 bidder 内的同接口运行时。
+const neural = process.env.NEURAL_CVR || path.join(__dirname, 'ml', 'neural_runtime.js');
 const neuralCvr = require(neural);
 
 const FILE = process.argv[2] || path.join(__dirname, 'data', 'reallog_real.csv');

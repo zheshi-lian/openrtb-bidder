@@ -33,6 +33,7 @@ const PROFILES = {
       ECPM_FACTOR_LOG: '0',
       SHADOW_DRIFT: '0',
       NEURAL_ENGINE: '1',
+      NEURAL_MODEL: 'models/production.esmm.json',
       platform_mode: 'test',
       sim_allowed: false,            // sim 链路已删除，字段仅为兼容历史对照表
     },
@@ -49,6 +50,7 @@ const PROFILES = {
       ECPM_FACTOR_LOG: '1',
       SHADOW_DRIFT: '1',
       NEURAL_ENGINE: '1',
+      NEURAL_MODEL: 'models/production.esmm.json',
       platform_mode: 'production',
       sim_allowed: false,
     },
@@ -65,6 +67,7 @@ const PROFILES = {
       ECPM_FACTOR_LOG: '1',
       SHADOW_DRIFT: '1',
       NEURAL_ENGINE: '1',
+      NEURAL_MODEL: 'models/production.esmm.json',
       platform_mode: 'production',
       sim_allowed: false,
       // 真实外部需求方：name=url 逗号分隔；不配则只有自有 DSP（冷启动期的正常状态）

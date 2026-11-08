@@ -53,6 +53,12 @@ const attrConv = Object.keys(attrEvents).filter((k) => attrEvents[k] && attrEven
 const unknownToSdk = attrConv.filter((k) => !sdkDict[k]);
 if (unknownToSdk.length) warn('转化字典里有 ' + unknownToSdk.length + ' 个事件埋点侧不认识（App 订阅/MMP 回传类属正常）：' + unknownToSdk.join(','));
 
+// 交集事件的 conversion 标记必须一致：只查「名字都在」不够，标记相反会静默漏转化
+// （2026-11-08 实测 rewarded_complete 一侧 false 一侧 true）。
+const both = Object.keys(sdkDict).filter((k) => attrEvents[k]);
+const convMismatch = both.filter((k) => !!sdkDict[k].conversion !== !!attrEvents[k].conversion);
+ok(convMismatch.length === 0, '交集事件 conversion 标记两本字典一致', convMismatch.join(','));
+
 // ── 2. 前端不得再手写事件名列表 ──────────────────────────────────
 console.log('\n[2] 建计划页事件选项');
 const camp = read(path.join('public', 'campaigns.html'));
@@ -72,6 +78,29 @@ console.log('\n[4] 金额口径纪律');
 const sv = read('server.js');
 ok(sv.indexOf('单次曝光 micros') >= 0 && sv.indexOf('CPM micros') >= 0,
   'server.js 仍保留"wire=CPM micros / 落库=单次 micros"两套口径说明（不能统一成一个，会破坏 OpenRTB 兼容）');
+
+// ── 5. 转化 ↔ 归因双向桥 / 产品键 / pLTV 收入标签（2026-11-08）─────────
+console.log('\n[5] 转化与归因的双向桥');
+const clSrc = read('conv_log_schema.js');
+const auSrc = read('routes_auction.js');
+const gaSrc = read('growth_attrib.js');
+const exSrc = read('export_reallog.js');
+ok(/EXTRA_COLUMNS = \[[^\]]*'product_key'/.test(clSrc), 'conv_log SSOT 声明 product_key 列');
+ok(/mirrorToAttrib/.test(clSrc) && /INSERT IGNORE INTO attrib_event/.test(clSrc),
+  'conv_log→attrib_event 只用 INSERT IGNORE，绝不回写 conv_log（双计红线）');
+ok((auSrc.match(/mirrorToAttrib/g) || []).length >= 2, '站内与 MMP 两个入账入口都接了反向镜像');
+ok(/product_key: \(win && win\.product_key\)/.test(auSrc),
+  '两个入账入口都从胜出行继承 product_key');
+ok(/测试分支刻意不镜像/.test(auSrc), '合成曝光测试分支明确不镜像（不污染双通道对账）');
+ok(/validateEvent\(\{ event: 'landing' \}\)/.test(read('routes_pilot_lead.js')),
+  'landing 的 tier 由事件字典判定，不再硬编码 unmapped');
+ok(/mirrorRevenue/.test(gaSrc) && /user_revenue_event/.test(exSrc),
+  'roas 事件写 user_revenue_event，且 export_reallog 已按 imp_id 并入 LTV 标签');
+ok(/if \(revByImp\.has\(r\.imp_id\)\) continue/.test(exSrc),
+  '收入事件补充与 conv_log 去重（同一笔收入两处落点，叠加会让 pLTV 翻倍）');
+const sdkSrc = read('routes_sdk_collect.js');
+ok(/conversion_note/.test(sdkSrc) && !/INSERT INTO conv_log/.test(sdkSrc),
+  'SDK 行为事件端点只回显 conversion 标记，不落转化（无 imp_id / 无服务端裁决）');
 
 console.log('\n' + '═'.repeat(66));
 console.log('结果: %d PASS / %d FAIL', pass, fail);

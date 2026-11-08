@@ -19,6 +19,8 @@
 const catTax = require('./category_taxonomy');
 const noBid = require('./no_bid_reasons');   // 原因码单一真源（竞价响应 / 运营报表 / 空拍 note 共用）
 const roasGate = require('./roas_gate');     // ROAS 出价闸：pLTV 未训练前显式标注 prior_not_model
+const nnTrace = require('./ml/nn_trace');    // 神经 raw 分数值闸门：NULL 不落 0
+const releaseGate = require('./release_gate'); // 放行闸门：校准器可用 ≠ 允许用神经分出价
 
 function makeKernel(__K) {
   const {
@@ -34,6 +36,7 @@ function makeKernel(__K) {
     campaignStore,
     catAdjacentMatch,
     catStrictMatch,
+    catAffinityOf,        // 数据驱动品类亲和度（默认中性 1.0，见 category_affinity.js）
     contextualEstimate,
     creativeAb,
     crypto,
@@ -47,11 +50,13 @@ function makeKernel(__K) {
     intentPrivacy,
     interestTargetMatch,
     landingHealth,
+    landingHealthPeek,    // 同步缓存读，热路径不再 await DB
     isTestAdUnit,
     lrRelevance,
     metrics,
     ml,
     mmpAttrib,
+    mmpAttribPeek,        // 同步缓存读，热路径不再 await DB
     neuralBridge,
     osTargetMatch,
     pacing,
@@ -308,24 +313,30 @@ async function scoreOwnDemand(brArg, opts = {}) {
       if (_nbr.by_campaign.length < 60) _nbr.by_campaign.push({ cid: _curCid, reason: noBid.codeOf(k) });
     };
     const _loopT0 = Date.now();
+    // 2026-11-08：异步补热的请求级去重。缓存刚冷（重启后首个请求）时，
+    // 同一广告主/落地页的多个候选不能把同一条 SQL 打 N 遍。
+    const _warmIO = { mmp: new Set(), url: new Set() };
     for (const c of rows) {
       _nbr.candidates++;
       _curCid = Number(c.id) || 0;
       if (Date.now() > deadline) { cache.incr('openrtb_deadline'); if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] deadline-break at id=' + _curCid + ' t=' + (Date.now() - _loopT0) + 'ms'); break; } // 硬 deadline：宁可少算候选，也不超时丢标
       // P0 品类(vertical)隔离：campaign 有明确品类但与上下文品类不符 → 不参与，避免错配(游戏抢教育流量)
       const campCat = (c.app_category || '').toLowerCase();
-      // 【品类匹配：严格优先 + 知识图谱邻接降级】
+      // 【品类匹配：严格优先 + 邻接准入】2026-11-08 重构
       // 严苛的"必须完全相等"会把本可成交的库存白白留白：教育品类的流量来了，库里有工具/效率
       // 品类的预算，却因为标签不同直接 no-bid —— 媒体少收钱、广告主少曝光，平台少成交。
       // 现在：① 同品类/多品类交集/'all' 算严格匹配（永远优先）
-      //       ② 严格匹配没有任何合格候选时，允许【图谱邻接品类】参竞，排序分按边权折算
-      //          （邻得越远折算越狠），并用 cat_adjacent_fallback 计数暴露降级比例
-      //       ③ 无边或边权不足的品类仍然不投（游戏不会跑到金融里去）
+      //       ② 无严格匹配时，允许【图谱邻接品类】参竞；邻接只决定【能不能进候选池】，
+      //          不再决定【谁赢】。人工边权已从排序分里彻底移除（server.js catAdjacency 返回 0|1）。
+      //       ③ 排序完全交给引擎（出价 / eCPM′ / 相关性）；只有 CAT_AFFINITY_APPLY=1
+      //          且真实样本达标的品类对，才由 category_affinity.js 的经验 lift 参与。
+      //       ④ 无边的品类仍然不投（游戏不会跑到金融里去）——这是业务约束，不是权重。
       const campCatsRaw = String(c.app_category || '').toLowerCase().trim();
       const catTier = catStrictMatch(campCatsRaw, ctxCats) ? 'strict'
         : (catAdjacentMatch(campCatsRaw, ctxCats) > 0 ? 'adjacent' : '');
       if (!catTier) { _skip('cat_mismatch_skip'); if (process.env.CAT_DEBUG === '1') console.log('[cat-debug] skip id=' + c.id + ' cat=' + JSON.stringify(c.app_category) + ' adv=' + c.advertiser); continue; }
-      const catEdge = catTier === 'adjacent' ? catAdjacentMatch(campCatsRaw, ctxCats) : 1;
+      const _aff = catTier === 'adjacent' && catAffinityOf ? catAffinityOf(ctxCats, campCatsRaw) : 1;
+      const catAffinity = Number(_aff) > 0 && Number.isFinite(Number(_aff)) ? Number(_aff) : 1;
       // 推广对象（Web / App）与库存类型隔离：新计划显式标了 promotion_type 才生效；
       // 老计划该列为空，继续按旧行为参竞，避免升级后存量计划突然不投。
       const cPromo = String(c.promotion_type || '').toLowerCase();
@@ -433,8 +444,12 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 底价过滤前移：低价计划不做无用的相关性/ML 计算（原 SQL 的 budget_micros>=floor 预裁，改为内存等价）
       if (Math.min(Number(c.target_cpm_micros) || 0, Number(c.budget_micros) || 0) < floorMicros) { _skip('below_floor_precheck'); continue; }
       const rel = lrRelevance(c, ctx, campaignStore, floorMicros);   // 同步多特征 LR（无 I/O）
-      // AI 应用专属相关性加成：内容生成参与度越高，创作/生产类工具越贴合"此刻正在做的事"
-      const score = Math.min(1, rel.score + (_ai ? aiInteraction.categoryBoost(campCat, _ai.signals) : 0));
+      // 2026-11-08：AI 交互特征不再作为【实时乘子】加进 score。
+      // categoryBoost(cge*0.25) 是人工系数，且经 bidAdjust=(1+0.5*score) 真实改出价；
+      // 没有标签证明它该多大，又会成为可博弈的坐标。现在 score 只由 LR 相关性决定，
+      // boost 与打断成本仅作为影子观测字段留在 cand 上，并随 bid_win_ai_feature 进训练特征。
+      const score = rel.score;
+      const _aiBoost = _ai ? aiInteraction.categoryBoost(campCat, _ai.signals) : 0;
       // P1 品牌安全：广告主策略（bcat/badv/GARM 分级）未通过 → 不参竞
       const bpol = campaignStore.policyOf(c.id) || { garmMaxTier: 4 };   // 预计算进快照，同步读取
       const bs = brandSafety.preBid(br, bpol, { ...bsCtx, iab: bsSupply.iab });
@@ -476,17 +491,38 @@ async function scoreOwnDemand(brArg, opts = {}) {
         // 此前硬编码全 0 → campaign_ctr/campaign_cvr 特征与 pCVR 物理平滑兜底永远等于先验常数。
         stats: campaignStore.statsOf(c.id),
         behavior: _beh,                                   // v4 行为特征（缺失=全 0，冷启动中性）
+        // 2026-11-08：AI 交互特征进入在线决策向量（ML_FEATURE_V5_ONLINE=1 时生效）。
+        // 必须传原始 imp.ext.ai_signals —— AI_FEATURES 的字段名与它一致；_ai 是阶段判定结果，
+        // 字段名不同不能替代。缺失时 6 维全 0（冷启动中性），不编造状态。
+        aiSignals: (_aiRaw && typeof _aiRaw === 'object' && !Array.isArray(_aiRaw)) ? _aiRaw : null,
         hour: new Date().getHours(),
       };
       const mx = ml.fs.compute(mlCtx);                    // 本次决策用的 v4 特征向量：随胜出行落 bid_win_log.feat_ml，
       const pred = ml.mo.predict(c.id, mx);               // 点击/转化回流时 attachLabel 用它回填带标签样本（学习也从它来）
+      // 价值塔冷启动先验（2026-11-08，默认关闭）：LTV_PRIOR 未设时本调用立即返回，
+      // 不读文件、不改 pred。shadow 模式只在 pred 上留痕（出价不变）；apply 仅对
+      // provenance=real-db-reallog 的产物生效，因此当前竞赛集产物永远只是 shadow。
+      // 位置必须在神经网覆盖之前：神经网会重算 expected_value_micros，顺序反了会把先验算术覆盖掉。
+      ml.mo.applyLtvPrior(pred, { platform: reqOs(br), country: ctx.country, industry: campCat });
       // 离线预训练权重接入在线：用真实公开集训(cold-start 先验)的 pCTR/pCVR 覆盖 LR 先验
       // v3：把本次请求的 AI 交互特征透传给神经模型（与导出/训练侧同口径）
       const np = neuralBridge.predict(c, { base, format: (imp.ext && imp.ext.ad_type) || 'banner', hour: mlCtx.hour, ai: _ai });
       if (np) {
-        pred.pctr = np.pctr; pred.pcvr = np.pcvr; pred.pctcvr = np.pctr * np.pcvr;
-        pred.expected_value_micros = Math.round(np.pctr * np.pcvr * (pred.pltv_micros || 0));
-        pred.neural = true;
+        // 神经网【未校准】原始分：随胜出行落库，供 refitCalibration 拟合 neural:* 校准器。
+        // 神经输入是字符串稀疏字段，事后无法从 29 维特征向量反推，只能决策时刻留痕。
+        // ⚠即使当前没有可用校准器 / 引擎禁用（np.pctr=null，走 LR 出价）也要留痕：
+        // 否则永远没有拟合样本 → neural:* 永远拟合不出来，形成死锁。
+        // ⚠但 raw 为 NULL 时不要伪造 {ctr:null,cvr:null} 对象：下游会把它当成一次有效决策。
+        const nnPair = nnTrace.rawPair({ ctr: np.raw_ctr, cvr: np.raw_cvr });
+        if (nnTrace.hasUsablePair(nnPair)) pred.nnRaw = nnPair;
+        // 放行闸门（需求 R1）：校准器拟合出来 ≠ 允许用神经分出价。
+        // 只有基线把 neural_v2_weight 签收为 active 时才采纳；未签收时 np 照常产出、
+        // raw 照常落库（校准样本流不断，死锁不复发），但 pred 一个字节都不改。
+        if (np.pctr != null && np.pcvr != null && releaseGate.allow('neural_bidding')) {
+          pred.pctr = np.pctr; pred.pcvr = np.pcvr; pred.pctcvr = np.pctr * np.pcvr;
+          pred.expected_value_micros = Math.round(np.pctr * np.pcvr * (pred.pltv_micros || 0));
+          pred.neural = true;
+        }
       }
       // 【P1 模型兜底：pCVR/pCTR 平滑与物理边界】
       // 走查发现平台级 53 转化 / 11 点击 = 481.8% 的物理不可能漏斗，根因之一是模型在样本稀薄时
@@ -543,8 +579,13 @@ async function scoreOwnDemand(brArg, opts = {}) {
         // ROAS 计划的价值预估算子不是模型，必须在响应里如实标注（见 roas_gate.js）。
         pltvSource: roasGate.pltvSourceOf(String(c.goal_type || '').toUpperCase()),
         neural: !!pred.neural,   // 是否由神经预估驱动（回落 LR 时为 false），用于响应可解释性
+        nn: pred.nnRaw || null,  // 神经原始分（未校准），胜出后进 bid.ext.feat_nn → ml_feature_log.nn_*_raw
+        // 价值先验留痕：shadow 时出价不变，但可审计「若采用先验会是多少」；apply 时实为已生效值。
+        pltvPrior: pred.pltvPrior || null, pltvShadow: pred.pltvShadow || null,
         shade: shaded.shade, pWin: shaded.pWin, basis: bd.basis, bidAdjust: gate.bidAdjust, lowRel: score < __K.MIN_RELEVANCE,
-        catTier, catEdge,       // 品类分层：strict=同品类/多品类交集/'all'；adjacent=图谱邻接降级（附边权）
+        // 品类分层与数据驱动亲和度（默认 1.0）；AI 两个人工系数只留痕，不参与 score / UX_cost。
+        catTier, catAffinity,
+        aiCategoryBoost: _aiBoost, aiInterruptionCost: _ai ? _ai.interruption_cost : 0,
       };
       // ===== 模块 C：eCPM' 交付引擎 —— 从"比价格"升级为"比交付" =====
       // D 交付系数：当日预算消耗进度(快照内 spend / daily_cap)、目标达成概率(由 goalMultiplier 反推实测 CPA)、归因回传完整度
@@ -554,12 +595,21 @@ async function scoreOwnDemand(brArg, opts = {}) {
       const _goalUp = String(c.goal_type || '').toUpperCase();
       const _tgtRoas = Number(c.target_roas) || 0;
       const _perf = Number(campaignStore.perfOf(c.id)) || 1;
-      const _mmpQ = (await mmpAttrib(pool, c.advertiser).catch(() => null))
-        || { hasMmp: !!c.attribution_partner, attribRate: c.attribution_partner ? 0.8 : 0.6 };
-      // R1 落地页健康：campaign 落地页最新体检分 → pageQuality 微调因子（landing_health 内 5 分钟缓存，
-      // 缺数据=1.0 中性不惩罚；异常静默回落，绝不影响出价主流程）
-      const _pq = (landingHealth && c.landing_url)
-        ? await landingHealth.pageQualityFor(pool, c.landing_url).catch(() => null) : null;
+      // 2026-11-08：影子观测的两次 DB await 从热路径移除。
+      // 同步读 5min 缓存；miss 时用中性默认并 fire-and-forget 补热（下次请求命中）。
+      // 原本每个候选 await 两次 SQL 是 p50 抖动主因，而这组因子在 ECPM_PRIME_RANK=0 时
+      // 只喂影子分数、根本不决定真实赢家。语义最多滞后 5 分钟（与既有缓存 TTL 一致）。
+      const _mmpCached = mmpAttribPeek ? mmpAttribPeek(c.advertiser) : null;
+      if (!_mmpCached && mmpAttrib && !_warmIO.mmp.has(c.advertiser)) {
+        _warmIO.mmp.add(c.advertiser);
+        mmpAttrib(pool, c.advertiser).catch(() => {});
+      }
+      const _mmpQ = _mmpCached || { hasMmp: !!c.attribution_partner, attribRate: c.attribution_partner ? 0.8 : 0.6 };
+      const _pq = (landingHealthPeek && c.landing_url) ? landingHealthPeek(c.landing_url) : null;
+      if (!_pq && landingHealth && c.landing_url && !_warmIO.url.has(c.landing_url)) {
+        _warmIO.url.add(c.landing_url);
+        landingHealth.pageQualityFor(pool, c.landing_url).catch(() => {});
+      }
       const _primeInput = deliveryEngine.primeScoreOf({ c, bidMicros, score, pctr: pred.pctr, pcvr: pred.pcvr }, {
         pageQuality: _pq ? _pq.pageQuality : undefined,
         budgetMicros: _dayBudget, spentMicros: spent, elapsedFrac: dayElapsedFrac(),
@@ -578,20 +628,25 @@ async function scoreOwnDemand(brArg, opts = {}) {
         garmTier: (bpol && bpol.garmMaxTier) || 4, authStatus: 'unknown', bsBlocked: false,
         vertical: c.app_category,                                  // 垂类决定 D/C/UX 的参考参数
         behaviorScore: Math.max(0, Math.min(1, (_perf - 0.7) / 0.6)), // 历史表现系数 → 行为回流分
-        interruptionCost: _ai ? _ai.interruption_cost : 0,         // AI 任务打断成本（进 UX_cost）
+        // 2026-11-08：AI 打断成本是人工时刻系数（0.15 + depth*0.5 + …）乘 uxCost 的 0.30，
+        // 无标签校准的实时乘子已下线为影子特征（cand.aiInterruptionCost）。传 0 = 不再影响 UX_cost；
+        // eCPM′ 本身仍在 shadow，切正赛另有 5000 影子样本门槛。
+        interruptionCost: 0,
       });
       cand.ecpmPrime = _primeInput.score;
       cand.ecpmPrimeDetail = _primeInput.detail;
       // 相关性达标优先；不足时进入兜底（仍出价并标记 lowRel 便于风控/回收），绝不空跑合法请求
-      // 品类分层：strict（同品类/多品类交集/'all'）永远压过 adjacent（图谱邻接降级）；
-      // 同一层内才比 eCPM′（或出价）。邻接候选的分数还要乘品类边权 —— 邻得越远，折算越狠。
+      // 品类分层：strict（同品类/多品类交集/'all'）永远压过 adjacent（邻接准入）；
+      // 同一层内只比 eCPM′（或出价）。人工边权已移除，默认不乘任何品类权重。
       // 平局随机（行业标准 tie-break，2026-10-31）：出价与估算完全相同时，不能让排在前面的
       // 候选人永远胜出 —— 那样「优先级」事实上由名单/行序决定，而非引擎判断（实测：7 条同靶价
       // 计划里永远只有第 1 条拿到曝光，其余 6 条一次也没投出去）。
       // 幅度 ±.3%：只影响名次，不影响成交价（二价仍按第二名的真实出价清算）。
       const _tieJitter = () => 1 + (Math.random() - 0.5) * 0.006;
+      // CAT_AFFINITY_APPLY 未开时 catAffinity 恒为 1 → 排序完全由引擎决定；
+      // 开启后也只使用样本达标的经验 lift，绝不再用人工边权或 0.55 兜底。
       const _rankOf = (x) => (Number(deliveryEngine.ON.rank ? x.ecpmPrime : x.bidMicros) || 0)
-        * (x.catTier === 'adjacent' ? (Number(x.catEdge) || __K.CAT_ADJACENT_MIN) : 1) * _tieJitter();
+        * (Number(x.catAffinity) || 1) * _tieJitter();
       const _tierRank = (x) => (x && x.catTier === 'strict') ? 1 : 0;
       const _better = (a, b) => !b || (_tierRank(a) !== _tierRank(b) ? _tierRank(a) > _tierRank(b) : _rankOf(a) > _rankOf(b));
       if (score >= __K.MIN_RELEVANCE) {
@@ -607,8 +662,13 @@ async function scoreOwnDemand(brArg, opts = {}) {
     // 模块 C 双跑对照（默认）：真实赢家仍由既有规则产生，只统计"eCPM′ 会选出不同赢家"的比例。
     // 直接改名次是拿全站流量做无对照实验；先跑一段 shadow，看 diff/same 与 eCPM 变化再按垂类灰度。
     if (best && !deliveryEngine.ON.rank) {
-      if (bestPrime && bestPrime.c.id !== best.c.id) { cache.incr('ecpm_prime_shadow_diff'); }
-      else cache.incr('ecpm_prime_shadow_same');
+      if (bestPrime && bestPrime.c.id !== best.c.id) {
+        cache.incr('ecpm_prime_shadow_diff');
+        cache.shadowStat('ecpm_prime_shadow_diff');   // 跨 worker / 跨重启汇总（Redis HINCRBY，见 cache.js）
+      } else {
+        cache.incr('ecpm_prime_shadow_same');
+        cache.shadowStat('ecpm_prime_shadow_same');
+      }
     }
     // 模块 D：定向可审计 —— 每次使用了实时意图的请求都留下"用了哪些信号 + 授权依据"，
     // 记录里不含任何用户标识，可直接向广告主/媒体/监管出示。
@@ -738,6 +798,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
             // ml 决策向量（29 维 v4）：回流侧 attachLabel/学习的特征源。旧 feat 是旧单模型 8 维向量，
             // 与 ml 特征空间不同维度——此前标签回填按 29 维闸门校验 feat，静默全挂（79% 转化进不了模型）
             feat_ml: Array.isArray(best.mx) ? best.mx : null,
+            // 神经网原始分（未校准）：与 feat_ml 同理，落库后作为 neural:* 校准器的拟合样本。
+            feat_nn: best.nn || null,
             variant_id: cv ? cv.id : null,
             adm_type: (imp.ext && imp.ext.ad_type) || (cv ? cv.format : 'html'),
             ad_format: cv ? String(cv.format) : (best.c.format || 'html'),
@@ -745,6 +807,10 @@ async function scoreOwnDemand(brArg, opts = {}) {
             pctr: best.pctr, pctcvr: best.pctcvr, pltv_micros: best.pltv,
       // ROAS 出价时如实标注「价值预估不是模型」，避免把常数先验当成可承诺的 LTV。
       pltv_source: roasGate.pltvSourceOf(String((best.c && best.c.goal_type) || '').toUpperCase()),
+            // 价值先验留痕（仅 LTV_PRIOR 开启时非空）：shadow=未参与出价，apply=已替换冷启动常数。
+            // 明示 provenance，买方/审计能看出这个水位是竞赛集蒸馏的标量先验还是自有回传。
+            pltv_prior: best.pltvPrior || null,
+            pltv_prior_shadow: best.pltvShadow || null,
             neural: !!best.neural,   // 明示本次 pCTR/pCVR 来自神经预估还是 LR 先验（可审计）
             bid_basis: best.basis, shade: best.shade, p_win: best.pWin, bid_adjust: best.bidAdjust,
             canonical_id: idRes.canonicalId, garm_tier: bsSupply.garmTier,

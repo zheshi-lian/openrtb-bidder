@@ -58,9 +58,14 @@ const cases = [
   ['A7 非 CNY 未声明折算自动标 unresolved',
     [CL.fxOf({ currency: 'USD' }).fx_source, CL.fxOf({ currency: 'CNY' }).fx_source],
     v => v[0] === CL.FX_UNRESOLVED && v[1] === CL.FX_ASSUMED],
-  ['A8 三列定义齐全且默认口径安全',
+  // 2026-11-08：EXTRA_COLUMNS 已扩出 product_key（转化继承胜出行的产品键）。
+  // 旧断言写死 v.length === 3 是护栏漂移——列加了护栏没跟着改，CORE 恒红，不是产品 bug。
+  ['A8 金额三列 + product_key 定义齐全且默认口径安全',
     CL.EXTRA_COLUMNS,
-    v => v.length === 3 && v.includes('currency') && v.includes('fx_source') && v.includes('source')],
+    v => v.length === 4 && ['currency', 'fx_source', 'source', 'product_key'].every(c => v.includes(c))],
+  ['A8b product_key 默认空串，不猜产品',
+    fs.readFileSync(path.join(ROOT, 'conv_log_schema.js'), 'utf8'),
+    v => /product_key: "ADD COLUMN product_key VARCHAR\(64\) NOT NULL DEFAULT ''"/.test(v)],
 ];
 for (const [name, value, check] of cases) {
   let passed = false;
@@ -83,8 +88,14 @@ ok('B2 站内归因埋点标 source=attrib',
 ok('B3 导出侧按 labelOf 过滤并写出 label_source',
   /convLog\.labelOf\(/.test(exportSrc) && /label_source/.test(exportSrc)
   && /revenueStats\.trusted/.test(exportSrc));
-ok('B4 训练侧拒绝「无 trusted 行却标 real-db-reallog」',
-  /header\.includes\('label_source'\)/.test(headSrc) && /可信收入标签守门/.test(headSrc));
+// 2026-11-08：ml-pipeline 是独立仓库，CI 单仓库时 ltv_head.js 不在位。
+// 训练侧守门改为可选校验；【运行时真源】export_reallog.js 的守门已由 B3 硬断言，不因缺目录假绿。
+if (headSrc) {
+  ok('B4 训练侧拒绝「无 trusted 行却标 real-db-reallog」',
+    /header\.includes\('label_source'\)/.test(headSrc) && /可信收入标签守门/.test(headSrc));
+} else {
+  console.log('SKIP B4 训练侧守门断言（ml-pipeline 不在位，单仓库模式；B3 仍硬校验运行时口径）');
+}
 ok('B5 schema 幂等补列 + 老库回退写入都在',
   /async function ensure\(/.test(schemaSrc) && /hasExtraColumns/.test(schemaSrc)
   && /SHOW COLUMNS FROM conv_log/.test(schemaSrc));

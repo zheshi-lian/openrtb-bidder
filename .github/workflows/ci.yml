@@ -11,8 +11,17 @@ jobs:
       - name: Syntax check all JS (no DB needed)
         run: |
           set -e
-          for f in server.js cluster.js scripts/*.js sdk/media-server/appServer.js; do
+          for f in server.js cluster.js scripts/*.js ml/*.js sdk/media-server/appServer.js; do
             if [ -f "$f" ]; then node --check "$f" && echo "ok: $f"; fi
           done
+      # 2026-11-08 单仓库下限：这些护栏必须只靠本仓库就能跑通，
+      # 不允许 require ../ml-pipeline 或 ../marketing-agent 里的文件。
+      - name: Standalone guards (single repo, no DB / 8080 / external repos)
+        run: |
+          set -e
+          node scripts/verify_feature_contract.js
+          node scripts/verify_routes_parity.js
+          node scripts/verify_model_baseline.js
+          node scripts/verify_release_gates.js
       - name: Smoke note
         run: echo "集成/压测需 MySQL + Redis，见 scripts/loadtest.js（本地或 staging 跑）"

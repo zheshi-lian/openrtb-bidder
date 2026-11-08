@@ -6,10 +6,14 @@ on:
   push:
     branches: [main, master]
   pull_request:
+    # 2026-11-08：ml-pipeline 是【另一个独立 git 仓库】，写在这个仓库的 paths 里永远不命中。
+    # 本仓库能触发模型改动的路径是 ml/**、models/**、评测器与候选入栏脚本。
     paths:
       - 'ml/**'
-      - 'ml-pipeline/**'
+      - 'models/**'
       - 'eval_harness.js'
+      - 'scripts/promote_candidate.js'
+      - 'scripts/verify_feature_contract.js'
       - 'server.js'
   workflow_dispatch:
 
@@ -24,12 +28,16 @@ jobs:
         with:
           node-version: '20'
 
+      # 单仓库下限：特征契约 / vendor 内核快照 / 无跨仓库运行时 require / 无生产权重直写。
+      # 这一步必须硬失败（不像下面的 eval 用了 continue-on-error 收产物）。
+      - name: Standalone feature contract guard
+        run: node scripts/verify_feature_contract.js
+
       - name: Run offline eval harness
         id: eval
         run: |
           # 基准 = 平台自有真实回流留出集（data/reallog_v6.csv 末 6000 行，最新样本，总量 60000 行）
-# 特征空间：7 稀疏 + 9 稠密（DMP 人群 / 素材标签 / 历史表现 / 供给侧广告网络密度）
-          # 特征空间：7 稀疏 + 8 稠密（含 DMP 人群/素材标签/历史表现）
+          # 特征空间：7 稀疏 + 9 稠密（DMP 人群 / 素材标签 / 历史表现 / 供给侧广告网络密度）
           # 门槛取自该分布的实测 Bayes 上限：真值人群 0.7462 / 观测人群 0.7418 → 取 0.65；CVR → 0.55
           node eval_harness.js \
             --model models/production.esmm.json \
@@ -48,5 +56,5 @@ jobs:
       - name: Gate
         if: steps.eval.outcome == 'failure'
         run: |
-          echo "❌ 模型未达准入门槛（AUC≥0.65 / ECE≤0.02），禁止合入。明细见 eval-result 产物。"
+          echo "模型未达准入门槛（AUC≥0.65 / CVR≥0.55 / ECE≤0.03），禁止合入。明细见 eval-result 产物。"
           exit 1

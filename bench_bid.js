@@ -1,7 +1,7 @@
 'use strict';
 // 走查第三阶段：①本地(无公网 RTT)引擎耗时 ②投放漏斗(建计划/余额/充值) ③生产模式开关
 const fs = require('fs');
-const A = JSON.parse(fs.readFileSync('d:/训练数据/AI广告/openrtb-bidder/tmp_walk_accounts.json', 'utf8'));
+const A = JSON.parse(fs.readFileSync(require('path').join(__dirname, 'tmp_walk_accounts.json'), 'utf8'));
 const PROD = 'https://dellai.xyz';
 const LOCAL = 'http://127.0.0.1:8080';
 

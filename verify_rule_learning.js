@@ -90,7 +90,7 @@ const toCsv = (rows) => ['industry,goal,channel,creative,bid,hour,crowd,clicked,
     try { require.resolve(local); return local; } catch (e) {}
     return path.join(__dirname, '..', 'ml-pipeline', 'models', 'reallog_finetuned.esmm.json');
   })();
-  const neural = require('d:/训练数据/AI广告/marketing-agent/agent-core/model/neural_cvr');
+  const neural = require('./ml/neural_runtime');
   const scoreWith = (file, model) => {
     const P = [], L = [];
     for (const r of test) {

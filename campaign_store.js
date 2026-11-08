@@ -236,7 +236,8 @@ function getCandidates(ctxCat, ctxCountry, test, opts) {
   const reqCats = (Array.isArray(o.cats) ? o.cats : []).map(s => String(s || '').toLowerCase().trim()).filter(Boolean);
   if (!reqCats.length && cat) reqCats.push(cat);
   // 邻接品类（知识图谱降级）：由调用方在"严格匹配无候选"时传入，这里只把对应桶并进候选池；
-  // 分层与折算仍在 server 侧的 catTier/catEdge 完成，这里不掺和业务判断。
+  // 分层与准入在 server 侧的 catTier / catAdjacency(0|1) 完成；人工边权 catEdge 已移除，
+  // 排序不再乘任何品类权重（数据驱动替代见 category_affinity.js）。这里不掺和业务判断。
   const adjCats = (Array.isArray(o.adjacentCats) ? o.adjacentCats : []).map(s => String(s || '').toLowerCase().trim()).filter(Boolean);
   // 【P0 修复：品类通配】请求上下文品类命中桶 ∩ 显式通配桶；上下文品类为空时额外命中 '__none__' 空品类桶。
   // 不再把"计划空品类"当作通配符，杜绝品类隔离失效。

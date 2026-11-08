@@ -25,6 +25,7 @@ const bidModel = require('./bid_model');
 const creativeAb = require('./creative_ab');
 const billingChain = require('./billing_chain');
 const security = require('./security');
+const growthAttrib = require('./growth_attrib');   // 事件字典 SSOT：反向镜像时判 tier / conversion / roas
 const retarget = require('./retarget');
 const noBid = require('./no_bid_reasons');   // 空拍原因码单一真源
 const campaignStore = require('./campaign_store');
@@ -538,7 +539,8 @@ app.post('/api/track/conversion', convAuth, async (req, res) => {
   // 原先：完全没有时间校验（一年后的转化照样归因），且去重规则写死、点击不去重。
   // 新增 CTA/VTA 分窗：先判「点击归因」(click 窗口，默认 7 天)，命中则按点击归因；
   // 否则按「浏览归因」(view 窗口，默认 1 天) 处理——与 SKAN / 行业口径对齐（点击权重 > 浏览，且窗口更短）。
-  const [[win]] = await pool.query('SELECT TIMESTAMPDIFF(DAY, created_at, NOW()) AS age_days FROM bid_win_log WHERE imp_id=?', [imp]);
+  // product_key 随胜出行继承：转化落库时带上产品键，修「有转化没产品归因」。
+  const [[win]] = await pool.query("SELECT TIMESTAMPDIFF(DAY, created_at, NOW()) AS age_days, COALESCE(product_key,'') AS product_key FROM bid_win_log WHERE imp_id=?", [imp]);
   if (!win) return res.status(400).json({ error: 'unknown impression' }); // 反作弊：转化必须对应真实曝光
   // 【P0 兜底：漏斗不变量】转化数物理上不可能超过该计划的曝光数（一次曝光至多一次转化）。
   // 走查发现平台级 53 转化 / 11 点击 = 481.8%，远超 100% 的物理上限。
@@ -564,7 +566,8 @@ app.post('/api/track/conversion', convAuth, async (req, res) => {
         note: '请检查 MMP 是否重复回传、或是否存在未计曝光的转化来源' });
     }
   }
-  const cfg = await getAttribCfg(await advertiserOfImp(imp));
+  const advOfImp = await advertiserOfImp(imp);
+  const cfg = await getAttribCfg(advOfImp);
   const clickWinDays = Number(cfg.click_window_days) || cfg.window_days;
   const viewWinDays = Number(cfg.view_window_days) || 1;
   // 是否存在窗口内的点击（点击归因优先）
@@ -585,9 +588,22 @@ app.post('/api/track/conversion', convAuth, async (req, res) => {
     await convLog.insertConversion(pool, {
       campaign_id: cid ? +cid : null, publisher: pub, imp_id: imp, amount: amt,
       event_name: trackEventName, source: 's2s',
+      product_key: (win && win.product_key) || '',
       currency: (req.body && (req.body.currency || req.body.curr)) || '',
       fx_source: (req.body && req.body.fx_source) || '',
     });
+    // 反向镜像（2026-11-08）：站内转化同时进 attrib_event，补齐双通道对账的另一边。
+    // 只写归因表，绝不回写 conv_log（双计风险）；tier / conversion / roas 一律由事件字典判定。
+    try {
+      const curr = (req.body && (req.body.currency || req.body.curr)) || 'CNY';
+      const v = growthAttrib.validateEvent({ event: trackEventName, value: amt, currency: curr });
+      await convLog.mirrorToAttrib(pool, {
+        imp_id: imp, campaign_id: cid ? +cid : null, publisher: pub, advertiser: advOfImp,
+        event_name: v.event || trackEventName, tier: v.tier, amount: amt, currency: curr,
+        conversion: !!(v.def && v.def.conversion), roas: !!(v.def && v.def.roas),
+        source: 's2s_mirror',
+      });
+    } catch (e) { /* 镜像失败不影响入账 */ }
     // P2-9：AI 形态 CPA 计划在站内转化到达时同样结算（与 MMP 回传同一钩子，幂等）
     billingChain.cpaChargeHook(imp, 'track:' + trackEventName).then(function (r) {
       if (r && r.charged) { try { metrics.incr('cpa_charged'); } catch (e2) {} }
@@ -681,13 +697,14 @@ app.all('/api/track/mmp-postback', async (req, res) => {
         provider, event_name: eventName, source: 'self_test',
         currency: q.event_currency || q.currency || '', fx_source: q.fx_source || '',
       }, { mmp: true });
+      // 测试分支刻意不镜像 attrib_event：合成曝光没有真实胜出行，镜像会污染双通道对账。
       // 合成曝光也要落回传日志（inbound=1）：/api/mmp/self-test 的最终证据就是这行。
       // 此前 test 分支直接 return，日志为空 → 自检永远"链路未通"，明明端点已经通了。
       await pool.query('INSERT INTO mmp_postback_log (provider,advertiser,imp_id,event,url,ok,inbound,amount_cny,sig_ok) VALUES (?,?,?,?,?,1,1,?,0)',
         [provider, (cfgByToken && cfgByToken.advertiser) || '', imp, eventName, 'TEST_SYNTHETIC', amountCny]).catch(() => {});
       return res.json({ ok: true, test: true, provider, event: eventName, amount_cny: amountCny });
     }
-    const [[win]] = await pool.query('SELECT campaign_id, TIMESTAMPDIFF(DAY, created_at, NOW()) AS age_days FROM bid_win_log WHERE imp_id=?', [imp]);
+    const [[win]] = await pool.query("SELECT campaign_id, COALESCE(product_key,'') AS product_key, TIMESTAMPDIFF(DAY, created_at, NOW()) AS age_days FROM bid_win_log WHERE imp_id=?", [imp]);
     if (!win) {
       // 不认识的 imp_id：不再静默 404。落一条 inbound 日志（能定位到接入方 token 就带上），
       // 让广告主在「回传日志」里一眼看到"收到了，但没匹配上"以及常见原因 —— 接不通必须可诊断。
@@ -742,8 +759,21 @@ app.all('/api/track/mmp-postback', async (req, res) => {
     await convLog.insertConversion(pool, {
       campaign_id: Number(win.campaign_id) || 0, publisher: '', imp_id: imp, amount: amountCny,
       provider, event_name: eventName, source: 'mmp',
+      product_key: (win && win.product_key) || '',
       currency: q.event_currency || q.currency || '', fx_source: q.fx_source || '',
     }, { mmp: true });
+    // 反向镜像（2026-11-08）：MMP 回传与站内转化同口径，补齐双通道对账的另一边。
+    // event_key = imp_id + event，两通道同一曝光同一事件只落一行（INSERT IGNORE），不双计。
+    try {
+      const curr = q.event_currency || q.currency || 'CNY';
+      const v = growthAttrib.validateEvent({ event: eventName, value: amountCny, currency: curr });
+      await convLog.mirrorToAttrib(pool, {
+        imp_id: imp, campaign_id: Number(win.campaign_id) || 0, publisher: '', advertiser: adv || '',
+        event_name: v.event || eventName, tier: v.tier, amount: amountCny, currency: curr,
+        conversion: !!(v.def && v.def.conversion), roas: !!(v.def && v.def.roas),
+        source: 'mmp_mirror',
+      });
+    } catch (e) { /* 镜像失败不影响入账 */ }
     // P2-9：AI 形态 CPA 计划在此结算（MMP 回传 = 广告主侧最权威的转化事实）
     billingChain.cpaChargeHook(imp, 'mmp:' + provider + ':' + eventName).then(function (r) {
       if (r && r.charged) { try { metrics.incr('cpa_charged'); } catch (e2) {} }

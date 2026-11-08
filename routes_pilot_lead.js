@@ -115,9 +115,15 @@ module.exports = function register(ctx) {
       const [[dup]] = await pool.query(
         "SELECT id FROM attrib_event WHERE event='landing' AND imp_id=? AND created_at > NOW() - INTERVAL 24 HOUR LIMIT 1", [impId]).catch(() => [[null]]);
       if (dup) return res.json({ ok: true, dedup: true });
+      // tier 不再硬编码 unmapped：landing 已登记进 growth_attrib.EVENT_DICT（conversion=false，
+      // PV 不灌转化数），由字典判为 'dict'。SSOT 断言守护字典不被复制走。
+      const landingTier = (function () {
+        try { return require('./growth_attrib').validateEvent({ event: 'landing' }).tier || 'unmapped'; }
+        catch (e) { return 'unmapped'; }
+      })();
       await pool.query(
         "INSERT INTO attrib_event (advertiser,event_key,event,tier,click_id,imp_id,campaign_id,publisher,value_cny,currency,conversion,roas,props,consent,source,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())",
-        [advertiser, ('land_' + (impId || clickId)).slice(0, 64), 'landing', 'unmapped', clickId, impId, campaignId, publisher, 0, 'CNY', 0, 0,
+        [advertiser, ('land_' + (impId || clickId)).slice(0, 64), 'landing', landingTier, clickId, impId, campaignId, publisher, 0, 'CNY', 0, 0,
           JSON.stringify({ path: String((req.headers.referer || '')).slice(0, 200) }).slice(0, 2000), 1, 'pub_sdk']);
       if (logFunnelEvent) logFunnelEvent(advertiser, 'landing_attrib', { campaign_id: campaignId, publisher: publisher.slice(0, 64) });
       res.json({ ok: true, advertiser: advertiser, campaign_id: campaignId });

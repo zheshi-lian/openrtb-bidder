@@ -64,29 +64,55 @@ function snapshot() {
 // Redis key: skipf:{YYYY-MM-DD}   field: {publisher}|{ad_unit_id}|{reason}
 // 维度约定：publisher = site.domain（无 site 时 app.bundle），unit = imp.ext.ad_unit_id/tagid。
 const _skipBuf = new Map();
+// 影子双跑等「需要跨 worker / 跨重启累计」的共享计数器（2026-11-08）。
+// 此前 ecpm_prime_shadow_* 只进 M.counters：cluster 多 worker 各记一份、重启清零，
+// 看板上的 0/5000 既可能是没流量也可能是刚重启，两者分不清。
+// 与 skipStat 共用 30s 批量刷盘；查询侧 = Redis 已落盘累计 + 本进程未刷缓冲，不重不漏。
+// Redis key: shadowf:{YYYY-MM-DD}   field: 计数器名
+const _shadowBuf = new Map();
 let _skipFlushT = null;
+function _ensureFlushTimer() {
+  if (!_skipFlushT) _skipFlushT = setInterval(function () { flushSkipStat(); }, 30000).unref();
+}
+function sharedDay() { return new Date().toISOString().slice(0, 10); }
 function skipStat(pub, unit, reason, by) {
   try {
     if (!reason) return;
-    const day = new Date().toISOString().slice(0, 10);
-    const k = day + '|' + String(pub || '') + '|' + String(unit || '') + '|' + String(reason);
+    const k = sharedDay() + '|' + String(pub || '') + '|' + String(unit || '') + '|' + String(reason);
     _skipBuf.set(k, (_skipBuf.get(k) || 0) + (by || 1));
-    if (!_skipFlushT) _skipFlushT = setInterval(function () { flushSkipStat(); }, 30000).unref();
+    _ensureFlushTimer();
+  } catch (e) {}
+}
+/** 共享计数器：热路径只做内存累加，30s 由 flushSkipStat 合并进 Redis。 */
+function shadowStat(name, by) {
+  try {
+    if (!name) return;
+    const k = sharedDay() + '|' + String(name).slice(0, 64);
+    _shadowBuf.set(k, (_shadowBuf.get(k) || 0) + (Number(by) || 1));
+    _ensureFlushTimer();
   } catch (e) {}
 }
 async function flushSkipStat() {
-  if (!_skipBuf.size || !redisUp()) return;
-  const batch = new Map(_skipBuf); _skipBuf.clear();
+  // 两个 buffer 共用一次 pipeline：任一非空才发命令；Redis 不可用时都留在内存等下次。
+  if (!redisUp() || (!_skipBuf.size && !_shadowBuf.size)) return;
+  const skipBatch = new Map(_skipBuf); _skipBuf.clear();
+  const shadowBatch = new Map(_shadowBuf); _shadowBuf.clear();
   try {
     const pipe = client.pipeline();
-    for (const [k, n] of batch) {
+    for (const [k, n] of skipBatch) {
       const i = k.indexOf('|');
       pipe.hincrby('skipf:' + k.slice(0, i), k.slice(i + 1), n);
       pipe.expire('skipf:' + k.slice(0, i), 8 * 86400);
     }
+    for (const [k, n] of shadowBatch) {
+      const i = k.indexOf('|');
+      pipe.hincrby('shadowf:' + k.slice(0, i), k.slice(i + 1), n);
+      pipe.expire('shadowf:' + k.slice(0, i), 8 * 86400);
+    }
     await pipe.exec();
   } catch (e) {
-    for (const [k, n] of batch) _skipBuf.set(k, (_skipBuf.get(k) || 0) + n);   // 回灌内存，不丢数
+    for (const [k, n] of skipBatch) _skipBuf.set(k, (_skipBuf.get(k) || 0) + n);   // 回灌内存，不丢数
+    for (const [k, n] of shadowBatch) _shadowBuf.set(k, (_shadowBuf.get(k) || 0) + n);
   }
 }
 async function skipStatQuery(pub, days) {
@@ -136,4 +162,47 @@ async function skipStatQuery(pub, days) {
   return { days: days, total: total, reasons: reasons.slice(0, 12), units: unitRows };
 }
 
-module.exports = { get, set, del, incr, observe, snapshot, skipStat, flushSkipStat, skipStatQuery, redisReady: redisUp };
+/**
+ * 共享计数器查询：Redis 已落盘（所有 worker / 历史重启累计） + 本进程尚未刷盘的缓冲。
+ * 刻意不读 M.counters —— 那是单 worker 内存视图，再叠一次会重复计数。
+ */
+async function shadowStatQuery(names, days) {
+  const want = new Set((names || []).map(String));
+  days = Math.min(30, Math.max(1, Number(days) || 7));
+  const dayKeys = [];
+  for (let i = 0; i < days; i++) dayKeys.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+  const byName = {};
+  let scope = 'redis_shared';
+  if (redisUp()) {
+    try {
+      const pipe = client.pipeline();
+      dayKeys.forEach(function (d) { pipe.hgetall('shadowf:' + d); });
+      // /api/ml/snapshot 会走这里：Redis 慢查询不得把整个快照端点挂住，800ms 后按失败回落到内存视图。
+      const res = await Promise.race([
+        pipe.exec(),
+        new Promise(function (_, rj) { setTimeout(function () { rj(new Error('shadow redis timeout')); }, 800).unref(); }),
+      ]);
+      (res || []).forEach(function (pair) {
+        if (!pair || pair[0] || !pair[1]) return;
+        for (const field in pair[1]) {
+          if (!want.has(field)) continue;
+          byName[field] = (byName[field] || 0) + (Number(pair[1][field]) || 0);
+        }
+      });
+    } catch (e) { scope = 'redis_error'; }
+  } else scope = 'memory_only';
+  let pending = 0;
+  for (const [k, n] of _shadowBuf) {
+    const parts = String(k).split('|');
+    if (parts.length < 2 || dayKeys.indexOf(parts[0]) < 0 || !want.has(parts[1])) continue;
+    byName[parts[1]] = (byName[parts[1]] || 0) + n;
+    pending += n;
+  }
+  const total = Object.keys(byName).reduce(function (s, k) { return s + byName[k]; }, 0);
+  return { days: days, total: total, by_name: byName, pending_in_memory: pending, scope: scope,
+    note: scope === 'memory_only'
+      ? 'Redis 未就绪：仅本 worker 内存视图，重启会清零，不可作全站结论'
+      : 'Redis 已落盘累计 + 本进程未刷缓冲' };
+}
+
+module.exports = { get, set, del, incr, observe, snapshot, skipStat, shadowStat, flushSkipStat, skipStatQuery, shadowStatQuery, redisReady: redisUp };

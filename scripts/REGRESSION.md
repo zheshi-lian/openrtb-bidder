@@ -21,7 +21,7 @@
 
 新增脚本必须声明自己属于哪一层，且 CORE 层不得引入外部依赖。
 
-## CORE 现状（14 套件，509 PASS / 0 FAIL）
+## CORE 现状（22 套件，762 PASS / 0 FAIL，2026-11-08 实测）
 
 | 脚本 | 断言数 | 备注 |
 |---|---|---|
@@ -39,6 +39,39 @@
 | `verify_ltv.js` | 34 | 纯计算 |
 | `verify_p2.js` | 18 | |
 | `verify_v5_growth.js` | 135 | |
+| `scripts/verify_routes_parity.js` | 打印型 | 端点丢失/重复注册 |
+| `scripts/verify_growth_correctness.js` | 61 | 增长口径与确认闸 |
+| `scripts/verify_ltv_head.js` | 74 | pLTV 独立 head / 金额标签 / 均值校正解码 |
+| `scripts/verify_revenue_ingest.js` | 16 | 收入回传可信标签守门 |
+| `scripts/verify_ltv_prior.js` | 58 | 价值塔冷启动先验与来源/单位闸（默认关闭） |
+| `scripts/verify_ltv_value_effect.js` | 11 | 价值预估口径与真实金额有效性（DB 段不可达时 SKIP） |
+| `verify_neural_calibration.js` | 23 | 神经塔校准闸门 |
+
+## 价值预估有效性实测（2026-11-08，对标 Axon 的价值建模）
+
+同一份 game 分组留出集（n=2001，866 付费者，group_leakage=0）上四种解码口径：
+
+| 口径 | MAE | 均值偏差 | Spearman | 结论 |
+|---|---|---|---|---|
+| Tweedie mean | 5.067 | 1.212× | 0.8223 | **唯一“期望值”可用口径**（出价乘 E[LTV]） |
+| ZILN mean | 18.956 | 4.369× | 0.7886 | 重尾上 exp(σ²/2) 爆炸，比常数 baseline 还差 → 禁用于出价 |
+| ZILN median | 3.860 | 0.697× | 0.8228 | MAE/排序最好，但 E[value] 被压低 30% → 只用于排序/报表 |
+| ZILN calibrated | 5.887 | 1.392× | 0.8228 | 训练集近期 10% 拟合均值校正：偏差 0.70→1.39，MAE 仍优于 baseline |
+
+均值校正必须用**近期窗口**：全训练集拟合 c=4.24 → 留出偏差 2.96×、MAE 12.46（劣于 baseline 7.07）；
+近 5%~20% 拟合 c≈1.9~2.0 → 偏差 1.33~1.39、MAE 5.65~5.88。差异来自时间漂移（训练集前半段均值 ¥15.0，
+最近窗口 ¥5.5，留出集 ¥4.75）。证据脚本：`ml-pipeline/_exp_value_scale.js`。
+
+真实回流侧（DB 实测）：82 条转化中**可信金额标签只有 1 条（¥6.60）**，其余 81 条来源未标记/联调。
+因此 `pLTV` 塔到底层仍只能用先验，ROAS 出价继续被 `roas_gate` 标 `prior_not_model` 并需管理员确认——
+这是数据问题，不是模型问题；先攒可信金额标签，再谈第三塔上线。
+
+### 单位闸（2026-11-08 新增）
+
+`pred.pltv_micros` 的语义是**每次转化的期望金额**；游戏先验给的是**每玩家 180 天终身价值**
+（$20/player → ¥144）。前者 ¥4.95、后者 ¥144，量纲差 29 倍。即便把游戏先验伪造成
+`real-db-reallog`，`ml/ltv_prior.js` 现在也会以 `UNIT_NOT_VALUE_PER_CONVERSION` 拒绝 apply，
+只留 shadow 痕迹（`verify_ltv_prior.js` E0a~E0d）。
 
 ## OPTIONAL 现状与未通过原因
 

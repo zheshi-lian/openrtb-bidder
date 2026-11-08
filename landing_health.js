@@ -88,6 +88,16 @@ async function latestOf(pool, url) {
   return row;
 }
 
+/** 同步读缓存：竞价热路径只走这里，miss 返回 null 由调用方异步补热，绝不 await SQL。 */
+function pageQualityPeek(url) {
+  const h = hashOf(url);
+  const hit = _latestCache.get(h);
+  if (!hit || Date.now() - hit.at >= CACHE_TTL_MS) return null;
+  const score = hit.row ? Number(hit.row.score) : null;
+  try { return { score, pageQuality: pageQualityOf(score), checked_at: hit.row ? hit.row.checked_at : null }; }
+  catch (e) { return null; }
+}
+
 /** 竞价链用：{score, pageQuality, checked_at}，任何异常都回落中性 1.0 */
 async function pageQualityFor(pool, url) {
   try {
@@ -165,4 +175,4 @@ async function patrolTick(pool, runCheck, opts) {
   } catch (e) { return { ok: false, error: e.message, checked: 0 }; }
 }
 
-module.exports = { normalizeUrl, hashOf, ensureTable, recordCheck, pageQualityOf, latestOf, pageQualityFor, healthView, patrolTick };
+module.exports = { normalizeUrl, hashOf, ensureTable, recordCheck, pageQualityOf, latestOf, pageQualityPeek, pageQualityFor, healthView, patrolTick };

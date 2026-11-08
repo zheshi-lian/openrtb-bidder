@@ -20,7 +20,7 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 ## 免费产品目录
 
 - [全部免费产品](https://dellai.xyz/free-tools.html)：10 个免费工具的单一入口页，含产品说明、使用方式与媒体合作信息。
-- [AI 星座运势 · 互动版](https://dellai.xyz/tool/astrology.html)：选星座与周期，生成今日 / 本周 / 本月运势；分享解锁深度解析，本地保存最近看过。
+- [AI 星座运势 · 互动版](https://dellai.xyz/tool/astrology.html)：选星座与周期，生成今日 / 本周 / 本月运势；分享给朋友、看一段赞助视频免费解锁深度解析，本地保存最近看过。
 - [AI 星座运势 · 12 星座站](https://dellai.xyz/tool/astro/)：12 个独立星座页，含性格、元素、守护星、今日运势入口与分享卡片；适合搜索长尾与社交分享。
 - [Daily Horoscope AI（English）](https://dellai.xyz/en/horoscope/)：English edition of the 12-sign AI horoscope site — daily / weekly / monthly readings, free, no signup.
 - [AI 塔罗](https://dellai.xyz/tool/tarot.html)：每日一抽与三牌阵，牌面解读与行动建议，免费免注册。
@@ -77,4 +77,4 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [合规与测试说明](https://dellai.xyz/compliance.html) · [安全](https://dellai.xyz/security.html) · [隐私政策](https://dellai.xyz/privacy.html) · [服务条款](https://dellai.xyz/terms.html)
 - ads.txt / app-ads.txt / sellers.json：https://dellai.xyz/ads.txt · https://dellai.xyz/app-ads.txt · https://dellai.xyz/sellers.json
 - 品牌安全按 GARM 分层，可见性按 OMID 度量（≥50% 连续 1s）；报价响应、成交扣费与归因效果是不同环节，实际账务以平台服务器记录和双方对账为准。
-- 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标；广告交易系统仍在内测，当前合作以免费产品流量与测试广告位为主。
+- 消费者免费产品页不展示广告交易系统的 TEST MODE 徽标；免费产品广告位由平台配置下发，参与真实竞价与分成，账务以服务器记录和双方对账为准。

@@ -301,6 +301,15 @@ async function postbackLog(pool, opts) {
 // 进程内缓存 5 分钟：竞价热路径只查 Map，绝不做每请求 SQL。
 const ATTRIB_TTL_MS = 5 * 60 * 1000;
 const _attribCache = new Map();   // advertiser -> { v: {hasMmp, attribRate}, exp }
+
+/** 同步读缓存：竞价热路径只走这里，miss 返回 null 由调用方异步补热，绝不 await SQL。 */
+function attribPeek(advertiser) {
+  const adv = String(advertiser || '').trim();
+  if (!adv) return { hasMmp: false, attribRate: 0.6 };
+  const hit = _attribCache.get(adv);
+  return hit && hit.exp > Date.now() ? hit.v : null;
+}
+
 async function attribOf(pool, advertiser) {
   const adv = String(advertiser || '').trim();
   if (!adv) return { hasMmp: false, attribRate: 0.6 };
@@ -322,4 +331,4 @@ async function attribOf(pool, advertiser) {
   return v;
 }
 
-module.exports = { PROVIDERS, providerList, ensureTables, provision, tokenLookup, health, postbackLog, attribOf, buildPostbackUrl, buildSelfTestUrl, newToken, DEFAULT_BASE };
+module.exports = { PROVIDERS, providerList, ensureTables, provision, tokenLookup, health, postbackLog, attribOf, attribPeek, buildPostbackUrl, buildSelfTestUrl, newToken, DEFAULT_BASE };

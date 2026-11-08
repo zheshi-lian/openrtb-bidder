@@ -19,6 +19,7 @@ const billing = require('./billing');
 const brandSafety = require('./brand_safety');
 const identity = require('./identity_graph');
 const ml = require('./ml');
+const nnTrace = require('./ml/nn_trace');   // 神经 raw 分数值闸门：NULL 不落 0（Number(null) 会变 0 分）
 const bidEng = require('./bid');
 const metrics = require('./metrics');
 const anticheat = require('./anticheat');
@@ -833,7 +834,11 @@ app.post('/ssp/bid', async (req, res) => {
     const _claim = await claimAuction(publisher, String(br.id || ''), String(best.bid.impid), Number(bestCid) || 0);
     _dupAuction = !_claim.ok; _claimKey = _claim.key || '';
     // billable=0 的重放行保留审计轨迹（报表/对账统一只认 billable=1）
-    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, winFeatMl, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict]);
+    // 末尾两个 = 神经网未校准原始分（每次胜出都落，作为 neural:* 校准器的整流样本源）
+    const _nnPair = nnTrace.rawPair((best.bid.ext && best.bid.ext.feat_nn) || null);
+    const _nn = nnTrace.hasUsablePair(_nnPair) ? _nnPair : { ctr: null, cvr: null };
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, winFeatMl, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict,
+      _nn.ctr, _nn.cvr]);
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;
@@ -937,7 +942,9 @@ app.post('/ssp/bid', async (req, res) => {
       aiSignals: (imp.ext && imp.ext.ai_signals) || null,
     };
     if (best.bid.ext && Array.isArray(best.bid.ext.feat_ml)) {
-      ml.onImpressionVec(String(best.bid.impid), Number(bestCid) || 0, best.bid.ext.feat_ml, _mlImpCtx).catch(() => {});
+      // feat_nn：本次决策时神经网的未校准原始分（bid_kernel 回传），随曝光落库供 neural:* 校准拟合。
+      ml.onImpressionVec(String(best.bid.impid), Number(bestCid) || 0, best.bid.ext.feat_ml, _mlImpCtx,
+        (best.bid.ext && best.bid.ext.feat_nn) || null).catch(() => {});
     } else {
       ml.onImpression(String(best.bid.impid), Number(bestCid) || 0, _mlImpCtx).catch(() => {});
     }

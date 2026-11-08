@@ -11,7 +11,7 @@ const FILE = process.argv[2] || path.join(__dirname, 'data', 'reallog_real.csv')
 const HOLD = Number(process.argv[3] || 1000);
 const SIZES = (process.argv[4] || '500,1000,2000,3000').split(',').map(Number);
 
-const neural = require('d:/训练数据/AI广告/marketing-agent/agent-core/model/neural_cvr');
+const neural = require('./ml/neural_runtime');
 
 function readCsv(file) {
   const L = fs.readFileSync(file, 'utf8').trim().split('\n');

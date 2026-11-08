@@ -13,7 +13,12 @@ try {
   if (fs.existsSync(envPath)) {
     fs.readFileSync(envPath, 'utf8').split('\n').forEach(line => {
       const m = line.match(/^\s*([\w.-]+)\s*=\s*(.*)\s*$/);
-      if (m) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+      if (m) {
+        const k = m[1];
+        // 神经塔开关由启动脚本/PM2 注入，.env 不得反向覆盖（否则 NEURAL_ENGINE=0 会静默关塔）。
+        if (k.indexOf('NEURAL_') === 0 && process.env[k] !== undefined) return;
+        process.env[k] = m[2].replace(/^["']|["']$/g, '');
+      }
     });
   }
 } catch (e) {}

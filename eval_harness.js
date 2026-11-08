@@ -31,9 +31,10 @@ const _defaultModel = (() => {
   return path.join(__dirname, '..', 'ml-pipeline', 'models', 'reallog_finetuned.esmm.json');
 })();
 const MODEL = A.model || process.env.NEURAL_MODEL || _defaultModel;
-const FILE = A.file || (A.data === 'criteo'
-  ? 'd:/训练数据/AI广告/ml-pipeline/sample/criteo_sample.txt'
-  : 'd:/训练数据/AI广告/ml-pipeline/sample/reallog_sample.csv');
+// 2026-11-08：去掉本机 Windows 绝对路径 —— CI 在 ubuntu 上只 checkout bidder 一个仓库，
+// 旧默认值必然 ENOENT。默认改为仓库内 data/，仍可用 --file / EVAL_FILE 显式指定任意路径。
+const FILE = A.file || process.env.EVAL_FILE
+  || path.join(__dirname, 'data', A.data === 'criteo' ? 'criteo_sample.txt' : 'reallog_v6.csv');
 const LIMIT = Number(A.limit || 30000);
 // 留出集起点：与 finetune 的 --limit 配套（前 N 行训练、之后的行留样）。
 // 不切分的话"用训练集自评"会得到虚高的 AUC，门槛就失去意义。
@@ -64,8 +65,11 @@ const CALIB_ID_CVR = A['calib-id-cvr'] || 'neural:cvr';
 // 三选一：logit_platt（默认，logit 空间温度缩放，ECE 与排序两头兼顾） / platt（概率空间） / isotonic（ECE 最优但丢顶端排序）
 const CALIB_METHOD = (A['calib-method'] || process.env.EVAL_CALIB_METHOD || 'logit_platt').toLowerCase();
 
-// 与在线 bidding 完全一致的 translateRow（特征工程对齐），load() 内含 provenance 白名单
-const NEURAL = A.neural || 'd:/训练数据/AI广告/marketing-agent/agent-core/model/neural_cvr';
+// 与在线 bidding 完全一致的 translateRow（特征工程对齐），load() 内含 provenance 白名单。
+// 2026-11-08：默认改为【仓库内】ml/neural_runtime.js —— 旧默认值是本机 Windows 绝对路径，
+// 指向另一个独立 git 仓库，ubuntu runner 上必然 MODULE_NOT_FOUND。
+// 仍可用 --neural <path> 显式指定做 A/B 对照，但必须与在线共用同一份特征契约。
+const NEURAL = A.neural || path.join(__dirname, 'ml', 'neural_runtime.js');
 let neural;
 try { neural = require(NEURAL); } catch (e) { console.error('无法加载神经引擎: ' + NEURAL + ' — ' + e.message); process.exit(2); }
 

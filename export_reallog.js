@@ -28,12 +28,18 @@
 //   provenance          导出侧固定 real-db-reallog，防止拼接公开集时来源混淆
 // ⚠ 右删失样本不能当作 LTV=0 训练；ltv_head.js 会按此列过滤主标签。
 //
+// 2026-11-08 追加 group_key（同样追加在 CSV 末尾）：设备标识的加盐哈希，
+// 供 ltv_head.js --group-by group_key 做【整组时序留出】。同一设备的多条曝光共享
+// freq / camp_ctr / truecrowd 等历史特征，按「末尾 N 行」切留出会泄漏。
+// 这是把游戏竞赛集上验证过的评估方法迁移到自有域（方法可迁移，权重不可迁移）。
+//
 // 用法：
 //   node export_reallog.js --dry                 预演（打印行数与正负样本比，不写文件）
 //   node export_reallog.js --out data/reallog_real.csv
 //   node export_reallog.js --days 30 --min-rows 2000
 'use strict';
 const fs = require('fs'), path = require('path');
+const crypto = require('crypto');
 const mysql = require('mysql2/promise');
 
 const ep = path.join(__dirname, '.env');
@@ -63,6 +69,13 @@ const LTV_HORIZONS = [7, 30, 180];
 const LTV_HORIZON = Number(A['ltv-horizon'] || 7);
 if (!LTV_HORIZONS.includes(LTV_HORIZON)) { console.error('--ltv-horizon 只支持 7 / 30 / 180'); process.exit(2); }
 const DAY_MS = 86400000;
+// 整组时序留出的分组键：只输出加盐 SHA-256 前缀，绝不把 device_id 原文写进 CSV。
+// device_id 为空时退化为 imp_id，让这些曝光各自独立成组，避免空值扎堆成一个巨型组。
+function groupKeyOf(w) {
+  const raw = String(w.device_id || '').trim() || String(w.imp_id || 'unknown');
+  return crypto.createHash('sha256').update('applink:reallog:group:' + raw)
+    .digest('hex').slice(0, 16);
+}
 const FMT2CRE = { banner: 'A', interstitial: 'B', rewarded: 'C', rewarded_video: 'C', native: 'D', splash: 'B', icon: 'D', push: 'D', playable: 'C' };
 // 若 ad_format 本身已经是 A~D（影子流量/采集链路就是按 A~D 上报的），必须原样透传。
 // 否则 'A'/'B'/'C' 会被当成未知格式一律落到 'D'，创意维度（规律里权重最大的项之一）在导出时被整个抹平，
@@ -139,14 +152,15 @@ const convLog = require('./conv_log_schema');   // 收入回传可信来源/币�
   // ── pLTV 标签：按曝光聚合「有金额」的转化回传 ────────────────────────────
   // 只取 amount>0 的转化事件：0 金额互动转化（rewarded_complete 等）是转化概率的正样本，
   // 但【不是】收入，混进 LTV 标签会把价值塔系统性拖向 0（与在线 learn() 同一条纪律）。
-  // user_revenue_event 只有 subject_hash、没有 imp_id，无法直接对齐一次曝光，故此处不并入。
+  // 2026-11-08：user_revenue_event 已由 growth_attrib.mirrorRevenue() 幂等补出 imp_id 列，
+  // 旧口径「该表没有 imp_id、无法对齐曝光」已作废；该表现在按曝光并入（见下方补充循环）。
   // 只把【来源可信 + 币种可解释】的金额计入 LTV 标签。
   // 联调/自测回传（source=self_test 或历史空值）与未折算的外币一律排除，
   // 否则 provenance=real-db-reallog 会把测试金额冒充真实收入（2026-11-07 库里
   // 35 笔 appsflyer/purchase 全是脚本造的 12.50/6.60/9.90）。
   const revByImp = new Map();
   const labelSourceByImp = new Map();
-  const revenueStats = { total: 0, trusted: 0, untrusted_source: 0, fx_unresolved: 0 };
+  const revenueStats = { total: 0, trusted: 0, untrusted_source: 0, fx_unresolved: 0, from_revenue_event: 0 };
   for (let i = 0; i < impIds.length; i += 5000) {
     const part = impIds.slice(i, i + 5000);
     if (!part.length) continue;
@@ -173,6 +187,35 @@ const convLog = require('./conv_log_schema');   // 收入回传可信来源/币�
         amount: lab.amount_cny,
         at: new Date(r.created_at).getTime(),
       });
+    }
+  }
+
+  // ── 补充源：user_revenue_event 按 imp_id 并入 reallog 的 LTV 标签（2026-11-08）────
+  // ⚠ 双计纪律：mirrorRevenue() 与 insertConversion() 落在同一次 counted 分支，
+  //   是【同一笔收入】的两个落点（source 都是 attrib）。两边相加会让 pLTV 标签凭空翻倍。
+  // 因此：conv_log 是入账权威，只有「conv_log 没有可信金额」的曝光才用收入事件补，
+  // 补充行同样过 labelOf 的来源闸门，并单独计数写进导出日志（不静默改数）。
+  // 老库无该表 / 无 imp_id 列时整段跳过，不打断导出。
+  for (let i = 0; i < impIds.length; i += 5000) {
+    const part = impIds.slice(i, i + 5000);
+    if (!part.length) continue;
+    let rows = [];
+    try {
+      const [r] = await pool.query(
+        `SELECT imp_id, amount_cny, currency, source, occurred_at FROM user_revenue_event
+         WHERE imp_id <> '' AND amount_cny > 0 AND imp_id IN (${part.map(() => '?').join(',')})`, part);
+      rows = r || [];
+    } catch (e) { break; }
+    for (const r of rows) {
+      if (revByImp.has(r.imp_id)) continue;                 // 已有可信 conv_log 金额，绝不叠加
+      const lab = convLog.labelOf({ amount: r.amount_cny, currency: 'CNY', source: r.source || 'attrib' });
+      if (!lab.ok || !lab.amount_cny) continue;
+      const at = new Date(r.occurred_at).getTime();
+      if (!Number.isFinite(at)) continue;
+      revenueStats.from_revenue_event++;
+      if (!revByImp.has(r.imp_id)) revByImp.set(r.imp_id, []);
+      revByImp.get(r.imp_id).push({ amount: lab.amount_cny, at });
+      labelSourceByImp.set(r.imp_id, 'revenue_event');
     }
   }
 
@@ -254,7 +297,7 @@ for (const w of wins) {
   // 新列一律追加在末尾：readRealLog 按【列名】取值，旧 ctr/cvr 训练读到的槽位不变。
   const lines = ['industry,goal,channel,creative,bid,hour,crowd,adunit,os,ctag,freq,camp_ctr,cre_ctr,pub_ctr,dow,pub_adnet,truecrowd,' +
     'ai_moment,ai_modality,ai_turn,ai_depth,ai_cge,ai_dur,ai_retry,ai_tool,ai_units,ai_edit,ai_interrupt,ai_intent,clicked,converted,' +
-    'ltv_d7,ltv_d30,ltv_d180,ltv_horizon_days,ltv_censored,provenance,label_source'];
+    'ltv_d7,ltv_d30,ltv_d180,ltv_horizon_days,ltv_censored,provenance,label_source,group_key'];
   // 点击数改为循环内直接累加。旧实现靠 CSV 行的字符串后缀猜最后两列，追加 pLTV 列后
   // 后缀恒不匹配 → 点击率会被误报成 0（看起来像流量没了）。
   let clickCount = 0, paidRows = 0, ltvSum = 0, censoredRows = 0;
@@ -307,7 +350,8 @@ for (const w of wins) {
       f4(w.ai_edit), f4(w.ai_interrupt), f4(w.ai_intent),
       clicked, converted,
       ltvs[7].toFixed(2), ltvs[30].toFixed(2), ltvs[180].toFixed(2),
-      LTV_HORIZON, censored, 'real-db-reallog', labelSourceByImp.get(w.imp_id) || 'none'].join(','));
+      LTV_HORIZON, censored, 'real-db-reallog', labelSourceByImp.get(w.imp_id) || 'none',
+      groupKeyOf(w)].join(','));
   }
 
   const total = lines.length - 1;
@@ -320,6 +364,8 @@ for (const w of wins) {
   console.log('  金额回传         = ' + revenueStats.total + ' 行 → 可信 ' + revenueStats.trusted
     + ' 行（排除：来源未标记/联调 ' + revenueStats.untrusted_source
     + '、币种未解 ' + revenueStats.fx_unresolved + '）');
+  console.log('  收入事件补充     = ' + revenueStats.from_revenue_event
+    + ' 行（user_revenue_event 按 imp_id 补；conv_log 已可信的曝光不叠加，防双计）');
   console.log('  pLTV 标签(' + LTV_HORIZON + '天)  = 有金额 ' + paidRows + ' 行 / ¥' + ltvSum.toFixed(2)
     + '   右删失 ' + censoredRows + ' 行（不进主标签训练）');
   if (!revenueStats.trusted) {

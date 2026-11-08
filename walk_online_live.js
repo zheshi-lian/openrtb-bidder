@@ -6,7 +6,7 @@
 const fs = require('fs');
 const BASE = 'https://dellai.xyz';
 const LOCAL = 'http://127.0.0.1:8080';
-const OUT = 'd:/训练数据/AI广告/openrtb-bidder/tmp_walk_20261016.json';
+const OUT = require('path').join(__dirname, 'tmp_walk_20261016.json');
 const N = Number(process.argv[2] || 100), CONC = Number(process.argv[3] || 10);
 const STAMP = Date.now().toString().slice(-6);
 const R = { ts: new Date().toISOString(), base: BASE, steps: [], latency: {}, notes: [] };

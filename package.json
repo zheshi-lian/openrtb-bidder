@@ -29,7 +29,7 @@
     "export:reallog": "node export_reallog.js --out data/reallog_v6.csv --imp-prefix rl5",
     "accumulate:rule": "node gen_reallog_rule.js 30000 250 --prefix rl4",
     "tag:creatives": "node tag_creatives.js",
-    "finetune:real": "node tag_creatives.js && node export_reallog.js --out data/reallog_v4.csv --imp-prefix rl4 --min-rows 3000 && node ../ml-pipeline/finetune.js --data reallog --file data/reallog_v4.csv --holdout 6000 --epochs 8 --batch 128 --lr 0.01 --real --out models/production.esmm.json",
+    "finetune:real": "node -e \"require('fs').mkdirSync('models/candidates',{recursive:true})\" && node tag_creatives.js && node export_reallog.js --out data/reallog_v4.csv --imp-prefix rl4 --min-rows 3000 && node ../ml-pipeline/finetune.js --data reallog --file data/reallog_v4.csv --holdout 6000 --epochs 8 --batch 128 --lr 0.01 --real --out models/candidates/reallog_finetuned.esmm.json",
     "restart": "..\\_launch8080.bat > \"%TEMP%\\_restart8080.log\" 2>&1 & type \"%TEMP%\\_restart8080.log\""
   },
   "dependencies": {

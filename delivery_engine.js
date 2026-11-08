@@ -25,11 +25,14 @@ function attachPool(p) { pool = p; }
 //   默认只算不算选（shadow 双跑）：真实赢家仍由既有规则产生，同时记录"若按 eCPM' 排序赢家会是谁"，
 //   运营在 /metrics 看 ecpm_prime_shadow_diff / same 的比例，确认收益后再按垂类灰度开启。
 //   直接默认开启等于拿全站流量做无对照实验 —— 这是本模块最容易犯的错。
+// 放行闸门（需求 R2）：env 只表达「想切正赛」，基线签收才表达「授权」。
+// 未签收时即使 ECPM_PRIME_RANK=1 也仍然只算不选，避免改个环境变量就绕开评估流程。
+const releaseGate = require('./release_gate');
 const ON = {
   d: process.env.ECPM_DELIVERY !== '0',       // 交付系数 D
   c: process.env.ECPM_COMPLIANCE !== '0',     // 合规系数 C
   ux: process.env.ECPM_UX !== '0',            // 体验成本 UX_cost
-  rank: process.env.ECPM_PRIME_RANK === '1',  // 竞价排序真正采用 eCPM'（默认 0 = 只算不选，双跑对照）
+  rank: process.env.ECPM_PRIME_RANK === '1' && releaseGate.allow('ecpm_prime'),  // 默认 0 = 只算不选，双跑对照
   log: process.env.ECPM_FACTOR_LOG === '1',   // 因子明细落库（默认关，避免写入放大）
 };
 

@@ -1,18 +1,16 @@
 'use strict';
-/* 让每个 App 的广告位上出现【别人】的广告（不是自己投自己）：
- * 用平台真实的「媒体屏蔽广告主」能力（pub_advertiser_block）把每个域名自己的广告主屏蔽掉。
- * 这同时演示了产品功能：媒体有权拉黑某个广告主，其全部计划不参与本站竞价。
- *   aiwriter.demo.app  → 屏蔽「AI 写作助手」自己
- *   familyhw.demo.app  → 屏蔽「AI 写作助手」+「家庭作业本」（它是同一家的另一个 App）
- *   两个家庭日历客户不屏蔽任何人 → 它们的广告可以出现在前两个 App 上
+/* demo 演示脚本：给 aiwriter.demo.app / familyhw.demo.app 配 pub_advertiser_block，
+ * 让这几个 demo 域名的广告位上出现其它主体的广告，用来演示「媒体可拉黑广告主」功能。
+ * ⚠ 这些规则只针对 demo 主体，不是平台口径：跨产品 / 跨主体交叉投放是有价值的，
+ *   平台不禁止自营产品互相投放；是否屏蔽由媒体自己在后台决定。
  */
 const mysql = require('mysql2/promise');
 (async () => {
   const p = await mysql.createPool({ host: '127.0.0.1', port: 3306, user: 'test', password: 'test@fftime', database: 'zhuque', connectionLimit: 2 });
   const rules = [
-    ['aiwriter.demo.app', 'DemoAI 写作助手（B 类示例客户）', '演示：本站不接自己的广告，让位给真实第三方广告主'],
-    ['familyhw.demo.app', 'DemoAI 写作助手（B 类示例客户）', '演示：同一家的另一个 App，交叉投放不计入真实跨主体'],
-    ['familyhw.demo.app', '家庭作业本（B 类示例客户）', '演示：本站不接自己的广告，让位给真实第三方广告主'],
+    ['aiwriter.demo.app', 'DemoAI 写作助手（B 类示例客户）', 'demo 演示：屏蔽自家广告主，让位给其它主体'],
+    ['familyhw.demo.app', 'DemoAI 写作助手（B 类示例客户）', 'demo 演示：屏蔽同主体另一个 App'],
+    ['familyhw.demo.app', '家庭作业本（B 类示例客户）', 'demo 演示：屏蔽自家广告主，让位给其它主体'],
   ];
   for (const [pub, adv, reason] of rules) {
     // 注意：pub_advertiser_block 只有 (id,publisher,advertiser,reason,created_by,created_at)，没有 enabled/note
