@@ -381,9 +381,13 @@ async function scoreOwnDemand(brArg, opts = {}) {
         if (_vidLike || _fmtReq2 === 'ai_task') {
           const _cfmt = campaignStore.formatsOf(c.id);
           // rewarded 的取材口径与 routes_ssp 胜出后一致：rw_interactive（互动解锁）> rewarded（视频）> 'any'
+          // ai_task 例外（2026-11-11）：成交闸 NO_TASK_CREATIVE 要求 content 必须是
+          // {question, options[≥2]} 的任务 JSON，'any' 素材是 HTML/链接，永远满足不了。
+          // 旧口径把 any 当万能覆盖 → 只有 any 素材的计划赢下 ai_task，再被成交闸拦掉，
+          // 本该让给真有任务素材的计划却整场 no-bid（实测 winner #245 仅 1 条 any 素材）。
           const _covered = _cfmt && (_fmtReq2 === 'rewarded'
             ? (_cfmt.has('rewarded') || _cfmt.has('rw_interactive') || _cfmt.has('any'))
-            : (_cfmt.has(_fmtReq2) || _cfmt.has('any')));
+            : (_fmtReq2 === 'ai_task' ? _cfmt.has('ai_task') : (_cfmt.has(_fmtReq2) || _cfmt.has('any'))));
           if (!_covered) { _skip('no_creative_format'); continue; }
         }
       }

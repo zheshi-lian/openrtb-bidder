@@ -599,8 +599,40 @@ async function runOne(fmt, simulate){
   return true;
 }
 
-/* ===== 激励视频：播放 + tracking + OMID + 结算 ===== */
+/* ===== 激励视频：播放 + tracking + OMID + 结算 =====
+ * 2026-11-11：服务端自 2026-10-31 起优先下发「真片 + 互动」HTML（ext.rw_interactive=1，
+ * 带 rw_video / rw_video_sec / rw_duration_sec），不再是纯 VAST。赢家在互动计划与视频计划之间
+ * 切换时，只认 VAST 的旧渲染会报「VAST 解析失败」——看上去就是"视频广告又不可用了"。
+ * 两条路径都保留：互动真片走 video + iframe + 服务端裁决结算；纯视频仍走原 VAST 链路。 */
 async function renderRewarded(render,r,simulate){
+  const ext=r.ext||{}, adm=String(r.bid.adm||'');
+  if(Number(ext.rw_interactive)===1 && adm.indexOf('<')>=0){
+    const totalSec=Number(ext.rw_duration_sec)||Number(ext.rw_video_sec)||12;
+    log(`[rewarded] 真片+互动 · kind=${ext.rw_kind||'-'} 成片=${ext.rw_video||'无'} 片长=${ext.rw_video_sec||0}s 总时长=${totalSec}s`,'y');
+    render.innerHTML='';
+    const tip=document.createElement('div');
+    tip.style.cssText='font-size:12px;color:#a7f3d0;margin-bottom:6px';
+    tip.textContent='激励位 · 真片 + 互动解锁（服务端下发 HTML，非 VAST）';
+    render.appendChild(tip);
+    if(ext.rw_video){
+      const v=document.createElement('video');
+      v.controls=true; v.muted=true; v.autoplay=true; v.setAttribute('playsinline','');
+      v.src=ext.rw_video; v.style.cssText='width:100%;max-height:220px;border-radius:8px;background:#000';
+      render.appendChild(v);
+    }
+    const box=document.createElement('iframe');
+    box.setAttribute('sandbox','allow-scripts allow-same-origin');
+    box.style.cssText='width:100%;height:260px;border:0;border-radius:8px;background:#fff;display:block';
+    box.srcdoc=adm;
+    render.appendChild(box);
+    const impid=r.id, cid=ext.cid, dur=totalSec*1000;
+    const done=()=>settle(impid,cid,dur,dur,true);
+    if(simulate) return await done();
+    const btn=document.createElement('button');
+    btn.className='ghost'; btn.textContent='完成互动 → 结算'; btn.style.marginTop='6px'; btn.onclick=done;
+    render.appendChild(btn);
+    return true;
+  }
   const v=r.bid.adm? parseVast(r.bid.adm):null;
   if(!v||!v.mediaUrl){ render.textContent='VAST 解析失败'; return false; }
   log(`[rewarded] VAST ${v.ver} · AdVerifications=${v.omid} · 时长 ${v.duration} · media=${v.mediaUrl.slice(0,40)}…`);
