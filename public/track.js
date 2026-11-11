@@ -171,6 +171,9 @@
       });
   }
 
+  // 2026-11-11 根治：navigator.sendBeacon 的返回值只表示「浏览器接收了请求」，
+  // 既读不到响应码也读不到 body.ok；此前 DB 挂掉 / 端点 5xx 时页面照样判定发送成功，
+  // 短会话事件就此无声蒸发。改为 fetch + 显式校验 r.ok 与 d.ok，失败方由 flush 持久化补发。
   function send(batch) {
     // 首次触点放在批次级而不是每个事件里：同一个浏览器内它是常量，逐事件重复纯属浪费
     var payload = JSON.stringify({
@@ -181,31 +184,50 @@
       ft_ts: FT ? FT.ts : 0,
       events: batch
     });
-    try {
-      if (navigator.sendBeacon) {
-        return navigator.sendBeacon('/api/apps/telemetry/events', new Blob([payload], { type: 'application/json' }));
-      }
-    } catch (e) {}
-    fetch('/api/apps/telemetry/events', {
+    return fetch('/api/apps/telemetry/events', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: payload, keepalive: true
-    }).catch(function () {});
-    return true;
+    }).then(function (r) {
+      if (!r.ok) return false;
+      return r.json().then(function (d) { return !!(d && d.ok); }).catch(function () { return false; });
+    }).catch(function () { return false; });
   }
 
+  var inflight = false, sendFailures = 0;
   function flush(sync) {
-    if (!queue.length) return;
-    if (!KEY) {
-      // 2026-11-04：此前此处直接 return——短会话关页 = 队列静默蒸发。现在持久化待补发。
-      window.__trackPending = (window.__trackPending || 0) + queue.length;
-      try { if (!window.__trackPendingWarned) { window.__trackPendingWarned = 1; console.warn('[track] key 未就绪，' + queue.length + ' 条事件已持久化待补发'); } } catch (e) {}
+    if (!queue.length || inflight) return;
+    // 关页只做持久化：在途 fetch 的结果无法被本页确认，发起它反而会造成
+    // 「服务端已落库 + 本地仍待补发」的重复。下次加载由 restorePending 补发一次。
+    if (sync || !KEY) {
+      if (!KEY) {
+        // 2026-11-04：此前此处直接 return——短会话关页 = 队列静默蒸发。
+        window.__trackPending = (window.__trackPending || 0) + queue.length;
+        try { if (!window.__trackPendingWarned) { window.__trackPendingWarned = 1; console.warn('[track] key 未就绪，' + queue.length + ' 条事件已持久化待补发'); } } catch (e) {}
+      }
       savePending();
       return;
     }
-    var batch = queue.splice(0, 30);
-    var ok = send(batch);
-    if (!ok && !sync) queue = batch.concat(queue);   // beacon 拒收（队满等）：塞回下次再发
-    if (queue.length) scheduleFlush();
+    inflight = true;
+    var batch = queue.slice(0, 30);      // 确认落库前不移除，失败时整批仍在 queue 里
+    send(batch).then(function (ok) {
+      inflight = false;
+      if (ok) {
+        queue = queue.slice(batch.length);
+        sendFailures = 0;
+        if (!queue.length) { try { localStorage.removeItem(PENDING_KEY); } catch (e) {} }
+        else scheduleFlush();
+      } else {
+        sendFailures++;
+        savePending();                 // 整批仍在 queue，完整写入待补发
+        try { console.warn('[track] 上报失败，' + batch.length + ' 条事件已持久化待补发'); } catch (e) {}
+        var wait = Math.min(60000, 4000 * Math.pow(2, Math.min(sendFailures, 4)));
+        setTimeout(function () { flush(false); }, wait);
+      }
+    }, function () {
+      inflight = false;
+      savePending();
+      setTimeout(function () { flush(false); }, 8000);
+    });
   }
 
   function scheduleFlush() {
@@ -216,6 +238,8 @@
   function track(event, props) {
     try {
       queue.push({
+        // 稳定事件 ID：失败重试/断电续传复用同一批对象，服务端据此幂等去重
+        eid: 'e_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10),
         event: event,
         path: location.pathname,
         ref: document.referrer ? document.referrer.slice(0, 180) : '',
@@ -232,7 +256,7 @@
   restorePending();
   window.alTrack = track;
   try {
-    window.addEventListener('pagehide', function () { flush(true); savePending(); });
+    window.addEventListener('pagehide', function () { savePending(); });
   } catch (e) {}
   track('page_view', { page: location.pathname });
 

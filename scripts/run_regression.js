@@ -81,6 +81,9 @@ const CORE = [
   { f: 'scripts/verify_doc_ssot.js', note: '文档事实 SSOT（BP 静态事实/状态词/指针与代码真源一致）' },
   // 2026-11-09 出价单位契约：bidFor 三目标统一返回 CPM micros，防 ROAS/CPA 分支 per-impression 量纲漂移
   { f: 'scripts/verify_bid_units.js', note: '出价单位契约（ROAS/CPA/CPM 均返回 CPM micros）' },
+  // 2026-11-11 数据链路心跳：JSON 列精确去重 / 快照口径标注 / 行数归零与下降守门 /
+  // DB 故障可见 / SDK 写失败不谎报成功 / 前端确认落库后再出队（纯本地 + mock pool）
+  { f: 'scripts/verify_data_heartbeat.js', note: '数据链路心跳与完整性守门' },
 ];
 
 // ── OPTIONAL：依赖外部条件，失败只告警 ──────────────────────────────────────

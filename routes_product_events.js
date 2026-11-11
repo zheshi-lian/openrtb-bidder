@@ -86,6 +86,23 @@ function cleanProps(p) {
 
 function dayStr(d) { return new Date(d || Date.now()).toISOString().slice(0, 10); }
 
+/* 批次重试幂等键（2026-11-11）：track.js 发送失败时保留整批重试，若服务端已落库但
+ * 响应丢失，重试会把同一批事件再插一遍。故每个事件带稳定 eid（重试复用同一对象），
+ * 服务端据此算出 event_key 走唯一约束；老客户端无 eid 时用 sid|ts|event|path 回落，
+ * 两者皆无则不去重（保持旧行为，不误伤真实重复行为）。 */
+function eventKeyOf(publisher, appName, sid, ev) {
+  const eid = String((ev && ev.eid) || '');
+  if (/^[a-z0-9_-]{6,64}$/.test(eid)) {
+    return crypto.createHash('md5').update(publisher + '|' + eid).digest('hex');
+  }
+  const ts = String((ev && ev.ts) || '');
+  if (!ts) return null;
+  return crypto.createHash('md5').update([
+    publisher, appName, sid, ts,
+    String((ev && ev.event) || ''), String((ev && ev.path) || ''),
+  ].join('|')).digest('hex');
+}
+
 // ── 自有获客渠道归因（2026-10-30）──────────────────────────────────────
 // 缺口：此前平台能帮广告主把 UTM 归因做得很细（attrib_click），但 dellai.xyz 自己的
 // 官网/工具页落地时既不产生也不落库 UTM —— 公域投放后答不了「哪个渠道带来了注册」。
@@ -126,6 +143,8 @@ module.exports = function register(ctx) {
         props JSON NULL,
         day DATE NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        event_key CHAR(32) NULL DEFAULT NULL,
+        UNIQUE KEY uk_pe_event_key (event_key),
         INDEX idx_pe_pub_day (publisher, day),
         INDEX idx_pe_pub_app_day (publisher, app, day),
         INDEX idx_pe_sid (sid)
@@ -146,11 +165,15 @@ module.exports = function register(ctx) {
         ['landing', "VARCHAR(200) NOT NULL DEFAULT ''"],
         // 真人/代理流量分类（2026-11-01）：服务端按 UA 轻量判定（anticheat.classifyUaTraffic），
         // 与竞价侧 bid_win_log.traffic_class 同名同口径；机器流量过半时代，媒体/平台侧也需要看到真人占比。
-        ['traffic_class', "VARCHAR(16) NOT NULL DEFAULT 'unknown'"]
+        ['traffic_class', "VARCHAR(16) NOT NULL DEFAULT 'unknown'"],
+        // 幂等键：前端失败重试会整批重发，服务端必须能认出「同一条事件」。
+        // 历史行 event_key 全为 NULL，MySQL 唯一索引允许多个 NULL，老数据不受影响。
+        ['event_key', 'CHAR(32) NULL DEFAULT NULL']
       ];
       utmReady = (async () => {
         for (const [c, ddl] of cols) await pool.query(`ALTER TABLE app_event ADD COLUMN ${c} ${ddl}`).catch(() => {});
         await pool.query('ALTER TABLE app_event ADD INDEX idx_pe_utm (publisher, utm_source, day)').catch(() => {});
+        await pool.query('ALTER TABLE app_event ADD UNIQUE INDEX uk_pe_event_key (event_key)').catch(() => {});
       })();
     }
     return utmReady;
@@ -237,15 +260,21 @@ module.exports = function register(ctx) {
           String((ev && ev.ref) || '').slice(0, 200),
           dev.device, dev.browser, ip16,
           JSON.stringify(cleanProps(ev && ev.props)), today,
-          ft.utm_source, ft.utm_medium, ft.utm_campaign, ft.utm_term, ft.utm_content, landing, trafficClass]);
+          ft.utm_source, ft.utm_medium, ft.utm_campaign, ft.utm_term, ft.utm_content, landing, trafficClass,
+          eventKeyOf(p.domain, appName, sid, ev)]);
       }
       if (!rows.length) return res.json({ ok: true, accepted: 0 });
       await ensureTable();
-      await pool.query(
+      // 重复批次只跳过、不报错：客户端收到 ok:true 才出队；其它写入错误仍抛 500 触发重试。
+      const [ins] = await pool.query(
         'INSERT INTO app_event (publisher,app,app_id,event,funnel,sid,path,ref,device,browser,ip16,props,day,' +
-        'utm_source,utm_medium,utm_campaign,utm_term,utm_content,landing,traffic_class) VALUES ?',
+        'utm_source,utm_medium,utm_campaign,utm_term,utm_content,landing,traffic_class,event_key) VALUES ?' +
+        ' ON DUPLICATE KEY UPDATE event_key=event_key',
         [rows]);
-      res.json({ ok: true, accepted: rows.length });
+      // accepted 保持旧语义＝本批合法事件数（重试命中唯一键时不新增行，但请求确实被处理了）。
+      // db_affected 仅供诊断：MySQL 对 no-op 的 ON DUPLICATE KEY UPDATE 计数口径随版本而异，
+      // 绝不能拿它当「新增行数」对外报，否则又是一个会漂移的假数字。
+      res.json({ ok: true, accepted: rows.length, db_affected: Number(ins.affectedRows) || 0 });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 
@@ -366,3 +395,6 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 };
+
+// 供回归断言复用纯函数（不改变 register 的默认导出）
+module.exports.eventKeyOf = eventKeyOf;

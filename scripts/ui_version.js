@@ -16,10 +16,22 @@ for (const f of fs.readdirSync(pub)) {
   hashes.set('/' + f, crypto.createHash('md5').update(buf).digest('hex').slice(0, 10));
 }
 
+/* 递归：此前只扫 public 根目录，astro/ tool/ en/horoscope/ toys/ guide/ xhs/ 等子目录
+ * 页面永远拿不到新哈希 —— 改了 track.js 却仍跑旧客户端，埋点修复看似生效实则没有。
+ */
+const SKIP_DIRS = new Set(['node_modules', 'vendor', 'uploads', 'media', 'media_src']);
+function collectHtml(dir, out) {
+  for (const f of fs.readdirSync(dir)) {
+    const full = path.join(dir, f);
+    const st = fs.statSync(full);
+    if (st.isDirectory()) { if (!SKIP_DIRS.has(f)) collectHtml(full, out); }
+    else if (f.endsWith('.html') && !/改前备份|当前版本|_backup/.test(f)) out.push(full);
+  }
+  return out;
+}
+
 let files = 0, refs = 0;
-for (const f of fs.readdirSync(pub)) {
-  if (!f.endsWith('.html') || /改前备份|当前版本/.test(f)) continue;
-  const full = path.join(pub, f);
+for (const full of collectHtml(pub, [])) {
   let s = fs.readFileSync(full, 'utf8');
   const before = s;
   s = s.replace(/\b(src|href)="(\/[^"?#]+)(\?[^"#]*)?"/g, (m, attr, p, q) => {

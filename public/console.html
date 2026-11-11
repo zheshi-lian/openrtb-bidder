@@ -509,8 +509,11 @@ var BASE = location.origin;
  if (!d.length) { el.innerHTML = '<span style="color:#34d399">● 无告警</span>'; return; }
  // 去重聚合（2026-11-05 走查）：同文案告警此前每 10 分钟落一条，100 条里同一句话刷满屏，
  // 真信号（如 LLM 不可用）被淹没。现按 msg 聚合为 ×N 一行 + 最近发生时间，按最新排序。
- var seen = {};
+ // 2026-11-11：心跳已给「链路恢复」的告警打 acknowledged=1。这些条目的 msg 里带着
+ // 触发当时的全表行数快照，继续显示会让运维误以为同一个指标在漂移 —— 折叠为「已恢复」计数。
+ var seen = {}, recovered = 0;
  d.forEach(function (a) {
+ if (Number(a.acknowledged) === 1) { recovered++; return; }
  var k = String(a.msg || '');
  if (!seen[k]) seen[k] = { msg: k, level: a.level, n: 0, latest: '' };
  seen[k].n++;
@@ -526,7 +529,8 @@ var BASE = location.origin;
  '<span style="flex:1">' + escHtml(a.msg || '') + (a.n > 1 ? ' <span class="tag" style="font-size:11px">×' + a.n + '</span>' : '') + '</span>' +
  '<span class="muted" style="flex:0 0 auto">最近 ' + escHtml(fmtT(a.latest).slice(5, 16)) + '</span></div>';
  }).join('') +
- '<div class="muted" style="margin-top:4px">去重后 ' + agg.length + ' 类 / 原始 ' + d.length + ' 条（同文案聚合 · 最多显示 20 类）</div>';
+ '<div class="muted" style="margin-top:4px">去重后 ' + agg.length + ' 类 / 原始 ' + d.length + ' 条' +
+(recovered ? '（另有 ' + recovered + ' 条已恢复，折叠）' : '') + '（同文案聚合 · 最多显示 20 类）</div>';
  }).catch(function () {});
  }
  loadConsoleHealth();

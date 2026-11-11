@@ -219,7 +219,7 @@ app.get('/api/console/report/campaigns', security.requireAuth('admin', 'advertis
 
 // ===== ⑤ 业务告警 + SLO（异常/作弊/业务风险预警；SLO 可断言）=====
 app.get('/api/console/alerts', security.requireAuth('admin'), async (req, res) => {
-  try { const [rows] = await pool.query('SELECT id,level,kind,msg,metric,created_at FROM alerts ORDER BY id DESC LIMIT 100'); res.json(rows); }
+  try { const [rows] = await pool.query('SELECT id,level,kind,msg,metric,created_at,acknowledged FROM alerts ORDER BY id DESC LIMIT 100'); res.json(rows); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/console/slo', security.requireAuth('admin'), async (req, res) => {

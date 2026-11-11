@@ -62,7 +62,7 @@ module.exports = function register(ctx) {
         publishers: pub && pub.n != null ? Number(pub.n) : null,
       };
       // 最近告警（真实的告警流，不是演示条目）——仅管理员
-      const [rows] = await pool.query('SELECT level,kind,msg,created_at FROM alerts ORDER BY id DESC LIMIT 5').catch(() => [[]]);
+      const [rows] = await pool.query("SELECT level,kind,msg,created_at FROM alerts WHERE acknowledged=0 ORDER BY id DESC LIMIT 5").catch(() => [[]]);
       out.incidents = (rows || []).map(r => ({ level: r.level, kind: r.kind, msg: r.msg, at: r.created_at }));
     } catch (e) { out.metrics.error = String(e.message); }
     res.json(out);

@@ -132,6 +132,10 @@ module.exports = function register(ctx) {
     try {
       await ensureTables(pool);
       let devices = 0, events = 0, conversionEvents = 0;
+      // 2026-11-11 根治：此前三处写库全部 `.catch(() => {})`，DB 挂掉时照样返回
+      // ok:true + events:N，接入方以为已落库 —— 故障窗口的数据就这样无声蒸发，且无法补回。
+      // 现在：只有写成功才累加计数；任一写失败返回 503 + retryable:true，让客户端保留本批重试。
+      const writeFailures = [];
       // E4（需求 v1）：此前缺 bundle/fp 的载荷直接 continue —— 返回 200 {ok:true, devices:0, events:0}，
       // 接入方完全无感，以为自己接好了。现在把每一条被丢的载荷及其原因回传（dropped），
       // 但【不改成 400】——真实 SDK 在隐私模式 / 首次冷启动时确实可能没有可归属字段，
@@ -153,41 +157,64 @@ module.exports = function register(ctx) {
           continue;               // 无指纹/无 bundle 的载荷仍丢弃：无法归属也无法频控
         }
         const isSessionStart = n.events.some(e => e.event === 'session_start');
-        const [[dev]] = await pool.query('SELECT id FROM sdk_device WHERE bundle=? AND fp=? LIMIT 1', [n.bundle, n.fp]).catch(() => [[null]]);
-        if (dev && dev.id) {
-          await pool.query(
-            'UPDATE sdk_device SET publisher=COALESCE(NULLIF(?,""),publisher), platform=?, os=?, osv=?, model=?, locale=?, tz=?, screen=?, attrs=?, ip=?, ua=?, sessions=sessions+?, seen_count=seen_count+1 WHERE id=?',
-            [publisher, n.platform, n.os, n.osv, n.model, n.locale, n.tz, n.screen, n.extAttrs, n.privacy ? '' : ip, ua, isSessionStart ? 1 : 0, dev.id]).catch(() => {});
-        } else {
-          await pool.query(
-            'INSERT INTO sdk_device (publisher,bundle,fp,platform,os,osv,model,locale,tz,screen,attrs,ip,ua,sessions) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            [publisher, n.bundle, n.fp, n.platform, n.os, n.osv, n.model, n.locale, n.tz, n.screen, n.extAttrs, n.privacy ? '' : ip, ua, isSessionStart ? 1 : 0]).catch(() => {});
+        let dev = null, deviceOk = true;
+        try {
+          const [dr] = await pool.query('SELECT id FROM sdk_device WHERE bundle=? AND fp=? LIMIT 1', [n.bundle, n.fp]);
+          dev = dr[0] || null;
+        } catch (e) { deviceOk = false; writeFailures.push({ stage: 'sdk_device.select', error: e.message }); }
+        if (deviceOk) {
+          try {
+            if (dev && dev.id) {
+              await pool.query(
+                'UPDATE sdk_device SET publisher=COALESCE(NULLIF(?,""),publisher), platform=?, os=?, osv=?, model=?, locale=?, tz=?, screen=?, attrs=?, ip=?, ua=?, sessions=sessions+?, seen_count=seen_count+1 WHERE id=?',
+                [publisher, n.platform, n.os, n.osv, n.model, n.locale, n.tz, n.screen, n.extAttrs, n.privacy ? '' : ip, ua, isSessionStart ? 1 : 0, dev.id]);
+            } else {
+              await pool.query(
+                'INSERT INTO sdk_device (publisher,bundle,fp,platform,os,osv,model,locale,tz,screen,attrs,ip,ua,sessions) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                [publisher, n.bundle, n.fp, n.platform, n.os, n.osv, n.model, n.locale, n.tz, n.screen, n.extAttrs, n.privacy ? '' : ip, ua, isSessionStart ? 1 : 0]);
+            }
+          } catch (e) { deviceOk = false; writeFailures.push({ stage: 'sdk_device.write', error: e.message }); }
         }
-        devices++;
+        if (deviceOk) devices++;
         // 批量插入事件
         if (n.events.length) {
           const ph = n.events.map(() => '(?,?,?,?,?,?,?,?,?)').join(',');
           const vals = n.events.flatMap(e => [publisher, n.bundle, n.fp, e.event, e.props, n.sessionId, n.appVersion, n.privacy ? 1 : 0, e.ts]);
-          await pool.query(
-            'INSERT INTO sdk_event (publisher,bundle,fp,event,props,session_id,app_version,privacy_mode,ts) VALUES ' + ph, vals).catch(() => {});
-          events += n.events.length;
-          // 2026-11-08 接线判定：这里【刻意不镜像】conv_log / attrib_event。
-          // SDK 行为事件是端侧信号：没有 imp_id，也没有服务端归因窗口/去重/裁决，
-          // 直接落转化会造出「没有曝光的幽灵转化」并绕过双通道去重纪律。
-          // 转化入账只走 /api/track/conversion、POST /api/attrib/event、MMP postback 三个服务端入口
-          // （反向镜像在 conv_log_schema.mirrorToAttrib，event_key 按 imp_id+event 幂等）。
-          // 这里只按事件字典把 conversion 标记回显给接入方，让他们看得见「哪些事件会计转化」，不写库。
-          conversionEvents += n.events.filter(function (e) {
-            const d = eventDict.EVENT_DICT[e.event];
-            return !!(d && d.conversion);
-          }).length;
-          // E3：立刻置位该媒体的「有事件」闸门，否则竞价侧要等 pubHasEvents 的 5 分钟负缓存
-          // 过期才开始消费 —— 验收口径是「埋点后 1 分钟内 intent_rt 非空」。
-          if (publisher) eventDict.notePubEvents(publisher);
+          try {
+            await pool.query(
+              'INSERT INTO sdk_event (publisher,bundle,fp,event,props,session_id,app_version,privacy_mode,ts) VALUES ' + ph, vals);
+            // 只有真正落库才计数 / 才回显转化标记 / 才置媒体闸门，否则等于凭空造数据
+            events += n.events.length;
+            // 2026-11-08 接线判定：这里【刻意不镜像】conv_log / attrib_event。
+            // SDK 行为事件是端侧信号：没有 imp_id，也没有服务端归因窗口/去重/裁决，
+            // 直接落转化会造出「没有曝光的幽灵转化」并绕过双通道去重纪律。
+            // 转化入账只走 /api/track/conversion、POST /api/attrib/event、MMP postback 三个服务端入口
+            // （反向镜像在 conv_log_schema.mirrorToAttrib，event_key 按 imp_id+event 幂等）。
+            // 这里只按事件字典把 conversion 标记回显给接入方，让他们看得见「哪些事件会计转化」，不写库。
+            conversionEvents += n.events.filter(function (e) {
+              const d = eventDict.EVENT_DICT[e.event];
+              return !!(d && d.conversion);
+            }).length;
+            // E3：立刻置位该媒体的「有事件」闸门，否则竞价侧要等 pubHasEvents 的 5 分钟负缓存
+            // 过期才开始消费 —— 验收口径是「埋点后 1 分钟内 intent_rt 非空」。
+            if (publisher) eventDict.notePubEvents(publisher);
+          } catch (e) {
+            writeFailures.push({ stage: 'sdk_event.insert', count: n.events.length, error: e.message });
+          }
         }
       }
       if (strict && devices === 0 && dropped.length) {
         return res.status(400).json({ error: 'MISSING_FIELD', field: dropped[0].field, dropped, detail: dropped[0].reason });
+      }
+      if (writeFailures.length) {
+        console.error('[sdk_collect] STORAGE_FAILURE failed=' + writeFailures.length + ' ' + JSON.stringify(writeFailures.slice(0, 3)));
+        return res.status(503).json({
+          ok: false, error: 'STORAGE_UNAVAILABLE', retryable: true,
+          devices, events, conversion_events: conversionEvents,
+          failed: writeFailures.length, write_failures: writeFailures.slice(0, 10),
+          dropped, missing_optional: missingOptional,
+          hint: '部分/全部事件未落库：请保留本批 payload 并重试，切勿按 ok:true 计数',
+        });
       }
       res.json({ ok: true, devices, events, conversion_events: conversionEvents,
         conversion_note: '本端点只采集端侧行为事件，不计转化；转化须由服务端入口 (/api/track/conversion、/api/attrib/event、MMP postback) 带 imp_id 回传',

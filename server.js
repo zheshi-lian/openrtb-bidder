@@ -3446,7 +3446,7 @@ async function checkAlerts() {
     } catch (e) {}
     // 媒体自定义规则（P3）：平台基线盯平台，媒体自己的填充率/eCPM 阈值由媒体自己定
     await evalPublisherRules();
-  } catch (e) {}
+  } catch (e) { console.error('[checkAlerts] ROUND_FAILED 本轮巡检异常，下游告警可能缺失:', e.message); }
 }
 
 // ===== P3 实时告警：媒体可配规则 + SSE 实时推送 =====
@@ -4212,7 +4212,7 @@ if (budgetTuner) {
   // 起因：埋点平台化上线后 app_event 全库 0 条、无任何机制告警（外部走查才发现）。
   // 核心表"有历史数据但停止写入"→ alerts 表（console 告警面板可见）+ 外推机器人。
   require('./data_heartbeat').scheduleHeartbeat({ pool, pushAlert: pushAlertWebhook });
-  console.log('[platform] data_heartbeat scheduled (every 10min, 7 tables)');
+  console.log('[platform] data_heartbeat scheduled (every 10min, 9 tables, integrity guarded)');
   // budget-tune run/log 两条已并入 routes_admin_misc.js（批E）；调度器与 data_heartbeat 留守本块。
 
 }
