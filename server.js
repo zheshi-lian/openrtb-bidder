@@ -3441,6 +3441,9 @@ async function checkAlerts() {
           const metric = { provider: st.provider, healthy: st.healthy, last_probe_ok: !!(st.lastProbe && st.lastProbe.ok === true) };
           await pool.query("INSERT INTO alerts (level,kind,msg,metric) VALUES ('warn','llm_down',?,?)", [msg, JSON.stringify(metric)]).catch(() => {});
           pushAlertWebhook({ level: 'warn', kind: 'llm_down', msg, metric });
+        } else if (st) {
+          // LLM 已恢复：自动回执残留的 llm_down 告警，避免瞬时抖动越积越多（端点健康后无需人工清理）
+          await pool.query("UPDATE alerts SET acknowledged=1 WHERE kind='llm_down' AND acknowledged=0").catch(() => {});
         }
       }
     } catch (e) {}

@@ -26,8 +26,10 @@
 
 const TABLES = [
   // 表名              时间列         静默阈值      说明（告警文案用）
-  { table: 'bid_req_log',   col: 'created_at', after_h: 2,  label: '竞价请求' },
-  { table: 'bid_win_log',   col: 'created_at', after_h: 2,  label: '竞价胜出' },
+  // 竞价表阈值放宽到 6h：本平台实时竞价源单一(dellai.xyz)，低峰常出现 2-3h 自然空档，
+  // 2h 阈值会把"自然空闲"误报成"链路静默"；6h 仍能捕获真正的长中断。
+  { table: 'bid_req_log',   col: 'created_at', after_h: 6,  label: '竞价请求' },
+  { table: 'bid_win_log',   col: 'created_at', after_h: 6,  label: '竞价胜出' },
   { table: 'conv_log',      col: 'created_at', after_h: 72, label: '转化回传' },
   { table: 'app_event',     col: 'created_at', after_h: 24, label: '产品埋点(telemetry)' },
   // 无 MMP 客户时 attrib_event 合理静默（回传全靠客户配置），阈值放宽到 7 天防常态噪声
@@ -228,9 +230,13 @@ function scheduleHeartbeat(deps) {
       }
 
       if (verdict === 'stale') {
-        const inserted = await emit('warn', 'data_freshness', SQL_FRESH,
-          ['warn', 'data_freshness', msg, JSON.stringify(metric), COOLDOWN_H, t.table], metric);
-        if (inserted) console.warn('[data_heartbeat]', msg);
+        // 仅对「近期(7 天内)仍有流量」的表告警静默：自然低峰(如深夜 2-3h 无竞价)不该报"链路静默"；
+        // 而 7 天以上完全无数据的休眠表也不应持续刷屏(其历史告警保留在库内即可)。
+        if (ageH < 168) {
+          const inserted = await emit('warn', 'data_freshness', SQL_FRESH,
+            ['warn', 'data_freshness', msg, JSON.stringify(metric), COOLDOWN_H, t.table], metric);
+          if (inserted) console.warn('[data_heartbeat]', msg);
+        }
       } else {
         // 链路已恢复：归档该表所有未恢复告警，避免面板继续显示过期的快照数字
         try { await pool.query(SQL_ACK, [t.table]); } catch (e) { /* 归档失败不影响主流程 */ }
