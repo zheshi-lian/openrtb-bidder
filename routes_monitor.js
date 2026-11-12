@@ -137,7 +137,9 @@ async function monitorTick(pool, runCheck, opts) {
  * 简报按客户货币排序：① AI 推荐感知（提及度时序）② AI 引荐流量（可计量域名才显示，0 也是基线要如实报）
  * ③ 健康分与整改（支撑动作放最后）。口径纪律：提及度=LLM 模拟答案引擎的代理指标，如实标注；
  * 无数据就写"尚未积累"，不编数。 */
-const AI_REF_RE = 'chatgpt|openai|perplexity|copilot|gemini\\.google|claude\\.ai|poe\\.com|you\\.com';
+// 2026-11-12：词表收敛到 ai_ref_sources.js（SSOT），与埋点落库端同源。
+// 旧词表只有 8 个英文关键词，漏掉豆包/Kimi/通义等中文 AI 与 share 链接的 utm 形态。
+const AI_REF_RE = require('./ai_ref_sources').SQL_REGEXP;
 async function buildGrowthBrief(pool, domain, plan, res, diff) {
   const lines = [];
   // ① AI 推荐感知
@@ -153,7 +155,7 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
       if (withCited && !mentioned) {
         let cited = [];
         try { cited = JSON.parse(withCited.cited_domains).slice(0, 4); } catch (e) {}
-        if (cited.length) lines.push('当前被引用的是：' + cited.join('、') + ' —— 引用位有限，先占位者得（这正是本服务要改的局面）');
+        if (cited.length) lines.push('本轮被引用的域名：' + cited.join('、') + '。0 提及的技术根因是页面缺少可被直接引用的段落式正文与答案型结构化数据，不是「引用位被抢完」；整改动作见 ③。');
       }
     } else {
       lines.push('━━ ① AI 推荐感知 ━━');
@@ -165,11 +167,26 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
   lines.push('━━ ② AI 引荐流量（近 30 天）━━');
   try {
     if (domain === 'dellai.xyz') {
+      // 2026-11-12 口径修复：
+      //   ① 用 COUNT(DISTINCT sid) 计「会话」，不再拿 COUNT(*) 事件行数冒充会话数；
+      //   ② 单列「来源不明」——referrer 与 utm 都为空时无法排除 AI 助手 App 内打开，
+      //      以前直接被算成「非 AI」，是 0 条的结构性成因；
+      //   ③ 0 不再自称「基线」：能测到 1 条已知样本，基线才成立。
       const [tr] = await pool.query(
-        "SELECT COUNT(*) n FROM app_event WHERE created_at >= NOW() - INTERVAL 30 DAY AND (ref REGEXP ? OR utm_source REGEXP ?)",
-        [AI_REF_RE, AI_REF_RE]).catch(() => [[{ n: null }]]);
-      const n = tr && tr[0] ? Number(tr[0].n) : null;
-      lines.push(n == null ? '流量数据暂不可用。' : ('来自 AI 助手的引荐会话事件：' + n + ' 条' + (n === 0 ? '（当前为 0——这是基线，AI 渠道从 0 开始计）' : '')));
+        "SELECT COUNT(DISTINCT CASE WHEN ref REGEXP ? OR utm_source REGEXP ? THEN sid END) n, " +
+        "COUNT(DISTINCT sid) total, " +
+        "COUNT(DISTINCT CASE WHEN (ref IS NULL OR ref='') AND (utm_source IS NULL OR utm_source='') THEN sid END) opaque " +
+        "FROM app_event WHERE created_at >= NOW() - INTERVAL 30 DAY",
+        [AI_REF_RE, AI_REF_RE]).catch(() => [[{ n: null, total: null, opaque: null }]]);
+      const r = tr && tr[0] ? tr[0] : null;
+      const n = r ? Number(r.n) : null;
+      if (n == null) {
+        lines.push('流量数据暂不可用。');
+      } else {
+        lines.push('来自 AI 助手的引荐会话：' + n + ' 个（按 sid 去重）／近 30 天会话合计 ' + Number(r.total) + ' 个');
+        lines.push('来源不明（referrer 与 utm 均为空）：' + Number(r.opaque) + ' 个 —— 无法排除 AI 助手 App 内打开，不计入「非 AI」。');
+        if (n === 0) lines.push('检测器尚未验活：请用带 ?utm_source=chatgpt 的链接自测一次，能计到 1 个会话才算基线成立；在此之前 0 不能当作「AI 渠道没量」的结论。');
+      }
     } else {
       lines.push('本域名尚未接入平台埋点，AI 引荐流量暂无法计量（规划中：接入后随简报逐周呈现）。');
     }
@@ -180,11 +197,14 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
   lines.push('健康分：' + res.finalScore + '/100' + (diff != null ? ('（较上次 ' + (diff >= 0 ? '+' : '') + diff + '）') : '（首次检查）') + ' · ' + (plan === 'pro' ? 'Pro 周检' : '免费月检'));
   lines.push('本次建议：');
   lines.push(...(res.suggestions || []).slice(0, 4).map(s => '· ' + s));
+  if (res.portalProbeNote) lines.push('· ' + res.portalProbeNote);
   lines.push('');
   lines.push('整改后重跑验收：https://dellai.xyz/tool/seo-check.html');
   lines.push('完整趋势与整改清单：https://dellai.xyz/growth-geo.html');
   lines.push('行业基线报告（月更）：https://dellai.xyz/insights/landing-health-2026-11.html');
-  lines.push('（健康分已进入 eCPM′ 质量度微调因子——页面整改直接反映在获客成本上）');
+  // 如实标注：page_quality 因子已接通计算，但生产配置 ECPM_PRIME_RANK=0 是影子模式（只算不选），
+  // 尚不改变真实竞价赢家与获客成本。此前「整改直接反映在获客成本上」是未兑现的承诺。
+  lines.push('（健康分已接入 eCPM′ 的 page_quality 因子计算；当前生产为影子模式，只算不选，暂不改变真实竞价结果或获客成本）');
   return lines;
 }
 

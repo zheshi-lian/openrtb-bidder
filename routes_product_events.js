@@ -27,6 +27,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const aiRef = require('./ai_ref_sources');
 
 const APP_RE = /^[a-z0-9][a-z0-9_-]{1,47}$/;
 const EVENT_RE = /^[a-z0-9_]{1,48}$/;
@@ -250,17 +251,26 @@ module.exports = function register(ctx) {
       const sid = String(b.sid || '').slice(0, 48);
       const today = dayStr();
       const ft = pickUtm(b.utm);                       // 首次触点（track.js 批次级带出）
+      const ftRef = String(b.ft_ref || '').slice(0, 200);  // 首次触点 referrer（track.js 批次级带出）
       const landing = String(b.landing || '').slice(0, 200);
+      // 2026-11-12 修：AI 助手外链常带 rel=noreferrer 或经中转，逐事件 document.referrer 为空，
+      // 但 track.js 把首次触点 referrer 存进了批次级 ft_ref。以前服务端只取 b.landing、不落 ft_ref，
+      // 首触来源就此丢失 → 周报「AI 引荐会话」结构性恒为 0。这里做两件事：
+      //   ① ref 列在逐事件 ref 为空时用 ft_ref 兜底；
+      //   ② utm_source 为空时按 referrer 反推 AI 来源（ai:xxx），无法判定则留空，绝不编造。
       const rows = [];
       for (const ev of events) {
         const name = String((ev && ev.event) || '').toLowerCase();
         if (!EVENT_RE.test(name)) continue;
+        const evRef = String((ev && ev.ref) || '').slice(0, 200);
+        const refFinal = evRef || ftRef;
+        const utmSourceFinal = ft.utm_source || aiRef.aiUtmFromRef(refFinal);
         rows.push([p.domain, appName, a.id, name, funnelOf(name), sid,
           String((ev && ev.path) || '').slice(0, 200),
-          String((ev && ev.ref) || '').slice(0, 200),
+          refFinal,
           dev.device, dev.browser, ip16,
           JSON.stringify(cleanProps(ev && ev.props)), today,
-          ft.utm_source, ft.utm_medium, ft.utm_campaign, ft.utm_term, ft.utm_content, landing, trafficClass,
+          utmSourceFinal, ft.utm_medium, ft.utm_campaign, ft.utm_term, ft.utm_content, landing, trafficClass,
           eventKeyOf(p.domain, appName, sid, ev)]);
       }
       if (!rows.length) return res.json({ ok: true, accepted: 0 });

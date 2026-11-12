@@ -206,6 +206,43 @@ function audit(url, res) {
   return { url, finalScore, suggestions, checks, status: res.status, ms: res.ms };
 }
 
+/* 门户文件探测三态（2026-11-12 自吃狗粮整改）：
+ * 旧 probe 只认 status===200，跨洋回环/边缘抖动导致 4s 超时就返回 false，
+ * 于是同一份报告出现「100/100 各项检查均通过」+「缺 /robots.txt」的自相矛盾
+ * （public/robots.txt 其实一直存在，是探测假阳性）。
+ * 现在区分：present(200) / missing(明确 404) / unknown(超时、网络错误、非预期状态码)。
+ * 只有 missing 才生成「缺」建议；unknown 单独记为「未能判定」，不算缺失、不扣分。
+ * 两处调用（/api/seo-check 与 runSeoCheck）共用本函数，避免口径漂移。 */
+const PORTAL_TIMEOUT_MS = 6000;
+async function probePortal(finalUrl, p) {
+  let url;
+  try { url = new URL(p, finalUrl).href; } catch (e) { return { state: 'unknown', body: '', reason: 'bad url' }; }
+  let reason = 'unreachable';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), PORTAL_TIMEOUT_MS);
+    try {
+      const r = await fetch(url, {
+        method: 'GET', redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA }
+      });
+      clearTimeout(timer);
+      if (r.status === 200) {
+        let body = '';
+        if (p === '/robots.txt') {
+          try { body = (await r.text()).slice(0, 32 * 1024); } catch (e) {}
+        }
+        return { state: 'present', body };
+      }
+      if (r.status === 404) return { state: 'missing', body: '' };
+      reason = 'HTTP ' + r.status;
+    } catch (e) {
+      clearTimeout(timer);
+      reason = String((e && e.message) || e);
+    }
+  }
+  return { state: 'unknown', body: '', reason };
+}
+
 module.exports = function (ctx) {
   const { app, pool } = ctx;
   const _sec = ctx.security || null;
@@ -242,26 +279,18 @@ module.exports = function (ctx) {
     if (!out) return res.json({ ok: false, error: '重定向次数过多' });
 
     const data = audit(out.finalUrl, out.res);
-    // llms.txt / robots.txt：给 AI 答案引擎与抓取器的两个"门户文件"，探测失败不算错误
-    const probe = async (p) => {
-      try {
-        const ac = new AbortController();
-        const t = setTimeout(() => ac.abort(), 4000);
-        const r = await fetch(new URL(p, out.finalUrl).href, {
-          method: 'GET', redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA }
-        });
-        clearTimeout(t);
-        if (p === '/robots.txt' && r.status === 200) {
-          try { data.robotsTxtBody = (await r.text()).slice(0, 32 * 1024); } catch (e) {}
-          return true;
-        }
-        return r.status === 200;
-      } catch (e) { return false; }
-    };
-    data.hasLlmsTxt = await probe('/llms.txt');
-    data.hasRobotsTxt = await probe('/robots.txt');
-    if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
-    if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+    const llmsProbe = await probePortal(out.finalUrl, '/llms.txt');
+    const robotsProbe = await probePortal(out.finalUrl, '/robots.txt');
+    data.hasLlmsTxt = llmsProbe.state === 'present';
+    data.hasRobotsTxt = robotsProbe.state === 'present';
+    data.robotsTxtBody = robotsProbe.body || '';
+    data.portalProbe = { llms: llmsProbe.state, robots: robotsProbe.state };
+    // 只有明确 404 才说「缺」；超时/边缘不稳是「未能判定」，不冒充缺失，避免 100 分与建议打架。
+    if (llmsProbe.state === 'missing') data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
+    if (robotsProbe.state === 'missing') data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+    if (llmsProbe.state === 'unknown' || robotsProbe.state === 'unknown') {
+      data.portalProbeNote = '门户文件本次探测未完成（超时或边缘不稳），不等同于缺失，可在源站直查或稍后重跑。';
+    }
 
     // AI 爬虫可达性（信源第一道门，2026-11-02）：被搜索型 AI 爬虫整站屏蔽 = 永远进不了信源池。
     // 只探测不扣分（口径纪律：新增检查项先进探测，灰度后再决定是否计入健康分）。
@@ -456,25 +485,17 @@ module.exports.runSeoCheck = async function (raw) {
   if (!out) throw new Error('重定向次数过多');
 
   const data = audit(out.finalUrl, out.res);
-  const probe = async (p) => {
-    try {
-      const ac = new AbortController();
-      const t = setTimeout(() => ac.abort(), 4000);
-      const r = await fetch(new URL(p, out.finalUrl).href, {
-        method: 'GET', redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': UA }
-      });
-      clearTimeout(t);
-      if (p === '/robots.txt' && r.status === 200) {
-        try { data.robotsTxtBody = (await r.text()).slice(0, 32 * 1024); } catch (e) {}
-        return true;
-      }
-      return r.status === 200;
-    } catch (e) { return false; }
-  };
-    data.hasLlmsTxt = await probe('/llms.txt');
-    data.hasRobotsTxt = await probe('/robots.txt');
-    if (!data.hasLlmsTxt) data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
-    if (!data.hasRobotsTxt) data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+  const llmsProbe = await probePortal(out.finalUrl, '/llms.txt');
+  const robotsProbe = await probePortal(out.finalUrl, '/robots.txt');
+  data.hasLlmsTxt = llmsProbe.state === 'present';
+  data.hasRobotsTxt = robotsProbe.state === 'present';
+  data.robotsTxtBody = robotsProbe.body || '';
+  data.portalProbe = { llms: llmsProbe.state, robots: robotsProbe.state };
+  if (llmsProbe.state === 'missing') data.suggestions.push('缺 /llms.txt：它是给 AI 答案引擎的"站点说明卡"，建议补一份（纯文本即可）。');
+  if (robotsProbe.state === 'missing') data.suggestions.push('缺 /robots.txt：建议补一份，至少声明 sitemap 与允许抓取的路径。');
+  if (llmsProbe.state === 'unknown' || robotsProbe.state === 'unknown') {
+    data.portalProbeNote = '门户文件本次探测未完成（超时或边缘不稳），不等同于缺失，可在源站直查或稍后重跑。';
+  }
 
     // AI 爬虫可达性（与 /api/seo-check 同口径）：只探测不扣分，灰度后再议入分
     data.aiCrawlerAccess = parseAiCrawlerAccess(data.robotsTxtBody || '');
