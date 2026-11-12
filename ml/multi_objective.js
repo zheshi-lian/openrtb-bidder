@@ -246,7 +246,11 @@ function bidFor(o) {
   if (p.cold && bid <= 0 && goal.targetCpmMicros) bid = Number(goal.targetCpmMicros) * 0.8;
   const floor = Number(o.floorMicros || 0);
   const max = Number(o.maxBidMicros || 0);
-  if (floor > 0 && bid < floor) bid = floor * (o.allowBelowFloor ? 0 : 1);
+  // 底价语义（与 bid/shading.js 对齐）：allowBelowFloor 是"估值低于底价时仍继续参竞"的开关。
+  // 旧实现写成 `bid = floor * (o.allowBelowFloor ? 0 : 1)` —— 开关一开反而把出价置 0，
+  // 等于主动退出竞价，和名字与 shading 侧语义正好相反（谁先打开这个开关谁踩）。
+  // 现在：默认抬到底价；显式允许时才保留算出来的低价。
+  if (floor > 0 && bid < floor && !o.allowBelowFloor) bid = floor;
   if (max > 0) bid = Math.min(bid, max);
   return { bidMicros: Math.round(Math.max(0, bid)), basis, adjustedBy: adj };
 }
