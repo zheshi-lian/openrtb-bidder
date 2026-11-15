@@ -38,3 +38,10 @@ public/uploads/
 # ── 2026-11-04 增补：二进制下载不入库 ──
 tools/
 *_改前备份_*
+
+# ── 2026-11-15 增补：归档副本中的凭据、启动指纹与每日对账快照不入库 ──
+.demo_key.txt
+.demo_media_key.txt
+runtime/
+reports/recon-*.csv
+
