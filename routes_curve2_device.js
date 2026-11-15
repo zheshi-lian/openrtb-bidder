@@ -6,7 +6,7 @@
  *   （每次调用写入 curve2_device_call，与 smb_* 同域隔离，仅本实验模块使用）。
  *
  * 演示口径：设备为模拟器（快照带 SIMULATED 水印），调用流水为真实入库数据。
- * 后续替换点：模拟器 → 大华直连 SDK 封装（抓图/云台/告警订阅三件同形），
+ * 后续替换点：模拟器 → 设备厂商直连 SDK 封装（抓图/云台/告警订阅三件同形），
  *   工具 schema、台账、前端指令台全部不动。
  *
  * 挂载（server.js）：require('./routes_curve2_device')({ app, pool, security });
@@ -14,7 +14,9 @@
 module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_curve2_device] missing ctx: app/pool/security');
-  const AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  // 只读 GET（devices/calls）对访客开放；写操作（snapshot/ptz/subscribe/alarm/deny/parse 等 POST）仍要求登录。
+  const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ error: e.message }); } };
   const llm = require('./llm'); // 站内统一 LLM 接入层（多供应商熔断回落；未配 Key 时 ENABLED=false）
 

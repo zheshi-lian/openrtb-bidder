@@ -394,9 +394,12 @@ window.AppLinkSite = (function () {
     //   2026-11-05 用户裁定（IA/权限审计轮，原话）："smb 跟平台是隔离的，你可以也移到免费产品里。"
     //   → curve2 域条目自 DOMAINS 移除：admin 控制台顶栏不再出现「第二曲线 · SMB 隔离区」平台 tab
     //   （SMB 与平台隔离，不再与引擎配置/研究台并列）；公开入口移至 nav.js「Resources · 免费产品」组
-    //   （指向访客可见的引子页 /second-curve.html；工作台 /smb-growth.html 保持登录门禁、不进公共导航）。
+    //   （指向访客可见的引子页 /second-curve.html）。
+    //   2026-11-12（权限审计轮，用户确认"开放给访客"）：工作台 /smb-growth.html 已随免费产品对访客开放——
+    //   页面去掉登录重定向、移除 admin.js；routes_smb_osint/event/voc/curve2_device/growth_sop 的 AUTH 改为
+    //   GET 透传访客、写操作(POST)仍 requireAuth('admin','advertiser'[,'publisher'])。不要再给工作台加回登录门禁。
     //   模块内部结构不变：两页均不引 console_top / nav / footer，导航由 /curve2_top.js 模块顶栏承担，
-    //   出模块只能浏览器返回；noindex 保留；工作台门禁 = 页内 TOKEN 自检。
+    //   出模块只能浏览器返回；noindex 保留；channel-desk 的 platform_keep_cny 路由层强制非管理员只看渠道视角。
     //   ⑧ 调用台账为样例页签（纯前端，无接口）。
     //   （原 DOMAINS 条目：{ key:'curve2', role:'admin', parent:'/second-curve.html',
     //     label:'第二曲线 · SMB 隔离区', sections:[], links:[{href:'/smb-growth.html',label:'实证工作台'}] }）

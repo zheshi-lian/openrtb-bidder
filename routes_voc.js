@@ -19,7 +19,9 @@ module.exports = function register(ctx) {
   const VOC = voc || ctx.vocCleanroom;
   if (!VOC) throw new Error('[routes_voc] missing ctx: voc (vocCleanroom)');
 
-  const AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  // 只读 GET 对访客开放；写操作（source/ingest POST）仍要求登录。
+  const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
 
   // 免鉴权：只输出聚合状态（k 匿名阈值与抑制计数），不含任何客户原文
   app.get('/api/voc/status', (_, res) => res.json(Object.assign(VOC.snapshot(), VOC.panel())));

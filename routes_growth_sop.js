@@ -45,7 +45,9 @@ const FALLBACK_VARIANTS = [
 module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_growth_sop] missing ctx: app/pool/security');
-  const AUTH = security.requireAuth('admin', 'advertiser');
+  const ROLE_AUTH = security.requireAuth('admin', 'advertiser');
+  // 只读 GET（status/funnel/brief）对访客开放；写操作（config/creative/gen/bind/action 等 POST）仍要求登录。
+  const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ ok: false, error: e.message }); } };
 
   // ── state（单行表，TEXT 存 JSON 自行 parse，规避 JSON 列双重解析）─────────
@@ -186,7 +188,7 @@ module.exports = function register(ctx) {
   // ② 素材生成：LLM 批量变体（generateAbVariants 内部已带启发式回落），逐条去联系方式
   app.post('/api/growth-sop/creative/gen', AUTH, wrap(async (req) => {
     const b = req.body || {};
-    const desc = String(b.product_desc || '龙虾主机 · SMB 场景包（大华安防第二曲线）：面向餐饮/零售/工厂/仓储门店主，把摄像头告警从"手机看一眼"升级成 AI 值守服务——告警自动判定、抓图取证、生成日报、整改闭环，按事件与订阅计费，渠道商装设备就分润。推广目标：让门店主预约开通门店包/明厨亮灶包/工厂安全包/仓储值守包。').trim();
+    const desc = String(b.product_desc || '龙虾主机 · SMB 场景包（第二增长曲线 / 门店 AI 值守）：面向餐饮/零售/工厂/仓储门店主，把摄像头告警从"手机看一眼"升级成 AI 值守服务——告警自动判定、抓图取证、生成日报、整改闭环，按事件与订阅计费，渠道商装设备就分润。推广目标：让门店主预约开通门店包/明厨亮灶包/工厂安全包/仓储值守包。').trim();
     const n = Math.min(5, Math.max(2, Number(b.n || 3)));
     let ideas = [];
     try { ideas = await llm.generateAbVariants(desc, ['native'], n, { app_category: 'tools', goal: 'signup' }); }

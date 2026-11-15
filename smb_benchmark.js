@@ -395,14 +395,14 @@ async function scoreChannel(channel, period) {
 const REVENUE_SHARE = {
   pack_price_cny: 199,        // 服务包月订阅价
   channel_pool_ratio: 0.35,   // 订阅费中划给渠道分润池的比例
-  why_35: '硬件利润已归渠道商；订阅分润是增量收入。但交付成本（装/调/教老板用 App/做闭环）全在渠道侧，池子低于 30% 渠道商会躺平，高于 40% 云联就养不起事件库与基准。35% 是可谈的起点。',
+  why_35: '硬件利润已归渠道商；订阅分润是增量收入。但交付成本（装/调/教老板用 App/做闭环）全在渠道侧，池子低于 30% 渠道商会躺平，高于 40% 平台方就养不起事件库与基准。35% 是可谈的起点。',
 };
 
 async function channelDesk({ channel, period, view }) {
   const per = String(period || currentPeriod());
   const sc = await scoreChannel(channel, per);
   if (!sc.ok) return sc;
-  // view=platform 才给平台视角的账；渠道商自己的屏幕上不该出现云联留存
+  // view=platform 才给平台视角的账；渠道商自己的屏幕上不该出现平台留存
   const isPlatform = String(view || '') === 'platform';
 
   const rank = await chainRank({ tenant: channel, period: per, limit: 300 });
@@ -445,7 +445,7 @@ async function channelDesk({ channel, period, view }) {
     : customers * REVENUE_SHARE.pack_price_cny;
   const poolCny = gmv * REVENUE_SHARE.channel_pool_ratio;               // 渠道分润池
   const share = poolCny * sc.service_score;                             // 按服务分兑现
-  const platformKeep = gmv - share;                                     // 云联留存（仅平台视角可见）
+  const platformKeep = gmv - share;                                     // 平台留存（仅平台视角可见）
 
   // 待办：工单与未闭环事件（这两项直接拉低服务分，也直接少分钱）
   let orders = [];
@@ -488,7 +488,7 @@ async function channelDesk({ channel, period, view }) {
       channel_pool_ratio: REVENUE_SHARE.channel_pool_ratio,
       channel_pool_cny: +poolCny.toFixed(2),
       channel_share_cny: +share.toFixed(2),
-      // 云联留存只在平台视角返回——渠道商的屏幕上不该出现平台收了多少
+      // 平台留存只在平台视角返回——渠道商的屏幕上不该出现平台收了多少
       platform_keep_cny: isPlatform ? +platformKeep.toFixed(2) : undefined,
       formula: '渠道分润 = 我服务门店的订阅总额 × 35%（分润池）× 服务分',
       why_35: REVENUE_SHARE.why_35,

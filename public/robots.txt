@@ -27,6 +27,7 @@ User-agent: Bingbot
 User-agent: Google-Extended
 User-agent: Applebot-Extended
 User-agent: CCBot
+User-agent: TencentAIspider
 Allow: /
 Disallow: /api/
 Disallow: /ssp/

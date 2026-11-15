@@ -518,11 +518,11 @@ async function post(p, body) {
   ok('分润按服务分兑现，不是平均分掉 35%',
     Math.abs(v.channel_share_cny - expectShare) < 1 && v.channel_pool_ratio === 0.35,
     { gmv: v.monthly_gmv_cny, pool: v.channel_pool_cny, share: v.channel_share_cny, score: desk.service_score });
-  ok('渠道商视角看不到云联留存（渠道屏只出现该赚的钱）',
+  ok('渠道商视角看不到平台留存（渠道屏只出现该赚的钱）',
     v.platform_keep_cny === undefined && v.view === 'channel', { view: v.view });
   const deskP = await get('/api/smb/channel-desk?channel=' + CT + '&view=platform');
   const vp = deskP.revenue || {};
-  ok('云联留存 = GMV − 渠道分润（口径闭合，仅平台视角可见）',
+  ok('平台留存 = GMV − 渠道分润（口径闭合，仅平台视角可见）',
     vp.platform_keep_cny != null
     && Math.abs((vp.platform_keep_cny + vp.channel_share_cny) - vp.monthly_gmv_cny) < 1,
     { keep: vp.platform_keep_cny, share: vp.channel_share_cny, gmv: vp.monthly_gmv_cny });

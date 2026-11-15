@@ -27,7 +27,9 @@
 module.exports = function register(ctx) {
   const { app, pool, security, smbEvent } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_smb_event] missing ctx: app/pool/security');
-  const AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  // 只读 GET 对访客开放；写操作（ingest/daily/resolve/acceptance/derive-metrics 等 POST）仍要求登录。
+  const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
   const EV = smbEvent;
   const wrap = (fn) => async (req, res) => {
     try { res.json(await fn(req)); }

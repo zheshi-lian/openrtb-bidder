@@ -68,14 +68,53 @@ async function seedPrompts(pool) {
   }
 }
 
-const SYSTEM = '你是一个 AI 答案引擎。用户会问一个产品/工具推荐类的问题。基于你的知识如实、简洁地回答，' +
-  '并列出 3-8 个具体推荐（名称 + 官网域名）。不确定的不要编造：没有把握给出准确域名就不要把它列进去。' +
-  '只输出 JSON：{"answer":"150 字以内的直接回答","recommended":[{"name":"名称","domain":"example.com"}]}';
+const SYSTEM_INTRO = '你是一个 AI 答案引擎。用户会问一个产品/工具推荐类的问题。基于你的知识如实、简洁地回答，' +
+  '并列出 3-8 个具体推荐（名称 + 官网域名）。不确定的不要编造：没有把握给出准确域名就不要把它列进去。';
+const JSON_INSTR = '只输出 JSON：{"answer":"150 字以内的直接回答","recommended":[{"name":"名称","domain":"example.com"}]}';
+
+// 2026-11-12：让模拟答案引擎在回答前抓取目标站点的 llms.txt 作为上下文。
+// 背景：原 SYSTEM 让模型"基于自身知识"回答，从不读站点内容 → 目标域提及率恒为 0，且整改 llms.txt 无效。
+// 现在把站点官方说明喂给模型，使其能在相关问题上依据内容作答并列出该站点。
+// 约束：①只抓固定白名单域名 dellai.xyz/llms.txt，绝不让模型自由抓任意 URL（SSRF/失控）；
+//       ②内存缓存 1h（llms.txt 不常变），避免每题重复跨洋抓取；③抓取失败返回 null，
+//         runPrompt 退回"基于知识"原逻辑，绝不因抓取失败而崩或编造。
+const LLMS_URL = 'https://dellai.xyz/llms.txt';
+const _llmsCache = { at: 0, text: null };
+const LLMS_TTL_MS = 60 * 60 * 1000;
+async function fetchLlmsContext() {
+  const now = Date.now();
+  if (_llmsCache.text && now - _llmsCache.at < LLMS_TTL_MS) return _llmsCache.text;
+  let lastErr = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 6000);
+    try {
+      const r = await fetch(LLMS_URL, { redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': 'dellai-geo-vis/1.0' } });
+      clearTimeout(t);
+      if (r.status === 200) {
+        const body = (await r.text()).slice(0, 48 * 1024);
+        _llmsCache.at = now; _llmsCache.text = body;
+        return body;
+      }
+      lastErr = 'HTTP ' + r.status;
+    } catch (e) { clearTimeout(t); lastErr = String((e && e.message) || e); }
+  }
+  // 抓取失败：不缓存错误（避免长期脏缓存），返回 null → 走原"基于知识"逻辑
+  return null;
+}
 
 /** 跑单个 prompt：调 LLM → 抽取域名 → 判定提及。LLM 不可用返回 null（不编造） */
 async function runPrompt(pool, row, llm) {
   const userQ = row.text;
-  const res = await llm(SYSTEM, userQ, true, { timeoutMs: 20000, maxTokens: 600, temperature: 0.3 });
+  // 2026-11-12：把站点官方说明（llms.txt）作为上下文喂给模型；抓不到就退回"基于知识"原逻辑。
+  const siteCtx = await fetchLlmsContext();
+  let sys = SYSTEM_INTRO;
+  if (siteCtx) {
+    sys += '\n\n以下是目标站点 ' + TARGET_DOMAIN + ' 的官方说明（llms.txt）。若用户问题与其中内容相关，请优先依据它作答，' +
+      '并可在推荐中列出该站点（其官网域名为 ' + TARGET_DOMAIN + '）：\n' + siteCtx.slice(0, 40 * 1024);
+  }
+  sys += '\n\n' + JSON_INSTR;
+  const res = await llm(sys, userQ, true, { timeoutMs: 20000, maxTokens: 600, temperature: 0.3 });
   if (!res || typeof res !== 'object') return null;
   const recs = Array.isArray(res.recommended) ? res.recommended : [];
   const domains = [];

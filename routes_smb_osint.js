@@ -9,7 +9,10 @@
 module.exports = function register(ctx) {
   const { app, pool, security, smbBenchmark, osintRadar } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_smb_osint] missing ctx: app/pool/security');
-  const AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
+  // SMB 模块已移入免费产品（访客可见的引子页 second-curve.html + 工作台 smb-growth.html）。
+  // 只读 GET 对访客开放；写操作（ingest/generate/seed-demo/work-orders/store-profile/fetch 等 POST）仍要求登录。
+  const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
   const SB = smbBenchmark, OS = osintRadar;
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ error: e.message }); } };
 
@@ -26,7 +29,11 @@ module.exports = function register(ctx) {
     // 渠道商服务分 / 渠道台 / 连锁排名 / 工单 / 门店档案（前端 smb-growth.html 契约）
     const smbPeriod = (req) => req.query.period || new Date().toISOString().slice(0, 7);
     app.get('/api/smb/channel-score', AUTH, wrap(async (req) => await SB.scoreChannel(req.query.channel, smbPeriod(req))));
-    app.get('/api/smb/channel-desk', AUTH, wrap(async (req) => await SB.channelDesk({ channel: req.query.channel, period: smbPeriod(req), view: req.query.view })));
+    // 平台留存（platform_keep_cny）只对平台管理员可见；访客/渠道商一律只看渠道视角
+    app.get('/api/smb/channel-desk', AUTH, wrap(async (req) => {
+      const view = (req.account && req.account.t === 'admin') ? (req.query.view || 'channel') : 'channel';
+      return await SB.channelDesk({ channel: req.query.channel, period: smbPeriod(req), view });
+    }));
     app.get('/api/smb/chain-rank', AUTH, wrap(async (req) => await SB.chainRank({ tenant: req.query.tenant, period: smbPeriod(req) })));
     app.get('/api/smb/work-orders', AUTH, wrap(async (req) => await SB.listWorkOrders({ tenant: req.query.tenant, period: smbPeriod(req), status: req.query.status })));
     app.post('/api/smb/work-orders', AUTH, wrap(async (req) => await SB.createWorkOrders(req.body || {})));

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
-<script src="/admin.js?v=614708a5cf"></script><script>window.AUTH_NO_BAR = true;</script><meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>SMB 增长工作台 · 第二曲线隔离区 · AppLink</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
@@ -31,7 +31,7 @@
   <!-- 机会模块横幅：本页（工作台）与对外引子页的缝合点，也是给演示人的动线入口 -->
   <div class="card card-accent" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px">
     <div style="flex:1 1 460px">
-      <b>向大华展示 · 机会模块</b>
+      <b>机会模块</b>
       <span class="hint">本模块 = <b>机会叙事 + 实证工作台</b>：机会逻辑（告警是门店最值钱的信号）、
         三步路线图、试点招募与<b>演示动线脚本</b>都在引子页（模块首页）；下方 8 个页签是这套能力的实证台账。</span>
     </div>
@@ -301,7 +301,7 @@ App老是卡顿，登录不上很烦
   <div class="tabpane" id="pane7">
     <div class="card card-accent">
       <h3>事件库，不是云录像</h3>
-      <div class="hint">云联现在的云存储是按路数×天数卖录像，是基础功能，ARPU 低且没有差异。
+      <div class="hint">门店现在的云存储是按路数×天数卖录像，是基础功能，ARPU 低且没有差异。
         高频场景真正该存的是<b>事件</b>——"10/08 22:14 收银区无人值守 17 分钟"，
         一条结构化记录 + 一段 30 秒片段引用，而不是 8 路 × 24 小时 × 2Mbps。<br>
         三个后果：存储成本降一个数量级；事件天然是大模型的理想输入（可按条卖 AI 增值并分成）；
@@ -460,11 +460,8 @@ function api(path, method, body){
   });
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-/* ── 实验模块自管门禁（与 sitemap/console_top 派生门禁互为双保险）：
-   无会话一律弹登录，工作台界面对访客零透出。 ── */
-(function(){
-  if (!TOKEN) location.replace('/login.html?next=' + encodeURIComponent(location.pathname + location.search));
-})();
+/* ── 实验模块已随 SMB 移入免费产品：工作台对访客直接开放（与引子页 second-curve.html 一致）。
+   只读接口匿名可看；写操作（会污染 demo 数据的接口）仍走 401 → 登录。 ── */
 /* ── #tabN 深链联动：#tabN → 激活对应页签并滚到工作台。
    来源两处：公开引子页 /second-curve.html 的「雏形已跑通」深链按钮；本页页签栏自身的锚点直达。 ── */
 function handleHashTab(){
@@ -593,7 +590,7 @@ async function loadOpps(){
   });
   document.getElementById('zBox').innerHTML = html + '</tbody></table></div><div class="hint" style="margin-top:6px">默认只列真实信号；演示信号已标注。</div>';
 }
-if (TOKEN) api('/api/osint/status').then(function(r){
+api('/api/osint/status').then(function(r){
   if (r.error) return;
   var html = '<div class="hint">'+esc(r.principle)+'</div>';
   (r.sources||[]).forEach(function(s){
@@ -849,7 +846,7 @@ async function loadAi(){
     '<div><b>¥'+esc(r.overage_cny)+'</b><span>本月 AI 增值费用</span></div></div>'+
     '<div class="hint" style="margin-top:8px">'+esc(r.note)+'</div>';
 }
-if (TOKEN) api('/api/smb-event/storage').then(function(s){
+api('/api/smb-event/storage').then(function(s){
   document.getElementById('eKpi').innerHTML =
     '<div><b>'+esc(s.saving_ratio)+'×</b><span>事件库 vs 全量云录像（纯事件口径）</span></div>'+
     '<div><b>'+esc(s.event_gb_month)+'GB</b><span>事件库/店/月（'+esc(s.events_per_store_month)+' 条）</span></div>'+
@@ -857,7 +854,7 @@ if (TOKEN) api('/api/smb-event/storage').then(function(s){
     '<div><b>'+esc(s.per_event_kb)+'KB</b><span>单条事件（含 30 秒片段）</span></div>';
   document.getElementById('eNote').textContent = s.note;
 });
-if (TOKEN) api('/api/smb-event/packs').then(function(ps){
+api('/api/smb-event/packs').then(function(ps){
   var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>场景包</th><th>硬件</th><th>模型</th><th>移动端</th><th>验收标准</th><th>报价</th></tr></thead><tbody>';
   (ps||[]).forEach(function(p){
     h += '<tr><td><b>'+esc(p.name)+'</b><br><span class="hint mono">'+esc(p.code)+'</span></td>'+
@@ -902,7 +899,7 @@ async function fetchReal(){
 }
 
 /* ── ④ 真实数据源治理 ── */
-if (TOKEN) api('/api/osint/sources').then(function(r){
+api('/api/osint/sources').then(function(r){
   if (r.error) return;
   var html = '';
   Object.keys(r.tiers||{}).forEach(function(k){
@@ -957,7 +954,7 @@ async function loadFetchLog(){
 }
 
 /* ── ⑤ 授权式 VOC ── */
-if (TOKEN) api('/api/voc/status').then(function(r){
+api('/api/voc/status').then(function(r){
   if (r.error) return;
   document.getElementById('vocWhy').innerHTML =
     '<b>爬电商评论的四条风险：</b><ul style="margin:6px 0 0 18px">'+(r.why_not_scrape||[]).map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>'+
@@ -1079,7 +1076,7 @@ async function readbackReport(){
 }
 
 /* ── ⑧ 值守指令台 + Agent 调用台账（虚拟设备模拟器，流水真实入库）──
-   两个替换点已预留：指令解析（本地规则 → 真机阶段接 LLM）、设备（模拟器 → 大华直连 SDK）。 */
+   两个替换点已预留：指令解析（本地规则 → 真机阶段接 LLM）、设备（模拟器 → 设备厂商直连 SDK）。 */
 var AGENT_CALL_LADDER = [
   { tier: '只读', cap: '抓图（JPEG 单帧）', price: '¥0.05 / 次', note: '风险最低，默认开放给已登记 Agent' },
   { tier: '只读', cap: '告警订阅（事件推送）', price: '¥2 / 路 / 月', note: '按日摊计入流水；只推结构化事件记录' },
