@@ -1,6 +1,6 @@
 'use strict';
 /**
- * model_baseline.js —— 生产基线 SSOT（2026-11-08 二次复核修正版）
+ * model_baseline.js —— 生产基线 SSOT（2026-11-12 收敛版）
  * ---------------------------------------------------------------------------
  * ⚠ 第一版在这里犯了一个真错误：把「LR 的 29 维 v4 向量」和「神经 ESMM 的
  *   9 稠密+7 稀疏」塞进同一个 BASELINE，checks() 还同时断言两者"一致"，
@@ -15,9 +15,25 @@
  * 当前 calibration 只有 ctr:0 / cvr:0，neural:* 未拟合（5/200）→ 不覆盖 →
  * **线上真正在出价的是 LR 通道**，神经权重虽然 enabled/healthy=true 但只留痕。
  *
- * 所以「基线」不是"一个模型"，而是【一套可验证的通道与融合口径】。
- * 用户问「v4/v5/v3/v6 的优势是否都收拢到基线了」——答案在 capabilities 里，
- * 每一项都如实标注状态，绝不允许把"留痕"写成"生效"。
+ * 2026-11-12 收敛（用户纠正）：v2–v6 不是六个模型版本，是【四条坐标轴】被塞进了
+ *   同一个数字后缀。把它们拆回坐标轴：
+ *     · 神经权重形状  v2（9 稠密+7 稀疏）—— 唯一在盘神经权重
+ *     · 训练特征 spec v3（19 稠密+9 稀疏）—— 从未接线，已退役(retired)
+ *     · LR 决策向量  v4（29 维）→ v5（35 维）—— v4 在出价，v5 已接线默认关
+ *     · 数据批次      v6 = data/reallog_v6.csv —— 从来不是模型
+ *   "当前基线是谁"这个问题必须分三个格子回答（axes），而不是在六个编号里挑一个。
+ *   基线内容从"一个模型文件"收敛为 axes 三元组；任何候选必须三项都声明、都对上。
+ *
+ * 单位链正确（用户三件事分开验过）：bidFor 的 CPA/ROAS ×1000 把 per-impression
+ *   升成 CPM micros，计费侧 impressionMicros 再 /1000；pctcvr 确实是 pCTR×pCVR 的
+ *   曝光级 CTCVR。allowBelowFloor 的旧坑已修（ml/multi_objective.js 现与
+ *   bid/shading.js 同语义），且有 scripts/verify_bid_units.js 盯住。
+ *
+ * 45% CTR 的真相：整份 reallog_v6 由 gen_reallog_rule.js 按 sigmoid 世界规律直写
+ *   （channel=rule-pub-*.cn，label_source='rule-synth'），base_ctr 0.4505 是生成器
+ *   截距的产物，不是测出来的点击率；它的 AUC 0.7629 已贴在生成器贝叶斯上限 0.7641
+ *   上。离线 AUC 优化在这份数据上等于拟合我们自己写的公式。血缘 SSOT 见
+ *   ml/data_provenance.js（写→导→门三层；model_gate 只收 real-db-reallog）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,6 +55,18 @@ const BASELINE = Object.freeze({
   // 兼容旧调用方（readiness / dashboard）：指神经通道权重；不再宣称它是"唯一在线模型"
   online_model: NEURAL_MODEL,
   fusion: 'LR 打底；仅当 neural:ctr 与 neural:cvr 校准器都可用时，神经 ESMM 才覆盖 pCTR/pCVR。当前不覆盖。',
+  // 2026-11-12 收敛：基线内容从"一个模型文件"改为【一组轴心】。v2–v6 是四条坐标轴
+  //   塞进数字后缀，拆回来就是下面三个格子。候选必须逐项声明且对上，否则不得 promote。
+  //   "当前基线是谁"的答案分三个格子，而不是在六个编号里挑一个。
+  axes: Object.freeze({
+    feature_schema: Object.freeze({ version: 'v4', dim: 29,
+      note: 'LR 通道 29 维决策向量；v5=35 维（默认关，待签收）' }),
+    neural_spec: Object.freeze({ version: 'v2', nDense: 9, nSparse: 7,
+      note: '唯一在盘神经权重 production.esmm.json 的形状' }),
+    data_batch: Object.freeze({ name: 'reallog_v6', role: '数据批次名，不是模型',
+      note: 'data/reallog_v6.csv 的批次号；永远不是可加载权重，禁止进模型叙事' }),
+  }),
+  // channels 只是 axes 下两个轴心的【具体打分实现】，不是平行基线 —— 全平台只有一个基线 id。
   channels: Object.freeze({
     lr: Object.freeze({
       role: '在线出价主通道',
@@ -61,27 +89,55 @@ const BASELINE = Object.freeze({
       runtime_probe: 'GET /api/ml/snapshot → neural.bidding（运行时真值，以此为准）',
     }),
   }),
+  // 「这组轴心对应的样本是谁产生的」唯一真源 = ml/data_provenance.js（写→导→门三层）。
+  // ⚠ provenance=real-db-reallog 只说明「来自回流表」，不等于「来自真实用户行为」：
+  //   规则生成器直写的行同样是 billable=1 / is_test=0，靠标记列区分，不能靠 SQL 条件区分。
   dataset: 'reallog',
   provenance: 'real-db-reallog',
-  train_spec: 'reallog_v3',
-  train_shape: { nDense: 19, nSparse: 9 },
+  label_lineage: Object.freeze({
+    ssot: 'ml/data_provenance.js',
+    trusted: 'real-db-reallog',
+    reallog_v6: Object.freeze({
+      status: 'synthetic-ceiling-bound',
+      base_ctr: 0.4505,
+      origin: 'gen_reallog_rule.js 按 sigmoid 世界规律直写，channel=rule-pub-*.cn，label_source=rule-synth，不是真实点击行为',
+      caveat: 'AUC 0.7629 已贴在生成器贝叶斯上限 0.7641 上；在这份数据上调参等于拟合我们自己写的公式',
+      missing_columns: ['provenance', 'label_source', 'win_at', 'label_mature'],
+      fix: '用真实链路回流重导（新版 export_reallog.js 会按行透传来源并带时间列），再由 eval_harness 判 trusted',
+    }),
+    note: 'provenance=real-db-reallog 只表示「来自回流表」，不等于「来自真实用户行为」；规则直写行标 rule-synth 会被 export_reallog 透传成 provenance=rule-synthetic，eval_harness/model_gate 只收 real-db-reallog',
+  }),
+  // 2026-11-12 第三把尺子（比「训练段自评」更隐蔽）：冻结基线已与当前权重不可复现。
+  // 同一留出段（reallog_v6.csv offset=54000 limit=6000）当前重算 = 0.7641/0.6312。
+  // 冻结产物是已签收的历史声明，不得改写；候选显著性必须用「同尺子」可比基线。
+  eval_staleness: Object.freeze({
+    frozen: 'models/production.eval.json',
+    frozen_auc: Object.freeze({ auc_ctr: 0.7629, auc_cvr: 0.6174 }),
+    recomputed_auc: Object.freeze({ auc_ctr: 0.7641, auc_cvr: 0.6312 }),
+    recomputed_with: '当前 models/production.esmm.json + 当前 eval_harness.js，同数据同留出段',
+    comparable_baseline: 'models/baseline_current.eval.json',
+    note: '冻结产物是已签收的历史声明，不得改写；候选显著性必须用可比基线，否则是两把尺子量一次',
+  }),
+  train_shape: { nDense: 9, nSparse: 7 },
   eval_artifact: 'models/production.eval.json',
   // ── 优势收拢清单：这是「是否都收拢到基线」的唯一答案 ──────────────────
   capabilities: Object.freeze([
     { key: 'v4_lr_29', state: 'active',
-      detail: 'LR 通道在用（默认档位）；29 维决策向量随胜出行落 feat_ml，是回流学习的特征源；切档开关见 channels.lr.feature_schema_switch' },
+      detail: 'LR 通道在用（默认档位）；29 维决策向量随胜出行落 feat_ml，是回流学习的特征源；切档开关见 axes.feature_schema.feature_schema_switch' },
     { key: 'neural_v2_weight', state: 'shadow_only',
       detail: 'production.esmm.json 已加载且 healthy，但 neural:* 校准曲线缺失 → 只产 raw 留痕，不覆盖出价' },
     { key: 'v5_ai_35', state: 'shadow_only',
       detail: '代码接线已完成（ACTIVE_FEATURES / mlCtx.aiSignals / 权重零填充迁移 / 注册版本跟随）；默认 ML_FEATURE_V5_ONLINE=0 仍只双写留痕，切在线须 v5 AUC 达标并签收' },
     { key: 'v5_online_wiring', state: 'wired_gated',
       detail: '四处非规模断点已补齐且由 CORE 护栏断言盯住；开关默认关、v5 AUC 未达标，属数据/评估依赖，不是代码缺口' },
-    { key: 'v3_train_19dense', state: 'not_wired',
-      detail: '训练 spec 为 9 稀疏+19 稠密，与生产权重 v2 形状（7+9）不同；只有 ml-pipeline/models/reallog_v3_smoke.json（1 epoch，未评估、未上线）' },
+    { key: 'v3_train_19dense', state: 'retired',
+      detail: '训练 spec 19 稠密+9 稀疏，形状过不了 model_gate 闸门（与生产神经权重 v2 的 9+7 不一致）；ml-pipeline/models/reallog_v3_smoke.json 只是一次性 1-epoch 冒烟，不是候选。已退役，不再留"待接线"悬项，避免误以为"我们还有 v3"' },
+    { key: 'v5_acceptance_criterion', state: 'defined',
+      detail: 'v5 验收判定式（可判定，不再"差一点点达标"）：同留出段(offset=54000) + 同 data_batch(reallog_v6) + v5 CTR 的 bootstrap CI 下界 > v4 上界。否则 ML_FEATURE_V5_ONLINE 永远不开' },
     { key: 'ai_signals_buildRow', state: 'computed_but_ignored',
       detail: 'neural_bridge.buildRow 计算了 12 个 ai_* 字段，但 neural_cvr.translateRow 严格按权重的 spec.fields / spec.denseCols 取值 → 全部被丢弃' },
     { key: 'v6_eval', state: 'evaluation_only',
-      detail: 'production.eval.json 的 AUC 0.7629/0.6174 是 v2 权重在 data/reallog_v6.csv 上的离线评测；models/v6.esmm.json 文件不存在，v6 从来不是一个模型' },
+      detail: 'production.eval.json 的 AUC 0.7629/0.6174 是 v2 权重在 data/reallog_v6.csv 上的离线评测；models/v6.esmm.json 不存在，v6 从来不是模型，已从模型叙事彻底删除' },
     { key: 'cat_affinity', state: 'shadow',
       detail: '默认关闭；11 个品类对里仅 1 对达到 200 曝光门槛，排序保持中性 1.0' },
     { key: 'ecpm_prime', state: 'shadow',
@@ -93,7 +149,14 @@ const BASELINE = Object.freeze({
     { key: 'ecpm_shadow_shared_counter', state: 'active',
       detail: '影子双跑计数改 Redis HINCRBY 按天累计（shadowf:{day}，8 天 TTL），跨 worker / 重启不再归零；Redis 未就绪时快照标 scope=memory_only' },
     { key: 'candidate_pipeline', state: 'wired_gated',
-      detail: 'scripts/promote_candidate.js 已可把真实训练产物按 R4 门禁入栏 models/candidates/；不伪造权重/eval、不改 production、不签收；当前仍无合格候选，等待真实 reallog 训练与评测' },
+      // 2026-11-12：候选 reallog_v2 已标 candidate_tag='synthetic-ceiling-bound'：
+      // 它的留出集是规则直写数据，AUC 0.7640 贴着生成器上限 0.7641，签收等于把"拟合 fixture"
+      // 写进基线历史；不按提升签收，保留在 candidates 里等真实流量进来再评。
+      detail: 'scripts/promote_candidate.js 已可把真实训练产物按 R4 门禁入栏 models/candidates/；候选 reallog_v2 已过 admit，但标 synthetic-ceiling-bound、CI 重叠、数据来源非 real-db-reallog，不得 promote active' },
+    { key: 'online_acceptance', state: 'not_wired',
+      detail: '离线 AUC 过闸只是入栏资格，不是上线验收；attribution/incrementality.js 已有 canary 分组 / ci95 / iROAS，但尚未接到 promote 流程，需接成「跑赢对照才准 promote active」' },
+    { key: 'statistical_significance', state: 'wired_gated',
+      detail: 'ml/significance.js 提供 bootstrap AUC CI 与配对差值 CI；scripts/baseline_signoff.js 的 neural_bidding 签收门已要求显著性。既有 eval 产物需 scripts/backfill_auc_ci.js 回填 CI' },
   ]),
   // ── 投产判定：安全可运行 ≠ 能力已就绪 ─────────────────────────────────
   production_ready: false,
@@ -103,15 +166,17 @@ const BASELINE = Object.freeze({
     'eCPM′ 正赛未开（影子计数已改 Redis 共享累计，样本仍 0/5000）',
     '聚焦簇可信转化 0/50，LTV 标签未闭合',
     '品类亲和度仅 1/10 对达标，排序保持中性',
+    // 2026-11-12：标签与时间口径未闭合前，离线 AUC 的任何提升都不构成线上能力证据。
+    '训练/评估数据血缘未闭合：reallog_v6 是规则直写数据（标 rule-synth，AUC 只是生成器天花板）；候选 reallog_v2 标 synthetic-ceiling-bound，不得 promote active',
   ]),
   aliases: Object.freeze({
-    v3: 'ml-pipeline 训练 spec（REALLOG_V3=1）的开关名；对应权重未上线',
+    v3: '训练 spec 开关名；对应权重从未上线，已退役（state=retired），不保留"待接线"悬项',
     v4: 'LR 通道的 29 维决策向量（当前在线出价主力）',
     v5: '同一特征注册表的 35 维扩展；ML_FEATURE_V5_ONLINE=1 即成为在线决策向量（默认 0，仅双写留痕）',
-    v6: 'production.eval.json 里评测产物的文件名字段 / data/reallog_v6.csv 批次号；不是可加载的权重文件',
+    v6: 'production.eval.json 里评测产物的文件名字段 / data/reallog_v6.csv 批次号；不是可加载的权重文件，已从模型叙事彻底删除',
     'v6/v7': 'export_reallog 导出批次编号，与模型版本无关',
   }),
-  note: '这些编号都不是「可以切换的版本」。要动通道或换权重必须改本文件、同步 capabilities/blocker，并重跑 scripts/verify_model_baseline.js。',
+  note: '这些编号都不是「可以切换的版本」。要动通道或换权重必须改本文件、同步 capabilities/blocker，并重跑 scripts/verify_model_baseline.js。基线只有一条（id=applink-prod-1），内容是 axes 三元组，不是某一个编号。',
 });
 
 let _checks = null, _checksAt = 0;
@@ -177,7 +242,7 @@ function checks(force) {
   const fc = readText('ml/feature_contract.js');
   add('v3_train_spec_differs_from_production',
     /DENSE_V3 = DENSE_V2\.concat\(AI_DENSE\)/.test(fc)
-      && Number(spec.nDense) !== BASELINE.train_shape.nDense,
+      && Number(spec.nDense) !== 19,
     `训练 spec 19 稠密 vs 生产权重 ${spec.nDense} 稠密`);
   add('v6_is_not_a_model_file', !fs.existsSync(path.resolve(ROOT, 'models/v6.esmm.json')),
     'v6 只是评测产物字段名，不是权重文件');
@@ -186,7 +251,7 @@ function checks(force) {
     `bidding=${Object.keys(BASELINE.channels).filter(k => BASELINE.channels[k].bidding).join(',')}`);
   const states = BASELINE.capabilities.map(c => c.state);
   add('unwired_capabilities_declared',
-    states.includes('not_wired') && states.includes('computed_but_ignored') && states.includes('shadow_only'),
+    states.includes('retired') && states.includes('computed_but_ignored') && states.includes('shadow_only'),
     `states=${[...new Set(states)].join(',')}`);
   add('production_ready_has_blockers',
     BASELINE.production_ready === false && BASELINE.blockers.length > 0,

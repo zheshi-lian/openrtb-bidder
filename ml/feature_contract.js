@@ -16,7 +16,13 @@
  * 输出是否一致，仓库外目录不在位时明确 SKIP，绝不假装验过。
  *
  * 纪律：改这里的规则必须同步改训练侧，并跑 scripts/verify_feature_contract.js。
+ *
+ * 2026-11-12 P0-3：bid 归一做成【可选档位】后，公式的唯一真源移到 ml/bid_norm.js。
+ * 本文件的 normDense('bid', v) 仍逐字保留 legacy 的 x/10（默认档位、档位关闭时行为不变）；
+ * 只有权重 spec 显式声明别的档位时，denseOf() 才会按 spec 换公式，且 ml/model_gate.js
+ * 会先校验「运行时 / 权重 / eval」三者同档，不一致直接拒载。禁止在导出或 bridge 里写第二套归一。
  */
+const bidNorm = require('./bid_norm');
 const CONTRACT_VERSION = '2026-11-08.1';
 const CONTRACT_SOURCE = 'ml-pipeline/preprocess.js:93-146 (逐字对齐)';
 
@@ -62,7 +68,16 @@ function normDense(col, v) {
 function denseOf(spec, row) {
   const cols = (spec && spec.denseCols) || [];
   const r = row || {};
-  return cols.map(c => normDense(c, r[c]));
+  // P0-3：默认（legacy）走原路径，逐字保持生产权重行为；只有 spec 显式声明别的档位才换公式。
+  // 档位是否允许生效由 ml/model_gate.js 的一致性闸门决定，这里不做运行时 env 判断。
+  const mode = bidNorm.declaredModeOfSpec(spec);
+  if (mode === bidNorm.DEFAULT_MODE) return cols.map(c => normDense(c, r[c]));
+  return cols.map(c => c === 'bid' ? bidNorm.normBid(r.bid, mode) : normDense(c, r[c]));
+}
+
+/** unified 分支（不走 denseCols）也要用同一个档位公式，避免两条路径漂移。 */
+function normBidFor(spec, value) {
+  return bidNorm.normBid(value, bidNorm.declaredModeOfSpec(spec));
 }
 
 /** 哪些稠密列本契约无法归一（运行时可观测，护栏据此 FAIL）。 */
@@ -73,5 +88,5 @@ function unsupportedOf(spec) {
 module.exports = {
   CONTRACT_VERSION, CONTRACT_SOURCE,
   DENSE_V2, AI_DENSE, DENSE_V3, SPARSE_FIELDS_V2, SPARSE_FIELDS_V3, REAL_BUCKETS,
-  normDense, denseOf, unsupportedOf,
+  normDense, denseOf, normBidFor, unsupportedOf, bidNorm,
 };

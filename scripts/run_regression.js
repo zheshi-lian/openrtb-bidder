@@ -84,6 +84,19 @@ const CORE = [
   // 2026-11-11 数据链路心跳：JSON 列精确去重 / 快照口径标注 / 行数归零与下降守门 /
   // DB 故障可见 / SDK 写失败不谎报成功 / 前端确认落库后再出队（纯本地 + mock pool）
   { f: 'scripts/verify_data_heartbeat.js', note: '数据链路心跳与完整性守门' },
+  // 2026-11-12 样本来源：规则合成回流（gen_reallog_rule）曾冒充 real-db-reallog 进训练，
+  // reallog_v6 的 CTR 0.4505 就是生成器 sigmoid 截距的产物。写/导/门三层任何一层被改回去都要变红。
+  { f: 'scripts/verify_data_provenance.js', note: '样本来源护栏（生成器标记 / 导出透传 / 闸门只收真实回流）' },
+  // 2026-11-12 数据管道专项（标签可信 / 时间正确 / 反馈不停）：不是调模型结构，
+  // 而是把「基线是不是真的」「样本成熟没成熟」「提升是否显著」「线上是否退化」变成可复验断言。
+  { f: 'scripts/verify_label_lineage.js', note: 'reallog_v6 合成数据判定与基线血缘声明' },
+  { f: 'scripts/verify_significance.js', note: 'bootstrap AUC CI 与候选显著性门 / canary 验收口径' },
+  { f: 'scripts/verify_time_split.js', note: 'win_at 时间滚动切分与成熟样本过滤' },
+  { f: 'scripts/verify_bid_range.js', note: 'bid 裁剪区间一致性 / 高价段可观测 / 归一纪律' },
+  { f: 'scripts/verify_auto_rollback.js', note: '连续窗口退化与 PSI 漂移自动收紧规则' },
+  { f: 'scripts/verify_retrain_pipeline.js', note: '每日重训编排器的积木与 fail-fast 门禁' },
+  // 2026-11-12：开机三条链路原本互相抢启动权 + start_stack 纯幂等 → 改了 .js 进程仍加载旧模块。
+  { f: 'scripts/verify_boot_freshness.js', note: '开机启动链路唯一权威与源码指纹强制刷新' },
 ];
 
 // ── OPTIONAL：依赖外部条件，失败只告警 ──────────────────────────────────────

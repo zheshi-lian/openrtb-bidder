@@ -570,11 +570,19 @@ function csvOf(rows, cols) {
   // 竞赛数据/权重不迁移，但训练与评估管线是空间无关的。这里真跑一遍 reallog，
   // 证明「拿自有可信回传再跑一遍」不是口头承诺：导出侧补了 group_key，训练侧直接可用。
   const kExp = read(path.join(ROOT, 'export_reallog.js'));
+  // 2026-11-12：导出侧在 group_key 之后追加了 win_at / label_mature（绝对时间 + 归因窗成熟标记）。
+  // 约定「新列一律追加末尾，读取方按列名取值」，所以这里不再断言 group_key 是最后一列，
+  // 改为断言 group_key 仍在、新列确实追加、且行数据按同名变量写出。
   ok('K1 自有回流导出侧输出 group_key（加盐哈希，不落 device_id 原文）',
-    /label_source,group_key'\]/.test(kExp)
+    /label_source,group_key/.test(kExp)
     && /createHash\('sha256'\)/.test(kExp)
     && /groupKeyOf\(w\)/.test(kExp)
     && /device_id \|\| ''/.test(kExp));
+  ok('K1b 时间列追加在末尾、行数据同步写出（不破坏按列名读取）',
+    /win_at,label_mature'\]/.test(kExp)
+    && /groupKeyOf\(w\), winAtSec, labelMature/.test(kExp)
+    && /const winAtSec = Math\.floor\(winAt \/ 1000\)/.test(kExp)
+    && /const labelMature = observedDays >= ATTRIB_WINDOW_DAYS/.test(kExp));
   const kTmp = path.join(os.tmpdir(), 'applink_ltv_reallog_' + process.pid + '.csv');
   const kOut = path.join(os.tmpdir(), 'applink_ltv_reallog_' + process.pid + '.json');
   try {

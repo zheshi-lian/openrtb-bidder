@@ -29,6 +29,20 @@ ok('exactly_one_bidding_channel',
 ok('neural_channel_is_shadow_only',
   B.channels.neural_v2.bidding === false && B.channels.neural_v2.spec.nDense === 9);
 ok('lr_channel_is_v4_29dim', B.channels.lr.feature_schema === 'v4' && B.channels.lr.dim === 29);
+// 2026-11-12 收敛：基线 = 一组轴心（不是六个版本），候选必须三项都对上。
+ok('baseline_is_single_id_with_three_axes',
+  B.id === 'applink-prod-1' && !!B.axes
+  && B.axes.feature_schema && B.axes.neural_spec && B.axes.data_batch);
+ok('axes_consistent_with_channels',
+  B.axes.feature_schema.version === B.channels.lr.feature_schema
+  && B.axes.feature_schema.dim === B.channels.lr.dim
+  && B.axes.neural_spec.version === 'v2'
+  && B.axes.neural_spec.nDense === B.channels.neural_v2.spec.nDense
+  && /不是模型/.test(B.axes.data_batch.role));
+ok('v3_is_retired_not_wired', B.capabilities.some(c => c.key === 'v3_train_19dense' && c.state === 'retired'));
+ok('v5_acceptance_criterion_defined', B.capabilities.some(c => c.key === 'v5_acceptance_criterion'));
+ok('candidate_tagged_ceiling_bound', B.capabilities.some(c => c.key === 'candidate_pipeline' && /synthetic-ceiling-bound/.test(c.detail)));
+ok('v6_not_a_model_file', !fs.existsSync(path.join(ROOT, 'models', 'v6.esmm.json')) && /不是模型/.test(B.axes.data_batch.role));
 const fsm = require('../ml/feature_store');
 ok('lr_feature_matches_runtime',
   fsm.FEATURE_VERSION === B.channels.lr.feature_schema && fsm.DIM === B.channels.lr.dim);

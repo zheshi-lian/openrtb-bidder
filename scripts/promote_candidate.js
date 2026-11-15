@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const signoff = require('./baseline_signoff');
+const trainingGates = require('../ml/training_gates');   // 最后口径：canary 增量验收同一判定
 
 const argv = process.argv.slice(2);
 function opt(k, d) { const i = argv.indexOf(k); return (i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--')) ? argv[i + 1] : d; }
@@ -29,7 +30,9 @@ const apply = argv.includes('--apply');
 function refuse(msg) { console.error('REFUSED ' + msg); process.exitCode = 1; return false; }
 function usage() {
   console.log('用法: node scripts/promote_candidate.js --weights <weights.json> --eval <eval.json> [--name <id>] [--apply]');
+  console.log('      [--canary-result <incrementality.analyze 产物.json>] 只打印上线验收判定，不改变入栏门禁');
   console.log('说明: 只搬运真实训练/评测产物，不生成任何权重或指标；--apply 才写入 models/candidates/。');
+  console.log('纪律: 入栏 ≠ 上线。AUC/形状过闸只是入栏资格，投产须 canary 跑赢对照并另走签收。');
 }
 
 (async () => {
@@ -52,6 +55,26 @@ function usage() {
     return refuse(verdict.reason);
   }
 
+  // 最后口径：离线门禁只给【入栏资格】，上线验收必须 canary 跑赢对照。
+  // 这里只打印判定，既不阻断入栏，也不写 production 权重 / 签收审计 —— 两道门不要混成一道。
+  const canaryFile = opt('--canary-result', '');
+  let canaryObj = null;
+  if (canaryFile) {
+    const cp = path.resolve(canaryFile);
+    if (!fs.existsSync(cp)) console.log('WARNING --canary-result 文件不存在: ' + cp);
+    else {
+      try { canaryObj = JSON.parse(fs.readFileSync(cp, 'utf8')); }
+      catch (e) { console.log('WARNING --canary-result 不是合法 JSON: ' + e.message); }
+    }
+  }
+  const offline = signoff.significanceOfEvalFile(ep);
+  const cv = trainingGates.canaryGate(offline, canaryObj || {}).verdict;
+  console.log('离线显著性 = ' + offline.code + '（基线 ' + offline.baseline_source + '）');
+  console.log('canary 增量验收 = ' + cv.verdict + ' / ' + JSON.stringify(cv.canary));
+  console.log(cv.ok
+    ? '  已跑赢对照：本脚本仍【只入栏】，上线签收另走 node scripts/baseline_signoff.js --record neural_bidding --canary-result <json>'
+    : '  未跑赢或缺证据：不得 promote active、不得写签收审计（AUC 过闸不是上线验收）');
+
   const dir = path.join(ROOT, 'models', 'candidates');
   const dstW = path.join(dir, name + '.json');
   const dstE = path.join(dir, name + '.eval.json');
@@ -67,4 +90,5 @@ function usage() {
   console.log('已入栏。未改 production 权重 / eval，未写签收审计，未改任何 gate。');
   console.log('当前候选清单: ' + JSON.stringify(signoff.listCandidates(), null, 2));
   console.log('下一步（人工签收，不在本脚本内）: node scripts/baseline_signoff.js --plan neural_bidding');
+  console.log('投产前须另跑 incrementality.analyze → 存 JSON → --record 带 --canary-result，CANARY_WON 才放行');
 })().catch(e => { console.error('FATAL ' + e.message); process.exitCode = 1; });

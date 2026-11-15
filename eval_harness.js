@@ -19,6 +19,9 @@
 const fs = require('fs');
 const path = require('path');
 const calibration = require('./ml/calibration');   // 与在线 neural_bridge 共用同一套保序回归/Platt
+const dataProv = require('./ml/data_provenance');   // 样本来源 SSOT：留出集是真实回流还是规则合成
+const significance = require('./ml/significance'); // bootstrap AUC CI（2026-11-12：点估计不足以签收候选）
+const timeSplit = require('./ml/time_split');     // 按 win_at 的时间滚动切分诊断（可选，不改留出段）
 
 const A = {};
 for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) A[process.argv[i].slice(2)] = process.argv[i + 1];
@@ -49,6 +52,10 @@ const GATE_ECE = Number(A['gate-ece'] || process.env.EVAL_GATE_ECE || 0.03);
 // 标签本征噪声大，理论可提升空间本来就很窄）。沿用 0.65 会得到一个【永远不可能通过】的门，
 // 等于把 CVR 塔锁死在"禁止上线"状态。故按理论上限的 ~100% 取 0.55。
 const GATE_CVR = Number(A['gate-cvr'] || process.env.EVAL_GATE_CVR || 0.55);
+// 允许「没有 provenance 列」的旧格式数据集（如 criteo_sample 的 9 列）跑评估，
+// 但产物会记 data_provenance=unverified，model_gate 仍然拒绝它进生产 ——
+// 用来做研究可以，用来宣称「模型变强」不行。
+const ALLOW_UNVERIFIED_DATA = ('allow-unverified-data' in A) || process.env.EVAL_ALLOW_UNVERIFIED_DATA === '1';
 // 结果按"模型文件名"分开存：否则给备选模型跑一次评测就会覆盖掉线上模型的参考 AUC，
 // 让漂移巡检拿错误的基线做对比（实测把 0.859 的基线顶成了 0.678，误报 skew）。
 const OUT = A.json || path.join(__dirname, 'models', path.basename(MODEL).replace(/\.esmm\.json$/, '') + '.eval.json');
@@ -64,6 +71,12 @@ const CALIB_ID_CVR = A['calib-id-cvr'] || 'neural:cvr';
 // 顶端排序分辨率全丢；而在线要拿 pCTR 排序，必须保序且平滑 → Platt（sigmoid 仿射）更合适。
 // 三选一：logit_platt（默认，logit 空间温度缩放，ECE 与排序两头兼顾） / platt（概率空间） / isotonic（ECE 最优但丢顶端排序）
 const CALIB_METHOD = (A['calib-method'] || process.env.EVAL_CALIB_METHOD || 'logit_platt').toLowerCase();
+// 统计显著性：bootstrap 次数与固定 seed（可复现，CI 里同一次跑结果一致）。
+// 这不是新门槛，只是给 eval 产物补证据；判定在 ml/significance.js 的候选签收路上。
+const BOOT = Math.max(50, Number(A.boot || process.env.EVAL_BOOT || significance.DEFAULT_BOOT) | 0);
+// 可选：把「按时间滚动切分 + 成熟样本」诊断写到指定文件。默认不启用，不改变 offset 留出段
+// （model_gate 要求候选与基线 offset 一致，时间切分产物不能用于候选准入）。
+const TIME_REPORT = A['time-report'] || '';
 
 // 与在线 bidding 完全一致的 translateRow（特征工程对齐），load() 内含 provenance 白名单。
 // 2026-11-08：默认改为【仓库内】ml/neural_runtime.js —— 旧默认值是本机 Windows 绝对路径，
@@ -131,6 +144,10 @@ function liftAtTopPct(labels, preds, pct = 0.1) {
   console.log('模型   : ' + MODEL);
   console.log('  provenance = ' + prov + ' | dataset = ' + ds + ' | tasks = ' + JSON.stringify(art.art.spec.tasks));
   console.log('留样   : ' + FILE + ' (limit ' + LIMIT + ')');
+  // 留出集来源：与权重 provenance 是两件事 —— 权重可以真是自己训的，留出集却是规则合成数据，
+  // 那样得到的 AUC 只是生成器公式的上限（reallog_v6：0.7629 贴着生成器贝叶斯上限 0.7641）。
+  const dataScan = await dataProv.scanCsv(FILE);
+  console.log('留样来源: ' + dataProv.summarize(dataScan));
 
   // 按【列名】取字段，不再按固定列序解构：v2 新增 adunit/os 后列数从 9 变 11，
   // 硬编码解构会把第 8 列（adunit）当成 clicked 读成 NaN，全部指标静默变 0.5。
@@ -177,6 +194,18 @@ function liftAtTopPct(labels, preds, pct = 0.1) {
     lift_top10pct: +liftAtTopPct(ctrL, ctrP, 0.1).toFixed(3),
   };
 
+  // 2026-11-12：点估计之外补 95% 置信区间。n=6000 上 AUC 差 0.0011 落在噪声里，
+  // 没有区间的「形式通过」会让一波波候选过闸而线上不动。判定不在这里做（见 significance.checkSignificance）。
+  const ctrCi = significance.bootstrapAucCi(ctrL, ctrP, { nBoot: BOOT });
+  const cvrCi = significance.bootstrapAucCi(cvrL, cvrP, { nBoot: BOOT });
+  if (!ctrCi.error) m.auc_ctr_ci95 = ctrCi.ci95;
+  if (!cvrCi.error) m.auc_cvr_ci95 = cvrCi.ci95;
+  m.significance = {
+    method: 'percentile_bootstrap', n_boot: BOOT, seed: significance.DEFAULT_SEED,
+    alpha: significance.ALPHA, ctr: ctrCi, cvr: cvrCi,
+    note: significance.NOT_ONLINE_ACCEPTANCE,
+  };
+
   // ── 校准（可选）──
   let calib = null;
   if (DO_CALIB) {
@@ -216,28 +245,59 @@ function liftAtTopPct(labels, preds, pct = 0.1) {
   }
   const eceFinal = (calib && calib.ctr) ? m.ece_ctr_calibrated : m.ece_ctr;
 
+  // 数据侧门槛：只有「留出集全部是 real-db-reallog」才算本线依据。
+  // untrusted（明确是合成数据）一律不通过；unverified（没有 provenance 列）需显式
+  // --allow-unverified-data，且产物仍记 unverified，运行期准入会拒绝它。
+  const dataOk = dataScan.status === 'trusted'
+    || (dataScan.status === 'unverified' && ALLOW_UNVERIFIED_DATA);
+  const dataProvLabel = dataScan.status === 'trusted' ? dataProv.REAL
+    : (dataScan.status === 'untrusted' ? (dataScan.dominant || 'untrusted') : 'unverified');
   const checks = [
     { name: 'AUC(CTR) ≥ ' + GATE_AUC, ok: m.auc_ctr >= GATE_AUC, got: m.auc_ctr },
     { name: 'AUC(CVR) ≥ ' + GATE_CVR, ok: m.auc_cvr >= GATE_CVR, got: m.auc_cvr },
     { name: 'ECE(CTR) ≤ ' + GATE_ECE, ok: eceFinal <= GATE_ECE, got: eceFinal + (calib ? '（校准后）' : '（未校准）') },
     { name: 'LogLoss 优于全量均值基线', ok: m.logloss_ctr < m.logloss_baseline, got: m.logloss_ctr + ' vs ' + m.logloss_baseline },
     { name: 'provenance 非 synthetic', ok: prov !== 'synthetic' && prov !== 'sim', got: prov },
+    { name: '留出集来源 = real-db-reallog', ok: dataOk,
+      got: dataScan.status + (dataScan.status === 'untrusted'
+        ? '（' + (dataScan.dominant || '?') + ' ' + dataScan.untrusted + '/' + dataScan.total + ' 行）' : '') },
   ];
   const pass = checks.every(c => c.ok);
 
   console.log('\n────── 指标 ──────');
   console.log('  样本量            = ' + m.samples + '（点击 ' + m.clicks + ' | 基准 CTR ' + m.base_ctr + '）');
+  console.log('  留出集来源        = ' + dataProvLabel + '（' + dataScan.total + ' 行 / ' + dataScan.status + '）');
   console.log('  AUC(CTR)          = ' + m.auc_ctr + '   （0.5=随机，行业头部 0.72~0.80）');
   console.log('  AUC(CVR|click)    = ' + m.auc_cvr);
   console.log('  LogLoss(CTR)      = ' + m.logloss_ctr + '   基线(全量均值) ' + m.logloss_baseline);
   console.log('  ECE(CTR)          = ' + m.ece_ctr + '   （≤' + GATE_ECE + ' 视为校准合格）');
   console.log('  NDCG@K(CTR)       = ' + m.ndcg_ctr + '   （K=正样本数）');
   console.log('  Lift@10%          = ' + m.lift_top10pct + '×  （前 10% 高分人群 CTR / 全量 CTR）');
+  console.log('  AUC(CTR) CI95     = ' + JSON.stringify(m.auc_ctr_ci95 || null) + '  （bootstrap ' + BOOT + ' 次，固定 seed）');
+  console.log('  AUC(CVR) CI95     = ' + JSON.stringify(m.auc_cvr_ci95 || null));
   console.log('\n────── 门槛 ──────');
   checks.forEach(c => console.log('  ' + (c.ok ? '✅' : '❌') + ' ' + c.name.padEnd(30) + ' 实测 ' + c.got));
   console.log('\n结论: ' + (pass ? '✅ PASS —— 达到准入门槛，可上线' : '❌ FAIL —— 未达门槛，禁止上线'));
 
-  fs.writeFileSync(OUT, JSON.stringify({ ts: Date.now(), model: MODEL, provenance: prov, file: FILE, limit: LIMIT, offset: OFFSET, metrics: m, calibration: calib, gates: checks, pass }, null, 2));
+  fs.writeFileSync(OUT, JSON.stringify({ ts: Date.now(), model: MODEL, provenance: prov, data_provenance: dataProvLabel, file: FILE, limit: LIMIT, offset: OFFSET, metrics: m, calibration: calib, gates: checks, pass }, null, 2));
   console.log('明细已写入 ' + OUT);
+
+  // 可选诊断：按 win_at 做时间滚动切分，并统计「归因窗未成熟」的近期样本。
+  // 只写报告，不改变本次评估的留出段（offset 仍是 model_gate 认可的固定段）。
+  if (TIME_REPORT) {
+    const rows = timeSplit.rowsOfCsv(fs.readFileSync(FILE, 'utf8'));
+    const sp = timeSplit.splitByTime(rows, { matureOnly: true, trainFrac: 0.9 });
+    const report = {
+      at: new Date().toISOString(), file: FILE, model: MODEL,
+      note: '诊断用，不是候选准入评估；时间切分产物的 offset 与基线不一致，不得交给 model_gate.admit',
+      split: sp, header: (fs.readFileSync(FILE, 'utf8').split(/\r?\n/)[0] || '').split(',').map(s => s.trim()),
+    };
+    fs.writeFileSync(TIME_REPORT, JSON.stringify(report, null, 2));
+    console.log('时间切分诊断：mode=' + sp.mode + ' 可用 ' + (sp.report.usable || 0)
+      + ' 行，训练 ' + sp.train.length + ' / 留出 ' + sp.holdout.length
+      + (sp.report.maturity ? '，未成熟排除 ' + sp.report.maturity.excluded : '')
+      + ' → ' + TIME_REPORT);
+    if (sp.mode === 'refused') console.log('  ⚠ ' + sp.report.detail);
+  }
   process.exit(pass ? 0 : 1);
 })().catch(e => { console.error('FATAL', e); process.exit(2); });

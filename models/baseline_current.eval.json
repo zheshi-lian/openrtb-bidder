@@ -1,0 +1,133 @@
+{
+  "ts": 1794472782829,
+  "model": "models/production.esmm.json",
+  "provenance": "real-db-reallog",
+  "data_provenance": "unverified",
+  "file": "data/reallog_v6.csv",
+  "limit": 6000,
+  "offset": 54000,
+  "metrics": {
+    "samples": 6000,
+    "clicks": 2703,
+    "base_ctr": 0.4505,
+    "auc_ctr": 0.7641,
+    "auc_cvr": 0.6312,
+    "logloss_ctr": 0.5749,
+    "logloss_baseline": 0.6882,
+    "ece_ctr": 0.0165,
+    "ndcg_ctr": 0.6845,
+    "lift_top10pct": 1.85,
+    "auc_ctr_ci95": [
+      0.751458,
+      0.776624
+    ],
+    "auc_cvr_ci95": [
+      0.611284,
+      0.652173
+    ],
+    "significance": {
+      "method": "percentile_bootstrap",
+      "n_boot": 400,
+      "seed": 20261112,
+      "alpha": 0.05,
+      "ctr": {
+        "auc": 0.764148,
+        "ci95": [
+          0.751458,
+          0.776624
+        ],
+        "sd": 0.006408,
+        "n_boot": 400,
+        "seed": 20261112,
+        "alpha": 0.05,
+        "method": "percentile_bootstrap"
+      },
+      "cvr": {
+        "auc": 0.631225,
+        "ci95": [
+          0.611284,
+          0.652173
+        ],
+        "sd": 0.011201,
+        "n_boot": 400,
+        "seed": 20261112,
+        "alpha": 0.05,
+        "method": "percentile_bootstrap"
+      },
+      "note": "离线显著性只证明「这份权重在这段留出数据上更好」，不证明上线 ROI；投产验收必须走 incrementality canary（对照组 + D7 ROAS/uplift），见 attribution/incrementality.js。"
+    },
+    "ece_ctr_calibrated": 0.0241,
+    "ece_ctr_raw_on_test": 0.0195,
+    "ece_cvr_calibrated": 0.0134
+  },
+  "calibration": {
+    "ctr": {
+      "model_id": "neural:ctr",
+      "type": "logit_platt",
+      "knots": 0,
+      "ece_before": 0.0195,
+      "ece_after": 0.0241,
+      "n_cal": 2400,
+      "n_test": 3600,
+      "auc_before": 0.7614,
+      "auc_after": 0.7614
+    },
+    "cvr": {
+      "model_id": "neural:cvr",
+      "type": "logit_platt",
+      "knots": 0,
+      "ece_before": 0.0162,
+      "ece_after": 0.0134,
+      "n_cal": 1081,
+      "n_test": 1622,
+      "auc_before": 0.6177,
+      "auc_after": 0.6177
+    }
+  },
+  "gates": [
+    {
+      "name": "AUC(CTR) ≥ 0.65",
+      "ok": true,
+      "got": 0.7641
+    },
+    {
+      "name": "AUC(CVR) ≥ 0.55",
+      "ok": true,
+      "got": 0.6312
+    },
+    {
+      "name": "ECE(CTR) ≤ 0.03",
+      "ok": true,
+      "got": "0.0241（校准后）"
+    },
+    {
+      "name": "LogLoss 优于全量均值基线",
+      "ok": true,
+      "got": "0.5749 vs 0.6882"
+    },
+    {
+      "name": "provenance 非 synthetic",
+      "ok": true,
+      "got": "real-db-reallog"
+    },
+    {
+      "name": "留出集来源 = real-db-reallog",
+      "ok": true,
+      "got": "unverified"
+    }
+  ],
+  "pass": true,
+  "baseline_comparable": true,
+  "frozen_baseline": "models/production.eval.json",
+  "frozen_auc": {
+    "auc_ctr": 0.7629,
+    "auc_cvr": 0.6174,
+    "ts": 1791786898415
+  },
+  "reproducibility": {
+    "status": "drifted",
+    "delta_auc_ctr": 0.0012,
+    "delta_auc_cvr": 0.0138
+  },
+  "note": "当前权重 + 当前评估代码重算，仅供候选显著性比较；不是签收基线，不得交给 model_gate.admit"
+}

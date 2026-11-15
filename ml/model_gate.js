@@ -22,15 +22,20 @@
  */
 const fs = require('fs');
 const path = require('path');
+const dataProv = require('./data_provenance');   // 样本来源 SSOT：评估用的留出集是谁产生的
+const bidNorm = require('./bid_norm');           // P0-3：bid 归一档位 SSOT 与 spec 一致性闸门
 
 const ROOT = path.resolve(__dirname, '..');
 const PINNED_WEIGHT = path.join(ROOT, 'models', 'production.esmm.json');
 const PINNED_EVAL = path.join(ROOT, 'models', 'production.eval.json');
 
 // 与 neural_runtime 的白名单同口径：只有真实回流训出来的权重才允许进生产。
-const TRUSTED_PROVENANCE = Object.freeze(['real-db-reallog']);
+// 与数据侧共用同一份常量（ml/data_provenance.js），防止「权重可信」和「数据可信」两个口径漂开。
+const TRUSTED_PROVENANCE = dataProv.TRUSTED;
 const ECE_MAX = 0.03;
 const TOL = 1e-9;
+// P0-3：显式拒绝码，便于 /api/ml/snapshot 与护栏直接查（不要藏在 bn.code 里 grep 不到）
+const BID_NORM_MISMATCH = 'BID_NORM_MISMATCH';
 
 function readJson(p) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; }
@@ -59,6 +64,31 @@ function evalPathOf(weightPath) {
   const list = evalCandidatesOf(weightPath);
   for (const p of list) if (fs.existsSync(p)) return p;
   return list[list.length - 1];
+}
+
+/**
+ * 评估产物的【数据】来源判定（与权重 provenance 分开管）。
+ * 权重可能真是自己训的，但留出集是规则合成数据 → 指标只是生成器公式的贝叶斯上限
+ * （data/reallog_v6.csv 就是这个情况：AUC 0.7629 贴着生成器上限 0.7641）。
+ * 缺字段 = 本次改动之前产出的历史产物，由调用方决定是否容忍（admit 里只记 warn）。
+ * @returns {{ok:boolean, code:string, detail:string}}
+ */
+function checkDataProvenance(ev) {
+  const v = ev && ev.data_provenance;
+  if (v == null || String(v).trim() === '') {
+    return {
+      ok: false, code: 'EVAL_NO_DATA_PROVENANCE',
+      detail: '评估产物未声明 data_provenance（留出集来源）——无法证明指标不是合成数据的上限',
+    };
+  }
+  if (!dataProv.isTrusted(v)) {
+    return {
+      ok: false, code: 'EVAL_DATA_PROVENANCE_NOT_TRUSTED',
+      detail: 'data_provenance=' + String(v) + '，仅接受 ' + TRUSTED_PROVENANCE.join(' / ')
+        + '（合成数据上的 AUC 是生成器公式的上限，不构成本线依据）',
+    };
+  }
+  return { ok: true, code: 'OK', detail: '' };
 }
 
 function shapeOf(spec) {
@@ -152,7 +182,32 @@ function admit(weightPath, opts) {
   const ev = readJson(res.eval_path);
   if (!ev) return reject('EVAL_NOT_JSON', '评估产物不是合法 JSON: ' + res.eval_path);
 
-  // ③ 评估产物必须真的是评这份权重，且用在同一个留出段上——否则数字不可比。
+  // ③ 评估用的【数据】来源必须可信。权重可信 ≠ 数据可信：
+  //    在规则合成数据上拿到的 AUC 只是生成器公式的上限，不能当作线上能力。
+  //    2026-11-12 收紧（用户指出的最重要一条）：此前「缺字段只记 warn」等于给所有新候选
+  //    留了后门 —— 只要不声明 data_provenance，v7/v8 就能继续在假数据上过闸。
+  //    现在只有【生产基线自己】容忍历史产物（否则会把线上基线踢下线，运行期全站回落）；
+  //    任何候选（含 models/candidates/* 与临时权重）必须显式声明 real-db-reallog。
+  const dp = checkDataProvenance(ev);
+  if (dp.code === 'EVAL_NO_DATA_PROVENANCE') {
+    if (p === PINNED_WEIGHT) {
+      res.legacy_data_provenance = true;
+    } else {
+      return reject(dp.code, dp.detail
+        + '；只有生产基线 models/production.esmm.json 容忍历史产物，候选必须声明来源');
+    }
+  } else if (!dp.ok) return reject(dp.code, dp.detail);
+
+  // ③-b P0-3：bid 归一档位一致性。改了归一却没换权重（或换了新档权重却没开运行时），
+  //     文件照样能加载、AUC 照样好看，但每个 bid 槽位都落在训练分布之外 —— 又一个静默降级。
+  //     运行时 / 权重 spec / 评估产物三者必须声明同一档位；历史产物缺声明一律按 legacy 处理。
+  const bn = bidNorm.checkSpecConsistency(spec, ev);
+  res.bid_norm = bn;
+  if (!bn.ok) {
+    return reject(BID_NORM_MISMATCH, 'bid 归一档位不一致（' + bn.problems.join('；') + '）：' + bn.how);
+  }
+
+  // ④ 评估产物必须真的是评这份权重，且用在同一个留出段上——否则数字不可比。
   //    只换权重不重跑评估 → 指标是上一份模型的，AUC 好看却与这段权重无关。
   if (ev.model) {
     const evModel = path.resolve(ROOT, String(ev.model));
@@ -195,11 +250,12 @@ function admit(weightPath, opts) {
     ok: true, code: 'OK',
     detail: 'shape / provenance / holdout eval 全部对齐'
       + '（AUC_CTR=' + m.auc_ctr + ' ≥ ' + bm.auc_ctr + '，AUC_CVR=' + m.auc_cvr + ' ≥ ' + bm.auc_cvr
-      + '，ECE=' + ece + ' ≤ ' + ECE_MAX + '，offset=' + evOffset + '）',
+      + '，ECE=' + ece + ' ≤ ' + ECE_MAX + '，offset=' + evOffset
+      + '，data_provenance=' + (ev.data_provenance || 'legacy-未声明') + '）',
   });
 }
 
 module.exports = {
-  admit, evalPathOf, evalCandidatesOf, shapeOf, baseline,
-  PINNED_WEIGHT, PINNED_EVAL, TRUSTED_PROVENANCE, ECE_MAX,
+  admit, checkDataProvenance, evalPathOf, evalCandidatesOf, shapeOf, baseline,
+  PINNED_WEIGHT, PINNED_EVAL, TRUSTED_PROVENANCE, ECE_MAX, BID_NORM_MISMATCH,
 };

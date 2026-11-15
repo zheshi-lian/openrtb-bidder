@@ -87,7 +87,8 @@
 - **AI 四类目上线**（ai_assistant/ai_writing/ai_image/ai_coding 进品类图谱与建计划下拉）
 - **聚焦簇切到漫剧/短剧**（2026-11-08：short_drama/comic_drama 进 taxonomy+图谱准入+建计划下拉+eCPM 目录；口径见全文 §3.2，切换的只是交易闭环第一批双边客户，平台定位不变；用 AppLink 实现的第一个垂直产品见 §5.3）
 - **一条基线 + 竞价核心去人工先验**（2026-11-08：`model_baseline.js` 是唯一在线权重/特征空间事实源，`production.eval.json` 不再指向 `models/v6.esmm.json`；`category_affinity.js` 用真实成交×转化替代人工边权，默认中性由引擎决策；CORE 护栏 `verify_model_baseline.js` 35 项守住）
-- **模型纪律**：ESMM **双塔**（pCTR / pCVR，离线 AUC 0.7629 / 0.6174；pLTV 目前是规则代理，不是第三座塔）+ 校准（ECE 0.0197）+ CI 门禁（AUC≥0.65/ECE≤0.03 不过不上线）+ 六个运维机制全部收口（影子日巡检/PSI 6h/provenance/校准 refit）；**运行时出价通道以 §4.3 为准**
+- **基线收敛为一组轴心（2026-11-12）**：v2–v6 **不是**六个模型版本，是四条坐标轴被塞进了同一个数字后缀——神经权重形状 v2(9 稠密+7 稀疏，唯一在盘) / 训练特征 spec v3(19+9，形状过不了闸门，**已退役**) / LR 决策向量 v4(29 维，在线出价主力)→v5(35 维，默认关) / 数据批次 **v6 = data/reallog_v6.csv（从来不是模型）**。"当前基线是谁"这个问题的答案必须分三个格子：`feature_schema=v4`、`neural_spec=v2`、`data_batch=reallog_v6`；任何候选必须三项都声明且对上。`models/v6.esmm.json` 不存在，v6 不是权重。**不要再问"在用 v2 还是 v5"，答案分三个格子**；v3 不接线也不留"待接线"悬项（避免误以为"我们还有 v3"），v5 验收判定式为「同留出段 + 同数据批次 + v5 CTR 的 CI 下界 > v4 上界」，否则开关永远不开。
+- **模型纪律**：ESMM **双塔**（pCTR / pCVR，离线 AUC 0.7629 / 0.6174 是 `production.eval.json` 2026-10-12 的冻结声明；2026-11-12 用当前权重同留出段重算为 0.7641 / 0.6312，两者不可复现，冻结产物不改写，候选显著性一律走 `models/baseline_current.eval.json` 做同尺子比较；pLTV 目前是规则代理，不是第三座塔）+ 校准（ECE 0.0197）+ CI 门禁（AUC≥0.65/ECE≤0.03 不过不上线）+ 六个运维机制全部收口（影子日巡检/PSI 6h/provenance/校准 refit）；**运行时出价通道以 §4.3 为准**
 - **质量门**：verify_wiring_smoke 0 缺陷（页面数随全站增长，实时值看脚本输出）
 - 现场验证路径：dellai.xyz 注册 → /openrtb2/bid → 报表逐笔对账
 
@@ -135,7 +136,7 @@
 | 判定层 | 问的是什么 | 当前结论 |
 |--------|-----------|---------|
 | ① 机制在位 | 代码里有没有这条链路 | ✅ 5/5（§4.1） |
-| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口、2026-11-11 复跑：CORE 28/28 套件全绿（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 745/745、`server.js` 内联路由 0 |
+| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口、2026-11-12 复跑：CORE 36/36 套件（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 745/745、`server.js` 内联路由 0 |
 | ③ 运行时可用 | 生产档位是否在跑、逐笔可验 | ✅ `is_prod=true` / `platform_mode=production`；竞价、二价清算、双端账本、归因在线 |
 | ④ 能力签收投产 | 神经 / v5 / eCPM′ / pLTV / 品类亲和是否转正 | ❌ `production_ready=false`，四个 gate 全部 `allowed=false` |
 
@@ -174,7 +175,7 @@
 
 **要让模型真的变强，下一步只能是数据**（按收益排序）：① 让真实客户转化走 `POST /api/track/conversion` 并带 `source=s2s/mmp` + 金额；② 历史联调数据标 `source=test` 隔离，**不要删**；③ 可信金额 ≥50 笔后跑 `export_reallog.js --ltv-horizon 30` → `ltv_head.js --feature-space reallog --decode calibrated`，产物才允许标 `real-db-reallog`。在那之前，任何「第三塔已上线」的说法都不成立。
 
-**验证（本机真跑，2026-11-09；CORE 复跑 2026-11-11）**：`verify_ltv_prior.js` 58/0 · `verify_ltv_head.js` 74/0 · `verify_ltv_value_effect.js` 11/0/1 SKIP（可信样本 <5，无法做留一法） · `run_regression.js --core` **28/28 套件全绿**（2026-11-09 为 27 套，2026-11-11 新增「数据链路心跳与完整性守门」；套件数 / PASS 明细见脚本输出，由文档 SSOT 护栏盯同步）。
+**验证（本机真跑，2026-11-09；CORE 复跑 2026-11-11）**：`verify_ltv_prior.js` 58/0 · `verify_ltv_head.js` 74/0 · `verify_ltv_value_effect.js` 11/0/1 SKIP（可信样本 <5，无法做留一法） · `run_regression.js --core` **36/36 套件**（2026-11-09 为 27 套，2026-11-11 新增「数据链路心跳与完整性守门」，2026-11-12 新增「样本来源护栏」及「数据管道专项」6 套：标签血缘判定、bootstrap 显著性门、win_at 时间切分、bid 裁剪可观测、退化自动收紧、重训编排器；再加「开机启动链路与源码指纹强制刷新」1 套：三条开机任务收敛到唯一启动权威 `start_stack.ps1`，每次开机比对源码指纹、不一致则按 8080 OwningProcess 精确重启，杜绝「改了代码却仍加载旧模块」。套件数 / PASS 明细见脚本输出，由文档 SSOT 护栏盯同步）。
 
 ---
 

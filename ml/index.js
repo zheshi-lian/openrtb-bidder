@@ -13,10 +13,13 @@ const bandit = require('./bandit');
 const registry = require('./registry');
 const neuralBridge = require('./neural_bridge');   // 离线预训练权重(含阿里妈妈 CVR 头)接入在线出价 + 校准
 const releaseGate = require('../release_gate');    // 放行闸门：bidding 真值必须包含基线签收
+const autoRollback = require('./auto_rollback');   // 30 分钟窗口退化告警 + 紧急收紧（默认关）
 
 const FLUSH_MS = Number(process.env.ML_FLUSH_MS || 30000);
+let _pool = null;
 
 function attachPool(pool) {
+  _pool = pool;
   fs.attachPool(pool); mo.attachPool(pool); cal.attachPool(pool); bandit.attachPool(pool); registry.attachPool(pool);
 }
 async function init() {
@@ -40,6 +43,18 @@ function startWorkers() {
   const t2 = setInterval(() => {
     fs.labelMature().then(() => refitCalibration()).catch(() => {});
     registry.flushWindows().catch(() => {});
+    // 2026-11-12：窗口落库后立刻判退化。默认完全关闭（env 未设），
+    // 开启后也只有显式 AUTO_ROLLBACK_APPLY=1 才写 override，绝不替换权重。
+    // 放在工作节拍而非竞价热路径：退化判定要查 ml_eval_log，不能进 /openrtb2/bid。
+    if (process.env.AUTO_ROLLBACK === '1') {
+      autoRollback.run(_pool, { apply: process.env.AUTO_ROLLBACK_APPLY === '1' })
+        .then(r => {
+          if (r.evaluation && r.evaluation.alert) {
+            console.warn('[auto-rollback] ' + r.evaluation.reasons.join(',')
+              + ' action=' + JSON.stringify(r.action));
+          }
+        }).catch(() => {});
+    }
   }, 30 * 60 * 1000);
   // 每 6 小时刷新特征参考分布（漂移基线）
   const t3 = setInterval(() => { fs.saveRef().catch(() => {}); }, 6 * 60 * 60 * 1000);

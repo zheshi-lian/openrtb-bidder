@@ -53,7 +53,8 @@ function translateRow(spec, row) {
     for (let i = 0; i < 4; i++) sparse[s0 + i] = hashId(row[feats[i]], rb);
     const dense = new Array(spec.nDense).fill(0);
     const [d0] = spec.denseBlocks.reallog;
-    dense[d0] = contract.normDense('bid', row.bid);
+    // P0-3：与非 unified 分支共用同一档位公式（默认 legacy 时等价于 normDense('bid', ...)）
+    dense[d0] = contract.normBidFor(spec, row.bid);
     dense[d0 + 1] = contract.normDense('hour', row.hour);
     dense[d0 + 2] = contract.normDense('crowd', row.crowd || 0);
     return { dense, sparse, seq: row.seq };

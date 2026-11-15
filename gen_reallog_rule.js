@@ -12,6 +12,12 @@
 // 但必须清楚：这类样本的 provenance 本质是"规则合成"，不是真实用户行为。
 // 建议保留一批 accumulate_reallog.js 采的链路样本作为"管道正确"的对照集。
 //
+// 2026-11-12：上面那句"必须清楚"过去只是注释里的建议 —— 导出侧曾把所有行写死成
+// provenance=real-db-reallog，规则合成数据因此一路过闸进训练与评估
+// （data/reallog_v6.csv 的 CTR 0.4505 就是本文件 sigmoid 截距的产物）。
+// 现在改为机制：本文件写入 bid_win_log.label_source='rule-synth'，
+// export_reallog.js 按行透传，eval_harness / model_gate 只收 real-db-reallog。
+//
 // 关键改动（为 DMP 服务）：设备【复用】。
 //   旧生成器每条请求一个新 device_id → 每个设备历史恒为空 → DMP 永远只能给出"冷启动"档位。
 //   这里用固定设备池轮转，让每个设备累积几十次曝光，人群标签才有信息量。
@@ -20,6 +26,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const mysql = require('mysql2/promise');
+const dataProv = require('./ml/data_provenance');   // 样本来源 SSOT：本文件产出的是「规则合成」不是真实回流
 
 const ep = path.join(__dirname, '.env');
 if (fs.existsSync(ep)) {
@@ -110,6 +117,18 @@ const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
     database: process.env.DB_NAME || 'zhuque', waitForConnections: true, connectionLimit: 8, multipleStatements: false,
   });
 
+  // ── 样本来源标记（2026-11-12）───────────────────────────────────────────
+  // 本文件写的是 billable=1 / is_test=0 —— 与真实计费胜出【完全同形】，导出侧正好
+  // 就按这两个条件筛，于是合成行会一路冒充真实回流。标记必须在写库这一刻落下。
+  // 列补不出来就直接停：宁可这次的样本没生成，也不要产出无法辨识来源的合成数据。
+  const _mk = await dataProv.ensure(pool);
+  if (!_mk.ready) {
+    console.error('无法补出 bid_win_log.' + dataProv.MARKER_COLUMN + ' 列：' + _mk.error);
+    console.error('拒绝写入无来源标记的合成回流（否则导出侧会把它们当成真实回流）。');
+    await pool.end(); process.exit(3);
+  }
+  if (_mk.added.length) console.log('bid_win_log 已补列：' + _mk.added.join(', '));
+
   // 取现有 REALLOG-* 计划，保证 campaign_id > 0 且能 join 出行业/目标
   const [camps] = await pool.query(
     `SELECT id, app_category, goal_type FROM adv_campaign WHERE name LIKE 'REALLOG-%' AND app_category IS NOT NULL AND app_category<>''`);
@@ -190,7 +209,8 @@ const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
     const created = new Date(Date.now() - spanMs + Math.round(spanMs * (i / Math.max(1, N))));
     const hour = created.getHours();
     winRows.push([impId, camp.id, 0, Math.round(cpm * 1000), pub, '', slot, os === 'ios' ? 1 : 2, 'CN',
-      cre.toLowerCase(), os, os === 'ios' ? 'iPhone15,3' : 'Pixel 8', dev, created, PFX + 'req-' + i]);
+      cre.toLowerCase(), os, os === 'ios' ? 'iPhone15,3' : 'Pixel 8', dev, created, PFX + 'req-' + i,
+      dataProv.RULE_MARKER]);
     devImps[di]++;
     if (rnd() < pClick(ind, goal, cre, slot, os, q, ct, adnet)) {
       clicks++; devClicks[di]++;
@@ -209,8 +229,8 @@ const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
     const vals = part.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
     await pool.query(
       `INSERT INTO bid_win_log (imp_id,campaign_id,creative_id,price_micros,publisher,consent,ad_unit_id,
-        device_type,country,ad_format,os,device_model,device_id,created_at,req_id,billable,is_test) VALUES `
-      + part.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0)').join(','),
+        device_type,country,ad_format,os,device_model,device_id,created_at,req_id,billable,is_test,label_source) VALUES `
+      + part.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0,?)').join(','),
       part.flat());
   }
   for (let i = 0; i < convRows.length; i += chunk) {

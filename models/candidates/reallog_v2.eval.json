@@ -15,7 +15,46 @@
     "logloss_baseline": 0.6882,
     "ece_ctr": 0.0229,
     "ndcg_ctr": 0.6805,
-    "lift_top10pct": 1.846
+    "lift_top10pct": 1.846,
+    "auc_ctr_ci95": [
+      0.751819,
+      0.776378
+    ],
+    "auc_cvr_ci95": [
+      0.607359,
+      0.654255
+    ],
+    "significance": {
+      "method": "percentile_bootstrap",
+      "n_boot": 400,
+      "seed": 20261112,
+      "alpha": 0.05,
+      "ctr": {
+        "auc": 0.763997,
+        "ci95": [
+          0.751819,
+          0.776378
+        ],
+        "sd": 0.006385,
+        "n_boot": 400,
+        "seed": 20261112,
+        "alpha": 0.05,
+        "method": "percentile_bootstrap"
+      },
+      "cvr": {
+        "auc": 0.631642,
+        "ci95": [
+          0.607359,
+          0.654255
+        ],
+        "sd": 0.011607,
+        "n_boot": 400,
+        "seed": 20261112,
+        "alpha": 0.05,
+        "method": "percentile_bootstrap"
+      },
+      "note": "离线显著性只证明「这份权重在这段留出数据上更好」，不证明上线 ROI；投产验收必须走 incrementality canary（对照组 + D7 ROAS/uplift），见 attribution/incrementality.js。"
+    }
   },
   "calibration": null,
   "gates": [

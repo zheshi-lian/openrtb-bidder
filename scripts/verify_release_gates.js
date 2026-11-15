@@ -158,7 +158,10 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const evalProd = JSON.parse(read('models/production.eval.json'));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'applink-cand-'));
   const writeJ = (p, o) => { fs.writeFileSync(p, JSON.stringify(o)); return p; };
+  // 2026-11-12：model_gate 收紧后，候选的 eval 必须声明 data_provenance（只有生产基线自己
+  // 容忍历史产物）。夹具要显式声明为真实回流，否则会被来源闸先拦住，测不到形状/AUC 分支。
   const evalGood = writeJ(path.join(tmp, 'good.eval.json'), {
+    data_provenance: 'real-db-reallog',
     pass: true, metrics: {
       auc_ctr: evalProd.metrics.auc_ctr + 0.001, auc_cvr: evalProd.metrics.auc_cvr + 0.001,
       ece_ctr_calibrated: 0.02,
@@ -241,7 +244,10 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const sameW = path.join(tmp2, 'same.esmm.json');
   fs.copyFileSync(prodW, sameW);
   const sameEp = path.join(tmp2, 'same.eval.json');
-  const baseEv = JSON.parse(read('models/production.eval.json'));
+  // 2026-11-12：这份夹具是「候选权重」的 eval（sameW 在 tmp），必须声明 data_provenance；
+  // 生产基线自己才容忍历史产物。否则 A22~A24 全被来源闸先拦住，测不到原本要测的分支。
+  const baseEv = Object.assign({ data_provenance: 'real-db-reallog' },
+    JSON.parse(read('models/production.eval.json')));
   // 换了权重却沿用旧评估：指标是上一份模型的，AUC 好看但与这段权重无关。
   writeJ(sameEp, Object.assign({}, baseEv, { model: 'models/production.esmm.json' }));
   ok('A22_stale_eval_artifact_rejected',
