@@ -9,6 +9,11 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $NODE = 'C:\Program Files\nodejs\node.exe'
 Set-Location $root
+# 2026-11-12 单实例门禁：开机时 ADX_Stack_AutoStart / ADX_Watchdog / dellai8080svc
+# 三条链路可能同时调本脚本，两个实例同时执行「按 PID 精确重启」会互杀。
+$selfOthers = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -match 'start_stack\.ps1' })
+if ($selfOthers.Count -gt 0) { Write-Host '[start_stack] another instance already running, exit'; exit 0 }
 # 重定向日志编码（2026-10-28）：5.1 的 Start-Process 重定向默认按 GBK 解码 node 的 UTF-8 输出，
 # 结果 server_8080.err / media_8081.log 里中文全是乱码，真出故障时看不懂日志。显式指定 UTF-8。
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -201,6 +206,83 @@ try {
   else { Write-Host '  [warn] asset version bump failed, see _bump.err' }
 } catch { Write-Host "  [warn] asset version bump skipped: $_" }
 
+# 2.7) 源码指纹 / 开机强制切到最新版本（2026-11-12）
+# 根因：本脚本原本纯幂等（端口在听就 skip），watchdog 也只探活、不比对源码。
+#   → 改了 .js 之后进程仍加载旧模块；开机时若有残留旧进程或被别的 supervisor 抢先拉起，
+#     本脚本看到端口已监听就 skip，运行时表现为「切回旧模块」。
+# 修复：每次调用都算一次源码指纹，与上次成功启动记录比对；不一致就按 8080 的 OwningProcess
+#   精确杀掉旧进程（绝不按进程名杀，避免误伤 8081 media / 8442 sites），再用完整 env 重启。
+# 边界：只在【本脚本被调用时】判定（开机 / watchdog 重拉 / 手动运行），不在服务运行期自动重启，
+#   避免改代码瞬间打断线上竞价请求。
+function Get-SourceState {
+  $files = @(Get-ChildItem -Path $root -Filter '*.js' -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object {
+      $p = $_.FullName
+      ($p -notmatch '\\(node_modules|public|sites|_archive|\.git)\\') -and
+      # 根目录 _ 开头的临时/补丁/调试草稿（_patch_r7.js 等）不是 server 模块，排除出启动指纹，
+      # 否则改一下草稿就触发一次多余的强制重启；它们本就未被 server.js require。
+      ($_.Name -notmatch '^_|改前备份|backup|^tmp_|_tmp_') -and
+      ($p -notmatch '\\scripts\\_archive\\')
+    } | Sort-Object FullName)
+  $sb = New-Object System.Text.StringBuilder
+  $newest = [datetime]'1970-01-01'
+  foreach ($f in $files) {
+    [void]$sb.AppendLine($f.FullName.Substring($root.Length) + '|' + $f.Length + '|' + $f.LastWriteTimeUtc.Ticks)
+    if ($f.LastWriteTime -gt $newest) { $newest = $f.LastWriteTime }
+  }
+  # 权重 / 启动配置同样改变运行时行为，显式纳入指纹
+  foreach ($extra in @('models\production.esmm.json', '.env', 'start_stack.ps1')) {
+    $ep = Join-Path $root $extra
+    if (Test-Path $ep) {
+      $ei = Get-Item $ep
+      [void]$sb.AppendLine($extra + '|' + $ei.Length + '|' + $ei.LastWriteTimeUtc.Ticks)
+      if ($ei.LastWriteTime -gt $newest) { $newest = $ei.LastWriteTime }
+    }
+  }
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($sb.ToString())
+  $md5 = [System.Security.Cryptography.MD5]::Create()
+  try { $fp = -join ($md5.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) }
+  finally { $md5.Dispose() }
+  return @{ fingerprint = $fp; newest = $newest; count = $files.Count }
+}
+function Ensure-FreshServer {
+  $st = Get-SourceState
+  $statePath = Join-Path $root 'runtime\build_state.json'
+  $saved = $null
+  if (Test-Path $statePath) {
+    try { $saved = Get-Content -Raw -Encoding utf8 $statePath | ConvertFrom-Json } catch { $saved = $null }
+  }
+  $ln = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $ln) {
+    Write-Host ('  [fresh] 8080 not listening, will start. fingerprint=' + $st.fingerprint.Substring(0, 8))
+    return $st
+  }
+  $reason = ''
+  if (-not $saved) { $reason = 'no previous build_state' }
+  elseif ($saved.fingerprint -ne $st.fingerprint) { $reason = 'source fingerprint changed' }
+  else {
+    $proc = Get-Process -Id $ln.OwningProcess -ErrorAction SilentlyContinue
+    if ($proc -and ($st.newest -gt $proc.StartTime)) { $reason = 'process started before newest source mtime' }
+  }
+  if (-not $reason) {
+    Write-Host ('  [fresh] already latest, skip. fingerprint=' + $st.fingerprint.Substring(0, 8))
+    return $st
+  }
+  $owner = $ln.OwningProcess
+  $ci = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $owner) -ErrorAction SilentlyContinue
+  # 只杀「确实是 server.js 的 node」：8081 media / 8442 sites 绝不误伤
+  if ($ci -and $ci.Name -eq 'node.exe' -and $ci.CommandLine -match '(^|[\s\\/])server\.js(\s|$)') {
+    Write-Host ('  [fresh] ' + $reason + ' -> restart PID=' + $owner + ' with latest source')
+    Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+  } else {
+    Write-Host ('  [fresh] ' + $reason + ' but listener PID=' + $owner + ' is not server.js, skip kill')
+  }
+  return $st
+}
+Write-Host '=== 2.7) source freshness (boot -> latest code) ==='
+$sourceState = Ensure-FreshServer
+
 # 3) launch node services
 Write-Host '=== 3) launch ADX node services ==='
 $mainOk = PreFlight-Check 'server_8080' 'server.js'
@@ -258,6 +340,23 @@ for ($attempt = 1; $attempt -le 2; $attempt++) {
   Start-Node 'server_8080' 'server.js' 8080 $root
 }
 Write-Host ('  8080(main) healthy: ' + $ok8080)
+# 记录本次成功启动的源码指纹，供下次开机 / watchdog 重拉时比对。
+# 只在 health 通过后才写：启动失败绝不留下「已是最新」的假记录。
+if ($ok8080 -and $sourceState) {
+  try {
+    $runtimeDir = Join-Path $root 'runtime'
+    if (-not (Test-Path $runtimeDir)) { New-Item -ItemType Directory -Path $runtimeDir -Force -ErrorAction SilentlyContinue | Out-Null }
+    $stateObj = @{
+      fingerprint    = $sourceState.fingerprint
+      started_at     = (Get-Date -Format 'o')
+      source_newest  = $sourceState.newest.ToString('o')
+      source_files   = $sourceState.count
+      note           = 'written by start_stack.ps1; compared on every boot to force-restart stale server.js'
+    }
+    ($stateObj | ConvertTo-Json) | Set-Content -Encoding utf8 (Join-Path $runtimeDir 'build_state.json')
+    Write-Host ('  [fresh] build_state recorded ' + $sourceState.fingerprint.Substring(0, 8))
+  } catch { Write-Host ('  [warn] build_state write failed: ' + $_) }
+}
 $ok8081 = $false
 try { Invoke-RestMethod -Uri 'http://127.0.0.1:8081/api/selftest' -TimeoutSec 3 | Out-Null; $ok8081 = $true } catch {}
 Write-Host ('  8081(media) reachable: ' + $ok8081)
