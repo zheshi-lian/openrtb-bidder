@@ -13,6 +13,7 @@
  */
 'use strict';
 const metrics = require('./metrics');
+const priceUnits = require('./price_units');
 
 function mount(c) {
   const app = c.app, pool = c.pool, security = c.security, _runScheduler = c._runScheduler;
@@ -48,7 +49,9 @@ function mount(c) {
   async function runAdvisor() {
     await ensureTables();
     const round = new Date().toISOString().slice(0, 10);
-    // 一拍卖一行：MAX(price_micros)；price_micros 为 CPM micros（1e6 = 1 元 CPM）
+    // 一拍卖一行：MAX(price_micros)；bid_win_log.price_micros 是【单次曝光 micros】，
+    // 底价用「元 CPM」→ 必须 ÷1e3（2026-11-16 修复：此前 ÷1e6 得到 0.012 元，
+    // 被 MIN_CPM=1 全量过滤，137 行建议全是 0 / no_data）。
     const [rows] = await pool.query(
       `SELECT w.ad_unit_id, w.country, w.price_micros
          FROM bid_win_log w
@@ -66,7 +69,7 @@ function mount(c) {
     for (const r of rows) {
       const k = String(r.ad_unit_id) + '|' + String(r.country);
       if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(Number(r.price_micros) / 1e6); // CPM 元
+      groups.get(k).push(priceUnits.winMicrosToCpmCny(r.price_micros)); // 成交价 → 元 CPM
     }
     // 现底价：waterfall_rules 匹配行（scope='*' 或域名，ad_unit_id 精确或 ''，country 精确或 '*'）取最大；无规则行回退 ad_units.floor_cny
     // ⚠ ad_unit_id 全链是字符串（au_* 形态的公共 id），不是 ad_units.id 的 INT——bid_win_log/waterfall_rules/adopt 全按字符串匹配

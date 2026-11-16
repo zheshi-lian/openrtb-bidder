@@ -49,6 +49,13 @@ function wilsonBounds(successes, trials, z) {
   const margin = zz * Math.sqrt((p * (1 - p) + (zz * zz) / (4 * n)) / n);
   return { lower: Math.max(0, (center - margin) / denom), upper: Math.min(1, (center + margin) / denom), p };
 }
+
+// 平滑转化率（每千次曝光转化数）：Gamma-Poisson 后验均值，弱先验 = 1000 曝光 0.5 次转化。
+// 转化样本足够时作为胜者排序主键（见 runCycle）；空/极小样本不会因 1 个转化冲上榜首。
+function convScore(conversions, impressions) {
+  const c = Number(conversions) || 0, i = Number(impressions) || 0;
+  return +(((c + 0.5) / (i + 1000)) * 1000).toFixed(6);
+}
 function wilsonLower(successes, trials, z) { return wilsonBounds(successes, trials, z).lower; }
 
 // ── 色调调色板：确定性的 CSS filter 扰动 ────────────────────────────
@@ -281,7 +288,8 @@ async function runCycle(deps, opts) {
     "SELECT id,title,content,media_url,type,format,creative_status,COALESCE(impressions,0) impressions,COALESCE(clicks,0) clicks,COALESCE(conversions,0) conversions, TIMESTAMPDIFF(MINUTE, created_at, NOW()) AS age_minutes FROM creatives WHERE campaign_id=? AND creative_status='approved'",
     [campaignId]).catch(() => [[]]);
 
-  // 2) 统计判定：Wilson 下界选胜者，置信上界 < 胜者下界 判"被支配"
+  // 2) 统计判定：达标素材转化足够时按平滑转化率选胜者，否则按 Wilson 下界（CTR）；
+  //    淘汰需同时"转化不占优 且 点击不占优"（详见下方 basis 段）
   // P1-7（2026-10-27 排期）：判胜门槛自适应。绝对门槛（200/500 曝光）对小广告主永远够不着
   // ——走查证实 6 次运行全部 insufficient。relative_gate=1 时改为相对口径：
   //   effMin = clamp(该广告主近 3 天日均曝光 ×5 ÷ 在跑素材数, 50, cfg.min_impressions)
@@ -305,12 +313,16 @@ async function runCycle(deps, opts) {
   const eligible = [];
   for (const v of variants || []) {
     const imps = Number(v.impressions) || 0, clicks = Number(v.clicks) || 0;
+    const convs = Number(v.conversions) || 0;
     const b = wilsonBounds(clicks, imps, z);
     eligible.push({
       id: v.id, title: v.title, content: v.content, media_url: v.media_url, type: v.type, format: v.format,
-      impressions: imps, clicks, conversions: Number(v.conversions) || 0,
+      impressions: imps, clicks, conversions: convs,
       age_minutes: Number(v.age_minutes) || 0,
       ctr: imps > 0 ? clicks / imps : 0,
+      // 平滑转化率（每千次曝光转化数，Gamma-Poisson 后验均值，弱先验 0.5 次/1000 曝光）：
+      // 样本少时不会因为 1 个转化就冲到榜首，样本多时收敛到真实 conv/imp。
+      conv_score: convScore(convs, imps),
       wilson_lower: +b.lower.toFixed(6), wilson_upper: +b.upper.toFixed(6),
       sufficient: imps >= effMin && Number(v.age_minutes) >= effAge,
     });
@@ -345,10 +357,25 @@ async function runCycle(deps, opts) {
     return { ok: true, status: 'insufficient', campaign_id: campaignId, dry_run: dryRun, run_id: runId, variants: enough, detail };
   }
 
-  const winner = enough.slice().sort((a, b) => b.wilson_lower - a.wilson_lower)[0];
-  const dominated = enough.filter(v => v.id !== winner.id && v.wilson_upper < winner.wilson_lower);
-  detail.winner = { id: winner.id, title: winner.title, impressions: winner.impressions, clicks: winner.clicks, ctr: +winner.ctr.toFixed(4), wilson_lower: winner.wilson_lower, wilson_upper: winner.wilson_upper };
-  detail.dominated = dominated.map(v => ({ id: v.id, title: v.title, wilson_upper: v.wilson_upper, ctr: +v.ctr.toFixed(4) }));
+  // 需求③「识别高转化素材」（2026-11-16 修复）：此前胜者只按 CTR 的 Wilson 下界排序——
+  // 点击多但不出单的素材会赢过点击少但转化高的素材，与"识别高转化"相反。
+  // 现在：达标素材的转化总数 ≥ MIN_CONV_VERDICT 时按平滑转化率定胜负；样本不足退回 CTR，
+  // 并在 detail.basis 里如实标注用的是哪套口径（不用 1 个转化定胜负）。
+  const MIN_CONV_VERDICT = 5;
+  const totalConv = enough.reduce((s, v) => s + (Number(v.conversions) || 0), 0);
+  const basis = totalConv >= MIN_CONV_VERDICT ? 'conversions' : 'ctr';
+
+  const winner = enough.slice().sort((a, b) => (basis === 'conversions' ? b.conv_score - a.conv_score : b.wilson_lower - a.wilson_lower))[0];
+  // 淘汰口径随 basis 变：转化口径下必须「转化更差 且 点击也不占优」才判被支配，
+  // 避免把高转化低 CTR 的素材误杀（只按 CTR 淘汰是旧版最危险的误伤）。
+  const dominated = enough.filter(v => v.id !== winner.id && (
+    basis === 'ctr'
+      ? v.wilson_upper < winner.wilson_lower
+      : (v.conv_score < winner.conv_score && v.wilson_upper < winner.wilson_lower)));
+  detail.winner_basis = basis;
+  detail.winner = { id: winner.id, title: winner.title, impressions: winner.impressions, clicks: winner.clicks, conversions: winner.conversions,
+    ctr: +winner.ctr.toFixed(4), conv_score: winner.conv_score, wilson_lower: winner.wilson_lower, wilson_upper: winner.wilson_upper };
+  detail.dominated = dominated.map(v => ({ id: v.id, title: v.title, wilson_upper: v.wilson_upper, ctr: +v.ctr.toFixed(4), conversions: v.conversions, conv_score: v.conv_score }));
 
   // 3) 自动暂停被支配素材（仅 live；dry_run 只报告）
   const pausedIds = [];
@@ -595,5 +622,5 @@ async function status(pool, advertiser) {
 
 module.exports = {
   DEFAULT_CFG, TONE_PALETTES, ensureTables, getCfg, setCfg, runCycle, tick, startScheduler, schedulerState,
-  listRuns, listLearnings, status, wilsonBounds, wilsonLower, pickTonePalette, toneVariantContent, toneApplicable,
+  listRuns, listLearnings, status, wilsonBounds, wilsonLower, convScore, pickTonePalette, toneVariantContent, toneApplicable,
 };

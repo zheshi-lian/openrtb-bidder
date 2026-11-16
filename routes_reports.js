@@ -19,6 +19,7 @@
  *   - 底价建议只读，不写任何配置；热路径的自动底价逻辑保持不变（媒体显式底价永远优先）。
  */
 const { cachedJson } = require('./response_cache');
+const priceUnits = require('./price_units');   // 成交价（单次曝光 micros）↔ 元 CPM 的唯一换算入口
 module.exports = function register(ctx) {
   const { app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor, rate } = ctx || {};
   if (!app || !pool || !security || !publisherOrApiKey) throw new Error('[routes_reports] missing ctx: app/pool/security/publisherOrApiKey');
@@ -287,10 +288,13 @@ module.exports = function register(ctx) {
           WHERE w.billable=1 AND w.is_test=0 AND w.created_at > NOW() - INTERVAL ? DAY${catWhere}`, args);
       const vals = (rows || []).map(x => Number(x.price_micros) || 0).filter(x => x > 0).sort((a, b) => a - b);
       const n = vals.length;
-      const quantile = (p) => (n ? +(vals[Math.min(n - 1, Math.floor(p * n))] / 1e6).toFixed(4) : null);
+      // 量纲（P0 修复 2026-11-16）：bid_win_log.price_micros 是【单次曝光 micros】，
+      // probes 是「元 CPM」出价 → 元 CPM 要 ×1e3 才与成交价同量纲。
+      // 此前按 CPM micros（÷1e6 / ×1e6）比较：p50 显示成 0.0135 元、任何 ≥0.5 元的出价胜率恒 100%，整张曲线无效。
+      const quantile = (p) => (n ? +priceUnits.winMicrosToCpmCny(vals[Math.min(n - 1, Math.floor(p * n))]).toFixed(4) : null);
       const probes = [0.5, 1, 1.5, 2, 3, 5, 8, 12, 20, 30];
       const curve = probes.map(p => {
-        const micros = p * 1e6;
+        const micros = priceUnits.cpmCnyToWinMicros(p);
         let lo = 0, hi = n;
         while (lo < hi) { const m = (lo + hi) >> 1; if (vals[m] <= micros) lo = m + 1; else hi = m; }
         return { bid_cny: p, est_win_rate: n ? +(lo / n).toFixed(4) : null };
@@ -298,7 +302,7 @@ module.exports = function register(ctx) {
       let own = null;
       if (cid) {
         const [[o]] = await pool.query('SELECT COUNT(*) w, COALESCE(AVG(price_micros),0) avgp FROM bid_win_log WHERE campaign_id=? AND billable=1 AND is_test=0', [cid]);
-        own = { wins: Number(o.w) || 0, avg_clear_cny: +(Number(o.avgp) / 1e6).toFixed(4) };
+        own = { wins: Number(o.w) || 0, avg_clear_cny: +priceUnits.winMicrosToCpmCny(Number(o.avgp)).toFixed(4) };
       }
       res.json({
         ok: true, days, campaign_id: cid, category: cat || '(不限，全站混样)',
@@ -323,29 +327,37 @@ module.exports = function register(ctx) {
         : String(req.query.domain || '').trim();
       if (!dom) return res.status(400).json({ error: 'domain required' });
       const maxFillDrop = Math.min(0.9, Math.max(0, Number(req.query.max_fill_drop) || 0.2));
+      // 观测窗口可调（默认 7 天）：低流量媒体 7 天内按位样本常常 <20，运营可传 days=14/30
+      // 拿到按位建议；口径与 routes_floor_advisor（14 天）同源。
+      const days = clampInt(req.query.days, 1, 30, 7);
       const SAMPLE_MIN = 20;
       const emaMicros = (pubFloor && typeof pubFloor.get === 'function') ? (Number(pubFloor.get(dom)) || 0) : 0;
       const [rows] = await pool.query(
         `SELECT ad_unit_id, price_micros FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0
-           AND created_at > NOW() - INTERVAL 7 DAY ORDER BY id DESC LIMIT 2000`, [dom]);
-      // 各单元近 7 日请求量（算当前填充率用）
+           AND created_at > NOW() - INTERVAL ? DAY ORDER BY id DESC LIMIT 2000`, [dom, days]);
+      // 各单元近 N 日请求量（算当前填充率用）
       const [rreq] = await pool.query(
         `SELECT ad_unit_id, COUNT(DISTINCT req_id) n FROM bid_req_log
-          WHERE publisher=? AND created_at > NOW() - INTERVAL 7 DAY AND (is_test=0 OR is_test IS NULL)
-         GROUP BY ad_unit_id`, [dom]).catch(() => [null]);
+          WHERE publisher=? AND created_at > NOW() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)
+         GROUP BY ad_unit_id`, [dom, days]).catch(() => [null]);
       const reqMap = new Map((rreq || []).map(x => [String(x.ad_unit_id || ''), Number(x.n) || 0]));
 
       const vals = (rows || []).map(x => Number(x.price_micros) || 0).filter(x => x > 0).sort((a, b) => a - b);
       const avg = vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : 0;
       const median = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
-      const emaFloorCny = emaMicros > 0 ? Math.max(0.5, +(emaMicros * 0.9 / 1e6).toFixed(4)) : 0;
-      const fallbackCny = median > 0 ? +(Math.max(0.5, median * 0.9 / 1e6)).toFixed(4) : 0;
+      // 量纲（P0 修复 2026-11-16）：上面取的是 bid_win_log.price_micros＝【单次曝光 micros】，
+      // 而底价（ad_units.floor_cny / waterfall_rules）是「元 CPM」→ 必须 ÷1e3 而不是 ÷1e6。
+      // 此前 ÷1e6 把 ¥12 CPM 算成 ¥0.012，再被 Math.max(0.5) 抬成 0.5 —— 页面看起来"正常"，
+      // 实际候选底价恒 0.5、F*1e6 又高于所有成交价 → 跌幅 100% → 全部回落 domain_fallback。
+      const emaFloorCny = emaMicros > 0 ? Math.max(0.5, +priceUnits.winMicrosToCpmCny(emaMicros * 0.9).toFixed(4)) : 0;
+      const fallbackCny = median > 0 ? +Math.max(0.5, priceUnits.winMicrosToCpmCny(median * 0.9)).toFixed(4) : 0;
 
       // ── 按广告位的约束搜索 ──────────────────────────────────────────
-      // 候选底价 = 该单元近 7 日成交价的分位数 ×0.9；对每个候选 F：
+      // 候选底价 = 该单元近 N 日（默认 7，可传 days）成交价的分位数 ×0.9；对每个候选 F：
       //   est_fill = 当前填充率 × P(成交价 ≥ F)   （清盘价低于 F 的拍卖会被底价打掉）
-      //   est_ecpm = avg(成交价 | ≥F) × est_fill × 1000
+      //   est_ecpm = (avg(成交价 | ≥F) 换算成元 CPM) × est_fill
       // 取满足「填充跌幅 ≤ max_fill_drop」的候选中 est_ecpm 最大者；都不满足则回落域名 EMA 建议。
+      // 注：字段名仍是 wins_7d / requests_7d（兼容旧消费方），实际窗口见 window_days。
       const byUnitRows = (rows || []).filter(x => String(x.ad_unit_id || '').trim());
       const grouped = new Map();
       for (const x of byUnitRows) {
@@ -369,17 +381,21 @@ module.exports = function register(ctx) {
           });
           continue;
         }
-        const rawCands = [0.30, 0.50, 0.60, 0.70, 0.80, 0.90].map(p => +(Math.max(0.5, q(prices, p) * 0.9 / 1e6)).toFixed(4));
+        // 候选分位（P1 修复 2026-11-16）：原来只从 P30 起，默认 max_fill_drop=0.2 下
+        // 最低一档往往已把填充打掉 23%~30%（实测 14 天 13 个 ≥20 胜的位里 3 个拿不到有效候选）。
+        // 下探到 P5 才能表达"小幅提价"这一档；上探 P90 保留激进档。
+        const rawCands = [0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90]
+          .map(p => +Math.max(0.5, priceUnits.winMicrosToCpmCny(q(prices, p) * 0.9)).toFixed(4));
         const cands = [...new Set(rawCands)].sort((a, b) => a - b);
         const evaluated = cands.map(F => {
-          const Fm = F * 1e6;
+          const Fm = priceUnits.cpmCnyToWinMicros(F);   // 元 CPM → 成交价同量纲（×1e3，不是 ×1e6）
           let keep = 0, sum = 0;
           for (const p of prices) { if (p >= Fm) { keep++; sum += p; } }
           const keepRatio = keep / wins7d;
           const estFill = fillNow != null ? fillNow * keepRatio : keepRatio;
           const avgKeep = keep > 0 ? sum / keep : 0;
           return { floor_cny: F, est_fill_rate: +estFill.toFixed(4), est_fill_drop: +(1 - keepRatio).toFixed(4),
-                   est_ecpm_cny: +(avgKeep / 1e6 * estFill * 1000).toFixed(4) };
+                   est_ecpm_cny: +(priceUnits.winMicrosToCpmCny(avgKeep) * estFill).toFixed(4) };
         });
         const ok = evaluated.filter(x => x.est_fill_drop <= maxFillDrop);
         const best = ok.length ? ok.reduce((a, b) => (b.est_ecpm_cny > a.est_ecpm_cny ? b : a)) : null;
@@ -401,15 +417,16 @@ module.exports = function register(ctx) {
         suggested_floor_cny: emaFloorCny > 0 ? emaFloorCny : fallbackCny,
         source: emaFloorCny > 0 ? 'ema_clearing_price' : (fallbackCny > 0 ? 'win7d_median' : 'none'),
         comparator: {
-          ema_cny: emaMicros > 0 ? +(emaMicros / 1e6).toFixed(4) : null,
-          win7d_avg_cny: vals.length ? +(avg / 1e6).toFixed(4) : null,
-          win7d_median_cny: vals.length ? +(median / 1e6).toFixed(4) : null,
+          ema_cny: emaMicros > 0 ? +priceUnits.winMicrosToCpmCny(emaMicros).toFixed(4) : null,
+          win7d_avg_cny: vals.length ? +priceUnits.winMicrosToCpmCny(avg).toFixed(4) : null,
+          win7d_median_cny: vals.length ? +priceUnits.winMicrosToCpmCny(median).toFixed(4) : null,
           sample_size: vals.length,
         },
         by_ad_unit: byAdUnit,
+        window_days: days,
         constraint: {
-          max_fill_drop: maxFillDrop, sample_min: SAMPLE_MIN, window_days: 7,
-          note: '填充约束口径：est_fill = 当前填充率 × P(历史成交价 ≥ 候选底价)；est_ecpm = 条件均价 × est_fill × 1000。全部为历史分布估算，不参与计费/赔付/结算。',
+          max_fill_drop: maxFillDrop, sample_min: SAMPLE_MIN, window_days: days,
+          note: '填充约束口径：est_fill = 当前填充率 × P(历史成交价 ≥ 候选底价)；est_ecpm = 条件均价（元 CPM）× est_fill。全部为历史分布估算，不参与计费/赔付/结算。',
         },
         applied_note: '当广告位未显式设置底价时，竞价入口会自动应用「EMA 建议底价 ×0.9（下限 ¥0.5）」作为该媒体流量的 imp.bidfloor；媒体在广告位配置的显式底价永远优先。本端点只读展示，不写入任何配置。',
       });

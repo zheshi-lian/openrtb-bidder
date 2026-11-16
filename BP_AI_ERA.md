@@ -136,7 +136,7 @@
 | 判定层 | 问的是什么 | 当前结论 |
 |--------|-----------|---------|
 | ① 机制在位 | 代码里有没有这条链路 | ✅ 5/5（§4.1） |
-| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口、2026-11-12 复跑：CORE 36/36 套件（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 745/745、`server.js` 内联路由 0 |
+| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口、2026-11-16 复跑：CORE 37/37 套件（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 745/745、`server.js` 内联路由 0 |
 | ③ 运行时可用 | 生产档位是否在跑、逐笔可验 | ✅ `is_prod=true` / `platform_mode=production`；竞价、二价清算、双端账本、归因在线 |
 | ④ 能力签收投产 | 神经 / v5 / eCPM′ / pLTV / 品类亲和是否转正 | ❌ `production_ready=false`，四个 gate 全部 `allowed=false` |
 
@@ -175,7 +175,7 @@
 
 **要让模型真的变强，下一步只能是数据**（按收益排序）：① 让真实客户转化走 `POST /api/track/conversion` 并带 `source=s2s/mmp` + 金额；② 历史联调数据标 `source=test` 隔离，**不要删**；③ 可信金额 ≥50 笔后跑 `export_reallog.js --ltv-horizon 30` → `ltv_head.js --feature-space reallog --decode calibrated`，产物才允许标 `real-db-reallog`。在那之前，任何「第三塔已上线」的说法都不成立。
 
-**验证（本机真跑，2026-11-09；CORE 复跑 2026-11-11）**：`verify_ltv_prior.js` 58/0 · `verify_ltv_head.js` 74/0 · `verify_ltv_value_effect.js` 11/0/1 SKIP（可信样本 <5，无法做留一法） · `run_regression.js --core` **36/36 套件**（2026-11-09 为 27 套，2026-11-11 新增「数据链路心跳与完整性守门」，2026-11-12 新增「样本来源护栏」及「数据管道专项」6 套：标签血缘判定、bootstrap 显著性门、win_at 时间切分、bid 裁剪可观测、退化自动收紧、重训编排器；再加「开机启动链路与源码指纹强制刷新」1 套：三条开机任务收敛到唯一启动权威 `start_stack.ps1`，每次开机比对源码指纹、不一致则按 8080 OwningProcess 精确重启，杜绝「改了代码却仍加载旧模块」。套件数 / PASS 明细见脚本输出，由文档 SSOT 护栏盯同步）。
+**验证（本机真跑，2026-11-09；CORE 复跑 2026-11-16）**：`verify_ltv_prior.js` 58/0 · `verify_ltv_head.js` 74/0 · `verify_ltv_value_effect.js` 11/0/1 SKIP（可信样本 <5，无法做留一法） · `run_regression.js --core` **37/37 套件**（2026-11-09 为 27 套，2026-11-11 新增「数据链路心跳与完整性守门」，2026-11-12 新增「样本来源护栏」及「数据管道专项」6 套：标签血缘判定、bootstrap 显著性门、win_at 时间切分、bid 裁剪可观测、退化自动收紧、重训编排器；再加「开机启动链路与源码指纹强制刷新」1 套：三条开机任务收敛到唯一启动权威 `start_stack.ps1`，每次开机比对源码指纹、不一致则按 8080 OwningProcess 精确重启，杜绝「改了代码却仍加载旧模块」；2026-11-16 新增「价格量纲契约」1 套：成交价（单次曝光 micros）与元 CPM 的换算收敛到 `price_units.js`，防底价建议/胜率曲线再退回 ÷1e6 的 1000 倍漂移。套件数 / PASS 明细见脚本输出，由文档 SSOT 护栏盯同步）。
 
 ---
 

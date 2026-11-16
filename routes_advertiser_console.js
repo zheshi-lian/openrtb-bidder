@@ -258,6 +258,26 @@ async function _probeImage(u) {
     return { url: u, ok: false, issue: { code: 'IMAGE_UNREACHABLE', level: 'warn', penalty: 12, detail: '图片 URL 探测超时/失败（' + (e.name === 'AbortError' ? '4s 超时' : e.message) + '）：' + u.slice(0, 80) } };
   }
 }
+// 把图片探测结果并入预检结果（live 预检与建计划入口共用同一口径）：
+// ≤5 张、并行、4s 超时、SSRF 防护；只追加 warn 级 issue（可达性问题不该单独封杀建计划），
+// 扣分后重算 score/blocked，与规则引擎同分可复现。
+async function _applyImageProbes(r, rawList) {
+  if (!r || r.enabled === false) return r;   // 预检总开关关闭时不做探测（尊重 COMPLIANCE_PREFLIGHT=0）
+  const urls = (Array.isArray(rawList) ? rawList : String(rawList || '').split(','))
+    .map(x => String(x || '').trim()).filter(Boolean).slice(0, 5);
+  if (!urls.length) return r;
+  const probes = await Promise.all(urls.map(_probeImage));
+  r.image_probes = probes.map(p => ({ url: p.url.slice(0, 120), ok: p.ok, content_type: p.content_type || undefined, issue: p.issue || undefined }));
+  const issues = Array.isArray(r.issues) ? r.issues : (r.issues = []);
+  for (const p of probes) if (p.issue && !issues.some(x => x.code === p.issue.code && x.detail === p.issue.detail)) issues.push(p.issue);
+  const penalty = issues.reduce((s, x) => s + (Number(x.penalty) || 0), 0);
+  r.score = Math.max(0, Math.min(100, 100 - penalty));
+  r.hard_block = issues.some(x => x.level === 'block');
+  r.blocked = r.hard_block || r.score < r.threshold;
+  r.ok = !r.blocked;
+  return r;
+}
+
 app.post('/api/advertiser/preflight', async (req, res) => {
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64) || 'anon';
   const bkt = Math.floor(Date.now() / 60000);
@@ -275,18 +295,7 @@ app.post('/api/advertiser/preflight', async (req, res) => {
       images: _imgList,
     });
     // 图片可达性探测（最多 5 张、并行 4s 超时）——不阻塞预检规则结果，探测 issues 追加进同一张清单
-    const _imgUrls = (Array.isArray(_imgList) ? _imgList : String(_imgList || '').split(',')).map(x => String(x || '').trim()).filter(Boolean).slice(0, 5);
-    if (_imgUrls.length) {
-      const probes = await Promise.all(_imgUrls.map(_probeImage));
-      r.image_probes = probes.map(p => ({ url: p.url.slice(0, 120), ok: p.ok, content_type: p.content_type || undefined, issue: p.issue || undefined }));
-      for (const p of probes) if (p.issue && !r.issues.some(x => x.code === p.issue.code && x.detail === p.issue.detail)) r.issues.push(p.issue);
-      // 追加探测扣分后重算得分（同引擎扣分口径）
-      const _penalty = r.issues.reduce((s, x) => s + (Number(x.penalty) || 0), 0);
-      r.score = Math.max(0, Math.min(100, 100 - _penalty));
-      r.hard_block = r.issues.some(x => x.level === 'block');
-      r.blocked = r.hard_block || r.score < r.threshold;
-      r.ok = !r.blocked;
-    }
+    await _applyImageProbes(r, _imgList);
     res.json(Object.assign({}, r, {
       hint: '与建计划入口（POST /api/campaign）同引擎同分；score<threshold 或命中 block 规则时提交会被 400 拦截。图片只做确定性规则+可达性探测，OCR/视觉模型审核待 vision 模型接入后启用。',
     }));
@@ -373,11 +382,20 @@ try {
   try {
     let _scanText = String(creativeHtml || '');
     const _scanIds = (cids.length ? cids : (cid > 0 ? [cid] : [])).slice(0, 20);
+    // 图片清单：请求体显式传入 + 选中素材的 media_url（与 live 预检同一份规则）
+    const _imgUrls = [];
+    const _bodyImgs = (req.body || {}).images;
+    if (Array.isArray(_bodyImgs)) _imgUrls.push(..._bodyImgs);
+    else if (typeof _bodyImgs === 'string' && _bodyImgs.trim()) _imgUrls.push(..._bodyImgs.split(','));
     if (_scanIds.length) {
-      const [cc] = await pool.query('SELECT title,content FROM creatives WHERE id IN (?)', [_scanIds]).catch(() => [[]]);
+      const [cc] = await pool.query('SELECT title,content,media_url FROM creatives WHERE id IN (?)', [_scanIds]).catch(() => [[]]);
       _scanText += '\n' + (cc || []).map(x => String(x.title || '') + ' ' + String(x.content || '')).join('\n');
+      for (const x of cc || []) if (x && x.media_url) _imgUrls.push(String(x.media_url));
     }
-    compliance = compliancePreflight.preflight({ title: name, html: _scanText, landing_url: landing_url, app_category });
+    compliance = compliancePreflight.preflight({ title: name, html: _scanText, landing_url: landing_url, app_category, images: _imgUrls });
+    // 建计划入口同样跑图片可达性探测（2026-11-16 修复）：此前 images[] 只进 live 预检，
+    // 直接调 API 或前端 debounce 未触发时，图片规则在"真正落库"这一步形同虚设。
+    await _applyImageProbes(compliance, _imgUrls);
     const _override = (req.body && req.body.compliance_override === true) && req.account && req.account.t === 'admin';
     if (!compliance.ok && !_override) {
       cache.incr('compliance_blocked');
