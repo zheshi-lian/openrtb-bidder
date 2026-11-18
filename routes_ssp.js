@@ -18,6 +18,8 @@ const retarget = require('./retarget');
 const billing = require('./billing');
 const brandSafety = require('./brand_safety');
 const identity = require('./identity_graph');
+// 样本来源 SSOT（2026-11-17）：胜出行要显式标来源，且只有真实竞价能标 real-db-reallog。
+const dataProv = require('./ml/data_provenance');
 const ml = require('./ml');
 const nnTrace = require('./ml/nn_trace');   // 神经 raw 分数值闸门：NULL 不落 0（Number(null) 会变 0 分）
 const bidEng = require('./bid');
@@ -142,6 +144,62 @@ function mount(c) {
   creativeCopy = c.creativeCopy, approvedCreativesOf = c.approvedCreativesOf;
   // 需求 v1 · E3：事件意图（与 /openrtb2/bid 共用 server.js 的 sdkIntentOf，避免两处漂移）
   sdkIntentOf = c.sdkIntentOf, eventDict = c.eventDict, sdkFpHashOf = c.sdkFpHashOf;
+  // ── 平台测试广告位创意（2026-11-18 竞品走查 P1-1 落地）─────────────────
+  // au_test_* 单元键恒返回平台测试创意（对标 AdMob 官方测试 ID 的「确定性首日体验」，
+  // TopOn Test Tool 的设备维度隔离同理）：库存再薄也能让新开发者第一天看到广告。
+  // 边界：报价恒为 0；不进真实拍卖/瀑布/A-B；不落 bid_win_log、不扣预算、不计分成；
+  // rewarded 只验证「加载→播放→完播」，granted 恒 false（发奖联调走沙箱计划+rewardUrl）。
+  function buildTestAdm(fmt, unitKey, w, h) {
+    const _w = Number(w) || 300, _h = Number(h) || 250;
+    const FONT = "font-family:-apple-system,'PingFang SC','Microsoft YaHei',Montserrat,sans-serif;";
+    const ribbon = (fs) => '<div style="position:absolute;top:34%;left:-14%;width:128%;text-align:center;font-size:' + fs + 'px;font-weight:800;color:rgba(255,255,255,.13);transform:rotate(-14deg);letter-spacing:10px;pointer-events:none;user-select:none">TEST</div>';
+    const chip = '<div style="position:absolute;top:6px;left:8px;background:#8b5cf6;color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;letter-spacing:1px">TEST · 不计费</div>';
+    const card = (bh, inner, fs1, fs2) =>
+      '<div style="position:relative;width:100%;height:100%;min-height:' + bh + 'px;box-sizing:border-box;overflow:hidden;background:#0c0d12;' + FONT + 'color:#eceef2">' +
+      ribbon(fs1) + chip +
+      '<div style="position:relative;padding:' + (bh <= 60 ? '0 10px;display:flex;align-items:center;height:100%;box-sizing:border-box;gap:8px' : '16px') + '">' + inner + '</div></div>';
+    const okHead = (fs) => '<div style="font-size:' + fs + 'px;font-weight:800;line-height:1.3">✓ 接入成功</div>';
+    const meta = (fs) => '<div style="font-size:' + fs + 'px;color:#9aa0ad;line-height:1.5;margin-top:4px">测试单元 <code style="color:#a78bfa">' + unitKey + '</code> · 恒填充 · 不计费 · 不落账</div>' +
+      '<div style="font-size:' + fs + 'px;color:#64748b;margin-top:4px">上线前请到 /ad_units.html 替换为你的真实单元键</div>';
+    const f = String(fmt || 'banner').toLowerCase();
+    if (f === 'rewarded' || f === 'video') {
+      const media = process.env.RW_MEDIA || 'https://media.w3.org/2010/05/sintel/trailer.mp4';
+      const vast = '<VAST version="4.0"><Ad id="test"><InLine><AdSystem>applink-test</AdSystem><AdTitle>TEST Rewarded（平台测试素材 · 不发奖）</AdTitle><Creatives><Creative id="1" sequence="1"><Linear><Duration>00:00:52</Duration><MediaFiles><MediaFile delivery="progressive" type="video/mp4" width="640" height="360"><![CDATA[' + media + ']]></MediaFile></MediaFiles></Linear></Creative></Creatives></InLine></Ad></VAST>';
+      return { admType: 'vast4', adm: vast };
+    }
+    if (f === 'ai_result' || f === 'ai_inline' || f === 'ai_followup' || f === 'ai_hint') {
+      const adm =
+        '<div class="al-ad" style="box-sizing:border-box;' + FONT + 'border-left:3px solid #8b5cf6;background:#101320;color:#c9cdd6;padding:10px 12px;border-radius:8px;position:relative;overflow:hidden;max-width:560px">' +
+        ribbon(26) + chip +
+        '<div style="position:relative"><div style="font-size:12px;color:#8b5cf6;font-weight:700;margin-bottom:4px">测试答案赞助 · 明示广告</div>' +
+        '<div style="font-size:14px;color:#eceef2;line-height:1.55">这是一条<b>平台测试赞助</b>：接入成功后，这里会按用户当前意图展示广告主文案并明示广告。</div>' +
+        '<div style="font-size:11px;color:#64748b;margin-top:6px">测试位不计费不落账 · 上线前换成真实单元键</div></div></div>';
+      return { admType: 'html', adm: adm };
+    }
+    if (f === 'banner' && _h <= 60) {
+      const adm =
+        '<div style="position:relative;width:100%;height:' + _h + 'px;box-sizing:border-box;overflow:hidden;background:#0c0d12;' + FONT + 'color:#eceef2">' +
+        ribbon(22) + chip +
+        '<div style="position:relative;height:100%;display:flex;align-items:center;gap:8px;padding:0 10px;box-sizing:border-box">' +
+        '<div style="font-size:13px;font-weight:700;white-space:nowrap">✓ 测试位接入成功</div>' +
+        '<div style="font-size:11px;color:#9aa0ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + unitKey + '</div>' +
+        '<div style="margin-left:auto;background:#8b5cf6;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap">不计费</div>' +
+        '</div></div>';
+      return { admType: 'html', adm: adm };
+    }
+    // native / mrec / interstitial / banner(大尺寸) / 默认 → 自适应卡片
+    const adm =
+      '<div style="position:relative;width:100%;max-width:' + Math.max(_w, 300) + 'px;height:100%;min-height:' + Math.max(_h, 140) + 'px;box-sizing:border-box;overflow:hidden;background:#0c0d12;' + FONT + 'color:#eceef2">' +
+      ribbon(34) + chip +
+      '<div style="position:relative;padding:18px 16px">' +
+      okHead(20) +
+      '<div style="font-size:12px;color:#9aa0ad;line-height:1.6;margin-top:8px">测试单元 <code style="color:#a78bfa">' + unitKey + '</code>（' + f + '）恒填充 · 不计费 · 不落账。</div>' +
+      '<div style="font-size:12px;color:#64748b;line-height:1.6;margin-top:6px">上线前请到「应用与版位」替换为你的真实单元键；发奖联调见 sdk-guide#s2s。</div>' +
+      '<div style="margin-top:12px;display:inline-block;background:#8b5cf6;color:#fff;font-size:12px;font-weight:700;padding:6px 16px;border-radius:999px">TEST AD</div>' +
+      '</div></div>';
+    return { admType: 'html', adm: adm };
+  }
+
 app.post('/ssp/bid', async (req, res) => {
   const _dbg = (m) => { if (process.env.SSP_DEBUG === '1') console.log('[ssp-dbg] ' + m); };
   _dbg('t0 id=' + (req.body || {}).id);
@@ -378,11 +436,41 @@ app.post('/ssp/bid', async (req, res) => {
     const _viaProxy = !!(req.headers && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']));
     acVerdict = _isInternalIp || !_viaProxy ? 'internal'
       : (_acSev.includes('block') ? 'bot' : (_acSev.length ? 'suspect' : 'human'));
+    // 演示/预览流量单列（2026-11-16）：publisher-demo.html 用 pdemo-* 请求 id 故意绕开沙箱
+    // 以拿到真实出价，但它是运营预览、不是媒体投放——此前被记为 human，进而
+    // ① 把「曝光确认覆盖率」拉低到 40%（演示页从不渲染 SDK 曝光信标）；
+    // ② 把演示成交价混进全站成交价分布（胜率曲线/底价建议的样本里混入假流量）。
+    // 判定双保险：演示媒体域 demo.* 或 pdemo-* 请求 id；只影响统计口径，不影响计费与投放。
+    if (/^demo\./i.test(String(publisher || '')) || /^pdemo-/i.test(String(br.id || ''))) acVerdict = 'demo';
   } catch (e) { /* 反作弊检查失败不阻塞竞价（fail-open） */ }
   if (_tAC) _sspT.ac += performance.now() - _tAC;
   // 竞价总 deadline：到点即返回已到达的出价，p99 不再被最慢的 partner 决定
   // 库存范围开关：公开落地页广告位带 ownOnly 时，只让「自有」需求方参与，
   // 外部/Kuaishou 演示创意不进公开页面；管理台/演示页走完整多需求方竞价（竞价引擎逻辑不变）。
+  // ── 测试广告位短路（2026-11-18 竞品走查 P1-1 落地）────────────────────
+  // au_test_* 单元键 = 平台官方测试位：不走拍卖，恒返回平台测试创意。库存再薄，
+  // 新开发者第一天也能确定性看到广告（对标 AdMob 官方测试 ID 的零风险首日体验）。
+  // 边界：报价恒 0；不进真实拍卖/瀑布/A-B；不落 bid_win_log、不扣预算、不计分成；
+  // rewarded 只验证加载→播放→完播，granted 恒 false（发奖联调走沙箱计划+rewardUrl）。
+  if (_auIdReq && /^au_test_/i.test(_auIdReq)) {
+    try {
+      const _tf = String((_impExt0 && _impExt0.ad_type) || (_imp0 && _imp0.ext && _imp0.ext.ad_type) || 'banner').toLowerCase();
+      const _tb = _imp0 && _imp0.banner ? _imp0.banner : {};
+      const _t = buildTestAdm(_tf, _auIdReq, _tb.w, _tb.h);
+      cache.incr('test_unit_served');
+      return res.json({
+        id: br.id,
+        seatbid: [{ bid: [{
+          impid: 'testimp-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          price: 0,
+          adm: _t.adm,
+          ext: { test: true, code: 'TEST_UNIT', ad_format: _tf, adm_type: _t.admType, cid: 0, crid: 'test-' + _tf },
+        }], seat: 'test' }],
+        ext: { test: true, code: 'TEST_UNIT' },
+        note: '平台测试广告位（au_test_*）：恒填充 · 不计费 · 不落账；上线前请到 /ad_units.html 替换为真实单元键。',
+      });
+    } catch (e) { /* 测试创意构建失败不阻塞（落回正常链路，由竞拍兜底） */ }
+  }
   // 测试链路开关（P1 强化）：识别四种写法，任一命中即进入「自测沙箱」——
   //   ① br.ext.test / imp.ext.test（OpenRTB 直接开关）
   //   ② br.ext.prebid.test（Prebid.js 标准写法）
@@ -838,7 +926,7 @@ app.post('/ssp/bid', async (req, res) => {
     const _nnPair = nnTrace.rawPair((best.bid.ext && best.bid.ext.feat_nn) || null);
     const _nn = nnTrace.hasUsablePair(_nnPair) ? _nnPair : { ctr: null, cvr: null };
     enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, winFeatMl, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict,
-      _nn.ctr, _nn.cvr]);
+      _nn.ctr, _nn.cvr], testMode ? '' : dataProv.REAL);   // is_test 流量不是真实回流：不标（=unknown）
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;

@@ -57,7 +57,7 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.8';
+  var VERSION = '2.3.9';
 
   // SDK 级轻提示（2.3.7）：激励解锁失败（空拍/频控/网络）默认可见，防"点了没反应"。
   // 单例 DOM：重复触发不叠层；2.6s 自动消失。页面接管提示时传 silentNoFillHint 关闭。
@@ -111,6 +111,11 @@
     return location.origin;
   }
   var BASE = scriptOrigin();
+
+  // 调试模式开关（2026-11-18 竞品走查 P1-2，对标 TopOn setNetworkLogDebug）：
+  //   ?pub_debug=1 / data-pub-debug="1" / 平台.setDebug(true) 三选一。
+  // 开启后 log() 输出竞价明细（请求/响应/失败原因）；上线前请关闭（不泄露内部细节给终端用户）。
+  try { if (scriptParam('pub_debug') === '1' || scriptParam('debug') === '1') cfg.debug = true; } catch (e) {}
 
   // 脚本标签参数：把 publishable_key 写在 ?api_key= 上（参数名历史原因仍叫 api_key）
   //   <script async src="https://dellai.xyz/pub_sdk.js?api_key=pk_xxx"></script>
@@ -641,24 +646,34 @@
     return api;
   }
 
-  // 曝光上报 + 可见性标记（2026-10-26 走查 P0-5 闭环）：服务端 /ssp/imp 已能按 ?vw= 记录
-  // “该曝光是否被看见”，但此前 SDK 从不发送 vw → 列永远为 NULL，无法度量“不可见曝光”。
-  // 这里按 MRC 展示广告口径（≥50% 像素可见且持续 ≥1 秒）确认后才把 vw=1 上报；
-  // 30s 内从未达到可见标准则上报 vw=0（渲染了但用户没看到，不计为可见曝光）。
-  // cfg.viewable===false 或环境无 IntersectionObserver 时回退为“渲染即可见”(vw=1)，保持旧行为。
+  // 曝光上报 + 可见性标记（2026-10-26 走查 P0-5 闭环；2026-11-16 口径拆分）
+  //
+  // 广告业口径：曝光（rendered）与可见（viewable）是两件事。此前 SDK 把二者揉在一起——
+  // 只有等到 MRC「≥50% 像素、连续 ≥1 秒」才发第一个信标，90 秒没看见才补发 vw=0。
+  // 结果：广告明明渲染了，只要用户没滚到 / 页面提前离开，服务端就一条曝光确认都收不到，
+  // 「曝光确认 / 胜出」覆盖率长期只有 ~40%，被误读成"投放没生效"。
+  //
+  // 现在分两步、都用同一端点：
+  //   ① 渲染即发 st=render    → 曝光成立（分母口径）
+  //   ② 达到 MRC 再发 st=viewable&vw=1 → 可见性单独统计（分子口径），只升不降
+  // 旧版 SDK（只发 vw=0/1）继续被服务端兼容，不需要媒体改代码。
   function fireImpression(slot, bid, br) {
     var imp = bid.impid || '';
-    var url = BASE + '/ssp/imp?imp=' + encodeURIComponent(imp) +
+    var base = BASE + '/ssp/imp?imp=' + encodeURIComponent(imp) +
       '&pub=' + encodeURIComponent(br.site.domain) +
       (bid.price != null ? '&price=' + encodeURIComponent(bid.price) : '');
-    var send = function (vw) { beacon(url + '&vw=' + (vw ? 1 : 0)); };
-    if (cfg.viewable === false || typeof global.IntersectionObserver === 'undefined' || !slot || !slot.el) { send(1); return; }
+    var renderSent = false;
+    var sendRender = function () { if (renderSent) return; renderSent = true; beacon(base + '&st=render'); };
+    var sendViewable = function () { renderSent = true; beacon(base + '&st=viewable&vw=1'); };
+    sendRender();   // 渲染确认不受可见性测量影响，先落地
+    if (typeof global.IntersectionObserver === 'undefined' || !slot || !slot.el) return;
+    if (cfg.viewable === false) { sendViewable(); return; }   // 媒体显式关闭可见性测量：按旧口径视作可见
     var done = false, timer = null, io = null;
     var finish = function (vw) {
       if (done) return; done = true;
       if (timer) { clearTimeout(timer); timer = null; }
       if (io) { try { io.disconnect(); } catch (e) {} }
-      send(vw);
+      if (vw) sendViewable(); else sendRender();
     };
     try {
       io = new global.IntersectionObserver(function (entries) {
@@ -668,17 +683,15 @@
         else if (timer) { clearTimeout(timer); timer = null; }
       }, { threshold: [0, 0.5, 1] });
       io.observe(slot.el);
-    } catch (e) { send(1); return; }
+    } catch (e) { return; }
     // 兜底 90s（2026-10-30 从 30s 放宽）：below-fold 广告用户晚滚动到也应计可见——
     // 实测多数单元可见率 0% 的主因是 30s 兜底先于用户滚动触发 vw=0。MRC 的 1s 连续可见
-    // 判定不变，只是观察窗拉长；用户 90s 内从未看到才算不可见。
+    // 判定不变，只是观察窗拉长；用户 90s 内从未看到才算不可见（曝光仍已确认，不丢）。
     setTimeout(function () { finish(0); }, 90000);
-    // 离场补报（2026-10-30）：用户在观察窗内直接离开时，曝光与可见性测量会整笔丢失
-    // （实测：快速点击跳转的曝光 viewable=NULL）。pagehide/切后台时按"最后一次已知状态"
-    // 立即补发：≥0.5 视为可见（MRC 1s 连续项在离场场景下如实放弃），否则记不可见。
+    // 离场补报（2026-10-30）：用户在观察窗内直接离开时，可见性测量会整笔丢失。
+    // pagehide/切后台按"最后一次已知状态"补发：≥0.5 视为可见（MRC 1s 连续项在离场场景下如实放弃）。
     var lastRatio = 0;
     try {
-      io = io || null;
       var probe = new global.IntersectionObserver(function (es) {
         var e0 = es && es[0]; if (e0) lastRatio = e0.intersectionRatio || 0;
       }, { threshold: [0, 0.5, 1] });
@@ -1611,6 +1624,46 @@
       return tq.sid;
     },
     eventQueueSize: function () { return tq.queue.length; },
+    // ── 页内诊断（2026-11-18 竞品走查 P1-2，对标 TopOn integrationChecking）──
+    // 开发者调试时人在自己的页面里，不该被迫切回平台自检页：
+    //   平台.setDebug(true)            → 打开竞价明细日志（等价 ?pub_debug=1）
+    //   平台.diagnose()                → 结构化状态 + 建议；console.table 可视化，返回对象供自检页/CI 消费
+    setDebug: function (v) { cfg.debug = !!v; if (cfg.debug) log('debug 已开启（上线前请关闭）'); return 平台; },
+    diagnose: function () {
+      var out = {
+        version: VERSION,
+        endpoint: BASE || '(same-origin)',
+        debug: !!cfg.debug,
+        rewardUrl: cfg.rewardUrl || '(未配置——激励 granted 恒 false；发奖联调见 sdk-guide#s2s)',
+        consentReady: false,
+        slots: [],
+        suggestions: [],
+      };
+      try { out.consentReady = !!(tq && tq.purposes); } catch (e) {}
+      Object.keys(slots).forEach(function (k) {
+        var s = slots[k];
+        out.slots.push({
+          slot: k,
+          format: (s.spec && s.spec.format) || '(未指定)',
+          adUnit: (s.spec && s.spec.adUnit) || '',
+          state: s.lastBid ? '已填充' : (s.lastError || '尚未请求'),
+          nbr: (s.lastNbr != null ? s.lastNbr : ''),
+          impid: s.impid || '',
+          cid: s.cid || '',
+        });
+      });
+      if (!out.slots.length) out.suggestions.push('还没有广告位：平台.defineSlot(id, { format, adUnit }) 建位后 平台.refresh(id)；联调期 adUnit 用测试键 au_test_native_001 / au_test_rewarded_001（恒填充、不计费）。');
+      Object.keys(slots).forEach(function (k) {
+        var s = slots[k];
+        if (s.lastError === 'no_fill') out.suggestions.push('位「' + k + '」no_fill(nbr=' + (s.lastNbr != null ? s.lastNbr : '?') + ')：联调请先换测试单元键 au_test_native_001（恒填充）；真实单元看「应用与版位」的竞价诊断。');
+        if (s.lastError === 'network_error') out.suggestions.push('位「' + k + '」网络失败：检查 平台.configure({ endpoint }) 与跨域/中继配置。');
+        if (s.lastError === 'freq_capped') out.suggestions.push('位「' + k + '」命中频控：测试时换设备/清 localStorage，或等频控窗口过去。');
+        if (s.spec && s.spec.adUnit && /^au_test_/i.test(s.spec.adUnit) && s.lastBid) out.suggestions.push('位「' + k + '」正在使用测试单元键（恒填充·不计费）：上线前请到 /ad_units.html 换成你的真实单元键。');
+      });
+      try { if (global.console && console.table && out.slots.length) console.table(out.slots); } catch (e) {}
+      log('diagnose', out);
+      return out;
+    },
     _slots: slots,
     _cfg: cfg,
   };
