@@ -21,6 +21,7 @@
 //   · 每封邮件带退订链接；发送失败不重试轰炸（当日标记已完成）。
 'use strict';
 const crypto = require('crypto');
+const { canSendRealMail, isMockEmail } = require('./mail_guard');
 
 const SIGNS = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
 const SIGN_CN = { aries: '白羊座', taurus: '金牛座', gemini: '双子座', cancer: '巨蟹座', leo: '狮子座', virgo: '处女座', libra: '天秤座', scorpio: '天蝎座', sagittarius: '射手座', capricorn: '摩羯座', aquarius: '水瓶座', pisces: '双鱼座' };
@@ -96,6 +97,8 @@ function mount(c) {
       // 泛化（2026-11-01）：product 缺省 = astro（旧调用方零改动）
       const product = PRODUCTS[String((req.body || {}).product || '').toLowerCase()] ? String((req.body || {}).product).toLowerCase() : 'astro';
       if (!isEmail(email)) return res.status(400).json({ error: '请填写有效邮箱' });
+      // 模拟/测试邮箱域名（@demo.dev 等）无法收确认邮件，订阅也没有意义 → 直接拒绝，避免退信
+      if (isMockEmail(email)) return res.status(400).json({ error: '测试邮箱域名不支持订阅，请使用真实邮箱' });
       if (product === 'astro' && !SIGNS.includes(sign)) return res.status(400).json({ error: '请选择星座' });
       const ct = crypto.randomBytes(16).toString('hex');
       const ut = crypto.randomBytes(16).toString('hex');
@@ -167,6 +170,8 @@ async function tick() {
     if (!tp) return;                            // SMTP 未配置：不标记、配置好后当天 9 点后首个 tick 自动补发
     let sent = 0, failed = 0;
     for (const s of subs) {
+      // 存量数据兜底：历史混进的模拟邮箱跳过，不再每 30 分钟硬退信一次
+      if (isMockEmail(s.email)) continue;
       const product = PRODUCTS[s.product] ? s.product : 'astro';
       const P = PRODUCTS[product];
       const sign = SIGNS.includes(s.sign) ? s.sign : 'aries';

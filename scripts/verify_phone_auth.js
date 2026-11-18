@@ -65,6 +65,26 @@ async function call(m, p, b) {
   r = await call('POST', '/api/account/login', { username: PH2, password: P, type: 'publisher' });
   ok('带 type=publisher 可登录', r.status === 200 && !!r.json.token && r.json.type === 'publisher', r.json);
 
+  console.log('\n[4b] 短信验证码登录全链路（演示模式：demo_code 回显，不真实发短信）');
+  if (smsOn) {
+    r = await call('POST', '/api/sms/send', { phone: PH2, purpose: 'login' });
+    const demoCode = r.json && r.json.demo_code;
+    ok('send 返回 demo_code（演示模式）', r.status === 200 && /^\d{6}$/.test(demoCode || ''), r.json);
+    if (demoCode) {
+      r = await call('POST', '/api/sms/verify', { phone: PH2, code: demoCode, purpose: 'login' });
+      ok('正确验证码 -> verify_token', r.status === 200 && !!r.json.verify_token, r.json);
+      const vt = r.json && r.json.verify_token;
+      if (vt) {
+        r = await call('POST', '/api/account/login/sms', { phone: PH2, verify_token: vt, type: 'advertiser' });
+        ok('验证码登录 -> 拿到 token', r.status === 200 && !!r.json.token && r.json.type === 'advertiser', r.json);
+        r = await call('POST', '/api/account/login/sms', { phone: PH2, verify_token: vt, type: 'advertiser' });
+        ok('令牌一次性 -> 重放 401', r.status === 401, r.json);
+      }
+    }
+  } else {
+    console.log('  未配置短信服务商，跳过（[1] 已验证明确拒绝，不放假链路）');
+  }
+
   console.log('\n[5] 短信登录端点（未配置服务商时必须明确拒绝，不放假链路）');
   r = await call('POST', '/api/sms/verify', { phone: PH1, code: '123456', purpose: 'login' });
   ok('未发过验证码 -> 400', r.status === 400, r.json);

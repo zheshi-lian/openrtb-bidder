@@ -3,10 +3,11 @@
  * 2026-11-01 从 server.js 拆出（零路由收官·批G）。行为不变：块体逐字节搬运，仅 /api/env 两行
  * 引导态引用改为 ctx 注入（EXTERNAL_DSP_ON 传值、DEMAND_PARTNERS 经 listPartners() 取引用，
  * 与 routes_dsp 同款 —— let 数组整体重赋值时回调式注入才不丢）。
- * 覆盖 7 条：
+ * 覆盖 8 条：
  *   GET|POST /api/platform/mode   平台模式读/切换（切生产有密码确认 + 数据可信度闸门）
  *   GET /api/env                  前端环境快照（演示/测试标记、SOC2、短信/SMTP 能力位）
  *   GET /health                   健康检查（_launch8080.bat 用）
+ *   GET /api/health               健康检查别名（容器编排 / 网关探针惯例路径）
  *   GET /metrics                  Prometheus 文本端点
  *   GET /api/metrics              JSON 实时大盘（含 cache_counters 合并）
  *   all /sdk/error                SDK 失败遥测 beacon
@@ -19,6 +20,7 @@
 const security = require('./security');
 const metrics = require('./metrics');
 const cache = require('./cache');
+const { smsStatus } = require('./routes_phone_auth');   // 短信能力位单一事实源，避免两处 env 判断漂移
 
 let app, pool, getPlatformMode, setPlatformMode, EXTERNAL_DSP_ON, listPartners, TEST_AD_UNIT_IDS, TEST_DEVICE_IDS;
 function mount(c) {
@@ -126,6 +128,7 @@ app.post('/api/platform/mode', security.requireAdmin('platform:mode'), async (re
 app.get('/api/env', async (_, res) => {
   const SOC2_STATUS = process.env.SOC2_STATUS || 'in_progress';  // in_progress / attested / certified
   const SMTP_CONFIGURED = !!(process.env.SMTP_HOST && process.env.SMTP_USER);
+  const sms = smsStatus();
   const platformMode = await getPlatformMode();
   res.json({
     is_prod: security.IS_PROD,
@@ -158,9 +161,12 @@ app.get('/api/env', async (_, res) => {
     smtp_configured: SMTP_CONFIGURED,
     // 手机号登录与短信验证码能力（前端据此决定显示哪些登录方式；未配置就不渲染，避免假按钮）
     phone_login: true,
-    sms_configured: !!(process.env.SMS_ALIYUN_AK && process.env.SMS_ALIYUN_SK && process.env.SMS_ALIYUN_SIGN && process.env.SMS_ALIYUN_TEMPLATE)
-      || !!(process.env.SMS_TENCENT_SECRET_ID && process.env.SMS_TENCENT_SECRET_KEY && process.env.SMS_TENCENT_SDK_APP_ID && process.env.SMS_TENCENT_SIGN && process.env.SMS_TENCENT_TEMPLATE),
-    sms_note: '未配置短信服务商：手机号可用密码登录/注册，验证码登录入口不显示；配置 SMS_ALIYUN_* 或 SMS_TENCENT_* 后自动开启',
+    sms_configured: sms.configured,
+    sms_provider: sms.provider,
+    sms_demo: sms.demo,
+    sms_note: sms.demo ? '演示短信模式：验证码不真实发送，在 /api/sms/send 响应中回显；生产必须配置真实短信服务商'
+      : (sms.configured ? '短信服务商已配置，验证码经真实网关发送'
+        : '未配置短信服务商：手机号可用密码登录/注册，验证码登录入口不显示；配置 SMS_ALIYUN_* 或 SMS_TENCENT_* 后自动开启'),
     smtp_note: SMTP_CONFIGURED ? 'SMTP 已配置，验证码经真实邮件发送'
       : 'SMTP 未配置：验证码不会在接口里回显（生产强制），需由运营在控制台核对身份后代为置为已验证；配置 SMTP_HOST/SMTP_USER 后自动切换为邮件自助验证',
     // 当前演示 / 测试环境的关键标记：所有账号默认走测试链路、不扣真实预算/余额
@@ -171,6 +177,8 @@ app.get('/api/env', async (_, res) => {
 
 // 健康检查端点：浏览器/监控直接 GET 即可确认服务与隧道全链路通
 app.get('/health', (_, res) => res.json({ ok: true, ts: Date.now() }));
+// 别名：容器编排 / 云负载均衡探针习惯打 /api/health，与 /health 共用同一轻量响应（不查库、不鉴权）
+app.get('/api/health', (_, res) => res.json({ ok: true, ts: Date.now() }));
 
 // Prometheus 抓取端点（Grafana 接入）：多 worker 部署时请直连各 worker 端口（如 :8090/metrics），
 // 经 LB(:8080/metrics) 仅反映单 worker 视图。复用 metrics.js 的 counter/hist/summary/gauges。

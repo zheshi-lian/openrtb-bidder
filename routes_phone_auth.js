@@ -8,10 +8,18 @@
  *   ② 短信验证码需要真实短信服务商（阿里云 / 腾讯云）密钥。
  *      未配置时 /api/env.sms_configured=false，前端【不渲染】"验证码登录"入口，
  *      而不是放一个按了没反应的按钮；
+ *      演示 / 本地联调可显式开启 SMS_DEMO_MODE=1（生产还需 ALLOW_SMS_DEMO=1）：
+ *      验证码不真实发送、在响应里回显并标注 demo_code，前端明确写"演示模式"；
  *   ③ 手机号只做格式与唯一性校验，不做运营商实名校验（那需要对接运营商二要素，
  *      没有资质就不声称"已实名"）。
  */
 const crypto = require('crypto');
+
+// 演示模式短信适配：只在显式 SMS_DEMO_MODE=1 且（非生产 或 显式 ALLOW_SMS_DEMO=1）时启用。
+// 演示模式下【不真实发送短信】，验证码在 /api/sms/send 响应里以 demo_code 回显并标注；
+// 一旦配置了真实服务商（阿里云/腾讯云），activeSms() 按声明顺序优先选真实网关，演示模式自动让位。
+const SMS_DEMO = String(process.env.SMS_DEMO_MODE || '') === '1'
+  && (process.env.NODE_ENV !== 'production' || String(process.env.ALLOW_SMS_DEMO || '') === '1');
 
 // 短信服务商适配器：真发送，返回真实结果；未配置时返回明确错误，由上层转成"未开通"。
 const smsAdapters = {
@@ -74,10 +82,20 @@ const smsAdapters = {
       return { ok: false, error: err.Code + ' ' + err.Message };
     },
   },
+  // 演示 / 本地联调：不接网关，验证码在响应中回显。绝不能谎称"已发送短信"。
+  demo: {
+    configured() { return SMS_DEMO; },
+    async send(phone, code) { return { ok: true, demo: true, demo_code: code }; },
+  },
 };
 function activeSms() {
   for (const k of Object.keys(smsAdapters)) if (smsAdapters[k].configured()) return { key: k, adapter: smsAdapters[k] };
   return null;
+}
+// /api/env 的短信能力位只从这里取，杜绝两处环境变量判断漂移。
+function smsStatus() {
+  const a = activeSms();
+  return { configured: !!a, provider: a ? a.key : '', demo: !!(a && a.key === 'demo') };
 }
 
 const PHONE_RE = /^1[3-9]\d{9}$/;
@@ -100,8 +118,8 @@ module.exports = function register(ctx) {
 
   // 短信能力探测（前端据此决定是否显示"验证码登录"入口——没配就绝不显示）
   app.get('/api/sms/status', (req, res) => {
-    const a = activeSms();
-    res.json({ ok: true, configured: !!a, provider: a ? a.key : '', phone_login: !!a });
+    const s = smsStatus();
+    res.json({ ok: true, configured: s.configured, provider: s.provider, demo: s.demo, phone_login: s.configured });
   });
 
   // 发送验证码：真发送。频率限制按手机号 60s、按 IP 20/分钟。
@@ -129,8 +147,10 @@ module.exports = function register(ctx) {
         [phone, code, purpose, ip.slice(0, 64), Date.now() + 5 * 60 * 1000]);
       await cache.set(cdKey, 1, 60000).catch(() => {});
       await cache.set(ipKey, ipN + 1, 60000).catch(() => {});
-      await security.logAudit(req, 'sms:send', phone, purpose);
-      res.json({ ok: true, expires_in: 300, provider: a.key });
+      await security.logAudit(req, 'sms:send', phone, purpose + (a.key === 'demo' ? ' [DEMO-code-echoed]' : ''));
+      res.json({ ok: true, expires_in: 300, provider: a.key,
+        ...(r.demo_code ? { demo_code: r.demo_code,
+          note: '演示短信模式：验证码未真实发送，请直接用下方验证码登录；生产需配置真实短信服务商' } : {}) });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -181,5 +201,6 @@ module.exports = function register(ctx) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  return { PHONE_RE, smsAdapters };
+  return { PHONE_RE, smsAdapters, smsStatus };
 };
+module.exports.smsStatus = smsStatus;

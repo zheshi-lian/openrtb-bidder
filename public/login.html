@@ -429,7 +429,13 @@ function loginAs(token,type,scope,user,rem){
 // ===== 短信验证码登录（仅在平台配置了短信服务商时才出现；未配置就不渲染，不做假按钮）=====
 (function initSmsLogin(){
   fetch('/api/env').then(function(r){return r.json()}).then(function(env){
-    if(env && env.sms_configured) document.getElementById('sms_entry').style.display='block';
+    if(env && env.sms_configured){
+      document.getElementById('sms_entry').style.display='block';
+      if(env.sms_demo){
+        document.getElementById('to_sms').textContent='使用短信验证码登录（演示模式）';
+        document.getElementById('sms_hint').textContent='演示模式：验证码不会真实发送到手机，点「获取验证码」后直接显示在下方';
+      }
+    }
   }).catch(function(){});
   var cdLeft=0, cdTimer=null;
   function startCd(){ var btn=document.getElementById('sms_send_btn'); cdLeft=60; btn.disabled=true;
@@ -444,7 +450,12 @@ function loginAs(token,type,scope,user,rem){
     try{
       var r=await fetch('/api/sms/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:phone,purpose:'login'})});
       var j=await r.json().catch(function(){return {}});
-      if(r.ok&&j.ok){ hint.className='hint'; hint.textContent='验证码已发送（'+j.provider+'），5 分钟内有效'; startCd(); }
+      if(r.ok&&j.ok){
+        hint.className='hint';
+        hint.textContent=j.demo_code ? ('演示模式验证码：'+j.demo_code+'（未真实发送短信，5 分钟内有效）')
+          : ('验证码已发送（'+j.provider+'），5 分钟内有效');
+        startCd();
+      }
       else { hint.className='hint err'; hint.textContent=j.error||'发送失败'; }
     }catch(err){ hint.className='hint err'; hint.textContent='网络错误：'+err.message; }
   };

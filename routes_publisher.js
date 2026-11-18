@@ -16,6 +16,7 @@ const marketIntel = require('./market_intel');
 const crossLink = require('./cross_link');
 const aiNative = require('./ai_native');
 const monIntel = require('./monetization_intel');
+const { canSendRealMail, shouldEchoCode } = require('./mail_guard');
 const aiGrowth = require('./ai_growth');
 const dataCoop = require('./data_coop');
 const anticheat = require('./anticheat');
@@ -170,8 +171,8 @@ app.post('/api/publisher', async (req, res) => {
       });
       verifyCode = code;
       verifySent = true;
-      // 真实邮件通道（SMTP / SES）：配置了才走，否则明文返回用于演示
-      if (process.env.SMTP_HOST && process.env.SMTP_USER) {
+      // 真实邮件通道（SMTP / SES）：配置了才走；模拟邮箱（@demo.dev 等）绝不真发（避免硬退信）
+      if (canSendRealMail(email)) {
         try {
           const nodemailer = require('nodemailer');
           const transporter = nodemailer.createTransport({
@@ -203,7 +204,7 @@ app.post('/api/publisher', async (req, res) => {
       password: (isNewAccount && !(req.body && req.body.password)) ? acctPass : null, existing: !isNewAccount },
     email_verification: isNewAccount ? {
       required: true,
-      code: ECHO_VERIFY_CODE ? verifyCode : undefined,   // 生产不回显（同广告主口径）
+      code: shouldEchoCode(email) ? verifyCode : undefined,   // 生产真邮箱不回显；模拟邮箱回显（无法收信）
       expires_in_seconds: 900,
       verify_endpoint: '/api/signup/verify-email (with type=publisher)',
       resend_endpoint: '/api/signup/resend-verify (with type=publisher)',

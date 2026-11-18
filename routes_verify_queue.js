@@ -26,6 +26,7 @@
  *   POST /api/admin/verify/force                 人工核验后置为已验证（必填 reason，落审计）
  */
 const CODE_TTL_MS = 15 * 60 * 1000;
+const { canSendRealMail, isMockEmail } = require('./mail_guard');
 
 module.exports = function register(ctx) {
   const { app, pool, security, cache } = ctx || {};
@@ -131,7 +132,7 @@ module.exports = function register(ctx) {
       // 运营代客重发要清掉 60s 冷却，否则客户刚自己点过一次，运营这边就被冷却挡住。
       await cache.del('verify_cd:' + a.type + ':' + a.username).catch(() => {});
       let mailSent = false, mailError = '';
-      if (process.env.SMTP_HOST && process.env.SMTP_USER) {
+      if (canSendRealMail(a.username)) {
         try {
           const nodemailer = require('nodemailer');
           const t = nodemailer.createTransport({
@@ -153,7 +154,9 @@ module.exports = function register(ctx) {
       }
       res.json({ ok: true, id, username: a.username, type: a.type,
         code_expires_at: expires, mail_sent: mailSent, mail_error: mailError,
-        note: mailSent ? '已发送邮件' : '未配置/发送失败：库里验证码已刷新，但邮件没发出去，需人工告知客户或走「置为已验证」' });
+        note: mailSent ? '已发送邮件' : (isMockEmail(a.username)
+          ? '模拟邮箱（' + a.username + '）不会真实发信（避免硬退信）；库里验证码已刷新，可让调用方从注册响应回显获取'
+          : '未配置/发送失败：库里验证码已刷新，但邮件没发出去，需人工告知客户或走「置为已验证」') });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

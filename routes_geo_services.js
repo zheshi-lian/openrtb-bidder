@@ -18,6 +18,7 @@
 'use strict';
 const landingHealth = require('./landing_health');
 const visibility = require('./visibility');
+const { isMockEmail } = require('./mail_guard');
 
 async function ensureTables(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS geo_workorders (
@@ -199,6 +200,7 @@ module.exports = function register(ctx) {
       const domain = String(b.domain || '').trim();
       const to = String(b.to || '').trim();
       if (!domain || !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return res.status(400).json({ ok: false, error: 'domain 与有效收件邮箱必填' });
+      if (isMockEmail(to)) return res.status(400).json({ ok: false, error: '测试邮箱域名不可投递（会导致硬退信），请使用真实邮箱或用打印/PDF 交付' });
       if (!process.env.SMTP_HOST || !process.env.SMTP_USER) return res.status(400).json({ ok: false, error: 'SMTP 未配置，邮件不可发；请用打印/PDF 交付' });
       const nodemailer = require('nodemailer');
       const transporter = nodemailer.createTransport({

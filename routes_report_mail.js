@@ -3,6 +3,7 @@
  * 到期即聚合近 7 日收益摘要（胜出/消耗/分成/Top 单元/填充率）发邮件。
  * 纪律：SMTP 未配置时静默跳过（与 routes_monitor 同口径）；一媒体一份订阅（UNIQUE publisher）。 */
 'use strict';
+const { isMockEmail } = require('./mail_guard');
 let app, pool, publisherOrApiKey;
 
 function mailer() {
@@ -41,6 +42,11 @@ async function sendDue(pool) {
       ? (now - Number(sub.last_sent_at || 0) >= 20 * 3600 * 1000)        // daily：距上次 ≥20h
       : (now - Number(sub.last_sent_at || 0) >= 6.9 * 86400 * 1000);     // weekly：≥6.9 天
     if (!due) continue;
+    // 模拟邮箱不能收信：每 30 分钟重试只会不断硬退信到运营邮箱。标记时间戳后跳过。
+    if (isMockEmail(sub.email)) {
+      await pool.query('UPDATE publisher_report_sub SET last_sent_at=? WHERE id=?', [now, sub.id]).catch(() => {});
+      continue;
+    }
     try {
       const [[pub]] = await pool.query('SELECT name,payout_rate FROM publishers WHERE domain=?', [sub.publisher]).catch(() => [[]]);
       if (!pub) continue;
@@ -73,7 +79,10 @@ async function sendDue(pool) {
       });
       await pool.query('UPDATE publisher_report_sub SET last_sent_at=? WHERE id=?', [now, sub.id]);
       mailed++;
-    } catch (e) { /* 单封失败不影响其余订阅者 */ }
+    } catch (e) {
+      // 关键：失败也必须推进 last_sent_at，否则每 30 分钟重试同一封失败邮件 = 无限退信/骚扰
+      await pool.query('UPDATE publisher_report_sub SET last_sent_at=? WHERE id=?', [Date.now(), sub.id]).catch(() => {});
+    }
   }
   return { mailed };
 }
@@ -97,6 +106,7 @@ function mount(c) {
       const email = String((req.body || {}).email || '').trim();
       const freq = ['daily', 'weekly'].includes(String((req.body || {}).freq)) ? String(req.body.freq) : 'weekly';
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: '请填写有效邮箱' });
+      if (isMockEmail(email)) return res.status(400).json({ error: '测试邮箱域名不支持订阅报表，请使用真实邮箱' });
       await ensureTable(pool);
       await pool.query('INSERT INTO publisher_report_sub (publisher,email,freq) VALUES (?,?,?) ON DUPLICATE KEY UPDATE email=VALUES(email),freq=VALUES(freq),last_sent_at=0',
         [req.account.s, email.slice(0, 190), freq]);

@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 const security = require('./security');
 const cache = require('./cache');
+const { canSendRealMail, isMockEmail, shouldEchoCode } = require('./mail_guard');
 const { genAccountCode, isEmail, isDomain, isPhone, normalizeDomain, inferOsFromUa,
   normalizeDeviceHints, versionLt, ECHO_VERIFY_CODE, ROLE_CN } = require('./account_shared');
 const regAttrib = require('./reg_attrib');     // 注册来源归因（自有站点获客，2026-10-30）
@@ -214,7 +215,7 @@ async function ensurePasswordResetTable() {
 }
 async function sendResetMail(to, token, typeLabel) {
   const host = process.env.SMTP_HOST, user = process.env.SMTP_USER;
-  if (!host || !user) return { sent: false, channel: 'none' };
+  if (!canSendRealMail(to)) return { sent: false, channel: isMockEmail(to) ? 'mock-email-skipped' : 'none' };
   try {
     const nodemailer = require('nodemailer');
     const transporter = nodemailer.createTransport({
@@ -588,8 +589,9 @@ app.post('/api/signup/advertiser', async (req, res) => {
         verifySent = true;
         verifyViaMail = false;
         // 尝试真实邮件通道（SMTP / SES）：配置了才走，否则明文返回用于演示
-        const SMTP_HOST = process.env.SMTP_HOST;
-        if (SMTP_HOST && process.env.SMTP_USER) {
+        // 模拟邮箱（@demo.dev 等）绝不走真实 SMTP：域名不存在会硬退信到运营真实邮箱。
+        // 改成本地回显验证码（shouldEchoCode 已含 isMockEmail），验证码照样能完成验证。
+        if (canSendRealMail(username)) {
           try {
             const nodemailer = require('nodemailer');
             const transporter = nodemailer.createTransport({
@@ -622,10 +624,10 @@ app.post('/api/signup/advertiser', async (req, res) => {
       account: { username, account_code: advCode, email_verified: false },
       email_verification: {
         required: true,
-        code: ECHO_VERIFY_CODE ? verifyCode : undefined,   // 生产不回显；配置 SMTP 后走真实邮件
-        // sent_to 只在【真的发了邮件】时为真：未配 SMTP 时不能谎称"已发送至 xxx"（走查反馈的假提示）
+        code: shouldEchoCode(username) ? verifyCode : undefined,   // 生产真邮箱不回显（走真实邮件）；模拟邮箱回显（无法收信）
+        // sent_to 只在【真的发了邮件】时为真：模拟邮箱/未配 SMTP 时不能谎称"已发送至 xxx"
         sent_to: verifyViaMail ? username : null,
-        sent_via: verifyViaMail ? 'mail' : 'none',
+        sent_via: verifyViaMail ? 'mail' : (isMockEmail(username) ? 'mock-echo' : 'none'),
         expires_in_seconds: verifyCode ? 900 : 0,
         verify_url: '/api/signup/verify-email',
         note: '新账号默认未验证；未验证也能登录与建计划，充值 / 敏感操作需先完成邮箱验证（后台「账户与服务 → 邮箱验证」）。',
@@ -685,9 +687,9 @@ app.post('/api/signup/resend-verify', async (req, res) => {
     const expires = Date.now() + 15 * 60 * 1000;
     await pool.query('UPDATE accounts SET verify_code=?, verify_code_expires=? WHERE id=?', [code, expires, a.id]).catch(() => {});
     await cache.set(cdKey, String(Date.now() + 60 * 1000), 60 * 1000).catch(() => {});
-    // 真实邮件通道（SMTP / SES）：配置了才走，否则明文返回用于演示
+    // 真实邮件通道（SMTP / SES）：配置了才走；模拟邮箱（@demo.dev 等）绝不真发（会硬退信到运营邮箱）
     let sentViaMail = false;
-    if (process.env.SMTP_HOST && process.env.SMTP_USER) {
+    if (canSendRealMail(username)) {
       try {
         const nodemailer = require('nodemailer');
         const transporter = nodemailer.createTransport({
@@ -709,13 +711,14 @@ app.post('/api/signup/resend-verify', async (req, res) => {
       // 生产一律不回显验证码：这个接口是公开的，回显=任何人都能自助"验证"任意邮箱，
       // 充值/敏感操作的验证闸门形同虚设（2026-10-20 修复：原先未配 SMTP 时无论环境都回显真码）。
       // 本地/演示需要明文时才由 ECHO_VERIFY_CODE 打开；根治做法是配置 SMTP 走真实邮件。
-      code: sentViaMail ? null : (ECHO_VERIFY_CODE ? code : undefined),
+      code: sentViaMail ? null : (shouldEchoCode(username) ? code : undefined),
       sent_to: sentViaMail ? username : null,
-      sent_via: sentViaMail ? 'mail' : 'none',
+      sent_via: sentViaMail ? 'mail' : (isMockEmail(username) ? 'mock-echo' : 'none'),
       expires_in_seconds: 900,
       note: sentViaMail ? ('已发送至 ' + username + '，15 分钟内有效')
-        : (ECHO_VERIFY_CODE ? ('验证码（演示模式，生产需配置 SMTP）：' + code)
-          : '平台邮件发送通道未配置（SMTP），验证码无法发送到邮箱；可继续使用后台，需要充值时请联系运营核实身份后代为验证。'),
+        : (isMockEmail(username) ? ('模拟邮箱无法收信，验证码在响应中回显（不真实发送）：' + code)
+          : (ECHO_VERIFY_CODE ? ('验证码（演示模式，生产需配置 SMTP）：' + code)
+            : '平台邮件发送通道未配置（SMTP），验证码无法发送到邮箱；可继续使用后台，需要充值时请联系运营核实身份后代为验证。')),
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
