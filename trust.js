@@ -293,9 +293,14 @@ function buildSchain(existing, rawDomain) {
   if (existing && existing.schain) return null;   // 尊重上游已带的链路，中间及下游不该改写它
   const d = normDomain(rawDomain);
   const nodes = [];
-  if (d && d.indexOf('.') > 0) nodes.push({ asi: d, sid: shortId(d), hp: 1 });
-  nodes.push({ asi: OUR_DOMAIN, sid: OUR_SELLER_ID, hp: 1 });  // 最后一跳：直接向买方售卖的实体（我们）
-  return { ver: '1.0', complete: nodes.length > 1 ? 1 : 0, nodes };
+  // 2026-11-19 修复 self-sid bug 的另一半（trust.js 上方 sellers.json 侧已修，此为 schain 侧）：
+  // d=本域时此前会多出一个 sid=shortId(本域)=S5ac7ee01f5 的幻影中间跳，而自身条目在
+  // sellers.json/ads.txt 里固定 OUR_SELLER_ID=1——买方拿幻影 sid 交叉校验必判"未授权"，
+  // 恰是自家流量被自家信任文件误伤。自有库存只保留最终售卖节点。
+  // complete 恒为 1：最终节点=我们=最终售卖方，链路天然完整（IAB 语义）。
+  if (d && d.indexOf('.') > 0 && d !== normDomain(OUR_DOMAIN)) nodes.push({ asi: d, sid: shortId(d), hp: 1 });
+  nodes.push({ asi: OUR_DOMAIN, sid: OUR_SELLER_ID, hp: 1 });
+  return { ver: '1.0', complete: 1, nodes };
 }
 
 /** seller_id 全局唯一：重复时加后缀（重复会让买方对不上 schain 的 sid） */
