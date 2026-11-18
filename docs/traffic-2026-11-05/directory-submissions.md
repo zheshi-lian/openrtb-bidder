@@ -53,13 +53,21 @@
 | P2 | 简易导航 jyshare.com/ai | 站内提交 | 免费 | 在线工具类 |
 | P2 | GitHub awesome-list | PR 到 best-of-ai/ai-directories 等 | 免费 | 需 GitHub 账号，长期外链价值 |
 
-## 三、待用户动作（账号类，AI 无法代办）
+## 三、待用户动作（账号类，AI 无法代办）——**2026-11-19 状态对账版**
 
-1. **Google Search Console**：手动提交 https://dellai.xyz/sitemap.xml（docs/SEARCH-CONSOLE-SUBMISSION.md 有步骤）——这是 Google 渠道的唯一闸门，最优先。
-2. **Bing Webmaster Tools**：同上提交双 sitemap（Bing 还喂 ChatGPT 搜索索引，一举两得）。
-3. 目录提交：上表 P0 三站各 10 分钟，字段直接复制本文。
-4. 知乎：按 zhihu-drafts.md 三篇找题发布（不创建新问题）。
-5. （可选）百度站长 API 推送：把 BAIDU_TOKEN 配到 .env 即可自动跑（无备案权重有限，最低优先）。
+> ⚠ 本节以 11-19 实测与裁定为准，覆盖旧描述：
+> · **GSC 大陆直连不可达（实测 000）→ 已由 Bing Webmaster 顶上**（验证文件已部署入库 215df69；IndexNow 91 URL 已推 200）。GSC 降级为"有代理环境时顺手做"，不再是 P0。
+> · **GPTBot：提交页要求付费档 $39，用户已裁定不付 → 本站搁置**（免费档不存在，勿再重试）。
+> · **agentic.ai 域名级不可达（本机与你网络均无法打开）→ 搁置**，待网络环境变化再试。
+> · **aig123：9 字段已填 + 分类已改叶子节点 → 仅剩滑块拼图一步**（人工步骤边界，不绕）。
+
+**当前只剩的人工清单（按序）：**
+
+1. **Bing 后台 → Sitemaps → Submit** `https://dellai.xyz/sitemap.xml`（10 秒；验证已通过）
+2. **aig123 滑块**（唯一剩余步骤，1 分钟）
+3. **知乎 ×4 发布**（3 安防 + 1 GEO 实测；时序与承接见 GROWTH-SPRINT-REVIEW-20261119.md §五）
+4. （可选）Toolify / ai-bot.cn / aigc.cn 等 P1 目录（字段复制本文第一节）
+5. （可选）百度站长 API：BAIDU_TOKEN 配到 .env 即自动跑（无备案，最低优先）
 
 ## ③-b 手动提交 5 分钟单（2026-11-18 实探版）
 
