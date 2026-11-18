@@ -50,6 +50,8 @@ const ALL_ADV = ['AppLink 自营投放', 'DemoAI 写作助手（B 类示例客�
 
 async function call(p, method, body, token) {
   const h = { 'Content-Type': 'application/json' };
+  // 脚本造的成交不算真实样本（2026-11-18）：声明测试写入，服务端落 is_test=1 且不标 real-db-reallog。
+  if (p === '/ssp/bid') h['x-test-write'] = '1';
   if (token) h.Authorization = 'Bearer ' + token;
   const r = await fetch(BASE + p, { method: method || 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (e) { j = { _text: (await r.text().catch(() => '')).slice(0, 200) }; }
@@ -244,13 +246,15 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     console.log('\n[两个网页 App 的账户]');
     console.table(accs);
     for (const A of APPS) {
-      const [[win]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0', [A.host]);
+      // is_test 不再当筛选条件（2026-11-18）：本脚本自己的竞价现在是 is_test=1，
+      // 再把 is_test=0 写进 WHERE，这里就永远报 0 次 —— 数字看着像链路断了，其实是口径过时。
+      const [[win]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE publisher=? AND billable=1', [A.host]);
       const [[lg]] = await pool.query('SELECT COALESCE(SUM(charge_micros),0) s, COUNT(*) n FROM adv_ledger WHERE campaign_id IN (SELECT id FROM adv_campaign WHERE advertiser=?)', [A.host]);
       const [netRows] = await pool.query("SELECT type, COALESCE(SUM(amount_micros),0) s, COUNT(*) n FROM network_ledger WHERE party=? GROUP BY type", [A.host]);
       const [[sub]] = await pool.query("SELECT COALESCE(SUM(amount_micros),0) s FROM network_ledger WHERE party='__platform__' AND type='SUBSIDY'");
       const [[earn]] = await pool.query("SELECT COALESCE(SUM(amount_micros),0) s FROM billing_txn WHERE party_type='publisher' AND party=?", [A.host]);
       console.log('\n[' + A.host + ' 数据链路]');
-      console.log('  媒体侧：真实计费胜出 ' + win.n + ' 次，成交金额 ¥' + (win.s / 1e6).toFixed(6) + '；媒体分成入账 ¥' + (earn.s / 1e6).toFixed(6));
+      console.log('  媒体侧：计费胜出（含脚本写入 is_test=1）' + win.n + ' 次，成交金额 ¥' + (win.s / 1e6).toFixed(6) + '；媒体分成入账 ¥' + (earn.s / 1e6).toFixed(6));
       console.log('  广告主侧：扣费 ' + lg.n + ' 笔 / ¥' + (lg.s / 1e6).toFixed(6));
       console.log('  网络流水：' + JSON.stringify(netRows.map(x => ({ type: x.type, n: x.n, 元: +(x.s / 1e6).toFixed(6) }))));
       console.log('  平台补贴累计（__platform__ SUBSIDY）：¥' + (sub.s / 1e6).toFixed(6));

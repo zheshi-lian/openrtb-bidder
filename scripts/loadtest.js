@@ -4,6 +4,8 @@
 //   node scripts/loadtest.js -u http://127.0.0.1:8080/ssp/bid -n 2000 -c 50
 //   node scripts/loadtest.js -d 30000            # 持续 30s
 // 参数: -u URL(默认 :8080/ssp/bid)  -n 总请求数(默认 1000)  -c 并发(默认 20)  -d 持续毫秒
+// 压测流量一律带 x-test-write（2026-11-18）：压出来的胜出是脚本造的，不能进训练样本。
+// 只标记、不切沙箱 —— 竞价规则和计费口径不变，压测测的还是生产链路。
 const http = require('http');
 const { URL } = require('url');
 
@@ -34,7 +36,7 @@ function fire() {
     const t = Date.now();
     const req = http.request({
       method: 'POST', host: url.hostname, port: url.port, path: url.pathname,
-      headers: { 'content-type': 'application/json' }, timeout: 5000
+      headers: { 'content-type': 'application/json', 'x-test-write': '1' }, timeout: 5000
     }, (res) => {
       res.on('data', () => {}); res.on('end', () => resolve({ ms: Date.now() - t, ok: res.statusCode < 500 }));
     });

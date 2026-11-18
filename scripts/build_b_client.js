@@ -48,6 +48,9 @@ const CLIENT = {
 
 async function call(p, method, body, token) {
   const h = { 'Content-Type': 'application/json' };
+  // 脚本造的成交不算真实样本（2026-11-18）：声明测试写入，服务端落 is_test=1 且不标 real-db-reallog。
+  // 竞价规则与计费不受影响（计费归 x-test-mode 管），被改的只有"这行能不能进训练"。
+  if (p === '/ssp/bid') h['x-test-write'] = '1';
   if (token) h.Authorization = 'Bearer ' + token;
   const r = await fetch(BASE + p, { method: method || 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (e) { j = { _text: (await r.text().catch(() => '')).slice(0, 200) }; }

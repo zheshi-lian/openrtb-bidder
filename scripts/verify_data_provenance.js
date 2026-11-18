@@ -108,14 +108,24 @@ check('/ssp/bid 胜出行的 is_test 只由 testWrite 决定（沙箱开关不�
   assert.ok(/testMode \|\| _dupAuction\) \? 0 : grossMicros/.test(s), '计费口径被改成了 testWrite');
   return 'is_test/label_source ← testWrite；计费 ← testMode';
 });
-check('打 /ssp/bid 的验证脚本一律声明测试写入（x-test-write）', () => {
+// 扫描面从 verify_*.js 扩到整个 scripts/（2026-11-18）：写 chkreq_* / auction-* 这类检查行的
+// 不只是验证脚本，开户/演示/压测脚本同样在往 bid_win_log 里投「脚本造的成交」。只盯 verify_*
+// 等于默认「非 verify_ 的脚本写的是真实流量」—— 而库里那 4321 行就是这么来的。
+// 判据是「一段带引号的字符串以 /ssp/bid 结尾」（即真的在发请求），注释里提到路径不算；
+// 结尾锚定让 loadtest 那种 'http://127.0.0.1:8080/ssp/bid' 默认参数也被扫到
+// （2026-11-18 实测教训：只匹配 '/ssp/bid' 时它整个漏掉了，漏掉的恰恰是压测脚本）。
+check('scripts/ 下所有打 /ssp/bid 的脚本一律声明测试写入（x-test-write）', () => {
   const dir = path.join(ROOT, 'scripts');
-  const bad = fs.readdirSync(dir).filter(f => /^verify_.*\.js$/.test(f)).filter((f) => {
-    const s = fs.readFileSync(path.join(dir, f), 'utf8');
-    return /['"]\/ssp\/bid['"]/.test(s) && !/x-test-write/.test(s);
-  });
-  assert.deepStrictEqual(bad, [], '这些验证脚本没带 x-test-write：' + bad.join(', '));
-  return 'verify_*.js 全部带标记';
+  // 排除自身：本文件只比对文本、不发请求，但它把判据本身写在自己的源码里（会上自己）。
+  const SELF = 'verify_data_provenance.js';
+  const files = fs.readdirSync(dir).filter(f => /\.js$/.test(f) && f !== SELF);
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const bidders = files.filter(f => /['"][^'"\r\n]*\/ssp\/bid['"]/.test(read(f)));
+  assert.ok(bidders.length >= 15,
+    '只扫到 ' + bidders.length + ' 个打 /ssp/bid 的脚本 —— 扫描口径可能已失效（正则/目录变了）');
+  const bad = bidders.filter(f => !/x-test-write/.test(read(f)));
+  assert.deepStrictEqual(bad, [], '这些脚本没带 x-test-write：' + bad.join(', '));
+  return bidders.length + ' 个脚本（verify / build / 压测 / seed）全部带标记';
 });
 check('演示保底填充不标来源（= unknown）', () => {
   const demo = src('routes_demo.js');

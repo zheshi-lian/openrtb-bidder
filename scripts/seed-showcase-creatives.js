@@ -396,7 +396,8 @@ async function probeWinningCid(token) {
       device: { ua: 'Mozilla/5.0 (Linux; Android 14)', os: 'Android', w: 1080, h: 2400, geo: { country: 'CN' } },
     };
     try {
-      const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      // 探针竞价带 x-test-write（2026-11-18）：这是脚本问「谁会赢」，不是真实曝光，不能落成训练样本。
+      const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-write': '1' }, body: JSON.stringify(body) });
       const j = await r.json();
       const b = j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0];
       if (b && b.ext && Number(b.ext.cid) > 0) return Number(b.ext.cid);

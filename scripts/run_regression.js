@@ -59,9 +59,7 @@ const CORE = [
     // 断言本身仍阻塞发布（留在 CORE），只是给它配得上真实耗时的预算。
   },
   { f: 'verify_creative_loop.js', note: '创意闭环' },
-  { f: 'verify_growth_p1.js', note: '增长功能 P1' },
   { f: 'verify_ltv.js', note: 'pLTV 估算（纯计算）' },
-  { f: 'verify_p2.js', note: 'P2 功能' },
   { f: 'verify_v5_growth.js', note: '增长能力 v5' },
   // 2026-11-08 神经塔死锁根除：纯本地真跑模型 + 校准 + 禁用留痕 + NULL raw 不落 0
   { f: 'verify_neural_calibration.js', note: '神经校准与影子留痕' },
@@ -138,6 +136,10 @@ const OPTIONAL = [
   { f: 'eval_harness.js', env: {}, timeout: 240000,
     note: '模型评估 harness（同上）' },
 ];
+
+// 2026-11-18 摘除 verify_growth_p1.js / verify_p2.js：它们被注册进 CORE，但磁盘和 git 里都不存在，
+// 每次 CORE 都是 Cannot find module（26 FAIL），真正的失败被这两条假注册埋掉了。
+// 要恢复某个套件，先把文件真正落地再注册 —— 注册一条不存在的路径等于把 CORE 变成永远红的噪音。
 
 // 明确不纳入：破坏性 / 产出型 / 外部付费 / 一次性迁移
 // reset_accounting / migrate_* / accumulate_reallog / gen_reallog_rule / tag_creatives

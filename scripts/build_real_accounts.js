@@ -47,6 +47,9 @@ const RECHARGE_CNY = Number(process.env.RECHARGE_CNY || 1000);
 
 async function call(p, method, body, token) {
   const h = { 'Content-Type': 'application/json' };
+  // 脚本造的成交不算真实样本（2026-11-18）：声明测试写入，服务端落 is_test=1 且不标 real-db-reallog。
+  // 计费/分成照旧（归 x-test-mode 管），改的只是这行会不会进训练。
+  if (p === '/ssp/bid') h['x-test-write'] = '1';
   if (token) h.Authorization = 'Bearer ' + token;
   const r = await fetch(BASE + p, { method: method || 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
   let j = null;

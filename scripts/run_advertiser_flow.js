@@ -59,6 +59,8 @@ const RECHARGE_CNY = 100;
 
 async function call(p, method, body, token) {
   const h = { 'Content-Type': 'application/json' };
+  // 脚本造的成交不算真实样本（2026-11-18）：声明测试写入，服务端落 is_test=1 且不标 real-db-reallog。
+  if (p === '/ssp/bid') h['x-test-write'] = '1';
   if (token) h.Authorization = 'Bearer ' + token;
   const r = await fetch(BASE + p, { method: method || 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (e) { j = { _text: (await r.text().catch(() => '')).slice(0, 200) }; }
@@ -200,7 +202,9 @@ function creativeHtml(c) {
       const [[bal]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [C.advScope]);
       const [camps] = await pool.query('SELECT id,name,creative_id,status,review_status,is_test FROM adv_campaign WHERE advertiser=? ORDER BY id DESC', [C.advScope]);
       const [cre] = await pool.query('SELECT id,format,title,creative_status,impressions,clicks,spend_micros FROM creatives WHERE advertiser=? ORDER BY id DESC', [C.advScope]);
-      const [[w]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0', [C.pubDomain]);
+      // is_test 不再当筛选条件（2026-11-18）：本脚本自己的竞价现在是 is_test=1，
+      // 再把 is_test=0 写进 WHERE，这里就永远报 0 次 —— 数字看着像链路断了，其实是口径过时。
+      const [[w]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE publisher=? AND billable=1', [C.pubDomain]);
       const [[sp]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(charge_micros),0) s FROM adv_ledger WHERE campaign_id IN (SELECT id FROM adv_campaign WHERE advertiser=?)', [C.advScope]);
       const [[er]] = await pool.query("SELECT COALESCE(SUM(amount_micros),0) s FROM billing_txn WHERE party_type='publisher' AND party=?", [C.pubDomain]);
       const [nl] = await pool.query('SELECT type, COUNT(*) n, COALESCE(SUM(amount_micros),0) s FROM network_ledger WHERE party=? GROUP BY type', [C.advScope]);
@@ -208,7 +212,7 @@ function creativeHtml(c) {
       console.log('   余额 ¥' + (Number((bal && bal.balance_micros) || 0) / 1e6).toFixed(4) + '｜素材 ' + cre.length + ' 支｜计划 ' + camps.length + ' 个');
       console.table(cre.map(c => ({ 素材ID: c.id, 形态: c.format, 标题: c.title, 状态: c.creative_status, 曝光: c.impressions, 点击: c.clicks, 花费元: +(c.spend_micros / 1e6).toFixed(6) })));
       console.table(camps.map(c => ({ 计划ID: c.id, 名称: c.name, 绑定素材: c.creative_id, 状态: c.status + '/' + c.review_status + '/is_test=' + c.is_test })));
-      console.log('   媒体侧（' + C.pubDomain + '）：真实计费胜出 ' + w.n + ' 次 / 成交 ¥' + (w.s / 1e6).toFixed(6) + ' / 分成入账 ¥' + (er.s / 1e6).toFixed(6));
+      console.log('   媒体侧（' + C.pubDomain + '）：计费胜出（含脚本写入 is_test=1）' + w.n + ' 次 / 成交 ¥' + (w.s / 1e6).toFixed(6) + ' / 分成入账 ¥' + (er.s / 1e6).toFixed(6));
       console.log('   广告主侧：扣费 ' + sp.n + ' 笔 / ¥' + (sp.s / 1e6).toFixed(6));
       console.log('   网络流水: ' + JSON.stringify(nl.map(x => ({ type: x.type, n: x.n, 元: +(x.s / 1e6).toFixed(6) }))));
     }
