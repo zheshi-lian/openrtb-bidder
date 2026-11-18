@@ -5,11 +5,11 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>第二增长曲线 · 把设备接入 Agent 世界的账务与信任层 · AppLink</title>
-<meta name="description" content="SMB 设备商生态转型阵痛的结构性出路：把摄像头翻译成 Agent 可调用的能力，在每一次调用之上建账务与信任层。三步路线图 + 可点开验证的雏形工作台。">
+<meta name="description" content="SMB 设备商生态转型阵痛的结构性出路：把摄像头攒下的高意图信号变成可计价、可交付、可对账的经营结果。先讲清生意怎么转，再看三步路线图与从纳管到分润的完整账本。">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://dellai.xyz/second-curve.html">
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
-<!-- ⑨ AI 增长 SOP 自投的落地页就是本页：track.js 解析 ?utm_* → 首次触点存 localStorage（al_ft），
+<!-- 本页作为对外落地页：track.js 解析 ?utm_* → 首次触点存 localStorage（al_ft），
      注册时随请求带上，reg_attrib 落库 accounts.reg_utm_*——utm 归因链路因此在本页成立（不引导航，只挂埋点） -->
 <script src="/track.js?v=5773570764" defer></script>
 <style>
@@ -29,7 +29,15 @@
 .route-body{flex:1;min-width:0}
 .route-body .acc{margin-top:8px;border-left:2px solid #8b5cf6;padding:6px 10px;background:#14101f;border-radius:0 8px 8px 0}
 .pain .dl{display:inline-block;margin-top:8px;text-decoration:none}
-@media(max-width:900px){.pain-grid{grid-template-columns:1fr 1fr}.mini-grid{grid-template-columns:1fr}.hero2 .h1c{font-size:21px}}
+/* 价值主线：一条因果链，5 步串起 9 个页签 */
+.story-line{position:relative;margin-top:14px;padding-left:2px}
+.story-step{position:relative;padding:10px 0 10px 40px;border-left:2px solid #3b3f4d}
+.story-step:last-child{border-left-color:transparent}
+.story-step:before{content:'';position:absolute;left:-7px;top:16px;width:12px;height:12px;border-radius:50%;background:#F59E0B;border:2px solid #0c0d12}
+.story-step b{display:block;font-size:14px;color:#fbbf24;margin-bottom:4px}
+.story-step span{display:block;color:#c6cad4;font-size:13px;line-height:1.8}
+.story-step em{font-style:normal;color:#8b5cf6;font-size:12px;white-space:nowrap}
+@media(max-width:900px){.pain-grid{grid-template-columns:1fr 1fr}.mini-grid{grid-template-columns:1fr}.hero2 .h1c{font-size:21px}.story-step{padding-left:28px}}
 </style>
 </head>
 <body>
@@ -41,16 +49,11 @@
     <div class="h1c">卖设备的红利见顶之后，<br>设备的下一次变现发生在 <em>Agent 世界</em></div>
     <p class="lead-p">SMB 设备商正在经历的阵痛是结构性的，不是周期性的。这一页只讲清楚一件事：
       摄像头攒着物理世界里<b>意图密度最高的信号</b>，而 Agent 时代第一次让"处置这些信号"有了自动的买方。
-      让设备变成<b>可计价、可交付、可对账的能力</b>——这就是设备侧的第二增长曲线。
-      这里讲的每一样能力，都可以在下一页现场点开演示。</p>
+      让设备变成<b>可计价、可交付、可对账的能力</b>——这就是设备侧的第二增长曲线。</p>
     <div class="kpi" style="margin-top:14px">
       <div><b>告警 = 物理世界的搜索词</b><span>高意图 · 可计价 · 今天还在免费流失</span></div>
       <div><b>三步走到结算网络</b><span>卖经营结果 → 能力可调用 → 调用结算网络</span></div>
-      <div><b>现场可演示</b><span>分润台账 / 事件计费 / 合规溯源 / 调用流水</span></div>
-    </div>
-    <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <a href="/smb-growth.html" class="btn2" style="display:inline-block;text-decoration:none">进入实证工作台 →</a>
-      <span class="hint">未登录会先进入登录（测试账号随演示提供）；工作台 9 个页签是本页每一项能力的现场实证（⑨为真实扣费投放，其余为演示口径）。</span>
+      <div><b>渠道从搬箱子变成卖服务</b><span>一次性工程回款，变成每月可续的服务与调用收入</span></div>
     </div>
   </div>
 
@@ -91,17 +94,44 @@
       <b>设备行业缺的不是又一个协议，是把"调用"变成生意的那本账——谁先把它建起来，谁就站在设备与 Agent 之间最关键的位置。</b></div>
   </div>
 
-  <div class="card card-accent">
-    <h3>④ 不是概念：这本账现在就能点开</h3>
+  <div class="card">
+    <h3>③-b 端侧模型的分工：专用模型做主干，端侧 VLM 做增强</h3>
+    <p class="lead-p">一个常见误解是"上一个视觉大模型（VLM）就能替掉所有算法"。在安防场景里恰好相反：
+      收银脱岗、未戴安全帽、烟火、区域闯入是<b>封闭类别的检测题</b>，专用小模型在准确率、延迟、功耗、成本上都优于通用 VLM，
+      而且幻觉在安防里是致命的（误报会淹掉老板的推送）。<b>端侧 VLM 不是替代层，是增强层</b>——只做专用模型做不到的三件事：</p>
     <div class="mini-grid">
-      <div class="pain"><b>渠道分润台账</b><span class="hint">"这个月能分多少、为什么是这个数、明天该去哪家店"——三个问题一屏答完。分润池 × 服务分兑现，公式逐项可质疑。</span><br><a class="ghost dl" href="/smb-growth.html#tab3">打开渠道工作台 →</a></div>
-      <div class="pain"><b>事件库计费</b><span class="hint">存"事件"不存"全量录像"：一条结构化记录 + 30 秒片段，存储成本降一个数量级；事件天然是 AI 增值的计费单位，按条卖、按条分成。</span><br><a class="ghost dl" href="/smb-growth.html#tab7">打开事件库验收 →</a></div>
-      <div class="pain"><b>同业基准（数据纪律）</b><span class="hint">样本不足不出数（k≥50）、只出分位数、原文不落库——给客户的数据承诺不是倡议，是写进系统的硬门槛。</span><br><a class="ghost dl" href="/smb-growth.html#tab1">打开同业基准 →</a></div>
-      <div class="pain"><b>合规溯源</b><span class="hint">每一次数据获取的来源、判定、丢弃原因全部留痕，这张表可以对外出示——做数据服务，自己的手先要干净。</span><br><a class="ghost dl" href="/smb-growth.html#tab4">打开合规治理 →</a></div>
-      <div class="pain"><b>Agent 调用台账</b><span class="hint">调用即流水：谁在何时调了什么设备能力、扣了多少、审计状态——无授权调用一律拒绝并留痕。</span><br><a class="ghost dl" href="/smb-growth.html#tab8">打开调用台账 →</a></div>
-      <div class="pain"><b>AI 增长 SOP · 自投实证</b><span class="hint">把「龙虾主机 · 场景包」投到平台真实流量给门店主获客：LLM 素材变体 → 真实参拍（日帽 ¥50）→ 漏斗归因（曝光→点击→门店开通→首次订阅）→ 护栏动作——「AI 增长 SOP」不是 PPT，是每天自动跑的闭环。</span><br><a class="ghost dl" href="/smb-growth.html#tab9">打开自投工作台 →</a></div>
+      <div class="pain"><b>① 开放词表 · 一句话找事件</b><span class="hint">客户说"找一下有人玩手机的片段"，没有预设检测模型。端侧 VLM 直接按自然语言在片段上判别，不必为每个新词训练一个模型——这是「文搜」的能力来源。</span></div>
+      <div class="pain"><b>② 事件描述 · 从"有事件"到"发生了什么"</b><span class="hint">把结构化事件（时间/通道/置信度）生成一句人话："东门有人徘徊 3 分钟"。描述写进事件库，才有人愿意检索，长尾片段才有第二次价值。</span></div>
+      <div class="pain"><b>③ 误报复核 · 把有效率顶到 85%</b><span class="hint">对专用模型报出的告警做二次判别，多算法交叉验证 + 时间窗去重，压掉事件洪水。这正是场景包 85% 有效率验收线的技术保障。</span></div>
     </div>
-    <div class="hint" style="margin-top:12px">工作台需登录（测试账号随演示提供）；台账中的数据为演示数据，分润公式、验收标准、计费阶梯等业务口径与正式交付一致。例外：页签⑨为真实扣费实证（日帽 ¥50）。</div>
+    <div class="hint" style="margin-top:12px"><b>端侧而非云端，是这条分工的前提</b>：原片不出场地，VLM 与专用模型都跑在场地里的主机/NVR 上，上云只有结构化事件与片段引用。
+      对渠道商而言，这还多了一层生意——主机替门店做一次文搜/复核，按次进调用台账（抓图 ¥0.05 / 云台 ¥0.10 / 订阅 ¥2 路月），
+      服务方与设备主分账。渠道商从"装完设备就走"变成"持续卖推理服务"，这正是第二曲线的现金流来源。</div>
+  </div>
+
+  <div class="card">
+    <h3>③-c 这套生意与现有能力的关系：复用现成底座，不重建</h3>
+    <div class="hint" style="line-height:2">
+      这条第二曲线不需要从零造一套基础设施，它站在三样已经成熟的能力上：<br>
+      · <b>账本与信任层</b>：事件闭环 / 调用计费 / 渠道分润复用双端账本与 agent 调用台账（<code>curve2_device_call</code>），
+        每一次"抓图、复核、订阅"都是可审计的一笔账，分润公式逐项可质疑；<br>
+      · <b>验收与工单闭环</b>：事件库 → 7 日日报 → 有效率与闭环率验收 → 整改工单，把"这套场景包能不能交付"变成一条可核对的证据链；<br>
+      · <b>同业基准净室</b>：事件库 → 脱敏指标 → k-匿名同业基准，复用 k≥50 门槛与"原文不落库"规则。<br>
+      <b>唯一要新增的是"设备侧事件 → 经营结果"的语义层</b>：把告警翻译成可计价、可交付、可对账的服务。底座越薄，越能专注在这层。
+    </div>
+  </div>
+
+  <div class="card card-accent">
+    <h3>④ 交付的样子：几本能对外出示的账</h3>
+    <div class="mini-grid">
+      <div class="pain"><b>渠道分润台账</b><span class="hint">"这个月能分多少、为什么是这个数、明天该去哪家店"——三个问题一屏答完。分润池 × 服务分兑现，公式逐项可质疑。</span></div>
+      <div class="pain"><b>事件库计费</b><span class="hint">存"事件"不存"全量录像"：一条结构化记录 + 30 秒片段，存储成本降一个数量级；事件天然是 AI 增值的计费单位，按条卖、按条分成。</span></div>
+      <div class="pain"><b>同业基准（数据纪律）</b><span class="hint">样本不足不出数（k≥50）、只出分位数、原文不落库——给客户的数据承诺不是倡议，是写进系统的硬门槛。</span></div>
+      <div class="pain"><b>合规溯源</b><span class="hint">每一次数据获取的来源、判定、丢弃原因全部留痕，这张表可以对外出示——做数据服务，自己的手先要干净。</span></div>
+      <div class="pain"><b>Agent 调用台账</b><span class="hint">调用即流水：谁在何时调了什么设备能力、扣了多少、审计状态——无授权调用一律拒绝并留痕。</span></div>
+      <div class="pain"><b>验收与闭环</b><span class="hint">7 日日报、有效率 ≥85%、整改闭环率三道验收线写进系统；不达标就按"回退为 AI NVR 功能"处理，不含糊过关。</span></div>
+    </div>
+    <div class="hint" style="margin-top:12px">这几本账的共同点：数据来源可追、公式逐项可算、结论可复核。客户买的不是一个看板，是一套能对账、能出示、能长期续下去的服务。</div>
   </div>
 
   <div class="card">
@@ -132,71 +162,56 @@
     </div>
   </div>
 
+  <!-- ⑤-b：第二步的调用需求方——路线图最大的未知数，用四类"今天就在为看现场付钱"的买方回答 -->
   <div class="card">
-    <h3>⑥ 边界：不做什么（想清楚才立的）</h3>
+    <h3>⑤-b 第二步造的路，谁来开车：物理世界 Agent 的第一批调用方</h3>
+    <p class="lead-p">路线图第二步把抓图、云台、告警订阅封装成 Agent 可调用的服务。它成立与否，取决于有没有人真的来调用。答案是四类<b>今天就在为"看现场"付钱</b>的买方——他们买的是结果，设备能力只是他们缺的那只手。第一批调用方会从第一步的存量门店里长出来（值守与巡检），再向品牌总部与保险延伸。</p>
+    <div class="story-line">
+      <div class="story-step"><b>1 · 连锁品牌的巡检 Agent</b><span>连锁总部要的不是摄像头，是"告警 → 抓图取证 → 处置建议"写进巡检日报。他们已经是软件付费方（巡检 SaaS / 监控平台），缺的是能调用存量设备的那只手——按次调用，进台账。</span></div>
+      <div class="story-step"><b>2 · 保险核保与理赔</b><span>小店财产险的保费应当与值守质量挂钩：凌晨入侵告警 + 30 秒取证片段，是核保的定价依据，也是理赔的证据链。保险公司为可验证的值守数据付费——赔付率降一个点，就是真金白银。</span></div>
+      <div class="story-step"><b>3 · 告警触发的线下服务派单</b><span>门锁维修、玻璃更换、深度保洁——一次入侵告警就是一条物理世界的需求线索，派单成交按笔分成，与调用台账记在同一本账上。</span></div>
+      <div class="story-step"><b>4 · 监管与合规巡查</b><span>明厨亮灶、消防通道占用：监管侧的定期抽查用"调用抓图 + 事件报告"替代人工跑店，按次计费——这是没有商业化动机、最稳定的公共调用方。</span></div>
+    </div>
+    <div class="hint" style="margin-top:12px">四类调用方的共同点：不拥有设备、不安装设备，却为"看一眼现场"按次付费（抓图 ¥0.05、云台 ¥0.10、事件查询按次进台账）。每一次调用沉淀台账，台账按聚合口径（k-匿名、原文不落库）反馈场景包的产品定义与本地服务网络——这就是第二步与第一步之间真实的递进关系：第一步养出设备与事件，第二步养出调用方。</div>
+  </div>
+
+  <!-- 示例：放在解决方案（三步路线图）之后——用一个具体的人、一家具体的店，演示上面那套路线落到现实里长什么样。 -->
+  <div class="card card-accent">
+    <h3>⑥ 一个例子：老张的店，怎么把上面这条路线走一遍</h3>
+    <p class="lead-p">上面三步是抽象的路线。用一个具体的渠道商、一家具体的店走一遍，就知道它落到现实里是什么样子：
+      老张做安防十年，装了两百多家门店的摄像头，过去他的活到"装完就走"为止。下面五步是同一批设备
+      在不增加门店负担的前提下，怎么多长出一份可续的收入——每一步都对应上面路线图里的一环。</p>
+    <div class="story-line">
+      <div class="story-step"><b>1 · 把"经营结果"打包卖给店主（对应第一步）</b><span>不给店主堆功能，卖他听得懂的结果：后厨合规、收银异常、夜间入侵三类场景包。事件库免费给店主看，出日报、做整改闭环，按店收 ¥129–349/月。<em>→ 卖经营结果</em></span></div>
+      <div class="story-step"><b>2 · 一条告警变成一份可交付的成品</b><span>告警不再只是"响一下"：结构化事件 + 30 秒片段 + 一句人话描述 + 处置建议写进事件库。店主不用翻录像，看日报就知道哪家店、哪个环节出了问题。</span></div>
+      <div class="story-step"><b>3 · 把设备能力开放给 Agent 调用（对应第二步）</b><span>值守 Agent 替老张"看店"：告警一响自动复核、抓图取证、出处置建议。抓图 ¥0.05、云台 ¥0.10、文搜与复核按次进调用台账，服务方与设备主分账——老张从"装设备的人"变成"持续卖推理服务的人"。</span></div>
+      <div class="story-step"><b>4 · 账本让分润可质疑、可对账</b><span>这个月该分多少、为什么是这个数、明天该去哪家店——一屏答完。有效率 ≥85%、7 日日报、整改闭环率写进系统，分润池 × 服务分逐项可核对，不靠人情也不靠拍脑袋。</span></div>
+      <div class="story-step"><b>5 · 从一家店到一片店（对应第三步）</b><span>门店越多，事件样本越厚，同业基准越准；更多品牌设备入网后，Agent 按调用付费、告警触发的线下派单按成交分成——设备与 Agent 之间长出一张结算网络。<em>→ 调用结算网络</em></span></div>
+    </div>
+    <div class="hint" style="margin-top:12px">这条线里没有一步是"在 App 里打广告"：收入来自门店为经营结果付费、Agent 为设备调用付费，
+      渠道商赚的是服务与调用的钱，不是流量分的钱。</div>
+  </div>
+
+  <div class="card">
+    <h3>⑦ 边界：不做什么（想清楚才立的）</h3>
     <div class="hint" style="line-height:2">
       · <b>不传视频流</b>——视频流不进调用接口，预览走设备原生流；调用接口只做事件与原子操作（抓图、云台、告警）。这是能力边界，写进协议而不是将来吵架。<br>
       · <b>不碰个人行为数据</b>——只用设备侧事件与公开来源，k-匿名与"原文不落库"是硬门槛，不是倡议。<br>
       · <b>物理操作分级</b>——只读（抓图）&lt; 控制（云台）&lt; 处置（联动），逐级授权、逐级留痕、可随时吊销。<br>
-      · <b>与原厂共赢</b>——这本账是设备商生态的基础设施，不是替代者：帮渠道把设备卖出服务溢价，不把客户从原厂平台里撬走。
+      · <b>与原厂共赢</b>——这本账是设备商生态的基础设施，不是替代者：帮渠道把设备卖出服务溢价，不把客户从原厂平台里撬走。<br>
+      · <b>漏报责任分级</b>——值守是辅助，不是保安替代：场景包合同层写明赔付上限与免责口径，漏报不构成对人身安全的承诺。这条比"能做什么"更重要——一个说不清责任的场景包，宁可不上线。
     </div>
-  </div>
-
-  <div class="card card-accent" id="pilot-cta">
-    <h3>⑦ 首批共建试点 · 开三个名额</h3>
-    <div class="hint">如果贵方认可这个方向，我们建议用一个小试点把"讲清楚"变成"看得见"：选一个辖区、一批真实设备、一段真实事件流，
-      按第一步的口径跑通分润。试点期我们不收任何费用；我们只收三样东西：<b>真实事件流、逐条质疑、允许把结果写进案例。</b></div>
-    <div class="row" style="margin-top:12px">
-      <div style="flex:1 1 240px"><label>微信 / 手机 / 邮箱（任一）</label><input id="pilotContact" placeholder="我们用它联系你，120 字内" style="width:100%"></div>
-      <div style="flex:1 1 240px"><label>在管设备规模（选填）</label><input id="pilotScale" placeholder="如：在管 300 路，跨 12 个门店" style="width:100%"></div>
+    <div class="hint" style="margin-top:12px;line-height:2">
+      <b style="color:#c4b5fd">与原厂共赢的落地机制，是四件可交付的事，不是一句立场：</b><br>
+      ① <b>渠道激活</b>——①段阵痛里渠道被平台架空；激活层让渠道商第一次对存量设备收月费，设备因此有了服务溢价，渠道进原厂的货多了一个理由。<br>
+      ② <b>AI 的末端分发</b>——原厂的感知与大模型能力要落到付费场景，缺的不是技术是"会卖的人"：场景包把 AI 值守装进渠道商口袋，变成 ¥129–349/店的月费。原厂的 AI 转型由此多一条不重建运营团队的路径。<br>
+      ③ <b>客户关系不动</b>——账号与客户归原厂平台，激活层只碰事件与调用台账；上面那几本账可对外出示、接受审计。<br>
+      ④ <b>信号聚合回流</b>——事件与调用按聚合口径（k-匿名、原文不落库）反馈两件事：什么场景包好卖（原厂的产品定义），哪类商户缺什么服务（激活层的意图库）。数据闭环回流，单向是工具，双向才是生态。
     </div>
-    <div class="row" style="margin-top:10px">
-      <div style="flex:0 0 auto"><button class="btn2" onclick="submitPilot()">申请试点名额</button></div>
-      <div class="hint" id="pilotMsg" style="align-self:center"></div>
-    </div>
-  </div>
-
-  <div class="card" id="demo-script">
-    <h3>附 · 演示动线（演示人用，约 10 分钟）</h3>
-    <div class="hint">这一节是给演示人的脚本：开场前准备什么、每一步点哪里、按什么顺序讲。</div>
-    <div class="mini-grid" style="grid-template-columns:repeat(2,1fr);margin-top:12px">
-      <div class="pain"><b>开场前 · 数据准备（约 5 分钟）</b><span class="hint">
-        ① 登录工作台（测试账号；多人异步查看时，联系运营开演示账号开关或发测试账号——登录页的演示账号按钮默认关闭）；<br>
-        ② 页签② 点「① 生成 60 家同业样本」→「查看基准分位」；<br>
-        ③ 页签① 点「灌入 80 家连锁门店演示数据」→「生成多店看板」（12 家问题店会排到最前，这是看点）；<br>
-        ④ 页签⑦ 点「灌入 7 天事件并生成日报」→「执行验收判定」（结论应显示"可交付"）；页签⑧现场对值守 Agent 下一句「看下 3 号摄像头」，流水立即入账。</span></div>
-      <div class="pain"><b>演示主线 · 顺序与看点</b><span class="hint">
-        ① 本页自上而下讲（约 3 分钟）：四段阵痛 → 机会逻辑（信号免费流失 → AI 能看懂能处置）→ 账与信任的三个条件；<br>
-        ② 「打开渠道工作台」（约 2 分钟）：服务分怎么算、这个月分多少、明天该去哪家店——三个问题一屏答完；<br>
-        ③ 「打开事件库验收」（约 2 分钟）：事件库 vs 全量录像的成本账、验收结论"可交付"；<br>
-        ④ 「打开调用台账」（约 2 分钟）：现场下一句「看下 3 号摄像头」或「东门有越界告警就抓图存档」，调用 → 计费 → 审计一本账当场生成；<br>
-        ⑤ 收口回本页 CTA（约 1 分钟）：三个试点名额，只收真实事件流、逐条质疑、允许写进案例。</span></div>
-    </div>
-    <div class="hint" style="margin-top:10px">两种打开方式：<b>现场演示</b>——共享屏幕，本页作开场，
-      经模块顶栏「实证工作台」或下方「进入实证工作台」按钮进入（模块内流转，不经过平台任何页面）；
-      <b>异步浏览</b>——直发本页链接（noindex，不进搜索引擎），叙事层无需登录，工作台部分需登录（测试账号随链接一并发送）。</div>
   </div>
 
 </div>
 
-<script>
-/* ── 试点申请（免登录公共留资通道，channel=second-curve，运营在 leads-admin 台账可见）── */
-function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-async function submitPilot(){
-  var c = document.getElementById('pilotContact').value.trim();
-  var m = document.getElementById('pilotMsg');
-  if (!c){ m.innerHTML = '<span class="pill bad">先留一个联系方式</span>'; return; }
-  m.textContent = '提交中…';
-  var scale = document.getElementById('pilotScale').value.trim().slice(0, 60);
-  try {
-    var r = await fetch('/api/public/ruankao-lead', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contact: c, channel: 'second-curve', source: '第二曲线试点·' + (scale || '未填规模') }) });
-    var j = await r.json().catch(function(){ return {}; });
-    m.innerHTML = r.ok ? '<span class="pill ok">已收到</span> 我们会通过你留的方式联系你'
-                       : '<span class="pill bad">' + esc(j.error || ('HTTP ' + r.status)) + '</span>';
-  } catch (e) { m.innerHTML = '<span class="pill bad">网络异常，稍后再试</span>'; }
-}
-</script>
 <!-- 模块内顶栏（唯一导航）：机会引子 ↔ 实证工作台，与平台导航零关联，品牌不链官网首页 -->
 <script src="/curve2_top.js?v=05b0b97372"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
