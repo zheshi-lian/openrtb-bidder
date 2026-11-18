@@ -1543,6 +1543,17 @@ app.post('/ssp/bid', async (req, res) => {
 });
 
 // 动态注册外部 DSP（合作方案落地：Appluck 类供给/需求接入）
+  // ── no-bid 原因码字典（公开 · 2026-11-18 竞品走查 P2-4 落地）────────────
+  // SSOT 是 no_bid_reasons.js（REASON_DICT/REASON_HINT 与竞价内核/运营报表共用）；
+  // 这里只是把它暴露给 docs.html#errors 动态渲染——总表永不与代码漂移。
+  // 只读、无敏感数据（码+中文+动作），匿名可读：开发者排障时人在自己页面里，不该先去登录。
+  app.get('/api/no-bid-dictionary', (req, res) => {
+    const rows = Object.keys(noBid.REASON_DICT).map(function (code) {
+      return { code: code, label: noBid.REASON_DICT[code], hint: noBid.REASON_HINT[code] || '' };
+    });
+    res.json({ ok: true, source: 'no_bid_reasons.js (SSOT)', count: rows.length, reasons: rows });
+  });
+
 app.post('/ssp/demand', (req, res) => {
   const { name, url, payoutRate = 0.6 } = req.body || {};
   if (!name || !url) return res.status(400).json({ error: 'name,url required' });

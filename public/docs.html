@@ -33,6 +33,7 @@ pre{background:#12141a;border:1px solid #23262f;color:#7ee787;padding:14px;borde
     <a href="#imperative">⑧ 激励视频 · 指令式集成</a>
     <a href="#enum">⑨ 品类枚举与归因对接</a>
     <a href="#agent">⑩ Agent / MCP 接入（沙盒已上线）</a>
+    <a href="#errors">⑪ 错误码总表（no-bid / 单元 / S2S 发奖 / SDK）</a>
   </div>
 
   <h2 id="media">① 开发者 · 变现（SSP）</h2>
@@ -141,7 +142,74 @@ ecpmPrime = pEffect × ltvFactor × unified × svcFactor</pre>
   <p><b>当前可用（沙盒）</b>：① 外部 DSP 已可经 <code>/api/dsp/register</code> 自助参拍（见 <a href="#dsp">② 广告主 · 投放</a>）；② Agent 工具面三端点已上线——<code>GET /api/agent/tools/mcp</code>（MCP tools/list 兼容描述）、<code>POST /api/agent/tools/discover_offers</code>（意图 → 结构化候选集）、<code>POST /api/agent/tools/report_outcome</code>（展示/点击/转化意图回执），沙盒库存、鉴权接入见 <a href="/openapi.html">API 目录</a>；③ <b>机器契约</b>：<a href="/openapi.yaml">/openapi.yaml</a>（OpenAPI 3.0，MCP tools/list 的 <code>spec</code> 与本页均指向它，单一事实源）；④ <b>MCP 投放护栏（2026-11-04 拍板）</b>：注册零门槛、单 agent 日预算上限 ¥50/天（MCP 层强制，<code>APPLINK_AGENT_DAILY_CAP</code> 可调）、形态仅限 AI 原生位（<code>ai_task/ai_result</code>，<code>APPLINK_ALLOWED_FORMATS</code> 可调）——花真钱之前先撞护栏。<b>规划中（2027）</b>：agent 专用鉴权与限额体系、只读竞价数据沙盒扩容、半自动出价——逐步开放，节奏以 <a href="/openapi.html">openapi.html</a> 公告为准。agent 间高频交易与人工投放走同一套二价清算与 S2S HMAC 双端账本，无差别对待。</p>
 </div>
 
+<div class="wrap">
+  <h2 id="errors">⑪ 错误码总表</h2>
+  <p>四族错误码，各自真源不同：<b>no-bid 原因码</b>的唯一真源是 <code>no_bid_reasons.js</code>（竞价内核 / 运营报表 / 本表三处共用，本节动态渲染、永不与代码漂移，也可直接拉
+    <code>GET /api/no-bid-dictionary</code>）；<b>单元级 / S2S 发奖 / SDK 客户端</b>三族随代码演进，以对应 handler 为准（routes_ssp.js / routes_reward.js / pub_sdk.js）。排障顺序建议：先看响应 <code>ext.no_bid_reasons</code>（no-bid 时必有）→ 对下表找动作 → 页内调 <code>平台.diagnose()</code> → 到「<a href="/ad_units.html">广告单元</a>」竞价诊断看逐请求透视。</p>
+
+  <h3>① no-bid 原因码（SSOT 动态渲染）</h3>
+  <div id="nb-dict"><p class="hint">正在从 <code>GET /api/no-bid-dictionary</code> 加载…（若此行未消失，说明字典端点不可达，可看浏览器控制台）</p></div>
+
+  <h3>② 广告单元级</h3>
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <tr><th style="text-align:left;padding:6px 8px">码</th><th style="text-align:left;padding:6px 8px">含义</th><th style="text-align:left;padding:6px 8px">你可以做什么</th></tr>
+    <tr><td style="padding:5px 8px"><code>AD_UNIT_UNKNOWN</code></td><td style="padding:5px 8px">平台没有这个 ad_unit_id（nbr=9）</td><td style="padding:5px 8px">到「应用与版位」核对；联调先用测试键 <code>au_test_native_001</code></td></tr>
+    <tr><td style="padding:5px 8px"><code>AD_UNIT_MISMATCH</code></td><td style="padding:5px 8px">单元属于另一个媒体域名（nbr=9）</td><td style="padding:5px 8px">单元 ID 不能跨域名混用；复制本域名下的单元 ID</td></tr>
+    <tr><td style="padding:5px 8px"><code>AD_UNIT_REJECTED</code></td><td style="padding:5px 8px">广告单元被平台驳回（nbr=3）</td><td style="padding:5px 8px">按 review_note 修改后重新提交审核</td></tr>
+    <tr><td style="padding:5px 8px"><code>NO_RENDERABLE_CREATIVE</code></td><td style="padding:5px 8px">胜出计划没有可渲染素材</td><td style="padding:5px 8px">广告主侧：绑定该形态已过审素材（内核预检已前移拦截，出现即报）</td></tr>
+    <tr><td style="padding:5px 8px"><code>NO_TASK_CREATIVE</code></td><td style="padding:5px 8px">ai_task 位没有任务 JSON 素材</td><td style="padding:5px 8px">上传任务素材（question+options）或改投 ai_result 等形态</td></tr>
+    <tr><td style="padding:5px 8px"><code>TEST_UNIT</code></td><td style="padding:5px 8px">au_test_* 测试位命中（恒填充 · 不计费）</td><td style="padding:5px 8px">属预期行为；上线前替换真实单元键</td></tr>
+  </table>
+
+  <h3>③ S2S 发奖拒绝（/ssp/reward · why 字段）</h3>
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <tr><th style="text-align:left;padding:6px 8px">why</th><th style="text-align:left;padding:6px 8px">含义</th><th style="text-align:left;padding:6px 8px">你可以做什么</th></tr>
+    <tr><td style="padding:5px 8px"><code>MISSING_FIELDS / MISSING_IMPID</code></td><td style="padding:5px 8px">请求缺 impid / publisher 等必填</td><td style="padding:5px 8px">核对回调请求体（impid+pub+ts+sig）</td></tr>
+    <tr><td style="padding:5px 8px"><code>TIMESTAMP_EXPIRED</code></td><td style="padding:5px 8px">时间戳超出 TTL</td><td style="padding:5px 8px">回调实时发送；检查服务器时钟</td></tr>
+    <tr><td style="padding:5px 8px"><code>UNKNOWN_PUBLISHER</code></td><td style="padding:5px 8px">domain 查不到 api_key</td><td style="padding:5px 8px">核对 domain 与入驻域名完全一致（不带 https://）</td></tr>
+    <tr><td style="padding:5px 8px"><code>BAD_S2S_SIGNATURE</code></td><td style="padding:5px 8px">HMAC 签名不匹配</td><td style="padding:5px 8px">签名算法：sig=HMAC-SHA256(api_key, impid|cid|watchedMs|durationMs|ts)，见 <a href="/sdk-guide.html#s2s">S2S 接入</a></td></tr>
+    <tr><td style="padding:5px 8px"><code>NO_IMPRESSION</code></td><td style="padding:5px 8px">impid 没有对应胜出记录</td><td style="padding:5px 8px">核对 impid 是否来自本次真实胜出；测试位不发奖（见测试位说明）</td></tr>
+    <tr><td style="padding:5px 8px"><code>NO_REWARD_TOKEN</code></td><td style="padding:5px 8px">无发奖令牌（激励位未走平台令牌通道）</td><td style="padding:5px 8px">用 SDK 指令式激励（createRewardedAd）走平台令牌链路</td></tr>
+    <tr><td style="padding:5px 8px"><code>TOKEN_REPLAYED / TOKEN_ALREADY_SETTLED</code></td><td style="padding:5px 8px">令牌重放 / 已核销</td><td style="padding:5px 8px">一次完播只发一次奖；不要重放同一 impid 的回调</td></tr>
+    <tr><td style="padding:5px 8px"><code>INCOMPLETE_WATCH</code></td><td style="padding:5px 8px">观看时长不足</td><td style="padding:5px 8px">播放器上报的 watchedMs 未达阈值；检查播放器埋点</td></tr>
+    <tr><td style="padding:5px 8px"><code>IMPOSSIBLE_WATCH / BAD_DURATION</code></td><td style="padding:5px 8px">观看时长物理不可能（反作弊）</td><td style="padding:5px 8px">watchedMs &gt; 素材时长或负值；修正播放器时长上报</td></tr>
+    <tr><td style="padding:5px 8px"><code>MEDIA_REPORTED_ABANDONED</code></td><td style="padding:5px 8px">媒体自己上报了放弃</td><td style="padding:5px 8px">用户中途关闭属正常；确认非误报</td></tr>
+    <tr><td style="padding:5px 8px"><code>DEVICE_FP_MISMATCH</code></td><td style="padding:5px 8px">设备指纹与请求时不一致</td><td style="padding:5px 8px">同一设备会话内完成；勿跨设备重放回调</td></tr>
+    <tr><td style="padding:5px 8px"><code>REWARD_NOT_SETTLED / INSUFFICIENT_CREDITS</code></td><td style="padding:5px 8px">结算侧未就绪 / 赠送额度不足</td><td style="padding:5px 8px">稍后重试或联系运营核对激励池</td></tr>
+  </table>
+
+  <h3>④ SDK 客户端（pub_sdk · slot.lastError / show() reason）</h3>
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <tr><th style="text-align:left;padding:6px 8px">reason</th><th style="text-align:left;padding:6px 8px">含义</th><th style="text-align:left;padding:6px 8px">你可以做什么</th></tr>
+    <tr><td style="padding:5px 8px"><code>no_fill</code></td><td style="padding:5px 8px">本场无胜出（含 nbr 与 ext.no_bid_reasons）</td><td style="padding:5px 8px">联调先换测试键 au_test_native_001；真实位按 no-bid 原因码表排查</td></tr>
+    <tr><td style="padding:5px 8px"><code>network_error</code></td><td style="padding:5px 8px">请求失败（超时/断网）</td><td style="padding:5px 8px">检查 endpoint 与跨域中继；SDK 自动重试</td></tr>
+    <tr><td style="padding:5px 8px"><code>freq_capped</code></td><td style="padding:5px 8px">本地频控命中</td><td style="padding:5px 8px">换设备/清 localStorage 测试，或放宽频次上限</td></tr>
+    <tr><td style="padding:5px 8px"><code>REWARD_URL_MISSING</code></td><td style="padding:5px 8px">未配置 rewardUrl，SDK 不假装发奖</td><td style="padding:5px 8px">configure({ rewardUrl: '你的服务端回调' })，见 <a href="/sdk-guide.html#s2s">S2S 接入</a></td></tr>
+    <tr><td style="padding:5px 8px"><code>ALREADY_SHOWN</code></td><td style="padding:5px 8px">同一素材已展示过</td><td style="padding:5px 8px">重新 load() 取新素材再 show()</td></tr>
+    <tr><td style="padding:5px 8px"><code>NO_VAST_MEDIA</code></td><td style="padding:5px 8px">VAST 里没有可播放 MediaFile</td><td style="padding:5px 8px">广告主侧核对视频素材 media_url</td></tr>
+    <tr><td style="padding:5px 8px"><code>ABANDONED / INCOMPLETE_WATCH</code></td><td style="padding:5px 8px">用户中途关闭 / 未看完</td><td style="padding:5px 8px">正常产品行为，不发奖</td></tr>
+  </table>
+  <p class="hint" style="margin-top:10px">本节码表与 handler 一一对应；发现新码先改 handler 文档口径，再补本表——两张皮不算 SSOT。</p>
+</div>
+
 <script src="/sitemap.js?v=aacba271d1"></script>
+<script>
+(function () {
+  // no-bid 字典动态渲染（真源：no_bid_reasons.js，端点见上）
+  try {
+    fetch('/api/no-bid-dictionary').then(function (r) { return r.json(); }).then(function (d) {
+      var host = document.getElementById('nb-dict');
+      if (!host || !d.ok) return;
+      var rows = (d.reasons || []).map(function (r) {
+        return '<tr><td style="padding:5px 8px"><code>' + r.code + '</code></td><td style="padding:5px 8px">' + r.label + '</td><td style="padding:5px 8px">' + (r.hint || '') + '</td></tr>';
+      }).join('');
+      host.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+        '<tr><th style="text-align:left;padding:6px 8px">码</th><th style="text-align:left;padding:6px 8px">含义</th><th style="text-align:left;padding:6px 8px">你可以做什么</th></tr>' + rows + '</table>' +
+        '<p class="hint" style="margin-top:8px">共 ' + d.count + ' 码 · 真源 ' + d.source + '；本表随代码自动更新。</p>';
+    }).catch(function () { /* 保留加载失败占位 */ });
+  } catch (e) {}
+})();
+</script>
 <script src="/nav.js?v=7aef2f75d5"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=cc20e2a95a"></script>
