@@ -44,7 +44,10 @@ const APPKEY = DING.DINGTALK_APPKEY || process.env.DINGTALK_APPKEY || '';
 const APPSECRET = DING.DINGTALK_APPSECRET || process.env.DINGTALK_APPSECRET || '';
 const DEMO = (DING.DEMO_MODE || process.env.DEMO_MODE || '1') !== '0';
 const SECRET_OK = !!APPSECRET && !/\*/.test(APPSECRET);
-const LIVE = !!APPKEY && SECRET_OK && !DEMO;
+// 2026-11-18 停用：家庭侧已无钉钉相关产品，默认不再连接钉钉（不发任何钉钉 API 请求、不收群消息）。
+// 凭据保留在 mcp-dingtalk/.env 不动；如需恢复实时通道，设 FAMILY_DINGTALK=1（进程环境或 mcp-dingtalk/.env 均可）。
+const ENABLED = (DING.FAMILY_DINGTALK || process.env.FAMILY_DINGTALK || '') === '1';
+const LIVE = ENABLED && !!APPKEY && SECRET_OK && !DEMO;
 
 // ── 班级群配置（默认值 = 2026-10-19 用户实测提供的三个会话）──
 const DEFAULT_GROUPS = [
@@ -198,6 +201,7 @@ async function connectOnce() {
 }
 
 function startStream() {
+  if (!ENABLED) { console.log('[family] 钉钉通道已停用（家庭侧已无钉钉相关产品，不再连接钉钉）；恢复请设 FAMILY_DINGTALK=1'); return; }
   if (!LIVE) { console.log('[family] 钉钉凭据未配全或 DEMO_MODE=1，实时通道不启动（页面可手动粘贴）'); return; }
   if (stream.enabled) return;
   stream.enabled = true;
@@ -225,11 +229,11 @@ function parseLine(raw, base) {
   const ln = String(raw || '').replace(/^【[^】]*】/, '').trim();
   if (!ln) return null;
   let date = null, recurring = null;
-  if (/每天|每日/.test(ln)) recurring = 'daily';
-  else {
-    const wk = ln.match(/每周([一二三四五六日])/);
-    if (wk) recurring = 'weekly:' + WEEK_MAP[wk[1]];
-  }
+    if (/每天|每日/.test(ln)) recurring = 'daily';
+    else {
+      const wk = ln.match(/每周([一二三四五六日])/);
+      if (wk) recurring = 'weekly:' + WEEK_NUM[wk[1]];   // 2026-11-18 修复：原 WEEK_MAP 未定义，含"每周X"的行会 ReferenceError→/api/family/pull 500
+    }
   if (!recurring) {
     const mo = ln.match(/每月(\d{1,2})[日号]/);
     if (mo) recurring = 'monthly:' + Number(mo[1]);
@@ -353,7 +357,8 @@ function pullHomework(opts) {
     beforeDismissal: waiting.length > 0, waiting,
     yesterday: yesterday.slice(0, 20),
     streamConnected: stream.connected,
-    note: !LIVE ? '钉钉凭据未配全（DEMO_MODE≠0），无法真实拉取；请检查 mcp-dingtalk/.env'
+    note: !LIVE ? (!ENABLED ? '钉钉通道已停用（家庭侧已无钉钉相关产品）；恢复请设 FAMILY_DINGTALK=1'
+        : '钉钉凭据未配全（DEMO_MODE≠0），无法真实拉取；请检查 mcp-dingtalk/.env')
       : !stream.connected ? '实时通道未连接，稍候自动重连'
         : waiting.length && !fresh.length ? '还没放学，作业一般在放学后推送进群'
           : fresh.length ? '' : '已放学，但暂未收到新的群消息（确认机器人已被邀请进班级群）',
@@ -385,7 +390,8 @@ function status() {
   const now = Date.now();
   return {
     ok: true, live: LIVE,
-    liveReason: LIVE ? '' : (!APPKEY ? '未配置 AppKey' : !SECRET_OK ? 'Client Secret 不完整（含掩码）' : 'DEMO_MODE=1 演示模式'),
+    liveReason: LIVE ? '' : (!ENABLED ? '已停用（家庭侧已无钉钉相关产品；恢复请设 FAMILY_DINGTALK=1）'
+      : !APPKEY ? '未配置 AppKey' : !SECRET_OK ? 'Client Secret 不完整（含掩码）' : 'DEMO_MODE=1 演示模式'),
     stream: {
       enabled: stream.enabled, connected: stream.connected, since: stream.since,
       lastFrameAt: stream.lastFrameAt, lastMessageAt: stream.lastMessageAt,
