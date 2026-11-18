@@ -51,6 +51,7 @@ function tzOffsetSql(tz) {
 }
 
 const compliancePreflight = require('./compliance_preflight');
+const imageChecks = require('./image_checks');
 const creativeAb = require('./creative_ab');
 const llm = require('./llm');
 const pacing = require('./pacing');
@@ -239,6 +240,24 @@ function _imgHostAllowed(hostname) {
   if (/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1|\[)/.test(h)) return false;
   return true;
 }
+// 图片黑名单（人工审核判定违规后登记哈希，换 URL 重传同样拦得住）。
+// 表可能还没建（老库/只读账号）：建表失败不阻塞预检，退化为空集合。
+let _blCache = { at: 0, set: new Set() };
+async function _loadImageBlocklist(force) {
+  if (!force && Date.now() - _blCache.at < 60000) return _blCache.set;
+  try {
+    await pool.query(`CREATE TABLE IF NOT EXISTS image_blocklist (
+      sha256 CHAR(64) PRIMARY KEY, reason VARCHAR(190) DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, created_by VARCHAR(64) DEFAULT '')`);
+    const [rows] = await pool.query('SELECT sha256 FROM image_blocklist');
+    _blCache = { at: Date.now(), set: new Set((rows || []).map(r => String(r.sha256 || '').toLowerCase()).filter(Boolean)) };
+  } catch (e) { _blCache = { at: Date.now(), set: _blCache.set || new Set() }; }
+  return _blCache.set;
+}
+
+// 图片探测（2026-11-16 升级）：HEAD → GET(Range) 取真实字节。
+// HEAD 只能证明"能打开"，无法判断"能不能投"；现在按字节判格式/尺寸/动图/黑名单哈希，
+// 语义内容（图里写了什么）仍需人工或 vision 模型，checkImage 会如实标 review_required。
 async function _probeImage(u) {
   let parsed = null;
   try { parsed = new URL(u); } catch (e) { return { url: u, ok: false, issue: { code: 'IMAGE_INVALID', level: 'warn', penalty: 15, detail: '图片 URL 不合法：' + u.slice(0, 80) } }; }
@@ -246,17 +265,45 @@ async function _probeImage(u) {
   const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
   try {
-    const resp = await fetch(parsed.href, { method: 'HEAD', redirect: 'follow', signal: ctl ? ctl.signal : undefined,
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppLinkBot/1.0; preflight-image-probe)' } });
+    const resp = await fetch(parsed.href, { method: 'GET', redirect: 'follow', signal: ctl ? ctl.signal : undefined,
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppLinkBot/1.0; preflight-image-probe)',
+                 'Range': 'bytes=0-' + (imageChecks.MAX_BYTES - 1) } });
     if (timer) clearTimeout(timer);
     const ct = String(resp.headers.get('content-type') || '').toLowerCase();
     if (!resp.ok) return { url: u, ok: false, issue: { code: 'IMAGE_UNREACHABLE', level: 'warn', penalty: 12, detail: '图片 URL 探测失败（HTTP ' + resp.status + '）——投出去就是裂图：' + u.slice(0, 80) } };
     if (ct && !ct.startsWith('image/')) return { url: u, ok: false, issue: { code: 'IMAGE_BAD_TYPE', level: 'warn', penalty: 10, detail: '该 URL 返回的不是图片（content-type: ' + ct + '）：' + u.slice(0, 80) } };
-    return { url: u, ok: true, content_type: ct || '(未返回)', content_length: Number(resp.headers.get('content-length')) || null };
+    // 体积护栏：声明超过 5MB 的图不下载（避免把预检变成流量放大器），直接按"过大"告警
+    const declaredLen = Number(resp.headers.get('content-length')) || 0;
+    if (declaredLen > imageChecks.MAX_BYTES) {
+      return { url: u, ok: true, content_type: ct || '(未返回)', content_length: declaredLen,
+        issue: { code: 'IMAGE_TOO_LARGE', level: 'warn', penalty: 6, detail: '图片体积 ' + (declaredLen / 1048576).toFixed(1) + 'MB 超过建议上限 5MB——首屏与竞价时延都会被拖慢' } };
+    }
+    let buf = null;
+    try { buf = Buffer.from(await resp.arrayBuffer()); } catch (e) { buf = null; }
+    if (!buf || !buf.length) return { url: u, ok: true, content_type: ct || '(未返回)', content_length: declaredLen || null };
+    const bl = await _loadImageBlocklist(false);
+    const chk = imageChecks.checkImage(buf, { declaredType: ct, url: u, blocklist: bl });
+    return { url: u, ok: chk.ok, content_type: ct || '(未返回)', content_length: buf.length,
+      format: chk.format, width: chk.width, height: chk.height, animated: chk.animated,
+      sha256: chk.sha256, review_required: chk.review_required,
+      issues: chk.issues, issue: chk.issues[0] || null };
   } catch (e) {
     if (timer) clearTimeout(timer);
     return { url: u, ok: false, issue: { code: 'IMAGE_UNREACHABLE', level: 'warn', penalty: 12, detail: '图片 URL 探测超时/失败（' + (e.name === 'AbortError' ? '4s 超时' : e.message) + '）：' + u.slice(0, 80) } };
   }
+}
+// 从创意 HTML 里提取 <img src>（此前只探测 body.images 与素材 media_url，
+// 直接写在 creative_html 里的图片完全绕过检查——恰恰是最常见的建计划方式）。
+function _imgUrlsFromHtml(html) {
+  const out = [];
+  const s = String(html || '');
+  const re = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+  let m;
+  while ((m = re.exec(s)) && out.length < 5) {
+    const u = String(m[1] || '').trim();
+    if (/^https?:\/\//i.test(u)) out.push(u);
+  }
+  return out;
 }
 // 把图片探测结果并入预检结果（live 预检与建计划入口共用同一口径）：
 // ≤5 张、并行、4s 超时、SSRF 防护；只追加 warn 级 issue（可达性问题不该单独封杀建计划），
@@ -267,9 +314,20 @@ async function _applyImageProbes(r, rawList) {
     .map(x => String(x || '').trim()).filter(Boolean).slice(0, 5);
   if (!urls.length) return r;
   const probes = await Promise.all(urls.map(_probeImage));
-  r.image_probes = probes.map(p => ({ url: p.url.slice(0, 120), ok: p.ok, content_type: p.content_type || undefined, issue: p.issue || undefined }));
+  r.image_probes = probes.map(p => ({
+    url: p.url.slice(0, 120), ok: p.ok, content_type: p.content_type || undefined,
+    format: p.format || undefined, width: p.width || undefined, height: p.height || undefined,
+    animated: p.animated == null ? undefined : p.animated, sha256: p.sha256 || undefined,
+    review_required: p.review_required == null ? undefined : p.review_required,
+    issues: (p.issues || (p.issue ? [p.issue] : [])).map(x => x.code),
+  }));
   const issues = Array.isArray(r.issues) ? r.issues : (r.issues = []);
-  for (const p of probes) if (p.issue && !issues.some(x => x.code === p.issue.code && x.detail === p.issue.detail)) issues.push(p.issue);
+  // 一张图可能同时命中多条（格式不符 + 尺寸过小 + 黑名单），此前只并入第一条
+  for (const p of probes) for (const iss of (p.issues || (p.issue ? [p.issue] : []))) {
+    if (!issues.some(x => x.code === iss.code && x.detail === iss.detail)) issues.push(iss);
+  }
+  // 语义审核归属：确定性检查都过了也仍需人工/vision 复核，如实回传给前端（不给"绿了就合规"的假象）
+  r.image_review_required = probes.some(p => p.review_required === true);
   const penalty = issues.reduce((s, x) => s + (Number(x.penalty) || 0), 0);
   r.score = Math.max(0, Math.min(100, 100 - penalty));
   r.hard_block = issues.some(x => x.level === 'block');
@@ -295,10 +353,56 @@ app.post('/api/advertiser/preflight', async (req, res) => {
       images: _imgList,
     });
     // 图片可达性探测（最多 5 张、并行 4s 超时）——不阻塞预检规则结果，探测 issues 追加进同一张清单
-    await _applyImageProbes(r, _imgList);
+    // 直接写在 HTML 里的 <img src> 同样纳入（此前只探测 images[]/media_url，最常见的建计划方式反而漏检）
+    await _applyImageProbes(r, (Array.isArray(_imgList) ? _imgList : String(_imgList || '').split(','))
+      .concat(_imgUrlsFromHtml([b.html, b.content, b.creative_html].filter(Boolean).join('\n'))));
     res.json(Object.assign({}, r, {
-      hint: '与建计划入口（POST /api/campaign）同引擎同分；score<threshold 或命中 block 规则时提交会被 400 拦截。图片只做确定性规则+可达性探测，OCR/视觉模型审核待 vision 模型接入后启用。',
+      hint: '与建计划入口（POST /api/campaign）同引擎同分；score<threshold 或命中 block 规则时提交会被 400 拦截。图片做字节级确定性检查（可达性/格式/尺寸/动图/黑名单）；图内文字与语义合规仍需人工或 vision 模型复核（review_required 为 true 即表示这一层还没做）。',
     }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── 图片黑名单（人工审核结论沉淀，2026-11-16）──────────────────────────
+// 语义审核（图里写了什么）需要 vision 模型或人工，本平台当前没有模型可用；
+// 但"这张图已经被判违规"这件事可以确定性地复用：登记 sha256 后，换 URL 重传同样被拦。
+// 这也是把人工审核的边际成本降到最低的方式——审一次，永久生效。
+app.get('/api/ops/image-blocklist', security.requireAuth('admin'), async (req, res) => {
+  try {
+    await _loadImageBlocklist(true);
+    await pool.query(`CREATE TABLE IF NOT EXISTS image_blocklist (
+      sha256 CHAR(64) PRIMARY KEY, reason VARCHAR(190) DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, created_by VARCHAR(64) DEFAULT '')`);
+    const [rows] = await pool.query('SELECT sha256,reason,created_at,created_by FROM image_blocklist ORDER BY created_at DESC LIMIT 200');
+    res.json({ ok: true, count: rows.length, items: rows });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/ops/image-blocklist', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    let hash = String(b.sha256 || '').trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(hash)) {
+      // 允许直接贴 URL：当场下载算哈希（与预检同一套 SSRF/超时护栏）
+      if (!b.url) return res.status(400).json({ error: 'need sha256 (64 hex) or url' });
+      const p = await _probeImage(String(b.url));
+      hash = String(p.sha256 || '');
+      if (!/^[a-f0-9]{64}$/.test(hash)) return res.status(400).json({ error: 'cannot fetch image bytes', probe: p });
+    }
+    await pool.query(`CREATE TABLE IF NOT EXISTS image_blocklist (
+      sha256 CHAR(64) PRIMARY KEY, reason VARCHAR(190) DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, created_by VARCHAR(64) DEFAULT '')`);
+    await pool.query('INSERT INTO image_blocklist (sha256,reason,created_by) VALUES (?,?,?) ON DUPLICATE KEY UPDATE reason=VALUES(reason)',
+      [hash, String(b.reason || '').slice(0, 190), String((req.account && req.account.s) || '').slice(0, 64)]);
+    await _loadImageBlocklist(true);
+    res.json({ ok: true, sha256: hash });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.delete('/api/ops/image-blocklist/:sha256', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const hash = String(req.params.sha256 || '').trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(hash)) return res.status(400).json({ error: 'bad sha256' });
+    const [r] = await pool.query('DELETE FROM image_blocklist WHERE sha256=?', [hash]);
+    await _loadImageBlocklist(true);
+    res.json({ ok: true, removed: Number(r.affectedRows) || 0 });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -392,6 +496,8 @@ try {
       _scanText += '\n' + (cc || []).map(x => String(x.title || '') + ' ' + String(x.content || '')).join('\n');
       for (const x of cc || []) if (x && x.media_url) _imgUrls.push(String(x.media_url));
     }
+    // HTML 内联 <img src> 也纳入（含兜底创意 creative_html）
+    _imgUrls.push(..._imgUrlsFromHtml(_scanText));
     compliance = compliancePreflight.preflight({ title: name, html: _scanText, landing_url: landing_url, app_category, images: _imgUrls });
     // 建计划入口同样跑图片可达性探测（2026-11-16 修复）：此前 images[] 只进 live 预检，
     // 直接调 API 或前端 debounce 未触发时，图片规则在"真正落库"这一步形同虚设。
@@ -706,7 +812,8 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
   const acc = req.account;
   const mine = acc.t === 'advertiser' ? acc.s : null;
   try {
-    // 我自己的计划维度指标
+    // 我自己的计划维度指标（conversions=点击归因转化：同 imp 有 click 行才算——
+    // view-through 转化不计入 CVR 分子，否则 conv>click 会让 CVR 结构性超 100%）
     const [rows] = await pool.query(`
       SELECT c.id, c.name, c.app_category, c.status, c.budget_micros,
              COALESCE(t.impressions,0) impressions, COALESCE(t.spend_micros,0) spend_micros,
@@ -714,15 +821,23 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
       FROM adv_campaign c
       LEFT JOIN (SELECT campaign_id, COUNT(*) impressions, SUM(price_micros) spend_micros FROM bid_win_log GROUP BY campaign_id) t ON t.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, COUNT(*) clicks FROM conv_log WHERE type='click' GROUP BY campaign_id) k ON k.campaign_id=c.id
-      LEFT JOIN (SELECT campaign_id, COUNT(*) conversions FROM conv_log WHERE type='conversion' GROUP BY campaign_id) v ON v.campaign_id=c.id
+      LEFT JOIN (SELECT v.campaign_id, COUNT(*) conversions FROM conv_log v WHERE v.type='conversion'
+                 AND v.imp_id IN (SELECT cl.imp_id FROM conv_log cl WHERE cl.type='click') GROUP BY v.campaign_id) v ON v.campaign_id=c.id
       ${mine ? 'WHERE c.advertiser=?' : ''}
       ORDER BY c.id DESC LIMIT 100`, mine ? [mine] : []);
-    // 大盘均值（只暴露比率类聚合，不暴露别家广告主的绝对消耗）
+    // 大盘均值（只暴露比率类聚合，不暴露别家广告主的绝对消耗）。
+    // 2026-11-18 重写：旧写法 LEFT JOIN conv_log 后 COUNT(*)——同一胜出若带 click+conversion
+    // 两行会被数两次（JOIN 扇出虚增 imps，11-05 概览扇出同族）。改为标量子查询各算各的，
+    // convs 只计点击归因转化（view-through 另见归因页口径）。
     const [[mk]] = await pool.query(`
-      SELECT COUNT(*) imps, COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='conversion'),0) convs,
-             COALESCE(SUM(price_micros),0) gross_micros
-      FROM bid_win_log w LEFT JOIN conv_log c ON c.imp_id=w.imp_id
-      WHERE w.is_test=0 AND w.billable=1`);
+      SELECT
+        (SELECT COUNT(*) FROM bid_win_log WHERE is_test=0 AND billable=1) imps,
+        (SELECT COUNT(*) FROM conv_log WHERE type='click'
+           AND imp_id IN (SELECT imp_id FROM bid_win_log WHERE is_test=0 AND billable=1)) clicks,
+        (SELECT COUNT(*) FROM conv_log WHERE type='conversion'
+           AND imp_id IN (SELECT imp_id FROM bid_win_log WHERE is_test=0 AND billable=1)
+           AND imp_id IN (SELECT imp_id FROM conv_log WHERE type='click')) convs,
+        (SELECT COALESCE(SUM(price_micros),0) FROM bid_win_log WHERE is_test=0 AND billable=1) gross_micros`);
     const agg = rows.reduce((a, r) => ({
       impressions: a.impressions + Number(r.impressions || 0), spend: a.spend + Number(r.spend_micros || 0),
       clicks: a.clicks + Number(r.clicks || 0), conversions: a.conversions + Number(r.conversions || 0),
@@ -732,10 +847,14 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
     const [[au]] = await pool.query("SELECT COUNT(*) n FROM ad_units WHERE status=1");
     const [[td]] = await pool.query("SELECT COUNT(*) n FROM bid_win_log WHERE DATE(created_at)=CURDATE()");
     const rate = (n, d) => (d > 0 ? n / d : null);
+    // 样本门（2026-11-05 广告主走查遗留收口）：大盘 CVR 分母是点击，样本太小时
+    // 转化事件可多于点击（view-through / 多事件），出现过「大盘 CVR 190%」这种
+    // 超过 100% 的噪声值，直接吓退广告主。点击 <10 一律 null——前端 cmp() 已有
+    // 「样本不足」分支，透传曝光数供广告主自行判断样本可信度。
     const market = {
       impressions: Number(mk.imps) || 0,
       ctr: rate(Number(mk.clicks), Number(mk.imps)),
-      cvr: rate(Number(mk.convs), Number(mk.clicks)),
+      cvr: Number(mk.clicks) >= 10 ? rate(Number(mk.convs), Number(mk.clicks)) : null,
       ecpm_cny: Number(mk.imps) ? (Number(mk.gross_micros) / 1e6) / (Number(mk.imps) / 1000) : null,
     };
     res.json({

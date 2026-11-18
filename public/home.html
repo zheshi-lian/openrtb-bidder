@@ -995,9 +995,13 @@
     try {
       var d = await (await fetch('/api/dsp/active')).json();
       var ps = d.partners || [];
+      // 单一买方时诚实标注生态现状（2026-11-18 走查 P3-6）：「多买方同场竞价」的叙事
+      // 不能靠一行 zhuque-dsp 支撑——把「外部 DSP 接入中 + 自助注册入口」摆在同一行，
+      // 让访客看到的是生态在建，而不是名单与叙事打架。
       box.innerHTML = ps.length
         ? '<span style="font-size:11px;color:var(--dim);align-self:center;margin-right:4px">当前已接入：</span>' +
-          ps.map(function (p) { return '<span class="chiplet">' + esc(p.name || p.type) + '</span>'; }).join('')
+          ps.map(function (p) { return '<span class="chiplet">' + esc(p.name || p.type) + '</span>'; }).join('') +
+          (ps.length <= 1 ? '<span style="font-size:11px;color:var(--dim);align-self:center;margin-left:8px">外部 DSP 接入中 · <a href="/dsp.html" style="color:#a78bfa">自助注册参拍</a></span>' : '')
         : '<span class="chiplet">（当前无已注册需求方）</span>';
     } catch (e) { box.innerHTML = '<span class="chiplet">需求方名单加载失败</span>'; }
   })();

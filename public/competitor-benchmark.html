@@ -30,7 +30,7 @@
 
   <div class="panel">
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <div class="hint" style="flex:1">数据来自 <code>/api/advertiser/benchmark</code>：自己的计划指标 + 平台聚合比率（<code>is_test=0</code>、<code>billable=1</code>）。取不到会在下方显式标注。</div>
+      <div class="hint" style="flex:1">数据来自 <code>/api/advertiser/benchmark</code>：自己的计划指标 + 平台聚合比率（<code>is_test=0</code>、<code>billable=1</code>）。取不到会在下方显式标注。<b>CVR 口径 = 点击归因转化 / 点击</b>（view-through 转化不计入，完整归因见「归因工作台」）；大盘点击 &lt;10 时 CVR 显示「样本不足」。</div>
       <button class="ghost" onclick="loadData()">刷新</button>
       <span class="hint" id="refreshTime"></span>
     </div>

@@ -378,16 +378,21 @@ async function scoreOwnDemand(brArg, opts = {}) {
       {
         const _fmtReq2 = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
         const _vidLike = (_fmtReq2 === 'rewarded' || _fmtReq2 === 'video' || _fmtReq2 === 'interstitial' || _fmtReq2 === 'splash' || _fmtReq2 === 'app_open');
-        if (_vidLike || _fmtReq2 === 'ai_task') {
+        if (_vidLike || _fmtReq2 === 'ai_task' || _fmtReq2 === 'playable') {
           const _cfmt = campaignStore.formatsOf(c.id);
           // rewarded 的取材口径与 routes_ssp 胜出后一致：rw_interactive（互动解锁）> rewarded（视频）> 'any'
           // ai_task 例外（2026-11-11）：成交闸 NO_TASK_CREATIVE 要求 content 必须是
           // {question, options[≥2]} 的任务 JSON，'any' 素材是 HTML/链接，永远满足不了。
           // 旧口径把 any 当万能覆盖 → 只有 any 素材的计划赢下 ai_task，再被成交闸拦掉，
           // 本该让给真有任务素材的计划却整场 no-bid（实测 winner #245 仅 1 条 any 素材）。
+          // playable 例外（2026-11-18）：可玩位没有平台兜底素材——'any' 兜底 HTML 在可玩位
+          // 是「降级渲染并计费」（实测 #245 兜底赢走试玩位），与激励位 2026-11-03 同款纪律：
+          // 占位比无展示更糟，宁可让给真有 playable/互动素材的计划或 no-bid。
           const _covered = _cfmt && (_fmtReq2 === 'rewarded'
             ? (_cfmt.has('rewarded') || _cfmt.has('rw_interactive') || _cfmt.has('any'))
-            : (_fmtReq2 === 'ai_task' ? _cfmt.has('ai_task') : (_cfmt.has(_fmtReq2) || _cfmt.has('any'))));
+            : (_fmtReq2 === 'ai_task' ? _cfmt.has('ai_task')
+              : (_fmtReq2 === 'playable' ? (_cfmt.has('playable') || _cfmt.has('rw_interactive') || _cfmt.has('interactive'))
+                : (_cfmt.has(_fmtReq2) || _cfmt.has('any')))));
           if (!_covered) { _skip('no_creative_format'); continue; }
         }
       }
