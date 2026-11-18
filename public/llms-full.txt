@@ -1,6 +1,6 @@
 # AppLink（dellai.xyz）— AI 助手扩展上下文
 
-> 本文件是 llms.txt 的扩展版，给需要更多上下文的 AI 助手与代理程序。更新：2026-11-02。
+> 本文件是 llms.txt 的扩展版，给需要更多上下文的 AI 助手与代理程序。更新：2026-11-19。
 > 联系：14363238@qq.com。机器可读定价见 https://dellai.xyz/pricing.md
 
 ## 平台是什么
@@ -25,6 +25,7 @@ AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）�
 - GEO 订阅与验证包（自助开通）：https://dellai.xyz/geo-subscribe.html —— 订阅档位与验证包自助下单，绑定域名后进入监控与月报节奏。
 - 原创数据报告：https://dellai.xyz/insights/landing-health-2026-11.html —— 首批 21 个真实落地页的聚合体检数据与方法论，每月更新，引用请注明来源与样本口径。
 - 原创数据报告：https://dellai.xyz/insights/ai-guard-event-ledger-2026-11.html —— 门店安防事件库账本：存储算术（8 路 5.2TB→4.5GB）、AI 值守计费阶梯、演示环境真实流水，引用请注明来源与口径（演示环境流水不构成行业统计）。
+- 原创数据报告：https://dellai.xyz/insights/ai-answer-presence-2026-11.html —— AI 回答引擎品牌在场采样：官方 llms.txt 注入前后提及率 0%→29%（5/17），竞品基线 AppLovin 4/4、TopOn 1/6；引用请注明来源与口径（LLM 模拟引擎=代理指标，样本量小当方法论看）。
 - 口径：健康分同时进入平台竞价排序的 page_quality 质量度因子（0.9–1.05，缺数据=中性）。规划中的能力（正文段落抽取、AI 引用次数监测）一律标注"规划中"，不以代理指标冒充真实引用数据。
 
 ## 广告形态（开发者变现）
