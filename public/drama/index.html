@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, follow">
+<title>短剧广告解锁 · 演示 | AppLink</title>
+<style>
+  :root { --ink:#17171b; --mut:#6b6b76; --line:#e7e7ec; --acc:#8b5cf6; --ok:#0a8f5b; --bg:#fafafa; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:Montserrat,'PingFang SC','Microsoft YaHei',sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; padding:32px 16px 64px; }
+  .wrap { max-width:720px; margin:0 auto; }
+  .badge { display:inline-block; font-size:12px; letter-spacing:.08em; color:#8a5b00; background:#fff4d6; border:1px solid #f0d894; border-radius:4px; padding:2px 10px; margin-bottom:14px; }
+  h1 { font-size:26px; font-weight:700; margin-bottom:8px; }
+  .sub { color:var(--mut); font-size:14px; margin-bottom:28px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; }
+  .ep { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .ep:last-child { border-bottom:none; }
+  .ep .t { font-weight:600; }
+  .ep .tag { font-size:12px; color:var(--mut); }
+  .btn { font:inherit; font-weight:600; border:none; border-radius:8px; padding:10px 18px; cursor:pointer; background:var(--acc); color:#fff; }
+  .btn:disabled { background:#c9c2e8; cursor:not-allowed; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .screen { margin-top:12px; border:1px dashed #c9c9d4; border-radius:8px; height:180px; display:none; align-items:center; justify-content:center; flex-direction:column; color:var(--mut); background:repeating-linear-gradient(45deg,#f6f6f9,#f6f6f9 12px,#efeff4 12px,#efeff4 24px); }
+  .screen .wm { font-size:20px; font-weight:700; letter-spacing:.3em; color:#b9b9c6; }
+  .screen .note { font-size:12px; margin-top:6px; }
+  .log { font-family:Consolas,monospace; font-size:12px; color:var(--mut); white-space:pre-wrap; word-break:break-all; }
+  .receipt { color:var(--ok); font-weight:600; }
+  h2 { font-size:16px; margin-bottom:8px; }
+  .kv { font-size:13px; color:var(--mut); }
+  .kv b { color:var(--ink); font-family:Consolas,monospace; }
+  a { color:var(--acc); text-decoration:none; }
+  .foot { margin-top:24px; font-size:12px; color:var(--mut); border-top:1px solid var(--line); padding-top:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">演示环境 · 自投流水 · 非真实剧内容</span>
+  <h1>短剧广告解锁 · 演示</h1>
+  <p class="sub">发行方接入链路演示：剧页挂一段 SDK 代码 → 观众看一段激励视频解锁剧集 → 广告主侧逐笔扣费、媒体侧逐笔进账，双边台账可核。本页单元与计划即真实生产配置。</p>
+
+  <div class="card">
+    <h2>《演示短剧》（占位剧，无真实内容）</h2>
+    <div class="ep">
+      <div><div class="t">第 1 集 · 出发</div><div class="tag">免费</div></div>
+      <button class="btn ghost" id="play1">观看</button>
+    </div>
+    <div id="screen1" class="screen"><div class="wm">演示画面 SIMULATED</div><div class="note">占位画面，非真实剧内容</div></div>
+    <div class="ep">
+      <div><div class="t">第 2 集 · 转折</div><div class="tag" id="ep2tag">🔒 看广告解锁</div></div>
+      <button class="btn" id="unlockBtn" disabled>看一段视频，解锁本集</button>
+    </div>
+    <div id="screen2" class="screen"><div class="wm">演示画面 SIMULATED</div><div class="note" id="ep2note">占位画面，非真实剧内容</div></div>
+  </div>
+
+  <div class="card">
+    <h2>链路回显</h2>
+    <div id="log" class="log">等待操作…</div>
+  </div>
+
+  <div class="card">
+    <h2>双边对账（真实配置）</h2>
+    <p class="kv">计划 <b>#304 短剧解锁-激励试点-20261119</b> · 单元 <b>au_mwmfh3ajem0665</b> · 目标 CPM <b>¥18</b> · 日帽 <b>¥50</b></p>
+    <p class="kv" style="margin-top:8px">每一次完播解锁 = 广告主侧一笔扣费 + 媒体侧一笔收益（分成 70%），逐笔进双边账本；媒体收益可在 <a href="https://dellai.xyz/pub-apps.html">媒体控制台</a> 与收益 API 逐分核对。试点期平台佣金 0。</p>
+  </div>
+
+  <div class="foot">本页为发行方接入演示（AppLink · dellai.xyz）：无真实剧内容、无 IAP；广告解锁链路为生产配置实弹运行。SDK：pub_sdk（stable 轨道）· S2S 发奖走平台同源中继（api_key 服务端代持，绝不进浏览器）。</div>
+</div>
+
+<script src="/track.js?v=5773570764" data-app="drama" defer></script>
+<script>window.平台 = window.平台 || { cmd: [] };</script>
+<script async src="https://dellai.xyz/pub_sdk.js?v=stable"></script>
+<script>
+  var logEl = document.getElementById('log');
+  function log(s) { logEl.textContent += '\n' + new Date().toTimeString().slice(0,8) + '  ' + s; }
+  function show(n) { document.getElementById('screen' + n).style.display = 'flex'; }
+
+  // 第 1 集：免费直接看
+  document.getElementById('play1').onclick = function () { show(1); log('第1集播放（演示画面）'); };
+
+  // 解锁态持久化：刷新后第 2 集保持解锁
+  try {
+    var saved = JSON.parse(localStorage.getItem('drama_demo_unlock') || 'null');
+    if (saved && saved.impid) {
+      document.getElementById('unlockBtn').style.display = 'none';
+      document.getElementById('ep2tag').textContent = '✓ 已解锁';
+      show(2);
+      document.getElementById('ep2note').textContent = '解锁凭证 ' + saved.impid.slice(0,18) + '… · ' + new Date(saved.at).toLocaleString();
+      log('恢复解锁态：impid=' + saved.impid);
+    }
+  } catch (e) {}
+
+  平台.cmd.push(function () {
+    // 归因双声明（c611c6f 教训）：siteDomain 显式声明注册发布方域名
+    平台.configure({ siteDomain: 'dellai.xyz', rewardUrl: 'https://dellai.xyz/api/astro/reward' });
+    var rwAd = 平台.createRewardedAd({ adUnit: 'au_mwmfh3ajem0665', floor: 15, cat: 'entertainment', placement: 'drama_unlock' });
+    log('SDK 就绪，激励广告预加载中…');
+    rwAd.load().then(function (ready) {
+      log(ready ? '广告就绪（/ssp/bid 已出价）' : '暂无填充：' + (rwAd.lastNoFillReason || 'no_fill'));
+      document.getElementById('unlockBtn').disabled = !ready;
+    });
+    document.getElementById('unlockBtn').onclick = function () {
+      log('完播中…（全屏激励视频）');
+      rwAd.show().then(function (r) {
+        if (r.granted) {
+          // 服务端裁决成功：S2S 验签 + 完播校验通过 → 解锁
+          document.getElementById('unlockBtn').style.display = 'none';
+          document.getElementById('ep2tag').textContent = '✓ 已解锁';
+          show(2);
+          document.getElementById('ep2note').textContent = '解锁凭证 ' + String(r.impid || '').slice(0,18) + '…';
+          try { localStorage.setItem('drama_demo_unlock', JSON.stringify({ impid: r.impid, at: Date.now() })); } catch (e) {}
+          log('<span class="receipt">发奖成功 impid=' + r.impid + ' —— 广告主扣费与媒体收益已逐笔落双边台账</span>');
+        } else {
+          log('未发奖：' + r.reason + '（no_fill / 放弃 / 未完播均不解锁）');
+          rwAd.load();
+        }
+      });
+    };
+  });
+</script>
+</body>
+</html>
