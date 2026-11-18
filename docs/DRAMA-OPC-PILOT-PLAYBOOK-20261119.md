@@ -45,3 +45,17 @@
 - **≥1 家愿意试点** → 上表 2 天走通，产出第一份真实双边对账案例（截图+流水），作为 GEO/交换的垂直证据
 - **3 家全拒** → 记录拒绝原因归类（没预算/不信任/嫌麻烦/有替代），短剧假设归档；若拒绝原因是"没有真实流量可卖"→ 痛点其实在供给侧，回到自增长主线的证据链
 - 冻结纪律不变：不做 C 端前端、不买量、不做 IAP、不做支付网关
+
+## 五、落地记录
+
+**2026-11-19 · 激励解锁 preset 已在平台建成（用户指令，配置级零代码）**：
+
+| 实体 | ID | 状态 |
+| --- | --- | --- |
+| 应用（dellai.xyz 域下） | app #176「短剧试点-剧页」 | status=1 |
+| 激励解锁单元 | **au_mwmfh3ajem0665**（rewarded，floor ¥15 CPM，product_key=drama，已审 visible） | 就绪，无页面挂载=零消耗 |
+| 计划 | **#304「短剧解锁-激励试点-20261119」**（advertiser=星座，CPM ¥18，日帽 ¥50/总 ¥500，target_units=au_mwmfh3ajem0665，素材 #2661，is_test=0） | 审核自动通过、投放中、诊断全绿（余额 ¥3682.81） |
+
+**残留两件（试点签约后处理）**：①素材暂挂星座 HTML 创意（占位性质），签约后换发行方竖屏视频素材再视为正式；②floor ¥15 为价格王者口径起始值，跑出真实成交后按校准纪律调。
+
+**接入要点（给发行方的 snippet 已由 API 生成）**：指令式接入全站引一次 SDK；`createRewardedAd({adUnit:'au_mwmfh3ajem0665', floor:15, cat:'entertainment', placement:'drama_unlock'})`——cat 必须传 entertainment（snippet 示例默认 astrology 是星座语境）；rewardUrl 首周走平台同源中继联调，生产迁自建 HMAC。锁单元机制=target_units，不挂计划必 no-bid。
