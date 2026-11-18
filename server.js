@@ -3780,6 +3780,8 @@ require('./routes_ab')({ app, pool, security, safeJson }); // ③ A/B 实验（b
 
 // ===== 广告单元域（2026-10-25 拆出 → routes_ad_units.js）=====
 require('./routes_ad_units').mount({ app, pool, AD_FORMATS, PUBLIC_BASE, creativeMod, publisherOrApiKey, requireSecretKey });
+// ===== 短剧发行方接入模板 · 服务端剧集权益（2026-11-19 → routes_drama.js）=====
+require('./routes_drama')({ app, pool });
 // ===== P1 隐私与测量：多触点归因 + SKAN 聚合回传 =====
 // 多触点归因：给定 impid，返回 曝光→点击→转化 全链路触点，并按指定模型分配功劳
 // model: last_touch | first_touch | linear | time_decay | position_based | data_driven | compare

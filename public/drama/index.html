@@ -12,45 +12,51 @@
   .wrap { max-width:720px; margin:0 auto; }
   .badge { display:inline-block; font-size:12px; letter-spacing:.08em; color:#8a5b00; background:#fff4d6; border:1px solid #f0d894; border-radius:4px; padding:2px 10px; margin-bottom:14px; }
   h1 { font-size:26px; font-weight:700; margin-bottom:8px; }
-  .sub { color:var(--mut); font-size:14px; margin-bottom:28px; }
+  .sub { color:var(--mut); font-size:14px; margin-bottom:24px; }
+  h2 { font-size:16px; margin-bottom:8px; }
   .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; }
-  .ep { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .ep { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:1px solid var(--line); }
   .ep:last-child { border-bottom:none; }
   .ep .t { font-weight:600; }
   .ep .tag { font-size:12px; color:var(--mut); }
-  .btn { font:inherit; font-weight:600; border:none; border-radius:8px; padding:10px 18px; cursor:pointer; background:var(--acc); color:#fff; }
+  .ep .tag.ok { color:var(--ok); font-weight:600; }
+  .btn { font:inherit; font-weight:600; border:none; border-radius:8px; padding:9px 16px; cursor:pointer; background:var(--acc); color:#fff; }
   .btn:disabled { background:#c9c2e8; cursor:not-allowed; }
   .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
-  .screen { margin-top:12px; border:1px dashed #c9c9d4; border-radius:8px; height:180px; display:none; align-items:center; justify-content:center; flex-direction:column; color:var(--mut); background:repeating-linear-gradient(45deg,#f6f6f9,#f6f6f9 12px,#efeff4 12px,#efeff4 24px); }
-  .screen .wm { font-size:20px; font-weight:700; letter-spacing:.3em; color:#b9b9c6; }
+  .btn.small { padding:6px 12px; font-size:13px; }
+  .screen { margin-top:10px; border:1px dashed #c9c9d4; border-radius:8px; height:150px; display:none; align-items:center; justify-content:center; flex-direction:column; color:var(--mut); background:repeating-linear-gradient(45deg,#f6f6f9,#f6f6f9 12px,#efeff4 12px,#efeff4 24px); }
+  .screen .wm { font-size:18px; font-weight:700; letter-spacing:.3em; color:#b9b9c6; }
   .screen .note { font-size:12px; margin-top:6px; }
   .log { font-family:Consolas,monospace; font-size:12px; color:var(--mut); white-space:pre-wrap; word-break:break-all; }
   .receipt { color:var(--ok); font-weight:600; }
-  h2 { font-size:16px; margin-bottom:8px; }
   .kv { font-size:13px; color:var(--mut); }
   .kv b { color:var(--ink); font-family:Consolas,monospace; }
+  .records { font-family:Consolas,monospace; font-size:12px; }
+  .records .row { padding:3px 0; border-bottom:1px dashed var(--line); }
   a { color:var(--acc); text-decoration:none; }
   .foot { margin-top:24px; font-size:12px; color:var(--mut); border-top:1px solid var(--line); padding-top:16px; }
+  .adslot-native { margin-top:10px; min-height:60px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <span class="badge">演示环境 · 自投流水 · 非真实剧内容</span>
-  <h1>短剧广告解锁 · 演示</h1>
-  <p class="sub">发行方接入链路演示：剧页挂一段 SDK 代码 → 观众看一段激励视频解锁剧集 → 广告主侧逐笔扣费、媒体侧逐笔进账，双边台账可核。本页单元与计划即真实生产配置。</p>
+  <h1>短剧广告解锁 · 发行方接入演示</h1>
+  <p class="sub">完整工作流：剧集权益在<b>服务端</b>（谁/哪部剧/哪一集/防重放），进度跨刷新恢复；解锁用激励视频，观剧页配信息流、集间可配插屏。发行方剧站照此形状接入，把 sid 换成自己的 user_id、drama_id 换成自己的剧 ID 即可。</p>
 
   <div class="card">
-    <h2>《演示短剧》（占位剧，无真实内容）</h2>
-    <div class="ep">
-      <div><div class="t">第 1 集 · 出发</div><div class="tag">免费</div></div>
-      <button class="btn ghost" id="play1">观看</button>
+    <h2>《演示短剧》全 5 集（占位内容，无真实剧）</h2>
+    <div id="episodes"></div>
+    <div class="adslot-native">
+      <div class="ad-slot" data-ad-unit="au_mwmh03j94y5ptc" data-format="native" data-floor="10" data-cat="entertainment"></div>
     </div>
-    <div id="screen1" class="screen"><div class="wm">演示画面 SIMULATED</div><div class="note">占位画面，非真实剧内容</div></div>
-    <div class="ep">
-      <div><div class="t">第 2 集 · 转折</div><div class="tag" id="ep2tag">🔒 看广告解锁</div></div>
-      <button class="btn" id="unlockBtn">看一段视频，解锁本集</button>
-    </div>
-    <div id="screen2" class="screen"><div class="wm">演示画面 SIMULATED</div><div class="note" id="ep2note">占位画面，非真实剧内容</div></div>
+    <div class="kv" style="margin-top:6px">↑ 观剧页信息流位（au_mwmh03j94y5ptc · 声明式接入示例；集间另配插屏 au_mwmh03jkzaos9p）</div>
+  </div>
+
+  <div class="card">
+    <h2>服务端解锁记录（/api/drama/state）</h2>
+    <div id="records" class="records">加载中…</div>
+    <div class="kv" style="margin-top:8px">sid=<b id="sid-show"></b> · drama_id=<b>drama-demo-01</b> · 防重放：一个完播 impid 只能解锁一集</div>
   </div>
 
   <div class="card">
@@ -58,72 +64,103 @@
     <div id="log" class="log">等待操作…</div>
   </div>
 
-  <div class="card">
-    <h2>双边对账（真实配置）</h2>
-    <p class="kv">计划 <b>#304 短剧解锁-激励试点-20261119</b> · 单元 <b>au_mwmfh3ajem0665</b> · 目标 CPM <b>¥18</b> · 日帽 <b>¥50</b></p>
-    <p class="kv" style="margin-top:8px">每一次完播解锁 = 广告主侧一笔扣费 + 媒体侧一笔收益（分成 70%），逐笔进双边账本；媒体收益可在 <a href="https://dellai.xyz/pub-apps.html">媒体控制台</a> 与收益 API 逐分核对。试点期平台佣金 0。</p>
-  </div>
-
-  <div class="foot">本页为发行方接入演示（AppLink · dellai.xyz）：无真实剧内容、无 IAP；广告解锁链路为生产配置实弹运行。SDK：pub_sdk（stable 轨道）· S2S 发奖走平台同源中继（api_key 服务端代持，绝不进浏览器）。</div>
+  <div class="foot">发行方接入演示（AppLink · dellai.xyz）：无真实剧内容、无 IAP。计划 <b>#304</b>（CPM ¥18 · 日帽 ¥50）真实计费；S2S 发奖走平台同源中继（api_key 服务端代持）；解锁权益落 <b>drama_unlocks</b> 表，impid 与 bid_win_log 逐笔对账。SDK：pub_sdk（stable 轨道）。</div>
 </div>
 
 <script src="/track.js?v=5773570764" data-app="drama" defer></script>
 <script>window.平台 = window.平台 || { cmd: [] };</script>
 <script async src="https://dellai.xyz/pub_sdk.js?v=stable"></script>
 <script>
+(function () {
+  var DRAMA_ID = 'drama-demo-01';
+  var EPISODES = 5;
   var logEl = document.getElementById('log');
-  function log(s) { logEl.textContent += '\n' + new Date().toTimeString().slice(0,8) + '  ' + s; }
-  function show(n) { document.getElementById('screen' + n).style.display = 'flex'; }
+  function log(s) { logEl.textContent += '\n' + new Date().toTimeString().slice(0, 8) + '  ' + s; }
+  function show(n) { var el = document.getElementById('screen' + n); if (el) el.style.display = 'flex'; }
+  // sid：演示用本地会话标识（发行方接入时换成自己的 user_id——服务端权益按 sid 隔离）
+  var sid = localStorage.getItem('drama_demo_sid');
+  if (!sid) { sid = 's-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('drama_demo_sid', sid); }
+  document.getElementById('sid-show').textContent = sid;
+  var unlocked = {};   // {episode: true}——以服务端 state 为准
+  var rwAd = null, showing = false;
 
-  // 第 1 集：免费直接看
-  document.getElementById('play1').onclick = function () { show(1); log('第1集播放（演示画面）'); };
+  function episodeRow(n, unlockedNow) {
+    var locked = n > 1 && !unlockedNow;
+    return '<div class="ep">' +
+      '<div><div class="t">第 ' + n + ' 集</div><div class="tag' + (unlockedNow ? ' ok' : '') + '">' +
+      (n === 1 ? '免费' : (unlockedNow ? '✓ 已解锁' : '🔒 看广告解锁')) + '</div></div>' +
+      (n === 1 ? '<button class="btn ghost" data-act="watch" data-ep="' + n + '">观看</button>'
+               : (locked ? '<button class="btn" data-act="unlock" data-ep="' + n + '">看广告解锁</button>' : '')) +
+      '</div><div class="screen" id="screen' + n + '"><div class="wm">演示画面 SIMULATED</div><div class="note">占位画面，非真实剧内容</div></div>';
+  }
+  function render() {
+    var html = '';
+    for (var i = 1; i <= EPISODES; i++) html += episodeRow(i, !!unlocked[i] || i === 1);
+    document.getElementById('episodes').innerHTML = html;
+  }
+  function loadRecords() {
+    fetch('/api/drama/state?sid=' + encodeURIComponent(sid) + '&drama_id=' + encodeURIComponent(DRAMA_ID))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) throw new Error(j.error || 'state failed');
+        unlocked = {};
+        (j.unlocked || []).forEach(function (n) { unlocked[n] = true; });
+        render();
+        var rows = (j.records || []).map(function (r) {
+          return '<div class="row">第 ' + r.episode_id + ' 集 · ' + new Date(r.created_at).toLocaleTimeString() + ' · impid ' + r.impid.slice(0, 14) + '…</div>';
+        }).join('');
+        document.getElementById('records').innerHTML = rows || '<div class="row">（暂无解锁记录——看一集广告，这里会落一条服务端权益）</div>';
+      })
+      .catch(function (e) {
+        document.getElementById('records').textContent = '服务端权益暂不可达：' + e.message + '（演示降级为本地态）';
+      });
+  }
 
-  // 解锁态持久化：刷新后第 2 集保持解锁
-  try {
-    var saved = JSON.parse(localStorage.getItem('drama_demo_unlock') || 'null');
-    if (saved && saved.impid) {
-      document.getElementById('unlockBtn').style.display = 'none';
-      document.getElementById('ep2tag').textContent = '✓ 已解锁';
-      show(2);
-      document.getElementById('ep2note').textContent = '解锁凭证 ' + saved.impid.slice(0,18) + '… · ' + new Date(saved.at).toLocaleString();
-      log('恢复解锁态：impid=' + saved.impid);
-    }
-  } catch (e) {}
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-act]');
+    if (!t) return;
+    var ep = Number(t.getAttribute('data-ep'));
+    if (t.getAttribute('data-act') === 'watch') { show(ep); log('第' + ep + '集播放（演示画面）'); return; }
+    if (t.getAttribute('data-act') !== 'unlock' || showing) return;
+    showing = true;
+    t.disabled = true;
+    log('第' + ep + '集：请求激励广告…');
+    rwAd.show().then(function (r) {
+      showing = false;
+      if (!r.granted) {
+        log('未发奖：' + r.reason + '（可再点重试）');
+        t.disabled = false;
+        return;
+      }
+      log('完播 granted，impid=' + r.impid + ' → 提交服务端权益…');
+      return fetch('/api/drama/unlock', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sid: sid, drama_id: DRAMA_ID, episode_id: ep, impid: r.impid })
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (j.ok) {
+          log('<span class="receipt">第' + ep + '集权益落账成功' + (j.already ? '（幂等：本就解锁）' : '') + ' —— 广告主扣费与媒体收益已在双边台账</span>');
+        } else {
+          log('权益提交被拒：' + (j.error || '') + ' code=' + (j.code || '-'));
+        }
+        loadRecords();
+        t.style.display = 'none';
+      });
+    }).catch(function (e) { showing = false; t.disabled = false; log('异常：' + e.message); });
+  });
 
   平台.cmd.push(function () {
-    // 归因双声明（c611c6f 教训）：siteDomain 显式声明注册发布方域名
     平台.configure({ siteDomain: 'dellai.xyz', rewardUrl: 'https://dellai.xyz/api/astro/reward' });
-    var rwAd = 平台.createRewardedAd({ adUnit: 'au_mwmfh3ajem0665', floor: 15, cat: 'entertainment', placement: 'drama_unlock' });
+    rwAd = 平台.createRewardedAd({ adUnit: 'au_mwmfh3ajem0665', floor: 15, cat: 'entertainment', placement: 'drama_unlock' });
     log('SDK 就绪，激励广告预加载中…');
-    // 预加载只为"点击即播"加速：不 ready 也保持按钮可点（show() 内部自带重载），
-    // no_fill / 网络慢都只是临时态——演示页不允许出现永久禁用的死按钮。
     rwAd.load().then(function (ready) {
-      log(ready ? '广告就绪（/ssp/bid 已出价，点击即播）' : '预加载未就绪：' + (rwAd.lastNoFillReason || 'no_fill') + '（点击重试即可）');
-      var b = document.getElementById('unlockBtn');
-      b.disabled = false;
-      if (!ready && !b.textContent.includes('重试')) b.textContent = '没有立刻填充，点我再试';
+      log(ready ? '广告就绪（点击即播）' : '预加载未就绪（show() 会自动重出价，可先点）');
     });
-    document.getElementById('unlockBtn').onclick = function () {
-      var b = this;
-      b.disabled = true;
-      log('请求广告并完播中…（全屏激励视频）');
-      rwAd.show().then(function (r) {
-        if (r.granted) {
-          // 服务端裁决成功：S2S 验签 + 完播校验通过 → 解锁
-          b.style.display = 'none';
-          document.getElementById('ep2tag').textContent = '✓ 已解锁';
-          show(2);
-          document.getElementById('ep2note').textContent = '解锁凭证 ' + String(r.impid || '').slice(0,18) + '…';
-          try { localStorage.setItem('drama_demo_unlock', JSON.stringify({ impid: r.impid, at: Date.now() })); } catch (e) {}
-          log('<span class="receipt">发奖成功 impid=' + r.impid + ' —— 广告主扣费与媒体收益已逐笔落双边台账</span>');
-        } else {
-          log('未发奖：' + r.reason + '（no_fill / 放弃 / 未完播均不解锁；可再点重试）');
-          b.disabled = false;
-          b.textContent = '再来一次';
-        }
-      });
-    };
   });
+
+  render();
+  loadRecords();
+  log('sid=' + sid);
+})();
 </script>
 </body>
 </html>
