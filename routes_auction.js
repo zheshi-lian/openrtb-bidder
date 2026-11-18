@@ -403,16 +403,35 @@ app.get('/win', async (req, res) => {
 //   不带 body 也是 **POST**；这里原先只注册了 GET → 实测 POST /ssp/imp = 404，
 //   原生位的曝光与点击确认全部丢失。改为 app.all 后线上已缓存的旧 SDK 也立刻恢复。
 const pubImpr = {};
+// 曝光信标去重（进程内、有界）：同一次曝光会先发 render 再发 viewable，
+// 计数器要按"曝光"而非"信标"计，否则可见率被信标数稀释。
+const _impSeen = new Map();
+function _impFirst(imp) {
+  const k = String(imp || '');
+  if (!k) return false;
+  if (_impSeen.has(k)) return false;
+  if (_impSeen.size > 50000) _impSeen.clear();
+  _impSeen.set(k, Date.now());
+  return true;
+}
 app.all('/ssp/imp', (req, res) => {
   const pub = req.query.pub || 'unknown';
   pubImpr[pub] = (pubImpr[pub] || 0) + 1;
-  // 可见性留痕：?vw=1 表示 SDK 已按 MRC 口径确认该曝光被看见（0 = 渲染了但从未可见）。
+  // 曝光确认（2026-11-16 口径修复）：st=render = 客户端确认"广告已渲染"（曝光成立），
+  // st=viewable = MRC 可见性确认；旧 SDK 只发 vw=0/1，按旧语义兼容处理。
   const imp = String(req.query.imp || '').slice(0, 64);
+  const st = String(req.query.st || '').toLowerCase();
+  const vwRaw = req.query.vw;
+  const vw = (st === 'viewable') || Number(vwRaw) >= 1 ? 1 : 0;
   if (imp) {
-    const vw = Number(req.query.vw) >= 1 ? 1 : 0;
-    if (vw) cache.incr('imp_viewable'); else cache.incr('imp_not_viewable');
-    pool.query('UPDATE bid_win_log SET viewable=? WHERE imp_id=? AND (viewable IS NULL OR viewable=0)',
+    // 只要带了 imp 就记「已确认收到客户端信标」；viewable 只升不降（GREATEST），
+    // imp_seen_at 只写第一次（COALESCE）——重复信标不会篡改历史时刻。
+    pool.query('UPDATE bid_win_log SET imp_seen_at=COALESCE(imp_seen_at,NOW()), viewable=GREATEST(COALESCE(viewable,0), ?) WHERE imp_id=?',
       [vw, imp]).catch(() => {});
+    const first = _impFirst(imp);
+    if (st === 'render' || (st !== 'viewable' && vwRaw == null)) { if (first) cache.incr('imp_render'); }
+    else if (st === 'viewable' || vw) cache.incr('imp_viewable');
+    else if (vwRaw != null) cache.incr('imp_not_viewable');   // 旧 SDK 的"渲染了但没看见"补报
   }
   res.status(204).end();
 });

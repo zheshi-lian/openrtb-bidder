@@ -285,7 +285,8 @@ module.exports = function register(ctx) {
       if (cat) { catWhere = ' AND c.app_category=?'; args.push(cat); }
       const [rows] = await pool.query(
         `SELECT w.price_micros FROM bid_win_log w JOIN adv_campaign c ON c.id = w.campaign_id
-          WHERE w.billable=1 AND w.is_test=0 AND w.created_at > NOW() - INTERVAL ? DAY${catWhere}`, args);
+          WHERE w.billable=1 AND w.is_test=0 AND IFNULL(w.traffic_class,'') <> 'demo'
+            AND w.created_at > NOW() - INTERVAL ? DAY${catWhere}`, args);
       const vals = (rows || []).map(x => Number(x.price_micros) || 0).filter(x => x > 0).sort((a, b) => a - b);
       const n = vals.length;
       // 量纲（P0 修复 2026-11-16）：bid_win_log.price_micros 是【单次曝光 micros】，
@@ -334,6 +335,7 @@ module.exports = function register(ctx) {
       const emaMicros = (pubFloor && typeof pubFloor.get === 'function') ? (Number(pubFloor.get(dom)) || 0) : 0;
       const [rows] = await pool.query(
         `SELECT ad_unit_id, price_micros FROM bid_win_log WHERE publisher=? AND billable=1 AND is_test=0
+           AND IFNULL(traffic_class,'') <> 'demo'
            AND created_at > NOW() - INTERVAL ? DAY ORDER BY id DESC LIMIT 2000`, [dom, days]);
       // 各单元近 N 日请求量（算当前填充率用）
       const [rreq] = await pool.query(
@@ -366,18 +368,32 @@ module.exports = function register(ctx) {
         grouped.get(k).push(Number(x.price_micros) || 0);
       }
       const q = (arr, p) => (arr.length ? arr[Math.min(arr.length - 1, Math.floor(p * arr.length))] : 0);
+      // 现底价（2026-11-16）：成交价分布被现底价【截断】——低于底价的拍卖根本不会成交，
+      // 所以历史成交价分位只能用来论证「提价会不会掉量」，不能用来论证「降价更好」。
+      // 因此按位建议只允许 ≥ 现底价；现底价缺失(0)时按未设底价处理。
+      let floorMap = new Map();
+      try {
+        const _auids = Array.from(grouped.keys());
+        if (_auids.length) {
+          const [fr] = await pool.query('SELECT ad_unit_id, floor_cny FROM ad_units WHERE ad_unit_id IN (?)', [_auids]).catch(() => [[]]);
+          for (const r0 of fr || []) floorMap.set(String(r0.ad_unit_id || ''), Number(r0.floor_cny) || 0);
+        }
+      } catch (e) { floorMap = new Map(); }
       const byAdUnit = [];
       for (const [auid, prices0] of grouped) {
         const prices = prices0.filter(x => x > 0).sort((a, b) => a - b);
         const wins7d = prices.length;
         const reqs7d = reqMap.get(auid) || 0;
         const fillNow = reqs7d > 0 ? Math.min(1, wins7d / reqs7d) : null;
+        const floorNow = floorMap.get(String(auid)) || 0;
         if (wins7d < SAMPLE_MIN) {
           byAdUnit.push({
-            ad_unit_id: auid, wins_7d: wins7d, requests_7d: reqs7d, fill_rate_now: fillNow,
-            suggested_floor_cny: emaFloorCny > 0 ? emaFloorCny : fallbackCny,
-            source: 'domain_fallback', insufficient: true,
-            note: '样本 <' + SAMPLE_MIN + '，先用域名级建议（EMA ×0.9）；跑出量后再回来按位优化',
+            ad_unit_id: auid, wins_7d: wins7d, requests_7d: reqs7d,
+            window_wins: wins7d, window_requests: reqs7d, floor_now_cny: floorNow,
+            fill_rate_now: fillNow,
+            suggested_floor_cny: Math.max(floorNow, emaFloorCny > 0 ? emaFloorCny : fallbackCny),
+            source: floorNow > 0 ? 'hold_current_floor' : 'domain_fallback', insufficient: true,
+            note: '样本 <' + SAMPLE_MIN + '（' + days + ' 天），先用域名级建议（EMA ×0.9）；跑出量后再回来按位优化',
           });
           continue;
         }
@@ -386,7 +402,8 @@ module.exports = function register(ctx) {
         // 下探到 P5 才能表达"小幅提价"这一档；上探 P90 保留激进档。
         const rawCands = [0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90]
           .map(p => +Math.max(0.5, priceUnits.winMicrosToCpmCny(q(prices, p) * 0.9)).toFixed(4));
-        const cands = [...new Set(rawCands)].sort((a, b) => a - b);
+        // 只保留 ≥ 现底价的候选：截断分布下"降价"没有任何证据支持，建议降价只会白丢收入。
+        const cands = [...new Set(rawCands)].filter(f => f >= floorNow - 1e-9).sort((a, b) => a - b);
         const evaluated = cands.map(F => {
           const Fm = priceUnits.cpmCnyToWinMicros(F);   // 元 CPM → 成交价同量纲（×1e3，不是 ×1e6）
           let keep = 0, sum = 0;
@@ -399,19 +416,29 @@ module.exports = function register(ctx) {
         });
         const ok = evaluated.filter(x => x.est_fill_drop <= maxFillDrop);
         const best = ok.length ? ok.reduce((a, b) => (b.est_ecpm_cny > a.est_ecpm_cny ? b : a)) : null;
+        // 没有任何候选能在跌幅约束内跑赢现底价 → 如实"维持现底价"，不再回落域名级建议
+        // （域名级 EMA 可能低于该位现底价，回落等于在建议降价，与截断口径矛盾）。
+        const hold = !best && floorNow > 0;
         byAdUnit.push({
-          ad_unit_id: auid, wins_7d: wins7d, requests_7d: reqs7d, fill_rate_now: fillNow,
-          suggested_floor_cny: best ? best.floor_cny : (emaFloorCny > 0 ? emaFloorCny : fallbackCny),
-          source: best ? 'constrained_ecpm_search' : 'domain_fallback',
+          ad_unit_id: auid, wins_7d: wins7d, requests_7d: reqs7d,
+          window_wins: wins7d, window_requests: reqs7d, floor_now_cny: floorNow,
+          fill_rate_now: fillNow,
+          suggested_floor_cny: best ? best.floor_cny
+            : (hold ? floorNow : (emaFloorCny > 0 ? emaFloorCny : fallbackCny)),
+          source: best ? 'constrained_ecpm_search' : (hold ? 'hold_current_floor' : 'domain_fallback'),
           insufficient: false,
           est: best || null,
           candidates: evaluated,
           note: best
-            ? ('候选底价中预估 eCPM 最大且填充率跌幅 ≤ ' + (maxFillDrop * 100).toFixed(0) + '% 的一档')
-            : ('所有候选都会把填充率打掉超过 ' + (maxFillDrop * 100).toFixed(0) + '%，回落域名级 EMA 建议'),
+            ? ('候选底价中预估 eCPM 最大且填充率跌幅 ≤ ' + (maxFillDrop * 100).toFixed(0) + '% 的一档（现底价 ¥' + floorNow.toFixed(2) + '，只升不降）')
+            : (hold
+              ? ('所有候选都会把填充率打掉超过 ' + (maxFillDrop * 100).toFixed(0) + '%，且现底价 ¥' + floorNow.toFixed(2) + ' 已在最优区间：维持现底价。注意成交价被现底价截断，历史分布无法证明"降价能增量"。')
+              : ('所有候选都会把填充率打掉超过 ' + (maxFillDrop * 100).toFixed(0) + '%，回落域名级 EMA 建议')),
         });
       }
       // 竞价热路径正在应用的 EMA 底价（域名级）保留在最前，兼容旧消费方（ad_units / publisher_report）
+      // 字段别名（2026-11-16）：窗口可调后 wins_7d / win7d_* 已名不副实，新增 window_* 同值字段；
+      // 旧字段保留一版避免老前端/脚本断掉，前端已切到 window_*。
       res.json({
         ok: true, domain: dom,
         suggested_floor_cny: emaFloorCny > 0 ? emaFloorCny : fallbackCny,
@@ -420,13 +447,17 @@ module.exports = function register(ctx) {
           ema_cny: emaMicros > 0 ? +priceUnits.winMicrosToCpmCny(emaMicros).toFixed(4) : null,
           win7d_avg_cny: vals.length ? +priceUnits.winMicrosToCpmCny(avg).toFixed(4) : null,
           win7d_median_cny: vals.length ? +priceUnits.winMicrosToCpmCny(median).toFixed(4) : null,
+          window_avg_cny: vals.length ? +priceUnits.winMicrosToCpmCny(avg).toFixed(4) : null,
+          window_median_cny: vals.length ? +priceUnits.winMicrosToCpmCny(median).toFixed(4) : null,
           sample_size: vals.length,
+          window_days: days,
         },
         by_ad_unit: byAdUnit,
         window_days: days,
         constraint: {
           max_fill_drop: maxFillDrop, sample_min: SAMPLE_MIN, window_days: days,
-          note: '填充约束口径：est_fill = 当前填充率 × P(历史成交价 ≥ 候选底价)；est_ecpm = 条件均价（元 CPM）× est_fill。全部为历史分布估算，不参与计费/赔付/结算。',
+          only_raise: true,
+          note: '填充约束口径：est_fill = 当前填充率 × P(历史成交价 ≥ 候选底价)；est_ecpm = 条件均价（元 CPM）× est_fill。候选底价只取 ≥ 现底价（成交价被现底价截断，历史分布不能论证降价）。全部为历史分布估算，不参与计费/赔付/结算。',
         },
         applied_note: '当广告位未显式设置底价时，竞价入口会自动应用「EMA 建议底价 ×0.9（下限 ¥0.5）」作为该媒体流量的 imp.bidfloor；媒体在广告位配置的显式底价永远优先。本端点只读展示，不写入任何配置。',
       });
@@ -570,7 +601,65 @@ app.get('/api/analytics/reach', security.requireAuth('admin', 'advertiser', 'pub
 });
 
 
+// ── 曝光覆盖率（2026-11-19 口径拆分）──────────────────────────────────
+// 胜出（服务端发标）≠ 曝光（客户端确认渲染）。此前只有一个 viewable 列，
+// 把「没渲染」与「渲染了但没被看见」混成同一个数字，覆盖率长期 ~40% 被误读成"投放失效"。
+// 现在三层独立计数：
+//   served        = bid_win_log 行数（billable=1、is_test=0）—— 发标数
+//   confirmed     = imp_seen_at 非空 或 旧口径 viewable 非空（客户端回过曝光信标）—— 曝光成立
+//   viewable      = viewable=1（MRC ≥50% 像素、连续 ≥1s）—— 可见曝光
+//   coverage      = confirmed / served        （投放链路是否跑通）
+//   viewable_rate = viewable / confirmed      （可见性质量，分母用确认曝光而非发标）
+// 演示流量（traffic_class='demo'）单列：它是运营预览，不是媒体投放，混进媒体口径会系统性拉低覆盖率。
+app.get('/api/ops/impression-coverage', security.requireAuth('admin'), async (req, res) => {
+  try {
+    const days = clampInt(req.query.days, 1, 90, 7);
+    const BASE = 'FROM bid_win_log WHERE billable=1 AND is_test=0 AND created_at > NOW() - INTERVAL ? DAY';
+    // confirmed 必须兼容旧数据：2026-11-19 之前 SDK 只在测量完成时回 vw（写 viewable），
+    // 没有 imp_seen_at。若只认 imp_seen_at，历史行会永久显示 0 确认、口径在切换日断层。
+    // viewable 非空 = 客户端确实收到过曝光信标（渲染已发生），与 imp_seen_at 同义。
+    const AGG = 'COUNT(*) served, SUM(imp_seen_at IS NOT NULL OR viewable IS NOT NULL) confirmed, SUM(viewable=1) viewable, SUM(viewable=0) not_viewable';
+    const shape = (r) => {
+      const served = Number(r && r.served) || 0;
+      const confirmed = Number(r && r.confirmed) || 0;
+      const viewable = Number(r && r.viewable) || 0;
+      return {
+        served, confirmed, viewable,
+        not_viewable: Number(r && r.not_viewable) || 0,
+        missing: Math.max(0, served - confirmed),
+        coverage: served > 0 ? +(confirmed / served).toFixed(4) : null,
+        viewable_rate: confirmed > 0 ? +(viewable / confirmed).toFixed(4) : null,
+      };
+    };
+    const [[tot]] = await pool.query('SELECT ' + AGG + ' ' + BASE, [days]).catch(() => [[null]]);
+    const [cls] = await pool.query(
+      "SELECT COALESCE(NULLIF(traffic_class,''),'unknown') k, " + AGG + ' ' + BASE + ' GROUP BY k ORDER BY served DESC', [days]).catch(() => [[]]);
+    const [pubs] = await pool.query(
+      'SELECT publisher k, ' + AGG + ' ' + BASE + ' GROUP BY publisher ORDER BY served DESC LIMIT 50', [days]).catch(() => [[]]);
+    const [fmts] = await pool.query(
+      "SELECT COALESCE(NULLIF(ad_format,''),'(未知)') k, " + AGG + ' ' + BASE + ' GROUP BY k ORDER BY served DESC', [days]).catch(() => [[]]);
+    // 生产口径 = 剔除 demo 的所有流量类别之和（不额外查库，避免两次取数不一致）
+    const prodAgg = (cls || []).filter(x => String(x.k) !== 'demo')
+      .reduce((a, x) => ({ served: a.served + (Number(x.served) || 0), confirmed: a.confirmed + (Number(x.confirmed) || 0),
+        viewable: a.viewable + (Number(x.viewable) || 0), not_viewable: a.not_viewable + (Number(x.not_viewable) || 0) }),
+        { served: 0, confirmed: 0, viewable: 0, not_viewable: 0 });
+    const demo = (cls || []).find(x => String(x.k) === 'demo');
+    res.json({
+      ok: true, days,
+      overall: shape(tot),
+      production: shape(prodAgg),
+      demo: demo ? shape(demo) : shape({}),
+      by_traffic_class: (cls || []).map(x => Object.assign({ traffic_class: x.k }, shape(x))),
+      by_publisher: (pubs || []).map(x => Object.assign({ publisher: x.k }, shape(x))),
+      by_ad_format: (fmts || []).map(x => Object.assign({ ad_format: x.k }, shape(x))),
+      note: 'coverage = 客户端确认收到曝光 / 发标数；viewable_rate = 可见曝光 / 确认曝光（MRC 口径）。' +
+        '演示流量（traffic_class=demo）单列，不进入 production 口径。' +
+        'confirmed 兼容旧口径：2026-11-19 之前 SDK 只回 vw（viewable 非空即视为已确认渲染），因此历史与新增数据可比。',
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
   return {
-    routes: ['/api/reports/fillrate', '/api/advertiser/bid-landscape', '/api/publisher/floor-suggest', '/report', '/api/report/advertiser', '/ssp/report', '/api/reports/supply-quality', '/api/reports/demand-quality', '/api/analytics/reach'],
+    routes: ['/api/reports/fillrate', '/api/advertiser/bid-landscape', '/api/publisher/floor-suggest', '/report', '/api/report/advertiser', '/ssp/report', '/api/reports/supply-quality', '/api/reports/demand-quality', '/api/analytics/reach', '/api/ops/impression-coverage'],
   };
 };

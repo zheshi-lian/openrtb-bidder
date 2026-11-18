@@ -349,12 +349,54 @@ async function runCycle(deps, opts) {
   };
 
   if (enough.length < 2) {
+    // 低流量下的「可用方向」（2026-11-19）：此前 insufficient 只回一句"样本不够"，
+    // 广告主拿到的是四个字，等于把"流量少"变成"系统没用"。纪律不变（不出胜者、不暂停、不建稿），
+    // 但额外给一份 advisory 预览，让广告主知道「现在谁领先、还差多少曝光/多久能判」。
+    //   · 排序口径固定 Wilson 下界：这一阶段转化样本必然不足，用 conv_score 会因 1 个转化翻盘；
+    //   · need_impressions / need_minutes 是「距本计划当前门槛」的差额，随 relative_gate 自适应；
+    //   · advisory=true 同时写进返回体与 run 记录，前端不会把预览当成结论。
+    const preview = eligible.slice()
+      .sort((a, b) => b.wilson_lower - a.wilson_lower)
+      .map((v, i) => ({
+        rank: i + 1, id: v.id, title: v.title,
+        impressions: v.impressions, clicks: v.clicks, conversions: v.conversions,
+        ctr: +v.ctr.toFixed(4), conv_score: v.conv_score,
+        wilson_lower: v.wilson_lower, wilson_upper: v.wilson_upper,
+        sufficient: v.sufficient,
+        need_impressions: Math.max(0, effMin - v.impressions),
+        need_minutes: Math.max(0, effAge - v.age_minutes),
+      }));
+    // 按本计划近 3 天曝光速度估算「还要多久才够判」——只做展示，不参与任何判定。
+    let etaDays = null, dailyImps = null;
+    try {
+      const [[cv]] = await pool.query(
+        'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND created_at > NOW() - INTERVAL 3 DAY', [campaignId]).catch(() => [[{ n: 0 }]]);
+      const n3 = Number(cv && cv.n) || 0;
+      dailyImps = +(n3 / 3).toFixed(1);
+      if (preview.length && dailyImps > 0) {
+        const maxNeed = preview.reduce((s, v) => Math.max(s, v.need_impressions), 0);
+        etaDays = +(maxNeed / dailyImps).toFixed(1);
+      }
+    } catch (e) { /* 估算失败不影响预览 */ }
+    const advisory = {
+      reason: enough.length === 0 ? 'no_variant_reaches_gate' : 'only_one_variant_reaches_gate',
+      basis: 'wilson_lower',
+      ranked: preview,
+      gate: { min_impressions: effMin, min_age_minutes: effAge, gate_basis: gateBasis },
+      daily_impressions_3d: dailyImps,
+      eta_days: etaDays,
+      // 明确边界：预览只是"当前谁看起来更好"，不是统计结论
+      note: '样本未达判定门槛，仅供方向参考：不选胜者、不暂停、不生成新素材。' +
+        (etaDays != null ? '按当前速度约 ' + etaDays + ' 天后可做正式判定。' : '本计划近 3 天无曝光，先跑量。'),
+    };
     const runId = await record('insufficient', {
+      advisory,
       note: enough.length === 0
         ? '没有同时满足「曝光 ≥ ' + effMin + ' 且上线 ≥ ' + effAge + ' 分钟」的已审素材（门槛口径：' + gateBasis + '）'
         : '仅 1 个素材达标：无对比基线，不做胜者判定（先补素材或多等样本）',
     });
-    return { ok: true, status: 'insufficient', campaign_id: campaignId, dry_run: dryRun, run_id: runId, variants: enough, detail };
+    return { ok: true, status: 'insufficient', advisory, advisory_only: true, campaign_id: campaignId, dry_run: dryRun,
+      run_id: runId, variants: enough, preview, needs: advisory.gate, eta_days: etaDays, note: advisory.note, detail };
   }
 
   // 需求③「识别高转化素材」（2026-11-16 修复）：此前胜者只按 CTR 的 Wilson 下界排序——

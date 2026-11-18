@@ -59,6 +59,7 @@ function mount(c) {
            SELECT req_id, MAX(price_micros) mp, MIN(id) mid
              FROM bid_win_log
             WHERE billable=1 AND (is_test=0 OR is_test IS NULL)
+              AND IFNULL(traffic_class,'') <> 'demo'
               AND created_at >= NOW() - INTERVAL ? DAY
             GROUP BY req_id
          ) t ON w.id = t.mid

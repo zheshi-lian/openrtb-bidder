@@ -484,14 +484,17 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
         var wins = Number(rpt.wins || 0);
         var myEcpm = wins > 0 ? (Number(rpt.gross_cny || 0) / wins * 1000) : null;
         var c = fl.comparator || {};
+        var wd = Number(fl.window_days || 7);
         var rows = (cmp && (cmp.rows || cmp.data)) || [];
         var avgOf = rows.map(function (x) { return Number(x.avg_cpm_cny) || 0; }).filter(function (x) { return x > 0; });
         var mktAvg = avgOf.length ? (avgOf.reduce(function (s, x) { return s + x; }, 0) / avgOf.length) : null;
         var mktMax = avgOf.length ? Math.max.apply(null, avgOf) : null;
+        var myAvg = c.window_avg_cny != null ? c.window_avg_cny : c.win7d_avg_cny;
+        var myMed = c.window_median_cny != null ? c.window_median_cny : c.win7d_median_cny;
         kpi.innerHTML =
           '<div>我的 eCPM <b>' + (myEcpm == null ? '—' : ('¥' + myEcpm.toFixed(2))) + '</b></div>' +
-          '<div>我的近 7 日成交均价 <b>' + (c.win7d_avg_cny == null ? '—' : ('¥' + Number(c.win7d_avg_cny).toFixed(4))) + '</b></div>' +
-          '<div>我的近 7 日成交中位 <b>' + (c.win7d_median_cny == null ? '—' : ('¥' + Number(c.win7d_median_cny).toFixed(4))) + '</b></div>' +
+          '<div>我的近 ' + wd + ' 日成交均价 <b>' + (myAvg == null ? '—' : ('¥' + Number(myAvg).toFixed(4))) + '</b></div>' +
+          '<div>我的近 ' + wd + ' 日成交中位 <b>' + (myMed == null ? '—' : ('¥' + Number(myMed).toFixed(4))) + '</b></div>' +
           '<div>大盘需求方平均出价 <b>' + (mktAvg == null ? '—' : ('¥' + mktAvg.toFixed(2))) + '</b></div>';
         note.innerHTML = '口径说明：我的数据=你自己站点的真实成交；大盘=全站各需求方近 7 日平均出价（' +
           (rows.length ? (rows.length + ' 个需求方，最高 ¥' + Number(mktMax).toFixed(2)) : '暂无数据') +

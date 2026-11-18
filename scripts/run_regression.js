@@ -67,6 +67,8 @@ const CORE = [
   { f: 'verify_neural_calibration.js', note: '神经校准与影子留痕' },
   // 胜出日志是神经 raw 分的唯一事实源，少列/串列会让整批 INSERT 丢行
   { f: 'scripts/verify_win_log_shape.js', note: 'bid_win_log 23 列形状' },
+  // 2026-11-17 胜出行落库：列/参数必须严格成对、来源必须贴对行（纯函数真跑，不连库）
+  { f: 'scripts/verify_win_log_insert.js', note: '胜出行 INSERT 构造器（列=值、来源贴对行）' },
   // 2026-11-08 架构收口：神经塔特征契约 / vendor 内核哈希 / 运行时零跨仓库 require /
   // 训练产物不得直写 production 权重。单仓库可跑，ml-pipeline 不在位时跨仓库段明确 SKIP。
   { f: 'scripts/verify_feature_contract.js', note: '神经塔特征契约与仓库边界' },
@@ -83,6 +85,9 @@ const CORE = [
   { f: 'scripts/verify_bid_units.js', note: '出价单位契约（ROAS/CPA/CPM 均返回 CPM micros）' },
   // 2026-11-16 价格量纲：成交价是单次曝光 micros，底价是元 CPM——÷1e6 会静默差 1000 倍
   { f: 'scripts/verify_price_units.js', note: '价格量纲契约（成交价↔元 CPM、底价候选/胜率曲线）' },
+  // 2026-11-19 素材图片确定性检查：此前 HEAD 可达即放行，格式/尺寸/动图/黑名单全漏。
+  // 纯字节解析、零网络；接线护栏盯住「预检必须取字节 + HTML 内联 <img> 也要探测 + 黑名单可运营」。
+  { f: 'scripts/verify_image_checks.js', note: '素材图片确定性检查（字节嗅探/尺寸/动图/哈希黑名单）' },
   // 2026-11-11 数据链路心跳：JSON 列精确去重 / 快照口径标注 / 行数归零与下降守门 /
   // DB 故障可见 / SDK 写失败不谎报成功 / 前端确认落库后再出队（纯本地 + mock pool）
   { f: 'scripts/verify_data_heartbeat.js', note: '数据链路心跳与完整性守门' },
@@ -97,6 +102,10 @@ const CORE = [
   { f: 'scripts/verify_bid_range.js', note: 'bid 裁剪区间一致性 / 高价段可观测 / 归一纪律' },
   { f: 'scripts/verify_auto_rollback.js', note: '连续窗口退化与 PSI 漂移自动收紧规则' },
   { f: 'scripts/verify_retrain_pipeline.js', note: '每日重训编排器的积木与 fail-fast 门禁' },
+  // 2026-11-17 泄漏负控制：来源护栏只回答「样本是谁产生的」，不回答「特征里有没有答案」。
+  // 把 clicked 整列置换后真跑重训，留出 AUC 必须回到 0.5 附近；再把标签灌进特征证明控制抓得住。
+  // 三次小规模训练（6000 行，留出 1500），实测 18s，给 4 倍预算。
+  { f: 'scripts/verify_leak_control.js', note: '泄漏负控制（标签置换后 AUC 必须回到 0.5）', timeout: 240000 },
   // 2026-11-12：开机三条链路原本互相抢启动权 + start_stack 纯幂等 → 改了 .js 进程仍加载旧模块。
   { f: 'scripts/verify_boot_freshness.js', note: '开机启动链路唯一权威与源码指纹强制刷新' },
 ];
@@ -119,6 +128,8 @@ const OPTIONAL = [
     note: '线下充值鉴权（脚本强制要求显式 NODE_ENV）' },
   { f: 'smoke_test.js', env: { NODE_ENV: 'production', TRUST_PROXY_HOPS: '1' }, timeout: 120000,
     note: '服务冒烟（生产档位要求显式 TRUST_PROXY_HOPS）' },
+  { f: 'scripts/verify_win_log_insert_live.js', env: {}, timeout: 60000,
+    note: '真库 INSERT 验证（临时表，不写真实数据；DB 不可达时 SKIP）' },
   { f: 'verify_rule_learning.js', env: {}, timeout: 240000,
     note: '规则学习 vs 模型（慢，依赖 finetune 产物）' },
   { f: 'eval_harness.js', env: {}, timeout: 240000,
@@ -127,6 +138,7 @@ const OPTIONAL = [
 
 // 明确不纳入：破坏性 / 产出型 / 外部付费 / 一次性迁移
 // reset_accounting / migrate_* / accumulate_reallog / gen_reallog_rule / tag_creatives
+// tag_legacy_wins（一次性补来源迁移，会写库；默认预演 + 确认串，见 verify_data_provenance 的断言）
 // apply_calibration / run_chain / run_ecpm_demo / export_reallog / bayes_ceiling
 // scaling_curve（会触发 finetune）/ build_bp* / walk_online_live / walkthrough_prod
 // e2e_* / bench_bid / _*_videos / _check_upstream / intent_agent* / admin_close_loop

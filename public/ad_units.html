@@ -554,6 +554,7 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
     // 编辑某个单元时若该位有按位建议（含预估填充率），追加显示并可一键填入。
     var _floorSuggest = 0;
     var _floorByUnit = {};
+    var _floorWindowDays = 7;
     async function loadFloorSuggest(){
       var tip = document.getElementById('au-floor-tip'); if (!tip) return;
       try {
@@ -563,12 +564,13 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
         _floorByUnit = {};
         (j.by_ad_unit || []).forEach(function(u){ if (u && u.ad_unit_id) _floorByUnit[String(u.ad_unit_id)] = u; });
         var c = j.comparator || {};
+        _floorWindowDays = Number(j.window_days || 7);
         tip.innerHTML = s
-          ? ('建议底价 <b>¥' + s.toFixed(2) + '</b>（来源：' + (j.source === 'ema_clearing_price' ? '实时清盘价 EMA' : '近 7 日成交中位数 ×0.9') +
-             '，样本 ' + (c.sample_size || 0) + ' 条；你的近 7 日成交均价 ¥' + Number(c.win7d_avg_cny || 0).toFixed(4) + '）' +
+          ? ('建议底价 <b>¥' + s.toFixed(2) + '</b>（来源：' + (j.source === 'ema_clearing_price' ? '实时清盘价 EMA' : '近 ' + _floorWindowDays + ' 日成交中位数 ×0.9') +
+             '，样本 ' + (c.sample_size || 0) + ' 条；你的近 ' + _floorWindowDays + ' 日成交均价 ¥' + Number(c.window_avg_cny != null ? c.window_avg_cny : c.win7d_avg_cny || 0).toFixed(4) + '）' +
              ' <button class="mini-copy" type="button" onclick="useFloor()">用建议值</button>' +
              '<div style="margin-top:3px">底价高于成交价会直接没量；拿不准就用 0（不设底价）。</div>')
-          : '建议底价：<b>暂无</b>（近 7 日还没有成交样本）。先用 0 跑起来拿量，有量后再回来调。';
+          : ('建议底价：<b>暂无</b>（近 ' + _floorWindowDays + ' 日还没有成交样本）。先用 0 跑起来拿量，有量后再回来调。');
         if (_editing) renderUnitFloorTip(_editing);
       } catch (e) { tip.textContent = '底价建议加载失败（不影响使用）：' + e.message; }
     }
@@ -581,8 +583,12 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       box.id = 'unitFloorTip';
       box.style.cssText = 'margin-top:5px;padding:6px 9px;border:1px solid #2a2e3a;border-radius:7px;background:#12141a;font-size:12px;color:#c3c9d6';
       var est = u.est ? ('；预估填充率 <b>' + (Number(u.est.est_fill_rate) * 100).toFixed(1) + '%</b>（跌幅 ' + (Number(u.est.est_fill_drop) * 100).toFixed(1) + '% 内）、预估 eCPM ¥' + Number(u.est.est_ecpm_cny).toFixed(2)) : '';
+      var hold = u.source === 'hold_current_floor';
+      var nowFloor = Number(u.floor_now_cny || 0);
       box.innerHTML = '本单元（' + esc(auid) + '）建议底价 <b>¥' + Number(u.suggested_floor_cny || 0).toFixed(2) + '</b>' +
-        '（近 7 日成交 ' + (u.wins_7d || 0) + ' / 请求 ' + (u.requests_7d || 0) + '，当前填充率 ' + (u.fill_rate_now == null ? '—' : (Number(u.fill_rate_now) * 100).toFixed(1) + '%') + est + '）' +
+        (nowFloor > 0 ? '（现底价 ¥' + nowFloor.toFixed(2) + (Number(u.suggested_floor_cny || 0) <= nowFloor + 1e-9 ? '，建议维持' : '，建议上调') + '）' : '') +
+        '（近 ' + _floorWindowDays + ' 日成交 ' + (u.window_wins != null ? u.window_wins : u.wins_7d) + ' / 请求 ' + (u.window_requests != null ? u.window_requests : u.requests_7d) + '，当前填充率 ' + (u.fill_rate_now == null ? '—' : (Number(u.fill_rate_now) * 100).toFixed(1) + '%') + est + '）' +
+        (hold ? '<div style="margin-top:3px;color:#fbbf24">提价会把填充打掉太多：维持现底价。成交价被底价截断，"降价更好"没有数据支持。</div>' : '') +
         ' <button class="mini-copy" type="button" id="useUnitFloorBtn">用本单元建议值</button>';
       tip.appendChild(box);
       var btn = document.getElementById('useUnitFloorBtn');

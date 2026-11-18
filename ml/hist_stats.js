@@ -45,7 +45,7 @@ async function refresh() {
          -- 2026-11-01 去污：只统计已分类的生产成交——unknown=历史行（分类上线前），
          -- internal=本机/内网走查（routes_ssp R8-0 剥离），bot=机器判定。它们的 CTR
          -- 分布不代表真人，会污染 ranking 的 base CTR 先验。
-         AND w.traffic_class NOT IN ('unknown','internal','bot')
+         AND w.traffic_class NOT IN ('unknown','internal','bot','demo')
        GROUP BY w.campaign_id, w.creative_id, w.publisher`);
     let ti = 0, tc = 0;
     const camp = new Map(), cre = new Map(), pub = new Map();

@@ -1681,6 +1681,13 @@ async function init() {
     // 历史行保持 'unknown'，报表只对 billable=1 且 traffic_class 有值口径出「真人曝光占比」。
     await pool.query("ALTER TABLE bid_win_log ADD COLUMN traffic_class VARCHAR(16) DEFAULT 'unknown'").catch(() => {});
     await pool.query("ALTER TABLE bid_win_log ADD INDEX idx_traffic_class (traffic_class, campaign_id)").catch(() => {});
+    // ── 曝光确认时刻（2026-11-16 曝光覆盖率口径修复）──────────────────────
+    // 此前只有 viewable（可见与否），没有"客户端确认渲染"的时刻：
+    //   · 分不清「没渲染」与「渲染了但没被看见」——两者被混成一个覆盖率数字；
+    //   · 胜出（服务端发标）被当成曝光，SDK 渠道之外（脚本/演示页）永远 0 确认 → 覆盖率被结构性拉低。
+    // 现在 imp_seen_at 记第一次收到的客户端曝光信标（st=render），viewable 单独记 MRC 可见性。
+    await pool.query('ALTER TABLE bid_win_log ADD COLUMN imp_seen_at DATETIME NULL').catch(() => {});
+    await pool.query('ALTER TABLE bid_win_log ADD INDEX idx_imp_seen (imp_seen_at)').catch(() => {});
     await pool.query("ALTER TABLE win_notice ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
     await pool.query("ALTER TABLE ad_units ADD COLUMN product_key VARCHAR(64) DEFAULT ''").catch(() => {});
     // 品类库存覆盖的数据地基（2026-10-27）：把请求侧生效的品类上下文（imp.ext.cat(s)+site.cat+媒体
