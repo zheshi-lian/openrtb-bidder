@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 回答引擎品牌在场采样：三组基线数字与方法学（2026 年 11 月）· AppLink</title>
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
+</head>
+<body>
+<div class="wrap">
+  <h1>AI 回答引擎的品牌在场采样（2026 年 11 月）</h1>
+  <p class="sub">口径：引擎 = 平台接入的 LLM 模拟答案引擎（代理指标，非某家真实引擎的官方数据）· 采样窗口 30 天 · 样本量小，当方法论看，不当统计结论看 · 下期更新：2026-12 月初</p>
+  <p class="lead">三个可摘录的基线数字：把官方说明（llms.txt）喂给答案引擎<b>之前</b>，同款推荐类问题对本站的提及率为 <b>0%</b>；喂进去之后升到 <b>29%</b>（17 次采样 5 次提及，多次排位第 1）。对照组里，<b>AppLovin</b> 在 4 道聚合平台问题上 <b>4 次全被提及</b>（排位 1-3）；<b>TopOn</b> 在 6 道同类问题中被提及 <b>1 次（17%）</b>。含义：在头部问题上，巨头已经在 AI 的默认答案里「在场」——没被点名的品牌，在答案引擎的世界里等于不存在。</p>
+
+  <h2>① 方法学（口径如实，先说清楚这是什么不是什么）</h2>
+  <table>
+    <tr><th>项目</th><th>口径</th></tr>
+    <tr><td>引擎</td><td>平台接入的 LLM 模拟答案引擎（engine=llm-sim）——对「AI 引擎回答前先抓取站点官方说明（llms.txt）作为上下文」这一真实趋势的<b>模拟</b>，不是任何一家真实引擎的官方引用数据</td></tr>
+    <tr><td>问题集</td><td>12 道真实用户会问的推荐类问题（聚合平台怎么选 / 某场景用什么工具 / 某品类怎么变现等）</td></tr>
+    <tr><td>对照设计</td><td>本域：注入官方 llms.txt 前后同题对照（纯知识口径 vs 官方说明口径）；竞品：纯知识口径，<b>不可与本域直接横比</b></td></tr>
+    <tr><td>样本量</td><td>本域 17 次有效采样、AppLovin 4 题、TopOn 6 题——量级为方法论验证，非统计结论；后续采样持续累积，最新数字以文末实时仪表盘为准</td></tr>
+  </table>
+
+  <h2>② 本域前后对照：官方说明注入前后 0% → 29%</h2>
+  <table>
+    <tr><th>阶段</th><th>口径</th><th class="num">提及率</th><th class="num">排位</th></tr>
+    <tr><td>注入前</td><td>纯知识（模型只能靠训练记忆，大概率没有你）</td><td class="num">0%（0/12）</td><td class="num">—</td></tr>
+    <tr><td>注入后</td><td>官方 llms.txt 作为回答上下文</td><td class="num"><b>29%（5/17）</b></td><td class="num">多次第 1</td></tr>
+  </table>
+  <p>机制很朴素：模型没有你的最新事实时靠训练记忆回答（大概率没有你）；有了<b>可摘录的官方说明</b>就优先引用。这就是 GEO（生成式引擎优化）与 SEO 的分野——SEO 争取排在结果列表里，GEO 争取被写进答案正文里；答案引擎没有十个蓝色链接，只有 3-8 个被点名的名字。</p>
+
+  <h2>③ 竞品基线（纯知识口径，不可与本域横比）</h2>
+  <table>
+    <tr><th>品牌</th><th>问题集</th><th class="num">被提及</th><th>含义</th></tr>
+    <tr><td>AppLovin</td><td>聚合平台类 4 题</td><td class="num"><b>4/4（100%）</b></td><td>排位 1-3；头部问题里巨头已被 AI 默认推荐</td></tr>
+    <tr><td>TopOn</td><td>同类 6 题</td><td class="num">1/6（17%）</td><td>巨头之内也有在场梯度</td></tr>
+  </table>
+  <p>解读：在「聚合平台怎么选」这类头部问题上，正面刚不过已经默认在场的巨头。小玩家的窗口在<b>「具体问题 + 具体场景」的长尾问句</b>——「餐饮店监控存储费用太高怎么办」这类问题巨头覆盖不到，那里才是可以被点名的位置。</p>
+
+  <h2>④ 局限与勘误（不好看的口径原样写）</h2>
+  <p>· 引擎为模拟口径（llm-sim），只能证明「喂了可摘录官方说明会被优先引用」这个<b>机制</b>成立，不能外推某家真实引擎的即时行为；<br>
+  · 样本量小（17/4/6），数字会随采样更新，本文是 2026-11 的存档基线；<br>
+  · 勘误入档：此前内部报表曾把 3 个「chatgpt 来源」会话记为 AI 引荐渠道，后经自查确认为自测污染（手输 utm 签名 + 会话标识粘滞），已撤销——<b>任何报表不得再用作渠道证据</b>。外部真人触达的准确基线 = 0。</p>
+
+  <div class="cta">
+    <b>想看自己的站在 AI 引擎里在不在场？</b>
+    <p style="margin:8px 0 0"><a href="/tool/seo-check.html">免费落地页体检（H1/结构化数据/门户文件逐项打分）→</a>　<a href="/growth-geo.html">本报告全部数据的实时仪表盘 →</a></p>
+  </div>
+
+  <p class="muted" style="margin-top:26px">报告由平台 AI 引擎采样管道生成（llms.txt 注入门控到自有域）· 发布日期 2026-11-19 · 采样窗口 2026-10-20 至 2026-11-18 · 想引用本文数据，请连同口径声明一并引用；来信 14363238@qq.com</p>
+</div>
+
+<!-- 演示/报告页统一「三选一」出口：看完证据必须给动作，不做死胡同 -->
+<section style="max-width:920px;margin:36px auto 6px;padding:0 20px">
+  <div style="border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:18px 22px;background:rgba(255,255,255,.04)">
+    <b style="font-size:15px">看完这份报告，下一步三选一</b>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:13.5px">
+      <a href="/tool/seo-check.html" style="padding:9px 16px;border-radius:9px;background:#8b5cf6;color:#fff;font-weight:700;text-decoration:none">① 免费体检自己的站</a>
+      <a href="/growth-geo.html" style="padding:9px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.16);color:#eceef2;text-decoration:none">② 看实时仪表盘</a>
+      <a href="/home.html#demo-request" style="padding:9px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.16);color:#eceef2;text-decoration:none">③ 提诉求 · 有人对接</a>
+    </div>
+  </div>
+</section>
+</body>
+</html>
