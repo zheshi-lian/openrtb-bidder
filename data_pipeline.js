@@ -46,8 +46,12 @@ const METRIC_DICT = {
   win_rate: { label: '胜出率', formula: 'wins / bid_requests', source: 'bid_req_log / bid_win_log', note: '分母含所有请求；纯自营 DSP 时会接近 100%' },
   fill_rate: { label: '填充率', formula: 'wins / bid_requests', source: 'bid_req_log / bid_win_log', note: '真实市场 30%~90%；恒为 100% 属异常（可能空 adm 假填充）' },
   empty_adm_rate: { label: '空素材率', formula: 'adm 为空的成交 / 成交', source: 'bid_win_log.ext + pub_sdk collapse 事件', note: '>0 即代表"记账了但用户什么都没看到"' },
-  impressions: { label: '曝光', formula: 'COUNT(bid_win_log)', source: 'bid_win_log', note: '平台口径为已计费曝光，非 OMID 可见曝光' },
-  viewable_impressions: { label: '可见曝光', formula: 'COUNT(omid_event WHERE viewable=1)', source: 'omid_event', note: '需 SDK 上报 OMID 事件；未接入时为 0，不做推测' },
+  // 2026-11-19 口径拆分：胜出（服务端发标）≠ 曝光（客户端渲染）。以前两者混用一个数字，
+  // 「曝光」列其实是胜出数，覆盖率低就被误读成投放失效。三个指标分开定义。
+  impressions: { label: '发标（已计费）', formula: 'COUNT(bid_win_log WHERE billable=1)', source: 'bid_win_log', note: '服务端已发标并计费，不等于客户端真的渲染了' },
+  impressions_confirmed: { label: '确认曝光', formula: 'COUNT(bid_win_log WHERE imp_seen_at IS NOT NULL OR viewable IS NOT NULL)', source: 'bid_win_log', note: '客户端回过曝光信标（st=render 或旧版 vw）才算曝光成立' },
+  impression_coverage: { label: '曝光覆盖率', formula: 'impressions_confirmed / impressions', source: 'bid_win_log', note: '投放链路是否跑通；<50% 先查 SDK 是否加载/是否被拦截' },
+  viewable_impressions: { label: '可见曝光', formula: 'COUNT(omid_event WHERE viewable=1)', source: 'omid_event', note: '需 SDK 上报 OMID 事件；未接入时为 0，不做推测。bid_win_log.viewable=1 是 MRC 信标口径，两者不可混算' },
   clicks: { label: '点击', formula: 'COUNT(conv_log WHERE type=click)', source: 'conv_log', note: '经 /ssp/click 去重（默认 30min 窗口）后计数' },
   ctr: { label: '点击率', formula: 'clicks / impressions', source: 'conv_log / bid_win_log', note: '口径为「点击/已计费曝光」' },
   conversions: { label: '转化', formula: 'COUNT(conv_log WHERE type=conversion)', source: 'conv_log', note: '来自 S2S / MMP postback / /api/conversion' },
@@ -108,7 +112,7 @@ module.exports = function register(ctx) {
   // ══════════════════════════════════════════════════════════════════════════
   app.get('/api/ops/pipeline/health', auth('admin'), async (req, res) => {
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
-    const [req1, win1, bid1, conv1, rw1, vast1, omid1, dev1] = await Promise.all([
+    const [req1, win1, bid1, conv1, rw1, vast1, omid1, dev1, imp1] = await Promise.all([
       one('SELECT COUNT(*) n, SUM(is_test=1) t FROM bid_req_log WHERE created_at > NOW() - INTERVAL ? DAY', [days]),
       one('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) p, COUNT(DISTINCT device_id) d FROM bid_win_log WHERE created_at > NOW() - INTERVAL ? DAY AND billable=1', [days]),
       one('SELECT COUNT(*) n, SUM(got_bid=1) g, COALESCE(AVG(latency_ms),0) l FROM net_bid_request WHERE created_at > NOW() - INTERVAL ? DAY', [days]),
@@ -117,8 +121,18 @@ module.exports = function register(ctx) {
       one("SELECT SUM(event='start') s, SUM(event='complete') c FROM vast_event WHERE created_at > NOW() - INTERVAL ? DAY", [days]),
       one('SELECT COUNT(*) n, SUM(viewable=1) v FROM omid_event WHERE created_at > NOW() - INTERVAL ? DAY', [days]),
       one('SELECT COUNT(*) n FROM sdk_device WHERE last_seen > NOW() - INTERVAL ? DAY', [days]),
+      // 曝光确认数：与 bid_win_log 的胜出数分开取，用来算「发标 → 曝光成立」的覆盖率。
+      // confirmed 兼容旧口径（2026-11-19 前 SDK 只回 vw，viewable 非空即已确认渲染）。
+      // 分母必须是同一口径的"发标数"：演示/内部/机器流量不加载 SDK、永远 0 确认，
+      // 混进分母只会把覆盖率压低并触发假报警，所以这里按生产口径取数。
+      one(`SELECT COUNT(*) n, SUM(imp_seen_at IS NOT NULL OR viewable IS NOT NULL) c, SUM(viewable=1) v
+             FROM bid_win_log WHERE created_at > NOW() - INTERVAL ? DAY AND billable=1
+               AND (is_test=0 OR is_test IS NULL)
+               AND IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')`, [days]),
     ]);
     const requests = D(req1.n), wins = D(win1.n), clicks = D(conv1.c), convs = D(conv1.v);
+    const prodServed = D(imp1.n), confirmed = D(imp1.c), viewableLog = D(imp1.v);
+    const coverage = prodServed ? confirmed / prodServed : null;
     const fill = requests ? wins / requests : 0;
     const nb = requests ? (requests - wins) / requests : 0;
     const cb = D(conv1.c), vb = D(conv1.v);
@@ -131,6 +145,13 @@ module.exports = function register(ctx) {
     if (requests >= 20 && fill < 0.05) {
       anomalies.push({ code: 'LOW_FILL', level: 'P0', message: '填充率 ' + (fill * 100).toFixed(1) + '%（<5%）', action: '用 /api/ops/no-bid-explain 看淘汰原因分布' });
     }
+    // 曝光确认缺口（2026-11-19）：胜出正常但客户端确认极少 —— 与假填充不同，这条是"链路断了"，
+    // 不是"记账造假"。分母剔除演示/内部流量（它们不加载 SDK，混进来只会制造假报警）。
+    if (prodServed >= 20 && coverage < 0.5) {
+      anomalies.push({ code: 'EXPOSURE_UNCONFIRMED', level: 'P1',
+        message: '曝光覆盖率 ' + (coverage * 100).toFixed(1) + '%（' + confirmed + ' / ' + prodServed + '，<50%）——发标了却收不到客户端曝光信标',
+        action: '确认媒体页已加载 pub_sdk.js（?v= 是否最新）、未被广告拦截/隐私模式屏蔽；核对 GET /api/ops/impression-coverage 的 by_publisher 拆分' });
+    }
     if (wins > 0 && rwc > 0 && rwg / rwc < 0.95) {
       anomalies.push({ code: 'REWARD_LOSS', level: 'P0', message: '激励发奖成功率 ' + (rwg / rwc * 100).toFixed(1) + '%（<95%）＝ 用户看完拿不到奖励', action: '查 reward_log.status 的拒绝原因分布' });
     }
@@ -142,7 +163,12 @@ module.exports = function register(ctx) {
       { n: 1, stage: '竞价请求', ok: requests > 0, value: requests, unit: 'requests', source: 'bid_req_log' },
       { n: 2, stage: '候选筛选', ok: requests > 0, value: requests - wins, unit: 'no-bid', source: 'ext.no_bid_reasons / /api/ops/no-bid-explain', hint: '每一项 no-bid 都必须能说出原因码' },
       { n: 3, stage: '胜出', ok: wins > 0, value: wins, unit: 'wins', source: 'bid_win_log' },
-      { n: 4, stage: '曝光', ok: wins > 0, value: wins, unit: 'impressions', source: 'bid_win_log（nurl 回执）' },
+      // 第 4 环节此前直接把"胜出"当"曝光"（value=wins），于是"曝光=100%"永远成立、
+      // 覆盖率问题在这一页完全看不见。现在用客户端确认数，胜出数作为分母一并给出。
+      { n: 4, stage: '曝光', ok: confirmed > 0, value: confirmed, unit: 'confirmed',
+        source: 'bid_win_log.imp_seen_at / viewable',
+        served: prodServed, coverage: coverage == null ? null : +coverage.toFixed(4),
+        hint: prodServed && !confirmed ? '有发标但 0 条曝光确认 → 查 SDK 是否加载、是否被广告拦截/隐私模式屏蔽信标' : '覆盖率 = 确认曝光 / 发标（生产口径，不含 demo/internal/bot）' },
       { n: 5, stage: '点击', ok: clicks > 0, value: clicks, unit: 'clicks', source: 'conv_log(type=click)' },
       { n: 6, stage: '转化', ok: convs > 0, value: convs, unit: 'conversions', source: 'conv_log(type=conversion)' },
       { n: 7, stage: '结算', ok: D(win1.p) > 0, value: D(win1.p) / 1e6, unit: 'CNY', source: 'bid_win_log.price_micros', hint: '响应已下发 settlement_price_micros，可逐笔复算' },
@@ -161,6 +187,11 @@ module.exports = function register(ctx) {
         reward_start: rws, reward_complete: rwc, reward_granted: rwg,
         reward_grant_rate: rwc ? +(rwg / rwc).toFixed(4) : null,
         viewable_impressions: D(omid1.v), omid_events: D(omid1.n),
+        // 平台自有曝光信标口径（与上面 omid_event 的第三方 OMID 口径分开，不混算）
+        impressions_served: prodServed,          // 生产口径发标（不含 demo/internal/bot）
+        impressions_confirmed: confirmed,
+        impression_coverage: coverage == null ? null : +coverage.toFixed(4),
+        viewable_confirmed: viewableLog,
         sdk_devices: D(dev1.n),
         test_requests: D(req1.t),
       },
@@ -172,6 +203,7 @@ module.exports = function register(ctx) {
       health_flags: {
         identity_graph: D(win1.d) > 0 && wins / Math.max(1, D(win1.d)) <= 1.01 ? 'FLAT（人均频次=1，图谱未合并任何标识）' : 'OK',
         fake_fill: anomalies.some(a => a.code === 'FAKE_FILL'),
+        exposure_unconfirmed: anomalies.some(a => a.code === 'EXPOSURE_UNCONFIRMED'),
         funnel_ok: !(vb > cb),
       },
     });

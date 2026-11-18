@@ -1,0 +1,196 @@
+// scripts/verify_impression_signals.js —— 曝光信号与统计口径契约（纯本地、零网络、零 DB）
+// ---------------------------------------------------------------------------
+// 2026-11-19 这轮修的三类问题都属于"代码看起来对、口径实际错"，而且都不会让任何
+// 现有回归变红：覆盖率被误读、演示流量混进生产口径、SDK 漏报"不可见"。本脚本把
+// 修复后的语义固化成断言，防止下次重构时静默退回：
+//   ① 曝光三段语义：render（曝光成立）→ viewable(vw=1) / not_viewable(vw=0)，
+//      纯 render 信标不得写 viewable（否则「未测量」被永久记成「不可见」）；
+//   ② 演示流量必须单列（demo），且生产口径剔除 demo/internal/bot；
+//   ③ 底价建议只升不降（候选 ≥ 现底价 / hold_current_floor）；
+//   ④ 创意闭环样本不足时给方向（advisory），但不出结论。
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+let pass = 0, fail = 0;
+function check(name, fn) {
+  try { fn(); pass++; console.log('PASS ' + name); }
+  catch (e) { fail++; console.log('FAIL ' + name + ' → ' + e.message); }
+}
+function must(src, needle, label) {
+  if (String(src).indexOf(needle) < 0) throw new Error('缺少 ' + (label || JSON.stringify(needle)));
+}
+
+const sdk = read('public/pub_sdk.js');
+const auction = read('routes_auction.js');
+const reports = read('routes_reports.js');
+const ssp = read('routes_ssp.js');
+const loop = read('creative_loop.js');
+const hist = read('ml/hist_stats.js');
+const floorAdv = read('routes_floor_advisor.js');
+const adUnits = read('public/ad_units.html');
+const pubReport = read('public/publisher_report.html');
+const backfill = read('scripts/backfill_demo_traffic.js');
+
+// ── ① SDK：渲染即确认 + 不可见必须显式回 vw=0 ──────────────────────
+check('SDK 渲染即发 st=render（曝光不依赖可见性测量）', () => {
+  must(sdk, "beacon(base + '&st=render')", 'render 信标');
+  must(sdk, "beacon(base + '&st=viewable&vw=1')", 'viewable 信标');
+});
+check('SDK 观察窗结束必须回 st=render&vw=0（渲染但不可见）', () => {
+  must(sdk, "beacon(base + '&st=render&vw=0')", 'not-viewable 信标');
+  must(sdk, 'else sendNotViewable();', 'finish(0) 走不可见分支');
+});
+check('SDK 不会把 finish(0) 退化成重复的 render（no-op 导致 viewable 永远 NULL）', () => {
+  // finish 里若写 `else sendRender();` 就是本轮修复前的 bug：renderSent 已 true → 什么都不发
+  const fn = sdk.slice(sdk.indexOf('var finish = function (vw)'), sdk.indexOf('var finish = function (vw)') + 400);
+  if (/else\s+sendRender\(\)/.test(fn)) throw new Error('finish(0) 仍复用 sendRender（会静默丢可见性结论）');
+});
+check('SDK 先发 render 再做可见性观察（覆盖率不被 below-fold 拖死）', () => {
+  const iRender = sdk.indexOf('sendRender();   // 渲染确认不受可见性测量影响');
+  const iObs = sdk.indexOf("typeof global.IntersectionObserver === 'undefined'");
+  if (iRender < 0 || iObs < 0 || iRender > iObs) throw new Error('sendRender 不在 IntersectionObserver 之前');
+});
+
+// ── ② 服务端：render-only 不写 viewable；有结论才 GREATEST ─────────
+check('服务端区分 hasVw：纯 render 不写 viewable 列', () => {
+  must(auction, 'const hasVw = (st === \'viewable\') || vwRaw != null;', 'hasVw 判定');
+  must(auction, "SET imp_seen_at=COALESCE(imp_seen_at,NOW()) WHERE imp_id=?", 'render-only 单列更新');
+  // render-only 分支的 SQL 里不得出现 viewable
+  const seg = auction.slice(auction.indexOf('} else {', auction.indexOf('if (hasVw)')), auction.indexOf('const first = _impFirst(imp)'));
+  if (/viewable\s*=/.test(seg)) throw new Error('render-only 分支仍在写 viewable');
+});
+check('服务端可见性只升不降（GREATEST）且曝光时刻只写一次（COALESCE）', () => {
+  must(auction, 'viewable=GREATEST(COALESCE(viewable,0), ?)', 'GREATEST 单调');
+  must(auction, 'imp_seen_at=COALESCE(imp_seen_at,NOW())', 'COALESCE 首次时刻');
+});
+check('服务端计数器按曝光去重（render 不因后续 viewable 重复计数）', () => {
+  must(auction, 'if (first) cache.incr(\'imp_render\')', 'imp_render 仅首次');
+  must(auction, "else if (vwRaw != null) cache.incr('imp_not_viewable')", '不可见计数');
+});
+
+// ── ③ 覆盖率端点：confirmed 兼容旧数据 / 生产口径剔除非投放流量 ──────
+check('coverage confirmed 兼容旧 SDK（viewable 非空也算确认）', () => {
+  must(reports, 'SUM(imp_seen_at IS NOT NULL OR viewable IS NOT NULL) confirmed', 'confirmed 口径');
+});
+check('coverage production 剔除 demo/internal/bot', () => {
+  must(reports, "['demo', 'internal', 'bot'].indexOf(String(x.k)) < 0", 'production 过滤');
+  must(reports, '/api/ops/impression-coverage', '端点注册');
+});
+
+// ── ④ 演示流量单列 + 全链路排除 ────────────────────────────────────
+check('落库即判 demo（demo.* 域名 或 pdemo-* 请求 id）', () => {
+  must(ssp, "acVerdict = 'demo'", 'demo 判定赋值');
+  must(ssp, '/^demo\\./i', '域名规则');
+  must(ssp, '/^pdemo-/i', '请求 id 规则');
+});
+check('floor-suggest 的填充率分子分母同口径（请求侧也剔演示）', () => {
+  must(reports, "req_id NOT LIKE 'pdemo-%'", '请求侧演示剔除');
+});
+check('成交价分布 / 底价 / 学习统计都排除 demo', () => {
+  must(reports, "IFNULL(w.traffic_class,'') <> 'demo'", 'bid-landscape 排除');
+  must(reports, "IFNULL(traffic_class,'') <> 'demo'", 'floor-suggest 排除');
+  must(floorAdv, "IFNULL(traffic_class,'') <> 'demo'", 'floor-advisor 排除');
+  must(hist, "'unknown','internal','bot','demo'", 'hist_stats 排除');
+});
+check('历史回填脚本幂等且默认只读', () => {
+  must(backfill, "COALESCE(traffic_class,'') <> 'demo'", '回填条件');
+  must(backfill, "process.env.APPLY === '1'", 'APPLY 开关');
+  must(backfill, '幂等复核', '幂等自证');
+});
+
+// ── ⑤ 底价只升不降（截断分布纪律）────────────────────────────────
+check('floor-suggest 候选只取 ≥ 现底价，并显式声明 only_raise', () => {
+  must(reports, 'filter(f => f >= floorNow - 1e-9)', '候选过滤');
+  must(reports, 'only_raise: true', 'only_raise 标记');
+  must(reports, "source: best ? 'constrained_ecpm_search' : (hold ? 'hold_current_floor' : 'domain_fallback')", 'hold 分支');
+});
+check('样本不足的按位建议也不低于现底价', () => {
+  must(reports, 'const sugIns = Math.max(floorNow', 'insufficient 保底');
+});
+check('前端按 window_* / floor_now_cny 展示，且区分"维持/上调"', () => {
+  must(adUnits, 'floor_now_cny', 'ad_units 现底价');
+  must(adUnits, 'window_wins', 'ad_units 窗口字段');
+  must(adUnits, "'，建议维持' : '，建议上调'", '维持/上调文案');
+  must(pubReport, 'window_avg_cny', 'publisher_report 窗口均值');
+});
+
+// ── ⑥ 创意闭环：样本不足给方向、不出结论 ─────────────────────────
+check('creative_loop insufficient 返回 advisory 预览（含缺口与 ETA）', () => {
+  must(loop, 'advisory_only: true', 'advisory_only');
+  must(loop, 'need_impressions:', 'need_impressions');
+  must(loop, 'eta_days: etaDays', 'eta_days');
+  must(loop, "status: 'insufficient'", '状态');
+});
+check('advisory 分支不暂停、不建稿（仍走 record insufficient 后 return）', () => {
+  const seg = loop.slice(loop.indexOf('if (enough.length < 2) {'), loop.indexOf('// 需求③「识别高转化素材」'));
+  if (/UPDATE creatives SET creative_status/.test(seg)) throw new Error('insufficient 分支里出现了暂停素材');
+  if (/insertVariant\(/.test(seg)) throw new Error('insufficient 分支里出现了建稿');
+});
+
+// ── ⑦ 下游报表/健康页不能把"胜出"当"曝光"（2026-11-19 补） ─────────
+const pipeline = read('data_pipeline.js');
+const recon = read('routes_reconciliation.js');
+const advConsole = read('routes_advertiser_console.js');
+
+check('管线健康第 4 环节用「确认曝光」，不再把胜出数当曝光', () => {
+  must(pipeline, "stage: '曝光'", '曝光环节');
+  // 旧写法：{ n: 4, stage: '曝光', ok: wins > 0, value: wins, ... }
+  if (/stage: '曝光'[^\n]*value: wins/.test(pipeline)) throw new Error('曝光环节仍在用 wins 作曝光数');
+  must(pipeline, 'value: confirmed', '确认曝光为值');
+  must(pipeline, "unit: 'confirmed'", '单位标注');
+});
+check('管线健康给出覆盖率并可按生产口径报警（demo/internal/bot 不进分母）', () => {
+  must(pipeline, "IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')", '生产口径');
+  must(pipeline, 'impression_coverage:', '覆盖率字段');
+  must(pipeline, "'EXPOSURE_UNCONFIRMED'", '低覆盖报警');
+  must(pipeline, 'exposure_unconfirmed:', 'health_flags');
+});
+check('媒体对账同时给 view_rate 与 coverage，且口径注释在位', () => {
+  must(recon, 'impression_coverage: impCov.coverage', '对账覆盖率字段');
+  must(recon, "SUM(imp_seen_at IS NOT NULL OR viewable IS NOT NULL) confirmed", '对账 confirmed 口径');
+  must(recon, "IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')", '对账生产口径');
+  must(recon, 'view_rate   = 可见 / 已度量', '两条口径的区别写清楚');
+});
+check('SDK 行为变更已升版本号（?v=stable 以 VERSION 作缓存键）', () => {
+  // ?v=stable 302 到 ?v=<VERSION>，而带版本号的 URL 被浏览器/CDN 按 immutable 缓存一年。
+  // 改了信标协议却不升 VERSION = 已接入的媒体一年都在跑旧 SDK。
+  const m = sdk.match(/var\s+VERSION\s*=\s*'([0-9]+)\.([0-9]+)\.([0-9]+)'/);
+  if (!m) throw new Error('读不到 VERSION');
+  const v = [+m[1], +m[2], +m[3]];
+  if (v[0] < 2 || (v[0] === 2 && v[1] < 4)) throw new Error('曝光协议变更需要 >= 2.4.0，当前 ' + m[1] + '.' + m[2] + '.' + m[3]);
+  must(read('routes_static.js'), 'sdkVersion.VERSION', 'stable 指针真源');
+});
+check('页面里的 pub_sdk ?v= 与文件内容哈希一致（防部署旧 SDK）', () => {
+  const crypto = require('crypto');
+  const md5 = crypto.createHash('md5').update(fs.readFileSync(path.join(ROOT, 'public/pub_sdk.js'))).digest('hex').slice(0, 10);
+  const htmls = [];
+  const walk = (dir) => {
+    for (const f of fs.readdirSync(dir)) {
+      const fp = path.join(dir, f);
+      if (fs.statSync(fp).isDirectory()) { if (f !== 'node_modules') walk(fp); }
+      else if (f.endsWith('.html')) htmls.push(fp);
+    }
+  };
+  walk(path.join(ROOT, 'public'));
+  const bad = [];
+  for (const fp of htmls) {
+    const h = fs.readFileSync(fp, 'utf8');
+    const re = /(?:src|href)="\/pub_sdk\.js\?v=([\w.-]+)"/g;
+    let m;
+    while ((m = re.exec(h))) {
+      if (m[1] === 'stable') continue;   // 稳定版指针不需要哈希
+      if (m[1] !== md5) bad.push(path.relative(ROOT, fp) + ' → ' + m[1]);
+    }
+  }
+  if (bad.length) throw new Error('未跑 public/_bump_versions.js：' + bad.slice(0, 5).join(' , ') + (bad.length > 5 ? ' …共 ' + bad.length : ''));
+});
+check('图片黑名单表在 mount 时建表（运维查询不再依赖"先有人投稿"）', () => {
+  const i = advConsole.indexOf('function mount(c)');
+  const seg = advConsole.slice(i, i + 2000);
+  must(seg, 'CREATE TABLE IF NOT EXISTS image_blocklist', 'mount 内建表');
+});
+
+console.log(`\n通过 ${pass} / 失败 ${fail}`);
+process.exit(fail ? 1 : 0);

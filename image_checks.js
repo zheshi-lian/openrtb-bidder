@@ -124,7 +124,12 @@ function checkImage(buf, opts) {
       detail: '下载到的字节不是 PNG/JPEG/GIF/WebP（声明为 ' + (declared || declaredExt || '未知') + '，前 8 字节 ' + (bytes ? buf.slice(0, 8).toString('hex') : '空') + '）——多半是 404 页面或防盗链占位' });
   } else {
     const mime = FORMAT_MIME[meta.format] || '';
-    const declaredFmt = /jpeg/.test(declared) ? 'jpeg' : (declared.split('/')[1] || '');
+    // 声明格式归一化：content-type 的历史别名不能算"格式不符"。
+    // image/jpg、image/pjpeg 都是 jpeg 的合法写法（大量老 CDN 仍在发），
+    // image/x-png 是 png 的微软老写法——不过这一层，正常 JPEG 会被误报
+    // IMAGE_FORMAT_MISMATCH（warn=5 分），广告主看到警告却改不动任何东西。
+    let declaredFmt = /jpe?g|pjpeg/.test(declared) ? 'jpeg' : (declared.split('/')[1] || '');
+    if (declaredFmt === 'x-png') declaredFmt = 'png';
     const mismatch = (declared && declared.startsWith('image/') && declaredFmt && declaredFmt !== meta.format)
       || (declaredExt && declaredExt !== meta.format);
     if (mismatch) {

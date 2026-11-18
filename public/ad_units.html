@@ -583,11 +583,13 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       box.id = 'unitFloorTip';
       box.style.cssText = 'margin-top:5px;padding:6px 9px;border:1px solid #2a2e3a;border-radius:7px;background:#12141a;font-size:12px;color:#c3c9d6';
       var est = u.est ? ('；预估填充率 <b>' + (Number(u.est.est_fill_rate) * 100).toFixed(1) + '%</b>（跌幅 ' + (Number(u.est.est_fill_drop) * 100).toFixed(1) + '% 内）、预估 eCPM ¥' + Number(u.est.est_ecpm_cny).toFixed(2)) : '';
-      var hold = u.source === 'hold_current_floor';
+      var hold = u.source === 'hold_current_floor' && !u.insufficient;
+      var thin = !!u.insufficient;
       var nowFloor = Number(u.floor_now_cny || 0);
       box.innerHTML = '本单元（' + esc(auid) + '）建议底价 <b>¥' + Number(u.suggested_floor_cny || 0).toFixed(2) + '</b>' +
         (nowFloor > 0 ? '（现底价 ¥' + nowFloor.toFixed(2) + (Number(u.suggested_floor_cny || 0) <= nowFloor + 1e-9 ? '，建议维持' : '，建议上调') + '）' : '') +
         '（近 ' + _floorWindowDays + ' 日成交 ' + (u.window_wins != null ? u.window_wins : u.wins_7d) + ' / 请求 ' + (u.window_requests != null ? u.window_requests : u.requests_7d) + '，当前填充率 ' + (u.fill_rate_now == null ? '—' : (Number(u.fill_rate_now) * 100).toFixed(1) + '%') + est + '）' +
+        (thin ? '<div style="margin-top:3px;color:#93a4c3">本单元成交样本不足，这里用的是域名级建议且不低于现底价（只升不降）；跑出量后再按位优化。</div>' : '') +
         (hold ? '<div style="margin-top:3px;color:#fbbf24">提价会把填充打掉太多：维持现底价。成交价被底价截断，"降价更好"没有数据支持。</div>' : '') +
         ' <button class="mini-copy" type="button" id="useUnitFloorBtn">用本单元建议值</button>';
       tip.appendChild(box);

@@ -57,7 +57,11 @@
 (function (global) {
   'use strict';
 
-  var VERSION = '2.3.9';
+  // 2.4.0：曝光信标协议变更（2026-11-19）——渲染即发 st=render，MRC 达标记 st=viewable&vw=1，
+  // 观察窗结束仍未达标补发 st=render&vw=0。旧版只在"看见"时发第一个信标，渲染但不可见的曝光
+  // 在服务端完全丢失。「行为变了就必须换版本号」：?v=stable 会 302 到 VERSION，
+  // 不升版本等于让已接入的媒体页面继续缓存旧 SDK 一年。
+  var VERSION = '2.4.0';
 
   // SDK 级轻提示（2.3.7）：激励解锁失败（空拍/频控/网络）默认可见，防"点了没反应"。
   // 单例 DOM：重复触发不叠层；2.6s 自动消失。页面接管提示时传 silentNoFillHint 关闭。
@@ -665,6 +669,11 @@
     var renderSent = false;
     var sendRender = function () { if (renderSent) return; renderSent = true; beacon(base + '&st=render'); };
     var sendViewable = function () { renderSent = true; beacon(base + '&st=viewable&vw=1'); };
+    // 渲染了但观察窗内从未达到 MRC 标准：必须显式回 vw=0。
+    // 2026-11-19 修复：上一版 finish(0) 复用了 sendRender()，而 render 已经发过 → 直接 no-op，
+    // 服务端永远收不到「不可见」结论，viewable 列停在 NULL（被算进 missing），
+    // 「渲染了但没看见」与「根本没渲染」在库里无法区分。
+    var sendNotViewable = function () { renderSent = true; beacon(base + '&st=render&vw=0'); };
     sendRender();   // 渲染确认不受可见性测量影响，先落地
     if (typeof global.IntersectionObserver === 'undefined' || !slot || !slot.el) return;
     if (cfg.viewable === false) { sendViewable(); return; }   // 媒体显式关闭可见性测量：按旧口径视作可见
@@ -673,7 +682,7 @@
       if (done) return; done = true;
       if (timer) { clearTimeout(timer); timer = null; }
       if (io) { try { io.disconnect(); } catch (e) {} }
-      if (vw) sendViewable(); else sendRender();
+      if (vw) sendViewable(); else sendNotViewable();
     };
     try {
       io = new global.IntersectionObserver(function (entries) {

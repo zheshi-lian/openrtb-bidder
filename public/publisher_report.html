@@ -112,7 +112,12 @@
     function fillKpi(d){
       const fillRate = d.impressions ? '' : '';
 // 首组第4卡=可见率（2026-11-05 走查：此前与第二组"点击"重复；可见率=已度量曝光里 viewable=1 占比，判断版位是否被折叠/首屏外）
-kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成） <b>${d.payout_cny.toFixed(4)}</b> 元</div><div>平台结算流水 <b>${d.gross_cny.toFixed(4)}</b> 元</div><div>可见率 <b>${(d.view_rate!=null&&d.view_rate!=='')?(Number(d.view_rate)*100).toFixed(1)+'%':'—'}</b></div>`;
+// 第5卡=曝光覆盖率（2026-11-19）：与可见率是两个问题——可见率答"看见没有"（分母=已度量曝光），
+// 覆盖率答"曝光信标回没回来"（分母=发标数）。覆盖率低不是版位不好，是 SDK 没加载/被拦截，
+// 媒体需要一眼分清，否则会去调底价这种完全不相关的地方。
+const _cov = (d.impression_coverage!=null&&d.impression_coverage!=='')?(Number(d.impression_coverage)*100).toFixed(1)+'%':'—';
+const _covTitle = '曝光覆盖率 = 客户端确认渲染 / 发标（不含演示/内部流量）。低于 50% 先查页面是否加载了最新 pub_sdk.js、是否被广告拦截插件屏蔽。可见率=已度量曝光中真正被看见的比例，两者不是一回事。';
+kpi.innerHTML = `<div>胜出 <b>${d.wins}</b></div><div>我的收益（分成） <b>${d.payout_cny.toFixed(4)}</b> 元</div><div>平台结算流水 <b>${d.gross_cny.toFixed(4)}</b> 元</div><div>可见率 <b>${(d.view_rate!=null&&d.view_rate!=='')?(Number(d.view_rate)*100).toFixed(1)+'%':'—'}</b></div><div title="${_covTitle}">曝光覆盖率 <b>${_cov}</b></div>`;
       renderFirstRevenue(d);
     }
     // 首日收益引导（2026-10-30 对标建议②）：第一笔分成入账是 activation 时刻，

@@ -338,9 +338,14 @@ module.exports = function register(ctx) {
            AND IFNULL(traffic_class,'') <> 'demo'
            AND created_at > NOW() - INTERVAL ? DAY ORDER BY id DESC LIMIT 2000`, [dom, days]);
       // 各单元近 N 日请求量（算当前填充率用）
+      // 分母必须与分子同口径：上面成交已排除 demo，这里若仍把演示页请求算进来，
+      // 填充率会被系统性低估（演示页从不产生真实成交），进而让「提价会不会掉量」的
+      // 估计偏保守、把底价锁在 hold。bid_req_log 没有 traffic_class，用与落库同一条
+      // 演示判定（req_id 前缀 pdemo-）剔除。
       const [rreq] = await pool.query(
         `SELECT ad_unit_id, COUNT(DISTINCT req_id) n FROM bid_req_log
           WHERE publisher=? AND created_at > NOW() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)
+            AND req_id NOT LIKE 'pdemo-%'
          GROUP BY ad_unit_id`, [dom, days]).catch(() => [null]);
       const reqMap = new Map((rreq || []).map(x => [String(x.ad_unit_id || ''), Number(x.n) || 0]));
 
@@ -387,13 +392,17 @@ module.exports = function register(ctx) {
         const fillNow = reqs7d > 0 ? Math.min(1, wins7d / reqs7d) : null;
         const floorNow = floorMap.get(String(auid)) || 0;
         if (wins7d < SAMPLE_MIN) {
+          // 样本不足时也给"按位 + 只升不降"的建议：域名级 EMA 可能低于该位现底价，
+          // 直接回落等于建议降价（与截断口径矛盾），所以取 max(现底价, 域名建议)。
+          const sugIns = Math.max(floorNow, emaFloorCny > 0 ? emaFloorCny : fallbackCny);
           byAdUnit.push({
             ad_unit_id: auid, wins_7d: wins7d, requests_7d: reqs7d,
             window_wins: wins7d, window_requests: reqs7d, floor_now_cny: floorNow,
             fill_rate_now: fillNow,
-            suggested_floor_cny: Math.max(floorNow, emaFloorCny > 0 ? emaFloorCny : fallbackCny),
-            source: floorNow > 0 ? 'hold_current_floor' : 'domain_fallback', insufficient: true,
-            note: '样本 <' + SAMPLE_MIN + '（' + days + ' 天），先用域名级建议（EMA ×0.9）；跑出量后再回来按位优化',
+            suggested_floor_cny: sugIns,
+            source: (floorNow > 0 && sugIns <= floorNow + 1e-9) ? 'hold_current_floor' : 'domain_fallback',
+            insufficient: true,
+            note: '样本 <' + SAMPLE_MIN + '（' + days + ' 天），先用域名级建议（EMA ×0.9）且不低于现底价；跑出量后再回来按位优化',
           });
           continue;
         }
@@ -638,8 +647,10 @@ app.get('/api/ops/impression-coverage', security.requireAuth('admin'), async (re
       'SELECT publisher k, ' + AGG + ' ' + BASE + ' GROUP BY publisher ORDER BY served DESC LIMIT 50', [days]).catch(() => [[]]);
     const [fmts] = await pool.query(
       "SELECT COALESCE(NULLIF(ad_format,''),'(未知)') k, " + AGG + ' ' + BASE + ' GROUP BY k ORDER BY served DESC', [days]).catch(() => [[]]);
-    // 生产口径 = 剔除 demo 的所有流量类别之和（不额外查库，避免两次取数不一致）
-    const prodAgg = (cls || []).filter(x => String(x.k) !== 'demo')
+    // 生产口径 = 剔除平台自己产生的流量（demo=演示预览、internal=本机走查、bot=机器判定）。
+    // 这三类都不加载 SDK / 不产生真实曝光，留在分母里会把覆盖率结构性压低。
+    // unknown 保留：它是分类上线前的历史行，多数是真实流量。
+    const prodAgg = (cls || []).filter(x => ['demo', 'internal', 'bot'].indexOf(String(x.k)) < 0)
       .reduce((a, x) => ({ served: a.served + (Number(x.served) || 0), confirmed: a.confirmed + (Number(x.confirmed) || 0),
         viewable: a.viewable + (Number(x.viewable) || 0), not_viewable: a.not_viewable + (Number(x.not_viewable) || 0) }),
         { served: 0, confirmed: 0, viewable: 0, not_viewable: 0 });
@@ -653,7 +664,7 @@ app.get('/api/ops/impression-coverage', security.requireAuth('admin'), async (re
       by_publisher: (pubs || []).map(x => Object.assign({ publisher: x.k }, shape(x))),
       by_ad_format: (fmts || []).map(x => Object.assign({ ad_format: x.k }, shape(x))),
       note: 'coverage = 客户端确认收到曝光 / 发标数；viewable_rate = 可见曝光 / 确认曝光（MRC 口径）。' +
-        '演示流量（traffic_class=demo）单列，不进入 production 口径。' +
+        'production 口径剔除 demo（演示预览）/ internal（本机走查）/ bot（机器判定），它们不加载 SDK、不产生真实曝光。' +
         'confirmed 兼容旧口径：2026-11-19 之前 SDK 只回 vw（viewable 非空即视为已确认渲染），因此历史与新增数据可比。',
     });
   } catch (e) { res.status(500).json({ error: e.message }); }

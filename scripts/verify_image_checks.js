@@ -91,6 +91,21 @@ check('声明 png 实际 jpeg → IMAGE_FORMAT_MISMATCH', () => {
   assert.ok(r.issues.some(x => x.code === 'IMAGE_FORMAT_MISMATCH'));
   assert.strictEqual(r.format, 'jpeg');
 });
+check('image/jpg 与 image/pjpeg 归一为 jpeg（合法别名不得误报 mismatch）', () => {
+  // 2026-11-19：老 CDN 至今仍在发 image/jpg。归一化缺失时，一张完全合规的 JPEG
+  // 会被判 IMAGE_FORMAT_MISMATCH（warn=5），广告主看到警告却改不动任何东西。
+  for (const t of ['image/jpg', 'image/pjpeg', 'image/jpeg', 'IMAGE/JPG']) {
+    const r = ic.checkImage(jpeg(600, 500), { declaredType: t, url: 'https://x/a.jpg' });
+    assert.strictEqual(r.format, 'jpeg');
+    assert.strictEqual(r.issues.some(x => x.code === 'IMAGE_FORMAT_MISMATCH'), false, t + ' 被误报');
+  }
+});
+check('image/x-png 归一为 png（微软老写法），但真不符仍报 mismatch', () => {
+  const ok = ic.checkImage(png(600, 500), { declaredType: 'image/x-png', url: 'https://x/a.png' });
+  assert.strictEqual(ok.issues.some(x => x.code === 'IMAGE_FORMAT_MISMATCH'), false);
+  const bad = ic.checkImage(png(600, 500), { declaredType: 'image/x-png', url: 'https://x/a.jpg' });
+  assert.ok(bad.issues.some(x => x.code === 'IMAGE_FORMAT_MISMATCH'));
+});
 check('非图片字节 → IMAGE_FORMAT_UNSUPPORTED', () => {
   const r = ic.checkImage(Buffer.from('<html>not an image</html>'), { declaredType: 'image/png' });
   assert.ok(r.issues.some(x => x.code === 'IMAGE_FORMAT_UNSUPPORTED'));

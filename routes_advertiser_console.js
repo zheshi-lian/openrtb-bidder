@@ -73,6 +73,15 @@ function mount(c) {
   rate = c.rate, resolveAdvScope = c.resolveAdvScope;
   assertCampaignOwner = c.assertCampaignOwner;
   if (typeof assertCampaignOwner !== 'function') throw new Error('[routes_advertiser_console] missing ctx: assertCampaignOwner');
+  // 图片哈希黑名单表在建表时就位（2026-11-19）：此前只在首次预检/查询时才 CREATE TABLE IF NOT EXISTS，
+  // 导致「刚部署、还没人投稿」时运维查 /api/ops/image-blocklist 直接报表不存在，
+  // 也让人误判成"黑名单功能没上线"。DDL 幂等，失败只降级（不影响预检本身）。
+  try {
+    pool.query(`CREATE TABLE IF NOT EXISTS image_blocklist (
+        sha256 CHAR(64) PRIMARY KEY, reason VARCHAR(190) DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, created_by VARCHAR(64) DEFAULT '')`)
+      .catch(() => {});
+  } catch (e) { /* 建表失败不阻塞挂载：真正写入/查询时还会再建一次 */ }
 // ===== 广告主控制台 API =====
 
 // 幂等去重缓存：advertiser:name → { id, ts }，5 秒窗口内相同请求直接返回已创建计划

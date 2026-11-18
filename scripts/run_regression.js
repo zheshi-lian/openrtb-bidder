@@ -88,6 +88,9 @@ const CORE = [
   // 2026-11-19 素材图片确定性检查：此前 HEAD 可达即放行，格式/尺寸/动图/黑名单全漏。
   // 纯字节解析、零网络；接线护栏盯住「预检必须取字节 + HTML 内联 <img> 也要探测 + 黑名单可运营」。
   { f: 'scripts/verify_image_checks.js', note: '素材图片确定性检查（字节嗅探/尺寸/动图/哈希黑名单）' },
+  // 2026-11-19 曝光信号与统计口径：render/viewable/not_viewable 三段语义、demo 单列、
+  // 底价只升不降、低流量给方向——这些错都不会让既有回归变红，只能靠本套件盯住。
+  { f: 'scripts/verify_impression_signals.js', note: '曝光信号与统计口径契约（render/vw=0/demo/only_raise）' },
   // 2026-11-11 数据链路心跳：JSON 列精确去重 / 快照口径标注 / 行数归零与下降守门 /
   // DB 故障可见 / SDK 写失败不谎报成功 / 前端确认落库后再出队（纯本地 + mock pool）
   { f: 'scripts/verify_data_heartbeat.js', note: '数据链路心跳与完整性守门' },

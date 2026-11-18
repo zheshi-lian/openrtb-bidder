@@ -456,10 +456,26 @@ async function publisherReport(key, opts) {
         GROUP BY req_id) t`, [domain]);
   // 可见率（2026-10-26）：SDK 按 MRC 口径（≥50% 像素可见且持续 ≥1s）确认后才回传 vw=1。
   // 分母=“已度量曝光”(viewable 非 NULL)，不是全部曝光——没接入可见性度量的历史行不算可见也不算不可见。
+  // ⚠ 与 view_rate 是两件事（2026-11-19 口径拆分后更明显）：
+  //   · view_rate   = 可见 / 已度量   → 可见性质量（渲染后到底有没有被看见）
+  //   · coverage    = 已确认 / 发标   → 投放链路是否通（SDK 有没有回信标）
+  //   纯 render 信标（st=render）只写 imp_seen_at 不写 viewable，所以不会把「未测量」污染成「不可见」，
+  //   这两条的分子分母互不重叠。
   const [[vwStat]] = await pool.query(
     `SELECT COALESCE(SUM(viewable=1),0) v, COUNT(*) m FROM bid_win_log
       WHERE publisher=? AND (is_test=0 OR is_test IS NULL) AND billable=1 AND viewable IS NOT NULL`, [domain]);
   const viewRate = (vwStat && Number(vwStat.m) > 0) ? +(Number(vwStat.v) / Number(vwStat.m)).toFixed(4) : null;
+  // 曝光覆盖率（媒体视角）：分母剔除非投放流量（demo 演示页 / internal 本机走查 / bot），
+  // 与 GET /api/ops/impression-coverage 的 production 口径保持一致，避免同一问题两个页面两个答案。
+  let impCov = { served: 0, confirmed: 0, coverage: null };
+  try {
+    const [[ic]] = await pool.query(
+      `SELECT COUNT(*) served, SUM(imp_seen_at IS NOT NULL OR viewable IS NOT NULL) confirmed
+         FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL) AND billable=1
+           AND IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')`, [domain]);
+    const s = Number(ic && ic.served) || 0, c = Number(ic && ic.confirmed) || 0;
+    impCov = { served: s, confirmed: c, coverage: s > 0 ? +(c / s).toFixed(4) : null };
+  } catch (e) { /* imp_seen_at 列未迁移时不影响对账主流程 */ }
   // 回执口径修正：真实状态是 S2S_GRANTED / GRANTED / CLIENT_CLAIM_AWAITING_S2S …，
   // 旧写法只等值匹配 'GRANTED'，导致 25 条 S2S_GRANTED 却报表恒为 0。
   const [[rw]] = await pool.query("SELECT COALESCE(SUM(status LIKE '%GRANTED%'),0) granted, COUNT(*) total FROM reward_log WHERE publisher=?", [domain]);
@@ -620,6 +636,8 @@ async function publisherReport(key, opts) {
     },
     wins: Number(w.wins), gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6,
     view_rate: viewRate, viewable_measured: Number(vwStat && vwStat.m) || 0,
+    // 曝光链路：发标 → 客户端确认。view_rate 答"看见没有"，coverage 答"信标回没回来"。
+    impression_served: impCov.served, impression_confirmed: impCov.confirmed, impression_coverage: impCov.coverage,
     // 真人/代理流量质量（2026-11-01）：媒体报表透出，unknown 不进真人占比分子
     traffic_quality: trafficQuality,
     rewarded_granted: Number(rw.granted) || 0, rewarded_total: Number(rw.total) || 0,

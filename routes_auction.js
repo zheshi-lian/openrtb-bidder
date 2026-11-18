@@ -422,16 +422,26 @@ app.all('/ssp/imp', (req, res) => {
   const imp = String(req.query.imp || '').slice(0, 64);
   const st = String(req.query.st || '').toLowerCase();
   const vwRaw = req.query.vw;
+  // hasVw = 本次信标带来了「可见性结论」（新 SDK 的 st=viewable 或旧 SDK 的 vw=0/1）；
+  // 只有 render（无 vw）表示"已渲染、还没测完"，不能写 viewable——否则把「未测量」
+  // 永久记成「不可见」，missing 与 not_viewable 就混成一个数（2026-11-19 修复）。
+  const hasVw = (st === 'viewable') || vwRaw != null;
   const vw = (st === 'viewable') || Number(vwRaw) >= 1 ? 1 : 0;
   if (imp) {
-    // 只要带了 imp 就记「已确认收到客户端信标」；viewable 只升不降（GREATEST），
-    // imp_seen_at 只写第一次（COALESCE）——重复信标不会篡改历史时刻。
-    pool.query('UPDATE bid_win_log SET imp_seen_at=COALESCE(imp_seen_at,NOW()), viewable=GREATEST(COALESCE(viewable,0), ?) WHERE imp_id=?',
-      [vw, imp]).catch(() => {});
+    if (hasVw) {
+      // 曝光确认 + 可见性结论：viewable 只升不降（GREATEST），重复/迟到信标不会回退
+      pool.query('UPDATE bid_win_log SET imp_seen_at=COALESCE(imp_seen_at,NOW()), viewable=GREATEST(COALESCE(viewable,0), ?) WHERE imp_id=?',
+        [vw, imp]).catch(() => {});
+    } else {
+      // 纯渲染确认：只打曝光时刻，viewable 保持 NULL 等第二次信标
+      pool.query('UPDATE bid_win_log SET imp_seen_at=COALESCE(imp_seen_at,NOW()) WHERE imp_id=?',
+        [imp]).catch(() => {});
+    }
     const first = _impFirst(imp);
-    if (st === 'render' || (st !== 'viewable' && vwRaw == null)) { if (first) cache.incr('imp_render'); }
-    else if (st === 'viewable' || vw) cache.incr('imp_viewable');
-    else if (vwRaw != null) cache.incr('imp_not_viewable');   // 旧 SDK 的"渲染了但没看见"补报
+    // 计数器按"曝光"去重，不按信标数：先发 render 再发 viewable 的同一曝光只算一次可见性结论
+    if (st === 'viewable' || Number(vwRaw) >= 1) cache.incr('imp_viewable');
+    else if (vwRaw != null) cache.incr('imp_not_viewable');   // 旧 SDK 或新 SDK 的 vw=0 补报
+    else if (first) cache.incr('imp_render');
   }
   res.status(204).end();
 });
