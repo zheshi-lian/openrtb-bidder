@@ -54,7 +54,18 @@
 
 顺序理由：①③是刚需痛点（受众最宽、先养号），②购买意向最高（压轴），④面向站长/开发者（与①-③受众不同，是 GEO 产品的第一篇公开实测）。
 
-发布后 24h 回看：漏斗 brand-search/content 源是否进账（/smb-growth.html#tab9）；每篇回答链接登记回原草稿文件末尾追记。
+发布后 24h 回看：**content 源进账读数 = 两条 SQL（tab9 是 SOP 专用漏斗，白名单只有 sop_smb，不覆盖内容文渠道——冻结期不改漏斗定义，改读数口径）**：
+```sql
+-- ① 内容触达（阅读量）：app_event 首触 utm
+SELECT utm_content, COUNT(*) reads, COUNT(DISTINCT sid) sessions
+FROM app_event WHERE utm_source='content'
+  AND created_at >= '发布日' GROUP BY utm_content;
+-- ② 内容转化（注册）：reg_utm 首触
+SELECT reg_utm_content, COUNT(*) regs FROM accounts
+  WHERE reg_utm_source='content' AND created_at >= '发布日'
+  GROUP BY reg_utm_content;
+```
+每篇回答链接登记回原草稿文件末尾追记。
 
 ## 六、我下周交付（第 1 期周报内容）
 
