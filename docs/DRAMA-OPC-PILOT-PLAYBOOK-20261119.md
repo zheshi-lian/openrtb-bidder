@@ -63,3 +63,9 @@
 **接入要点（给发行方的 snippet 已由 API 生成）**：指令式接入全站引一次 SDK；`createRewardedAd({adUnit:'au_mwmfh3ajem0665', floor:15, cat:'entertainment', placement:'drama_unlock'})`——cat 必须传 entertainment（snippet 示例默认 astrology 是星座语境）；rewardUrl 首周走平台同源中继联调，生产迁自建 HMAC。~~锁单元机制=target_units~~ **【11-19 勘误：target_units 自 2026-10-31 起不再参与候选过滤（campaign_store 115 行/kernel 241 行），计划凭品类/形态/出价同场竞争】**。
 
 **实弹闭环记录（2026-11-19 晚）**：演示页首测"按钮不可点击"→ 根因链三连：①素材形态闸——kernel 389 行对 rewarded 请求要求素材覆盖 rewarded/rw_interactive/any，HTML 创意 #2661 无激励形态 → `no_creative_format` 整场 skip；②**修复通道：PUT `/api/campaign/304 {creative_ids:[2642]}`（走 campaign_creative 关联表）——⚠formatsOf 双来源=creatives.campaign_id 列+关联表，PUT creative_id 直绑列不在能力预检里（换素材必须走 creative_ids）**；③反作弊 IP_FREQ_24H 硬阈值 5000/24h，本机测试流量 5127 自污染 → anticheat_config 调至 8000（cfgCache 30s 生效；**真实流量起来后收回**）。终态：**#304 以 ¥18 CPM 胜出（crid=2642 视频素材，VAST 返回），bid_win_log #5181 落账 billable=1**；另证 #245（兜底 any 创意）可经平台兜底视频参竞 rewarded。sdk-demo.html 新增「④ 实战场景·短剧激励解锁」段接入开发者演示链路（单元已挂开发者账号 publisher dellai.xyz 的 app #176 下，控制台可见）。
+
+**工作流重构（f7abb73，2026-11-19 深夜，用户裁定"现在只是通用激励广告穿戏服，需重构匹配的工作流和形式"）**：按"发行方接入模板"边界落地（不做 C 端产品）——
+1. **服务端剧集权益**（routes_drama.js + server.js 挂载，重启后已生效）：`drama_unlocks` 表（uk_impid 防重放 / uk_sid_ep 幂等）；`POST /api/drama/unlock`（impid 必须对上 bid_win_log 近 24h rewarded 真实胜出=伪造需先真扣费，经济自限）；`GET /api/drama/state`（进度跨刷新/换设备恢复）。四态实测：伪造 403 IMPID_NOT_FOUND / 真实解锁 ok / 重放 409 IMPID_REPLAY / state 幂等。
+2. **形式三件套**：激励解锁 au_mwmfh3ajem0665（¥15）+ 观剧页信息流 au_mwmh03j94y5ptc（native，¥10）+ 集间插屏 au_mwmh03jkzaos9p（interstitial，¥12），全挂 app #176 / product_key=drama。
+3. **演示页 v2**：5 集连续剧真实工作流——ep1 免费、ep2-5 逐集看广告解锁、impid 提交服务端权益、"服务端解锁记录"面板实时读 state、观剧页信息流位内嵌示例。sid=本地会话标识（模板注释：发行方换自己的 user_id）。
+边界重申：模板给的是"你的剧站照抄的形状"，剧库/推荐/播放器仍是发行方自己的系统。**访谈前工程硬止损——此后只等访谈结果与按键清单。**
