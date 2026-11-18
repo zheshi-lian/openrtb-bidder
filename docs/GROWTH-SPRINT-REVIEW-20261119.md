@@ -57,7 +57,7 @@
 发布后 24h 回看：**content 源进账读数 = 两条 SQL（tab9 是 SOP 专用漏斗，白名单只有 sop_smb，不覆盖内容文渠道——冻结期不改漏斗定义，改读数口径）**：
 ```sql
 -- ① 内容触达（阅读量）：app_event 首触 utm
-SELECT utm_content, COUNT(*) reads, COUNT(DISTINCT sid) sessions
+SELECT utm_content, COUNT(*) AS pv, COUNT(DISTINCT sid) AS sessions
 FROM app_event WHERE utm_source='content'
   AND created_at >= '发布日' GROUP BY utm_content;
 -- ② 内容转化（注册）：reg_utm 首触
