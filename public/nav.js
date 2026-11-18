@@ -66,6 +66,7 @@ window.__APPLINK_DEMO = {
   ],
   // 进阶专项：link 标明它主要属于哪条链路（多条用空格分隔）——演示中心按链路过滤时用。
   special: [
+    { href: '/drama/', link: 'dev', title: '短剧激励解锁 · 发行方接入', desc: '5 集连续剧真实工作流：看广告解锁单集 → 服务端剧集权益（防重放，进度跨刷新恢复）→ 双边账本逐笔可核；观剧页信息流/集间插屏位齐备，发行方换 user_id 即可复用。' },
     { href: '/reward-demo.html', link: 'dev', title: '激励广告 · 积分闭环', desc: '看完广告得积分 → 兑换大模型使用额度：VAST 播放、服务端完播裁决、积分流水的每一步都可见。' },
     { href: '/ecpm_demo.html', link: 'adv dev', title: 'eCPM′ 价值竞价', desc: '质量度 × 折算出价的完整计算：为什么它赢、差在哪——每一轮排序都能逐因子拆开看。（演示示例估算，页面已标注）' },
     { href: '/ai-native-demo.html', link: 'dev', title: 'AI 原生广告演示台', desc: 'AI 应用里的 6 种原生位：拖动交互特征，实时看形态与阶段判定。' },
