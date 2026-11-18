@@ -141,7 +141,10 @@ function isDemoIdentifier(name, domain) {
   if (String(process.env.SELLERS_INCLUDE_DEMO || '') === '1') return false;
   const d = String(domain || '').toLowerCase();
   const n = String(name || '').toLowerCase();
-  return /(^|\.)demo\./.test(d) || /test|demo|localhost/.test(d) || /测试|演示|样例|test|demo/.test(n);
+  // 2026-11-19 补漏：p1p3-* 走查夹具（名称"P1P3走查"、域名 p1p3-*.com）两列都不含
+  // test/demo 子串，曾穿透本规则进入公开 sellers.json 17 条（买方视角=测试流量掺假）。
+  // 名称侧补工程夹具用词：走查/压测/冒烟/夹具——真实业务主体不会用这些词命名。
+  return /(^|\.)demo\./.test(d) || /test|demo|localhost/.test(d) || /测试|压测|走查|冒烟|夹具|演示|样例|test|demo/.test(n);
 }
 
 /**
