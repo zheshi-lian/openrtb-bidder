@@ -59,9 +59,9 @@
 ## 六、我下周交付（第 1 期周报内容）
 
 1. Bing Webmaster 首批数据（收录条数/曝光查询词）——你提交 sitemap 后 24-48h 出
-2. 第 2 篇 publish-ready（掘金/V2EX 口径，面向开发者）
-3. insights 原创数据报告 1 篇（AI 引擎最爱引用形态）
-4. 周数据复盘（对照本期基线逐项 diff）
+2. ~~第 2 篇 publish-ready（掘金/V2EX 口径，面向开发者）~~ ✅ 已交付（c95fd8d，docs/juejin-article-sdk-2026-11.md 全文含真实代码；引用锚点 998347a 已修）
+3. ~~insights 原创数据报告 1 篇（AI 引擎最爱引用形态）~~ ✅ 已交付（a02b077 上站 /insights/ai-answer-presence-2026-11.html；bc661c7 进 llms 语料；sitemap 91 URL + IndexNow 200）
+4. 周数据复盘（对照本期基线逐项 diff）——等你按键后满一周执行
 
 ## 七、口径纪律（所有对外内容通用）
 
