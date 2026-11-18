@@ -61,6 +61,41 @@
 4. 知乎：按 zhihu-drafts.md 三篇找题发布（不创建新问题）。
 5. （可选）百度站长 API 推送：把 BAIDU_TOKEN 配到 .env 即可自动跑（无备案权重有限，最低优先）。
 
+## ③-b 手动提交 5 分钟单（2026-11-18 实探版）
+
+> 实探结论：本机网络只能直连 GPTBot；IAB 无法加载外网页面、且其表单为 React 客户端提交无法可靠代填
+> ——三站转人工，以下为逐字段「复制粘贴单」。联系邮箱统一填 `lihuan_3920@163.com`。
+
+### 站 1 · GPTBot（gptbot.io/submit-ai-tool，页面已实抓）
+
+| 表单字段 | 填什么 |
+|---|---|
+| Website URL (`#websiteUrl`) | `https://dellai.xyz/free-tools.html?utm_source=gptbot` |
+| Tool name (`#websiteName`) | `AppLink Free AI Tools` |
+| Description (`#description`) | `10 free, no-signup AI web tools: daily AI tarot reading, AI horoscope for 12 zodiac signs (daily/weekly/monthly), AI Zi Wei Dou Shu natal chart, AI natal-chart aspect analysis, daily fortune slips, AI art generator (9 styles), AI writing assistant (social posts, emails, video scripts). Everything runs instantly in the browser — deep readings unlock by watching a short sponsored video instead of paying.` |
+| Pricing 单选 | 选 **Free** |
+| Email (`#email`) | `lihuan_3920@163.com` |
+| Terms 勾选框 | 勾上 |
+
+注意：GPTBot 要求站点具备隐私政策/服务条款/公司信息/专业域名（四项均已满足）；描述为原创（其规则：抄袭内容会被降权或拒收）。
+
+### 站 2 · Agentic（agentic.ai/submit，本机不可达，你的浏览器可开）
+
+需建免费 vendor 账号（用 163 邮箱注册即可）。工具资料同上：Name=`AppLink Free AI Tools`，URL 同上（utm_source=agentic），描述同上，Pricing=Free。
+
+### 站 3 · aig123（aig123.com/site-submit，本机不可达）
+
+中文站，直接用「主推条目」中文 listing（名称/链接 utm_source=aig123/分类/简介/关键词，见上表）。
+
+### GSC（qingting3920@gmail.com，10 分钟）
+
+1. 登录 [search.google.com/search-console](https://search.google.com/search-console) → 「添加资源」→ 选**网址前缀** → 填 `https://dellai.xyz/`
+2. 验证方式选 **HTML 文件** → 下载那个 `googleXXXX.html` → **把文件名发我**（我部署到服务器根目录后你点「验证」）；或选「HTML 标记」把 meta 行发我，效果相同
+3. 验证通过 → 左侧「站点地图」→ 依次提交 5 条：
+   `https://dellai.xyz/sitemap.xml` · `https://dellai.xyz/tool/astro/sitemap.xml` · `https://dellai.xyz/en/horoscope/sitemap.xml` · `https://dellai.xyz/sitemap-guides.xml` · `https://dellai.xyz/sitemap-insights.xml`
+4. Bing Webmaster：登录后选「从 GSC 导入」一步完成
+
+
 ## 四、归因与验收
 
 - 所有外链带 `utm_source`；30 天后查 app_event 的 utm 分布即可对账各目录真实带来多少访客（`SELECT utm_source, COUNT(DISTINCT sid) FROM app_event WHERE ...`）。
