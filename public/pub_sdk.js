@@ -61,7 +61,7 @@
   // 观察窗结束仍未达标补发 st=render&vw=0。旧版只在"看见"时发第一个信标，渲染但不可见的曝光
   // 在服务端完全丢失。「行为变了就必须换版本号」：?v=stable 会 302 到 VERSION，
   // 不升版本等于让已接入的媒体页面继续缓存旧 SDK 一年。
-  var VERSION = '2.4.0';
+  var VERSION = '2.4.1';
 
   // SDK 级轻提示（2.3.7）：激励解锁失败（空拍/频控/网络）默认可见，防"点了没反应"。
   // 单例 DOM：重复触发不叠层；2.6s 自动消失。页面接管提示时传 silentNoFillHint 关闭。
@@ -676,7 +676,10 @@
     var sendNotViewable = function () { renderSent = true; beacon(base + '&st=render&vw=0'); };
     sendRender();   // 渲染确认不受可见性测量影响，先落地
     if (typeof global.IntersectionObserver === 'undefined' || !slot || !slot.el) return;
-    if (cfg.viewable === false) { sendViewable(); return; }   // 媒体显式关闭可见性测量：按旧口径视作可见
+    // 媒体显式关闭可见性测量：只保留上面已发的渲染确认，不再补 vw=1。
+    // 2026-11-19 修复：此前这里直接 sendViewable()，等于把"没测"报成"可见"——
+    // 可见率是媒体/广告主都看的质量指标，不测量就只能缺席（viewable 保持 NULL），不能虚报。
+    if (cfg.viewable === false) return;
     var done = false, timer = null, io = null;
     var finish = function (vw) {
       if (done) return; done = true;
