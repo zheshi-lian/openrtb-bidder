@@ -699,8 +699,12 @@ app.get('/api/publisher/report', cachedJson(60000), (req, res, next) => {
 //   · 只认 billable=1 且排除测试行（is_test=0/NULL）；重放行 billable=0 留痕不进收益。all=1 可放开（审计用）。
 //   · user_id 永不输出明文设备号：仅 consent=1 且有 device_id 时输出 HMAC-SHA256 伪匿名
 //     （键=stableSecret('ADREV_USER_HASH')，跨重启稳定，MMP 侧可按用户聚合 LTV）。
-//   · revenue_cny=清盘价折单次曝光（price_micros/1000/1e6）；publisher_revenue_cny=媒体分成口径；
-//     revenue_usd 按 REVENUE_FX_CNY_PER_USD 固定换算率（默认 7.2，口径随 openapi.yaml 公布）。
+//   · revenue_cny=清盘价折单次曝光（bid_win_log.price_micros 本身就是单次曝光 micros，÷1e6 得元）；
+//     publisher_revenue_cny=媒体分成口径；revenue_usd 按 REVENUE_FX_CNY_PER_USD 固定换算率
+//     （默认 7.2，口径随 openapi.yaml 公布）。
+//     ⚠ 2026-11-19 修复：此前这里按「CPM micros」再 ÷1000，导致用户级收益低报 1000 倍
+//     （¥12 CPM 的一次曝光被算成 ¥0.000012）。同文件 publisherReport 用 gross/1e6 是对的，
+//     两处口径自相矛盾。price_micros 的量纲见 price_units.js SSOT。
 const ADREV_FX = Number(process.env.REVENUE_FX_CNY_PER_USD) || 7.2;
 function adRevUserHash(deviceId) {
   const key = security.stableSecret('ADREV_USER_HASH');
@@ -751,7 +755,10 @@ app.get('/api/publisher/adrevenue/user-level', (req, res, next) => {
         ORDER BY w.id ASC
         LIMIT ?`;
     function rowOf(w) {
-      const grossMicros = Math.round(Number(w.price_micros) / 1000); // CPM micros → 单次曝光 micros
+      // price_micros 已是「单次曝光 micros」（price_units.js SSOT：¥12 CPM ≈ 12_000 micros/曝光），
+      // 换算成元只需 ÷1e6。这里绝不能再 ÷1000（那是 CPM micros → 单次曝光 micros 的换算，
+      // 用在本列上会让 MMP 拿到的收益比账本低 1000 倍）。
+      const grossMicros = Number(w.price_micros) || 0;
       const grossCny = grossMicros / 1e6;
       const pubCny = Math.round(grossMicros * rate) / 1e6;
       return {
@@ -762,7 +769,9 @@ app.get('/api/publisher/adrevenue/user-level', (req, res, next) => {
         publisher_revenue_cny: +pubCny.toFixed(6),
         revenue_usd: +(grossCny / ADREV_FX).toFixed(6),
         user_id: (Number(w.consent) === 1 && w.device_id) ? adRevUserHash(w.device_id) : '',
-        viewable: Number(w.viewable) === 1 ? 1 : 0,
+        // 未测量（viewable IS NULL）既不是「可见」也不是「不可见」，必须与 0 区分：
+        // 导成 0 会让 MMP/广告主把「没测」当「不可见」，可见率被系统性拉低。CSV 侧 null → 空串。
+        viewable: w.viewable == null ? null : (Number(w.viewable) === 1 ? 1 : 0),
         consent: Number(w.consent) === 1 ? 1 : 0,
       };
     }

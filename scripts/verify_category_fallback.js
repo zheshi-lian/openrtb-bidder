@@ -26,7 +26,7 @@ let PASS = 0, FAIL = 0;
 const ok = (n, c, e) => { if (c) { PASS++; console.log('  PASS  ' + n + (e ? '  | ' + e : '')); } else { FAIL++; console.log('  FAIL  ' + n + (e ? '  | ' + e : '')); } };
 
 async function call(p, method, body) {
-  const r = await fetch(BASE + p, { method: method || 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(BASE + p, { method: method || 'GET', headers: { 'Content-Type': 'application/json', 'x-test-write': '1' }, body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (e) { j = {}; }
   return { status: r.status, json: j };
 }

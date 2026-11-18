@@ -15,7 +15,7 @@ function ok(c, msg, extra) { if (c) { PASS++; console.log('  PASS ' + msg); } el
 async function j(method, path, body, headers) {
   const r = await fetch(BASE + path, {
     method,
-    headers: Object.assign({ 'Content-Type': 'application/json', 'X-Forwarded-For': XFF, 'X-Forwarded-Host': PUB }, headers || {}),
+    headers: Object.assign({ 'Content-Type': 'application/json', 'x-test-write': '1', 'X-Forwarded-For': XFF, 'X-Forwarded-Host': PUB }, headers || {}),
     body: body ? JSON.stringify(body) : undefined,
   });
   const t = await r.text();

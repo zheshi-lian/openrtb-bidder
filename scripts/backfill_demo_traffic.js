@@ -64,7 +64,7 @@ const MATCH = "(req_id LIKE 'pdemo-%' OR publisher LIKE 'demo.%')";
       const [[r]] = await pool.query(
         `SELECT COUNT(*) served, SUM(imp_seen_at IS NOT NULL OR viewable IS NOT NULL) confirmed
            FROM bid_win_log
-          WHERE billable=1 AND is_test=0 AND created_at > NOW() - INTERVAL 7 DAY
+          WHERE billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at > NOW() - INTERVAL 7 DAY
             AND COALESCE(NULLIF(traffic_class,''),'unknown') <> 'demo'`);
       const served = Number(r && r.served) || 0, confirmed = Number(r && r.confirmed) || 0;
       return { served, confirmed, coverage: served > 0 ? +(confirmed / served).toFixed(4) : null };

@@ -77,7 +77,7 @@ const call = async (m, p, b, t) => {
       imp: [{ id: impid, tagid: AU, bidfloor: 0, ext: { cat: 'tools', ad_type: 'native' } }],
       device: { ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36', ip: '223.104.3.11', os: 'Windows', w: 1440, h: 900, geo: { country: 'CN' }, devicetype: 2 },
     };
-    const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '223.104.3.11' }, body: JSON.stringify(br) });
+    const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-write': '1', 'X-Forwarded-For': '223.104.3.11' }, body: JSON.stringify(br) });
     const j = await r.json().catch(() => ({}));
     const bid = (j.seatbid && j.seatbid[0] && j.seatbid[0].bid && j.seatbid[0].bid[0]) || null;
     ok('仅发 tagid 也能填充', !!bid, bid ? ('price=' + bid.price) : JSON.stringify(j && (j.ext || j)).slice(0, 200));

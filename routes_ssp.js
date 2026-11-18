@@ -479,6 +479,13 @@ app.post('/ssp/bid', async (req, res) => {
   // 进入测试链路后：仅自有 DSP 参拍、仅 is_test=1 的自测计划可胜出、
   // 胜出按 test 计费（不扣真实预算/余额、不计媒体分成/平台收入）。
   const testMode = resolveTestMode(br) || req.headers['x-test-mode'] === '1' || req.headers['x-sandbox-mode'] === '1';
+  // 测试【写入】标记（2026-11-18）：与 testMode 分开，两个问题不要混成同一个开关。
+  //   testMode  → “这整场竞价跑沙箱”：仅自有 DSP 参拍、仅 is_test=1 的自测计划可胜出。
+  //   testWrite → “这行不许当真实样本”：只影响落库的 is_test / label_source，竞价规则不变。
+  // 验证脚本要的是后者。做成同一个开关的代价是实测过的：断言成交的套件必需生产库存，
+  // 套上沙箱就只剩 nbr=2（无合格候选），于是测试行只能以 is_test=0 落库，
+  // 在标记层面和真实回流长得一模一样 —— 历史 4321 行就是这么积出来的（见 scripts/tag_legacy_wins.js）。
+  const testWrite = testMode || req.headers['x-test-write'] === '1';
   if (testMode) {
     br.ext = br.ext || {}; br.ext.test = true;  // 透传给自有 DSP 评分内核，使其只取 is_test=1 候选
   }
@@ -925,8 +932,8 @@ app.post('/ssp/bid', async (req, res) => {
     // 末尾两个 = 神经网未校准原始分（每次胜出都落，作为 neural:* 校准器的整流样本源）
     const _nnPair = nnTrace.rawPair((best.bid.ext && best.bid.ext.feat_nn) || null);
     const _nn = nnTrace.hasUsablePair(_nnPair) ? _nnPair : { ctr: null, cvr: null };
-    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, winFeatMl, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testMode ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict,
-      _nn.ctr, _nn.cvr], testMode ? '' : dataProv.REAL);   // is_test 流量不是真实回流：不标（=unknown）
+    enqueueLog('win', [Number(bestCid) || 0, Number(best.bid.crid) || 0, String(best.bid.impid), String(br.id || ''), grossMicros, publisher, consent, winFeat, winFeatMl, adUnitId, winDevice, winCountry, winFormat, _ua.os, _ua.model, winDeviceId, testWrite ? 1 : 0, _dupAuction ? 0 : 1, winProductKey, String((best.partner && best.partner.name) || '').slice(0, 64), acVerdict,
+      _nn.ctr, _nn.cvr], testWrite ? '' : dataProv.REAL);   // is_test 写入不是真实回流：不标（=unknown）
     const _tF = process.env.SSP_TIMING === '1' ? performance.now() : 0;
     await flushLog('win');   // 立即落库：让随后的扣费事务能查到本次胜出行
     if (_tF) _sspT.flush += performance.now() - _tF;

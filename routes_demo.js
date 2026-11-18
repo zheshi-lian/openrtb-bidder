@@ -345,6 +345,8 @@ app.get('/api/demo/report', async (_, res) => {
   app.post('/api/demo/win', async (req, res) => {
   try {
   const b = req.body || {};
+  // 不传来源 = 没打标 = unknown（2026-11-17）：这是演示保底填充，不是竞价赢来的，
+  // 绝不能标 real-db-reallog —— 那正是 2026-11-12 那次“合成数据冒充真实回流”的形状。
   enqueueLog('win', [Number(b.cid) || 1, Number(b.crid) || 1, String(b.impid || ('demo-' + Date.now())),
     String(b.reqid || ('req-' + Date.now())), impressionMicros(b.price_micros || 1000000), 'dellai.xyz',
     String(b.consent || ''), String(b.feat || ''), null /* feat_ml */, String(b.ad_unit_id || ''), String(b.device_type || ''),

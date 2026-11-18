@@ -74,6 +74,15 @@ function evalPathOf(weightPath) {
  * @returns {{ok:boolean, code:string, detail:string}}
  */
 function checkDataProvenance(ev) {
+  // 自证材料优先：逐行统计改不了，data_provenance 标签能手改。两者矛盾时按材料判定。
+  const scan = (ev && ev.data_scan && typeof ev.data_scan === 'object') ? ev.data_scan : null;
+  if (scan && Number(scan.untrusted) > 0) {
+    return {
+      ok: false, code: 'EVAL_DATA_SCAN_UNTRUSTED',
+      detail: '评估产物自带的 data_scan 里 untrusted=' + scan.untrusted + '/' + scan.rows
+        + '（' + JSON.stringify(scan.by_provenance || {}) + '）—— data_provenance 标签与自证材料矛盾',
+    };
+  }
   const v = ev && ev.data_provenance;
   if (v == null || String(v).trim() === '') {
     return {
@@ -152,6 +161,26 @@ function admit(weightPath, opts) {
       'provenance=' + prov + '，仅接受 ' + TRUSTED_PROVENANCE.join(' / '));
   }
 
+  // ② 训练侧自证对账（2026-11-15）：ml-pipeline 训练时逐行扫过 CSV 的 provenance 列，
+  //    把分布写进 spec.data_scan。权重自称真实回流、却带着不可信行 —— 自相矛盾，直接拒绝。
+  //    这里不给「声明豁免」的路：要么数据干净，要么换数据重训。
+  const ds = spec.data_scan;
+  if (ds && typeof ds === 'object') {
+    const untrusted = Number(ds.untrusted) || 0;
+    const rows = Number(ds.rows) || 0;
+    const trusted = Number(ds.trusted) || 0;
+    if (untrusted > 0) {
+      return reject('TRAINED_ON_UNTRUSTED_DATA',
+        '权重自称 provenance=' + prov + '，但它自己的训练扫描是 untrusted=' + untrusted + '/' + rows
+        + '（' + JSON.stringify(ds.by_provenance || {}) + '）—— 数据来源与权重声明相互矛盾');
+    }
+    if (rows > 0 && trusted === 0) {
+      return reject('TRAINED_ON_UNTRUSTED_DATA',
+        '权重自称 provenance=' + prov + '，但训练扫描 0/' + rows + ' 行可信'
+        + '（status=' + String(ds.status) + '）');
+    }
+  }
+
   if (!base) {
     return reject('NO_BASELINE', '读不到生产基线权重或评估产物，无法与线上特征空间比对: '
       + PINNED_WEIGHT + ' / ' + PINNED_EVAL);
@@ -188,14 +217,50 @@ function admit(weightPath, opts) {
   //    留了后门 —— 只要不声明 data_provenance，v7/v8 就能继续在假数据上过闸。
   //    现在只有【生产基线自己】容忍历史产物（否则会把线上基线踢下线，运行期全站回落）；
   //    任何候选（含 models/candidates/* 与临时权重）必须显式声明 real-db-reallog。
+  // ③-0 数据指纹对账（2026-11-15，2026-11-18 收紧为两级）：两个指纹各答一个问题 ——
+  //     dataset_id（整份文件）答“是不是同一份 CSV”，不一致 = 重导/覆盖过；
+  //     holdout_id（真正参与评估的那几行）答“评的是不是同一批行”。
+  //     同一份 CSV 换个 offset 就是另一批样本，而整份指纹一模一样 —— 只比 dataset_id
+  //     会把“评估窗口变了”当没事（AUC 照样漂亮，但已经不可比，也可能部分落在训练行上）。
+  //     权重的 data_scan 记的是它自己留出的那一段（finetune --holdout），评估必须正好评这一段。
+  //     历史权重没有 holdout_id 时退回只比 dataset_id（不能凭空要求老产物声明新字段）。
+  const evScan = (ev.data_scan && typeof ev.data_scan === 'object') ? ev.data_scan : null;
+  const evDs = String((evScan && evScan.dataset_id) || '');
+  const wDs = String((ds && ds.dataset_id) || '');
+  if (evDs && wDs && evDs !== wDs) {
+    return reject('EVAL_DATASET_MISMATCH',
+      '评估用的数据集 ' + evDs + ' ≠ 权重训练的数据集 ' + wDs
+      + '（评估已过期，或评的是另一份 CSV）');
+  }
+  const wHo = String((ds && ds.holdout_id) || '');
+  const evHo = String((evScan && evScan.holdout_id) || '');
+  const wWin = (ds && ds.window) || null;
+  const evWin = (evScan && evScan.window) || null;
+  if (wHo && !evHo) {
+    return reject('EVAL_HOLDOUT_UNVERIFIED',
+      '评估产物没声明它评了哪几行（缺 holdout_id）—— 用当前版本 eval_harness 重跑；'
+      + '要评的是权重的留出段'
+      + (wWin ? '（offset ' + wWin.offset + ' / limit ' + wWin.limit + '）' : ''));
+  }
+  if (wHo && evHo && wHo !== evHo) {
+    return reject('EVAL_HOLDOUT_MISMATCH',
+      '评估评的行 ' + evHo + ' ≠ 权重的留出段 ' + wHo
+      + (wWin ? '（权重留出 offset ' + wWin.offset + ' / limit ' + wWin.limit
+        + '，本次评估 ' + (evWin ? 'offset ' + evWin.offset + ' / limit ' + evWin.limit : '未声明') + '）' : '')
+      + ' —— 同一份 CSV 但窗口不同，AUC 不可比');
+  }
+
   const dp = checkDataProvenance(ev);
   if (dp.code === 'EVAL_NO_DATA_PROVENANCE') {
-    if (p === PINNED_WEIGHT) {
-      res.legacy_data_provenance = true;
-    } else {
-      return reject(dp.code, dp.detail
-        + '；只有生产基线 models/production.esmm.json 容忍历史产物，候选必须声明来源');
-    }
+    // 历史产物（本改动之前产出）没有 data_provenance 字段。以前这里是「文件路径恰好等于生产权重
+    // 就放过」，等于把「这条底线有多软」藏进一个 if。现在改成【显式 + 可过期】的豁免声明：
+    // 声明在 ml/data_provenance.js 的 EVAL_WAIVERS，到期自动变红，并随 /api/ml/snapshot 暴露。
+    const wv = dataProv.waiverFor(res.eval_path);
+    if (!wv.ok) return reject(wv.code, wv.detail);
+    res.waiver = {
+      code: wv.code, scope: wv.scope, reason: wv.reason,
+      accepted_at: wv.accepted_at, expires_at: wv.expires_at, expires_in_days: wv.expires_in_days,
+    };
   } else if (!dp.ok) return reject(dp.code, dp.detail);
 
   // ③-b P0-3：bid 归一档位一致性。改了归一却没换权重（或换了新档权重却没开运行时），

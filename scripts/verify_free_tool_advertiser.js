@@ -24,7 +24,7 @@ function step(s) { console.log('\n=== ' + s + ' ==='); }
 async function api(method, path, body, token) {
   const r = await fetch(BASE + path, {
     method,
-    headers: Object.assign({ 'Content-Type': 'application/json', 'X-Forwarded-For': XFF, 'X-Forwarded-Host': PUB },
+    headers: Object.assign({ 'Content-Type': 'application/json', 'x-test-write': '1', 'X-Forwarded-For': XFF, 'X-Forwarded-Host': PUB },
       token ? { Authorization: 'Bearer ' + token } : {}),
     body: body ? JSON.stringify(body) : undefined,
   });

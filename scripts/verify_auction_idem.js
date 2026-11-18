@@ -45,6 +45,11 @@ const rowsOf = (r) => (Array.isArray(r) ? r[0] : r);
       device: { ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36', ip: '223.104.3.11', os: 'Windows', w: 1440, h: 900, geo: { country: 'CN' }, devicetype: 2 },
     };
     const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': '223.104.3.11' };
+    // 验证脚本一律声明“测试写入”（2026-11-18）：否则 /ssp/bid 会写出 is_test=0 的胜出行，
+    // 把自测数据混进"真实回流"（历史 4321 行就是这么积出来的，见 tag_legacy_wins 墓碑）。
+    headers['x-test-write'] = '1';
+    // 沙箱（仅自有 DSP / 仅 is_test=1 计划可胜出）只在本用例显式要求时才开：
+    // 开了就只剩 no-bid，断言“同一请求两次成交同一价”就无从谈起。
     if (o.test) headers['x-test-mode'] = '1';
     const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));

@@ -146,7 +146,9 @@ function liftAtTopPct(labels, preds, pct = 0.1) {
   console.log('留样   : ' + FILE + ' (limit ' + LIMIT + ')');
   // 留出集来源：与权重 provenance 是两件事 —— 权重可以真是自己训的，留出集却是规则合成数据，
   // 那样得到的 AUC 只是生成器公式的上限（reallog_v6：0.7629 贴着生成器贝叶斯上限 0.7641）。
-  const dataScan = await dataProv.scanCsv(FILE);
+  // 只对【真正参与评估的那一段】（OFFSET..OFFSET+LIMIT）算 holdout_id（模板 2026-11-18）：
+  // 整份文件指纹相同的两次评估，窗口不同就是另一批样本，门禁必须看得出来。
+  const dataScan = await dataProv.scanCsv(FILE, { from: OFFSET, to: OFFSET + LIMIT });
   console.log('留样来源: ' + dataProv.summarize(dataScan));
 
   // 按【列名】取字段，不再按固定列序解构：v2 新增 adunit/os 后列数从 9 变 11，
@@ -154,6 +156,12 @@ function liftAtTopPct(labels, preds, pct = 0.1) {
   const raw = fs.readFileSync(FILE, 'utf8').trim().split('\n');
   const header = raw[0].split(',').map(s => s.trim());
   const ix = (k) => header.indexOf(k);
+  // 缺标签列会让 `+ ''` → NaN，AUC 静默退化到 0.5（看起来像“模型没学到”，而不是数据读错）。
+  const lackLabel = ['clicked', 'converted'].filter(k => ix(k) < 0);
+  if (lackLabel.length) {
+    console.error('留出集缺少必需标签列 ' + lackLabel.join(', ') + ' — ' + FILE);
+    process.exit(2);
+  }
   const all = raw.slice(1);
   const lines = all.slice(OFFSET, OFFSET + LIMIT);   // 留出集
   const ctrL = [], ctrP = [], cvrL = [], cvrP = [];
@@ -279,7 +287,12 @@ function liftAtTopPct(labels, preds, pct = 0.1) {
   checks.forEach(c => console.log('  ' + (c.ok ? '✅' : '❌') + ' ' + c.name.padEnd(30) + ' 实测 ' + c.got));
   console.log('\n结论: ' + (pass ? '✅ PASS —— 达到准入门槛，可上线' : '❌ FAIL —— 未达门槛，禁止上线'));
 
-  fs.writeFileSync(OUT, JSON.stringify({ ts: Date.now(), model: MODEL, provenance: prov, data_provenance: dataProvLabel, file: FILE, limit: LIMIT, offset: OFFSET, metrics: m, calibration: calib, gates: checks, pass }, null, 2));
+  // 产物自带自证材料（2026-11-15）：不只留一个 data_provenance 标签，还把整份扫描结果 +
+  // 内容指纹 dataset_id 落盘。model_gate 拿它与权重的 spec.data_scan 对账：
+  // 标签可以手改，逐行统计和字节指纹改不了。
+  fs.writeFileSync(OUT, JSON.stringify({ ts: Date.now(), model: MODEL, provenance: prov,
+    data_provenance: dataProvLabel, data_scan: dataProv.toDataScan(dataScan),
+    file: FILE, limit: LIMIT, offset: OFFSET, metrics: m, calibration: calib, gates: checks, pass }, null, 2));
   console.log('明细已写入 ' + OUT);
 
   // 可选诊断：按 win_at 做时间滚动切分，并统计「归因窗未成熟」的近期样本。

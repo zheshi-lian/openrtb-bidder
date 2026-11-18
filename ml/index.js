@@ -214,6 +214,9 @@ function snapshot() {
     feature_version: fs.FEATURE_VERSION, dim: fs.DIM,
     baseline,
     release_gate: releaseGate.state(),
+    // 历史评估产物的来源豁免状态（唯一真源 ml/data_provenance.js，可过期）：
+    // 运维看这里就知道「当前基线是不是在豁免态、还剩几天、到期后该换成哪份」，不必翻源码。
+    provenance_waiver: require('./data_provenance').waiverStatus(),
     towers: mo.snapshot(), calibration: cal.snapshot(),
     bandit: bandit.snapshot(), registry: registry.list(),
     // bidding 与 enabled 必须分开看：enabled=true 只说明"模型加载好了"；

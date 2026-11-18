@@ -19,7 +19,7 @@ function post(path, body) {
   return new Promise((resolve) => {
     const data = JSON.stringify(body);
     const req = http.request({ host: '127.0.0.1', port: 8080, path, method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } }, (res) => {
+      headers: { 'Content-Type': 'application/json', 'x-test-write': '1', 'Content-Length': Buffer.byteLength(data) } }, (res) => {
       let buf = '';
       res.on('data', c => buf += c);
       res.on('end', () => { try { resolve(JSON.parse(buf)); } catch (e) { resolve({ raw: buf.slice(0, 300) }); } });

@@ -13,6 +13,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const dataProv = require('../ml/data_provenance');
@@ -29,11 +30,13 @@ async function checkAsync(name, fn) {
 }
 const src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-// ── ① 标记归一：只有空标记（历史行）才默认真实，认不出来的一律不可信 ──────────
+// ── ① 标记归一：没打标 与 认不出来的标记 一律不可信（2026-11-17 方向反转）──────
 check('rule-synth → rule-synthetic', () =>
   assert.strictEqual(dataProv.provenanceOf('rule-synth'), 'rule-synthetic'));
-check('空标记 → real-db-reallog（历史行兼容）', () =>
-  assert.strictEqual(dataProv.provenanceOf(''), 'real-db-reallog'));
+check('空标记 → unknown（没打标不等于真实回流）', () => {
+  assert.strictEqual(dataProv.provenanceOf(''), 'unknown');
+  assert.strictEqual(dataProv.provenanceOf('   '), 'unknown');
+});
 check('认不出的标记 → unknown（不回落真实）', () =>
   assert.strictEqual(dataProv.provenanceOf('whatever'), 'unknown'));
 check('isTrusted 只认真实回流', () => {
@@ -64,10 +67,93 @@ check('导出按 label_source 逐行取来源', () => {
 check('导出对不可信行给出告警', () =>
   assert.ok(/不得用于「模型变强」的结论/.test(exp), '缺少不可信来源告警'));
 
+// 真实写入点必须显式打标（2026-11-17）：胜利行是训练样本的事实源，以前靠 label_source
+// 的 DDL 默认空串 + 「空=历史真实行」默认放行，忘带列就等于自动升级成可信。
+check('真实写入点显式打标（label_source 列真进了 INSERT）', () => {
+  const srv = src('server.js');
+  // 拼装在 ml/win_log_insert.js（纯函数，行为单测在 verify_win_log_insert.js）
+  assert.ok(/dataProv\.ensure\(pool\)/.test(srv), 'init 未确保标记列存在');
+  assert.ok(/\(tagged \? ',label_source' : ''\)/.test(src('ml/win_log_insert.js')), 'INSERT 未带 label_source 列');
+  assert.ok(/buildWinInsert\(rows, srcs, tagged\)/.test(srv), 'server 未把 tagged 传给构造器');
+});
+check('来源由调用点声明，缺省一律不标（fail-closed）', () => {
+  const srv = src('server.js');
+  assert.ok(/enqueueLog\(kind, row, source\)/.test(srv), 'enqueueLog 未接受来源');
+  assert.ok(/source == null \? '' : String\(source\)/.test(srv), '缺省来源没有落成空标记');
+  assert.ok(!/'real-db-reallog'/.test(srv), 'server.js 不该硬编码来源（应由调用点声明）');
+});
+// 生产者分档（2026-11-17）：只有 /ssp/bid 的真实竞价行能标 real-db-reallog。
+// 演示保底填充（routes_demo）与媒体自检（routes_publisher_extra）写的是「编出来的胜出」，
+// 一旦标成真实回流，就是又一次合成数据冒充真实样本（2026-11-12 事故的同一个形状）。
+check('只有真实竞价链路标 real-db-reallog（is_test 写入不标）', () =>
+  assert.ok(/enqueueLog\('win',[\s\S]{0,1500}?\], testWrite \? '' : dataProv\.REAL\)/.test(src('routes_ssp.js')),
+    '/ssp/bid 没有按 is_test 区分来源'));
+// is_test 那一半（2026-11-18 补）：来源分档只证明了"谁标了 real"，没证明"测试流量有没有被标成测试"。
+// 库里积了 4321 行 is_test=0 的自测数据（见 scripts/tag_legacy_wins.js 的墓碑），根因就是
+// 验证脚本打 /ssp/bid 不声明测试身份，服务端只能按生产流量落 is_test=0 —— 于是"测试数据"在
+// 标记层面和"真实回流"长得一模一样。
+//
+// 两个开关分开（实测教训）：一开始让脚本统一带 x-test-mode，结果断言成交的套件全红 ——
+// 沙箱模式下仅 is_test=1 的计划可胜出，生产库存直接 nbr=2（无合格候选）。所以：
+//   x-test-mode  → 沙箱成交（仅自有 DSP、仅自测计划）
+//   x-test-write → 仅声明"这行不算真实样本"（is_test=1 + 来源不标），竞价规则不变
+// 下面四条把两头钉住：服务端按 testWrite 决定 is_test；脚本侧必须声明 testWrite；
+// 计费仍归 testMode 管（不许被改成一个开关）；作废的补标脚本不能带着可执行路径复活。
+check('/ssp/bid 胜出行的 is_test 只由 testWrite 决定（沙箱开关不许兼职）', () => {
+  const s = src('routes_ssp.js');
+  assert.ok(/const testWrite = testMode \|\| req\.headers\['x-test-write'\] === '1'/.test(s),
+    'testWrite 未接受 x-test-write 头（或丢了 testMode 的蕴含）');
+  assert.ok(/enqueueLog\('win',[\s\S]{0,1500}?testWrite \? 1 : 0,/.test(s), '胜出行 is_test 不是 testWrite ? 1 : 0');
+  // 沙箱内的计费/分成仍归 testMode 管：两个开关各管一件事，不许又合回去
+  assert.ok(/testMode \|\| _dupAuction\) \? 0 : grossMicros/.test(s), '计费口径被改成了 testWrite');
+  return 'is_test/label_source ← testWrite；计费 ← testMode';
+});
+check('打 /ssp/bid 的验证脚本一律声明测试写入（x-test-write）', () => {
+  const dir = path.join(ROOT, 'scripts');
+  const bad = fs.readdirSync(dir).filter(f => /^verify_.*\.js$/.test(f)).filter((f) => {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8');
+    return /['"]\/ssp\/bid['"]/.test(s) && !/x-test-write/.test(s);
+  });
+  assert.deepStrictEqual(bad, [], '这些验证脚本没带 x-test-write：' + bad.join(', '));
+  return 'verify_*.js 全部带标记';
+});
+check('演示保底填充不标来源（= unknown）', () => {
+  const demo = src('routes_demo.js');
+  assert.ok(!/dataProv\.REAL/.test(demo), '演示行被贴了真实来源');
+  assert.ok(/enqueueLog\('win', \[[\s\S]*?\]\);/.test(demo), '演示行不该带来源参数');
+});
+check('媒体自检的假胜出不标来源（= unknown）', () => {
+  const pe = src('routes_publisher_extra.js');
+  assert.ok(!/dataProv\.REAL/.test(pe), '自检行被贴了真实来源');
+  assert.ok(/enqueueLog\('win', \[[\s\S]*?\]\);/.test(pe), '自检行不该带来源参数');
+});
+
+// 存量补标不能变成常驻后门（2026-11-17）：补来源是“人替数据说话”，必须一次性、可见、可审计。
+// 若哪天它进了流水线或自动化脚本，护栏就退回「谁都能改来源」的状态。
+// 存量补标已作废（2026-11-18）：口径实测不成立 —— 待补标的 4321 行里，可证实的正式链路只有 40 行，
+// 其余是历次验证脚本/探针/演示页写进生产表的数据。所以这个断言的方向也反过来了：
+// 它不再是“脚本有护栏”，而是“脚本不可能再写库”，且审计结论留在文件里（不许被删成空文件）。
+check('存量补标脚本已作废：无可执行写库路径，审计结论留档', () => {
+  const s = src('scripts/tag_legacy_wins.js');
+  assert.ok(!/require\('mysql2|pool\.query\(|UPDATE bid_win_log SET/.test(s), '墓碑里不该留任何可执行的写库路径');
+  assert.ok(/口径不成立/.test(s) && /4321/.test(s) && /40 行/.test(s), '缺少审计结论（行数/结论）');
+  assert.ok(/process\.exit\(2\)/.test(s), '作废后应拒绝执行');
+});
+check('存量补标脚本不进入 CORE（一次性动作，会写库）', () => {
+  const rr = src('scripts/run_regression.js');
+  assert.ok(!/tag_legacy_wins/.test(rr.split('const OPTIONAL')[0]), '不该注册进 CORE');
+});
+check('补不出标记列时退回老 SQL（不阻断竞价落库）', () => {
+  const srv = src('server.js');
+  assert.ok(/_winLogTagged/.test(srv) && /kind === 'win' && _winLogTagged/.test(srv),
+    '缺少「列不可用就不打标」的降级开关');
+  assert.ok(/来源将判 unknown/.test(srv), '降级时未说明后果');
+});
+
 // ── ④ 闸门：评估侧读数据来源，准入侧复核 ─────────────────────────────────────
 const ev = src('eval_harness.js');
 check('eval_harness 扫描留出集来源', () => {
-  assert.ok(/dataProv\.scanCsv\(FILE\)/.test(ev), '未扫描 CSV');
+  assert.ok(/dataProv\.scanCsv\(FILE[,)]/.test(ev), '未扫描 CSV');
   assert.ok(/留出集来源 = real-db-reallog/.test(ev), '缺少数据来源门槛');
   assert.ok(/data_provenance: dataProvLabel/.test(ev), '评估产物未落 data_provenance');
 });
@@ -90,10 +176,47 @@ check('checkDataProvenance：缺字段不默认放行', () =>
   assert.strictEqual(gate.checkDataProvenance({}).code, 'EVAL_NO_DATA_PROVENANCE'));
 
 // ── ⑤ CSV 扫描：真实 / 合成 / 无列 三种判定 ──────────────────────────────────
+// ── ⑤ 训练侧：来源由数据决定，`--real` 退化为断言（2026-11-15）──────────────
+// 此前 finetune.js 是 `if (args.real) spec.provenance = 'real-db-reallog'` ——
+// 权重来源由命令行开关自述，数据和人话不一致时赢的是人话。下面四条盯住这个反转。
+const ML = path.join(ROOT, '..', 'ml-pipeline');
+const mlOn = fs.existsSync(path.join(ML, 'finetune.js'));
+const gmSrc = src('ml/model_gate.js');
+check('model_gate 对账训练侧 data_scan', () =>
+  assert.ok(/TRAINED_ON_UNTRUSTED_DATA/.test(gmSrc) && /spec\.data_scan/.test(gmSrc),
+    '缺少「自称真实却带着不可信行」的拒绝码'));
+check('data_scan 形状统一（门禁只读 rows，不再兜底 total）', () =>
+  assert.ok(!/\.total\b/.test(gmSrc) && /scan\.rows/.test(gmSrc),
+    '门禁仍在 fallback 到 total，或没有读自证材料的 rows'));
+check('model_gate 不再按文件路径容忍缺来源', () =>
+  assert.ok(/waiverFor\(/.test(gmSrc) && !/legacy_data_provenance/.test(gmSrc)
+    && /EVAL_DATA_PROVENANCE_WAIVER_EXPIRED/.test(src('ml/data_provenance.js')),
+    '仍是路径容忍或没有到期拒绝码'));
+
+if (mlOn) {
+  const ft = src('../ml-pipeline/finetune.js');
+  const tr = src('../ml-pipeline/train.js');
+  check('finetune 不再凭 --real 直写 provenance', () =>
+    assert.ok(!/if \(args\.real\) spec\.provenance = 'real-db-reallog'/.test(ft), '仍在硬编码'));
+  check('finetune 按 CSV 的 provenance 列判定', () =>
+    assert.ok(/scanCsv\(file[,)]/.test(ft) && /dataScan\.status === 'trusted'/.test(ft), '未按数据判定'));
+  check('finetune 来源矛盾时 exit 4，不产出权重', () =>
+    assert.ok(/拒绝产出[\s\S]{0,260}process\.exit\(4\)/.test(ft), '缺少 fail-closed 分支'));
+  check('finetune 产物写 data_scan（供 model_gate 对账）', () =>
+    assert.ok(/model\.spec\.data_scan\s*=/.test(ft)));
+  check('train 的 reallog 分支同口径（不再按路径猜）', () =>
+    assert.ok(/dataScan = await scanCsv\(file\)/.test(tr) && !/_rp/.test(tr)));
+} else {
+  console.log('SKIP 训练侧静态断言（ml-pipeline 不在位，单仓库模式）');
+}
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prov-'));
 const write = (name, body) => { const p = path.join(tmp, name); fs.writeFileSync(p, body); return p; };
 const trustedCsv = write('trusted.csv',
-  'clicked,provenance\n1,real-db-reallog\n0,real-db-reallog\n1,\n');      // 空值=历史行
+  'clicked,provenance\n1,real-db-reallog\n0,real-db-reallog\n');
+// 一行没打标就整份不可信（2026-11-17）：没打标 = 无法证明来源，不能靠“其余行都是真的”推断
+const untaggedCsv = write('untagged.csv',
+  'clicked,provenance\n1,real-db-reallog\n0,\n');
 const ruleCsv = write('rule.csv',
   'clicked,provenance\n1,rule-synthetic\n0,rule-synthetic\n1,real-db-reallog\n');
 const weirdCsv = write('weird.csv', 'clicked,provenance\n1,foo-bar\n');
@@ -105,10 +228,16 @@ const legacyCsv = write('legacy.csv', 'industry,goal,clicked\nx,y,1\nx,z,0\n');
   const c = await dataProv.scanCsv(weirdCsv);
   const d = await dataProv.scanCsv(legacyCsv);
 
-  await checkAsync('真实回流文件判定 trusted（含空标记历史行）', () => {
+  await checkAsync('真实回流文件判定 trusted', () => {
     assert.strictEqual(a.status, 'trusted');
-    assert.strictEqual(a.total, 3);
+    assert.strictEqual(a.total, 2);
     assert.strictEqual(a.untrusted, 0);
+  });
+  await checkAsync('混进行没打标 → 整份 untrusted（空标记计 untrusted）', async () => {
+    const s = await dataProv.scanCsv(untaggedCsv);
+    assert.strictEqual(s.status, 'untrusted');
+    assert.strictEqual(s.untrusted, 1);
+    assert.strictEqual(s.dominant, 'unknown');
   });
   await checkAsync('规则合成文件判定 untrusted 且指名 rule-synthetic', () => {
     assert.strictEqual(b.status, 'untrusted');
@@ -123,6 +252,229 @@ const legacyCsv = write('legacy.csv', 'industry,goal,clicked\nx,y,1\nx,z,0\n');
     assert.strictEqual(d.status, 'unverified');
     assert.strictEqual(d.hasColumn, false);
   });
+
+  // ── ⑥ 豁免声明：可过期 / 有 scope / 到期指向替代产物 ──────────────────────
+  const PROD_EVAL = path.join(ROOT, 'models', 'production.eval.json');
+  await checkAsync('豁免未过期时放行已声明的冻结产物', () => {
+    const w = dataProv.waiverFor(PROD_EVAL, Date.parse('2026-11-15T00:00:00Z'));
+    assert.strictEqual(w.ok, true, w.detail);
+    assert.ok(w.expires_in_days > 0, '剩余天数应 > 0');
+  });
+  await checkAsync('豁免过期后拒绝，并指向替代产物', () => {
+    const w = dataProv.waiverFor(PROD_EVAL, Date.parse('2027-02-13T00:00:00Z'));
+    assert.strictEqual(w.ok, false);
+    assert.strictEqual(w.code, 'EVAL_DATA_PROVENANCE_WAIVER_EXPIRED');
+    assert.ok(/baseline_current\.eval\.json/.test(w.detail), '未指出该换成哪份');
+  });
+  await checkAsync('豁免只覆盖已声明的文件，其它产物仍拒', () => {
+    const w = dataProv.waiverFor(path.join(tmp, 'x.eval.json'), Date.now());
+    assert.strictEqual(w.ok, false);
+    assert.strictEqual(w.code, 'EVAL_NO_DATA_PROVENANCE');
+  });
+  await checkAsync('快照豁免状态带剩余天数与到期标记', () => {
+    const list = dataProv.waiverStatus(Date.parse('2026-11-15T00:00:00Z'));
+    assert.ok(Array.isArray(list) && list.length >= 1);
+    assert.ok(list.every(w => typeof w.expires_in_days === 'number' && w.expired === false));
+  });
+  await checkAsync('model_gate：自称真实但训练扫描不可信 → TRAINED_ON_UNTRUSTED_DATA', () => {
+    const prod = JSON.parse(fs.readFileSync(path.join(ROOT, 'models', 'production.esmm.json'), 'utf8'));
+    const w = JSON.parse(JSON.stringify(prod));
+    w.spec.data_scan = { rows: 10, trusted: 0, untrusted: 10, by_provenance: { 'rule-synthetic': 10 } };
+    const p = path.join(tmp, 'trained_untrusted.esmm.json');
+    fs.writeFileSync(p, JSON.stringify(w));
+    const r = gate.admit(p, { evalPath: PROD_EVAL });
+    assert.strictEqual(r.ok, false);
+    assert.strictEqual(r.code, 'TRAINED_ON_UNTRUSTED_DATA', r.code + ' / ' + r.detail);
+  });
+  if (mlOn) {
+    await checkAsync('真跑 finetune：rule-synthetic CSV + --real → exit 4 且无产物', () => {
+      const csv = write('run_rule.csv',
+        'clicked,converted,provenance\n1,0,rule-synthetic\n0,0,rule-synthetic\n');
+      const out = path.join(tmp, 'must_not_exist.esmm.json');
+      const r = spawnSync(process.execPath, ['finetune.js', '--data', 'reallog', '--file', csv,
+        '--real', '--limit', '10', '--epochs', '1', '--out', out], { cwd: ML, encoding: 'utf8' });
+      assert.strictEqual(r.status, 4,
+        'exit=' + r.status + ' stderr=' + String(r.stderr || '').slice(0, 300));
+      assert.ok(!fs.existsSync(out), '不该写出权重');
+      assert.ok(/拒绝产出/.test(String(r.stderr || '')), '没给出拒绝原因');
+    });
+  } else {
+    console.log('SKIP 训练侧真跑（ml-pipeline 不在位，单仓库模式）');
+  }
+
+  // ── ⑦ 数据集指纹 / 训练-评估对账 / 列缺失 fail-closed / 留出去泄漏 ──────────
+  const dsA = write('ds_a.csv', 'clicked,provenance\n1,real-db-reallog\n0,real-db-reallog\n');
+  const dsB = write('ds_b.csv', 'clicked,provenance\n1,real-db-reallog\n1,real-db-reallog\n');
+  const scanA1 = await dataProv.scanCsv(dsA);
+  const scanA2 = await dataProv.scanCsv(dsA);
+  const scanB = await dataProv.scanCsv(dsB);
+
+  await checkAsync('dataset_id 是内容指纹：同文件同 id、内容一变就变', () => {
+    assert.ok(/^ds_[0-9a-f]{16}$/.test(scanA1.dataset_id), scanA1.dataset_id);
+    assert.strictEqual(scanA1.dataset_id, scanA2.dataset_id);
+    assert.notStrictEqual(scanA1.dataset_id, scanB.dataset_id);
+  });
+  await checkAsync('没有 provenance 列也照样算得出 dataset_id（仍判 unverified）', async () => {
+    const s = await dataProv.scanCsv(write('ds_nocol.csv', 'industry,goal,clicked\ng,CPM,1\n'));
+    assert.strictEqual(s.hasColumn, false);
+    assert.strictEqual(s.status, 'unverified');
+    assert.ok(/^ds_/.test(s.dataset_id), '缺列时仍应有指纹，否则无法对账');
+  });
+  await checkAsync('model_gate：评估与训练的数据集指纹不一致 → EVAL_DATASET_MISMATCH', () => {
+    const prod = JSON.parse(fs.readFileSync(path.join(ROOT, 'models', 'production.esmm.json'), 'utf8'));
+    const w = JSON.parse(JSON.stringify(prod));
+    w.spec.data_scan = { dataset_id: 'ds_aaaaaaaaaaaaaaaa', rows: 10, trusted: 10, untrusted: 0 };
+    const wp = write('ds_mismatch.esmm.json', JSON.stringify(w));
+    const ep = write('ds_mismatch.eval.json', JSON.stringify({
+      data_provenance: 'real-db-reallog', pass: true,
+      data_scan: { dataset_id: 'ds_bbbbbbbbbbbbbbbb', rows: 10, trusted: 10, untrusted: 0 },
+      metrics: { auc_ctr: 0.9, auc_cvr: 0.7, ece_ctr_calibrated: 0.01 },
+    }));
+    const r = gate.admit(wp, { evalPath: ep });
+    assert.strictEqual(r.code, 'EVAL_DATASET_MISMATCH', r.code + ' / ' + r.detail);
+  });
+  await checkAsync('model_gate：标签与自带 data_scan 矛盾 → EVAL_DATA_SCAN_UNTRUSTED', () => {
+    const prod = JSON.parse(fs.readFileSync(path.join(ROOT, 'models', 'production.esmm.json'), 'utf8'));
+    const w = JSON.parse(JSON.stringify(prod));
+    w.spec.data_scan = { rows: 10, trusted: 10, untrusted: 0 };
+    const wp = write('ds_scan.esmm.json', JSON.stringify(w));
+    const ep = write('ds_scan.eval.json', JSON.stringify({
+      data_provenance: 'real-db-reallog', pass: true,
+      data_scan: { rows: 10, trusted: 6, untrusted: 4, by_provenance: { 'rule-synthetic': 4 } },
+      metrics: { auc_ctr: 0.9, auc_cvr: 0.7, ece_ctr_calibrated: 0.01 },
+    }));
+    const r = gate.admit(wp, { evalPath: ep });
+    assert.strictEqual(r.code, 'EVAL_DATA_SCAN_UNTRUSTED', r.code + ' / ' + r.detail);
+  });
+
+  // ── ⑦-b holdout 指纹：整份文件相同 ≠ 评的是同一批行（2026-11-18）──────────
+  await checkAsync('holdout_id 只圈窗口内的行：同窗口稳定、换 offset 就变、整份指纹不受影响', async () => {
+    const w0 = await dataProv.scanCsv(dsA, { from: 0, to: 1 });
+    const w0b = await dataProv.scanCsv(dsA, { from: 0, to: 1 });
+    const w1 = await dataProv.scanCsv(dsA, { from: 1, to: 2 });
+    const whole = await dataProv.scanCsv(dsA);
+    assert.ok(/^ho_[0-9a-f]{16}$/.test(w0.holdout_id), w0.holdout_id);
+    assert.strictEqual(w0.holdout_id, w0b.holdout_id, '同窗口应稳定');
+    assert.notStrictEqual(w0.holdout_id, w1.holdout_id, '换 offset 必须换 id');
+    assert.strictEqual(w0.dataset_id, whole.dataset_id, '整份指纹不该被窗口影响');
+    assert.strictEqual(w0.holdoutRows, 1);
+    assert.strictEqual(whole.holdout_id, '', '没圈窗口就不该给出一个可比的 id');
+    assert.deepStrictEqual(dataProv.toDataScan(w0).window, { offset: 0, limit: 1 });
+  });
+  const gateWith = (wScan, evScan) => {
+    const prod = JSON.parse(fs.readFileSync(path.join(ROOT, 'models', 'production.esmm.json'), 'utf8'));
+    const w = JSON.parse(JSON.stringify(prod));
+    w.spec.data_scan = wScan;
+    const wp = write('ho_w.esmm.json', JSON.stringify(w));
+    const ep = write('ho_ev.eval.json', JSON.stringify({
+      data_provenance: 'real-db-reallog', pass: true, data_scan: evScan,
+      metrics: { auc_ctr: 0.9, auc_cvr: 0.7, ece_ctr_calibrated: 0.01 },
+    }));
+    return gate.admit(wp, { evalPath: ep });
+  };
+  await checkAsync('model_gate：同一份文件但评估窗口不同 → EVAL_HOLDOUT_MISMATCH', () => {
+    const r = gateWith(
+      { dataset_id: 'ds_aaaaaaaaaaaaaaaa', holdout_id: 'ho_1111111111111111', window: { offset: 5000, limit: 1000 }, rows: 6000, trusted: 6000, untrusted: 0 },
+      { dataset_id: 'ds_aaaaaaaaaaaaaaaa', holdout_id: 'ho_2222222222222222', window: { offset: 6000, limit: 30000 } });
+    assert.strictEqual(r.code, 'EVAL_HOLDOUT_MISMATCH', r.code + ' / ' + r.detail);
+  });
+  await checkAsync('model_gate：权重声明了留出段、评估没声明行区间 → EVAL_HOLDOUT_UNVERIFIED', () => {
+    const r = gateWith(
+      { dataset_id: 'ds_aaaaaaaaaaaaaaaa', holdout_id: 'ho_1111111111111111', rows: 6000, trusted: 6000, untrusted: 0 },
+      { dataset_id: 'ds_aaaaaaaaaaaaaaaa' });
+    assert.strictEqual(r.code, 'EVAL_HOLDOUT_UNVERIFIED', r.code + ' / ' + r.detail);
+  });
+  await checkAsync('model_gate：窗口一致时不被 holdout 闻拦住', () => {
+    const r = gateWith(
+      { dataset_id: 'ds_aaaaaaaaaaaaaaaa', holdout_id: 'ho_1111111111111111', window: { offset: 5000, limit: 1000 }, rows: 6000, trusted: 6000, untrusted: 0 },
+      { dataset_id: 'ds_aaaaaaaaaaaaaaaa', holdout_id: 'ho_1111111111111111', window: { offset: 5000, limit: 1000 } });
+    assert.notStrictEqual(r.code, 'EVAL_HOLDOUT_MISMATCH', r.code);
+    assert.notStrictEqual(r.code, 'EVAL_HOLDOUT_UNVERIFIED', r.code);
+  });
+  if (mlOn) {
+    check('渲染产物：评估圈 offset/limit，训练圈自己的留出段', () => {
+      assert.ok(/scanCsv\(FILE, \{ from: OFFSET, to: OFFSET \+ LIMIT \}\)/.test(src('eval_harness.js')),
+        'eval_harness 没按窗口算 holdout_id');
+      assert.ok(/scanCsv\(file, HOLDOUT > 0 \? \{ from: trainN, to: totalRows \} : undefined\)/.test(src('../ml-pipeline/finetune.js')),
+        'finetune 没把留出段圈进 holdout_id');
+    });
+  }
+
+  // ── ⑧ 只有一份判定内核：运行时侧不得再自带一份实现（否则又会漂开）───────────
+  check('运行时侧不再自带 scanCsv/provenanceOf 实现（走 provenance_core 快照）', () => {
+    const dpSrc = src('ml/data_provenance.js');
+    assert.ok(/require\('\.\/provenance_core'\)/.test(dpSrc), '未引用快照内核');
+    assert.ok(!/function scanCsv|function provenanceOf/.test(dpSrc), '仍在自己实现判定逻辑');
+  });
+
+  await checkAsync('toDataScan 统一字段名：对外只认 rows，不再有 total', () => {
+    const s = dataProv.toDataScan(scanA1);
+    assert.strictEqual(s.rows, scanA1.total);
+    assert.ok(!('total' in s), '规范化后不应保留 total 字段');
+    assert.strictEqual(s.has_provenance_column, true);
+    assert.strictEqual(s.rows, 2);
+  });
+
+  if (mlOn) {
+    const pre = require(path.join(ML, 'preprocess.js'));
+    await checkAsync('训练侧：CSV 缺必需列 → 拒绝训练（不再静默补 0）', async () => {
+      const bad = write('missing_freq.csv',
+        'industry,goal,channel,creative,adunit,os,ctag,bid,hour,crowd,camp_ctr,cre_ctr,pub_ctr,dow,pub_adnet,clicked,converted\n'
+        + 'g,CPM,display,banner,au1,ios,t1,2,3,2,0.2,0.1,0.1,3,2,1,0\n');
+      await assert.rejects(() => pre.READERS.reallog(bad, 10, () => {}), /缺少必需列.*freq/);
+    });
+    await checkAsync('两端对同一文件算出同一个 dataset_id（训练侧↔门禁侧）', async () => {
+      // 用 path.join 而不是字面量 ../ml-pipeline/...：CORE 套件禁止跨仓库字面量 require（C28）。
+      const provMl = require(path.join(ML, 'provenance.js'));
+      const a = await provMl.scanCsv(dsA);
+      assert.strictEqual(a.dataset_id, scanA1.dataset_id,
+        '训练侧 ' + a.dataset_id + ' ≠ 门禁侧 ' + scanA1.dataset_id);
+    });
+    await checkAsync('真跑 finetune：留出段同组行被剔出训练（group_purge）', () => {
+      const cols = 'industry,goal,channel,creative,adunit,os,ctag,bid,hour,crowd,freq,camp_ctr,cre_ctr,pub_ctr,dow,pub_adnet,clicked,converted,provenance,group_key';
+      const rows = [
+        'g,CPM,display,banner,au1,ios,t1,2,3,2,0.3,0.2,0.1,0.1,3,2,1,0,real-db-reallog,A',
+        'g,CPM,display,banner,au1,ios,t1,2,4,2,0.4,0.2,0.1,0.1,4,2,0,0,real-db-reallog,B',
+        'g,CPM,display,banner,au1,ios,t1,3,5,3,0.2,0.3,0.1,0.1,5,3,1,0,real-db-reallog,A',
+        'g,CPM,display,banner,au1,ios,t1,3,6,3,0.5,0.3,0.1,0.1,6,3,0,0,real-db-reallog,C',
+        'g,CPM,display,banner,au1,ios,t1,4,7,4,0.3,0.4,0.2,0.1,1,4,1,1,real-db-reallog,A',
+        'g,CPM,display,banner,au1,ios,t1,4,8,4,0.4,0.4,0.2,0.1,2,4,0,0,real-db-reallog,C',
+      ];
+      const csv = write('purge.csv', [cols].concat(rows).join('\n'));
+      const out = path.join(tmp, 'purge.esmm.json');
+      const r = spawnSync(process.execPath, ['finetune.js', '--data', 'reallog', '--file', csv,
+        '--holdout', '2', '--epochs', '1', '--out', out], { cwd: ML, encoding: 'utf8' });
+      assert.strictEqual(r.status, 0,
+        'exit=' + r.status + ' stderr=' + String(r.stderr || '').slice(0, 300));
+      const a = JSON.parse(fs.readFileSync(out, 'utf8'));
+      const gp = a.spec.data_scan.group_purge;
+      assert.strictEqual(gp.available, true, '应识别出 group_key 可用');
+      assert.strictEqual(gp.holdout_groups, 2, '留出段应是 {A,C} 两个 group');
+      assert.strictEqual(gp.purged_rows, 3, '训练集应剔除 A×2 + C×1 共 3 行');
+      assert.strictEqual(gp.holdout_ungrouped, 0, '本例留出段没有空 group');
+      assert.ok(/^ds_/.test(a.spec.data_scan.dataset_id), '产物应带数据集指纹');
+    });
+    await checkAsync('真跑 finetune：group_key 为空的行不会被 purge 绕过', () => {
+      const cols = 'industry,goal,channel,creative,adunit,os,ctag,bid,hour,crowd,freq,camp_ctr,cre_ctr,pub_ctr,dow,pub_adnet,clicked,converted,provenance,group_key';
+      const mk = (g) => 'g,CPM,display,banner,au1,ios,t1,2,3,2,0.3,0.2,0.1,0.1,3,2,' + (g === 'A' ? '1,0' : '0,0')
+        + ',real-db-reallog,' + g;
+      // 训练行 0..3 的 group = A, B, <空>, C；留出段 4..5 = A, <空>
+      const rows = [mk('A'), mk('B'), mk(''), mk('C'), mk('A'), mk('')];
+      const csv = write('purge_empty.csv', [cols].concat(rows).join('\n'));
+      const out = path.join(tmp, 'purge_empty.esmm.json');
+      const r = spawnSync(process.execPath, ['finetune.js', '--data', 'reallog', '--file', csv,
+        '--holdout', '2', '--epochs', '1', '--out', out], { cwd: ML, encoding: 'utf8' });
+      assert.strictEqual(r.status, 0,
+        'exit=' + r.status + ' stderr=' + String(r.stderr || '').slice(0, 300));
+      const gp = JSON.parse(fs.readFileSync(out, 'utf8')).spec.data_scan.group_purge;
+      assert.strictEqual(gp.holdout_ungrouped, 1, '留出段应识别出 1 行空 group');
+      assert.strictEqual(gp.holdout_groups, 1, '非空 group 只有 A');
+      assert.strictEqual(gp.purged_rows, 2, '训练集应剔除 A×1 + 空×1 共 2 行');
+      assert.ok(/留出段有 1 行 group_key 为空/.test(String(r.stderr || '')), '应明说空 group 的剔除原因');
+    });
+  } else {
+    console.log('SKIP 训练侧新断言（ml-pipeline 不在位）');
+  }
 
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
 

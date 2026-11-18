@@ -34,11 +34,15 @@ function countTopLevelItems(src, open) {
 }
 
 const server = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-const cols = (server.match(/\(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,feat_ml,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner,traffic_class,nn_ctr_raw,nn_cvr_raw\)/) || [''])[0];
+// 列定义与拼装逻辑已抽到 ml/win_log_insert.js（纯函数，有行为单测）；这里继续盯住它的字面量
+const ins = fs.readFileSync(path.join(ROOT, 'ml', 'win_log_insert.js'), 'utf8');
+const cols = (ins.match(/\(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,feat_ml,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner,traffic_class,nn_ctr_raw,nn_cvr_raw\)/) || [''])[0];
 const colCount = cols ? cols.slice(1, -1).split(',').length : 0;
-ok('server.js win 列定义恰为 23 列', colCount === 23, 'cols=' + colCount);
-ok('server.js 声明 WIN_LOG_COLS=23', /const WIN_LOG_COLS = 23;/.test(server));
+ok('win 列定义恰为 23 列（ml/win_log_insert.js）', colCount === 23, 'cols=' + colCount);
+ok('列数常量与列定义一致', /const WIN_COLS_N = 23;/.test(ins));
 ok('flushLog 有列数异常护栏', /log_flush_shape_mismatch/.test(server));
+// 来源是否贴对行、列与参数是否成对、server 是否真走构造器 —— 这些是【行为】，
+// 交给 scripts/verify_win_log_insert.js 真跑断言（本套件只管“行是什么形状”，不重复验行为）。
 
 const files = fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && !f.startsWith('_probe_'));
 let producers = 0;

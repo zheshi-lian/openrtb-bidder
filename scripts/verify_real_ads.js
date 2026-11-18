@@ -144,7 +144,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const _spend = { wins: 0, micros: 0, campaigns: new Map() };
 async function bid(br) {
   const r = await fetch(BASE + '/ssp/bid', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(br),
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-write': '1' }, body: JSON.stringify(br),
   });
   const j = await r.json();
   try {

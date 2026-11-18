@@ -623,7 +623,8 @@ app.get('/api/analytics/reach', security.requireAuth('admin', 'advertiser', 'pub
 app.get('/api/ops/impression-coverage', security.requireAuth('admin'), async (req, res) => {
   try {
     const days = clampInt(req.query.days, 1, 90, 7);
-    const BASE = 'FROM bid_win_log WHERE billable=1 AND is_test=0 AND created_at > NOW() - INTERVAL ? DAY';
+    // is_test 可空：历史行有 NULL（列是后续 ALTER 加的）。NULL 不是"测试"，与对账/管线健康同口径。
+    const BASE = 'FROM bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at > NOW() - INTERVAL ? DAY';
     // confirmed 必须兼容旧数据：2026-11-19 之前 SDK 只在测量完成时回 vw（写 viewable），
     // 没有 imp_seen_at。若只认 imp_seen_at，历史行会永久显示 0 确认、口径在切换日断层。
     // viewable 非空 = 客户端确实收到过曝光信标（渲染已发生），与 imp_seen_at 同义。

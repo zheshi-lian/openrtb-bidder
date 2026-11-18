@@ -228,7 +228,7 @@ async function del(path, headers) {
       user: { id: 'gap-e3-user' },
       at: 2,
     };
-    const bid = await post('/ssp/bid', bidReq, { 'X-Api-Key': pubKey, 'Content-Type': 'application/json', 'X-Forwarded-For': '223.104.3.41' });
+    const bid = await post('/ssp/bid', bidReq, { 'X-Api-Key': pubKey, 'x-test-write': '1', 'Content-Type': 'application/json', 'X-Forwarded-For': '223.104.3.41' });
     const ext = ((bid.body || {}).ext) || {};
     const rt = ext.intent_rt || ((((bid.body || {}).seatbid || [])[0] || {}).bid || [])[0] || {};
     const rtObj = ext.intent_rt || (((rt.ext) || {}).intent_rt);

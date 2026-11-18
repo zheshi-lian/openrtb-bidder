@@ -17,7 +17,7 @@ const CPC = 100;
 function req(method, path, body, key) {
   return new Promise((resolve) => {
     const data = body ? JSON.stringify(body) : null;
-    const h = { 'Content-Type': 'application/json' };
+    const h = { 'Content-Type': 'application/json', 'x-test-write': '1' };
     if (key) h['X-Api-Key'] = key;
     if (data) h['Content-Length'] = Buffer.byteLength(data);
     const r = http.request({ host: '127.0.0.1', port: 8080, path, method, headers: h }, (res) => {

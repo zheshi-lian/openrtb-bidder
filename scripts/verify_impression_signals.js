@@ -47,6 +47,13 @@ check('SDK 不会把 finish(0) 退化成重复的 render（no-op 导致 viewable
   const fn = sdk.slice(sdk.indexOf('var finish = function (vw)'), sdk.indexOf('var finish = function (vw)') + 400);
   if (/else\s+sendRender\(\)/.test(fn)) throw new Error('finish(0) 仍复用 sendRender（会静默丢可见性结论）');
 });
+check('媒体关闭可见性测量时不得虚报可见（只保留渲染确认）', () => {
+  // 不测量就只能缺席：viewable 保持 NULL。把"没测"报成"可见"会污染可见率，
+  // 而这个数字同时被媒体与广告主用来判断版位质量。
+  const seg = sdk.slice(sdk.indexOf('if (cfg.viewable === false)'), sdk.indexOf('if (cfg.viewable === false)') + 200);
+  if (/sendViewable\s*\(/.test(seg)) throw new Error('viewable:false 仍在发 vw=1');
+  must(seg, 'return', '关闭测量后直接返回');
+});
 check('SDK 先发 render 再做可见性观察（覆盖率不被 below-fold 拖死）', () => {
   const iRender = sdk.indexOf('sendRender();   // 渲染确认不受可见性测量影响');
   const iObs = sdk.indexOf("typeof global.IntersectionObserver === 'undefined'");
@@ -73,6 +80,9 @@ check('服务端计数器按曝光去重（render 不因后续 viewable 重复�
 // ── ③ 覆盖率端点：confirmed 兼容旧数据 / 生产口径剔除非投放流量 ──────
 check('coverage confirmed 兼容旧 SDK（viewable 非空也算确认）', () => {
   must(reports, 'SUM(imp_seen_at IS NOT NULL OR viewable IS NOT NULL) confirmed', 'confirmed 口径');
+});
+check('coverage 的 is_test 口径与对账一致（NULL 不算测试行）', () => {
+  must(reports, "billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at > NOW() - INTERVAL ? DAY", 'coverage is_test 口径');
 });
 check('coverage production 剔除 demo/internal/bot', () => {
   must(reports, "['demo', 'internal', 'bot'].indexOf(String(x.k)) < 0", 'production 过滤');

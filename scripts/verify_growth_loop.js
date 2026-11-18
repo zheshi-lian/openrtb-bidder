@@ -97,7 +97,7 @@ const ok = (name, cond, extra) => { if (cond) { PASS++; console.log('  PASS ' + 
       imp: [{ id: 'loopimp-' + tag + '-' + Date.now(), bidfloor: 0.5, secure: 1, ext: { ad_type: 'banner', publisher: PUB, cat: 'all' } }],
     };
     const r = await (await fetch(BASE + '/ssp/bid', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': IP }, body: JSON.stringify(br),
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-write': '1', 'X-Forwarded-For': IP }, body: JSON.stringify(br),
     })).json();
     const bid = r.seatbid && r.seatbid[0] && r.seatbid[0].bid && r.seatbid[0].bid[0];
     return { r, bid, cid: bid ? Number(bid.cid || (bid.ext && bid.ext.cid) || 0) : 0, impid: bid ? bid.impid : '' };

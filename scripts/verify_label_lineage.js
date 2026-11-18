@@ -22,7 +22,7 @@ const read = r => fs.readFileSync(path.join(ROOT, r), 'utf8');
 ok('A1 只信任真实回流', dp.TRUSTED.length === 1 && dp.TRUSTED[0] === dp.REAL);
 ok('A2 规则标记映射为不可信', dp.provenanceOf(dp.RULE_MARKER) === dp.RULE && !dp.isTrusted(dp.RULE));
 ok('A3 synthetic 不可信', !dp.isTrusted(dp.provenanceOf('sim-verify')));
-ok('A4 空标记只按历史真实行解释（唯一默认放行）', dp.provenanceOf('') === dp.REAL);
+ok('A4 没打标一律 unknown（2026-11-17 取消默认放行）', dp.provenanceOf('') === dp.UNKNOWN && !dp.isTrusted(dp.UNKNOWN));
 ok('A5 认不出的标记一律 unknown', dp.provenanceOf('something-else') === dp.UNKNOWN && !dp.isTrusted(dp.UNKNOWN));
 
 // B. 三层接线：写 → 导 → 门
@@ -32,10 +32,11 @@ ok('B1 写：生成器落 rule-synth 标记', /dataProv\.RULE_MARKER/.test(gen) 
 ok('B2 导：导出按行透传来源，不写死', /dataProv\.provenanceOf\(w\[dataProv\.MARKER_COLUMN\]\)/.test(exp)
   && !/'real-db-reallog',\s*labelSourceByImp/.test(exp));
 ok('B3 导：来源分布进日志且不可信行明确告警', /provCount\[prov\]/.test(exp) && /不是真实回流/.test(exp));
-ok('B4 门：eval_harness 扫 CSV 来源', /dataProv\.scanCsv\(FILE\)/.test(harness) && /留出集来源/.test(harness));
+ok('B4 门：eval_harness 扫 CSV 来源', /dataProv\.scanCsv\(FILE[,)]/.test(harness) && /留出集来源/.test(harness));
 ok('B5 门：model_gate 复核评估产物的数据来源', /checkDataProvenance/.test(gate) && /EVAL_DATA_PROVENANCE_NOT_TRUSTED/.test(gate));
-ok('B6 门：历史产物缺字段只记 warn，不踢下线',
-  /legacy_data_provenance/.test(gate) && /EVAL_NO_DATA_PROVENANCE/.test(gate));
+ok('B6 门：历史产物缺字段只按【可过期豁免】放行，不是按文件路径容忍',
+  /waiverFor\(/.test(gate) && /EVAL_DATA_PROVENANCE_WAIVER_EXPIRED/.test(read('ml/data_provenance.js'))
+  && /EVAL_WAIVERS/.test(read('ml/data_provenance.js')) && !/legacy_data_provenance/.test(gate));
 
 // C. 旧快照的真实判定
 (async () => {

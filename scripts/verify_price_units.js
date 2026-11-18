@@ -93,5 +93,35 @@ check('平滑转化率：1 个转化不会把 5 曝光素材顶过 3 转化/300 
   assert.ok(loop.convScore(1, 5) < loop.convScore(3, 300));
 });
 
+// ── ⑥ 用户级收益（adrevenue）不得对 price_micros 二次 ÷1000 ─────────────
+// 2026-11-19：rowOf() 曾写 Math.round(price_micros/1000) 注释为「CPM micros → 单次曝光 micros」，
+// 但 bid_win_log.price_micros 本身就是单次曝光 micros（price_units.js ①）。结果
+// /api/publisher/adrevenue/user-level 的 revenue_cny / publisher_revenue_cny / revenue_usd
+// 全部低报 1000 倍：¥12 CPM 的一次曝光只报 ¥0.000012，MMP 侧 LTV 直接失真。
+const RECON = path.join(__dirname, '..', 'routes_reconciliation.js');
+const recon = fs.readFileSync(RECON, 'utf8');
+check('adrevenue rowOf 不对 price_micros 再 ÷1000（单次曝光 micros → 元 = ÷1e6）', () => {
+  const i = recon.indexOf('const grossMicros');
+  assert.ok(i > 0, '找不到 grossMicros 计算');
+  const seg = recon.slice(i, i + 300);
+  assert.ok(/Number\(w\.price_micros\)/.test(seg), '应直接取 price_micros');
+  assert.ok(!/price_micros\)\s*\/\s*1000/.test(seg), '禁止对单次曝光 micros 再 ÷1000');
+  assert.ok(!/Math\.round\(Number\(w\.price_micros\)\s*\/\s*1e3/.test(seg), '禁止 1e3 变体');
+});
+check('adrevenue 收益数量级正确（¥12 CPM 单次曝光 = ¥0.012）', () => {
+  // 12000 micros/曝光 ÷ 1e6 = 0.012 元；旧口径 ÷1000 后只有 0.000012 元。
+  const grossMicros = 12000;
+  assert.strictEqual(grossMicros / 1e6, 0.012);
+  assert.strictEqual(u.winMicrosToCpmCny(grossMicros), 12);
+});
+check('adrevenue CSV 导出：未测量的 viewable 不得写成 0', () => {
+  // viewable IS NULL = 没测（既非可见也非不可见）。导成 0 会污染下游可见率。
+  const i = recon.indexOf('viewable: w.viewable');
+  assert.ok(i > 0, '找不到 viewable 字段');
+  const seg = recon.slice(i - 120, i + 160);
+  assert.ok(/w\.viewable == null/.test(seg), '必须先判 NULL');
+  assert.ok(/null/.test(seg), 'NULL 应透传 null（CSV 侧映射为空串）');
+});
+
 console.log(`\n通过 ${pass} / 失败 ${fail}`);
 process.exit(0);   // 与 verify_bid_units 同纪律：交给 run_regression 按 PASS/FAIL 行判定

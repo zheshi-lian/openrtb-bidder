@@ -61,6 +61,11 @@ const attribution = require('./attribution'); // 多触点归因 + 浏览归因 
 const creativeAuto = require('./creative');  // 可玩广告 / DCO / 静图转视频 / 多语言
 const ml = require('./ml');                  // 特征平台 + 多目标 pLTV + 校准 + Bandit + 注册监控
 const neuralBridge = require('./ml/neural_bridge');  // 离线预训练权重(含阿里妈妈 CVR 头)接入在线出价，门控且默认回落 LR
+// 样本来源 SSOT（2026-11-17）：胜出行是训练样本的事实源，写入时必须显式打标 ——
+// 不再依赖「空标记 = 历史真实行」那个默认放行（label_source 的 DDL 默认值就是空串）。
+const dataProv = require('./ml/data_provenance');
+// 胜出行 INSERT 的构造器（纯函数，有 scripts/verify_win_log_insert.js 直接数参数）
+const winInsert = require('./ml/win_log_insert');
 const bidEng = require('./bid');             // 胜率模型 + bid shading + 限流 + deadline
 const metrics = require('./metrics');        // p50/p95/p99 分位数 + QPS + SLO
 const anticheat = require('./anticheat');    // 反作弊：设备/IP 去重 + Bot 检测 + 点击欺诈 + 黑名单
@@ -694,13 +699,20 @@ function recordSsp(gross, payout, publisher) {
 // 把 /ssp/bid 吞吐钉在百级 QPS。改为内存缓冲 + 定时/满批单条多值 INSERT（RTB 标准异步批量日志）。
 // 归因/点击/转化均为独立 HTTP 回调（人为延迟 ≫ 200ms 批量窗口），故无竞态。
 const LOG_BATCH_MAX = 300, LOG_FLUSH_MS = 200;
-// bid_win_log 固定 23 列；共享 200ms 缓冲里只要混入一条少列/串列行，整批 INSERT 就会参数错位。
-const WIN_LOG_COLS = 23;
+// bid_win_log 的行形状（23 列定义 / 列数 / 拼装）由 ml/win_log_insert.js 独占，
+// 这里不再保留第二份列数常量 —— 两份就会滞开，滞开时错的永远是线上那份。
+// 来源标记是否可用（2026-11-17）：只有 init() 确认 label_source 列存在，INSERT 才带上它。
+// 列补不出来就退回老 SQL —— 宁可这批行来源是 unknown（训练/评估会拒），
+// 也不能让竞价胜出行整批落库失败。
+let _winLogTagged = false;
 const _logBuf = { req: [], win: [] };
 let _logTimer = null;
-function enqueueLog(kind, row) {
+function enqueueLog(kind, row, source) {
   const buf = _logBuf[kind];
-  buf.push(row);
+  // 来源由【生产者显式声明】（2026-11-17）：缺省 = 没打标 = unknown。
+  // 只有 /ssp/bid 的真实竞价行能标 real-db-reallog；演示（routes_demo）与媒体自检
+  // （routes_publisher_extra）写的是“编出来的胜出”，必须显式标成别的（或干脆不标）。
+  buf.push(kind === 'win' ? { row, source: source == null ? '' : String(source) } : row);
   if (buf.length >= LOG_BATCH_MAX) { flushLog(kind); return; }
   if (!_logTimer) _logTimer = setTimeout(() => { _logTimer = null; flushLog('req'); flushLog('win'); }, LOG_FLUSH_MS);
 }
@@ -758,40 +770,38 @@ function flushAiFeature(winRows) {
 function flushLog(kind) {
   const buf = _logBuf[kind];
   if (!buf.length) return;
-  let rows = buf.splice(0, buf.length);
+  const items = buf.splice(0, buf.length);
+  // req 仍是裸数组；win 缓冲项是 { row, source }（来源随行入队，见 enqueueLog）
+  if (kind !== 'win') return insertRows('req', items);
   // 【P0】win 行形状护栏（2026-11-08）：bid_win_log 已扩到 23 列，而演示/媒体自检两条老路径
   // 仍按 18 列写入。共享 200ms 缓冲里只要混入一条短行，整批 INSERT 参数就错位、真实胜出行
   // （含 nn_*_raw 神经样本）一起丢。宁可丢弃畸形行并告警，也不能让好行陪葬。
-  if (kind === 'win') {
-    const valid = rows.filter(r => Array.isArray(r) && r.length === WIN_LOG_COLS);
-    if (valid.length !== rows.length) {
-      console.warn('[log-flush] 丢弃 ' + (rows.length - valid.length) + ' 条列数不等于 ' + WIN_LOG_COLS + ' 的 win 行');
-      try { metrics.incr('log_flush_shape_mismatch'); } catch (e) {}
-    }
-    rows = valid;
-    if (!rows.length) return;
+  // 形状过滤在 packWin 里一次循环完成，rows/srcs 天然同下标 —— 错一位就把来源贴到隔壁行。
+  const packed = winInsert.packWin(items);
+  if (packed.dropped) {
+    console.warn('[log-flush] 丢弃 ' + packed.dropped + ' 条列数不等于 ' + winInsert.WIN_COLS_N + ' 的 win 行');
+    try { metrics.incr('log_flush_shape_mismatch'); } catch (e) {}
   }
-  if (kind === 'win') flushAiFeature(rows);   // 特征随胜出行一起落，不额外占用热路径
+  if (!packed.rows.length) return;
+  flushAiFeature(packed.rows);   // 特征随胜出行一起落，不额外占用热路径
+  return insertRows('win', packed.rows, packed.srcs);
+}
+
+// 统一落库入口：SQL/参数由 ml/win_log_insert.js 构造（纯函数 + 单测），这里只负责执行与告警。
+// 那段代码两次出事都出在「列与参数对不上」，不能再靠读代码来保证。
+function insertRows(kind, rows, srcs) {
   const t = kind === 'req' ? 'bid_req_log' : 'bid_win_log';
-  // req 行第 4 列 is_test：测试请求单独计数，不进入生产填充率分母（媒体自检仍可看到）。
-  // billable：0 = 本条是重放/审计留痕，不计入报表分子、不参与分成；报表统一用 billable=1 过滤。
-  // product_key（2026-10-26）：产品维度归因列，SSP 请求/胜出行各带一份（详见 schema 处注释）。
-  // cats（2026-10-27）：请求侧生效品类并集（逗号分隔），品类库存覆盖/cat_missing_rate 的数据源。
-  // traffic_class（2026-11-01）：真人/代理流量分类（human/suspect/bot/unknown），反作弊门禁副产品，广告主报表透出真人曝光占比。
-  // feat_ml（2026-11-04 数据飞轮）：竞价决策用的 ml v4 29 维特征向量——点击/转化回流时
-  // attachLabel 用它回填带标签训练样本（feat 是旧单模型 8 维向量，维度不符 ml 特征空间，不可混用）。
-  // nn_ctr_raw/nn_cvr_raw（2026-11-06）：神经网决策时刻的未校准原始分，每次胜出都落一行。
-  // 它是 neural:* 校准器的整流样本源（ml_feature_log 是 20% 抽样，凑不够 200 条带标签样本）。
-  const ph = kind === 'req' ? '(?,?,?,?,?,?)' : '(' + Array(WIN_LOG_COLS).fill('?').join(',') + ')';
-  const sql = 'INSERT INTO ' + t + ' ' +
-    (kind === 'req' ? '(req_id,publisher,ad_unit_id,is_test,product_key,cats)'
-                    : '(campaign_id,creative_id,imp_id,req_id,price_micros,publisher,consent,feat,feat_ml,ad_unit_id,device_type,country,ad_format,os,device_model,device_id,is_test,billable,product_key,partner,traffic_class,nn_ctr_raw,nn_cvr_raw)') +
-    ' VALUES ' + rows.map(() => ph).join(',');
+  // 列的语义与拼装都在 ml/win_log_insert.js（注释只留那一份，别在调用点再写一遍）。
+  // 来源按行绑定：一批里真实成交与演示行可以共存，各自带自己的来源；列不可用则整列不加。
+  const tagged = kind === 'win' && _winLogTagged;
+  const q = kind === 'win'
+    ? winInsert.buildWinInsert(rows, srcs, tagged)
+    : winInsert.buildReqInsert(rows);
   // 【P0 修复：日志可靠性】原实现 `.catch(() => {})` 静默吞掉落库失败，导致"已扣费但无胜出行"
   // 的永久孤儿账本（走查发现孤儿 ¥175,929 = 平台级总额 3.27 倍）。现改为记录失败并暴露指标，
   // 让运营能在 /metrics 与日志里看到丢行，而不是被无声吞掉。
   // 返回 promise：扣费事务需要「等胜出行真正落库」后再校验（见 /ssp/bid 的 await flushLog('win')）
-  return pool.query(sql, [].concat.apply([], rows)).catch((e) => {
+  return pool.query(q.sql, q.params).catch((e) => {
     console.error('[log-flush] ' + t + ' 批量落库失败 rows=' + rows.length + ': ' + (e && e.message));
     try { metrics.incr('log_flush_failed'); } catch (e2) {}
   });
@@ -1467,6 +1477,17 @@ async function init() {
     // 神经塔会永久停在“禁用”状态。胜出行每次都有，这里拿它当整流样本源。
     await pool.query('ALTER TABLE bid_win_log ADD COLUMN nn_ctr_raw DECIMAL(9,8) NULL').catch(() => {});
     await pool.query('ALTER TABLE bid_win_log ADD COLUMN nn_cvr_raw DECIMAL(9,8) NULL').catch(() => {});
+    // 样本来源标记列（2026-11-17）：与 ml/data_provenance.ensure() 同一 DDL。
+    // 真实写入点从此必须显式打标；空标记不再被当成真实回流（改判 unknown）。
+    try {
+      const _prov = await dataProv.ensure(pool);
+      _winLogTagged = !!_prov.ready;
+      if (!_prov.ready) {
+        console.warn('[provenance] label_source 不可用（' + _prov.error + '）：本次启动写入的胜出行来源将判 unknown，训练/评估会拒绝这批数据');
+      }
+    } catch (e) {
+      console.warn('[provenance] 标记列初始化失败，胜出行将不带来源: ' + (e && e.message));
+    }
     // 激励视频令牌表：issued 记录签发，used 防重放（同一 impid 只能兑换一次奖励）
     // device_fp：令牌与设备指纹绑定，跨设备重放直接拒绝（S2S 仍挡不住"多设备构造真实播放"，靠指纹层兜底）
     await pool.query(`CREATE TABLE IF NOT EXISTS rw_token (
