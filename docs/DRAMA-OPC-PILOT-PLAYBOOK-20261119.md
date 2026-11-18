@@ -58,4 +58,6 @@
 
 **残留两件（试点签约后处理）**：①素材暂挂星座 HTML 创意（占位性质），签约后换发行方竖屏视频素材再视为正式；②floor ¥15 为价格王者口径起始值，跑出真实成交后按校准纪律调。
 
+**演示页闭环（2aef382，2026-11-19）**：`https://dellai.xyz/drama/` 单页上线（双端 200）——假剧集（SIMULATED 水印占位画面，零版权内容）+ 真实单元 au_mwmfh3ajem0665 实弹接入 + 解锁态 localStorage 持久化 + 双边对账说明段。零新端点、零后端代码、不进主导航/sitemap。用途限定两个：**①3 家访谈的视觉道具（屏幕共享本页+控制台对账）②preset 链路 runtime 实弹验证**（完播一次 → 查 bid_win_log + pub_ledger 落账）。每次完播自投成本 ≈¥0.018 量级，日帽 ¥50 兜底。
+
 **接入要点（给发行方的 snippet 已由 API 生成）**：指令式接入全站引一次 SDK；`createRewardedAd({adUnit:'au_mwmfh3ajem0665', floor:15, cat:'entertainment', placement:'drama_unlock'})`——cat 必须传 entertainment（snippet 示例默认 astrology 是星座语境）；rewardUrl 首周走平台同源中继联调，生产迁自建 HMAC。锁单元机制=target_units，不挂计划必 no-bid。
