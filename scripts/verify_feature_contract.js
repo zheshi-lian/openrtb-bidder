@@ -163,6 +163,19 @@ if (!fs.existsSync(trainPre) || !fs.existsSync(trainCore)) {
   } catch (e) {
     ok('C32 训练侧默认档位产出的 spec 与线上生产权重逐项一致', false, e && e.message);
   }
+
+  // C33 来源判定内核必须是训练侧的【逐字快照】（2026-11-15）：两个独立仓库不能互相 require，
+  // 与其各写一份再比常量，不如按 esmm_core 的老办法 vendor 一整份，用 sha256 整体比对 ——
+  // 取值、扫描、指纹、data_scan 形状任何一处改动都会立刻变红。
+  const trainProv = path.join(ML_PIPELINE, 'provenance.js');
+  const coreProv = path.join(ROOT, 'ml', 'provenance_core.js');
+  if (!fs.existsSync(trainProv)) {
+    skip('C33 来源判定内核是训练侧逐字快照', 'ml-pipeline/provenance.js 不在位（旧版训练仓库）');
+  } else {
+    ok('C33 ml/provenance_core.js 是 ml-pipeline/provenance.js 的逐字快照',
+      fs.existsSync(coreProv) && sha(coreProv) === sha(trainProv),
+      '快照哈希不一致：整体重新 vendor，不要手改快照');
+  }
 }
 
 // ── 8. CORE 单仓库下限：所有护栏只靠本仓库就能跑 ───────────────────────

@@ -20,8 +20,9 @@ module.exports = function register(ctx) {
   if (!VOC) throw new Error('[routes_voc] missing ctx: voc (vocCleanroom)');
 
   const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
-  // 只读 GET 对访客开放；写操作（source/ingest POST）仍要求登录。
-  const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
+  // 权限矩阵（2026-11-18）：VOC 净室只存主题标签/情感极性/掩码样例，原文不落库，
+  // 属访客可见的免费演示模块 → 读写均匿名可用；不涉及真实账户/资金。
+  const AUTH = (req, res, next) => next();
 
   // 免鉴权：只输出聚合状态（k 匿名阈值与抑制计数），不含任何客户原文
   app.get('/api/voc/status', (_, res) => res.json(Object.assign(VOC.snapshot(), VOC.panel())));

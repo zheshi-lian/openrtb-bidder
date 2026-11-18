@@ -149,12 +149,16 @@ async function issueSampleCreatives(advertiser, opts) {
     rows.unshift({ title: '启动模板·原生 ' + brand, format: 'native', type: 'html',
       content: wrap('<div style="display:flex;gap:10px;padding:12px;background:#0f172a;border:1px solid #23304d;border-radius:10px;font-family:system-ui"><div style="flex:0 0 56px;height:56px;background:linear-gradient(135deg,#0ea5e9,#22d3ee);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">✨</div><div style="flex:1"><div style="font-size:14px;font-weight:700;color:#e8eefc">' + b + '</div><div style="font-size:12px;color:#9fb3d9;margin-top:3px">免费体验 · 无需注册 · 立即访问</div><div style="font-size:12px;color:#7fd1ff;margin-top:5px;font-weight:600">了解更多 →</div></div></div>'), media: '', w: 320, h: 180 });
   }
+  const _ids = [];
   await Promise.all(rows.map(function (s) {
     return pool.query("INSERT INTO creatives (advertiser,campaign_id,format,type,title,content,media_url,landing_url,width,height,creative_status) VALUES (?,0,?,?,?,?,?,?,?,?,'approved')",
-      [advertiser, s.format, s.type, s.title, s.content, s.media, landing, s.w, s.h]).catch(() => {});
+      [advertiser, s.format, s.type, s.title, s.content, s.media, landing, s.w, s.h]).then(function (ir) {
+        if (ir && ir[0] && ir[0].insertId) _ids.push(ir[0].insertId);   // 2026-11-19 走查：响应补 ids——API 调用方建计划绑素材不用再查一遍
+      }).catch(() => {});
   }));
+  _ids.sort(function (a, b) { return a - b; });
   const [[cnt2]] = await pool.query('SELECT COUNT(*) c FROM creatives WHERE advertiser=?', [advertiser]).catch(() => [[{ c: rows.length }]]);
-  return { ok: true, already: false, count: Number(cnt2 && cnt2.c), made: rows.length, source: ogLocal ? 'og' : 'template', landing: landing };
+  return { ok: true, already: false, count: Number(cnt2 && cnt2.c), made: rows.length, ids: _ids, source: ogLocal ? 'og' : 'template', landing: landing };
 }
 
 function mount(c) {
@@ -168,7 +172,7 @@ app.post('/api/advertiser/sample-creatives', security.requireAuth('advertiser'),
     if (r.need_landing) return res.status(400).json({ ok: false, code: 'NEED_LANDING', need_landing: true, error: r.error,
       hint: '示例素材是 HTML 创意，没有落地页就等于点了不跳转（建计划会被 CTA 校验拦下）。先填落地页再生成。',
       save_endpoint: 'PUT /api/advertiser/profile', field: 'landing_url' });
-    res.json({ ok: true, count: r.count, already: r.already, made: r.made, source: r.source,
+    res.json({ ok: true, count: r.count, already: r.already, made: r.made, ids: r.ids || [], source: r.source,
       message: r.already ? '你已有素材，无需重复获取（可点「重新生成/替换」覆盖旧示例）'
         : ('已下发 ' + (r.made || r.count) + ' 支示例素材' + (r.source === 'og' ? '（已按落地页真实标题/主图生成）' : '') + '，可直接绑定计划参拍') });
   } catch (e) { res.status(500).json({ error: e.message }); }

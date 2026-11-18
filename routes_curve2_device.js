@@ -15,8 +15,10 @@ module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_curve2_device] missing ctx: app/pool/security');
   const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
-  // 只读 GET（devices/calls）对访客开放；写操作（snapshot/ptz/subscribe/alarm/deny/parse 等 POST）仍要求登录。
-  const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
+  // 权限矩阵（2026-11-18）：设备是模拟器（快照带 SIMULATED 水印），流水只写 curve2_device_call
+  // 独立演示台账，不碰真实账本/资金；页面是访客可见的免费演示模块 → 读写均匿名可用。
+  // 真实现金相关的调用（若将来接真实设备与收费）必须另立端点并 requireAuth。
+  const AUTH = (req, res, next) => next();
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ error: e.message }); } };
   const llm = require('./llm'); // 站内统一 LLM 接入层（多供应商熔断回落；未配 Key 时 ENABLED=false）
 
