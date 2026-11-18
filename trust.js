@@ -122,6 +122,10 @@ function appAdsTxtContent(extraRecords = []) {
     `# app-ads.txt — ${OUR_DOMAIN}`,
     `# 由 ADX 自动生成；更新时间 ${new Date().toISOString()}`,
     `contact=${CONTACT_EMAIL}`,
+    // 防反复误报（10-31/11-18 两轮走查都把「无 seller 行」当缺口）：IAB 规范里 app-ads.txt
+    // 第二列必须是 App Store 数字 ID，且只对 App 库存有定义——dellai.xyz 当前是纯 Web 站点
+    // （无上架 App），本文件合法地只有 contact 行。接入 App 库存后由 extraRecords 自动补行。
+    `# 纯 Web 站点：无 App Store 库存，按 IAB 规范无需 seller 行（ads.txt 见同目录）`,
   ];
   extraRecords.forEach(r => lines.push(`${r.domain || OUR_DOMAIN}, ${r.appId}, ${r.relationship}${r.certAuthority ? ', ' + r.certAuthority : ''}`));
   return lines.join('\n') + '\n';
