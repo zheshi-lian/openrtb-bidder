@@ -46,7 +46,13 @@ module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_growth_sop] missing ctx: app/pool/security');
   const ROLE_AUTH = security.requireAuth('admin', 'advertiser');
-  // 只读 GET（status/funnel/brief）对访客开放；写操作（config/creative/gen/bind/action 等 POST）仍要求登录。
+  // 权限矩阵（2026-11-19）：按「演示场景免登录」定调拆分——
+  //  · 演示态写（config / creative/gen / bind）：只写 growth_sop_state 演示表或回填已有计划 id，
+  //    不直接产生真实资金动作 → 对访客开放（DEMO_WRITE 透传）。素材生成尤其如此：LLM 生成文案变体，
+  //    只落 state.variants，不碰账本/资金。
+  //  · 真实资金写（action：改真实 adv_campaign 的状态/出价）：仍要求登录（AUTH 对 POST = ROLE_AUTH）。
+  //  · 只读 GET（status/funnel/brief）：对访客开放。
+  const DEMO_WRITE = (req, res, next) => next();
   const AUTH = (req, res, next) => (req.method === 'GET' ? next() : ROLE_AUTH(req, res, next));
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ ok: false, error: e.message }); } };
 
@@ -167,7 +173,7 @@ module.exports = function register(ctx) {
     };
   }));
 
-  app.post('/api/growth-sop/config', AUTH, wrap(async (req) => {
+  app.post('/api/growth-sop/config', DEMO_WRITE, wrap(async (req) => {
     const b = req.body || {};
     const st = await loadState();
     const next = Object.assign({}, st.config);
@@ -186,7 +192,8 @@ module.exports = function register(ctx) {
   }));
 
   // ② 素材生成：LLM 批量变体（generateAbVariants 内部已带启发式回落），逐条去联系方式
-  app.post('/api/growth-sop/creative/gen', AUTH, wrap(async (req) => {
+  // 演示态写：只落 state.variants，不碰账本/资金 → 访客可用（用户明确要求此步不登录）
+  app.post('/api/growth-sop/creative/gen', DEMO_WRITE, wrap(async (req) => {
     const b = req.body || {};
     const desc = String(b.product_desc || '龙虾主机 · SMB 场景包（第二增长曲线 / 门店 AI 值守）：面向餐饮/零售/工厂/仓储门店主，把摄像头告警从"手机看一眼"升级成 AI 值守服务——告警自动判定、抓图取证、生成日报、整改闭环，按事件与订阅计费，渠道商装设备就分润。推广目标：让门店主预约开通门店包/明厨亮灶包/工厂安全包/仓储值守包。').trim();
     const n = Math.min(5, Math.max(2, Number(b.n || 3)));
@@ -214,7 +221,8 @@ module.exports = function register(ctx) {
   }));
 
   // ③ bind：前端用既有 POST /api/campaign 建好真实计划后回填 id（校验存在且未删）
-  app.post('/api/growth-sop/bind', AUTH, wrap(async (req) => {
+  // 只回填演示态 campaign_id，不改真实计划本身 → 访客可用；真正建计划走 /api/campaign（自身有鉴权）
+  app.post('/api/growth-sop/bind', DEMO_WRITE, wrap(async (req) => {
     const cid = Number((req.body || {}).campaign_id) || 0;
     const camp = await campaignRow(cid);
     if (!camp) return { ok: false, error: 'campaign_not_found' };

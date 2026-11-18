@@ -448,7 +448,9 @@ async function post(p, body) {
       await post('/api/smb-event/ingest', {
         customer: EC, pack_code: 'store_basic',
         event_type: ['cashier_absent', 'night_intrusion', 'kitchen_compliance', 'visitor_flow'][i % 4],
-        occurred_at: day + ' 1' + i + ':30', camera: 'cam-' + (1 + i), valid: (i % 7) !== 0,
+        occurred_at: day + ' 1' + i + ':30', camera: 'cam-' + (1 + i), valid: (i % 13) !== 0,
+        // 2026-11-18：有效率门槛提到 85%（误报洪水线），夹具需产出 ≥85% 有效事件；
+        // 未知事件类型的拒绝由下方 badEv 单独断言，不再靠这条制造 invalid。
       });
     }
     await post('/api/smb-event/daily', { customer: EC, date: day });

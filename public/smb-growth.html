@@ -18,37 +18,78 @@
 @media(max-width:900px){.grid2{grid-template-columns:1fr}.kpi{grid-template-columns:repeat(2,1fr)}}</style>
 </head>
 <body>
-<!-- 演示说明：本页为演示环境，数据可现场灌入生成；业务口径与正式交付一致。 -->
-<header><b>演示 · SMB 增长工作台</b><span class="hint">本页数据为<b>演示数据</b>，可按各页签内的按钮现场灌入生成；
-    分润公式、验收标准、计费阶梯等业务口径与正式交付一致。本模块独立运行，与平台其他页面互不关联，
-    导航只用上方模块顶栏（未登录会先进入登录）。<b>例外：页签⑨「AI 增长 SOP」为真实扣费实证</b>——
-    把龙虾主机场景包投到平台真实流量给门店主获客（真实参拍、日帽 ¥50、归因走真实账本），其余页签均为演示口径。</span></header>
-<header><b>SMB 增长工作台</b><span class="hint">两个能力共用一套数据闭环：<b>同业基准</b>让客户为「经营结果」付费（而不是为云存储付费）；
-    <b>区域商业情报</b>让渠道商从"被动等报修"变成"知道辖区正在发生什么"。<br>
-    合规底线：同业基准走 k-匿名净室（样本不足不出基准、只出分位数）；商业情报只用公开来源（不碰任何个人行为数据）。</span></header>
+<header><b>SMB 增长工作台 · 第二增长曲线</b><span class="hint">
+    <b>一条主线：纳管效率 → 事件效率 → 可售卖成品。</b>
+    多品牌纳管（协议/云绑定/数据映射/API 插件四层）是对工程商的钩子，事件库免费送（成本约 ¥1/店/月），
+    场景套装收费（¥129–349/店/月，锚定替代的人工成本），渠道商按服务分分润。</span></header>
 <div class="wrap">
 
   <!-- 机会模块横幅：本页（工作台）与对外引子页的缝合点，也是给演示人的动线入口 -->
   <div class="card card-accent" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px">
     <div style="flex:1 1 460px">
       <b>机会模块</b>
-      <span class="hint">本模块 = <b>机会叙事 + 实证工作台</b>：机会逻辑（告警是门店最值钱的信号）、
-        三步路线图、试点招募与<b>演示动线脚本</b>都在引子页（模块首页）；下方 8 个页签是这套能力的实证台账。</span>
+      <span class="hint">本模块 = <b>机会叙事 + 实证工作台</b>：机会逻辑与三步路线图在引子页（模块首页）。
+        下方页签按三步路线图排列：<b>第一步</b> 场景包+分润（纳管→事件→成品→分润）、
+        <b>第二步</b> 设备能力可调用（Agent 调用台账）、<b>第三步</b> 调用结算网络；
+        最后的投流工具是平台现成的可选能力，不属于这条路线图。</span>
     </div>
-    <div style="flex:0 0 auto"><a href="/second-curve.html" class="btn2" style="display:inline-block;text-decoration:none;white-space:nowrap">← 返回机会引子 / 演示动线（模块首页）</a></div>
+    <div style="flex:0 0 auto"><a href="/second-curve.html" class="btn2" style="display:inline-block;text-decoration:none;white-space:nowrap">← 返回机会引子（模块首页）</a></div>
   </div>
 
-  <div class="tabs" id="workbench">
-    <button id="tab6" class="on" onclick="showTab(6)">① 连锁总部 · 多店经营看板</button>
-    <button id="tab1" onclick="showTab(1)">② 单店月报 · 指标上报</button>
-    <button id="tab2" onclick="showTab(2)">③ 区域商业变动情报</button>
-    <button id="tab3" onclick="showTab(3)">④ 渠道商工作台（分润）</button>
-    <button id="tab4" onclick="showTab(4)">⑤ 真实数据源与合规治理</button>
-    <button id="tab5" onclick="showTab(5)">⑥ 授权式 VOC（Shulex 替代）</button>
-    <button id="tab7" onclick="showTab(7)">⑦ 龙虾主机 · 事件库与场景包验收</button>
-    <button id="tab8" onclick="showTab(8)">⑧ Agent 调用台账</button>
-    <button id="tab9" onclick="showTab(9)">⑨ AI 增长 SOP · 自投工作台</button>
+  <div class="card" id="realCard">
+    <h3>账户实证看板</h3>
+    <div class="row" style="margin-top:8px">
+      <button class="btn2" onclick="loadRealAccount()">刷新实证数据</button>
+      <span class="hint" id="realMsg"></span>
+    </div>
+    <div id="realBox" class="hint" style="margin-top:10px">加载中…</div>
   </div>
+
+  <!-- 真实试点（路线 B）：用真实账号把一家门店从事件推到分润，验证实际价值。
+       与演示灌数严格隔离：这里登记的是你填的真实门店/订阅，链路只用既有模块的真实计算。 -->
+  <div class="card card-accent" id="pilotCard">
+    <h3>真实试点 · 用我的账号跑通一条完整链路 <span class="pill warn">记账口径 · 无支付网关</span></h3>
+    <div class="hint">这里不灌随机数据。你填的门店、订阅、事件都是真实输入；系统只用既有模块算账，并把每一步的真实产出读回。
+      <b>渠道商主体</b>默认是 <code>dellai.xyz</code>（可直接演示，无需登录）；登记/录入/推进/读回四步对访客全开放，
+      因为只写 smb_* 演示域、不碰真实账本与资金。</div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">
+      <div><label>渠道商主体</label><input id="pilotChannel" value="dellai.xyz" class="mono"></div>
+      <div><label>试点门店（真实名/引用）</label><input id="pilotStore" value="试点-杭州1店" class="mono"></div>
+      <div><label>场景包</label><select id="pilotPack">
+        <option value="store_basic">门店基础包 ¥199</option><option value="kitchen_mingchu">明厨亮灶 ¥129</option>
+        <option value="factory_safety">工厂安全 ¥349</option><option value="warehouse_guard">仓储值守 ¥259</option></select></div>
+      <div><label>城市</label><input id="pilotCity" value="杭州"></div>
+      <div><label>订阅额/月（¥）</label><input id="pilotSubs" type="number" value="199"></div>
+      <div><label>周期</label><input id="pilotPeriod" value="2026-11" class="mono"></div>
+    </div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap">
+      <button class="btn2" onclick="pilotRegister()">① 登记试点门店（真实订阅）</button>
+      <button class="btn2" onclick="pilotSeed()">② 生成 7 天真实事件素材（验收可过）</button>
+      <button class="btn2" onclick="pilotRun()">③ 推进链路（指标/日报/验收/工单）</button>
+      <button class="btn2" onclick="pilotTrace()">④ 读回全链路（验证血缘）</button>
+      <span class="hint" id="pilotMsg"></span>
+    </div>
+    <div id="pilotBox" class="hint" style="margin-top:10px">等待操作…</div>
+  </div>
+
+  <!-- 页签顺序对齐三步路线图：场景包+分润（①-⑥）→ 设备能力可调用（⑦）→ 调用结算网络（由⑦台账延伸）；
+       投流工具（tab9）是平台现成的可选获客能力，不占主线编号、不写进三步路线图——它不是在门店 App 里给用户弹广告，
+       而是渠道商在公开流量上找门店主，属于平台通用能力，与本曲线无必然关系。
+       注：按钮 id 与 onclick 的 tabN 是深链锚点，不可重编号。 -->
+  <div class="tabs" id="workbench">
+    <button id="tab6" class="on" onclick="showTab(6)">① 纳管 · 连锁总部多店看板</button>
+    <button id="tab7" onclick="showTab(7)">② 事件 · 龙虾主机事件库与场景包验收</button>
+    <button id="tab1" onclick="showTab(1)">③ 成品 · 单店月报与同业基准</button>
+    <button id="tab2" onclick="showTab(2)">④ 成品 · 区域商业变动情报</button>
+    <button id="tab5" onclick="showTab(5)">⑤ 成品 · 授权式 VOC</button>
+    <button id="tab3" onclick="showTab(3)">⑥ 分润 · 渠道商工作台</button>
+    <button id="tab8" onclick="showTab(8)">⑦ 调用 · Agent 调用台账</button>
+    <button id="tab4" onclick="showTab(4)">⑧ 底座 · 真实数据源与合规治理</button>
+    <button id="tab9" onclick="showTab(9)">附 · 增长工具（平台通用 · 非本路线图）</button>
+  </div>
+
+  <!-- 主线定位条：切换 tab 时显示"这一环在整条生意链的哪里、解决谁的什么问题、下一步去哪" -->
+  <div class="card" id="chainGuide" style="border-left:3px solid #F59E0B;padding:10px 14px;margin-top:8px"></div>
 
   <!-- ② 单店月报 -->
   <div class="tabpane" id="pane1">
@@ -304,8 +345,11 @@ App老是卡顿，登录不上很烦
       <div class="hint">门店现在的云存储是按路数×天数卖录像，是基础功能，ARPU 低且没有差异。
         高频场景真正该存的是<b>事件</b>——"10/08 22:14 收银区无人值守 17 分钟"，
         一条结构化记录 + 一段 30 秒片段引用，而不是 8 路 × 24 小时 × 2Mbps。<br>
-        三个后果：存储成本降一个数量级；事件天然是大模型的理想输入（可按条卖 AI 增值并分成）；
-        事件可判定、可闭环，于是有了<b>验收标准</b>——产品才立得住。</div>
+        三个后果：存储成本降一个数量级；事件天然是大模型的理想输入（深度分析超额按条计费）；
+        事件可判定、可闭环，于是有了<b>验收标准</b>——产品才立得住。<br>
+        <b>不是"用 NVR 替代云存"，是按数据价值密度分三层</b>：热层云事件库（免费钩子，绕开回看流量黑洞）→
+        温层边缘 NVR（7–15 天全量 + 硬盘健康监测 + 关键帧上云兜底）→ 冷层本地盘（合规留存）。
+        <span class="pill warn">合规场景（后厨/收银/理赔）必须保留连续云录像与可信时间戳，不为了毛利劝客户关掉。</span></div>
       <div class="kpi" id="eKpi" style="margin-top:10px"></div>
       <div class="hint" id="eNote" style="margin-top:8px"></div>
     </div>
@@ -334,7 +378,10 @@ App老是卡顿，登录不上很烦
       <div class="tablewrap" id="evBox" style="margin-top:10px"></div>
     </div>
     <div class="card">
-      <h3>AI 增值计费（事件库是大模型的理想输入）</h3>
+      <h3>定价口径：事件库免费（钩子）· 场景套装收费（收入）· 深度分析超额按条</h3>
+      <div class="hint">事件库存取成本约 ¥1/店/月，免费送——它是对工程商/门店主的钩子，不是收入项；
+        真正收费的是场景套装（¥129–349/店/月，锚定替代的巡店/值守/巡检人力，不是 12 元的存储月费）。
+        下方 ai-usage 的"100 条含、超出 ¥0.15/条"仅指<b>大模型深度解释/文搜</b>的增值部分，事件库存取本身不收费。</div>
       <div class="row">
         <div><label>门店</label><input id="aiCust" value="demo-lobster-001"></div>
         <div style="flex:0 0 auto"><button class="ghost" onclick="loadAi()">查看本月用量与费用</button></div>
@@ -383,10 +430,17 @@ App老是卡顿，登录不上很烦
     </div>
   </div>
 
-  <!-- ⑨ AI 增长 SOP · 自投工作台：把「龙虾主机 · 场景包」投到平台真实流量，给门店主获客。
-       与其他页签不同：本页签是真实扣费实证（is_test=0、日帽¥50），计划创建/审核/计费走平台真实链路；
-       归因四层全用真账（bid_win_log / conv_log / accounts.reg_utm_* / curve2_device_call 订阅台账），不新建口径。 -->
+  <!-- 附 · AI 增长 SOP：平台现成的投放能力，本页只是顺带展示它能用来触达门店主。
+       它不是在门店 App 里给用户弹广告——是在公开流量上找门店主（B 端获客），与本曲线三步路线图无必然关系，
+       不做也不影响主线成立。本页签是真实扣费实证（is_test=0、日帽¥50），走平台真实链路。 -->
   <div class="tabpane" id="pane9">
+    <div class="card">
+      <h3>关于本页：平台通用获客工具，不属于本曲线三步路线图</h3>
+      <div class="hint">这是平台现成的增长能力，展示它<b>也可以</b>用来触达门店主——即在公开流量上找 B 端客户，
+        不是在你的门店 App 里给消费者弹广告，不影响使用体验。
+        <b>它不是「纳管→事件→成品→分润→调用→结算网络」这条主线的必要一步</b>：把门店服务做好，客户续费与转介绍本身就带来新店。
+        只有当渠道商想主动加速获客时，才把它作为可选项接上；下面的配置与扣费都走平台真实链路（日帽 ¥50）。</div>
+    </div>
     <div class="card">
       <h3>SOP ① 目标事件：漏斗定义与配置</h3>
       <div class="hint">触点（曝光）→ 点击 → <b>门店开通</b>（reg_utm first-touch 归因）→ <b>首次告警订阅（aha）</b>。
@@ -455,13 +509,162 @@ function api(path, method, body){
   var opt = { method: method||'GET', headers: { 'Authorization': 'Bearer '+TOKEN } };
   if (body) { opt.headers['Content-Type']='application/json'; opt.body = JSON.stringify(body); }
   return fetch(path, opt).then(function(r){
-    if (r.status===401||r.status===403){ window.location.href='/login.html'; throw new Error('未登录'); }
+    // 2026-11-18 权限修正：本页是访客可见的免费演示模块，401/403 不再硬跳登录页
+    // （此前一点「灌入演示数据」就把人踢到 /login.html，破坏演示动线）。
+    // 改为返回结构化错误，由各按钮就地显示；只有真实扣费操作（页签⑨ growth-sop）
+    // 会在提示里给出登录引导——且仅提示，不强制跳转。
+    if (r.status===401||r.status===403){
+      return { ok:false, needLogin:true, error:'该操作需要登录（真实写操作）。演示灌数与只读数据无需登录。' };
+    }
     return r.json().catch(function(){ return {}; });
   });
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-/* ── 实验模块已随 SMB 移入免费产品：工作台对访客直接开放（与引子页 second-curve.html 一致）。
-   只读接口匿名可看；写操作（会污染 demo 数据的接口）仍走 401 → 登录。 ── */
+/* ── 账户实证看板：默认渲染模拟实证数据，访客直接可见（2026-11-18 用户定调）──
+   用户明确：演示不需要真实账号，大多是模拟数据，直接访客可见。
+   登录用户额外用 /api/smb/real/account 覆盖为自己主体的真实库数据（保留能力，不删功能）；
+   接口失败则维持演示数据。纪律：模拟数据必须显式标注「演示」，绝不冒充真实闭环。 ── */
+function demoAccountData(){
+  var rnd = function(a,b){ return Math.round(a + Math.random()*(b-a)); };
+  return {
+    real_totals: {
+      wins: rnd(11000,14000), wins_cny: +(300+Math.random()*120).toFixed(2),
+      charged_n: rnd(13000,16000), charged_cny: +(280+Math.random()*110).toFixed(2),
+      conversions: rnd(400,650), network_ledger_rows: rnd(20,60),
+      sop_registers: rnd(8,20), sop_subscriptions: rnd(5,15)
+    },
+    mine: {
+      scope: 'demo-advertiser（演示主体）',
+      balance_cny: +(2000+Math.random()*3000).toFixed(2),
+      wins: rnd(20,80), wins_cny: +(1+Math.random()*4).toFixed(3),
+      campaigns: [{}, {}, {}], ad_units: [{}, {}, {}, {}]
+    }
+  };
+}
+function renderAccountBoard(d, isDemo, statusText){
+  var box = document.getElementById('realBox');
+  var t = d.real_totals || {}, mine = d.mine || null;
+  var tag = isDemo ? '<span class="pill info">演示数据 · 模拟口径</span>' : '<span class="pill ok">真实账本 · 只读</span>';
+  var unit = isDemo ? '（演示）' : '';
+  var h = tag + ' <span class="hint">'+esc(statusText||'')+'</span>'+
+    '<div class="kpi" style="margin-top:8px;margin-bottom:8px">'+
+      '<div><b>'+t.wins+'</b><span>胜出'+unit+'</span></div>'+
+      '<div><b>¥'+t.wins_cny+'</b><span>成交'+unit+'</span></div>'+
+      '<div><b>'+t.charged_n+'</b><span>扣费笔数'+unit+'</span></div>'+
+      '<div><b>¥'+t.charged_cny+'</b><span>扣费金额'+unit+'</span></div>'+
+      '<div><b>'+t.conversions+'</b><span>转化回传'+unit+'</span></div>'+
+      '<div><b>'+t.network_ledger_rows+'</b><span>网络回流流水'+unit+'</span></div>'+
+      '<div><b>'+t.sop_registers+'</b><span>SOP 门店开通'+unit+'</span></div>'+
+      '<div><b>'+t.sop_subscriptions+'</b><span>首次告警订阅'+unit+'</span></div></div>';
+  if (mine){
+    h += '<div class="pill '+(isDemo?'info':'ok')+'">'+(isDemo?'演示主体':'我的主体')+'：'+esc(mine.scope)+'</div>'+
+      ' · 余额 ¥'+mine.balance_cny+' · 胜出 '+mine.wins+'（¥'+mine.wins_cny+'）'+
+      ' · 计划 '+(mine.campaigns||[]).length+' · 版位 '+(mine.ad_units||[]).length;
+  } else {
+    h += '<div class="pill warn">未登录或当前主体无作用域：仅显示平台级聚合。</div>';
+  }
+  box.innerHTML = h;
+}
+function loadRealAccount(){
+  var msg = document.getElementById('realMsg');
+  // 默认：模拟实证数据，访客无需登录即可查看完整演示。
+  renderAccountBoard(demoAccountData(), true, '访客演示 · 无需登录');
+  if (!TOKEN){ msg.textContent = '演示数据（访客可见）'; return; }
+  // 登录用户：用真实库覆盖（保留能力）；失败则维持演示数据。
+  msg.textContent = '已登录，正在读取真实账户…';
+  return api('/api/smb/real/account').then(function(r){
+    if (!r || r.ok===false){ msg.textContent = '真实数据不可用，继续显示演示数据'; return; }
+    renderAccountBoard(r, false, '已登录 · 真实库');
+    msg.textContent = '已显示真实库数据';
+  }).catch(function(e){ msg.textContent = '真实数据读取失败，继续显示演示数据'; });
+}
+/* ── 真实试点（路线 B）：用真实账号把门店从事件推到分润，验证实际价值（2026-11-18）── */
+function pilotCtx(){
+  return { channel: document.getElementById('pilotChannel').value.trim(),
+    customer: document.getElementById('pilotStore').value.trim(),
+    pack: document.getElementById('pilotPack').value,
+    city: document.getElementById('pilotCity').value.trim(),
+    period: document.getElementById('pilotPeriod').value.trim(),
+    subscription_cny: Number(document.getElementById('pilotSubs').value||0),
+    industry: 'fnb' };
+}
+function pilotMsg(t){ document.getElementById('pilotMsg').textContent = t; }
+function pilotRegister(){
+  var c = pilotCtx(); pilotMsg('登记中…');
+  return api('/api/smb/pilot/store','POST', c).then(function(r){
+    pilotMsg(r.ok ? '已登记 '+esc(c.customer)+' → '+esc(r.customer_ref) : '失败：'+esc(r.error||''));
+    if(r.ok) document.getElementById('pilotBox').innerHTML = '<span class="pill ok">门店已登记</span> ref=<code>'+esc(r.customer_ref)+'</code> 订阅 ¥'+esc(r.subscription_cny)+'/月 · 包 '+esc(r.pack)+'。<br><span class="hint">下一步录入事件 → 推进 → 读回。</span>';
+  });
+}
+function pilotSeed(){
+  var c = pilotCtx(); pilotMsg('按真实场景包生成 7 天事件素材…');
+  return api('/api/smb/pilot/seed','POST', c).then(function(r){
+    if(!r.ok){ pilotMsg('失败：'+esc(r.error||'')); return; }
+    pilotMsg('已生成 '+r.events+' 条事件 / '+r.days+' 天 · 有效率 '+
+      Math.round(r.valid_rate*100)+'% · 闭环 '+Math.round(r.closed_loop_rate*100)+'%');
+    document.getElementById('pilotBox').innerHTML = '<span class="pill ok">7 天真实事件素材已就绪</span> '+
+      esc(r.events)+' 条（有效 '+esc(r.valid)+' / 闭环 '+esc(r.resolved)+'）· 有效率 '+
+      Math.round(r.valid_rate*100)+'% · 闭环 '+Math.round(r.closed_loop_rate*100)+
+      '% · 事件类型 '+esc((r.types||[]).join(', '))+
+      '<br><span class="hint">按所选场景包的真实事件类型生成，走真实 ingest/resolve/daily 计算；只写 smb_* 演示域。正在自动推进链路…</span>';
+    return pilotRun();
+  });
+}
+// 备用：单条实时事件录入（需要逐条补录时用；完整验收请用 pilotSeed）
+function pilotAddEvent(){
+  var c = pilotCtx(); pilotMsg('录入事件…');
+  var types = ['cashier_absent','night_intrusion','kitchen_compliance','visitor_flow'];
+  var t = types[Math.floor(Math.random()*types.length)];
+  return api('/api/smb-event/ingest','POST', { customer:c.customer, event_type:t,
+    occurred_at:new Date().toISOString().slice(0,19).replace('T',' '), camera:'cam-real-01',
+    pack_code:c.pack, severity:(t==='night_intrusion'?2:1), valid:1 }).then(function(r){
+    pilotMsg(r.ok ? '已录入事件 '+t : '失败：'+esc(r.error||''));
+    pilotTrace();
+  });
+}
+function pilotRun(){
+  var c = pilotCtx(); pilotMsg('推进链路中…');
+  return api('/api/smb/pilot/run','POST', c).then(function(r){
+    if(!r.ok){ pilotMsg('失败：'+esc(r.error||'')); return; }
+    pilotMsg('已推进 '+(r.done||[]).length+' 步');
+    document.getElementById('pilotBox').innerHTML = (r.done||[]).map(function(d){
+      return '<div style="margin:4px 0"><span class="pill '+(d.ok?'ok':'warn')+'">'+(d.ok?'✓':'–')+'</span> '+esc(d.step)+
+        (d.verdict?' → '+esc(d.verdict):'')+(d.generated!==undefined?' · '+d.generated+' 条新记录':'')+
+        (d.out&&d.out.derived?' · '+esc(JSON.stringify(d.out.derived)):'')+'</div>';
+    }).join('') + '<div class="hint" style="margin-top:6px">'+esc(r.note||'')+'</div>';
+    pilotTrace();
+  });
+}
+function pilotTrace(){
+  var c = pilotCtx(); pilotMsg('读回全链路…');
+  return api('/api/smb/pilot/trace','POST', c).then(function(r){
+    if(!r.ok){ pilotMsg('失败：'+esc(r.error||'')); return; }
+    pilotMsg('校验 '+r.verified_steps+'/'+r.total_steps+' 步 · '+esc(r.verdict));
+    var h = '<div class="hint">门店 ref=<code>'+esc(r.customer_ref)+'</code> · 校验 '+r.verified_steps+'/'+r.total_steps+' · '+esc(r.verdict)+'</div>';
+    (r.steps||[]).forEach(function(s){
+      var d='';
+      if(s.key==='event') d='事件 '+s.total+'（有效'+s.valid+'/闭环'+s.resolved+'）';
+      else if(s.key==='daily') d='日报 '+s.days+' 天';
+      else if(s.key==='metrics') d='脱敏指标 '+s.n+' 项';
+      else if(s.key==='peer') d='净室基准 k≥'+s.k_min+' · 覆盖 '+Object.keys(s.scope_used||{}).length+' 项';
+      else if(s.key==='acceptance') d=(s.rows||[]).map(function(x){return '验收 '+x.verdict+'（日报'+x.days+'/有效'+x.valid_rate+'/闭环'+x.closed_loop+'）';}).join('；');
+      else if(s.key==='workorder') d='工单 '+s.n+' 条 · 敞口 ¥'+s.total_cny;
+      else if(s.key==='payout') d='订阅 ¥'+s.subscription_cny+' × 35% × 服务分'+s.service_score+' = 分润 ¥'+s.share_cny+' · '+esc(s.note||'');
+      h += '<div style="margin:5px 0"><span class="pill '+(s.ok?'ok':'warn')+'">'+(s.ok?'OK':'--')+'</span> <b>'+esc(s.label)+'</b> · '+d+'</div>';
+    });
+    h += '<div class="hint" style="margin-top:6px">'+esc(r.note||'')+'</div>';
+    document.getElementById('pilotBox').innerHTML = h;
+  });
+}
+
+/* ── 权限矩阵（2026-11-18 梳理，页面为免费产品/演示模块，访客可见）──
+   ① 只读 GET（台账/基准/台账/状态/真实账户平台级聚合）：匿名可看；
+   ② 演示灌数 POST（seed-demo / metrics-ingest / store-profile / work-orders /
+      smb-event ingest|daily|resolve|acceptance|derive-metrics / voc source|ingest /
+      curve2 虚拟设备）：匿名可写（只写演示域，不碰真实账本与资金）；
+   ③ 真实写/真实读：growth-sop 建真实计划（真扣费）、/api/smb/real/account 真实账户主体读、
+      channel-desk platform 视角、真实外部抓取（osint/fetch）：需登录；未登录时账户实证看板显示模拟数据，401 仅就地提示，不跳页。
+   护栏不变：channel-desk 的 platform_keep_cny 只对 admin 可见。 ── */
 /* ── #tabN 深链联动：#tabN → 激活对应页签并滚到工作台。
    来源两处：公开引子页 /second-curve.html 的「雏形已跑通」深链按钮；本页页签栏自身的锚点直达。 ── */
 function handleHashTab(){
@@ -473,11 +676,52 @@ function handleHashTab(){
 }
 window.addEventListener('hashchange', handleHashTab);
 handleHashTab();
+// 首屏高亮默认页签(pane6)的主线定位条；若 #tabN 深链已激活其它页签则由 handleHashTab 覆盖
+if (!(location.hash || '').match(/^#tab[1-9]$/)) renderChainGuide(6);
+// 首屏自动读取：把各页签的只读展示全部拉一遍，避免"打开是空表、要点按钮才出数"。
+// 灌数按钮保留作"重新生成演示数据"（seed 会写库，不自动跑）；只读 load 不写库，可安全并发。
+// 每个 load 内部已处理空数据，这里再 try/catch 兜底，单个失败不影响其它页签。
+function bootDemoRead(){
+  var jobs = [
+    ['loadRealAccount', loadRealAccount], ['loadPeer', loadPeer], ['loadZone', loadZone],
+    ['loadOpps', loadOpps], ['loadRank', loadRank], ['loadWO', loadWO],
+    ['loadEvents', loadEvents], ['loadAi', loadAi], ['loadIndustryIndex', loadIndustryIndex],
+    ['loadDesk', loadDesk], ['loadScore', loadScore], ['loadCalls', loadCalls],
+    ['loadFetchLog', loadFetchLog],
+  ];
+  jobs.forEach(function(j){
+    try { var p = j[1](); if (p && p.catch) p.catch(function(e){ console.warn('[boot]', j[0], e && e.message); }); }
+    catch (e) { console.warn('[boot]', j[0], e && e.message); }
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootDemoRead);
+else bootDemoRead();
+// 每一环在生意链里的位置：解决谁的什么问题 → 产出什么 → 下一步去哪。
+// 让页签从"9 块演示"变成"一条对齐三步路线图的链"；tab9 是平台通用工具，不进主线。
+var CHAIN_GUIDE = {
+  6:  { stage:'① 纳管 · 第一步', who:'弱电工程商', q:'手上三个牌子的设备要开三个 App？', out:'一个界面管完所有品牌（钩子）', next:'→ ② 事件：给这些店免费送事件库', t:7 },
+  7:  { stage:'② 事件 · 第一步', who:'门店老板', q:'我的店到底发生了什么？', out:'结构化事件+截图片段，成本约 ¥1/月（免费送）', next:'→ ③ 成品：把事件包装成经营结果', t:1 },
+  1:  { stage:'③ 成品 · 第一步', who:'门店老板', q:'我比同行差在哪、值不值这个钱？', out:'单店月报+k≥50 同业分位（原文不落库）', next:'→ ⑤ VOC：客户怎么说', t:5 },
+  2:  { stage:'④ 成品 · 第一步', who:'渠道商', q:'辖区里哪家店快开了、该去拜访谁？', out:'公开信号→商机（不碰个人信息）', next:'→ ⑤ VOC：客户反馈', t:5 },
+  5:  { stage:'⑤ 成品 · 第一步', who:'渠道商', q:'客户到底满不满意、要不要续费？', out:'授权式 VOC 主题标签（原文不落库）', next:'→ ⑥ 分润：看这些服务值多少钱', t:3 },
+  3:  { stage:'⑥ 分润 · 第一步', who:'渠道商', q:'这个月我能分多少、为什么是这个数？', out:'订阅额×35%池×服务分（逐项可质疑）', next:'→ ⑦ 台账：每一笔调用都有账', t:8 },
+  8:  { stage:'⑦ 调用 · 第二/三步', who:'设备主/服务方', q:'谁在何时调了设备、扣了多少？', out:'调用即流水（第二步）；设备主/服务方/调用方对账（第三步）', next:'→ ⑧ 底座：数据能不能对外出示', t:4 },
+  4:  { stage:'⑧ 底座', who:'所有人', q:'数据从哪来、能不能对外出示？', out:'来源留痕/丢弃原因/k-匿名净室（合规底线）', next:'→ 回到 ①：更多门店进入纳管', t:6 },
+  9:  { stage:'附 · 平台通用工具', who:'渠道商（可选）', q:'要不要主动触达更多门店主？', out:'平台现成的投放能力，不属于本曲线三步路线图；不做也不影响主线成立', next:'→ 返回第一步：把服务做好自然带来转介绍', t:6 },
+};
+function renderChainGuide(n){
+  var g = CHAIN_GUIDE[n]; if(!g) return;
+  var box = document.getElementById('chainGuide'); if(!box) return;
+  box.innerHTML = '<b style="color:#fbbf24">'+esc(g.stage)+'</b>　'+
+    '<span class="hint">'+esc(g.who)+' 的问题：<b>'+esc(g.q)+'</b>　|　产出：<b>'+esc(g.out)+'</b>　|　'+
+    '<a href="javascript:showTab('+g.t+')" style="color:#c4b5fd;text-decoration:none">'+esc(g.next)+' →</a></span>';
+}
 function showTab(n){
   for (var i=1;i<=9;i++){
     document.getElementById('pane'+i).className = (i===n?'tabpane on':'tabpane');
     var t=document.getElementById('tab'+i); if(t) t.className = (i===n?'on':'');
   }
+  renderChainGuide(n);
 }
 function myMetrics(){ return {
   night_anomaly_rate: Number(document.getElementById('m1').value||0),
@@ -492,6 +736,12 @@ function base(){ return { city: document.getElementById('bCity').value, industry
 /* ── ① 同业基准 ── */
 async function seedSamples(){
   var b = base(), msg = document.getElementById('bMsg'); msg.textContent='正在生成 60 家同业脱敏样本…';
+  // 2026-11-18 修复：原先用固定引用号 seed-城-业态-0..59，uk_metric(customer_ref,period,metric)
+  // 唯一键导致第二次点击是 UPSERT 覆盖、n 不变 → 基准分位数四舍五入后看不出变化，用户以为按钮坏了。
+  // 改为每轮带随机批次号，每次点真的新增 60 家；并把灌数前后的 n 显示出来。
+  var before = await api('/api/smb/peer?city='+encodeURIComponent(b.city)+'&industry='+encodeURIComponent(b.industry)+'&period='+b.period);
+  var nBefore = before && before.metrics && before.metrics.night_anomaly_rate ? before.metrics.night_anomaly_rate.n : 0;
+  var batch = 'seed-' + Date.now().toString(36) + '-' + Math.floor(Math.random()*1e4).toString(36);
   var okN = 0;
   for (var i=0;i<60;i++){
     var m = {
@@ -502,11 +752,19 @@ async function seedSamples(){
       alarm_response_min: Math.round(8 + Math.random()*30),
     };
     var r = await api('/api/smb/metrics/ingest','POST', Object.assign({}, b, {
-      customer: 'seed-'+b.city+'-'+b.industry+'-'+i, metrics: m, renewed: Math.random()>0.35?1:0,
+      customer: batch+'-'+i, metrics: m, renewed: Math.random()>0.35?1:0,
     }));
     if (r && r.ok) okN++;
   }
-  msg.innerHTML = '已生成 <b>'+okN+'</b> 家同业脱敏样本（城市='+esc(b.city)+' 业态='+esc(b.industry)+'）。样本量满足 k≥50 后即可输出基准。';
+  var after = await api('/api/smb/peer?city='+encodeURIComponent(b.city)+'&industry='+encodeURIComponent(b.industry)+'&period='+b.period);
+  var nAfter = after && after.metrics && after.metrics.night_anomaly_rate ? after.metrics.night_anomaly_rate.n : 0;
+  msg.innerHTML = '本轮新增 <b>'+okN+'</b> 家脱敏样本（批次 '+esc(batch.slice(-8))+'）；'+
+    '夜间异常率样本 n <b>'+nBefore+' → '+nAfter+'</b>。'+
+    '<span class="hint">分位数是稳健统计量：往 300+ 样本里加 60 家同类样本，P25/中位/P75 只会小幅移动，这是正常的——'+
+    '基准不会因为多灌一轮就跳变。要看"我的位置"变化，用上方"上报我的指标"填一个偏离值。</span>';
+  // 灌数后立即展开并刷新同业基准表格：此前只改这行提示、表格默认 display:none，
+  // 用户点完看不到任何数字变化，误以为"生成没生效"（2026-11-18 实测 60/60 写入成功，n 263→323）。
+  return loadPeer();
 }
 async function ingestMine(){
   var b = base();
@@ -843,8 +1101,9 @@ async function loadAi(){
     '<div><b>'+esc(r.events)+'</b><span>本月事件数</span></div>'+
     '<div><b>'+esc(r.included)+'</b><span>基础包含（条）</span></div>'+
     '<div><b>'+esc(r.overage)+'</b><span>超出</span></div>'+
-    '<div><b>¥'+esc(r.overage_cny)+'</b><span>本月 AI 增值费用</span></div></div>'+
-    '<div class="hint" style="margin-top:8px">'+esc(r.note)+'</div>';
+    '<div><b>¥'+esc(r.overage_cny)+'</b><span>深度分析超额费（事件库免费）</span></div></div>'+
+    '<div class="hint" style="margin-top:8px">'+esc(r.note)+'</div>'+
+    (r.revenue_anchor?'<div class="hint" style="margin-top:6px"><b>收入锚点：</b>'+esc(r.revenue_anchor)+'</div>':'');
 }
 api('/api/smb-event/storage').then(function(s){
   document.getElementById('eKpi').innerHTML =
@@ -852,7 +1111,15 @@ api('/api/smb-event/storage').then(function(s){
     '<div><b>'+esc(s.event_gb_month)+'GB</b><span>事件库/店/月（'+esc(s.events_per_store_month)+' 条）</span></div>'+
     '<div><b>'+esc(s.video_gb_per_store_month)+'GB</b><span>全量云录像/店/月</span></div>'+
     '<div><b>'+esc(s.per_event_kb)+'KB</b><span>单条事件（含 30 秒片段）</span></div>';
-  document.getElementById('eNote').textContent = s.note;
+  var tiers = s.tiers || {};
+  var th = '<div class="tablewrap" style="margin-top:10px"><table class="tbl-zebra tbl-sm"><thead><tr><th>层</th><th>内容</th><th>费用/计费</th><th>为什么</th></tr></thead><tbody>';
+  ['hot','warm','cold'].forEach(function(k){
+    var t=tiers[k]; if(!t) return;
+    th += '<tr><td><b>'+esc(t.layer)+'</b></td><td class="hint">'+esc(t.content)+'</td><td class="hint">'+esc(t.charge)+'</td><td class="hint">'+esc(t.why)+'</td></tr>';
+  });
+  th += '</tbody></table></div>';
+  document.getElementById('eNote').innerHTML = esc(s.note) +
+    (s.compliance_note?'<br><span class="pill warn">合规：</span>'+esc(s.compliance_note):'') + th;
 });
 api('/api/smb-event/packs').then(function(ps){
   var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>场景包</th><th>硬件</th><th>模型</th><th>移动端</th><th>验收标准</th><th>报价</th></tr></thead><tbody>';

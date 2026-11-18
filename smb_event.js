@@ -31,8 +31,8 @@ const PACKS = [
     hardware: '8 路摄像头 + SMB 龙虾主机',
     models: ['visitor_flow', 'cashier_absent', 'kitchen_compliance', 'night_intrusion'],
     mobile: ['进入异常推送', '门店评分', '整改清单'],
-    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.7, closed_loop_min: 0.6 },
-    sell: '验收口径：7 日内每天出日报、有效事件率≥70%、整改闭环率≥60%',
+    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.85, closed_loop_min: 0.6 },
+    sell: '验收口径：7 日内每天出日报、有效事件率≥85%（误报洪水线）、整改闭环率≥60%',
     note: '这是旗舰包：老板每天打开 App 看到的是"今天有 3 件事要处理"，不是一堆录像',
   },
   {
@@ -40,8 +40,8 @@ const PACKS = [
     hardware: '4 路摄像头（后厨 2 + 大堂 2）+ SMB 龙虾主机',
     models: ['kitchen_compliance', 'smoke_fire', 'cashier_absent'],
     mobile: ['违规即时推送', '整改清单', '监管导出'],
-    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.75, closed_loop_min: 0.6 },
-    sell: '验收口径同上；监管导出是刚需，不买可能被罚',
+    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.85, closed_loop_min: 0.6 },
+    sell: '验收口径同上（有效率≥85%）；监管导出是刚需，不买可能被罚',
     note: '后厨合规（未戴口罩/帽子/鼠患/烟火）是监管硬要求，属于 must-have',
   },
   {
@@ -49,8 +49,8 @@ const PACKS = [
     hardware: '12 路摄像头 + SMB 龙虾主机',
     models: ['helmet_missing', 'zone_intrusion', 'smoke_fire', 'off_duty'],
     mobile: ['违章抓拍', '安全评分', '整改闭环'],
-    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.7, closed_loop_min: 0.5 },
-    sell: '验收口径同上；安全违章留痕可直接对应《安全生产法》要求',
+    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.85, closed_loop_min: 0.5 },
+    sell: '验收口径同上（有效率≥85%）；安全违章留痕可直接对应《安全生产法》要求',
     note: '工厂侧不买的风险是罚款与停产，比门店侧更硬',
   },
   {
@@ -58,8 +58,8 @@ const PACKS = [
     hardware: '8 路摄像头 + SMB 龙虾主机',
     models: ['night_intrusion', 'cargo_zone_anomaly', 'off_duty'],
     mobile: ['夜间异常', '值守证明', '整改清单'],
-    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.7, closed_loop_min: 0.6 },
-    sell: '验收口径同上；值守证明可直接给保险公司看',
+    acceptance: { window_days: 7, daily_report_min: 7, valid_rate_min: 0.85, closed_loop_min: 0.6 },
+    sell: '验收口径同上（有效率≥85%）；值守证明可直接给保险公司看',
     note: '仓储侧可接保险：值守证明 + 事件存证 = 理赔凭证',
   },
 ];
@@ -101,12 +101,31 @@ function storageSaving(storeCount = 1, eventsPerStore = STORAGE.events_per_store
     event_gb_month: +(eventKbPerStore * n / 1024 / 1024).toFixed(2),
     video_gb_month: +(videoMbPerStore * n / 1024).toFixed(0),
     stores: n,
+    // 三层存储口径（2026-11-18）：热层云事件库（免费）→ 温层边缘 NVR（7–15 天全量）→ 冷层本地盘（合规留存）
+    // 关键纪律：不是"用 NVR 替代云存"，而是按数据价值密度分层；合规取证场景必须保留云存+连续时间戳。
+    tiers: {
+      hot: { layer: '云 · 事件库', content: '结构化事件 + 截图 + 前后 5–10 秒片段 + 大模型描述（支持文搜）',
+        monthly_cost_cny_est: 1, charge: '免费（纳管/套装钩子）', why: '事件是推送的，绕开了云存回看流量的成本黑洞' },
+      warm: { layer: '边 · NVR', content: '近 7–15 天全量录像 + 超级编码/AOR 低存 + 硬盘健康监测 + 关键帧自动上云',
+        charge: '硬件一次性 + 套装内', why: '承接"设备坏了录像还在"的可靠性责任，不是靠硬盘永不坏' },
+      cold: { layer: '本地盘 · 合规留存', content: '30–90 天滚动覆盖；后厨/收银/保险理赔单独开云存',
+        charge: '按需开云存', why: '合规取证需连续时间戳，不为了毛利劝客户关掉云存' },
+    },
+    compliance_note: '合规场景（明厨亮灶/收银纠纷/保险理赔/劳动仲裁）必须保留连续录像与可信时间戳，事件库只做索引与证据片段，不做替代。',
     note: `纯事件口径：1 店每月 ${eventsPerStore} 条事件 = ${Math.round(eventKbPerStore / 1024)}MB；同店全量云录像 = ${(videoMbPerStore / 1024).toFixed(0)}GB（${(videoMbPerStore / 1024 / 1024).toFixed(2)}TB）。按需调阅原始录像，不再全量上云。`,
   };
 }
 
-// ── AI 增值计费：事件库是大模型的理想输入，按条分成 ────────────────────
-const AI_PRICING = { included_per_store: 100, overage_cny_per_event: 0.15, daily_report_cny: 0.5 };
+// ── AI 增值计费：事件库本身免费（钩子），只对大模型深度分析按条收费 ─────
+// 2026-11-18 定价口径修正：事件库存取成本约 ¥1/店/月，免费送；收入锚点是场景套装
+// （替代的人工成本，¥129–349/店/月）。这里保留 aiUsage 的既有公式与数字以维持回归，
+// 但语义改为「免费额度内的深度分析不收费，超出按条」——见 note/pricing_model。
+const AI_PRICING = {
+  included_per_store: 100, overage_cny_per_event: 0.15, daily_report_cny: 0.5,
+  event_library_included: true, event_library_cost_est_cny: 1,
+  pricing_model: '事件库免费（钩子）；场景套装收费（锚定替代人工）；深度 AI 分析超额按条',
+  revenue_anchor: '场景套装 ¥129–349/店/月，替代巡店/值守/巡检人力，而不是 12 元/月的存储月费',
+};
 async function aiUsage({ customer, period }) {
   const per = String(period || currentPeriod());
   const ref = customerRef(customer);
@@ -119,7 +138,9 @@ async function aiUsage({ customer, period }) {
     ok: true, period: per, events: n, included, overage: Math.max(0, n - included),
     overage_cny: +(Math.max(0, n - included) * AI_PRICING.overage_cny_per_event).toFixed(2),
     daily_report_cny: +((AI_PRICING.daily_report_cny) * 30).toFixed(2),
-    note: '基础包含每月 100 条事件；超出按条计费（大模型解释/整改建议/日报生成）',
+    pricing_model: AI_PRICING.pricing_model,
+    revenue_anchor: AI_PRICING.revenue_anchor,
+    note: '事件库本身免费（成本约 ¥1/店/月，是获客钩子）；每月含 100 条免费深度分析，超出才按条计费。收入来自场景套装，不是存储月费。',
   };
 }
 
@@ -246,18 +267,38 @@ const ACTION_FOR = {
 };
 
 // ── 验收标准：没有它，这个主机就退化成一个 AI NVR 功能 ─────────────────
-async function acceptance({ customer, pack_code, window_days }) {
+async function acceptance({ customer, pack_code, window_days, period }) {
   const ref = customerRef(customer);
   if (!ref) return { ok: false, reason: 'CUSTOMER_REQUIRED' };
   const pack = PACKS.find(p => p.code === String(pack_code || 'store_basic'));
   if (!pack) return { ok: false, reason: 'UNKNOWN_PACK', allowed: PACKS.map(p => p.code) };
   const days = Number(window_days || pack.acceptance.window_days);
-  const [rep] = await pool.query(
-    `SELECT COUNT(*) n FROM smb_daily_report WHERE customer_ref=? AND report_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)`, [ref, days]);
+  // 2026-11-18 修复：原先用 CURDATE()/NOW() 固定看"最近 N 天"，历史/试点月份的数据
+  // （如 2026-10 的事件）永远被判"无事件"。改为：传 period 时以该月最后一天为锚点回看，
+  // 不传才用今天——这样真实试点与历史数据都能验收。
+  const per = String(period || '').trim().slice(0, 7);
+  // 锚点取「该客户在本月的最后一条事件日期」；没有事件才回落月末。
+  // 用月末会让"本月进行中"的试点（如 11-18 的事件）落在 [月末-7, 月末] 之外被误判无数据。
+  let anchor = null;
+  if (per) {
+    const [mx] = await pool.query(
+      `SELECT DATE_FORMAT(MAX(occurred_at),'%Y-%m-%d') d FROM smb_event WHERE customer_ref=? AND DATE_FORMAT(occurred_at,'%Y-%m')=?`,
+      [ref, per]);
+    anchor = (mx && mx[0] && mx[0].d) || `${per}-31`;
+  }
+  const repSql = anchor
+    ? `SELECT COUNT(*) n FROM smb_daily_report WHERE customer_ref=? AND report_date BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND ?`
+    : `SELECT COUNT(*) n FROM smb_daily_report WHERE customer_ref=? AND report_date >= DATE_SUB(CURDATE(), INTERVAL ? DAY)`;
+  const repVals = anchor ? [ref, anchor, days, anchor] : [ref, days];
+  const [rep] = await pool.query(repSql, repVals);
   const dailyCount = Number((rep && rep[0] && rep[0].n) || 0);
-  const [ev] = await pool.query(
-    `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
-     WHERE customer_ref=? AND occurred_at >= DATE_SUB(NOW(), INTERVAL ? DAY)`, [ref, days]);
+  const evSql = anchor
+    ? `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
+       WHERE customer_ref=? AND occurred_at BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND ?`
+    : `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
+       WHERE customer_ref=? AND occurred_at >= DATE_SUB(NOW(), INTERVAL ? DAY)`;
+  const evVals = anchor ? [ref, anchor, days, anchor] : [ref, days];
+  const [ev] = await pool.query(evSql, evVals);
   const total = Number((ev && ev[0] && ev[0].total) || 0);
   const valid = Number((ev && ev[0] && ev[0].valid) || 0);
   const resolved = Number((ev && ev[0] && ev[0].resolved) || 0);
