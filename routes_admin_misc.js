@@ -68,7 +68,7 @@ app.post('/api/admin/account/verify-email', security.requireAuth('admin'), async
   const type = String(b.type || 'advertiser').toLowerCase() === 'publisher' ? 'publisher' : 'advertiser';
   const note = String(b.note || '').trim();
   if (!username) return res.status(400).json({ error: 'username 必填' });
-  if (note.length < 4) return res.status(400).json({ error: '必须填写身份核实依据（如：已签合同 HT-2026-001 / 电话核对）' });
+  if (note.length < 4) return res.status(400).json({ error: 'note 必填（≥4 字）：填写身份核实依据，如「已签合同 HT-2026-001」或「电话核对」' });
   try {
     const [r] = await pool.query('UPDATE accounts SET email_verified=1, verify_code=NULL, verify_code_expires=0 WHERE username=? AND type=?', [username, type]);
     if (!r.affectedRows) return res.status(404).json({ error: '账号不存在或类型不符' });

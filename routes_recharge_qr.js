@@ -120,7 +120,9 @@ module.exports = function register(ctx) {
     if (buf.length > 4 * 1024 * 1024) return res.status(400).json({ error: '截图过大（上限 4MB），请压缩后重试' });
     if (!isImage(buf)) return res.status(400).json({ error: '仅支持 PNG / JPG 截图' });
     try {
-      const [[o]] = await pool.query('SELECT id,status,advertiser,amount_cny FROM recharge_order WHERE order_no=?', [no]).catch(() => [[]]);
+      // order_no/channel 必须取回：自动入账的账本备注、通知正文与 webhook 都引用它们——
+      // 此前 SELECT 漏了这两列 → 账本备注写出「undefined · undefined」，对账断链（2026-11-19 走查实测）。
+      const [[o]] = await pool.query('SELECT id,order_no,channel,status,advertiser,amount_cny FROM recharge_order WHERE order_no=?', [no]).catch(() => [[]]);
       if (!o || (req.account.t === 'advertiser' && o.advertiser !== req.account.s)) return res.status(404).json({ error: '订单不存在' });
       if (['approved', 'rejected', 'expired'].indexOf(o.status) >= 0) return res.status(400).json({ error: '该订单已' + o.status + '，不能上传凭证' });
       const dir = path.join(__dirname, 'public', 'uploads', 'recharge');

@@ -205,17 +205,16 @@ module.exports = function register(ctx) {
         'self-serve; balance_cny=' + (ready.balance_micros / 1e6).toFixed(2)).catch(() => {});
       // 授权即生效：把该广告主仍在沙箱的计划一并切回生产（否则客户点完授权、计划还是 is_test=1，
       // 屏幕上继续零扣费 —— 这正是过去最容易让人误判"平台没扣费"的地方）。
+      // 2026-11-19 走查补：去掉 status=1 条件并顺带启用——沙箱期创建的计划默认带
+      // status=0（暂停）是历史写法，若只切 is_test，客户会拿到「已切回生产」的承诺、
+      // 计划却仍暂停，胜出与扣费依旧为零（实测 #300 撞上）。授权=明确的「我要真实投放」
+      // 意图，连同启用是对齐动作；刻意暂停的计划极少且 deauthorize 可随时退出。
       let switched = 0;
       try {
         const [r] = await pool.query(
-          "UPDATE adv_campaign SET is_test=0 WHERE advertiser=? AND is_test=1 AND status=1 AND (review_status IS NULL OR review_status<>'rejected')", [adv]);
+          "UPDATE adv_campaign SET is_test=0, status=1 WHERE advertiser=? AND is_test=1 AND (review_status IS NULL OR review_status<>'rejected')", [adv]);
         switched = Number(r && r.affectedRows) || 0;
       } catch (e) {}
-      res.json({
-        ok: true, advertiser: adv, producing_mode: 1, campaigns_switched_to_production: switched,
-        note: '已开通真实扣费授权' + (switched ? '，并已把 ' + switched + ' 条沙箱计划切回生产' : '')
-          + '。下一次胜出即真实扣费（单次曝光 = CPM ÷ 1000）。',
-      });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
