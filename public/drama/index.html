@@ -48,7 +48,7 @@
     <div id="screen1" class="screen"><div class="wm">演示画面 SIMULATED</div><div class="note">占位画面，非真实剧内容</div></div>
     <div class="ep">
       <div><div class="t">第 2 集 · 转折</div><div class="tag" id="ep2tag">🔒 看广告解锁</div></div>
-      <button class="btn" id="unlockBtn" disabled>看一段视频，解锁本集</button>
+      <button class="btn" id="unlockBtn">看一段视频，解锁本集</button>
     </div>
     <div id="screen2" class="screen"><div class="wm">演示画面 SIMULATED</div><div class="note" id="ep2note">占位画面，非真实剧内容</div></div>
   </div>
@@ -95,24 +95,31 @@
     平台.configure({ siteDomain: 'dellai.xyz', rewardUrl: 'https://dellai.xyz/api/astro/reward' });
     var rwAd = 平台.createRewardedAd({ adUnit: 'au_mwmfh3ajem0665', floor: 15, cat: 'entertainment', placement: 'drama_unlock' });
     log('SDK 就绪，激励广告预加载中…');
+    // 预加载只为"点击即播"加速：不 ready 也保持按钮可点（show() 内部自带重载），
+    // no_fill / 网络慢都只是临时态——演示页不允许出现永久禁用的死按钮。
     rwAd.load().then(function (ready) {
-      log(ready ? '广告就绪（/ssp/bid 已出价）' : '暂无填充：' + (rwAd.lastNoFillReason || 'no_fill'));
-      document.getElementById('unlockBtn').disabled = !ready;
+      log(ready ? '广告就绪（/ssp/bid 已出价，点击即播）' : '预加载未就绪：' + (rwAd.lastNoFillReason || 'no_fill') + '（点击重试即可）');
+      var b = document.getElementById('unlockBtn');
+      b.disabled = false;
+      if (!ready && !b.textContent.includes('重试')) b.textContent = '没有立刻填充，点我再试';
     });
     document.getElementById('unlockBtn').onclick = function () {
-      log('完播中…（全屏激励视频）');
+      var b = this;
+      b.disabled = true;
+      log('请求广告并完播中…（全屏激励视频）');
       rwAd.show().then(function (r) {
         if (r.granted) {
           // 服务端裁决成功：S2S 验签 + 完播校验通过 → 解锁
-          document.getElementById('unlockBtn').style.display = 'none';
+          b.style.display = 'none';
           document.getElementById('ep2tag').textContent = '✓ 已解锁';
           show(2);
           document.getElementById('ep2note').textContent = '解锁凭证 ' + String(r.impid || '').slice(0,18) + '…';
           try { localStorage.setItem('drama_demo_unlock', JSON.stringify({ impid: r.impid, at: Date.now() })); } catch (e) {}
           log('<span class="receipt">发奖成功 impid=' + r.impid + ' —— 广告主扣费与媒体收益已逐笔落双边台账</span>');
         } else {
-          log('未发奖：' + r.reason + '（no_fill / 放弃 / 未完播均不解锁）');
-          rwAd.load();
+          log('未发奖：' + r.reason + '（no_fill / 放弃 / 未完播均不解锁；可再点重试）');
+          b.disabled = false;
+          b.textContent = '再来一次';
         }
       });
     };
