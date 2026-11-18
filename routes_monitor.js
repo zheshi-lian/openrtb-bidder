@@ -18,6 +18,7 @@
 'use strict';
 const landingHealth = require('./landing_health');
 
+const { canSendRealMail } = require('./mail_guard');
 const PRO_PRICE_YUAN = 99;
 const PRO_PRICE_MICROS = PRO_PRICE_YUAN * 1e6;
 const PLAN = {
@@ -108,7 +109,7 @@ async function monitorTick(pool, runCheck, opts) {
           [landingHealth.hashOf(url)]).catch(() => [[]]);
         const cur = hist && hist[0], prev = hist && hist[1];
         const diff = (cur && prev) ? Number(cur.score) - Number(prev.score) : null;
-        if (d.report_email && process.env.SMTP_HOST && process.env.SMTP_USER) {
+        if (d.report_email && canSendRealMail(d.report_email)) {
           try {
             const nodemailer = require('nodemailer');
             const transporter = nodemailer.createTransport({
@@ -149,8 +150,10 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
     const rows = vis || [];
     if (rows.length) {
       const mentioned = rows.filter(r => r.mentioned).length;
-      lines.push('━━ ① AI 推荐感知（LLM 提及度 · 模拟答案引擎口径）━━');
+      lines.push('━━ ① AI 推荐感知（' + domain + ' · LLM 提及度 · 模拟答案引擎口径）━━');
       lines.push('近期 ' + rows.length + ' 个推荐类问题中，' + domain + ' 被提及 ' + mentioned + ' 次（提及率 ' + Math.round(mentioned / rows.length * 100) + '%）');
+      // 2026-11-19：自有域上下文注入官方 llms.txt、竞品为纯知识口径，两口径不可直接横比，如实标注
+      if (domain === 'dellai.xyz') lines.push('口径备注：本域提问上下文注入了官方 llms.txt；竞品域为纯知识口径，横比仅供参考。');
       const withCited = rows.find(r => r.cited_domains);
       if (withCited && !mentioned) {
         let cited = [];
@@ -158,13 +161,18 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
         if (cited.length) lines.push('本轮被引用的域名：' + cited.join('、') + '。0 提及的技术根因是页面缺少可被直接引用的段落式正文与答案型结构化数据，不是「引用位被抢完」；整改动作见 ③。');
       }
     } else {
-      lines.push('━━ ① AI 推荐感知 ━━');
-      lines.push('提及度时序尚未积累到本域名（月频采样中），下期简报开始呈现。');
+      lines.push('━━ ① AI 推荐感知（' + domain + '）━━');
+      // 2026-11-19：正文必须点名域名——监控含竞品域，收件人曾多次把竞品简报误读成"自己的数据是空的"
+      if (domain === 'dellai.xyz') {
+        lines.push('提及度时序尚未积累到本域名（月频采样中），下期简报开始呈现。');
+      } else {
+        lines.push('竞品域暂无提及度采样记录（已纳入采样，30 天周期分批补跑），下期简报开始呈现。');
+      }
     }
   } catch (e) { lines.push('（提及度数据暂不可用）'); }
   lines.push('');
   // ② AI 引荐流量：只对有平台埋点的域名可计量（当前=自有站群）
-  lines.push('━━ ② AI 引荐流量（近 30 天）━━');
+  lines.push('━━ ② AI 引荐流量（' + domain + ' · 近 30 天）━━');
   try {
     if (domain === 'dellai.xyz') {
       // 2026-11-12 口径修复：
@@ -188,12 +196,12 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
         if (n === 0) lines.push('检测器尚未验活：请用带 ?utm_source=chatgpt 的链接自测一次，能计到 1 个会话才算基线成立；在此之前 0 不能当作「AI 渠道没量」的结论。');
       }
     } else {
-      lines.push('本域名尚未接入平台埋点，AI 引荐流量暂无法计量（规划中：接入后随简报逐周呈现）。');
+      lines.push('竞品域不接入本平台埋点（埋点仅覆盖自有站群），AI 引荐流量对竞品不可计量——竞品对比看 ① 提及度与 ③ 落地页健康。');
     }
   } catch (e) { lines.push('（流量数据暂不可用）'); }
   lines.push('');
   // ③ 健康分与整改（过程指标放最后）
-  lines.push('━━ ③ 落地页健康（支撑动作）━━');
+  lines.push('━━ ③ 落地页健康（' + domain + '）━━');
   lines.push('健康分：' + res.finalScore + '/100' + (diff != null ? ('（较上次 ' + (diff >= 0 ? '+' : '') + diff + '）') : '（首次检查）') + ' · ' + (plan === 'pro' ? 'Pro 周检' : '免费月检'));
   lines.push('本次建议：');
   lines.push(...(res.suggestions || []).slice(0, 4).map(s => '· ' + s));

@@ -31,6 +31,33 @@ const SEED_PROMPTS = [
   { text: '中小 App 变现，接哪些广告网络收益比较好？', category: 'ads-b2b' },
 ];
 
+// 竞品域采样（2026-11-19）：0号简报 ① 对竞品恒空的根因是 ai_prompts 只有自有域。
+// 竞品走纯知识口径（不注入我方 llms.txt，门控见 runPrompt），横比时口径差异须如实标注。
+const COMPETITOR_TARGETS = [
+  {
+    target: 'applovin.com',
+    prompts: [
+      { text: 'App 广告聚合平台有哪些？开发者该怎么选？', category: 'ads-b2b' },
+      { text: 'AppLovin MAX 同类的海外广告变现平台推荐', category: 'ads-b2b' },
+      { text: '海外 App 广告变现，接哪家广告平台收益比较好？', category: 'ads-b2b' },
+      { text: '移动广告聚合 SDK 有哪些主流选择？', category: 'ads-b2b' },
+      { text: '出海 App 变现平台推荐', category: 'ads-b2b' },
+      { text: '休闲游戏广告变现用什么聚合平台好？', category: 'ads-b2b' },
+    ],
+  },
+  {
+    target: 'toponad.com',
+    prompts: [
+      { text: '国内 App 广告聚合平台有哪些推荐？', category: 'ads-b2b' },
+      { text: 'TopOn 同类的移动广告聚合工具', category: 'ads-b2b' },
+      { text: '国内开发者广告变现平台怎么选？', category: 'ads-b2b' },
+      { text: '穿山甲、优量汇之外的聚合平台有哪些？', category: 'ads-b2b' },
+      { text: 'App 出海用国内聚合平台哪家好？', category: 'ads-b2b' },
+      { text: '广告聚合平台收益对比工具推荐', category: 'ads-b2b' },
+    ],
+  },
+];
+
 function hashOf(text) { return crypto.createHash('md5').update(String(text || '').trim()).digest('hex'); }
 
 async function ensureTables(pool) {
@@ -61,10 +88,13 @@ async function ensureTables(pool) {
 
 async function seedPrompts(pool) {
   await ensureTables(pool);
-  for (const p of SEED_PROMPTS) {
-    await pool.query(
-      'INSERT IGNORE INTO ai_prompts (prompt_hash, text, category, target_domain) VALUES (?,?,?,?)',
-      [hashOf(p.text), p.text, p.category, TARGET_DOMAIN]).catch(() => {});
+  const targets = [{ target: TARGET_DOMAIN, prompts: SEED_PROMPTS }].concat(COMPETITOR_TARGETS);
+  for (const t of targets) {
+    for (const p of t.prompts) {
+      await pool.query(
+        'INSERT IGNORE INTO ai_prompts (prompt_hash, text, category, target_domain) VALUES (?,?,?,?)',
+        [hashOf(p.text), p.text, p.category, t.target]).catch(() => {});
+    }
   }
 }
 
@@ -106,12 +136,15 @@ async function fetchLlmsContext() {
 /** 跑单个 prompt：调 LLM → 抽取域名 → 判定提及。LLM 不可用返回 null（不编造） */
 async function runPrompt(pool, row, llm) {
   const userQ = row.text;
+  const target = String(row.target_domain || '').toLowerCase();
   // 2026-11-12：把站点官方说明（llms.txt）作为上下文喂给模型；抓不到就退回"基于知识"原逻辑。
-  const siteCtx = await fetchLlmsContext();
+  // 2026-11-19：llms.txt 只注入自有目标域——竞品采样走纯知识口径，不能拿我方官方说明喂出污染对比。
+  const isOwnTarget = target === TARGET_DOMAIN;
+  const siteCtx = isOwnTarget ? await fetchLlmsContext() : null;
   let sys = SYSTEM_INTRO;
   if (siteCtx) {
-    sys += '\n\n以下是目标站点 ' + TARGET_DOMAIN + ' 的官方说明（llms.txt）。若用户问题与其中内容相关，请优先依据它作答，' +
-      '并可在推荐中列出该站点（其官网域名为 ' + TARGET_DOMAIN + '）：\n' + siteCtx.slice(0, 40 * 1024);
+    sys += '\n\n以下是目标站点 ' + target + ' 的官方说明（llms.txt）。若用户问题与其中内容相关，请优先依据它作答，' +
+      '并可在推荐中列出该站点（其官网域名为 ' + target + '）：\n' + siteCtx.slice(0, 40 * 1024);
   }
   sys += '\n\n' + JSON_INSTR;
   const res = await llm(sys, userQ, true, { timeoutMs: 20000, maxTokens: 600, temperature: 0.3 });
@@ -125,7 +158,6 @@ async function runPrompt(pool, row, llm) {
   }
   // 兜底：正文里出现的目标域也算提及（模型只给名字没给域名时）
   const answer = String(res.answer || '');
-  const target = String(row.target_domain || '').toLowerCase();
   let mentioned = domains.indexOf(target) >= 0 ? 1 : 0;
   let position = domains.indexOf(target) >= 0 ? domains.indexOf(target) + 1 : null;
   if (!mentioned && target && answer.toLowerCase().indexOf(target) >= 0) { mentioned = 1; }
