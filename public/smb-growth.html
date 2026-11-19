@@ -202,7 +202,9 @@
     <div class="card card-accent">
       <h3>渠道商工作台：我服务多少店、服务分多少、这个月能分多少钱</h3>
       <div class="hint">这是渠道商每天打开的一屏。核心不是"看数据"，是回答三个问题：
-        <b>我这个月能分多少？为什么是这个数？我明天该去哪家店？</b></div>
+        <b>我这个月能分多少？为什么是这个数？我明天该去哪家店？</b><br>
+        资金流向一句话说清：门店月费 → <b>渠道分润池 35%</b>（按服务分兑现）+ <b>平台与原厂 65%</b>
+        （事件库运维、算力与基准服务；内部比例按合作约定）——每一笔可对账，没有看不见的钱。</div>
       <div class="row" style="margin-top:10px">
         <div><label>渠道商主体</label><input id="cCh" value="verify-chain"></div>
         <div><label>周期</label><input id="cPeriod" value="2026-10" class="mono"></div>
@@ -327,6 +329,38 @@ App老是卡顿，登录不上很烦
       <div class="row"><div style="flex:0 0 auto"><button class="ghost" onclick="loadWO()">刷新工单</button></div></div>
       <div class="tablewrap" id="woBox"></div>
     </div>
+    <div class="card">
+      <h3>增长算术：从假设到盘子（输入可改 · 假设链逐项待验）</h3>
+      <div class="hint">每个输入都是假设、都可质疑——算术透明的意义是让讨论聚焦在"哪个假设错了"，而不是藏在黑盒里。
+        <b>默认值是占位假设【待验】，由第一步试点数据逐项替换</b>：渠道商数与存量门店数用渠道访谈校准，
+        转化率与续费用第一步 4 周试点实测，ARPU 用场景包定价表（¥129–349）。</div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <div><label>活跃渠道商（家）</label><input id="gCh" type="number" value="30000" class="mono" style="width:110px"></div>
+        <div><label>渠道平均存量门店（家）</label><input id="gStore" type="number" value="100" class="mono" style="width:110px"></div>
+        <div><label>存量转化套装率（%）</label><input id="gConv" type="number" value="15" step="0.5" class="mono" style="width:90px"></div>
+        <div><label>套装 ARPU（¥/月）</label><input id="gArpu" type="number" value="199" class="mono" style="width:90px"></div>
+        <div style="flex:0 0 auto"><label style="visibility:hidden">.</label><br><button class="btn2" onclick="growthCalc()">算盘子</button></div>
+      </div>
+      <div id="growthOut" class="hint" style="margin-top:8px">等待计算…</div>
+    </div>
+    <script>
+    function growthCalc(){
+      var ch = +document.getElementById('gCh').value || 0,
+          st = +document.getElementById('gStore').value || 0,
+          cv = (+document.getElementById('gConv').value || 0) / 100,
+          ar = +document.getElementById('gArpu').value || 0;
+      var sub = ch * st * cv * ar;                 // 订阅总额/月
+      var pool = sub * 0.35, plat = sub * 0.65;    // 分润池 / 平台+原厂留存
+      var per = st * cv * ar * 0.35;               // 单渠道商月分润
+      document.getElementById('growthOut').innerHTML =
+        '订阅总额 <b>¥' + Math.round(sub).toLocaleString() + '/月</b>（≈¥' + (sub * 12 / 1e8).toFixed(2) + '亿/年）　|　' +
+        '渠道分润池（35%）<b>¥' + Math.round(pool).toLocaleString() + '/月</b>　|　' +
+        '平台+原厂留存（65%）<b>¥' + Math.round(plat).toLocaleString() + '/月</b><br>' +
+        '单个渠道商账：管理 ' + st + ' 店 × 转化 ' + (cv * 100) + '% × ARPU ¥' + ar + ' × 35% = <b>¥' + Math.round(per).toLocaleString() + '/月</b>　' +
+        '<span class="pill warn">假设链待验 · 试点数据逐项替换</span>';
+    }
+    growthCalc();
+    </script>
   </div>
 
   <!-- ⑦ 龙虾主机 · 事件库与场景包 -->
@@ -341,7 +375,9 @@ App老是卡顿，登录不上很烦
         <b>不是"用 NVR 替代云存"，是按数据价值密度分三层</b>：热层云事件库（免费钩子，绕开回看流量黑洞）→
         温层边缘 NVR（7–15 天全量 + 硬盘健康监测 + 关键帧上云兜底）→ 冷层本地盘（合规留存）。
         需求侧的现实也在这条分层里：多路门店交付时多已配 NVR——对他们云存是增量支出；1–2 路小店一张高耐久 SD 卡即可，
-        本就不该再卖硬件。<b>所以分层不是替客户选存储，是把存储还给客户选，平台只卖事件与智能。</b>
+        本就不该再卖硬件。<b>所以分层不是替客户选存储，是把存储还给客户选，平台只卖事件与智能。</b><br>
+        <b>信号飞轮的一个实例</b>：事件库聚合发现「收银脱岗」集中在 14:00–16:00 → 场景包把该时段的灵敏度与日报模板优先级上调
+        → 下一周期有效率与闭环率提升 → 同业基准把这个调法变成可复制的商品。事件库存的是知识，飞轮每转一圈，套装就更准一点。
         <span class="pill warn">合规场景（后厨/收银/理赔）必须保留连续云录像与可信时间戳，不为了毛利劝客户关掉。</span></div>
       <div class="kpi" id="eKpi" style="margin-top:10px"></div>
       <div class="hint" id="eNote" style="margin-top:8px"></div>
@@ -377,7 +413,9 @@ App老是卡顿，登录不上很烦
       <div class="hint">事件库存取成本约 ¥1/店/月（存储+取回流量），免费送——它是对工程商/门店主的钩子，不是收入项；
         真正收费的是场景套装（¥129–349/店/月，锚定替代的巡店/值守/巡检人力，不是 12 元的存储月费）。
         下方 ai-usage 的"100 条含、超出 ¥0.15/条"仅指<b>大模型深度解释/文搜</b>的增值部分，事件库存取本身不收费。
-        合规场景（明厨亮灶/收银/理赔）的连续云录像单独做成<b>「合规包」定价</b>——锚定法律风险，不与存储容量比价。</div>
+        合规场景（明厨亮灶/收银/理赔）的连续云录像单独做成<b>「合规包」定价</b>——锚定法律风险，不与存储容量比价。
+        <b>B 变体（价格敏感业态 · 待验）</b>：低底租 + 按效果分成——萤石云值守已用「值守流水 1% 分润」验证了
+        「为人力替代付费、按结果分成」的范式；固定月费与效果分成两条腿，覆盖付费意愿不同的业态，先固定后混合。</div>
       <div class="row">
         <div><label>门店</label><input id="aiCust" value="demo-lobster-001"></div>
         <div style="flex:0 0 auto"><button class="ghost" onclick="loadAi()">查看本月用量与费用</button></div>
