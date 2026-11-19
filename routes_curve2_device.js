@@ -63,7 +63,8 @@ module.exports = function register(ctx) {
 
   // ── SVG 快照（模拟器：带 SIMULATED 水印，场景随设备类型变化）──────────
   function snapshotSvg(dev, preset) {
-    const t = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    // 快照时间戳用本地时区（原 toISOString 是 UTC，观众会看到"昨天"的时间）
+    const t = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' ');
     const scenes = {
       door: '<rect x="200" y="90" width="80" height="150" fill="#2a3140"/><rect x="236" y="150" width="8" height="8" fill="#8b5cf6"/><rect x="60" y="150" width="360" height="90" fill="#161b22"/><rect x="120" y="120" width="40" height="60" fill="#1f2630"/><rect x="330" y="110" width="34" height="70" fill="#1f2630"/>',
       counter: '<rect x="40" y="160" width="400" height="80" fill="#232a35"/><rect x="90" y="120" width="120" height="40" fill="#2f3947"/><rect x="300" y="120" width="90" height="40" fill="#2f3947"/><rect x="150" y="100" width="60" height="20" fill="#3a4454"/>',
