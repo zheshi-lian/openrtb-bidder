@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="把你的 AI 编程工具（终端 CLI / 桌面端 / Web）接入广告分成：一条 API 调用供广告，逐笔台账、70% 分成、收益 API 逐分可核，零用户内容上传。">
+<title>AI 编程工具变现 · 广告分成接入 | AppLink</title>
+<link rel="canonical" href="https://dellai.xyz/ai-env-publisher.html">
+<style>
+  :root { --ink:#eceef2; --mut:#9aa0ad; --line:#262a35; --card:#15171f; --acc:#8b5cf6; --ok:#34d399; --warn:#fbbf24; --bg:#0c0d12; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:14px/1.75 Montserrat,'PingFang SC','Microsoft YaHei',sans-serif; color:var(--ink); background:var(--bg); padding:48px 16px 80px; }
+  .wrap { max-width:860px; margin:0 auto; }
+  .badge { display:inline-block; font-size:12px; letter-spacing:.08em; color:#a78bfa; background:rgba(139,92,246,.12); border:1px solid rgba(139,92,246,.4); border-radius:999px; padding:3px 12px; margin-bottom:16px; }
+  h1 { font-size:30px; font-weight:800; line-height:1.3; margin-bottom:12px; }
+  h1 em { font-style:normal; color:var(--acc); }
+  .sub { color:var(--mut); font-size:15px; margin-bottom:32px; max-width:640px; }
+  h2 { font-size:18px; font-weight:700; margin:36px 0 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin-bottom:16px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:720px){ .grid2 { grid-template-columns:1fr; } }
+  .stat { text-align:left; }
+  .stat b { display:block; font-size:26px; font-weight:800; color:var(--acc); font-family:Consolas,ui-monospace,monospace; }
+  .stat small { color:var(--mut); font-size:12.5px; }
+  pre { background:#08090d; border:1px solid #1c1f28; border-radius:10px; padding:14px 16px; overflow:auto; font-family:Consolas,ui-monospace,monospace; font-size:12.5px; line-height:1.6; color:#c9d1d9; }
+  pre .c { color:#6a737d; } pre .k { color:#a78bfa; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mut); font-weight:600; font-size:12.5px; }
+  td b { color:var(--ok); }
+  .pill { display:inline-block; font-size:12px; padding:2px 10px; border-radius:999px; margin:0 6px 6px 0; border:1px solid var(--line); color:var(--mut); }
+  .pill.on { border-color:rgba(52,211,153,.5); color:var(--ok); }
+  .cta { display:flex; gap:12px; flex-wrap:wrap; margin-top:26px; }
+  .btn { font:inherit; font-weight:700; text-decoration:none; border-radius:10px; padding:13px 22px; cursor:pointer; }
+  .btn.pri { background:var(--acc); color:#fff; }
+  .btn.ghost { background:transparent; color:var(--acc); border:1px solid var(--acc); }
+  .foot { margin-top:40px; font-size:12px; color:#6a737d; border-top:1px solid var(--line); padding-top:16px; line-height:1.8; }
+  .diff { display:flex; gap:10px; align-items:flex-start; margin-bottom:10px; }
+  .diff .ic { flex:none; margin-top:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">AI-ENV PUBLISHER PROGRAM · 2026-11</span>
+  <h1>你的 AI 编程工具，<em>一条 API 接进广告分成</em></h1>
+  <p class="sub">终端 CLI、桌面端、Web 版编程工具都行：会话里的一条赞助行、结果旁的信息流卡、解锁用的激励视频——按竞价实时成交，逐笔进双边台账，70% 分成，收益 API 逐分可核。零用户内容上传。</p>
+
+  <div class="card grid2">
+    <div class="stat"><b>¥18 CPM</b><small>短剧效果买方真实成交价（2026-11-20，公开可查的双边台账）</small></div>
+    <div class="stat"><b>70%</b><small>媒体分成比例，收益 API 逐分对齐（payout / gross 精确 0.70）</small></div>
+    <div class="stat"><b>2 次调用</b><small>终端形态的完整接入：POST /ssp/bid → 读 native JSON</small></div>
+    <div class="stat"><b>0 字节</b><small>用户代码 / prompt / 任务原文上传——只上报事件名与数值</small></div>
+  </div>
+
+  <h2>为什么是现在</h2>
+  <div class="card">
+    <p style="margin-bottom:10px">「AI 工作环境广告」已被真实买方付费验证：make.fun（agent 赏金平台）正在付费购买 Freebuff 终端文字广告（公开可查的点击追踪令牌 <code style="font-family:monospace;color:#7ee787">bfcid</code> 体系，含 campaign / keyword / 时间戳）。买方在找这类库存——缺的是中立的、程序化的供给层。</p>
+    <p>dellai 是开放交换：不是把你锁进单一买方的直销合同，而是让多个效果买方（短剧发行、AI 应用推广…）对你的库存实时竞价。</p>
+  </div>
+
+  <h2>两种接入形态</h2>
+  <div class="grid2">
+    <div class="card">
+      <b style="color:var(--acc)">A · 终端 CLI（纯 API）</b>
+      <p style="color:var(--mut);font-size:13px;margin:6px 0 12px">会话间隔渲染一行赞助文字；native JSON 自带完整点击链接与曝光信标。零依赖，Node 18+ 内置 fetch 即可。</p>
+      <pre><span class="c">// 一次调用供广告（bidfloor 单位=元/千次）</span>
+<span class="k">POST</span> /ssp/bid
+{ <span class="k">"imp"</span>: [{ <span class="k">"ext"</span>: { <span class="k">"ad_unit_id"</span>: <span class="k">"au_xxx"</span>,
+    <span class="k">"ad_type"</span>: <span class="k">"native"</span>, <span class="k">"cat"</span>: <span class="k">"ai_coding"</span> } }],
+  <span class="k">"site"</span>: { <span class="k">"domain"</span>: <span class="k">"your.domain"</span> } }
+<span class="c">// 响应 adm JSON：title / body / cta /
+// clickUrl（302 记账跳转）/ impTrackers</span></pre>
+    </div>
+    <div class="card">
+      <b style="color:var(--acc)">B · GUI / Web（全形态 SDK）</b>
+      <p style="color:var(--mut);font-size:13px;margin:6px 0 12px">桌面 WebView 或 Web 版引一次 SDK：信息流卡、插屏、激励视频（看完解锁额度/功能）。发奖由你的服务端 HMAC 裁决。</p>
+      <pre><span class="c">// 全屏激励视频（对标 MAX load/show）</span>
+<span class="k">const</span> ad = 平台.createRewardedAd({
+  adUnit: <span class="k">'au_yyy'</span>, floor: 15 });
+<span class="k">await</span> ad.load();
+<span class="k">const</span> r = <span class="k">await</span> ad.show();
+<span class="c">// r.granted → 服务端发放你的奖励</span></pre>
+    </div>
+  </div>
+
+  <h2>与自营直销广告的差异</h2>
+  <div class="card">
+    <table>
+      <tr><th>维度</th><th>自己谈直销（单一买方）</th><th>接入开放交换</th></tr>
+      <tr><td>需求方</td><td>自己找、议价弱</td><td><b>多买方实时竞价</b>，库存自动比价</td></tr>
+      <tr><td>对账</td><td>对方后台说了算</td><td><b>双边逐笔台账 + 收益 API</b>，逐分对齐</td></tr>
+      <tr><td>形态</td><td>通常只有文字位</td><td>文字行 / 信息流 / 插屏 / 激励视频</td></tr>
+      <tr><td>用户数据</td><td>常见「分析 prompt 做定向」</td><td><b>零内容上传</b>：只收事件名与数值信号</td></tr>
+    </table>
+  </div>
+
+  <h2>收益核验（真实账本，非宣传数字）</h2>
+  <div class="card">
+    <pre><span class="c">// GET /ssp/report（你的 api_key）——收益 API 逐分可核</span>
+{ <span class="k">"publisher"</span>: <span class="k">"your.domain"</span>,
+  <span class="k">"wins"</span>: 5, <span class="k">"gross_cny"</span>: 0.09,
+  <span class="k">"payout_cny"</span>: 0.063,      <span class="c">// = gross × 0.70，逐笔可对</span>
+  <span class="k">"ssp_margin_cny"</span>: 0.027 }</pre>
+    <p style="color:var(--mut);font-size:12.5px;margin-top:10px">上为试点发布方 2026-11-20 实跑响应。每次曝光/点击/转化在 bid_win_log 与 conv_log 各有一行，可与你的服务端日志逐条对上。</p>
+  </div>
+
+  <h2>接入三步</h2>
+  <div class="card">
+    <div class="diff"><span class="ic">①</span><div><b>入驻</b>：<a href="/register.html#publisher" style="color:var(--acc)">/register.html#publisher</a> 申报品类 <code style="font-family:monospace;color:#7ee787">ai_coding</code>，拿 pub_（服务端）/ pk_（埋点）双钥</div></div>
+    <div class="diff"><span class="ic">②</span><div><b>建位</b>：控制台建应用（platform 填 cli / desktop / web）+ 广告单元，每个单元自带可复制接入样例</div></div>
+    <div class="diff"><span class="ic">③</span><div><b>验活</b>：先用平台测试位（au_test_*，恒填充·不计费）确认渲染与点击，再切真实单元产生真实成交</div></div>
+    <p style="color:var(--mut);font-size:12.5px;margin-top:8px">可运行参考实现与完整纪律：仓库 <code style="font-family:monospace">sdk/cli-demo/agent-cli-demo.js</code>（模拟编程 agent 会话，含激励发奖演示）。</p>
+  </div>
+
+  <h2>适配检查单</h2>
+  <div class="card">
+    <span class="pill on">终端编程 agent / CLI 助手</span>
+    <span class="pill on">桌面端 AI 编程工具</span>
+    <span class="pill on">Web 版编程助手 / IDE 插件面板</span>
+    <span class="pill on">免费额度型工具（广告分成补贴额度成本）</span>
+    <span class="pill">代码内容平台 ❌ 不适用（我们不碰你的代码）</span>
+  </div>
+
+  <div class="cta">
+    <a class="btn pri" href="/register.html#publisher">现在入驻（免费）</a>
+    <a class="btn ghost" href="/publisher.html">查看接入文档</a>
+    <a class="btn ghost" href="/integrity.html">集成自检台</a>
+  </div>
+
+  <div class="foot">
+    AppLink · dellai.xyz —— 开放广告交换（OpenRTB 2.6）。媒体分成 70%，T+N 结算写进合作条款；测试位恒填充不计费。
+    广告内容与落地页由广告主承担合规责任；本页所述收益数据来自试点发布方真实账本，可在控制台复核。<br>
+    关键词：AI coding tool monetization · terminal ads · 激励视频 · 广告分成 · OpenRTB
+  </div>
+</div>
+<script src="/track.js?v=5773570764" data-app="aienv" defer></script>
+</body>
+</html>

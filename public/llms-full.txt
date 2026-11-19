@@ -46,6 +46,7 @@ AppLink（dellai.xyz）是 AI 驱动的增长平台：广告主投放（DSP）�
 - eCPM′ 打分器：https://dellai.xyz/tool/ecpm-score.html
 - App 情报查询：https://dellai.xyz/app-report.html ｜ AI 落地页体检：https://dellai.xyz/tool/seo-check.html
 - 目录页：https://dellai.xyz/free-tools.html
+- AI 编程工具变现（AI-ENV 发布方计划）：https://dellai.xyz/ai-env-publisher.html —— 终端/桌面编程工具接入广告分成：POST /ssp/bid 纯 API（native JSON 自带点击与曝光）或 pub_sdk 全形态（含激励视频）；70% 分成、逐笔台账、收益 API 逐分可核；零用户代码/prompt 上传。
 
 ## 接入与文档
 

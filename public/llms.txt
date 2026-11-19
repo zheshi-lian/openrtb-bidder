@@ -59,6 +59,7 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [开屏](https://dellai.xyz/app-open-ad.html)：启动首屏，带跳过倒计时。
 - [AI 原生位](https://dellai.xyz/ai-native-ad.html)：结果页 / 对话中 / 追问建议 / 生成赞助提示 / 任务完成激励等形态。
 - [全部 19 种形态在线演示](https://dellai.xyz/media-demo.html)：含渲染、eCPM′ 排序与收益可视化。
+- [AI 编程工具变现（AI-ENV 发布方计划）](https://dellai.xyz/ai-env-publisher.html)：终端 CLI / 桌面 / Web 编程工具一条 API 接入广告分成——70% 分成、双边逐笔台账、收益 API 逐分可核、零用户内容上传。
 
 ## 在线演示（全部免登录）
 
