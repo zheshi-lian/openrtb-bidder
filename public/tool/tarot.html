@@ -31,8 +31,19 @@
   .err.on{display:block}
   /* 牌桌 */
   .table{display:flex;gap:14px;justify-content:center;margin:14px 0 6px;min-height:220px;align-items:center}
-  .tcard{width:118px;height:190px;border-radius:14px;position:relative;cursor:pointer;perspective:700px;flex:none}
+  .tcard{width:118px;height:190px;border-radius:14px;position:relative;cursor:pointer;perspective:700px;flex:none;transition:transform .15s}
+  .tcard:hover:not(.flip){transform:translateY(-4px)}
   .tcard .inner{position:absolute;inset:0;transition:transform .6s cubic-bezier(.4,.1,.2,1.2);transform-style:preserve-3d}
+  /* 洗牌抖动（2026-11-20 趣味性）：发牌 500ms 内牌堆小幅摇晃，替掉"静等手动翻牌"的空窗 */
+  .tcard.shuffling{animation:shuffle .5s ease-in-out}
+  @keyframes shuffle{
+    0%{transform:rotate(0) translateX(0)}
+    20%{transform:rotate(-4deg) translateX(-5px)}
+    40%{transform:rotate(3.5deg) translateX(5px)}
+    60%{transform:rotate(-3deg) translateX(-4px)}
+    80%{transform:rotate(2.5deg) translateX(3px)}
+    100%{transform:rotate(0) translateX(0)}
+  }
   .tcard.flip .inner{transform:rotateY(180deg)}
   .tcard .face{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;text-align:center;border:1px solid var(--line)}
   .tcard .back{background:linear-gradient(160deg,#1d1636,#120d24);color:var(--mut);font-size:34px}
@@ -344,18 +355,49 @@
     renderTable();
     track('generate_start', { tool: 'tarot', spread: spread, q: qEl.value.trim() ? 1 : 0 });
     goBtn.disabled = true; goBtn.className = 'cta'; goBtn.textContent = '洗牌中…';
-    // 发牌 → 「亲手翻牌」环节：用户点牌面翻牌（12s 无动作自动补翻，被动用户不卡死）
+    // 发牌 → 洗牌抖动 500ms → 自动依次翻牌（2026-11-20 用户裁定：抽牌=翻牌一步到位）。
+    // 此前是「抽牌」点完停在牌背、要求再点一次牌面——期待落空式断点；翻牌仪式感改由
+    // 400ms 逐张节奏 + 洗牌抖动动画承担。牌面仍可点（好奇互动，manual=1 埋点区分），
+    // 12s 无动作补翻兜底保留（被动用户不卡死）。
     clearFlipWait();
     flipWait.done = 0; flipWait.need = tableEl.children.length; flipWait.t0 = Date.now();
     var hintEl = document.getElementById('flipHint');
+    Array.prototype.forEach.call(tableEl.children, function (el) { el.classList.add('shuffling'); });
     setTimeout(function () {
-      goBtn.textContent = '翻完牌自动解读';
-      if (hintEl) hintEl.textContent = '👇 点击牌面，亲手翻开你的牌';
+      Array.prototype.forEach.call(tableEl.children, function (el) { el.classList.remove('shuffling'); });
+      goBtn.textContent = '翻牌中…';
+      if (hintEl) hintEl.textContent = '';
+      Array.prototype.forEach.call(tableEl.children, function (el, i) {
+        setTimeout(function () {
+          if (!el.classList.contains('flip') && drawn[i]) doFlip(el, drawn[i], false);
+        }, i * 400);
+      });
       flipWait.timer = setTimeout(function () { idleNudge(); }, 12000);
     }, 500);
     onAllFlipped = function () {
       try { if (typeof window.__tarotMarkSeen === 'function') window.__tarotMarkSeen(drawn[0] ? drawn[0].name : ''); } catch (e) {}
-      resTitle.textContent = spread === 'daily' ? '今日牌 · ' + drawn[0].name + (drawn[0].reversed ? '（逆位）' : '') : '三牌阵解读';
+      // 连续抽牌打卡（2026-11-20 粘性钩子）：本地连续天数，断一天重计；纯展示不改牌
+      //（每日牌仍由日期+设备盐决定）；≥2 天才亮徽标。回访钩子给"明天还想来"一个理由。
+      var streakN = (function () {
+        var today = todayStr();
+        try {
+          var raw = localStorage.getItem('al_tarot_streak');
+          var st = raw ? JSON.parse(raw) : null;
+          var n;
+          if (st && st.last === today) n = st.n;               // 今天已计过
+          else {
+            var y = new Date(Date.now() - 86400000);
+            var yest = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+            n = (st && st.last === yest) ? (st.n || 0) + 1 : 1;  // 昨天有 → 连续+1，否则重计
+          }
+          localStorage.setItem('al_tarot_streak', JSON.stringify({ last: today, n: n }));
+          track('tarot_streak', { tool: 'tarot', n: n });
+          return n;
+        } catch (e) { return 1; }
+      })();
+      var titleTxt = spread === 'daily' ? '今日牌 · ' + drawn[0].name + (drawn[0].reversed ? '（逆位）' : '') : '三牌阵解读';
+      resTitle.innerHTML = titleTxt + (spread === 'daily' && streakN >= 2
+        ? ' <span style="font-size:11px;color:#f3b74f;background:rgba(243,183,79,.12);border:1px solid rgba(243,183,79,.3);border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;font-weight:600;white-space:nowrap">🔥 连续 ' + streakN + ' 天</span>' : '');
       $('again').textContent = spread === 'daily' ? '✨ 再抽一次今日牌' : '✨ 再抽一次阵型';
       reading.textContent = '正在解读…';
       resCard.classList.add('on');
