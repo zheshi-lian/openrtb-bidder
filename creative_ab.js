@@ -8,13 +8,23 @@
 const ecpm = require('./ecpm_engine'); // 复用 sampleBeta/thompsonPick（Beta 后验）
 
 let pool = null;
-const cache = new Map();          // campaign_id -> { ts, list }（变体名单本地缓存，避免每次竞价查库）
+const cache = new Map();          // key = cid 或 cid:format -> { ts, list }（变体名单本地缓存，避免每次竞价查库）
 const CACHE_TTL = 30 * 1000;
 // 只允许这三个字段自增，杜绝字段名拼接导致的 SQL 注入
 const FIELDS = { impressions: 'impressions', clicks: 'clicks', conversions: 'conversions' };
 
 function attachPool(p) { pool = p; }
-function bust(cid) { cache.delete(cid); }
+function bust(cid) {
+  // ⚠ cacheKey = cid + ':' + format（variants 按格式键缓存），只 delete(cid) 漏删 305:native
+  // → 重绑素材后最长 30s（CACHE_TTL）内仍轮旧名单：2026-11-20 运营走查实测改绑后
+  //    10/10 连续命中旧素材（窗口期），过期后自愈。改绑承诺是「约 3 秒内生效」——
+  //    bust 必须清掉该计划的全部格式键，否则 PUT creative_ids 的即时性承诺不成立。
+  const cidStr = String(cid || '');
+  if (!cidStr) return;
+  for (const k of [...cache.keys()]) {
+    if (k === cidStr || k.startsWith(cidStr + ':')) cache.delete(k);
+  }
+}
 
 async function variants(cid, format) {
   if (!cid || !pool) return [];
