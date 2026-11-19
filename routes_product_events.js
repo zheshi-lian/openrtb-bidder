@@ -200,7 +200,14 @@ module.exports = function register(ctx) {
   // ── ① 公开配置：页面拿 publishable_key（只可埋点），顺带确认应用归属 ──
   app.get('/api/apps/telemetry/config', async (req, res) => {
     try {
-      const dom = normalizeDomain(req.query.domain || req.headers['x-forwarded-host'] || req.headers.host || '');
+      const rawHost = String(req.query.domain || req.headers['x-forwarded-host'] || req.headers.host || '');
+      let dom = normalizeDomain(rawHost);
+      // 2026-11-20 走查修复：本机地址（127.0.0.1/localhost）没有 publisher 记录 → pk_ 永远
+      // 拿不到（retry 3 次后静默放弃）→ 本机走查/验证流量的事件从未落库——app_event 里
+      // internal 流量长期全缺失，"埋点已平台化"的走查验证一直是假象。本机地址回退到
+      // 自有主域（PUBLIC_BASE，事件记到自有站点名下）：走查数据自此可见，线上域名不受影响。
+      const SELF_DOMAIN = normalizeDomain(process.env.PUBLIC_BASE || 'https://dellai.xyz');
+      if (/^(127\.0\.0\.1|localhost|\[::1\]|::1|0\.0\.0\.0)(:\d+)?$/i.test(rawHost.trim())) dom = SELF_DOMAIN;
       const appName = String(req.query.app || '').toLowerCase();
       if (!dom) return res.status(400).json({ ok: false, error: 'domain required' });
       if (!APP_RE.test(appName)) return res.status(400).json({ ok: false, error: 'bad app name' });
