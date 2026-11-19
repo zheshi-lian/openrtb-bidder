@@ -30,13 +30,14 @@
    - **段落式正文**：每个小节首段 = 一句可摘录的结论（AI 引用不搬全篇，只搬段）
    - **原创数据内容**：带真实数字的报告是 AI 引擎最爱引用的形态；没有数字就没有引用价值
 
-6. **怎么自检**：免费体检工具出页报告（H1/alt/结构化数据/门户文件逐项打分）；我们把自己的实时仪表盘全程公开——健康分、提及度时序、AI 引荐会话，连"来源不明会话"这种不好看的口径都原样标出来。自己的增长自己先吃狗粮，这是方法论的验收方式。
+6. **怎么自检**：免费体检工具出页报告（H1/alt/结构化数据/门户文件逐项打分）；我们把自己的健康分仪表盘全程公开——每次体检的分数、分差直接可看，而且健康分已真实进入我们自己平台的竞价排序（不是摆设指标）。提及度按月出存档基线报告（就是本文数据的出处），口径与样本量每期随报告公开，包括"模拟引擎是代理指标、样本量小"这种限制都原样写。自己的增长自己先吃狗粮，这是方法论的验收方式。
 
 ---
 
 链接（文末「参考」，不放正文首段）：
 
-- 实时仪表盘（本文全部数据的出处）：`https://dellai.xyz/growth-geo.html?utm_source=content&utm_campaign=geo-live&utm_content=zhihu-04`
+- 本文数据出处（存档基线报告，含方法学）：`https://dellai.xyz/insights/ai-answer-presence-2026-11.html?utm_source=content&utm_campaign=geo-live&utm_content=zhihu-04`
+- 实时健康分仪表盘（体检分与差异列）：`https://dellai.xyz/growth-geo.html?utm_source=content&utm_campaign=geo-live&utm_content=zhihu-04`
 - 免费落地页体检：`https://dellai.xyz/tool/seo-check.html?utm_source=content&utm_campaign=geo-live&utm_content=zhihu-04`
 
 ---
