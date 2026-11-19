@@ -226,8 +226,10 @@
 
   function generate() {
     if (running) return;
+    // 2026-11-20 走查：输入校验只看描述本身——风格 suffix 不该短路「先写一句」引导
+    //（此前选了风格后空描述能溜到额度检查，用户先被告知额度用完而非补描述）。
+    if ($('prompt').value.trim().length < 2) { showErr('先写一句你想看到的画面'); return; }
     var p = ($('prompt').value.trim() + (styleSuffix || '')).trim();
-    if (p.length < 2) { showErr('先写一句你想看到的画面'); return; }
     if (credits <= 0) { var ac = $('adCta'); if (ac) ac.style.display = 'block'; toast('额度用完，看广告可 +1 次'); return; }
     hideErr(); running = true; setBusy(true); track('t2i_generate_start', { size: size, style: styleKey });
     fetch('/api/t2i/generate', {
