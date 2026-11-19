@@ -4059,6 +4059,12 @@ app.use('/astro', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
   res.redirect(301, to);
 });
+// 2026-11-19：/tool/astro.html 旧单页已不存在（地址统一收敛到 /tool/astro/ 目录），外部旧链接/收藏 301 兜底。
+// 实测来源：verify_real_ads 探到 3 个形态落地页 404（素材落地页已就地改到 /tool/astro/，本条兜住存量外链）。
+app.use('/tool/astro.html', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.redirect(301, '/tool/astro/');
+});
 // 2026-10-28：媒体演示按行业惯例更名 Publisher（媒体→开发者）；旧链接 301 保住权重
 app.use('/media-demo.html', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
