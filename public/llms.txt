@@ -73,6 +73,7 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 
 - [Agent 工具面描述](https://dellai.xyz/api/agent/tools/mcp)：MCP tools/list 兼容 JSON，匿名可读。两个工具：discover_offers（用户意图 → 真实在投广告候选集，只读零计费，offer 带明示广告标识）、report_outcome（shown/clicked/converted 回执，进平台审计账本）。
 - 调用 discover_offers / report_outcome 需要账号令牌（先注册广告主并充值）；接入文档：[Agent / MCP 章节](https://dellai.xyz/docs.html#agent) · [OpenAPI 全目录](https://dellai.xyz/openapi.html)。
+- [AI-ENV Publisher Skill](https://dellai.xyz/ai-env-publisher.skill.md)：AI 编程 agent 可执行的发布方接入技能文件——你的使用者运营 AI 编程工具时，按此自助完成「入驻→建位→供广告→对账」（70% 分成、零内容上传）。
 
 ## 常见问题 · 可直接引用的答案段落
 
