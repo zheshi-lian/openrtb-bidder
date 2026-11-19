@@ -163,6 +163,32 @@ check('媒体对账同时给 view_rate 与 coverage，且口径注释在位', ()
   must(recon, "IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')", '对账生产口径');
   must(recon, 'view_rate   = 可见 / 已度量', '两条口径的区别写清楚');
 });
+// 媒体自助/实时面板/日报邮件此前各自 COUNT(*)+SUM(price_micros)，
+// 同一媒体在自检页看到"收入 ¥48.59"、报表页 ¥47.12，差的是重放行（billable=0）。
+check('媒体自检与实时面板按拍卖去重且只认 billable=1（与报表同口径）', () => {
+  const extra = read('routes_publisher_extra.js');
+  const sse = extra.slice(extra.indexOf('const snap = async ()'), extra.indexOf("send('snapshot'"));
+  must(sse, 'GROUP BY req_id', '实时面板胜出按拍卖去重');
+  must(sse, 'billable=1', '实时面板只认计费');
+  must(sse, 'COUNT(DISTINCT req_id) c', '实时面板请求按 req_id 去重');
+  const integ = extra.slice(extra.indexOf('const [wn] = await pool.query('), extra.indexOf('const winN ='));
+  must(integ, 'GROUP BY req_id', '自检页胜出按拍卖去重');
+  must(integ, 'billable=1', '自检页只认计费');
+});
+check('日报邮件与报表同口径（去重 + billable）', () => {
+  const mail = read('routes_report_mail.js');
+  const seg = mail.slice(mail.indexOf('const [[sum]] = await pool.query('), mail.indexOf('const gross ='));
+  must(seg, 'GROUP BY req_id', '邮件按拍卖去重');
+  must(seg, 'MAX(billable=1)', '邮件只把计费行计入流水');
+});
+check('管线健康"胜出/结算"也按拍卖去重（避免结算金额虚高）', () => {
+  const seg = pipeline.slice(pipeline.indexOf('SELECT COUNT(*) n, COALESCE(SUM(p),0) p'), pipeline.indexOf('const requests ='));
+  must(seg, 'GROUP BY req_id', '健康页按拍卖去重');
+});
+check('管线健康的请求数按 req_id 去重（压测重复打分不进填充率分母）', () => {
+  const seg = pipeline.slice(pipeline.indexOf('COALESCE(SUM(t),0) t'), pipeline.indexOf('const requests ='));
+  must(seg, 'GROUP BY req_id', '请求按 req_id 去重');
+});
 check('SDK 行为变更已升版本号（?v=stable 以 VERSION 作缓存键）', () => {
   // ?v=stable 302 到 ?v=<VERSION>，而带版本号的 URL 被浏览器/CDN 按 immutable 缓存一年。
   // 改了信标协议却不升 VERSION = 已接入的媒体一年都在跑旧 SDK。
@@ -200,6 +226,67 @@ check('图片黑名单表在 mount 时建表（运维查询不再依赖"先有�
   const i = advConsole.indexOf('function mount(c)');
   const seg = advConsole.slice(i, i + 2000);
   must(seg, 'CREATE TABLE IF NOT EXISTS image_blocklist', 'mount 内建表');
+});
+
+// ── ⑧ 金额口径：所有"我花了/我赚了"的数字同一套规则 ─────────────────
+// 规则：bid_win_log 只认 billable=1（重放行以 billable=0 留痕，不是钱），
+// 拍卖级指标按 req_id 去重，is_test 兼容 NULL。以下断言盯的是 2026-11-19 修掉的
+// 实际错账点——它们都不会让任何既有回归变红，但会让用户看到错误的钱。
+check('出价反馈 goalMultiplier 不做跨表扇出（转化金额不被胜出行数放大）', () => {
+  const cs = read('campaign_store.js');
+  const seg = cs.slice(cs.indexOf('async function goalMultiplier'), cs.indexOf('// ── 国家码归一'));
+  if (/SUM\(\s*cv\.amount\s*\)/.test(seg) && /FROM bid_win_log b[\s\S]*LEFT JOIN \([\s\S]*conv_log/.test(seg)) {
+    throw new Error('goalMultiplier 仍把 conv 聚合与胜出行同层 JOIN：ROAS 会被胜出行数放大');
+  }
+  must(seg, 'billable=1', '花费只认计费行');
+  must(seg, 'FROM conv_log WHERE campaign_id=?', '转化独立聚合');
+});
+check('结算单 publisherLines 与报表同口径（billable + 拍卖去重）', () => {
+  const seg = read('billing.js').slice(read('billing.js').indexOf('async function publisherLines'), read('billing.js').indexOf('function nextInvoiceNo'));
+  must(seg, 'billable=1', '结算只算计费行');
+  must(seg, 'GROUP BY req_id', '按拍卖去重（一场拍卖只付一次）');
+  must(seg, "is_test=0 OR is_test IS NULL", 'is_test 兼容 NULL');
+});
+check('预算调优的消耗只认计费行（否则 ROAS 分母虚高、提前缩量）', () => {
+  const bt = read('budget_tuner.js');
+  const n = (bt.match(/SUM\(price_micros\)/g) || []).length;
+  const ok = (bt.match(/SUM\(price_micros\)[\s\S]{0,220}?billable=1/g) || []).length;
+  if (n === 0 || ok < 2) throw new Error('budget_tuner 仍有未过滤 billable 的消耗聚合（' + ok + '/' + n + '）');
+});
+check('媒体变现情报的请求分母不是"胜出数兜底"（bid_req_log 表名正确）', () => {
+  const mi = read('monetization_intel.js');
+  must(mi, 'FROM bid_req_log', '请求留痕表');
+  if (/FROM\s+bid_request_log/i.test(mi)) throw new Error('仍在查询不存在的 bid_request_log（异常被 catch 吞掉 → 填充率恒 100%）');
+  must(mi, 'COUNT(DISTINCT req_id) n FROM bid_req_log', '请求按 req_id 去重');
+});
+check('真频次 reach/frequency 排除重放/测试/演示（不能拿"机器看的次数"调频控）', () => {
+  const rp = read('routes_reports.js');
+  const seg = rp.slice(rp.indexOf('async function reachFrequency'), rp.indexOf('app.get(\'/api/analytics/reach\''));
+  must(seg, "where.push('billable=1'", '只算计费行');
+  must(seg, "NOT IN ('demo','internal','bot')", '剔除演示/内部/机器流量');
+});
+check('控制台/平台概览与广告主报表的金额同样只认 billable=1', () => {
+  const cr = read('routes_console_reports.js');
+  must(cr, 'WHERE bwl.billable=1 AND (bwl.is_test=0 OR bwl.is_test IS NULL)', '素材/计划报表口径');
+  must(cr, 'GROUP BY bwl.creative_id', '素材报表');
+  must(cr, 'GROUP BY bwl.campaign_id', '计划报表');
+  const po = read('routes_platform_ops.js');
+  must(po, 'COALESCE(SUM(p),0) g FROM (SELECT req_id, MAX(price_micros) p', '24h 胜出按拍卖去重');
+  must(po, 'billable=1 AND (is_test=0 OR is_test IS NULL)', '24h 胜出只算计费行');
+  const ac = read('routes_advertiser_console.js');
+  must(ac, 'WHERE billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY campaign_id', '计划列表花费口径');
+  must(ac, 'SUM(price_micros) spent FROM bid_win_log WHERE is_test=0 AND billable=1', '生命周期花费口径');
+  must(ac, 'JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1', '留存 Cohort 花费口径');
+});
+check('媒体收入明细（imp_ids 查询）不返回未计费/测试曝光', () => {
+  const py = read('routes_payout.js');
+  must(py, 'WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL) AND imp_id IN', 'ad-revenue 明细口径');
+});
+check('告警规则用去重后的请求/胜出（填充率误报会直接误伤媒体）', () => {
+  const sv = read('server.js');
+  const seg = sv.slice(sv.indexOf('async function evalPublisherRules'), sv.indexOf('async function evalPublisherRules') + 2200);
+  must(seg, 'COUNT(DISTINCT req_id) c FROM bid_req_log', '请求按 req_id 去重');
+  must(seg, 'SUM(mp),0) gross FROM (SELECT req_id, MAX(price_micros) mp', '胜出按拍卖去重');
 });
 
 console.log(`\n通过 ${pass} / 失败 ${fail}`);

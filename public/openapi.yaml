@@ -483,9 +483,9 @@ components:
         network: { type: string, description: 胜出需求方（partner） }
         country: { type: string }
         device_type: { type: string }
-        revenue_cny: { type: number, description: 清盘价折单次曝光（元） }
+        revenue_cny: { type: number, description: '清盘价折单次曝光，单位元（bid_win_log.price_micros 本身即单次曝光 micros，÷1e6；¥12 CPM 的一次曝光 = ¥0.012）' }
         publisher_revenue_cny: { type: number, description: 媒体分成口径（与 /api/publisher/report 同源） }
         revenue_usd: { type: number, description: 固定换算率（fx_cny_per_usd） }
         user_id: { type: string, description: consent=1 时 device_id 的 HMAC 伪匿名；否则空串。永不输出明文 }
-        viewable: { type: integer, enum: [0, 1] }
+        viewable: { type: integer, enum: [0, 1], nullable: true, description: '1=MRC 可见；0=已测量但不可见；null=未测量（既非可见也非不可见，不得当 0 统计）' }
         consent: { type: integer, enum: [0, 1] }

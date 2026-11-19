@@ -244,8 +244,15 @@ function mount(c) {
     if (req.account.t === 'publisher' && dom !== req.account.s) return res.status(403).json({ error: '无权查看他人图谱' });
     try {
       const days = Math.min(30, Math.max(1, Number(req.query.days) || 7));
+      // 频次/覆盖只算真实投放（2026-11-19）：billable=0 重放行、测试链路、demo/internal/bot
+      // 都不是真实受众——混进来会把"人均曝光"和"收益"同时抬高，媒体据此调频控就是错的。
       const [[agg]] = await pool.query(
-        'SELECT COUNT(*) imps, COUNT(DISTINCT device_id) devices, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND created_at > NOW()-INTERVAL ? DAY',
+        `SELECT COUNT(*) imps, COUNT(DISTINCT device_id) devices, COALESCE(SUM(p),0) gross FROM (
+           SELECT req_id, MAX(price_micros) p, MAX(device_id) device_id FROM bid_win_log
+            WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL)
+              AND IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')
+              AND created_at > NOW()-INTERVAL ? DAY
+            GROUP BY req_id) t`,
         [dom, days]);
       const imps = Number(agg.imps) || 0, devices = Number(agg.devices) || 0;
       let platform = null;

@@ -96,8 +96,18 @@ module.exports = function register(ctx) {
     const snap = async () => {
       try {
         const [[rate]] = await pool.query('SELECT payout_rate FROM publishers WHERE domain=?', [dom]);
-        const [[w]] = await pool.query('SELECT COUNT(*) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND created_at > NOW()-INTERVAL 30 MINUTE AND (is_test=0 OR is_test IS NULL)', [dom]);
-        const [[rq]] = await pool.query('SELECT COUNT(*) c FROM bid_req_log WHERE publisher=? AND created_at > NOW()-INTERVAL 30 MINUTE AND (is_test=0 OR is_test IS NULL)', [dom]);
+        // 口径与 /api/reports/fillrate、/api/publisher/report 对齐（2026-11-19）：
+        //   · 请求按 req_id 去重（重试/刷新会重复打分，逐行计数会把填充率算成 >100%）
+        //   · 胜出按拍卖去重且只认 billable=1（重放行 billable=0 留痕，不是收入）
+        // 此前这里 COUNT(*)/SUM(price_micros) 直接扫行，实时面板的数字比报表页高 3% 左右。
+        const [[w]] = await pool.query(
+          `SELECT COUNT(*) wins, COALESCE(SUM(mp),0) gross FROM (
+             SELECT req_id, MAX(price_micros) mp FROM bid_win_log
+              WHERE publisher=? AND created_at > NOW()-INTERVAL 30 MINUTE
+                AND (is_test=0 OR is_test IS NULL) AND billable=1
+              GROUP BY req_id) t`, [dom]);
+        const [[rq]] = await pool.query(
+          'SELECT COUNT(DISTINCT req_id) c FROM bid_req_log WHERE publisher=? AND created_at > NOW()-INTERVAL 30 MINUTE AND (is_test=0 OR is_test IS NULL)', [dom]);
         const r = Number(rate && rate.payout_rate) || 0.7;
         const requests = Number(rq.c) || 0, wins = Number(w.wins) || 0, gross = Number(w.gross) || 0;
         send('snapshot', {
@@ -176,7 +186,14 @@ module.exports = function register(ctx) {
         hint: totalReqN > 0
           ? ('真实 ' + reqN + ' 次 · 测试 ' + testReqN + ' 次，最近 ' + (rq[0] || {}).last)
           : '未收到请求 → 检查页面是否贴了 pub_sdk.js 与 data-ad-unit' });
-      const [wn] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=?' + (auid ? ' AND ad_unit_id=?' : '') + ' AND (is_test=0 OR is_test IS NULL)', rqArgs);
+      // 胜出/收入统一按「拍卖」去重且只认 billable=1 —— 与 /api/publisher/report 同一口径，
+      // 否则媒体自检页说"收入 ¥48.59"、报表页说 ¥47.12，差的正是重放行。
+      const [wn] = await pool.query(
+        `SELECT COUNT(*) n, COALESCE(SUM(mp),0) gross FROM (
+           SELECT req_id, MAX(price_micros) mp FROM bid_win_log
+            WHERE publisher=?` + (auid ? ' AND ad_unit_id=?' : '') + `
+              AND (is_test=0 OR is_test IS NULL) AND billable=1
+            GROUP BY req_id) t`, rqArgs);
       const winN = Number((wn[0] || {}).n) || 0;
       checks.push({ item: '有胜出（真的填充了广告）', ok: winN > 0,
         hint: winN > 0 ? (winN + ' 次，收入 ' + (Number((wn[0] || {}).gross) / 1e6).toFixed(4) + ' 元')
@@ -185,7 +202,13 @@ module.exports = function register(ctx) {
       // 未归因曝光：请求没带广告位标识（老 SDK、或第三方只发 OpenRTB 标准 imp[].tagid）时，
       // 胜出行的 ad_unit_id 为空 → 这部分收入在分版位报表里挂在「未归因」下，媒体看不出是哪个位赚的。
       // 本次实测：未归因一度占到媒体报表收入的 34%，却没有任何提示。
-      const [un] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND (ad_unit_id IS NULL OR ad_unit_id="") AND (is_test=0 OR is_test IS NULL)', [dom]);
+      // 未归因口径同上：按拍卖去重 + billable=1，避免把重放行算成"未归因收入"。
+      const [un] = await pool.query(
+        `SELECT COUNT(*) n, COALESCE(SUM(mp),0) gross FROM (
+           SELECT req_id, MAX(price_micros) mp FROM bid_win_log
+            WHERE publisher=? AND (ad_unit_id IS NULL OR ad_unit_id='')
+              AND (is_test=0 OR is_test IS NULL) AND billable=1
+            GROUP BY req_id) t`, [dom]);
       const unN = Number((un[0] || {}).n) || 0;
       const unGross = Number((un[0] || {}).gross) || 0;
       if (unN > 0) {

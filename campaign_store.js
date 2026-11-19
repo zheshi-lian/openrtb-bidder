@@ -53,21 +53,22 @@ async function goalMultiplier(c) {
   if (goal !== 'CPA' && goal !== 'ROAS') return 1;
   if (!_opts || !_opts.pool) return 1;
   try {
-    const [[agg]] = await _opts.pool.query(
-      `SELECT COALESCE(SUM(b.price_micros),0) spend,
-              COALESCE(SUM(cv.amount),0) value,
-              COALESCE(SUM(cv.n),0) conv
-       FROM bid_win_log b
-       LEFT JOIN (
-         SELECT campaign_id, SUM(type='conversion') n,
-                SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) amount
-         FROM conv_log WHERE created_at > NOW() - INTERVAL 3 DAY GROUP BY campaign_id
-       ) cv ON cv.campaign_id = b.campaign_id
-       WHERE b.campaign_id=? AND b.created_at > NOW() - INTERVAL 3 DAY`,
-      [c.id]);
-    const spend = Number(agg && agg.spend) || 0;
-    const value = Number(agg && agg.value) || 0;
-    const conv = Number(agg && agg.conv) || 0;
+    // 两条独立聚合，不能同层 JOIN（2026-11-19 修复扇出乘法）：
+    //   旧写法把 conv 子查询（一计划一行）与 bid_win_log（一计划 N 行）JOIN，
+    //   SUM(cv.amount)/SUM(cv.n) 被胜出行数放大 N 倍——实测某计划 322 次胜出，
+    //   ROAS 被抬 322 倍，出价系数直接顶到 1.3 上限，等于对"看起来超高收益"的计划持续加价。
+    // 同时花费只认 billable=1：重放行（billable=0）不计费，也不能算成消耗。
+    const [[sp]] = await _opts.pool.query(
+      `SELECT COALESCE(SUM(price_micros),0) spend FROM bid_win_log
+        WHERE campaign_id=? AND billable=1 AND (is_test=0 OR is_test IS NULL)
+          AND created_at > NOW() - INTERVAL 3 DAY`, [c.id]);
+    const [[cv]] = await _opts.pool.query(
+      `SELECT COALESCE(SUM(type='conversion'),0) conv,
+              COALESCE(SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END),0) value
+         FROM conv_log WHERE campaign_id=? AND created_at > NOW() - INTERVAL 3 DAY`, [c.id]);
+    const spend = Number(sp && sp.spend) || 0;
+    const value = Number(cv && cv.value) || 0;
+    const conv = Number(cv && cv.conv) || 0;
     const clamp = (x) => +Math.min(1.3, Math.max(0.3, x)).toFixed(3);
     if (goal === 'CPA') {
       const target = Number(c.target_cpa_micros) || 0;
@@ -157,7 +158,7 @@ async function refresh() {
     const st = new Map();
     try {
       const [impRows] = await pool.query(
-        "SELECT campaign_id cid, COUNT(*) n FROM bid_win_log WHERE campaign_id>0 AND created_at > NOW() - INTERVAL 7 DAY GROUP BY campaign_id");
+        "SELECT campaign_id cid, COUNT(*) n FROM bid_win_log WHERE campaign_id>0 AND billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at > NOW() - INTERVAL 7 DAY GROUP BY campaign_id");
       (impRows || []).forEach(r => {
         const k = Number(r.cid) || 0;
         if (k) { if (!st.has(k)) st.set(k, { cImps: 0, cClicks: 0, cConv: 0, ageDays: 0 }); st.get(k).cImps = Number(r.n) || 0; }

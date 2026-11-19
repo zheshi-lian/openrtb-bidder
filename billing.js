@@ -140,8 +140,14 @@ async function publisherLines(party, start, end) {
   const [[p]] = await pool.query('SELECT payout_rate FROM publishers WHERE domain=?', [party]);
   const rate = Number(p && p.payout_rate) || 0.70;
   const [[w]] = await pool.query(
-    `SELECT COUNT(*) impressions, COALESCE(SUM(price_micros),0) gross FROM bid_win_log
-     WHERE publisher=? AND created_at>=? AND created_at<?`, [party, start, end]);
+    // 结算单必须与媒体报表同口径（2026-11-19）：只认 billable=1、排除测试，并按拍卖（req_id）去重。
+    // 旧写法 COUNT(*)+SUM(price_micros) 把所有行（含重放 billable=0、演示/测试）都算进应付，
+    // 同一媒体在报表页 ¥47.12、在结算单 ¥48.59，差的就是这些不该付钱的记录。
+    `SELECT COUNT(*) impressions, COALESCE(SUM(p),0) gross FROM (
+       SELECT req_id, MAX(price_micros) p FROM bid_win_log
+        WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL)
+          AND created_at>=? AND created_at<?
+        GROUP BY req_id) t`, [party, start, end]);
   const gross = micros(w && w.gross);
   return [{
     dimension: 'publisher:' + party, label: `${party} 分成(${Math.round(rate * 100)}%)`,

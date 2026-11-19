@@ -80,7 +80,9 @@ class BudgetAutoTuner {
     const win = HISTORY_DAYS, lat = this.attributionWindowHours;
     const [sp] = await this.pool.query(
       'SELECT DATE(created_at) d, COALESCE(SUM(price_micros),0)/1e6 v FROM bid_win_log ' +
-      'WHERE campaign_id=? AND created_at >= NOW() - INTERVAL ? DAY AND created_at < NOW() - INTERVAL ? HOUR GROUP BY d',
+      // 消耗只认计费行：billable=0 是重放留痕，is_test=1 是沙箱——算进来会让 ROAS 分母虚高、
+      // 把达标的计划误判成"不赚钱"从而缩预算（与报表/结算同口径，2026-11-19）。
+      'WHERE campaign_id=? AND billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at >= NOW() - INTERVAL ? DAY AND created_at < NOW() - INTERVAL ? HOUR GROUP BY d',
       [campaignId, win, lat]);
     const [rv] = await this.pool.query(
       "SELECT DATE(created_at) d, COALESCE(SUM(amount),0) v FROM conv_log " +
@@ -134,8 +136,10 @@ class BudgetAutoTuner {
 
         // 消耗：bid_win_log（成交价，micros）；营收：conv_log 的转化金额（元）+ 转化数（口径判定用）
         const [spendRows] = await this.pool.query(
+          // 同上：只算真实计费消耗（billable=1 且非测试），否则重放行会把"已花"抬高、触发提前缩量。
           'SELECT COALESCE(SUM(price_micros),0)/1e6 AS spent_cny FROM bid_win_log ' +
-          'WHERE campaign_id = ? AND created_at >= NOW() - INTERVAL ? DAY ' +
+          'WHERE campaign_id = ? AND billable=1 AND (is_test=0 OR is_test IS NULL) ' +
+          'AND created_at >= NOW() - INTERVAL ? DAY ' +
           'AND created_at < NOW() - INTERVAL ? HOUR',
           [c.id, HISTORY_DAYS, this.attributionWindowHours]);
         const [revRows] = await this.pool.query(

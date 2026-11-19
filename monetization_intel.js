@@ -21,21 +21,29 @@ async function benchmark(pool, { days = 30, industry = '' } = {}) {
     const args = [Number(days) || 30];
     const q = `
       SELECT publisher,
-             COUNT(*) requests,
-             SUM(CASE WHEN billable=1 AND is_test=0 AND price_micros>0 THEN 1 ELSE 0 END) wins,
-             AVG(CASE WHEN billable=1 AND is_test=0 AND price_micros>0 THEN price_micros END) avg_price_micros,
-             MIN(CASE WHEN billable=1 AND is_test=0 AND price_micros>0 THEN price_micros END) min_price_micros,
-             MAX(CASE WHEN billable=1 AND is_test=0 AND price_micros>0 THEN price_micros END) max_price_micros,
+             COUNT(*) wins,
+             AVG(price_micros) avg_price_micros,
+             MIN(price_micros) min_price_micros,
+             MAX(price_micros) max_price_micros,
              COUNT(DISTINCT ad_format) formats
-      FROM bid_win_log
-      WHERE created_at > NOW() - INTERVAL ? DAY
-      GROUP BY publisher HAVING requests > 0
+      FROM (
+        -- 按拍卖（req_id）去重：同一拍卖的重复打分会以不同 imp_id 再记一行，
+        -- 逐行 COUNT/AVG 会把"胜出/均价"重复计入（与报表/结算同口径）。
+        SELECT publisher, req_id, MAX(price_micros) price_micros, MAX(ad_format) ad_format
+          FROM bid_win_log
+         WHERE created_at > NOW() - INTERVAL ? DAY
+           AND billable=1 AND (is_test=0 OR is_test IS NULL) AND price_micros>0
+         GROUP BY publisher, req_id
+      ) t GROUP BY publisher HAVING wins > 0
       ORDER BY wins DESC LIMIT 200`;
     const [rows] = await pool.query(q, args);
     // 每个媒体的请求总数（填充率的分母必须包含未填充的请求）
+    // 2026-11-19 修复：表名此前写成 bid_request_log（不存在），异常被 catch 吞掉后
+    // 分母静默回退成 wins → 媒体侧填充率恒显示 100%。真实请求留痕表是 bid_req_log。
     const [reqs] = await pool.query(
-      `SELECT publisher, COUNT(*) n FROM bid_request_log
-       WHERE created_at > NOW() - INTERVAL ? DAY GROUP BY publisher`, args).catch(() => []);
+      `SELECT publisher, COUNT(DISTINCT req_id) n FROM bid_req_log
+       WHERE created_at > NOW() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)
+       GROUP BY publisher`, args).catch(() => []);
     const reqMap = new Map((reqs || []).map(r => [String(r.publisher), Number(r.n) || 0]));
     // 点击/转化（用于算"广告带来的互动效率"）
     const [cv] = await pool.query(

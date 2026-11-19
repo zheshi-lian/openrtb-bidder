@@ -3501,8 +3501,10 @@ async function evalPublisherRules() {
   for (const r of rules) {
     try {
       const w = Math.min(1440, Math.max(5, Number(r.window_minutes) || 30));
-      const [req] = await pool.query('SELECT COUNT(*) c FROM bid_req_log WHERE publisher=? AND created_at > NOW()-INTERVAL ? MINUTE AND (is_test=0 OR is_test IS NULL)', [r.scope, w]);
-      const [win] = await pool.query('SELECT COUNT(*) c, COALESCE(SUM(price_micros),0) gross FROM bid_win_log WHERE publisher=? AND created_at > NOW()-INTERVAL ? MINUTE AND (is_test=0 OR is_test IS NULL)', [r.scope, w]);
+      // 告警口径（2026-11-19）：请求按 req_id 去重、胜出按拍卖去重且只认 billable=1。
+      // 逐行计数会把重试/重放算成多次请求与多次胜出，填充率与 eCPM 双双失真 → 误报告警。
+      const [req] = await pool.query('SELECT COUNT(DISTINCT req_id) c FROM bid_req_log WHERE publisher=? AND created_at > NOW()-INTERVAL ? MINUTE AND (is_test=0 OR is_test IS NULL)', [r.scope, w]);
+      const [win] = await pool.query('SELECT COUNT(*) c, COALESCE(SUM(mp),0) gross FROM (SELECT req_id, MAX(price_micros) mp FROM bid_win_log WHERE publisher=? AND created_at > NOW()-INTERVAL ? MINUTE AND (is_test=0 OR is_test IS NULL) AND billable=1 GROUP BY req_id) t', [r.scope, w]);
       const requests = Number(req[0].c) || 0, wins = Number(win[0].c) || 0, gross = Number(win[0].gross) || 0;
       const fill = requests ? wins / requests : 1;
       const ecpm = requests ? (gross / 1e6) / (requests / 1000) : 0;

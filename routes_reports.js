@@ -576,6 +576,9 @@ app.get('/api/reports/demand-quality', security.requireAuth('admin'), async (req
 async function reachFrequency({ campaignId, publisher, days = 7 } = {}) {
   if (!pool) return { reach: 0, impressions: 0, frequency: 0, dist: {} };
   const where = []; const params = [];
+  // 真频次只算真实投放（2026-11-19）：重放行（billable=0）、测试链路、演示/内部/机器流量
+  // 都不是"人看到了几次"——混进来会把 reach 与 frequency 同时算错，频次上限据此设定会伤真实用户。
+  where.push('billable=1', '(is_test=0 OR is_test IS NULL)', "IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')");
   if (campaignId) { where.push('campaign_id=?'); params.push(Number(campaignId)); }
   if (publisher) { where.push('publisher=?'); params.push(String(publisher)); }
   if (days > 0) { where.push('created_at >= NOW() - INTERVAL ? DAY'); params.push(Number(days)); }

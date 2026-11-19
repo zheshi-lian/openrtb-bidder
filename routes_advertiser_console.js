@@ -828,7 +828,8 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
              COALESCE(t.impressions,0) impressions, COALESCE(t.spend_micros,0) spend_micros,
              COALESCE(k.clicks,0) clicks, COALESCE(v.conversions,0) conversions
       FROM adv_campaign c
-      LEFT JOIN (SELECT campaign_id, COUNT(*) impressions, SUM(price_micros) spend_micros FROM bid_win_log GROUP BY campaign_id) t ON t.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, COUNT(*) impressions, SUM(price_micros) spend_micros FROM bid_win_log
+                   WHERE billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY campaign_id) t ON t.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, COUNT(*) clicks FROM conv_log WHERE type='click' GROUP BY campaign_id) k ON k.campaign_id=c.id
       LEFT JOIN (SELECT v.campaign_id, COUNT(*) conversions FROM conv_log v WHERE v.type='conversion'
                  AND v.imp_id IN (SELECT cl.imp_id FROM conv_log cl WHERE cl.type='click') GROUP BY v.campaign_id) v ON v.campaign_id=c.id
@@ -854,7 +855,7 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
     // 补齐竞品对标页顶部卡所需的三个字段（active_ad_units / impressions_today）。
     // 少了这两个，页面 safeGet 取到 0 会被误读成"平台没有版位/没有量"。
     const [[au]] = await pool.query("SELECT COUNT(*) n FROM ad_units WHERE status=1");
-    const [[td]] = await pool.query("SELECT COUNT(*) n FROM bid_win_log WHERE DATE(created_at)=CURDATE()");
+    const [[td]] = await pool.query("SELECT COUNT(*) n FROM bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL) AND DATE(created_at)=CURDATE()");
     const rate = (n, d) => (d > 0 ? n / d : null);
     // 样本门（2026-11-05 广告主走查遗留收口）：大盘 CVR 分母是点击，样本太小时
     // 转化事件可多于点击（view-through / 多事件），出现过「大盘 CVR 190%」这种
@@ -1238,7 +1239,7 @@ app.get('/api/campaign/:id/bid-insight', security.requireAuth('admin', 'advertis
     const [[lab]] = await pool.query(
       "SELECT COUNT(*) n FROM ml_feature_log WHERE entity_id=? AND (label_click IS NOT NULL OR label_conv IS NOT NULL)", [String(id)]);
     const [[cnt]] = await pool.query(
-      `SELECT COUNT(*) imps FROM bid_win_log WHERE campaign_id=? AND created_at > NOW()-INTERVAL 30 DAY`, [id]);
+      `SELECT COUNT(*) imps FROM bid_win_log WHERE campaign_id=? AND billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at > NOW()-INTERVAL 30 DAY`, [id]);
     const [[cv]] = await pool.query(
       `SELECT COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='conversion'),0) convs FROM conv_log WHERE campaign_id=? AND created_at > NOW()-INTERVAL 30 DAY`, [id]);
     const labeledN = Number(lab.n) || 0;
@@ -1380,7 +1381,7 @@ app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async
       FROM adv_campaign a
       LEFT JOIN (
         SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
-        FROM bid_win_log WHERE is_test=0 GROUP BY campaign_id
+        FROM bid_win_log WHERE is_test=0 AND billable=1 GROUP BY campaign_id
       ) b ON b.campaign_id = a.id
       LEFT JOIN (
         SELECT campaign_id,
@@ -1419,7 +1420,7 @@ app.get('/api/advertiser/settlement', security.requireAuth('admin', 'advertiser'
       COALESCE(cv.clicks,0) clicks,
       COALESCE(cv.conversions,0) conversions
       FROM adv_campaign c
-      LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent FROM bid_win_log WHERE is_test=0 GROUP BY campaign_id) b ON b.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent FROM bid_win_log WHERE is_test=0 AND billable=1 GROUP BY campaign_id) b ON b.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, SUM(type='click') clicks, SUM(type='conversion') conversions, SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) amount FROM conv_log GROUP BY campaign_id) cv ON cv.campaign_id=c.id
       WHERE c.advertiser=? AND c.is_test=0 AND COALESCE(c.deleted,0)=0 ORDER BY c.id DESC`, [adv]);
     let totalSpent = 0, totalGmv = 0;
@@ -1956,7 +1957,7 @@ app.get('/api/advertiser/trend', security.requireAuth('admin', 'advertiser'), as
     const [imp] = await pool.query(`
       SELECT DATE(w.created_at) d, COUNT(DISTINCT w.imp_id) imp, COALESCE(SUM(w.price_micros),0) spend
       FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
-      WHERE a.advertiser LIKE ? AND w.is_test=0 AND w.created_at > NOW()-INTERVAL ? DAY
+      WHERE a.advertiser LIKE ? AND w.is_test=0 AND w.billable=1 AND w.created_at > NOW()-INTERVAL ? DAY
       GROUP BY DATE(w.created_at)`, [adv, days]).catch(() => []);
     const [clk] = await pool.query(`
       SELECT DATE(c.created_at) d, COALESCE(SUM(c.type='click'),0) clicks, COALESCE(SUM(c.type='conversion'),0) conv
@@ -2005,7 +2006,7 @@ app.get('/api/advertiser/campaign-metrics', security.requireAuth('admin', 'adver
              COALESCE(cv.conversions,0) conversions
       FROM adv_campaign a
       LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
-                 FROM bid_win_log WHERE is_test=0 AND created_at > NOW()-INTERVAL ? DAY GROUP BY campaign_id) b ON b.campaign_id=a.id
+                 FROM bid_win_log WHERE is_test=0 AND billable=1 AND created_at > NOW()-INTERVAL ? DAY GROUP BY campaign_id) b ON b.campaign_id=a.id
       LEFT JOIN (SELECT campaign_id, SUM(type='click') clicks, SUM(type='conversion') conversions
                  FROM conv_log WHERE created_at > NOW()-INTERVAL ? DAY GROUP BY campaign_id) cv ON cv.campaign_id=a.id
       WHERE a.advertiser LIKE ? AND a.is_test=0 AND COALESCE(a.deleted,0)=0`, [days, days, adv]);
@@ -2115,12 +2116,12 @@ app.get('/api/advertiser/cohort', security.requireAuth('admin', 'advertiser'), a
         approxEcpI = true;
       } else {
         const [sp] = await pool.query(`SELECT co.cohort_day AS cohort_day, COALESCE(SUM(w.price_micros),0) AS spend_micros
-          FROM (${cohortSql}) co JOIN bid_win_log w ON w.device_id=co.device_id AND w.created_at >= co.cohort_day
+          FROM (${cohortSql}) co JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1 AND w.created_at >= co.cohort_day
           GROUP BY co.cohort_day`, cohortParams);
         sp.forEach(r => { spendMap[String(r.cohort_day)] = Number(r.spend_micros) || 0; });
         const [gp] = await pool.query(`SELECT co.cohort_day AS cohort_day, COALESCE(SUM(c.amount),0) AS gmv
           FROM (${cohortSql}) co
-          JOIN bid_win_log w ON w.device_id=co.device_id AND w.created_at >= co.cohort_day
+          JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1 AND w.created_at >= co.cohort_day
           JOIN conv_log c ON c.imp_id=w.imp_id AND c.type='conversion' AND c.created_at >= co.cohort_day
           GROUP BY co.cohort_day`, cohortParams);
         gp.forEach(r => { gmvMap[String(r.cohort_day)] = Number(r.gmv) || 0; });

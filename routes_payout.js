@@ -242,7 +242,7 @@ app.post('/api/publisher/ad-revenue', publisherOrApiKey, async (req, res) => {
     const [[p]] = await pool.query('SELECT payout_rate FROM publishers WHERE domain=?', [dom]);
     const rate = Number(p && p.payout_rate) || 0.7;
     const [rows] = await pool.query(
-      'SELECT imp_id,req_id,campaign_id,ad_unit_id,price_micros,created_at FROM bid_win_log WHERE publisher=? AND imp_id IN (' + impIds.map(() => '?').join(',') + ')',
+      'SELECT imp_id,req_id,campaign_id,ad_unit_id,price_micros,created_at FROM bid_win_log WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL) AND imp_id IN (' + impIds.map(() => '?').join(',') + ')',
       [dom].concat(impIds));
     res.json({
       publisher: dom, payout_rate: rate, currency: 'CNY',

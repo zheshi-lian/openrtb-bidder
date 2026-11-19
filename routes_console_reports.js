@@ -172,6 +172,7 @@ app.get('/api/console/report/creatives', security.requireAuth('admin'), async (r
         FROM bid_win_log bwl
         LEFT JOIN (SELECT imp_id, COUNT(*) cnt FROM conv_log WHERE type='click' GROUP BY imp_id) ck ON ck.imp_id=bwl.imp_id
         LEFT JOIN (SELECT imp_id, COUNT(*) cnt FROM conv_log WHERE type='conversion' GROUP BY imp_id) cv ON cv.imp_id=bwl.imp_id
+        WHERE bwl.billable=1 AND (bwl.is_test=0 OR bwl.is_test IS NULL)
         GROUP BY bwl.creative_id
       ) cr ON cr.creative_id=c.id ORDER BY impressions DESC LIMIT 100`);
     res.json(rows.map(r => ({ id: r.id, campaign_id: r.campaign_id, format: r.format, title: r.title,
@@ -204,6 +205,7 @@ app.get('/api/console/report/campaigns', security.requireAuth('admin', 'advertis
         FROM bid_win_log bwl
         LEFT JOIN (SELECT imp_id, COUNT(*) cnt FROM conv_log WHERE type='click' GROUP BY imp_id) ck ON ck.imp_id=bwl.imp_id
         LEFT JOIN (SELECT imp_id, COUNT(*) cnt FROM conv_log WHERE type='conversion' GROUP BY imp_id) cv ON cv.imp_id=bwl.imp_id
+        WHERE bwl.billable=1 AND (bwl.is_test=0 OR bwl.is_test IS NULL)
         GROUP BY bwl.campaign_id
       ) w ON w.campaign_id=c.id` + where, wp);
     res.json(rows.map(r => {

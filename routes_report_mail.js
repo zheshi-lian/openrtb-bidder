@@ -50,12 +50,18 @@ async function sendDue(pool) {
     try {
       const [[pub]] = await pool.query('SELECT name,payout_rate FROM publishers WHERE domain=?', [sub.publisher]).catch(() => [[]]);
       if (!pub) continue;
+      // 口径与 /api/publisher/report 对齐（2026-11-19）：按拍卖（req_id）去重且只把 billable=1 计入流水。
+      // 旧写法 COUNT(*) 把重放行也算成"成交"，邮件里的金额与报表页/结算单不一致。
       const [[sum]] = await pool.query(
-        "SELECT COUNT(*) wins, SUM(billable=1) billable, COALESCE(SUM(CASE WHEN billable=1 THEN price_micros END),0) g " +
-        "FROM bid_win_log WHERE publisher=? AND is_test=0 AND created_at>=DATE_SUB(NOW(),INTERVAL 7 DAY)", [sub.publisher]).catch(() => [[{}]]);
+        'SELECT COUNT(*) wins, COALESCE(SUM(billable),0) billable, COALESCE(SUM(g),0) g FROM (' +
+        '  SELECT req_id, MAX(billable=1) billable, MAX(CASE WHEN billable=1 THEN price_micros END) g' +
+        '    FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL)' +
+        '     AND created_at>=DATE_SUB(NOW(),INTERVAL 7 DAY) GROUP BY req_id) t', [sub.publisher]).catch(() => [[{}]]);
       const [units] = await pool.query(
-        "SELECT COALESCE(NULLIF(ad_unit_id,''),'(未标注)') au, COUNT(*) w, COALESCE(SUM(price_micros),0) g " +
-        "FROM bid_win_log WHERE publisher=? AND is_test=0 AND created_at>=DATE_SUB(NOW(),INTERVAL 7 DAY) " +
+        "SELECT au, COUNT(*) w, COALESCE(SUM(g),0) g FROM (" +
+        "  SELECT COALESCE(NULLIF(ad_unit_id,''),'(未标注)') au, req_id, MAX(price_micros) g" +
+        "    FROM bid_win_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL) AND billable=1" +
+        "     AND created_at>=DATE_SUB(NOW(),INTERVAL 7 DAY) GROUP BY au, req_id) t " +
         "GROUP BY au ORDER BY g DESC LIMIT 3", [sub.publisher]).catch(() => [[]]);
       const gross = Number((sum && sum.g) || 0) / 1e6;
       const rate = Number(pub.payout_rate) || 0.7;

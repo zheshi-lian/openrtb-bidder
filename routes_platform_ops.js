@@ -51,7 +51,11 @@ module.exports = function register(ctx) {
     const isAdminReq = (() => { try { const a = security.accountFromReq(req); return !!a && a.t === 'admin'; } catch (e) { return false; } })();
     if (isAdminReq) try {
       const [[reqs]] = await pool.query("SELECT COUNT(*) n FROM bid_req_log WHERE created_at >= NOW() - INTERVAL 1 DAY").catch(() => [[{ n: null }]]);
-      const [[wins]] = await pool.query("SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) g FROM bid_win_log WHERE is_test=0 AND created_at >= NOW() - INTERVAL 1 DAY").catch(() => [[{ n: null, g: 0 }]]);
+      // 胜出/金额按拍卖去重且只认计费行（2026-11-19）：is_test 可空、重放行 billable=0，
+      // 逐行 COUNT/SUM 会让"24h 胜出/成交额"比账本高几个百分点。
+      const [[wins]] = await pool.query(
+        "SELECT COUNT(*) n, COALESCE(SUM(p),0) g FROM (SELECT req_id, MAX(price_micros) p FROM bid_win_log " +
+        "WHERE billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at >= NOW() - INTERVAL 1 DAY GROUP BY req_id) t").catch(() => [[{ n: null, g: 0 }]]);
       const [[adv]] = await pool.query("SELECT COUNT(*) n FROM adv_campaign WHERE status=1 AND review_status='approved' AND is_test=0").catch(() => [[{ n: null }]]);
       const [[pub]] = await pool.query("SELECT COUNT(*) n FROM publishers").catch(() => [[{ n: null }]]);
       out.metrics = {

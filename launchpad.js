@@ -525,7 +525,7 @@ async function report(runId) {
   const rows = [];
   for (const m of markets) {
     const [[imp]] = cids.length && m.campaign_id
-      ? await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) spend FROM bid_win_log WHERE campaign_id=? AND is_test=0', [m.campaign_id])
+      ? await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) spend FROM bid_win_log WHERE campaign_id=? AND is_test=0 AND billable=1', [m.campaign_id])
       : [[{ n: 0, spend: 0 }]];
     const [[clk]] = cids.length && m.campaign_id
       ? await pool.query("SELECT COUNT(*) n FROM conv_log WHERE campaign_id=? AND type='click'", [m.campaign_id])

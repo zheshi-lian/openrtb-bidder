@@ -41,8 +41,8 @@ const REASON_HINT = noBid.REASON_HINT;
 
 // ── 指标字典（C5）：每个指标的口径 / 分子分母 / 数据源 ─────────────────────────
 const METRIC_DICT = {
-  bid_requests: { label: '竞价请求', formula: 'COUNT(bid_req_log)', source: 'bid_req_log', note: '每次 /ssp/bid 调用一条，含测试链路（is_test=1）' },
-  wins: { label: '胜出/成交', formula: 'COUNT(bid_win_log WHERE billable=1)', source: 'bid_win_log', note: '只有真实链路且已确认计费才 billable=1' },
+  bid_requests: { label: '竞价请求', formula: 'COUNT(DISTINCT req_id) FROM bid_req_log', source: 'bid_req_log', note: '一个 req_id = 一次竞价；压测/重试重复打分只算一次（仍含 test_requests）' },
+  wins: { label: '胜出/成交', formula: 'COUNT(DISTINCT req_id) FROM bid_win_log WHERE billable=1', source: 'bid_win_log', note: '按拍卖去重；只有真实链路且已确认计费才 billable=1（重放行 billable=0）' },
   win_rate: { label: '胜出率', formula: 'wins / bid_requests', source: 'bid_req_log / bid_win_log', note: '分母含所有请求；纯自营 DSP 时会接近 100%' },
   fill_rate: { label: '填充率', formula: 'wins / bid_requests', source: 'bid_req_log / bid_win_log', note: '真实市场 30%~90%；恒为 100% 属异常（可能空 adm 假填充）' },
   empty_adm_rate: { label: '空素材率', formula: 'adm 为空的成交 / 成交', source: 'bid_win_log.ext + pub_sdk collapse 事件', note: '>0 即代表"记账了但用户什么都没看到"' },
@@ -113,8 +113,18 @@ module.exports = function register(ctx) {
   app.get('/api/ops/pipeline/health', auth('admin'), async (req, res) => {
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
     const [req1, win1, bid1, conv1, rw1, vast1, omid1, dev1, imp1] = await Promise.all([
-      one('SELECT COUNT(*) n, SUM(is_test=1) t FROM bid_req_log WHERE created_at > NOW() - INTERVAL ? DAY', [days]),
-      one('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) p, COUNT(DISTINCT device_id) d FROM bid_win_log WHERE created_at > NOW() - INTERVAL ? DAY AND billable=1', [days]),
+      // 请求同样按 req_id 去重（压测/重试会用同一个 req_id 反复打分，实测 504 行里只有 478 个请求），
+      // 否则 fill_rate = 去重胜出 / 未去重请求 会被系统性低估，告警阈值跟着失真。
+      one(`SELECT COUNT(*) n, COALESCE(SUM(t),0) t FROM (
+             SELECT req_id, MAX(is_test=1) t FROM bid_req_log
+              WHERE created_at > NOW() - INTERVAL ? DAY GROUP BY req_id) q`, [days]),
+      // 胜出按「拍卖」去重（req_id）：重试/重放会以不同 imp_id 再记一行，
+      // 逐行 COUNT/SUM 会把一场拍卖算成多次成交、结算金额虚高（实测全站 +3.1%）。
+      // 与 /api/publisher/report、/api/publisher/adrevenue 同口径，避免"健康页结算 ≠ 对账单"。
+      one(`SELECT COUNT(*) n, COALESCE(SUM(p),0) p, COUNT(DISTINCT d) d FROM (
+             SELECT req_id, MAX(price_micros) p, MAX(device_id) d FROM bid_win_log
+              WHERE created_at > NOW() - INTERVAL ? DAY AND billable=1
+              GROUP BY req_id) t`, [days]),
       one('SELECT COUNT(*) n, SUM(got_bid=1) g, COALESCE(AVG(latency_ms),0) l FROM net_bid_request WHERE created_at > NOW() - INTERVAL ? DAY', [days]),
       one("SELECT SUM(type='click') c, SUM(type='conversion') v FROM conv_log WHERE created_at > NOW() - INTERVAL ? DAY", [days]),
       one("SELECT COUNT(*) n, SUM(status='OK' OR status='GRANTED') ok FROM reward_log WHERE created_at > NOW() - INTERVAL ? DAY", [days]),
@@ -162,12 +172,13 @@ module.exports = function register(ctx) {
     const stages = [
       { n: 1, stage: '竞价请求', ok: requests > 0, value: requests, unit: 'requests', source: 'bid_req_log' },
       { n: 2, stage: '候选筛选', ok: requests > 0, value: requests - wins, unit: 'no-bid', source: 'ext.no_bid_reasons / /api/ops/no-bid-explain', hint: '每一项 no-bid 都必须能说出原因码' },
-      { n: 3, stage: '胜出', ok: wins > 0, value: wins, unit: 'wins', source: 'bid_win_log' },
+      { n: 3, stage: '胜出', ok: wins > 0, value: wins, unit: 'wins', source: 'bid_win_log',
+        hint: '按拍卖去重；含演示/内部/测试流量。第 4 环节起改为生产口径（剔除 demo/internal/bot），因此两条数字不可直接相减' },
       // 第 4 环节此前直接把"胜出"当"曝光"（value=wins），于是"曝光=100%"永远成立、
       // 覆盖率问题在这一页完全看不见。现在用客户端确认数，胜出数作为分母一并给出。
       { n: 4, stage: '曝光', ok: confirmed > 0, value: confirmed, unit: 'confirmed',
         source: 'bid_win_log.imp_seen_at / viewable',
-        served: prodServed, coverage: coverage == null ? null : +coverage.toFixed(4),
+        served: prodServed, all_wins: wins, coverage: coverage == null ? null : +coverage.toFixed(4),
         hint: prodServed && !confirmed ? '有发标但 0 条曝光确认 → 查 SDK 是否加载、是否被广告拦截/隐私模式屏蔽信标' : '覆盖率 = 确认曝光 / 发标（生产口径，不含 demo/internal/bot）' },
       { n: 5, stage: '点击', ok: clicks > 0, value: clicks, unit: 'clicks', source: 'conv_log(type=click)' },
       { n: 6, stage: '转化', ok: convs > 0, value: convs, unit: 'conversions', source: 'conv_log(type=conversion)' },
@@ -410,7 +421,7 @@ module.exports = function register(ctx) {
       one("SELECT SUM(c.type='click') clicks, SUM(c.type='conversion') convs FROM conv_log c JOIN bid_win_log w ON w.imp_id=c.imp_id WHERE w.publisher=? AND w.billable=1 AND " + cond, args),
       one('SELECT COALESCE(payout_rate,0.7) rate FROM publishers WHERE domain=?', [dom]),
     ]);
-    const reqRow = await one('SELECT COUNT(*) n FROM bid_req_log WHERE publisher=?' + (day ? ' AND DATE(created_at)=?' : ' AND created_at > NOW() - INTERVAL 7 DAY'), day ? [dom, day] : [dom]);
+    const reqRow = await one('SELECT COUNT(DISTINCT req_id) n FROM bid_req_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL)' + (day ? ' AND DATE(created_at)=?' : ' AND created_at > NOW() - INTERVAL 7 DAY'), day ? [dom, day] : [dom]);
     const gross = D(win.gross);
     const rate = Number(pubRow.rate);
     const payout = Math.round(gross * (isFinite(rate) ? rate : 0.7));
