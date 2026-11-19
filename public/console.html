@@ -297,7 +297,7 @@ var BASE = location.origin;
  // orphan_ledger/duplicate_auction —— 旧代码读 amount_mismatch（不存在）恒 0，红条上的数字
  // 其实只是孤儿数。改为分类计数，并接上两处下钻。
  function loadReconAlert() {
- fetch(BASE + '/api/reports/reconciliation', { credentials: 'include' })
+ fetch(BASE + '/api/reports/reconciliation', { credentials: 'include', cache: 'no-store' })
  .then(function (r) { return r.ok ? r.json() : null; })
  .then(function (d) {
  var box = document.getElementById('recon-alert');

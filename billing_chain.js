@@ -259,7 +259,9 @@ async function checkLowBalance(cid) {
     try { if (emitWebhook) emitWebhook('advertiser', adv, 'balance.low', { advertiser: adv, balance_cny: +(bal / 1e6).toFixed(4), threshold_cny: +(thr / 1e6).toFixed(2) }); } catch (e) {}
     await raiseAlert({
       level: 'warn', kind: 'low_balance', advertiser: adv,
-      msg: '广告主 ' + adv + ' 余额 ¥' + (bal / 1e6).toFixed(2) + ' 已低于阈值 ¥' + (thr / 1e6).toFixed(2) + '，继续投放将暂停参拍',
+      // 2026-11-20 走查 P3：触发条件是 bal < thr（含相等边界上一档），bal==thr 时原文案
+      // "¥100 已低于阈值 ¥100" 数值自相矛盾；改为"已降至告警阈值"覆盖等于/低于两种情况。
+      msg: '广告主 ' + adv + ' 余额 ¥' + (bal / 1e6).toFixed(2) + ' 已降至告警阈值 ¥' + (thr / 1e6).toFixed(2) + ' 或更低，继续投放将暂停参拍',
       metric: { advertiser: adv, balance_cny: +(bal / 1e6).toFixed(4), threshold_cny: +(thr / 1e6).toFixed(2) },
     });
     // 站内通知（SMTP 未配置时，站内与 webhook 是真实可达的两条通道）

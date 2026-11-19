@@ -32,6 +32,28 @@ function normalizeUrl(u) {
 }
 function hashOf(u) { return crypto.createHash('md5').update(normalizeUrl(u)).digest('hex'); }
 
+/** 落地页巡检只收公网 URL（2026-11-20 走查 P3）：夹具/走查计划会把 http://127.0.0.1:8080/…
+ *  这类内网地址登记成 landing_url——巡检它永远失败或显示"未体检"，纯噪音；
+ *  真正的公网巡检在 runSeoCheck 里另有 SSRF hostAllowed 兜底，这里是入口侧降噪。 */
+function isPublicLandingUrl(u) {
+  try {
+    const p = new URL(String(u || '').trim());
+    if (!/^https?:$/.test(p.protocol)) return false;
+    const h = p.hostname.toLowerCase();
+    if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return false;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
+      const [a, b] = h.split('.').map(Number);
+      if (a === 127 || a === 10 || a === 0) return false;                       // loopback / 私有 / 保留
+      if (a === 192 && b === 168) return false;
+      if (a === 172 && b >= 16 && b <= 31) return false;
+      if (a === 169 && b === 254) return false;                                 // link-local
+      return true;
+    }
+    if (h === '[' || h.indexOf(':') >= 0) return !/^(::1|fe80:|fc00:|fd)/i.test(h); // IPv6 本地段粗判
+    return true;
+  } catch (e) { return false; }
+}
+
 async function ensureTable(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS landing_check (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -154,7 +176,7 @@ async function patrolTick(pool, runCheck, opts) {
     const [rows] = await pool.query(
       `SELECT DISTINCT TRIM(a.landing_url) url FROM adv_campaign a
         WHERE a.status=1 AND a.review_status='approved' AND a.landing_url<>'' LIMIT 300`).catch(() => [[]]);
-    const urls = [...new Set((rows || []).map(r => String(r.url || '').trim()).filter(u => /^https?:\/\//i.test(u)))];
+    const urls = [...new Set((rows || []).map(r => String(r.url || '').trim()).filter(u => /^https?:\/\//i.test(u) && isPublicLandingUrl(u)))];
     const stale = [];
     for (const u of urls) {
       const r = await latestOf(pool, u).catch(() => null);
@@ -175,4 +197,4 @@ async function patrolTick(pool, runCheck, opts) {
   } catch (e) { return { ok: false, error: e.message, checked: 0 }; }
 }
 
-module.exports = { normalizeUrl, hashOf, ensureTable, recordCheck, pageQualityOf, latestOf, pageQualityPeek, pageQualityFor, healthView, patrolTick };
+module.exports = { normalizeUrl, hashOf, isPublicLandingUrl, ensureTable, recordCheck, pageQualityOf, latestOf, pageQualityPeek, pageQualityFor, healthView, patrolTick };

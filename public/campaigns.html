@@ -1021,7 +1021,9 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  const list = eventRows(type);
  sel.innerHTML = '<option value="">未配置（仅 CPM 目标可用）</option>' +
  list.map(function(r){
- const tag = (r.conversion ? '计转化' : '') + (r.roas ? ' · 计金额' : '');
+ // 2026-11-20 P3：此前无条件 " · " 前缀，conversion=0 只计金额的事件（如 refund）渲染成
+ // 「（ · 计金额）」孤立分隔符；改数组过滤拼接。
+ const tag = [(r.conversion ? '计转化' : ''), (r.roas ? '计金额' : '')].filter(Boolean).join(' · ');
  return '<option value="' + escOpt(r.event) + '">' + escOpt(r.label || r.event) + ' · ' + escOpt(r.event)
  + (tag ? '（' + tag + '）' : '') + '</option>';
  }).join('') +
@@ -2454,15 +2456,24 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  async function renderReadyBar(list){
  const box = document.getElementById('readySteps');
  if (!box) return;
- let balance = 0;
- try { const b = await fetch('/api/advertiser/balance').then(r=>r.json()); balance = Number(b && b.balance_cny) || 0; }
+ // 2026-11-20 走查 P2：admin（scope=*）无单一余额主体，API 现返回 balance_cny:null——
+ // 此前 400/undefined 都被当 0，渲染「余额 ¥0.00 不参拍」伪告警（计划数却统计得到）。
+ // null = 管理员代投放视角，换成按主体提示，不算未完成。
+ let balance = 0, balanceUnknown = false;
+ try {
+   const b = await fetch('/api/advertiser/balance').then(r=>r.json());
+   if (b && b.balance_cny === null) balanceUnknown = true;
+   else balance = Number(b && b.balance_cny) || 0;
+ }
  catch(e){}
  const crs = Object.keys(_crCache || {}).map(k => _crCache[k]);
  const approved = crs.filter(isApprovedCr).length;
  const live = (list||[]).filter(c => { const k = campState(c).k; return k === 'running' || k === 'sandbox'; }).length;
  const prod = !!(ENV && ENV.can_production);
  const steps = [
- { done: balance > 0, text: '账户余额 ¥' + balance.toFixed(2) + '（余额为 0 时计划不参拍）', href: '/adv-account.html#sec-billing', act: '去充值' },
+ balanceUnknown
+   ? { done: true, text: '管理员代投放：余额按「广告主主体名」记账——参拍扣的是计划所属主体的余额，充值/核对在「账号与服务 · 计费」或运营台「代客入账」', href: '/adv-account.html#sec-billing', act: '去计费' }
+   : { done: balance > 0, text: '账户余额 ¥' + balance.toFixed(2) + '（余额为 0 时计划不参拍）', href: '/adv-account.html#sec-billing', act: '去充值' },
  { done: approved > 0, text: '素材库已过审素材 ' + approved + ' 支', href: '/adv-media.html', act: '去素材库上传 / 生成' },
  { done: live > 0, text: '已有计划在投放（' + live + ' 条）', href: '', act: '在下方建计划并绑定素材' },
  { done: prod, text: '投放环境为生产（真实扣费）', href: '', act: '需运营开通（平台模式 / 账号授权）' }

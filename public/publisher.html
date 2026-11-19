@@ -146,7 +146,13 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
         return _scope;
       }
       _scope = null;
-      w.innerHTML = '尚未登录开发者账号 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去入驻</a>';
+      // 2026-11-20 走查 P2：区分「未登录」与「已登录但非开发者身份」——admin 走查时此前
+// 被误称"尚未登录"；身份不匹配时明示当前角色。权限行为不变（非 publisher 仍不可操作）。
+if (me && me.type !== 'publisher') {
+  w.innerHTML = '当前身份是「' + (me.display || me.username || me.type) + '」（非开发者）——媒体接入 / 密钥 / 收款需开发者身份；请退出后用开发者账号登录，或 <a href="/register.html#publisher">去入驻</a>';
+  return null;;
+}
+w.innerHTML = '尚未登录 · <a href="/login.html">去登录</a> 或 <a href="/register.html#publisher">去入驻</a>';
       return null;
     }
     /* 复制：https 走 Clipboard API，否则回落 execCommand（复制按钮是接入环节最高频的动作） */

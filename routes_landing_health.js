@@ -22,7 +22,9 @@ module.exports = function register(ctx) {
     const [rows] = await pool.query(
       `SELECT DISTINCT TRIM(landing_url) url FROM adv_campaign
         WHERE advertiser=? AND landing_url<>'' ORDER BY url LIMIT 50`, [adv]).catch(() => [[]]);
-    return (rows || []).map(r => String(r.url || '').trim()).filter(Boolean);
+    // 2026-11-20 走查 P3：夹具计划的内网 landing_url（127.0.0.1 等）不再进健康视图/巡检——
+    // 永远显示未体检的纯噪音行。
+    return (rows || []).map(r => String(r.url || '').trim()).filter(u => u && landingHealth.isPublicLandingUrl(u));
   }
 
   app.get('/api/advertiser/landing-health', ADV, async (req, res) => {

@@ -97,8 +97,10 @@ async function loadData(){
     box.innerHTML =
       kpi('活跃计划', fmtInt(d.active_campaigns), '共 ' + fmtInt(d.total_campaigns) + ' 个计划') +
       kpi('平台活跃版位', fmtInt(d.active_ad_units), '平台聚合') +
-      kpi('我的曝光', fmtInt(mine.impressions), '今日胜出 ' + fmtInt(d.impressions_today)) +
-      kpi('我的消耗', fmtCny(mine.spend_cny), '转化 ' + fmtInt(mine.conversions)) +
+      // 2026-11-20 走查 P3：mine.* 是无窗口条件的全历史聚合，与「今日胜出」/ KPI 近 7 天并存时
+      // 广告主会拿三个窗口的数互相比；标题明示"累计"。
+      kpi('我的曝光（累计）', fmtInt(mine.impressions), '今日胜出 ' + fmtInt(d.impressions_today)) +
+      kpi('我的消耗（累计）', fmtCny(mine.spend_cny), '转化 ' + fmtInt(mine.conversions)) +
       kpi('我的 CTR', fmtPct(mine.ctr), '大盘 ' + fmtPct(market.ctr) + ' · ' + ctrC.s, ctrC.c) +
       kpi('我的 CVR', fmtPct(mine.cvr), '大盘 ' + fmtPct(market.cvr) + ' · ' + cvrC.s, cvrC.c) +
       kpi('我的 eCPM', fmtCny(mine.ecpm_cny), '大盘 ' + fmtCny(market.ecpm_cny) + ' · ' + ecpmC.s, ecpmC.c);

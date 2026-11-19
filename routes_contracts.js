@@ -130,7 +130,14 @@ app.get('/api/tickets/:id/replies', security.requireAuth('admin', 'advertiser', 
 app.get('/api/advertiser/balance', security.requireAuth('admin', 'advertiser'), async (req, res) => {
   try {
     const adv = (req.account.t === 'advertiser') ? req.account.s : String(req.query.advertiser || '').trim();
-    if (!adv) return res.status(400).json({ error: 'advertiser 必填' });
+    // 2026-11-20 走查 P2：admin（scope=*）不带 ?advertiser= 时此前 400——campaigns 开投清单
+    // 把 400 当 0 处理，渲染出「账户余额 ¥0.00（余额为 0 时计划不参拍）」伪告警（admin 名下
+    // 根本没有单一余额主体，计划数却统计得到，前后矛盾）。改为显式 200 + balance_cny:null，
+    // 语义="管理员代投放视角，余额按所选广告主主体计，无默认主体"——前端据 null 换提示文案。
+    if (!adv) {
+      return res.json({ advertiser: null, balance_cny: null, recharges: [],
+        note: '管理员视角：余额按「广告主主体名」记账，请带 ?advertiser=主体名 查询指定账户；建计划后参拍扣的是计划所属主体的余额。' });
+    }
     const [[b]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]);
     const [logs] = await pool.query('SELECT amount_micros,operator,note,created_at FROM adv_recharge WHERE advertiser=? ORDER BY id DESC LIMIT 20', [adv]);
     res.json({ advertiser: adv, balance_cny: ((b && Number(b.balance_micros)) || 0) / 1e6,

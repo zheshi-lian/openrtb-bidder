@@ -528,7 +528,16 @@ module.exports = function register(ctx) {
       const summary = alert ? alert + ' 件紧急、' + warn + ' 件需要今天看。'
         : warn ? warn + ' 件事值得今天处理——从没量和回传开始。'
         : items.length ? items.length + ' 项待了解，无紧急事项。' : '平台各线正常，无待处理事项。';
-      agentLog('W6-ops', 'admin', 'ops_digest', summary, { types: items.map(i => i.type) });
+      // 2026-11-20 走查 P3：本端点是"打开即生成"的只读巡检，每次打开总览都写一条审计——
+      // 摘要不变时同一天能刷出十几条一模一样的 ops_digest（实测 11-05 每 5 分钟一条 ×7），
+      // 把真正有信息量的 Agent 动作淹没。改为与最近一条同摘要去重（内容变了才留痕）。
+      try {
+        const [[last]] = await pool.query(
+          "SELECT summary FROM agent_action_log WHERE action='ops_digest' ORDER BY id DESC LIMIT 1");
+        if (!last || last.summary !== summary) {
+          agentLog('W6-ops', 'admin', 'ops_digest', summary, { types: items.map(i => i.type) });
+        }
+      } catch (e) { /* 审计表不可用时跳过留痕，不影响巡检响应 */ }
       res.json({ ok: true, health: warn ? 'warn' : 'ok', summary, items, generated_by: 'agent/W6',
         note: '只读巡检；审核/调价等写操作必须由人执行。' });
     } catch (e) { res.status(500).json({ error: e.message }); }

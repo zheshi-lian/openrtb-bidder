@@ -191,7 +191,7 @@ li{margin:6px 0}
  // "查看对账详情"落空。campaign_name/is_test 为后端补的字段，未重启前名称列显示 #ID。
  (function () {
  function yuan4(v) { return (Number(v || 0) / 1e6).toFixed(4); }
- fetch('/api/reports/reconciliation', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+ fetch('/api/reports/reconciliation', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
  if (!d || d.error) { fill('pm-table', '<tr><td colspan="9" class="muted">加载失败：' + esc((d && d.error) || '需管理员登录') + '</td></tr>', 9); return; }
  var s = d.summary || {};
  document.getElementById('pm-summary').innerHTML =

@@ -77,6 +77,10 @@ pre.raw{max-height:260px;overflow:auto;background:#0c0d12;border:1px solid #2326
 
     async function init(){
       var m = me();
+      // 2026-11-20 走查 P2：SDK 事件采集统计（/api/sdk/collect/stats）不要求登录，
+      // 此前被登录门提前 return 挡住，非开发者身份（admin/访客）下该区块永远停在
+      // "检查中…"。移到身份检查之前——未登录时数据照常展示，只是操作区提示登录。
+      loadSdkStats();
       if (!m || m.type !== 'publisher') {
         document.getElementById('out').innerHTML = '<div class="hint">请先以开发者账号登录。</div>';
         return;
