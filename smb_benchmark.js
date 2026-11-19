@@ -307,7 +307,8 @@ async function getReport(customer, period) {
 function safeJson(s, d) { try { return JSON.parse(s) || d; } catch (e) { return d; } }
 
 // ── ④ 渠道商服务分（分润按服务结果，不按签单）────────────────────────
-// service_score = 续费率×0.5 + 客户指标改善度×0.3 + 工单响应达标×0.2
+// service_score = 续费率×0.40 + 指标改善度×0.25 + 响应达标×0.15 + 事件闭环率×0.20
+// （闭环率直接进分润公式：验收线 60% 管能不能交付，80% 服务目标管多分钱——两线分离口径见工作台②）
 async function scoreChannel(channel, period) {
   const per = String(period || currentPeriod());
   // ⚠ 真实缺陷修复：同一 customer_ref 当期有多个指标行（每个指标一行），renewed 随每行重复出现。

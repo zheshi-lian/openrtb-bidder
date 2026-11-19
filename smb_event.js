@@ -3,7 +3,7 @@
 // 为什么是"事件库"而不是"云录像"：
 //   门店现在的云存储是按路数×天数卖录像，是基础功能，ARPU 低且无差异。
 //   高频场景真正该存的是【事件】——"10/08 22:14 收银区无人值守 17 分钟"，
-//   一条 2KB 的结构化记录 + 一段 30 秒片段引用，而不是 8 路 × 24 小时 × 2Mbps。
+//   一条 2KB 的结构化记录 + 一段事件前后 10 秒片段引用，而不是 8 路 × 24 小时 × 2Mbps。
 //   三个直接后果：
 //     ① 存储成本下降一个数量级（下面是 storageSaving 的真实算式）；
 //     ② 事件是结构化的，天然是大模型的理想输入 → 可以按条/按次卖 AI 增值并分成；
@@ -80,12 +80,12 @@ const EVENT_TYPES = {
 // ── 存储账：事件库 vs 全量云录像（这是卖存储升级的真实算式）──────────
 const STORAGE = {
   event_kb: 2,                    // 一条结构化事件 2KB
-  clip_sec: 30, bitrate_mbps: 2,  // 事件附带 30 秒片段，2Mbps
+  clip_sec: 10, bitrate_mbps: 2,  // 事件附带前后 10 秒片段（IPC 预录标准能力）+ 截图，2Mbps
   channels: 8, hours_per_day: 24, days: 30,
   events_per_store_month: 200,    // 一个门店每月有效事件的保守估计
 };
 function storageSaving(storeCount = 1, eventsPerStore = STORAGE.events_per_store_month) {
-  const clipMb = STORAGE.clip_sec * STORAGE.bitrate_mbps / 8;                 // 7.5MB/条
+  const clipMb = STORAGE.clip_sec * STORAGE.bitrate_mbps / 8;                 // ≈2.5MB/条（前后 10 秒）
   const perEventKb = STORAGE.event_kb + clipMb * 1024;                        // ≈7.7MB/条
   // 8 路 × 24h × 30 天 × 2Mbps → 单位 MB（不是 KB）
   const videoMbPerStore = STORAGE.channels * STORAGE.hours_per_day * STORAGE.days

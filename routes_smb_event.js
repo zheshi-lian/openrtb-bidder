@@ -75,7 +75,7 @@ module.exports = function register(ctx) {
       return await EV.resolveEvent({ customer: b.customer, event_id: b.event_id, note: b.note });
     }));
     // ── 以下 4 条 2026-11-01 从 server.js 迁入（此前与本文件 6 条各挂一处）────
-    // 验收（7 日日报 ≥7 / 有效率 ≥0.7 / 闭环 ≥0.6；不通过则 fallback 为 AI NVR 功能）
+    // 验收（7 日日报 ≥7 / 有效率 ≥0.85 / 闭环 ≥0.6（工厂包 0.5）；不通过则 fallback 为 AI NVR 功能）
     app.post('/api/smb-event/acceptance', AUTH, wrap(async (req) => {
       const b = req.body || {};
       return await EV.acceptance({ customer: b.customer, pack_code: b.pack_code || b.pack, window_days: b.window_days, period: b.period });

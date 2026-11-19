@@ -30,7 +30,7 @@ module.exports = function register(ctx) {
     { id: 'cam-04', label: '4号摄像头 · 西门', kind: 'door', presets: ['全景', '西门通道'], aliases: ['西门', '4号', '四号'] },
     { id: 'cam-05', label: '5号摄像头 · 仓库', kind: 'shelf', presets: ['全景', '货架区'], aliases: ['仓库', '5号', '五号'] }
   ];
-  const FEES = { snapshot: 0.05, ptz: 0.10, subscribe_day: 0.07 }; // 计费阶梯（¥），与⑧页签计费阶梯卡一致
+  const FEES = { snapshot: 0.05, ptz: 0.10, subscribe_day: 0.0667 }; // 计费阶梯（¥），与⑧页签计费阶梯卡一致；订阅 ¥2/路/月按日摊（2/30，30 天累计 ¥2.00）
 
   const findDevice = (idOrAlias) => DEVICES.find(d => d.id === idOrAlias) ||
     DEVICES.find(d => d.aliases.some(a => String(idOrAlias || '').includes(a)));

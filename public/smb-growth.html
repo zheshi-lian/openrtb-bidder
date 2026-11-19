@@ -36,15 +36,6 @@
     <div style="flex:0 0 auto"><a href="/second-curve.html" class="btn2" style="display:inline-block;text-decoration:none;white-space:nowrap">← 返回机会引子（模块首页）</a></div>
   </div>
 
-  <div class="card" id="realCard">
-    <h3>账户实证看板</h3>
-    <div class="row" style="margin-top:8px">
-      <button class="btn2" onclick="loadRealAccount()">刷新实证数据</button>
-      <span class="hint" id="realMsg"></span>
-    </div>
-    <div id="realBox" class="hint" style="margin-top:10px">加载中…</div>
-  </div>
-
   <!-- 真实试点（路线 B）：用真实账号把一家门店从事件推到分润，验证实际价值。
        与演示灌数严格隔离：这里登记的是你填的真实门店/订阅，链路只用既有模块的真实计算。 -->
   <div class="card card-accent" id="pilotCard">
@@ -344,11 +335,13 @@ App老是卡顿，登录不上很烦
       <h3>事件库，不是云录像</h3>
       <div class="hint">门店现在的云存储是按路数×天数卖录像，是基础功能，ARPU 低且没有差异。
         高频场景真正该存的是<b>事件</b>——"10/08 22:14 收银区无人值守 17 分钟"，
-        一条结构化记录 + 一段 30 秒片段引用，而不是 8 路 × 24 小时 × 2Mbps。<br>
+        一条结构化记录 + 一段事件前后 10 秒片段与截图引用（IPC 预录标准能力，不依赖 NVR/云存），而不是 8 路 × 24 小时 × 2Mbps。<br>
         三个后果：存储成本降一个数量级；事件天然是大模型的理想输入（深度分析超额按条计费）；
         事件可判定、可闭环，于是有了<b>验收标准</b>——产品才立得住。<br>
         <b>不是"用 NVR 替代云存"，是按数据价值密度分三层</b>：热层云事件库（免费钩子，绕开回看流量黑洞）→
         温层边缘 NVR（7–15 天全量 + 硬盘健康监测 + 关键帧上云兜底）→ 冷层本地盘（合规留存）。
+        需求侧的现实也在这条分层里：多路门店交付时多已配 NVR——对他们云存是增量支出；1–2 路小店一张高耐久 SD 卡即可，
+        本就不该再卖硬件。<b>所以分层不是替客户选存储，是把存储还给客户选，平台只卖事件与智能。</b>
         <span class="pill warn">合规场景（后厨/收银/理赔）必须保留连续云录像与可信时间戳，不为了毛利劝客户关掉。</span></div>
       <div class="kpi" id="eKpi" style="margin-top:10px"></div>
       <div class="hint" id="eNote" style="margin-top:8px"></div>
@@ -359,7 +352,9 @@ App老是卡顿，登录不上很烦
     </div>
     <div class="card">
       <h3>验收标准：7 日内生成日报、识别有效事件、形成整改闭环</h3>
-      <div class="hint">没有验收标准，这个主机就退化成一个 AI NVR 功能——只做本地智能录像，卖不出溢价。</div>
+      <div class="hint">没有验收标准，这个主机就退化成一个 AI NVR 功能——只做本地智能录像，卖不出溢价。
+        两条线在这里分开：<b>验收线</b>（日报≥7 / 有效率≥85% / 闭环≥60%）决定能不能上线交付，不过线按约定回退为 AI NVR 功能；
+        <b>服务目标</b>（闭环 80%）决定分多少钱——闭环率按 20% 权重直接进渠道服务分与分润公式，多闭环多分钱。</div>
       <div class="row" style="margin-top:10px">
         <div><label>门店</label><input id="eCust" value="demo-lobster-001"></div>
         <div><label>场景包</label><select id="ePack">
@@ -369,7 +364,7 @@ App老是卡顿，登录不上很烦
           <option value="warehouse_guard">仓储值守包</option>
         </select></div>
         <div style="flex:0 0 auto"><label style="visibility:hidden">.</label><br>
-          <label style="font-weight:400"><input type="checkbox" id="eClose" checked style="width:auto"> 完成整改闭环（80%）</label></div>
+          <label style="font-weight:400"><input type="checkbox" id="eClose" checked style="width:auto"> 补齐到服务目标 80%（验收线 60%）</label></div>
         <div style="flex:0 0 auto"><button onclick="seedEvents()">灌入 7 天事件并生成日报</button></div>
         <div style="flex:0 0 auto"><button class="btn2" onclick="runAcceptance()">执行验收判定</button></div>
       </div>
@@ -379,9 +374,10 @@ App老是卡顿，登录不上很烦
     </div>
     <div class="card">
       <h3>定价口径：事件库免费（钩子）· 场景套装收费（收入）· 深度分析超额按条</h3>
-      <div class="hint">事件库存取成本约 ¥1/店/月，免费送——它是对工程商/门店主的钩子，不是收入项；
+      <div class="hint">事件库存取成本约 ¥1/店/月（存储+取回流量），免费送——它是对工程商/门店主的钩子，不是收入项；
         真正收费的是场景套装（¥129–349/店/月，锚定替代的巡店/值守/巡检人力，不是 12 元的存储月费）。
-        下方 ai-usage 的"100 条含、超出 ¥0.15/条"仅指<b>大模型深度解释/文搜</b>的增值部分，事件库存取本身不收费。</div>
+        下方 ai-usage 的"100 条含、超出 ¥0.15/条"仅指<b>大模型深度解释/文搜</b>的增值部分，事件库存取本身不收费。
+        合规场景（明厨亮灶/收银/理赔）的连续云录像单独做成<b>「合规包」定价</b>——锚定法律风险，不与存储容量比价。</div>
       <div class="row">
         <div><label>门店</label><input id="aiCust" value="demo-lobster-001"></div>
         <div style="flex:0 0 auto"><button class="ghost" onclick="loadAi()">查看本月用量与费用</button></div>
@@ -417,7 +413,9 @@ App老是卡顿，登录不上很烦
     <div class="card">
       <h3>Agent 调用台账（真实入库流水）</h3>
       <div class="hint">这本账是"设备能力当服务卖"的核心凭证：设备主看得到每一笔，服务方算得清每一单，出了事三方翻同一本账。
-        分成比例示例：设备主 70% / 服务方 30%，具体按合作约定。</div>
+        分成比例示例：设备主 70% / 服务方（值守运营）30%，具体按合作约定。<b>设备主拿大头是刻意的</b>：
+        设备与网络的开放意愿是供给瓶颈，资源方先受益，供给端才肯开；渠道商通常兼设备代管方，
+        收入结构以订阅分润为主（35% 池 × 服务分），调用分成是增量。</div>
       <div class="kpi" id="acKpi" style="margin-top:10px"></div>
       <div class="row" style="margin-top:6px"><div style="flex:0 0 auto"><button class="ghost" onclick="loadCalls()">刷新台账</button></div></div>
       <div class="tablewrap" id="acBox" style="margin-top:8px"></div>
@@ -426,7 +424,9 @@ App老是卡顿，登录不上很烦
       <h3>计费阶梯与信任规则</h3>
       <div class="tablewrap" id="acLadder"></div>
       <div class="hint" style="margin-top:8px">这本账里最关键的一条规则：<b>无授权调用一律拒绝并留痕</b>——拒绝也进台账，
-        因为"谁在试探碰这台设备"本身就是设备主最想看的审计信息。</div>
+        因为"谁在试探碰这台设备"本身就是设备主最想看的审计信息。
+        （模拟器阶段：鉴权为演示位，拒绝行为由专用演示端点呈现，设备快照带 SIMULATED 水印；
+        真机阶段接入原厂 SDK 后，逐台授权 / 逐次留痕 / 随时吊销全部走真实鉴权。）</div>
     </div>
   </div>
 
@@ -520,64 +520,6 @@ function api(path, method, body){
   });
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-/* ── 账户实证看板：默认渲染模拟实证数据，访客直接可见（2026-11-18 用户定调）──
-   用户明确：演示不需要真实账号，大多是模拟数据，直接访客可见。
-   登录用户额外用 /api/smb/real/account 覆盖为自己主体的真实库数据（保留能力，不删功能）；
-   接口失败则维持演示数据。纪律：模拟数据必须显式标注「演示」，绝不冒充真实闭环。 ── */
-function demoAccountData(){
-  var rnd = function(a,b){ return Math.round(a + Math.random()*(b-a)); };
-  return {
-    real_totals: {
-      wins: rnd(11000,14000), wins_cny: +(300+Math.random()*120).toFixed(2),
-      charged_n: rnd(13000,16000), charged_cny: +(280+Math.random()*110).toFixed(2),
-      conversions: rnd(400,650), network_ledger_rows: rnd(20,60),
-      sop_registers: rnd(8,20), sop_subscriptions: rnd(5,15)
-    },
-    mine: {
-      scope: 'demo-advertiser（演示主体）',
-      balance_cny: +(2000+Math.random()*3000).toFixed(2),
-      wins: rnd(20,80), wins_cny: +(1+Math.random()*4).toFixed(3),
-      campaigns: [{}, {}, {}], ad_units: [{}, {}, {}, {}]
-    }
-  };
-}
-function renderAccountBoard(d, isDemo, statusText){
-  var box = document.getElementById('realBox');
-  var t = d.real_totals || {}, mine = d.mine || null;
-  var tag = isDemo ? '<span class="pill info">演示数据 · 模拟口径</span>' : '<span class="pill ok">真实账本 · 只读</span>';
-  var unit = isDemo ? '（演示）' : '';
-  var h = tag + ' <span class="hint">'+esc(statusText||'')+'</span>'+
-    '<div class="kpi" style="margin-top:8px;margin-bottom:8px">'+
-      '<div><b>'+t.wins+'</b><span>胜出'+unit+'</span></div>'+
-      '<div><b>¥'+t.wins_cny+'</b><span>成交'+unit+'</span></div>'+
-      '<div><b>'+t.charged_n+'</b><span>扣费笔数'+unit+'</span></div>'+
-      '<div><b>¥'+t.charged_cny+'</b><span>扣费金额'+unit+'</span></div>'+
-      '<div><b>'+t.conversions+'</b><span>转化回传'+unit+'</span></div>'+
-      '<div><b>'+t.network_ledger_rows+'</b><span>网络回流流水'+unit+'</span></div>'+
-      '<div><b>'+t.sop_registers+'</b><span>SOP 门店开通'+unit+'</span></div>'+
-      '<div><b>'+t.sop_subscriptions+'</b><span>首次告警订阅'+unit+'</span></div></div>';
-  if (mine){
-    h += '<div class="pill '+(isDemo?'info':'ok')+'">'+(isDemo?'演示主体':'我的主体')+'：'+esc(mine.scope)+'</div>'+
-      ' · 余额 ¥'+mine.balance_cny+' · 胜出 '+mine.wins+'（¥'+mine.wins_cny+'）'+
-      ' · 计划 '+(mine.campaigns||[]).length+' · 版位 '+(mine.ad_units||[]).length;
-  } else {
-    h += '<div class="pill warn">未登录或当前主体无作用域：仅显示平台级聚合。</div>';
-  }
-  box.innerHTML = h;
-}
-function loadRealAccount(){
-  var msg = document.getElementById('realMsg');
-  // 默认：模拟实证数据，访客无需登录即可查看完整演示。
-  renderAccountBoard(demoAccountData(), true, '访客演示 · 无需登录');
-  if (!TOKEN){ msg.textContent = '演示数据（访客可见）'; return; }
-  // 登录用户：用真实库覆盖（保留能力）；失败则维持演示数据。
-  msg.textContent = '已登录，正在读取真实账户…';
-  return api('/api/smb/real/account').then(function(r){
-    if (!r || r.ok===false){ msg.textContent = '真实数据不可用，继续显示演示数据'; return; }
-    renderAccountBoard(r, false, '已登录 · 真实库');
-    msg.textContent = '已显示真实库数据';
-  }).catch(function(e){ msg.textContent = '真实数据读取失败，继续显示演示数据'; });
-}
 /* ── 真实试点（路线 B）：用真实账号把门店从事件推到分润，验证实际价值（2026-11-18）── */
 function pilotCtx(){
   return { channel: document.getElementById('pilotChannel').value.trim(),
@@ -657,14 +599,16 @@ function pilotTrace(){
   });
 }
 
-/* ── 权限矩阵（2026-11-18 梳理，页面为免费产品/演示模块，访客可见）──
-   ① 只读 GET（台账/基准/台账/状态/真实账户平台级聚合）：匿名可看；
+/* ── 权限矩阵（2026-11-19 梳理，页面为免费产品/演示模块，访客可见）──
+   ① 只读 GET（台账/基准/状态）：匿名可看；
    ② 演示灌数 POST（seed-demo / metrics-ingest / store-profile / work-orders /
       smb-event ingest|daily|resolve|acceptance|derive-metrics / voc source|ingest /
-      curve2 虚拟设备）：匿名可写（只写演示域，不碰真实账本与资金）；
-   ③ 真实写/真实读：growth-sop 建真实计划（真扣费）、/api/smb/real/account 真实账户主体读、
-      channel-desk platform 视角、真实外部抓取（osint/fetch）：需登录；未登录时账户实证看板显示模拟数据，401 仅就地提示，不跳页。
-   护栏不变：channel-desk 的 platform_keep_cny 只对 admin 可见。 ── */
+      curve2 虚拟设备 / pilot store|seed|run|trace / growth-sop config|creative-gen|bind）：
+      匿名可写（只写演示域 state，不碰真实账本与资金）；
+   ③ 真实写/真实读：growth-sop 建真实计划（真扣费）与 action 改真实计划、channel-desk platform 视角、
+      真实外部抓取（osint/fetch）：需登录；401 仅就地提示，不跳页。
+   护栏不变：channel-desk 的 platform_keep_cny 只对 admin 可见。
+   注：账户实证看板（原 /api/smb/real/account 大盘聚合）已从本页移除——平台大盘数量级与 B2B 门店曲线差异大、难以解释。 ── */
 /* ── #tabN 深链联动：#tabN → 激活对应页签并滚到工作台。
    来源两处：公开引子页 /second-curve.html 的「雏形已跑通」深链按钮；本页页签栏自身的锚点直达。 ── */
 function handleHashTab(){
@@ -683,7 +627,7 @@ if (!(location.hash || '').match(/^#tab[1-9]$/)) renderChainGuide(6);
 // 每个 load 内部已处理空数据，这里再 try/catch 兜底，单个失败不影响其它页签。
 function bootDemoRead(){
   var jobs = [
-    ['loadRealAccount', loadRealAccount], ['loadPeer', loadPeer], ['loadZone', loadZone],
+    ['loadPeer', loadPeer], ['loadZone', loadZone],
     ['loadOpps', loadOpps], ['loadRank', loadRank], ['loadWO', loadWO],
     ['loadEvents', loadEvents], ['loadAi', loadAi], ['loadIndustryIndex', loadIndustryIndex],
     ['loadDesk', loadDesk], ['loadScore', loadScore], ['loadCalls', loadCalls],
@@ -704,7 +648,7 @@ var CHAIN_GUIDE = {
   1:  { stage:'③ 成品 · 第一步', who:'门店老板', q:'我比同行差在哪、值不值这个钱？', out:'单店月报+k≥50 同业分位（原文不落库）', next:'→ ⑤ VOC：客户怎么说', t:5 },
   2:  { stage:'④ 成品 · 第一步', who:'渠道商', q:'辖区里哪家店快开了、该去拜访谁？', out:'公开信号→商机（不碰个人信息）', next:'→ ⑤ VOC：客户反馈', t:5 },
   5:  { stage:'⑤ 成品 · 第一步', who:'渠道商', q:'客户到底满不满意、要不要续费？', out:'授权式 VOC 主题标签（原文不落库）', next:'→ ⑥ 分润：看这些服务值多少钱', t:3 },
-  3:  { stage:'⑥ 分润 · 第一步', who:'渠道商', q:'这个月我能分多少、为什么是这个数？', out:'订阅额×35%池×服务分（逐项可质疑）', next:'→ ⑦ 台账：每一笔调用都有账', t:8 },
+  3:  { stage:'⑥ 分润 · 第一步', who:'渠道商', q:'这个月我能分多少、为什么是这个数？', out:'订阅额×35%池×服务分（闭环率占服务分权重 20%，逐项可质疑）', next:'→ ⑦ 台账：每一笔调用都有账', t:8 },
   8:  { stage:'⑦ 调用 · 第二/三步', who:'设备主/服务方', q:'谁在何时调了设备、扣了多少？', out:'调用即流水（第二步）；设备主/服务方/调用方对账（第三步）', next:'→ ⑧ 底座：数据能不能对外出示', t:4 },
   4:  { stage:'⑧ 底座', who:'所有人', q:'数据从哪来、能不能对外出示？', out:'来源留痕/丢弃原因/k-匿名净室（合规底线）', next:'→ 回到 ①：更多门店进入纳管', t:6 },
   9:  { stage:'附 · 平台通用工具', who:'渠道商（可选）', q:'要不要主动触达更多门店主？', out:'平台现成的投放能力，不属于本曲线三步路线图；不做也不影响主线成立', next:'→ 返回第一步：把服务做好自然带来转介绍', t:6 },
@@ -1026,39 +970,32 @@ var PACK_EVENTS = {
   warehouse_guard: ['night_intrusion','cargo_zone_anomaly','off_duty'],
 };
 async function seedEvents(){
-  var cust = document.getElementById('eCust').value, pack = document.getElementById('ePack').value;
+  var cust = document.getElementById('eCust').value.trim(), pack = document.getElementById('ePack').value;
   var closeLoop = document.getElementById('eClose').checked;
   var msg = document.getElementById('eMsg');
-  msg.textContent = '正在灌入 7 天事件…';
-  var types = PACK_EVENTS[pack] || PACK_EVENTS.store_basic, n = 0;
-  for (var d = 6; d >= 0; d--){
-    var day = new Date(Date.now() - d*86400000).toISOString().slice(0,10);
-    var per = 3 + Math.floor(Math.random()*4);
-    for (var i = 0; i < per; i++){
-      var t = types[Math.floor(Math.random()*types.length)];
-      var r = await api('/api/smb-event/ingest','POST',{
-        customer: cust, pack_code: pack, event_type: t,
-        occurred_at: day + ' ' + String(8 + Math.floor(Math.random()*14)).padStart(2,'0') + ':' + String(Math.floor(Math.random()*60)).padStart(2,'0'),
-        camera: 'cam-' + (1 + Math.floor(Math.random()*8)),
-        ai_confidence: 0.82 + Math.random()*0.17,
-        valid: Math.random() > 0.12   // 约 12% 误报，验收的有效事件率要用它
-      });
-      if (r.ok) n++;
-    }
-    var rep = await api('/api/smb-event/daily','POST',{ customer: cust, date: day });
-    if (closeLoop && rep && rep.event_count > 0){
-      // 闭环掉 80%：只闭环高优先级事件，模拟真实整改
-      var evs = await api('/api/smb-event/events?customer='+encodeURIComponent(cust)+'&all=1&limit=100');
-      var hi = (evs||[]).filter(function(e){ return String(e.occurred_at).slice(0,10) === day && Number(e.severity) >= 1; });
-      var toClose = Math.round(hi.length * 0.8);
-      for (var k = 0; k < toClose && k < hi.length; k++){
-        await api('/api/smb-event/resolve','POST',{ customer: cust, event_id: hi[k].id, note: '已整改并在 App 内确认' });
+  if (!cust){ msg.innerHTML = '<span class="pill bad">请先填写门店</span>'; return; }
+  msg.textContent = '正在灌入 7 天事件…（一次批量生成，通常 1–2 秒）';
+  try {
+    // 走服务端一次批量生成（pilot/seed），替代此前前端串行几十个请求——那是"卡在正在灌入"的根因：
+    // 任一请求慢/异常都没有进度与兜底，用户看到的就是长期不动。服务端一次调用、幂等重建、秒级返回。
+    var r = await api('/api/smb/pilot/seed','POST', { customer: cust, pack: pack, period: (new Date().toISOString().slice(0,7)) });
+    if (!r || !r.ok){ msg.innerHTML = '<span class="pill bad">失败：'+esc((r&&r.error)||'生成失败')+'</span>'; return; }
+    // 闭环：服务端 seed 已按约 75% 有效率闭环；这里若勾选 80% 则用真实 resolve 补齐到目标比例
+    if (closeLoop){
+      var evs = await api('/api/smb-event/events?customer='+encodeURIComponent(cust)+'&all=1&limit=200');
+      var validEv = (evs||[]).filter(function(e){ return Number(e.valid)===1 && Number(e.severity)>=1; });
+      var target = Math.round(validEv.length*0.8), already = validEv.filter(function(e){ return Number(e.resolved)===1; }).length;
+      for (var k=already; k<target && k<validEv.length; k++){
+        await api('/api/smb-event/resolve','POST',{ customer: cust, event_id: validEv[k].id, note: '已整改并在 App 内确认' });
       }
     }
+    msg.innerHTML = '已灌入 <b>'+esc(r.events)+'</b> 条事件（'+esc(r.days)+' 天 · 有效率 '+Math.round((r.valid_rate||0)*100)+
+      '%）并生成 7 篇日报'+(closeLoop ? '；闭环高优先级事件' : '；<b>未做闭环</b>');
+    loadEvents();
+    runAcceptance();
+  } catch (e){
+    msg.innerHTML = '<span class="pill bad">灌入异常：'+esc(e && e.message || e)+'</span>';
   }
-  msg.innerHTML = '已灌入 <b>'+n+'</b> 条事件（含约 12% 误报）并生成 7 篇日报' + (closeLoop ? '；已闭环 80% 高优先级事件' : '；<b>未做闭环</b>');
-  loadEvents();
-  runAcceptance();
 }
 async function loadEvents(){
   var r = await api('/api/smb-event/events?customer='+encodeURIComponent(document.getElementById('eCust').value)+'&limit=60');
@@ -1075,7 +1012,7 @@ async function loadEvents(){
 }
 async function runAcceptance(){
   var r = await api('/api/smb-event/acceptance','POST',{ customer: document.getElementById('eCust').value,
-    pack_code: document.getElementById('ePack').value });
+    pack_code: document.getElementById('ePack').value, period: new Date().toISOString().slice(0,7) });
   var box = document.getElementById('accBox');
   if (!r.ok){ box.innerHTML = '<span class="pill bad">'+esc(r.reason||r.error)+'</span>'; return; }
   var h = '<div class="kpi">'+
@@ -1110,7 +1047,7 @@ api('/api/smb-event/storage').then(function(s){
     '<div><b>'+esc(s.saving_ratio)+'×</b><span>事件库 vs 全量云录像（纯事件口径）</span></div>'+
     '<div><b>'+esc(s.event_gb_month)+'GB</b><span>事件库/店/月（'+esc(s.events_per_store_month)+' 条）</span></div>'+
     '<div><b>'+esc(s.video_gb_per_store_month)+'GB</b><span>全量云录像/店/月</span></div>'+
-    '<div><b>'+esc(s.per_event_kb)+'KB</b><span>单条事件（含 30 秒片段）</span></div>';
+    '<div><b>'+esc(s.per_event_kb)+'KB</b><span>单条事件（含前后 10 秒片段）</span></div>';
   var tiers = s.tiers || {};
   var th = '<div class="tablewrap" style="margin-top:10px"><table class="tbl-zebra tbl-sm"><thead><tr><th>层</th><th>内容</th><th>费用/计费</th><th>为什么</th></tr></thead><tbody>';
   ['hot','warm','cold'].forEach(function(k){
@@ -1347,6 +1284,8 @@ async function readbackReport(){
 var AGENT_CALL_LADDER = [
   { tier: '只读', cap: '抓图（JPEG 单帧）', price: '¥0.05 / 次', note: '风险最低，默认开放给已登记 Agent' },
   { tier: '只读', cap: '告警订阅（事件推送）', price: '¥2 / 路 / 月', note: '按日摊计入流水；只推结构化事件记录' },
+  { tier: '只读', cap: '事件查询（结构化记录 + 片段回看）', price: '¥0.10 / 次', note: '保险核保 / 监管抽查 / 连锁巡检按次调取；随第二步调用方开放' },
+  { tier: '只读', cap: '文搜 / 深度解释（VLM）', price: '¥0.15 / 条', note: '口径与②定价卡 ai-usage 一致，超额部分计费' },
   { tier: '控制', cap: '云台（预置位 / 变焦）', price: '¥0.10 / 次', note: '需设备主逐台授权，可随时吊销' },
   { tier: '处置', cap: '联动（派单 / 值守复核）', price: '按成交分成', note: '随结算网络开放；物理后果最高级，留痕最全' }
 ];
