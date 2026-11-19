@@ -1783,8 +1783,10 @@ async function init() {
     await pool.query("ALTER TABLE creatives ADD COLUMN review_matched TEXT").catch(() => {});
     await pool.query("ALTER TABLE creatives ADD COLUMN media_hash VARCHAR(64) DEFAULT ''").catch(() => {});
     // ===== 每日对账自动出账（Point 6）：运行记录 =====
+    // `rows` 是 MySQL 8 的保留字（窗口函数 ROWS）：不写反引号时这条 CREATE 直接语法错误，
+    // 又被 .catch(()=>{}) 吞掉 → 表从未建出来、每日对账历史静默丢失（2026-11-19 复现确认）。
     await pool.query(`CREATE TABLE IF NOT EXISTS reconciliation_runs (
-      id BIGINT AUTO_INCREMENT PRIMARY KEY, run_date DATE, rows INT DEFAULT 0,
+      id BIGINT AUTO_INCREMENT PRIMARY KEY, run_date DATE, \`rows\` INT DEFAULT 0,
       total_served_micros BIGINT DEFAULT 0, total_charged_micros BIGINT DEFAULT 0,
       total_diff_micros BIGINT DEFAULT 0, csv_path VARCHAR(256) DEFAULT '',
       emailed TINYINT DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`).catch(() => {});

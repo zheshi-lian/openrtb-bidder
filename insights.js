@@ -47,6 +47,7 @@ class InsightEngine {
                            SUM(CASE WHEN type='conversion' THEN amount*1000000 ELSE 0 END) AS gmv_micros
                       FROM conv_log GROUP BY imp_id) c ON c.imp_id = w.imp_id
         WHERE a.advertiser = ? AND w.billable = 1
+          AND (w.is_test = 0 OR w.is_test IS NULL)
           AND w.created_at < NOW() - INTERVAL ? DAY
           AND w.created_at >= NOW() - INTERVAL ? DAY` + extra,
       [advertiser, endOffset, startOffset].concat(campaignId ? [Number(campaignId)] : []));
@@ -78,6 +79,7 @@ class InsightEngine {
          LEFT JOIN (SELECT imp_id, SUM(type='click') AS clicks, SUM(type='conversion') AS conversions
                       FROM conv_log GROUP BY imp_id) c ON c.imp_id = w.imp_id
         WHERE a.advertiser = ? AND w.billable = 1
+          AND (w.is_test = 0 OR w.is_test IS NULL)
           AND w.created_at < NOW() - INTERVAL ? DAY
           AND w.created_at >= NOW() - INTERVAL ? DAY
         GROUP BY ${expr} ORDER BY impressions DESC LIMIT 50`,

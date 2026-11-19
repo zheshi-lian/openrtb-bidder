@@ -23,6 +23,27 @@ module.exports = function register(ctx) {
   const quota = require('./creative_quota')(pool);
   quota.initTables().catch(function () {});
 
+  // A/B 审计表（2026-11-19）：auto-pause / regen-winners 两处写入此前只在注释里说
+  // "审计表未建不影响主流程"——实际上表从未被创建，两条写入恒失败被 catch 吞掉，
+  // 暂停了哪些素材、用什么规则生成的下一代，全部无据可查。建表下沉到挂载期（与 image_blocklist 同款）。
+  let _abAuditReady = false;
+  async function ensureAbAuditTable() {
+    if (_abAuditReady) return;
+    await pool.query(`CREATE TABLE IF NOT EXISTS creative_ab_audit (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      campaign_id INT DEFAULT 0,
+      action VARCHAR(32) DEFAULT '',
+      ratio DECIMAL(6,4) DEFAULT 0,
+      paused_ids TEXT,
+      reason VARCHAR(255) DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_campaign (campaign_id, created_at))`).catch(function (e) {
+        console.error('[creative_auto] creative_ab_audit 建表失败:', e.message);
+      });
+    _abAuditReady = true;
+  }
+  ensureAbAuditTable();
+
   // ffmpeg 可用性（静图转视频导出 mp4 的唯一硬依赖）。只探测一次并缓存：
   // 启动时 3s 超时，探不到就当没有，绝不让创意页因为外部二进制缺失而卡住。
   let _ffmpegReady = null;
@@ -501,11 +522,12 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
         await pool.query("UPDATE creatives SET creative_status='paused' WHERE id=?", [c.id]);
         paused++;
       }
+      await ensureAbAuditTable();
       try {
         await pool.query(
           "INSERT INTO creative_ab_audit (campaign_id, action, ratio, paused_ids, reason, created_at) VALUES (?,?,?,?,?,NOW())",
           [cid, 'AUTO_PAUSE', pauseRatio, JSON.stringify(toPause.map(c => c.id)), 'A/B 尾部素材自动暂停（eCPM 排序）']);
-      } catch (e) { /* 审计表未建不影响主流程 */ }
+      } catch (e) { console.error('[creative_auto] A/B 暂停审计写入失败:', e.message); }
     }
     res.json({
       ok: true, dry_run: dryRun, pausedCount: dryRun ? 0 : paused,
@@ -601,10 +623,11 @@ app.post('/api/creative-auto/auto-pause', security.requireAuth('admin', 'adverti
         const insertId = Number(ins && ins.insertId) || 0;
         inserted = creatives.map((c, j) => ({ id: insertId + j, title: c.title, format: c.format }));
       }
+      await ensureAbAuditTable();
       try {
         await pool.query("INSERT INTO creative_ab_audit (campaign_id, action, ratio, paused_ids, reason, created_at) VALUES (?,?,?,?,?,NOW())",
           [cid, 'REGEN_WINNERS', 0, JSON.stringify(inserted.map(x => x.id)), '以胜出组 ' + winner.group + ' 为种子生成下一代 AB-G' + nextG + '（' + sortBy + '=' + winner[sortBy] + '）']);
-      } catch (e) { /* 审计表未建不影响主流程 */ }
+      } catch (e) { console.error('[creative_auto] A/B 再生成审计写入失败:', e.message); }
       res.json({ ok: true, regenerated: inserted.length, from_group: winner.group, to_group: 'AB-G' + nextG,
         winner: { group: winner.group, [sortBy]: winner[sortBy], impressions: winner.impressions },
         runner_up: runnerUp ? { group: runnerUp.group, [sortBy]: runnerUp[sortBy] } : null,

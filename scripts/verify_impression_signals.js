@@ -310,6 +310,24 @@ check('转化漏斗 / 留存 Cohort 的曝光侧只认计费行且排除空设�
   if (n < 3) throw new Error('Cohort 曝光/活跃/转化三条路径都要排除空 device_id（当前 ' + n + '/3）');
   must(cohort, 'AND bw.billable=1 AND (bw.is_test=0 OR bw.is_test IS NULL)', '转化 Cohort 只认计费曝光');
 });
+check('建表语句不会被保留字/Miss 静默吞掉（运维记录必须真能落库）', () => {
+  const sv = read('server.js');
+  must(sv, 'CREATE TABLE IF NOT EXISTS reconciliation_runs', '对账运行记录建表');
+  if (/run_date DATE,\s*rows\s+INT/.test(sv)) {
+    throw new Error('reconciliation_runs.rows 未加反引号：rows 是 MySQL 8 保留字 → CREATE 语法错误被 catch 吞掉，表永远建不出来');
+  }
+  const rr = read('routes_reconciliation.js');
+  must(rr, 'INSERT INTO reconciliation_runs (run_date,`rows`', 'INSERT 列名同样转义');
+  const ca = read('routes_creative_auto.js');
+  must(ca, 'CREATE TABLE IF NOT EXISTS creative_ab_audit', 'A/B 审计表必须有人建');
+  const hits = (ca.match(/await ensureAbAuditTable\(\)/g) || []).length;
+  if (hits < 2) throw new Error('两处 A/B 审计写入前都要确保建表（当前 ' + hits + '/2）');
+});
+check('广告主洞察与报表同口径（billable + is_test 兼容 NULL）', () => {
+  const ins = read('insights.js');
+  const n = (ins.match(/\(w\.is_test = 0 OR w\.is_test IS NULL\)/g) || []).length;
+  if (n < 2) throw new Error('insights.agg / groupBy 缺少 is_test 过滤（' + n + '/2）');
+});
 
 console.log(`\n通过 ${pass} / 失败 ${fail}`);
 process.exit(fail ? 1 : 0);

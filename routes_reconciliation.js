@@ -854,8 +854,8 @@ async function runDailyReconciliation() {
     const fp = path.join(RECON_DIR, 'recon-' + ds + '.csv');
     fs.writeFileSync(fp, csv);
     const emailed = await emailReconCsv(ds, csv);
-    await pool.query('INSERT INTO reconciliation_runs (run_date,rows,total_served_micros,total_charged_micros,total_diff_micros,csv_path,emailed) VALUES (?,?,?,?,?,?,?)',
-      [ds, data.rows.length, data.totalServed, data.totalCharged, data.totalDiff, fp, emailed ? 1 : 0]).catch(() => {});
+    await pool.query('INSERT INTO reconciliation_runs (run_date,`rows`,total_served_micros,total_charged_micros,total_diff_micros,csv_path,emailed) VALUES (?,?,?,?,?,?,?)',
+      [ds, data.rows.length, data.totalServed, data.totalCharged, data.totalDiff, fp, emailed ? 1 : 0]).catch((e) => { console.error('[recon] 运行记录落库失败', e.message); });
     console.log('[recon] ' + ds + ' 完成 rows=' + data.rows.length + ' diff=' + (data.totalDiff / 1e6).toFixed(2) + ' email=' + emailed);
   } catch (e) { console.error('[recon] 失败', e.message); }
 }
