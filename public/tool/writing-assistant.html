@@ -228,6 +228,7 @@
       // 结果就位再亮一次（幂等）：兜住"AI 返回前广告 SDK 还没 boot 完"的情况
       showAdsEarly();
       if (window.alTrack) alTrack('generate_success', { tool: 'writing', ms: Date.now() - t0, source: j.source || 'unknown' });
+      try { if (window.__questDone) window.__questDone('writing'); } catch (e) {}   // 今日三连：写作点亮
     };
     var started = false;
     var pr;
@@ -447,6 +448,8 @@
   });
 })();
 </script>
+<div id="dailyQuest"></div>
+<script src="/daily-quest.js?v=e388ebd36b" defer></script>
 <script src="/play-next.js?v=0ea64f3637" defer></script>
 <script src="/track.js?v=5773570764" data-app="writing" defer></script>
 <script src="/pub_sdk.js?v=d1e048a536"></script>

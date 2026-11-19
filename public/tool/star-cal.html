@@ -106,6 +106,8 @@
 <script src="/subscribe-card.js?v=59619093c1" data-product="star-cal" defer></script>
 <script src="/nav.js?v=1f826c36d0"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
+<div id="dailyQuest"></div>
+<script src="/daily-quest.js?v=e388ebd36b" defer></script>
 <script src="/play-next.js?v=0ea64f3637" defer></script>
 <script src="/track.js?v=5773570764" data-app="starcal" defer></script>
 <script async src="/pub_sdk.js?v=d1e048a536"></script>
@@ -350,6 +352,7 @@
         if (done) return; done = true;
         tearSound();
         tearSound(); paper.classList.add('tearing'); track('cal_torn', { lv: q[0] });
+        try { if (window.__questDone) window.__questDone('starcal'); } catch (e) {}   // 今日三连：星签点亮
         setTimeout(function () {
           paper.remove(); markTorn();
           var note = document.createElement('p'); note.className = 'cal-note'; note.textContent = '今天撕过了 · 明天来撕新的一页';
