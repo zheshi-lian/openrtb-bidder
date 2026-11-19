@@ -1663,7 +1663,9 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
     // 曝光与消耗来自 bid_win_log；点击/转化/GMV 来自 conv_log（按 imp_id 关联到曝光，保证口径一致）
     const [rows] = await pool.query(`
       SELECT ${selExprs},
-             COUNT(*) AS impressions,
+             -- 2026-11-20 口径对齐：改 DISTINCT imp_id（与 /overview 同语义；防 DUPLICATE_AUCTION
+             -- 行把同一曝光计两次——#25 曾出现胜出 50 / 账本 52 的重复拍卖行）。
+             COUNT(DISTINCT w.imp_id) AS impressions,
              -- 真人曝光占比（2026-11-01）：traffic_class 由反作弊门禁随胜出行落库（human/suspect/bot/unknown），
              -- 历史行/未跑门禁的行为 unknown 不计入分子——宁缺勿错，不拿"未判定"冒充真人。
              COALESCE(SUM(w.traffic_class='human'),0) AS human_impressions,
@@ -1680,13 +1682,23 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
                SUM(CASE WHEN type='conversion' THEN amount*1000000 ELSE 0 END) AS gmv_micros
         FROM conv_log GROUP BY imp_id
       ) c ON c.imp_id = w.imp_id
-      WHERE a.advertiser = ? AND w.created_at > NOW() - INTERVAL ? DAY AND w.created_at <= NOW() - INTERVAL ? DAY AND w.billable=1${cid ? ' AND w.campaign_id = ?' : ''}
+      WHERE a.advertiser = ? AND w.billable=1
+        -- 2026-11-20 口径对齐：补 is_test=0（此前缺，测试计划曝光会混进"生产"报表；
+        -- overview/trend/campaign-metrics 均有此过滤，本端点是全文件唯一漏网）。
+        AND w.is_test=0
+        -- 2026-11-20 窗口语义统一：滚动 NOW() 窗口改"最近 N 个自然日（含今天，截至当前）"，
+        -- 与 /overview、/trend 同窗口（否则 KPI 与逐日合计/报表合计永远差窗口首日的行）。
+        -- 环比（offset_days）语义保持：上期=整体再前移 offset 个自然日，截止上期 00:00。
+        -- days/offset 均为服务端 Math.min/max 钳制后的整数，可安全内插。
+        AND w.created_at >= CURDATE() - INTERVAL ${days - 1 + offset} DAY
+        AND w.created_at < CURDATE() - INTERVAL ${offset - 1} DAY
+        AND w.created_at <= NOW()${cid ? ' AND w.campaign_id = ?' : ''}
         -- 2026-11-01 去污：impressions 分母同步排除 unknown（历史未分类行）与 internal（本机/内网走查），
         -- 否则真人占比被历史行稀释、被走查流量稀释——宁少勿错，与 GATE 口径一致。
         AND w.traffic_class NOT IN ('unknown','internal')
       GROUP BY ${exprs.join(',')}
       ORDER BY impressions DESC
-      LIMIT 500`, cid ? [adv, offset + days, offset, cid] : [adv, offset + days, offset]);
+      LIMIT 500`, cid ? [adv, cid] : [adv]);
     // 素材维度：附上标题/形态/实时疲劳度（创意级 A/B 与疲劳度的可视化）
     const creativeIdx = dims.indexOf('creative');
     let creativeMeta = {};
@@ -1785,9 +1797,9 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
       const [irows] = await pool.query(
         `SELECT w.campaign_id, COUNT(*) wins, COALESCE(SUM(w.price_micros),0) micros
          FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
-         WHERE a.advertiser = ? AND w.created_at > NOW() - INTERVAL ? DAY AND w.billable=1
+         WHERE a.advertiser = ? AND w.created_at >= CURDATE() - INTERVAL ? DAY AND w.created_at <= NOW() AND w.billable=1
            AND w.traffic_class = 'internal'
-         GROUP BY w.campaign_id ORDER BY micros DESC LIMIT 50`, [adv, days]);
+         GROUP BY w.campaign_id ORDER BY micros DESC LIMIT 50`, [adv, days - 1]);
       internal_spend.by_campaign = (irows || []).map(r => ({
         campaign_id: r.campaign_id, wins: Number(r.wins) || 0, spend_cny: +((Number(r.micros) || 0) / 1e6).toFixed(4),
       }));
@@ -1920,14 +1932,29 @@ app.get('/api/advertiser/overview', security.requireAuth('admin', 'advertiser'),
       SELECT COUNT(DISTINCT w.imp_id) impressions, COALESCE(SUM(w.price_micros),0) gross_micros,
              COALESCE(SUM(l.charge_micros),0) spend_micros
       FROM bid_win_log w
-      LEFT JOIN adv_ledger l ON l.imp_id=w.imp_id AND l.req_id=w.req_id AND l.billable=1 AND l.insufficient=0
+      -- 2026-11-20 口径对齐两件套：
+      -- ① traffic_class NOT IN ('unknown','internal')：internal（内网走查/验证流量）与 unknown
+      --    不进广告主 KPI——performance 端点自 2026-11-01 去污起就是此口径，internal 单独以
+      --    internal_spend 透出；overview 是后来加的，漏跟了这个设计，导致同一"近 7 天"窗口
+      --    KPI 显示 170 而报表 153（内网行被计进 KPI 却又被文案声称"不计入"）。此修后
+      --    dashboard"另有内网流量 X 次（不计入 KPI）"文案首次与实现一致。
+      -- ② ledger 改子查询聚合去重：直 JOIN adv_ledger 在同 imp_id+req_id 多行（REPLAY 重放行）
+      --    时会把 SUM(price_micros)/SUM(charge_micros) 一起扇出翻倍（对账页 #25 重复拍卖同款形态）。
+      LEFT JOIN (
+        SELECT imp_id, req_id, SUM(charge_micros) charge_micros
+        FROM adv_ledger WHERE billable=1 AND insufficient=0 GROUP BY imp_id, req_id
+      ) l ON l.imp_id=w.imp_id AND l.req_id=w.req_id
       JOIN adv_campaign a ON a.id=w.campaign_id
-      WHERE a.advertiser LIKE ? AND w.billable=1 AND w.is_test=0 AND w.created_at > NOW()-INTERVAL ? DAY`, [adv, days])
+      WHERE a.advertiser LIKE ? AND w.billable=1 AND w.is_test=0
+        AND w.traffic_class NOT IN ('unknown','internal')
+        -- 2026-11-20 窗口语义统一：滚动 NOW()-7d（横跨 8 个自然日）改为"最近 7 个自然日（含
+        -- 今天，截至当前）"——与 /trend、/performance 三端点同窗口，"逐日合计=KPI"才严格成立。
+        AND w.created_at >= CURDATE() - INTERVAL ? DAY AND w.created_at <= NOW()`, [adv, days - 1])
       .catch(() => [{ impressions: 0, gross_micros: 0, spend_micros: 0 }]);
     const [[clk]] = await pool.query(`
       SELECT COALESCE(SUM(c.type='click'),0) clicks, COALESCE(SUM(c.type='conversion'),0) conversions
       FROM conv_log c JOIN adv_campaign a ON a.id=c.campaign_id
-      WHERE a.advertiser LIKE ? AND c.created_at > NOW()-INTERVAL ? DAY`, [adv, days])
+      WHERE a.advertiser LIKE ? AND c.created_at >= CURDATE() - INTERVAL ? DAY AND c.created_at <= NOW()`, [adv, days - 1])
       .catch(() => [{ clicks: 0, conversions: 0 }]);
     const [[camp]] = await pool.query(`SELECT COUNT(*) total, COALESCE(SUM(status=1),0) live FROM adv_campaign WHERE advertiser LIKE ?`, [adv])
       .catch(() => [{ total: 0, live: 0 }]);
@@ -1961,13 +1988,21 @@ app.get('/api/advertiser/trend', security.requireAuth('admin', 'advertiser'), as
     const [imp] = await pool.query(`
       SELECT DATE(w.created_at) d, COUNT(DISTINCT w.imp_id) imp, COALESCE(SUM(w.price_micros),0) spend
       FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
-      WHERE a.advertiser LIKE ? AND w.is_test=0 AND w.billable=1 AND w.created_at > NOW()-INTERVAL ? DAY
-      GROUP BY DATE(w.created_at)`, [adv, days]).catch(() => []);
+      WHERE a.advertiser LIKE ? AND w.is_test=0 AND w.billable=1
+        -- 2026-11-20 口径对齐：排除 unknown/internal，与 /overview 严格同口径（逐日合计=KPI 总数），
+        -- 此前趋势含内网行，趋势合计 ≠ 概览 KPI，广告主对不上账。
+        AND w.traffic_class NOT IN ('unknown','internal')
+        -- 2026-11-20 逐日序列对齐：窗口从"滚动 NOW()-7d"改为"自然日起点 CURDATE()-(days-1)"。
+        -- 滚动窗口横跨 8 个本地日（边缘两日各只有部分数据），DATE() 落在窗口首日的行其键不在
+        -- 前端 days 个自然日序列里 → 逐日合计恒小于 KPI（实测差 27 行/¥0.46）。
+        -- 自然日窗口后每个分组的键都在序列内，逐日合计=KPI 严格成立。
+        AND w.created_at >= CURDATE() - INTERVAL ? DAY AND w.created_at <= NOW()
+      GROUP BY DATE(w.created_at)`, [adv, days - 1]).catch(() => []);
     const [clk] = await pool.query(`
       SELECT DATE(c.created_at) d, COALESCE(SUM(c.type='click'),0) clicks, COALESCE(SUM(c.type='conversion'),0) conv
       FROM conv_log c JOIN adv_campaign a ON a.id=c.campaign_id
-      WHERE a.advertiser LIKE ? AND c.created_at > NOW()-INTERVAL ? DAY
-      GROUP BY DATE(c.created_at)`, [adv, days]).catch(() => []);
+      WHERE a.advertiser LIKE ? AND c.created_at >= CURDATE() - INTERVAL ? DAY AND c.created_at <= NOW()
+      GROUP BY DATE(c.created_at)`, [adv, days - 1]).catch(() => []);
     // mysql2 把 DATE() 返回成本地零点的 Date 对象——必须用本地时区格式化回 YYYY-MM-DD，
     // 不能 String(r.d)（会得到 "Wed Nov 05 2026 00:00:00 GMT+0800"），也不能 toISOString
     // （本地零点转 UTC 会倒退一天）。键不一致 = 合并全空 = 图表永远空态（2026-11-05 实测踩坑）。
@@ -1991,7 +2026,7 @@ app.get('/api/advertiser/trend', security.requireAuth('admin', 'advertiser'), as
       });
     }
     res.json({ ok: true, advertiser: adv, days, series,
-      note: '逐日口径与概览一致（is_test=0）；当天为截至当前的实时累计，日志批量落库最长延迟约 60 秒。' });
+      note: '逐日口径与概览一致（is_test=0，排除内网/验证与未分类流量）；当天为截至当前的实时累计，日志批量落库最长延迟约 60 秒。' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -2010,10 +2045,15 @@ app.get('/api/advertiser/campaign-metrics', security.requireAuth('admin', 'adver
              COALESCE(cv.conversions,0) conversions
       FROM adv_campaign a
       LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
-                 FROM bid_win_log WHERE is_test=0 AND billable=1 AND created_at > NOW()-INTERVAL ? DAY GROUP BY campaign_id) b ON b.campaign_id=a.id
+                 FROM bid_win_log WHERE is_test=0 AND billable=1
+                   -- 2026-11-20 口径对齐：与 overview/performance 同口径（自然日窗口 + 排内网行）
+                   AND traffic_class NOT IN ('unknown','internal')
+                   AND created_at >= CURDATE() - INTERVAL ? DAY AND created_at <= NOW()
+                 GROUP BY campaign_id) b ON b.campaign_id=a.id
       LEFT JOIN (SELECT campaign_id, SUM(type='click') clicks, SUM(type='conversion') conversions
-                 FROM conv_log WHERE created_at > NOW()-INTERVAL ? DAY GROUP BY campaign_id) cv ON cv.campaign_id=a.id
-      WHERE a.advertiser LIKE ? AND a.is_test=0 AND COALESCE(a.deleted,0)=0`, [days, days, adv]);
+                 FROM conv_log WHERE created_at >= CURDATE() - INTERVAL ? DAY AND created_at <= NOW()
+                 GROUP BY campaign_id) cv ON cv.campaign_id=a.id
+      WHERE a.advertiser LIKE ? AND a.is_test=0 AND COALESCE(a.deleted,0)=0`, [days - 1, days - 1, adv]);
     const list = (rows || []).map(r => {
       const imp = Number(r.impressions) || 0, clk = Number(r.clicks) || 0;
       return { id: Number(r.id), impressions: imp, spend_cny: +(Number(r.spend_cny) || 0).toFixed(2),

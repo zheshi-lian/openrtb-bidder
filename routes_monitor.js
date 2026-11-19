@@ -283,7 +283,8 @@ module.exports = function register(ctx) {
       // 绑定即首检（fire-and-forget）：意愿最高的时刻立刻拿到基线分，不等巡检 tick
       (async () => {
         try {
-          const data = await seoCheckMod.runSeoCheck('https://' + domain);
+          // 2026-11-20 走查 P1-2：与巡检/手动体检同一自有域名映射（客户/竞品域名不在清单，零影响）
+          const data = await seoCheckMod.runSeoCheck('https://' + domain, seoCheckMod.selfSiteOverride());
           await landingHealth.recordCheck(pool, { url: 'https://' + domain, score: data.finalScore, findings: data, source: 'monitor', advertiser: adv });
         } catch (e) { /* 首检失败留给巡检补 */ }
       })();

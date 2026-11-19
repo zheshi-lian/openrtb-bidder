@@ -462,7 +462,7 @@ module.exports.safeUrl = safeUrl;
 module.exports.parseAiCrawlerAccess = parseAiCrawlerAccess;
 module.exports.AI_CRAWLERS = AI_CRAWLERS;   // 入站来访台账（server.js UA 中间件）复用同一份名单——勿另抄一份
 module.exports.hostAllowed = hostAllowed;
-module.exports.runSeoCheck = async function (raw) {
+module.exports.runSeoCheck = async function (raw, opts) {
   const u = safeUrl(/^https?:\/\//i.test(raw) ? raw : ('https://' + String(raw || '').trim()));
   if (!u) throw new Error('只支持 http/https');
   if (!(await hostAllowed(u.hostname))) throw new Error('该域名解析到内网/保留地址，不予抓取');
@@ -470,11 +470,34 @@ module.exports.runSeoCheck = async function (raw) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
 
+  // ── 自有站点抓取映射（2026-11-20 走查 P1-2）──
+  // 本机发起的体检/巡检若按 landing_url 原样抓 dellai.xyz 系域名，会走公网 CF 大陆路由
+  // （本机直连实测 20s 超时、边缘偶发 404 假象），健康分被网络质量污染：
+  // 实测 /tool/astro.html（301→/tool/astro/ 200，完全可用）被记 "HTTP 404" → 21 分 →
+  // pageQualityOf 0.90 因子，正在压低以它为落地页的计划的竞价。
+  // 处理：host 命中自有主域（含全部子域）时，实际抓取映射到本机源站 origin；SSRF 判定
+  // 仍按原始公网域名（hostAllowed 不变，override 的 origin 是服务端常量，不是用户输入）；
+  // 缓存键 / finalUrl / 落库 url 保持原始 URL——分数时间序列仍挂原域名名下，页面零感知。
+  // 清单外域名（客户站 / 竞品站 / Vercel 分流页）零影响，照常走公网。
+  const o = opts || {};
+  const selfDomain = String(o.selfDomain || '').toLowerCase().replace(/^www\./, '');
+  const selfOrigin = String(o.selfOrigin || '');
+  const isSelfHost = (host) => {
+    const bare = String(host || '').toLowerCase().replace(/^www\./, '');
+    if (!selfDomain || !selfOrigin) return false;
+    return bare === selfDomain || bare.endsWith('.' + selfDomain);
+  };
+  const mapUrl = (uu) => {
+    if (!uu || !isSelfHost(uu.hostname)) return uu;
+    try { return new URL(selfOrigin + uu.pathname + uu.search); } catch (e) { return uu; }
+  };
+
   let cur = u, out = null;
   for (let hop = 0; hop <= MAX_HOPS; hop++) {
-    const r = await grab(cur);
+    const r = await grab(mapUrl(cur));
     if (r.error) throw new Error('抓取失败：' + r.error);
     if (r.redirect) {
+      // Location 基于"原始视角"的 cur 解析（保持公网域名身份），下一跳再经 mapUrl 决定实际抓取目标
       const nxt = safeUrl(new URL(r.redirect, cur).href);
       if (!nxt || !(await hostAllowed(nxt.hostname))) throw new Error('重定向目标不合法');
       cur = nxt; continue;
@@ -485,8 +508,8 @@ module.exports.runSeoCheck = async function (raw) {
   if (!out) throw new Error('重定向次数过多');
 
   const data = audit(out.finalUrl, out.res);
-  const llmsProbe = await probePortal(out.finalUrl, '/llms.txt');
-  const robotsProbe = await probePortal(out.finalUrl, '/robots.txt');
+  const llmsProbe = await probePortal(mapUrl(new URL(out.finalUrl)).href, '/llms.txt');
+  const robotsProbe = await probePortal(mapUrl(new URL(out.finalUrl)).href, '/robots.txt');
   data.hasLlmsTxt = llmsProbe.state === 'present';
   data.hasRobotsTxt = robotsProbe.state === 'present';
   data.robotsTxtBody = robotsProbe.body || '';
@@ -505,4 +528,12 @@ module.exports.runSeoCheck = async function (raw) {
     }
     cache.set(key, { at: Date.now(), data });
     return data;
+};
+
+/** 自有站点抓取映射参数（巡检 / 手动体检 / 域名监控统一取用，勿各自硬编码）。
+ *  从 PUBLIC_BASE 推导主域 + 本机源站 origin；PUBLIC_BASE 未配置时退回 dellai.xyz。 */
+module.exports.selfSiteOverride = function () {
+  let domain = 'dellai.xyz';
+  try { domain = new URL(process.env.PUBLIC_BASE || 'https://dellai.xyz').hostname.replace(/^www\./, ''); } catch (e) {}
+  return { selfDomain: domain, selfOrigin: 'http://127.0.0.1:' + (process.env.PORT || 8080) };
 };

@@ -3540,11 +3540,16 @@ if (_runScheduler) (function () {
   const _lh = require('./landing_health');
   const _mon = require('./routes_monitor');
   const _seo = require('./routes_seo_check');
-  const _runPatrol = () => _lh.patrolTick(pool, _seo.runSeoCheck, { limit: 10 })
+  // 2026-11-20 走查 P1-2：巡检/监控抓自有域名（dellai.xyz 系）映射到本机源站直连——
+  // 本机走公网 CF 大陆路由会超时/边缘 404 假象，健康分被网络污染（astro.html 301→200 被
+  // 记 404 → 21 分 → 0.90 质量度压在投计划竞价）。客户/竞品域名不在 selfDomain 清单内，零影响。
+  const _selfOv = _seo.selfSiteOverride();
+  const _patrolCheck = (u) => _seo.runSeoCheck(u, _selfOv);
+  const _runPatrol = () => _lh.patrolTick(pool, _patrolCheck, { limit: 10 })
     .then(r => { if (r && r.checked) console.log('[landing-health] patrol checked ' + r.checked + ' stale, scanned ' + r.scanned); })
     .catch(() => {});
   // R2 持续监控：同节拍跑（stale 门控决定实际工作量；free 30d / pro 7d），diff 报告能发邮件就发
-  const _runMonitor = () => _mon.monitorTick(pool, _seo.runSeoCheck, { notify: pushAlertWebhook })
+  const _runMonitor = () => _mon.monitorTick(pool, _patrolCheck, { notify: pushAlertWebhook })
     .then(r => { if (r && (r.checked || r.mailed)) console.log('[monitor] checked ' + r.checked + ' domains, mailed ' + r.mailed); })
     .catch(() => {});
   // R3 AI 答案可见性：月频（30d stale 门控，每轮限 4 条）攒 LLM 提及度时序——LLM 不可用自动跳过

@@ -176,7 +176,15 @@ async function loadFmtStrip(){
         + (FMT_CN_DASH[x.key] || x.key) + (isAi ? ' <span style="color:#a78bfa">AI原生</span>' : '')
         + ' · <b>' + x.impressions + '</b> 次 · CTR ' + x.ctr + '% · eCPM ¥' + x.cpm_cny + '</span>';
     }).join('');
-    el.innerHTML = '<b>近 7 天分形态：</b>' + chips
+    // 2026-11-20 走查 P1-1 配套：此前只展示 top6 却无任何说明——"AI 原生合计 48"含未展示的
+    // ai_* 小行（可见分项只加得出 36），分形态可见合计 119 ≠ KPI 曝光数，用户对不上账。
+    // 现在截断时明示"另有 N 类"+ 全部合计，与上方 KPI 同口径可核对。
+    const totalImp = (d.total && d.total.impressions) || items.reduce((s, x) => s + (x.impressions || 0), 0);
+    const hiddenN = items.length - 6;
+    const moreTag = (hiddenN > 0)
+      ? '<span style="display:inline-block;margin:2px 6px 2px 0;padding:3px 10px;border:1px dashed #2a2f3a;border-radius:12px;font-size:12px;color:#9aa0ad">另有 ' + hiddenN + ' 类未展开 · 全部 ' + items.length + ' 类合计 ' + totalImp + ' 次</span>'
+      : '';
+    el.innerHTML = '<b>近 7 天分形态：</b>' + chips + moreTag
       + (rw ? ('　<b style="color:#a78bfa">AI 原生合计 ' + aiW + ' 次' + (aiW >= rw ? (' ≥ 激励视频(' + rw + ')') : (' / 激励视频(' + rw + ')')) + '</b>') : '')
       + '　<a href="/adv-report.html" style="color:#c4b5fd">完整对比 →</a>'
       + ((d.internal_spend && d.internal_spend.wins > 0) ? ('<div style="margin-top:4px;color:#9aa0ad">另有内网/验证流量 ' + d.internal_spend.wins + ' 次 · ¥' + (+(d.internal_spend.spend_cny || 0)).toFixed(4) + '（不计入上方 KPI 口径）</div>') : '');

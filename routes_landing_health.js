@@ -48,7 +48,8 @@ module.exports = function register(ctx) {
       const raw = String((req.body || {}).url || '').trim();
       if (!raw) return res.status(400).json({ ok: false, error: 'url 必填' });
       const u = landingHealth.normalizeUrl(raw); // 仅用于规范化校验提示；真实抓取走 runSeoCheck
-      const data = await seoCheckMod.runSeoCheck(raw);
+      // 2026-11-20 走查 P1-2：手动体检与巡检同一映射（自有域名走源站直连，防 CF 网络污染健康分）
+      const data = await seoCheckMod.runSeoCheck(raw, seoCheckMod.selfSiteOverride());
       await landingHealth.recordCheck(pool, { url: data.url || raw, score: data.finalScore, findings: data, source: 'console', advertiser: adv });
       res.json(Object.assign({ ok: true, recorded: true }, data));
     } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
