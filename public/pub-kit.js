@@ -9,6 +9,7 @@
  *   PubKit.steps('pubSteps', 'unit');           // 渲染统一进度条
  *   PubKit.reviewBanner('pubReview');           // 待审/驳回提示
  *   PubKit.snippet(unit);                       // 生成可复制代码
+ *   PubKit.apiSnippet(unit);                    // 纯 API 接入样例（桌面/CLI/AI 编程环境）
  *   PubKit.nbr(3, {code:'BOT_SIG_NO_OS'});      // nbr → 人话
  */
 window.PubKit = (function () {
@@ -271,6 +272,37 @@ window.PubKit = (function () {
       '&floor=' + encodeURIComponent(u.floor_cny != null ? u.floor_cny : 0);
   }
 
+  // ── 纯 API 接入样例（2026-11-20 · 桌面/CLI/AI 编程环境，无浏览器无 SDK）──
+  // 终端类媒体不跑 pub_sdk：一次 POST /ssp/bid → native JSON 自带完整 clickUrl/impTrackers。
+  // 完整形态与纪律见 docs/AI-ENV-PUBLISHER-PLAYBOOK-20261120.md；参考实现 sdk/cli-demo/agent-cli-demo.js。
+  function apiSnippet(u) {
+    if (!u) return '';
+    u = typeof u === 'string' ? { ad_unit_id: u } : u;
+    var id = String(u.ad_unit_id || u.adUnit || '');
+    var f = Number(u.floor_cny != null ? u.floor_cny : u.floor);
+    var floor = (isFinite(f) && f >= 0) ? f : 1;
+    var cat = String(u.cat || '').trim().toLowerCase() || 'ai_coding';
+    return '// 终端/桌面纯 API 接入（Node 18+ 零依赖）。纪律：bidfloor 单位=元/千次；\n' +
+      '// cat 必须与媒体申报品类一致（cat_mismatch 会 0 填充）；曝光 GET impTrackers，\n' +
+      '// 点击=浏览器打开 clickUrl（自带 cid/imp/pub，302 跳落地页），勿代码内记账。\n' +
+      'const r = await fetch("' + BASE + '/ssp/bid", { method: "POST", headers: { "Content-Type": "application/json" },\n' +
+      '  body: JSON.stringify({ id: "cli-1", at: 2, cur: ["CNY"],\n' +
+      '    imp: [{ id: "imp1", bidfloor: ' + floor + ', ext: { ad_unit_id: "' + id + '", ad_type: "native", cat: "' + cat + '" } }],\n' +
+      '    site: { domain: "your.domain" },\n' +
+      '    device: { ua: "YourAgent/1.0", os: "Windows", devicetype: 2, w: 1920, h: 1080 } }) });\n' +
+      'const j = await r.json();\n' +
+      'const b = (j.seatbid || [])[0] && j.seatbid[0].bid[0];\n' +
+      'if (!b) return console.log("no-fill", j.nbr, j.ext && j.ext.hint);   // nbr 人话见 PubKit.nbr\n' +
+      'if (b.ext.adm_type === "native_json") {\n' +
+      '  const n = JSON.parse(b.adm);                                       // {title, body, cta, clickUrl, impTrackers}\n' +
+      '  console.log("▸ [赞助·广告]", n.title, "—", n.body, "『" + n.cta + "』");\n' +
+      '  (n.impTrackers || []).forEach(u => fetch(u).catch(() => {}));      // 曝光\n' +
+      '  // 点击：用系统浏览器打开 n.clickUrl（/ssp/click 记账 + 302 跳落地页）\n' +
+      '} else {\n' +
+      '  console.log("[TEST] 测试位接入成功（au_test_* 恒填充不计费，上线前换真实单元）");\n' +
+      '}';
+  }
+
   function copy(text, btn) {
     function done() {
       if (!btn) return;
@@ -299,6 +331,7 @@ window.PubKit = (function () {
     reviewBanner: reviewBanner,
     nbr: nbr,
     snippet: snippet,
+    apiSnippet: apiSnippet,
     previewUrl: previewUrl,
     copy: copy,
     esc: esc,

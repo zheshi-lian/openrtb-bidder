@@ -109,6 +109,37 @@ app.post('/reward', express.json(), async (req, res) => {
 联调期没有自有服务端，可临时 `平台.configure({ rewardDemo: { apiKey, subjectHash } })` 走平台代签
 （内部完成 /ssp/reward + /s2s/reward 两步；api_key 会暴露在浏览器里，仅限联调）。
 
+### 2.4 纯 API 接入（桌面 / CLI / AI 编程环境，2026-11-20）
+
+终端编程 agent、CLI 工具、桌面应用没有浏览器，不需要 SDK：一次 `POST /ssp/bid` 即完成供广告。
+native 胜出时 `ext.adm_type='native_json'`，`adm` JSON 自带完整 `clickUrl`（含 cid/imp/pub）与 `impTrackers`。
+
+```js
+// Node 18+ 零依赖。纪律：bidfloor 单位=元/千次（不是 micros）；cat 必须与媒体申报品类一致；
+// 曝光=GET impTrackers；点击=浏览器打开 clickUrl（302 跳落地页），勿代码内记账（只 204）。
+const r = await fetch('https://dellai.xyz/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ id: 'cli-1', at: 2, cur: ['CNY'],
+    imp: [{ id: 'imp1', bidfloor: 1, ext: { ad_unit_id: 'au_xxx', ad_type: 'native', cat: 'ai_coding' } }],
+    site: { domain: 'your.domain' },
+    device: { ua: 'YourAgent/1.0', os: 'Windows', devicetype: 2, w: 1920, h: 1080 } }) });
+const j = await r.json();
+const b = (j.seatbid || [])[0] && j.seatbid[0].bid[0];
+if (!b) return console.log('no-fill', j.nbr, j.ext && j.ext.hint);
+if (b.ext.adm_type === 'native_json') {
+  const n = JSON.parse(b.adm);            // {title, body, cta, clickUrl, impTrackers}
+  console.log('▸ [赞助·广告]', n.title, '—', n.body, '『' + n.cta + '』');
+  (n.impTrackers || []).forEach(u => fetch(u).catch(() => {}));
+  // 点击：用系统浏览器打开 n.clickUrl
+} else {
+  console.log('[TEST] 测试位接入成功（au_test_* 恒填充不计费，上线前换真实单元）');
+}
+```
+
+- 联调用平台测试位 `au_test_native_001`（恒填充·不计费·不落账）；`/ad_units.html` 每个单元都有「纯 API 样例」可复制（PubKit.apiSnippet）。
+- GUI 面（桌面 WebView / Web 版）直接用本章 2.0–2.3 全套（含激励视频短剧切片）。
+- 产品埋点（可选）：非网页客户端可直接 `POST /api/apps/telemetry/events`（`X-Api-Key: pk_…`），只带事件名与数值 props，**绝不上传用户任务原文/代码内容**。
+- 完整手册（经济账/BD 话术/走通清单）：`docs/AI-ENV-PUBLISHER-PLAYBOOK-20261120.md`；可运行参考实现：`sdk/cli-demo/agent-cli-demo.js`。
+
 ## 3. 移动端接入（Android / iOS SDK）
 
 SDK 默认指向 `https://dellai.xyz`（可传 `adxBase` 覆盖）。**客户端不可信**：SDK 只负责「竞价→播放→上报观看证据」，

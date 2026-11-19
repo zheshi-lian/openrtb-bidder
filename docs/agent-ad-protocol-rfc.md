@@ -1,6 +1,7 @@
 # RFC · Agent 工具面广告协议（Ads as Tools）
 
 > 状态：**已立项 · 设计阶段**（2026-11-01）。只设计不实现，实现排期见文末。
+> 第一步落地（2026-11-20）：AI 编程环境作为发布方接入已跑通纯 API 路径（`/ssp/bid` native JSON）——终端 coding 工具即「卖方 agent」的最简形态。见 `docs/AI-ENV-PUBLISHER-PLAYBOOK-20261120.md` 与 `sdk/cli-demo/agent-cli-demo.js`。
 > 关联：BP 第四段「Agent 市场」（PPT P11）、dellai Agent M1（copilot 深链 ?copilot=）、结算与信用层。
 > 结论先行：把广告位定义成 **agent 可调用的工具**，结算从 CPC 升级为**效果分账**；
 > 平台不自己当买方，做所有 agent 的交易所——控制撮合层与结算层才有 AI-native 时代的定价权。

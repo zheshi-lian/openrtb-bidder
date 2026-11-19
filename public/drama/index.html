@@ -140,6 +140,9 @@
       }).then(function (res) { return res.json(); }).then(function (j) {
         if (j.ok) {
           log('<span class="receipt">第' + ep + '集权益落账成功' + (j.already ? '（幂等：本就解锁）' : '') + ' —— 广告主扣费与媒体收益已在双边台账</span>');
+          // 深度转化回传：track.js 的 *_deep_unlocked 模式自动带 imp/cid/pub 归因回传
+          // /api/track/conversion——「AI 编程环境广告曝光→点击→跳剧→解锁」全漏斗可归因到计划。
+          try { if (window.alTrack) alTrack('drama_deep_unlocked', { drama_id: DRAMA_ID, episode_id: ep }); } catch (e) {}
         } else {
           log('权益提交被拒：' + (j.error || '') + ' code=' + (j.code || '-'));
         }
