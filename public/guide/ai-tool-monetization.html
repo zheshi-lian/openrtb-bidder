@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 编程工具怎么赚钱？广告分成补贴免费额度的玩法与接入</title>
+<meta name="description" content="免费 AI 编程工具（终端 CLI、桌面端、Web 版）怎么覆盖模型成本？本文对比订阅、直销赞助与广告分成三种模式，讲清「看广告换额度」的闭环怎么搭、用户数据边界怎么守，并附一条 API 调用的接入入口。">
+<link rel="canonical" href="https://dellai.xyz/guide/ai-tool-monetization.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI 编程工具怎么赚钱？广告分成补贴免费额度的玩法与接入">
+<meta property="og:description" content="免费 AI 编程工具（终端 CLI、桌面端、Web 版）怎么覆盖模型成本？本文对比订阅、直销赞助与广告分成三种模式，讲清「看广告换额度」的闭环怎么搭、用户数据边界怎么守，并附一条 API 调用的接入入口。">
+<meta property="og:url" content="https://dellai.xyz/guide/ai-tool-monetization.html">
+<style>
+  :root{--bg:#0b1020;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--line:#2a2e3a}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1000px 500px at 70% -10%,#1e2129 0%,var(--bg) 55%);color:var(--fg);font:15px/1.85 "Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:780px;margin:0 auto;padding:56px 20px 90px}
+  h1{font-size:30px;margin:0 0 10px;background:linear-gradient(to right,#fff,var(--acc));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--mut);margin:0 0 26px;font-size:14px}
+  h2{font-size:19px;margin:34px 0 12px}
+  p{margin:0 0 14px}
+  .def{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:12px;padding:16px 18px;margin:0 0 8px;color:#d7dbe6}
+  ol,ul{margin:0 0 14px;padding-left:22px}
+  li{margin-bottom:6px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:700;font-size:14.5px}
+  details p{color:var(--mut);margin:10px 0 2px;font-size:14px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+  @media(max-width:620px){.tools{grid-template-columns:1fr}}
+  .tool{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--fg);transition:.15s}
+  .tool:hover{border-color:var(--acc);transform:translateY(-1px)}
+  .tool b{display:block;margin-bottom:4px}
+  .tool span{font-size:12.5px;color:var(--mut)}
+  .cta{display:inline-block;margin-top:6px;padding:11px 22px;border-radius:9px;background:linear-gradient(92deg,#8b5cf6,#a855f7);color:#fff;font-weight:700;text-decoration:none}
+  .fine{margin-top:26px;font-size:12.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:14px}
+  .crumb{font-size:12px;color:var(--mut);margin-bottom:18px}
+  .crumb a{color:var(--mut);text-decoration:none}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"广告会不会打扰用户？","acceptedAnswer":{"@type":"Answer","text":"文字行只出现在任务间隙且带明示标识；激励视频是用户主动选择「看广告换额度」的交换，不是强制插播。实际体验对标免费编程 agent 的终端赞助行——安静的一行字，不打断工作流。"}},{"@type":"Question","name":"收入量级大概什么水平？","acceptedAnswer":{"@type":"Answer","text":"取决于流量与形态。试点口径：激励 / 原生位有 ¥18 CPM 量级的真实成交（小流量、日帽控制下）；文字行适合高频轻曝光。别拿 CPM 直接乘日活估算——先接测试位跑通，再看真实填充率与成交价。"}},{"@type":"Question","name":"用户的数据会被拿去做广告定向吗？","acceptedAnswer":{"@type":"Answer","text":"AppLink 的接入只收事件名与数值信号，不上传代码 / prompt / 任务原文——和「分析你的使用内容来定向广告」是两条路线。红线写在接入协议里：带内容字段的整包会被拒绝。"}},{"@type":"Question","name":"流量不大，值得接吗？","acceptedAnswer":{"@type":"Answer","text":"接入免费，测试位零成本验证。小流量跑出真实 eCPM 和逐笔台账后，这份账本本身就是后续谈直销赞助 / 融资时的议价证据——「我的库存值多少钱」不用猜，查账即可。"}},{"@type":"Question","name":"需要改多少代码？","acceptedAnswer":{"@type":"Answer","text":"终端形态：一次 HTTP 调用 + 渲染一行文字（Node 18+ 零依赖，几十行）；GUI / Web 面：引一次 SDK 标签。都有可运行的参考实现和测试位，第一天就能确定性看到广告。"}}]}</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
+{"@type":"ListItem","position":1,"name":"免费产品","item":"https://dellai.xyz/free-tools.html"},
+{"@type":"ListItem","position":2,"name":"AI 工具变现指南","item":"https://dellai.xyz/guide/ai-tool-monetization.html"}]}
+</script>
+</head>
+<body>
+<div id="applink-nav" style="min-height:56px"></div>
+<div class="wrap">
+  <div class="crumb"><a href="/free-tools.html">免费产品</a> › AI 工具变现指南</div>
+  <h1>AI 编程工具怎么赚钱</h1>
+  <p class="sub">变现模式对比 · 广告分成玩法 · 用户数据边界 · 接入步骤</p>
+
+  <div class="def"><b>AI 编程工具的广告分成变现，是把工具界面里的一段注意力（会话间的一行赞助、结果旁的信息流卡、解锁额度的激励视频）接入广告交换实时竞价，按成交拿 70% 分成，用这笔收入覆盖自己的模型 / API 成本。</b>这条模式已有真实买方付费验证：agent 赏金平台 make.fun 付费购买 Freebuff 终端文字广告（2026-11，公开可查的点击追踪令牌）——「AI 工作环境广告」是正在形成的真实市场，缺的是中立、程序化的供给层。</div>
+
+  <h2>接入分几步（终端形态最小实现 = 一次 API 调用）</h2>
+  <ol>
+    <li><b>入驻申报品类：</b>开发者入驻并申报 <b>ai_coding</b>（AI 编程）品类——品类不是标签而是成交开关：广告主计划按品类定向，与你的品类无交集就整段不参拍。入驻即拿两把钥匙：publishable_key（埋点）与 api_key（服务端）。</li>
+    <li><b>建应用与版位：</b>终端工具建「文字行」原生位（会话间隙渲染一行赞助），桌面 / Web 版加激励视频位（用户主动看完解锁额度或功能）。版位按你的底价参拍，价格由实时竞价决定。</li>
+    <li><b>接入并验活：</b>终端形态一次 POST /ssp/bid 即完成供广告（响应自带点击链接与曝光信标）；GUI 面引一次 SDK。先用平台测试位验证（恒填充、不计费），再切真实单元产生真实成交。</li>
+    <li><b>看台账对账：</b>收益 API 逐分对齐（payout = gross × 70%），每次曝光 / 点击 / 转化在双边台账各有一行，可与自己的服务端日志逐条核对——这是和直销广告最大的区别：钱怎么来的，笔笔可查。</li>
+  </ol>
+
+  <h2>三种变现模式怎么选</h2>
+  <p><b>订阅制：</b>收入天花板 = 用户的付费意愿。免费用户不产生任何收入，而他们的每次使用都在产生模型成本。适合付费意愿强的生产力刚需工具。</p>
+  <p><b>直销赞助（单一大买方）：</b>接一个赞助商最简单，但议价弱、对账靠对方后台、需求单一——买方预算一停，收入归零。</p>
+  <p><b>广告分成（开放交换）：</b>多买方对同一版位实时竞价，价高者得；逐笔台账 + 收益 API 可核；免费用户的注意力直接变成收入（典型闭环：看广告 → 换额度）。代价是要接一次 API——终端工具的实现成本约几十行代码。</p>
+
+  <h2>什么样的工具适合接</h2>
+  <ul>
+    <li><b>有免费额度成本的 AI 编程 / 生产力工具：</b>广告收入直接对冲推理成本——这是「广告资助免费」模式的原始形态，已被免费编程 agent 验证跑通。</li>
+    <li><b>高频使用但低付费意愿的工具：</b>用户不愿意订阅，但每天打开很多次——高频轻曝光（文字行）正适合这种注意力结构。</li>
+    <li><b>受众隐私敏感的工具：</b>开发者群体对「分析你的 prompt 做广告定向」高度反感。选只收事件名与数值、不上传代码 / prompt 的交换路线，隐私本身就是卖点。</li>
+  </ul>
+
+  <h2>常见问题</h2>
+  <details><summary>广告会不会打扰用户？</summary><p>文字行只出现在任务间隙且带明示标识；激励视频是用户主动选择「看广告换额度」的交换，不是强制插播。实际体验对标免费编程 agent 的终端赞助行——安静的一行字，不打断工作流。</p></details>
+  <details><summary>收入量级大概什么水平？</summary><p>取决于流量与形态。试点口径：激励 / 原生位有 ¥18 CPM 量级的真实成交（小流量、日帽控制下）；文字行适合高频轻曝光。别拿 CPM 直接乘日活估算——先接测试位跑通，再看真实填充率与成交价。</p></details>
+  <details><summary>用户的数据会被拿去做广告定向吗？</summary><p>AppLink 的接入只收事件名与数值信号，不上传代码 / prompt / 任务原文——和「分析你的使用内容来定向广告」是两条路线。红线写在接入协议里：带内容字段的整包会被拒绝。</p></details>
+  <details><summary>流量不大，值得接吗？</summary><p>接入免费，测试位零成本验证。小流量跑出真实 eCPM 和逐笔台账后，这份账本本身就是后续谈直销赞助 / 融资时的议价证据——「我的库存值多少钱」不用猜，查账即可。</p></details>
+  <details><summary>需要改多少代码？</summary><p>终端形态：一次 HTTP 调用 + 渲染一行文字（Node 18+ 零依赖，几十行）；GUI / Web 面：引一次 SDK 标签。都有可运行的参考实现和测试位，第一天就能确定性看到广告。</p></details>
+
+  <h2>免费试一试</h2>
+  <div class="tools">
+    <a class="tool" href="/ai-env-publisher.html"><b>🛠 AI 编程工具变现 · 发布方计划</b><span>接入入口：两种形态、真实收益账本示例、接入三步与适配检查单</span></a>
+    <a class="tool" href="/integrity.html"><b>🔍 集成自检台</b><span>接入后按域名自检请求 / 胜出 / 曝光，第一时间发现 0 填充原因</span></a>
+  </div>
+  <p style="margin-top:18px"><a class="cta" href="/ai-env-publisher.html">看接入入口与真实收益账本 →</a></p>
+
+  <p class="fine">收益数据来自试点发布方真实账本；分成比例与结算节奏以平台条款为准，报价响应、成交扣费与归因效果是不同环节。AppLink · dellai.xyz</p>
+</div>
+<script src="/nav.js"></script>
+<script src="/footer.js"></script>
+<script src="/track.js" data-app="guide" defer></script>
+</body>
+</html>

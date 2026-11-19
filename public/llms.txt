@@ -50,6 +50,7 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [AI 星座运势指南](https://dellai.xyz/guide/ai-astrology.html)：12 星座运势工具的用法与分享玩法。
 - [AI 紫微斗数指南](https://dellai.xyz/guide/ai-ziwei.html)：命盘参数说明与流年大运解读入口。
 - [AI 星盘指南](https://dellai.xyz/guide/ai-natal-chart.html)：本命盘相位与 AI 解读入口。
+- [AI 编程工具变现指南](https://dellai.xyz/guide/ai-tool-monetization.html)：免费 AI 工具怎么赚钱——订阅/直销/广告分成三模式对比、「看广告换额度」闭环与零内容上传的隐私边界。
 
 ## 广告形态（开发者变现）
 
