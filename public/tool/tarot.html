@@ -378,6 +378,15 @@
     }, 500);
     onAllFlipped = function () {
       try { if (typeof window.__tarotMarkSeen === 'function') window.__tarotMarkSeen(drawn[0] ? drawn[0].name : ''); } catch (e) {}
+      // 月度集牌册（2026-11-20 轮④）：翻完牌即收录，新收录 toast 提示 + 结果卡亮「本月牌册」入口
+      try {
+        var fresh = collRecord(drawn);
+        ensureCollBtn();
+        if (fresh.length) {
+          var gotN = Object.keys(collRead()).length;
+          toast('🎉 新收录：' + fresh.join('、') + '（本月 ' + gotN + '/' + ARCANA.length + '）');
+        }
+      } catch (e) {}
       // 连续抽牌打卡 v2（2026-11-20 粘性钩子）：本地连续天数 + 最近 7 天格子日历。
       // 纯展示不改牌（每日牌仍由日期+设备盐决定）；hist 保留最近 30 个打卡日期。
       // 空格即"未点亮的格子"——空格比数字更能制造"明天来补上"的回访动机。
@@ -569,6 +578,125 @@
       track('share_fail', { tool: 'tarot', err: String(e && e.message || '').slice(0, 60) });
     });
   };
+
+  /* ── 月度集牌册（2026-11-20 体验优化轮④）：22 张大阿卡纳按月收集 ──
+     抽到即收录（首次正/逆位入册），月初重置；集齐=「月度圆满」。
+     粘性钩子：格子缺一张就想补齐，月底清零制造稀缺——「本月没抽到的牌，错过等下月」。
+     分享卡走 ShareCard 9:16，art 画 22 格收藏网格（回流 utm 自动打标）。 */
+  var COLLECTION_KEY = 'al_tarot_collection';
+  var COLL_MONTH = (function () { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1); })();
+  function collRead() {
+    try {
+      var c = JSON.parse(localStorage.getItem(COLLECTION_KEY) || 'null');
+      if (c && c.month === COLL_MONTH && c.got) return c.got;
+    } catch (e) {}
+    return {};
+  }
+  function collWrite(got) { try { localStorage.setItem(COLLECTION_KEY, JSON.stringify({ month: COLL_MONTH, got: got })); } catch (e) {} }
+  function collRecord(cards) {
+    var got = collRead(), fresh = [];
+    for (var i = 0; i < cards.length; i++) {
+      var nm = cards[i] && cards[i].name;
+      if (nm && !got[nm]) { got[nm] = { rev: cards[i].reversed ? 1 : 0, ts: Date.now() }; fresh.push(nm); }
+    }
+    if (fresh.length) {
+      collWrite(got);
+      track('collection_progress', { tool: 'tarot', n: Object.keys(got).length, fresh: fresh.length });
+    }
+    return fresh;
+  }
+  function refreshCollBtn() {
+    var b = document.getElementById('collBtn');
+    if (b) b.textContent = '📜 本月牌册 ' + Object.keys(collRead()).length + ' / ' + ARCANA.length + (Object.keys(collRead()).length === ARCANA.length ? ' · 已集齐 🏆' : '');
+  }
+  function ensureCollBtn() {
+    if (document.getElementById('collBtn')) { refreshCollBtn(); return; }
+    var shareBtn = $('share');
+    if (!shareBtn) return;
+    var b = document.createElement('button');
+    b.className = 'ghost'; b.id = 'collBtn';
+    b.style.cssText = 'width:100%;margin-top:8px;padding:11px';
+    shareBtn.parentNode.insertBefore(b, shareBtn);
+    b.onclick = openCollBook;
+    refreshCollBtn();
+  }
+  function openCollBook() {
+    var got = collRead();
+    var n = Object.keys(got).length, total = ARCANA.length, full = n === total;
+    var cells = ARCANA.map(function (a) {
+      var rec = got[a[0]], on = !!rec;
+      return '<div title="' + a[0] + (on ? (rec.rev ? ' · 逆位' : ' · 正位') : ' · 未集') + '" style="border:1px solid ' + (on ? 'rgba(243,217,139,.55)' : 'rgba(154,143,184,.25)') +
+        ';border-radius:10px;padding:8px 2px;text-align:center;background:' + (on ? 'linear-gradient(160deg,#241a44,#171030)' : '#131020') + '">' +
+        '<div style="font-size:20px;line-height:1.2">' + (on ? a[1] : '✦') + '</div>' +
+        '<div style="font-size:11px;font-weight:600;color:' + (on ? '#ece7f6' : '#5a5470') + ';margin-top:3px">' + (on ? a[0] : '？？？') + '</div>' +
+        '<div style="font-size:9.5px;color:' + (on ? (rec.rev ? '#e59aa8' : '#c4b5fd') : '#3a3550') + '">' + (on ? (rec.rev ? '逆位' : '正位') : '—') + '</div></div>';
+    }).join('');
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,18,.86);display:grid;place-items:center;z-index:121;padding:16px';
+    ov.innerHTML = '<div style="background:#151027;border:1px solid #2b2350;border-radius:16px;padding:18px;max-width:440px;width:100%;max-height:86vh;overflow:auto">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#ece7f6">📜 ' + COLL_MONTH + ' 月牌册</b>' +
+      '<button id="clX" style="background:none;border:0;color:#9a8fb8;cursor:pointer;font-size:15px">✕</button></div>' +
+      '<div style="color:#f3d98b;font-weight:700;margin:8px 0 2px;font-size:18px">' + n + ' / ' + total + (full ? ' · 🏆 月度圆满' : '') + '</div>' +
+      '<div style="height:8px;border-radius:4px;background:#241d3d;margin:8px 0 14px;overflow:hidden"><div style="height:100%;width:' + Math.round(n / total * 100) + '%;background:linear-gradient(90deg,#f3d98b,#a78bfa);transition:width .3s"></div></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px">' + cells + '</div>' +
+      '<p style="font-size:11.5px;color:#9a8fb8;margin:12px 0 0">每天抽牌自动收录；每月 1 日牌册重置——本月没抽到的牌，错过就要等下个月。</p>' +
+      '<button id="clShare" class="ghost" style="width:100%;margin-top:12px;padding:11px">📲 分享我的牌册进度</button></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#clX').onclick = function () { ov.remove(); };
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    // 点分享先收起牌册弹层（本层 z=121 高于 ShareCard 预览层 z=120，不收起会盖住预览）
+    ov.querySelector('#clShare').onclick = function () { ov.remove(); shareCollBook(n, total, got); };
+    track('collection_open', { tool: 'tarot', n: n });
+  }
+  function shareCollBook(n, total, got) {
+    track('share_intent', { tool: 'tarot_collection' });
+    ShareCard.render({
+      tool: 'tarot_collection',
+      ratio: '9:16',
+      eyebrow: '月 度 牌 册 · ' + COLL_MONTH,
+      title: n + ' / ' + total + ' 张',
+      meta: n === total ? '月度圆满 · 22 张全收录' : '已收录 ' + n + ' 张 · 还差 ' + (total - n) + ' 张',
+      art: function (x, zone) {
+        // 22 格收藏网格：6 列 × 4 行，画在 zone 下延（340..850），避开 pills(900)/quote(1010)
+        var cols = 6, cw = 132, chh = 118, gap = 14;
+        var x0 = (zone.W - (cols * cw + (cols - 1) * gap)) / 2 + cw / 2;
+        var y0 = 340 + chh / 2;
+        x.textAlign = 'center';
+        ARCANA.forEach(function (a, i) {
+          var cx = x0 + (i % cols) * (cw + gap);
+          var cy = y0 + Math.floor(i / cols) * (chh + gap);
+          var rec = got[a[0]], on = !!rec;
+          var g2 = x.createLinearGradient(cx - cw / 2, cy - chh / 2, cx + cw / 2, cy + chh / 2);
+          g2.addColorStop(0, on ? '#2a2150' : '#1a1628'); g2.addColorStop(1, on ? '#191331' : '#120f1e');
+          x.fillStyle = g2;
+          x.beginPath(); x.roundRect(cx - cw / 2, cy - chh / 2, cw, chh, 12); x.fill();
+          x.strokeStyle = on ? 'rgba(212,183,180,.85)' : 'rgba(90,84,112,.5)'; x.lineWidth = 2;
+          x.beginPath(); x.roundRect(cx - cw / 2 + 5, cy - chh / 2 + 5, cw - 10, chh - 10, 9); x.stroke();
+          x.fillStyle = on ? a[1] : '#3a3550'; x.font = '26px system-ui';
+          x.fillText(on ? a[1] : '✦', cx, cy - 8);
+          x.fillStyle = on ? '#ece7f6' : '#5a5470'; x.font = '600 15px system-ui';
+          x.fillText(on ? a[0] : '？？？', cx, cy + 22);
+          x.fillStyle = on ? (rec.rev ? '#e59aa8' : '#c4b5fd') : '#3a3550'; x.font = '400 11px system-ui';
+          x.fillText(on ? (rec.rev ? '逆位' : '正位') : '—', cx, cy + 40);
+        });
+        x.fillStyle = '#c4b5fd'; x.font = '600 24px system-ui'; x.textAlign = 'center';
+        x.fillText('每天一张牌，集齐 22 张月度圆满', zone.W / 2, 880);
+      },
+      keywords: n === total ? ['月度圆满'] : ['已集 ' + n + ' 张'],
+      quoteFallback: n === total ? '22 张全收录，这个月的牌运齐了。' : '本月已收录 ' + n + ' 张大阿卡纳，每天一张牌。',
+      qrTarget: '/tool/tarot.html',
+      medium: 'tarot_collection',
+      cta: '扫码 · 抽你的今日牌',
+      domain: 'dellai.xyz/tool/tarot',
+      previewTitle: '我的月度牌册',
+      file: 'tarot-collection',
+      brandLine: '免费 · 免注册 · AI 为你解读'
+    }).then(function () {
+      track('share_success', { tool: 'tarot_collection', method: 'image' });
+    }).catch(function (e) {
+      toast('牌册卡生成失败：' + String(e && e.message || '').replace('ShareCardError: ', ''));
+    });
+  }
 
   /* ── 意图闭环 v1（2026-11-04）：用户意图→广告相关性，全程红线合规 ──
      原文不出设备：本地词典把提问/关注分类成意图码（love/career/wealth/study/health/decision/general），
