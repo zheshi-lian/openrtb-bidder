@@ -98,4 +98,6 @@ curl -s http://<host>/ssp/bid -H 'Content-Type: application/json' -d '{
 
 **实弹记录（2026-11-20）**：`/ssp/bid`（chkreal- 前缀 + 夹具 cli- 前缀均走真实链路）→ **#305 以 ¥18 CPM 胜出，crid=2760**，native JSON 返回完整 clickUrl/impTrackers；点击 GET `/ssp/click` → **302 → `/drama/?imp=…&cid=305&pub=cli.dellai.xyz`**（归因参数透传）；曝光信标 204；rewarded 单元 **#306 VAST4 返回**（素材 #2642）。bid-insight 口径：`impressions_30d=2, clicks_30d=1`，冷启动学习开跑（rel_score 0.988）。反自投零阻挡（ownKeyOf 仅匹配 /tool|/landing，落地页 /drama/ 与 site.domain=cli.dellai.xyz 均不在其列）。
 
-**遗留**：①外部 AI 编程环境签约（BD 动作，话术见四）；② rewarded GUI 面的 S2S 发奖端到端（复用 /drama/ 已验证的中继模式，接线时照抄）；③真片源到位仅换素材文件（#2642/#2760 占位口径不变）。
+**实弹补充（2026-11-20 续轮，`_verify_aienv_funnel.js` 七项全绿）**：rewarded S2S 发奖端到端走平台代签中继——真实成交 → `POST /api/astro/reward`（Origin=发布方自己域名）→ `granted:true, settlement:'server-authoritative'`；**重放拒**（TOKEN_ALREADY_SETTLED）、**冒名域拒**（DOMAIN_MISMATCH）；drama 服务端权益（impid=近24h rewarded 真实胜出）解锁 ok + 重放 409 IMPID_REPLAY；`POST /api/track/conversion` 接受 `drama_deep_unlocked`；**发布方收益 API `/ssp/report` 逐分对齐：cli.dellai.xyz wins=5 · gross ¥0.09 · payout ¥0.063（精确 70%）· margin ¥0.027**——BD 案例的「收益逐分可核」证据成立。夹具新增 `rw` 命令（激励发奖演示，真实结算配 `--rwunit` 真实单元）。
+
+**遗留**：①外部 AI 编程环境签约（BD 动作，话术见四，夹具+收益 API 即谈判道具）；②真片源到位仅换素材文件（#2642/#2760 占位口径不变）；③放量时中继迁移自建 HMAC（docs/reward-server-template.js，日配额 300 上限口径）。

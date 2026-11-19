@@ -32,6 +32,7 @@ function parseArgs(argv) {
     pk: '',                            // publishable_key（公开钥匙）：填了才上报产品埋点
     app: 'cli-demo',                   // 埋点 app 名（^[a-z0-9][a-z0-9_-]{1,47}$，未注册自动落库）
     every: 2,                          // 每完成 N 个任务插播一条赞助行
+    rwunit: 'au_test_rewarded_001',    // rw 命令用的激励单元（真实结算需真实单元）
   };
   for (let i = 2; i < argv.length; i++) {
     const k = String(argv[i] || '').replace(/^--/, '');
@@ -153,7 +154,7 @@ function banner() {
   console.log('');
 }
 function help() {
-  console.log('命令：ad=立即取一条广告 · click/open=浏览器打开上一条广告 · every N=改插播频率 · help · q 退出');
+  console.log('命令：ad=立即取一条广告 · rw=激励视频发奖演示(真实结算配 --rwunit 真实单元) · click/open=浏览器打开上一条广告 · every N=改插播频率 · help · q 退出');
 }
 async function onLine(line) {
   const t = String(line || '').trim();
@@ -162,6 +163,27 @@ async function onLine(line) {
   if (low === 'q' || low === 'exit') { telFlushFinal(); console.log('会话结束。演示侧零状态：权益/计费全在平台侧账本。'); process.exit(0); }
   if (low === 'help') { help(); rl.prompt(); return; }
   if (low === 'ad') { renderAd(await fetchAd()); rl.prompt(); return; }
+  if (low === 'rw') {
+    // GUI 面激励视频的发奖演示：真实 GUI 用 pub_sdk 播放，这里模拟「完播→中继结算」两步。
+    // 测试位 au_test_* 无真实胜出，中继会拒（NO_IMPRESSION）——发奖结算演示请配真实单元：
+    //   node agent-cli-demo.js --unit au_xxx_native --rwunit au_xxx_rewarded --publisher your.domain
+    const unit = CFG.rwunit || 'au_test_rewarded_001';
+    console.log('  [GUI 面演示] 激励视频（短剧切片）开始播放… 完播 →');
+    try {
+      const bid = await fetch(CFG.endpoint.replace(/\/$/, '') + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        id: 'cli-rw-' + Date.now(), at: 2, cur: ['CNY'],
+        imp: [{ id: 'imp1', bidfloor: 15, ext: { ad_unit_id: unit, ad_type: 'rewarded', cat: CFG.cat, device_fp: 'cli-' + sid.slice(-4) } }],
+        site: { domain: CFG.publisher, page: 'https://' + CFG.publisher + '/' },
+        device: { ua: 'AppLinkCLIDemo/1.0 (terminal)', os: 'Windows', devicetype: 2, w: 1920, h: 1080, geo: { country: 'CN' } }, user: { id: '' },
+      }) }).then(r => r.json());
+      const b = bid.seatbid && bid.seatbid[0] && bid.seatbid[0].bid[0];
+      if (!b) { console.log('  · 激励位无填充（nbr=' + bid.nbr + '）——发奖链路未执行。'); rl.prompt(); return; }
+      console.log('  ✓ 完播证据：impid=' + b.impid + ' VAST=' + (b.ext.adm_type === 'vast4') + ' → 提交平台代签中继…');
+      const rel = await fetch(CFG.endpoint.replace(/\/$/, '') + '/api/astro/reward', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://' + CFG.publisher }, body: JSON.stringify({ publisher: CFG.publisher, impid: b.impid, cid: b.ext.cid, watchedMs: 15200, durationMs: 16000, device_fp: 'cli-' + sid.slice(-4) }) }).then(r => r.json());
+      console.log('  ' + (rel.granted ? '✓' : '✗') + ' 发奖结算：' + JSON.stringify(rel) + (rel.granted ? '（媒体服务端凭此发放奖励；测试位会拒——无真实胜出）' : ''));
+    } catch (e) { console.log('  ✗ ' + e.message); }
+    rl.prompt(); return;
+  }
   if ((low === 'click' || low === 'open')) {
     if (!lastAd || !lastAd.clickUrl) { console.log('  · 上一条不是可点击广告（先 ad 取一条真实单元广告）。'); }
     else { tel('ad_click', { unit: CFG.unit, impid: lastAd.impid }); console.log(openBrowser(lastAd.clickUrl) ? '  → 已在浏览器打开（/ssp/click 记账后 302 跳落地页）' : '  ✗ 无法启动浏览器，手动访问：' + lastAd.clickUrl); }
