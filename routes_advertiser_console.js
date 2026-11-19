@@ -1744,13 +1744,17 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
     }), { impressions: 0, wins: 0, human_impressions: 0, spend_cny: 0, clicks: 0, conversions: 0, gmv_cny: 0 });
     // 汇总行的真人占比按总量重算（各组分占比的加权平均 ≠ 总占比）
     sum.human_share = sum.impressions ? +(sum.human_impressions / sum.impressions * 100).toFixed(2) : 0;
-    // 频次分析：同一 imp_id（一次曝光机会）被曝光 N 次的分布（证明边际效果递减，指导频控设置）。
-    // 修复：原先内层 SELECT w.req_id AS cnt 取的是请求 ID 字符串而非次数 → freq 列输出的是 req_id。
-    // 正确应为 COUNT(*)：按 imp_id 分组统计该次曝光被 win 的次数。
+    // 频次分析：同一设备在窗口内被曝光 N 次的分布（证明边际效果递减，指导频控设置）。
+    // 2026-11-19 修复：旧写法按 w.imp_id 分组，而 bid_win_log.imp_id 全表唯一（一行 = 一次曝光），
+    // 于是每个分组恒为 1 → 频次分布永远是「1 次: 全部用户」，这个指标实际上从未工作过。
+    // 真正的频次是「设备维度」的曝光次数（与 /api/analytics/reach 同口径）；
+    // 空 device_id 是未拿到标识的曝光，不能聚成一个"超级用户"，直接排除。
     const [freq] = await pool.query(`
       SELECT cnt AS freq, COUNT(*) AS users FROM (
         SELECT COUNT(*) AS cnt FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
-        WHERE a.advertiser LIKE ? AND w.created_at > NOW() - INTERVAL ? DAY GROUP BY w.imp_id
+        WHERE a.advertiser LIKE ? AND w.created_at > NOW() - INTERVAL ? DAY
+          AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.device_id<>''
+        GROUP BY w.device_id
       ) t GROUP BY cnt ORDER BY cnt LIMIT 20`, [adv, days]).catch(() => [[]]);
     // CSV 导出（对标 AppLovin：任意维度报表可下载）。加 UTF-8 BOM 保证 Excel 打开中文不乱码。
     if (String(req.query.format || '').toLowerCase() === 'csv') {
@@ -2054,9 +2058,12 @@ app.get('/api/advertiser/cohort', security.requireAuth('admin', 'advertiser'), a
     // ① 构建 cohort：device -> 首次(转化|曝光)日
     let cohortSql, cohortParams;
     if (metric === 'impression') {
+      // 空 device_id 不是一个"用户"：混进来会聚成一个假设备，cohort 规模与留存率都被污染。
+      // 口径与报表一致：只认计费曝光（billable=1，is_test 兼容 NULL）。
       cohortSql = `SELECT w.device_id AS device_id, DATE(MIN(w.created_at)) AS cohort_day
         FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
         WHERE a.advertiser LIKE ? AND w.created_at > NOW() - INTERVAL 70 DAY
+          AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.device_id<>''
         GROUP BY w.device_id`;
       cohortParams = [adv];
     } else if (metric === 'ltv') {
@@ -2069,7 +2076,8 @@ app.get('/api/advertiser/cohort', security.requireAuth('admin', 'advertiser'), a
         FROM (SELECT bw.device_id AS device_id, c.created_at AS conv_ts
               FROM conv_log c JOIN bid_win_log bw ON bw.imp_id=c.imp_id
               JOIN adv_campaign a ON a.id=bw.campaign_id
-              WHERE c.type='conversion' AND a.advertiser LIKE ? AND c.created_at > NOW()-INTERVAL 70 DAY) x
+              WHERE c.type='conversion' AND a.advertiser LIKE ? AND c.created_at > NOW()-INTERVAL 70 DAY
+                AND bw.billable=1 AND (bw.is_test=0 OR bw.is_test IS NULL) AND bw.device_id<>'') x
         GROUP BY x.device_id`;
       cohortParams = [adv];
     }
@@ -2082,6 +2090,7 @@ app.get('/api/advertiser/cohort', security.requireAuth('admin', 'advertiser'), a
       : `SELECT w.device_id AS device_id, DATE(w.created_at) AS active_day
         FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
         WHERE a.advertiser LIKE ? AND w.created_at > NOW() - INTERVAL 120 DAY
+          AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.device_id<>''
         GROUP BY w.device_id, DATE(w.created_at)`;
     // ③ 每个 offset 各 LEFT JOIN 一次活跃表，统计仍留存的设备数
     const joins = COHORT_OFFSETS.map((o, i) =>

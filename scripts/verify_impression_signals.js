@@ -288,6 +288,28 @@ check('告警规则用去重后的请求/胜出（填充率误报会直接误伤
   must(seg, 'COUNT(DISTINCT req_id) c FROM bid_req_log', '请求按 req_id 去重');
   must(seg, 'SUM(mp),0) gross FROM (SELECT req_id, MAX(price_micros) mp', '胜出按拍卖去重');
 });
+check('广告主频次分布按设备聚合（按 imp_id 分组恒为 1 次 → 指标等于没做）', () => {
+  const ac = read('routes_advertiser_console.js');
+  const i = ac.indexOf('频次分析');
+  const j = ac.indexOf('CSV 导出', i);
+  if (i < 0 || j < 0) throw new Error('定位不到频次分析代码段');
+  const seg = ac.slice(i, j);
+  if (/GROUP BY w\.imp_id/.test(seg)) throw new Error('频次仍按 imp_id 分组：imp_id 全表唯一 → 分布恒为「1 次: 全部」');
+  must(seg, 'GROUP BY w.device_id', '按设备聚合曝光次数');
+  must(seg, "w.device_id<>''", '空设备不能聚成一个"超级用户"');
+  must(seg, 'w.billable=1', '只认计费曝光');
+});
+check('转化漏斗 / 留存 Cohort 的曝光侧只认计费行且排除空设备', () => {
+  const ga = read('growth_attrib.js');
+  must(ga, 'DAY AND x.billable=1 AND (x.is_test=0 OR x.is_test IS NULL)', '漏斗曝光口径');
+  const ac = read('routes_advertiser_console.js');
+  const i = ac.indexOf("app.get('/api/advertiser/cohort'");
+  const cohort = ac.slice(i, i + 7000);
+  must(cohort, 'GROUP BY w.device_id, DATE(w.created_at)', '活跃日按设备聚合');
+  const n = (cohort.match(/device_id<>''/g) || []).length;
+  if (n < 3) throw new Error('Cohort 曝光/活跃/转化三条路径都要排除空 device_id（当前 ' + n + '/3）');
+  must(cohort, 'AND bw.billable=1 AND (bw.is_test=0 OR bw.is_test IS NULL)', '转化 Cohort 只认计费曝光');
+});
 
 console.log(`\n通过 ${pass} / 失败 ${fail}`);
 process.exit(fail ? 1 : 0);

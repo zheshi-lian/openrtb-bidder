@@ -756,7 +756,7 @@ async function funnel(pool, opts) {
   const impressions = await (async () => {
     const [[r]] = await pool.query(
       'SELECT COUNT(*) n FROM bid_win_log x ' + campJoin +
-      ' WHERE x.created_at >= NOW() - INTERVAL ? DAY' + advWhere + cidWhere, argsOf()).catch(() => [[{ n: 0 }]]);
+      ' WHERE x.created_at >= NOW() - INTERVAL ? DAY AND x.billable=1 AND (x.is_test=0 OR x.is_test IS NULL)' + advWhere + cidWhere, argsOf()).catch(() => [[{ n: 0 }]]);
     return Number(r.n) || 0;
   })();
 
