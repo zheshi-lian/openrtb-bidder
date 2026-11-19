@@ -6,7 +6,7 @@
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="/admin.js?v=614708a5cf"></script><script src="/onboarding.js?v=a8c806f552"></script>
-<script src="/pub-kit.js?v=e2462be6f6"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
+<script src="/pub-kit.js?v=178925e05a"></script><title>应用 / 广告单元 · 运营区 · 开发者变现</title>
 <meta name="robots" content="noindex">
 <style>button.bad{background:#c0392b}
 pre{background:#0c0d12;color:#7ee787;padding:10px;border-radius:6px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:10px}
@@ -129,6 +129,10 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
       <button type="button" class="ghost" onclick="resetRecommended()" title="把格式/底价/频控/策略等恢复为平台推荐值">恢复推荐配置</button>
     </div>
     <div class="snipwrap"><pre id="au-snippet" style="display:none"></pre><button class="copy-btn" id="au-snip-copy" type="button" style="display:none" onclick="copySnippet()">⧉ 复制</button></div>
+    <div id="au-api-wrap" style="display:none;margin-top:10px">
+      <div class="hint" style="margin-bottom:4px">纯 API 样例（终端 CLI / 桌面 / AI 编程环境——无浏览器不跑 SDK，详见 <a href="/ai-env-publisher.html" style="color:#c4b5fd">AI 编程工具变现</a>）</div>
+      <div class="snipwrap"><pre id="au-api-snippet" style="display:none"></pre><button class="copy-btn" id="au-api-snip-copy" type="button" style="display:none" onclick="copyText(document.getElementById('au-api-snippet').textContent, document.getElementById('au-api-snip-copy'))">⧉ 复制</button></div>
+    </div>
     <div id="au-msg"></div>
     <div class="hint">Web 站点看 <a href="/publisher.html#platform">Web 接入引导</a> · 原生 App 看 <a href="/sdk-guide.html">iOS / Android / Unity SDK</a> · 调试用 <a href="/integrity.html">集成自检</a>。第 4 步会按你注册的应用平台自动选入口。</div>
   </div>
@@ -243,6 +247,17 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
         }
       } catch (e) { /* 网络失败 → 本地兜底 */ }
       PubKit.copy(PubKit.snippet({ ad_unit_id: id, format: fmt, floor_cny: floor }), btn);
+    }
+    // 复制纯 API 样例（2026-11-20 AI-ENV 发布方计划：终端 CLI/桌面端无浏览器，不走 pub_sdk）。
+    // 服务端 buildApiSnippet 是权威口径；拉取失败兜底 PubKit.apiSnippet。
+    async function copyApiCode(id, floor, btn){
+      if (!window.PubKit) return copyText('', btn);
+      try {
+        const r = await fetch('/api/ad-units/' + encodeURIComponent(id) + '/snippet');
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.api_snippet) { copyText(d.api_snippet, btn); return; }
+      } catch (e) { /* 网络失败 → 本地兜底 */ }
+      PubKit.copy(PubKit.apiSnippet({ ad_unit_id: id, floor_cny: floor }), btn);
     }
     function copySnippet(){
       var el = document.getElementById('au-snippet');
@@ -412,6 +427,12 @@ w.innerHTML = '尚未登录 · <a href="/login.html">去登录</a> 或 <a href="
         }
         sn.style.display = 'block'; sn.textContent = d.snippet;
         var cb = document.getElementById('au-snip-copy'); if (cb) cb.style.display = 'block';
+        // AI-ENV（2026-11-20）：创建即给双样例——网页 SDK 代码 + 纯 API 样例（终端/桌面）
+        var aw = document.getElementById('au-api-wrap'), asn = document.getElementById('au-api-snippet'), acb = document.getElementById('au-api-snip-copy');
+        if (aw && asn) {
+          if (d.api_snippet) { aw.style.display = ''; asn.style.display = 'block'; asn.textContent = d.api_snippet; if (acb) acb.style.display = 'block'; }
+          else { aw.style.display = 'none'; }
+        }
         m.innerHTML = '<span style="color:#34d399">✓ 已创建 ' + esc(d.ad_unit_id) + ' · ' +
           (d.format === 'rewarded'
             ? '已生成<b>指令式</b>埋点代码（用户点按钮 → 弹全屏视频 → 看完 → 服务端裁决 → 解锁）；默认 rewardUrl 是平台同源中继，<b>贴到页面即可联调发奖</b>；上生产前请按 <a href="/docs/PUBLISHER-GUIDE.md" target="_blank">PUBLISHER-GUIDE 三步接入</a> 迁移到自建 HMAC 服务'
@@ -477,6 +498,7 @@ w.innerHTML = '尚未登录 · <a href="/login.html">去登录</a> 或 <a href="
           '<td>' + rvCell + '</td>' +
           '<td>' + (Number(u.status) === 1 ? '启用' : '暂停') + '</td>' +
           '<td><button class="ghost" onclick="copyUnitCode(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\',' + (Number(u.floor_cny) || 0) + ', this)">复制代码</button> ' +
+          '<button class="ghost" title="终端 CLI / 桌面端纯 API 接入样例（无浏览器，不跑 SDK）" onclick="copyApiCode(\'' + u.ad_unit_id + '\',' + (Number(u.floor_cny) || 0) + ', this)">API 样例</button> ' +
           '<button class="ghost" onclick="rowSelfTest(\'' + u.ad_unit_id + '\',\'' + (u.format || 'rewarded') + '\', this)">自检</button> ' +
           '<a class="ghost" style="display:inline-block;padding:4px 8px;border:1px solid #2a2e3a;border-radius:6px;color:#c4b5fd;text-decoration:none;font-size:11.5px" href="' + PubKit.previewUrl(u) + '" target="_blank" rel="noopener">预览</a> ' +
           '<button class="ghost" onclick="copyUnitId(\'' + u.ad_unit_id + '\', this)">复制 ID</button> ' +

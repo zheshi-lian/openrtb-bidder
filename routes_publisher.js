@@ -242,6 +242,35 @@ function domainVerifyToken(domain) {
   return crypto.createHmac('sha256', String(process.env.SESSION_SECRET || 'dellai-domain-verify'))
     .update('dellai-verify:' + String(domain || '').toLowerCase()).digest('hex').slice(0, 24);
 }
+// ── 媒体品类申报（2026-11-20 真实账户走查 P1）：注册后补改品类的唯一入口 ──
+// 死链修复：register.html 与 ad_units.html 的提示都说「到账户与结算补改」，但该页
+// 此前没有品类 UI、平台也没有更新端点——品类错填后只能靠运营改库。现在补齐：
+// GET 返回当前品类 + 枚举选项（与注册页同一 catTax 事实源），PUT 校验后落库并留审计。
+app.get('/api/publisher/cat', publisherOrApiKey, async (req, res) => {
+  try {
+    const scope = (req.account && req.account.t === 'publisher') ? req.account.s : String(req.query.publisher || '').trim();
+    if (!scope) return res.status(400).json({ error: 'publisher 必填（登录或 X-Api-Key）' });
+    const [[p]] = await pool.query('SELECT domain, cat FROM publishers WHERE domain=? LIMIT 1', [scope]);
+    if (!p) return res.status(404).json({ error: 'publisher not found: ' + scope });
+    const options = catTax.ALL_CATEGORIES.map(c => ({ value: c, label: (catTax.labelOf && catTax.labelOf(c)) || c }));
+    return res.json({ ok: true, domain: p.domain, cat: String(p.cat || ''), options });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put('/api/publisher/cat', publisherOrApiKey, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const scope = (req.account && req.account.t === 'publisher') ? req.account.s : String(b.publisher || '').trim();
+    if (!scope) return res.status(400).json({ error: 'publisher 必填（登录或 X-Api-Key）' });
+    const v = catTax.normalizeCatList(b.cat);
+    if (!v.ok || v.cats.indexOf('all') >= 0) {
+      return res.status(400).json({ error: 'cat 不合法：' + (v.invalid && v.invalid.length ? '无法识别 ' + v.invalid.join('、') : '不能选 all'),
+        code: 'INVALID_CATEGORY', allowed: catTax.ALL_CATEGORIES });
+    }
+    await pool.query('UPDATE publishers SET cat=? WHERE domain=?', [v.cats.join(','), scope]);
+    security.logAudit(req, 'publisher:cat_update', scope, v.cats.join(','));
+    res.json({ ok: true, domain: scope, cat: v.cats.join(','), note: '约 3 秒内生效（竞价候选快照 TTL≈3s）；改品类只影响之后的匹配，已成交流水不受影响' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 // 生成/轮换验证记录（返回要配置的 TXT 值）
 app.post('/api/publisher/domain-verify/init', publisherOrApiKey, async (req, res) => {
   try {

@@ -32,6 +32,16 @@ code{background:#12141a;padding:1px 5px;border-radius:4px;color:#a5aab5}
  </p>
  </div>
 
+ <div class="card" id="cat">
+ <h3>媒体品类（竞价匹配的成交开关）</h3>
+ <div id="cat-now" class="hint">加载中…</div>
+ <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+ <select id="cat-sel" style="max-width:320px;padding:7px 10px;border:1px solid #2a2e3a;border-radius:8px;background:#12141a;color:#eceef2;font-family:inherit"></select>
+ <button class="b" id="cat-save" onclick="saveCat()">保存品类</button>
+ </div>
+ <p class="hint">品类不是标签而是成交开关：广告主计划按品类定向时，与你的品类无交集就整段不参拍（nbr=2，媒体只会看到 0 填充）。填最接近的；改品类只影响之后的匹配，已成交流水不受影响，约 3 秒内生效。</p>
+ </div>
+
  <div class="card" id="pay">
  <h3>收款信息</h3>
  <!-- 已赚到钱却取不出：此前只有点「申请出款」时才报"请先完善收款信息"，属于碰壁后才提示。这里前置成常驻提醒。 -->
@@ -679,7 +689,30 @@ var _keys = { pk: '', sk: '' };
  : '<span class="hint">这些曝光尚未落到 bid_win_log（还没计胜），收入明细为空。</span>';
  }
  whoami(); loadKey(); loadPay(); loadSettle(); loadPayout(); loadWinNotices(); loadAlerts(); loadRewardSummary();
- loadWh(); loadBa(); loadDv();
+ loadWh(); loadBa(); loadDv(); loadCat();
+ // ── 媒体品类申报（2026-11-20 真实账户走查 P1）：GET/PUT /api/publisher/cat，
+ // 修复「提示去账户与结算补改、页面却无处可改」的死链（注册页 hint 与单元页告警同一承诺）。
+ async function loadCat(){
+ var el = document.getElementById('cat-now'); if (!el) return;
+ if (!whoami()) { el.textContent = '请先登录开发者账号'; return; }
+ var d = await gfetch('/api/publisher/cat');
+ if (d.error) { el.textContent = '读取失败：' + d.error; return; }
+ var sel = document.getElementById('cat-sel');
+ sel.innerHTML = '<option value="">请选择最接近的品类…</option>' + (d.options || []).map(function(o){
+ return '<option value="' + o.value + '"' + (String(d.cat).split(',').indexOf(o.value) >= 0 ? ' selected' : '') + '>' + o.label + '（' + o.value + '）</option>';
+ }).join('');
+ el.innerHTML = '当前申报：<b>' + (d.cat ? d.cat.split(',').map(function(c){ var m=(d.options||[]).find(function(o){return o.value===c;}); return m ? m.label : c; }).join('、') : '（未申报——非「不限」计划不会投你）') + '</b> · 域名 ' + d.domain;
+ }
+ async function saveCat(){
+ if (!whoami()) return alert('请先登录开发者账号');
+ var v = document.getElementById('cat-sel').value;
+ if (!v) return alert('请先选择品类');
+ var r = await fetch('/api/publisher/cat', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ cat: v }) });
+ var d = await r.json().catch(function(){ return {}; });
+ if (!r.ok || !d.ok) return alert('保存失败：' + (d.error || r.status));
+ loadCat();
+ alert('✓ 品类已更新为 ' + d.cat + '——约 3 秒内生效（竞价候选快照 TTL≈3s）');
+ }
  // ── 隐私删除（2026-10-28 接线 POST /api/privacy/delete-device：GDPR/PIPL 数据主体删除权此前仅 curl 可用）──
  async function pvDelete(){
  if (!whoami()) return;

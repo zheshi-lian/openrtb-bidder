@@ -94,6 +94,7 @@ app.get('/api/ad-units/:adunit/snippet', publisherOrApiKey, requireSecretKey, as
     if (req.account.t !== 'admin' && Number(u.visible) === 0) return res.status(404).json({ error: 'ad_unit not found（该单元已被运营下架）' });
     res.json({ ok: true, ad_unit_id: u.ad_unit_id, format: u.format, review_status: String(u.review_status || 'approved'),
       floor_cny: Number(u.floor_cny) || 0, snippet: buildAdUnitSnippet(u),
+      api_snippet: buildApiSnippet(u),
       preview_url: '/unit-preview.html?au=' + encodeURIComponent(u.ad_unit_id) + '&format=' + encodeURIComponent(u.format) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -142,6 +143,37 @@ function buildAdUnitSnippet(u) {
   return `<!-- 声明式接入：广告就渲染在这个 div 的位置（banner / 信息流 / 原生） -->${catNote}
 <div class="ad-slot" data-ad-unit="${adUnitId}" data-format="${fmt}" data-floor="${floor}"${cat ? ' data-cat="' + cat + '"' : ''}></div>
 <script async src="${sdk}"></script>`;
+}
+
+// 纯 API 接入样例（2026-11-20 · AI 编程环境发布方计划）：终端 CLI / 桌面端没有浏览器，
+// 不跑 pub_sdk——一次 POST /ssp/bid 即完成供广告。与 buildAdUnitSnippet 同一权威口径
+// （bidfloor=元/千次、cat 必须带、曝光=GET impTrackers、点击=浏览器打开 clickUrl）。
+// 完整手册 docs/AI-ENV-PUBLISHER-PLAYBOOK-20261120.md；参考实现 sdk/cli-demo/agent-cli-demo.js。
+function buildApiSnippet(u) {
+  const adUnitId = String((u && u.ad_unit_id) || '');
+  const f = Number(u && u.floor_cny);
+  const floor = (Number.isFinite(f) && f >= 0) ? f : 1;
+  const cat = String((u && u.cat) || '').trim().toLowerCase() || 'ai_coding';
+  const catNote = cat ? '' : '\n// ⚠ 该媒体尚未申报品类：先到「账户与结算」补填，否则非「不限」计划不会投你。';
+  return `// 纯 API 接入（Node 18+ 零依赖 · 终端/桌面/AI 编程环境适用）。纪律：
+// bidfloor 单位=元/千次（不是 micros）；曝光=GET impTrackers；
+// 点击=引导用户浏览器打开 clickUrl（/ssp/click 记账后 302 跳落地页），勿在代码内记账（只 204）。${catNote}
+const r = await fetch('${PUBLIC_BASE}/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ id: 'req-1', at: 2, cur: ['CNY'],
+    imp: [{ id: 'imp1', bidfloor: ${floor}, ext: { ad_unit_id: '${adUnitId}', ad_type: 'native', cat: '${cat}' } }],
+    site: { domain: 'your.domain' },
+    device: { ua: 'YourAgent/1.0', os: 'Windows', devicetype: 2, w: 1920, h: 1080 } }) });
+const j = await r.json();
+const b = (j.seatbid || [])[0] && j.seatbid[0].bid[0];
+if (!b) return console.log('no-fill', j.nbr, j.ext && j.ext.hint);
+if (b.ext.adm_type === 'native_json') {
+  const n = JSON.parse(b.adm);              // {title, body, cta, clickUrl, impTrackers}
+  console.log('▸ [赞助·广告]', n.title, '—', n.body, '『' + n.cta + '』');
+  (n.impTrackers || []).forEach(u => fetch(u).catch(() => {}));   // 曝光
+  // 点击：用系统浏览器打开 n.clickUrl（自带 cid/imp/pub，无需拼参）
+} else {
+  console.log('[TEST] 测试位接入成功（au_test_* 恒填充不计费，上线前换真实单元）');
+}`;
 }
 // 版位配置校验（P1）：形态必须在平台形态表内，尺寸必须是 WxH，底价必须在合理区间。
 // 这些值直接决定"这个版位能不能被填充"，必须在创建时就拒绝，而不是等媒体发现 0 填充。

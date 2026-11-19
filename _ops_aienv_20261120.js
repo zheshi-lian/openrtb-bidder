@@ -64,10 +64,14 @@ async function main() {
   }
   const all = await fetch(BASE + '/api/ad-units', { headers: pubH }).then(j2 => (Array.isArray(j2) ? j2 : (j2 && j2.value) || []));
   for (const u of units) {
-    const full = all.find(x => x.ad_unit_id === u.ad_unit_id) || u;
+    const full = all.find(x => x.ad_unit_id === u.ad_unit_id);
+    // ⚠ 真实账户走查教训（2026-11-20）：full 找不到时 id 为 null，PUT /review/null 会返回
+    // {error}（无 ok 字段）——旧判定 `rr.ok !== false` 把失败误报成 approved。必须显式校验。
+    if (!full || !full.id) throw new Error('单元列表取不到数字 id[' + u.ad_unit_id + ']，无法审核');
     if (String(full.review_status) !== 'approved') {
       const rr = await fetch(BASE + '/api/admin/ad-units/' + full.id + '/review', { method: 'PUT', headers: admin, body: JSON.stringify({ review_status: 'approved', review_note: 'AI-ENV 试点自审（AI编程环境发布方接入）' }) }).then(j);
-      log('⑤ 单元审核', u.ad_unit_id, rr.ok !== false ? 'approved' : JSON.stringify(rr));
+      if (!rr.ok) throw new Error('审核失败[' + u.ad_unit_id + ']: ' + JSON.stringify(rr));
+      log('⑤ 单元审核', u.ad_unit_id, 'approved (id=' + full.id + ')');
     } else log('⑤ 单元已审', u.ad_unit_id);
   }
 
