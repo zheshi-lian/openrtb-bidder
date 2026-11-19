@@ -135,7 +135,7 @@
   </div>
 </div>
 
-<script src="/share-card-core.js?v=b5f831fa41"></script>
+<script src="/share-card-core.js?v=a994557f50"></script>
 <script src="/subscribe-card.js?v=59619093c1" data-product="tarot" defer></script>
 <script src="/sitemap.js?v=aacba271d1"></script>
 <script src="/ai-stream.js?v=b1334c0969"></script>
@@ -376,13 +376,17 @@
     }, 500);
     onAllFlipped = function () {
       try { if (typeof window.__tarotMarkSeen === 'function') window.__tarotMarkSeen(drawn[0] ? drawn[0].name : ''); } catch (e) {}
-      // 连续抽牌打卡（2026-11-20 粘性钩子）：本地连续天数，断一天重计；纯展示不改牌
-      //（每日牌仍由日期+设备盐决定）；≥2 天才亮徽标。回访钩子给"明天还想来"一个理由。
-      var streakN = (function () {
+      // 连续抽牌打卡 v2（2026-11-20 粘性钩子）：本地连续天数 + 最近 7 天格子日历。
+      // 纯展示不改牌（每日牌仍由日期+设备盐决定）；hist 保留最近 30 个打卡日期。
+      // 空格即"未点亮的格子"——空格比数字更能制造"明天来补上"的回访动机。
+      var streakInfo = (function () {
         var today = todayStr();
         try {
           var raw = localStorage.getItem('al_tarot_streak');
           var st = raw ? JSON.parse(raw) : null;
+          var hist = (st && Array.isArray(st.hist)) ? st.hist.slice() : [];
+          if (hist.indexOf(today) < 0) hist.push(today);
+          hist = hist.slice(-30);
           var n;
           if (st && st.last === today) n = st.n;               // 今天已计过
           else {
@@ -390,14 +394,31 @@
             var yest = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
             n = (st && st.last === yest) ? (st.n || 0) + 1 : 1;  // 昨天有 → 连续+1，否则重计
           }
-          localStorage.setItem('al_tarot_streak', JSON.stringify({ last: today, n: n }));
+          localStorage.setItem('al_tarot_streak', JSON.stringify({ last: today, n: n, hist: hist }));
           track('tarot_streak', { tool: 'tarot', n: n });
-          return n;
-        } catch (e) { return 1; }
+          return { n: n, hist: hist };
+        } catch (e) { return { n: 1, hist: [today] }; }
       })();
-      var titleTxt = spread === 'daily' ? '今日牌 · ' + drawn[0].name + (drawn[0].reversed ? '（逆位）' : '') : '三牌阵解读';
-      resTitle.innerHTML = titleTxt + (spread === 'daily' && streakN >= 2
-        ? ' <span style="font-size:11px;color:#f3b74f;background:rgba(243,183,79,.12);border:1px solid rgba(243,183,79,.3);border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle;font-weight:600;white-space:nowrap">🔥 连续 ' + streakN + ' 天</span>' : '');
+      resTitle.textContent = spread === 'daily' ? '今日牌 · ' + drawn[0].name + (drawn[0].reversed ? '（逆位）' : '') : '三牌阵解读';
+      if (spread === 'daily') {
+        var cells = '';
+        for (var dd = 6; dd >= 0; dd--) {
+          var dt = new Date(Date.now() - dd * 86400000);
+          var key = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+          var hit = streakInfo.hist.indexOf(key) >= 0;
+          cells += '<span title="' + key + '" style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;text-align:center;font-size:12px;margin:0 3px;'
+            + (hit ? 'background:linear-gradient(135deg,#f3d98b,#a78bfa);color:#241a05;font-weight:700;'
+                   : 'border:1px solid rgba(154,143,184,.4);color:#9a8fb8;')
+            + (dd === 0 ? 'box-shadow:0 0 0 2px rgba(167,139,250,.5);' : '')
+            + '">' + (hit ? '✦' : '·') + '</span>';
+        }
+        var row = document.getElementById('streakRow');
+        if (!row) { row = document.createElement('div'); row.id = 'streakRow'; row.style.cssText = 'text-align:center;margin-top:10px'; resTitle.parentNode.insertBefore(row, resTitle.nextSibling); }
+        row.innerHTML = cells
+          + '<div style="font-size:12px;color:#f3b74f;margin-top:6px;font-weight:600">'
+          + (streakInfo.n >= 2 ? '🔥 连续抽牌 ' + streakInfo.n + ' 天 · 每天一张牌，牌替你记日子' : '今天已打卡 · 明天再来点亮第 2 格')
+          + '</div>';
+      }
       $('again').textContent = spread === 'daily' ? '✨ 再抽一次今日牌' : '✨ 再抽一次阵型';
       reading.textContent = '正在解读…';
       resCard.classList.add('on');
@@ -499,13 +520,17 @@
     x.fillText('T A R O T', cx, cy + h * 0.30);
   }
   function drawArt(x, zone) {
-    // 产品自有绘制：三牌阵 = 三张迷你卡；单牌 = 一张大卡
+    // 产品自有绘制：三牌阵 = 三张迷你卡；单牌 = 一张大卡。
+    // 2026-11-20 v1.1.0：坐标全部改 zone 相对（此前硬编码 y=500/690 是 3:4 布局，
+    // 9:16 竖版艺术区下移后会错位）；两套 ratio 通用。
     if (drawn.length > 1) {
-      var cw = 190, ch = 300, gap = 60, x0 = zone.W / 2 - (cw * 3 + gap * 2) / 2 + cw / 2;
+      var cw = Math.min(190, zone.h * 0.56), ch = cw * 1.58, gap = 56;
+      var x0 = zone.cx - (cw * 3 + gap * 2) / 2 + cw / 2;
+      var cardCy = zone.cy - zone.h * 0.06;
       var labs = ['过去', '现在', '未来'];
-      for (var k = 0; k < 3; k++) drawMiniCard(x, x0 + k * (cw + gap), 500, cw, ch, drawn[k] ? drawn[k].sym : '✦', labs[k]);
+      for (var k = 0; k < 3; k++) drawMiniCard(x, x0 + k * (cw + gap), cardCy, cw, ch, drawn[k] ? drawn[k].sym : '✦', labs[k]);
       x.fillStyle = '#c4b5fd'; x.font = '600 26px system-ui'; x.textAlign = 'center';
-      x.fillText(drawn.map(function (c) { return c.name + (c.reversed ? '（逆）' : ''); }).join(' · '), zone.W / 2, 690);
+      x.fillText(drawn.map(function (c) { return c.name + (c.reversed ? '（逆）' : ''); }).join(' · '), zone.cx, zone.cy + zone.h * 0.46);
     } else {
       var c0 = drawn[0] || {};
       drawMiniCard(x, zone.cx, zone.cy, zone.w * 0.68, zone.h * 0.84, c0.sym || '🔮', (c0.name || '塔罗') + (c0.reversed ? ' · 逆位' : ' · 正位'));
@@ -517,6 +542,7 @@
     var c0 = drawn[0] || {};
     ShareCard.render({
       tool: 'tarot',
+      ratio: '9:16',   // 2026-11-20：竖版 1080×1920，适配手机壁纸/朋友圈竖图（memory 旧 backlog 落地）
       eyebrow: 'A I 塔 罗 · ' + (isThree ? '三 牌 阵' : '每 日 一 抽'),
       title: isThree ? '过 去 · 现 在 · 未 来' : (c0.name || '塔罗') + (c0.reversed ? '（逆）' : ''),
       meta: todayStr() + ' · ' + (isThree
