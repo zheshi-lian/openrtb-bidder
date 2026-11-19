@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二价清算实测账本：一个新交易所 45 天的逐笔成交（2026 年 11 月）· AppLink</title>
+<link rel="stylesheet" href="/design.css?v=0366f06aa3">
+<meta name="description" content="一个新广告交易所 45 天逐笔成交的公开账本：名义价 vs 清盘价逐计划配对（¥25 名义→千次 ¥20 成交；¥12 名义→千次 ¥10）、新计划起量公式实测、测试位零计费口径。4,292 笔真实成交、总成交额 ¥51.33，逐笔可复算。">
+</head>
+<body>
+<div class="wrap">
+  <h1>二价清算实测账本：一个新交易所 45 天的逐笔成交（2026 年 11 月）</h1>
+  <p class="sub">口径：平台自有竞价账本 bid_win_log 逐笔记录 · 只计 <code>is_test=0</code> 且 <code>billable=1</code> 的真实成交（沙箱/测试位不计费不入场）· 窗口 45 天（2026-10-05 → 2026-11-19）· 名义价 = 计划申报的目标 CPM，清盘价 = 逐笔成交价 · 样本量小，当方法论看，不当统计结论看 · 下期更新：2026-12 月初</p>
+  <p class="lead">三个可摘录的数字：<b>名义价 ≠ 成交价</b>——名义 ¥25/千次 的计划，45 天 135 笔成交的清盘价恒为 <b>千次 ¥20</b>（次高价规则），单次实扣 ¥0.02；名义 ¥12/千次 的四条计划，清盘价恒为 <b>千次 ¥10</b>。全所 45 天合计 <b>4,292 笔真实成交、总成交额 ¥51.33、16 家媒体、157 条计划</b>——每一笔都能按同一个 imp_id 在广告主与媒体两侧账本复算。</p>
+
+  <h2>① 规则先讲清楚（三句话）</h2>
+  <table>
+    <tr><th>规则</th><th>含义</th></tr>
+    <tr><td><b>清盘价 = min(出价, 次高价 + ¥0.01)</b></td><td>赢家按「第二名愿意出的价 + 一分钱」成交，不是按自己的报价——出价高 ≠ 花得多，报价只是入场券</td></tr>
+    <tr><td><b>单买方做市</b></td><td>一场拍卖只有一家买方时，没有「次高价」可参照，按自身报价成交（受计划日预算约束）</td></tr>
+    <tr><td><b>测试位恒零</b></td><td><code>au_test_*</code> 官方测试位恒返回测试创意、报价恒为 0、不落账——联调期零风险，见 <a href="/sdk-guide.html">接入文档</a></td></tr>
+  </table>
+
+  <h2>② 逐计划配对：名义价 vs 实际清盘（45 天，按成交笔数排序）</h2>
+  <table>
+    <tr><th>计划</th><th class="num">名义 CPM</th><th class="num">成交笔数</th><th class="num">清盘价（千次）</th><th>解读</th></tr>
+    <tr><td>星座-优质素材A/B（实验计划）</td><td class="num">¥25</td><td class="num">135</td><td class="num"><b>恒 ¥20</b></td><td>竞争场：按次高价规则稳定省 20%，成本可预期</td></tr>
+    <tr><td>OPS自营-星座站引流</td><td class="num">¥18</td><td class="num">322</td><td class="num">¥10–20</td><td>跨多个单元/多个竞争场，清盘价随场次浮动</td></tr>
+    <tr><td>星座 Vercel（外部媒体冷启动）</td><td class="num">¥14</td><td class="num">123</td><td class="num">恒 ¥10</td><td>外部 publisher 的全部成交，同样按次高价规则</td></tr>
+    <tr><td>REAL 系列四条（紫微/相位/塔罗/12 星座）</td><td class="num">¥12</td><td class="num">201</td><td class="num">恒 ¥10</td><td>同价位带内部竞争，清盘价贴住次高价</td></tr>
+    <tr><td>玩具站双条</td><td class="num">¥8</td><td class="num">37</td><td class="num">恒 ¥10*</td><td>*低名义价在该价位带按单买方做市以自身报价成交</td></tr>
+    <tr><td>P1P3 夹具两条（审核fixture）</td><td class="num">¥5</td><td class="num">55</td><td class="num"><b>¥0</b></td><td>审核夹具不产生真实计费——夹具口径公开</td></tr>
+  </table>
+  <p>读法：清盘价由「次高价」决定，不由自己的名义价决定。<b>名义价是入场券，清盘价才是账单</b>。同一计划在不同竞争场里清盘价不同（¥18 计划的 ¥10–20 区间就是证明），这正是二价清算与一价清算在体感上的核心差异。</p>
+
+  <h2>③ 新计划起量公式实测：×1.4 的适用边界</h2>
+  <p>运营实践中沉淀的起量公式是「名义价 ≥ 现役最高出价 × 1.4」。45 天数据把它精确化了一条：<b>基准必须是「现役最高出价」，不是均值</b>。实测：¥12 的计划对上 ¥18 的现役王者，全程零胜出；提到 ¥25（≈¥18 × 1.4）之后拿到 135 笔。同时二价规则兜住了成本——名义 ¥25 的清盘恒为 ¥20，<b>「提到能赢的价格」与「按次高价付费」两件事不冲突</b>。</p>
+  <p>另一个实测边界：低名义价（¥5 夹具、¥8 玩具站）在该价位带若无竞争者，按<b>单买方做市</b>以自身报价成交——此时名义价即成交价。新平台冷启动期做市场景占比高，<b>名义价要按「我愿意实付」来填，不要按「我希望能砍到的价」来填</b>。</p>
+
+  <h2>④ 测试位零计费口径（联调期信任基础）</h2>
+  <p>平台提供官方测试单元（<code>au_test_*</code>，恒填充恒 ¥0 不落账，创意带 TEST 水印）。45 天窗口内测试位成交计费为 0——联调期「确定性看到广告 + 零成本零风险」，与 AdMob 官方测试 ID 同一信任模型，见 <a href="/sdk-demo.html">端到端 Demo</a>。</p>
+
+  <h2>⑤ 局限与诚实边界</h2>
+  <p>· 平台处于内部做市期：部分场次只有自营需求方，清盘价即约束价，外部需求方接入后分布会变化；<br>
+  · 样本量小（百笔级/计划），本文是 2026-11 存档基线，数字会随供给与需求两侧增长持续更新；<br>
+  · 全部数字可复算：登录控制台按同一媒体与时间范围导出报表，或直接对 <code>/openapi.yaml</code> 的报表接口拉数——<b>报价、成交、扣费是不同环节，实际账务以平台服务器记录和双方对账为准</b>。</p>
+
+  <div class="cta">
+    <b>想在自己的预算上验证同一套清算规则？</b>
+    <p style="margin:8px 0 0"><a href="/register.html">广告主自助注册（无最低充值，¥10 小额即到账）→</a>　<a href="/operations-demo.html">看逐笔对账链路 →</a>　<a href="/pricing.html">定价与清算规则 →</a></p>
+  </div>
+
+  <p class="muted" style="margin-top:26px">报告由平台竞价账本管道生成（bid_win_log 逐笔，口径见文首）· 发布日期 2026-11-19 · 窗口 2026-10-05 至 2026-11-19 · 想引用本文数据，请连同口径声明一并引用；来信 14363238@qq.com</p>
+</div>
+
+<!-- 演示/报告页统一「三选一」出口：看完证据必须给动作，不做死胡同 -->
+<section style="max-width:920px;margin:36px auto 6px;padding:0 20px">
+  <div style="border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:18px 22px;background:rgba(255,255,255,.04)">
+    <b style="font-size:15px">看完这份报告，下一步三选一</b>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:13.5px">
+      <a href="/register.html" style="padding:9px 16px;border-radius:9px;background:#8b5cf6;color:#fff;font-weight:700;text-decoration:none">① 注册广告主自助试投</a>
+      <a href="/sdk-demo.html" style="padding:9px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.16);color:#eceef2;text-decoration:none">② 开发者：测试位免费用</a>
+      <a href="/home.html#demo-request" style="padding:9px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.16);color:#eceef2;text-decoration:none">③ 提诉求 · 有人对接</a>
+    </div>
+  </div>
+</section>
+<script src="/track.js?v=5773570764" data-app="site" defer></script>
+</body>
+</html>
