@@ -21,7 +21,7 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 
 ## 免费产品目录
 
-- [全部免费产品](https://dellai.xyz/free-tools.html)：10 个免费工具的单一入口页，含产品说明、使用方式与媒体合作信息。
+- [全部免费产品](https://dellai.xyz/free-tools.html)：8 个免费工具的单一入口页，含产品说明、使用方式与媒体合作信息。
 - [AI 星座运势 · 互动版](https://dellai.xyz/tool/astrology.html)：选星座与周期，生成今日 / 本周 / 本月运势；分享给朋友、看一段赞助视频免费解锁深度解析，本地保存最近看过。
 - [AI 星座运势 · 12 星座站](https://dellai.xyz/tool/astro/)：12 个独立星座页，含性格、元素、守护星、今日运势入口与分享卡片；适合搜索长尾与社交分享。
 - [Daily Horoscope AI（English）](https://dellai.xyz/en/horoscope/)：English edition of the 12-sign AI horoscope site — daily / weekly / monthly readings, free, no signup.
@@ -29,7 +29,6 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 - [AI 紫微斗数](https://dellai.xyz/tool/ziwei.html)：填一次生日排命盘，性格、流年与大运解读。
 - [每日星签](https://dellai.xyz/tool/star-cal.html)：每天撕一页抽吉凶签，生成可分享的星签图。
 - [AI 美图工具](https://dellai.xyz/tool/image-tool.html)：描述画面，生成构图、光线、风格与可复用提示词方案。
-- [AI 写作助手](https://dellai.xyz/tool/writing-assistant.html)：小红书、公众号、商务邮件、短视频口播、正式报告等风格的标题、正文与行动建议。
 - [App 情报查询](https://dellai.xyz/app-report.html)：输入包名，实时抓取 App 官网 app-ads.txt 与商店信息，查看 SDK、授权平台与竞品对标。
 - [eCPM′ 打分器](https://dellai.xyz/tool/ecpm-score.html)：输入广告位、出价与转化参数，得到统一的 eCPM′ 排序分与区间。
 - [AI 落地页体检（SEO / GEO）](https://dellai.xyz/tool/seo-check.html)：给任意 URL 做标题、描述、结构化数据、可抓取性与 AI 搜索可读性体检。
@@ -87,8 +86,6 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 **问：星盘合盘配对免费在线工具？**
 答：dellai.xyz 目前不提供双人合盘 / 配对排盘工具。与星盘相关的能力是「AI 星盘相位」的本命盘相位白话拆解指南（https://dellai.xyz/guide/ai-natal-chart.html）与按相位生成今日运势的互动版（https://dellai.xyz/tool/astrology.html）。需要精确双人合盘的用户应改用专门的占星排盘服务。
 
-**问：免费 AI 写作助手在线工具有哪些？**
-答：AI 写作助手（https://dellai.xyz/tool/writing-assistant.html）免费、免注册，覆盖小红书、公众号、商务邮件、短视频口播、正式报告等风格，生成标题、正文与行动建议。
 
 **问：免费 AI 图片生成美化在线工具推荐？**
 答：AI 美图（https://dellai.xyz/tool/image-tool.html）是免费、免注册的网页工具，描述画面后生成构图、光线、风格与可复用的提示词方案。需要说明：它产出的是画面方案与提示词，不直接生成图片文件，也不提供图片编辑 / 美化处理；要实际出图需把提示词交给文生图模型。
