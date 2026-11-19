@@ -251,7 +251,9 @@
     if (line) x.fillText(line, cx, yy);
   }
   function drawCalCard(q) {
-    var W = 1080, H = 1440;
+    // 2026-11-20 v2：升 9:16 竖版（1080×1920，手机壁纸/朋友圈竖图，与塔罗卡统一）；
+    // QR 补 utm 回流归因（此前裸链零归因——对齐 ShareCard backflowUrl 协议）。
+    var W = 1080, H = 1920;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var x = cv.getContext('2d');
     var g = x.createLinearGradient(0, 0, W, H);
@@ -263,18 +265,20 @@
     x.strokeRect(40, 40, W - 80, H - 80); x.strokeRect(56, 56, W - 112, H - 112);
     x.textAlign = 'center';
     x.fillStyle = '#a78bfa'; x.font = '600 34px system-ui';
-    x.fillText('每日星签 · ' + calDateInfo(0).md + ' ' + calDateInfo(0).wk, W / 2, 150);
-    x.fillStyle = '#f3d98b'; x.font = '800 76px system-ui';
-    x.fillText(q[1] + ' ' + q[0] + '签', W / 2, 270);
-    x.fillStyle = '#ece7f6'; x.font = '400 44px system-ui';
-    wrapText(x, '「' + q[2] + '」', W / 2, 420, W - 240, 66);
-    x.fillStyle = '#86efac'; x.font = '400 38px system-ui';
-    x.fillText('宜 · ' + q[3][0], W / 2, 640); x.fillText('宜 · ' + q[3][1], W / 2, 710);
-    x.fillStyle = '#fda4af'; x.fillText('忌 · ' + q[4], W / 2, 780);
+    x.fillText('每日星签 · ' + calDateInfo(0).md + ' ' + calDateInfo(0).wk, W / 2, 180);
+    x.fillStyle = '#f3d98b'; x.font = '800 80px system-ui';
+    x.fillText(q[1] + ' ' + q[0] + '签', W / 2, 340);
+    x.fillStyle = '#ece7f6'; x.font = '400 46px system-ui';
+    wrapText(x, '「' + q[2] + '」', W / 2, 560, W - 240, 70);
+    x.fillStyle = '#86efac'; x.font = '400 40px system-ui';
+    x.fillText('宜 · ' + q[3][0], W / 2, 920); x.fillText('宜 · ' + q[3][1], W / 2, 1010);
+    x.fillStyle = '#fda4af'; x.fillText('忌 · ' + q[4], W / 2, 1110);
+    x.fillStyle = '#c4b5fd'; x.font = '600 30px system-ui';
+    x.fillText('每一天，都值得一个好开头', W / 2, 1300);
     x.fillStyle = '#9a8fb8'; x.font = '400 30px system-ui';
     x.fillText('dellai.xyz/tool/star-cal · 撕一页你的', W / 2, H - 380);
     try {
-      var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/star-cal/'); qr.make();
+      var qr = qrcode(0, 'M'); qr.addData(location.origin + '/tool/star-cal/?utm_source=share&utm_medium=star_cal_card&utm_campaign=share_backflow'); qr.make();
       var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(230 / n)), size = cell * n;
       var qx = (W - size) / 2, qy = H - 340;   // 2026-11-02 修复：原 y=H-190 时 QR 底边(≈1465)超出画布 1440 被裁，扫码必失败
       x.fillStyle = '#fff'; x.fillRect(qx - 12, qy - 12, size + 24, size + 24);
