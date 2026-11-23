@@ -841,13 +841,13 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
     // convs 只计点击归因转化（view-through 另见归因页口径）。
     const [[mk]] = await pool.query(`
       SELECT
-        (SELECT COUNT(*) FROM bid_win_log WHERE is_test=0 AND billable=1) imps,
+        (SELECT COUNT(*) FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1) imps,
         (SELECT COUNT(*) FROM conv_log WHERE type='click'
-           AND imp_id IN (SELECT imp_id FROM bid_win_log WHERE is_test=0 AND billable=1)) clicks,
+           AND imp_id IN (SELECT imp_id FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1)) clicks,
         (SELECT COUNT(*) FROM conv_log WHERE type='conversion'
-           AND imp_id IN (SELECT imp_id FROM bid_win_log WHERE is_test=0 AND billable=1)
+           AND imp_id IN (SELECT imp_id FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1)
            AND imp_id IN (SELECT imp_id FROM conv_log WHERE type='click')) convs,
-        (SELECT COALESCE(SUM(price_micros),0) FROM bid_win_log WHERE is_test=0 AND billable=1) gross_micros`);
+        (SELECT COALESCE(SUM(price_micros),0) FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1) gross_micros`);
     const agg = rows.reduce((a, r) => ({
       impressions: a.impressions + Number(r.impressions || 0), spend: a.spend + Number(r.spend_micros || 0),
       clicks: a.clicks + Number(r.clicks || 0), conversions: a.conversions + Number(r.conversions || 0),
@@ -1381,7 +1381,7 @@ app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async
       FROM adv_campaign a
       LEFT JOIN (
         SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
-        FROM bid_win_log WHERE is_test=0 AND billable=1 GROUP BY campaign_id
+        FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1 GROUP BY campaign_id
       ) b ON b.campaign_id = a.id
       LEFT JOIN (
         SELECT campaign_id,
@@ -1420,7 +1420,7 @@ app.get('/api/advertiser/settlement', security.requireAuth('admin', 'advertiser'
       COALESCE(cv.clicks,0) clicks,
       COALESCE(cv.conversions,0) conversions
       FROM adv_campaign c
-      LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent FROM bid_win_log WHERE is_test=0 AND billable=1 GROUP BY campaign_id) b ON b.campaign_id=c.id
+      LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1 GROUP BY campaign_id) b ON b.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, SUM(type='click') clicks, SUM(type='conversion') conversions, SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) amount FROM conv_log GROUP BY campaign_id) cv ON cv.campaign_id=c.id
       WHERE c.advertiser=? AND c.is_test=0 AND COALESCE(c.deleted,0)=0 ORDER BY c.id DESC`, [adv]);
     let totalSpent = 0, totalGmv = 0;
@@ -1946,7 +1946,7 @@ app.get('/api/advertiser/overview', security.requireAuth('admin', 'advertiser'),
         FROM adv_ledger WHERE billable=1 AND insufficient=0 GROUP BY imp_id, req_id
       ) l ON l.imp_id=w.imp_id AND l.req_id=w.req_id
       JOIN adv_campaign a ON a.id=w.campaign_id
-      WHERE a.advertiser LIKE ? AND w.billable=1 AND w.is_test=0
+      WHERE a.advertiser LIKE ? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL)
         AND w.traffic_class NOT IN ('unknown','internal')
         -- 2026-11-20 窗口语义统一：滚动 NOW()-7d（横跨 8 个自然日）改为"最近 7 个自然日（含
         -- 今天，截至当前）"——与 /trend、/performance 三端点同窗口，"逐日合计=KPI"才严格成立。
@@ -1989,7 +1989,7 @@ app.get('/api/advertiser/trend', security.requireAuth('admin', 'advertiser'), as
     const [imp] = await pool.query(`
       SELECT DATE(w.created_at) d, COUNT(DISTINCT w.imp_id) imp, COALESCE(SUM(w.price_micros),0) spend
       FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
-      WHERE a.advertiser LIKE ? AND w.is_test=0 AND w.billable=1
+      WHERE a.advertiser LIKE ? AND (w.is_test=0 OR w.is_test IS NULL) AND w.billable=1
         -- 2026-11-20 口径对齐：排除 unknown/internal，与 /overview 严格同口径（逐日合计=KPI 总数），
         -- 此前趋势含内网行，趋势合计 ≠ 概览 KPI，广告主对不上账。
         AND w.traffic_class NOT IN ('unknown','internal')
@@ -2046,7 +2046,7 @@ app.get('/api/advertiser/campaign-metrics', security.requireAuth('admin', 'adver
              COALESCE(cv.conversions,0) conversions
       FROM adv_campaign a
       LEFT JOIN (SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
-                 FROM bid_win_log WHERE is_test=0 AND billable=1
+                 FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1
                    -- 2026-11-20 口径对齐：与 overview/performance 同口径（自然日窗口 + 排内网行）
                    AND traffic_class NOT IN ('unknown','internal')
                    AND created_at >= CURDATE() - INTERVAL ? DAY AND created_at <= NOW()

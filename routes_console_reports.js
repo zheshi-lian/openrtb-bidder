@@ -39,14 +39,14 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
       FROM adv_campaign c
       LEFT JOIN (SELECT campaign_id, SUM(p) filled_micros, COUNT(*) impressions FROM (
                    SELECT campaign_id, req_id, MAX(price_micros) p FROM bid_win_log
-                    WHERE billable=1 AND is_test=0 GROUP BY campaign_id, req_id) x GROUP BY campaign_id) t ON t.campaign_id=c.id
+                    WHERE billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY campaign_id, req_id) x GROUP BY campaign_id) t ON t.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, COUNT(*) clicks FROM conv_log WHERE type='click' GROUP BY campaign_id) k ON k.campaign_id=c.id
       LEFT JOIN (SELECT campaign_id, COUNT(*) conversions FROM conv_log WHERE type='conversion' GROUP BY campaign_id) v ON v.campaign_id=c.id
       ORDER BY c.id DESC LIMIT 50`);
     // 曝光/应收按拍卖（req_id）去重：重试重放会换 imp_id，按行计数会把一场拍卖算成多次
     const [[tot]] = await pool.query(
       `SELECT COALESCE(SUM(p),0) AS gross_micros, COUNT(*) AS impressions FROM (
-         SELECT req_id, MAX(price_micros) p FROM bid_win_log WHERE billable=1 AND is_test=0 GROUP BY req_id) t`);
+         SELECT req_id, MAX(price_micros) p FROM bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY req_id) t`);
     const [[conv]] = await pool.query("SELECT COALESCE(SUM(type='conversion'),0) AS conversions, COALESCE(SUM(type='click'),0) AS clicks FROM conv_log");
     // S2S_GRANTED / GRANTED / CLIENT_CLAIM_... 都算数：旧写法只等值匹配 'GRANTED'，报表恒为 0
     const [[rw]] = await pool.query("SELECT COALESCE(SUM(status LIKE '%GRANTED%'),0) AS granted, COALESCE(SUM(status LIKE 'REJECT%'),0) AS rejected, COUNT(*) AS total FROM reward_log");
@@ -61,14 +61,14 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
     const [todayRows] = await pool.query(
       `SELECT COUNT(*) AS impressions, COALESCE(SUM(p),0) AS gross_micros FROM (
          SELECT req_id, MAX(price_micros) p FROM bid_win_log
-          WHERE billable=1 AND is_test=0 AND DATE(created_at)=CURDATE() GROUP BY req_id) t`);
+          WHERE billable=1 AND (is_test=0 OR is_test IS NULL) AND DATE(created_at)=CURDATE() GROUP BY req_id) t`);
     // SSP 全局账本 + 分媒体账本：改为从 DB 实时聚合。
     // 原先用进程内对象 sspLedger/pubLedger —— 重启即清零、与 DB 数字对不上，本质是"内存假账"。
     const [sspAgg] = await pool.query(`
       SELECT COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross,
              COALESCE(SUM(ROUND(w.price_micros * COALESCE(p.payout_rate,0.7))),0) payout
       FROM (SELECT publisher AS pub, req_id, MAX(price_micros) price_micros FROM bid_win_log
-             WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) w
+             WHERE billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY publisher, req_id) w
       LEFT JOIN publishers p ON p.domain=w.pub`);
     const ssp = { wins: Number(sspAgg[0].wins) || 0, grossMicros: Number(sspAgg[0].gross) || 0, payoutMicros: Number(sspAgg[0].payout) || 0 };
     const [pubAgg] = await pool.query(`
@@ -77,7 +77,7 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
              COALESCE(SUM(ROUND(w.price_micros * COALESCE(p.payout_rate,0.7))),0) payout,
              COALESCE(k.clicks,0) clicks, COALESCE(v.conversions,0) conversions
       FROM (SELECT publisher, req_id, MAX(price_micros) price_micros FROM bid_win_log
-             WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) w
+             WHERE billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY publisher, req_id) w
       LEFT JOIN publishers p ON p.domain=w.publisher
       LEFT JOIN (SELECT w2.publisher publisher, COUNT(*) clicks FROM conv_log c JOIN bid_win_log w2 ON w2.imp_id=c.imp_id WHERE c.type='click' GROUP BY w2.publisher) k ON k.publisher=w.publisher
       LEFT JOIN (SELECT w3.publisher publisher, COUNT(*) conversions FROM conv_log c3 JOIN bid_win_log w3 ON w3.imp_id=c3.imp_id WHERE c3.type='conversion' GROUP BY w3.publisher) v ON v.publisher=w.publisher
@@ -101,7 +101,7 @@ app.get('/api/console/overview', security.requireAuth('admin'), async (_, res) =
 });
 
 // ===== 运营台趋势（2026-11-05 走查 P2：运营台此前 0 张时序图，广告主侧 trend 端点同款思路）=====
-// 生产链路（billable=1 且 is_test=0）按日聚合：胜出次数 / 消耗 / 分成 / 平台毛利 / 点击 / 转化。
+// 生产链路（billable=1 且 is_test 非测）按日聚合：胜出次数 / 消耗 / 分成 / 平台毛利 / 点击 / 转化。
 // 供给端组织口径与 /api/console/overview 的 ssp 聚合一致（req_id 去重、payout 按 publisher 费率）。
 app.get('/api/console/trend', security.requireAuth('admin'), async (req, res) => {
   try {
@@ -110,7 +110,7 @@ app.get('/api/console/trend', security.requireAuth('admin'), async (req, res) =>
       SELECT DATE(w.created_at) d, COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross,
              COALESCE(SUM(ROUND(w.price_micros * COALESCE(p.payout_rate,0.7))),0) payout
       FROM (SELECT publisher, req_id, MAX(price_micros) price_micros, MAX(created_at) created_at
-             FROM bid_win_log WHERE billable=1 AND is_test=0
+             FROM bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL)
                AND created_at > NOW() - INTERVAL ? DAY
              GROUP BY publisher, req_id, DATE(created_at)) w
       LEFT JOIN publishers p ON p.domain=w.publisher

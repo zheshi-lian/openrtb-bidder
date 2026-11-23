@@ -42,13 +42,13 @@ const REASON_HINT = noBid.REASON_HINT;
 // ── 指标字典（C5）：每个指标的口径 / 分子分母 / 数据源 ─────────────────────────
 const METRIC_DICT = {
   bid_requests: { label: '竞价请求', formula: 'COUNT(DISTINCT req_id) FROM bid_req_log', source: 'bid_req_log', note: '一个 req_id = 一次竞价；压测/重试重复打分只算一次（仍含 test_requests）' },
-  wins: { label: '胜出/成交', formula: 'COUNT(DISTINCT req_id) FROM bid_win_log WHERE billable=1', source: 'bid_win_log', note: '按拍卖去重；只有真实链路且已确认计费才 billable=1（重放行 billable=0）' },
+  wins: { label: '胜出/成交', formula: 'COUNT(DISTINCT req_id) FROM bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL)', source: 'bid_win_log', note: '按拍卖去重；只有真实链路且已确认计费才 billable=1（重放行 billable=0）' },
   win_rate: { label: '胜出率', formula: 'wins / bid_requests', source: 'bid_req_log / bid_win_log', note: '分母含所有请求；纯自营 DSP 时会接近 100%' },
   fill_rate: { label: '填充率', formula: 'wins / bid_requests', source: 'bid_req_log / bid_win_log', note: '真实市场 30%~90%；恒为 100% 属异常（可能空 adm 假填充）' },
   empty_adm_rate: { label: '空素材率', formula: 'adm 为空的成交 / 成交', source: 'bid_win_log.ext + pub_sdk collapse 事件', note: '>0 即代表"记账了但用户什么都没看到"' },
   // 2026-11-19 口径拆分：胜出（服务端发标）≠ 曝光（客户端渲染）。以前两者混用一个数字，
   // 「曝光」列其实是胜出数，覆盖率低就被误读成投放失效。三个指标分开定义。
-  impressions: { label: '发标（已计费）', formula: 'COUNT(bid_win_log WHERE billable=1)', source: 'bid_win_log', note: '服务端已发标并计费，不等于客户端真的渲染了' },
+  impressions: { label: '发标（已计费）', formula: 'COUNT(bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL))', source: 'bid_win_log', note: '服务端已发标并计费，不等于客户端真的渲染了' },
   impressions_confirmed: { label: '确认曝光', formula: 'COUNT(bid_win_log WHERE imp_seen_at IS NOT NULL OR viewable IS NOT NULL)', source: 'bid_win_log', note: '客户端回过曝光信标（st=render 或旧版 vw）才算曝光成立' },
   impression_coverage: { label: '曝光覆盖率', formula: 'impressions_confirmed / impressions', source: 'bid_win_log', note: '投放链路是否跑通；<50% 先查 SDK 是否加载/是否被拦截' },
   viewable_impressions: { label: '可见曝光', formula: 'COUNT(omid_event WHERE viewable=1)', source: 'omid_event', note: '需 SDK 上报 OMID 事件；未接入时为 0，不做推测。bid_win_log.viewable=1 是 MRC 信标口径，两者不可混算' },

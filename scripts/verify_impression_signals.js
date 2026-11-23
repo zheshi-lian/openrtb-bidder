@@ -267,6 +267,8 @@ check('真频次 reach/frequency 排除重放/测试/演示（不能拿"机器�
 });
 check('控制台/平台概览与广告主报表的金额同样只认 billable=1', () => {
   const cr = read('routes_console_reports.js');
+  const crBare = (cr.match(/bid_win_log WHERE is_test=0 AND billable=1/g) || []).length;
+  if (crBare > 0) throw new Error('routes_console_reports 仍有未兼容 NULL 的 is_test 过滤（' + crBare + '）');
   must(cr, 'WHERE bwl.billable=1 AND (bwl.is_test=0 OR bwl.is_test IS NULL)', '素材/计划报表口径');
   must(cr, 'GROUP BY bwl.creative_id', '素材报表');
   must(cr, 'GROUP BY bwl.campaign_id', '计划报表');
@@ -275,7 +277,9 @@ check('控制台/平台概览与广告主报表的金额同样只认 billable=1'
   must(po, 'billable=1 AND (is_test=0 OR is_test IS NULL)', '24h 胜出只算计费行');
   const ac = read('routes_advertiser_console.js');
   must(ac, 'WHERE billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY campaign_id', '计划列表花费口径');
-  must(ac, 'SUM(price_micros) spent FROM bid_win_log WHERE is_test=0 AND billable=1', '生命周期花费口径');
+  must(ac, 'SUM(price_micros) spent FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1', '生命周期花费口径');
+  const acBare = (ac.match(/bid_win_log WHERE is_test=0 AND billable=1(?! AND \(w\.is_test)/g) || []).length;
+  if (acBare > 0) throw new Error('routes_advertiser_console 仍有未兼容 NULL 的 is_test 过滤（' + acBare + '）');
   must(ac, 'JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1', '留存 Cohort 花费口径');
 });
 check('媒体收入明细（imp_ids 查询）不返回未计费/测试曝光', () => {
