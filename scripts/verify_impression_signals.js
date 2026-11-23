@@ -329,5 +329,50 @@ check('广告主洞察与报表同口径（billable + is_test 兼容 NULL）', (
   if (n < 2) throw new Error('insights.agg / groupBy 缺少 is_test 过滤（' + n + '/2）');
 });
 
+check('身份视图 / 数据合作社 / 媒体对账的设备数排除空 device_id', () => {
+  const ac = read('routes_attribution_console.js');
+  must(ac, "COUNT(DISTINCT CASE WHEN device_id<>'' THEN device_id END) devices", '身份视图独立设备');
+  const dc = read('data_coop.js');
+  must(dc, "COUNT(DISTINCT CASE WHEN w.device_id<>'' THEN w.device_id END) devices", '数据合作社设备数');
+  const dp = read('data_pipeline.js');
+  must(dp, 'COUNT(DISTINCT CASE WHEN w.device_id<>', '媒体对账独立设备（排除空设备）');
+  must(dp, 'THEN w.device_id END) devs', '媒体对账独立设备别名');
+  if (/COUNT\(DISTINCT (w\.)?device_id\)/.test(ac + dc + dp)) {
+    throw new Error('仍存在把空串当一台设备去重的 COUNT(DISTINCT device_id)（会把 reach 多算 1、频次压低）');
+  }
+});
+check('对账两端同为生产口径：胜出侧排除 is_test，账本侧只认 billable=1 且非不可偿付', () => {
+  const dp = read('data_pipeline.js');
+  must(dp, 'WHERE a.advertiser=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND ', '广告主对账营收侧');
+  must(dp, 'WHERE w.publisher=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND ', '媒体对账营收侧');
+  const rr = read('routes_reconciliation.js');
+  must(rr, 'FROM adv_ledger WHERE DATE(created_at)=? AND billable=1 AND insufficient=0', '日对账账本侧');
+  must(rr, 'FROM bid_win_log WHERE DATE(created_at)=? AND billable=1 AND (is_test=0 OR is_test IS NULL)', '日对账营收侧');
+});
+check('IMPRESSIONS 目标进度与 pacing 同口径（测试链路不消耗展示目标）', () => {
+  const pc = read('pacing.js');
+  must(pc, 'COALESCE(billable,1)=1 AND (is_test=0 OR is_test IS NULL) AND created_at >= CURDATE()', 'pacing 今日展示数');
+  const ac = read('routes_advertiser_console.js');
+  must(ac, 'COALESCE(billable,1)=1 AND (is_test=0 OR is_test IS NULL) AND created_at >= CURDATE()', '进度展示同口径');
+});
+check('增长 Agent / 案例 / 漏斗 / 收入明细的胜出侧都排除 is_test', () => {
+  const ag = read('routes_agent.js');
+  const n = (ag.match(/billable\s*=\s*1 AND \(w\.is_test=0 OR w\.is_test IS NULL\)/g) || []).length
+    + (ag.match(/billable=1 AND \(is_test=0 OR is_test IS NULL\)/g) || []).length;
+  if (n < 6) throw new Error('routes_agent 仍有未排除 is_test 的胜出聚合（' + n + '/6）');
+  must(read('case_study.js'), 'WHERE billable=1 AND (is_test=0 OR is_test IS NULL)', '案例概览');
+  must(read('routes_growth_sop.js'), 'billable=1 AND (is_test=0 OR is_test IS NULL) THEN price_micros', 'SOP 漏斗消耗');
+  must(read('routes_product_events.js'), 'billable=1 AND (is_test=0 OR is_test IS NULL) AND product_key', '产品收入');
+  must(read('routes_console_reports.js'), 'billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY DATE(created_at)', '归因日序列');
+});
+
+check('模型负样本 / 创意闭环节奏 / 受众分布只取生产链路', () => {
+  must(read('bid_model.js'), 'billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at < NOW()-INTERVAL 30 MINUTE', '负样本扫描');
+  const cl = read('creative_loop.js');
+  const n = (cl.match(/is_test=0 OR (b\.)?is_test IS NULL/g) || []).length;
+  if (n < 2) throw new Error('创意闭环的近 3 天曝光速度仍含测试流量（' + n + '/2）');
+  must(read('routes_advertiser_extra.js'), 'w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL)', '受众分布');
+});
+
 console.log(`\n通过 ${pass} / 失败 ${fail}`);
 process.exit(fail ? 1 : 0);

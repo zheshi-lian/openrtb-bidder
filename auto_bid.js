@@ -214,7 +214,7 @@ class AutoBid {
          LEFT JOIN (SELECT imp_id, SUM(type='conversion') AS conversions,
                            SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) AS gmv
                       FROM conv_log GROUP BY imp_id) x ON x.imp_id = w.imp_id
-        WHERE w.campaign_id = ? AND w.billable = 1 AND w.created_at >= NOW() - INTERVAL ? DAY
+        WHERE w.campaign_id = ? AND w.billable = 1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at >= NOW() - INTERVAL ? DAY
         GROUP BY h, f, ct`, [campaignId, days]);
     const totalImpr = rows.reduce((s, r) => s + (Number(r.impressions) || 0), 0);
     const totalConv = rows.reduce((s, r) => s + (Number(r.conversions) || 0), 0);

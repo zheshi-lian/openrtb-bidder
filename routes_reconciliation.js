@@ -815,8 +815,11 @@ const RECON_DIR = path.join(__dirname, 'reports');
 try { fs.mkdirSync(RECON_DIR, { recursive: true }); } catch (e) {}
 // 应收(adv_ledger) vs 已投放(bid_win_log) 按计划聚合，diff≠0 即账实不符
 async function buildReconciliation(dateStr) {
-  const [ledger] = await pool.query('SELECT campaign_id, COUNT(*) n, SUM(charge_micros) charged FROM adv_ledger WHERE DATE(created_at)=? GROUP BY campaign_id', [dateStr]);
-  const [wins] = await pool.query("SELECT campaign_id, COUNT(*) n, SUM(price_micros) served FROM bid_win_log WHERE DATE(created_at)=? AND billable=1 GROUP BY campaign_id", [dateStr]);
+  // 应收只认账本终态（billable=1 且非不可偿付）：billable=0 的历史孤儿行仍带 charge_micros 快照，
+  // 直接 SUM 会把"已隔离、未真正扣款"的金额算进应收。
+  const [ledger] = await pool.query('SELECT campaign_id, COUNT(*) n, SUM(charge_micros) charged FROM adv_ledger WHERE DATE(created_at)=? AND billable=1 AND insufficient=0 GROUP BY campaign_id', [dateStr]);
+  // 已投放同样只算生产链路：is_test=1 的胜出在账本侧是零金额（测试链路），混进来会造成假差异。
+  const [wins] = await pool.query("SELECT campaign_id, COUNT(*) n, SUM(price_micros) served FROM bid_win_log WHERE DATE(created_at)=? AND billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY campaign_id", [dateStr]);
   const wMap = new Map(wins.map(w => [Number(w.campaign_id), w]));
   const rows = []; let totalServed = 0, totalCharged = 0;
   const allIds = new Set([...ledger.map(l => Number(l.campaign_id)), ...wins.map(w => Number(w.campaign_id))]);

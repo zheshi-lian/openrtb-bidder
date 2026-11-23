@@ -190,7 +190,7 @@ module.exports = function register(ctx) {
       const dim = async (col) => {
         const [rows] = await pool.query(
           // 限定 w. 前缀：bid_win_log 与 adv_campaign 都有 os/country 列，不限定会报 "Column 'os' ... is ambiguous"
-          `SELECT w.${col} k, COUNT(*) n FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id WHERE a.advertiser LIKE ? AND w.${col}<>'' GROUP BY w.${col} ORDER BY n DESC LIMIT 15`,
+          `SELECT w.${col} k, COUNT(*) n FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id WHERE a.advertiser LIKE ? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.${col}<>'' GROUP BY w.${col} ORDER BY n DESC LIMIT 15`,
           [adv]);
         return rows.map(r => ({ key: r.k, count: Number(r.n) }));
       };

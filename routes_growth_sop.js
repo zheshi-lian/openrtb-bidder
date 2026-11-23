@@ -105,7 +105,7 @@ module.exports = function register(ctx) {
     const since = new Date(Date.now() - days * 86400000);
     const sinceStr = since.toISOString().slice(0, 19).replace('T', ' ');
     const wl = Array.isArray(srcWl) && srcWl.length ? srcWl : [UTM_SOURCE];
-    const [win] = await q('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN billable=1 THEN price_micros ELSE 0 END),0) AS spend FROM bid_win_log WHERE campaign_id=? AND created_at>=?', [campaignId, sinceStr]);
+    const [win] = await q('SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN billable=1 AND (is_test=0 OR is_test IS NULL) THEN price_micros ELSE 0 END),0) AS spend FROM bid_win_log WHERE campaign_id=? AND created_at>=?', [campaignId, sinceStr]);
     const [clk] = await q("SELECT COUNT(*) AS n FROM conv_log WHERE campaign_id=? AND type='click' AND created_at>=?", [campaignId, sinceStr]);
     // 触点源三层准入（确定性口径）：
     //  ① utm 源：reg_utm_campaign=sop_smb 且 reg_utm_source ∈ 白名单（自投/内容渠道/互推）

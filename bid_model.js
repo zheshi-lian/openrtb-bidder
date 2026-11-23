@@ -91,7 +91,8 @@ async function sweepNegatives() {
   if (!pool) return;
   try {
     const [rows] = await pool.query(
-      "SELECT imp_id, campaign_id, feat FROM bid_win_log WHERE model_trained=0 AND feat IS NOT NULL AND created_at < NOW()-INTERVAL 30 MINUTE AND imp_id NOT IN (SELECT imp_id FROM conv_log WHERE type='conversion') LIMIT 200");
+      // 只从生产链路取负样本：测试/零金额曝光不该被学成"不会转化"
+      "SELECT imp_id, campaign_id, feat FROM bid_win_log WHERE model_trained=0 AND feat IS NOT NULL AND billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at < NOW()-INTERVAL 30 MINUTE AND imp_id NOT IN (SELECT imp_id FROM conv_log WHERE type='conversion') LIMIT 200");
     for (const r of rows) {
       const fx = safeJson(r.feat);
       if (Array.isArray(fx)) train(Number(r.campaign_id) || 0, fx, 0);

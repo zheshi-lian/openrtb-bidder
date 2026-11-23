@@ -1258,7 +1258,7 @@ app.get('/api/campaign/:id/bid-insight', security.requireAuth('admin', 'advertis
     let impressions_progress = null;
     if (String(c.goal_type || '').toUpperCase() === 'IMPRESSIONS' && Number(c.target_impressions) > 0) {
       const [[ti]] = await pool.query(
-        'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND COALESCE(billable,1)=1 AND created_at >= CURDATE()', [id]).catch(() => [[]]);
+        'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND COALESCE(billable,1)=1 AND (is_test=0 OR is_test IS NULL) AND created_at >= CURDATE()', [id]).catch(() => [[]]);
       impressions_progress = { today: Number(ti && ti.n) || 0, target: Number(c.target_impressions) };
     }
     res.json({
@@ -1798,6 +1798,7 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
         `SELECT w.campaign_id, COUNT(*) wins, COALESCE(SUM(w.price_micros),0) micros
          FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
          WHERE a.advertiser = ? AND w.created_at >= CURDATE() - INTERVAL ? DAY AND w.created_at <= NOW() AND w.billable=1
+           AND (w.is_test=0 OR w.is_test IS NULL)
            AND w.traffic_class = 'internal'
          GROUP BY w.campaign_id ORDER BY micros DESC LIMIT 50`, [adv, days - 1]);
       internal_spend.by_campaign = (irows || []).map(r => ({
@@ -2158,19 +2159,19 @@ app.get('/api/advertiser/cohort', security.requireAuth('admin', 'advertiser'), a
         // 近似 eCPI：同期该广告主总消耗 / 当日付费用户数（口径已标注，不用于赔付）
         const [sp] = await pool.query(`SELECT DATE(w.created_at) AS d, COALESCE(SUM(w.price_micros),0) AS spend_micros
           FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
-          WHERE a.advertiser = ? AND w.billable = 1 AND w.created_at > NOW() - INTERVAL 120 DAY
+          WHERE a.advertiser = ? AND w.billable = 1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at > NOW() - INTERVAL 120 DAY
           GROUP BY DATE(w.created_at)`, [adv]);
         const spendByDay = {}; sp.forEach(r => { spendByDay[String(r.d)] = Number(r.spend_micros) || 0; });
         gmvSpendApprox = { spendByDay };
         approxEcpI = true;
       } else {
         const [sp] = await pool.query(`SELECT co.cohort_day AS cohort_day, COALESCE(SUM(w.price_micros),0) AS spend_micros
-          FROM (${cohortSql}) co JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1 AND w.created_at >= co.cohort_day
+          FROM (${cohortSql}) co JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at >= co.cohort_day
           GROUP BY co.cohort_day`, cohortParams);
         sp.forEach(r => { spendMap[String(r.cohort_day)] = Number(r.spend_micros) || 0; });
         const [gp] = await pool.query(`SELECT co.cohort_day AS cohort_day, COALESCE(SUM(c.amount),0) AS gmv
           FROM (${cohortSql}) co
-          JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1 AND w.created_at >= co.cohort_day
+          JOIN bid_win_log w ON w.device_id=co.device_id AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at >= co.cohort_day
           JOIN conv_log c ON c.imp_id=w.imp_id AND c.type='conversion' AND c.created_at >= co.cohort_day
           GROUP BY co.cohort_day`, cohortParams);
         gp.forEach(r => { gmvMap[String(r.cohort_day)] = Number(r.gmv) || 0; });

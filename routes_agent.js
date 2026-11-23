@@ -60,7 +60,7 @@ module.exports = function register(ctx) {
          FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
          LEFT JOIN (SELECT imp_id, SUM(type='click') AS clicks, SUM(type='conversion') AS conversions
                       FROM conv_log GROUP BY imp_id) c ON c.imp_id = w.imp_id
-        WHERE a.advertiser = ? AND w.billable = 1
+        WHERE a.advertiser = ? AND w.billable = 1 AND (w.is_test=0 OR w.is_test IS NULL)
           AND w.created_at >= NOW() - INTERVAL ? DAY
         GROUP BY w.campaign_id`, [advertiser, Number(days) || 7]);
     const m = {};
@@ -86,7 +86,7 @@ module.exports = function register(ctx) {
       const [rows] = await pool.query(
         `SELECT a.id,a.name,a.status,a.review_status,a.budget_micros,a.app_category,a.bid_strategy,a.bid_value,a.target_cpm_micros,a.attribution_partner,a.landing_url
            FROM adv_campaign a LEFT JOIN (SELECT campaign_id, COUNT(*) AS wins FROM bid_win_log
-             WHERE created_at >= NOW() - INTERVAL 7 DAY AND billable=1 GROUP BY campaign_id) w ON w.campaign_id=a.id
+             WHERE created_at >= NOW() - INTERVAL 7 DAY AND billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY campaign_id) w ON w.campaign_id=a.id
           WHERE a.advertiser = ? ORDER BY (w.wins IS NULL) DESC, (a.status=1) DESC, a.id DESC LIMIT 1`, [advertiser]);
       camp = rows && rows[0] || null;
       if (!camp) return null;
@@ -286,7 +286,7 @@ module.exports = function register(ctx) {
           `SELECT COUNT(*) wins, COALESCE(SUM(f.imp_id IS NOT NULL),0) covered
              FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
              LEFT JOIN bid_win_ai_feature f ON f.imp_id=w.imp_id
-            WHERE a.advertiser=? AND w.billable=1 AND w.created_at >= NOW() - INTERVAL 7 DAY`, [acct]);
+            WHERE a.advertiser=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at >= NOW() - INTERVAL 7 DAY`, [acct]);
         const wins = Number(cv && cv[0] && cv[0].wins) || 0;
         const covered = Number(cv && cv[0] && cv[0].covered) || 0;
         if (wins >= 20) {
@@ -391,7 +391,7 @@ module.exports = function register(ctx) {
     // 单位：bid_win_log.price_micros 是【单次成交成本】（micros），CPM(元) = micros/1000（与 insights.agg 的 cpm 同口径）。
     try {
       const [rows] = await pool.query(
-        'SELECT COALESCE(AVG(price_micros),0) AS v FROM (SELECT price_micros FROM bid_win_log WHERE billable=1 AND created_at >= NOW() - INTERVAL 7 DAY ORDER BY price_micros DESC LIMIT 200) t');
+        'SELECT COALESCE(AVG(price_micros),0) AS v FROM (SELECT price_micros FROM bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at >= NOW() - INTERVAL 7 DAY ORDER BY price_micros DESC LIMIT 200) t');
       const v = Number(rows && rows[0] && rows[0].v) || 0;
       return v > 0 ? Math.round(v) : 8000000; // 返回 micros；换算 CPM 在调用处 /1000
     } catch (e) { return 8000000; }
@@ -479,7 +479,7 @@ module.exports = function register(ctx) {
       const noWin = await q(
         `SELECT a.advertiser, COUNT(*) AS n FROM adv_campaign a
            LEFT JOIN (SELECT campaign_id, COUNT(*) AS wins FROM bid_win_log
-             WHERE created_at >= NOW() - INTERVAL 7 DAY AND billable=1 GROUP BY campaign_id) w ON w.campaign_id=a.id
+             WHERE created_at >= NOW() - INTERVAL 7 DAY AND billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY campaign_id) w ON w.campaign_id=a.id
           WHERE a.status=1 AND w.wins IS NULL GROUP BY a.advertiser ORDER BY n DESC LIMIT 10`);
       if (noWin.length) items.push({ sev: 'warn', type: 'NO_WIN',
         title: noWin.length + ' 个广告主有在投计划但近 7 天没量',
@@ -499,7 +499,7 @@ module.exports = function register(ctx) {
       const idle = await q(
         `SELECT DISTINCT a.advertiser FROM adv_campaign a WHERE a.advertiser <> ''
            AND NOT EXISTS (SELECT 1 FROM bid_win_log w JOIN adv_campaign a2 ON a2.id=w.campaign_id
-             WHERE a2.advertiser=a.advertiser AND w.billable=1 AND w.created_at >= NOW() - INTERVAL 7 DAY)
+             WHERE a2.advertiser=a.advertiser AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at >= NOW() - INTERVAL 7 DAY)
           LIMIT 10`);
       if (idle.length) items.push({ sev: 'info', type: 'IDLE',
         title: idle.length + ' 个广告主近 7 天零消耗',

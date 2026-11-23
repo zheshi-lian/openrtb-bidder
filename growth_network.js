@@ -261,7 +261,7 @@ async function swapDelivered(swapId) {
   if (!s) return null;
   const count = async (cid) => {
     if (!cid) return { impressions: 0, spend_micros: 0 };
-    const [[r]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) spend FROM bid_win_log WHERE campaign_id=? AND billable=1', [Number(cid)]);
+    const [[r]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) spend FROM bid_win_log WHERE campaign_id=? AND billable=1 AND (is_test=0 OR is_test IS NULL)', [Number(cid)]);
     return { impressions: Number(r.n) || 0, spend_micros: Number(r.spend) || 0 };
   };
   const a = await count(s.a_campaign_id), b = await count(s.b_campaign_id);

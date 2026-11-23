@@ -298,7 +298,7 @@ async function explain(campaignId) {
   const [[c]] = await pool.query('SELECT * FROM adv_campaign WHERE id=?', [Number(campaignId)]);
   if (!c) return null;
   const [[d]] = await pool.query("SELECT COALESCE(SUM(micros),0) spent FROM daily_spend WHERE campaign_id=? AND d>=DATE_SUB(CURDATE(), INTERVAL 1 DAY)", [Number(campaignId)]).catch(() => [[{ spent: 0 }]]);
-  const [[perf]] = await pool.query('SELECT COUNT(*) imps, COALESCE(SUM(price_micros),0) spend FROM bid_win_log WHERE campaign_id=? AND billable=1', [Number(campaignId)]);
+  const [[perf]] = await pool.query('SELECT COUNT(*) imps, COALESCE(SUM(price_micros),0) spend FROM bid_win_log WHERE campaign_id=? AND billable=1 AND (is_test=0 OR is_test IS NULL)', [Number(campaignId)]);
   const [[cv]] = await pool.query("SELECT COUNT(*) n FROM conv_log WHERE campaign_id=? AND type='conversion'", [Number(campaignId)]);
   const start = Number(c.start_date) || 0, end = Number(c.end_date) || 0;
   const now = Date.now();

@@ -343,7 +343,7 @@ module.exports = function register(ctx) {
       const [rev] = await pool.query(`
         SELECT product_key, SUM(price_micros) micros, COUNT(*) wins
         FROM bid_win_log
-        WHERE publisher=? AND billable=1 AND product_key<>'' AND created_at>=?
+        WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL) AND product_key<>'' AND created_at>=?
         GROUP BY product_key`, [pub, since + ' 00:00:00']);
       const revByApp = {};
       for (const r of rev) {

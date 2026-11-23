@@ -318,7 +318,7 @@ class InsightEngine {
            JOIN adv_campaign ca ON ca.id = w.campaign_id
            JOIN bid_win_ai_feature a ON a.imp_id = w.imp_id
            LEFT JOIN (SELECT DISTINCT imp_id FROM conv_log WHERE type='conversion') c ON c.imp_id = w.imp_id
-          WHERE ca.advertiser = ? AND w.billable = 1 AND a.task_completion_depth IS NOT NULL
+          WHERE ca.advertiser = ? AND w.billable = 1 AND (w.is_test=0 OR w.is_test IS NULL) AND a.task_completion_depth IS NOT NULL
             AND w.created_at >= NOW() - INTERVAL ? DAY`, [adv, d]);
     } catch (e) { return { ok: false, error: e.message }; }
     const pts = (rows || []).map(r => ({ depth: Number(r.depth) || 0, conv: Number(r.converted) ? 1 : 0 }));

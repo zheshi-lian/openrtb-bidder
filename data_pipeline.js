@@ -69,7 +69,7 @@ const METRIC_DICT = {
   reward_granted: { label: '奖励发放成功', formula: 'COUNT(reward_log WHERE status=OK/GRANTED)', source: 'reward_log', note: '与完播数之比即 grant_rate' },
   reward_grant_rate: { label: '发奖成功率', formula: 'granted / complete', source: 'reward_log / vast_event', note: '<95% 属资损信号（用户看完没拿到奖励）' },
   nb_rate: { label: '空拍率', formula: 'no-bid 请求 / 请求', source: 'bid_req_log + bid_win_log', note: '健康度三指标之一' },
-  unique_devices: { label: '独立设备', formula: 'COUNT(DISTINCT device_id)', source: 'bid_win_log', note: '与曝光数之比≈1 说明 identity graph 未合并任何标识' },
+  unique_devices: { label: '独立设备', formula: "COUNT(DISTINCT CASE WHEN device_id<>'' THEN device_id END)", source: 'bid_win_log', note: '空 device_id 不计入；与曝光数之比≈1 说明 identity graph 未合并任何标识' },
   frequency: { label: '人均频次', formula: 'impressions / unique_devices', source: 'bid_win_log', note: '恒为 1 是 identity graph 空转的信号，不是"用户不重复"' },
 };
 
@@ -337,7 +337,7 @@ module.exports = function register(ctx) {
          FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
          LEFT JOIN (SELECT imp_id, SUM(type='click') clicks, SUM(type='conversion') conversions FROM conv_log GROUP BY imp_id) c
                 ON c.imp_id=w.imp_id
-        WHERE a.advertiser=? AND w.billable=1 AND w.created_at > NOW() - INTERVAL ? DAY
+        WHERE a.advertiser=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND w.created_at > NOW() - INTERVAL ? DAY
         GROUP BY COALESCE(NULLIF(w.${dim},''),'(未知)') ORDER BY impressions DESC LIMIT 200`,
       [adv, days]);
     if (rows === null) return res.json({ ok: false, error: 'QUERY_FAILED', hint: '该维度列可能不存在，请改用 dim=site' });
@@ -417,8 +417,9 @@ module.exports = function register(ctx) {
     const cond = day ? 'DATE(w.created_at)=?' : 'w.created_at > NOW() - INTERVAL 7 DAY';
     const args = day ? [dom, day] : [dom];
     const [win, conv, pubRow] = await Promise.all([
-      one('SELECT COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross, COUNT(DISTINCT w.imp_id) imps, COUNT(DISTINCT w.device_id) devs FROM bid_win_log w WHERE w.publisher=? AND w.billable=1 AND ' + cond, args),
-      one("SELECT SUM(c.type='click') clicks, SUM(c.type='conversion') convs FROM conv_log c JOIN bid_win_log w ON w.imp_id=c.imp_id WHERE w.publisher=? AND w.billable=1 AND " + cond, args),
+      // 空 device_id（未识别设备）不计入独立设备，避免把 reach 多算 1 台
+      one('SELECT COUNT(*) wins, COALESCE(SUM(w.price_micros),0) gross, COUNT(DISTINCT w.imp_id) imps, COUNT(DISTINCT CASE WHEN w.device_id<>\'\' THEN w.device_id END) devs FROM bid_win_log w WHERE w.publisher=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND ' + cond, args),
+      one("SELECT SUM(c.type='click') clicks, SUM(c.type='conversion') convs FROM conv_log c JOIN bid_win_log w ON w.imp_id=c.imp_id WHERE w.publisher=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND " + cond, args),
       one('SELECT COALESCE(payout_rate,0.7) rate FROM publishers WHERE domain=?', [dom]),
     ]);
     const reqRow = await one('SELECT COUNT(DISTINCT req_id) n FROM bid_req_log WHERE publisher=? AND (is_test=0 OR is_test IS NULL)' + (day ? ' AND DATE(created_at)=?' : ' AND created_at > NOW() - INTERVAL 7 DAY'), day ? [dom, day] : [dom]);
@@ -453,9 +454,9 @@ module.exports = function register(ctx) {
     const dayCond = day ? 'DATE(w.created_at)=?' : 'w.created_at > NOW() - INTERVAL 7 DAY';
     const args = day ? [adv, day] : [adv];
     const [win, led, conv] = await Promise.all([
-      one('SELECT COUNT(*) wins, COALESCE(SUM(w.price_micros),0) spend, COUNT(DISTINCT w.imp_id) imps FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id WHERE a.advertiser=? AND w.billable=1 AND ' + dayCond, args),
+      one('SELECT COUNT(*) wins, COALESCE(SUM(w.price_micros),0) spend, COUNT(DISTINCT w.imp_id) imps FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id WHERE a.advertiser=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND ' + dayCond, args),
       one('SELECT COALESCE(SUM(l.charge_micros),0) charge, COUNT(*) rows_n FROM adv_ledger l JOIN adv_campaign a ON a.id=l.campaign_id WHERE a.advertiser=? AND l.billable=1 AND ' + (day ? 'DATE(l.created_at)=?' : 'l.created_at > NOW() - INTERVAL 7 DAY'), args),
-      one("SELECT SUM(c.type='click') clicks, SUM(c.type='conversion') convs, COALESCE(SUM(CASE WHEN c.type='conversion' THEN c.amount ELSE 0 END),0) gmv FROM conv_log c JOIN bid_win_log w ON w.imp_id=c.imp_id JOIN adv_campaign a ON a.id=w.campaign_id WHERE a.advertiser=? AND w.billable=1 AND " + dayCond, args),
+      one("SELECT SUM(c.type='click') clicks, SUM(c.type='conversion') convs, COALESCE(SUM(CASE WHEN c.type='conversion' THEN c.amount ELSE 0 END),0) gmv FROM conv_log c JOIN bid_win_log w ON w.imp_id=c.imp_id JOIN adv_campaign a ON a.id=w.campaign_id WHERE a.advertiser=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) AND " + dayCond, args),
     ]);
     const spend = D(win.spend), charge = D(led.charge);
     res.json({
@@ -581,7 +582,7 @@ module.exports = function register(ctx) {
     if (!dom) return res.status(400).json({ error: 'publisher 必填' });
     const p = await one('SELECT domain,name,payee_name,payee_account,bank_name,status FROM publishers WHERE domain=?', [dom]);
     const ready = !!(p && p.payee_account);
-    const wins = await one('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) g FROM bid_win_log WHERE publisher=? AND billable=1 AND created_at > NOW() - INTERVAL 30 DAY', [dom]);
+    const wins = await one('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) g FROM bid_win_log WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at > NOW() - INTERVAL 30 DAY', [dom]);
     res.json({
       ok: true, publisher: dom,
       payee_ready: ready,

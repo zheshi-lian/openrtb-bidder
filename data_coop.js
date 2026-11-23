@@ -65,9 +65,9 @@ async function aggregate(pool, { industry = '' } = {}) {
     const ph = active.map(() => '?').join(',');
     const [rows] = await pool.query(
       `SELECT s.store_industry industry, COUNT(DISTINCT w.publisher) pubs, COUNT(*) imps,
-              COUNT(DISTINCT w.device_id) devices, AVG(s.ad_sdk_count) avg_ad_sdk
+              COUNT(DISTINCT CASE WHEN w.device_id<>'' THEN w.device_id END) devices, AVG(s.ad_sdk_count) avg_ad_sdk
        FROM bid_win_log w LEFT JOIN app_sdk_intel s ON s.publisher=w.publisher
-       WHERE w.publisher IN (${ph}) AND w.billable=1 AND w.is_test=0
+       WHERE w.publisher IN (${ph}) AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL)
        GROUP BY s.store_industry HAVING devices >= ? ORDER BY imps DESC`,
       active.concat([MIN_BUCKET]));
     const out = rows.map(r => ({

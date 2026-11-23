@@ -156,7 +156,7 @@ app.get('/api/console/report/attribution', publisherOrApiKey, async (req, res) =
     if (req.account && req.account.t === 'publisher') pub = req.account.s;
     const cond = pub ? ' WHERE publisher=? AND created_at > NOW()-INTERVAL ? DAY' : ' WHERE created_at > NOW()-INTERVAL ? DAY';
     const params = pub ? [pub, days] : [days];
-    const [imp] = await pool.query('SELECT DATE(created_at) d, COUNT(DISTINCT req_id) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log' + cond + ' AND billable=1 GROUP BY DATE(created_at) ORDER BY d', params);
+    const [imp] = await pool.query('SELECT DATE(created_at) d, COUNT(DISTINCT req_id) wins, COALESCE(SUM(price_micros),0) gross FROM bid_win_log' + cond + ' AND billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY DATE(created_at) ORDER BY d', params);
     const [clk] = await pool.query("SELECT DATE(created_at) d, COALESCE(SUM(type='click'),0) clicks, COALESCE(SUM(type='conversion'),0) conv, COALESCE(SUM(amount),0) amt FROM conv_log" + cond + ' GROUP BY DATE(created_at) ORDER BY d', params);
     res.json({ days, publisher: pub || 'all', impressions: imp, conversions: clk });
   } catch (e) { res.status(500).json({ error: e.message }); }

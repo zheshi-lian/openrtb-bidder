@@ -300,7 +300,7 @@ async function runCycle(deps, opts) {
   if (cfg.relative_gate) {
     try {
       const [[dv]] = await pool.query(
-        'SELECT COUNT(*) n FROM bid_win_log b JOIN adv_campaign a ON a.id=b.campaign_id WHERE a.advertiser=? AND b.created_at > NOW() - INTERVAL 3 DAY', [camp.advertiser]).catch(() => [[{ n: 0 }]]);
+        'SELECT COUNT(*) n FROM bid_win_log b JOIN adv_campaign a ON a.id=b.campaign_id WHERE a.advertiser=? AND b.billable=1 AND (b.is_test=0 OR b.is_test IS NULL) AND b.created_at > NOW() - INTERVAL 3 DAY', [camp.advertiser]).catch(() => [[{ n: 0 }]]);
       const [[dc]] = await pool.query(
         "SELECT COUNT(*) n FROM creatives WHERE campaign_id=? AND creative_status='approved'", [campaignId]).catch(() => [[{ n: 0 }]]);
       const daily = (Number(dv && dv.n) || 0) / 3;
@@ -370,7 +370,7 @@ async function runCycle(deps, opts) {
     let etaDays = null, dailyImps = null;
     try {
       const [[cv]] = await pool.query(
-        'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND created_at > NOW() - INTERVAL 3 DAY', [campaignId]).catch(() => [[{ n: 0 }]]);
+        'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND billable=1 AND (is_test=0 OR is_test IS NULL) AND created_at > NOW() - INTERVAL 3 DAY', [campaignId]).catch(() => [[{ n: 0 }]]);
       const n3 = Number(cv && cv.n) || 0;
       dailyImps = +(n3 / 3).toFixed(1);
       if (preview.length && dailyImps > 0) {

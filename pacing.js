@@ -290,7 +290,8 @@ async function todayImps(campaignId) {
   try {
     if (!pool) return 0;
     const [[r]] = await pool.query(
-      'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND COALESCE(billable,1)=1 AND created_at >= CURDATE()',
+      // 与真实扣费同口径：测试链路零金额记账（账本 billable=0），不能消耗 IMPRESSIONS 目标
+      'SELECT COUNT(*) n FROM bid_win_log WHERE campaign_id=? AND COALESCE(billable,1)=1 AND (is_test=0 OR is_test IS NULL) AND created_at >= CURDATE()',
       [campaignId]);
     return Number(r.n) || 0;
   } catch (e) { return 0; }

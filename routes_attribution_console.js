@@ -247,7 +247,8 @@ function mount(c) {
       // 频次/覆盖只算真实投放（2026-11-19）：billable=0 重放行、测试链路、demo/internal/bot
       // 都不是真实受众——混进来会把"人均曝光"和"收益"同时抬高，媒体据此调频控就是错的。
       const [[agg]] = await pool.query(
-        `SELECT COUNT(*) imps, COUNT(DISTINCT device_id) devices, COALESCE(SUM(p),0) gross FROM (
+        // 空 device_id（未识别设备）不是一个用户，否则会把 reach 多算 1 台、频次压低
+        `SELECT COUNT(*) imps, COUNT(DISTINCT CASE WHEN device_id<>'' THEN device_id END) devices, COALESCE(SUM(p),0) gross FROM (
            SELECT req_id, MAX(price_micros) p, MAX(device_id) device_id FROM bid_win_log
             WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL)
               AND IFNULL(traffic_class,'') NOT IN ('demo','internal','bot')

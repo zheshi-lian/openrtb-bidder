@@ -50,6 +50,7 @@ async function discoverSubjects(pool, limit) {
             COUNT(DISTINCT w.ad_unit_id) units, MAX(w.created_at) last_at, COUNT(DISTINCT w.campaign_id) camps
      FROM bid_win_log w
      WHERE w.publisher IS NOT NULL AND w.publisher <> '' AND w.billable=1
+       AND (w.is_test=0 OR w.is_test IS NULL)
      GROUP BY w.publisher ORDER BY wins DESC, gross_micros DESC LIMIT ?`,
     [Math.max(1, Math.min(20, Number(limit) || 5))]).then(r => r[0]).catch(() => []);
   return rows.filter(r => Number(r.wins) > 0);
@@ -70,7 +71,7 @@ async function caseFacts(pool, row) {
 
   // 形态分布 + AI 原生位占比
   const fmtDist = await all(`SELECT ad_format, COUNT(*) n, SUM(price_micros) price_micros
-                             FROM bid_win_log WHERE publisher=? AND billable=1 GROUP BY ad_format ORDER BY n DESC`, [dom]);
+                             FROM bid_win_log WHERE publisher=? AND billable=1 AND (is_test=0 OR is_test IS NULL) GROUP BY ad_format ORDER BY n DESC`, [dom]);
   const aiDist = fmtDist.filter(r => AI_NATIVE.indexOf(String(r.ad_format)) >= 0);
   const aiWins = aiDist.reduce((a, r) => a + Number(r.n), 0);
 
@@ -81,7 +82,7 @@ async function caseFacts(pool, row) {
   const cross = await all(
     `SELECT c.advertiser adv, COUNT(*) n FROM bid_win_log w
      JOIN adv_campaign c ON c.id = w.campaign_id
-     WHERE w.publisher=? AND w.billable=1 GROUP BY c.advertiser ORDER BY n DESC`, [dom]);
+     WHERE w.publisher=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL) GROUP BY c.advertiser ORDER BY n DESC`, [dom]);
   const crossN = cross.reduce((a, r) => a + Number(r.n), 0);
   const topBuyer = cross[0] || null;
 
@@ -157,7 +158,7 @@ async function buildCases(pool, opts) {
 /** 全站概览（案例页顶部一句话要用真数，不用"数千万"这类形容词） */
 async function overview(pool) {
   const one = async (sql, args) => (await pool.query(sql, args || []).then(r => r[0]).catch(() => []))[0] || {};
-  const w = await one('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) price_micros, COUNT(DISTINCT publisher) pubs, COUNT(DISTINCT campaign_id) camps FROM bid_win_log WHERE billable=1');
+  const w = await one('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) price_micros, COUNT(DISTINCT publisher) pubs, COUNT(DISTINCT campaign_id) camps FROM bid_win_log WHERE billable=1 AND (is_test=0 OR is_test IS NULL)');
   const conv = await one("SELECT COUNT(*) n, COALESCE(SUM(type='conversion'),0) conv FROM conv_log");
   const ai = await one('SELECT COUNT(*) n, COUNT(DISTINCT moment) moments FROM bid_win_ai_feature');
   const fmtRow = await one('SELECT COUNT(DISTINCT ad_format) n FROM bid_win_log');

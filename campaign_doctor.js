@@ -41,7 +41,7 @@ class CampaignDoctor {
   async metricsByDays(cid, days, offsetDays) {
     const [rows] = await this.pool.query(
       `SELECT COUNT(*) AS impressions, COALESCE(SUM(w.price_micros),0)/1e6 AS spend_cny
-         FROM bid_win_log w WHERE w.campaign_id=? AND w.billable=1
+         FROM bid_win_log w WHERE w.campaign_id=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL)
            AND w.created_at < NOW() - INTERVAL ? DAY
            AND w.created_at >= NOW() - INTERVAL ? DAY`,
       [cid, offsetDays + days, offsetDays]);
@@ -67,7 +67,7 @@ class CampaignDoctor {
   async lifetime(cid) {
     const [rows] = await this.pool.query(
       `SELECT COALESCE(SUM(price_micros),0)/1e6 AS spend_cny, MIN(created_at) AS first_ts
-         FROM bid_win_log w WHERE w.campaign_id=? AND w.billable=1`, [cid]);
+         FROM bid_win_log w WHERE w.campaign_id=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL)`, [cid]);
     const r = rows[0] || {};
     const days = r.first_ts ? Math.max(1, Math.ceil((Date.now() - new Date(r.first_ts).getTime()) / 86400000)) : 0;
     return { spend_cny: Number(r.spend_cny) || 0, age_days: days };
