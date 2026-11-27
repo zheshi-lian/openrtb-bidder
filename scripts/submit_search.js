@@ -19,6 +19,14 @@
 
 const fs = require('fs');
 const path = require('path');
+// 2026-11-28：轻量读 .env（仓库无 dotenv 依赖）——BAIDU_TOKEN 配进 .env 即自动生效
+try {
+  const envTxt = fs.readFileSync(path.resolve(__dirname, '..', '.env'), 'utf8');
+  envTxt.split(/\r?\n/).forEach((line) => {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].trim();
+  });
+} catch (e) {}
 
 const SITE = 'https://dellai.xyz';
 const HOST = 'dellai.xyz';
