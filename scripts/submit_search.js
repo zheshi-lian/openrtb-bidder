@@ -89,6 +89,12 @@ async function submitBaidu(urls) {
   });
   const body = (await res.text()).slice(0, 800);
   console.log(`[Baidu] ${res.status} ${res.statusText} ${body}`);
+  // 2026-11-28 走查：over quota 持续出现 ≠ 当日配额用完——百度对未验证站点/低权重新站
+  // 直接回 over quota（配额可为 0）。排查顺序：①ziyuan.baidu.com 站点是否已验证
+  // ②面板「普通收录」日配额显示值 ③site 参数与验证域名是否一致（BAIDU_SITE 可覆盖）。
+  if (/over quota/.test(body)) {
+    console.log('[Baidu] 提示：若多日持续 over quota，先在 ziyuan.baidu.com 确认站点验证状态与「普通收录」日配额（未验证站点配额为 0）');
+  }
   if (!res.ok) throw new Error('Baidu submission failed');
 }
 

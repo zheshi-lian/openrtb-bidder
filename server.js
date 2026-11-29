@@ -153,6 +153,9 @@ const _aiCrawlLog = (function () {
         const hit = _crawlers.find(c => ua.toLowerCase().indexOf(c.name.toLowerCase()) >= 0);
         if (hit) {
           const url = String(req.originalUrl || req.url || '').slice(0, 256);
+          // 2026-11-28 走查：扫描器常用 AI 爬虫 UA 伪装探测 /.env /.git/config 等敏感路径，
+          // 混进台账让「真爬虫来访」分析被噪音淹没（11-15 停访假象的成因之一）。探针路径不记。
+          if (/^\/\.(env|git|aws)|secrets\.json|firebase|\/config\.json/i.test(url)) { next(); return; }
           const hour = new Date().toISOString().slice(0, 13).replace(/[-:T]/g, '');
           ensureTable().then(() => pool.query('INSERT IGNORE INTO ai_crawler_hit (bot, url, hit_hour) VALUES (?,?,?)', [hit.name, url, hour])).catch(() => {});
         }
