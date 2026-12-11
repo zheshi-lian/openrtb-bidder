@@ -839,7 +839,12 @@ app.post('/ssp/bid', async (req, res) => {
   }
   // 与入口处同一套取值顺序：平台扩展 → 标准 tagid。否则请求侧认下了 tagid，
   // 落库却写空，媒体在分版位报表里依旧看不到这部分收入。
-  const adUnitId = String(((winImp && winImp.ext) ? (winImp.ext.ad_unit_id || winImp.ext.adUnitId) : '') || (winImp && winImp.tagid) || '').slice(0, 32);
+  const _unitFull = String(((winImp && winImp.ext) ? (winImp.ext.ad_unit_id || winImp.ext.adUnitId) : '') || (winImp && winImp.tagid) || '');
+  const adUnitId = _unitFull.slice(0, 32);   // 列宽截断只用于落库
+  // 无填充诊断归因口径与 bid_kernel.js 一致（2026-12-11）：publisher 无 site 时回落 app.bundle；
+  // 版位进统计键不截断，否则同一版位被拆成两条。
+  const _skipPub = String((br.site && br.site.domain) || (br.app && br.app.bundle) || '');
+  const _skipCid = Number(bestCid) || 0;
   const winDevice = reqDeviceType(br) || String((br.device && br.device.devicetype) || 0);
   const winCountry = String((br.device && br.device.geo && br.device.geo.country) || '').toUpperCase();
   const winFormat = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase();
@@ -869,7 +874,7 @@ app.post('/ssp/bid', async (req, res) => {
       const hasHtml = !!(preCamp && String(preCamp.h || '').trim().length > 30);
       if (!(preLegacy && preLegacy.x) && !hasHtml) {
         cache.incr('win_empty_adm_nobid');
-        cache.skipStat(publisher, adUnitId, 'win_empty_adm');   // 胜出后被拒也进未填充诊断（今日 #117 事故同类）
+        cache.skipStat(_skipPub, _unitFull, 'win_empty_adm', 1, _skipCid);   // 胜出后被拒也进未填充诊断（今日 #117 事故同类）
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { no_bid_reasons: { empty_adm: { campaigns: [Number(bestCid) || 0],
             reason: '胜出计划无可渲染素材（素材被删未解绑且无 fallback），拒绝成交不计费' } } },
@@ -890,7 +895,7 @@ app.post('/ssp/bid', async (req, res) => {
       } catch (e) {}
       if (!hasCopy) {
         cache.incr('win_no_renderable_creative_nobid');
-        cache.skipStat(publisher, adUnitId, 'no_renderable_creative');
+        cache.skipStat(_skipPub, _unitFull, 'no_renderable_creative', 1, _skipCid);
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { code: 'NO_RENDERABLE_CREATIVE', no_bid_reasons: { no_creative: { campaigns: [Number(bestCid) || 0],
             reason: '原生/AI 原生位需要可渲染文案（真实标题/正文/HTML），平台占位模板不计费' } } },
@@ -907,7 +912,7 @@ app.post('/ssp/bid', async (req, res) => {
       } catch (e) {}
       if (!hasTask) {
         cache.incr('win_no_task_creative_nobid');
-        cache.skipStat(publisher, adUnitId, 'no_task_creative');
+        cache.skipStat(_skipPub, _unitFull, 'no_task_creative', 1, _skipCid);
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { code: 'NO_TASK_CREATIVE', no_bid_reasons: { no_task: { campaigns: [Number(bestCid) || 0],
             reason: '任务奖励位需要 content 为 {question, options[≥2]} JSON 的过审创意，占位不成交不计费' } } },

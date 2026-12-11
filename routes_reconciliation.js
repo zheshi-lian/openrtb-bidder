@@ -78,6 +78,27 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
           AND NOT EXISTS (SELECT 1 FROM bid_win_log w WHERE w.imp_id=l.imp_id AND w.req_id=l.req_id)`).catch(() => [[{ n: 0 }]]);
     const [[nb]] = await pool.query('SELECT COUNT(*) n FROM bid_win_log WHERE billable=0');
     const [[nb2]] = await pool.query('SELECT COUNT(*) n FROM adv_ledger WHERE billable=0');
+    // 2026-12-05：平台补贴显式化。
+    // 非计费胜出（沙箱 / 零金额记账 / 外部座席）不给广告主扣钱，但媒体分成照记 ——
+    // 于是「买方实扣 < 媒体分成」。过去对账页只有 nb 计数，没有金额，看起来像钱对不上。
+    // 这里按 billing_txn 的 WIN:req_id 反查：该 req 无任何计费胜出 => 分成来自平台补贴；
+    // 连胜出行都没有 => 孤儿分成，单独列，不能混进补贴。
+    // 窗口必须与分成一致（30 天），否则买方全时段 vs 媒体 30 天看起来又"对不上"。
+    const [[charge30]] = await pool.query(`
+      SELECT COALESCE(SUM(l.charge_micros),0) micros
+        FROM adv_ledger l JOIN adv_campaign a ON a.id=l.campaign_id
+       WHERE l.billable=1 AND l.insufficient=0 AND l.created_at > NOW() - INTERVAL 30 DAY`, []).catch(() => [{ micros: 0 }]);
+    const [[subsidy]] = await pool.query(`
+      SELECT COALESCE(SUM(CASE WHEN w.n_all > 0 AND w.n_billable = 0 THEN t.amount_micros ELSE 0 END),0) subsidy_micros,
+             COALESCE(SUM(CASE WHEN w.n_all IS NULL THEN t.amount_micros ELSE 0 END),0) orphan_payout_micros,
+             COUNT(*) payout_rows
+        FROM billing_txn t
+        LEFT JOIN (
+          SELECT req_id, SUM(CASE WHEN billable=1 AND is_test=0 THEN 1 ELSE 0 END) n_billable, COUNT(*) n_all
+            FROM bid_win_log WHERE created_at > NOW() - INTERVAL 30 DAY GROUP BY req_id
+        ) w ON CONCAT('WIN:', w.req_id) = t.ref
+       WHERE t.kind='ACCRUE' AND t.ref LIKE 'WIN:%'
+         AND t.created_at > NOW() - INTERVAL 30 DAY`, []).catch(() => [{ subsidy_micros: 0, orphan_payout_micros: 0, payout_rows: 0 }]);
 
     const lMap = new Map(ledger.map(l => [Number(l.campaign_id), l]));
     const dMap = new Map((dups || []).map(d => [Number(d.campaign_id), Number(d.n) || 0]));
@@ -168,6 +189,21 @@ app.get('/api/reports/reconciliation', security.requireScope('reconciliation:rea
         diff_cny: +((tCharged - tServed) / 1e6).toFixed(2),
         orphan_cny: +(tOrphan / 1e6).toFixed(2),
         unpayable_cny: +(tUnpayable / 1e6).toFixed(2),
+        platform_subsidy_cny: +((Number(subsidy && subsidy.subsidy_micros) || 0) / 1e6).toFixed(2),
+        orphan_payout_cny: +((Number(subsidy && subsidy.orphan_payout_micros) || 0) / 1e6).toFixed(2),
+      },
+      // 2026-12-05：买方扣费与媒体分成不需要相等——差额是平台补贴，必须可审计。
+      platform_settlement: {
+        window_days: 30,
+        advertiser_charged_micros: Number(charge30 && charge30.micros) || 0,
+        advertiser_charged_alltime_micros: tCharged,
+        publisher_paid_micros: (Number(subsidy && subsidy.payout_rows) || 0) > 0
+          ? (Number(subsidy.subsidy_micros) || 0) + (Number(subsidy.orphan_payout_micros) || 0) : 0,
+        platform_subsidy_micros: Number(subsidy && subsidy.subsidy_micros) || 0,
+        orphan_payout_micros: Number(subsidy && subsidy.orphan_payout_micros) || 0,
+        note: '全部金额同为近 30 天窗口。platform_subsidy = 非计费胜出（零金额记账/沙箱）仍计媒体分成的金额，不来自广告主实扣；' +
+              'orphan_payout = 连胜出行都没有的分成，属真异常，需单独核查。' +
+              'publisher_paid_micros 仅覆盖近 30 天带 WIN: 引用的分成行。',
       },
       trust_gate: {
         status: trustGate, orphan_ratio: +orphanRatio.toFixed(4),
@@ -390,20 +426,118 @@ app.post('/api/reports/reconciliation/repair', security.requireAuth('admin'), se
 app.get('/api/reports/settlement', security.requireScope('reports:settlement'), cachedJson(60000), async (_, res) => {
   try {
     // 结算口径：只算生产、可计费、且每场拍卖只算一次（req_id 去重）
-    const [rows] = await pool.query(
-      `SELECT publisher, COUNT(*) wins, COALESCE(SUM(p),0) gross FROM (
-         SELECT publisher, req_id, MAX(price_micros) p FROM bid_win_log
-          WHERE billable=1 AND is_test=0 GROUP BY publisher, req_id) t GROUP BY publisher`);
+    // 2026-12-11 P1-2：原先这里先跑一条「真实 wins/gross」查询，分段查询上线后它已无人引用，
+    // 同一张表扫两遍纯属浪费，删掉；金额口径由下面 segRows 的 real_micros 承担（与之一致）。
     const [pubs] = await pool.query('SELECT domain, payout_rate FROM publishers');
     const rateMap = {}; pubs.forEach(p => rateMap[p.domain] = Number(p.payout_rate) || 0.7);
+    // 2026-12-11 P1-2（运营复查）：成交分段。测试链路（is_test=1）此前完全混在"胜出"里，
+    // 近 8 天 92 笔里 73 笔是测试 → 真实结构被淹没。这里按拍卖去重、billable=1，
+    // 给出 真实 / 测试 / 内部（traffic_class='internal'，只数真实行）三段与占比。
+    // settlement 原有金额字段口径不变（仍只含真实成交）。
+    const [segRows] = await pool.query(
+      `SELECT publisher,
+              COUNT(*) wins_all,
+              COALESCE(SUM(is_test=0),0) real_wins,
+              COALESCE(SUM(is_test=1),0) test_wins,
+              COALESCE(SUM(is_test=0 AND tc='internal'),0) internal_wins,
+              COALESCE(SUM(CASE WHEN is_test=0 THEN p ELSE 0 END),0) real_micros,
+              COALESCE(SUM(CASE WHEN is_test=1 THEN p ELSE 0 END),0) test_micros,
+              COALESCE(SUM(CASE WHEN is_test=0 AND tc='internal' THEN p ELSE 0 END),0) internal_micros
+         FROM (SELECT publisher, req_id,
+                      MAX(IFNULL(is_test,0)) is_test,
+                      MAX(IFNULL(traffic_class,'unknown')) tc,
+                      MAX(price_micros) p
+                 FROM bid_win_log WHERE billable=1
+                GROUP BY publisher, req_id) t
+        GROUP BY publisher`);
+    const pct = (n, d) => (d > 0 ? +(n / d * 100).toFixed(1) : null);
+    const segTotals = { wins_all: 0, real_wins: 0, test_wins: 0, internal_wins: 0, real_micros: 0, test_micros: 0, internal_micros: 0 };
     let grossAll = 0, payoutAll = 0;
-    const list = rows.map(r => {
-      const rate = rateMap[r.publisher] || 0.7; const gross = Number(r.gross);
+    const list = (segRows || []).map(r => {
+      const rate = rateMap[r.publisher] || 0.7;
+      const realWins = Number(r.real_wins) || 0, testWins = Number(r.test_wins) || 0;
+      const internalWins = Number(r.internal_wins) || 0, winsAll = Number(r.wins_all) || 0;
+      const gross = Number(r.real_micros) || 0, testGross = Number(r.test_micros) || 0;
       const payout = Math.round(gross * rate); grossAll += gross; payoutAll += payout;
-      return { publisher: r.publisher, wins: Number(r.wins), gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6 };
+      segTotals.wins_all += winsAll; segTotals.real_wins += realWins; segTotals.test_wins += testWins;
+      segTotals.internal_wins += internalWins; segTotals.real_micros += gross; segTotals.test_micros += testGross;
+      segTotals.internal_micros += Number(r.internal_micros) || 0;
+      return {
+        publisher: r.publisher, wins: realWins, gross_cny: gross / 1e6, payout_cny: payout / 1e6, ssp_margin_cny: (gross - payout) / 1e6,
+        wins_all: winsAll, real_wins: realWins, test_wins: testWins, internal_wins: internalWins,
+        test_micros: testGross, internal_micros: Number(r.internal_micros) || 0,
+        test_share: pct(testWins, winsAll), internal_share: pct(internalWins, winsAll),
+        internal_or_test_share: pct(testWins + internalWins, winsAll),
+      };
     });
     const margin = grossAll - payoutAll;
-    res.json({ ssp: { wins: list.reduce((a, b) => a + b.wins, 0), gross_cny: grossAll / 1e6, payout_cny: payoutAll / 1e6, ssp_margin_cny: margin / 1e6, margin_rate: grossAll ? margin / grossAll : 0 }, publishers: list });
+    res.json({
+      ssp: { wins: list.reduce((a, b) => a + b.wins, 0), gross_cny: grossAll / 1e6, payout_cny: payoutAll / 1e6, ssp_margin_cny: margin / 1e6, margin_rate: grossAll ? margin / grossAll : 0 },
+      publishers: list,
+      segments: {
+        window: 'all',
+        wins_all: segTotals.wins_all, real_wins: segTotals.real_wins, test_wins: segTotals.test_wins, internal_wins: segTotals.internal_wins,
+        real_gross_cny: segTotals.real_micros / 1e6, test_gross_cny: segTotals.test_micros / 1e6, internal_gross_cny: segTotals.internal_micros / 1e6,
+        test_share: pct(segTotals.test_wins, segTotals.wins_all),
+        internal_share: pct(segTotals.internal_wins, segTotals.wins_all),
+        internal_or_test_share: pct(segTotals.test_wins + segTotals.internal_wins, segTotals.wins_all),
+        note: '按拍卖（req_id）去重、billable=1。真实=is_test=0；测试=is_test=1（零金额记账，不计入结算金额）；内部=真实成交中 traffic_class=\'internal\'。占比分母为全部成交（真实+测试）。',
+      },
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// ── 2026-12-11 P1-1（运营复查）：no_fill 原因分布 ─────────────────────
+// 填充率只有 6.7% 时，只给填充率没有用；运营要知道"被哪条规则挡下、各多少次"。
+// 数据源与媒体台「未填充诊断」卡同源：cache.skipStat 在竞价 _skip 时按
+// publisher|unit|counter 累加，30s 批量落 Redis skipf:{day}（TTL 8 天）。
+// 这里做全站聚合（不按域名过滤），并合并成 no_bid_reasons.js 的原因码。
+app.get('/api/reports/no-fill-reasons', security.requireScope('reconciliation:read'), cachedJson(60000), async (req, res) => {
+  try {
+    const days = Math.min(8, Math.max(1, Number(req.query.days) || 8));
+    const raw = await cache.skipStatAgg(days);
+    const noBid = require('./no_bid_reasons');
+    const byCode = new Map();
+    for (const r of raw.reasons || []) {
+      const code = noBid.codeOf(r.reason);
+      let e = byCode.get(code);
+      if (!e) {
+        e = { code, text: noBid.REASON_DICT[code] || code, hint: noBid.REASON_HINT[code] || '', n: 0, counters: {} };
+        byCode.set(code, e);
+      }
+      e.n += r.n;
+      e.counters[r.reason] = (e.counters[r.reason] || 0) + r.n;
+    }
+    const total = Number(raw.total) || 0;
+    const reasons = [...byCode.values()].sort((a, b) => b.n - a.n)
+      .map(e => Object.assign(e, { share: total ? +(e.n / total * 100).toFixed(1) : null }));
+    // 按计划精确拆分（2026-12-11）：_skip 埋点带 campaign_id，不需要等分估算。
+    // campaign_id=0 = 历史字段（埋点带 ID 之前写入），仍保留在总数里。
+    const campaigns = (raw.campaigns || []).map(c => ({
+      campaign_id: c.campaign_id, campaign_name: null, n: c.n,
+      share: total ? +(c.n / total * 100).toFixed(1) : null,
+      top_code: c.top_reason ? noBid.codeOf(c.top_reason) : '',
+      top_reason: c.top_reason ? (noBid.REASON_DICT[noBid.codeOf(c.top_reason)] || noBid.codeOf(c.top_reason)) : '',
+      counters: (c.counters || []).slice(0, 6),
+    }));
+    // 计划名补全（2026-12-11）：只给 #id 时运营认不出是哪个计划。
+    // 查不到名称（计划已删除 / 改库失败）就留 null，由前端如实标注，不编造名字。
+    const cids = campaigns.map(c => Number(c.campaign_id)).filter(Boolean);
+    try {
+      if (cids.length) {
+        const [cs] = await pool.query(
+          `SELECT id, name FROM adv_campaign WHERE id IN (${cids.map(() => '?').join(',')})`, cids);
+        const cmap = new Map((cs || []).map(c => [Number(c.id), c.name]));
+        campaigns.forEach(c => { c.campaign_name = cmap.get(Number(c.campaign_id)) || null; });
+      }
+    } catch (e) { /* 名称补全失败不阻塞归因主口径 */ }
+    res.json({
+      ok: true, days, window_from: raw.window_from, window_to: raw.window_to,
+      total, reasons, campaigns, campaigns_total: raw.campaigns_total || 0,
+      attributed: raw.attributed || 0, unattributed: raw.unattributed || 0,
+      top_units: raw.units, scope: raw.scope, pending_in_memory: raw.pending_in_memory,
+      note: raw.note + ' 原因码与中文文案来自 no_bid_reasons.js（与竞价响应 ext.no_bid_reasons 同源）；'
+        + 'format_target_skip / creative_empty_precheck / below_floor_precheck 等原始计数器保留在 counters 字段。',
+    });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 // 需求 v1 · C1：媒体报表维度下钻。此前只有「按广告单元」一种固定拆分，

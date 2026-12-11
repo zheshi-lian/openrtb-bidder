@@ -227,6 +227,9 @@ async function scoreOwnDemand(brArg, opts = {}) {
   };
   // 无填充诊断的版位维度：请求带 ad_unit_id 用之，否则 tagid（与 win 行落库同一取值顺序）
   const _skipUnit = String((imp.ext && (imp.ext.ad_unit_id || imp.ext.adUnitId)) || imp.tagid || '');
+  // 统计用 publisher：无 site 时回落 app.bundle（与 routes_ssp.js 成交后埋点、cache.js 文档口径一致）。
+  // 不能直接用 bsCtx.publisher —— 它是品牌安全/ML 的媒体字段，无 site 时为空串。
+  const _skipPub = String((br.site && br.site.domain) || (br.app && br.app.bundle) || '');
   const bsSupply = brandSafety.classify(bsCtx);
   try {
     // ① 内存快照 + 倒排索引取候选（按品类/国家预过滤，零 DB / 零逐条 redis）。
@@ -304,7 +307,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
       cache.incr(k); _nbr[k] = (_nbr[k] || 0) + 1;
       // 无填充诊断维度（cache.skipStat 内存累加、30s 批量刷 Redis，热路径零 I/O）：
       // 媒体台面「未填充诊断」卡的数据源——只有全局计数器时，媒体只知道填充率低，不知道为什么。
-      try { cache.skipStat(bsCtx.publisher, _skipUnit, k); } catch (e) {}
+      // 第 5 参数 = 计划 ID（2026-12-11）：报表要按计划精确拆 no_fill，不再用等分估算。
+      try { cache.skipStat(_skipPub, _skipUnit, k, 1, _curCid); } catch (e) {}
       // 每计划 skip 计数（2026-11-03）：广告主诊断端点 /api/advertiser/campaign/:id/diagnosis 的
       // 数据源——"我的计划最近为什么没量"从单次响应 ext 走到控制台可视。
       try { campaignStore.noteSkip(_curCid, k); } catch (e) {}
@@ -783,7 +787,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
     });
     const _rwAdm = ensureClickableAdm(adm, {
       impid: _impid, cid: Number(best.c.id) || 0,
-      publisher: String((br.site && br.site.domain) || (br.app && br.app.bundle) || ''),
+      publisher: _skipPub,
       adUnitId: imp.ext && imp.ext.ad_unit_id ? String(imp.ext.ad_unit_id) : '',
       landingUrl: String(landing || ''),
     });

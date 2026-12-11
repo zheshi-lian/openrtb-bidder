@@ -36,14 +36,42 @@ li{margin:6px 0}
  <h3>访客模式 · 公开对账样例 <span class="tag" style="color:#34d399">真实记账口径 · 脱敏聚合</span></h3>
  <div id="gs-body" style="font-size:12.5px;color:var(--muted);line-height:1.9">加载中…（/api/public/case-study + /api/demo/showcase，公开端点）</div>
  </div>
+ <!-- 2026-12-11 修复：脚本按 #admin-zone 切「管理员真表 / 访客样例」，但页面上一直没有这个容器
+      → getElementById('admin-zone') 为 null，访客脚本直接 return，真表对访客也不隐藏。
+      现在把 结算汇总 / 未填充原因 / 计划级不符 / 四张真库聚合卡 一起包进 admin-zone，
+      默认 display:none，管理员登录后由页尾脚本放开。 -->
+ <div id="admin-zone" style="display:none">
  <div class="card">
  <h3>实时结算汇总（按媒体维度）</h3>
  <div id="settle-summary">加载中…</div>
+ <!-- 2026-12-11 P1-2（运营复查）：测试链路 is_test=1 此前和真实成交混在同一列，
+      近 8 天 92 笔里 73 笔是测试 → 真实结构被淹没。现按 真实 / 测试 / 内部 分段，
+      并给出「内部+测试占比」。金额列仍只计真实成交（测试为零金额记账）。 -->
+ <div id="settle-segments" class="hint" style="margin:4px 0 10px">加载分段…</div>
  <div class="tablewrap"><table id="settle-table">
- <thead><tr><th>媒体(publisher)</th><th>赢价次数</th><th>广告主消费(CNY)</th><th>媒体分成(CNY)</th><th>平台毛利(CNY)</th></tr></thead>
+ <thead><tr><th>媒体(publisher)</th><th>真实成交</th><th>测试成交</th><th title="只计真实成交">广告主消费(CNY·真实)</th><th>媒体分成(CNY)</th><th>平台毛利(CNY)</th><th title="(internal 成交 + is_test=1 成交) / 全部成交">内部·测试占比</th></tr></thead>
  <tbody></tbody>
  </table></div>
  </div>
+
+ <!-- 2026-12-11 P1-1（运营复查）：填充率低要能回答"为什么没填充"。
+      数据源 /api/reports/no-fill-reasons（与媒体台未填充诊断同源：竞价 _skip 计数器）。 -->
+ <div class="card" id="sec-nofill">
+ <h3>未填充原因分布（近 8 天）<span class="tag" style="color:#fbbf24">候选出局原因</span></h3>
+ <div class="hint" style="margin-bottom:6px">口径：竞价时每个候选计划被哪条规则挡下的次数（一个请求可能命中多个原因，所以次数之和可大于请求数）。原因是需求侧 / 请求侧配置问题，不是平台宕机。</div>
+ <div id="nf-summary" class="hint" style="margin-bottom:6px">加载中…</div>
+ <div class="tablewrap"><table id="nf-table">
+   <thead><tr><th>原因</th><th>原始计数器</th><th>次数</th><th>占比</th><th>你可以做什么</th></tr></thead>
+  <tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+  </table></div>
+  <!-- 2026-12-11：_skip 埋点带计划 ID 后，no_fill 可按计划精确拆分（日字段仍兼容旧的 3 段格式）。 -->
+  <h3 style="margin-top:16px">按计划拆分 <span class="tag" style="color:#34d399">精确归因</span></h3>
+  <div id="nf-camp-summary" class="hint" style="margin-bottom:6px">加载中…</div>
+  <div class="tablewrap"><table id="nf-camp">
+  <thead><tr><th>计划</th><th>出局次数</th><th>占比</th><th>主要原因</th><th>原因明细</th></tr></thead>
+  <tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+  </table></div>
+  </div>
 
  <!-- 2026-11-05 走查修复：console 对账红条此前链到本页，但本页没有计划级 mismatch——
  "查看对账详情"落空。现补计划级账实不符明细（数据源 /api/reports/reconciliation，
@@ -126,7 +154,7 @@ li{margin:6px 0}
  </div>
 </div>
 
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script>
  (function () {
@@ -136,11 +164,23 @@ li{margin:6px 0}
  var s = d.ssp || {};
  sum.textContent = '总赢价 ' + (s.wins || 0) + ' 次 · 广告主总消费(CNY) ' + (s.gross_cny || 0).toFixed(2) +
  ' · 媒体总分成(CNY) ' + (s.payout_cny || 0).toFixed(2) + ' · 平台毛利(CNY) ' + (s.ssp_margin_cny || 0).toFixed(2);
+ var seg = d.segments || {};
+ if (seg.wins_all != null) {
+ document.getElementById('settle-segments').innerHTML =
+ '全部成交 <b>' + seg.wins_all + '</b> 次（真实 <b style="color:#34d399">' + (seg.real_wins || 0) + '</b> · 测试 <b style="color:#fbbf24">' + (seg.test_wins || 0) + '</b>' +
+ ' · 其中内部（真实内 traffic_class=internal）<b>' + (seg.internal_wins || 0) + '</b>）' +
+ ' · 真实金额 ¥' + Number(seg.real_gross_cny || 0).toFixed(4) + ' / 测试金额 ¥' + Number(seg.test_gross_cny || 0).toFixed(4) +
+ ' · <b>内部+测试占比 ' + (seg.internal_or_test_share == null ? '—' : seg.internal_or_test_share.toFixed(1) + '%') + '</b>' +
+ '<span class="muted">（测试/内部为验证与内测流量，不代表真实增长；金额列只计真实成交）</span>';
+ }
  var rows = (d.publishers || []).map(function (r) {
- return '<tr><td>' + r.publisher + '</td><td>' + r.wins + '</td><td>' + (r.gross_cny || 0).toFixed(2) +
- '</td><td>' + (r.payout_cny || 0).toFixed(2) + '</td><td>' + (r.ssp_margin_cny || 0).toFixed(2) + '</td></tr>';
+ var share = r.internal_or_test_share == null ? '—' : r.internal_or_test_share.toFixed(1) + '%';
+ var shareColor = (r.internal_or_test_share || 0) >= 50 ? '#fbbf24' : (r.internal_or_test_share || 0) > 0 ? '#c8ccd6' : '#34d399';
+ return '<tr><td>' + r.publisher + '</td><td>' + r.wins + '</td><td style="color:#fbbf24">' + (r.test_wins || 0) + '</td><td>' + (r.gross_cny || 0).toFixed(2) +
+ '</td><td>' + (r.payout_cny || 0).toFixed(2) + '</td><td>' + (r.ssp_margin_cny || 0).toFixed(2) + '</td>' +
+ '<td style="color:' + shareColor + '">' + share + '</td></tr>';
  }).join('');
- document.querySelector('#settle-table tbody').innerHTML = rows || '<tr><td colspan="5" class="muted">暂无结算数据</td></tr>';
+ document.querySelector('#settle-table tbody').innerHTML = rows || '<tr><td colspan="7" class="muted">暂无结算数据</td></tr>';
  }).catch(function (e) { document.getElementById('settle-summary').textContent = '加载失败：' + e.message; });
  })();
 
@@ -154,7 +194,12 @@ li{margin:6px 0}
  var sug = r.suggestion === '健康' ? '<span style="color:#34d399">健康</span>'
  : (r.suggestion === '样本不足' ? '<span class="muted">样本不足</span>'
  : '<span style="color:#fbbf24">' + esc(r.suggestion || '') + '</span>');
- return '<tr><td>#' + r.id + ' ' + esc(r.name) + '</td><td>' + esc(r.advertiser) + '</td><td>' + esc(r.status) + '</td><td>' + r.impressions +
+ // 2026-12-04 P1：status 是 adv_campaign.status（0 停用 / 1 启用），不是审核态；
+// 直接打印 1 会让客户以为系统返回了错误码。审核态另见 campaigns.html 的「投放状态」列。
+var st = Number(r.status) === 1
+  ? '<span style="color:#34d399">启用</span>'
+  : '<span class="muted">停用</span>';
+return '<tr><td>#' + r.id + ' ' + esc(r.name) + '</td><td>' + esc(r.advertiser) + '</td><td>' + st + '</td><td>' + r.impressions +
  '</td><td>' + r.clicks + '</td><td>' + r.conversions + '</td><td>' + Number(r.spend_cny).toFixed(2) + '</td><td>' + (r.cpa_cny == null ? '—' : r.cpa_cny.toFixed(2)) + '</td><td>' + sug + '</td></tr>';
  }).join(''), 9);
  }).catch(function () { fill('dq-campaigns', '<tr><td colspan="9" class="muted">加载失败（网络错误）</td></tr>', 9); });
@@ -197,6 +242,8 @@ li{margin:6px 0}
  document.getElementById('pm-summary').innerHTML =
  '生产计划 ' + (s.campaigns || 0) + ' 个 · 应收≠实扣 <b>' + ((s.undercharged || 0) + (s.overcharged || 0) + (s.wins_without_ledger || 0)) + '</b> 条（差 ¥' + (s.diff_cny || 0).toFixed(2) + '） · ' +
  '孤儿扣费 <b>' + (s.orphan_ledger || 0) + '</b> 条（¥' + (s.orphan_cny || 0).toFixed(2) + '） · 重复拍卖 ' + (s.duplicate_auction || 0) +
+ ' ／ 平台补贴（非计费胜出仍计媒体分成）<b>¥' + (s.platform_subsidy_cny || 0).toFixed(2) + '</b>' +
+ ' ／ 孤儿分成 ¥' + (s.orphan_payout_cny || 0).toFixed(2) +
  ' ／ 信任闸门：' + esc((d.trust_gate || {}).status || '—');
  var rows = (d.rows || []).filter(function (r) { return r.issue && r.issue !== 'NO_DATA'; });
  fill('pm-table', rows.map(function (r) {
@@ -210,6 +257,42 @@ li{margin:6px 0}
  }).catch(function () { fill('pm-table', '<tr><td colspan="9" class="muted">加载失败（网络错误）</td></tr>', 9); });
  })();
  })();
+
+ // ── 未填充原因分布（2026-12-11 P1-1）：与媒体台未填充诊断同源（竞价 _skip 计数器）──
+ (function () {
+ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
+ fetch('/api/reports/no-fill-reasons?days=8', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+ var sum = document.getElementById('nf-summary'), tb = document.querySelector('#nf-table tbody');
+ if (!d || d.error) { sum.textContent = '加载失败：' + ((d && d.error) || '需管理员登录'); tb.innerHTML = '<tr><td colspan="5" class="muted">需管理员登录（对账权限）</td></tr>'; return; }
+ if (!d.total) { sum.textContent = '近 ' + (d.days || 8) + ' 天没有记录到候选出局原因（可能 Redis 未就绪或流量极低）。'; tb.innerHTML = '<tr><td colspan="5" class="muted">暂无数据</td></tr>'; return; }
+ var top = (d.reasons || []).slice(0, 3).map(function (x) { return x.text + ' ' + x.n + ' 次'; }).join(' · ');
+ sum.innerHTML = '近 ' + d.days + ' 天（' + esc(d.window_from) + ' ~ ' + esc(d.window_to) + '）共 <b>' + d.total + '</b> 次候选出局 · Top3：' + esc(top) + ' · 数据源：' + esc(d.scope || '—');
+ tb.innerHTML = (d.reasons || []).map(function (x) {
+ var pct = x.share == null ? '—' : x.share.toFixed(1) + '%';
+ var bar = '<span style="display:inline-block;height:8px;background:#2a2e3a;border-radius:4px;width:' + Math.max(2, Math.min(120, x.share || 0)) + 'px;vertical-align:middle;margin-right:6px"></span>';
+ var cs = Object.keys(x.counters || {}).map(function (k) { return k + '=' + x.counters[k]; }).join(', ');
+ return '<tr><td style="white-space:nowrap">' + esc(x.text) + '</td><td class="muted" style="font-size:11px;max-width:260px;word-break:break-all">' + esc(cs) + '</td><td>' + x.n + '</td><td style="white-space:nowrap">' + bar + pct + '</td><td class="muted" style="font-size:12px">' + esc(x.hint || '') + '</td></tr>';
+   }).join('');
+  // 按计划拆分：campaign_id=0 是埋点带 ID 之前的历史字段（仍计入总数，不混进任何计划）
+  var csum = document.getElementById('nf-camp-summary'), ct = document.querySelector('#nf-camp tbody');
+  var camps = d.campaigns || [];
+  if (!camps.length) {
+  csum.textContent = '暂无按计划归属的数据（埋点自 2026-12-11 起带计划 ID，在此之前写入的字段归入「未归属」）。';
+  ct.innerHTML = '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+  } else {
+  csum.innerHTML = '共 <b>' + (d.campaigns_total || camps.length) + '</b> 个计划被挡下 · 已归因 <b>' + (d.attributed || 0) + '</b> 次 · 未归属（历史字段）' + (d.unattributed || 0) + ' 次 · 不再用等分估算';
+  ct.innerHTML = camps.map(function (c) {
+  // 有名字：#240 计划名；查不到名字（已删除）：#240 计划已删除。cid=0 仍是历史字段。
+  var label = c.campaign_id
+  ? '#' + c.campaign_id + ' ' + (c.campaign_name ? esc(c.campaign_name) : '<span class="muted">（计划已删除/未查到）</span>')
+  : '<span class="muted">未归属（历史）</span>';
+  var pct = c.share == null ? '—' : c.share.toFixed(1) + '%';
+  var cs2 = (c.counters || []).map(function (k) { return k.reason + '=' + k.n; }).join(', ');
+  return '<tr><td style="max-width:260px;word-break:break-all">' + label + '</td><td>' + c.n + '</td><td style="white-space:nowrap">' + pct + '</td><td style="white-space:nowrap">' + esc(c.top_reason || '—') + '</td><td class="muted" style="font-size:11px;max-width:320px;word-break:break-all">' + esc(cs2 || '—') + '</td></tr>';
+  }).join('');
+  }
+  }).catch(function () { document.getElementById('nf-summary').textContent = '加载失败（网络错误）'; });
+  })();
 </script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <!-- 演示路线第 ④ 站：站间导航（本页未引入 nav.js，demo-nav.js 用内置兜底目录） -->
