@@ -874,7 +874,7 @@ app.post('/ssp/bid', async (req, res) => {
       const hasHtml = !!(preCamp && String(preCamp.h || '').trim().length > 30);
       if (!(preLegacy && preLegacy.x) && !hasHtml) {
         cache.incr('win_empty_adm_nobid');
-        cache.skipStat(_skipPub, _unitFull, 'win_empty_adm', 1, _skipCid);   // 胜出后被拒也进未填充诊断（今日 #117 事故同类）
+        cache.skipStat(_skipPub, _unitFull, 'win_empty_adm', 1, _skipCid, winFormat);   // 胜出后被拒也进未填充诊断（今日 #117 事故同类）
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { no_bid_reasons: { empty_adm: { campaigns: [Number(bestCid) || 0],
             reason: '胜出计划无可渲染素材（素材被删未解绑且无 fallback），拒绝成交不计费' } } },
@@ -895,7 +895,7 @@ app.post('/ssp/bid', async (req, res) => {
       } catch (e) {}
       if (!hasCopy) {
         cache.incr('win_no_renderable_creative_nobid');
-        cache.skipStat(_skipPub, _unitFull, 'no_renderable_creative', 1, _skipCid);
+        cache.skipStat(_skipPub, _unitFull, 'no_renderable_creative', 1, _skipCid, winFormat);
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { code: 'NO_RENDERABLE_CREATIVE', no_bid_reasons: { no_creative: { campaigns: [Number(bestCid) || 0],
             reason: '原生/AI 原生位需要可渲染文案（真实标题/正文/HTML），平台占位模板不计费' } } },
@@ -912,7 +912,7 @@ app.post('/ssp/bid', async (req, res) => {
       } catch (e) {}
       if (!hasTask) {
         cache.incr('win_no_task_creative_nobid');
-        cache.skipStat(_skipPub, _unitFull, 'no_task_creative', 1, _skipCid);
+        cache.skipStat(_skipPub, _unitFull, 'no_task_creative', 1, _skipCid, winFormat);
         return res.json({ id: br.id, seatbid: [], nbr: 2,
           ext: { code: 'NO_TASK_CREATIVE', no_bid_reasons: { no_task: { campaigns: [Number(bestCid) || 0],
             reason: '任务奖励位需要 content 为 {question, options[≥2]} JSON 的过审创意，占位不成交不计费' } } },

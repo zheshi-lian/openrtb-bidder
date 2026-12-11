@@ -230,6 +230,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
   // 统计用 publisher：无 site 时回落 app.bundle（与 routes_ssp.js 成交后埋点、cache.js 文档口径一致）。
   // 不能直接用 bsCtx.publisher —— 它是品牌安全/ML 的媒体字段，无 site 时为空串。
   const _skipPub = String((br.site && br.site.domain) || (br.app && br.app.bundle) || '');
+  // 统计用请求形态：报表要回答「哪个版位、缺哪种形态」，只有计数器名不够
+  const _skipFmt = String((imp.ext && imp.ext.ad_type) || 'banner').toLowerCase().slice(0, 24);
   const bsSupply = brandSafety.classify(bsCtx);
   try {
     // ① 内存快照 + 倒排索引取候选（按品类/国家预过滤，零 DB / 零逐条 redis）。
@@ -308,7 +310,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 无填充诊断维度（cache.skipStat 内存累加、30s 批量刷 Redis，热路径零 I/O）：
       // 媒体台面「未填充诊断」卡的数据源——只有全局计数器时，媒体只知道填充率低，不知道为什么。
       // 第 5 参数 = 计划 ID（2026-12-11）：报表要按计划精确拆 no_fill，不再用等分估算。
-      try { cache.skipStat(_skipPub, _skipUnit, k, 1, _curCid); } catch (e) {}
+      try { cache.skipStat(_skipPub, _skipUnit, k, 1, _curCid, _skipFmt); } catch (e) {}
       // 每计划 skip 计数（2026-11-03）：广告主诊断端点 /api/advertiser/campaign/:id/diagnosis 的
       // 数据源——"我的计划最近为什么没量"从单次响应 ext 走到控制台可视。
       try { campaignStore.noteSkip(_curCid, k); } catch (e) {}

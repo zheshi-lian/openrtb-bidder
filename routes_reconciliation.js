@@ -518,6 +518,15 @@ app.get('/api/reports/no-fill-reasons', security.requireScope('reconciliation:re
       top_code: c.top_reason ? noBid.codeOf(c.top_reason) : '',
       top_reason: c.top_reason ? (noBid.REASON_DICT[noBid.codeOf(c.top_reason)] || noBid.codeOf(c.top_reason)) : '',
       counters: (c.counters || []).slice(0, 6),
+      // 版位 / 形态明细（2026-12-11）：运营要看到「哪个版位、缺哪种形态」，不只一个总数
+      units: (c.units || []).map(u => ({
+        publisher: u.publisher, unit: u.unit, format: u.format, n: u.n,
+        // 同一版位的形态明细（2026-12-11）：合并后一行可能命中多种形态
+        formats: (u.formats || []).map(f => ({ format: f.format, n: f.n })),
+        top_reason: u.top_reason ? (noBid.REASON_DICT[noBid.codeOf(u.top_reason)] || noBid.codeOf(u.top_reason)) : '',
+        counters: (u.counters || []).slice(0, 3),
+      })),
+      units_total: c.units_total || 0,
     }));
     // 计划名补全（2026-12-11）：只给 #id 时运营认不出是哪个计划。
     // 查不到名称（计划已删除 / 改库失败）就留 null，由前端如实标注，不编造名字。

@@ -68,8 +68,8 @@ li{margin:6px 0}
   <h3 style="margin-top:16px">按计划拆分 <span class="tag" style="color:#34d399">精确归因</span></h3>
   <div id="nf-camp-summary" class="hint" style="margin-bottom:6px">加载中…</div>
   <div class="tablewrap"><table id="nf-camp">
-  <thead><tr><th>计划</th><th>出局次数</th><th>占比</th><th>主要原因</th><th>原因明细</th></tr></thead>
-  <tbody><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+  <thead><tr><th>计划</th><th>出局次数</th><th>占比</th><th>主要原因</th><th>版位 / 形态</th><th>原因明细</th></tr></thead>
+  <tbody><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
   </table></div>
   </div>
 
@@ -278,7 +278,7 @@ return '<tr><td>#' + r.id + ' ' + esc(r.name) + '</td><td>' + esc(r.advertiser) 
   var camps = d.campaigns || [];
   if (!camps.length) {
   csum.textContent = '暂无按计划归属的数据（埋点自 2026-12-11 起带计划 ID，在此之前写入的字段归入「未归属」）。';
-  ct.innerHTML = '<tr><td colspan="5" class="muted">暂无数据</td></tr>';
+  ct.innerHTML = '<tr><td colspan="6" class="muted">暂无数据</td></tr>';
   } else {
   csum.innerHTML = '共 <b>' + (d.campaigns_total || camps.length) + '</b> 个计划被挡下 · 已归因 <b>' + (d.attributed || 0) + '</b> 次 · 未归属（历史字段）' + (d.unattributed || 0) + ' 次 · 不再用等分估算';
   ct.innerHTML = camps.map(function (c) {
@@ -288,7 +288,19 @@ return '<tr><td>#' + r.id + ' ' + esc(r.name) + '</td><td>' + esc(r.advertiser) 
   : '<span class="muted">未归属（历史）</span>';
   var pct = c.share == null ? '—' : c.share.toFixed(1) + '%';
   var cs2 = (c.counters || []).map(function (k) { return k.reason + '=' + k.n; }).join(', ');
-  return '<tr><td style="max-width:260px;word-break:break-all">' + label + '</td><td>' + c.n + '</td><td style="white-space:nowrap">' + pct + '</td><td style="white-space:nowrap">' + esc(c.top_reason || '—') + '</td><td class="muted" style="font-size:11px;max-width:320px;word-break:break-all">' + esc(cs2 || '—') + '</td></tr>';
+  // 版位 / 形态明细：哪个广告位、请求的是哪种形态、多少次；点阵前缀保持不换行
+  // 同一版位的形态已合并：列出命中的形态；旧字段无形态时如实标注
+  var cu = (c.units || []).map(function (u) {
+  var fts = u.formats && u.formats.length ? u.formats : (u.format ? [{ format: u.format, n: u.n }] : []);
+  var named = fts.filter(function (f) { return f.format; });
+  var blank = fts.filter(function (f) { return !f.format; }).reduce(function (s, f) { return s + f.n; }, 0);
+  var ftxt = named.length ? named.map(function (f) { return esc(f.format); }).join(' / ') : '<span class="muted">形态未记录</span>';
+  if (named.length && blank) ftxt += ' <span class="muted">（另有 ' + blank + ' 次未记录形态）</span>';
+  return esc(u.unit || '(空版位)') + ' · ' + ftxt + ' · ' + u.n + ' 次';
+  }).join('<br>');
+  var more = (c.units_total || 0) > (c.units || []).length
+  ? '<br><span class="muted">另有 ' + ((c.units_total || 0) - (c.units || []).length) + ' 个版位</span>' : '';
+  return '<tr><td style="max-width:260px;word-break:break-all">' + label + '</td><td>' + c.n + '</td><td style="white-space:nowrap">' + pct + '</td><td style="white-space:nowrap">' + esc(c.top_reason || '—') + '</td><td style="font-size:11px;max-width:240px;word-break:break-all">' + (cu || '—') + more + '</td><td class="muted" style="font-size:11px;max-width:320px;word-break:break-all">' + esc(cs2 || '—') + '</td></tr>';
   }).join('');
   }
   }).catch(function () { document.getElementById('nf-summary').textContent = '加载失败（网络错误）'; });

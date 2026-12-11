@@ -61,9 +61,10 @@ function snapshot() {
 // === 无填充原因统计（媒体台面「未填充诊断」卡的数据源）===
 // 热路径零 I/O：内存累加，30s 批量 HINCRBY 到 Redis（按天 key、TTL 8 天）。
 // Redis 未就绪时只留内存（进程重启清零，查询侧会如实合并内存缓冲，不虚报"无数据"）。
-// Redis key: skipf:{YYYY-MM-DD}   field: {publisher}|{ad_unit_id}|{campaign_id}|{reason}
-// 2026-12-11 起带上计划 ID（报表要精确按计划拆 no_fill，不再等分估算）；
-// 历史字段是 3 段 {publisher}|{ad_unit_id}|{reason}，读侧两种都认（3 段记 campaign_id=0）。
+// Redis key: skipf:{YYYY-MM-DD}   field: {publisher}|{ad_unit_id}|{campaign_id}|{ad_format}|{reason}
+// 2026-12-11 起带计划 ID（报表要精确按计划拆 no_fill，不再等分估算）；同日再加请求形态，
+// 报表要能回答「哪个版位、缺哪种形态」。读侧兼容三种历史形式：
+//   5 段 新格式（含形态） / 4 段 有计划无形态 / 3 段 最早的历史字段（记 campaign_id=0、无形态）。
 // 维度约定：publisher = site.domain（无 site 时 app.bundle），unit = imp.ext.ad_unit_id/tagid。
 const _skipBuf = new Map();
 // 影子双跑等「需要跨 worker / 跨重启累计」的共享计数器（2026-11-08）。
@@ -77,13 +78,25 @@ function _ensureFlushTimer() {
   if (!_skipFlushT) _skipFlushT = setInterval(function () { flushSkipStat(); }, 30000).unref();
 }
 function sharedDay() { return new Date().toISOString().slice(0, 10); }
-function skipStat(pub, unit, reason, by, cid) {
+function skipStat(pub, unit, reason, by, cid, fmt) {
   try {
     if (!reason) return;
-    const k = sharedDay() + '|' + String(pub || '') + '|' + String(unit || '') + '|' + String(Number(cid) || 0) + '|' + String(reason);
+    const k = sharedDay() + '|' + String(pub || '') + '|' + String(unit || '') + '|' + String(Number(cid) || 0)
+      + '|' + String(fmt || '').slice(0, 24) + '|' + String(reason);
     _skipBuf.set(k, (_skipBuf.get(k) || 0) + (by || 1));
     _ensureFlushTimer();
   } catch (e) {}
+}
+/**
+ * 解析 skipf 字段（不含日期）：5 段=含形态、4 段=有计划无形态、3 段=最早历史。
+ * 计数器名不含 '|'，所以从尾部切安全。
+ */
+function _parseSkipField(field) {
+  const p = String(field).split('|');
+  if (p.length < 3) return null;
+  if (p.length >= 5) return { pub: p[0], unit: p[1], cid: p[2], fmt: p[3], counter: p.slice(4).join('|') };
+  if (p.length === 4) return { pub: p[0], unit: p[1], cid: p[2], fmt: '', counter: p[3] };
+  return { pub: p[0], unit: p[1], cid: 0, fmt: '', counter: p[2] };
 }
 /** 共享计数器：热路径只做内存累加，30s 由 flushSkipStat 合并进 Redis。 */
 function shadowStat(name, by) {
@@ -140,11 +153,9 @@ async function skipStatQuery(pub, days) {
         if (!pair || pair[0] || !pair[1]) return;
         const day = dayKeys[i];
         for (const field in pair[1]) {
-          const parts = String(field).split('|');
-          if (parts.length < 3) continue;
-          // 4 段 = 新格式 pub|unit|cid|counter；3 段 = 历史格式 pub|unit|counter
-          const reason = parts.length >= 4 ? parts.slice(3).join('|') : parts.slice(2).join('|');
-          _merge(day, parts[0], parts[1], reason, Number(pair[1][field]) || 0);
+          const r = _parseSkipField(field);
+          if (!r) continue;
+          _merge(day, r.pub, r.unit, r.counter, Number(pair[1][field]) || 0);
         }
       });
     } catch (e) {}
@@ -152,8 +163,8 @@ async function skipStatQuery(pub, days) {
   // ② 内存缓冲（未刷盘）部分——重启即丢的窗口期数据，如实并入
   for (const [k, n] of _skipBuf) {
     const parts = String(k).split('|');
-    if (parts.length < 5) continue;
-    _merge(parts[0], parts[1], parts[2], parts.slice(4).join('|'), n);
+    if (parts.length < 6) continue;   // day|pub|unit|cid|fmt|reason
+    _merge(parts[0], parts[1], parts[2], parts.slice(5).join('|'), n);
   }
   const reasons = Object.keys(agg).map(function (r) { return { reason: r, n: agg[r] }; })
     .sort(function (a, b) { return b.n - a.n; });
@@ -179,9 +190,9 @@ async function skipStatAgg(days) {
   for (let i = 0; i < days; i++) dayKeys.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
   const byReason = {};   // counter -> n
   const units = {};      // publisher|unit -> { publisher, unit, n }
-  const camps = {};      // campaign_id -> { campaign_id, n, counters: {} }
+  const camps = {};      // campaign_id -> { campaign_id, n, counters: {}, units: {} }
   let scope = 'redis_shared';
-  function _add(day, pub, unit, cid, counter, n) {
+  function _add(day, pub, unit, cid, fmt, counter, n) {
     if (dayKeys.indexOf(day) < 0 || !counter) return;
     byReason[counter] = (byReason[counter] || 0) + n;
     const k = String(pub || '') + '|' + String(unit || '');
@@ -189,16 +200,16 @@ async function skipStatAgg(days) {
     u.n += n;
     // cid=0 单列：埋点带计划 ID 之前的 3 段历史字段，不混进任何计划
     const cidNum = Number(cid) || 0;
-    const c = camps[cidNum] = camps[cidNum] || { campaign_id: cidNum, n: 0, counters: {} };
+    const c = camps[cidNum] = camps[cidNum] || { campaign_id: cidNum, n: 0, counters: {}, units: {} };
     c.n += n;
     c.counters[counter] = (c.counters[counter] || 0) + n;
-  }
-  // 字段两种格式都认：新 pub|unit|cid|counter / 旧 pub|unit|counter（cid=0）
-  function _parse(field) {
-    const parts = String(field).split('|');
-    if (parts.length < 3) return null;
-    if (parts.length >= 4) return { pub: parts[0], unit: parts[1], cid: parts[2], counter: parts.slice(3).join('|') };
-    return { pub: parts[0], unit: parts[1], cid: 0, counter: parts.slice(2).join('|') };
+    // 计划 × 版位：同一版位的多种形态合并成一行（此前按 publisher|unit|fmt 分行，
+    // 4 段旧字段与 5 段新字段会各占一行，同一版位重复出现）。形态明细放 formats。
+    const cu = c.units[k] = c.units[k] || { publisher: String(pub || ''), unit: String(unit || ''), n: 0, counters: {}, formats: {} };
+    cu.n += n;
+    cu.counters[counter] = (cu.counters[counter] || 0) + n;
+    const fk = String(fmt || '');
+    cu.formats[fk] = (cu.formats[fk] || 0) + n;
   }
   if (redisUp()) {
     try {
@@ -209,9 +220,9 @@ async function skipStatAgg(days) {
         if (!pair || pair[0] || !pair[1]) return;
         const day = dayKeys[i];
         for (const field in pair[1]) {
-          const p = _parse(field);
+          const p = _parseSkipField(field);
           if (!p) continue;
-          _add(day, p.pub, p.unit, p.cid, p.counter, Number(pair[1][field]) || 0);
+          _add(day, p.pub, p.unit, p.cid, p.fmt, p.counter, Number(pair[1][field]) || 0);
         }
       });
     } catch (e) { scope = 'redis_error'; }
@@ -219,8 +230,8 @@ async function skipStatAgg(days) {
   let pending = 0;
   for (const [k, n] of _skipBuf) {
     const parts = String(k).split('|');
-    if (parts.length < 5) continue;
-    _add(parts[0], parts[1], parts[2], parts[3], parts.slice(4).join('|'), n);
+    if (parts.length < 6) continue;   // day|pub|unit|cid|fmt|reason
+    _add(parts[0], parts[1], parts[2], parts[3], parts[4], parts.slice(5).join('|'), n);
     pending += n;
   }
   const reasons = Object.keys(byReason).map(function (r) { return { reason: r, n: byReason[r] }; })
@@ -231,7 +242,19 @@ async function skipStatAgg(days) {
     const c = camps[k];
     const counters = Object.keys(c.counters).map(function (r) { return { reason: r, n: c.counters[r] }; })
       .sort(function (a, b) { return b.n - a.n; });
-    return { campaign_id: c.campaign_id, n: c.n, top_reason: counters.length ? counters[0].reason : '', counters: counters };
+    // 每计划只带前 5 个版位（运营看主因位置，全量在 skipStatQuery 的按媒体视图里）
+    const cu = Object.keys(c.units).map(function (uk) {
+      const u = c.units[uk];
+      const cs = Object.keys(u.counters).map(function (r) { return { reason: r, n: u.counters[r] }; })
+        .sort(function (a, b) { return b.n - a.n; });
+      const fts = Object.keys(u.formats).map(function (f) { return { format: f, n: u.formats[f] }; })
+        .sort(function (a, b) { return b.n - a.n; });
+      return { publisher: u.publisher, unit: u.unit, formats: fts,
+        format: String((fts.filter(function (f) { return f.format; })[0] || {}).format || ''),
+        n: u.n, top_reason: cs.length ? cs[0].reason : '', counters: cs.slice(0, 3) };
+    }).sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
+    return { campaign_id: c.campaign_id, n: c.n, top_reason: counters.length ? counters[0].reason : '',
+      counters: counters, units: cu, units_total: Object.keys(c.units).length };
   }).sort(function (a, b) { return b.n - a.n; });
   const attributed = campAll.reduce(function (s, c) { return s + (c.campaign_id ? c.n : 0); }, 0);
   const total = reasons.reduce(function (s, r) { return s + r.n; }, 0);
