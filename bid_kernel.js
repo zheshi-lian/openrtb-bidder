@@ -21,6 +21,7 @@ const noBid = require('./no_bid_reasons');   // 原因码单一真源（竞价�
 const roasGate = require('./roas_gate');     // ROAS 出价闸：pLTV 未训练前显式标注 prior_not_model
 const nnTrace = require('./ml/nn_trace');    // 神经 raw 分数值闸门：NULL 不落 0
 const releaseGate = require('./release_gate'); // 放行闸门：校准器可用 ≠ 允许用神经分出价
+const geoQualityGate = require('./geo_quality_gate'); // GEO 健康分真实排序的受控灰度（不绕过全站签收）
 
 function makeKernel(__K) {
   const {
@@ -658,9 +659,13 @@ async function scoreOwnDemand(brArg, opts = {}) {
       // 计划里永远只有第 1 条拿到曝光，其余 6 条一次也没投出去）。
       // 幅度 ±.3%：只影响名次，不影响成交价（二价仍按第二名的真实出价清算）。
       const _tieJitter = () => 1 + (Math.random() - 0.5) * 0.006;
+      // GEO 服务灰度：显式列名的媒体域名让 page_quality 真实参与排序（健康分→赢家）。
+      // 全站正赛仍需 ecpm_prime 签收 + 5000 影子样本；灰度不绕过门禁，只影响列名域名。
+      const _geoGray = geoQualityGate.applies(process.env, bsCtx && bsCtx.publisher);
       // CAT_AFFINITY_APPLY 未开时 catAffinity 恒为 1 → 排序完全由引擎决定；
       // 开启后也只使用样本达标的经验 lift，绝不再用人工边权或 0.55 兜底。
-      const _rankOf = (x) => (Number(deliveryEngine.ON.rank ? x.ecpmPrime : x.bidMicros) || 0)
+      const _usePrime = deliveryEngine.ON.rank || _geoGray;
+      const _rankOf = (x) => (Number(_usePrime ? x.ecpmPrime : x.bidMicros) || 0)
         * (Number(x.catAffinity) || 1) * _tieJitter();
       const _tierRank = (x) => (x && x.catTier === 'strict') ? 1 : 0;
       const _better = (a, b) => !b || (_tierRank(a) !== _tierRank(b) ? _tierRank(a) > _tierRank(b) : _rankOf(a) > _rankOf(b));
@@ -676,7 +681,8 @@ async function scoreOwnDemand(brArg, opts = {}) {
     best = best || fallback;   // 兜底：相关性不足的合规库存也能应答，避免 demo/通用请求空跑
     // 模块 C 双跑对照（默认）：真实赢家仍由既有规则产生，只统计"eCPM′ 会选出不同赢家"的比例。
     // 直接改名次是拿全站流量做无对照实验；先跑一段 shadow，看 diff/same 与 eCPM 变化再按垂类灰度。
-    if (best && !deliveryEngine.ON.rank) {
+    const _geoGrayOut = geoQualityGate.applies(process.env, bsCtx && bsCtx.publisher);
+    if (best && !(deliveryEngine.ON.rank || _geoGrayOut)) {
       if (bestPrime && bestPrime.c.id !== best.c.id) {
         cache.incr('ecpm_prime_shadow_diff');
         cache.shadowStat('ecpm_prime_shadow_diff');   // 跨 worker / 跨重启汇总（Redis HINCRBY，见 cache.js）
@@ -685,6 +691,7 @@ async function scoreOwnDemand(brArg, opts = {}) {
         cache.shadowStat('ecpm_prime_shadow_same');
       }
     }
+    if (best && _geoGrayOut) cache.incr('geo_quality_gray_hit');
     // 模块 D：定向可审计 —— 每次使用了实时意图的请求都留下"用了哪些信号 + 授权依据"，
     // 记录里不含任何用户标识，可直接向广告主/媒体/监管出示。
     if (_intentTok) {
