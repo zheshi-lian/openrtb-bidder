@@ -57,13 +57,18 @@ module.exports = function register(ctx) {
       source VARCHAR(32) DEFAULT '值守指令台',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+    // 门店列（2026-12-13）：摄像头天然属于某家店。此前台账只有"3号摄像头·东门"，不属于任何门店，
+    // 工作台 ⑦ 与 ①②③ 的"同一家店"接不上。老表没有这一列，补上；已存在时 MySQL 报 1060，忽略。
+    try { await pool.query("ALTER TABLE curve2_device_call ADD COLUMN store VARCHAR(64) DEFAULT '' AFTER device_label"); } catch (e) { /* 列已存在 */ }
     _tblReady = true;
   }
+  // 请求里的门店名：由页面带入（工作台 ② 当前门店，默认跟随 ① 看板第 1 名）。没带就记空串 = 未知门店。
+  const storeOf = (req) => String((req.body || {}).store || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 64);
   async function logCall(row) {
     await ensureTable();
     await pool.query(
-      'INSERT INTO curve2_device_call (device, device_label, capability, params, result, fee_cny, audit, source) VALUES (?,?,?,?,?,?,?,?)',
-      [row.device, row.device_label, row.capability, row.params || '', row.result || '', row.fee_cny || 0, row.audit || '正常', row.source || '值守指令台']
+      'INSERT INTO curve2_device_call (device, device_label, store, capability, params, result, fee_cny, audit, source) VALUES (?,?,?,?,?,?,?,?,?)',
+      [row.device, row.device_label, row.store || '', row.capability, row.params || '', row.result || '', row.fee_cny || 0, row.audit || '正常', row.source || '值守指令台']
     ).catch(() => {});
   }
 
@@ -95,7 +100,7 @@ module.exports = function register(ctx) {
     if (!dev) return { ok: false, error: '设备不存在（可用：' + DEVICES.map(d => d.label).join(' / ') + '）' };
     const preset = dev.presets.includes((req.body || {}).preset) ? req.body.preset : dev.presets[0];
     const image = snapshotSvg(dev, preset);
-    await logCall({ device: dev.id, device_label: dev.label, capability: 'snapshot', params: 'preset=' + preset, result: '抓图成功 · ' + preset, fee_cny: FEES.snapshot });
+    await logCall({ device: dev.id, device_label: dev.label, store: storeOf(req), capability: 'snapshot', params: 'preset=' + preset, result: '抓图成功 · ' + preset, fee_cny: FEES.snapshot });
     return { ok: true, device: dev.id, label: dev.label, preset, image, fee_cny: FEES.snapshot };
   }));
 
@@ -103,14 +108,14 @@ module.exports = function register(ctx) {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
     const preset = dev.presets.includes((req.body || {}).preset) ? req.body.preset : dev.presets[1] || dev.presets[0];
-    await logCall({ device: dev.id, device_label: dev.label, capability: 'ptz', params: 'preset=' + preset, result: '云台转到「' + preset + '」', fee_cny: FEES.ptz });
+    await logCall({ device: dev.id, device_label: dev.label, store: storeOf(req), capability: 'ptz', params: 'preset=' + preset, result: '云台转到「' + preset + '」', fee_cny: FEES.ptz });
     return { ok: true, device: dev.id, label: dev.label, preset, fee_cny: FEES.ptz };
   }));
 
   app.post('/api/curve2/subscribe', PUBLIC, wrap(async (req) => {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
-    await logCall({ device: dev.id, device_label: dev.label, capability: 'subscribe', params: 'events=motion,departure', result: '告警订阅生效（计入场景包权益额度）', fee_cny: FEES.subscribe_day });
+    await logCall({ device: dev.id, device_label: dev.label, store: storeOf(req), capability: 'subscribe', params: 'events=motion,departure', result: '告警订阅生效（计入场景包权益额度）', fee_cny: FEES.subscribe_day });
     return { ok: true, device: dev.id, label: dev.label, fee_cny: FEES.subscribe_day, note: '告警订阅包含在场景包月费（¥129–349/店/月）内；台账金额为内部结算权重，不向门店逐次收费' };
   }));
 
@@ -119,9 +124,9 @@ module.exports = function register(ctx) {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
     const preset = dev.presets[1] || dev.presets[0];
-    await logCall({ device: dev.id, device_label: dev.label, capability: 'alarm', params: 'type=departure(越界)', result: '越界告警触发 · 已推送值守', fee_cny: 0, source: '设备事件' });
+    await logCall({ device: dev.id, device_label: dev.label, store: storeOf(req), capability: 'alarm', params: 'type=departure(越界)', result: '越界告警触发 · 已推送值守', fee_cny: 0, source: '设备事件' });
     const image = snapshotSvg(dev, preset);
-    await logCall({ device: dev.id, device_label: dev.label, capability: 'snapshot', params: 'preset=' + preset + ';linkage=alarm', result: '告警联动自动抓图 · ' + preset, fee_cny: FEES.snapshot, source: '值守联动' });
+    await logCall({ device: dev.id, device_label: dev.label, store: storeOf(req), capability: 'snapshot', params: 'preset=' + preset + ';linkage=alarm', result: '告警联动自动抓图 · ' + preset, fee_cny: FEES.snapshot, source: '值守联动' });
     return { ok: true, device: dev.id, label: dev.label, alarm: '越界告警（departure）已触发并推送值守', snapshot: image, preset, fee_cny: FEES.snapshot };
   }));
 
@@ -129,17 +134,22 @@ module.exports = function register(ctx) {
   app.post('/api/curve2/deny-attempt', PUBLIC, wrap(async (req) => {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
-    await logCall({ device: dev.id, device_label: dev.label, capability: 'ptz', params: 'caller=未登记Agent', result: '拒绝 · 未授权（已留痕）', fee_cny: 0, audit: '已留痕', source: '未授权试探' });
+    await logCall({ device: dev.id, device_label: dev.label, store: storeOf(req), capability: 'ptz', params: 'caller=未登记Agent', result: '拒绝 · 未授权（已留痕）', fee_cny: 0, audit: '已留痕', source: '未授权试探' });
     return { ok: true, denied: true, device: dev.id, label: dev.label, note: '调用被拒绝并写入台账——"谁在试探碰这台设备"本身就是设备主要看的审计信息' };
   }));
 
-  // 调用台账（真实入库数据，最近 50 条）
+  // 调用台账（真实入库数据，最近 50 条）。带 store= 时只看这家店（工作台 ⑦ 默认如此，与 ①②③ 是同一家店），
+  // 并额外返回全部门店的累计数，切到"全部门店"视图时不用再发一次全量请求。
   app.get('/api/curve2/calls', PUBLIC, wrap(async (req) => {
     await ensureTable();
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 30));
-    const [rows] = await pool.query('SELECT id, device, device_label, capability, params, result, fee_cny, audit, source, created_at FROM curve2_device_call ORDER BY id DESC LIMIT ' + limit);
-    const [sum] = await pool.query('SELECT COUNT(*) n, IFNULL(SUM(fee_cny),0) total FROM curve2_device_call');
-    return { ok: true, calls: rows, count: sum[0].n, fee_total: Number(sum[0].total) };
+    const store = String(req.query.store || '').trim().slice(0, 64);
+    const where = store ? ' WHERE store=?' : '';
+    const args = store ? [store] : [];
+    const [rows] = await pool.query('SELECT id, device, device_label, store, capability, params, result, fee_cny, audit, source, created_at FROM curve2_device_call' + where + ' ORDER BY id DESC LIMIT ' + limit, args);
+    const [sum] = await pool.query('SELECT COUNT(*) n, IFNULL(SUM(fee_cny),0) total FROM curve2_device_call' + where, args);
+    const [all] = store ? await pool.query('SELECT COUNT(*) n FROM curve2_device_call') : [sum];
+    return { ok: true, calls: rows, store, count: sum[0].n, fee_total: Number(sum[0].total), all_count: all[0].n };
   }));
 
   // 意图解析（替换点 #1 的 LLM 侧）：本地规则没接住的句子走这里；LLM 不可用/解析失败时

@@ -438,6 +438,7 @@ App老是卡顿，登录不上很烦
       <h3>值守指令台 <span class="pill ok">现场可操作</span></h3>
       <div class="hint">用一句自然语言指挥值守 Agent 操作设备——它解析指令、调用设备能力、把每一次调用记进台账。
         <b>设备是模拟器（快照带 SIMULATED 水印），流水是真账（每次调用入库）。</b>
+        这 5 台摄像头挂在 ② 当前门店名下（默认是 ① 看板排第 1 的那家店），每次调用的流水都记上门店。
         试试：<code>看下 3 号摄像头</code>、<code>东门有越界告警就抓图存档</code>、<code>仓库订阅告警</code>。</div>
       <div class="row" style="margin-top:12px">
         <div style="flex:1 1 380px"><label>对值守 Agent 下指令</label><input id="cvCmd" placeholder="如：看下 3 号摄像头 / 东门有越界告警就抓图存档" style="width:100%"></div>
@@ -463,6 +464,7 @@ App老是卡顿，登录不上很烦
         <b>设备主拿大头是刻意的</b>：设备与网络的开放意愿是供给瓶颈，资源方先受益，供给端才肯开；渠道商通常兼设备代管方，
         收入结构以订阅分润为主（35% 池 × 服务分），调用量只决定服务分权重。</div>
       <div class="kpi" id="acKpi" style="margin-top:10px"></div>
+      <div class="hint" id="acScope" style="margin-top:6px"></div>
       <div class="row" style="margin-top:6px"><div style="flex:0 0 auto"><button class="ghost" onclick="loadCalls()">刷新台账</button></div></div>
       <div class="tablewrap" id="acBox" style="margin-top:8px"></div>
     </div>
@@ -1128,7 +1130,7 @@ async function linkTopStore(r){
   box.innerHTML = '这家店就是 ① 多店看板里排第 <b>1</b> 的「<b>' + esc(top.store) + '</b>」（月敞口 ' + yuan(top.monthly_exposure_cny) + '）——看板上的问题来自它的事件库。';
   if (window.__cvvFollow) window.__cvvFollow(name);
   if (!changed) return;
-  loadEvents(); loadAi();
+  loadEvents(); loadAi(); loadCalls();     // ⑦ 的调用台账也按这家店过滤
   if (ENTERED[7]) runAcceptance();
 }
 async function createWO(){
@@ -1550,9 +1552,12 @@ function cvQuick(kind){
   var url = { snapshot: '/api/curve2/snapshot', ptz: '/api/curve2/ptz', subscribe: '/api/curve2/subscribe',
               alarm: '/api/curve2/alarm', deny: '/api/curve2/deny-attempt' }[kind];
   document.getElementById('cvMsg').textContent = '执行中…';
-  api(url, 'POST', { device: d.id, preset: document.getElementById('cvPreset').value })
+  api(url, 'POST', { device: d.id, preset: document.getElementById('cvPreset').value, store: cvStore() })
     .then(function(r){ cvShow(r, kind === 'snapshot' || kind === 'alarm'); });
 }
+// ⑦ 的设备挂在哪家店：跟随 ② 的门店（默认是 ① 看板第 1 名）。每次调用的流水都记上门店，台账默认只看这家店。
+function cvStore(){ return (document.getElementById('eCust').value || '').trim(); }
+var _cvAll = false;   // true = 看全部门店的流水
 /* 本地规则解析：覆盖演示语句形（「看下 3 号摄像头」「东门有越界告警就抓图存档」）；
    真机阶段把这一段换成 LLM 意图解析，工具端点与台账不动。 */
 function cvParse(txt){
@@ -1592,24 +1597,35 @@ function cvExec(cmd, via){
   m.innerHTML = '<span class="pill info">解析（' + esc(via) + '）：' + esc(cmd.desc || (cmd.device + ' · ' + cmd.kind)) + '</span> 执行中…';
   var url = { snapshot: '/api/curve2/snapshot', ptz: '/api/curve2/ptz', subscribe: '/api/curve2/subscribe', alarm: '/api/curve2/alarm' }[cmd.kind];
   if (!url){ m.innerHTML = '<span class="pill warn">未知能力</span>'; return; }
-  api(url, 'POST', { device: cmd.device, preset: cmd.preset || '' })
+  api(url, 'POST', { device: cmd.device, preset: cmd.preset || '', store: cvStore() })
     .then(function(r){ cvShow(r, cmd.kind === 'snapshot' || cmd.kind === 'alarm'); });
 }
+function cvScope(all){ _cvAll = !!all; loadCalls(); }
 function loadCalls(){
-  api('/api/curve2/calls?limit=30').then(function(r){
+  var store = cvStore();
+  api('/api/curve2/calls?limit=30' + (!_cvAll && store ? '&store=' + encodeURIComponent(store) : '')).then(function(r){
     if (!r.ok) return;
+    var scoped = !_cvAll && !!store;
+    var where = document.getElementById('eFrom').textContent.replace(/——.*$/, '');
+    document.getElementById('acScope').innerHTML = scoped
+      ? '当前门店 <b>' + esc(store) + '</b>' + (where ? '（' + esc(where) + '）' : '') +
+        ' · 以下 5 台摄像头与 AI 视觉复核都记在它名下。 <a href="javascript:cvScope(true)" style="color:#c4b5fd;text-decoration:none">查看全部门店 →</a>'
+      : '正在看<b>全部门店</b>的调用流水（共 ' + esc(r.all_count != null ? r.all_count : r.count) + ' 条，未带门店的历史流水也在这里）。' +
+        (store ? ' <a href="javascript:cvScope(false)" style="color:#c4b5fd;text-decoration:none">只看当前门店 →</a>' : '');
     document.getElementById('acKpi').innerHTML =
-      '<div><b>' + r.count + '</b><span>累计调用（真实入库）</span></div>' +
-      '<div><b>¥' + Number(r.fee_total).toFixed(2) + '</b><span>累计分账权重（内部结算 · 设备主 70%）</span></div>';
-    var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>设备</th><th>能力</th><th>结果</th><th>结算权重</th><th>来源</th><th>审计</th></tr></thead><tbody>';
-    (r.calls || []).forEach(function(c){
+      '<div><b>' + r.count + '</b><span>' + (scoped ? '本店累计调用（真实入库）' : '累计调用（真实入库）') + '</span></div>' +
+      '<div><b>¥' + Number(r.fee_total).toFixed(2) + '</b><span>' + (scoped ? '本店累计分账权重' : '累计分账权重') + '（内部结算 · 设备主 70%）</span></div>';
+    var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>设备</th>' + (scoped ? '' : '<th>门店</th>') + '<th>能力</th><th>结果</th><th>结算权重</th><th>来源</th><th>审计</th></tr></thead><tbody>';
+    var n = r.calls || [];
+    n.forEach(function(c){
       h += '<tr><td class="mono">' + esc(localT(c.created_at, 19)) + '</td>' +
-        '<td>' + esc(c.device_label) + '</td><td>' + esc(c.capability) + '</td><td>' + esc(c.result) + '</td>' +
+        '<td>' + esc(c.device_label) + '</td>' + (scoped ? '' : '<td class="hint">' + esc(c.store || '（未记录）') + '</td>') +
+        '<td>' + esc(c.capability === 'vlm_review' ? 'AI 视觉复核' : c.capability) + '</td><td>' + esc(c.result) + '</td>' +
         '<td class="num">' + (Number(c.fee_cny) > 0 ? '¥' + Number(c.fee_cny).toFixed(2) : '—') + '</td>' +
         '<td class="hint">' + esc(c.source) + '</td>' +
         '<td>' + (c.audit === '已留痕' ? '<span class="pill bad">已留痕</span>' : '<span class="pill ok">正常</span>') + '</td></tr>';
     });
-    if (!(r.calls || []).length) h += '<tr><td colspan="7" class="hint">暂无调用——在上方指令台下一次指令，流水立即入账。</td></tr>';
+    if (!n.length) h += '<tr><td colspan="' + (scoped ? 7 : 8) + '" class="hint">这家店还没有调用流水——在上方指令台下一次指令，流水立即入账并记在它名下。</td></tr>';
     document.getElementById('acBox').innerHTML = h + '</tbody></table>';
   }).catch(function(){});
 }

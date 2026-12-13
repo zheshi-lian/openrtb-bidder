@@ -262,6 +262,8 @@ const LEDGER_DDL = `CREATE TABLE IF NOT EXISTS curve2_device_call (
 async function ensureLedger(pool) {
   if (ensureLedger.ready) return;
   await pool.query(LEDGER_DDL);
+  // 门店列由 routes_curve2_device.js 负责补；这里兜一次，防止复核请求先于设备请求到达时列还不存在
+  try { await pool.query("ALTER TABLE curve2_device_call ADD COLUMN store VARCHAR(64) DEFAULT '' AFTER device_label"); } catch (e) { /* 列已存在 */ }
   ensureLedger.ready = true;
 }
 
@@ -351,8 +353,8 @@ async function review(deps, body, ip) {
   try {
     await ensureLedger(pool);
     await pool.query(
-      'INSERT INTO curve2_device_call (device, device_label, capability, params, result, fee_cny, audit, source) VALUES (?,?,?,?,?,?,?,?)',
-      ['live-photo', '现场画面', 'vlm_review', ('rule=' + rule.label + (rule.id === CUSTOM.id ? '：' + question : '')).slice(0, 255),
+      'INSERT INTO curve2_device_call (device, device_label, store, capability, params, result, fee_cny, audit, source) VALUES (?,?,?,?,?,?,?,?,?)',
+      ['live-photo', '现场画面', store, 'vlm_review', ('rule=' + rule.label + (rule.id === CUSTOM.id ? '：' + question : '')).slice(0, 255),
         resultText.slice(0, 255), VLM_WEIGHT, '正常', 'AI 视觉复核']);
     res.ledger = true;
   } catch (e) { res.ledger_error = e.message; }
