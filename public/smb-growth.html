@@ -563,6 +563,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
 function localT(v, n){
   var d = new Date(v); if (isNaN(d)) return String(v==null?'':v).slice(0, n||16);
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0, n||16).replace('T',' ');
+}
 /* ── 真实试点（路线 B）：用真实账号把门店从事件推到分润，验证实际价值（2026-11-18）── */
 function pilotCtx(){
   return { channel: document.getElementById('pilotChannel').value.trim(),
