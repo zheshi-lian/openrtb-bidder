@@ -67,7 +67,7 @@
        投流工具（tab9）是平台现成的可选获客能力，不占主线编号、不写进三步路线图——它不是在门店 App 里给用户弹广告，
        而是渠道商在公开流量上找门店主，属于平台通用能力，与本曲线无必然关系。
        注：按钮 id 与 onclick 的 tabN 是深链锚点，不可重编号。 -->
-  <div class="tabs" id="workbench">
+  <div class="tabs" id="workbench" style="position:sticky;top:0;z-index:60;background:#0c0d12;overflow-x:auto;white-space:nowrap">
     <button id="tab6" class="on" onclick="showTab(6)">① 纳管 · 连锁总部多店看板</button>
     <button id="tab7" onclick="showTab(7)">② 事件 · 龙虾主机事件库与场景包验收</button>
     <button id="tab1" onclick="showTab(1)">③ 成品 · 单店月报与同业基准</button>
@@ -94,7 +94,7 @@
           <option value="工厂">工厂 factory</option><option value="仓库">仓储 warehouse</option>
           <option value="物业">物业 property</option></select></div>
         <div><label>客户引用（脱敏）</label><input id="bCust" value="demo-cust-001" class="mono"></div>
-        <div><label>渠道商主体</label><input id="bCh" value="hz-anfang-001"></div>
+        <div><label>渠道商主体</label><input id="bCh" value="hz-anfang-001" onchange="syncSubjects(this)"></div>
       </div>
       <div class="row">
         <div><label>夜间异常率（次/周）</label><input id="m1" type="number" step="0.1" value="6.2"></div>
@@ -168,6 +168,11 @@
       <div class="kpi" id="zKpi" style="margin-top:10px"></div>
       <div id="zBox" style="margin-top:10px"></div>
     </div>
+    <div class="card">
+      <h3>商机列表（按紧迫度排序）</h3>
+      <div class="hint">区域简报回答"哪个业态在动"，这张表回答"具体去拜访谁"。</div>
+      <div id="zOpps" style="margin-top:10px"></div>
+    </div>
     <div class="card card-accent">
       <h3>抓取真实公开数据（不是演示数据）</h3>
       <div class="hint">中国政府采购网（财政部主办）的公开公告页 <b>无需 key</b> 即可抓取：robots.txt 未设排他声明，按频率闸门低频只读。
@@ -206,8 +211,8 @@
         资金流向一句话说清：门店月费 → <b>渠道分润池 35%</b>（按服务分兑现）+ <b>平台与原厂 65%</b>
         （事件库运维、算力与基准服务；内部比例按合作约定）——每一笔可对账，没有看不见的钱。</div>
       <div class="row" style="margin-top:10px">
-        <div><label>渠道商主体</label><input id="cCh" value="verify-chain"></div>
-        <div><label>周期</label><input id="cPeriod" value="2026-10" class="mono"></div>
+        <div><label>渠道商主体</label><input id="cCh" value="hz-anfang-001" onchange="syncSubjects(this)"></div>
+        <div><label>周期</label><input id="cPeriod" value="2026-10" class="mono" onchange="syncSubjects(this)"></div>
         <div style="flex:0 0 auto"><button onclick="loadDesk()">打开工作台</button></div>
       </div>
       <div class="hint" id="dMsg" style="margin-top:8px"></div>
@@ -272,6 +277,8 @@
     </div>
     <div class="card">
       <h3>试一试：登记来源并导入（原文不落库）</h3>
+      <div class="row" style="margin-bottom:8px"><div style="flex:0 0 auto"><button class="btn2" onclick="vocDemo()">一键跑一遍：登记来源 → 导入原话 → 出主题</button></div>
+        <span class="hint">每个主题的样本量要 ≥50 条才输出，所以一键运行会把文本框里的原话重复导入多轮凑够门槛（演示做法）；手动只导一轮的话，会看到每个主题都因样本不足而不输出。</span></div>
       <div class="row">
         <div><label>通道</label><select id="vCh">
           <option value="first_party">first_party · 客户自有数据授权导入</option>
@@ -314,8 +321,8 @@ App老是卡顿，登录不上很烦
         卖给连锁总部是厚的——他有几十上百个门店管不过来，<b>横向排名是他唯一的管理抓手</b>。<br>
         下面的"月敞口" = 相对同城同业态中位数的差额折算成的钱，<b>每个数字都带公式、参数与依据</b>，可逐项质疑、逐项校准。</div>
       <div class="row" style="margin-top:10px">
-        <div><label>总部/渠道商主体</label><input id="rTenant" value="hz-anfang-001"></div>
-        <div><label>周期</label><input id="rPeriod" value="2026-10" class="mono"></div>
+        <div><label>总部/渠道商主体</label><input id="rTenant" value="hz-anfang-001" onchange="syncSubjects(this)"></div>
+        <div><label>周期</label><input id="rPeriod" value="2026-10" class="mono" onchange="syncSubjects(this)"></div>
         <div style="flex:0 0 auto"><button onclick="loadRank()">生成多店看板</button></div>
         <div style="flex:0 0 auto"><button class="btn2" onclick="seedChain()">灌入 80 家连锁门店演示数据</button></div>
         <div style="flex:0 0 auto"><button class="ghost" onclick="createWO()">按敞口 Top5 生成工单</button></div>
@@ -574,18 +581,43 @@ var TOKEN = (function(){
        return (JSON.parse(raw||'{}')||{}).token || ''; }catch(e){ return ''; }
 })();
 function api(path, method, body){
-  var opt = { method: method||'GET', headers: { 'Authorization': 'Bearer '+TOKEN } };
+  var opt = { method: method||'GET', headers: (TOKEN ? { 'Authorization': 'Bearer '+TOKEN } : {}) };
   if (body) { opt.headers['Content-Type']='application/json'; opt.body = JSON.stringify(body); }
+  var needLogin = function(){ return { ok:false, needLogin:true, error:'该操作需要登录（真实写操作）。演示灌数与只读数据无需登录。' }; };
   return fetch(path, opt).then(function(r){
     // 2026-11-18 权限修正：本页是访客可见的免费演示模块，401/403 不再硬跳登录页
     // （此前一点「灌入演示数据」就把人踢到 /login.html，破坏演示动线）。
     // 改为返回结构化错误，由各按钮就地显示；只有真实扣费操作（页签⑨ growth-sop）
     // 会在提示里给出登录引导——且仅提示，不强制跳转。
-    if (r.status===401||r.status===403){
-      return { ok:false, needLogin:true, error:'该操作需要登录（真实写操作）。演示灌数与只读数据无需登录。' };
-    }
-    return r.json().catch(function(){ return {}; });
+    if (r.status!==401 && r.status!==403) return r.json().catch(function(){ return {}; });
+    // 2026-12-13：浏览器里存着一个已被吊销的登录（服务器回 session_revoked）时，带着它反而被拒——
+    // 匿名访客本来能看的只读接口全部 401，页面上就是"该操作需要登录"和永远"加载中…"。
+    // 所以被拒后去掉登录头再试一次：访客身份能读的就照常读到，仍被拒的才是真的需要登录。
+    var sentToken = !!opt.headers.Authorization;
+    return r.clone().json().catch(function(){ return {}; }).then(function(j){
+      if (/revoked|expired|invalid/i.test(String(j && (j.error||j.reason)||''))) staleLoginHint();
+      if (!sentToken) return needLogin();
+      delete opt.headers.Authorization;
+      return fetch(path, opt).then(function(r2){
+        return (r2.status===401||r2.status===403) ? needLogin() : r2.json().catch(function(){ return {}; });
+      });
+    });
   });
+}
+var _staleHinted = false;
+// 失效登录提示：只提示、不替用户清。清不清由用户点。
+function staleLoginHint(){
+  if (_staleHinted) return; _staleHinted = true;
+  var host = document.querySelector('.wrap'); if (!host) return;
+  var bar = document.createElement('div');
+  bar.className = 'hint'; bar.id = 'staleLogin';
+  bar.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid rgba(251,191,36,.4);border-radius:8px;padding:8px 12px;margin:6px 0';
+  bar.innerHTML = '<span class="pill warn">登录已失效</span> 本浏览器保存的登录已被服务器吊销。页面已自动改用访客身份读取，' +
+    '只读数据不受影响；真实写操作需要重新登录。';
+  var b = document.createElement('button'); b.type='button'; b.className='ghost'; b.textContent='清除失效登录';
+  b.onclick = function(){ try { localStorage.removeItem('applink_admin'); sessionStorage.removeItem('applink_admin'); } catch(e){} TOKEN=''; bar.parentNode.removeChild(bar); };
+  bar.appendChild(b);
+  host.insertBefore(bar, host.children.length ? host.children[0].nextSibling : null);
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 // 时间列按本机时区显示。接口返回的是 ISO 字符串（UTC），直接 slice 会显示成带 T 的 UTC 时间——
@@ -723,29 +755,64 @@ else bootDemoRead();
 // 每一环在生意链里的位置：解决谁的什么问题 → 产出什么 → 下一步去哪。
 // 让页签从"9 块演示"变成"一条对齐三步路线图的链"；tab9 是平台通用工具，不进主线。
 var CHAIN_GUIDE = {
-  6:  { stage:'① 纳管 · 第一步', who:'弱电工程商', q:'手上三个牌子的设备要开三个 App？', out:'一个界面管完所有品牌（钩子）', next:'→ ② 事件：给这些店免费送事件库', t:7 },
-  7:  { stage:'② 事件 · 第一步', who:'门店老板', q:'我的店到底发生了什么？', out:'结构化事件+截图片段，成本约 ¥1/月（免费送）', next:'→ ③ 成品：把事件包装成经营结果', t:1 },
-  1:  { stage:'③ 成品 · 第一步', who:'门店老板', q:'我比同行差在哪、值不值这个钱？', out:'单店月报+k≥50 同业分位（原文不落库）', next:'→ ⑤ VOC：客户怎么说', t:5 },
-  2:  { stage:'④ 成品 · 第一步', who:'渠道商', q:'辖区里哪家店快开了、该去拜访谁？', out:'公开信号→商机（不碰个人信息）', next:'→ ⑤ VOC：客户反馈', t:5 },
+  6:  { stage:'① 纳管 · 第一步', who:'弱电工程商 / 连锁总部', q:'几十家店接进来之后，第一眼该看哪家？', out:'多店看板按"钱"排序，并自动生成工单', next:'→ ② 事件：看板上的每个问题，都来自这家店的事件库', t:7 },
+  7:  { stage:'② 事件 · 第一步', who:'门店老板', q:'我的店到底发生了什么、值不值这个钱？', out:'事件库（免费）+ AI 视觉复核 + 验收结论', next:'→ ③ 成品：事件变成脱敏指标，再变成月报', t:1 },
+  1:  { stage:'③ 成品 · 第一步', who:'门店老板', q:'我比同行差在哪、值不值这个钱？', out:'单店月报+k≥50 同业分位（原文不落库）', next:'→ ④ 情报：月报留住老店，情报带来新店', t:2 },
+  2:  { stage:'④ 成品 · 第一步', who:'渠道商', q:'辖区里哪家店快开了、该去拜访谁？', out:'公开信号→商机（不碰个人信息）', next:'→ ⑤ VOC：卖出去之后，客户怎么评价', t:5 },
   5:  { stage:'⑤ 成品 · 第一步', who:'渠道商', q:'客户到底满不满意、要不要续费？', out:'授权式 VOC 主题标签（原文不落库）', next:'→ ⑥ 分润：看这些服务值多少钱', t:3 },
-  3:  { stage:'⑥ 分润 · 第一步', who:'渠道商', q:'这个月我能分多少、为什么是这个数？', out:'订阅额×35%池×服务分（闭环率占服务分权重 20%，逐项可质疑）', next:'→ ⑦ 台账：每一笔调用都有账', t:8 },
-  8:  { stage:'⑦ 调用 · 第二/三步', who:'设备主/服务方', q:'谁在何时调了设备、扣了多少？', out:'调用即流水（第二步）；设备主/服务方/调用方对账（第三步）', next:'→ ⑧ 底座：数据能不能对外出示', t:4 },
-  4:  { stage:'⑧ 底座', who:'所有人', q:'数据从哪来、能不能对外出示？', out:'来源留痕/丢弃原因/k-匿名净室（合规底线）', next:'→ 回到 ①：更多门店进入纳管', t:6 },
-  9:  { stage:'附 · 平台通用工具', who:'渠道商（可选）', q:'要不要主动触达更多门店主？', out:'平台现成的投放能力，不属于本曲线三步路线图；不做也不影响主线成立', next:'→ 返回第一步：把服务做好自然带来转介绍', t:6 },
+  3:  { stage:'⑥ 分润 · 第一步', q:'这个月我能分多少、为什么是这个数？', who:'渠道商', out:'订阅额×35%池×服务分（闭环率占服务分权重 20%，逐项可质疑）', next:'→ ⑦ 调用：第二步开始，设备能力开放给外部调用', t:8 },
+  8:  { stage:'⑦ 调用 · 第二步 / 第三步', who:'设备主 / 服务方', q:'谁在何时调了设备、这笔怎么结算？', out:'值守指令台 + 调用台账（每次调用真入库）', next:'→ ⑧ 底座：前面所有数据，来源能不能对外出示', t:4 },
+  4:  { stage:'⑧ 底座 · 贯穿全程', who:'所有人', q:'数据从哪来、能不能对外出示？', out:'来源留痕 / 丢弃原因 / k-匿名净室（合规底线）', next:'→ 回到 ①：数据越可信，门店越愿意接入纳管', t:6 },
+  9:  { stage:'附 · 平台通用工具', who:'渠道商（可选）', q:'要不要主动触达更多门店主？', out:'平台现成的投放能力，不属于本曲线三步路线图；不做也不影响主线成立', next:'→ 返回第一环：把服务做好自然带来转介绍', t:6 },
 };
 function renderChainGuide(n){
   var g = CHAIN_GUIDE[n]; if(!g) return;
   var box = document.getElementById('chainGuide'); if(!box) return;
-  box.innerHTML = '<b style="color:#fbbf24">'+esc(g.stage)+'</b>　'+
-    '<span class="hint">'+esc(g.who)+' 的问题：<b>'+esc(g.q)+'</b>　|　产出：<b>'+esc(g.out)+'</b>　|　'+
-    '<a href="javascript:showTab('+g.t+')" style="color:#c4b5fd;text-decoration:none">'+esc(g.next)+' →</a></span>';
+  // 进度与前后翻页：8 个主线页签是一环扣一环走下来的，观众随时知道走到第几环、上一环是什么
+  var order = [6,7,1,2,5,3,8,4], idx = order.indexOf(n);
+  var step = idx < 0 ? '' : '<span class="pill" style="margin-right:8px">第 '+(idx+1)+' / '+order.length+' 环</span>';
+  var nav = idx < 0 ? '' :
+    (idx > 0 ? '<a href="javascript:showTab('+order[idx-1]+')" style="color:#9aa0ad;text-decoration:none;margin-right:10px">← 上一环</a>' : '') +
+    '<a href="javascript:showTab('+g.t+')" style="color:#c4b5fd;text-decoration:none">'+esc(g.next)+' →</a>';
+  box.innerHTML = '<b style="color:#fbbf24">'+esc(g.stage)+'</b>　'+ step +
+    '<span class="hint">'+esc(g.who)+' 的问题：<b>'+esc(g.q)+'</b>　|　产出：<b>'+esc(g.out)+'</b></span>'+
+    '<div style="margin-top:5px">'+nav+'</div>';
 }
+var ENTERED = {};
 function showTab(n){
   for (var i=1;i<=9;i++){
     document.getElementById('pane'+i).className = (i===n?'tabpane on':'tabpane');
     var t=document.getElementById('tab'+i); if(t) t.className = (i===n?'on':'');
   }
   renderChainGuide(n);
+  // 切页签后回到页签栏下方：上一页可能已经往下滚了上万像素，不回来就看不到新页面的开头
+  var bar = document.getElementById('workbench'), top = bar.getBoundingClientRect().top + (window.scrollY||window.pageYOffset);
+  if ((window.scrollY||0) > top + 8) window.scrollTo(0, Math.max(0, top - 4));
+  if (ENTERED[n]) return; ENTERED[n] = 1;
+  // 进入即出数（只跑不写库或幂等的读取）：此前 ② 的验收结论、③ 的月报、⑤ 的主题都要点按钮才出现。
+  try {
+    if (n === 7) runAcceptance();
+    if (n === 1) ensureReport();
+    if (n === 5) vocTopics();
+  } catch (e) { console.warn('[showTab]', e && e.message); }
+}
+// 长表默认只露前 n 行：① 一次渲染 262 家店 + 200 张工单，整页两万多像素高，往下滚就找不到页签栏。
+function collapseRows(box, n, unit){
+  var rows = box.querySelectorAll('tbody tr'); if (rows.length <= n) return;
+  for (var i=n;i<rows.length;i++) rows[i].style.display='none';
+  var b = document.createElement('button'); b.type='button'; b.className='ghost'; b.style.marginTop='6px';
+  b.textContent = '展开全部 '+rows.length+' '+unit;
+  b.onclick = function(){ for (var k=n;k<rows.length;k++) rows[k].style.display=''; if (b.parentNode) b.parentNode.removeChild(b); };
+  box.appendChild(b);
+}
+// 同一个演示主体贯穿 ① ③ ⑥：渠道商主体与周期在一处改，其余页签跟着改并重读。
+// 此前 ①③ 用 hz-anfang-001、⑥ 用 verify-chain，观众每翻一页就换了一个"主角"，看不出这是同一条链上的账。
+function syncSubjects(el){
+  var id = el.id, v = el.value.trim(); if (!v) return;
+  if (id === 'bCh' || id === 'rTenant' || id === 'cCh') ['bCh','rTenant','cCh'].forEach(function(k){ var e = document.getElementById(k); if (e && k !== id) e.value = v; });
+  else if (id === 'cPeriod' || id === 'rPeriod') { var o = document.getElementById(id === 'cPeriod' ? 'rPeriod' : 'cPeriod'); if (o) o.value = v; }
+  else return;
+  loadRank(); loadWO(); loadDesk();
 }
 function myMetrics(){ return {
   night_anomaly_rate: Number(document.getElementById('m1').value||0),
@@ -814,13 +881,12 @@ async function loadPeer(){
       '<div class="hint">P25 '+esc(m.p25)+' · 中位 '+esc(m.p50)+' · P75 '+esc(m.p75)+'（'+esc(m.scope_note)+'）</div></div>';
   });
 }
-async function genReport(){
-  var b = base();
-  var r = await api('/api/smb/report/generate','POST', Object.assign({}, b, { customer: document.getElementById('bCust').value }));
+function renderReport(r, note){
   var card = document.getElementById('repCard'), box = document.getElementById('repBox'); card.style.display='';
-  if (!r.ok){ box.innerHTML = '<div class="pill bad">'+esc(r.reason)+'</div> <span class="hint">'+esc(r.note||'')+'</span>'; return; }
-  var html = '<div class="pill ok">'+esc(r.period)+' · '+esc(r.city)+' · '+esc(r.industry)+'</div>'+
-    '<div class="hint" style="margin:6px 0">'+esc(r.scope_note)+'（k≥'+esc(r.k_min)+'）</div>'+
+  if (!r || !r.ok && !(r.period && r.items)){ box.innerHTML = '<div class="pill bad">'+esc(r && (r.reason||r.error) || '没有月报')+'</div> <span class="hint">'+esc((r && (r.note||''))||'')+'</span>'; return false; }
+  var html = (note ? '<div class="hint" style="margin-bottom:6px">'+note+'</div>' : '')+
+    '<div class="pill ok">'+esc(r.period)+' · '+esc(r.city)+' · '+esc(r.industry)+'</div>'+
+    '<div class="hint" style="margin:6px 0">'+esc(r.scope_note || ('同业基准 k≥'+esc(r.k_min||50)))+'</div>'+
     '<div style="background:#15171f;border:1px solid #2a2e3a;border-radius:8px;padding:12px;margin:8px 0"><b>'+esc(r.headline)+'</b></div>';
   html += '<div class="tablewrap"><table><thead><tr><th>指标</th><th>我的值</th><th>同业态 P25 / 中位 / P75</th><th>定位</th></tr></thead><tbody>';
   (r.items||[]).forEach(function(it){
@@ -835,6 +901,27 @@ async function genReport(){
     (r.actions||[]).forEach(function(a){ html += '<div class="pill warn">'+esc(a.urgency)+'</div> '+esc(a.action)+'<br>'; });
   }
   box.innerHTML = html;
+  return true;
+}
+// 进入 ③ 就有月报看：先读回这家店已生成的月报；没有就按表单里的指标自动生成一次（上报与生成都是按客户+周期覆盖写，重复进入不会多出记录）。
+var _reportTried = false;
+async function ensureReport(){
+  var pane = document.getElementById('pane1'), card = document.getElementById('repCard');
+  pane.insertBefore(card, pane.firstElementChild);          // 成品放在最上面，输入表单放到它后面
+  var cust = document.getElementById('bCust').value;
+  card.style.display=''; document.getElementById('repBox').innerHTML = '<span class="hint">正在读取本月月报…</span>';
+  var r = await api('/api/smb/report?customer='+encodeURIComponent(cust)+'&period=2026-10');
+  if (r && r.period && r.items){ renderReport(r, '读回的是这家店已生成的月报（按客户引用号 + 周期存档）。改上方指标后点「生成本月同业月报」可以重算。'); return; }
+  if (_reportTried){ card.style.display='none'; return; }
+  _reportTried = true;
+  await ingestMine();
+  var g = await api('/api/smb/report/generate','POST', Object.assign({}, base(), { customer: cust }));
+  renderReport(g, '这家店本月还没有月报，已按表单里的指标自动生成一次。');
+}
+async function genReport(){
+  var b = base();
+  var r = await api('/api/smb/report/generate','POST', Object.assign({}, b, { customer: document.getElementById('bCust').value }));
+  renderReport(r, '');
 }
 
 /* ── ② 区域情报 ── */
@@ -870,7 +957,9 @@ async function loadOpps(){
       '<td>'+esc(s.title)+(s.demo?' <span class="pill warn">demo</span>':'')+'</td><td>'+esc(s.suggested_action||'-')+'</td>'+
       '<td><span class="pill '+(s.urgency==='high'?'bad':'')+'">'+esc(s.urgency||'-')+'</span></td><td class="hint">'+esc(s.source_id)+'</td></tr>';
   });
-  document.getElementById('zBox').innerHTML = html + '</tbody></table></div><div class="hint" style="margin-top:6px">默认只列真实信号；演示信号已标注。</div>';
+  // 商机列表与区域简报各占一块：原先两者都写进 zBox，首屏先出简报、随即被商机表盖掉，观众永远看不到简报那张表
+  var host = document.getElementById('zOpps') || document.getElementById('zBox');
+  host.innerHTML = html + '</tbody></table></div><div class="hint" style="margin-top:6px">默认只列真实信号；演示信号已标注。</div>';
 }
 api('/api/osint/status').then(function(r){
   if (r.error) return;
@@ -1006,6 +1095,7 @@ async function loadRank(){
   });
   box.innerHTML = h + '</tbody></table></div>'+
     '<div class="hint" style="margin-top:6px">排序依据是<b>钱</b>不是倍数：总部第一眼看到的就是最贵、最该今天处理的门店。</div>';
+  collapseRows(box, 10, '家门店');
 }
 async function createWO(){
   var r = await api('/api/smb/work-orders','POST',{ tenant: document.getElementById('rTenant').value,
@@ -1026,6 +1116,7 @@ async function loadWO(){
       '<td>'+esc(w.status)+'</td><td class="hint">'+esc(w.action)+'</td></tr>';
   });
   document.getElementById('woBox').innerHTML = h + '</tbody></table></div>';
+  collapseRows(document.getElementById('woBox'), 15, '张工单');
 }
 
 /* ── ⑦ 龙虾主机 · 事件库与场景包验收 ── */
@@ -1075,6 +1166,7 @@ async function loadEvents(){
       '<td class="hint mono">'+esc(e.evidence_ref)+'</td></tr>';
   });
   document.getElementById('evBox').innerHTML = h + '</tbody></table></div>';
+  collapseRows(document.getElementById('evBox'), 12, '条事件');
 }
 async function runAcceptance(){
   var r = await api('/api/smb-event/acceptance','POST',{ customer: document.getElementById('eCust').value,
@@ -1221,6 +1313,7 @@ async function loadFetchLog(){
   });
   document.getElementById('logBox').innerHTML = html + '</tbody></table></div>'+
     '<div class="hint" style="margin-top:6px">这张表就是合规证据：每次抓了什么、被谁拦下、丢弃了多少，都可对外出示。</div>';
+  collapseRows(document.getElementById('logBox'), 12, '条抓取记录');
 }
 
 /* ── ⑤ 授权式 VOC ── */
@@ -1254,11 +1347,14 @@ async function vocIngest(){
   var r = await api('/api/voc/ingest','POST',{ source_id: Number(sid), texts: texts });
   var m = document.getElementById('vMsg');
   if (!r.ok){ m.innerHTML = '<span class="pill bad">'+esc(r.reason)+'</span>'; return; }
-  m.innerHTML = '<span class="pill ok">已处理 '+esc(r.ingested)+'</span> 条（'+esc(r.dropped)+' 条未命中主题词典被跳过）· '+esc(r.note);
+  m.innerHTML = '<span class="pill warn">已处理 '+esc(r.ingested)+'</span> 条（'+esc(r.dropped)+' 条未命中主题词典被跳过）· '+esc(r.note)+
+    '<br><span class="hint">这点样本量还不到输出门槛，下面的主题都会标着「不输出」。要看到输出，用上方「一键跑一遍」。</span>';
   vocTopics();
 }
 async function vocTopics(){
-  var r = await api('/api/voc/topics?source_id='+encodeURIComponent(document.getElementById('vSid').value||''));
+  // 带 suppressed=1：样本不足 k=50 的主题也返回（带 suppressed 标记），表里能看到"未输出 + 原因"。
+  // 不带的话这些主题被直接过滤，观众看到的是一张空表，不知道是没数据还是被纪律拦下了。
+  var r = await api('/api/voc/topics?source_id='+encodeURIComponent(document.getElementById('vSid').value||'')+'&suppressed=1');
   var html = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>主题</th><th>提及数</th><th>情感分</th><th>样本量</th><th>掩码样例</th><th>状态</th></tr></thead><tbody>';
   (r||[]).forEach(function(t){
     html += '<tr><td><b>'+esc(t.topic_name)+'</b><br><span class="hint mono">'+esc(t.topic)+'</span></td>'+
@@ -1268,8 +1364,38 @@ async function vocTopics(){
       '<td class="hint">'+esc(t.sample_masked||'-')+'</td>'+
       '<td>'+(t.suppressed? '<span class="pill warn">'+esc(t.reason)+'</span>' : '<span class="pill ok">已输出</span>')+'</td></tr>';
   });
-  document.getElementById('vocBox').innerHTML = html + '</tbody></table></div>'+
+  var n = (r||[]).length;
+  document.getElementById('vocBox').innerHTML = (n ? html + '</tbody></table></div>' :
+    '<div class="hint">还没有主题可看。点上方「一键跑一遍」，用文本框里的客户原话生成（原文不落库）。</div>')+
     '<div class="hint" style="margin-top:6px">样本量不足 k=50 的主题不输出（k-匿名纪律）——这就是"只卖洞察不卖原文"的技术实现。</div>';
+}
+// ⑤ 一键跑完：登记来源 → 导入文本框里的 10 条 → 出主题。原先要依次点三个按钮，中间还得手动抄来源 ID。
+async function vocDemo(){
+  var m = document.getElementById('vMsg'); m.textContent = '登记来源中…';
+  var r = await api('/api/voc/source','POST',{ tenant: document.getElementById('vTenant').value,
+    channel: 'first_party', platform: document.getElementById('vPlat').value, scope: 'SMB 安防客户评价/工单' });
+  if (!r.ok){ m.innerHTML = '<span class="pill bad">'+esc(r.reason)+'</span> '+esc(r.note||''); return; }
+  document.getElementById('vCh').value = 'first_party';
+  document.getElementById('vSid').value = r.id;
+  // 每个主题的样本量 ≥ k（默认 50）才输出，而文本框里只有 10 条原话、每条各属一个主题——
+  // 原先的手动三步无论怎么点都看不到任何主题（页面原有的死胡同）。
+  // 演示做法：同一批原话重复导到每个主题都过门槛。正式数据不会这样，这里的数字只用来演示聚合与 k-匿名纪律。
+  var texts = document.getElementById('vText').value.split('\n').filter(function(x){ return x.trim(); });
+  var st = await api('/api/voc/status');
+  var kMin = Number(st && st.k_min) || 50;
+  var rounds = Math.min(80, kMin);                  // 门槛是按"每个主题"算的：每条原话各属一个主题，所以要重复 k 轮，不是 k/条数
+  var total = 0, failed = null;
+  // 50 轮串行要等约 20 秒；5 个一批并发，几秒跑完
+  for (var i = 0; i < rounds && !failed; i += 5) {
+    m.textContent = '导入中… 第 ' + Math.min(i + 5, rounds) + ' / ' + rounds + ' 轮（演示：同一批原话重复导入，凑够每个主题的输出门槛）';
+    var batch = [];
+    for (var j = i; j < Math.min(i + 5, rounds); j++) batch.push(api('/api/voc/ingest','POST',{ source_id: Number(r.id), texts: texts }));
+    var got = await Promise.all(batch);
+    got.forEach(function (g) { if (!g.ok) failed = g; else total += Number(g.ingested) || 0; });
+  }
+  if (failed){ m.innerHTML = '<span class="pill bad">'+esc(failed.reason)+'</span>'; return; }
+  m.innerHTML = '<span class="pill ok">已处理 '+esc(total)+' 条</span>（演示：'+esc(texts.length)+' 条原话 × '+esc(rounds)+' 轮，为的是让每个主题都过 k='+esc(kMin)+' 的输出门槛）· 原文未落库，只留主题标签、情感极性与掩码样例';
+  return vocTopics();
 }
 
 /* ── 行业指数（GET /api/smb/industry-index）── */
