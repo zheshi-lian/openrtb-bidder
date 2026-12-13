@@ -558,6 +558,11 @@ function api(path, method, body){
   });
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+// 时间列按本机时区显示。接口返回的是 ISO 字符串（UTC），直接 slice 会显示成带 T 的 UTC 时间——
+// 比现场墙上的钟慢 8 小时。「实时判定」旁边写着 8 小时前，谁都得起疑（2026-12-13 视觉复核员走查时翻出来）。
+function localT(v, n){
+  var d = new Date(v); if (isNaN(d)) return String(v==null?'':v).slice(0, n||16);
+  return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0, n||16).replace('T',' ');
 /* ── 真实试点（路线 B）：用真实账号把门店从事件推到分润，验证实际价值（2026-11-18）── */
 function pilotCtx(){
   return { channel: document.getElementById('pilotChannel').value.trim(),
@@ -1039,7 +1044,7 @@ async function loadEvents(){
   var r = await api('/api/smb-event/events?customer='+encodeURIComponent(document.getElementById('eCust').value)+'&limit=60');
   var h = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>事件</th><th>严重度</th><th>摄像头</th><th>置信度</th><th>有效</th><th>闭环</th><th>片段引用</th></tr></thead><tbody>';
   (r||[]).forEach(function(e){
-    h += '<tr><td class="mono">'+esc(String(e.occurred_at).slice(0,16))+'</td><td>'+esc(e.event_type)+'</td>'+
+    h += '<tr><td class="mono">'+esc(localT(e.occurred_at,16))+'</td><td>'+esc(e.event_type)+'</td>'+
       '<td><span class="pill '+(Number(e.severity)>=2?'bad':'warn')+'">'+esc(e.severity)+'</span></td>'+
       '<td class="mono">'+esc(e.camera)+'</td><td class="num">'+esc(e.ai_confidence)+'</td>'+
       '<td>'+(Number(e.valid)?'<span class="pill ok">有效</span>':'<span class="pill bad">误报</span>')+'</td>'+
@@ -1413,7 +1418,7 @@ function loadCalls(){
       '<div><b>¥' + Number(r.fee_total).toFixed(2) + '</b><span>累计计费（设备主得 70%）</span></div>';
     var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>设备</th><th>能力</th><th>结果</th><th>计费</th><th>来源</th><th>审计</th></tr></thead><tbody>';
     (r.calls || []).forEach(function(c){
-      h += '<tr><td class="mono">' + esc(String(c.created_at).slice(0, 19).replace('T', ' ')) + '</td>' +
+      h += '<tr><td class="mono">' + esc(localT(c.created_at, 19)) + '</td>' +
         '<td>' + esc(c.device_label) + '</td><td>' + esc(c.capability) + '</td><td>' + esc(c.result) + '</td>' +
         '<td class="num">' + (Number(c.fee_cny) > 0 ? '¥' + Number(c.fee_cny).toFixed(2) : '—') + '</td>' +
         '<td class="hint">' + esc(c.source) + '</td>' +
