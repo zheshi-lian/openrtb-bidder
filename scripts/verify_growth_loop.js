@@ -153,8 +153,15 @@ const ok = (name, cond, extra) => { if (cond) { PASS++; console.log('  PASS ' + 
   })).json();
   ok('⑧ 广告主预算调优预览（dry_run）', tune && Array.isArray(tune.changes) && Array.isArray(tune.skipped),
     'checked=' + tune.checked + ' changed=' + (tune.changes || []).length + ' skipped=' + (tune.skipped || []).length);
-  const ownOnly = (tune.changes || []).every(c => c.advertiser === scope) && (tune.skipped || []).every(s => true);
-  ok('⑧b 只调自己的计划（作用域隔离）', ownOnly, 'advertiser=' + scope);
+  // 2026-12-04 P0：旧断言 (skip.every(s => true)) 恒真，19 条越域扫描照样全绿。
+  // 现在逐条校验 changes/skipped 的 advertiser，并断言 checked 不超过本人计划数。
+  const me = await (await fetch(BASE + '/api/advertiser/me', { headers: H })).json();
+  const ownCount = ((me && me.campaigns) || []).length;
+  const ownOnly = (tune.changes || []).every(c => c.advertiser === scope)
+    && (tune.skipped || []).every(s => s.advertiser === scope)
+    && Number(tune.checked || 0) <= ownCount;
+  ok('⑧b 只调自己的计划（作用域隔离）', ownOnly,
+    'advertiser=' + scope + ' checked=' + tune.checked + ' own=' + ownCount);
   const tlog = await (await fetch(BASE + '/api/advertiser/budget-tune/log', { headers: H })).json();
   ok('⑧c 调优审计日志可读', tlog && Array.isArray(tlog.rows), 'rows=' + ((tlog.rows || []).length));
 

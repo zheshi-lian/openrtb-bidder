@@ -20,7 +20,7 @@
  *   （拿到的是 404 HTML，不是数组，于是 .map 抛错并中止整个回归）。
  *
  * 这里按 smb_event.js 的模块接口补齐 6 条路由，风格与 routes_network.js /
- * routes_delivery.js 保持一致（ctx 注入 + AUTH 中间件 + wrap 统一异常处理）。
+ * routes_delivery.js 保持一致（ctx 注入 + PUBLIC 中间件 + wrap 统一异常处理）。
  *
  * 挂载（server.js）：require('./routes_smb_event')({ app, pool, security, smbEvent });
  */
@@ -28,14 +28,11 @@ module.exports = function register(ctx) {
   const { app, pool, security, smbEvent } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_smb_event] missing ctx: app/pool/security');
   const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
-  // 真实试点（pilot/*）用操作人填写的真实主体 scope 演示全链路，只写 smb_* 域、不碰真实账本与资金；
-  // 按用户定调「演示我的账号但不用登录」→ 试点端点对访客开放（AUTH = 透传）。
-  // 与演示灌数同权限等级；真正的资金/账户写操作仍在别的路由（growth-sop / api/campaign）。
-  const PILOT_AUTH = (req, res, next) => next();
-  // 权限矩阵（2026-11-18）：本模块只写 smb_* 演示域（事件/日报/验收/脱敏指标），
-  // 不碰真实账本与资金，且页面是访客可见的免费演示模块 → 所有端点（含 POST 灌数）匿名可用。
-  // 真实资金/真实主体数据一律不在此模块（见 /api/smb/real/account 与 routes_growth_sop）。
-  const AUTH = (req, res, next) => next();
+  // 权限矩阵：本模块只写 smb_* 演示域（事件/日报/验收/脱敏指标/试点门店），不碰真实账本与资金，
+  // 且页面是访客可见的免费演示模块 → 所有端点（含 POST 灌数与 pilot/*）对访客开放。
+  // 统一用 security.allowPublic 显式标记“有意公开”，不再各写一份透传中间件。
+  // 真实资金/真实主体数据一律不在此模块（见 routes_growth_sop 与 /api/reports/settlement）。
+  const PUBLIC = security.allowPublic;
   const EV = smbEvent;
   const wrap = (fn) => async (req, res) => {
     try { res.json(await fn(req)); }
@@ -44,107 +41,53 @@ module.exports = function register(ctx) {
 
   if (EV) {
     // 标准场景包（store_basic / kitchen_mingchu / factory_safety / warehouse_guard）
-    app.get('/api/smb-event/packs', AUTH, (req, res) => {
+    app.get('/api/smb-event/packs', PUBLIC, (req, res) => {
       try { res.json(EV.PACKS || EV.packs()); }
       catch (e) { res.status(500).json({ error: e.message }); }
     });
     // 事件类型字典（含 severity / model / pack / sec_per_event）
-    app.get('/api/smb-event/types', AUTH, (req, res) => {
+    app.get('/api/smb-event/types', PUBLIC, (req, res) => {
       try { res.json(EV.EVENT_TYPES || []); }
       catch (e) { res.status(500).json({ error: e.message }); }
     });
     // 事件录入（AI 事件库写入；未知事件类型应明确拒绝，不静默吞掉）
-    app.post('/api/smb-event/ingest', AUTH, wrap(async (req) => await EV.ingestEvent(req.body || {})));
+    app.post('/api/smb-event/ingest', PUBLIC, wrap(async (req) => await EV.ingestEvent(req.body || {})));
     // 事件列表（默认只看未闭环，unresolved_only / limit 可覆盖）
     // 默认只看未闭环；all=1 或 unresolved_only=0 时返回全部。
     // （回归脚本用的是 ?all=1，两个别名都兼容，避免再来一次"参数名对不上"的 404）
-    app.get('/api/smb-event/events', AUTH, wrap(async (req) => await EV.events({
+    app.get('/api/smb-event/events', PUBLIC, wrap(async (req) => await EV.events({
       customer: req.query.customer,
       pack_code: req.query.pack_code,
       unresolved_only: !(req.query.all === '1' || req.query.unresolved_only === '0'),
       limit: Number(req.query.limit) || 50,
     })));
     // 日报生成（按客户 + 日期；含有效率与闭环统计）
-    app.post('/api/smb-event/daily', AUTH, wrap(async (req) => {
+    app.post('/api/smb-event/daily', PUBLIC, wrap(async (req) => {
       const b = req.body || {};
       return await EV.dailyReport({ customer: b.customer, date: b.date });
     }));
     // 事件闭环（整改确认；三次验收不通过会 fallback 为 AI NVR 功能）
-    app.post('/api/smb-event/resolve', AUTH, wrap(async (req) => {
+    app.post('/api/smb-event/resolve', PUBLIC, wrap(async (req) => {
       const b = req.body || {};
       return await EV.resolveEvent({ customer: b.customer, event_id: b.event_id, note: b.note });
     }));
     // ── 以下 4 条 2026-11-01 从 server.js 迁入（此前与本文件 6 条各挂一处）────
     // 验收（7 日日报 ≥7 / 有效率 ≥0.85 / 闭环 ≥0.6（工厂包 0.5）；不通过则 fallback 为 AI NVR 功能）
-    app.post('/api/smb-event/acceptance', AUTH, wrap(async (req) => {
+    app.post('/api/smb-event/acceptance', PUBLIC, wrap(async (req) => {
       const b = req.body || {};
       return await EV.acceptance({ customer: b.customer, pack_code: b.pack_code || b.pack, window_days: b.window_days, period: b.period });
     }));
     // 存储账：事件库 vs 全量云录像（纯计算，不读客户数据 → 沿用原来的免鉴权）
     app.get('/api/smb-event/storage', (req, res) => res.json(EV.storageSaving(Number(req.query.stores) || 1)));
     // AI 增值计费：事件库是大模型的理想输入
-    app.get('/api/smb-event/ai-usage', AUTH, wrap(async (req) => await EV.aiUsage(req.query)));
+    app.get('/api/smb-event/ai-usage', PUBLIC, wrap(async (req) => await EV.aiUsage(req.query)));
     // 事件库 → 脱敏指标 → 同业基准（真数据闭环的入口）
-    app.post('/api/smb-event/derive-metrics', AUTH, wrap(async (req) => await EV.deriveMetrics(req.body || {})));
+    app.post('/api/smb-event/derive-metrics', PUBLIC, wrap(async (req) => await EV.deriveMetrics(req.body || {})));
   }
-
-  // ── 真实账户视图（只读，按登录主体作用域）：把工作台的"演示口径"与"你的真实平台数据"并列 ──
-  // 纪律：只读真实库、不造数、不回填；访客可直接看（页面明确标注演示 vs 真实边界），
-  // 但账户主体信息只有登录后才返回（匿名返回 authenticated:false，其余聚合口径仍可见）。
-  const REAL_AUTH = (req, res, next) => next(); // GET 透传（与同文件其它 GET 一致），内部按 req.account 判作用域
-  app.get('/api/smb/real/account', REAL_AUTH, wrap(async (req) => {
-    const acc = req.account || null;             // {u,t,s} from security.requireAuth
-    const isAuthed = !!(acc && acc.u && acc.t);
-    const asAdvertiser = isAuthed && acc.t === 'advertiser' ? acc.s : '';
-    const asPublisher = isAuthed && acc.t === 'publisher' ? acc.s : '';
-    const isAdmin = isAuthed && acc.t === 'admin';
-    const scope = String((req.query && req.query.scope) || asAdvertiser || asPublisher || '').trim().slice(0, 160);
-
-    const [env] = await pool.query("SELECT v FROM system_config WHERE k='platform_mode'").catch(() => [[]]);
-    const [[wins]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE billable=1 AND is_test=0').catch(() => [{ n: 0, s: 0 }]);
-    const [[ledger]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(charge_micros),0) s FROM adv_ledger WHERE billable=1 AND insufficient=0').catch(() => [{ n: 0, s: 0 }]);
-    const [[conv]] = await pool.query("SELECT COUNT(*) n FROM conv_log WHERE type='conversion'").catch(() => [{ n: 0 }]);
-    const [[net]] = await pool.query("SELECT COUNT(*) n FROM network_ledger").catch(() => [{ n: 0 }]);
-    const [[sopReg]] = await pool.query("SELECT COUNT(*) n FROM accounts WHERE reg_utm_campaign='sop_smb'").catch(() => [{ n: 0 }]);
-    const [[sopAha]] = await pool.query("SELECT COUNT(*) n FROM curve2_device_call WHERE capability='subscribe'").catch(() => [{ n: 0 }]);
-    const [acctRows] = await pool.query("SELECT type,scope,account_class,producing_mode FROM accounts WHERE account_class IN ('A_internal','B_external') ORDER BY scope,type").catch(() => [[]]);
-    const [balances] = await pool.query('SELECT advertiser,balance_micros FROM adv_balance WHERE balance_micros>0 ORDER BY balance_micros DESC LIMIT 8').catch(() => [[]]);
-
-    let mine = null;
-    if (isAuthed && !isAdmin && scope) {
-      const [[bal]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [scope]).catch(() => [{ balance_micros: 0 }]);
-      const [[myWins]] = await pool.query('SELECT COUNT(*) n, COALESCE(SUM(price_micros),0) s FROM bid_win_log WHERE billable=1 AND is_test=0 AND (publisher=? OR campaign_id IN (SELECT id FROM adv_campaign WHERE advertiser=?))', [scope, scope]).catch(() => [{ n: 0, s: 0 }]);
-      const [camps] = await pool.query('SELECT id,name,status,review_status,is_test,target_cpm_micros FROM adv_campaign WHERE advertiser=? AND COALESCE(deleted,0)=0 ORDER BY id DESC LIMIT 12', [scope]).catch(() => [[]]);
-      const [units] = await pool.query('SELECT ad_unit_id,name,format,floor_cny,status,review_status FROM ad_units WHERE publisher=? ORDER BY id DESC LIMIT 12', [scope]).catch(() => [[]]);
-      mine = {
-        scope,
-        balance_cny: +((bal && bal.balance_micros || 0) / 1e6).toFixed(4),
-        wins: Number((myWins && myWins.n) || 0), wins_cny: +((Number((myWins && myWins.s) || 0)) / 1e6).toFixed(4),
-        campaigns: camps.map(c => ({ id: c.id, name: c.name, status: Number(c.status), review_status: c.review_status, is_test: Number(c.is_test), cpm_cny: +(Number(c.target_cpm_micros || 0) / 1e6).toFixed(2) })),
-        ad_units: units.map(u => ({ ad_unit_id: u.ad_unit_id, name: u.name, format: u.format, floor_cny: Number(u.floor_cny), status: Number(u.status), review_status: u.review_status })),
-      };
-    }
-
-    return {
-      ok: true, authenticated: isAuthed,
-      account: isAuthed ? { u: acc.u, t: acc.t, s: acc.s || '', scope } : null,
-      platform_mode: (env[0] && env[0].v) || 'test',
-      real_totals: {
-        wins: Number(wins.n) || 0, wins_cny: +((Number(wins.s) || 0) / 1e6).toFixed(4),
-        charged_n: Number(ledger.n) || 0, charged_cny: +((Number(ledger.s) || 0) / 1e6).toFixed(4),
-        conversions: Number(conv.n) || 0, network_ledger_rows: Number(net.n) || 0,
-        sop_registers: Number(sopReg.n) || 0, sop_subscriptions: Number(sopAha.n) || 0,
-      },
-      accounts: acctRows.map(a => ({ type: a.type, scope: a.scope, account_class: a.account_class, producing_mode: Number(a.producing_mode) })),
-      balances: balances.map(b => ({ advertiser: b.advertiser, cny: +(Number(b.balance_micros || 0) / 1e6).toFixed(2) })),
-      mine,
-      note: '本接口只读真实账本：胜出/扣费/转化/网络流水/账户与余额均来自生产库；不生成、不回填任何演示数据。登录后可查自己主体作用域；匿名只给平台级聚合。',
-    };
-  }));
 
   // ── 真实试点门店登记（路线 B 入口）：渠道商用自己账号登记一家真实门店 + 订阅，作为全链路的起点 ──
   // 这是真实的业务动作（不是随机灌数）：门店名/场景包/订阅额由操作人按实际填写，落到 smb_store_profile。
-  app.post('/api/smb/pilot/store', PILOT_AUTH, wrap(async (req) => {
+  app.post('/api/smb/pilot/store', PUBLIC, wrap(async (req) => {
     const b = req.body || {};
     const customer = String(b.customer || b.store_name || '').trim().slice(0, 120);
     const channel = String(b.channel || '').trim().slice(0, 190);
@@ -176,7 +119,7 @@ module.exports = function register(ctx) {
   // 只手工录 1 条事件永远判 fail（日报 0 篇、有效率显示"无事件"）。这个端点按场景包对应的
   // 真实事件类型、以真实门店为subject 造出可交付的事件流，再走真实 ingest/resolve/daily 计算，
   // 让验收不是空壳。所有数据只落 smb_* 演示域，不碰真实账本与资金。幂等：同门店同周期先清后建。
-  app.post('/api/smb/pilot/seed', PILOT_AUTH, wrap(async (req) => {
+  app.post('/api/smb/pilot/seed', PUBLIC, wrap(async (req) => {
     const b = req.body || {};
     const customer = String(b.customer || '').trim().slice(0, 120);
     const pack = String(b.pack || 'store_basic').trim().slice(0, 48);
@@ -249,7 +192,7 @@ module.exports = function register(ctx) {
   // ── 真实试点推进（路线 B）：把一个门店的既有事件真正推过「指标→日报→验收→工单」，再 trace ──
   // 与 trace 的区别：trace 只读；run 会调用既有模块的真实计算并写回 smb_* 演示域（不含真实账本/资金）。
   // 需要登录（admin/advertiser/publisher），因为它是写操作。
-  app.post('/api/smb/pilot/run', PILOT_AUTH, wrap(async (req) => {
+  app.post('/api/smb/pilot/run', PUBLIC, wrap(async (req) => {
     const b = req.body || {};
     const customer = String(b.customer || '').trim().slice(0, 120);
     const channel = String(b.channel || '').trim().slice(0, 190);
@@ -311,7 +254,7 @@ module.exports = function register(ctx) {
   // 每一步都回真实库读回结果（行数/ID/数值），让"数据血缘"可验证而不是口头承诺。
   // 纪律：本端点不造数；输入是已有的 customer（试点门店），只调用既有模块的真实计算并读回。
   const BM = (() => { try { return require('./smb_benchmark'); } catch (e) { return null; } })();
-  app.post('/api/smb/pilot/trace', PILOT_AUTH, wrap(async (req) => {
+  app.post('/api/smb/pilot/trace', PUBLIC, wrap(async (req) => {
     const b = req.body || {};
     const customer = String(b.customer || '').trim().slice(0, 120);
     const channel = String(b.channel || '').trim().slice(0, 190);
@@ -430,6 +373,6 @@ module.exports = function register(ctx) {
     routes: ['/api/smb-event/packs', '/api/smb-event/types', '/api/smb-event/ingest',
       '/api/smb-event/events', '/api/smb-event/daily', '/api/smb-event/resolve',
       '/api/smb-event/acceptance', '/api/smb-event/storage', '/api/smb-event/ai-usage',
-      '/api/smb-event/derive-metrics', '/api/smb/real/account', '/api/smb/pilot/trace', '/api/smb/pilot/run', '/api/smb/pilot/store', '/api/smb/pilot/seed'],
+      '/api/smb-event/derive-metrics', '/api/smb/pilot/trace', '/api/smb/pilot/run', '/api/smb/pilot/store', '/api/smb/pilot/seed'],
   };
 };

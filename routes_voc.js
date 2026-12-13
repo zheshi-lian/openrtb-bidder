@@ -22,21 +22,21 @@ module.exports = function register(ctx) {
   const ROLE_AUTH = security.requireAuth('admin', 'advertiser', 'publisher');
   // 权限矩阵（2026-11-18）：VOC 净室只存主题标签/情感极性/掩码样例，原文不落库，
   // 属访客可见的免费演示模块 → 读写均匿名可用；不涉及真实账户/资金。
-  const AUTH = (req, res, next) => next();
+  const PUBLIC = security.allowPublic;   // 显式公开标记（见 security.js），非漏挂鉴权
 
   // 免鉴权：只输出聚合状态（k 匿名阈值与抑制计数），不含任何客户原文
   app.get('/api/voc/status', (_, res) => res.json(Object.assign(VOC.snapshot(), VOC.panel())));
 
-  app.post('/api/voc/source', AUTH, async (req, res) => {
+  app.post('/api/voc/source', PUBLIC, async (req, res) => {
     try { res.json(await VOC.registerSource(req.body || {})); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
   // 原文不落库：只保留主题标签 + 情感极性 + 掩码样例
-  app.post('/api/voc/ingest', AUTH, async (req, res) => {
+  app.post('/api/voc/ingest', PUBLIC, async (req, res) => {
     try { res.json(await VOC.ingest(req.body || {})); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
-  app.get('/api/voc/topics', AUTH, async (req, res) => {
+  app.get('/api/voc/topics', PUBLIC, async (req, res) => {
     try {
       res.json(await VOC.topics({
         source_id: req.query.source_id, period: req.query.period,

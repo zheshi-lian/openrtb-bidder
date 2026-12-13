@@ -370,7 +370,7 @@ App老是卡顿，登录不上很烦
       <div class="hint">门店现在的云存储是按路数×天数卖录像，是基础功能，ARPU 低且没有差异。
         高频场景真正该存的是<b>事件</b>——"10/08 22:14 收银区无人值守 17 分钟"，
         一条结构化记录 + 一段事件前后 10 秒片段与截图引用（IPC 预录标准能力，不依赖 NVR/云存），而不是 8 路 × 24 小时 × 2Mbps。<br>
-        三个后果：存储成本降一个数量级；事件天然是大模型的理想输入（深度分析超额按条计费）；
+        三个后果：存储成本降一个数量级；事件天然是大模型的理想输入（深度分析做成增值权益包，按包月购而非逐条计费）；
         事件可判定、可闭环，于是有了<b>验收标准</b>——产品才立得住。<br>
         <b>不是"用 NVR 替代云存"，是按数据价值密度分三层</b>：热层云事件库（免费钩子，绕开回看流量黑洞）→
         温层边缘 NVR（7–15 天全量 + 硬盘健康监测 + 关键帧上云兜底）→ 冷层本地盘（合规留存）。
@@ -409,10 +409,10 @@ App老是卡顿，登录不上很烦
       <div class="tablewrap" id="evBox" style="margin-top:10px"></div>
     </div>
     <div class="card">
-      <h3>定价口径：事件库免费（钩子）· 场景套装收费（收入）· 深度分析超额按条</h3>
+      <h3>定价口径：事件库免费（钩子）· 场景套装订阅（收入）· 深度分析增值包</h3>
       <div class="hint">事件库存取成本约 ¥1/店/月（存储+取回流量），免费送——它是对工程商/门店主的钩子，不是收入项；
-        真正收费的是场景套装（¥129–349/店/月，锚定替代的巡店/值守/巡检人力，不是 12 元的存储月费）。
-        下方 ai-usage 的"100 条含、超出 ¥0.15/条"仅指<b>大模型深度解释/文搜</b>的增值部分，事件库存取本身不收费。
+        真正收费的是场景套装订阅（¥129–349/店/月，锚定替代的巡店/值守/巡检人力，不是 12 元的存储月费）。
+        大模型深度解释/文搜做成<b>增值权益包（月付、含额度）</b>，按包买、不按单条扣费；事件库存取本身不收费。
         合规场景（明厨亮灶/收银/理赔）的连续云录像单独做成<b>「合规包」定价</b>——锚定法律风险，不与存储容量比价。
         <b>B 变体（价格敏感业态 · 待验）</b>：低底租 + 按效果分成——萤石云值守已用「值守流水 1% 分润」验证了
         「为人力替代付费、按结果分成」的范式；固定月费与效果分成两条腿，覆盖付费意愿不同的业态，先固定后混合。</div>
@@ -451,15 +451,17 @@ App老是卡顿，登录不上很烦
     <div class="card">
       <h3>Agent 调用台账（真实入库流水）</h3>
       <div class="hint">这本账是"设备能力当服务卖"的核心凭证：设备主看得到每一笔，服务方算得清每一单，出了事三方翻同一本账。
-        分成比例示例：设备主 70% / 服务方（值守运营）30%，具体按合作约定。<b>设备主拿大头是刻意的</b>：
-        设备与网络的开放意愿是供给瓶颈，资源方先受益，供给端才肯开；渠道商通常兼设备代管方，
-        收入结构以订阅分润为主（35% 池 × 服务分），调用分成是增量。</div>
+        <b>调用不向门店逐次扣钱</b>——它归到门店的订阅权益包或外部调用方的年度合同，台账金额是内部结算权重（设备主 70% / 值守运营 30%，按合作约定）。
+        <b>设备主拿大头是刻意的</b>：设备与网络的开放意愿是供给瓶颈，资源方先受益，供给端才肯开；渠道商通常兼设备代管方，
+        收入结构以订阅分润为主（35% 池 × 服务分），调用量只决定服务分权重。</div>
       <div class="kpi" id="acKpi" style="margin-top:10px"></div>
       <div class="row" style="margin-top:6px"><div style="flex:0 0 auto"><button class="ghost" onclick="loadCalls()">刷新台账</button></div></div>
       <div class="tablewrap" id="acBox" style="margin-top:8px"></div>
     </div>
     <div class="card">
-      <h3>计费阶梯与信任规则</h3>
+      <h3>收费方式（订阅制）与信任规则</h3>
+      <div class="hint" style="margin-top:6px">B2B 门店客户买的是<b>可预期的月度服务</b>，不是按次 API 调用。能力打包进场景包月费 / 年度数据服务合同，
+        台账里的金额是<b>内部结算权重</b>（用于设备主与运营方分账、服务分计算），不是给门店的逐笔账单。</div>
       <div class="tablewrap" id="acLadder"></div>
       <div class="hint" style="margin-top:8px">这本账里最关键的一条规则：<b>无授权调用一律拒绝并留痕</b>——拒绝也进台账，
         因为"谁在试探碰这台设备"本身就是设备主最想看的审计信息。
@@ -479,10 +481,34 @@ App老是卡顿，登录不上很烦
         <b>它不是「纳管→事件→成品→分润→调用→结算网络」这条主线的必要一步</b>：把门店服务做好，客户续费与转介绍本身就带来新店。
         只有当渠道商想主动加速获客时，才把它作为可选项接上；下面的配置与扣费都走平台真实链路（日帽 ¥50）。</div>
     </div>
+    <!-- 自动驾驶演示：访客点一下就能看到整条链跑完（真实公开源），只跑一次、不常驻、不外发。
+         这是「平台能力展示」，不是自动业务：外呼与审批仍由人做，页面不联系任何人。 -->
+    <div class="card">
+      <h3>⓪ 自动驾驶演示：点一下，整条链当场跑完</h3>
+      <div class="hint">展示平台<b>可以</b>做成自动驾驶：<b>抓取公开信号 → 筛选成商机 → 出今日拜访清单</b>，
+        四个节点顺序执行（抓取 → 筛选 → 地域补全 → 拜访清单），每步的入参、结果数、耗时和失败原因都写进 <code>growth_sop_run</code> 可查（下方「最近执行记录」）。
+        <b>这里只是跑一次给你看，不是常驻定时任务</b>；真正的外呼与审批仍然由人做——本页不会联系任何门店。
+        <br>点一次<b>立刻受理</b>：抓取 / 筛选 / 清单 / 地域补全全在后台跑，页面只轮询结果——
+        所以页面本身不用等抓取；页面上分开报两个数：<b>受理耗时</b>（点按钮到受理，几毫秒，证明页面没等）和
+        <b>清单可用耗时</b>（受理 → 清单能看，抓取段算在这里，受政务站响应影响）。
+        <b>地域补全</b>在清单之后逐条回填：
+        只挑「只到省/省本级」的<b>前 5 条</b>抓详情页，只读「行政区域 / 采购单位地址」推导城市，正文与联系人一律不落库；
+        省属单位标为「省本级（所在市）」，不算成省会城市。列表里的地域会自动从「省」变成具体城市，不用等。</div>
+      <div style="margin:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="btn2" id="autoRunBtn" onclick="autoRun()">▶ 跑一次（真实政府公开源）</button>
+        <span id="autoMsg" class="hint"></span>
+      </div>
+      <div id="autoNodes" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      <div id="autoResult" style="margin-top:10px"></div>
+      <div class="hint" style="margin-top:14px;border-top:1px solid rgba(148,163,184,.25);padding-top:10px">
+        最近执行记录（每行 = 一次节点执行，可按 run_id 对齐同一次跑批；只保留最近 20 次跑批，更早的自动清理，不会被访客点得无限增长）</div>
+      <div id="autoRuns" class="hint" style="margin-top:6px">加载中…</div>
+    </div>
+
     <div class="card">
       <h3>SOP ① 目标事件：漏斗定义与配置</h3>
       <div class="hint">触点（曝光）→ 点击 → <b>门店开通</b>（reg_utm first-touch 归因）→ <b>首次告警订阅（aha）</b>。
-        优化目标=aha：开通留资太浅、7 日验收续费太深——<b>订阅 ¥2/路/月才是「值守真跑起来」的第一笔账</b>（按日摊进⑧页签调用台账）。</div>
+        优化目标=aha：开通留资太浅、7 日验收续费太深——<b>门店订阅场景包（¥129–349/店/月）才是「值守真跑起来」的第一笔账</b>（月费固定、可预算，按日摊进⑧页签看服务分权重）。</div>
       <div class="row">
         <div><label>目标单店成本（元）</label><input id="gsCpa" type="number" step="1" min="1"></div>
         <div><label>总预算（元）</label><input id="gsBudget" type="number" step="1" min="1"></div>
@@ -513,6 +539,10 @@ App老是卡顿，登录不上很烦
     <div class="card">
       <h3>SOP ④ 漏斗：曝光 → 点击 → 门店开通 → 首次订阅（全渠道总账）</h3>
       <div class="hint">自投只是触点源之一，漏斗按三层识别触点源：<b>utm 源</b>（内容渠道/互推带 <code>utm_campaign=sop_smb</code>，白名单①步可配）、<b>ai-referral</b>（AI 引用页不带 utm，靠 referrer 正则识别）、<b>brand-search</b>（内容只给品牌词「搜龙虾主机」，无链接承接——靠首次落地=引子页识别）。花费列只含自投计划，外部免费渠道的开通会摊薄「单店成本」。</div>
+      <div class="hint" style="border-left:3px solid rgba(251,191,36,.55);padding-left:10px;margin:10px 0">
+        <b>口径说明：</b>下面 ④ 漏斗与 ⑥ 简报里的曝光、花费、日帽、CPA 全部来自平台<b>真实自投计划</b>的竞价与扣费日志
+        （<code>bid_win_log</code> / <code>adv_ledger</code>），<b>不是演示造数</b>。
+        正因为是真实数据，计划暂停或未胜出时它们就是 0——不会为了让页面好看而填假数字。</div>
       <div id="gsFunnel" class="hint">加载中…（30 秒自动刷新）</div>
     </div>
 
@@ -663,9 +693,10 @@ function handleHashTab(){
   if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 window.addEventListener('hashchange', handleHashTab);
-handleHashTab();
-// 首屏高亮默认页签(pane6)的主线定位条；若 #tabN 深链已激活其它页签则由 handleHashTab 覆盖
-if (!(location.hash || '').match(/^#tab[1-9]$/)) renderChainGuide(6);
+// 【修 2026-12-06】handleHashTab() 与首屏 renderChainGuide(6) 原先在这里就调用，
+// 但 var CHAIN_GUIDE 的赋值在下面 → 调用时它还是 undefined，renderChainGuide 抛 TypeError
+// 并中断整个脚本块，导致 bootDemoRead() 与 gsInit() 从未执行（各页签永远停在「加载中…」）。
+// 两处调用统一移到脚本末尾，CHAIN_GUIDE 已赋值之后。
 // 首屏自动读取：把各页签的只读展示全部拉一遍，避免"打开是空表、要点按钮才出数"。
 // 灌数按钮保留作"重新生成演示数据"（seed 会写库，不自动跑）；只读 load 不写库，可安全并发。
 // 每个 load 内部已处理空数据，这里再 try/catch 兜底，单个失败不影响其它页签。
@@ -674,8 +705,13 @@ function bootDemoRead(){
     ['loadPeer', loadPeer], ['loadZone', loadZone],
     ['loadOpps', loadOpps], ['loadRank', loadRank], ['loadWO', loadWO],
     ['loadEvents', loadEvents], ['loadAi', loadAi], ['loadIndustryIndex', loadIndustryIndex],
-    ['loadDesk', loadDesk], ['loadScore', loadScore], ['loadCalls', loadCalls],
+    // 服务分已随 loadDesk 的 channel-desk 一起返回（含 service_score）；原先单独的
+    // loadScore 写向页面上不存在的 #scoreBox，每轮打开都报一次 TypeError，已删除。
+    ['loadDesk', loadDesk], ['loadCalls', loadCalls],
     ['loadFetchLog', loadFetchLog],
+    // 自动驾驶演示：先画出三个节点骨架 + 拉一次历史执行记录（只读，不触发抓取）
+    ['autoNodes', function(){ autoRenderNodes({}); }],
+    ['autoRuns', autoRunsLoad],
   ];
   jobs.forEach(function(j){
     try { var p = j[1](); if (p && p.catch) p.catch(function(e){ console.warn('[boot]', j[0], e && e.message); }); }
@@ -902,20 +938,6 @@ async function loadDesk(){
     t += '<div class="hint" style="margin-top:6px"><span class="pill warn">'+esc(r.todo.unresolved_events)+' 条事件未闭环</span> '+esc(r.todo.hint)+'</div>';
   todo.innerHTML = t;
 }
-async function loadScore(){
-  var r = await api('/api/smb/channel-score?channel='+encodeURIComponent(document.getElementById('cCh').value));
-  var box = document.getElementById('scoreBox');
-  if (!r.ok){ box.innerHTML = '<span class="pill bad">'+esc(r.reason)+'</span>'; return; }
-  box.innerHTML = '<div class="kpi">'+
-    '<div><b>'+esc(r.service_score)+'</b><span>服务分（分润权重）</span></div>'+
-    '<div><b>'+esc(r.renewal_rate)+'</b><span>续费率（权重 40%）</span></div>'+
-    '<div><b>'+esc(r.improvement)+'</b><span>客户指标改善度（25%）</span></div>'+
-    '<div><b>'+esc(r.response_ok)+'</b><span>工单响应达标率（15%）</span></div>'+
-    '<div><b>'+(r.closed_loop_actual==null?'未接入':esc(Math.round(r.closed_loop_actual*100)+'%'))+'</b><span>事件闭环率（20%）</span></div>'+
-    '<div><b>'+(r.acceptance_pass_rate==null?'未接入':esc(Math.round(r.acceptance_pass_rate*100)+'%'))+'</b><span>验收通过率</span></div></div>'+
-    '<div class="hint" style="margin-top:8px">'+esc(r.note)+'</div>';
-}
-
 /* ── ① 连锁总部 · 多店经营看板 ── */
 function yuan(n){ return '¥' + Number(n||0).toLocaleString('zh-CN'); }
 async function seedChain(){
@@ -1325,13 +1347,15 @@ async function readbackReport(){
 
 /* ── ⑧ 值守指令台 + Agent 调用台账（虚拟设备模拟器，流水真实入库）──
    两个替换点已预留：指令解析（本地规则 → 真机阶段接 LLM）、设备（模拟器 → 设备厂商直连 SDK）。 */
+// B2B 订阅制计费（2026-11-20 重构）：不按次向门店收费，能力打包进订阅权益包，调用进台账只用于对账与分账权重。
+// 台账里的 fee_cny 是「内部结算权重 / 额度占用」口径，不是门店逐笔账单——外显一律讲「归哪个权益包、多少额度」。
 var AGENT_CALL_LADDER = [
-  { tier: '只读', cap: '抓图（JPEG 单帧）', price: '¥0.05 / 次', note: '风险最低，默认开放给已登记 Agent' },
-  { tier: '只读', cap: '告警订阅（事件推送）', price: '¥2 / 路 / 月', note: '按日摊计入流水；只推结构化事件记录' },
-  { tier: '只读', cap: '事件查询（结构化记录 + 片段回看）', price: '¥0.10 / 次', note: '保险核保 / 监管抽查 / 连锁巡检按次调取；随第二步调用方开放' },
-  { tier: '只读', cap: '文搜 / 深度解释（VLM）', price: '¥0.15 / 条', note: '口径与②定价卡 ai-usage 一致，超额部分计费' },
-  { tier: '控制', cap: '云台（预置位 / 变焦）', price: '¥0.10 / 次', note: '需设备主逐台授权，可随时吊销' },
-  { tier: '处置', cap: '联动（派单 / 值守复核）', price: '按成交分成', note: '随结算网络开放；物理后果最高级，留痕最全' }
+  { tier: '订阅含', cap: '抓图（JPEG 单帧）', price: '场景包月费内含', note: '风险最低，已登记 Agent 在门店订阅额度内调用，不逐次扣费' },
+  { tier: '订阅含', cap: '告警订阅（事件推送）', price: '场景包 ¥129–349/店/月', note: '随场景包按月订阅，只推结构化事件记录；按门店数阶梯打包' },
+  { tier: '权益包', cap: '事件查询（结构化记录 + 片段回看）', price: '年度数据服务合同', note: '保险核保 / 监管抽查 / 连锁巡检按年框付固定费、额度内调用，超出买额度加购包' },
+  { tier: '权益包', cap: '文搜 / 深度解释（VLM）', price: '增值权益包（月付）', note: '口径与②定价卡 ai-usage 一致：100 条含、超出按增值包购，不逐条向门店计费' },
+  { tier: '订阅含', cap: '云台（预置位 / 变焦）', price: '场景包月费内含', note: '需设备主逐台授权、可随时吊销；授权后在额度内调用' },
+  { tier: '分成', cap: '联动（派单 / 值守复核）', price: '按成交分成', note: '随结算网络开放；物理后果最高级，留痕最全，分成按合同不按次' }
 ];
 var CV_DEVICES = [];
 function cvCur(){
@@ -1355,8 +1379,8 @@ function cvShow(r, snap){
   var m = document.getElementById('cvMsg');
   if (r.denied) m.innerHTML = '<span class="pill bad">已拒绝并留痕</span> ' + esc(r.note || '');
   else if (r.ok === false) m.innerHTML = '<span class="pill bad">' + esc(r.error || '执行失败') + '</span>';
-  else if (snap) m.innerHTML = '<span class="pill ok">抓图成功</span> ' + esc(r.label) + ' · ' + esc(r.preset) + ' · 本次 ¥' + Number(r.fee_cny).toFixed(2) + (r.alarm ? ' · ' + esc(r.alarm) : '');
-  else m.innerHTML = '<span class="pill ok">已执行</span> ' + esc(r.label) + ' · 本次 ¥' + Number(r.fee_cny).toFixed(2) + (r.note ? ' · ' + esc(r.note) : '');
+  else if (snap) m.innerHTML = '<span class="pill ok">抓图成功</span> ' + esc(r.label) + ' · ' + esc(r.preset) + ' · 已计入场景包权益额度' + (r.alarm ? ' · ' + esc(r.alarm) : '');
+  else m.innerHTML = '<span class="pill ok">已执行</span> ' + esc(r.label) + ' · 已计入场景包权益额度' + (r.note ? ' · ' + esc(r.note) : '');
   if (snap && r.image) document.getElementById('cvSnap').innerHTML =
     '<img src="' + r.image + '" alt="设备快照" style="max-width:480px;width:100%;border:1px solid #2a2e3a;border-radius:8px">';
   loadCalls();
@@ -1416,8 +1440,8 @@ function loadCalls(){
     if (!r.ok) return;
     document.getElementById('acKpi').innerHTML =
       '<div><b>' + r.count + '</b><span>累计调用（真实入库）</span></div>' +
-      '<div><b>¥' + Number(r.fee_total).toFixed(2) + '</b><span>累计计费（设备主得 70%）</span></div>';
-    var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>设备</th><th>能力</th><th>结果</th><th>计费</th><th>来源</th><th>审计</th></tr></thead><tbody>';
+      '<div><b>¥' + Number(r.fee_total).toFixed(2) + '</b><span>累计分账权重（内部结算 · 设备主 70%）</span></div>';
+    var h = '<table class="tbl-zebra tbl-sm"><thead><tr><th>时间</th><th>设备</th><th>能力</th><th>结果</th><th>结算权重</th><th>来源</th><th>审计</th></tr></thead><tbody>';
     (r.calls || []).forEach(function(c){
       h += '<tr><td class="mono">' + esc(localT(c.created_at, 19)) + '</td>' +
         '<td>' + esc(c.device_label) + '</td><td>' + esc(c.capability) + '</td><td>' + esc(c.result) + '</td>' +
@@ -1431,7 +1455,7 @@ function loadCalls(){
 }
 cvInit();
 (function(){
-  var lh = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>风险分级</th><th>能力</th><th>计费</th><th>授权口径</th></tr></thead><tbody>';
+  var lh = '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>权益归属</th><th>能力</th><th>计费口径</th><th>授权口径</th></tr></thead><tbody>';
   AGENT_CALL_LADDER.forEach(function(x){
     lh += '<tr><td><b>' + esc(x.tier) + '</b></td><td>' + esc(x.cap) + '</td><td class="num">' + esc(x.price) + '</td><td class="hint">' + esc(x.note) + '</td></tr>';
   });
@@ -1550,7 +1574,7 @@ function gsRenderFunnel(f){
   var h = bar('曝光（bid_win_log）', f.impressions, '花费 ¥' + f.spend_cny)
     + bar('点击（conv_log）', f.clicks, 'CTR ' + (f.ctr * 100).toFixed(2) + '%')
     + bar('门店开通（accounts.reg_utm）', f.registers, f.cpa_register_cny != null ? '单店成本 ¥' + f.cpa_register_cny : '')
-    + bar('首次订阅（curve2 台账，¥2/路/月按日摊）', f.aha_calls, f.cpa_aha_cny != null ? '单订阅成本 ¥' + f.cpa_aha_cny : '');
+    + bar('首次订阅场景包（curve2 台账，¥129–349/店/月）', f.aha_calls, f.cpa_aha_cny != null ? '单订阅成本 ¥' + f.cpa_aha_cny : '');
   if ((f.by_variant || []).length) {
     h += '<div class="hint" style="margin-top:8px">变体归因：' + f.by_variant.map(function(x){ return '[' + esc(x.utm_content) + '] ' + x.registers + ' 门店'; }).join('　') + '</div>';
   }
@@ -1564,6 +1588,213 @@ function gsAction(type){
     document.getElementById('gsActMsg').innerHTML = r.ok ? '<span class="pill ok">已执行：' + esc(type) + '</span>' : '<span class="pill bad">' + esc(r.error || '执行失败') + '</span>';
     gsRefresh();
   });
+}
+/* 2026-12-06：本页是演示页，⑨ 页签的真实口径对访客直接展示（后端 growth-sop 只读端点公开）。
+   真正的资金写操作（暂停/恢复/提价）仍需登录，区别在后端。 */
+/* ── 自动驾驶演示：一键跑完整条链 ──────────────────────────────────
+   边界：只做「即时展示」——没有定时器、不外发通知、不碰资金与审批。
+   每次点击真的会跑：抓取（tier0 政府公开源，受 robots + 频率闸门约束）→ 筛选 → 拜访清单。 */
+var AUTO_NODES = [
+  { key:'fetch',  label:'① 抓取',     desc:'只接 tier0 政府公开源；robots 预检 + 频率闸门 + 命中个人信息当场丢弃' },
+  { key:'filter', label:'② 筛选',     desc:'真实信号（demo=0）· 30 天内 · 命中商机关键词 · 紧迫度 high/mid · 公告阶段=采购中（已定标/更正/已终止/单一来源不进清单）· 地域可解析' },
+  { key:'geo',    label:'③ 地域补全', desc:'只挑「只到省/省本级」的前 5 条抓详情页（已有城市的不占名额），只取「行政区域 / 采购单位地址」推导城市；正文与联系人一律不落库（同 host ≥10s）' },
+  { key:'brief',  label:'④ 拜访清单', desc:'按地域分组，每条给出「为什么值得打」与建议动作，附原文链接' }
+];
+function autoColor(st){
+  if(st==='ok') return '#34d399';
+  if(st==='failed') return '#f87171';
+  if(st==='skipped'||st==='empty'||st==='running') return '#fbbf24';
+  return '#94a3b8';
+}
+function autoRenderNodes(states){
+  var box = document.getElementById('autoNodes'); if(!box) return;
+  box.innerHTML = AUTO_NODES.map(function(n){
+    var st = (states && states[n.key]) || { status:'idle' };
+    var tail = '';
+    // txt 与条数二选一；耗时单独判断，地域补全 running 时还没有 ms，但「补全中 2/5」要能显示
+    var rtxt = (st.txt != null) ? st.txt : (st.count != null ? st.count + ' 条' : null);
+    var bits = [];
+    if (st.ms != null) bits.push('耗时 ' + esc(st.ms) + ' ms');
+    if (rtxt != null) bits.push('结果 ' + esc(rtxt));
+    if (bits.length) tail += '<div class="hint" style="margin-top:4px">' + bits.join(' · ') + '</div>';
+    if (st.err) tail += '<div class="hint" style="color:#f87171;margin-top:2px">'+esc(st.err)+'</div>';
+    if (st.note) tail += '<div class="hint" style="color:#fbbf24;margin-top:2px">'+esc(st.note)+'</div>';
+    return '<div style="flex:1;min-width:200px;border:1px solid rgba(148,163,184,.3);border-radius:8px;padding:8px 10px">'
+      + '<b style="color:'+autoColor(st.status)+'">'+esc(n.label)+'</b>'
+      + (st.status && st.status!=='idle' ? ' <span class="hint">'+esc(st.status)+'</span>' : '')
+      + '<div class="hint" style="margin-top:4px">'+esc(n.desc)+'</div>' + tail + '</div>';
+  }).join('');
+}
+/* 地域回填：后端每补好一条就回一条 {url, city, region, label}，按 url 对到清单行上。
+   这样先出的清单不会闪，只是那一行的地域从「省」变成具体城市。 */
+function autoApplyGeo(list, items){
+  if (!items || !items.length) return list || [];
+  var byUrl = {};
+  items.forEach(function(it){ if (it && it.url) byUrl[it.url] = it; });
+  return (list||[]).map(function(x){
+    var u = byUrl[x.url];
+    if (!u) return x;
+    var y = {}; for (var k in x) if (Object.prototype.hasOwnProperty.call(x,k)) y[k] = x[k];
+    y.city = u.city || ''; y.region = u.region || '';
+    y.label = u.label || x.label;
+    return y;
+  });
+}
+function autoRun(){
+  var btn = document.getElementById('autoRunBtn');
+  var msg = document.getElementById('autoMsg');
+  var out = document.getElementById('autoResult');
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+  msg.textContent = '已受理，抓取在后台跑…（政务站自身响应快时 0.2 秒，慢时几秒；清单出来会自动显示）';
+  out.innerHTML = '';
+  var states = { fetch:{status:'queued', note:'排队中'}, filter:{status:'queued', note:'排队中'},
+    geo:{status:'queued', note:'排队中'}, brief:{status:'queued', note:'排队中'} };
+  autoRenderNodes(states);
+  api('/api/growth-sop/run','POST',{}).then(function(r){
+    if (!r || !r.ok){
+      msg.textContent = (r && r.error==='TOO_FREQUENT')
+        ? ('15 秒内只能跑一次，请等 ' + Math.ceil((r.wait_ms||0)/1000) + ' 秒')
+        : ('未执行：' + ((r && (r.error||r.message)) || '接口未就绪'));
+      autoRenderNodes({});
+      btn.disabled = false;
+      return;
+    }
+    // 两个数分开报：受理耗时只证明「页面没等」，清单可用耗时才是首屏（受理 → 清单能看，含抓取）
+    var acceptedMs = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - t0);
+    msg.textContent = '已受理：受理耗时 ' + acceptedMs + ' ms（服务端 ' + (r.accepted_ms||0) + ' ms，没有等抓取）· run ' + r.run_id + ' · 后台抓取中…';
+    autoPollRun(r, states, msg, btn, acceptedMs);
+  }).catch(function(e){
+    msg.textContent = '执行失败：' + ((e && e.message) || e);
+    autoRenderNodes({});
+    btn.disabled = false;
+  });
+}
+/* 轮询后台任务：节点没出来前 400ms 一次（抓取阶段也能看到状态在动），
+   清单一出就渲染首屏，之后 1.2 秒一次逐条回填地域；完成/超时/任务丢失都停下，不无限轮询 */
+function autoPollRun(first, states, msg, btn, acceptedMs){
+  var runId = first.run_id, tries = 0, done = false, shown = false, base = null;
+  function stop(){ done = true; btn.disabled = false; }
+  function tick(){
+    if (done) return;
+    tries++;
+    api('/api/growth-sop/run/' + encodeURIComponent(runId) + '/state').then(function(g){
+      if (done) return;
+      if (!g || !g.ok){
+        autoRenderNodes(states);
+        msg.textContent = (shown ? ('清单已出（清单可用 ' + (base.list_ms||0) + ' ms）；') : '')
+          + '后台任务中断（' + ((g && g.error) || '未知') + '），再点一次可重跑';
+        stop(); autoRunsLoad(); return;
+      }
+      // 节点状态：跑到哪说到哪。txt 只装「排队中 / 补全中 x/y / 抓到多少」，节点一跑完就清空，
+      // 条数改由 count 显示（否则第一帧写下的「排队中」会跟着 done 一直挂着）
+      (g.nodes || []).forEach(function(n){
+        var prev = states[n.node] || {}, txt = null;
+        if (n.node === 'fetch' && n.status && n.status !== 'running' && n.status !== 'queued'){
+          // 公告会去重，只报新增会像 0 条没抓到，所以抓到 / 新增一起报
+          txt = '抓到 ' + (n.result_count||0) + ' 条 / 新增 ' + (n.added||0) + ' 条';
+        } else if (n.node === 'geo' && n.status === 'running'){
+          txt = '补全中 ' + (g.done||0) + '/' + (g.total||'?') + '（抓 ' + (g.fetched||0) + ' / 缓存 ' + (g.cached||0) + '）';
+        } else if (n.status === 'queued'){
+          txt = '排队中';
+        }
+        states[n.node] = { status:n.status, ms:(n.elapsed_ms != null ? n.elapsed_ms : prev.ms),
+          count:(n.result_count != null ? n.result_count : prev.count), txt:txt,
+          err:n.error||'', note:n.note||'' };
+      });
+      // 首屏：清单一可用就渲染（此刻地域列还是「省」或「省本级」）
+      if (!shown && g.first_ms != null){
+        shown = true;
+        base = { ok:true, run_id:runId, nodes:g.nodes, call_list:g.call_list || [],
+          city_count:g.city_count, province_only:g.province_only,
+          accepted_ms:acceptedMs, list_ms:g.first_ms };
+        autoRenderResult(base);
+        msg.textContent = '清单可用 ' + g.first_ms + ' ms · 受理 ' + acceptedMs + ' ms · run ' + runId + ' · 地域补全后台进行中…';
+        autoRunsLoad();
+      }
+      if (shown){
+        var patched = {}; for (var k in base) if (Object.prototype.hasOwnProperty.call(base,k)) patched[k] = base[k];
+        patched.call_list = autoApplyGeo(base.call_list, g.items);
+        var seen = {};
+        patched.call_list.forEach(function(x){ if (x.city) seen[x.city] = 1; });
+        patched.city_count = Object.keys(seen).length;
+        autoRenderResult(patched);
+      }
+      autoRenderNodes(states);
+      if (g.status === 'done' || g.status === 'failed'){
+        if (g.call_list && g.call_list.length){
+          var fin = {}; for (var k2 in base) if (Object.prototype.hasOwnProperty.call(base,k2)) fin[k2] = base[k2];
+          fin.call_list = g.call_list; fin.city_count = g.city_count; fin.province_only = g.province_only;
+          fin.nodes = g.nodes;
+          autoRenderResult(fin);
+        }
+        msg.textContent = shown
+          ? ('完成 · run ' + runId + ' · 受理 ' + (base.accepted_ms||0) + ' ms · 清单可用 ' + (g.first_ms||0) + ' ms · 全程（含地域补全） ' + (g.total_ms||0) + ' ms')
+          : ('完成 · run ' + runId + ' · ' + (g.error || '本轮没有可出的清单'));
+        stop(); autoRunsLoad(); return;
+      }
+      if (tries < 200) setTimeout(tick, shown ? 1200 : 400);
+      else { msg.textContent = '轮询超时：后台可能仍在跑，可刷新下方「最近执行记录」查看'; stop(); }
+    }).catch(function(){
+      if (tries < 200) setTimeout(tick, 1200);
+      else { msg.textContent = '轮询失败：后台可能仍在跑，可刷新「最近执行记录」查看'; stop(); }
+    });
+  }
+  setTimeout(tick, 150);
+}
+function autoRenderResult(r){
+  var box = document.getElementById('autoResult'); if(!box) return;
+  var list = r.call_list || [];
+  var fNode = (r.nodes||[]).filter(function(n){ return n.node==='filter'; })[0] || {};
+  var pOnly = Number(fNode.province_only||0);
+  var pNote = pOnly ? ('；另有 <b>'+pOnly+'</b> 条只到省/省本级，已在「地域」列标明（不计入城市数）') : '';
+  if (!list.length){
+    var f = (r.nodes||[]).filter(function(n){ return n.node==='fetch'; })[0] || {};
+    var why = f.status==='failed' ? ('抓取失败：'+esc(f.error||'')+'（这一步失败也如实写进了运行记录，不拿假数据填充）')
+      : (f.status==='skipped' ? ('抓取被跳过：'+esc(f.error||''))
+      : '本轮没有命中筛选口径的新信号——政府公告按工作日发布，空结果也是真实结果');
+    box.innerHTML = '<div class="hint">今日可打电话清单：<b>0</b> 条'+pNote+'。<br>'+why+'</div>';
+    return;
+  }
+  var cities = [];
+  list.forEach(function(x){ if(x.city && cities.indexOf(x.city)<0) cities.push(x.city); });
+  var geoLabel = function(x){ return x.label || x.city || (x.region ? x.region + '（省）' : '—'); };
+  var rows = list.map(function(x){
+    var stage = (x.stage_label || '') + (x.method ? ' · ' + x.method : '');
+    var score = (x.score != null && x.score !== '') ? (esc(x.score)+' 分' + (x.rank_why ? '<div class="hint" style="font-size:11px;line-height:1.4">'+esc(x.rank_why)+'</div>' : '')) : '—';
+    return '<tr><td>'+esc(x.rank)+'</td><td>'+esc(geoLabel(x))+'</td><td>'+esc(stage || '—')+'</td><td>'+score+'</td><td>'+esc(x.industry)+'</td>'
+      + '<td>'+esc(x.title)+(x.url ? ' <a href="'+esc(x.url)+'" target="_blank" rel="noopener" style="color:#c4b5fd">原文</a>' : '')+'</td>'
+      + '<td>'+esc(x.why)+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.published_at)+'</td></tr>';
+  }).join('');
+  var timing = (r.list_ms != null)
+    ? ' · 受理（页面往返） <b>'+esc(r.accepted_ms||0)+'</b> ms · 清单可用（受理 → 清单能看） <b>'+esc(r.list_ms)+'</b> ms'
+    : '';
+  var first = '今日值得打电话：<b>'+list.length+'</b> 条' + timing
+    + (cities.length ? ' · 覆盖 '+cities.length+' 个城市' : '') + pNote;
+  box.innerHTML = '<div class="hint" style="margin-bottom:6px">' + first + '</div>'
+    + '<div class="tablewrap"><table class="tbl-zebra tbl-sm"><thead><tr><th>#</th><th>地域</th><th>阶段</th><th>打分</th><th>行业</th><th>公开信号</th><th>为什么值得打</th><th>建议动作</th><th>发布</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    + '<div class="hint" style="margin-top:6px">按公开信号从高到低排；满分 100：紧迫度 40 / 置信度 20 / 采购中 10 / 城市级地域 10 / 发布新鲜度 20，每条加分项都写在「打分」列里，可逐项核对。</div>'
+    + '<div class="hint" style="margin-top:6px">只列公告阶段为「采购中」的条目（公开招标 / 竞争性磋商 / 竞争性谈判 / 询价）；已定标、更正、已终止、单一来源不进清单。阶段取自公告目录，不靠标题猜。清单不含任何联系方式；打电话与审批由人做。</div>';
+}
+function autoRunsLoad(){
+  var box = document.getElementById('autoRuns'); if(!box) return;
+  return api('/api/growth-sop/runs?limit=30').then(function(r){
+    var items = (r && r.items) || [];
+    if (!items.length){ box.innerHTML = '还没有执行记录——点上面的「跑一次」就会写下第一行。'; return; }
+    box.innerHTML = items.slice(0,18).map(function(x){
+      // created_at 是 DB 的 UTC 时间（ISO 带 Z），按访客本地时区显示，避免看到「昨天的 19:28」
+      var t = (function(v){ var d = new Date(v); return isNaN(d) ? String(v||'') : d.toLocaleString('zh-CN',{hour12:false}); })(x.created_at);
+      return '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:2px 0">'
+        + '<span style="color:#94a3b8;min-width:130px">'+esc(t)+'</span>'
+        + '<span style="color:#c4b5fd;min-width:70px">'+esc(x.node)+'</span>'
+        + '<span style="color:'+autoColor(x.status)+';min-width:56px">'+esc(x.status)+'</span>'
+        + '<span style="min-width:56px">'+esc(x.result_count)+' 条</span>'
+        + '<span style="min-width:64px">'+esc(x.elapsed_ms)+' ms</span>'
+        + '<span style="color:#94a3b8;flex:1">'+esc(x.input||'')+(x.error ? ' · <span style="color:#f87171">'+esc(x.error)+'</span>' : '')+'</span>'
+        + '</div>';
+    }).join('');
+  }).catch(function(){ box.textContent = '运行记录读取失败'; });
 }
 function gsRefresh(){
   api('/api/growth-sop/status').then(function(r){ if (r.ok) gsRenderStatus(r); });
@@ -1590,12 +1821,16 @@ gsInit = function(){
   setInterval(gsRefresh, 30000);
 };
 gsInit();
+// 首屏页签初始化（延后到 CHAIN_GUIDE 已赋值之后，否则 renderChainGuide 会抛 TypeError）：
+// 有 #tabN 深链则按深链激活；否则高亮默认页签 pane6 的主线定位条。
+handleHashTab();
+if (!(location.hash || '').match(/^#tab[1-9]$/)) renderChainGuide(6);
 </script>
 <!-- 模块内顶栏（唯一导航）：机会引子 ↔ 实证工作台，与平台导航零关联，品牌不链官网首页；
      本页不再引 console_top（平台 tab 条）与 domainnav（三级 pills）——实验模块只在二级目录内流转 -->
 <script src="/curve2_top.js?v=05b0b97372"></script>
 <!-- AI 视觉复核员（②页签）：未配置视觉模型时本脚本自查 status 后不渲染任何东西，页面与没有它时完全一样 -->
-<script src="/curve2_vlm.js?v=20261213b"></script>
+<script src="/curve2_vlm.js?v=90bf115709"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

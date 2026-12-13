@@ -160,17 +160,19 @@ function has(f, s) { return read(f).indexOf(s) >= 0; }
   const tp = tunePool();
   const tuner = new BudgetAutoTuner(tp);
   ok('C1 构造器默认预览', tuner.dryRun === true, tuner.dryRun);
-  const c1 = await tuner.run();
+  // 2026-12-04 P0：引擎层已把「不传 advertiser = 静默全表」改为显式拒绝；
+  // 这组是本地 mock pool 的纯计算用例，与运营全表调用等价，必须显式授权。
+  const c1 = await tuner.run({ allowAllAdvertisers: true });
   ok('C2 默认 run() 只预演不写库', c1.dry_run === true && c1.changed === 0 && tp.updates.length === 0,
     JSON.stringify({ dry_run: c1.dry_run, changed: c1.changed, updates: tp.updates.length }));
   ok('C2b 预演仍产出可核对的建议', c1.changes.length === 3 && c1.mode === 'preview', JSON.stringify(c1.changes.map(x => x.action)));
 
-  const c2 = await tuner.run({ dryRun: false });
+  const c2 = await tuner.run({ allowAllAdvertisers: true, dryRun: false });
   ok('C3 缺 confirm 的实跑被强制降级为预览', c2.dry_run === true && c2.forced_preview === true && tp.updates.length === 0,
     JSON.stringify({ dry_run: c2.dry_run, forced: c2.forced_preview }));
   ok('C3b 强制降级给了明确说明', /显式确认/.test(c2.note || ''), c2.note);
 
-  const c3 = await tuner.run({ dryRun: false, confirm: true, onlyCampaigns: [2] });
+  const c3 = await tuner.run({ allowAllAdvertisers: true, dryRun: false, confirm: true, onlyCampaigns: [2] });
   ok('C4 显式确认才真写库', c3.dry_run === false && c3.changed === 1 && tp.updates.length === 1,
     JSON.stringify({ dry_run: c3.dry_run, changed: c3.changed, updates: tp.updates.length }));
   ok('C4b 只改勾选的那一条计划', tp.updates[0] && Number(tp.updates[0].params[1]) === 2,
@@ -178,7 +180,7 @@ function has(f, s) { return read(f).indexOf(s) >= 0; }
   ok('C4c 响应回显执行清单', Array.isArray(c3.only_campaigns) && c3.only_campaigns[0] === 2,
     JSON.stringify(c3.only_campaigns));
 
-  const c4 = await tuner.run({ dryRun: true, onlyCampaigns: [1] });
+  const c4 = await tuner.run({ allowAllAdvertisers: true, dryRun: true, onlyCampaigns: [1] });
   ok('C5 预览与执行使用同一份勾选作用域', c4.checked === 1, c4.checked);
 
   // ══════════════ D · 计划诊断真 bug ══════════════

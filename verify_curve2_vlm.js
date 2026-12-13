@@ -81,6 +81,9 @@ function unit() {
     delete process.env.VLM_MODEL;
     const c0 = I.cfg();
     ok('未配 VLM_MODEL → 未配置（文本模型在也不算）', c0.configured === false && c0.model === '');
+    // 真配过 VLM_* 后，这几个变量会一直在；要测「只配 VLM_MODEL」必须先清掉，
+    // 否则断言的是「同时配了独立端点」的分支（2026-12-13 配百炼视觉时暴露）。
+    delete process.env.VLM_BASE_URL; delete process.env.VLM_API_KEY; delete process.env.VLM_EXTRA_BODY_JSON;
     process.env.VLM_MODEL = 'test-vl';
     const c1 = I.cfg();
     ok('只配 VLM_MODEL → 沿用文本端点与 key', c1.configured === true && c1.model === 'test-vl' && c1.base === String(process.env.LLM_BASE_URL || '').replace(/\/$/, '') && c1.key === process.env.LLM_API_KEY);

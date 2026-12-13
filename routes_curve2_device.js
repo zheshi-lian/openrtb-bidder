@@ -18,7 +18,7 @@ module.exports = function register(ctx) {
   // 权限矩阵（2026-11-18）：设备是模拟器（快照带 SIMULATED 水印），流水只写 curve2_device_call
   // 独立演示台账，不碰真实账本/资金；页面是访客可见的免费演示模块 → 读写均匿名可用。
   // 真实现金相关的调用（若将来接真实设备与收费）必须另立端点并 requireAuth。
-  const AUTH = (req, res, next) => next();
+  const PUBLIC = security.allowPublic;   // 显式公开标记（见 security.js），非漏挂鉴权
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ error: e.message }); } };
   const llm = require('./llm'); // 站内统一 LLM 接入层（多供应商熔断回落；未配 Key 时 ENABLED=false）
   // AI 视觉复核员（工作台②页签：现场实拍 → 实时判定 → 事件入库）。挂在实验模块名下，不占 server.js 的挂载行；
@@ -33,7 +33,10 @@ module.exports = function register(ctx) {
     { id: 'cam-04', label: '4号摄像头 · 西门', kind: 'door', presets: ['全景', '西门通道'], aliases: ['西门', '4号', '四号'] },
     { id: 'cam-05', label: '5号摄像头 · 仓库', kind: 'shelf', presets: ['全景', '货架区'], aliases: ['仓库', '5号', '五号'] }
   ];
-  const FEES = { snapshot: 0.05, ptz: 0.10, subscribe_day: 0.0667 }; // 计费阶梯（¥），与⑧页签计费阶梯卡一致；订阅 ¥2/路/月按日摊（2/30，30 天累计 ¥2.00）
+  // 内部结算权重（¥）：B2B 订阅制下不向门店逐次收费，能力打包进场景包月费 / 年度数据服务合同。
+  // 这些数值只用于台账里的「分账权重 / 额度占用」（设备主 70% / 运营方 30%），不是对外价签。
+  // 数值保留是为了台账口径与历史数据连续；subscribe_day 仍是 0.0667（¥2/月 ÷ 30）的额度占用参考。
+  const FEES = { snapshot: 0.05, ptz: 0.10, subscribe_day: 0.0667 };
 
   const findDevice = (idOrAlias) => DEVICES.find(d => d.id === idOrAlias) ||
     DEVICES.find(d => d.aliases.some(a => String(idOrAlias || '').includes(a)));
@@ -85,9 +88,9 @@ module.exports = function register(ctx) {
   }
 
   // ── 工具端点（三件能力 + 告警联动 + 未授权拒绝演示）──────────────────
-  app.get('/api/curve2/devices', AUTH, wrap(async () => ({ ok: true, devices: DEVICES })));
+  app.get('/api/curve2/devices', PUBLIC, wrap(async () => ({ ok: true, devices: DEVICES })));
 
-  app.post('/api/curve2/snapshot', AUTH, wrap(async (req) => {
+  app.post('/api/curve2/snapshot', PUBLIC, wrap(async (req) => {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在（可用：' + DEVICES.map(d => d.label).join(' / ') + '）' };
     const preset = dev.presets.includes((req.body || {}).preset) ? req.body.preset : dev.presets[0];
@@ -96,7 +99,7 @@ module.exports = function register(ctx) {
     return { ok: true, device: dev.id, label: dev.label, preset, image, fee_cny: FEES.snapshot };
   }));
 
-  app.post('/api/curve2/ptz', AUTH, wrap(async (req) => {
+  app.post('/api/curve2/ptz', PUBLIC, wrap(async (req) => {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
     const preset = dev.presets.includes((req.body || {}).preset) ? req.body.preset : dev.presets[1] || dev.presets[0];
@@ -104,15 +107,15 @@ module.exports = function register(ctx) {
     return { ok: true, device: dev.id, label: dev.label, preset, fee_cny: FEES.ptz };
   }));
 
-  app.post('/api/curve2/subscribe', AUTH, wrap(async (req) => {
+  app.post('/api/curve2/subscribe', PUBLIC, wrap(async (req) => {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
-    await logCall({ device: dev.id, device_label: dev.label, capability: 'subscribe', params: 'events=motion,departure', result: '告警订阅生效（按日摊计费）', fee_cny: FEES.subscribe_day });
-    return { ok: true, device: dev.id, label: dev.label, fee_cny: FEES.subscribe_day, note: '订阅 ¥2/路/月，按日摊计入流水' };
+    await logCall({ device: dev.id, device_label: dev.label, capability: 'subscribe', params: 'events=motion,departure', result: '告警订阅生效（计入场景包权益额度）', fee_cny: FEES.subscribe_day });
+    return { ok: true, device: dev.id, label: dev.label, fee_cny: FEES.subscribe_day, note: '告警订阅包含在场景包月费（¥129–349/店/月）内；台账金额为内部结算权重，不向门店逐次收费' };
   }));
 
   // 告警联动：模拟「有越界告警就抓图存档」——告警入账 + 值守自动抓图入账，两笔流水
-  app.post('/api/curve2/alarm', AUTH, wrap(async (req) => {
+  app.post('/api/curve2/alarm', PUBLIC, wrap(async (req) => {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
     const preset = dev.presets[1] || dev.presets[0];
@@ -123,7 +126,7 @@ module.exports = function register(ctx) {
   }));
 
   // 未授权试探演示：无授权调用一律拒绝并留痕（信任层核心行为）
-  app.post('/api/curve2/deny-attempt', AUTH, wrap(async (req) => {
+  app.post('/api/curve2/deny-attempt', PUBLIC, wrap(async (req) => {
     const dev = findDevice((req.body || {}).device);
     if (!dev) return { ok: false, error: '设备不存在' };
     await logCall({ device: dev.id, device_label: dev.label, capability: 'ptz', params: 'caller=未登记Agent', result: '拒绝 · 未授权（已留痕）', fee_cny: 0, audit: '已留痕', source: '未授权试探' });
@@ -131,7 +134,7 @@ module.exports = function register(ctx) {
   }));
 
   // 调用台账（真实入库数据，最近 50 条）
-  app.get('/api/curve2/calls', AUTH, wrap(async (req) => {
+  app.get('/api/curve2/calls', PUBLIC, wrap(async (req) => {
     await ensureTable();
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 30));
     const [rows] = await pool.query('SELECT id, device, device_label, capability, params, result, fee_cny, audit, source, created_at FROM curve2_device_call ORDER BY id DESC LIMIT ' + limit);
@@ -146,7 +149,7 @@ module.exports = function register(ctx) {
     '预置位：cam-01[全景,收银特写]、cam-02[全景,灶台]、cam-03[全景,东门通道,门禁特写]、cam-04[全景,西门通道]、cam-05[全景,货架区]。' +
     '能力判定：提到越界/告警且要求抓图/存档 → capability=alarm；要求转动/看向某预置位 → ptz 并给 preset；' +
     '要求订阅/推送告警 → subscribe；看/查/拍/确认情况 → snapshot。设备只能是上面五台之一。';
-  app.post('/api/curve2/parse', AUTH, wrap(async (req) => {
+  app.post('/api/curve2/parse', PUBLIC, wrap(async (req) => {
     const text = String((req.body || {}).text || '').trim().slice(0, 120);
     if (!text) return { ok: false, error: 'text 必填' };
     if (!llm.ENABLED) return { ok: true, via: 'unavailable', parsed: null };

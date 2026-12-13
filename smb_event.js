@@ -122,11 +122,12 @@ function storageSaving(storeCount = 1, eventsPerStore = STORAGE.events_per_store
 // ── AI 增值计费：事件库本身免费（钩子），只对大模型深度分析按条收费 ─────
 // 2026-11-18 定价口径修正：事件库存取成本约 ¥1/店/月，免费送；收入锚点是场景套装
 // （替代的人工成本，¥129–349/店/月）。这里保留 aiUsage 的既有公式与数字以维持回归，
-// 但语义改为「免费额度内的深度分析不收费，超出按条」——见 note/pricing_model。
+// 语义（2026-11-20 B2B 订阅制重构）：深度分析做成增值权益包（月付、含额度），不向门店逐条扣费。
+// overage_cny_per_event 保留为增值包内部的成本换算单价（算额度包该定多大），不是对外逐条价签。
 const AI_PRICING = {
   included_per_store: 100, overage_cny_per_event: 0.15, daily_report_cny: 0.5,
   event_library_included: true, event_library_cost_est_cny: 1,
-  pricing_model: '事件库免费（钩子）；场景套装收费（锚定替代人工）；深度 AI 分析超额按条',
+  pricing_model: '事件库免费（钩子）；场景套装按月订阅（锚定替代人工）；深度 AI 分析做成增值权益包（月付含额度，不逐条计费）',
   revenue_anchor: '场景套装 ¥129–349/店/月，替代巡店/值守/巡检人力，而不是 12 元/月的存储月费',
 };
 async function aiUsage({ customer, period }) {
@@ -143,7 +144,7 @@ async function aiUsage({ customer, period }) {
     daily_report_cny: +((AI_PRICING.daily_report_cny) * 30).toFixed(2),
     pricing_model: AI_PRICING.pricing_model,
     revenue_anchor: AI_PRICING.revenue_anchor,
-    note: '事件库本身免费（成本约 ¥1/店/月，是获客钩子）；每月含 100 条免费深度分析，超出才按条计费。收入来自场景套装，不是存储月费。',
+    note: '事件库本身免费（成本约 ¥1/店/月，是获客钩子）；每月含 100 条深度分析，超出部分的 overage_cny 是增值权益包的成本换算参考（用来定包大小），对门店按包月收、不逐条扣费。收入来自场景套装订阅，不是存储月费。',
   };
 }
 
