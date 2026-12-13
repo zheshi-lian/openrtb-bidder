@@ -4,15 +4,18 @@
  *
  * 已自动化：IndexNow（Bing / Yandex / Seznam 等）
  * 需手动：Google Search Console、Bing Webmaster、百度搜索资源平台
- * 百度普通收录 API：设置 BAIDU_TOKEN 后本脚本会自动推送
+ * 百度普通收录 API：设置 BAIDU_TOKEN 后本脚本会自动推送（按日配额分批）
  *
  * 用法：
- *   node scripts/submit_search.js
+ *   node scripts/submit_search.js                 # IndexNow 全量 + 百度（配额内的未推 URL）
+ *   node scripts/submit_search.js --baidu-only    # 只推百度（每日计划任务用；IndexNow 只在内容变更时手动跑）
+ *   node scripts/submit_search.js --dry-run       # 只打印将推送的清单，不发请求
+ *   node scripts/submit_search.js --baidu-reset   # 清空「已推送」记录，下次从头重推
  *   $env:BAIDU_TOKEN="在百度搜索资源平台复制的 token"; node scripts/submit_search.js
  *
  * 说明：
  *  - IndexNow key 必须可通过 https://dellai.xyz/<key>.txt 访问。
- *  - 百度 token 不要写进仓库，只放环境变量。
+ *  - 百度 token 不要写进仓库，只放环境变量（.env 里的 BAIDU_TOKEN 也会被读取）。
  *  - Google 没有面向普通网页的公开即时提交 API；必须用 Search Console。
  */
 'use strict';
@@ -28,10 +31,25 @@ try {
   });
 } catch (e) {}
 
+const argv = process.argv.slice(2);
+const DRY_RUN = argv.includes('--dry-run');
+const ONLY_BAIDU = argv.includes('--baidu-only');
+
 const SITE = 'https://dellai.xyz';
 const HOST = 'dellai.xyz';
 const INDEXNOW_KEY = '18cc7714426ceed049aff467f82db344';
 const root = path.resolve(__dirname, '..');
+
+// 运行留痕：计划任务没有控制台，结果追加到 logs/submit_search.log（logs/ 已被 .gitignore 忽略）
+const LOG_FILE = path.join(root, 'logs', 'submit_search.log');
+function log(...parts) {
+  const line = parts.join(' ');
+  console.log(line);
+  try {
+    fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
+    fs.appendFileSync(LOG_FILE, `[${new Date().toISOString()}] ${line}\n`);
+  } catch (e) {}
+}
 
 function readSitemapUrls() {
   const files = ['public/sitemap.xml', 'public/tool/astro/sitemap.xml', 'public/en/horoscope/sitemap.xml', 'public/sitemap-guides.xml', 'public/sitemap-insights.xml'];
@@ -70,41 +88,124 @@ async function submitIndexNow(urls) {
     })
   });
   const body = (await res.text()).slice(0, 500);
-  console.log(`[IndexNow] ${res.status} ${res.statusText} urls=${urls.length}${body ? ' ' + body : ''}`);
+  log(`[IndexNow] ${res.status} ${res.statusText} urls=${urls.length}${body ? ' ' + body : ''}`);
   if (!res.ok) throw new Error('IndexNow submission failed');
 }
 
-async function submitBaidu(urls) {
-  const token = process.env.BAIDU_TOKEN;
-  if (!token) {
-    console.log('[Baidu] skipped: BAIDU_TOKEN not set');
-    return;
+// 2026-12-13 实测更正（推翻 11-28 写下的「over quota = 站点未验证」判断）：
+// 百度普通收录按日配额放行（本站 10 条/天），且单次提交条数超过剩余配额时整批被拒——
+// remain=9 时推 13 条 → over quota；推 9 条 → success 9。旧实现一次推全部 URL，所以每次都被拒，
+// 11-28 至 12-13 之间百度实际只收到 1 条。现在每次只推配额内的未推 URL，推成功的记入
+// logs/baidu_push_state.json，下次接着推新的；全部推过后只有 sitemap 新增的 URL 会被推。
+// ⚠ 并行会话另有 scripts/baidu_push.js 做同一件事（另一份已推记录，互不相通，抢同一个日配额；
+//   不带 --limit 时同样整批被拒）——两处留一处即可，每日计划任务 dellai_baidu_push_daily 走的是本脚本。
+const BAIDU_STATE = path.join(root, 'logs', 'baidu_push_state.json');
+const BAIDU_QUOTA = parseInt(process.env.BAIDU_QUOTA || '10', 10);
+
+// 推送优先级：首页 → 指南/内容页（搜索长尾的落点）→ 免费工具 → 其余（控制台/演示页）
+// /home.html 是 sitemap 里的首页条目（canonical 指向根路径），与首页同级
+function baiduRank(url) {
+  const p = new URL(url).pathname;
+  if (p === '/' || p === '/index.html' || p === '/home.html') return 0;
+  if (p.startsWith('/guide/')) return 1;
+  if (p.startsWith('/tool/') || p === '/free-tools.html' || p.startsWith('/en/horoscope/')) return 2;
+  return 3;
+}
+
+function readBaiduState() {
+  try {
+    const s = JSON.parse(fs.readFileSync(BAIDU_STATE, 'utf8'));
+    return { pushed: Array.isArray(s.pushed) ? s.pushed : [] };
+  } catch (e) {
+    return { pushed: [] };
   }
-  const site = process.env.BAIDU_SITE || HOST;
+}
+
+function saveBaiduState(state) {
+  fs.mkdirSync(path.dirname(BAIDU_STATE), { recursive: true });
+  fs.writeFileSync(BAIDU_STATE, JSON.stringify({ pushed: state.pushed }));
+}
+
+async function postBaidu(site, token, list) {
   const endpoint = `http://data.zz.baidu.com/urls?site=${encodeURIComponent(site)}&token=${encodeURIComponent(token)}`;
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: urls.join('\n')
+    body: list.join('\n')
   });
-  const body = (await res.text()).slice(0, 800);
-  console.log(`[Baidu] ${res.status} ${res.statusText} ${body}`);
-  // 2026-11-28 走查：over quota 持续出现 ≠ 当日配额用完——百度对未验证站点/低权重新站
-  // 直接回 over quota（配额可为 0）。排查顺序：①ziyuan.baidu.com 站点是否已验证
-  // ②面板「普通收录」日配额显示值 ③site 参数与验证域名是否一致（BAIDU_SITE 可覆盖）。
-  if (/over quota/.test(body)) {
-    console.log('[Baidu] 提示：若多日持续 over quota，先在 ziyuan.baidu.com 确认站点验证状态与「普通收录」日配额（未验证站点配额为 0）');
+  return { ok: res.ok, report: `${res.status} ${res.statusText} ${(await res.text()).slice(0, 800)}` };
+}
+
+function countIn(report, key) {
+  const n = parseInt((report.match(new RegExp(`"${key}"\\s*:\\s*(\\d+)`)) || [])[1], 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+async function submitBaidu(allUrls) {
+  const token = process.env.BAIDU_TOKEN;
+  if (!token) {
+    log('[Baidu] skipped: BAIDU_TOKEN not set');
+    return;
   }
-  if (!res.ok) throw new Error('Baidu submission failed');
+  const state = readBaiduState();
+  const pending = allUrls
+    .filter((u) => !state.pushed.includes(u))
+    .sort((a, b) => baiduRank(a) - baiduRank(b) || allUrls.indexOf(a) - allUrls.indexOf(b));
+  if (!pending.length) {
+    log(`[Baidu] 已全部推送过（${state.pushed.length} 条），本次无新增；改版需重推用 --baidu-reset`);
+    return;
+  }
+  const batch = pending.slice(0, BAIDU_QUOTA);
+  log(`[Baidu] 累计已推 ${state.pushed.length}/${allUrls.length}，待推 ${pending.length}，本次提交 ${batch.length} 条：`);
+  batch.forEach((u) => log('  ' + u));
+  if (DRY_RUN) return;
+
+  const site = process.env.BAIDU_SITE || HOST;
+  let r = await postBaidu(site, token, batch);
+  // 当日剩余配额比默认批量小的日子：整批被拒后先用 1 条探出剩余配额，再按探到的数量补推
+  if (!r.ok && /over quota/.test(r.report) && batch.length > 1) {
+    const probe = await postBaidu(site, token, batch.slice(0, 1));
+    if (probe.ok) {
+      const remain = countIn(probe.report, 'remain') || 0;
+      const rest = batch.slice(1, 1 + remain);
+      state.pushed.push(batch[0]);
+      log(`[Baidu] 默认批量被拒，改用 1 条探得剩余配额，可再推 ${rest.length} 条`);
+      if (rest.length) {
+        const more = await postBaidu(site, token, rest);
+        log(`[Baidu] 补推 ${rest.length} 条 ${more.report}`);
+        if (more.ok) state.pushed.push(...rest.slice(0, countIn(more.report, 'success') ?? rest.length));
+      }
+      saveBaiduState(state);
+      log(`[Baidu] 已推成功累计 ${state.pushed.length}/${allUrls.length}，剩余 ${allUrls.length - state.pushed.length} 条`);
+      return;
+    }
+    r = probe;
+  }
+  log(`[Baidu] ${r.report}`);
+  if (/over quota/.test(r.report)) {
+    log('[Baidu] 今日配额已用完，明天计划任务会接着推');
+    return;
+  }
+  if (!r.ok) throw new Error('Baidu submission failed');
+  state.pushed.push(...batch.slice(0, countIn(r.report, 'success') ?? batch.length));
+  saveBaiduState(state);
+  log(`[Baidu] 已推成功累计 ${state.pushed.length}/${allUrls.length}，剩余 ${allUrls.length - state.pushed.length} 条`);
 }
 
 (async () => {
+  if (argv.includes('--baidu-reset')) {
+    try { fs.unlinkSync(BAIDU_STATE); } catch (e) {}
+    log('[Baidu] 已清空「已推送」记录');
+  }
   const urls = readSitemapUrls();
   if (!urls.length) throw new Error('No URLs found in sitemaps');
-  console.log(`[sitemap] ${urls.length} URLs`);
-  await submitIndexNow(urls);
+  log(`[sitemap] ${urls.length} URLs${argv.length ? ` args=${argv.join(' ')}` : ''}`);
+  if (!ONLY_BAIDU) {
+    if (DRY_RUN) log(`[IndexNow] dry-run：跳过（${urls.length} 条）`);
+    else await submitIndexNow(urls);
+  }
   await submitBaidu(urls);
-  console.log('[Google/Bing] 仍需在 Search Console / Webmaster Tools 后台提交 sitemap（见 docs/SEARCH-CONSOLE-SUBMISSION.md）');
+  if (!ONLY_BAIDU) log('[Google/Bing] 仍需在 Search Console / Webmaster Tools 后台提交 sitemap（见 docs/SEARCH-CONSOLE-SUBMISSION.md）');
 })().catch((err) => {
   console.error('[error]', err.message);
   process.exit(1);
