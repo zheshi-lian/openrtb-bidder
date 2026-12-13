@@ -292,9 +292,14 @@ async function acceptance({ customer, pack_code, window_days, period }) {
   const repVals = anchor ? [ref, anchor, days, anchor] : [ref, days];
   const [rep] = await pool.query(repSql, repVals);
   const dailyCount = Number((rep && rep[0] && rep[0].n) || 0);
+  // 事件窗口的上界必须取到锚点当天结束。原写法 BETWEEN … AND ? 的上界是裸日期，MySQL 当作当天 00:00:00，
+  // 锚点当天零点以后的事件全被排除——而锚点正是"本月最后一条事件所在的那天"，等于把它自己切掉了。
+  // 一直没暴露是因为灌入的是连续 7 天数据，少算最后一天照样达标；2026-12-13 视觉复核员现场生成的
+  // 当天事件被判"无事件"才翻出来。日报的 report_date 是 DATE 类型，两端含，不受影响。
   const evSql = anchor
     ? `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
-       WHERE customer_ref=? AND occurred_at BETWEEN DATE_SUB(?, INTERVAL ? DAY) AND ?`
+       WHERE customer_ref=? AND occurred_at >= DATE_SUB(?, INTERVAL ? DAY) AND occurred_at < DATE_ADD(?, INTERVAL 1 DAY)`
+    : `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
     : `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
        WHERE customer_ref=? AND occurred_at >= DATE_SUB(NOW(), INTERVAL ? DAY)`;
   const evVals = anchor ? [ref, anchor, days, anchor] : [ref, days];
