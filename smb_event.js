@@ -306,7 +306,6 @@ async function acceptance({ customer, pack_code, window_days, period }) {
     ? `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
        WHERE customer_ref=? AND occurred_at >= DATE_SUB(?, INTERVAL ? DAY) AND occurred_at < DATE_ADD(?, INTERVAL 1 DAY)`
     : `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
-    : `SELECT COUNT(*) total, SUM(valid) valid, SUM(resolved) resolved FROM smb_event
        WHERE customer_ref=? AND occurred_at >= DATE_SUB(NOW(), INTERVAL ? DAY)`;
   const evVals = anchor ? [ref, anchor, days, anchor] : [ref, days];
   const [ev] = await pool.query(evSql, evVals);
