@@ -21,6 +21,9 @@ module.exports = function register(ctx) {
   const AUTH = (req, res, next) => next();
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(500).json({ error: e.message }); } };
   const llm = require('./llm'); // 站内统一 LLM 接入层（多供应商熔断回落；未配 Key 时 ENABLED=false）
+  // AI 视觉复核员（工作台②页签：现场实拍 → 实时判定 → 事件入库）。挂在实验模块名下，不占 server.js 的挂载行；
+  // 未配置 VLM_MODEL 时端点只回"未配置"，前端卡片不显示。
+  require('./routes_curve2_vlm').register({ app, pool, security });
 
   // ── 虚拟设备清单（别名给自然语言指令台用）───────────────────────────
   const DEVICES = [

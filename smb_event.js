@@ -75,6 +75,9 @@ const EVENT_TYPES = {
   smoke_fire: { name: '烟火', severity: 2, model: 'smoke_fire', pack: 'kitchen_mingchu', sec_per_event: 60 },
   off_duty: { name: '岗位无人/离岗', severity: 1, model: 'off_duty', pack: 'factory_safety', sec_per_event: 300 },
   cargo_zone_anomaly: { name: '货物区异常', severity: 1, model: 'cargo_zone_anomaly', pack: 'warehouse_guard', sec_per_event: 200 },
+  // AI 视觉复核员（routes_curve2_vlm.js）：现场画面 + 任意一句话规则的命中，没有对应的专用模型名。
+  // 规则原文记在 camera 字段；封闭类别（安全帽/烟火…）仍用上面各自的专用类型。
+  vlm_rule: { name: '自定义规则命中', severity: 1, model: 'vlm_rule', pack: 'store_basic', sec_per_event: 10 },
 };
 
 // ── 存储账：事件库 vs 全量云录像（这是卖存储升级的真实算式）──────────
@@ -203,7 +206,10 @@ async function ingestEvent(e) {
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     [ref, pack.code, e.event_type, type.severity, String(e.camera || '').slice(0, 64), occurred,
       num(e.duration_sec, type.sec_per_event), clamp(num(e.ai_confidence, 0.9), 0, 1),
-      'clip://' + sha(ref + e.event_type + occurred), STORAGE.event_kb + Math.round(clipSec * STORAGE.bitrate_mbps / 8 * 1024),
+      // live:// = 现场画面未留存（视觉复核员的上传照片只在内存里过一遍，服务器没有这张图）
+      (e.live_evidence ? 'live://' : 'clip://') + sha(ref + e.event_type + occurred),
+      // size_kb 默认按标准片段估；上传照片没有片段，由调用方给出真实体积
+      Number(e.size_kb) > 0 ? Math.round(Number(e.size_kb)) : STORAGE.event_kb + Math.round(clipSec * STORAGE.bitrate_mbps / 8 * 1024),
       valid, e.ai_analyzed === false ? 0 : 1]);
   return { ok: true, id: r.insertId, customer_ref: ref, event_type: e.event_type, severity: type.severity,
     name: type.name, occurred_at: occurred, valid, note: '原片不出场地；行业基准只取脱敏聚合' };
