@@ -251,6 +251,11 @@ async function logAudit(req, action, target, detail) {
   } catch (e) {}
 }
 
+// 显式「公开路由」标记（2026-12-06）：透传中间件，语义是“这里有意不做鉴权”，
+// 而不是忘了挂。演示型模块（smb-event / growth-sop）统一用它，避免每个文件各写一份
+// (req,res,next) => next()——那种写法无法区分“故意公开”与“新人漏挂”。
+function allowPublic(req, res, next) { next(); }
+
 function requireAdmin(action) {
   return async (req, res, next) => {
     const who = resolveAdmin(req);
@@ -312,7 +317,7 @@ function secureCors(req, res, next) {
 }
 
 module.exports = {
-  IS_PROD, RW_SECRET, ADMIN_TOKEN, ACCOUNT_SECRET, requireAdmin, secureCors, identify, attachAudit, logAudit, ALLOWED,
+  IS_PROD, RW_SECRET, ADMIN_TOKEN, ACCOUNT_SECRET, requireAdmin, allowPublic, secureCors, identify, attachAudit, logAudit, ALLOWED,
   hashPwd, verifyPwd, issueToken, verifyToken, accountFromReq, resolveAccount, resolveAdmin, requireAuth, attachAccountLookup,
   notifySignature, verifyNotifySignature,
   // RBAC（Fix-02）
