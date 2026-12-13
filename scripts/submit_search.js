@@ -9,13 +9,15 @@
  * 用法：
  *   node scripts/submit_search.js                 # IndexNow 全量 + 百度（配额内的未推 URL）
  *   node scripts/submit_search.js --baidu-only    # 只推百度（每日计划任务用；IndexNow 只在内容变更时手动跑）
- *   node scripts/submit_search.js --dry-run       # 只打印将推送的清单，不发请求
+ *   node scripts/submit_search.js --dry-run       # 只打印将推送的清单，不发请求、不写报警
  *   node scripts/submit_search.js --baidu-reset   # 清空「已推送」记录，下次从头重推
+ *   node scripts/install_baidu_push_task.js       # 安装/重装每日计划任务（每天 00:20）
  *   $env:BAIDU_TOKEN="在百度搜索资源平台复制的 token"; node scripts/submit_search.js
  *
  * 说明：
  *  - IndexNow key 必须可通过 https://dellai.xyz/<key>.txt 访问。
  *  - 百度 token 不要写进仓库，只放环境变量（.env 里的 BAIDU_TOKEN 也会被读取）。
+ *  - 百度推送结果写进控制台「报警」页（alerts 表，kind=baidu_push）：成功每天一行 info，失败每天最多一条 warn。
  *  - Google 没有面向普通网页的公开即时提交 API；必须用 Search Console。
  */
 'use strict';
@@ -49,6 +51,37 @@ function log(...parts) {
     fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
     fs.appendFileSync(LOG_FILE, `[${new Date().toISOString()}] ${line}\n`);
   } catch (e) {}
+}
+
+// 结果上报到控制台「报警」页（alerts 表，写入字段同 server.js 里的各处 INSERT）。
+// 2026-11-28~12-11 推送连续两周被百度整批拒收却无人发现，根因是结果只打印在没人看的控制台。
+// 同一天同级别只写一条；写库失败只记日志，不影响推送本身。
+async function reportAlert(level, msg, metric) {
+  try {
+    const mysql = require('mysql2/promise');
+    const conn = await mysql.createConnection({
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT || 3306),
+      user: process.env.DB_USER || 'test',
+      password: process.env.DB_PASSWORD || '',
+      database: process.env.DB_NAME || 'zhuque',
+      charset: 'utf8mb4'
+    });
+    const [dup] = await conn.query(
+      "SELECT COUNT(*) c FROM alerts WHERE kind='baidu_push' AND level=? AND created_at >= CURDATE()", [level]);
+    if (dup[0].c === 0) {
+      await conn.query("INSERT INTO alerts (level,kind,msg,metric) VALUES (?,?,?,?)",
+        [level, 'baidu_push', String(msg).slice(0, 240), JSON.stringify(metric || {})]);
+    }
+    await conn.end();
+  } catch (e) {
+    log('[alert] 上报失败（不影响推送）: ' + e.message);
+  }
+}
+
+function today() {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 }
 
 function readSitemapUrls() {
@@ -115,15 +148,15 @@ function baiduRank(url) {
 function readBaiduState() {
   try {
     const s = JSON.parse(fs.readFileSync(BAIDU_STATE, 'utf8'));
-    return { pushed: Array.isArray(s.pushed) ? s.pushed : [] };
+    return { pushed: Array.isArray(s.pushed) ? s.pushed : [], lastOk: typeof s.lastOk === 'string' ? s.lastOk : '' };
   } catch (e) {
-    return { pushed: [] };
+    return { pushed: [], lastOk: '' };
   }
 }
 
 function saveBaiduState(state) {
   fs.mkdirSync(path.dirname(BAIDU_STATE), { recursive: true });
-  fs.writeFileSync(BAIDU_STATE, JSON.stringify({ pushed: state.pushed }));
+  fs.writeFileSync(BAIDU_STATE, JSON.stringify({ pushed: state.pushed, lastOk: state.lastOk }));
 }
 
 async function postBaidu(site, token, list) {
@@ -139,6 +172,14 @@ async function postBaidu(site, token, list) {
 function countIn(report, key) {
   const n = parseInt((report.match(new RegExp(`"${key}"\\s*:\\s*(\\d+)`)) || [])[1], 10);
   return Number.isFinite(n) ? n : null;
+}
+
+async function reportPushed(state, pushedToday, allUrls) {
+  const left = allUrls.length - state.pushed.length;
+  log(`[Baidu] 已推成功累计 ${state.pushed.length}/${allUrls.length}，剩余 ${left} 条`);
+  await reportAlert('info',
+    `百度推送成功 ${pushedToday} 条（累计 ${state.pushed.length}/${allUrls.length}，剩余 ${left} 条）`,
+    { pushed_today: pushedToday, done: state.pushed.length, total: allUrls.length });
 }
 
 async function submitBaidu(allUrls) {
@@ -170,26 +211,41 @@ async function submitBaidu(allUrls) {
       const rest = batch.slice(1, 1 + remain);
       state.pushed.push(batch[0]);
       log(`[Baidu] 默认批量被拒，改用 1 条探得剩余配额，可再推 ${rest.length} 条`);
+      let restOk = 0;
       if (rest.length) {
         const more = await postBaidu(site, token, rest);
         log(`[Baidu] 补推 ${rest.length} 条 ${more.report}`);
-        if (more.ok) state.pushed.push(...rest.slice(0, countIn(more.report, 'success') ?? rest.length));
+        if (more.ok) {
+          restOk = countIn(more.report, 'success') ?? rest.length;
+          state.pushed.push(...rest.slice(0, restOk));
+        }
       }
+      state.lastOk = today();
       saveBaiduState(state);
-      log(`[Baidu] 已推成功累计 ${state.pushed.length}/${allUrls.length}，剩余 ${allUrls.length - state.pushed.length} 条`);
+      await reportPushed(state, 1 + restOk, allUrls);
       return;
     }
     r = probe;
   }
   log(`[Baidu] ${r.report}`);
   if (/over quota/.test(r.report)) {
-    log('[Baidu] 今日配额已用完，明天计划任务会接着推');
+    if (state.lastOk === today()) {
+      log('[Baidu] 今天早些时候已推送成功，配额已用完，属正常');
+    } else {
+      // 这正是 11-28~12-11 的失败形态：每次都「配额被拒」且当天没有任何成功记录
+      log('[Baidu] 今天没有一条推送成功 → 上报到控制台报警页');
+      await reportAlert('warn',
+        '百度推送：今天没有任何一条推送成功（接口返回 over quota，且当天无成功记录）。连续出现说明配额为 0 或被整批拒收，见 logs/submit_search.log',
+        { reason: 'over_quota_no_success', pending: pending.length });
+    }
     return;
   }
-  if (!r.ok) throw new Error('Baidu submission failed');
-  state.pushed.push(...batch.slice(0, countIn(r.report, 'success') ?? batch.length));
+  if (!r.ok) throw new Error('Baidu submission failed: ' + r.report.slice(0, 200));
+  const okCount = countIn(r.report, 'success') ?? batch.length;
+  state.pushed.push(...batch.slice(0, okCount));
+  state.lastOk = today();
   saveBaiduState(state);
-  log(`[Baidu] 已推成功累计 ${state.pushed.length}/${allUrls.length}，剩余 ${allUrls.length - state.pushed.length} 条`);
+  await reportPushed(state, okCount, allUrls);
 }
 
 (async () => {
@@ -206,7 +262,12 @@ async function submitBaidu(allUrls) {
   }
   await submitBaidu(urls);
   if (!ONLY_BAIDU) log('[Google/Bing] 仍需在 Search Console / Webmaster Tools 后台提交 sitemap（见 docs/SEARCH-CONSOLE-SUBMISSION.md）');
-})().catch((err) => {
+})().catch(async (err) => {
   console.error('[error]', err.message);
+  log('[error] ' + err.message);
+  // 每日任务模式下，任何异常都要在报警页留痕——静默失败是 11-28 那次事故的根因
+  if (ONLY_BAIDU && !DRY_RUN) {
+    await reportAlert('warn', `百度推送任务异常：${err.message}`.slice(0, 240), { reason: 'exception' });
+  }
   process.exit(1);
 });
