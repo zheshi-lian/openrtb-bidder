@@ -195,11 +195,49 @@ function resolve(ids = {}, signals = {}, opts = {}) {
     }
   }
   const root = find(anchor);
-  if (pool) {
-    pool.query('UPDATE identity_node SET canonical_id=?, last_seen=? WHERE id_hash IN (?)', [root, Date.now(), present.map(p => p.hash)]).catch(() => {});
-  }
+  if (pool) queueLastSeen(root, present.map(p => p.hash));
   if (opts.bundle) markApp(root, opts.bundle);
   return { canonicalId: root, nodes: present.length, linked, linkScore: score, signals: hit, strong: strong.length };
+}
+
+// canonical_id / last_seen 回写：合并后每 2 秒写一次（2026-12-13）。
+// 原先每次 resolve() 都立刻发一条独立提交的 UPDATE——每个竞价请求两条（SSP 侧一次、内核一次），
+// 正好落在询价与成交关键段之前。本机数据库的数据目录在机械盘上，每次提交都要等它落盘，
+// 这两条写是成交路径上最常见的一处「被别人的落盘拖住」（实测 8 个请求 16 条里 5 条 >=8ms）。
+// 现在：先记在内存里，定时合并写出。canonical_id 与 last_seen 最多晚 2 秒落库；
+// 进程在这 2 秒内崩溃只会丢这一小段的「最近见到」时间戳（连边另有独立的落库路径，不受影响）。
+const LAST_SEEN_FLUSH_MS = Number(process.env.IDENTITY_LAST_SEEN_FLUSH_MS || 2000);
+const _lastSeenPending = new Map();     // canonical root -> Set(id_hash)
+let _lastSeenTimer = null, _lastSeenBusy = false;
+function queueLastSeen(root, hashes) {
+  let set = _lastSeenPending.get(root);
+  if (!set) { set = new Set(); _lastSeenPending.set(root, set); }
+  for (let i = 0; i < hashes.length; i++) set.add(hashes[i]);
+  if (!_lastSeenTimer) {
+    _lastSeenTimer = setTimeout(flushLastSeen, LAST_SEEN_FLUSH_MS);
+    if (_lastSeenTimer.unref) _lastSeenTimer.unref();
+  }
+}
+async function flushLastSeen() {
+  _lastSeenTimer = null;
+  if (_lastSeenBusy || !_lastSeenPending.size || !pool) return;
+  _lastSeenBusy = true;
+  const now = Date.now();
+  const batch = Array.from(_lastSeenPending.entries());
+  _lastSeenPending.clear();
+  try {
+    for (let i = 0; i < batch.length; i++) {
+      await pool.query('UPDATE identity_node SET canonical_id=?, last_seen=? WHERE id_hash IN (?)',
+        [batch[i][0], now, Array.from(batch[i][1])]).catch(() => {});
+    }
+  } finally {
+    _lastSeenBusy = false;
+    // 写的过程中又攒下的，排到下一轮
+    if (_lastSeenPending.size && !_lastSeenTimer) {
+      _lastSeenTimer = setTimeout(flushLastSeen, LAST_SEEN_FLUSH_MS);
+      if (_lastSeenTimer.unref) _lastSeenTimer.unref();
+    }
+  }
 }
 
 // 找"信号最相近"的已有节点：生产应换成 LSH/倒排索引，这里是 O(n) 上限扫描（可控内存窗口）
@@ -442,5 +480,6 @@ module.exports = {
   resolve, apps, appsCount, stats, fromOpenRTB, find, union, linkScore,
   ID_WEIGHT, SIGNAL_WEIGHT, LINK_THRESHOLD,
   observeContext, flushSignals, startFlush, audienceAggregate,
+  flushLastSeen,
   interestProfileOf, interestProfileOfSync,
 };

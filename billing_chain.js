@@ -62,17 +62,32 @@ async function notifyCore(b, res, opts) {
   const micros = impressionMicros(price);
   const id = Number(cid) || 0;
   if (!micros) return res.status(400).json({ error: 'price must be positive' });
+  // 分段计时（仅 SSP_TIMING=3 时由竞价侧传入 _trace；平时是空操作）
+  const _mkN = (k) => { if (opts && opts._trace) opts._trace.mark(k); };
+  // opts.conn：调用方（/ssp/bid 成交关键段）已持有的连接 —— 在它上面开事务，不新取、也不释放。
+  // 事务边界与语句不变；只换执行连接（原因见 routes_ssp.js「成交关键段复用同一条连接」）。
+  const callerConn = (opts && opts.conn) || null;
+  // opts.inTxn：调用方已在 opts.conn 上开启事务，并会在拿到结果后自己 COMMIT / ROLLBACK。
+  // 此时本函数只执行语句、不碰事务边界（不 BEGIN、不 COMMIT、不 ROLLBACK）。/ssp/bid 成交关键段借此把
+  // 「拍卖占位 → 胜出行 → 扣费」放进同一个事务：只等一次提交（落盘一次），且三者原子生效——
+  // 账本行与它的胜出行不可能再一有一无。语句与各分支的判定条件完全不变。
+  const inCallerTxn = !!(opts && opts.inTxn && callerConn);
+  const commit = () => (inCallerTxn ? Promise.resolve() : conn.commit());
+  const rollback = () => (inCallerTxn ? Promise.resolve() : conn.rollback());
   let conn;
   try {
-    conn = await pool.getConnection();
-    await conn.beginTransaction();
+    conn = callerConn || await pool.getConnection();
+    _mkN('n:conn');
+    if (!inCallerTxn) await conn.beginTransaction();
+    _mkN('n:begin');
     const [ledger] = await conn.query(
       'INSERT IGNORE INTO adv_ledger (campaign_id,imp_id,req_id,charge_micros,insufficient) VALUES (?,?,?,?,0)',
       [id, imp, reqId, micros]
     );
+    _mkN('n:ledger');
     if (!Number(ledger.affectedRows)) {
       const [[existing]] = await conn.query('SELECT charge_micros,insufficient FROM adv_ledger WHERE imp_id=? AND req_id=?', [imp, reqId]);
-      await conn.rollback();
+      await rollback();
       return res.json({ ok: true, counted: true, dup: true,
         charged: Number(existing && existing.charge_micros) || 0,
         insufficient: Number(existing && existing.insufficient) === 1 });
@@ -80,8 +95,9 @@ async function notifyCore(b, res, opts) {
     // P2-9：补取 goal_type / ad_formats / target_cpa_micros —— CPA 延迟计费分支依赖这三个字段
     // （此前漏取导致 CPA-AI 分支永不命中，恒走 CPM 逐曝光扣费）
     const [[crow]] = await conn.query('SELECT advertiser,budget_micros,is_test,goal_type,ad_formats,target_cpa_micros FROM adv_campaign WHERE id=? FOR UPDATE', [id]);
+    _mkN('n:crow');
     if (!crow) {
-      await conn.rollback();
+      await rollback();
       return res.status(404).json({ error: 'campaign not found' });
     }
     // 【P0 兜底：无胜出行禁止计费】fail-closed 孤儿防护。
@@ -106,7 +122,7 @@ async function notifyCore(b, res, opts) {
     }
     if (!winFound) {
       await conn.query('UPDATE adv_ledger SET billable=0 WHERE imp_id=? AND req_id=?', [imp, reqId]);
-      await conn.commit();
+      await commit();
       cache.incr('charge_orphan_blocked');
       try { metrics.incr('orphan_blocked'); } catch (e2) {}
       console.warn('[notify] BLOCKED charge: no matching bid_win_log for imp=' + imp + ' req=' + reqId + ' cid=' + id + ' (orphan prevented, billable=0)');
@@ -117,9 +133,10 @@ async function notifyCore(b, res, opts) {
     //   平台模式 → 账号生产授权 → 计划沙箱 → 请求触发
     //   任一环节为测试态 → 零金额记账（保守默认，宁少扣不误扣）
     const tier = await resolveEffectiveTestMode(crow, Number(test) === 1);
+    _mkN('n:tier');
     if (tier.test) {
       await conn.query('UPDATE adv_ledger SET charge_micros=0 WHERE imp_id=? AND req_id=?', [imp, reqId]);
-      await conn.commit();
+      await commit();
       return res.json({ ok: true, counted: true, charged: 0, test: true,
         tier: tier.reason, platform_mode: tier.platformMode,
         account_producing: tier.accountProducing, campaign_is_test: tier.campaignIsTest,
@@ -131,7 +148,7 @@ async function notifyCore(b, res, opts) {
     // 这是「答案赞助按效果计费」的落点：LLM 应用位点击意图强，CPM 计费低估其价值。
     if (String(crow.goal_type || '').toUpperCase() === 'CPA' && /ai_/.test(String(crow.ad_formats || ''))) {
       await conn.query("UPDATE adv_ledger SET billing_mode='cpa_pending', charge_micros=0 WHERE imp_id=? AND req_id=?", [imp, reqId]);
-      await conn.commit();
+      await commit();
       cache.incr('cpa_pending_win');
       return res.json({ ok: true, counted: true, charged: 0, billing_mode: 'cpa_pending',
         note: 'AI 形态 CPA 计划：胜出暂不扣费，转化到达后按 target_cpa 结算。' });
@@ -141,6 +158,7 @@ async function notifyCore(b, res, opts) {
     if (crow.advertiser) {
       [[account]] = await conn.query('SELECT balance_micros FROM adv_balance WHERE advertiser=? FOR UPDATE', [crow.advertiser]);
     }
+    _mkN('n:bal');
     const insufficient = Number(crow.budget_micros) < micros ||
       (crow.advertiser && (!account || Number(account.balance_micros) < micros));
     if (insufficient) {
@@ -148,7 +166,7 @@ async function notifyCore(b, res, opts) {
       // 对账口径把它计入 charged → 应收虚增（走查发现账面凭空多钱）。现把 charge_micros 置 0，
       // 仅保留 insufficient 标记与原始金额快照字段（micros）供审计追溯，账实口径回归正确。
       await conn.query('UPDATE adv_ledger SET insufficient=1, charge_micros=0 WHERE imp_id=? AND req_id=?', [imp, reqId]);
-      await conn.commit();
+      await commit();
       cache.incr('charge_insufficient');
       return res.json({ ok: true, counted: true, charged: 0, requested_micros: micros, insufficient: true,
         note: '预算或余额不足：本次已记账但实际未扣费（charge_micros=0），应收口径不再虚增。' });
@@ -158,14 +176,18 @@ async function notifyCore(b, res, opts) {
       await conn.query('UPDATE adv_balance SET balance_micros=balance_micros-? WHERE advertiser=?', [micros, crow.advertiser]);
     }
     await conn.query('INSERT INTO daily_spend (campaign_id,d,micros) VALUES (?,CURDATE(),?) ON DUPLICATE KEY UPDATE micros=micros+VALUES(micros)', [id, micros]);
-    await conn.commit();
+    _mkN('n:day');
+    await commit();
+    _mkN('n:commit');
     bustPace(id);
+    _mkN('n:pace');
     res.json({ ok: true, counted: true, charged: micros, insufficient: false, production: true });
   } catch (e) {
-    if (conn) await conn.rollback().catch(() => {});
+    // 调用方事务里出错：不在这里回滚，交给调用方统一回滚（它还要一并撤销拍卖占位与胜出行）
+    if (conn && !inCallerTxn) await conn.rollback().catch(() => {});
     res.status(500).json({ error: e.message });
   } finally {
-    if (conn) conn.release();
+    if (conn && !callerConn) conn.release();   // 调用方的连接由调用方自己归还
   }
 }
 
@@ -225,16 +247,20 @@ async function cpaChargeHook(imp, convRef) {
 function handleNotify(req, res) { return notifyCore(req.body || {}, res); }
 
 // 竞价热路径专用：进程内直调（零网络）。sink 只收集结果对象，不产生 HTTP 响应。
-function notifyInternal(body) {
+// trace（可选）：竞价侧的分段计时句柄（SSP_TIMING=3 诊断用），不参与签名、不影响结果。
+// conn（可选）：竞价侧为本请求持有的连接 —— 扣费事务在它上面执行（不新取连接）。
+// inTxn（可选，需与 conn 同传）：该连接上已有调用方开启的事务，提交/回滚由调用方负责。
+function notifyInternal(body, trace, conn, inTxn) {
   const sink = { _r: {}, _s: 200, status(n) { this._s = n; return this; }, json(o) { this._r = o; return this; } };
-  // winJustLogged：调用方已在本请求内 await flushLog('win') 同步落库胜出行 →
+  // winJustLogged：调用方已在本请求内把胜出行写进库（同事务或已提交）→
   // notifyCore 可跳过"查 bid_win_log 确认胜出行存在"那次查询（该校验对外部 /notify 仍然保留）。
-  return notifyCore(body, sink, { winJustLogged: true })
+  return notifyCore(body, sink, { winJustLogged: true, _trace: trace || null, conn: conn || null, inTxn: !!inTxn })
     .then(() => Object.assign({ _status: sink._s }, sink._r))
     .then(out => {
       // 低余额提醒：扣费成功后才检查（不看广告不扣钱的账户没必要提醒），24h 冷却一次。
       // 只写通知与告警，绝不阻塞扣费主链路——提醒失败不能影响成交。
-      try { if (Number(body && body.cid) > 0) checkLowBalance(Number(body.cid)); } catch (e) {}
+      // inTxn 时余额要等调用方提交后才生效：由调用方在提交之后调用 checkLowBalance，这里不查。
+      try { if (!inTxn && Number(body && body.cid) > 0) checkLowBalance(Number(body.cid)); } catch (e) {}
       return out;
     })
     .catch(e => ({ ok: false, _status: 500, error: String((e && e.message) || e) }));

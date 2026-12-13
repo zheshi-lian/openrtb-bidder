@@ -810,6 +810,29 @@ function insertRows(kind, rows, srcs) {
   });
 }
 
+// 只落「这一条」胜出行（2026-12-13，/ssp/bid 成交关键段专用）：在调用方的事务里执行，失败向上抛。
+// 为什么不直接用 flushLog('win', conn)：flushLog 会把共享缓冲里【所有请求】的胜出行一起写出——
+// 那些行不能进本请求的事务（本请求一旦回滚，别的请求已以为落库成功的行会被一起回滚掉）。
+// 与 flushLog 同一口径：同一套列数护栏（packWin）、同一套 INSERT 构造、AI 交互特征随行写出。
+// 返回：'written' 已在本事务里写入｜'flushed' 已被别的请求或定时器整批写出（无需重复）｜'dropped' 列数不合规被丢弃。
+function flushWinRow(conn, impId) {
+  const buf = _logBuf.win, key = String(impId || ''), picked = [];
+  for (let i = buf.length - 1; i >= 0; i--) {
+    if (key && String(buf[i].row[2]) === key) picked.unshift(buf.splice(i, 1)[0]);   // row[2] = imp_id
+  }
+  if (!picked.length) return Promise.resolve('flushed');
+  const packed = winInsert.packWin(picked);
+  if (packed.dropped) console.warn('[log-flush] 丢弃 ' + packed.dropped + ' 条列数不等于 ' + winInsert.WIN_COLS_N + ' 的 win 行');
+  if (!packed.rows.length) return Promise.resolve('dropped');
+  flushAiFeature(packed.rows);
+  const q = winInsert.buildWinInsert(packed.rows, packed.srcs, _winLogTagged);
+  return conn.query(q.sql, q.params).then(() => 'written', (e) => {
+    console.error('[log-flush] 胜出行落库失败 imp=' + key + ': ' + (e && e.message));
+    try { metrics.incr('log_flush_failed'); } catch (e2) {}
+    throw e;   // 没有胜出行就不能扣费：交给成交关键段整体回滚
+  });
+}
+
 // ── 拍卖级幂等 claim（2026-10-26）───────────────────────────────
 // 一场拍卖 = 一个 (publisher, req_id)。胜出与扣费都必须以它为幂等基石：
 //   · 只按 imp_id 幂等 → 重试拿到新 imp_id，聊天能重复成交（实测 7 次胜出/3 次扣费）；
@@ -820,12 +843,14 @@ const AUCTION_KEY_MAX = 191;
 function auctionKey(publisher, reqId) {
   return (String(publisher || '').slice(0, 96) + '|' + String(reqId || '')).slice(0, AUCTION_KEY_MAX);
 }
-async function claimAuction(publisher, reqId, impId, campaignId) {
+// conn（可选）：调用方已持有的连接。/ssp/bid 成交关键段会把预检查/占位/胜出行/扣费串在同一条
+// 连接上执行（原因见 routes_ssp.js「成交关键段复用同一条连接」）；不传则用连接池，行为与旧实现一致。
+async function claimAuction(publisher, reqId, impId, campaignId, conn) {
   const req = String(reqId || '');
   if (!req) return { ok: true, dup: false, key: '' };   // 无请求 ID 无法幂等，保持旧行为
   const k = auctionKey(publisher, req);
   try {
-    const [r] = await pool.query(
+    const [r] = await (conn || pool).query(
       'INSERT IGNORE INTO auction_claim (akey,publisher,req_id,imp_id,campaign_id) VALUES (?,?,?,?,?)',
       [k, String(publisher || '').slice(0, 128), req.slice(0, 64), String(impId || '').slice(0, 64), Number(campaignId) || 0]);
     if (Number(r.affectedRows) === 0) {
@@ -843,10 +868,10 @@ async function claimAuction(publisher, reqId, impId, campaignId) {
 }
 // 未真正扣费（余额不足 / 孤儿拦截 / 计费服务异常）时释放占位：否则一次失败会永久占住这场拍卖，
 // 让媒体后续重试永远拿不到可计费成交（少收钱同样是账实不符）。
-async function releaseAuction(publisher, reqId) {
+async function releaseAuction(publisher, reqId, conn) {
   const req = String(reqId || '');
   if (!req) return;
-  await pool.query('DELETE FROM auction_claim WHERE akey=?', [auctionKey(publisher, req)]).catch(() => {});
+  await (conn || pool).query('DELETE FROM auction_claim WHERE akey=?', [auctionKey(publisher, req)]).catch(() => {});
 }
 
 // ===== 反作弊：内存限流 + 回传校验工具 =====
@@ -1096,8 +1121,11 @@ function subOf(ctx, campaignId) {
   };
   return (s) => (contextCopy.enabled() ? contextCopy.resolve(s, base) : String(s || ''));
 }
-async function pickCreative(campaignId, format, ctx, pinnedId) {
+// db（可选）：调用方持有的连接（/ssp/bid 成交关键段），不传则用连接池。
+// 注意：函数内下方有一个同名局部变量 pool（同形态素材子集），所以这里统一用 db/q 指代数据库句柄。
+async function pickCreative(campaignId, format, ctx, pinnedId, db) {
   if (!campaignId) return null;
+  const q = db || pool;
   const f = String(format || 'banner').toLowerCase();
   try {
     // ① 优先按请求格式匹配（format=f 或 format='any'），保证 banner/interstitial/float/interactive 等形态各取所用
@@ -1106,13 +1134,13 @@ async function pickCreative(campaignId, format, ctx, pinnedId) {
     // 单值旧逻辑 —— 这样改造可回滚，且未迁移的历史数据行为完全不变。
     let rows = [];
     try {
-      const [r] = await pool.query(
+      const [r] = await q.query(
         "SELECT c.id,c.title,c.type,c.content,c.media_url,c.landing_url,c.width,c.height,c.format,c.duration_sec FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' AND (c.format=? OR c.format='any') ORDER BY (c.format = ?) DESC",
         [campaignId, f, f]);
       rows = r || [];
     } catch (e) { rows = []; }
     if (!rows.length) {
-      const [r2] = await pool.query(
+      const [r2] = await q.query(
         "SELECT id,title,type,content,media_url,landing_url,width,height,format,duration_sec FROM creatives WHERE campaign_id=? AND creative_status='approved' AND (format=? OR format='any') ORDER BY (format = ?) DESC",
         [campaignId, f, f]);
       rows = r2 || [];
@@ -1157,7 +1185,7 @@ async function pickCreative(campaignId, format, ctx, pinnedId) {
     }
     // ② format 无匹配 → fallback 到 pinned creative（campaign.creative_id）
     if (pinnedId) {
-      const [[pin]] = await pool.query(
+      const [[pin]] = await q.query(
         "SELECT id,title,type,content,media_url,landing_url,width,height,format,duration_sec FROM creatives WHERE id=? AND campaign_id=? AND creative_status='approved'",
         [pinnedId, campaignId]);
       if (pin) {
@@ -1366,17 +1394,19 @@ const creativeFit = require('./creative_fit');
 const PLACEHOLDER_TITLE_RE = creativeFit.PLACEHOLDER_TITLE_RE;
 const creativeCopy = creativeFit.creativeCopy;
 // 计划的全部过审素材（多对多关联表优先，关联表为空回退 creatives.campaign_id 单值旧逻辑）
-async function approvedCreativesOf(campaignId) {
+// conn（可选）：调用方持有的连接（成交关键段），不传则用连接池。
+async function approvedCreativesOf(campaignId, conn) {
   const cid = Number(campaignId) || 0;
   if (!cid) return [];
+  const db = conn || pool;
   try {
-    const [r] = await pool.query(
+    const [r] = await db.query(
       "SELECT c.id,c.title,c.type,c.content,c.media_url,c.landing_url,c.width,c.height,c.format FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' ORDER BY c.id DESC",
       [cid]);
     if (r && r.length) return r;
   } catch (e) {}
   try {
-    const [r2] = await pool.query(
+    const [r2] = await db.query(
       "SELECT id,title,type,content,media_url,landing_url,width,height,format FROM creatives WHERE campaign_id=? AND creative_status='approved' ORDER BY id DESC",
       [cid]);
     return r2 || [];
@@ -3134,6 +3164,8 @@ sspMod.mount({ app, pool, clientIp, normalizeDeviceHints, versionLt, AUCTION, DE
   ensureClickableAdm, buildFormatAd, creativeFits, RW_MEDIA, RW_DURATION, buildVast, rwIssue, bidFpRisk,
   parseUA, reqDeviceType, anticheatHint, reqDeviceId, reqOs, ingestSdkIntel, winNoticeId, winNoticeUrls,
   notifyInternal: billingChain.notifyInternal, rate,
+  // 成交关键段（2026-12-13）：只落本请求那一条胜出行；低余额提醒改由竞价侧在事务提交之后触发
+  flushWinRow, checkLowBalance: billingChain.checkLowBalance,
   // 拍卖级幂等（req_id）：胜出与扣费共用同一个占位
   claimAuction, releaseAuction,
   // 原生素材判定：占位模板不算素材（没有真实文案就该 no-bid，而不是收费发占位符）
