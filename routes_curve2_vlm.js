@@ -30,18 +30,53 @@
  */
 const crypto = require('crypto');
 
-// 预设规则：每条都落到一个已有的专用事件类型，这样日报/验收/权益包用量不需要为它改口径。
+// 预设规则分两组（2026-12-13 用户问"这些监控摄像机都能做，优势在哪"后重排）：
+//   LONGTAIL 按场景分组的长尾规则——传统算法每条都要采集、标注、训练、发版，这里是写一句话。
+//            这是视觉模型真正胜过结构化的地方，卡片把它们当主演。
+//   CLASSIC  封闭类别（安全帽/烟火/闯入…）——专用算法全天候、毫秒级、跑在端侧，做得比视觉模型好。
+//            留着只当对照组，并演示"摄像机报警 → 视觉复核员看一眼"的分工。
 // question 的问法统一是"违规是否发生"，verdict=violation 即"发生了"。
-const RULES = [
-  { id: 'helmet',    label: '有人没戴安全帽',   pack: 'factory_safety',  event_type: 'helmet_missing',     question: '画面中是否有可见人员没有佩戴安全帽' },
-  { id: 'mask_hat',  label: '有人没戴口罩或工作帽', pack: 'kitchen_mingchu', event_type: 'kitchen_compliance', question: '画面中是否有可见人员没有佩戴口罩，或没有佩戴工作帽' },
-  { id: 'smoke',     label: '有烟火或有人吸烟', pack: 'kitchen_mingchu', event_type: 'smoke_fire',         question: '画面中是否有明火、烟雾，或有人正在吸烟' },
-  { id: 'phone',     label: '有人在玩手机',     pack: 'store_basic',     event_type: 'vlm_rule',           question: '画面中是否有在岗人员正在使用手机' },
-  { id: 'blocked',   label: '通道被物品占用',   pack: 'warehouse_guard', event_type: 'cargo_zone_anomaly', question: '画面中的通道或出入口是否被物品占用、堵塞' },
-  { id: 'intrusion', label: '有人闯入',         pack: 'factory_safety',  event_type: 'zone_intrusion',     question: '画面中是否有人进入了本应无人的区域' },
-  { id: 'on_duty',   label: '岗位无人',         pack: 'store_basic',     event_type: 'cashier_absent',     question: '画面中的服务台或值守岗位是否没有人' },
+// tail = 这条规则传统结构化为什么难做（卡片上直接写给观众看）。措辞克制：区域 + 目标类的组合能近似不少条，
+//        差别在"每条都要单独配、换店重来"，不是"做不了"。
+// 事件类型统一走 vlm_rule：长尾规则没有对应的专用事件类型，日报/验收/权益包用量按通用类型计。
+const SCENES = [
+  { code: 'store_basic',     name: '门店' },
+  { code: 'kitchen_mingchu', name: '餐饮后厨' },
+  { code: 'factory_safety',  name: '工厂' },
+  { code: 'warehouse_guard', name: '仓库' },
 ];
-const CUSTOM = { id: 'custom', label: '自定义规则', pack: 'store_basic', event_type: 'vlm_rule' };
+const LONGTAIL = [
+  { id: 'hydrant',  pack: 'store_basic',     label: '物品挡住消火栓或灭火器', question: '画面中是否有物品堆放、倚靠或遮挡在消火栓、灭火器或其标识的正前方',
+    tail: '结构化要先在每个消火栓前画一块区域、再配"物品滞留"；换一家店重画一遍' },
+  { id: 'no_sign',  pack: 'store_basic',     label: '地面湿滑且没放警示牌',   question: '画面中地面是否有明显积水、潮湿反光或正在拖地，且附近没有放置"小心地滑"警示牌',
+    tail: '要同时看"地面的状态"和"某样东西不在场"；不在场的东西没法画框' },
+  { id: 'sit_exit', pack: 'store_basic',     label: '有人坐在安全出口处',     question: '画面中是否有人坐、躺或蹲在标有安全出口的门前或疏散通道上',
+    tail: '"区域有人"做得到；"坐在出口标识下面"要把目标类别、姿态、标识三类条件配在一起' },
+  { id: 'pet',      pack: 'kitchen_mingchu', label: '宠物进了后厨',           question: '画面中是否有猫、狗等宠物出现在厨房操作间内',
+    tail: '要新增一个目标类别并下发到指定门店的指定摄像头，不采集样本训不出来' },
+  { id: 'board',    pack: 'kitchen_mingchu', label: '生熟混用一块砧板',       question: '画面中是否可见生肉、生鱼等生鲜食材与熟食、即食食品放在同一块砧板或台面上',
+    tail: '靠生、熟两类食材在画面里的相对位置判断，不是"有没有"而是"挨不挨着"' },
+  { id: 'climb',    pack: 'factory_safety',  label: '登高作业下方无人扶梯',   question: '画面中是否有人站在梯子、脚手架或其它登高物上作业，而地面附近没有其他人扶持或监护',
+    tail: '"有人"加"梯子"加"旁边没人"，三个条件里有一个是否定条件' },
+  { id: 'forklift', pack: 'warehouse_guard', label: '货物挡住叉车行驶路线',   question: '画面中叉车行驶的通道上是否堆放了托盘、纸箱等货物',
+    tail: '叉车路线随仓库布局变，每换一个仓要重新画区域' },
+  { id: 'tilt',     pack: 'warehouse_guard', label: '堆垛明显倾斜或货物掉落', question: '画面中的托盘堆垛是否明显倾斜、错位，或有货物掉落在地面',
+    tail: '判断的是"歪没歪"这种状态，不是目标在不在' },
+];
+LONGTAIL.forEach(r => { r.event_type = 'vlm_rule'; });
+const CLASSIC = [
+  { id: 'helmet',    label: '有人没戴安全帽',       pack: 'factory_safety',  event_type: 'helmet_missing',     question: '画面中是否有可见人员没有佩戴安全帽' },
+  { id: 'mask_hat',  label: '有人没戴口罩或工作帽', pack: 'kitchen_mingchu', event_type: 'kitchen_compliance', question: '画面中是否有可见人员没有佩戴口罩，或没有佩戴工作帽' },
+  { id: 'smoke',     label: '有烟火或有人吸烟',     pack: 'kitchen_mingchu', event_type: 'smoke_fire',         question: '画面中是否有明火、烟雾，或有人正在吸烟' },
+  { id: 'phone',     label: '有人在玩手机',         pack: 'store_basic',     event_type: 'vlm_rule',           question: '画面中是否有在岗人员正在使用手机' },
+  { id: 'blocked',   label: '通道被物品占用',       pack: 'warehouse_guard', event_type: 'cargo_zone_anomaly', question: '画面中的通道或出入口是否被物品占用、堵塞' },
+  { id: 'intrusion', label: '有人闯入',             pack: 'factory_safety',  event_type: 'zone_intrusion',     question: '画面中是否有人进入了本应无人的区域' },
+  { id: 'on_duty',   label: '岗位无人',             pack: 'store_basic',     event_type: 'cashier_absent',     question: '画面中的服务台或值守岗位是否没有人' },
+];
+const ALL = LONGTAIL.concat(CLASSIC);
+const CUSTOM = { id: 'custom', label: '自定义规则', event_type: 'vlm_rule' };
+const CUSTOM_SCENE = 'store_basic';                       // 自定义规则没选场景时进门店包
+const sceneOf = (code) => SCENES.find(x => x.code === String(code || '')) || null;
 const VERDICTS = ['violation', 'pass', 'uncertain'];
 
 // 与计费阶梯卡「文搜 / 深度解释」同一档的内部结算权重（不是对外价签，见 routes_curve2_device.js FEES 注释）
@@ -49,7 +84,9 @@ const VLM_WEIGHT = 0.15;
 // 置信度门槛：模型自报的 confidence 偏乐观，这一刀是服务器的，不靠模型自觉
 const MIN_CONFIDENCE = 0.6;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const IP_PER_MIN = 6, IP_PER_DAY = 40;
+// 单 IP 频率：跨场景演示要在几分钟内连判十来条规则（4 个场景 × 2–3 条 + 观众现场出题），
+// 每分钟 6 次在 2026-12-13 实测时第 7 次就被拦，所以放到 20；每日与全站日上限照旧兜底。
+const IP_PER_MIN = 20, IP_PER_DAY = 100;
 const CUSTOM_MAX = 60;
 
 function cfg() {
@@ -78,9 +115,10 @@ const SYS = [
   '3. 只输出一个 JSON 对象，不要输出任何其它文字，不要用代码块。',
   '字段：',
   '{"observed":"一句话客观描述画面里有什么（40字内）",',
-  ' "verdict":"violation|pass|uncertain",',
-  ' "confidence":0到1之间的小数,',
-  ' "evidence":"判定依据，引用画面中可见的事实（60字内）",',
+ ' "facts":["画面里可见的每个目标，写成 目标+属性 的短标签（如 穿蓝工装的人 / 黄色纸箱 / 消火栓），最多8个；只列目标，不写关系",',
+ ' "verdict":"violation|pass|uncertain",',
+ ' "confidence":0到1之间的小数,',
+ ' "evidence":"判定依据，必须写出与规则有关的目标之间的关系或状态（如 纸箱堆在消火栓正前方），不能只重复目标（60字内）",',
   ' "tags":["3到6个可用于检索的短标签"],',
   ' "suggestion":"给店主的处置建议（40字内）；pass 或 uncertain 时写 无需处置"}',
   'verdict 含义：violation=画面显示规则描述的情况发生了；pass=画面显示没有发生；uncertain=看不清或无法判断。',
@@ -135,6 +173,8 @@ function normalize(raw, minConfidence) {
     observed: str(r.observed, 80), verdict, confidence: +confidence.toFixed(2),
     model_verdict: str(r.verdict, 20).toLowerCase(),
     evidence: str(r.evidence, 120), tags, suggestion: str(r.suggestion, 80), downgraded,
+    // facts 是"标签层"：只有目标与属性，没有关系。卡片把它和 evidence 并排放，说明标签给不出判定
+    facts: (Array.isArray(r.facts) ? r.facts : []).map(f => str(f, 16)).filter(Boolean).slice(0, 8),
   };
 }
 
@@ -244,16 +284,18 @@ async function review(deps, body, ip) {
   }
   if (!store) return { status: 400, json: { ok: false, reason: 'VLM_STORE_REQUIRED', hint: '请填写门店名（事件要落到哪家店）。' } };
 
-  // 规则：预设 id，或 custom + 一句话
-  let rule, question;
+  // 规则：长尾预设 id、传统对照组 id，或 custom + 一句话 + 场景（场景决定事件进哪个场景包）
+  let rule, question, scene;
   if (String(b.rule || '') === CUSTOM.id) {
     question = sanitizeQuestion(b.custom);
     if (question.length < 2) return { status: 400, json: { ok: false, reason: 'VLM_RULE_REQUIRED', hint: '请写一句 2–60 字的规则。' } };
-    rule = Object.assign({}, CUSTOM, { question });
+    scene = sceneOf(b.scene) || sceneOf(CUSTOM_SCENE);
+    rule = Object.assign({}, CUSTOM, { pack: scene.code, question });
   } else {
-    rule = RULES.find(r => r.id === String(b.rule || ''));
+    rule = ALL.find(r => r.id === String(b.rule || ''));
     if (!rule) return { status: 400, json: { ok: false, reason: 'VLM_RULE_UNKNOWN', hint: '未知规则。' } };
     question = rule.question;
+    scene = sceneOf(rule.pack);
   }
 
   const img = checkImage(b.image);
@@ -300,7 +342,10 @@ async function review(deps, body, ip) {
   const res = {
     ok: true, verdict: v.verdict, confidence: v.confidence, downgraded: v.downgraded, model_verdict: v.model_verdict,
     observed: v.observed, evidence: v.evidence, tags: v.tags, suggestion: v.suggestion,
-    rule: { id: rule.id, label: rule.label, question, pack: rule.pack, event_type: rule.event_type },
+    rule: { id: rule.id, label: rule.label, question, pack: rule.pack, event_type: rule.event_type,
+      kind: rule.id === CUSTOM.id ? 'custom' : (rule.tail ? 'longtail' : 'classic'), tail: rule.tail || '' },
+    scene: { code: scene.code, name: scene.name },
+    facts: v.facts,
     model: c.model, ms, attempts: tries, event: null, ledger: false, image: { bytes: img.bytes, sha: img.sha, stored: false },
   };
   try {
@@ -317,7 +362,7 @@ async function review(deps, body, ip) {
       const ing = await EV.ingestEvent({
         customer: store, pack_code: rule.pack, event_type: rule.event_type,
         occurred_at: localNow(), duration_sec: 0, ai_confidence: v.confidence,
-        camera: (rule.id === CUSTOM.id ? '实拍·自定义：' + question : '实拍·' + rule.label),
+        camera: (rule.id === CUSTOM.id ? '实拍·' + scene.name + '自定义：' + question : '实拍·' + rule.label),
         valid: true, ai_analyzed: true, live_evidence: true, size_kb: Math.max(1, Math.round(img.bytes / 1024)),
       });
       if (ing && ing.ok) res.event = { id: ing.id, event_type: ing.event_type, name: ing.name, severity: ing.severity, store: b.store };
@@ -346,8 +391,10 @@ function register(ctx) {
     res.json({
       ok: true, configured: c.configured, locked: c.locked,
       model: c.configured ? c.model : '',
-      rules: RULES.map(r => ({ id: r.id, label: r.label, pack: r.pack, event_type: r.event_type })),
-      custom: { id: CUSTOM.id, label: CUSTOM.label, max: CUSTOM_MAX, pack: CUSTOM.pack },
+      scenes: SCENES.map(x => ({ code: x.code, name: x.name, rules: LONGTAIL.filter(r => r.pack === x.code)
+        .map(r => ({ id: r.id, label: r.label, pack: r.pack, event_type: 'vlm_rule', tail: r.tail })) })),
+      classic: CLASSIC.map(r => ({ id: r.id, label: r.label, pack: r.pack, event_type: r.event_type })),
+      custom: { id: CUSTOM.id, label: CUSTOM.label, max: CUSTOM_MAX, event_type: 'vlm_rule' },
       limits: { image_mb: MAX_IMAGE_BYTES / 1048576, per_min: L.ipPerMin, per_day: L.ipPerDay, daily_cap: dailyCap(), min_confidence: MIN_CONFIDENCE },
       note: c.configured ? '' : '未配置视觉模型（VLM_MODEL）；卡片不显示。',
     });
@@ -355,4 +402,4 @@ function register(ctx) {
   app.post('/api/curve2/vlm/review', PUBLIC, wrap(async (req) => review(deps, req.body, ipOf(req))));
 }
 
-module.exports = { register, review, _internals: { cfg, buildBody, SYS, RULES, CUSTOM, L, resetState, parseVerdict, normalize, checkImage, sanitizeQuestion } };
+module.exports = { register, review, _internals: { cfg, buildBody, SYS, RULES: ALL, LONGTAIL, CLASSIC, SCENES, CUSTOM, L, resetState, parseVerdict, normalize, checkImage, sanitizeQuestion } };

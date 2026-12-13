@@ -103,7 +103,13 @@ function unit() {
   ok('超大图拒绝', I.checkImage('data:image/png;base64,' + Buffer.alloc(3 * 1024 * 1024).toString('base64')).error === 'VLM_IMAGE_TOO_LARGE');
   ok('过小的空图拒绝', I.checkImage('data:image/png;base64,iVBORw0KGgo=').error === 'VLM_IMAGE_TOO_SMALL');
   ok('规则文本去换行并限 60 字', I.sanitizeQuestion('有人\n没戴\t安全帽') === '有人 没戴 安全帽' && I.sanitizeQuestion('长'.repeat(100)).length === 60);
-  ok('预设规则 7 条，事件类型与场景包都真实存在', I.RULES.length === 7 && I.RULES.every(r => !!smbEvent.EVENT_TYPES[r.event_type] && smbEvent.PACKS.some(p => p.code === r.pack)));
+  ok('长尾规则 8 条 + 传统对照 7 条 = 15 条，id 不重复', I.LONGTAIL.length === 8 && I.CLASSIC.length === 7 && I.RULES.length === 15 && new Set(I.RULES.map(r => r.id)).size === 15);
+  ok('每条规则的事件类型与场景包都真实存在', I.RULES.every(r => !!smbEvent.EVENT_TYPES[r.event_type] && smbEvent.PACKS.some(p => p.code === r.pack)));
+  ok('长尾 8 条覆盖全部 4 个场景，每条都写明了传统结构化难在哪', I.SCENES.length === 4 && I.SCENES.every(s => I.LONGTAIL.some(r => r.pack === s.code)) && I.LONGTAIL.every(r => I.SCENES.some(s => s.code === r.pack) && r.tail.length > 10));
+  ok('长尾规则走通用事件类型 vlm_rule；传统对照组保留各自专用类型', I.LONGTAIL.every(r => r.event_type === 'vlm_rule') && I.CLASSIC.filter(r => r.event_type !== 'vlm_rule').length === 6);
+  ok('标签层 facts：去空、去空白、每项截 16 字、最多 8 项', JSON.stringify(I.normalize({ verdict: 'pass', confidence: 1, facts: [' 穿蓝工装的人 ', '', 'x'.repeat(30), 1, 2, 3, 4, 5, 6, 7] }).facts) === JSON.stringify(['穿蓝工装的人', 'x'.repeat(16), '1', '2', '3', '4', '5', '6']));
+  ok('模型没给 facts 也不出错（空数组）', Array.isArray(I.normalize({ verdict: 'pass', confidence: 1 }).facts) && I.normalize({ verdict: 'pass', confidence: 1 }).facts.length === 0);
+  ok('系统提示要求依据写关系或状态，不能只重复目标', /关系或状态/.test(I.SYS));
   const body = I.buildBody(I.cfg(), '规则X', IMG);
   ok('请求体：图片在 user 消息、规则与 system 分离', body.messages[1].content[1].image_url.url === IMG && body.messages[0].role === 'system');
   ok('系统提示要求不确定时不猜测', /uncertain/.test(I.SYS) && /绝不猜测/.test(I.SYS));
@@ -193,6 +199,26 @@ async function chain() {
     ok('自定义规则 → 走通用事件类型，规则原文可追溯', r.status === 200 && !!r.j.event && r.j.event.event_type === 'vlm_rule' && r.j.rule.question === '有没有人没戴口罩');
     const [cnt] = await pool.query('SELECT COUNT(*) n FROM smb_event WHERE customer_ref=?', [ref]);
     ok('这家店只落了违规的 2 条', Number(cnt[0].n) === 2, 'n=' + cnt[0].n);
+
+    console.log('== 长尾规则 + 场景：事件进所选场景包，响应带回规则类型与标签层 ==');
+    queue.push({ verdict: 'violation', confidence: 0.9, observed: '纸箱堆在消火栓前', facts: ['红色消火栓', '两个纸箱'], evidence: '两个纸箱堆在消火栓正前方', tags: ['消火栓', '纸箱'], suggestion: '移走纸箱' });
+    r = await post({ rule: 'hydrant', store: STORE, image: IMG });
+    ok('长尾规则 hydrant → violation + 事件类型 vlm_rule', r.status === 200 && r.j.verdict === 'violation' && !!r.j.event && r.j.event.event_type === 'vlm_rule', r.j.event);
+    ok('响应标明 kind=longtail，带 tail 说明与场景', !!r.j.rule && r.j.rule.kind === 'longtail' && r.j.rule.tail.length > 10 && r.j.scene.code === 'store_basic');
+    ok('标签层 facts 原样带回', Array.isArray(r.j.facts) && r.j.facts.length === 2 && r.j.facts[0] === '红色消火栓');
+    const [evH] = await pool.query('SELECT pack_code, event_type FROM smb_event WHERE id=?', [r.j.event.id]);
+    ok('库里的事件落在门店包', evH.length === 1 && evH[0].pack_code === 'store_basic' && evH[0].event_type === 'vlm_rule', evH[0]);
+    queue.push({ verdict: 'violation', confidence: 0.88, observed: '猫在操作台上', facts: ['一只猫', '不锈钢操作台'], evidence: '猫站在操作台上', tags: ['宠物'], suggestion: '驱离并消毒' });
+    r = await post({ rule: 'custom', custom: '后厨里有没有宠物', scene: 'kitchen_mingchu', store: STORE, image: IMG });
+    const [evC] = await pool.query('SELECT pack_code, camera FROM smb_event WHERE id=?', [(r.j.event || {}).id]);
+    ok('自定义规则带场景 → 事件进明厨亮灶包，camera 记下场景与规则原文', r.status === 200 && !!r.j.event && r.j.scene.code === 'kitchen_mingchu' && r.j.rule.kind === 'custom' && evC.length === 1 && evC[0].pack_code === 'kitchen_mingchu' && evC[0].camera.indexOf('自定义：后厨里有没有宠物') > 0, evC[0]);
+    queue.push(PASS, PASS);
+    r = await post({ rule: 'custom', custom: '随便一条规则', scene: 'no_such_scene', store: STORE, image: IMG });
+    ok('自定义规则场景乱填 → 回落门店包，不报错', r.status === 200 && r.j.verdict === 'pass' && r.j.scene.code === 'store_basic');
+    r = await post({ rule: 'helmet', store: STORE, image: IMG });
+    ok('传统对照组规则仍可用，kind=classic', r.status === 200 && r.j.verdict === 'pass' && r.j.rule.kind === 'classic' && r.j.scene.code === 'factory_safety');
+    const [cnt2] = await pool.query('SELECT COUNT(*) n FROM smb_event WHERE customer_ref=?', [ref]);
+    ok('这家店现在共 4 条事件（后面两条未见违规，不落）', Number(cnt2[0].n) === 4, 'n=' + cnt2[0].n);
 
     console.log('== 验收：当天的事件必须被算进去（锚点日上界 bug 的回归断言）==');
     const month = localNow().slice(0, 7);
