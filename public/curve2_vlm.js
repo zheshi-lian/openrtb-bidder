@@ -34,7 +34,7 @@
   var FORCE = /[?&]vlm=1(&|$)/.test(location.search);   // 调试：未配置视觉模型时也渲染（只能看到「未接入」提示）
   var CODE_KEY = 'cvv_code';
   var S = { scenes: [], classic: [], custom: null, scene: '', rule: '', img: '', locked: false, configured: false, busy: false, demo: false, last: null,
-            model: '', ran: {}, packs: {}, sample: '', log: {} };
+            model: '', ran: {}, packs: {}, sample: '', log: {}, storeTouched: false };
 
   // 四条优势：文案只说"传统要怎么做 / 这里怎么做"，不说传统"做不了"——区域 + 目标类的组合能近似不少条
   var FOUR = [
@@ -225,6 +225,8 @@
     host.insertBefore(card, host.children[1] || null);     // 放在「事件库，不是云录像」之后：先讲道理，再现场判定
     var store = $('cvvStore');
     if (store) store.value = val('eCust') || 'AI视觉复核演示店';
+    // 工作台②的门店默认跟随 ① 看板第 1 名：页面要稍后才拿到排名，所以留一个跟随入口；用户手动改过就不跟
+    window.__cvvFollow = function (name) { if (!S.storeTouched && store) store.value = name; };
     refresh(); drawStat();
     $('cvvScenes').addEventListener('click', function (e) { pick(e, 'data-scene', function (v) { S.scene = v; S.rule = 'custom'; }); });
     $('cvvRules').addEventListener('click', function (e) { pick(e, 'data-rule', function (v) { S.rule = v; }); });
@@ -258,7 +260,7 @@
     });
     ['cvvCustom', 'cvvStore', 'cvvCode'].forEach(function (id) {
       var el = $(id); if (!el) return;
-      el.addEventListener('input', function () { if (id === 'cvvCustom') { S.rule = 'custom'; refresh(); } else sync(); });
+      el.addEventListener('input', function () { if (id === 'cvvStore') S.storeTouched = true; if (id === 'cvvCustom') { S.rule = 'custom'; refresh(); } else sync(); });
       el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('cvvRun').disabled) run(); });
     });
     $('cvvRun').addEventListener('click', run);

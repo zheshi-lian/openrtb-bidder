@@ -93,7 +93,7 @@
           <option value="餐饮">餐饮 fnb</option><option value="零售">零售 retail</option>
           <option value="工厂">工厂 factory</option><option value="仓库">仓储 warehouse</option>
           <option value="物业">物业 property</option></select></div>
-        <div><label>客户引用（脱敏）</label><input id="bCust" value="demo-cust-001" class="mono"></div>
+        <div><label>客户引用（脱敏）</label><input id="bCust" value="demo-cust-001" class="mono" oninput="_bLocked=true"></div>
         <div><label>渠道商主体</label><input id="bCh" value="hz-anfang-001" onchange="syncSubjects(this)"></div>
       </div>
       <div class="row">
@@ -399,7 +399,7 @@ App老是卡顿，登录不上很烦
         两条线在这里分开：<b>验收线</b>（日报≥7 / 有效率≥85% / 闭环≥60%）决定能不能上线交付，不过线按约定回退为 AI NVR 功能；
         <b>服务目标</b>（闭环 80%）决定分多少钱——闭环率按 20% 权重直接进渠道服务分与分润公式，多闭环多分钱。</div>
       <div class="row" style="margin-top:10px">
-        <div><label>门店</label><input id="eCust" value="demo-lobster-001"></div>
+        <div><label>门店 <span class="hint">（默认跟随 ① 看板第 1 名）</span></label><input id="eCust" value="demo-lobster-001" oninput="_eLocked=true"></div>
         <div><label>场景包</label><select id="ePack">
           <option value="store_basic">门店包</option>
           <option value="kitchen_mingchu">明厨亮灶包</option>
@@ -412,6 +412,7 @@ App老是卡顿，登录不上很烦
         <div style="flex:0 0 auto"><button class="btn2" onclick="runAcceptance()">执行验收判定</button></div>
       </div>
       <div class="hint" id="eMsg" style="margin-top:8px"></div>
+      <div class="hint" id="eFrom" style="margin-top:4px"></div>
       <div id="accBox" style="margin-top:10px"></div>
       <div class="tablewrap" id="evBox" style="margin-top:10px"></div>
     </div>
@@ -756,7 +757,7 @@ else bootDemoRead();
 // 让页签从"9 块演示"变成"一条对齐三步路线图的链"；tab9 是平台通用工具，不进主线。
 var CHAIN_GUIDE = {
   6:  { stage:'① 纳管 · 第一步', who:'弱电工程商 / 连锁总部', q:'几十家店接进来之后，第一眼该看哪家？', out:'多店看板按"钱"排序，并自动生成工单', next:'→ ② 事件：看板上的每个问题，都来自这家店的事件库', t:7 },
-  7:  { stage:'② 事件 · 第一步', who:'门店老板', q:'我的店到底发生了什么、值不值这个钱？', out:'事件库（免费）+ AI 视觉复核 + 验收结论', next:'→ ③ 成品：事件变成脱敏指标，再变成月报', t:1 },
+  7:  { stage:'② 事件 · 第一步', who:'门店老板', q:'我的店到底发生了什么、值不值这个钱？', out:'事件库（免费）+ AI 视觉复核 + 验收结论；门店就是 ① 看板排第 1 的那家', next:'→ ③ 成品：事件变成脱敏指标，再变成月报', t:1 },
   1:  { stage:'③ 成品 · 第一步', who:'门店老板', q:'我比同行差在哪、值不值这个钱？', out:'单店月报+k≥50 同业分位（原文不落库）', next:'→ ④ 情报：月报留住老店，情报带来新店', t:2 },
   2:  { stage:'④ 成品 · 第一步', who:'渠道商', q:'辖区里哪家店快开了、该去拜访谁？', out:'公开信号→商机（不碰个人信息）', next:'→ ⑤ VOC：卖出去之后，客户怎么评价', t:5 },
   5:  { stage:'⑤ 成品 · 第一步', who:'渠道商', q:'客户到底满不满意、要不要续费？', out:'授权式 VOC 主题标签（原文不落库）', next:'→ ⑥ 分润：看这些服务值多少钱', t:3 },
@@ -791,7 +792,7 @@ function showTab(n){
   if (ENTERED[n]) return; ENTERED[n] = 1;
   // 进入即出数（只跑不写库或幂等的读取）：此前 ② 的验收结论、③ 的月报、⑤ 的主题都要点按钮才出现。
   try {
-    if (n === 7) runAcceptance();
+    if (n === 7) { runAcceptance(); loadEvents(); }
     if (n === 1) ensureReport();
     if (n === 5) vocTopics();
   } catch (e) { console.warn('[showTab]', e && e.message); }
@@ -914,9 +915,11 @@ async function ensureReport(){
   if (r && r.period && r.items){ renderReport(r, '读回的是这家店已生成的月报（按客户引用号 + 周期存档）。改上方指标后点「生成本月同业月报」可以重算。'); return; }
   if (_reportTried){ card.style.display='none'; return; }
   _reportTried = true;
-  await ingestMine();
+  // 先直接生成：连锁门店的指标已经在库里（看板用的就是它），再把表单里的默认值上报上去会把看板数据覆盖掉。
+  // 只有"这家店当期根本没有指标"时（纯演示客户），才按表单上报一次再生成。
   var g = await api('/api/smb/report/generate','POST', Object.assign({}, base(), { customer: cust }));
-  renderReport(g, '这家店本月还没有月报，已按表单里的指标自动生成一次。');
+  if (g && g.reason === 'NO_METRICS_FOR_PERIOD'){ await ingestMine(); g = await api('/api/smb/report/generate','POST', Object.assign({}, base(), { customer: cust })); }
+  renderReport(g, '这家店本月还没有月报，已按它当期上报的脱敏指标自动生成一次。');
 }
 async function genReport(){
   var b = base();
@@ -1096,6 +1099,37 @@ async function loadRank(){
   box.innerHTML = h + '</tbody></table></div>'+
     '<div class="hint" style="margin-top:6px">排序依据是<b>钱</b>不是倍数：总部第一眼看到的就是最贵、最该今天处理的门店。</div>';
   collapseRows(box, 10, '家门店');
+  linkTopStore(r);
+}
+// ② 的门店跟着 ① 走：看板排第 1 的那家店，就是 ② 里要看事件和验收的店。
+// 此前 ① 是连锁的 80 家店、② 却是另一家无关的 demo 门店，两页看不出是同一条链上的账。
+// 用户手动改过 ② 的门店后就不再跟着变（_eLocked）。
+var _eLocked = false, _bLocked = false;
+async function _refOf(name){
+  // 与服务端 customerRef 同一算法：'c_' + sha256(名字) 前 16 位
+  if (!window.crypto || !crypto.subtle) return '';
+  var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name));
+  return 'c_' + Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 16);
+}
+async function linkTopStore(r){
+  var box = document.getElementById('eFrom'); if (!box || !r || !r.ok || !r.ranking || !r.ranking.length) return;
+  var t = document.getElementById('rTenant').value, top = r.ranking[0];
+  var name = '';
+  // 连锁门店的客户名是 chain-<主体>-<序号>（见 seedChain），逐个对引用号找出排第 1 的是哪一家
+  for (var i = 0; i < 200 && !name; i++) if (await _refOf('chain-' + t + '-' + i) === top.customer_ref) name = 'chain-' + t + '-' + i;
+  if (_eLocked) { box.textContent = '门店已手动指定，不再跟随 ① 看板。'; return; }
+  if (!name){ box.textContent = '① 看板第 1 名是「' + top.store + '」，但它不是本页灌入的连锁门店，② 保留当前门店。'; return; }
+  var e = document.getElementById('eCust'), a = document.getElementById('aiCust');
+  var changed = e.value !== name;
+  e.value = name; a.value = name;
+  // ③ 的单店月报也落到同一家店（它当期的脱敏指标就是看板用的那份）；用户改过 ③ 的客户就不动
+  var bc = document.getElementById('bCust'); if (bc && !_bLocked) bc.value = name;
+  document.getElementById('ePack').value = 'store_basic';
+  box.innerHTML = '这家店就是 ① 多店看板里排第 <b>1</b> 的「<b>' + esc(top.store) + '</b>」（月敞口 ' + yuan(top.monthly_exposure_cny) + '）——看板上的问题来自它的事件库。';
+  if (window.__cvvFollow) window.__cvvFollow(name);
+  if (!changed) return;
+  loadEvents(); loadAi();
+  if (ENTERED[7]) runAcceptance();
 }
 async function createWO(){
   var r = await api('/api/smb/work-orders','POST',{ tenant: document.getElementById('rTenant').value,
@@ -1956,7 +1990,7 @@ if (!(location.hash || '').match(/^#tab[1-9]$/)) renderChainGuide(6);
      本页不再引 console_top（平台 tab 条）与 domainnav（三级 pills）——实验模块只在二级目录内流转 -->
 <script src="/curve2_top.js?v=05b0b97372"></script>
 <!-- AI 视觉复核员（②页签）：未配置视觉模型时本脚本自查 status 后不渲染任何东西，页面与没有它时完全一样 -->
-<script src="/curve2_vlm.js?v=d808848fa4"></script>
+<script src="/curve2_vlm.js?v=df1d4f51c9"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 </body>

@@ -309,26 +309,49 @@ function safeJson(s, d) { try { return JSON.parse(s) || d; } catch (e) { return 
 // ── ④ 渠道商服务分（分润按服务结果，不按签单）────────────────────────
 // service_score = 续费率×0.40 + 指标改善度×0.25 + 响应达标×0.15 + 事件闭环率×0.20
 // （闭环率直接进分润公式：验收线 60% 管能不能交付，80% 服务目标管多分钱——两线分离口径见工作台②）
+
+// 纳管的店 = 有门店档案的 customer_ref。
+// 为什么需要这一刀（2026-12-13）：同业基准的匿名样本上报时也带 channel_party，而工作台表单里渠道商的默认值
+// 恰好就是连锁主体——于是"给基准添 60 家样本"的每一下，都让连锁看板多出 60 家并不存在的门店
+// （当时 ① 显示 262 家店，其中 182 家是基准样本，敞口和工单都跟着虚高）。
+// 样本继续留在基准池里（k≥50 靠它们），只是不再被当成这家渠道的门店。
+// 没有任何档案的渠道（纯样本渠道）保持原口径，不让它因为这一刀变成"无数据"。
+async function managedRefs(tenant) {
+  try {
+    const [r] = await pool.query('SELECT customer_ref FROM smb_store_profile WHERE tenant_party=?', [String(tenant || '')]);
+    return new Set((r || []).map(x => x.customer_ref));
+  } catch (e) { return new Set(); }                       // 档案表未就绪：不设限
+}
+// 受限时的 JOIN 片段：调用方在 useManaged 为真时使用，并多传一个 tenant 参数
+const MANAGED_JOIN = ' JOIN smb_store_profile p ON p.customer_ref=m.customer_ref AND p.tenant_party=? ';
+
 async function scoreChannel(channel, period) {
   const per = String(period || currentPeriod());
+  const ch = String(channel || '');
   // ⚠ 真实缺陷修复：同一 customer_ref 当期有多个指标行（每个指标一行），renewed 随每行重复出现。
   // 之前用 SUM(renewed) 会把一家店的续费标记累加 5 次，续费率算出 4.0（>1），服务分直接失真。
   // 正确做法是按门店取 MAX(renewed)（0/1），再求和。
-  const [rows] = await pool.query(
+  const [allRows] = await pool.query(
     `SELECT customer_ref, MAX(renewed) renewed
      FROM smb_metric_raw WHERE channel_party=? AND period=? GROUP BY customer_ref`,
-    [String(channel || ''), per]);
-  if (!rows.length) return { ok: false, reason: 'NO_DATA', channel, period: per };
+    [ch, per]);
+  if (!allRows.length) return { ok: false, reason: 'NO_DATA', channel, period: per };
+  const managed = await managedRefs(ch);
+  const onlyMine = allRows.filter(r => managed.has(r.customer_ref));
+  const useManaged = managed.size > 0 && onlyMine.length > 0;   // 有档案才算纳管店；一家都对不上则回落原口径
+  const rows = useManaged ? onlyMine : allRows;
   const customers = rows.length;
   const renewed = rows.reduce((a, r) => a + (Number(r.renewed || 0) ? 1 : 0), 0);
   const renewalRate = customers ? renewed / customers : 0;
+  const J = useManaged ? MANAGED_JOIN : '';
+  const scope = useManaged ? [ch] : [];                       // JOIN 片段的 tenant 参数排在最前
   // 指标改善度：对比上一周期同渠道客户的均值变化（越低越好的指标取反）
   const [prev] = await pool.query(
-    `SELECT metric, AVG(value) v FROM smb_metric_raw WHERE channel_party=? AND period=? GROUP BY metric`,
-    [String(channel || ''), prevPeriod(per)]);
+    `SELECT m.metric, AVG(m.value) v FROM smb_metric_raw m${J} WHERE m.channel_party=? AND m.period=? GROUP BY m.metric`,
+    [...scope, ch, prevPeriod(per)]);
   const [cur] = await pool.query(
-    `SELECT metric, AVG(value) v FROM smb_metric_raw WHERE channel_party=? AND period=? GROUP BY metric`,
-    [String(channel || ''), per]);
+    `SELECT m.metric, AVG(m.value) v FROM smb_metric_raw m${J} WHERE m.channel_party=? AND m.period=? GROUP BY m.metric`,
+    [...scope, ch, per]);
   const prevMap = {}; prev.forEach(r => { prevMap[r.metric] = Number(r.v); });
   let improveSum = 0, improveN = 0;
   cur.forEach(r => {
@@ -341,8 +364,8 @@ async function scoreChannel(channel, period) {
   const improvement = improveN ? clamp(improveSum / improveN, -1, 1) : 0;
   // 响应达标：用告警响应时长是否低于同渠道中位（简化：取该渠道 alarm_response_min 的达标率）
   const [[resp]] = await pool.query(
-    `SELECT AVG(CASE WHEN value <= 30 THEN 1 ELSE 0 END) ok FROM smb_metric_raw
-     WHERE channel_party=? AND period=? AND metric='alarm_response_min'`, [String(channel || ''), per]);
+    `SELECT AVG(CASE WHEN m.value <= 30 THEN 1 ELSE 0 END) ok FROM smb_metric_raw m${J}
+     WHERE m.channel_party=? AND m.period=? AND m.metric='alarm_response_min'`, [...scope, ch, per]);
   const responseOk = resp && resp.ok != null ? Number(resp.ok) : 0.5;
   // ④ 事件闭环率（龙虾主机验收标准之一）：该渠道门店的"整改闭环"比例。
   // 这是把验收标准变成分钱依据的关键——只报不管 = 无效交付，不配拿分润。
@@ -350,14 +373,14 @@ async function scoreChannel(channel, period) {
   try {
     const [cl] = await pool.query(
       `SELECT COUNT(*) total, SUM(CASE WHEN e.resolved=1 THEN 1 ELSE 0 END) resolved
-       FROM smb_event e JOIN smb_metric_raw m ON m.customer_ref = e.customer_ref
-       WHERE m.channel_party=? AND m.period=?`, [String(channel || ''), per]);
+       FROM smb_event e JOIN smb_metric_raw m ON m.customer_ref = e.customer_ref${J}
+       WHERE m.channel_party=? AND m.period=?`, [...scope, ch, per]);
     const t = Number((cl && cl[0] && cl[0].total) || 0);
     if (t > 0) closedLoop = Number((cl[0] && cl[0].resolved) || 0) / t;
     const [ap] = await pool.query(
       `SELECT COUNT(*) total, SUM(CASE WHEN a.verdict='pass' THEN 1 ELSE 0 END) p
-       FROM smb_acceptance a JOIN smb_metric_raw m ON m.customer_ref = a.customer_ref
-       WHERE m.channel_party=? AND m.period=?`, [String(channel || ''), per]);
+       FROM smb_acceptance a JOIN smb_metric_raw m ON m.customer_ref=a.customer_ref${J}
+       WHERE m.channel_party=? AND m.period=?`, [...scope, ch, per]);
     const at = Number((ap && ap[0] && ap[0].total) || 0);
     if (at > 0) accPassRate = Number((ap[0] && ap[0].p) || 0) / at;
   } catch (e) { /* 事件库/验收表未就绪时该维度不参与 */ }
@@ -377,6 +400,7 @@ async function scoreChannel(channel, period) {
       +responseOk.toFixed(4), +loopScore.toFixed(4), +(accPassRate == null ? 0 : accPassRate).toFixed(4), +score.toFixed(4)]);
   return {
     ok: true, channel, period: per, customers, renewed,
+    managed_only: useManaged, excluded_unmanaged: useManaged ? allRows.length - onlyMine.length : 0,
     renewal_rate: +renewalRate.toFixed(4), improvement: +improvement.toFixed(4),
     response_ok: +responseOk.toFixed(4), closed_loop: +loopScore.toFixed(4),
     closed_loop_actual: closedLoop == null ? null : +closedLoop.toFixed(4),
@@ -411,17 +435,21 @@ async function channelDesk({ channel, period, view }) {
   const recoverable = rank.ok ? rank.recoverable_cny : 0;
 
   // 按门店实际订阅的场景包拆账：渠道商看的是"我卖了多少个包、每个包什么状态"
+  // 2026-12-13 修复：原先直接 JOIN 指标表，一家店当期有 5 行指标，门店数与月订阅额都被乘了 5
+  // （80 家店 ¥16,020 显示成 400 家 ¥80,100，分润跟着虚高 5 倍）。改为先取出当期有指标的门店，再一店一行地汇总。
   const PACKS = (() => { try { return require('./smb_event').PACKS || []; } catch (e) { return []; } })();
   const [packRows] = await pool.query(
     `SELECT p.pack_code, COUNT(*) stores, SUM(p.subscription_cny) gmv
-     FROM smb_store_profile p JOIN smb_metric_raw m ON m.customer_ref = p.customer_ref
-     WHERE p.tenant_party=? AND m.period=? GROUP BY p.pack_code`, [String(channel || ''), per]);
+     FROM smb_store_profile p
+     WHERE p.tenant_party=? AND p.customer_ref IN (SELECT DISTINCT customer_ref FROM smb_metric_raw WHERE period=?)
+     GROUP BY p.pack_code`, [String(channel || ''), per]);
   let accByPack = {};
   try {
     const [ap] = await pool.query(
       `SELECT a.pack_code, COUNT(*) total, SUM(CASE WHEN a.verdict='pass' THEN 1 ELSE 0 END) p
-       FROM smb_acceptance a JOIN smb_metric_raw m ON m.customer_ref=a.customer_ref
-       WHERE m.channel_party=? AND m.period=? GROUP BY a.pack_code`, [String(channel || ''), per]);
+       FROM smb_acceptance a
+       WHERE a.customer_ref IN (SELECT DISTINCT customer_ref FROM smb_metric_raw WHERE channel_party=? AND period=?)
+       GROUP BY a.pack_code`, [String(channel || ''), per]);
     ap.forEach(r => { accByPack[r.pack_code] = { total: Number(r.total), pass: Number(r.p || 0) }; });
   } catch (e) { /* 验收表未就绪 */ }
 
@@ -736,6 +764,10 @@ async function chainRank({ tenant, period, limit = 300 }) {
   const [rows] = await pool.query(
     `SELECT customer_ref, city, industry, metric, value FROM smb_metric_raw WHERE channel_party=? AND period=?`, [t, per]);
   if (!rows.length) return { ok: false, reason: 'NO_DATA', tenant: t, period: per };
+  // 只排纳管的店（有门店档案）；同业基准的匿名样本即使 channel_party 相同也不是这家连锁的门店（见 managedRefs 注释）
+  const managed = await managedRefs(t);
+  const useManaged = managed.size > 0;
+  let excluded = 0;
 
   const storeMap = new Map();
   rows.forEach(r => {
@@ -755,6 +787,7 @@ async function chainRank({ tenant, period, limit = 300 }) {
 
   const list = [];
   for (const s of storeMap.values()) {
+    if (useManaged && !managed.has(s.customer_ref)) { excluded++; continue; }
     const prof = await getStoreProfile(s.customer_ref);
     const b = await benchOf(s.city, s.industry);
     const issues = [];
@@ -801,6 +834,7 @@ async function chainRank({ tenant, period, limit = 300 }) {
   const totalSub = list.reduce((a, s) => a + s.subscription_cny, 0);
   return {
     ok: true, tenant: t, period: per, k_min: K_MIN, stores: n,
+    excluded_unmanaged: excluded,
     total_exposure_cny: totalExposure,
     total_subscription_cny: totalSub,
     roi: totalSub > 0 ? +(totalExposure / totalSub).toFixed(1) : 0,
