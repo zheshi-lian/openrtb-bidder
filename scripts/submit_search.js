@@ -24,14 +24,11 @@
 
 const fs = require('fs');
 const path = require('path');
-// 2026-11-28：轻量读 .env（仓库无 dotenv 依赖）——BAIDU_TOKEN 配进 .env 即自动生效
-try {
-  const envTxt = fs.readFileSync(path.resolve(__dirname, '..', '.env'), 'utf8');
-  envTxt.split(/\r?\n/).forEach((line) => {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].trim();
-  });
-} catch (e) {}
+// 2026-12-14：百度推送的一切（读 sitemap、.env、配额分批、探针、已推记录）只在
+// scripts/baidu_push_core.js 里，手动入口 scripts/baidu_push.js 调的是同一份。
+const { submitBaidu: submitBaiduCore, readSitemapUrls, clearState: clearBaiduState, loadEnv } = require('./baidu_push_core');
+
+loadEnv();
 
 const argv = process.argv.slice(2);
 const DRY_RUN = argv.includes('--dry-run');
@@ -43,10 +40,6 @@ const SITE = process.env.PUBLIC_BASE || 'https://www.dellai.xyz';
 const HOST = new URL(SITE).host;
 const INDEXNOW_KEY = '18cc7714426ceed049aff467f82db344';
 const root = path.resolve(__dirname, '..');
-
-// 2026-12-14：百度推送的实现（配额分批、整批被拒后探针补推、共用已推记录）只在
-// scripts/baidu_push_core.js 里，手动入口 scripts/baidu_push.js 调的是同一份。
-const { submitBaidu: submitBaiduCore, clearState: clearBaiduState } = require('./baidu_push_core');
 
 // 运行留痕：计划任务没有控制台，结果追加到 logs/submit_search.log（logs/ 已被 .gitignore 忽略）
 const LOG_FILE = path.join(root, 'logs', 'submit_search.log');
@@ -85,24 +78,6 @@ async function reportAlert(level, msg, metric) {
   }
 }
 
-function readSitemapUrls() {
-  const files = ['public/sitemap.xml', 'public/tool/astro/sitemap.xml', 'public/en/horoscope/sitemap.xml', 'public/sitemap-guides.xml', 'public/sitemap-insights.xml'];
-  const urls = new Set();
-  for (const rel of files) {
-    const file = path.join(root, rel);
-    if (!fs.existsSync(file)) {
-      console.warn('[skip] missing', rel);
-      continue;
-    }
-    const xml = fs.readFileSync(file, 'utf8');
-    for (const m of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-      const u = m[1].trim();
-      if (u.startsWith(SITE)) urls.add(u);
-    }
-  }
-  return [...urls];
-}
-
 async function submitIndexNow(urls) {
   const keyLocation = `${SITE}/${INDEXNOW_KEY}.txt`;
   const keyRes = await fetch(keyLocation, { cache: 'no-store' });
@@ -135,11 +110,8 @@ async function reportPushed(r) {
 }
 
 async function submitBaidu(allUrls) {
-  if (!process.env.BAIDU_TOKEN) {
-    log('[Baidu] skipped: BAIDU_TOKEN not set');
-    return;
-  }
-  const r = await submitBaiduCore({ urls: allUrls, dryRun: DRY_RUN, site: process.env.BAIDU_SITE || HOST, log });
+  const r = await submitBaiduCore({ urls: allUrls, dryRun: DRY_RUN, log });
+  if (r.skipped) return;
   if (r.done) {
     log(`[Baidu] 已全部推送过（${r.pushedTotal} 条），本次无新增；改版需重推用 --baidu-reset`);
     return;

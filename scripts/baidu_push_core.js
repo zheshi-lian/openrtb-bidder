@@ -1,8 +1,7 @@
 /* baidu_push_core.js —— 百度「普通收录-API 主动推送」的唯一实现
  *
- * 为什么要单独抽一层（2026-12-14）：手动入口 scripts/baidu_push.js 和每日计划任务
- *   scripts/submit_search.js 原来是两份实现，配额探针那段只在计划任务里有，
- *   两边跑出两种结果。现在推送逻辑只在这里改，两个入口都调 submitBaidu()。
+ * 手动入口 scripts/baidu_push.js 和每日计划任务 scripts/submit_search.js 都只调这里，
+ * 所以两边读同一份 sitemap、用同一份已推记录、走同一段配额探针逻辑。
  *
  * 关键事实（实测）：
  *  - site 参数不能 URL 编码，编码后百度返回 {"error":400,"message":"site init fail"}。
@@ -22,9 +21,15 @@ const LEGACY_STATE = path.join(__dirname, '.baidu_pushed.json');
 const SITEMAPS = ['sitemap.xml', 'sitemap-guides.xml', 'sitemap-insights.xml', 'tool/astro/sitemap.xml', 'en/horoscope/sitemap.xml'];
 const API = 'http://data.zz.baidu.com/urls?site=';
 
-function defaultQuota() {
-  const n = parseInt(process.env.BAIDU_QUOTA || '10', 10);
-  return Number.isFinite(n) && n > 0 ? n : 10;
+// 轻量读 .env（仓库无 dotenv 依赖），不覆盖已注入的环境变量。两个入口都必须在读 process.env 前调用。
+function loadEnv() {
+  const ep = path.join(ROOT, '.env');
+  if (!fs.existsSync(ep)) return;
+  for (const line of fs.readFileSync(ep, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!m || !m[1]) continue;
+    if (process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^[\"']|[\"']$/g, '');
+  }
 }
 
 function today() {
@@ -71,8 +76,8 @@ function clearState() {
 // 旧记录是 { url: ISO时间 }（或 { url: { at } }）：合并进共用记录；persist 时才落盘并删旧文件
 function migrateLegacy(state, log, persist) {
   let old = null;
-  try { old = JSON.parse(fs.readFileSync(LEGACY_STATE, 'utf8')); } catch (e) { return false; }
-  if (!old || typeof old !== 'object') return false;
+  try { old = JSON.parse(fs.readFileSync(LEGACY_STATE, 'utf8')); } catch (e) { return; }
+  if (!old || typeof old !== 'object') return;
   let added = 0;
   for (const [u, v] of Object.entries(old.pushed || old)) {
     const when = typeof v === 'string' ? v : (v && v.at ? String(v.at) : '');
@@ -85,7 +90,6 @@ function migrateLegacy(state, log, persist) {
     saveState(state);
     try { fs.unlinkSync(LEGACY_STATE); } catch (e) {}
   }
-  return true;
 }
 
 // 优先级：首页 → 指南/内容页（搜索长尾的落点）→ 免费工具 → 其余（控制台/演示页）
@@ -113,7 +117,7 @@ function countIn(report, key) {
 
 // 返回值：
 //   { skipped:'no_token' } | { done:true } | { dry:true } |
-//   { okCount, remain, pushedTotal, total, overQuotaNoSuccess, alreadyOkToday }
+//   { okCount, remain, pushedTotal, total, overQuotaNoSuccess, alreadyOkToday, pending }
 async function submitBaidu(opts) {
   const o = opts || {};
   const log = o.log || console.log;
@@ -126,11 +130,18 @@ async function submitBaidu(opts) {
   const state = readState();
   migrateLegacy(state, log, !dry);
 
-  const pending = urls.filter((u) => !state.pushed.includes(u)).sort((a, b) => rank(a) - rank(b) || urls.indexOf(a) - urls.indexOf(b));
+  // 同一优先级内按 sitemap 原始顺序，两个入口传入的 urls 顺序一致，结果就一致
+  const order = new Map(urls.map((u, i) => [u, i]));
+  const pending = urls
+    .filter((u) => !state.pushed.includes(u))
+    .sort((a, b) => rank(a) - rank(b) || order.get(a) - order.get(b));
   const base = { total: urls.length, pushedTotal: state.pushed.length };
-  if (!pending.length) { log('[Baidu] 已全部推送过（' + state.pushed.length + ' 条），本次无新增'); return Object.assign({ done: true, okCount: 0, remain: null }, base); }
+  if (!pending.length) {
+    log('[Baidu] 已全部推送过（' + state.pushed.length + ' 条），本次无新增');
+    return Object.assign({ done: true, okCount: 0, remain: null }, base);
+  }
 
-  const quota = Number(o.quota) > 0 ? Number(o.quota) : defaultQuota();
+  const quota = Number(o.quota) > 0 ? Number(o.quota) : 10;
   const batch = pending.slice(0, quota);
   log('[Baidu] 已推 ' + state.pushed.length + '/' + urls.length + '，待推 ' + pending.length + '，本次提交 ' + batch.length + ' 条：');
   batch.forEach((u) => log('  ' + u));
@@ -161,24 +172,25 @@ async function submitBaidu(opts) {
       }
       state.lastOk = today();
       saveState(state);
-      return Object.assign({ okCount, remain, overQuotaNoSuccess: false }, base, { pushedTotal: state.pushed.length });
+      return { total: urls.length, pushedTotal: state.pushed.length, okCount, remain, overQuotaNoSuccess: false };
     }
     r = probe;
   }
 
   log('[Baidu] ' + r.report);
   if (/over quota/.test(r.report)) {
+    const okToday = state.lastOk === today();
     return Object.assign({
-      okCount: 0, remain: 0, overQuotaNoSuccess: state.lastOk !== today(), alreadyOkToday: state.lastOk === today(), pending: pending.length,
+      okCount: 0, remain: 0, overQuotaNoSuccess: !okToday, alreadyOkToday: okToday, pending: pending.length,
     }, base);
   }
   if (!r.ok) throw new Error('Baidu submission failed: ' + r.report.slice(0, 200));
 
-  okCount = countIn(r.report, 'success') ?? batch.length;
+  okCount = Math.min(countIn(r.report, 'success') ?? batch.length, batch.length);
   state.pushed.push(...batch.slice(0, okCount));
   state.lastOk = today();
   saveState(state);
   return Object.assign({ okCount, remain: countIn(r.report, 'remain'), overQuotaNoSuccess: false }, base, { pushedTotal: state.pushed.length });
 }
 
-module.exports = { submitBaidu, readSitemapUrls, readState, saveState, clearState, STATE, defaultQuota };
+module.exports = { submitBaidu, readSitemapUrls, clearState, loadEnv };
