@@ -22,7 +22,10 @@ async function post(p, b) {
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 async function postPub(p, b) {
-  const r = await fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const h = { 'Content-Type': 'application/json' };
+  // 冒烟测试的竞价是脚本造的成交：带 x-test-write，落 is_test=1
+  if (p === '/ssp/bid') h['x-test-write'] = '1';
+  const r = await fetch(BASE + p, { method: 'POST', headers: h, body: JSON.stringify(b) });
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 

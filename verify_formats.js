@@ -60,7 +60,8 @@ const AI_SIGNALS = {
       // ip 给公网地址：不传时服务端按本地连接取 127.0.0.1，反作弊判 BOT_SIG_INVALID_IP（只告警不拦截，但探针应回避歧义）
       device: { ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', ip: '223.104.8.7', geo: { country: 'CN' } },
     };
-    const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json());
+    // 形态探针的竞价是脚本造的成交：带 x-test-write，落 is_test=1
+    const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-write': '1' }, body: JSON.stringify(body) }).then(x => x.json());
     const b = r.seatbid && r.seatbid[0] && r.seatbid[0].bid && r.seatbid[0].bid[0];
     if (!b) {
       // 有广告位却没成交：通常是该具体单元在当前数据下没有匹配创意/需求，属数据缺口而非形态不支持

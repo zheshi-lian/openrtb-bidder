@@ -17,6 +17,8 @@ const MIN_IMPR = 100;            // 下结论所需最小曝光
 const MIN_CONV = 20;             // 下结论所需最小转化（与 §4.4 赔付门槛同一把尺子）
 const ANOMALY_PCT = 15;          // 环比跌幅超过 15% 才算异常
 const DIMS = { country: 'w.country', ad_format: 'w.ad_format', hour: 'HOUR(w.created_at)' };
+// 2026-12-04 P0：洞察 KPI 不再自己写一份聚合 SQL，统一走广告主 KPI 单一事实源。
+const advKpi = require('./adv_kpi');
 // 金额事件白名单（2026-10-25 目标感知口径）：只有这类转化事件的计划才用 GMV/ROAS 评判。
 // 免费产品/AI 工具计划的转化事件是产品内深度事件（page_view/deep_unlock/generate_success/t2v_generate…），
 // 天然无金额——用 ROAS 去评判会输出"转化未带来收入"的误导结论（走查实测踩中）。
@@ -31,39 +33,17 @@ class InsightEngine {
 
   // 区间聚合：endOffset/startOffset 为"多少天前"
   async agg(advertiser, endOffset, startOffset, campaignId) {
-    const args = [advertiser];
-    let extra = '';
-    if (campaignId) { extra = ' AND w.campaign_id = ?'; args.push(Number(campaignId)); }
-    const [rows] = await this.pool.query(
-      `SELECT COUNT(*) AS impressions,
-              COALESCE(SUM(w.price_micros),0) AS spend_micros,
-              COALESCE(SUM(c.clicks),0) AS clicks,
-              COALESCE(SUM(c.conversions),0) AS conversions,
-              COALESCE(SUM(c.gmv_micros),0) AS gmv_micros
-         FROM bid_win_log w JOIN adv_campaign a ON a.id = w.campaign_id
-         LEFT JOIN (SELECT imp_id, SUM(type='click') AS clicks, SUM(type='conversion') AS conversions,
-                           -- conv_log.amount 口径是【元】（列注释与所有写入方一致），换算成 micros 与 price_micros 对齐：
-                           -- 此前直接把元当 micros 再 /1e6，GMV/ROAS 被缩小 100 万倍（2026-10-25 走查实测 ¥26.3 显示为 ¥0）。
-                           SUM(CASE WHEN type='conversion' THEN amount*1000000 ELSE 0 END) AS gmv_micros
-                      FROM conv_log GROUP BY imp_id) c ON c.imp_id = w.imp_id
-        WHERE a.advertiser = ? AND w.billable = 1
-          AND (w.is_test = 0 OR w.is_test IS NULL)
-          AND w.created_at < NOW() - INTERVAL ? DAY
-          AND w.created_at >= NOW() - INTERVAL ? DAY` + extra,
-      [advertiser, endOffset, startOffset].concat(campaignId ? [Number(campaignId)] : []));
-    const r = rows[0] || {};
-    const impressions = Number(r.impressions) || 0;
-    const clicks = Number(r.clicks) || 0;
-    const conv = Number(r.conversions) || 0;
-    const spendCny = (Number(r.spend_micros) || 0) / 1e6;
-    const gmvCny = (Number(r.gmv_micros) || 0) / 1e6;
+    // 2026-12-04 P0：旧实现用 COUNT(*)（DUPLICATE_AUCTION 重复行会把同一曝光计多次）、
+    // 滚动 NOW() 窗口（横跨 8 个自然日）、不排 internal —— 同「近 7 天」洞察 19 > 报表 9。
+    // (endOffset,startOffset) 是"多少天前"，换算成 adv_kpi 的 (days, offset)：
+    // 本期 (0,7) → 近 7 个自然日；上期 (7,14) → 再前移 7 天的 7 个自然日。
+    const end = Math.max(0, Math.floor(Number(endOffset) || 0));
+    const start = Math.max(end + 1, Math.floor(Number(startOffset) || 7));
+    const k = await advKpi.kpiOf(this.pool, { advertiser, days: start - end, offset: end, campaignId: Number(campaignId) || 0 });
     return {
-      impressions, clicks, conversions: conv, spend_cny: +spendCny.toFixed(4), gmv_cny: +gmvCny.toFixed(4),
-      ctr: impressions ? +(clicks / impressions * 100).toFixed(2) : 0,
-      cvr: clicks ? +(conv / clicks * 100).toFixed(2) : 0,
-      cpm: impressions ? +(spendCny / impressions * 1000).toFixed(4) : 0,
-      ecpi: conv ? +(spendCny / conv).toFixed(4) : 0,
-      roas: spendCny ? +(gmvCny / spendCny).toFixed(3) : 0,
+      impressions: k.impressions, clicks: k.clicks, conversions: k.conversions,
+      spend_cny: k.spend_cny, gmv_cny: k.gmv_cny,
+      ctr: k.ctr, cvr: k.cvr_clicks, cpm: k.cpm_cny, ecpi: k.cpa_cny, roas: k.roas,
     };
   }
 

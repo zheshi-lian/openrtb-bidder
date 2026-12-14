@@ -20,6 +20,12 @@ const CONTACT_EMAIL = process.env.TRUST_CONTACT || '14363238@qq.com';
 // TAG-ID（证书颁发机构）必须是 16 位十六进制；没有就省略第 4 字段。
 // 之前默认 'iabtechlab.com' 不是合法 TAG-ID，会被买方判为格式错误。
 const CERT_AUTHORITY = process.env.TRUST_CERT_AUTHORITY || '';
+// Google AdSense（Web 端第三方展示广告）：拿到 pub-XXXXXXXXXXXXXXXX（16 位数字）后填进
+// GOOGLE_ADSENSE_PUB_ID，/ads.txt 才会输出 google.com 授权行。
+// 没填或格式不对时【不输出】——宁可少一行，也不出一行格式错的让 Google/买方判无效。
+const GOOGLE_PUB_ID = String(process.env.GOOGLE_ADSENSE_PUB_ID || '').trim();
+const GOOGLE_PUB_ID_OK = /^pub-\d{16}$/.test(GOOGLE_PUB_ID);
+const GOOGLE_TAG_ID = 'f08c47fec0942fa0';   // Google 的 TAG-ID，固定值
 
 let pool = null;
 function attachPool(p) { pool = p; }
@@ -113,6 +119,9 @@ function adsTxtContent(extraRecords = []) {
     `contact=${CONTACT_EMAIL}`,
     `${OUR_DOMAIN}, ${OUR_SELLER_ID}, DIRECT${CERT_AUTHORITY ? ', ' + CERT_AUTHORITY : ''}`,
   ];
+  // 自己域名上的第三方广告（AdSense）也是「谁有权卖我的库存」的一部分，必须在 ads.txt 里声明，
+  // 否则 Google 侧会按「未声明授权卖方」处理该域名的广告请求。
+  if (GOOGLE_PUB_ID_OK) lines.push(`google.com, ${GOOGLE_PUB_ID}, DIRECT, ${GOOGLE_TAG_ID}`);
   extraRecords.forEach(r => lines.push(`${r.domain}, ${r.accountId}, ${r.relationship}${r.tagId ? ', ' + r.tagId : ''}`));
   return lines.join('\n') + '\n';
 }

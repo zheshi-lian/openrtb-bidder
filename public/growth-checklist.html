@@ -116,7 +116,7 @@
   <div class="panel" data-card="checklist" id="card-checklist">
     <h3>投放检查清单（全部通过才算真正开投）</h3>
     <ul class="checklist" id="checklist"><li class="no">加载中...</li></ul>
-    <p class="hint" style="margin-top:10px">检查项：已建计划 → 计划审核通过 → 素材可用 → 归因/转化事件 → 落地页 → App ID（App 计划）→ 品类匹配 → 账户余额 → 已有曝光。任何一项不过，竞价侧就不会产生真实扣费（平台按三粒度判定：生产模式 + 账号授权 + 计划非沙箱）。Web 推广不需要 App ID / SKAN，但落地页和转化事件仍要配。</p>
+    <p class="hint" style="margin-top:10px">检查项：已建计划 → 计划审核通过 → 素材可用 → 转化信号已验证 → 落地页 → App ID（App 计划）→ 品类匹配 → 账户余额 → 已有曝光。转化信号一项与下方「转化信号自检」共用同一判据：只填了 MMP 平台不算打通，必须收到真实回传且收入口径就绪。任何一项不过，竞价侧就不会产生真实扣费（平台按三粒度判定：生产模式 + 账号授权 + 计划非沙箱）。Web 推广不需要 App ID / SKAN，但落地页和转化事件仍要配。</p>
   </div>
 
   <!-- ============ 转化信号前置自检（2026-11-06）============
@@ -130,7 +130,7 @@
 </div>
 
 <script src="/ui.js?v=3cc1c00d93"></script>
-<script src="/growth-cards.js?v=aabece61b9"></script>
+<script src="/growth-cards.js?v=a877794299"></script>
 <script>Growth.boot(['delivery']);</script>
 <script>
 /* ============================================================
@@ -193,10 +193,16 @@
     var hasCreative = (ST.creatives || []).length > 0;
     var hasCampaign = (ST.campaigns || []).length > 0;
     var approvedCamp = (ST.campaigns || []).some(function (c) { return c.review_status === 'approved'; });
+    // 2026-12-04 P1：preflight.ready 只证明「配置齐全」，不是「收到回传」。
+    var convCfg = !!(ST.conv && ST.conv.preflight && ST.conv.preflight.ready === true);
+    var convObs = (ST.conv && ST.conv.observed) || {};
+    var convLive = convCfg && ((Number(convObs.conversions_30d) || 0) > 0 || (Number(convObs.mmp_conversions_30d) || 0) > 0);
+    var convPill = convLive ? '回传已验证' : (convCfg ? '管道就绪 · 待首条回传' : (ST.attrib ? '已配置 · 未验证' : '未配置（可选）'));
     var rows = [
       { t: '建计划', d: hasCreative ? '选择素材库里的素材，设置预算与出价' : '建议先完成上面第 2 步（有素材才能选到素材）', ok: hasCampaign, href: '/campaigns.html', text: '去建计划' },
       { t: '账户充值', d: '余额为 0 时计划不会参拍；充值需先完成邮箱验证', ok: Number(ST.balance) > 0, pill: Number(ST.balance) > 0 ? ('余额 ¥' + Number(ST.balance).toFixed(2)) : '当前余额 ¥0.00', href: '/adv-account.html#sec-billing', text: '去充值' },
-      { t: '归因 / 事件接入', d: 'Web 走第一方（UTM+回传，不需要 MMP）；App 接 AppsFlyer / Adjust / SKAN 后 ROAS 与 oCPI 才有真实口径', ok: !!ST.attrib, pill: ST.attrib ? ('已配置 ' + ST.attrib) : '未配置（可选）', href: '/adv-attribution.html', text: '去配置' },
+      // 2026-12-04 P1：填了 AppsFlyer 只算「配置」，不算「打通」。与下方转化自检同一判据。
+      { t: '归因 / 事件接入', d: 'Web 走第一方（UTM+回传）；App 接 AppsFlyer / Adjust / SKAN 并确认 Postback 已收到回传后，ROAS 与 oCPI 才有真实口径', ok: convLive, pill: convPill, href: '/adv-attribution.html', text: '去核对' },
       { t: '计划与素材通过审核', d: '计划与素材都审核通过后才会真实投放；驳回会显示原因', ok: approvedCamp, href: '/campaigns.html', text: '查看审核状态' }
     ];
     host.innerHTML = rows.map(function (r) {
@@ -404,7 +410,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>

@@ -9,6 +9,9 @@
 
 const fs = require('fs');
 const path = require('path');
+// nav.js 版本串：内容哈希前 10 位（带 ?v= 才命中长缓存，否则每次访问穿隧道校验）
+const NAVV = require('crypto').createHash('md5')
+  .update(fs.readFileSync(path.join(__dirname, '..', 'public', 'nav.js'))).digest('hex').slice(0, 10);
 
 const OUT = path.join(__dirname, '..', 'public', 'guide', 'tarot');
 const SITE = 'https://dellai.xyz';
@@ -238,7 +241,7 @@ function page(c, prev, next) {
 
   <p class="fine">牌义口径：标准韦特塔罗大阿卡纳公共牌义体系；页面由 AppLink 塔罗系列生成，与在线工具的 22 张牌库一一对应。塔罗解读仅供娱乐与自我觉察，不构成任何决策建议。</p>
 </div>
-<script src="/nav.js"></script>
+<script defer src="/nav.js?v=${NAVV}"></script>
 <script src="/footer.js"></script>
 <script src="/track.js" data-app="guide" defer></script>
 </body>
@@ -294,7 +297,7 @@ function main() {
   <p><a class="cta" href="/tool/tarot.html?utm_source=guide&utm_medium=tarot_index&utm_campaign=tarot_series">🔮 先抽一张今日牌（免注册） →</a></p>
   <p style="font-size:12.5px;color:var(--mut);margin-top:26px;border-top:1px solid var(--line);padding-top:14px">牌义口径：标准韦特塔罗大阿卡纳公共牌义体系；塔罗解读仅供娱乐与自我觉察，不构成任何决策建议。</p>
 </div>
-<script src="/nav.js"></script>
+<script defer src="/nav.js?v=${NAVV}"></script>
 <script src="/footer.js"></script>
 <script src="/track.js" data-app="guide" defer></script>
 </body>

@@ -36,7 +36,6 @@ const PRODUCTS = {
   'image-tool': { name: 'AI 美图', url: '/tool/image-tool.html', subject: () => '今天的免费生成额度已就位 🎨', line: () => '新一天的免费生成额度已就位，把昨天的想象画出来。' },
   writing:    { name: '写作助手', url: '/tool/writing-assistant.html', subject: () => '写作台已就位 ✍️', line: () => '把今天的写作任务交出去，成稿与封面图一步到位。' },
   ziwei:      { name: '紫微斗数', url: '/tool/ziwei.html', subject: () => '你的命盘还在，今天宜回顾 ✨', line: () => '上次的命盘还留着——今天宜回顾事业宫与流年。' },
-  homework:   { name: '家庭作业本', url: '/tool/homework.html', subject: () => '今天的作业清单已就绪 📚', line: () => '今日的作业清单已就绪，拍一拍就能排进家庭日历。' },
 };
 
 let app, pool, _tickTimer = null, _lastTickDay = '';

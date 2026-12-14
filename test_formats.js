@@ -3,7 +3,8 @@ function post(b) {
   return new Promise(r => {
     const s = JSON.stringify(b);
     const req = h.request({ host: '127.0.0.1', port: 8080, path: '/ssp/bid', method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(s) } }, res => {
+      // 形态自检的竞价是脚本造的成交：带 x-test-write，落 is_test=1
+      headers: { 'Content-Type': 'application/json', 'x-test-write': '1', 'Content-Length': Buffer.byteLength(s) } }, res => {
       let d = ''; res.on('data', c => d += c); res.on('end', () => r(d));
     });
     req.on('error', e => r('ERR ' + e.message)); req.write(s); req.end();

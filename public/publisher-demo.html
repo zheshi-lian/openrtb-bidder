@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>开发者演示 · 7 组核心形态（引擎 19 位 = 13 经典 + 6 AI 原生）· 收益可视化</title>
 <meta name="description" content="开发者演示 · 7 组核心形态（引擎 19 位 = 13 经典 + 6 AI 原生）· 收益可视化 — AppLink 增长平台">
-<link rel="canonical" href="https://dellai.xyz/publisher-demo.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
+<link rel="canonical" href="https://www.dellai.xyz/publisher-demo.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://www.dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 <style>.sub{color:var(--muted);font-size:12.5px;line-height:1.72}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .fcard{position:relative;overflow:hidden;
@@ -63,7 +63,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
 <body>
 <div id="applink-nav" style="min-height:56px"></div>
 <header>
-<div style="padding:0 22px;line-height:1.6;color:#9aa0ad">角色链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主投放</a> ｜ <b style="color:#eceef2">② 开发者变现（本页）</b> ｜ <a href="/operations-demo.html" style="color:#c4b5fd;">③ 运营对账</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a></div>
+<div style="padding:0 22px;line-height:1.6;color:#9aa0ad">角色链路 · <a href="/advertiser-demo.html" style="color:#c4b5fd;">① 广告主投放</a> ｜ <b style="color:#eceef2">② 开发者变现（本页）</b> ｜ <a href="/operations-demo.html" style="color:#c4b5fd;">③ 运营对账</a> ｜ <a href="/demo.html" style="color:#c4b5fd;">演示中心</a> ｜ <a href="/publisher_report.html" style="color:#22c55c;font-weight:600">进入开发者后台（需登录）→</a></div>
   <h1>开发者变现 · 让买方同场竞价，收益逐笔可查</h1>
   <div class="sub">你的收入 = 展示次数 × 填充率 × eCPM。本平台从两处着手：<b>让买方同场竞价</b> + <b>按质量 × 出价排序</b>。主线七步（① 接入 → ⑦ 结算到账）逐项标注数据来源（<a href="/data-caliber.html" style="color:#c4b5fd;">口径说明</a>）；进阶内容收在页尾，按需展开。</div>
 </header>
@@ -95,7 +95,7 @@ code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1.5px
       <b>设备指纹</b><span id="fp" class="muted">— 计算中 —</span>
       <b>指纹置信度</b><span id="fpconf" class="muted">—</span>
     </div>
-    <div style="font-size:12px;color:var(--muted);margin-top:8px">上方「① 开发者入驻」会跳到 <a href="/register.html#publisher" style="color:#c4b5fd">统一登录 / 注册页</a> 开通<b>可登录的开发者账号</b>；本页展示用的「沙箱密钥」已自动获取（仅供形态演示，无法登录后台）。</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">上方「① 开发者入驻」会跳到 <a href="/register.html#publisher" style="color:#c4b5fd">统一登录 / 注册页</a> 开通<b>可登录的开发者账号</b>；本页展示用的「沙箱密钥」是演示专用，不对应真实账号。真实开发者账号请用 <a href="/login.html#publisher" style="color:#c4b5fd">开发者登录</a> 进入 <a href="/publisher_report.html" style="color:#c4b5fd">变现后台</a>（收益报表 / 应用与版位 / 账户结算）。</div>
   </div>
 
   <!-- ① 你的收入怎么来的（媒体价值主线） -->
@@ -528,6 +528,11 @@ function buildCards(){
 async function runOne(fmt, simulate){
   const card=document.querySelector(`.fcard[data-fmt="${fmt}"]`);
   const st=card.querySelector('[data-st]'); const render=card.querySelector('.render');
+  // 每次请求都从干净容器开始：进页自动跑一轮 + 手动点「请求创意」会重复调用本函数。
+  // 旧实现只在部分分支清空 render，rewarded 的 VAST 分支直接 appendChild(video)，
+  // 第二次渲染时旧的 <video> 仍在 → 页面上出现两个重复的激励视频。
+  if (render._t) { clearInterval(render._t); render._t = null; }
+  render.innerHTML=''; render.classList.remove('ad-stage'); render.style.minHeight='';
   st.textContent='竞价中…'; st.className='badge';
   log(`[${fmt}] 请求平台竞价 (publisher=${PUB()}, device_fp=${FP.slice(0,8)}…)`);
   // view 格式：把卡片上的 Activity + 像素坐标输入作为额外 ext 传给平台（SDK addView 入参）
@@ -603,7 +608,7 @@ async function runOne(fmt, simulate){
  * 2026-11-11：服务端自 2026-10-31 起优先下发「真片 + 互动」HTML（ext.rw_interactive=1，
  * 带 rw_video / rw_video_sec / rw_duration_sec），不再是纯 VAST。赢家在互动计划与视频计划之间
  * 切换时，只认 VAST 的旧渲染会报「VAST 解析失败」——看上去就是"视频广告又不可用了"。
- * 两条路径都保留：互动真片走 video + iframe + 服务端裁决结算；纯视频仍走原 VAST 链路。 */
+ * 两条路径都保留：互动真片走 iframe（adm 自带真片 + 互动）+ 服务端裁决结算；纯视频仍走原 VAST 链路。 */
 async function renderRewarded(render,r,simulate){
   const ext=r.ext||{}, adm=String(r.bid.adm||'');
   if(Number(ext.rw_interactive)===1 && adm.indexOf('<')>=0){
@@ -614,12 +619,9 @@ async function renderRewarded(render,r,simulate){
     tip.style.cssText='font-size:12px;color:#a7f3d0;margin-bottom:6px';
     tip.textContent='激励位 · 真片 + 互动解锁（服务端下发 HTML，非 VAST）';
     render.appendChild(tip);
-    if(ext.rw_video){
-      const v=document.createElement('video');
-      v.controls=true; v.muted=true; v.autoplay=true; v.setAttribute('playsinline','');
-      v.src=ext.rw_video; v.style.cssText='width:100%;max-height:220px;border-radius:8px;background:#000';
-      render.appendChild(v);
-    }
+    // 真片已由 adm（下面 iframe 的 srcdoc）自带：<video id="adv"> + 海报 + 进度条 + 完播进互动，
+    // 源就是 ext.rw_video 同一个 mp4。此处若再用 ext.rw_video 建一个外层 <video>，
+    // 同一次渲染就会多出一个重复的播放器（用户走查所见「2 个激励视频」的另一来源）。
     const box=document.createElement('iframe');
     box.setAttribute('sandbox','allow-scripts allow-same-origin');
     box.style.cssText='width:100%;height:260px;border:0;border-radius:8px;background:#fff;display:block';
@@ -1055,8 +1057,8 @@ if($('#hbRun')) $('#hbRun').onclick=runHeaderBidding;
   </div>
 </div>
 
-<script src="/sitemap.js?v=aacba271d1"></script>
-<script src="/nav.js?v=1f826c36d0"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
+<script defer src="/nav.js?v=86891f74b9"></script>
 <script src="/demo-map.js?v=c61a9a0481"></script>
 <script src="/demo-roadmap.js?v=455163ee32"></script>
 <script src="/demo-nav.js?v=0cbc53a2f3"></script>

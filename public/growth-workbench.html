@@ -64,8 +64,8 @@
   <div class="panel wb-zone" id="zoneC">
     <h3>C · 执行回执</h3>
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-      <button id="logBtn" class="btn btn-secondary">预算调优记录（budget_tune_log）</button>
-      <button id="applyLogBtn" class="btn btn-secondary">洞察执行审计（insight_apply_log）</button>
+      <button id="logBtn" class="btn btn-secondary">预算调优记录</button>
+      <button id="applyLogBtn" class="btn btn-secondary">洞察执行审计</button>
     </div>
     <div id="logTable" class="hint">未加载。</div>
     <div id="applyLogTable" class="hint" style="margin-top:14px"></div>
@@ -114,7 +114,8 @@ async function tuneLoad(){
     h += '<div class="hint">引擎暂无调整建议。</div>';
   }
   if (sk.length){
-    h += '<div class="hint" style="margin-top:8px">跳过（Top5）：' + sk.slice(0,5).map(s=>'#'+s.campaign_id+' '+esc(s.reason||'')).join('；') + '</div>';
+    // 2026-12-04 P0：跳过项带出归属广告主，页面自称「按广告主作用域隔离」才可自证。
+    h += '<div class="hint" style="margin-top:8px">跳过（Top5，作用域 '+esc(r.advertiser||'本人账号')+'）：' + sk.slice(0,5).map(s=>'#'+s.campaign_id+(s.advertiser?'['+esc(s.advertiser)+']':'')+' '+esc(s.reason||'')).join('；') + '</div>';
   }
   document.getElementById('tuneTable').innerHTML = h;
 }
@@ -293,7 +294,7 @@ document.getElementById('applyLogBtn').onclick = applyLogLoad;
 if (window.Auth && Auth.ready && Auth.ready()){ tuneLoad(); abInit(); logLoad(); applyLogLoad(); }
 else setTimeout(function(){ tuneLoad(); abInit(); logLoad(); applyLogLoad(); }, 800);
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>

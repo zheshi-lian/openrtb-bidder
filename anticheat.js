@@ -169,7 +169,10 @@ function blBust(kind, value) { if (kind && value) blCache.delete(kind + ':' + va
 // ───────── Bot 信号检测 ─────────
 const BOT_UA_PATTERNS = ['bot', 'crawler', 'spider', 'python-requests', 'curl', 'wget',
   'headless', 'phantomjs', 'selenium', 'playwright', 'scrapy', 'java/', 'go-http-client',
-  'libwww', 'axtls', 'masscan', 'zgrab'];
+  'libwww', 'axtls', 'masscan', 'zgrab',
+  // 2026-12-06：不含 "bot" 字样、因而漏判的常见抓取器（全小写比较）
+  'bytespider', 'ahrefs', 'semrush', 'facebookexternalhit', 'embedly', 'quora link preview',
+  'bitlybot', 'rogerbot', 'screaming frog'];
 
 const SUSPICIOUS_DEVICE_IDS = ['test', '0', '00000000-0000-0000-0000-000000000000',
   'ffffffff-ffff-ffff-ffff-ffffffffffff', 'device_id', 'unknown'];

@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 星盘相位 · 深度运势解析</title>
 <meta name="description" content="现代心理占星工具：选星座与周期，AI 解析行星相位，生成今日 / 本周 / 本月运势，看一段赞助视频免费解锁深度解析；网页直接使用，免注册，本地保存最近看过。">
+<link rel="canonical" href="https://www.dellai.xyz/tool/astrology.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 星盘相位 · 深度运势解析">
+<meta property="og:description" content="现代心理占星工具：AI 解析行星相位，生成今日 / 本周 / 本月运势。">
+<meta property="og:url" content="https://www.dellai.xyz/tool/astrology.html">
+<meta property="og:image" content="https://dellai.xyz/free-tools-og.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root{--bg:#0b1020;--card:#15171f;--fg:#eceef2;--mut:#9aa0ad;--acc:#8b5cf6;--acc2:#8b5cf6;--line:#2a2e3a}
   *{box-sizing:border-box}
@@ -82,11 +89,13 @@
   #goBtn:disabled::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;vertical-align:-2px;animation:alSpin .8s linear infinite}
   @keyframes alSpin{to{transform:rotate(360deg)}}
 </style>
-<link rel="canonical" href="https://dellai.xyz/tool/astrology.html">
+<link rel="canonical" href="https://www.dellai.xyz/tool/astrology.html">
 <script src="/share-card-core.js?v=a994557f50"></script>
 <script defer src="/qrcode.min.js?v=6e6189e2b1"></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"AI 星盘相位 · 深度运势解析","url":"https://dellai.xyz/tool/astrology.html","dateModified":"2026-11-02"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://www.dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"AI 星盘相位 · 深度运势解析","url":"https://www.dellai.xyz/tool/astrology.html","dateModified":"2026-11-02"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"AI 星盘相位 · 深度运势解析","applicationCategory":"EntertainmentApplication","operatingSystem":"Web","description":"现代心理占星工具：选择星座与周期，AI 解析行星相位，生成今日、本周、本月运势；看一段赞助视频免费解锁深度解析，网页直接使用，免注册。","url":"https://www.dellai.xyz/tool/astrology.html","offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"},"featureList":["星座与周期选择","行星相位解析","今日运势","本周运势","本月运势","赞助视频解锁深度解析","免注册","本地保存最近查看"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"需要填出生时间吗？","acceptedAnswer":{"@type":"Answer","text":"不需要。今日简报与本周趋势是按「当日行运 + 你选的星座」生成的，不排本命盘；想看本命盘相位，需要精确出生时间与专业排盘，本工具不提供。"}},{"@type":"Question","name":"这里说的「相位」到底是什么？","acceptedAnswer":{"@type":"Answer","text":"两颗星之间的角度关系。同一组角度反复出现，代表这一类互动方式在你身上反复发生：合相叠加、六分相是机会、四分相是摩擦、三分相是顺流、对分相是拉扯。"}},{"@type":"Question","name":"每次生成的内容都一样吗？","acceptedAnswer":{"@type":"Answer","text":"不一样。内容是 AI 按当天行运与你的议题实时生成的，同一议题同一天再生成，方向和落点通常一致，措辞会变。"}},{"@type":"Question","name":"可以拿它做决定吗？","acceptedAnswer":{"@type":"Answer","text":"不能。运势给的是视角和行动建议，不构成投资、医疗、情感或其他决策建议；重大决定请结合现实信息自己判断。"}}]}</script>
 </head>
 <body data-consumer="1">
 <div id="applink-nav" style="min-height:56px"></div>
@@ -131,7 +140,36 @@
     </p>
   </div>
 
-  <!-- AppLink 广告位 · 原生位（引擎驱动：页面只报 placement，单元由 boot 下发） -->
+  <div class="card" style="margin-top:16px">
+    <h2>相位怎么读：五个角度，一份解读的四段</h2>
+    <p class="note">
+      <b>「相位」就是两颗星之间的角度关系</b>。同一个角度代表同样的互动方式，只是发生的领域不同：
+    </p>
+    <ul class="note" style="margin:8px 0 12px 18px;padding:0">
+      <li><b>合相 0°</b>：两股能量叠在一起，放大也容易过载——适合发力，不适合同时开太多头。</li>
+      <li><b>六分相 60°</b>：顺手的机会，需要你主动伸手才拿得到。</li>
+      <li><b>四分相 90°</b>：摩擦位。卡住的地方通常就是要改方法的地方，不是运气差。</li>
+      <li><b>三分相 120°</b>：顺流位。表达、谈判、推进都比平时省力，做难事优先挑这种日子。</li>
+      <li><b>对分相 180°</b>：拉扯位。两件事都想要时，先决定这一周先保哪一个。</li>
+    </ul>
+    <p class="note">一份解读固定四段，读完就知道今天该干什么：</p>
+    <ol class="note" style="margin:8px 0 0 18px;padding:0">
+      <li><b>今日相位速览</b>：哪两颗星、几度、什么关系（例：水星三分木星，表达与谈判的窗口期）。</li>
+      <li><b>落在哪个生活面</b>：人际社交 / 决策纠结 / 情绪能量 / 自我成长——按你选的议题展开，不泛泛而谈。</li>
+      <li><b>三件能做的事</b>：当天可执行的具体动作，不是「保持积极」这类口号。</li>
+      <li><b>破局报告</b>：更长的一份，讲清因果关系与行动顺序，看一段视频即免费解锁。</li>
+    </ol>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>常见问题</h2>
+    <details open><summary>需要填出生时间吗？</summary><p>不需要。今日简报与本周趋势是按「当日行运 + 你选的星座」生成的，不排本命盘；想看本命盘相位，需要精确出生时间与专业排盘，本工具不提供。</p></details>
+    <details><summary>这里说的「相位」到底是什么？</summary><p>两颗星之间的角度关系。同一组角度反复出现，代表这一类互动方式在你身上反复发生：合相叠加、六分相是机会、四分相是摩擦、三分相是顺流、对分相是拉扯。</p></details>
+    <details><summary>每次生成的内容都一样吗？</summary><p>不一样。内容是 AI 按当天行运与你的议题实时生成的，同一议题同一天再生成，方向和落点通常一致，措辞会变。</p></details>
+    <details><summary>可以拿它做决定吗？</summary><p>不能。运势给的是视角和行动建议，不构成投资、医疗、情感或其他决策建议；重大决定请结合现实信息自己判断。</p></details>
+  </div>
+
+
   <div class="al-ad" style="max-width:760px;margin:22px auto 0;padding:0 4px">
     <div class="al-slot" data-placement="astro_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
     <div class="note" style="text-align:center;margin-top:6px">广告 · 由 AppLink 提供</div>
@@ -140,11 +178,11 @@
 </div>
 
 <script src="/subscribe-card.js?v=59619093c1" data-product="astrology" defer></script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/ai-stream.js?v=b1334c0969"></script>
-<script src="/nav.js?v=1f826c36d0"></script>
+<script defer src="/nav.js?v=86891f74b9"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
-<script src="/track.js?v=5773570764" data-app="astrology" defer></script>
+<script src="/track.js?v=d8216d680f" data-app="astrology" defer></script>
 <script async src="/pub_sdk.js?v=d1e048a536"></script>
 <script>
 /* AppLink 数据引擎驱动埋点：页面只报 placement 名，单元由 /api/publisher/boot 下发；
@@ -637,5 +675,7 @@ window.PLACEMENTS = {};
   })();
 })();
 </script>
+<div data-house-ad="1" style="max-width:720px;margin:26px auto 8px;padding:0 16px"></div>
+<script src="/house-ad.js?v=8b86b4be74" defer></script>
 </body>
 </html>

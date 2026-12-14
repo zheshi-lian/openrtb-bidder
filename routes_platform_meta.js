@@ -182,7 +182,9 @@ app.get('/api/health', (_, res) => res.json({ ok: true, ts: Date.now() }));
 
 // Prometheus 抓取端点（Grafana 接入）：多 worker 部署时请直连各 worker 端口（如 :8090/metrics），
 // 经 LB(:8080/metrics) 仅反映单 worker 视图。复用 metrics.js 的 counter/hist/summary/gauges。
-app.get('/metrics', (req, res) => {
+// 2026-12-06 鉴权收口：Prometheus 文本端点暴露全站计数器/QPS/直方图（业务量级侦察面），
+// 全站无前端消费方。抓取方改用 X-Admin-Token / Bearer 即可。
+app.get('/metrics', security.requireAdmin('metrics'), (req, res) => {
   const m = metrics.snapshot();
   const L = [];
   const esc = (s) => String(s).replace(/[^a-zA-Z0-9_]/g, '_');

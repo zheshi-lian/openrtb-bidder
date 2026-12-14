@@ -25,7 +25,11 @@ function post(agent, body) {
     const req = http.request({ host: '127.0.0.1', port: Number(env.PORT || 8080), path: '/ssp/bid', method: 'POST', agent,
       headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'x-test-write': '1' } }, (res) => {
       const c = []; res.on('data', (d) => c.push(d));
-      res.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(c).toString('utf8')); } catch (e) {} resolve({ reused: req.reusedSocket, seats: j && j.seatbid ? j.seatbid.length : 0 }); });
+      res.on('end', () => {
+        let j = null; try { j = JSON.parse(Buffer.concat(c).toString('utf8')); } catch (e) {}
+        if (j && j.ext && j.ext.anticheat) return reject(new Error('请求被反作弊限流（nbr=3），没走到成交路径 —— 与被测代码无关'));
+        resolve({ reused: req.reusedSocket, seats: j && j.seatbid ? j.seatbid.length : 0 });
+      });
     });
     req.on('error', reject); req.end(body);
   });
@@ -33,6 +37,7 @@ function post(agent, body) {
 let pass = 0, fail = 0;
 const check = (name, ok, detail) => { if (ok) pass++; else fail++; console.log((ok ? '  ✓ ' : '  ✗ ') + name + (detail ? '  — ' + detail : '')); };
 (async () => {
+  await require('./_probe_win_e2e_lib.js').waitUnblocked();     // 本机所有测试共用反作弊的每分钟额度，先等它空出来
   const tag = Date.now().toString(36);
   const ids = [1, 2, 3].map((i) => 'ka-' + tag + '-' + i);
   const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });

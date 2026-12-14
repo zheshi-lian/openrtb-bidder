@@ -10,7 +10,8 @@ const CREATIVE = `<div style="width:300px;font-family:'Microsoft YaHei',sans-ser
 </div>`;
 
 const log = (t, o) => { console.log('\n=== ' + t + ' ==='); console.log(typeof o === 'string' ? o : JSON.stringify(o, null, 2)); };
-const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json());
+// 打 /ssp/bid 的请求带上 x-test-write：脚本造出来的胜出不是真实样本
+const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, p === '/ssp/bid' ? { 'x-test-write': '1' } : {}), body: JSON.stringify(b) }).then(r => r.json());
 const get = (p) => fetch(BASE + p).then(r => r.json());
 const put = (p) => fetch(BASE + p, { method: 'PUT', headers: { 'Content-Type': 'application/json' } }).then(r => r.json());
 

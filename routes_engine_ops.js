@@ -159,7 +159,9 @@ app.delete('/api/bs/blacklist/:id', security.requireAuth('admin'), async (req, r
 });
 
 // ===== ⑥ LLM 意图引擎状态（首页要显示真实接入状态，不能嘴上说 LLM 实际是 heuristic）=====
-app.get('/api/config/llm', async (req, res) => {
+// 2026-12-06 鉴权收口：引擎内部状态（LLM 是否进热路径）对匿名公开等于把"能力未生效"告诉对手；
+// 前端全站 0 个消费方（已 grep 确认），改为仅管理员可读。
+app.get('/api/config/llm', security.requireAdmin('config:llm'), async (req, res) => {
   const hot = String(process.env.LLM_HOT_PATH || '0') !== '0';
   res.json({ llm_enabled: !!llm.ENABLED, provider: llm.ENABLED ? 'configured' : 'none', hot_path: hot,
     note: hot ? 'LLM 已接入竞价热路径' : 'LLM 已配置但未进热路径（默认回落启发式，避免 p99 抖动）' });

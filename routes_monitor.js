@@ -146,14 +146,26 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
   // ① AI 推荐感知
   try {
     const [vis] = await pool.query(
-      'SELECT mentioned, cited_domains, prompt, ran_at FROM ai_visibility_log WHERE target_domain=? ORDER BY ran_at DESC LIMIT 50', [domain]).catch(() => [[]]);
+      "SELECT mentioned, cited_domains, prompt, ran_at, COALESCE(context_source,'knowledge_only') context_source FROM ai_visibility_log WHERE target_domain=? ORDER BY ran_at DESC LIMIT 50", [domain]).catch(() => [[]]);
     const rows = vis || [];
     if (rows.length) {
       const mentioned = rows.filter(r => r.mentioned).length;
       lines.push('━━ ① AI 推荐感知（' + domain + ' · LLM 提及度 · 模拟答案引擎口径）━━');
-      lines.push('近期 ' + rows.length + ' 个推荐类问题中，' + domain + ' 被提及 ' + mentioned + ' 次（提及率 ' + Math.round(mentioned / rows.length * 100) + '%）');
-      // 2026-11-19：自有域上下文注入官方 llms.txt、竞品为纯知识口径，两口径不可直接横比，如实标注
-      if (domain === 'dellai.xyz') lines.push('口径备注：本域提问上下文注入了官方 llms.txt；竞品域为纯知识口径，横比仅供参考。');
+      // 2026-12-02：分口径展示——注入 llms.txt 与纯知识不再混算成一个百分比。
+      const injected = rows.filter(r => r.context_source === 'llms_injected');
+      const knowledge = rows.filter(r => r.context_source !== 'llms_injected');
+      const rate = a => a.length ? Math.round(a.filter(r => r.mentioned).length / a.length * 100) : null;
+      if (injected.length && knowledge.length) {
+        lines.push('近期 ' + rows.length + ' 个推荐类问题（按口径拆开，勿相加）：');
+        lines.push('  · 注入官方 llms.txt：' + injected.length + ' 题，提及 ' + injected.filter(r => r.mentioned).length + ' 次（' + rate(injected) + '%）—— 自述喂养口径，非真实引擎引用');
+        lines.push('  · 纯知识口径：' + knowledge.length + ' 题，提及 ' + knowledge.filter(r => r.mentioned).length + ' 次（' + rate(knowledge) + '%）—— 可跨域横比');
+      } else if (injected.length) {
+        lines.push('近期 ' + rows.length + ' 个推荐类问题，' + domain + ' 被提及 ' + mentioned + ' 次（' + rate(injected) + '%）');
+        lines.push('口径备注：全部为「注入官方 llms.txt」口径，属自述喂养结果，非真实引擎引用率；纯知识口径暂无样本，不能据此横比。');
+      } else {
+        lines.push('近期 ' + rows.length + ' 个推荐类问题，' + domain + ' 被提及 ' + mentioned + ' 次（' + rate(knowledge) + '%）');
+        lines.push('口径备注：全部为「纯知识」口径，可跨域横比。');
+      }
       const withCited = rows.find(r => r.cited_domains);
       if (withCited && !mentioned) {
         let cited = [];
@@ -175,25 +187,43 @@ async function buildGrowthBrief(pool, domain, plan, res, diff) {
   lines.push('━━ ② AI 引荐流量（' + domain + ' · 近 30 天）━━');
   try {
     if (domain === 'dellai.xyz') {
-      // 2026-11-12 口径修复：
-      //   ① 用 COUNT(DISTINCT sid) 计「会话」，不再拿 COUNT(*) 事件行数冒充会话数；
-      //   ② 单列「来源不明」——referrer 与 utm 都为空时无法排除 AI 助手 App 内打开，
-      //      以前直接被算成「非 AI」，是 0 条的结构性成因；
-      //   ③ 0 不再自称「基线」：能测到 1 条已知样本，基线才成立。
+      // 2026-12-03 口径收紧：raw → human → conservative 三层。
+      // 此前只报一个 n，把机器人与手工自测会话算进「AI 引荐」，真实自然量被高估。
+      const aiCond = '(ref REGEXP ? OR utm_source REGEXP ?)';
       const [tr] = await pool.query(
-        "SELECT COUNT(DISTINCT CASE WHEN ref REGEXP ? OR utm_source REGEXP ? THEN sid END) n, " +
+        "SELECT " +
+        "COUNT(DISTINCT CASE WHEN " + aiCond + " THEN sid END) raw_n, " +
+        "COUNT(DISTINCT CASE WHEN " + aiCond + " AND traffic_class='human' THEN sid END) human_n, " +
+        "COUNT(DISTINCT CASE WHEN " + aiCond + " AND traffic_class='human' " +
+        "  AND utm_campaign NOT REGEXP 'verify|test|demo|selfcheck' THEN sid END) conservative_n, " +
+        "COUNT(DISTINCT CASE WHEN utm_source='brand_search' THEN sid END) brand_n, " +
         "COUNT(DISTINCT sid) total, " +
         "COUNT(DISTINCT CASE WHEN (ref IS NULL OR ref='') AND (utm_source IS NULL OR utm_source='') THEN sid END) opaque " +
         "FROM app_event WHERE created_at >= NOW() - INTERVAL 30 DAY",
-        [AI_REF_RE, AI_REF_RE]).catch(() => [[{ n: null, total: null, opaque: null }]]);
+        [AI_REF_RE, AI_REF_RE, AI_REF_RE, AI_REF_RE, AI_REF_RE, AI_REF_RE]).catch(() => [[null]]);
       const r = tr && tr[0] ? tr[0] : null;
-      const n = r ? Number(r.n) : null;
-      if (n == null) {
+      if (!r || r.raw_n == null) {
         lines.push('流量数据暂不可用。');
       } else {
-        lines.push('来自 AI 助手的引荐会话：' + n + ' 个（按 sid 去重）／近 30 天会话合计 ' + Number(r.total) + ' 个');
-        lines.push('来源不明（referrer 与 utm 均为空）：' + Number(r.opaque) + ' 个 —— 无法排除 AI 助手 App 内打开，不计入「非 AI」。');
-        if (n === 0) lines.push('检测器尚未验活：请用带 ?utm_source=chatgpt 的链接自测一次，能计到 1 个会话才算基线成立；在此之前 0 不能当作「AI 渠道没量」的结论。');
+        const raw = Number(r.raw_n), human = Number(r.human_n), conservative = Number(r.conservative_n);
+        lines.push('来自 AI 助手的引荐会话（按 sid 去重，三层口径，勿只报第一层）：');
+        lines.push('  · 原始命中：' + raw + ' 个（含机器人与自测）');
+        lines.push('  · 去机器人 UA：' + human + ' 个');
+        lines.push('  · 再剔除显式自测（utm_campaign 含 verify/test/demo）：' + conservative + ' 个 ← 保守口径');
+        // 集中度告警：单一 sid 长期驻留会制造「有量」的假象，必须点出来。
+        const [conc] = await pool.query(
+          "SELECT sid, COUNT(*) events, COUNT(DISTINCT day) days FROM app_event " +
+          "WHERE created_at >= NOW() - INTERVAL 30 DAY AND " + aiCond + " " +
+          "GROUP BY sid ORDER BY events DESC LIMIT 1", [AI_REF_RE, AI_REF_RE]).catch(() => [[]]);
+        const top = conc && conc[0] ? conc[0] : null;
+        if (top && Number(top.events) > 10) {
+          lines.push('  · 集中度告警：单个 sid 贡献 ' + Number(top.events) + ' 条事件、跨 ' + Number(top.days) +
+            ' 天，疑似固定测试设备/长期驻留会话；真实自然量无法从当前埋点单独分离。');
+        }
+        lines.push('品牌词搜索进入：' + Number(r.brand_n || 0) + ' 个会话（知乎等不放外链的平台只能走这一路；搜索引擎裁剪 query 时会漏计，0 不等于没量）。');
+        lines.push('来源不明（referrer 与 utm 均为空）：' + Number(r.opaque || 0) + ' 个 —— 无法排除 AI 助手 App 内打开，不计入「非 AI」。');
+        lines.push('对外口径：' + conservative + ' 个/30 天且含疑似自测，不得称「AI 渠道已带来可规模化自然量」；验活跑 node scripts/verify_ai_ref.js（自清理）。');
+        if (conservative === 0) lines.push('检测器尚未验活：0 不能当作「AI 渠道没量」的结论，先跑验活脚本确认能计到 1 个会话。');
       }
     } else {
       lines.push('竞品域不接入本平台埋点（埋点仅覆盖自有站群），AI 引荐流量对竞品不可计量——竞品对比看 ① 提及度与 ③ 落地页健康。');

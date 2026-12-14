@@ -42,7 +42,8 @@ const j = async (r) => { try { return await r.json(); } catch (e) { return {}; }
     imp: [{ id: 'e2erwimp_' + Date.now(), bidfloor: 2, banner: { w: 300, h: 250 }, ext: { cat: 'productivity', ad_type: FMT, ad_unit_id: AU, ai_signals: { session_turn_count: 9, task_completion_depth: 0.88, content_generation_engagement: 0.75, session_duration_sec: 540, retry_count: 0, tool_invocation_count: 2, generated_units_bucket: 2, edit_ratio: 0.2, modality: 'text' } } }],
     device: { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', ip: '223.104.8.7', os: 'iOS', w: 390, h: 844, geo: { country: 'CN' } },
   };
-  const r1 = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(br) });
+  // 激励位探针的竞价是脚本造的成交：带 x-test-write，落 is_test=1
+  const r1 = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-write': '1' }, body: JSON.stringify(br) });
   const d1 = await j(r1);
   const sb = (d1.seatbid || [])[0];
   const b = sb && sb.bid && sb.bid[0];

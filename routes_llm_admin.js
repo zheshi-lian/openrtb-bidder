@@ -37,6 +37,8 @@ module.exports = function register(ctx) {
         hot_path: (m['llm.hot_path'] != null ? m['llm.hot_path'] : (process.env.LLM_HOT_PATH || '0')) === '1',
         api_key_masked: mask(keyPlain || envKey),
         api_key_source: keyPlain ? 'db' : (envKey ? 'env' : 'none'),
+        // 后台注入过、可撤销的 key（只回 keyEnv 名字，不含值）
+        runtime_keys: typeof llm.runtimeKeyInfo === 'function' ? llm.runtimeKeyInfo() : [],
         providers: Object.keys(llm.PROVIDERS).map(k => ({ key: k, name: k, model: llm.PROVIDERS[k].model, key_env: llm.PROVIDERS[k].keyEnv })),
         status: { enabled: st.enabled, healthy: st.healthy, broken: st.broken, liveMatch: !!st.liveMatch,
           provider: st.provider, model: st.model, egressIp: st.egressIp, lastProbe: st.lastProbe },
@@ -49,6 +51,17 @@ module.exports = function register(ctx) {
     try {
       const provider = String(b.provider || '');
       if (provider && !llm.PROVIDERS[provider]) return res.status(400).json({ error: '未知供应商：' + provider });
+      // 撤销后台保存的 key：删掉库里的密文 + 撤掉运行时注入值（.env 来源只恢复原值，不删除）
+      if (b.revoke_key) {
+        if (!provider) return res.status(400).json({ error: '撤销 key 需要指定 provider' });
+        await pool.query('DELETE FROM system_config WHERE k=?', [KEYS.api_key]);
+        const revoked = typeof llm.revokeRuntimeKey === 'function' ? llm.revokeRuntimeKey(provider) : false;
+        const keyEnv = (llm.PROVIDERS[provider] || {}).keyEnv || '';
+        await security.logAudit(req, 'admin:llm_key_revoke', '*', 'provider=' + provider);
+        return res.json({ ok: true, revoked, key_env: keyEnv,
+          env_restored: !!(keyEnv && process.env[keyEnv]),
+          enabled: !!llm.ENABLED, runtime_keys: typeof llm.runtimeKeyInfo === 'function' ? llm.runtimeKeyInfo() : [] });
+      }
       const writes = [];
       if (provider) writes.push([KEYS.provider, provider]);
       if (b.model != null) writes.push([KEYS.model, String(b.model).trim()]);

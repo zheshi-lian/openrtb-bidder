@@ -40,15 +40,21 @@
       const d = await r.json().catch(function () { return null; });
       if (!d || !d.stats) { ov.textContent = '我的概览加载失败：接口无数据'; return; }
       const pend = (d.campaigns || []).filter(c => c.review_status === 'pending').length;
-      const why = (!d.stats.impressions)
+      // 2026-12-04 P0：近 7 天与报表/数据台/洞察同源（/api/advertiser/me 的 last7d
+      // 由 adv_kpi 聚合）；累计只作为附加信息单列，不再和「近 7 天」混成一行。
+      const l7 = d.last7d || d.stats;
+      const st = d.stats || {};
+      const why = (!l7.impressions)
         ? ('　※ 曝光为 0 的原因：' + (pend ? (pend + ' 个计划「待审核」（审核在运营审核台 /review.html）') : '计划已可投') +
            '；账户余额为 0 时整户不参拍（先到「账户」页充值）')
         : '';
-      ov.textContent = '我的概览 → 计划数 ' + (d.campaigns || []).length +
-        '｜曝光 ' + d.stats.impressions + '｜花费 ¥' + (+(d.stats.spent_cny || 0)).toFixed(2) +
-        '｜点击 ' + (d.stats.clicks || 0) + '｜转化 ' + (d.stats.conversions || 0) +
-        '｜GMV ¥' + (+(d.stats.gmv || 0)).toFixed(2) +
-        '｜ROAS ' + (d.stats.spent_cny ? (+d.stats.roas).toFixed(2) : '0.00') + why;
+      ov.textContent = '近 7 天（与报表同口径）→ 曝光 ' + l7.impressions +
+        '｜花费 ¥' + (+(l7.spent_cny || 0)).toFixed(2) +
+        '｜点击 ' + (l7.clicks || 0) + '｜转化 ' + (l7.conversions || 0) +
+        '｜CTR ' + (+(l7.ctr || 0)).toFixed(2) + '%' +
+        '｜ROAS ' + (l7.spent_cny ? (+l7.roas).toFixed(2) : '0.00') +
+        '　·　计划 ' + (d.campaigns || []).length +
+        '｜累计曝光 ' + (st.impressions || 0) + '｜累计花费 ¥' + (+(st.spent_cny || 0)).toFixed(2) + why;
     } catch (e) { ov.textContent = '我的概览加载失败：' + e.message; }
   }
 
@@ -161,14 +167,18 @@
     const camps = d.campaigns || [];
     // 清单不能只看"有曝光"：审核、素材、归因、落地页、App ID、品类匹配任一缺失都会 0 曝光。
     // 这里并行取素材库与账号级归因配置，失败不阻塞主清单（按计划字段兜底）。
-    let creatives = [], mmp = null;
+    // 2026-12-04 P1：归因「已配置」≠「已打通」。清单和下方转化自检必须同一口径，
+    // 不再凭 mmp.partner 就打 ✓ —— 否则填了 AppsFlyer 但 Postback 未贴也全绿。
+    let creatives = [], mmp = null, convReadiness = null;
     try {
-      const [rc, rm] = await Promise.all([
+      const [rc, rm, rr] = await Promise.all([
         fetch('/api/creatives').then(function (r) { return r.json(); }).catch(function () { return []; }),
-        fetch('/api/mmp/config').then(function (r) { return r.json(); }).catch(function () { return null; })
+        fetch('/api/mmp/config').then(function (r) { return r.json(); }).catch(function () { return null; }),
+        fetch('/api/campaign/conversion-readiness').then(function (r) { return r.json(); }).catch(function () { return null; })
       ]);
       creatives = Array.isArray(rc) ? rc : [];
       mmp = rm;
+      convReadiness = rr;
     } catch (e) {}
     if (camps.length > 0) checks.push({ ok: true, text: '✓ 已创建投放计划 (' + camps.length + ' 个)' });
     else checks.push({ ok: false, text: '✗ 未创建投放计划 → <a href="/campaigns.html" style="color:#c4b5fd">去创建</a>' });
@@ -182,10 +192,17 @@
     } else {
       checks.push({ ok: false, text: '⚠ 没有已通过素材 / 计划未绑定素材 → <a href="/adv-media.html" style="color:#c4b5fd">去素材库</a>' });
     }
-    const attrReady = !!(mmp && (mmp.partner || mmp.provider)) ||
+    // 三态：已打通（有真实回传）> 管道就绪但待首条回传 > 仅填了配置。
+    // 只填 AppsFlyer 不算打通：preflight.ready 只证明配置齐全，不是收到回传。
+    const convConfigured = !!(convReadiness && convReadiness.preflight && convReadiness.preflight.ready === true);
+    const obs = (convReadiness && convReadiness.observed) || {};
+    const convVerified = convConfigured && ((Number(obs.conversions_30d) || 0) > 0 || (Number(obs.mmp_conversions_30d) || 0) > 0);
+    const attrConfigured = !!(mmp && (mmp.partner || mmp.provider)) ||
       approvedCamp.some(function (c) { return c.attribution_partner && c.attribution_partner !== ''; }) ||
       approvedCamp.some(function (c) { return (c.promotion_type === 'web' || (!c.promotion_type && !c.app_id)) && c.conversion_event; });
-    if (attrReady) checks.push({ ok: true, text: '✓ 归因 / 转化回传已配置（Web 第一方也计入）' });
+    if (convVerified) checks.push({ ok: true, text: '✓ 转化信号已打通（已收到真实回传，ROAS 口径成立）' });
+    else if (convConfigured) checks.push({ ok: false, text: '⚠ 转化管道已配置，但近 30 天没有真实回传 → <a href="/adv-attribution.html" style="color:#c4b5fd">贴 Postback URL 并核对双通道对账</a>；首条回来前 ROAS 不成立' });
+    else if (attrConfigured) checks.push({ ok: false, text: '⚠ 归因仅「已配置」、管道未就绪 → <a href="/adv-attribution.html" style="color:#c4b5fd">补齐 Postback URL 并核对双通道对账</a>' });
     else checks.push({ ok: false, text: '⚠ 未配置归因 / 转化事件 → <a href="/adv-account.html#sec-attribution" style="color:#c4b5fd">去配置</a>（Web 可先用第一方）' });
     const landingReady = approvedCamp.some(function (c) { return /^https?:\/\//i.test(c.landing_url || ''); });
     if (landingReady) checks.push({ ok: true, text: '✓ 落地页已填写（发布前请确认可访问）' });

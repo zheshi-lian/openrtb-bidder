@@ -5,8 +5,10 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8080';
 const crypto = require('crypto');
 
 const post = async (path, payload) => {
+  // 打 /ssp/bid 的探针一律声明测试写入：脚本造的胜出不是真实样本
+  const h = Object.assign({ 'Content-Type': 'application/json' }, path === '/ssp/bid' ? { 'x-test-write': '1' } : {});
   const r = await fetch(BASE + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    method: 'POST', headers: h, body: JSON.stringify(payload)
   });
   const body = await r.json().catch(() => ({}));
   return { status: r.status, body };

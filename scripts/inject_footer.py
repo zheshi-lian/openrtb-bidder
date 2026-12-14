@@ -19,7 +19,7 @@ TARGETS = [
     'pricing.html', 'product-spec.html', 'docs.html', 'sdk-guide.html',
     'dsp.html', 'compliance.html', 'register.html', 'login.html',
     'ai-app-demo.html', 'advertiser-demo.html', 'media-demo.html',
-    'reward-demo.html', 'ai-native-demo.html', 'family-homework.html',
+    'reward-demo.html', 'ai-native-demo.html',
 ]
 TARGETS.append(os.path.join('tool', 'ecpm-score.html'))
 

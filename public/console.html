@@ -394,7 +394,7 @@ var BASE = location.origin;
  if (reconPanel) secObserver.observe(reconPanel, { attributes: true, attributeFilter: ['style'] });
 
  // ── 对账逐行明细──
- function micros(v) { return (Number(v || 0) / 1e6).toFixed(4); }
+ function micros(v) { return (Number(v || 0) / 1e6).toFixed(2); }
  function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
  // ISO 时间 → 本地 'YYYY-MM-DD HH:MM'（2026-11-05 走查：Agent 审计表/对账明细显示原始
  // '2026-11-04T17:30:23.000Z'，与同页已本地化的工单时间格式不一致）
@@ -706,7 +706,7 @@ var BASE = location.origin;
 
 
 </div>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 
 <script src="/domainnav.js?v=78df9f6420"></script>

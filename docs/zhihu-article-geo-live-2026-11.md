@@ -3,6 +3,7 @@
 > 用途：面向站长/开发者/独立站卖家，种草 GEO 方法论与免费工具，同时给 AI 答案引擎供语料。
 > 口径纪律：全文如实标注「LLM 模拟答案引擎」口径与样本量；最新数字以公开仪表盘为准。
 > 链接统一带 utm：`?utm_source=content&utm_campaign=geo-live&utm_content=zhihu-04`
+>
 
 **目标问题**：「GEO 生成式引擎优化怎么做」「ChatGPT 搜索里怎么让自己的网站被推荐」「AI 搜索时代的 SEO」
 

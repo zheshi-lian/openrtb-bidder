@@ -33,15 +33,17 @@ module.exports = function register(ctx) {
   app.get('/api/account/security/summary', AUTH, async (req, res) => {
     const u = req.account.u, t = req.account.t;
     try {
-      const [[a]] = await pool.query('SELECT id,twofa,role,parent_id,invite_status FROM accounts WHERE username=? AND type=? LIMIT 1', [u, t]).catch(() => [[]]);
+      const [[a]] = await pool.query('SELECT id,twofa,role,parent_id,invite_status,producing_mode FROM accounts WHERE username=? AND type=? LIMIT 1', [u, t]).catch(() => [[]]);
       const b = await acctSec.backupCodeStat(u, t);
       const sess = await acctSec.listSessions(u, t);
       const [members] = await pool.query('SELECT id,username,role,invite_status,created_at FROM accounts WHERE parent_id=? AND type=? ORDER BY id DESC', [a && a.id || 0, t]).catch(() => [[]]);
-      const active = (sess || []).filter(s => !Number(s.revoked));
+      const active = (sess || []).filter(s => !Number(s.revoked) && (!s.expires_at || new Date(s.expires_at).getTime() >= Date.now()));
+      const suspectActive = active.filter(s => Number(s.suspect) === 1);
       res.json({
         ok: true, username: u, type: t,
-        twofa: { enabled: Number(a && a.twofa) === 1, backup_codes_remaining: b.remaining, backup_codes_total: b.total },
-        sessions: { total: (sess || []).length, active: active.length, latest: active[0] || null },
+        twofa: { enabled: Number(a && a.twofa) === 1, backup_codes_remaining: b.remaining, backup_codes_total: b.total,
+          required_for_production: Number(a && a.producing_mode) === 1 && Number(a && a.twofa) !== 1 },
+        sessions: { total: (sess || []).length, active: active.length, suspect_active: suspectActive.length, latest: active[0] || null },
         is_member: !!(a && a.parent_id),
         member_role: (a && a.role) || '',
         members: (members || []).map(m => ({ id: m.id, username: m.username, role: m.role, role_name: (MEMBER_ROLES[m.role] || {}).name || m.role, status: m.invite_status, created_at: m.created_at })),
@@ -65,7 +67,8 @@ module.exports = function register(ctx) {
       const rows = await acctSec.listSessions(req.account.u, req.account.t);
       const cur = acctSec.tokenFingerprint(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
       res.json({ ok: true, items: rows.map(r => ({
-        id: r.id, ip: r.ip, ua: r.ua, created_at: r.created_at, last_seen_at: r.last_seen_at,
+        id: r.id, ip: r.ip, ua: r.ua, suspect: !!Number(r.suspect),
+        created_at: r.created_at, last_seen_at: r.last_seen_at,
         revoked: !!Number(r.revoked), expires_at: r.expires_at })),
         note: '当前会话无法在列表中反查令牌原文，故不做 current 标记以避免误判' });
     } catch (e) { res.status(500).json({ error: e.message }); }

@@ -10,7 +10,7 @@
 <!-- 导航三件套：本页已登记进 sitemap 的 units 域，但此前只引了 admin.js —— #ctop / #dirnav
      两个容器都在，却没有脚本去渲染它们，进到这一屏是"没有顶栏、没有三级目录"的裸页
      （verify_nav_ssot 报 sitemap/domainnav/order 全 false）。新增页面必须同批挂三件套。 -->
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <style>
@@ -47,15 +47,15 @@ input,select{background:#13151c;border:1px solid var(--line);color:var(--fg);bor
     <div style="overflow-x:auto">
     <table id="tbl">
       <thead><tr>
-        <th>应用</th><th>PV</th><th>会话</th><th>生成发起</th><th>生成成功</th>
+        <th>应用</th><th>PV</th><th>访客</th><th>生成发起</th><th>生成成功</th>
         <th>解锁点击</th><th>解锁成功</th><th>解锁率</th><th>分享成功</th>
         <th>翻牌互动</th><th>行动卡完成</th><th>连续打卡</th>
-        <th>广告收入 ¥</th><th>单会话收入 ¥</th>
+        <th>广告收入 ¥</th><th>单访客收入 ¥</th>
       </tr></thead>
       <tbody><tr><td colspan="14" class="hint">加载中…</td></tr></tbody>
     </table>
     </div>
-    <p class="hint" style="margin-bottom:0">解锁率 = 解锁成功 ÷ 解锁点击（解锁点击 &lt;10 次不出比率——样本太小只会误导）；单会话收入 = 该应用 product_key 的广告收入 ÷ 去重会话。收入为媒体毛收入（分成前）。</p>
+    <p class="hint" style="margin-bottom:0">解锁率 = 解锁成功 ÷ 解锁点击（解锁点击 &lt;10 次不出比率——样本太小只会误导）；单访客收入 = 该应用 product_key 的广告收入 ÷ 去重访客。<b>访客</b>按 localStorage 里的稳定浏览器 ID 去重（同一人换浏览器/清缓存算新访客），不是会话数。收入为媒体毛收入（分成前）。</p>
   </div>
 
   <div class="card">
@@ -71,10 +71,10 @@ input,select{background:#13151c;border:1px solid var(--line);color:var(--fg);bor
   </div>
 
   <div class="card">
-    <h3 style="margin-top:0">日级趋势（会话 / 生成成功）</h3>
+    <h3 style="margin-top:0">日级趋势（访客 / 生成成功）</h3>
     <div style="overflow-x:auto">
     <table id="dtab">
-      <thead><tr><th>日期</th><th>应用</th><th>会话</th><th>生成成功</th></tr></thead>
+      <thead><tr><th>日期</th><th>应用</th><th>访客</th><th>生成成功</th></tr></thead>
       <tbody><tr><td colspan="4" class="hint">加载中…</td></tr></tbody>
     </table>
     </div>
@@ -139,7 +139,7 @@ async function loadReport(){
     const tot = rows.reduce((a,x)=>({pv:a.pv+x.pv,sess:a.sess+x.sessions,rev:a.rev+x.ad_revenue_cny}),{pv:0,sess:0,rev:0});
     document.getElementById('kpi').innerHTML =
       '<div><b>'+fmtN(tot.pv)+'</b><span>7 日 PV（全部应用）</span></div>'+
-      '<div><b>'+fmtN(tot.sess)+'</b><span>7 日会话</span></div>'+
+      '<div><b>'+fmtN(tot.sess)+'</b><span>'+fmtN(d.days||7)+' 日访客（去重浏览器）</span></div>'+
       '<div><b>'+fmtC(tot.rev)+'</b><span>7 日广告收入 ¥（毛收入）</span></div>'+
       '<div><b>'+fmtN((d.apps||[]).length)+'</b><span>注册应用数</span></div>';
     const tb = document.querySelector('#tbl tbody');
@@ -198,7 +198,7 @@ async function regApp(){
 }
 loadReport(); loadApps();
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script src="/tablepager.js?v=08294183e1"></script>

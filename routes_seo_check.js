@@ -22,6 +22,7 @@
 const dns = require('dns');
 const lookup = dns.promises.lookup;
 const landingHealth = require('./landing_health');
+const contentExtract = require('./content_extract');
 
 const TIMEOUT_MS = 8000;
 const MAX_BYTES = 512 * 1024;
@@ -149,7 +150,7 @@ function audit(url, res) {
     checks.push({ name, pass, weight, score: pass ? 100 : 0, msg: pass ? okMsg : badMsg });
   };
 
-  add('页面可达', res.status >= 200 && res.status < 300, 15,
+  add('页面可达', res.status >= 200 && res.status < 300, 12,
     'HTTP ' + res.status + '，' + res.ms + 'ms',
     'HTTP ' + res.status + '（不是 200，抓取/体检结果可能不完整）');
 
@@ -160,7 +161,7 @@ function audit(url, res) {
 
   const desc = pick(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) ||
     pick(html, /<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i);
-  add('描述 description', desc.length >= 50 && desc.length <= 170, 10,
+  add('描述 description', desc.length >= 50 && desc.length <= 170, 8,
     'description ' + desc.length + ' 字',
     'description 缺失或过短/过长（建议 50~170 字）；AI 答案引擎主要引用这段');
 
@@ -179,7 +180,7 @@ function audit(url, res) {
 
   const imgs = html.match(/<img\b[^>]*>/gi) || [];
   const withAlt = imgs.filter((t) => /\balt=["'][^"']+["']/i.test(t)).length;
-  add('图片 alt', imgs.length === 0 || withAlt / imgs.length >= 0.8, 6,
+  add('图片 alt', imgs.length === 0 || withAlt / imgs.length >= 0.8, 5,
     imgs.length ? ('图片 ' + imgs.length + ' 张，带 alt ' + withAlt + ' 张') : '无图片',
     '图片 ' + imgs.length + ' 张，仅 ' + withAlt + ' 张带 alt（建议 ≥80%）');
 
@@ -191,19 +192,25 @@ function audit(url, res) {
     '脚本占 HTML ' + (ratio * 100).toFixed(0) + '%（>50% 时抓取器容易只看到脚本，读不到正文）');
 
   const canonical = pick(html, /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
-  add('canonical 规范链接', !!canonical, 6, canonical.slice(0, 80), '未声明 canonical，重复内容容易分散权重');
+  add('canonical 规范链接', !!canonical, 4, canonical.slice(0, 80), '未声明 canonical，重复内容容易分散权重');
 
   const noindex = /<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(html);
-  add('未被 noindex 屏蔽', !noindex, 10, '允许收录', '页面带 noindex，搜索引擎不会收录（确认这不是误配）');
+  add('未被 noindex 屏蔽', !noindex, 8, '允许收录', '页面带 noindex，搜索引擎不会收录（确认这不是误配）');
+
+  // 2026-12-03：从「脚本占比」代理指标升级为真去噪 + 段落判定
+  const quotable = contentExtract.analyze(html);
+  add('可整段引用的正文', quotable.pass, 10,
+    quotable.paragraphs + ' 段正文 / ' + quotable.quotable_blocks + ' 段可引用 / ' + quotable.data_points + ' 个数据点',
+    quotable.reasons.join('；') || '正文缺少可整段引用的段落');
 
   const total = checks.reduce((s, c) => s + c.weight, 0);
   const got = checks.reduce((s, c) => s + c.weight * (c.score / 100), 0);
   const finalScore = total ? Math.round((got / total) * 100) : 0;
 
   const suggestions = checks.filter((c) => !c.pass).map((c) => c.name + '：' + c.msg);
-  if (!suggestions.length) suggestions.push('各项检查均通过；想再提升就往"结构化数据 + 可被直接引用的段落式正文"上加。');
+  if (!suggestions.length) suggestions.push('各项检查均通过；正文已具备可整段引用的结构，继续保持数据点更新。');
 
-  return { url, finalScore, suggestions, checks, status: res.status, ms: res.ms };
+  return { url, finalScore, suggestions, checks, quotable, score_version: 2, status: res.status, ms: res.ms };
 }
 
 /* 门户文件探测三态（2026-11-12 自吃狗粮整改）：
@@ -459,6 +466,7 @@ module.exports = function (ctx) {
 // 2026-10-27：防护原语同时导出，供其他「抓用户任意 URL」的端点复用（webhook test 等）——
 // 防护逻辑只允许有一份，复制一份就会出现某个新端点忘带护栏。
 module.exports.safeUrl = safeUrl;
+module.exports.audit = audit;   // 纯函数，供 GEO 回归直接验证权重与正文判定
 module.exports.parseAiCrawlerAccess = parseAiCrawlerAccess;
 module.exports.AI_CRAWLERS = AI_CRAWLERS;   // 入站来访台账（server.js UA 中间件）复用同一份名单——勿另抄一份
 module.exports.hostAllowed = hostAllowed;

@@ -215,7 +215,8 @@ const OUT = { ts: TS, ts_iso: new Date(TS).toISOString(), config: { N, QN } };
       imp: [{ id: impId, bidfloor: 0.5, banner: { w: fmt === 'banner' ? 320 : 320, h: fmt === 'banner' ? 50 : 480 },
         ext: { ad_type: fmt, cat, publisher: PUB_DOMAIN, ad_unit_id: units[fmt] || '' } }],
       app: { bundle: 'com.bench.pmf', name: 'BenchApp' } };
-    const r = await api('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': d.ip }, body: JSON.stringify(body) });
+    // 走查里的成交都是脚本造的：带 x-test-write，落 is_test=1，不进训练样本
+    const r = await api('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': d.ip, 'x-test-write': '1' }, body: JSON.stringify(body) });
     d2.lat.push(r.ms);
     const bid = r.body && r.body.seatbid && r.body.seatbid[0] && r.body.seatbid[0].bid && r.body.seatbid[0].bid[0];
     if (!bid) {

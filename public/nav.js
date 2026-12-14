@@ -219,6 +219,8 @@ window.__APPLINK_DEMO = {
       { href: '/openapi.html', label: 'API 目录（自动生成）' },
       { href: '/help.html', label: '帮助中心 · 工单 Help & Tickets' },
       { href: '/status.html', label: '服务状态 Status' },
+      { href: '/about.html', label: '关于本站 About' },
+      { href: '/contact.html', label: '联系我们 Contact' },
       { href: '/privacy.html', label: '隐私政策 Privacy' },
       { href: '/terms.html', label: '服务条款 Terms' },
     ]},

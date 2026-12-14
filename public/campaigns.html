@@ -41,7 +41,14 @@
 .preflight-list li.info{color:#9aa0ad}
 .modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(3,8,20,.62);padding:20px}
 .modal-content{background:#15171f;border:1px solid #343946;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);width:100%;max-height:88vh;overflow:auto}
-.modal-content h2{margin-top:0}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
+.modal-content h2{margin-top:0}
+/* 2026-12-04 P2：40+ 字段按动作分组，标题说明「这一步在决定什么」，不用工程编号。 */
+.form-sec{margin:16px 0 8px;padding:7px 11px;border-left:3px solid #8b5cf6;background:rgba(139,92,246,.07);border-radius:0 6px 6px 0;font-size:12px;color:#c4b5fd;font-weight:600;letter-spacing:.02em}
+.form-sec small{font-weight:400;color:#9aa0ad;margin-left:8px}
+.secjump{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.secjump a{font-size:11.5px;color:#c4b5fd;text-decoration:none;border:1px solid #343946;border-radius:999px;padding:3px 9px;background:#12141a}
+.secjump a:hover{border-color:#8b5cf6;background:rgba(139,92,246,.12)}
+.termnote{font-size:12px;color:#9aa0ad;margin:0 0 8px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
 <body>
 
@@ -49,7 +56,7 @@
 <div id="dirnav" class="dirnav"></div>
 <!-- 主标题只放【页面在目录里的名字】：括号里那截已经在 hint 里说了一遍，
  标题再写一遍会让一排标题长短不齐，且目录 pill 与页头名字对不上。 -->
-<header><b>广告系列 Campaigns</b><span class="hint">建计划 / 预算与出价 / 定向 / 创意组；开通清单见「开投准备 → 投放检查」</span></header>
+<header><b>广告系列 Campaigns</b><span class="hint">建广告系列 / 预算与出价 / 定向 / 素材；开通清单见「开投准备 → 投放检查」</span></header>
 <div class="wrap">
  <div id="profile-banner">
  <b>📋 完善账户资料</b>：您尚未填写公司名称、统一社会信用代码、落地页等业务信息。<a href="/adv-account.html">立即补全 →</a>（不阻塞建计划与投放）
@@ -91,10 +98,16 @@
  <button type="button" class="btn ghost" style="font-size:12px;padding:2px 10px;margin-left:6px" onclick="restoreDraft()">恢复草稿</button>
  <button type="button" class="btn ghost" style="font-size:12px;padding:2px 10px" onclick="discardDraft()">丢弃</button>
  </div>
+ <div class="secjump">
+<a href="#fsec1">1 基本信息</a><a href="#fsec2">2 推广对象</a><a href="#fsec3">3 预算排期</a><a href="#fsec4">4 转化归因</a><a href="#fsec5">5 形态出价</a><a href="#fsec6">6 定向</a><a href="#fsec7">7 受众频控</a><a href="#fsec8">8 投放节奏</a><a href="#fsec9">9 素材落地页</a><a href="#fsec10">10 联调预检</a>
+</div>
+<details class="termnote"><summary>术语对照（本平台统一叫法）</summary><div style="margin-top:5px">广告系列（Campaign）= 一组投放设置；历史页面里的「计划」是同一件事的旧叫法。素材 = 广告创意（Creative）；「活动」只用于运营活动，不是广告系列。</div></details>
+<div class="form-sec" id="fsec1">1 · 基本信息 <small>一个广告系列 = 一个推广目标；名称只给你自己看</small></div>
  <div class="row">
- <div><label>活动名称</label><input id="name" value="新客-Web工具测试" oninput="updatePreflight()"></div>
+ <div><label>广告系列名称</label><input id="name" value="新客-Web工具测试" oninput="updatePreflight()"></div>
  <div><label>广告主</label><input id="adv" value="MyBrand"></div>
  </div>
+ <div class="form-sec" id="fsec2">2 · 推广对象与品类 <small>先决定「推什么」，再决定「投给谁」</small></div>
  <div class="panel" id="promoBox" style="border-color:#2a2e3a;background:#13151c;padding:12px 14px;margin-bottom:12px">
  <div class="row" style="margin-bottom:0">
  <div style="flex:1.15">
@@ -174,6 +187,7 @@
       <div class="hint" style="margin-top:3px;line-height:1.7">默认<b>不限</b>＝所有品类的库存都能投，先跑起来再说。<br>选定某一品类后，只会投<b>同品类</b>的媒体库存——收窄会减少曝光；若该品类暂时没有对应库存，曝光会明显变少甚至为 0。不确定就保持「不限」。<br><span id="catIabHint" style="color:#34d399"></span><br><span id="catCoverage" style="line-height:1.7"></span></div>
  </div>
  </div>
+ <div class="form-sec" id="fsec3">3 · 预算与排期 <small>决定「花多少、什么时候花」</small></div>
  <div class="row">
  <div><label>预算(元)</label><input id="budget" type="number" value="2000" min="0.01" step="0.01" oninput="updateBudgetForecast(); updatePreflight()"></div>
  <div><label>日预算(元, 0=不限)</label><input id="dailylimit" type="number" value="0" min="0" step="0.01" oninput="updateBudgetForecast(); updatePreflight()"></div>
@@ -183,6 +197,7 @@
  <div><label>⭐ 开始日期</label><input id="start_date" type="date" onchange="updatePreflight()"></div>
  <div><label>⭐ 结束日期（留空=不限）</label><input id="end_date" type="date" onchange="updatePreflight()"></div>
  </div>
+ <div class="form-sec" id="fsec4">4 · 转化目标与归因 <small>选 CPA / ROAS 目标时必须先有转化事件；只跑曝光可跳过</small></div>
  <div class="row">
  <div><label>⭐ 转化事件（Conversion Event）</label><select id="event_type" onchange="onEventChange()">
  <option value="" selected>未配置（仅 CPM 目标可用）</option>
@@ -196,6 +211,7 @@
  </select>
  <input id="event_custom" placeholder="自定义事件名，如 astro_generate" style="display:none;margin-top:6px" oninput="updatePreflight()">
  <div class="hint" id="eventHint" style="margin-top:3px">冷启动可先留空只跑 CPM；要优化转化时再选事件。</div>
+<label style="margin:6px 0 0;font-weight:400;font-size:12px;color:#9aa0ad;cursor:pointer"><input type="checkbox" id="ackNoEvent" onchange="updatePreflight()"> 我确认只投曝光，暂不接转化事件（不优化 CPA/ROAS）</label>
  </div>
  <!-- 归因合作方枚举全站统一（此前建计划只有 3 家、账户页少了 Kochava/Tenjin，
  在一个页面配了 Kochava，另一个页面不认 → 值被静默丢弃） -->
@@ -213,8 +229,9 @@
  <div class="hint" id="attributionHint" style="margin-top:3px">Web 选「无第三方」；SKAN 仅用于 iOS App。</div>
  </div>
  </div>
+ <div class="form-sec" id="fsec5">5 · 广告形态与出价 <small>决定「以什么形式出现、愿付多少钱」</small></div>
  <div class="row">
- <div><label>⭐ 计划形态白名单（可多选）<span class="hint" style="font-weight:400"> · 空选=不限，跟随绑定素材的形态；选定后本计划只投这些形态（2026-10-30 接通：此前该下拉是幽灵字段，选了不落库）</span></label><select id="ad_type" multiple size="4" onchange="onAdTypeChange()" title="按住 Ctrl/Cmd 多选；留空 = 不限形态">
+ <div><label>⭐ 广告形态白名单（可多选）<span class="hint" style="font-weight:400"> · 空选=不限，跟随绑定素材的形态；选定后本广告系列只投这些形态</span></label><select id="ad_type" multiple size="4" onchange="onAdTypeChange()" title="按住 Ctrl/Cmd 多选；留空 = 不限形态">
  <optgroup label="通用形态">
  <option value="rewarded" selected>激励视频（Rewarded）· 变现主形态</option>
  <option value="interstitial">插屏（Interstitial）</option>
@@ -259,6 +276,7 @@
  <div id="playableHint" class="hint" style="display:none;padding:10px;background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.2);border-radius:8px;margin-bottom:12px">
  💡 <b>试玩广告说明</b>：用户上传 HTML5 试玩素材（ZIP 包），用户在广告位内直接试玩游戏片段。建议文件大小 ≤ 2MB（与素材库后端强制上限一致），首屏加载 ≤ 3 秒。适合游戏、电商、工具类 App 的转化场景（实际效果以 A/B 实测为准）。
  </div>
+ <div class="form-sec" id="fsec6">6 · 定向 <small>收窄会减少曝光；不确定就留空，默认不限</small></div>
  <div class="row">
  <div><label>定向国家（决定投给谁）</label>
  <input id="geo" list="geoList" placeholder="CN / US / JP…（留空=不限）" oninput="onGeoChange()">
@@ -273,8 +291,8 @@
  </datalist>
  <div class="hint" style="margin-top:3px">竞价按此过滤；留空 = 不限国家。</div>
  </div>
- <div><label>计划国家（仅报表分组）</label><input id="country" placeholder="留空=跟随定向国家" oninput="onCountryInput()">
- <div class="hint" style="margin-top:3px">只影响报表国家维度和内部审核，不参与竞价过滤。</div>
+ <div><label style="color:#9aa0ad;font-weight:400">报表国家（不影响投放）</label><input id="country" placeholder="留空 = 跟随定向国家" oninput="onCountryInput()" style="opacity:.75">
+ <div class="hint" style="margin-top:3px">仅用于报表分组与内部审核，<b>不参与竞价过滤</b>；一般留空即可。</div>
  </div>
  </div>
  <div class="row">
@@ -339,6 +357,7 @@
  <div id="tuHint" style="margin-top:2px;font-size:12px;color:#9aa0ad">正在读取可投单元…</div>
  </div>
  </div>
+ <div class="form-sec" id="fsec7">7 · 受众与频控 <small>决定「不投给谁、对同一个人投几次」</small></div>
  <div class="row">
  <div style="flex:1"><label>⭐ 排除受众（Exclusion Audience）</label>
  <div style="display:flex;gap:16px;padding-top:6px;flex-wrap:wrap">
@@ -354,11 +373,12 @@
  <span style="font-size:12px;color:#9aa0ad">最多</span><input id="fcTimes" type="number" min="0" value="0" style="width:70px" oninput="updatePreflight()">
  <span style="font-size:12px;color:#9aa0ad">次 / 每</span><input id="fcHours" type="number" min="1" value="24" style="width:70px" oninput="updatePreflight()">
  <span style="font-size:12px;color:#9aa0ad">小时 · 维度</span>
- <select id="fcScope" style="width:auto"><option value="device">按设备</option><option value="user">按用户</option><option value="campaign">全 campaign</option><option value="creative">按创意</option></select>
+ <select id="fcScope" style="width:auto"><option value="device">按设备</option><option value="user">按用户</option><option value="campaign">全广告系列</option><option value="creative">按创意</option></select>
  </div>
  <div class="hint" style="margin-top:2px">0 次 = 不限。例：3 次 / 24 小时 = 每设备每天最多 3 次；频控在竞价侧生效，超限不参竞。</div>
  </div>
  </div>
+ <div class="form-sec" id="fsec8">8 · 投放节奏 <small>预算是匀速花、尽快花，还是按星期几/小时精细控制</small></div>
  <div class="row">
  <div style="flex:1"><label>⭐ 投放节奏 Pacing</label><select id="pacing_mode">
  <option value="SMOOTH">SMOOTH - 匀速投放</option>
@@ -373,6 +393,7 @@
  <!-- 素材选择：以「我的素材」为唯一主体（反馈③：兜底 HTML 是写死的默认文本、只能靠粘贴，等于没有选择）。
  过去并排放「多素材 A/B（多选）」+「素材库创意（单选）」两个控件，再加一个兜底 textarea，
  用户不知道该动哪一个；现在只留一个多选列表并自动预选首支已审素材，兜底 HTML 降级为可选。 -->
+ <div class="form-sec" id="fsec9">9 · 素材与落地页 <small>决定「广告长什么样、点了去哪」；没有素材不会参拍</small></div>
  <div style="border:1px solid #343946;border-radius:10px;padding:10px 12px;background:#12141a;margin:8px 0">
  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
  <label style="margin:0;font-weight:600">⭐ 我的素材（从素材库选择；多选 = A/B 自动优选 + 疲劳度降权）</label>
@@ -411,6 +432,7 @@
  <div class="hint" style="margin:-4px 0 10px">广告按 <b>CPM 曝光</b> 计费，但效果数据来自「点击」：这里留空或素材没带链接 → 点了不跳转、点击不计数，CTR 与转化全为 0，优化没有输入。<b>一定要填真实可访问的 http(s) 地址</b>。</div>
  <label>兜底创意 HTML（可选 · 仅当上面没选任何素材时才下发，一般不用改）</label><textarea id="creative" rows="2" oninput="updatePreflight();updateCreativePreview()">&lt;div style="padding:10px;background:#9b59b6;color:#fff;border-radius:6px"&gt;下载即领福利&lt;/div&gt;</textarea>
  <div class="hint" style="margin:-4px 0 10px">它只是技术兜底（流量进来时有东西可渲染），<b>不能当作素材</b>：没有素材的计划不会参拍。试玩素材请先到 <a href="/adv-media.html" style="color:#c4b5fd">素材库 → 创意自动化</a> 生成并存库。</div>
+ <div class="form-sec" id="fsec10">10 · 联调与投放前检查 <small>联调可用沙箱；真实投放会以平台/账号授权为准</small></div>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:12px;margin:8px 0">
  <div><label style="display:block;margin-bottom:3px">⭐ 自测沙箱（测试链路不扣费）</label>
  <select id="sandbox" style="width:100%">
@@ -441,7 +463,7 @@
  <div class="hint" style="margin-top:7px;font-size:11.5px">前端检查只是提前拦截；服务端仍会做合规预检、去重、审核与账号权限校验。</div>
  </div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
- <button id="createBtn" onclick="createCampaign()">创建 Campaign</button>
+ <button id="createBtn" onclick="createCampaign()">创建广告系列</button>
  <button type="button" class="btn ghost" onclick="applyToolTemplate()">⚡ Web 工具模板</button>
  <button type="button" class="btn ghost" onclick="updatePreflight(true)">重新检查</button>
  <button type="button" class="btn ghost" onclick="openImport()">📥 一键导入 CSV</button>
@@ -450,7 +472,7 @@
 
  <div class="hint" id="llmhint"></div>
 
- <h2 style="margin-top:24px">已有 Campaign</h2>
+ <h2 style="margin-top:24px">已有广告系列</h2>
  <div class="hint" style="margin:-2px 0 10px">「投放状态」是单一真源：已驳回 / 待审核 / 预算耗尽 / 已暂停 / 待完善（缺素材，不会参拍）/ 投放中，
  处理按钮就在同一格内；「投放环境」格可切换沙箱 ⇄ 生产；看数据点行内「📊报表」（<b>报表 Reports → 分维度报表</b>，已按该计划过滤）。</div>
  <!-- 审核透明度（SLA）：队列数与近 30 天平均审核时长实时拉取，等待不再是黑箱 -->
@@ -486,7 +508,7 @@
 <div id="editModal" class="modal" style="display:none">
  <div class="modal-content" style="max-width:820px;max-height:88vh;overflow:auto">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
- <h2 style="font-size:16px;font-weight:600" id="editTitle">编辑 Campaign</h2>
+ <h2 style="font-size:16px;font-weight:600" id="editTitle">编辑广告系列</h2>
  <button type="button" class="btn ghost" onclick="closeEdit()">✕</button>
  </div>
  <input type="hidden" id="editId">
@@ -546,7 +568,7 @@
  <option value="device">按设备（同设备限次）</option>
  <option value="user">按用户（登录 ID）</option>
  <option value="creative">按创意（同素材限次）</option>
- <option value="campaign">全 campaign（全局限次）</option></select></div>
+ <option value="campaign">全广告系列（全局限次）</option></select></div>
  <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">落地页 landing_url</label><input id="e_landing" placeholder="https://example.com" style="width:100%"></div>
  <div style="grid-column:1 / -1"><label style="display:block;margin-bottom:3px">兜底创意 HTML（未绑定素材库创意时下发）</label><textarea id="e_creative_html" rows="3" style="width:100%"></textarea></div>
  <div><label style="display:block;margin-bottom:3px">自测沙箱（测试链路不扣费）</label><select id="e_is_test" style="width:100%"><option value="0">否 · 真实投放</option><option value="1">是 · 仅测试链路</option></select></div>
@@ -575,7 +597,7 @@
 <div id="importModal" class="modal" style="display:none">
  <div class="modal-content" style="max-width:980px">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
- <h2 style="font-size:16px;font-weight:600;margin:0">📥 一键导入 Campaign（CSV）</h2>
+ <h2 style="font-size:16px;font-weight:600;margin:0">📥 一键导入广告系列（CSV）</h2>
  <button type="button" class="btn ghost" onclick="closeImport()">✕</button>
  </div>
  <div class="hint" style="font-size:12px;line-height:1.8;margin-bottom:12px">
@@ -680,7 +702,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  else document.body.insertBefore(panel, document.body.firstChild);
  panel.scrollIntoView({ block: 'center', behavior: 'smooth' });
  }
- // 审核透明度（SLA）：「已有 Campaign」表头下常驻一行——当前待审队列 + 近 30 天平均审核时长。
+ // 审核透明度（SLA）：「已有广告系列」表头下常驻一行——当前待审队列 + 近 30 天平均审核时长。
  // 拉不到（未登录/老库缺列）就静默隐藏，绝不放假数字。
  async function loadSlaHint(){
  try {
@@ -1326,7 +1348,13 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  }
  if(goal !== 'CPM' && !event) errors.push('CPA / oCPI / ROAS 目标必须选择转化事件');
  if(document.getElementById('event_type').value === '__custom' && !/^[a-z][a-z0-9_]{1,31}$/.test(event)) errors.push('自定义事件名需为小写字母/数字/下划线（2-32 位）');
- if(goal === 'CPM' && !event) warnings.push('CPM 目标未配置转化事件：只能按曝光优化，无法回传转化');
+ // 2026-12-04 P2：默认 CPM + 转化事件未配置此前只给 ⚠，用户建完才发现 ROAS 永远为 0。
+// 现在必须显式确认「只投曝光」才放行；想优化 CPA/ROAS 的会被引导回去选事件。
+if(goal === 'CPM' && !event) {
+ const ack = document.getElementById('ackNoEvent');
+ if (ack && ack.checked) warnings.push('CPM 目标未配置转化事件：仅按曝光优化，CPA / ROAS 无法计算');
+ else errors.push('CPM 目标未配置转化事件：请先选转化事件，或勾选「我确认只投曝光」再创建');
+}
  // ── 定向收窄提示 ──
  // 原则：定向字段默认应当"能投出去"，收窄是广告主主动做的选择。
  // 但收窄必须有代价提示：否则填完定向遇到 0 曝光，广告主不知道是自己收窄造成的，
@@ -1494,7 +1522,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  var btn = document.getElementById('createBtn') || document.querySelector("button[onclick=\"createCampaign()\"]");
  if (btn && btn.disabled) return;
  const name = document.getElementById("name").value.trim();
- if (!name) { UI.toast("请填写计划名称","err"); return; }
+ if (!name) { UI.toast("请填写广告系列名称","err"); return; }
  // P0：先跑一次与 UI 同源的预检，避免"填完点创建才被服务端一句 400 打回"。
  const pf = updatePreflight();
  if (pf && pf.errors.length) { UI.toast("还有阻塞项：" + pf.errors[0], "err"); return; }
@@ -1554,7 +1582,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  }
  });
  const d = await r.json().catch(()=>({}));
- if (btn) btn.textContent = "创建 Campaign";
+ if (btn) btn.textContent = "创建广告系列";
  // 未登录的演示模式：明确告知"没有提交"，绝不伪造成功
  if (r.__demo) { UI.toast("演示模式（未登录）：计划未提交到平台。请登录广告主账号后再创建。","warn"); return; }
  if (!r.ok || (!d.ok && !d.duplicate)) {
@@ -1593,10 +1621,10 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  load(); loadCreatives();
  } catch (e) {
  UI.toast(e.message||"创建请求失败","err");
- if (btn) btn.textContent = "创建 Campaign";
+ if (btn) btn.textContent = "创建广告系列";
  } finally {
  // 之前只在成功路径改文案、忘记恢复 disabled：创建一次后按钮永久变灰（页面不刷新就等于锁死）。
- if (btn) { btn.disabled = false; btn.textContent = "创建 Campaign"; }
+ if (btn) { btn.disabled = false; btn.textContent = "创建广告系列"; }
  }
  }
  // ══════════════════════════════════════════════════════════════════════
@@ -1762,7 +1790,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  editPromoDirty = false;
  bindPromoDirtyOnce();
  $('editId').value = c.id;
- $('editTitle').textContent = '编辑 Campaign #'+c.id + (c.name ? ' · ' + c.name : '');
+ $('editTitle').textContent = '编辑广告系列 #'+c.id + (c.name ? ' · ' + c.name : '');
  $('e_name').value = c.name || '';
  $('e_adv').value = c.advertiser || '';
  $('e_budget').value = (c.budget_cny || 0).toFixed(2);
@@ -2052,7 +2080,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  '<button class="ai-use" data-i="'+i+'" style="margin-top:8px;background:#34d399;color:#0c0d12;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font:inherit;font-weight:700">采用这条</button>'+
  '</div>').join('');
  box.innerHTML='<div style="font-size:15px;font-weight:700;color:#eceef2;margin-bottom:6px">AI 创意建议</div>'+
- '<div class="hint" style="margin-bottom:8px">「采用」= 回填活动名称 + 意图标签；兜底创意 HTML 会按标题/CTA 重建（素材库创意优先）。</div>'+rows+
+ '<div class="hint" style="margin-bottom:8px">「采用」= 回填广告系列名称 + 意图标签；兜底创意 HTML 会按标题/CTA 重建（素材库创意优先）。</div>'+rows+
  '<div style="display:flex;justify-content:flex-end;margin-top:12px"><button id="ai-close" style="background:#1e2129;color:#eceef2;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit">关闭</button></div>';
  overlay.appendChild(box); document.body.appendChild(overlay);
  const close=()=>{ if(overlay.parentNode) overlay.parentNode.removeChild(overlay); };
@@ -2224,7 +2252,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  if (c.conversion_event) cfgBits.push("转化:" + c.conversion_event);
  if (c.attribution_partner) cfgBits.push("归因:" + c.attribution_partner);
  const cfgCell = cfgBits.length ? cfgBits.join(" · ") : '<span style="color:#7f8c8d">默认（匀速/不限）</span>';
- tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td class="campname" data-cid="${c.id}">${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${_archView ? '<span class="seg">🗄 已归档</span>' : stateCell(c)}</td><td>${_archView ? '' : envCell(c)}</td><td>${_archView ? '<button onclick="archiveCampaign('+c.id+',0)">↩ 恢复</button>' : '<a href="/adv-report.html?cid=${c.id}#card-perf" style="color:#c4b5fd;text-decoration:none" title="在「报表 Reports → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid=${c.id}" style="color:#c4b5fd;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button> <button onclick="archiveCampaign(${c.id},1)" title="归档：从列表与竞价下线，报表数据保留；可在筛选「已归档」恢复">🗄归档</button>'}</td>`; tr.className = hl ? "camp-new" : "";
+ tr.innerHTML=`<td><input type="checkbox" class="campck" value="${c.id}"> ${c.id}</td><td class="campname" data-cid="${c.id}">${c.name}</td><td>${c.advertiser}</td><td>${c.budget_cny.toFixed(2)}</td><td>${c.target_cpm_cny.toFixed(2)}<br><span style="color:#7f8c8d">底价:${(c.bid_floor_cny||0).toFixed(2)}</span></td><td>${c.country||"*"}</td><td>${c.app_category||"*"}</td><td>${c.intent_tags}</td><td>${c.goal_type||"CPM"}</td><td>${c.geo_country||"*"}<br><span style="color:#7f8c8d">设备:${dtLabel}</span><br><span style="color:#7f8c8d">OS:${osLabel}</span><br><span style="color:#7f8c8d">${c.retarget?("再营销:"+c.retarget_window_days+"天"):"拉新"}${c.lookalike?" +Lookalike":""}</span>${c.interest_target?("<br><span style=\"color:#7f8c8d\">兴趣:"+c.interest_target+"</span>"):""}</td><td style="font-size:11px">${cfgCell}</td><td>${crCell(c)}</td><td>${prof}</td><td>${_archView ? '<span class="seg">🗄 已归档</span>' : stateCell(c)}</td><td>${_archView ? '' : envCell(c)}</td><td>${_archView ? '<button onclick="archiveCampaign('+c.id+',0)">↩ 恢复</button>' : '<a href="/adv-report.html?cid='+c.id+'#card-perf" style="color:#c4b5fd;text-decoration:none" title="在「报表 Reports → 分维度报表」里看这条计划的明细数据">📊报表</a> <a href="/growth-workbench.html#cid='+c.id+'" style="color:#c4b5fd;text-decoration:none" title="目标工作台：看/开关自动出价、模拟上下文出价乘数、执行预算调优（留审计）">⚡出价</a> <button onclick="diagCampaign(${c.id})" title="逐项检查这条计划为什么没量 / 没扣费">🔍诊断</button> <button onclick="duplicateCampaign(${c.id})" title="复制这条计划（定向/出价/排期 + 素材副本），新计划默认暂停">⧉复制</button> <button onclick="editCampaign(${c.id})" style="background:#f5a623;color:#fff;border-color:#f5a623">✎编辑</button> <button onclick="reExtract(${c.id},this)">LLM重抽</button> <button onclick="archiveCampaign(${c.id},1)" title="归档：从列表与竞价下线，报表数据保留；可在筛选「已归档」恢复">🗄归档</button>'}</td>`; tr.className = hl ? "camp-new" : "";
  tb.appendChild(tr); });
  var _cc = document.getElementById('campCount');
  if (_cc) _cc.textContent = '显示 ' + _shown + ' / 共 ' + list.length + ' 条'
@@ -2685,7 +2713,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
  }catch(e){}
  }
  // ══════════════════════════════════════════════════════════════════════
- // 一键导入 Campaign（CSV）— 需求④
+ // 一键导入广告系列（CSV）— 需求④
  // 流程：选文件/粘贴 → POST /api/campaigns/import/preview（服务端映射+校验，不写库）
  // → 表格化预览（映射列 / 未识别列 / 逐行错误）→ 确认后逐行走 POST /api/campaign。
  // 纪律：没有"服务端批量建计划"端点；合规预检 / 去重 / 审核 / 扣费校验全部复用创建接口。
@@ -3063,7 +3091,7 @@ if (typeof window.$ !== 'function') { window.$ = function (id) { return document
 
 
 </div>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>

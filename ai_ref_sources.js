@@ -39,6 +39,9 @@ const SEARCH_HOSTS = [
   'duckduckgo.com', 'yandex.com',
 ];
 
+// 品牌词（「知乎不放链接」场景的搜索归因：用户搜品牌词 → 搜索结果页进入）
+const BRAND_TERMS = ['applink', 'dellai', 'app link'];
+
 // 自有域名（站内跳转不算外部引荐）
 const SITE_HOSTS = ['dellai.xyz', 'ai-zodiac-app.vercel.app'];
 
@@ -102,13 +105,34 @@ function classifyRef(input) {
   return { kind: 'other', provider: '', opaque: false, matched_by: 'referrer' };
 }
 
+/**
+ * 品牌词搜索归因：referrer 是传统搜索引擎且查询词含品牌词 → 'brand_search'。
+ * 知乎回答不放外链，用户只能搜品牌词过来；这一路不算 AI 引荐，也不混进「直接访问」。
+ * 搜索引擎常裁剪 query（HTTPS / 隐私模式），命中不到时返回空串，不造假。
+ */
+function brandFromRef(ref) {
+  const host = hostOf(ref);
+  if (!inHosts(host, SEARCH_HOSTS)) return '';
+  let q = '';
+  try {
+    const u = new URL(String(ref));
+    for (const k of ['wd', 'q', 'query', 'keyword', 'word']) {
+      const v = u.searchParams.get(k);
+      if (v) { q = v.toLowerCase(); break; }
+    }
+  } catch (e) { /* 畸形 URL 按无查询词处理 */ }
+  if (!q) return '';
+  return BRAND_TERMS.some((t) => q.includes(t)) ? 'brand_search' : '';
+}
+
 /** 埋点落库用：把 referrer 反推成可计量的 utm_source。无法判定返回空串（不造假）。 */
 function aiUtmFromRef(ref) {
   const c = classifyRef({ referrer: ref });
-  return c.kind === 'ai' ? 'ai:' + c.provider : '';
+  if (c.kind === 'ai') return 'ai:' + c.provider;
+  return brandFromRef(ref);
 }
 
 module.exports = {
-  AI_HOSTS, AI_UTM, SEARCH_HOSTS, SITE_HOSTS, SQL_REGEXP,
-  classifyRef, aiUtmFromRef, hostOf,
+  AI_HOSTS, AI_UTM, SEARCH_HOSTS, SITE_HOSTS, BRAND_TERMS, SQL_REGEXP,
+  classifyRef, aiUtmFromRef, brandFromRef, hostOf,
 };

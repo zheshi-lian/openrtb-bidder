@@ -218,7 +218,9 @@ function mountDemoPages(c) {
 // Prebid 演示页专用的公共只读报表（/report 需 admin；此接口形状对齐 index.html 期望，避免匿名访问 401/undefined）
 app.get('/api/demo/report', async (_, res) => {
   try {
-    const [[c]] = await pool.query('SELECT * FROM adv_campaign WHERE status=1 ORDER BY id DESC LIMIT 1');
+    // 2026-12-06 收口：只取演示计划（is_test=1）。此前取任意在跑计划，会把真实广告主的
+    // 预算/名称公开给匿名访客；prebid-demo.html 消费的本来就是 is_test=1 的演示计划。
+    const [[c]] = await pool.query('SELECT * FROM adv_campaign WHERE status=1 AND is_test=1 ORDER BY id DESC LIMIT 1');
     // 【P0 修复：报表口径】原实现把「全表 bid_win_log」的 wins/spent 套在一个具体计划上（无 WHERE），
     // 造成"平台级合计被标注成某计划"的误读（走查发现：计划 GMV=0 却平台级 ¥5.4万，漏斗 481%）。
     // 现按计划作用域 + 排除测试/不可计费行；无对应胜出行时如实返回 0，绝不拿全局合计冒充单计划。

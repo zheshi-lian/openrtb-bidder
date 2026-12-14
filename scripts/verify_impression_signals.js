@@ -327,10 +327,18 @@ check('建表语句不会被保留字/Miss 静默吞掉（运维记录必须真�
   const hits = (ca.match(/await ensureAbAuditTable\(\)/g) || []).length;
   if (hits < 2) throw new Error('两处 A/B 审计写入前都要确保建表（当前 ' + hits + '/2）');
 });
-check('广告主洞察与报表同口径（billable + is_test 兼容 NULL）', () => {
+check('广告主洞察与报表同口径（单一事实源 adv_kpi）', () => {
+  // 2026-12-04 P0：insights.agg 已不再手写 SQL，改为委托 adv_kpi.kpiOf。
+  // 断言必须跟着事实源走，否则把 SQL 收敛到一处后旧断言会永远误报。
   const ins = read('insights.js');
-  const n = (ins.match(/\(w\.is_test = 0 OR w\.is_test IS NULL\)/g) || []).length;
-  if (n < 2) throw new Error('insights.agg / groupBy 缺少 is_test 过滤（' + n + '/2）');
+  const kpi = read('adv_kpi.js');
+  must(ins, "require('./adv_kpi')", '洞察 KPI 必须走单一事实源');
+  must(ins, 'advKpi.kpiOf(this.pool', 'insights.agg 必须委托 kpiOf');
+  // 过滤片段在 winWhere 里用 ${w}/${a} 别名内插，断言只看条件本身。
+  must(kpi, 'billable = 1', '事实源只认计费行');
+  must(kpi, 'is_test = 0', '事实源排除测试行');
+  must(kpi, "traffic_class NOT IN ('unknown','internal')", '事实源排除内部/未分类流量');
+  must(kpi, 'COUNT(DISTINCT w.imp_id)', '事实源按曝光去重');
 });
 
 check('身份视图 / 数据合作社 / 媒体对账的设备数排除空 device_id', () => {

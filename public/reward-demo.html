@@ -45,9 +45,9 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
 .tablewrap>table{width:100%;min-width:max-content}</style>
 <style>.wrap{padding-left:22px;padding-right:22px}</style>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
-<link rel="canonical" href="https://dellai.xyz/reward-demo.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"激励广告变现演示 · 看完广告得积分 → 换大模型使用额度","url":"https://dellai.xyz/reward-demo.html","dateModified":"2026-11-02"}</script>
+<link rel="canonical" href="https://www.dellai.xyz/reward-demo.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://www.dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"激励广告变现演示 · 看完广告得积分 → 换大模型使用额度","url":"https://www.dellai.xyz/reward-demo.html","dateModified":"2026-11-02"}</script>
 </head>
 <body>
 <div class="wrap">
@@ -115,7 +115,7 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
       <div class="card">
         <h3>② 积分钱包</h3>
         <div class="big"><span id="bal">0</span> <span style="font-size:13px;color:var(--gray)">积分</span></div>
-        <div class="kv"><span>可换大模型额度</span><b id="quota" class="ok">¥0.0000</b></div>
+        <div class="kv"><span>可换大模型额度</span><b id="quota" class="ok">¥0.00</b></div>
         <div class="kv"><span>累计获得</span><b id="earned">0</b></div>
         <div class="kv"><span>累计兑换</span><b id="exchanged">0</b></div>
         <div class="row">
@@ -199,7 +199,7 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
         $('bal').textContent = j.balance_credits;
         $('earned').textContent = j.earned_total;
         $('exchanged').textContent = j.exchanged_total;
-        $('quota').textContent = '¥' + j.llm_quota_cny.toFixed(4);
+        $('quota').textContent = '¥' + j.llm_quota_cny.toFixed(2);
         var rows = (j.ledger || []).map(function (l) {
           return '<tr><td>' + l.kind + '</td><td>' + (l.credits_micros / 1e6) + '</td><td>' + (l.imp_id || '-') + '</td><td>' + String(l.created_at).slice(5, 16) + '</td></tr>';
         });
@@ -363,7 +363,7 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
 })();
 </script>
 <!-- 全站导航（此前本页无任何导航＝死胡同页：进去后只能靠浏览器后退才能离开） -->
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 
 <!-- 2026-11-05 内容审查 F5：演示/报告页统一「三选一」出口——看完证据必须给动作，不做死胡同 -->
 <section style="max-width:920px;margin:36px auto 6px;padding:0 20px">
@@ -377,7 +377,7 @@ code{background:#0B1324;border:1px solid var(--line);border-radius:6px;padding:1
   </div>
 </section>
 
-<script src="/nav.js?v=1f826c36d0"></script>
+<script defer src="/nav.js?v=86891f74b9"></script>
 <script src="/demo-map.js?v=c61a9a0481"></script>
 <!-- 全站共享页脚（兼站点地图） -->
 <script src="/footer.js?v=cc20e2a95a"></script>

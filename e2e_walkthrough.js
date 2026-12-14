@@ -16,6 +16,8 @@ async function call(method, path, body, token, apiKey) {
   if (token) opt.headers.Authorization = 'Bearer ' + token;
   // 媒体侧自服务接口用 X-Api-Key（SDK 用 api_key 标识本媒体），不是 Bearer
   if (apiKey) opt.headers['X-Api-Key'] = apiKey;
+  // 走查打 /ssp/bid 时声明测试写入：脚本造出来的胜出不是真实样本
+  if (path === '/ssp/bid') opt.headers['x-test-write'] = '1';
   if (body) opt.body = JSON.stringify(body);
   const r = await fetch(BASE + path, opt);
   let j = null;

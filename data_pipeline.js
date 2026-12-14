@@ -260,16 +260,19 @@ module.exports = function register(ctx) {
   // A1 · 候选淘汰原因码（按计划给出"为什么没投"，固定枚举）
   //      —— 这是 /ssp/bid 空拍时 ext.no_bid_reasons.by_campaign 的服务端侧解
   // ══════════════════════════════════════════════════════════════════════════
-  app.get('/api/ops/no-bid-explain', auth('admin'), async (req, res) => {
+  async function explainNoBid(req, res, scopeAdv) {
     const cat = String(req.query.cat || '').toLowerCase().trim();
     const geo = String(req.query.geo || req.query.country || '').toUpperCase().trim();
     const publisher = String(req.query.publisher || '').toLowerCase().trim();
-    // 一次取全量在投计划的关键字段（计划量级是百级，全量比逐条查更稳）
+    // 一次取全量在投计划的关键字段（计划量级是百级，全量比逐条查更稳）。
+    // 2026-12-04：广告主版本只允许看自己的计划，绝不回传其他主体的 cid / 余额。
     const rows = await q(
       `SELECT id, advertiser, status, app_category, country, budget_micros, target_cpm_micros,
               is_test, review_status, creative_id, promotion_type, device_type, os,
               retarget, lookalike, exclude_audience, start_date, end_date
-         FROM adv_campaign ORDER BY id DESC LIMIT 800`) || [];
+         FROM adv_campaign` +
+      (scopeAdv ? ' WHERE advertiser = ? AND COALESCE(deleted,0)=0' : ' WHERE COALESCE(deleted,0)=0') +
+      ' ORDER BY id DESC LIMIT 800', scopeAdv ? [scopeAdv] : []) || [];
     const advBal = {};
     const bals = await q('SELECT advertiser, balance_micros FROM adv_balance') || [];
     bals.forEach(b => { advBal[String(b.advertiser).toLowerCase()] = D(b.balance_micros); });
@@ -279,6 +282,8 @@ module.exports = function register(ctx) {
     for (const c of rows) {
       let reason = null, detail = null;
       if (Number(c.status) !== 1) reason = 'PAUSED', detail = { status: Number(c.status) };
+      // 沙箱计划不进真实拍卖，不能算「本该能投」——否则没有生产授权的账号会被误导成库存问题。
+      else if (Number(c.is_test) === 1) reason = 'ACCOUNT_NOT_AUTHORIZED', detail = { is_test: true };
       else if (String(c.review_status || 'approved') === 'pending') reason = 'REVIEW_PENDING';
       else if (String(c.review_status || '') === 'rejected') reason = 'REVIEW_PENDING', detail = { review_status: 'rejected' };
       else if (D(c.start_date) > 0 && now < D(c.start_date)) reason = 'PAUSED', detail = { before_start: true };
@@ -304,7 +309,7 @@ module.exports = function register(ctx) {
     const grouped = {};
     by_c.forEach(x => { grouped[x.reason] = (grouped[x.reason] || 0) + 1; });
     res.json({
-      ok: true, cat: cat || null, geo: geo || null, publisher: publisher || null,
+      ok: true, scope: scopeAdv || 'all', cat: cat || null, geo: geo || null, publisher: publisher || null,
       candidates: rows.length,
       statically_blocked: by_c.length,
       statically_eligible: eligible,
@@ -320,7 +325,126 @@ module.exports = function register(ctx) {
         candidates: 0, ctxCats: [], snapshotReady: false, snapshotCampaigns: -1,
       }).summary,
     });
+  }
+
+  app.get('/api/ops/no-bid-explain', auth('admin'), (req, res) => explainNoBid(req, res, null));
+
+  // 广告主自助版：同一套原因码字典，但计划集合严格收敛到本人；不回传他人 cid / 余额。
+  app.get('/api/advertiser/no-bid-explain', auth('admin', 'advertiser'), async (req, res) => {
+    const acc = req.account || {};
+    const scopeAdv = acc.t === 'advertiser' ? String(acc.s || '').trim()
+      : (acc.t === 'admin' && req.query.advertiser ? String(req.query.advertiser).trim() : '');
+    if (!scopeAdv) return res.status(403).json({ error: 'advertiser_self_only', hint: '运营请走 /api/ops/no-bid-explain' });
+    return explainNoBid(req, res, scopeAdv);
   });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 2026-12-04：供给侧诊断（库存水位 / 底价是否过高）
+  // 背景：账号有 14 条在投计划、136 支过审素材、余额充足，近 7 天却只有十几次曝光。
+  // 界面优化解决不了，先看两件事：能投的单元有多少、底价是否高于自己的出价。
+  // 纯只读，不新增路由（挂在既有 supply-quality 响应里），不改任何既有字段。
+  // ══════════════════════════════════════════════════════════════════════════
+  async function supplyDiagnosis(adv, days) {
+    const units = await q(
+      `SELECT u.ad_unit_id, u.publisher, u.format, u.floor_cny, p.cat, p.geo
+         FROM ad_units u LEFT JOIN publishers p ON p.domain=u.publisher
+        WHERE u.status=1 AND COALESCE(u.visible,1)=1
+        ORDER BY u.floor_cny+0 ASC LIMIT 500`);
+    const camps = await q(
+      `SELECT app_category, geo_country, target_cpm_micros, ad_formats
+         FROM adv_campaign
+        WHERE advertiser=? AND status=1 AND COALESCE(deleted,0)=0
+          AND (is_test=0 OR is_test IS NULL)`, [adv]);
+    if (!units || !camps) return { ok: false, reason: 'QUERY_FAILED' };
+
+    // 2026-12-06：流量侧漏斗。有库存、有出价、有预算仍没量时，最常见的原因是
+    // ① 请求本身就少；② 请求品类与在投品类零交集（典型：热门品类计划全被暂停）。
+    const reqWin = await q(`
+      SELECT (SELECT COUNT(*) FROM bid_req_log
+               WHERE created_at >= CURDATE() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)) requests,
+             (SELECT COUNT(*) FROM bid_win_log w JOIN adv_campaign a ON a.id=w.campaign_id
+               WHERE a.advertiser=? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL)
+                 AND w.traffic_class NOT IN ('unknown','internal')
+                 AND w.created_at >= CURDATE() - INTERVAL ? DAY) wins`, [days, adv, days]).catch(() => [{ requests: 0, wins: 0 }]);
+    const reqCats = await q(`SELECT cats, COUNT(*) n FROM bid_req_log
+       WHERE created_at >= CURDATE() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)
+       GROUP BY cats ORDER BY n DESC LIMIT 8`, [days]).catch(() => []);
+    const reqTopDay = await q(`SELECT DATE(created_at) day, COUNT(*) n FROM bid_req_log
+       WHERE created_at >= CURDATE() - INTERVAL ? DAY AND (is_test=0 OR is_test IS NULL)
+       GROUP BY DATE(created_at) ORDER BY n DESC LIMIT 1`, [days]).catch(() => []);
+    const pausedCats = await q(`SELECT app_category, COUNT(*) n FROM adv_campaign
+       WHERE advertiser=? AND COALESCE(deleted,0)=0 AND status=0 AND (is_test=0 OR is_test IS NULL)
+       GROUP BY app_category ORDER BY n DESC LIMIT 8`, [adv]).catch(() => []);
+    const requests = D(reqWin[0] && reqWin[0].requests), wins = D(reqWin[0] && reqWin[0].wins);
+    // 在投品类集合必须先于 overlap 计算（下方流量漏斗会用到），不能等到 bids/fmts 再来声明。
+    const cats = new Set(camps.map(c => String(c.app_category || '').toLowerCase()).filter(x => x && x !== 'all'));
+    const reqCatSet = new Set();
+    (reqCats || []).forEach(r => String(r.cats || '').split(',').forEach(c => {
+      const t = String(c).trim().toLowerCase(); if (t) reqCatSet.add(t);
+    }));
+    const overlap = cats.size === 0 ? reqCatSet.size : Array.from(cats).filter(c => reqCatSet.has(c)).length;
+    const topDayShare = requests && reqTopDay[0] ? D(reqTopDay[0].n) / requests : 0;
+
+    const bids = camps.map(c => D(c.target_cpm_micros) / 1e6).filter(x => x > 0);
+    const maxBid = bids.length ? Math.max.apply(null, bids) : 0;
+    const fmts = new Set();
+    camps.forEach(c => { try { (JSON.parse(c.ad_formats || '[]') || []).forEach(f => fmts.add(String(f))); } catch (e) {} });
+    const floors = units.map(u => Number(u.floor_cny) || 0).sort((a, b) => a - b);
+    const medianFloor = floors.length ? floors[Math.floor(floors.length / 2)] : 0;
+    const overpriced = units.filter(u => maxBid > 0 && (Number(u.floor_cny) || 0) > maxBid);
+    const catMatch = units.filter(u => u.cat && (cats.size === 0 || cats.has(String(u.cat).toLowerCase())));
+    const fmtMatch = units.filter(u => fmts.size === 0 || fmts.has(String(u.format)));
+    const byFormat = {};
+    units.forEach(u => { byFormat[u.format || '(未知)'] = (byFormat[u.format || '(未知)'] || 0) + 1; });
+
+    let level = 'ok', verdict = '', how = [];
+    if (!camps.length) {
+      level = 'warn'; verdict = '没有在投计划（状态已开启、非沙箱、非归档），供给侧数据暂时无从判断。';
+      how.push('先在广告系列页开启一条计划并确认已过审');
+    } else if (!bids.length) {
+      level = 'block'; verdict = '在投计划出价为 0，竞价侧会静默跳过，任何库存都拿不到曝光。';
+      how.push('把目标 CPM 改成大于 0 的数（0 出价无法参拍）');
+    } else if (!overlap && cats.size && reqCatSet.size) {
+      level = 'block';
+      const paused = (pausedCats || []).map(r => r.app_category + '(' + r.n + ')').join('/') || '无';
+      verdict = '在投品类与近 ' + days + ' 天请求品类零交集：请求集中在 ' + Array.from(reqCatSet).slice(0, 5).join('/') +
+        '，而在投的是 ' + Array.from(cats).join('/') + '。库存和底价都不是瓶颈。';
+      how.push('开启或新建匹配请求品类的计划（当前暂停的品类：' + paused + '）；或把品类改成「不限」验证');
+    } else if (requests < 100) {
+      level = 'warn'; verdict = '流量基数过低：近 ' + days + ' 天只有 ' + requests + ' 次竞价请求（日均 ' +
+        (requests / days).toFixed(1) + '），即使全赢也只有这么多次曝光；瓶颈在媒体侧流量。';
+      how.push('先把真实媒体流量接进来，再谈素材与出价优化');
+    } else if (units.length < 10) {
+      level = 'warn'; verdict = '库存偏紧：全平台当前可投广告单元不足 10 个，曝光少不一定是出价问题。';
+      how.push('扩大定向（品类/设备/OS 留空）或吸引更多开发者接入广告位');
+    } else if (overpriced.length / units.length > 0.3) {
+      level = 'warn'; verdict = '底价偏高：超过三成的广告单元底价高于你最高出价 ¥' + maxBid.toFixed(2) + '，这些位被直接挡在门外。';
+      how.push('提高目标 CPM，或在计划里只选底价可接受的广告单元（定向广告单元）');
+    } else {
+      verdict = '库存与底价均可投：' + units.length + ' 个广告单元中大部分底价不高于你最高出价 ¥' + maxBid.toFixed(2) + '。';
+    }
+    if (cats.size && catMatch.length === 0) {
+      if (level === 'ok') level = 'warn';
+      how.push('本账号定向品类 ' + Array.from(cats).join('/') + ' 在库存里没有匹配单元，先改成「不限」验证是否恢复曝光');
+    }
+    if (topDayShare > 0.5) how.push('注意：' + Math.round(topDayShare * 100) + '% 的请求集中在同一天，疑似自检/压测流量，不能代表自然流量');
+    if (!how.length) how.push('若曝光仍低，下一步查素材审核、三粒度投放环境与实际竞价 no_bid_reasons');
+    return {
+      ok: true, days, advertiser: adv, level, verdict, how,
+      active_units: units.length, by_format: byFormat,
+      median_floor_cny: +medianFloor.toFixed(2), max_floor_cny: floors.length ? +floors[floors.length - 1].toFixed(2) : 0,
+      my_max_bid_cny: +maxBid.toFixed(2), active_campaigns: camps.length,
+      cat_matched_units: catMatch.length, format_matched_units: fmtMatch.length,
+      overpriced_units: overpriced.length,
+      overpriced_examples: overpriced.slice(0, 5).map(u => ({ ad_unit_id: u.ad_unit_id, publisher: u.publisher, floor_cny: Number(u.floor_cny) || 0 })),
+      // 流量漏斗：请求是分母，胜出是分子。没有请求，计划/素材/出价再好也不会有曝光。
+      requests: requests, wins: wins, fill_rate: requests ? +(wins / requests * 100).toFixed(2) : 0,
+      requests_per_day: +(requests / days).toFixed(1), top_request_day_share: +topDayShare.toFixed(3),
+      request_categories: (reqCats || []).map(r => ({ cats: r.cats, n: Number(r.n) || 0 })),
+      my_categories: Array.from(cats), category_overlap: overlap,
+      paused_categories: (pausedCats || []).map(r => ({ category: r.app_category, n: Number(r.n) || 0 })),
+    };
+  }
 
   // ══════════════════════════════════════════════════════════════════════════
   // C2 · 广告主看"投到了哪儿"（媒体域 / 广告位级质量，含一键拉黑建议）
@@ -356,8 +480,12 @@ module.exports = function register(ctx) {
         ecpm_cny: imp ? +(spend / 1e6 / (imp / 1000)).toFixed(4) : 0, advice };
     });
     const blocklist = await q('SELECT advertiser FROM pub_advertiser_block LIMIT 1').catch(() => null);
+    // 供给侧诊断随 supply-quality 一起返回：不新增路由、不改既有字段，前端按需展示。
+    let sd = null;
+    try { sd = await supplyDiagnosis(adv, days); } catch (e) { sd = { ok: false, reason: String((e && e.message) || e) }; }
     res.json({
       ok: true, advertiser: adv, dim, days, items,
+      supply_diagnosis: sd,
       summary: {
         sites: items.length,
         impressions: items.reduce((s, x) => s + x.impressions, 0),
@@ -600,5 +728,6 @@ module.exports = function register(ctx) {
     'GET /api/ops/auction', 'GET /api/ops/reward-funnel', 'GET /api/ops/event-dict',
     'GET /api/publisher/reconcile', 'GET /api/advertiser/reconcile', 'GET /api/publisher/settlement-gate',
     'GET|POST /api/advertiser/postback-config', 'GET /api/advertiser/supply-quality',
+    'GET /api/advertiser/no-bid-explain',
   ] }));
 };

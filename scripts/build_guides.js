@@ -10,6 +10,10 @@
 
 const fs = require('fs');
 const path = require('path');
+// nav.js 版本串：内容哈希前 10 位。与 server.js 的「?v= → 长缓存」配套，
+// 页面里不带 ?v= 就会退回 no-cache（每次访问穿隧道校验，实测 1.6~2.0s）。
+const NAVV = require('crypto').createHash('md5')
+  .update(fs.readFileSync(path.join(__dirname, '..', 'public', 'nav.js'))).digest('hex').slice(0, 10);
 
 const OUT = path.join(__dirname, '..', 'public', 'guide');
 const SITE = 'https://dellai.xyz';
@@ -111,7 +115,7 @@ function page(g) {
 
   <p class="fine">${esc(g.fine)}</p>
 </div>
-<script src="/nav.js"></script>
+<script defer src="/nav.js?v=${NAVV}"></script>
 <script src="/footer.js"></script>
 <script src="/track.js" data-app="guide" defer></script>
 </body>

@@ -9,14 +9,14 @@
 <style>.lead{color:var(--mut);margin:0 0 16px;font-size:14px}
 p,li{color:var(--mut);font-size:13.5px}
 code{background:rgba(255,255,255,.06);border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12px;color:#c4b5fd}
-footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:26px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3"><link rel="canonical" href="https://dellai.xyz/privacy.html">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
+footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:26px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3"><link rel="canonical" href="https://www.dellai.xyz/privacy.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"AppLink","url":"https://www.dellai.xyz/","logo":"https://dellai.xyz/icon.svg","description":"AI 驱动的广告投放与变现双边平台（DSP/SSP/ADX 实时竞价），并提供落地页健康（GEO）体检与监控服务。","email":"14363238@qq.com"}</script>
 </head>
 <body><div id="applink-nav"></div>
 <div class="wrap">
 <section style="padding-top:22px">
 <h1>隐私政策</h1>
-<p class="lead">最后更新：2026-10-21 · 生效日期同一天。<br>
+<p class="lead">最后更新：2026-12-05（上一版 2026-10-21）· 生效日期同更新日。<br>
 本政策说明 AppLink 广告平台（域名 dellai.xyz，下称"平台"）在竞价、投放、归因、变现过程中处理哪些数据、怎么用、存多久、以及你如何行使权利。
 <b>本页每段描述都对应代码里的真实行为，不对尚未实现的能力作出承诺。</b></p>
 </section>
@@ -57,18 +57,31 @@ footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 </ul>
 
 <h2>4. Cookie 与本地存储</h2>
-<p>平台<b>不使用广告用途的第三方 Cookie，不投放用户画像 Cookie</b>。实际使用如下两类存储：</p>
+<p>平台自身<b>不设置用于用户画像的自有 Cookie</b>。页面上的<b>第三方广告服务</b>（Google AdSense）会在你的浏览器写入用于广告投放、频次控制与效果衡量的 Cookie，规则与停用方式见 4.1。<b>平台自身</b>使用的存储如下：</p>
 <div class="tablewrap"><table>
 <thead><tr><th style="width:22%">名称</th><th style="width:22%">类型</th><th>用途与期限</th></tr></thead>
 <tbody>
 <tr><td><code>adm</code></td><td>Cookie（HttpOnly, SameSite=Lax；HTTPS 下带 Secure）</td><td>仅用于管理后台会话标识，随浏览器关闭或 24 小时到期失效</td></tr>
 <tr><td><code>auth_token</code> / <code>applink_admin</code></td><td>浏览器 localStorage</td><td>保存登录令牌，登出即清除</td></tr>
 <tr><td><code>al_sid</code></td><td>浏览器 localStorage</td><td>匿名会话标识，仅用于免费工具的打开/生成/分享事件去重；不关联账号，清除浏览器数据即消失</td></tr>
+<tr><td>Google 广告 Cookie（如 <code>__gads</code>、<code>IDE</code>）</td><td>第三方 Cookie（由 Google 设置，本站不读取其内容）</td><td>广告投放、频次控制与转化衡量；停用方式见 4.1。仅出现在展示广告的页面</td></tr>
 </tbody>
 </table></div>
 <p>在国内我们用 PIPL 的口径对待上述存储：属于履行合同/提供服务所必需的部分不需另行取得同意；非必需的分析用途关闭即不可写。</p>
 <p>免费工具页面会向平台遥测端点（<code>/api/apps/telemetry/events</code>，publishable_key 鉴权）发送第一方匿名事件（页面路径、事件名、匿名会话标识、来源页、粗粒度 UA、IP 哈希），用于判断产品是否可用；<b>不采集输入正文、不跨站追踪、不用于广告画像</b>。原始事件日志保留 90 天，之后仅保留聚合计数。</p>
 <p>你可以在任意页面 URL 后加 <code>?notrack=1</code> 关闭匿名统计，加 <code>?track=1</code> 恢复；关闭后仍可正常使用全部免费工具。</p>
+
+<h3 style="margin-top:20px">4.1 第三方广告（Google AdSense）</h3>
+<p>本站部分页面展示由第三方广告服务投放的广告，目前为 <b>Google AdSense</b>。与之相关的处理规则如下（口径与 Google 对发布商的要求一致）：</p>
+<ul>
+<li><b>第三方厂商投放</b>：第三方厂商（包括 Google）会使用 Cookie，根据用户此前对本站或<b>其他网站</b>的访问情况投放广告。</li>
+<li><b>Google 的广告 Cookie</b>：Google 使用广告 Cookie，使其与合作伙伴能够根据你对本站和/或其他网站的访问向展示广告。本站<b>不读取、不解析</b>这些 Cookie 的内容。</li>
+<li><b>如何停用个性化广告</b>：访问 <a href="https://www.google.com/settings/ads" target="_blank" rel="nofollow noopener">Google 广告设置</a> 可停用个性化广告；访问 <a href="https://www.aboutads.info/choices/" target="_blank" rel="nofollow noopener">aboutads.info</a> 可停用部分第三方厂商的个性化广告 Cookie。更多说明见 <a href="https://policies.google.com/technologies/ads" target="_blank" rel="nofollow noopener">Google 的广告技术说明</a>。</li>
+<li><b>停用后的影响</b>：停用个性化广告后你仍会看到广告，只是广告与你的浏览历史关联度降低（非个性化广告）；本站内容与免费工具的可用性不受影响。</li>
+<li><b>欧洲经济区 / 英国 / 瑞士访客</b>：我们通过经 Google 认证的同意管理平台（CMP）按 IAB TCF 取得同意；未取得同意的请求只请求非个性化广告。</li>
+<li><b>边界</b>：我们只向广告服务方提供展示广告所必需的页面上下文（页面地址、版位尺寸、粗粒度地域）；<b>不向其提供</b>平台账号信息、竞价请求字段、设备指纹与你在免费工具里的输入内容。广告服务方按其自身隐私政策处理其收集的数据。</li>
+</ul>
+<p class="hint">广告位均在版面上标注「广告」，不会伪装成正文、导航或按钮，也不会覆盖页面内容。</p>
 
 <h2>5. 留存期限</h2>
 <div class="tablewrap"><table>
@@ -138,10 +151,10 @@ footer{padding:26px 0;color:var(--dim);font-size:12.5px;border-top:1px solid var
 如需向他人推荐本平台，也欢迎直接来邮说明你的场景，我们会按需回复。</p>
 </div>
 
-<footer>AppLink · <a href="/terms.html">服务条款</a> · <a href="/compliance.html">合规与测试说明</a> · <a href="/security.html">安全</a> · 本页所有描述对应线上实际行为。</footer>
+<footer>AppLink · <a href="/about.html">关于本站</a> · <a href="/contact.html">联系我们</a> · <a href="/terms.html">服务条款</a> · <a href="/compliance.html">合规与测试说明</a> · <a href="/security.html">安全</a> · 本页所有描述对应线上实际行为。</footer>
 </div>
-<script src="/sitemap.js?v=aacba271d1"></script>
-<script src="/nav.js?v=1f826c36d0"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
+<script defer src="/nav.js?v=86891f74b9"></script>
 <script src="/consent.js?v=61aa2013b8"></script>
 <script src="/perf.js?v=7294c8ae91" defer></script>
 <script>

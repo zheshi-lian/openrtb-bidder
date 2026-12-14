@@ -136,7 +136,7 @@
 | 判定层 | 问的是什么 | 当前结论 |
 |--------|-----------|---------|
 | ① 机制在位 | 代码里有没有这条链路 | ✅ 5/5（§4.1） |
-| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口、2026-11-19 复跑：CORE 39/39 套件（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 750/750、`server.js` 内联路由 0 |
+| ② 接线完成 | 数据面 / 权重形状 / 运行时依赖是否都通 | ✅ 2026-11-08 收口、2026-11-19 复跑：CORE 39/39 套件（PASS 数与套件清单见 `scripts/run_regression.js --core`，由 `verify_doc_ssot.js` 盯住漂移）、路由 parity 782/782（真源 `scripts/route_baseline.json`，2026-12-03 纳入 GEO 真实引擎引用监测端点，2026-12-04 纳入 `/api/seo/monthly-status` 与补扫 `billing_chain.js`/`data_pipeline.js`/`oidc.js` 的 28 个既有端点，2026-12-05 纳入余额调账登记端点；同日彻底移除已下架「家庭作业本」的 13 个端点与页面，基线 794→781；2026-12-06 删除零消费方的 `/api/smb/real/account`，基线 781→780；同日新增增长 SOP 自动驾驶演示端点 `/api/growth-sop/run`、`/api/growth-sop/runs`，基线 780→782）、`server.js` 内联路由 0 |
 | ③ 运行时可用 | 生产档位是否在跑、逐笔可验 | ✅ `is_prod=true` / `platform_mode=production`；竞价、二价清算、双端账本、归因在线 |
 | ④ 能力签收投产 | 神经 / v5 / eCPM′ / pLTV / 品类亲和是否转正 | ❌ `production_ready=false`，四个 gate 全部 `allowed=false` |
 

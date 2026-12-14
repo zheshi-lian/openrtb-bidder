@@ -46,7 +46,8 @@ async function api(p, o) { const r = await fetch(BASE + p, o); let j = null; try
     device: { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1', ip: '223.104.3.91', geo: { country: 'CN' }, devicetype: 1, os: 'ios', model: 'iPhone15,3', osv: '17.0', w: 390, h: 844, ifa: 'udev-' + TS, ext: { fp: 'udev-' + TS } },
     imp: [{ id: impId, bidfloor: 0.5, banner: { w: 320, h: 50 }, ext: { ad_type: 'banner', cat: 'unitcat', publisher: PUB_DOMAIN } }],
     app: { bundle: 'com.unit.check', name: 'UnitApp' } };
-  const r = await api('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '223.104.3.91' }, body: JSON.stringify(body) });
+  // 自检竞价带 x-test-write：这是脚本造的成交，落 is_test=1
+  const r = await api('/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '223.104.3.91', 'x-test-write': '1' }, body: JSON.stringify(body) });
   const bid = r.body && r.body.seatbid && r.body.seatbid[0] && r.body.seatbid[0].bid && r.body.seatbid[0].bid[0];
   await sleep(1200);
   const b1 = await api('/api/advertiser/balance', { headers: advH });

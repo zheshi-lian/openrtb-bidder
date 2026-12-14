@@ -30,6 +30,16 @@
  */
 const creativeAb = require('./creative_ab');
 
+// 2026-12-04 P2：运维内部标签（ops1120优质 等）不能出现在客户素材库。
+// 落库前统一归一为面向广告主的标签名；历史脏数据另做一次性 UPDATE。
+function displayTag(raw) {
+  const t = String(raw == null ? '' : raw).trim();
+  if (/^ops\d+优质$/i.test(t)) return '优质素材';
+  if (/^ops\d+承诺型$/i.test(t)) return '承诺型素材';
+  if (/^official[-_]demo$/i.test(t)) return '官方示例';
+  return t.slice(0, 64);
+}
+
 module.exports = function register(ctx) {
   const { app, pool, security } = ctx || {};
   if (!app || !pool || !security) throw new Error('[routes_creative_lib] missing ctx: app/pool/security');
@@ -482,7 +492,9 @@ module.exports = function register(ctx) {
       const [rows] = await pool.query(
         "SELECT DISTINCT tag FROM creatives WHERE tag <> '' " + (adv ? 'AND advertiser = ? ' : '') + 'ORDER BY tag LIMIT 100',
         adv ? [adv] : []).catch(() => [[]]);
-      res.json({ ok: true, tags: (rows || []).map(r => r.tag).filter(Boolean) });
+      // 历史行的内部标签在列表里也归一，避免"库里已清理但筛选框还看得到旧名"。
+      const tags = [...new Set((rows || []).map(r => displayTag(r.tag)).filter(Boolean))];
+      res.json({ ok: true, tags });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -516,7 +528,7 @@ module.exports = function register(ctx) {
         const [r] = await pool.query('DELETE FROM creatives WHERE id IN (?)', [okIds]);
         affected = r.affectedRows || 0;
       } else {
-        const tag = String(b.tag || '').trim().slice(0, 64);
+        const tag = displayTag(b.tag);
         const [r] = await pool.query('UPDATE creatives SET tag = ? WHERE id IN (?)', [tag, okIds]);
         affected = r.affectedRows || 0;
       }

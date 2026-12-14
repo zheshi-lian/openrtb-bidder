@@ -28,7 +28,8 @@ module.exports = function register(ctx) {
       const b = req.body || {};
       const wantApply = String(req.query.dry_run) === '0' || String(b.dry_run) === '0' || b.dry_run === false;
       const confirmed = b.confirm === true || String(b.confirm) === '1' || req.query.confirm === '1';
-      const r = await budgetTuner.run({ dryRun: !wantApply, confirm: confirmed,
+      // 2026-12-04 P0：全表扫描必须显式授权（引擎层已把「不传 advertiser」从静默全表改为拒绝）。
+      const r = await budgetTuner.run({ dryRun: !wantApply, confirm: confirmed, allowAllAdvertisers: true,
         onlyCampaigns: Array.isArray(b.campaign_ids) ? b.campaign_ids : null });
       if (wantApply && !confirmed) {
         return res.status(409).json({

@@ -5,6 +5,8 @@
  * 全部真实可跑：CSV 是真实文件流、开票申请有状态机与人工审核、通知读取后真的已读。
  */
 const crypto = require('crypto');
+// 2026-12-05：账单里的资金构成（测试资金 / 真实资金 / 调账 / 未解释差额）
+const fundsAudit = require('./funds_audit');
 
 module.exports = function register(ctx) {
   const { app, pool, security, resolveAdvScope, emitWebhook } = ctx || {};
@@ -43,11 +45,19 @@ module.exports = function register(ctx) {
            FROM adv_ledger l JOIN adv_campaign c ON c.id=l.campaign_id
           WHERE c.advertiser=? AND l.billable=1 AND l.created_at >= ? AND l.created_at < ?
           GROUP BY c.id, c.name ORDER BY micros DESC LIMIT 50`, [adv, _from || new Date(Date.now() - days * 86400000), _to || new Date(Date.now() + 86400000)]).catch(() => [[]]);
+      // 2026-12-04 P1：客户账单不展示内部测试入账（EVAL*/P1P3 等历史凭证）。
+      // 只过滤展示，不改余额/账本——那些钱已真实入账，删流水会造成账实不符。
+      // 运营可用 ?include_test=1 回看（admin 专用）。
+      const includeTest = !!(req.account && req.account.t === 'admin' && req.query.include_test === '1');
       const [recharges] = await pool.query(
-        'SELECT id, amount_micros, operator, note, created_at FROM adv_recharge WHERE advertiser=? ORDER BY id DESC LIMIT 50', [adv]).catch(() => [[]]);
+        'SELECT id, amount_micros, operator, note, created_at FROM adv_recharge WHERE advertiser=?'
+        + (includeTest ? '' : " AND COALESCE(source,'')<>'eval_test' AND note NOT LIKE '[测试入账]%'")
+        + ' ORDER BY id DESC LIMIT 50', [adv]).catch(() => [[]]);
+      const funds = await fundsAudit.breakdown(pool, adv).catch(() => null);
       res.json({
         ok: true, advertiser: adv, days, month: _month,
         balance_cny: (Number(bal && bal.balance_micros) || 0) / 1e6,
+        funds,
         total_spend_cny: charge.reduce((s, r) => s + Number(r.micros), 0) / 1e6,
         total_impressions: charge.reduce((s, r) => s + Number(r.n), 0),
         by_day: charge.map(r => ({ d: r.d, spend_cny: +((Number(r.micros) || 0) / 1e6).toFixed(4), impressions: Number(r.n) })),

@@ -33,8 +33,9 @@
     <p class="hint" style="margin-top:10px">纪律：样本不足（曝光 &lt; 100）时不下结论，只说"还没到能下结论的量"——不编造趋势。</p>
   </div>
 
-  <!-- 同簇基准（数据飞轮 · 独占资产）：口径与 competitor-benchmark.html 一致——
-       只展示聚合比率，不展示其他广告主身份；只有在本平台真实投放的客户能看到自己所在簇的基准。 -->
+  <!-- 同簇基准（数据飞轮 · 独占资产）：本卡走 ?days=7 与结论区同窗口；
+       competitor-benchmark.html 保留生命周期累计口径，两侧按各自标注阅读。
+       只展示聚合比率，不展示其他广告主身份。 -->
   <div class="panel" id="card-benchmark">
     <h3>同簇基准（你 vs 同品类大盘）<span class="hint" style="font-weight:400"> · 数据独占</span></h3>
     <div id="benchBody" class="hint">加载中…</div>
@@ -92,7 +93,7 @@
   </div>
 </div>
 <script src="/ui.js?v=3cc1c00d93"></script>
-<script src="/growth-cards.js?v=aabece61b9"></script>
+<script src="/growth-cards.js?v=a877794299"></script>
 <script>Growth.boot(['insights']);</script>
 <script>
 /* 同簇基准卡：数据来自 /api/advertiser/benchmark（与 competitor-benchmark.html 同源）。
@@ -114,7 +115,8 @@
     var box = document.getElementById('benchBody'); if (!box) return;
     var token = (window.Auth && Auth.token) ? Auth.token() : '';
     if (!token) { box.innerHTML = '未登录：登录后查看你所在品类簇的基准。'; return; }
-    fetch('/api/advertiser/benchmark', { headers: { 'Authorization': 'Bearer ' + token } })
+    // 2026-12-04 P1：与结论区同窗口（近 7 个自然日），不再拿累计 CTR 和 7 天 CTR 同屏对比。
+    fetch('/api/advertiser/benchmark?days=7', { headers: { 'Authorization': 'Bearer ' + token } })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         if (!res.ok || res.d.ok === false) { box.innerHTML = '基准不可用：' + esc((res.d && res.d.error) || '暂无足够聚合样本'); return; }
@@ -123,7 +125,7 @@
           + cell('CTR', mine.ctr, market.ctr, true)
           + cell('CVR', mine.cvr, market.cvr, true)
           + cell('eCPM', mine.ecpm_cny, market.ecpm_cny, true)
-          + '</div><div class="hint" style="margin-top:6px">大盘样本曝光 ' + Number((market.impressions || 0)).toLocaleString() + ' · 只展示聚合比率，不展示其他广告主身份。</div>';
+          + '</div><div class="hint" style="margin-top:6px">近 7 个自然日 · 与结论区同口径 · 大盘样本曝光 ' + Number((market.impressions || 0)).toLocaleString() + ' · 只展示聚合比率，不展示其他广告主身份。</div>';
       })
       .catch(function () { box.textContent = '读取失败'; });
   }
@@ -337,7 +339,7 @@
   window.loadDoctor = loadDoctor;
 })();
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>

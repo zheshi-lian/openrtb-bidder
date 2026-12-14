@@ -253,7 +253,10 @@ module.exports = function register(ctx) {
       const a = await resolveApp(p.domain, appName);
 
       const dev = deviceOf(req.headers['user-agent']);
-      const trafficClass = anticheat.classifyUaTraffic(req.headers['user-agent']);
+      // 2026-12-05：自测/内部流量打标优先于 UA 判定。track.js 带 ?internal=1 的浏览器
+      // 与服务端看来完全正常的 Chrome 无法区分（实测 30 天 488 PV 中 318 来自一个这样的
+      // 浏览器），只能由前端显式声明。内部流量不进「真人流量」分子。
+      const trafficClass = b.internal === true ? 'internal' : anticheat.classifyUaTraffic(req.headers['user-agent']);
       const ip16 = crypto.createHash('sha256').update((process.env.TRACK_SALT || 'applink-ops-v1') + '|' + ip).digest('hex').slice(0, 16);
       const sid = String(b.sid || '').slice(0, 48);
       const today = dayStr();
@@ -312,7 +315,9 @@ module.exports = function register(ctx) {
         : 'WHERE publisher=? AND day>=?';
       const args = appFilter ? [pub, since, appFilter] : [pub, since];
 
-      // 漏斗：按应用聚合。除 PV 外全部按「去重会话」计数——一次解锁会同时产生
+      // 报表口径（2026-12-05）：自测/内部流量（traffic_class='internal'）不进任何对外读数。
+      // 目前只靠前端显式 ?internal=1 打标；历史行没有标记，所以历史均值仍含自测，看趋势要看标记之后。
+      const condReal = cond + " AND traffic_class<>'internal'";
       // rewarded_granted 与 *_deep_unlocked 两条事件，按事件数会把解锁率算成 >100%。
       const [funnel] = await pool.query(`
         SELECT app,
@@ -331,13 +336,13 @@ module.exports = function register(ctx) {
           COUNT(DISTINCT CASE WHEN event='actions_done' THEN sid END) done_sess,
           COUNT(DISTINCT CASE WHEN event='streak_day' THEN sid END) streak_sess,
           COUNT(*) events
-        FROM app_event ${cond} GROUP BY app ORDER BY pv DESC`, args);
+        FROM app_event ${condReal} GROUP BY app ORDER BY pv DESC`, args);
 
       // 日级活跃（趋势）
       const [daily] = await pool.query(`
         SELECT day, app, COUNT(DISTINCT CASE WHEN event='page_view' THEN sid END) sessions,
           SUM(funnel='generate' AND (event='generate_success' OR event='t2v_generate_success')) gen_ok
-        FROM app_event ${cond} GROUP BY day, app ORDER BY day DESC, app`, args).catch(() => [[]]);
+        FROM app_event ${condReal} GROUP BY day, app ORDER BY day DESC, app`, args).catch(() => [[]]);
 
       // 广告收入：按产品键（bid_win_log）→ 映射回应用名
       const [rev] = await pool.query(`
@@ -368,8 +373,21 @@ module.exports = function register(ctx) {
               AND w.is_test = 0 AND w.billable = 1
               AND w.created_at BETWEEN app_event.created_at AND app_event.created_at + INTERVAL 30 MINUTE)) win30
         FROM app_event
-        WHERE event='product_click' AND publisher=? AND created_at>=?
+        WHERE event='product_click' AND publisher=? AND created_at>=? AND traffic_class<>'internal'
         GROUP BY pk ORDER BY clicks DESC`, [pub, since + ' 00:00:00']).catch(() => []);
+
+      // ── 站内推广位（house ad）读数（2026-12-05）────────────────────────
+      // 口径：一个版位同时渲染 2 条创意，house_ad_view 按创意计，所以 exposures 会约等于
+      // 版位曝光 × 2；做 CTR 分母用 exp_unique（同 sid+path+product 只算一次），
+      // 否则一页两次曝光把 CTR 压成一半。clicks 只认 props.from='house-ad'，
+      // 不和 play-next / tool-cta 的门点击混算。
+      const [ha] = await pool.query(`
+        SELECT app,
+          SUM(event='house_ad_view') exposures,
+          COUNT(DISTINCT CASE WHEN event='house_ad_view'
+            THEN CONCAT(sid,'|',path,'|',COALESCE(JSON_UNQUOTE(JSON_EXTRACT(props,'$.product')),'')) END) exp_unique,
+          SUM(event='product_click' AND JSON_UNQUOTE(JSON_EXTRACT(props,'$.from'))='house-ad') clicks
+        FROM app_event ${condReal} GROUP BY app HAVING exposures>0 OR clicks>0`, args).catch(() => [[]]);
 
       const rows = funnel.map(f => {
         const micros = revByApp[f.app] || 0;
@@ -397,7 +415,7 @@ module.exports = function register(ctx) {
           COUNT(DISTINCT CASE WHEN event='page_view' THEN sid END) sessions,
           SUM(event='signup') signups,
           SUM(funnel='generate' AND (event='generate_success' OR event='t2v_generate_success')) gen_ok
-        FROM app_event ${cond}
+        FROM app_event ${condReal}
         GROUP BY src, med, camp ORDER BY sessions DESC, signups DESC LIMIT 50`, args).catch(() => [[]]);
 
       res.json({ ok: true, publisher: pub, days, since, apps, rows,
@@ -408,6 +426,14 @@ module.exports = function register(ctx) {
           gen_ok: Number(c.gen_ok) || 0
         })),
         stargate: (stargate || []).map(s => ({ product: s.pk, clicks: Number(s.clicks) || 0, ad_wins_30m: Number(s.win30) || 0 })),
+        house_ad: (ha || []).map(h => {
+          const uniq = Number(h.exp_unique) || 0, clicks = Number(h.clicks) || 0;
+          return {
+            app: h.app, exposures: Number(h.exposures) || 0, exp_unique: uniq, clicks,
+            // 样本门：曝光 <20 不出比率，1/1 也是 100%
+            ctr: uniq >= 20 ? Math.round(clicks / uniq * 1000) / 1000 : null
+          };
+        }),
         daily: (daily || []).map(d => ({ day: d.day, app: d.app, sessions: Number(d.sessions) || 0, gen_ok: Number(d.gen_ok) || 0 })) });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });

@@ -7,6 +7,12 @@
 const cache = require('./cache');
 const attribution = require('./attribution');
 const roasGate = require('./roas_gate');
+// 2026-12-04 P0：KPI 单一事实源。/me、/performance、/overview 三处原本各写一份
+// 聚合 SQL（窗口 / 去重 / 去污 / 金额口径各不相同），同一个「近 7 天」给出四个值。
+// 现在统一从 adv_kpi 取数，禁止再在本文件新增第四份。
+const advKpi = require('./adv_kpi');
+// 2026-12-05：余额可解释性（测试资金 / 真实资金 / 调账 / 未解释差额）
+const fundsAudit = require('./funds_audit');
 
 // ── 分维度效果看板（对标 AppLovin Performance Dashboard）──
 // 第一性原理：平台的护城河是"ROI 预测比对手更准"，而前提是广告主能看清
@@ -819,7 +825,18 @@ app.get('/api/campaigns', security.requireAuth('admin','advertiser'), async (req
 // 全平台数据，给单个广告主看是越权。所以单独出一个只含「我自己 + 大盘均值」的作用域版本。
 app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser'), async (req, res) => {
   const acc = req.account;
-  const mine = acc.t === 'advertiser' ? acc.s : null;
+  // admin 可用 ?advertiser= 指定要看的主体（与 resolveAdvScope 的既有约定一致），
+  // 便于运营核对「同屏两套 CTR」是否真的收敛；不接受匿名/其他角色。
+  const mine = acc.t === 'advertiser' ? acc.s
+    : (acc.t === 'admin' && req.query.advertiser ? String(req.query.advertiser).trim() : null);
+  // 2026-12-04 P1：?days=N 时同簇基准与「AI 洞察」结论共用 adv_kpi 窗口，
+  // 避免同屏出现「累计 CTR 1.58%」与「近 7 天 CTR 0%」两套数。
+  const benchDays = Math.min(90, Math.max(1, Number(req.query.days) || 0));
+  let scoped = null, scopedMarket = null;
+  if (benchDays && mine) {
+    scoped = await advKpi.kpiOf(pool, { advertiser: mine, days: benchDays }).catch(() => null);
+    scopedMarket = await advKpi.kpiOf(pool, { allAdvertisers: true, days: benchDays }).catch(() => null);
+  }
   try {
     // 我自己的计划维度指标（conversions=点击归因转化：同 imp 有 click 行才算——
     // view-through 转化不计入 CVR 分子，否则 conv>click 会让 CVR 结构性超 100%）
@@ -867,20 +884,40 @@ app.get('/api/advertiser/benchmark', security.requireAuth('admin', 'advertiser')
       cvr: Number(mk.clicks) >= 10 ? rate(Number(mk.convs), Number(mk.clicks)) : null,
       ecpm_cny: Number(mk.imps) ? (Number(mk.gross_micros) / 1e6) / (Number(mk.imps) / 1000) : null,
     };
+    const mineOut = {
+      impressions: agg.impressions, clicks: agg.clicks, conversions: agg.conversions,
+      spend_cny: agg.spend / 1e6,
+      ctr: rate(agg.clicks, agg.impressions), cvr: rate(agg.conversions, agg.clicks),
+      ecpm_cny: agg.impressions ? (agg.spend / 1e6) / (agg.impressions / 1000) : null,
+    };
+    const marketOut = Object.assign({}, market);
+    // 指定 ?days 时用 adv_kpi 的同窗口聚合覆盖比率，未指定时保留历史累计口径（存量页面不变）。
+    if (scoped && scopedMarket) {
+      Object.assign(mineOut, {
+        impressions: scoped.impressions, clicks: scoped.clicks, conversions: scoped.conversions,
+        spend_cny: scoped.spend_cny,
+        ctr: scoped.impressions ? scoped.clicks / scoped.impressions : null,
+        cvr: scoped.clicks ? scoped.conversions / scoped.clicks : null,
+        ecpm_cny: scoped.cpm_cny,
+      });
+      Object.assign(marketOut, {
+        impressions: scopedMarket.impressions,
+        ctr: scopedMarket.impressions ? scopedMarket.clicks / scopedMarket.impressions : null,
+        cvr: scopedMarket.clicks ? scopedMarket.conversions / scopedMarket.clicks : null,
+        ecpm_cny: scopedMarket.cpm_cny,
+      });
+    }
     res.json({
       ok: true,
       scope: mine || 'platform',
+      // 只有真的按 adv_kpi 重算过才声明窗口；否则存量累计口径不能谎称 7 天。
+      window_days: (scoped && scopedMarket) ? benchDays : null,
       active_campaigns: rows.filter(r => Number(r.status) === 1).length,
       active_ad_units: Number(au.n) || 0,
       impressions_today: Number(td.n) || 0,
       total_campaigns: rows.length,
-      mine: {
-        impressions: agg.impressions, clicks: agg.clicks, conversions: agg.conversions,
-        spend_cny: agg.spend / 1e6,
-        ctr: rate(agg.clicks, agg.impressions), cvr: rate(agg.conversions, agg.clicks),
-        ecpm_cny: agg.impressions ? (agg.spend / 1e6) / (agg.impressions / 1000) : null,
-      },
-      market,
+      mine: mineOut,
+      market: marketOut,
       campaigns: rows.map(r => ({ id: r.id, name: r.name, category: r.app_category, status: r.status,
         impressions: Number(r.impressions), clicks: Number(r.clicks), conversions: Number(r.conversions),
         spend_cny: Number(r.spend_micros) / 1e6,
@@ -1364,44 +1401,26 @@ app.get('/api/advertiser/me', security.requireAuth('admin', 'advertiser'), async
   try {
     await ensureAdvCampaignPromoColumns();
     const [rows] = await pool.query('SELECT id,name,advertiser,budget_micros,status,review_status,country,app_category,target_cpm_micros,app_id,promotion_type,platform,landing_url,conversion_event,attribution_partner,creative_id,is_test, COALESCE((SELECT 1 FROM creatives cc WHERE cc.campaign_id=adv_campaign.id LIMIT 1),0) AS has_creative FROM adv_campaign WHERE advertiser=? AND COALESCE(deleted,0)=0', [adv]);
-    // 概览聚合：对标 AppLovin 首屏 Performance 概览，补齐 clicks/conversions/CTR/ROAS（原先只有曝光/消耗/GMV）。
-    // 2026-11-05 两处口径修复：
-    // ① 扇出乘法 bug：旧写法 bid_win_log（一计划百行）与 conv 子查询（一计划一行）同层 JOIN，
-    //    SUM(c.clicks/c.conversions/c.amount) 被胜出行数重复累加（实测 1 点击 × 44 次胜出 = 44 点击，
-    //    生命周期 CVR 显示 ≈94% 直接击穿数据可信度）。
-    // ② 测试隔离：排除 is_test=1（沙箱/走查）与已归档计划；is_test 落在子查询内部，
-    //    不能写外层 WHERE（LEFT JOIN 语义下会把无曝光的活计划整行滤掉）。
-    // 正确形态：两个子查询各自聚合到【计划粒度一行】，再在计划层 JOIN——无扇出。
-    const [[agg]] = await pool.query(`
-      SELECT COALESCE(SUM(b.imp),0) impressions,
-             COALESCE(SUM(b.spent),0)/1e6 spent_cny,
-             COALESCE(SUM(c.amount),0) gmv,
-             COALESCE(SUM(c.clicks),0) clicks,
-             COALESCE(SUM(c.conversions),0) conversions
-      FROM adv_campaign a
-      LEFT JOIN (
-        SELECT campaign_id, COUNT(DISTINCT imp_id) imp, SUM(price_micros) spent
-        FROM bid_win_log WHERE (is_test=0 OR is_test IS NULL) AND billable=1 GROUP BY campaign_id
-      ) b ON b.campaign_id = a.id
-      LEFT JOIN (
-        SELECT campaign_id,
-               SUM(type='click') AS clicks,
-               SUM(type='conversion') AS conversions,
-               SUM(CASE WHEN type='conversion' THEN amount ELSE 0 END) AS amount
-        FROM conv_log GROUP BY campaign_id
-      ) c ON c.campaign_id = a.id
-      WHERE a.advertiser LIKE ? AND a.is_test=0`, [adv]);
+    // 2026-12-04 P0：stats=生命周期累计，last7d=近 7 个自然日，两者同源 adv_kpi。
+    // stats 保留历史字段名（gmv/spent_cny）供存量页面；last7d 供按天口径页面。
+    // 旧的手写 agg 无时间过滤、用 LIKE 作用域、不排 internal —— 与另外三页并列时是第四种值。
+    const stats = await advKpi.kpiOf(pool, { advertiser: adv, allTime: true });
+    const last7d = await advKpi.kpiOf(pool, { advertiser: adv, days: 7 });
     const [[prof]] = await pool.query('SELECT company,tax_id,app_category,target_cpm_cny,landing_url FROM advertiser_profile WHERE advertiser=?', [adv]).catch(() => [[]]);
     // 余额必须随 profile 一起回：growth-cards/delivery 的投放检查清单读 profile.balance_cny，
     // 此前只查 advertiser_profile（无余额列）→ 恒为 undefined → 永远显示"账户余额不足"。
     const [[bal]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]).catch(() => [[{ balance_micros: 0 }]]);
-    const imp = Number(agg.impressions) || 0, spend = Number(agg.spent_cny) || 0, gmv = Number(agg.gmv) || 0;
-    const clicks = Number(agg.clicks) || 0, conv = Number(agg.conversions) || 0;
+    const funds = await fundsAudit.breakdown(pool, adv).catch(() => null);
     res.json({ advertiser: adv, profile: Object.assign({ balance_cny: ((bal && bal.balance_micros) || 0) / 1e6 }, prof || null), campaigns: rows.map(c => ({ ...c, budget_cny: c.budget_micros / 1e6 })),
-      stats: { impressions: imp, spent_cny: spend, gmv, clicks, conversions: conv,
-        ctr: imp ? +(clicks / imp * 100).toFixed(2) : 0,
-        cpa_cny: conv ? +(spend / conv).toFixed(2) : 0,
-        roas: spend ? +(gmv / spend).toFixed(4) : 0 } });
+      funds,
+      stats: { impressions: stats.impressions, spent_cny: stats.spend_cny, gmv: stats.gmv_cny,
+        clicks: stats.clicks, conversions: stats.conversions, ctr: stats.ctr,
+        cpa_cny: stats.cpa_cny, roas: stats.roas, window: 'lifetime' },
+      last7d: { impressions: last7d.impressions, spent_cny: last7d.spend_cny, gmv: last7d.gmv_cny,
+        clicks: last7d.clicks, conversions: last7d.conversions, ctr: last7d.ctr,
+        cpa_cny: last7d.cpa_cny, roas: last7d.roas, cpm_cny: last7d.cpm_cny,
+        human_share: last7d.human_share, window: '7 natural days' },
+      kpi_source: 'adv_kpi.kpiOf（与 /api/advertiser/performance 同口径）' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -1661,6 +1680,8 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
     });
     const selExprs = exprs.map((e, i) => `${e} AS dk${i}`).join(',');
     // 曝光与消耗来自 bid_win_log；点击/转化/GMV 来自 conv_log（按 imp_id 关联到曝光，保证口径一致）
+    // 2026-12-04 P0：维度明细与汇总共用 adv_kpi 的过滤片段，不再在本文件写第五份口径。
+    const wf = advKpi.winWhere(adv, days, offset);
     const [rows] = await pool.query(`
       SELECT ${selExprs},
              -- 2026-11-20 口径对齐：改 DISTINCT imp_id（与 /overview 同语义；防 DUPLICATE_AUCTION
@@ -1682,20 +1703,7 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
                SUM(CASE WHEN type='conversion' THEN amount*1000000 ELSE 0 END) AS gmv_micros
         FROM conv_log GROUP BY imp_id
       ) c ON c.imp_id = w.imp_id
-      WHERE a.advertiser = ? AND w.billable=1
-        -- 2026-11-20 口径对齐：补 is_test=0（此前缺，测试计划曝光会混进"生产"报表；
-        -- overview/trend/campaign-metrics 均有此过滤，本端点是全文件唯一漏网）。
-        AND w.is_test=0
-        -- 2026-11-20 窗口语义统一：滚动 NOW() 窗口改"最近 N 个自然日（含今天，截至当前）"，
-        -- 与 /overview、/trend 同窗口（否则 KPI 与逐日合计/报表合计永远差窗口首日的行）。
-        -- 环比（offset_days）语义保持：上期=整体再前移 offset 个自然日，截止上期 00:00。
-        -- days/offset 均为服务端 Math.min/max 钳制后的整数，可安全内插。
-        AND w.created_at >= CURDATE() - INTERVAL ${days - 1 + offset} DAY
-        AND w.created_at < CURDATE() - INTERVAL ${offset - 1} DAY
-        AND w.created_at <= NOW()${cid ? ' AND w.campaign_id = ?' : ''}
-        -- 2026-11-01 去污：impressions 分母同步排除 unknown（历史未分类行）与 internal（本机/内网走查），
-        -- 否则真人占比被历史行稀释、被走查流量稀释——宁少勿错，与 GATE 口径一致。
-        AND w.traffic_class NOT IN ('unknown','internal')
+      WHERE ${wf.clause}${cid ? ' AND w.campaign_id = ?' : ''}
       GROUP BY ${exprs.join(',')}
       ORDER BY impressions DESC
       LIMIT 500`, cid ? [adv, cid] : [adv]);
@@ -1748,14 +1756,14 @@ app.get('/api/advertiser/performance', security.requireAuth('admin', 'advertiser
       }
       return o;
     });
-    const sum = items.reduce((s, x) => ({
-      impressions: s.impressions + x.impressions, wins: (s.wins || 0) + (Number(x.wins) || 0),
-      human_impressions: (s.human_impressions || 0) + (x.human_impressions || 0),
-      spend_cny: +(s.spend_cny + x.spend_cny).toFixed(4),
-      clicks: s.clicks + x.clicks, conversions: s.conversions + x.conversions, gmv_cny: +(s.gmv_cny + x.gmv_cny).toFixed(4),
-    }), { impressions: 0, wins: 0, human_impressions: 0, spend_cny: 0, clicks: 0, conversions: 0, gmv_cny: 0 });
-    // 汇总行的真人占比按总量重算（各组分占比的加权平均 ≠ 总占比）
-    sum.human_share = sum.impressions ? +(sum.human_impressions / sum.impressions * 100).toFixed(2) : 0;
+    // 2026-12-04 P0：合计行改由 adv_kpi 直接聚合，不再把 LIMIT 500 后的 items 相加
+    // （维度多时会被截断而少算）。合计与四页 KPI 现在严格同源。
+    const k = await advKpi.kpiOf(pool, { advertiser: adv, days, offset, campaignId: cid || 0 });
+    const sum = {
+      impressions: k.impressions, wins: k.impressions,
+      human_impressions: k.human_impressions, human_share: k.human_share,
+      spend_cny: k.spend_cny, clicks: k.clicks, conversions: k.conversions, gmv_cny: k.gmv_cny,
+    };
     // 频次分析：同一设备在窗口内被曝光 N 次的分布（证明边际效果递减，指导频控设置）。
     // 2026-11-19 修复：旧写法按 w.imp_id 分组，而 bid_win_log.imp_id 全表唯一（一行 = 一次曝光），
     // 于是每个分组恒为 1 → 频次分布永远是「1 次: 全部用户」，这个指标实际上从未工作过。
@@ -1929,51 +1937,40 @@ app.get('/api/advertiser/overview', security.requireAuth('admin', 'advertiser'),
   if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前账号无任何广告主计划）' });
   const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
   try {
-    const [[agg]] = await pool.query(`
-      SELECT COUNT(DISTINCT w.imp_id) impressions, COALESCE(SUM(w.price_micros),0) gross_micros,
-             COALESCE(SUM(l.charge_micros),0) spend_micros
+    // 2026-12-04 P0：四页 KPI 统一事实源。旧实现这里用 adv_ledger.charge_micros 当
+    // spend_cny，而报表用 price_micros；作用域又用 LIKE、计划数漏排 archived，
+    // 于是同一「近 7 天」出现 16/¥0.30 vs 报表 9/¥0.17。
+    const k = await advKpi.kpiOf(pool, { advertiser: adv, days });
+    // 账本实扣只作诊断透出，不参与 KPI —— "成交价 vs 实扣"两套花费口径不能再混用。
+    // 子查询聚合去重：同 imp_id+req_id 多行（REPLAY 重放行）不能扇出翻倍。
+    const [[led]] = await pool.query(`
+      SELECT COALESCE(SUM(l.charge_micros),0) micros
       FROM bid_win_log w
-      -- 2026-11-20 口径对齐两件套：
-      -- ① traffic_class NOT IN ('unknown','internal')：internal（内网走查/验证流量）与 unknown
-      --    不进广告主 KPI——performance 端点自 2026-11-01 去污起就是此口径，internal 单独以
-      --    internal_spend 透出；overview 是后来加的，漏跟了这个设计，导致同一"近 7 天"窗口
-      --    KPI 显示 170 而报表 153（内网行被计进 KPI 却又被文案声称"不计入"）。此修后
-      --    dashboard"另有内网流量 X 次（不计入 KPI）"文案首次与实现一致。
-      -- ② ledger 改子查询聚合去重：直 JOIN adv_ledger 在同 imp_id+req_id 多行（REPLAY 重放行）
-      --    时会把 SUM(price_micros)/SUM(charge_micros) 一起扇出翻倍（对账页 #25 重复拍卖同款形态）。
+      JOIN adv_campaign a ON a.id = w.campaign_id
       LEFT JOIN (
         SELECT imp_id, req_id, SUM(charge_micros) charge_micros
         FROM adv_ledger WHERE billable=1 AND insufficient=0 GROUP BY imp_id, req_id
-      ) l ON l.imp_id=w.imp_id AND l.req_id=w.req_id
-      JOIN adv_campaign a ON a.id=w.campaign_id
-      WHERE a.advertiser LIKE ? AND w.billable=1 AND (w.is_test=0 OR w.is_test IS NULL)
+      ) l ON l.imp_id = w.imp_id AND l.req_id = w.req_id
+      WHERE a.advertiser = ? AND w.billable = 1 AND (w.is_test=0 OR w.is_test IS NULL)
         AND w.traffic_class NOT IN ('unknown','internal')
-        -- 2026-11-20 窗口语义统一：滚动 NOW()-7d（横跨 8 个自然日）改为"最近 7 个自然日（含
-        -- 今天，截至当前）"——与 /trend、/performance 三端点同窗口，"逐日合计=KPI"才严格成立。
-        AND w.created_at >= CURDATE() - INTERVAL ? DAY AND w.created_at <= NOW()`, [adv, days - 1])
-      .catch(() => [{ impressions: 0, gross_micros: 0, spend_micros: 0 }]);
-    const [[clk]] = await pool.query(`
-      SELECT COALESCE(SUM(c.type='click'),0) clicks, COALESCE(SUM(c.type='conversion'),0) conversions
-      FROM conv_log c JOIN adv_campaign a ON a.id=c.campaign_id
-      WHERE a.advertiser LIKE ? AND c.created_at >= CURDATE() - INTERVAL ? DAY AND c.created_at <= NOW()`, [adv, days - 1])
-      .catch(() => [{ clicks: 0, conversions: 0 }]);
-    const [[camp]] = await pool.query(`SELECT COUNT(*) total, COALESCE(SUM(status=1),0) live FROM adv_campaign WHERE advertiser LIKE ?`, [adv])
+        AND ${advKpi.windowWhere(days, 0)}`, [adv]).catch(() => [{ micros: 0 }]);
+    // P0-2：计划数必须与 /api/campaigns、/api/advertiser/me 同口径（精确作用域 + 排除归档）。
+    const [[camp]] = await pool.query(`SELECT COUNT(*) total, COALESCE(SUM(status=1),0) live FROM adv_campaign WHERE advertiser = ? AND COALESCE(deleted,0)=0`, [adv])
       .catch(() => [{ total: 0, live: 0 }]);
-    const imp = Number(agg.impressions) || 0, spend = Number(agg.spend_micros) || 0, conv = Number(clk.conversions) || 0, clkN = Number(clk.clicks) || 0;
     res.json({
       advertiser: adv, days,
-      impressions: imp,
-      gross_cny: +((Number(agg.gross_micros) || 0) / 1e6).toFixed(2),
-      spend_cny: +(spend / 1e6).toFixed(2),
-      clicks: clkN, conversions: conv,
+      impressions: k.impressions,
+      gross_cny: k.spend_cny,
+      spend_cny: k.spend_cny,
+      ledger_spend_cny: +((Number(led.micros) || 0) / 1e6).toFixed(2),
+      clicks: k.clicks, conversions: k.conversions,
       campaigns_total: Number(camp.total) || 0, campaigns_live: Number(camp.live) || 0,
-      ctr: imp ? +(clkN / imp * 100).toFixed(2) : 0,
-      cpa_cny: conv ? +(spend / 1e6 / conv).toFixed(2) : 0,
-      roas: spend ? +((Number(agg.gross_micros) || 0) / spend).toFixed(4) : 0,
+      ctr: k.ctr, cpa_cny: k.cpa_cny, roas: k.roas,
+      kpi_source: 'adv_kpi.kpiOf（与 /api/advertiser/performance 同一口径）',
       // 数据时效（P1）：竞价/账务日志按批异步落库（enqueued log 定时 flush），报表口径最长延迟 ~60s；
       // 明示延迟口径减少"刚投的钱怎么还没动"类客诉（AppLovin 明示 48h 信任窗口同理）。
       data_as_of: new Date().toISOString(),
-      data_latency_note: '实时累计口径；竞价/账务日志批量落库，最长延迟约 60 秒。转化回传窗口与去重见 /compliance.html。',
+      data_latency_note: '实时窗口口径；竞价/账务日志批量落库，最长延迟约 60 秒。转化回传窗口与去重见 /compliance.html。',
     });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });

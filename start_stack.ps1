@@ -123,7 +123,7 @@ function Wait-Port($port, $secs = 40) {
   return $false
 }
 
-function Start-Node($label, $script, $port, $workdir) {
+function Start-Node($label, $script, $port, $workdir, $bindAll = $false) {
   $up = $false
   try { $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue; if ($c) { $up = $true } } catch {}
   if ($up) { Write-Host "  [ok] $label already listening on :$port, skip"; return }
@@ -160,8 +160,16 @@ function Start-Node($label, $script, $port, $workdir) {
         }
       }
     } catch { Write-Host "    [warn] log rotate skipped: $_" }
-    $p = Start-Process -FilePath $NODE -ArgumentList $script -WorkingDirectory $workdir `
-         -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
+    # 2026-12-05：本机 NODE_OPTIONS 里预载了 freebuff-desktop/node-loopback.cjs，它把任何 node 的
+    # listen(port, '0.0.0.0') 改写成 127.0.0.1（实测 address() 直接返回 127.0.0.1），于是 8080
+    # 只对本机可见、局域网设备打不开控制台。只有需要对外的主服务($bindAll)启动前清掉该预载，
+    # 启动后立即还原，8081/8442 保持原样。
+    $savedNodeOptions = $env:NODE_OPTIONS
+    if ($bindAll) { $env:NODE_OPTIONS = '' }
+    try {
+      $p = Start-Process -FilePath $NODE -ArgumentList $script -WorkingDirectory $workdir `
+           -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
+    } finally { $env:NODE_OPTIONS = $savedNodeOptions }
     Write-Host "    -> PID=$($p.Id)  log=$log"
   } catch { Write-Host "    [fail] $label start failed: $_" }
 }
@@ -290,7 +298,7 @@ $mediaOk = PreFlight-Check 'media_8081' (Join-Path 'sdk/media-server' 'appServer
 # 主服务固定 8080；媒体服务必须显式置 PORT=8081，否则会继承下方全局 $env:PORT=8080
 # 抢占 8080，导致主服务 EADDRINUSE，且看门狗因「8080 在听」误判存活、永不重拉主服务。
 $env:PORT = '8080'
-if ($mainOk) { Start-Node 'server_8080' 'server.js' 8080 $root }
+if ($mainOk) { Start-Node 'server_8080' 'server.js' 8080 $root $true }
 else { Write-Host '  [skip] server_8080 因语法错误未启动' }
 $env:PORT = '8081'
 if ($mediaOk) { Start-Node 'media_8081' 'sdk/media-server/appServer.js' 8081 $root }
@@ -327,6 +335,14 @@ if ($ok8442) {
   }
 }
 
+# 3.5) SEO monthly content: let the script decide (it exits in ~0s when this month is complete)
+Write-Host '=== 3.5) seo_monthly (monthly static fortune) ==='
+try {
+  $nodeExe = (Get-Command node -ErrorAction Stop).Source
+  Start-Process -FilePath $nodeExe -ArgumentList 'seo_monthly.js','--if-stale' -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'monthly_refresh.log') -RedirectStandardError (Join-Path $root 'monthly_refresh.err')
+  Write-Host '  [start] seo_monthly.js --if-stale (log: monthly_refresh.log)'
+} catch { Write-Host ('  [warn] seo_monthly step skipped: ' + $_) }
+
 # 4) health check (retry 8080 once)
 Write-Host '=== 4) health check ==='
 $ok8080 = $false
@@ -337,7 +353,7 @@ for ($attempt = 1; $attempt -le 2; $attempt++) {
   }
   if ($ok8080) { break }
   Write-Host '  [retry] 8080 not ready, re-launch...'
-  Start-Node 'server_8080' 'server.js' 8080 $root
+  Start-Node 'server_8080' 'server.js' 8080 $root $true
 }
 Write-Host ('  8080(main) healthy: ' + $ok8080)
 # 记录本次成功启动的源码指纹，供下次开机 / watchdog 重拉时比对。

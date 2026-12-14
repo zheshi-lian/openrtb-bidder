@@ -24,7 +24,7 @@
   <div class="card">
     <div class="row">
       <div><label>回看天数</label><input id="ovDays" type="number" value="7" min="1" max="90"></div>
-      <div style="flex:0 0 auto"><button class="btn2" onclick="loadOverview();loadTrend()">刷新概览</button></div>
+      <div style="flex:0 0 auto"><button class="btn2" onclick="loadOverview();loadTrend();loadSupplyDiagnosis();loadNoBid()">刷新概览</button></div>
     </div>
     <div class="grid" id="ovGrid">
       <div class="stat"><div class="v" id="ov_imp">—</div><div class="l">曝光</div></div>
@@ -50,9 +50,27 @@
     <div id="trBox" style="margin-top:10px" class="hint">加载中…</div>
   </div>
 
+  <!-- 2026-12-04：供给侧诊断。有预算、有素材、却没量时，先看库存水位与底价，而不是先改界面。 -->
+  <div class="card">
+    <div class="row" style="align-items:center">
+      <h3 style="margin:0;font-size:14px;color:#c8ccd6">供给侧诊断 <span class="hint" style="font-weight:400">（有预算却没量，先看这里）</span></h3>
+      <span class="hint" id="sdNote" style="margin-left:auto"></span>
+    </div>
+    <div id="sdBox" style="margin-top:10px" class="hint">加载中…</div>
+  </div>
+
+  <!-- 2026-12-04：广告主可读的 no-bid 原因（同源字典 /api/advertiser/no-bid-explain，只含本人计划） -->
+  <div class="card">
+    <div class="row" style="align-items:center">
+      <h3 style="margin:0;font-size:14px;color:#c8ccd6">空拍原因 <span class="hint" style="font-weight:400">（为什么竞价没成交）</span></h3>
+      <span class="hint" id="nbNote" style="margin-left:auto"></span>
+    </div>
+    <div id="nbBox" style="margin-top:10px" class="hint">加载中…</div>
+  </div>
+
   <div class="card">
     <h3 style="margin:0 0 8px;font-size:14px;color:#c8ccd6">多触点归因速览</h3>
-    <div class="hint">同一转化在不同归因模型下各媒体的功劳分配。完整分析见 <a href="/adv-attribution.html">归因 / 追踪对接 → 进阶 · 多触点归因</a>（2026-11-03 走查对齐：归因页编号体系已改版，旧"⑤"编号已并入进阶折叠区）。</div>
+    <div class="hint">同一转化在不同归因模型下各媒体的功劳分配。完整分析见 <a href="/adv-attribution.html">归因 / 追踪对接 → 进阶 · 多触点归因</a>。</div>
     <div class="row" style="margin-top:8px">
       <div><label>归因模型</label><select id="mtModel">
         <option value="last_touch">末次 last_touch</option><option value="time_decay" selected>时间衰减 time_decay</option>
@@ -87,7 +105,9 @@ async function loadOverview(){
   set('ov_cpa', d.cpa_cny);
   set('ov_roas', d.roas);
   set('ov_live', d.campaigns_live+' / '+d.campaigns_total);
-  document.getElementById('ovAt').textContent='数据范围：近 '+d.days+' 天 · 广告主 '+d.advertiser+(d.gross_cny?' · 毛收入 ¥'+d.gross_cny:'')+' · 最后更新 '+new Date().toLocaleTimeString();
+  document.getElementById('ovAt').textContent='数据范围：近 '+d.days+' 个自然日 · 广告主 '+d.advertiser+
+    (d.ledger_spend_cny!=null?' · 账本实扣 ¥'+d.ledger_spend_cny+'（仅诊断，不计入 KPI）':'')+
+    ' · 与报表同口径 · 最后更新 '+new Date().toLocaleTimeString();
 }
 /* 60 秒自动刷新 KPI（2026-10-25 自「投放监控」并入）：原独立 tab 只比这里多一个自动刷新，
    为此单占一个 tab 不值——本页就是实时面，刷新收进来。归因/晨报仍按需手动触发。 */
@@ -106,7 +126,50 @@ async function loadAttr(){
     box.innerHTML=h;
   }catch(e){ box.innerHTML='<span style="color:#f87171">'+e.message+'</span>'; }
 }
-window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); loadFmtStrip(); loadTrend(); });
+/* 供给侧诊断：库存水位 / 底价是否高于自己的出价。只读，数据随 supply-quality 返回。 */
+async function loadSupplyDiagnosis(){
+  const box = document.getElementById('sdBox'), note = document.getElementById('sdNote');
+  if (!box) return;
+  try {
+    const days = document.getElementById('ovDays').value || 7;
+    const d = await api('/api/advertiser/supply-quality?days='+encodeURIComponent(days)+'&dim=ad_unit');
+    const s = d && d.supply_diagnosis;
+    if (!s || !s.ok) { box.textContent = '诊断暂不可用：'+((s && s.reason) || d.error || '无数据'); return; }
+    const tone = s.level === 'block' ? '#f87171' : (s.level === 'warn' ? '#fbbf24' : '#86efac');
+    const color = function(v){ return '<span style="color:'+tone+'">'+v+'</span>'; };
+    let h = '<div style="color:'+tone+';font-weight:600">'+s.verdict+'</div>'+
+      '<div style="margin-top:6px">可投单元 <b>'+s.active_units+'</b> · 中位底价 <b>¥'+s.median_floor_cny+'</b> · 最高底价 ¥'+s.max_floor_cny+
+      ' · 我的最高出价 '+color('¥'+s.my_max_bid_cny)+'</div>'+
+      '<div style="margin-top:4px">高于我出价的单元 <b>'+s.overpriced_units+'</b> 个 · 品类匹配 '+s.cat_matched_units+' · 形态匹配 '+s.format_matched_units+'</div>'+
+      // 2026-12-06：流量漏斗。没有请求就没有曝光，这一行决定了「该改计划还是该接流量」。
+      '<div style="margin-top:4px">竞价请求 <b>'+s.requests+'</b> 次（日均 '+s.requests_per_day+'）· 我的胜出 '+s.wins+' · 填充率 '+s.fill_rate+'%'+
+      ' · 请求品类∩在投品类 '+s.category_overlap+'</div>'+
+      '<div style="margin-top:6px">下一步：'+s.how.map(function(x){return '· '+x;}).join('　')+'</div>';
+    if (s.overpriced_examples && s.overpriced_examples.length) {
+      h += '<div style="margin-top:6px">底价偏高的例子：' + s.overpriced_examples.map(function(u){
+        return (u.ad_unit_id||'-')+' ¥'+Number(u.floor_cny).toFixed(2);
+      }).join('、') + '</div>';
+    }
+    box.innerHTML = h;
+    if (note) note.textContent = '约 '+days+' 天窗口 · 只读';
+  } catch (e) { box.textContent = '诊断加载失败：'+e.message; }
+}
+/* 空拍原因：与竞价热路径共用 no_bid_reasons 字典，只返回本人计划的静态检查结论。 */
+async function loadNoBid(){
+  const box = document.getElementById('nbBox'), note = document.getElementById('nbNote');
+  if (!box) return;
+  try {
+    const d = await api('/api/advertiser/no-bid-explain');
+    if (!d.ok) { box.textContent = '诊断暂不可用：'+(d.error||'无数据'); return; }
+    const by = (d.by_reason || []).slice(0, 6);
+    let h = '<div>我的在投计划 <b>'+d.candidates+'</b> 条 · 静态检查挡下 <b>'+d.statically_blocked+'</b> 条 · 本该能投 <b>'+d.statically_eligible+'</b> 条</div>';
+    if (by.length) h += '<div style="margin-top:6px">'+by.map(function(x){ return '· '+(x.reason_text||x.reason)+' ×'+x.cid_count; }).join('　')+'</div>';
+    h += '<div style="margin-top:6px">'+d.next+'</div>';
+    box.innerHTML = h;
+    if (note) note.textContent = '仅本人计划 · 只读';
+  } catch (e) { box.textContent = '加载失败：'+e.message; }
+}
+window.addEventListener('DOMContentLoaded', function(){ loadOverview(); loadAttr(); loadFmtStrip(); loadTrend(); loadSupplyDiagnosis(); loadNoBid(); });
 
 /* ── 逐日趋势（SVG 内联，零依赖）────────────────────────────────────
  * 曝光=紫线+浅紫面积（主指标，量级最大）；点击=绿线；转化=金线。
@@ -187,13 +250,13 @@ async function loadFmtStrip(){
     el.innerHTML = '<b>近 7 天分形态：</b>' + chips + moreTag
       + (rw ? ('　<b style="color:#a78bfa">AI 原生合计 ' + aiW + ' 次' + (aiW >= rw ? (' ≥ 激励视频(' + rw + ')') : (' / 激励视频(' + rw + ')')) + '</b>') : '')
       + '　<a href="/adv-report.html" style="color:#c4b5fd">完整对比 →</a>'
-      + ((d.internal_spend && d.internal_spend.wins > 0) ? ('<div style="margin-top:4px;color:#9aa0ad">另有内网/验证流量 ' + d.internal_spend.wins + ' 次 · ¥' + (+(d.internal_spend.spend_cny || 0)).toFixed(4) + '（不计入上方 KPI 口径）</div>') : '');
+      + ((d.internal_spend && d.internal_spend.wins > 0) ? ('<div style="margin-top:4px;color:#9aa0ad">另有内网/验证流量 ' + d.internal_spend.wins + ' 次 · ¥' + (+(d.internal_spend.spend_cny || 0)).toFixed(2) + '（不计入上方 KPI 口径）</div>') : '');
   } catch (e) { el.textContent = ''; }
 }
 /* W0 · Agent 晨报已移至「我的概览」第一屏（/agent-report.js 唯一实现，2026-10-25）：
    本页不再重复拉取同一份报告；?copilot= 深链与右下角 Copilot 抽屉仍在本页可用。 */
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>

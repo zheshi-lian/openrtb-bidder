@@ -30,6 +30,73 @@ async function checkAsync(name, fn) {
 }
 const src = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
+// ── x-test-write 判据（扫描与判据自测共用这一份实现，2026-11-23）──────────────────
+// 去注释：一条从左到右的单遍替换 —— 块注释、三种字符串字面量、行注释同处一条 alternation。
+// 引擎按出现位置先到先得，两类误判同时被挡住：字符串里的 // 和 /* 不算注释；注释里的引号
+// （哪怕不成对，哪怕里面正好写着 'x-test-write': '1'）跟着注释一起被抹掉。
+// 旧写法（先按引号把整行切段、再只在“代码段”里抹 //）就漏在第二点上 —— 注释里的字符串字面量
+// 被原样保留，于是 `// 记得带 'x-test-write': '1'` 一句注释就能假绿（2026-11-20 实测）。
+// 命中注释换成等长空白（保留列位置），命中字符串原样留下。
+// 已知边界：regex 字面量（/\/\//）与模板里的 ${} 被当普通文本，方向是少看源码 → 判红，安全。
+const blank = (m) => m.replace(/[^\n]/g, ' ');
+const stripComments = (s) => s.replace(
+  /\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\/[^\n]*/g,
+  (m) => (m[0] === '/' ? blank(m) : m));
+
+// 判据收紧（2026-11-20）：以前「文件里出现 x-test-write 字样」就算过，注释里提一句、
+// 或者把请求头代码注释掉，照样绿 —— 判据和它想证明的事不是一回事。现在必须匹配到真的把
+// '1' 赋给这个头：对象字面量键 headers: { 'x-test-write': '1' }，或下标赋值 h['x-test-write'] = '1'。
+// 有意不收的边界：值必须是字符串 '1'（服务端比的是 === '1'，写成 1/true 运行时等于没带）；
+// 头名只认小写（Node 已把入站头名归一化成小写，写别的形式会红 —— 宁可红）；走公用 helper
+// 发竞价的脚本在这里会红，届时在调用点带标记或扩判据，不要为了变绿放宽这一条。
+const declares = (s) => /(['"`])x-test-write\1\s*:\s*(['"`])1\2/.test(s)
+  || /\[\s*(['"`])x-test-write\1\s*\]\s*=\s*(['"`])1\2/.test(s);
+// 生产路径 = 先去注释再判；判据自测跑的就是这同一个组合，不是另抄一份。
+const declaresIn = (s) => declares(stripComments(s));
+
+// ── 扫描面口径（扫描与下面的口径自测共用这一份实现，2026-11-23）──────────────────
+// 文件名口径：/\.js$/ 只认脚本；以 . 开头的一次性补丁 / 探针不算脚本（2026-11-20 实测教训：自己
+// 的 .tmp_patch_root.js 被扫进来，把根目录计数虚增了 1）；自己排除自己（判据里就写着 /ssp/bid）；
+// 最后再套该目录的排除口径。
+const isScanned = (f, self, skip) => /\.js$/.test(f) && f !== self && !f.startsWith('.') && !skip(f);
+// 根目录排除口径（2026-11-23 收紧成精确形状；此前是 /^(server|routes_|_backup|.*改前备份)/）：
+//   ① server.js —— 它在【注册】/ssp/bid 路由（被测对象本身），不是发请求。锚到 ^server\.js$ 而不是
+//      ^server：后者会把 serverless_probe.js 这类客户端脚本一起吃掉；排除口径每放宽一个前缀，
+//      就多一种「脚本悄悄掉出扫描、没人发现」。
+//   ② routes_*.js / routes.js —— 路由域文件，同上；routes_ad_units.js 里那处 /ssp/bid 是拼给客户
+//      看的 SDK 片段（模板字符串），不是本站请求。
+//   ③ ^_backup / *改前备份* —— 备份副本不参与回归。
+const ROOT_SKIP = (f) => /^server\.js$/.test(f) || /^routes(_|\.js$)/.test(f)
+  || /^_backup/.test(f) || /改前备份/.test(f);
+
+// 判据自测（2026-11-23）：判据本身也是代码，改坏了会静默全绿。这一组把历史上真实出现过的
+// 假绿形状钉成常量，每次跑套件都过一遍；期望值写死，任何一格翻转都会红。
+check("x-test-write 判据自测：只认真的把字符串 '1' 赋给这个头", () => {
+  const CASES = [
+    ['对象字面量真赋值', "const h = { 'x-test-write': '1' };", true],
+    ['下标真赋值', "h['x-test-write'] = '1';", true],
+    ['双引号写法', 'h["x-test-write"] = "1";', true],
+    ['行注释里提一句', "// 记得带 'x-test-write': '1'", false],
+    ['行注释里整行赋值', "// h['x-test-write'] = '1';", false],
+    ['行尾注释里的赋值', "const h = {}; // h['x-test-write'] = '1';", false],
+    ['块注释包住赋值', "/* h['x-test-write'] = '1'; */", false],
+    ['多行块注释包住', "/*\n h['x-test-write'] = '1';\n*/", false],
+    ['行中间的块注释', "const h = {}; /* h['x-test-write'] = '1'; */", false],
+    ['行注释里带不配对撇号（旧实现的失步形状）', "// don't forget h['x-test-write'] = '1';", false],
+    ['块注释带撇号、后面紧跟真赋值', "/* don't */ h['x-test-write'] = '1';", true],
+    ['注释与真赋值并存', "// h['x-test-write'] = '1';\nh['x-test-write'] = '1';", true],
+    ['值写成数字 1', "h['x-test-write'] = 1;", false],
+    ['值写成布尔 true', "h['x-test-write'] = true;", false],
+    ["值写成字符串 'true'", "h['x-test-write'] = 'true';", false],
+    ['头名写成大写', "h['X-Test-Write'] = '1';", false],
+  ];
+  const wrong = CASES.filter(([, s, want]) => declaresIn(s) !== want)
+    .map(([name, s, want]) => name + '：期望 ' + want + '，实得 ' + declaresIn(s));
+  assert.deepStrictEqual(wrong, [], '判据自测不成立 → ' + wrong.join('；'));
+  const neg = CASES.filter(([, , want]) => want === false).length;
+  return CASES.length + ' 例全部符合预期（' + neg + ' 例必须判否，其余必须判是）';
+});
+
 // ── ① 标记归一：没打标 与 认不出来的标记 一律不可信（2026-11-17 方向反转）──────
 check('rule-synth → rule-synthetic', () =>
   assert.strictEqual(dataProv.provenanceOf('rule-synth'), 'rule-synthetic'));
@@ -108,24 +175,90 @@ check('/ssp/bid 胜出行的 is_test 只由 testWrite 决定（沙箱开关不�
   assert.ok(/testMode \|\| _dupAuction\) \? 0 : grossMicros/.test(s), '计费口径被改成了 testWrite');
   return 'is_test/label_source ← testWrite；计费 ← testMode';
 });
-// 扫描面从 verify_*.js 扩到整个 scripts/（2026-11-18）：写 chkreq_* / auction-* 这类检查行的
-// 不只是验证脚本，开户/演示/压测脚本同样在往 bid_win_log 里投「脚本造的成交」。只盯 verify_*
-// 等于默认「非 verify_ 的脚本写的是真实流量」—— 而库里那 4321 行就是这么来的。
+// 根目录的范围是「客户端脚本」，排除口径在文件顶部 ROOT_SKIP（与下面的扫描口径自测共用一份，
+// 免得名单烂掉）：server.js / routes_*.js 是在【注册】路由的被测对象，*改前备份* / _backup* 是备份副本。
+//
+// 扫描口径自测（2026-11-23）：排除规则是「谁不会被查」的名单，最容易被顺手放宽 —— 少一个锚定、
+// 多一个前缀，脚本就可能悄悄离开扫描面，而总数下限常常还能蒙过去（总会有新脚本补位）。
+// 这一组把「必须排除 / 必须扫描」钉成表，任何一格翻转都会红；表里的近邻形状（serverless_probe、
+// 下划线开头的非 backup）就是专门用来挡「把正则写宽一点图省事」的。
+check('扫描口径自测：该排除的必须排除、客户端脚本必须扫进来', () => {
+  const SELF = 'verify_data_provenance.js';
+  const CASES = [
+    // 必须排除
+    ['server.js（注册 /ssp/bid 的被测对象）', 'server.js', false],
+    ['routes_ssp.js（路由域文件）', 'routes_ssp.js', false],
+    ['routes_ad_units.js（SDK 片段，不是本站请求）', 'routes_ad_units.js', false],
+    ['routes.js（少一个下划线的同一类）', 'routes.js', false],
+    ['_backup_20261118_routes_smb_event.js', '_backup_20261118_routes_smb_event.js', false],
+    ['server_改前备份_20261118.js', 'server_改前备份_20261118.js', false],
+    ['smb_event_改前备份_20261118.js', 'smb_event_改前备份_20261118.js', false],
+    ['非 .js（.js.bak 不是脚本）', 'verify_formats.js.bak', false],
+    ['以 . 开头的一次性补丁', '.tmp_patch_root.js', false],
+    ['自己（判据里就写着 /ssp/bid）', SELF, false],
+    // 必须扫描：近邻形状，排除口径写宽一点就会掉出去
+    ['serverless_probe.js（server 前缀但不是 server.js）', 'serverless_probe.js', true],
+    ['_verify_aienv_funnel.js（下划线但不是 _backup）', '_verify_aienv_funnel.js', true],
+    ['verify_formats.js', 'verify_formats.js', true],
+    ['e2e_pmf_v2.js', 'e2e_pmf_v2.js', true],
+    ['accumulate_reallog.js（唯一豁免，但必须仍在扫描结果里）', 'accumulate_reallog.js', true],
+  ];
+  const wrong = CASES.filter(([, f, want]) => isScanned(f, SELF, ROOT_SKIP) !== want)
+    .map(([name, f, want]) => name + '：期望 ' + want + '，实得 ' + isScanned(f, SELF, ROOT_SKIP));
+  // scripts/ 面没有排除口径，但「自己」和 dotfile 一样要挡
+  if (isScanned('verify_real_ads.js', SELF, () => false) !== true) wrong.push('scripts/verify_real_ads.js 必须扫进来');
+  if (isScanned(SELF, SELF, () => false) !== false) wrong.push('scripts/' + SELF + ' 必须排除自己');
+  assert.deepStrictEqual(wrong, [], '扫描口径自测不成立 → ' + wrong.join('；'));
+  const neg = CASES.filter(([, , want]) => want === false).length;
+  return CASES.length + ' 例（' + neg + ' 例必须排除）+ 2 条 scripts/ 面断言 全部符合预期';
+});
+
+// 扫描面（2026-11-18 扩到整个 scripts/，2026-11-20 扩到仓库根目录）：写 chkreq_* / auction-*
+// 这类检查行的不只是 verify 脚本，开户/演示/压测脚本同样在往 bid_win_log 里投「脚本造的成交」；
+// 根目录那些 e2e_* / walkthrough_* / smoke_test / test_formats 是同一个形状的写入者。
 // 判据是「一段带引号的字符串以 /ssp/bid 结尾」（即真的在发请求），注释里提到路径不算；
 // 结尾锚定让 loadtest 那种 'http://127.0.0.1:8080/ssp/bid' 默认参数也被扫到
 // （2026-11-18 实测教训：只匹配 '/ssp/bid' 时它整个漏掉了，漏掉的恰恰是压测脚本）。
-check('scripts/ 下所有打 /ssp/bid 的脚本一律声明测试写入（x-test-write）', () => {
-  const dir = path.join(ROOT, 'scripts');
-  // 排除自身：本文件只比对文本、不发请求，但它把判据本身写在自己的源码里（会上自己）。
+check('scripts/ 与根目录下所有打 /ssp/bid 的脚本一律声明测试写入（x-test-write）', () => {
   const SELF = 'verify_data_provenance.js';
-  const files = fs.readdirSync(dir).filter(f => /\.js$/.test(f) && f !== SELF);
-  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-  const bidders = files.filter(f => /['"][^'"\r\n]*\/ssp\/bid['"]/.test(read(f)));
-  assert.ok(bidders.length >= 15,
-    '只扫到 ' + bidders.length + ' 个打 /ssp/bid 的脚本 —— 扫描口径可能已失效（正则/目录变了）');
-  const bad = bidders.filter(f => !/x-test-write/.test(read(f)));
-  assert.deepStrictEqual(bad, [], '这些脚本没带 x-test-write：' + bad.join(', '));
-  return bidders.length + ' 个脚本（verify / build / 压测 / seed）全部带标记';
+  // 去注释与判据本身在文件顶部（判据自测跑同一份实现，这里不再抄一份）。
+  const codeOf = (dir, f) => stripComments(fs.readFileSync(path.join(dir, f), 'utf8'));
+  const BID_PATH = /['"][^'"\r\n]*\/ssp\/bid['"]/;
+
+  // 两块扫描面各带下限，下限 = 2026-11-23 的实际命中数（scripts/ 17、根目录 16）：
+  // 口径写坏（正则失效 / 目录改名）时不会静默变成「扫了个空、全绿」；更要紧的是，某个脚本被悄悄
+  // 改成不打 /ssp/bid（或改名掉出过滤口径）会让命中数掉 1 而立刻变红 —— 少扫一个也是红。
+  // 往上加脚本不用动下限（>= 就过，新脚本照样受判据管）。真要下调，必须同时改这两个数字，
+  // 让「少扫一个」成为一次有意识的动作，而不是名单悄悄缩水。
+  const AREAS = [
+    { label: 'scripts/', dir: path.join(ROOT, 'scripts'), floor: 17, skip: () => false },
+    { label: '根目录', dir: ROOT, floor: 16, skip: ROOT_SKIP },
+  ].map((a) => {
+    // 文件名口径见顶部 isScanned（临时补丁 / 一次性探针 / 自己 / 各目录排除项都在那里）。
+    const files = fs.readdirSync(a.dir).filter(f => isScanned(f, SELF, a.skip));
+    const bidders = files.filter(f => BID_PATH.test(codeOf(a.dir, f)));
+    assert.ok(bidders.length >= a.floor, a.label + ' 只扫到 ' + bidders.length
+      + ' 个打 /ssp/bid 的脚本（下限 ' + a.floor + '）—— 扫描口径可能已失效（正则/目录变了）');
+    return Object.assign({}, a, { bidders });
+  });
+
+  // 唯一豁免：训练样本生成器 accumulate_reallog.js。文件头写明它的目的就是「跑真实竞价链路，
+  // 产出真回流数据」，落 is_test=1 会让 export_reallog 的筛选（is_test=0）直接为空、训练侧没数据。
+  // 「脚本造的样本能不能算真实回流」是 tag_legacy_wins 墓碑里尚未裁决的问题，不由这条断言替数据表态。
+  // 豁免必须仍然成立（文件还在、还在打 /ssp/bid），否则这条豁免会烂在名单里。
+  const EXEMPT = { 'accumulate_reallog.js': '真实回流生成器：落 is_test=0 才有训练样本（见文件头注释）' };
+  const scanned = [].concat(...AREAS.map(a => a.bidders));
+  Object.keys(EXEMPT).forEach(f => assert.ok(scanned.includes(f),
+    '豁免名单里的 ' + f + ' 已不在打 /ssp/bid 的扫描结果里 —— 删掉这条豁免，别让名单烂掉'));
+
+  const bad = [];
+  AREAS.forEach(a => a.bidders.forEach(f => {
+    if (EXEMPT[f]) return;
+    if (!declares(codeOf(a.dir, f))) bad.push(a.label + f);
+  }));
+  assert.deepStrictEqual(bad, [], '这些脚本没带 x-test-write 请求头：' + bad.join(', '));
+  return 'scripts/ ' + AREAS[0].bidders.length + ' 个 + 根目录 ' + AREAS[1].bidders.length
+    + ' 个脚本全部带标记（1 个豁免：accumulate_reallog.js）';
 });
 check('演示保底填充不标来源（= unknown）', () => {
   const demo = src('routes_demo.js');

@@ -444,7 +444,7 @@ window.AppLinkSite = (function () {
   //                             标 public:true 不进角色门禁；运营侧建活动的入口是 activity_admin。
   //                             它不是「互推网络」（那是 /api/network/*）。
   //   app-report.html           → App 广告技术栈情报，免费查询 → 官网 nav.js Resources 组
-  //   ecpm_demo.html / ai-native-demo.html / prebid-demo.html（index.html 已改为跳转；家庭作业本故事页已下线，真实产品在 /tool/homework.html）
+  //   ecpm_demo.html / ai-native-demo.html / prebid-demo.html（index.html 已改为跳转；家庭作业本已于 2026-11-02 下架、12-05 连同页面与接口一并删除）
   //                            → 演示/示例，无链路属性 → 官网 nav.js Demo 组
   //   ⚠ 所有归位到 admin/advertiser/publisher 域的页面都会进入 console_top 的角色门禁，
   //     需对应账号登录才能看 —— 这是权限模型的正确要求，不是缺陷。

@@ -36,6 +36,13 @@ const MAX_INPUT = 4000;
 const CACHE_TTL = 10 * 60 * 1000;
 const RATE_WINDOW = 60 * 1000;
 const RATE_MAX = 15;
+/* 日成本熔断（2026-12-04）
+   背景：流量页入口接上以后，免费工具第一次面对真实流量；而 RATE_MAX 是按 IP 的（换 IP 即绕过），
+   没有任何「今天全站烧到多少钱就停」的闸门。星辰 2026-12-15 免费额度到期后按 1.5/6 元每百万 token 真金白银计费。
+   口径：直接读 llm_usage 的今日行（usageToday，与 recordUsage 同一本地日桶），30s 缓存，不为每次请求查库。
+   cap<=0 关闭熔断。超限时不再调用模型，走缓存/兜底（页面不 500、不空转）。 */
+const LLM_DAILY_BUDGET_CNY = Number(process.env.LLM_DAILY_BUDGET_CNY || 3);
+let _budgetCache = { at: 0, exceeded: false, cost: 0, calls: 0, known: false };
 
 // 深度档：同一份输入先给「概览」（钩子），再展开「完整报告」。
 // 口径（2026-11-08）：自营产品页（星座 / 紫微 / 塔罗 / 美图等）用平台下发的激励位解锁深度档，
@@ -57,7 +64,14 @@ const ZIWEI_CALENDARS = ['solar', 'lunar'];
 // Key 只放 .env（AGT_API_KEY），未配置时 TOOL_LLM=null → 回落平台默认供应商。
 const TOOL_LLM = process.env.AGT_API_KEY
   ? { provider: 'agtcloud', model: process.env.AGT_MODEL || 'qwen3.5-35b-a3b' }
-  : null;
+  // 2026-12-01：免费工具可独立指定供应商/模型（AI_TOOL_PROVIDER + AI_TOOL_MODEL）。
+  //   为什么：默认的 sensenova-6.8-flash-lite 是【推理模型】，思维链与正文共用 max_tokens，
+  //   实测同一提示 12.7s 里 2220 字是思维链、正文只有 165 字；工具档 30s 超时被吃满 →
+  //   整条免费工具链路退化成「30 秒后拿到本地兜底文案」（12-01 实测 astrology 连续两次 30s 兜底）。
+  //   deepseek-flash（同一 SENSENOVA key）不产生思维链：同提示 14.9s / 199 字正文 / finish=stop。
+  : (process.env.AI_TOOL_MODEL
+    ? { provider: process.env.AI_TOOL_PROVIDER || 'sensenova', model: process.env.AI_TOOL_MODEL }
+    : null);
 function resolveMode(tool, b) {
   const m = String((b && b.mode) || '').toLowerCase();
   return (TOOL_MODES[tool] || ['overview']).indexOf(m) >= 0 ? m : 'overview';
@@ -465,16 +479,19 @@ function fallbackZiwei(pl, mode) {
 function fallbackWriting(prompt, style, lengthLabel) {
   const topic = prompt.replace(/\s+/g, ' ').slice(0, 60) || '这个主题';
   const titles = {
+    // 2026-12-02：补「通用」条目。此前落进默认分支只有 1 个标题，
+    //   模板取 t[1] 得到 undefined，页面直接显示「备选标题：undefined」。
+    '通用': [topic + '：一份可直接使用的写作草稿', '先把' + topic + '这件事说清楚的 3 个要点'],
     '小红书': ['为什么我建议你现在就开始' + topic, topic + '：3 个亲测有效的做法'],
     '公众号': [topic + '：从现象到方法的完整拆解', '关于' + topic + '，先别急着下结论'],
     '商务邮件': ['关于' + topic + '的确认与下一步', topic + '——进展同步与安排'],
     '短视频口播': ['3 秒讲清' + topic, '别再误解' + topic + '了'],
     '正式报告': [topic + '分析报告', '关于' + topic + '的情况说明']
   };
-  const t = titles[style] || [topic + '：一份可直接使用的写作草稿'];
+  const t = titles[style] || titles['通用'];
   return [
     '标题建议：' + t[0],
-    '备选标题：' + t[1],
+    '备选标题：' + (t[1] || t[0]),
     '',
     '开头：',
     '很多人第一次接触「' + topic + '」时，会把它当成一个简单的问题；真正开始做之后才发现，难点不在信息本身，而在如何判断、取舍和落地。',
@@ -664,6 +681,141 @@ async function callModel(llm, system, user, opts) {
     console.warn('[ai-tool] llm:', e.message);
     return null;
   }
+}
+
+/* ── 2026-12-02 写作工具跑题自检 ──
+   实测 8 个主题：曾把「咖啡店春季新品」写成春笋、把「宠物洗澡店」写成洗衣店。
+   根因是模型在 temperature 0.7 下把「主题/要求」当成灵感、自己另找场景。
+   这里用输入里的中文 n-gram 与成稿做交叠判断：完全无交叠 = 已经换了题材 →
+   用更强约束 + 更低温度重试一次（不换模型、不动缓存语义）。 */
+const CJK_STOP_CHARS = new Set('的了是我你他她它请帮我写一条篇个这那和与给到做用让是在有想需要风格长度内容文案文章新闻发布一下能可以怎么关于以及们把被对从为也就都还如果但是所以不要'.split(''));
+/* 2026-12-03 收紧判定（旧实现是「任一 n-gram 命中即通过」）：
+   「文案/推广/帮我写/一条」这类任务词本来就会出现在任何行业的成稿里，「一家」「独立」这种
+   跨词 2 字碎片也算命中，结果「独立咖啡馆圣诞限定饮品」被写成非遗工艺仍判为合格，
+   还被写进 10 分钟缓存。改成两步：先剔掉任务脚手架词，剩下的中文串才是主题；
+   再按「主题字覆盖率」判：成稿覆盖 ≥35% 的主题字，或完整命中任一个 4 字连续片段，才算没跑题。
+   字符覆盖对分词无依赖（2 字碎片噪声全部消失），短主题（≤3 个字）命中 1 个即通过，不会误杀。 */
+const CJK_TASK_WORDS = /(帮我|请|麻烦|写|给|生成|创作|输出|一段|一篇|一条|一份|文案|推广|宣传|软文|种草|拔草|测评|要求|风格|篇幅|字数|关于|介绍|标题|正文|内容|文章|口语|正式|简短|详细|中文|一家|一个|新出的|这种|那种)/g;
+// 主题 2 字片段的命中率阈值（不是「命中任意一个」）。
+//   2026-12-04 实测 13 篇正常成稿：命中率 33–100%（11 篇在 83% 以上，另 1 篇 50%、1 篇 33%）；
+//   两个真实跑题样本 0%（雨天窗边读书→大理攻略）和 17%（地铁上遇到老同学→第一次当小组长，只命中通用的「同学」）。
+//   取 50% 时「深夜外卖少了一份」那篇切题稿（33%）被误判，白跑一次重试（4.8s → 11.9s），
+//   所以降到 30%：仍高于两个跑题样本（0%、17%），同时不再误伤 33% 那篇。
+//   低于阈值只会多跑一次既有重试（不丢稿、不换模板），代价有界。
+const TOPIC_BIGRAM_MIN = 0.3;
+
+// 去掉「秋天的」这类粘在词语尾部的虚词，否则短主题会变成「秋天的」而永远对不上正文
+function trimParticles(s) {
+  let a = 0, b = s.length;
+  while (a < b && CJK_STOP_CHARS.has(s[a])) a++;
+  while (b > a && CJK_STOP_CHARS.has(s[b - 1])) b--;
+  return s.slice(a, b);
+}
+
+function topicProfile(content) {
+  const text = String(content || '').replace(CJK_TASK_WORDS, ' ');
+  const runs = text.match(/[\u4e00-\u9fa5]{2,}/g) || [];
+  const chars = new Set();
+  const longGrams = new Set();
+  const bigrams = new Set();
+  const terms = [];
+  for (const run of runs) {
+    const t = trimParticles(run);
+    if (t) terms.push(t);
+    for (const ch of run) if (!CJK_STOP_CHARS.has(ch)) chars.add(ch);
+    for (let i = 0; i + 4 <= run.length; i++) {
+      const g = run.slice(i, i + 4);
+      let allStop = true;
+      for (const ch of g) { if (!CJK_STOP_CHARS.has(ch)) { allStop = false; break; } }
+      if (!allStop) longGrams.add(g);
+    }
+    // 主题自己的 2 字连续片段（从去虚词后的主题串取，不用跨词碎片）：
+    //   2026-12-04 实测样本「写一段关于雨天在窗边读书的小记」→ 成稿写成大理攻略，
+    //   覆盖率却 5/8=63%（天/窗/边/小/记 都是常见字），单靠覆盖率必误放。
+    //   两端都必须是非虚词字：否则「读书的小记」会产出「的小」这种纯虚词片段，
+    //   任何一篇文章里都有，等于白送一个通过名额（实测大理稿就是靠「的小」过的）。
+    for (let i = 0; i + 2 <= t.length; i++) {
+      const a = t[i], b = t[i + 1];
+      if (!CJK_STOP_CHARS.has(a) && !CJK_STOP_CHARS.has(b)) bigrams.add(a + b);
+    }
+  }
+  return { chars, longGrams, bigrams, terms };
+}
+
+// 返回判定细节而不是布尔值：跑题时要把命中分数打进日志，后续按真实样本调阈值。
+//   hit/total = 命中主题字数/主题字数，cov = 覆盖率，strong = 是否靠 4 字连续片段通过，
+//   short = 走的是极短主题（≤3 字）分支。
+function topicCheck(content, out) {
+  const { chars, longGrams, bigrams, terms } = topicProfile(content);
+  const total = chars.size;
+  const body = String(out || '');
+  const res = { pass: false, hit: 0, total, cov: 0, strong: false, bigram: false, bigramHit: 0, bigramTotal: 0, bigramRatio: 0, short: total <= 3 };
+  if (!total) {   // 纯英文/数字或全是任务词：不做判断，避免误判
+    res.pass = true;
+    res.cov = 1;
+    return res;
+  }
+  // 「秋天」这类极短主题：必须整段出现（否则「夏天」也会因为共有「天」字被当成命中）
+  if (res.short) {
+    res.pass = terms.some(t => body.includes(t));
+    res.hit = res.pass ? total : 0;
+    res.cov = res.pass ? 1 : 0;
+    return res;
+  }
+  let hit = 0;
+  for (const ch of chars) if (body.includes(ch)) hit++;
+  res.hit = hit;
+  res.cov = hit / total;
+  let gHit = 0;
+  for (const b of bigrams) if (body.includes(b)) gHit++;
+  res.bigramHit = gHit;
+  res.bigramTotal = bigrams.size;
+  // 没有可判的片段（主题已被任务词剔空）时不做额外要求，只看覆盖率。
+  res.bigramRatio = bigrams.size ? gHit / bigrams.size : 1;
+  res.bigram = gHit > 0;
+  // 覆盖率是必要条件，但不是充分条件：主题字全是常见字时，一篇完全换题的稿子也能覆盖一半以上。
+  //   光要求「命中任意一个 2 字片段」也不够——「同学」这种通用词足够把一篇写小组长的稿子送过关。
+  //   所以看片段命中率：真在讲这个主题，不可能只命中主题里的通用词。
+  if (res.cov >= 0.35 && res.bigramRatio >= TOPIC_BIGRAM_MIN) { res.pass = true; return res; }
+  for (const g of longGrams) if (body.includes(g)) { res.strong = true; res.pass = true; break; }   // 4 字连续命中 = 强信号
+  return res;
+}
+
+// 跑题日志：hit/total 与 cov 就是后续调阈值时要看的分数。
+//   只打主题前 30 字，够定位样本、又不至于把长输入整段写进 err 日志。
+/* 并行补写取先通过者（2026-12-04）。
+   为什么换掉串行重试：30 主题实测重试率 13.3%，重试平均 7.3s（未重试 p50 3.8s），
+   而 4 次重试里有 3 次是切题稿被自检误判 —— 串行重试让 13% 的用户白多等一倍，只为纠正 3 次误判。
+   两路并发（温度 0.2 / 0.35）谁先通过自检就用谁：延迟 ≈ 单次，代价是这 13% 的请求多花一份 token
+   （单次约 0.001 元，可忽略）。两路都不过时取评分更高的一路（保留“硬约束 + 低温”稿，比第一篇跑题稿更贴主题）。
+   注：不做 AbortController 取消慢的那路 —— 慢路的结果本来也可能被采用，取消对正确性无益。 */
+function firstPassing(promises, check, score) {
+  return new Promise((resolve) => {
+    let pending = promises.length, best = null, bestScore = -1, done = false;
+    if (!pending) { resolve(null); return; }
+    const settle = () => { if (!done && pending === 0) { done = true; resolve(best); } };
+    promises.forEach((pr) => {
+      Promise.resolve(pr).then((text) => {
+        if (done || !text) return;
+        const c = check(text);
+        if (c.pass) { done = true; resolve(text); return; }
+        const s = score ? score(c) : (Number(c.cov) || 0);
+        if (s > bestScore) { bestScore = s; best = text; }
+      }).catch(() => {}).then(() => { pending--; settle(); });
+    });
+  });
+}
+
+/* 日预算熔断判定（2026-12-04）。纯函数，便于单测：cap<=0 表示关闭熔断。 */
+function budgetExceededByCost(cost, cap) {
+  return Number(cap) > 0 && (Number(cost) || 0) >= Number(cap);
+}
+
+function logTopicMiss(stage, content, check) {
+  console.warn('[ai-tool] 反跑题未通过(' + stage + '): hit=' + check.hit + '/' + check.total
+    + ' cov=' + (check.cov * 100).toFixed(0) + '% strong=' + (check.strong ? 1 : 0)
+    + ' bigram=' + check.bigramHit + '/' + check.bigramTotal + ' (' + (check.bigramRatio * 100).toFixed(0) + '%)'
+    + ' short=' + (check.short ? 1 : 0) + ' topic=' + JSON.stringify(String(content || '').slice(0, 30)));
 }
 
 function buildPrompt(tool, b, mode) {
@@ -875,8 +1027,9 @@ function buildPrompt(tool, b, mode) {
       // AI 文案引擎档（激励解锁）：一稿 → 三版本 + 渠道适配，交付物能直接投放
       return {
         content,
-        system: '你是资深投放文案总监，擅长一稿多投。只输出中文正文，不要 Markdown 代码块。每版成稿都要能直接发布，不留占位符。',
-        user: '主题/要求：' + content + '\n风格基调：' + style + '。\n\n' +
+        // 2026-12-02 反跑题：主题前置 + 铁律（深度档同样会自己换题材）
+        system: '你是资深投放文案总监，擅长一稿多投。铁律：只能围绕用户给出的主题写，禁止替换成其他行业或场景，禁止编造与主题无关的产品/人物/地名，禁止留占位符。只输出中文正文，不要 Markdown 代码块。每版成稿都要能直接发布。',
+        user: '主题/要求（最高优先级，不得改动主题）：' + content + '\n风格基调：' + style + '。\n\n' +
           '请输出【AI 文案引擎 · 专业投放方案】，严格按四部分，小标题用【一、…】：\n' +
           '一、策略一句话：这条内容打谁的什么心理，用什么钩子\n' +
           '二、三版成稿（每版 200–300 字，标题 + 正文，风格分别为：痛点直击型 / 场景种草型 / 信任背书型）\n' +
@@ -886,8 +1039,16 @@ function buildPrompt(tool, b, mode) {
     }
     return {
       content,
-      system: '你是资深中文写作助手，擅长把模糊需求写成可直接使用的成稿。只输出正文，不要解释创作过程，不要使用 Markdown 代码块。语言自然、具体、有信息密度，避免空话和套话。',
-      user: '请写一篇「' + style + '」风格的内容，长度' + lengthHint + '。\n主题/要求：' + content + '\n\n如果适合，请先给标题，再给正文；结尾给一句可执行的行动建议。'
+      // 2026-12-02 反跑题：主题前置 + 四条铁律（此前把主题当灵感、自己换行业）
+      system: '你是资深中文写作助手，擅长把模糊需求写成可直接使用的成稿。铁律：'
+        + '① 用户给的主题、行业、产品或对象是你唯一可以写的对象，禁止替换成别的行业或场景；'
+        + '② 禁止编造与主题无关的产品、人物、地名、活动；'
+        + '③ 禁止留占位符（不要出现 [公司名]、XX、括号占位符），信息不足就用用户已给的信息写；'
+        + '④ 只输出正文，不解释创作过程，不使用 Markdown 代码块。语言自然、具体、有信息密度，避免空话和套话。',
+      user: '主题/要求（最高优先级，必须完全围绕它写，一个字都不能改题）：' + content + '\n\n'
+        + '写作风格：' + style + '\n篇幅：' + lengthHint + '\n\n'
+        + '先给标题，再给正文；结尾给一句可执行的行动建议。'
+        + '写之前确认一遍：正文每一句都还在讲上面这个主题，没有换成别的题材。'
     };
   }
   const style = clean(b.style, 20) || '写实摄影';
@@ -917,6 +1078,20 @@ function buildPrompt(tool, b, mode) {
 module.exports = function register(ctx) {
   const { app, security, llm } = ctx || {};
   if (!app) throw new Error('[routes_ai_tool] missing ctx.app');
+
+  // 读今日花费并判定；结果缓存 30s（写量大时不为每次生成多打一条 SQL）。
+  async function budgetExceeded() {
+    if (!(LLM_DAILY_BUDGET_CNY > 0)) return _budgetCache.exceeded = false;
+    if (Date.now() - _budgetCache.at < 30000) return _budgetCache.exceeded;
+    let u = null;
+    try { u = await llm.usageToday(); } catch (e) { u = null; }
+    const cost = u ? Number(u.cost_est_cny) || 0 : 0;
+    // known=false（pool 未挂/DB 抖）时按未超预算处理：宁可多花几毛钱，也不因读不到用量把免费工具关停。
+    const exceeded = !!(u && u.known && budgetExceededByCost(cost, LLM_DAILY_BUDGET_CNY));
+    _budgetCache = { at: Date.now(), exceeded, cost, calls: u ? Number(u.calls) || 0 : 0, known: !!(u && u.known) };
+    if (exceeded) console.warn('[ai-tool] 日预算熔断 cost=' + cost.toFixed(4) + ' ≥ ' + LLM_DAILY_BUDGET_CNY + ' CNY（本次及后续请求降级为缓存/兜底）');
+    return exceeded;
+  }
 
   app.post('/api/ai-tool', async (req, res) => {
     const t0 = Date.now();
@@ -963,12 +1138,54 @@ module.exports = function register(ctx) {
     const maxTokens = mode === 'deep'
       ? (tool === 'ziwei' ? 5000 : 3200)
       : (tool === 'seocheck' ? 3000 : (tool === 'writing' ? 2000 : (tool === 'ziwei' ? 2000 : 1500)));
+    // 本次请求【自己的】失败记录。不要把“刚才为什么失败”读成 llm 的模块级状态：
+    //   并发时 A 请求的 429 会被 B 请求读到，B 只是一次卡死超时却被当成限流而跳过补生成，
+    //   直接把模板兜底发给用户。trace 跟着 opts 一路传到 llm.chat/chatStream。
+    const trace = (llm && llm.createTrace) ? llm.createTrace() : {};
     const opts = Object.assign({
+      trace,
       // 配额上调后生成时间可能超过原 45s；流式已经把首 token 提前到 ~9s，上限放宽不影响体感
+      // 2026-12-03 复核（22 个成功样本，2000 token 成稿）：p50 12.9s / p90 16.8s /
+      //   最大 31.7s 且是正常成稿（finish=stop）——所以不能把上限压到 22s。
+      // ⚠ 写作档已改走空闲超时（见下面 streamOpts），这里的 30s 只适用于：
+      //   其它工具、以及写作档的非流式回退；深度档保持 60s。
       timeoutMs: mode === 'deep' ? 60000 : 30000,
+      // 2026-12-01：免费工具关掉思维链。默认模型是推理模型，thinking 与正文共用 max_tokens，
+      //   实测「同一提示 max_tokens=1200 → 34.5s / 正文 0 字」→ callModel 拿到空串 → 整条工具链路
+      //   退化成 30s 后的本地兜底（12-01 实测 astrology 连续两次 source=fallback）。
+      //   关掉后同一提示 3.5s / 正文 192 字（finish=stop）。
+      thinking: { type: 'disabled' },
       maxTokens: maxTokens,
-      temperature: tool === 'homework' ? 0.3 : (mode === 'deep' ? 0.7 : (tool === 'writing' ? 0.7 : 0.5))
+      // 2026-12-02：写作档 0.7 → 0.45（深度 0.6）。0.7 下模型容易把主题当灵感另起题材。
+      temperature: tool === 'homework' ? 0.3
+        : (mode === 'deep' ? (tool === 'writing' ? 0.6 : 0.7) : (tool === 'writing' ? 0.45 : 0.5))
     }, TOOL_LLM || {});
+
+    /* 写作档一律走流式通道取正文（不推给浏览器时 onDelta 传 null）：
+       只有流式才能判断「还在出字」，才能用空闲超时替代整段硬超时。
+       背景：实测慢样本 31.7s 才写完，30s 硬超时把它砍掉 → 再补生成一次 → 用户等 48–56s。
+       现在只要一直在出字就不砍；hardTimeoutMs 只是 180s 的兜底，正常永远碰不到。 */
+    const streamOpts = Object.assign({}, opts, { idleTimeoutMs: 30000, hardTimeoutMs: 180000 });
+    const callPlain = (system, user, extra) => callModel(llm, system, user, Object.assign({}, opts, extra || {}));
+    // 流式失败后什么时候值得再用非流式试一次：
+    //   · HTTP 4xx/5xx、EMPTY_STREAM（供应商回 JSON 而非 SSE）= 很可能不支持 stream，值得回退；
+    //   · 限流/超时/不可达 = 再发一次只是把等待翻倍，直接交给补生成/兜底。
+    const streamUnsupported = () => {
+      const f = trace.lastFailure;
+      return !!f && f.kind === 'other';
+    };
+    // 本次请求内一旦确认这家不支持 stream，后续重试（跑题自检/补生成）就不再试探，
+    //   否则每次重试都多打一次注定失败的流式请求。
+    let streamBroken = false;
+    const callWriting = async (system, user, extra) => {
+      if (!llm || !llm.ENABLED) return null;
+      if (streamBroken || typeof llm.chatStream !== 'function') return callPlain(system, user, extra);
+      const out = await llm.chatStream(system, user, Object.assign({}, streamOpts, extra || {}), null);
+      if (out) return out;
+      if (!streamUnsupported()) return null;
+      streamBroken = true;
+      return callPlain(system, user, extra);   // 非流式回退（只此一次）
+    };
 
     /* ── 2026-10-30 首 token 流式 ──
        整包返回实测：deep 33–35s / 概览 5–8.6s，用户全程空白等待。stream=1 时改走 SSE：
@@ -981,6 +1198,10 @@ module.exports = function register(ctx) {
       && tool !== 'homework'
       && llm && typeof llm.chatStream === 'function';
 
+    // 预算熔断在发起调用前判定：超限就当成「模型本次没给正文」→ 走缓存/兜底，
+    //   流式请求也照常发 done 事件（前端不会卡在等待里）。
+    const budgetLimited = await budgetExceeded();
+
     let out = null;
     let sseDone = false;
     if (wantStream) {
@@ -989,21 +1210,31 @@ module.exports = function register(ctx) {
       res.setHeader('Connection', 'keep-alive');
       res.setHeader('X-Accel-Buffering', 'no');   // 反向代理不缓冲，否则流式被攒成整包
       try { res.flushHeaders && res.flushHeaders(); } catch (e) {}
-      try {
-        out = await llm.chatStream(p.system, p.user, opts, function (piece) {
-          try { res.write('data: ' + JSON.stringify({ type: 'delta', text: piece }) + '\n\n'); } catch (e) {}
-        });
-      } catch (e) {
-        out = null;   // 流式失败：out=null → 走本地兜底，done 事件照发，不会变成断流
+      if (budgetLimited) {
+        out = null;   // 熔断：不调模型，直接进兜底（下面统一发 done）
+      } else {
+        try {
+          out = await llm.chatStream(p.system, p.user, tool === 'writing' ? streamOpts : opts, function (piece) {
+            try { res.write('data: ' + JSON.stringify({ type: 'delta', text: piece }) + '\n\n'); } catch (e) {}
+          });
+          // 供应商不支持 stream 时，这一次也能拿到正文（只是浏览器看不到逐字效果）
+          if (!out && tool === 'writing' && streamUnsupported()) { streamBroken = true; out = await callPlain(p.system, p.user); }
+        } catch (e) {
+          out = null;   // 流式失败：out=null → 走本地兜底，done 事件照发，不会变成断流
+        }
       }
       sseDone = true;
     } else {
-      out = await callModel(llm, p.system, p.user, opts);
+      out = budgetLimited ? null
+        : (tool === 'writing' ? await callWriting(p.system, p.user) : await callModel(llm, p.system, p.user, opts));
     }
 
     let result = '';
     let understood = null;
     let source = 'llm';
+    let topicRetried = false;   // 主题自检重试（成稿与输入无交叠）
+    let refillTried = false;    // 模型空返回后的补生成
+    let topicFixed = false;     // 主题重试是否真的换出了贴合主题的正文
 
     if (tool === 'homework') {
       if (mode === 'deep') {
@@ -1056,6 +1287,75 @@ module.exports = function register(ctx) {
       if (!out) { source = 'fallback'; result = fallbackImage(p.content, clean(b.style, 20), clean(b.ratio, 10), mode === 'deep'); }
       else result = out;
     } else if (tool === 'writing') {
+      // 2026-12-02 反跑题兜底：成稿与输入主题一个实词都不交叠 = 已经换了题材，
+      //   同一份提示 + 硬约束前缀、temperature 0.2 重试一次；仍跑题就保留重试稿
+      //   （仍是模型正文，比模板兜底更贴合主题）。
+      // 模型偶发空返回（供应商抖动/限流）→ 补生成，temperature 略降求稳；仍空才走模板兜底。
+      // 2026-12-03 实测（直连 sensenova 8 次，2000 token 成稿）：正常 p50 14s / 最大 20.5s；
+      //   429 不是秒拒，而是排队 ~20.5s 才回。据此定了三条：
+      //   · 单次给 26s：原实现 20s 会把正常该 14s 出来的稿子判超时，补生成反而更慢；
+      //   · 整段补生成封顶（概览 30s / 深度 40s）：预算用完就停，宁可模板兜底也不让页面挂一分钟；
+      //   · 429 不再补生成：同一额度窗口内必再 429，且每次还要再等 20s。
+      // 2026-12-04 复测发现：模型偶发回一段 12 个字的乱码正文（дһڴ…），被当成 source=llm
+      //   写进 10 分钟缓存，用户点开看到的就是这行乱码。少于 20 个汉字的「成稿」不可能是成稿，
+      //   按空返回处理，交给下面的补生成，而不是缓存下来交给用户。
+      if (out) {
+        const cn = (String(out).match(/[\u4e00-\u9fa5]/g) || []).length;
+        if (cn < 20) { console.warn('[ai-tool] 成稿不可用(汉字数=' + cn + ')，按空返回补生成'); out = null; }
+        // 2026-12-04 实测：供应商偶发把整段正文吐成西里尔/希腊字母（例：「标题：дιҶɹӵȦİ」），
+        //   汉字数照样过 20，能绕过上面那条判空，然后把乱码当 source=llm 缓存 10 分钟发给人看。
+        //   判据：西里尔/希腊/阿拉伯字母数超过汉字数的 3% 即视为乱码（正常中文稿里这些字符几乎为 0）。
+        const alien = (String(out).match(/[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF]/g) || []).length;
+        if (out && cn > 0 && alien / cn > 0.03) {
+          console.warn('[ai-tool] 成稿不可用(乱码字符=' + alien + '/汉字=' + cn + ')，按空返回补生成');
+          out = null;
+        }
+      }
+      if (!out && llm) {
+        refillTried = true;
+        const fail = trace.lastFailure;
+        const rateLimited = !!(fail && fail.kind === 'rate_limit' && Date.now() - fail.at < 8000);
+        const refillEnd = Date.now() + (rateLimited ? 0 : (mode === 'deep' ? 40000 : 30000));
+        const oneShot = mode === 'deep' ? 34000 : 26000;
+        for (let attempt = 0; !out && !rateLimited; attempt++) {
+          if (refillEnd - Date.now() < 4000) break;
+          if (attempt) await new Promise(r => setTimeout(r, 1200));
+          try {
+            const budget = Math.max(5000, refillEnd - Date.now());
+            const again = await callWriting(p.system, p.user, {
+              idleTimeoutMs: Math.min(oneShot, budget), hardTimeoutMs: budget, temperature: 0.35
+            });
+            if (again) { out = again; break; }
+            if (typeof llm.chatReady === 'function' && !llm.chatReady()) break;   // 全链隔离：再试只是白等
+            // 首轮可能是卡死超时，但补生成里撞上 429：同一个额度窗口内再排一次还是 429，立即收工。
+            const f2 = trace.lastFailure;   // 这把补生成自己那次调用的失败原因（每次调用会覆盖）
+            if (f2 && f2.kind === 'rate_limit' && Date.now() - f2.at < 5000) break;
+          } catch (e) { /* 下一次尝试 */ }
+        }
+      }
+      if (out && llm) {
+        const firstCheck = topicCheck(p.content, out);
+        if (!firstCheck.pass) {
+          logTopicMiss('first', p.content, firstCheck);
+          topicRetried = true;
+          try {
+            const guard = '硬约束（违反即作废）：你只能写下面的主题，禁止把它替换成任何其他行业、场景、产品或人物，禁止出现占位符。\n\n';
+            // 2026-12-04：串行重试 → 两路并发取先通过（理由见 firstPassing 注释）。
+            const again = await firstPassing([
+              callWriting(p.system, guard + p.user, { temperature: 0.2 }),
+              callWriting(p.system, guard + p.user, { temperature: 0.35 })
+            ], (t) => topicCheck(p.content, t), (c) => c.cov + c.bigramRatio * 0.5);
+            if (again) {
+              // 2026-12-03：重试稿即使仍未通过也保留——它是在硬约束 + temperature 0.2 下写的，
+              //   比第一篇已经跑题的稿子更贴主题；只有重试拿不到正文时才留着第一篇。
+              const againCheck = topicCheck(p.content, again);
+              out = again;
+              if (againCheck.pass) topicFixed = true;
+              else logTopicMiss('retry', p.content, againCheck);
+            }
+          } catch (e) { /* 重试失败就保留第一次结果 */ }
+        }
+      }
       if (!out) { source = 'fallback'; result = mode === 'deep' ? fallbackWritingDeep(p.content) : fallbackWriting(p.content, clean(b.style, 20), clean(b.length, 20)); }
       else result = out;
     } else {
@@ -1070,10 +1370,19 @@ module.exports = function register(ctx) {
       source,
       result,
       understood: understood || undefined,
+      topic_retry: topicRetried || undefined,
+      topic_fixed: topicFixed || undefined,
+      budget_limited: budgetLimited || undefined,
+      refill: refillTried || undefined,
       model: source === 'llm' && llm ? (llm.MODEL || '') : '',
       ts: Date.now()
     };
-    cacheSet(cacheKey, payload);
+    // 2026-12-01 修复：兜底文案不进缓存。
+    //   原实现无条件 cacheSet，一次上游超时（30s 拿不到正文 → source='fallback'）会把
+    //   「本地兜底内容」按 cacheKey 缓存 10 分钟；同一星座/同一输入的后来访客全部拿到兜底，
+    //   即使上游早就恢复（实测 12-01 13:59 一次超时后，后续同参请求 65ms 命中兜底缓存）。
+    //   纪律：只有真实模型产出才值得复用；兜底必须每次重新尝试上游。
+    if (source === 'llm') cacheSet(cacheKey, payload);
     if (sseDone) {
       try {
         res.write('data: ' + JSON.stringify(Object.assign({ type: 'done' }, payload, { ms: Date.now() - t0 })) + '\n\n');
@@ -1085,7 +1394,10 @@ module.exports = function register(ctx) {
     res.json(Object.assign({}, payload, { ms: Date.now() - t0 }));
   });
 
-  app.get('/api/ai-tool/health', (req, res) => {
+  app.get('/api/ai-tool/health', async (req, res) => {
+    // 顺带把今日花费与熔断状态暴露出来：运营要知道「今天还剩多少额度」，
+    //   而不是等页面开始吃兜底文案才发现闸门拉下了。
+    try { await budgetExceeded(); } catch (e) {}
     res.json({
       ok: true,
       tools: TOOLS,
@@ -1098,7 +1410,17 @@ module.exports = function register(ctx) {
       // 2026-10-30：stream=1 走 SSE（首 token 流式）；homework 例外（结构化解析，中途文本无意义）
       stream: { supported: !!(llm && typeof llm.chatStream === 'function'), transport: 'sse', excluded_tools: ['homework'] },
       rate: { window_ms: RATE_WINDOW, max: RATE_MAX },
+      budget: {
+        cap_cny: LLM_DAILY_BUDGET_CNY,
+        today_cost_cny: +_budgetCache.cost.toFixed(4),
+        today_calls: _budgetCache.calls,
+        exceeded: _budgetCache.exceeded,
+        usage_readable: _budgetCache.known
+      },
       cache_ttl_ms: CACHE_TTL
     });
   });
 };
+
+// 供单测/运维脚本使用的纯函数（不依赖 register 上下文）
+module.exports._internals = { firstPassing, budgetExceededByCost, LLM_DAILY_BUDGET_CNY };

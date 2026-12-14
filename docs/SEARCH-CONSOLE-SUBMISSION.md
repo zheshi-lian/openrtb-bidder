@@ -252,3 +252,24 @@ https://dellai.xyz/astro/
 - IndexNow 已提交 43 个 URL，返回 202
 - 提交脚本 `scripts/submit_search.js` 已写好
 - 页面没有假的验证 meta，避免平台验证失败
+
+---
+
+## 4. 2026-11-28 执行追记
+
+**百度搜索资源平台：已完成（验证 + 推送通道打通）**
+
+- 站点已在此前验证通过：`https://dellai.xyz/` 与 `https://www.dellai.xyz/` 均在账号 Dellaleezheshi 的站点管理里可正常进入后台；首页 `<head>` 内已有两条 `baidu-site-verification` meta（`codeva-7cvQUCmL5D`、`codeva-9YGJoWbhI0`）。
+- API 准入密钥：`Ldq1VsECF1K7VrRR`（已写入同目录 `baidu-push.env`，请自行粘贴进项目根 `.env` 的 `BAIDU_TOKEN=`）。
+- 实弹推送结果：2026-11-28 分两批推送 10 条，接口均 200：
+  - 首批 2 条 → `{"remain":8,"success":2}`
+  - 次批 8 条 → `{"remain":0,"success":8}`
+  - 当日配额已用尽（remain 0），配额按日重置。
+- **sitemap 提交入口当前不可用**：普通收录 → sitemap 显示「今日提交上限 0 / 余额 0」，输入框与提交按钮 disabled。原因是站点未填「主体备案号」且未「关联主体」（站点属性页两项均为空/未关联）；按平台提示，填写备案号才能提高每日提交上限。域名无 ICP 备案时该入口无法开通 —— 与 11-05 的裁定一致（百度走 API 主动推送，不依赖 sitemap 通道）。
+- 因此百度的"提交"用 API 推送完成：配额虽小（10 条/天），但已覆盖最高优先级页面；后续每天可反复调用同一 token 继续推剩余 URL。
+
+**Google Search Console：本次无法执行（网络限制，非账号或权限问题）**
+
+- `search.google.com`、`www.google.com`、`accounts.google.com` 在浏览器与沙箱内均为 `ERR_TIMED_OUT` / `curl: (28)`，本机网络无法直连 Google，因此无法登录 GSC、无法添加资源、无法提交 sitemap。
+- 待网络可访问 Google 后按本文第 1 节执行即可；届时若用「网址前缀」方式验证，需在 `public/home.html` 的 `<head>` 加 `google-site-verification` meta 并部署。
+

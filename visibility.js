@@ -80,10 +80,20 @@ async function ensureTables(pool) {
     position INT NULL,
     cited_domains TEXT NULL,
     answer_excerpt VARCHAR(600) DEFAULT '',
+    context_source VARCHAR(24) NOT NULL DEFAULT 'knowledge_only',
     ran_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_prompt_time (prompt_id, ran_at),
-    INDEX idx_target_time (target_domain, ran_at)
+    INDEX idx_target_time (target_domain, ran_at),
+    INDEX idx_ctx_time (context_source, ran_at)
   )`).catch(e => { if (!/already exists/i.test(e.message)) throw e; });
+  // 2026-12-02：历史库升级——旧表没有 context_source，幂等补列。
+  // 回填口径（如实标注，不伪造）：llms.txt 注入自 2026-11-12 起只对自有域 dellai.xyz 生效；
+  // 此前所有采样 + 竞品域全部为纯知识口径。回填值只用于历史趋势参考，新增采样一律显式写入。
+  const [cols] = await pool.query("SHOW COLUMNS FROM ai_visibility_log LIKE 'context_source'").catch(() => [[]]);
+  if (!cols || !cols.length) {
+    await pool.query("ALTER TABLE ai_visibility_log ADD COLUMN context_source VARCHAR(24) NOT NULL DEFAULT 'knowledge_only'").catch(e => { if (!/duplicate column/i.test(e.message)) throw e; });
+    await pool.query("UPDATE ai_visibility_log SET context_source='llms_injected' WHERE target_domain='dellai.xyz' AND ran_at >= '2026-11-12 00:00:00'").catch(() => {});
+  }
 }
 
 async function seedPrompts(pool) {
@@ -163,6 +173,7 @@ async function runPrompt(pool, row, llm) {
   if (!mentioned && target && answer.toLowerCase().indexOf(target) >= 0) { mentioned = 1; }
   return {
     engine: 'llm-sim:' + (process.env.LLM_MODEL || 'default'),
+    context_source: siteCtx ? 'llms_injected' : 'knowledge_only',
     mentioned, position,
     cited_domains: JSON.stringify(domains).slice(0, 1000),
     answer_excerpt: answer.slice(0, 580),
@@ -188,8 +199,8 @@ async function visibilityTick(pool, llmChat, opts) {
       const r = await runPrompt(pool, p, llmChat).catch(() => null);
       if (!r) continue; // LLM 不可用：跳过不编造
       await pool.query(
-        'INSERT INTO ai_visibility_log (prompt_id, prompt, engine, target_domain, mentioned, position, cited_domains, answer_excerpt) VALUES (?,?,?,?,?,?,?,?)',
-        [p.id, p.text, r.engine, p.target_domain, r.mentioned, r.position, r.cited_domains, r.answer_excerpt]);
+        'INSERT INTO ai_visibility_log (prompt_id, prompt, engine, target_domain, mentioned, position, cited_domains, answer_excerpt, context_source) VALUES (?,?,?,?,?,?,?,?,?)',
+        [p.id, p.text, r.engine, p.target_domain, r.mentioned, r.position, r.cited_domains, r.answer_excerpt, r.context_source || 'knowledge_only']);
       ran++; if (r.mentioned) mentioned++;
     }
     return { ok: true, ran, mentioned, stale_total: stale.length };
@@ -214,12 +225,20 @@ async function summary(pool) {
     });
   }
   const withData = out.filter(p => p.runs > 0);
+  // 2026-12-02：分口径汇总——注入 llms.txt 与纯知识不可混算成一个百分比。
+  const [byCtx] = await pool.query(
+    "SELECT context_source, COUNT(*) n, SUM(mentioned) m FROM ai_visibility_log GROUP BY context_source").catch(() => [[]]);
+  const byContext = {};
+  for (const r of (byCtx || [])) {
+    byContext[r.context_source || 'knowledge_only'] = { runs: Number(r.n), mentioned: Number(r.m || 0), rate: Number(r.n) ? +(Number(r.m || 0) / Number(r.n)).toFixed(2) : null };
+  }
   return {
     prompts: out,
     total_runs: out.reduce((a, p) => a + p.runs, 0),
     overall_mention_rate: withData.length
       ? +(withData.reduce((a, p) => a + p.mention_rate * p.runs, 0) / Math.max(1, out.reduce((a, p) => a + p.runs, 0))).toFixed(2)
       : null,
+    by_context: byContext,
     window_days: INTERVAL_DAYS,
   };
 }

@@ -742,6 +742,7 @@ app.post('/ssp/bid', async (req, res) => {
   try { hot = await pool.getConnection(); } catch (e) { hot = null; }
   const db = hot || pool;            // 取不到连接时退回连接池，与旧实现一致
   const afterResp = [];              // 响应发出后再执行的旁路写入
+  const _crMemo = new Map();         // 本请求内「计划的过审素材清单」去重（同一请求里会查 3–5 次），只活在这一次请求里
   const relHot = () => {
     if (!hot) return;
     const c = hot; hot = null;
@@ -995,7 +996,7 @@ app.post('/ssp/bid', async (req, res) => {
     if (winFormat === 'native' || isAiNativeFmt(winFormat)) {
       let hasCopy = false;
       try {
-        const _crList = await approvedCreativesOf(Number(bestCid) || 0, hot).catch(() => []);
+        const _crList = await approvedCreativesOf(Number(bestCid) || 0, hot, _crMemo).catch(() => []);
         hasCopy = (_crList || []).some(function (c) {
           return !!creativeCopy({ title: c.title, content: c.content, landing_url: c.landing_url });
         });
@@ -1014,7 +1015,7 @@ app.post('/ssp/bid', async (req, res) => {
     if (winFormat === 'ai_task') {
       let hasTask = false;
       try {
-        const _crList = await approvedCreativesOf(Number(bestCid) || 0, hot).catch(() => []);
+        const _crList = await approvedCreativesOf(Number(bestCid) || 0, hot, _crMemo).catch(() => []);
         hasTask = (_crList || []).some(function (c) { return validTaskJson(c.content); });
       } catch (e) {}
       if (!hasTask) {
@@ -1345,7 +1346,7 @@ app.post('/ssp/bid', async (req, res) => {
     if (fmt === 'ai_task') {
       let _task = null, _taskCr = null;
       try {
-        const _tList = await approvedCreativesOf(Number(bestCid) || 0, hot).catch(() => []);
+        const _tList = await approvedCreativesOf(Number(bestCid) || 0, hot, _crMemo).catch(() => []);
         for (let _i = 0; _i < (_tList || []).length; _i++) {
           const _t = parseTaskJson(_tList[_i] && _tList[_i].content);
           if (_t) { _task = _t; _taskCr = _tList[_i]; break; }
@@ -1481,7 +1482,7 @@ app.post('/ssp/bid', async (req, res) => {
       let textCr = null;
       if (fmt === 'native' || isAiNativeFmt(fmt)) {
         try {
-          const _cands = await approvedCreativesOf(Number(bestCid) || 0, hot).catch(() => []);
+          const _cands = await approvedCreativesOf(Number(bestCid) || 0, hot, _crMemo).catch(() => []);
           // 【2026-10-29 修复】此前按 id DESC 取【第一条】有文案的素材 → 一个计划里绑了
           // ai_result / ai_hint / ai_task 三条素材时，三个位全都拿最后一条（ai_task）的标题，
           // 正文还把任务 JSON 原样印在答案下方（实测 ai_result 位输出 {&quot;question&quot;:…}）。

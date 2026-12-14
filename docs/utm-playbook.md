@@ -12,13 +12,15 @@
 | 知乎 | `zhihu` | `content` | `astrology-phase-1101` |
 | 抖音 | `douyin` | `video` | `t2v-demo-1101` |
 | 百度/SEO | `baidu` | `cpc` / `organic` | `ziwei-brand-1101` |
-| 微信（群/公众号） | `wechat` | `social` | `homework-parents-1101` |
+| 微信（群/公众号） | `wechat` | `social` | `tarot-parents-1101` |
 | Email | `email` | `newsletter` | `weekly-1101` |
 | V2EX/即刻/社区 | `v2ex` / `jike` | `community` | `launch-1101` |
 
 utm_content 可选，放素材位区分（如 `card-a` / `video-15s`）。
 
-## 二、落地 URL 模板（7 个 REAL 计划对应落地页）
+## 二、落地 URL 模板（6 个 REAL 计划对应落地页）
+
+> 2026-12-06：「家庭作业本」已下架并删除页面与接口，对应落地页/渠道示例同步移除。
 
 模板：`https://dellai.xyz/<落地页>?utm_source=<渠道>&utm_medium=<媒介>&utm_campaign=<活动名>&utm_content=<素材位>`
 
@@ -29,7 +31,6 @@ utm_content 可选，放素材位区分（如 `card-a` / `video-15s`）。
 | 紫微命盘 | `https://dellai.xyz/tool/ziwei.html` |
 | 12 星座站 | `https://dellai.xyz/tool/astro/` |
 | 写作助手 | `https://dellai.xyz/tool/writing-assistant.html` |
-| 家庭作业本 | `https://dellai.xyz/tool/homework.html` |
 | 文生视频 | `https://dellai.xyz/tool/image-tool.html` |
 
 示例（小红书发塔罗）：

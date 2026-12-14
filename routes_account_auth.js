@@ -294,7 +294,9 @@ app.post('/api/account/reset', async (req, res) => {
       [security.hashPwd(password), row.username, row.acct_type]);
     await pool.query('UPDATE password_reset SET used=1 WHERE token=?', [token]);
     // 重置即吊销该账号全部会话：密码换了，旧令牌必须立刻失效（否则"改密码"形同虚设）
-    try { if (acctSecNow() && acctSecNow().revokeAllFor) await acctSecNow().revokeAllFor(row.username, row.acct_type); } catch (e) {}
+    // 2026-12-04 P1：此前调用不存在的 revokeAllFor（实际导出名是 revokeAll），
+    // 密码重置后旧会话一直有效 —— 「改密码」形同虚设。
+    try { if (acctSecNow() && acctSecNow().revokeAll) await acctSecNow().revokeAll(row.username, row.acct_type, 'password_reset'); } catch (e) {}
     await security.logAudit(req, 'account:password_reset', row.username, 'type=' + row.acct_type).catch(() => {});
     res.json({ ok: true, username: row.username, type: row.acct_type, note: '密码已重置，请用新密码登录。' });
   } catch (e) { res.status(500).json({ error: e.message }); }

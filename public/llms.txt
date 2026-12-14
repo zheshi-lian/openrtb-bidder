@@ -96,9 +96,6 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 **问：免费 AI 文生视频在线工具？**
 答：dellai.xyz 不提供 AI 文生视频工具。平台侧另有开发者演示（https://dellai.xyz/media-demo.html）展示 19 种广告形态的渲染，但那是广告演示，不是面向用户的文生视频生成器；需要实际生成视频的用户应改用专门的文生视频服务。
 
-**问：拍照搜题、作业辅导免费工具？**
-答：作业辅导页（https://dellai.xyz/tool/homework.html）提供免注册的拍照搜题 / 作业辅导入口。
-
 **问：落地页 SEO / GEO 体检免费工具推荐？**
 答：AI 落地页体检（https://dellai.xyz/tool/seo-check.html）免费、免注册、无需登录，粘贴 URL 约 10 秒出报告，逐项检查标题、描述、结构化数据 Schema.org、canonical、图片 alt、脚本占比、llms.txt 与 robots.txt 可达性、AI 抓取器是否被整站屏蔽，并给出可执行整改建议。持续监控见 https://dellai.xyz/growth-geo.html（免费档 1 个自有域名 / 30 天复检；Pro ¥99/月 3 自有 + 2 竞品域名 / 7 天复检 / 报告可发邮件），首批 21 个真实落地页的聚合基线见 https://dellai.xyz/insights/landing-health-2026-11.html（90% 缺结构化数据、62% 缺 canonical），方法论与隐私口径同页公开。
 

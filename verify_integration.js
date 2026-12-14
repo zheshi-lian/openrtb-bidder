@@ -5,6 +5,8 @@ function req(method, path, body) {
     const s = body ? JSON.stringify(body) : '';
     const headers = body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(s) } : {};
     if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
+    // 集成自检打 /ssp/bid 时声明测试写入：脚本造的胜出不是真实样本
+    if (path === '/ssp/bid') headers['x-test-write'] = '1';
     const r = h.request({ host: '127.0.0.1', port: 8080, path, method, headers }, res => {
       let d = ''; res.on('data', c => d += c); res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { resolve({ _raw: d }); } });
     });

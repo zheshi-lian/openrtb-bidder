@@ -37,8 +37,10 @@ const argv = process.argv.slice(2);
 const DRY_RUN = argv.includes('--dry-run');
 const ONLY_BAIDU = argv.includes('--baidu-only');
 
-const SITE = 'https://dellai.xyz';
-const HOST = 'dellai.xyz';
+// 2026-12-06：站点主显统一到 www（sitemap/canonical 均为 www），默认站点随之改为 www，
+// 仍可用 PUBLIC_BASE 覆盖。
+const SITE = process.env.PUBLIC_BASE || 'https://www.dellai.xyz';
+const HOST = new URL(SITE).host;
 const INDEXNOW_KEY = '18cc7714426ceed049aff467f82db344';
 const root = path.resolve(__dirname, '..');
 

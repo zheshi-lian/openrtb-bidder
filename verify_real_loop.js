@@ -27,6 +27,8 @@ function ok(name, cond, extra) {
 }
 async function call(p, method, body, token) {
   const h = { 'Content-Type': 'application/json' };
+  // 探针打 /ssp/bid 时声明测试写入：脚本造的胜出不是真实样本
+  if (p === '/ssp/bid') h['x-test-write'] = '1';
   if (token) h.Authorization = 'Bearer ' + token;
   const r = await fetch(BASE + p, { method: method || 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (e) { j = { _text: (await r.text().catch(() => '')).slice(0, 200) }; }

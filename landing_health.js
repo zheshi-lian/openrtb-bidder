@@ -39,6 +39,10 @@ function isPublicLandingUrl(u) {
   try {
     const p = new URL(String(u || '').trim());
     if (!/^https?:$/.test(p.protocol)) return false;
+    // 2026-12-01：/drama/ 是 noindex 的演示页（短剧激励解锁演示），不是真实广告落地页。
+    // 历史夹具计划把它登记为 landing_url，导致每轮巡检固定产出一条 54 分噪音；
+    // 在入口侧排除，健康视图与 patrolTick 共用同一口径。
+    if (/^\/drama(\/|$)/i.test(p.pathname)) return false;
     const h = p.hostname.toLowerCase();
     if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return false;
     if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {

@@ -9,6 +9,8 @@ function req(method, path, body, token) {
     const headers = {};
     if (body) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = Buffer.byteLength(s); }
     if (token) headers['Authorization'] = 'Bearer ' + token;
+    // 走查打 /ssp/bid 时声明测试写入：脚本造的胜出不是真实样本
+    if (path === '/ssp/bid') headers['x-test-write'] = '1';
     const r = h.request({ host: '127.0.0.1', port: 8080, path, method, headers }, res => {
       let d = ''; res.on('data', c => d += c);
       res.on('end', () => { try { resolve({ status: res.statusCode, body: JSON.parse(d) }); } catch (e) { resolve({ status: res.statusCode, body: { _raw: d } }); } });

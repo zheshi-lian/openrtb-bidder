@@ -27,7 +27,10 @@ const src = fs.readFileSync(FILE, 'utf8');
 ok('表头为「投放状态」+「投放环境」（不再叫审核状态/沙箱）',
   /<th>投放状态<\/th><th>投放环境<\/th>/.test(src));
 ok('行内报表指向报表域 adv-report（不再误跳增长优化 analytics.html）',
-  src.includes('/adv-report.html?cid=${c.id}#card-perf') && !src.includes('/analytics.html?dim=campaign'));
+  /\/adv-report\.html\?cid='\+c\.id\+'#card-perf/.test(src) && !src.includes('/analytics.html?dim=campaign'));
+// 2026-12-04 P0：模板字符串里的单引号会让 ${c.id} 原样输出到 href，14 行下钻全坏。
+ok('计划下钻 href 不含未插值的 ${c.id}（P0 修复）',
+  !src.includes('href="/adv-report.html?cid=${c.id}') && !src.includes('href="/growth-workbench.html#cid=${c.id}'));
 ok('存在单一状态源 campState()', /function campState\(/.test(src));
 ok('存在沙箱切换 setSandbox()', /async function setSandbox\(/.test(src));
 // 多计划管理（P0）：批量启停 / 列精简 / 状态筛选 / 复制入口

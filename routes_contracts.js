@@ -3,6 +3,8 @@
 'use strict';
 const crypto = require('crypto');
 const security = require('./security');
+// 2026-12-05：余额可解释性。测试资金与真实资金分开列示，历史差额走调账流水。
+const fundsAudit = require('./funds_audit');
 let app, pool;
 function mount(c) {
   app = c.app; pool = c.pool;
@@ -140,9 +142,24 @@ app.get('/api/advertiser/balance', security.requireAuth('admin', 'advertiser'), 
     }
     const [[b]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [adv]);
     const [logs] = await pool.query('SELECT amount_micros,operator,note,created_at FROM adv_recharge WHERE advertiser=? ORDER BY id DESC LIMIT 20', [adv]);
+    const funds = await fundsAudit.breakdown(pool, adv).catch(() => null);
     res.json({ advertiser: adv, balance_cny: ((b && Number(b.balance_micros)) || 0) / 1e6,
+      funds,
       recharges: logs.map(x => ({ amount_cny: Number(x.amount_micros) / 1e6, operator: x.operator, note: x.note, created_at: x.created_at })) });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// 2026-12-05：登记余额调账（只记录、不改余额）。用于把历史直接写 adv_balance 的差额纳入可解释口径。
+// ref 唯一，重复提交幂等；金额可正可负，单位 micros。
+app.post('/api/admin/balance-adjustment', security.requireAuth('admin'), async (req, res) => {
+  const b = req.body || {};
+  try {
+    const funds = await fundsAudit.recordAdjustment(pool, {
+      advertiser: b.advertiser, amount_micros: b.amount_micros,
+      reason: b.reason, ref: b.ref, created_by: (req.account && req.account.u) || 'admin',
+    });
+    res.json({ ok: true, funds });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 }
 module.exports = { mount };

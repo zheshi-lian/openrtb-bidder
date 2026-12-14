@@ -7,13 +7,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>免费产品目录 · 10 个免费工具 · AppLink</title>
 <meta name="description" content="AppLink 免费产品目录：AI 星座运势、AI 塔罗、AI 紫微斗数、AI 美图（文生图）、AI 写作助手，全部免注册打开即用；以及 12 星座站、App 情报、eCPM′ 打分器与落地页体检。">
-<link rel="canonical" href="https://dellai.xyz/free-tools.html">
+<link rel="canonical" href="https://www.dellai.xyz/free-tools.html">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AppLink">
 <meta property="og:title" content="免费产品目录 · 10 个免费工具">
 <meta property="og:description" content="星座、塔罗、紫微斗数、AI 美图、AI 写作。全部免费，无需注册。">
-<meta property="og:url" content="https://dellai.xyz/free-tools.html">
+<meta property="og:url" content="https://www.dellai.xyz/free-tools.html">
 <meta property="og:image" content="https://dellai.xyz/free-tools-og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -34,6 +34,8 @@
 .facts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px;
     color:var(--mut);font-size:12.5px}
 .facts span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.02)}
+/* 2026-12-03 窄屏（390px）三列表格：工具名不能断在词中间，整名不换行、括号补充说明照常换行 */
+table.cmp td a{white-space:nowrap}
 section{padding:34px 0}
 section[id]{scroll-margin-top:76px}
 .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
@@ -99,7 +101,7 @@ footer{color:var(--mut);font-size:12px;padding:30px 0 50px}
 <header class="hero"><div class="wrap">
   <span class="kicker">免费产品目录 · 免注册</span>
   <h1>免费产品目录</h1>
-  <p class="lede">免费AI工具合集：8 个马上能用的工具，<b>打开即用，不用注册，不收费用</b>。<br>先用工具把“搜索 / 分享 → 使用 → 回访”的链路跑通，再谈增长与变现。</p>
+  <p class="lede">免费AI工具合集：7 个互动工具 + 3 个开发者工具，共 10 个马上能用的工具，<b>打开即用，不用注册，不收费用</b>。<br>先用工具把“搜索 / 分享 → 使用 → 回访”的链路跑通，再谈增长与变现。</p>
   <div class="hero-actions">
     <a class="btn p" href="/tool/tarot.html" data-product="tarot">🔮 今日一抽 · 塔罗</a>
     <a class="btn" href="/tool/astro/" data-product="astrology-seo">星座运势 →</a>
@@ -107,14 +109,14 @@ footer{color:var(--mut);font-size:12px;padding:30px 0 50px}
   </div>
   <p style="margin:10px 0 0"><a href="#products" style="color:var(--mut)">查看全部产品 ↓</a></p>
   <div class="facts">
-    <span>5 款 C 端互动工具 + 3 款效率工具</span><span>每日更新</span><span>免注册</span><span>激励解锁免费看</span>
+    <span>7 款 C 端互动工具 + 3 款开发者工具</span><span>每日更新</span><span>免注册</span><span>激励解锁免费看</span>
   </div>
 </div></header>
 
 <main>
 <section id="products"><div class="wrap">
   <div class="sec-head">
-    <div><h2>全部免费产品</h2><p>5 款 C 端互动工具，均免注册；效率 / 情报工具在下方「开发者演示」区。</p></div>
+    <div><h2>全部免费产品</h2><p>7 款 C 端互动工具，均免注册；3 款效率 / 情报工具在下方「开发者演示」区。</p></div>
     <a class="btn" href="#media">媒体 / 广告合作 →</a>
   </div>
 
@@ -135,6 +137,14 @@ footer{color:var(--mut);font-size:12px;padding:30px 0 50px}
       <div class="peek">「今天的牌：星星（正位）——希望与灵感，慢慢来。」</div>
       <div class="tags"><span class="tag gold">新上线</span><span class="tag">三牌阵</span><span class="tag">可分享</span></div>
       <span class="go">抽今天的牌 →</span>
+    </a>
+
+    <a class="pcard" href="/tool/ziwei.html" data-product="ziwei">
+      <div class="ico">✶</div>
+      <h3>AI 紫微斗数 · 命盘排盘</h3>
+      <p>填出生年月日与时辰，免费排出命盘；十二宫详批、大限流年与十年大运可继续免费展开。</p>
+      <div class="tags"><span class="tag gold">免注册</span><span class="tag">十二宫详批</span><span class="tag">大限流年</span></div>
+      <span class="go">排我的命盘 →</span>
     </a>
 
     <a class="pcard" href="/tool/astro/" data-product="astrology-seo">
@@ -164,9 +174,39 @@ footer{color:var(--mut);font-size:12px;padding:30px 0 50px}
       <span class="go">免费生成 →</span>
     </a>
 
+    <a class="pcard" href="/tool/writing-assistant.html" data-product="writing">
+      <div class="ico">✎</div>
+      <h3>AI 写作助手</h3>
+      <p>说清要写什么，生成标题、正文与行动建议；小红书、公众号、商务邮件、短视频口播、正式报告等风格。</p>
+      <div class="tags"><span class="tag gold">免注册</span><span class="tag">多风格</span><span class="tag">免费使用</span></div>
+      <span class="go">写一篇 →</span>
+    </a>
+
   </div>
 
   <p class="note" style="margin-top:16px">两个星座入口是同一套内容能力的两种形态：<b>心理版</b>（星盘深度版）偏心理分析与破局之策，适合从社交分享进入；<b>神秘版</b>（12 星座站）偏命运推演与吉凶指引，适合从搜索进入。
+
+  <div class="box" style="margin-top:18px">
+    <h2>30 秒选一个：按你此刻的需求</h2>
+    <p class="note" style="margin-bottom:10px">上面十个入口不用都点一遍。看你现在想解决哪件事，直接进对应的那个：</p>
+    <table class="cmp" style="width:100%;border-collapse:collapse;font-size:13.5px">
+      <thead><tr style="text-align:left;color:#c4b5fd">
+        <th style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.12)">你现在的需求</th>
+        <th style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.12)">用哪个</th>
+        <th style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.12)">大概要花多久</th>
+      </tr></thead>
+      <tbody>
+        <tr><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">今天想听一句与自己有关的话</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)"><a href="/tool/star-cal.html">每日星签</a> 或 <a href="/tool/tarot.html">AI 塔罗</a></td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">30 秒</td></tr>
+        <tr><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">遇到具体的事，想知道怎么破局</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)"><a href="/tool/astrology.html">AI 星盘相位</a>（选一个议题）</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">1 分钟</td></tr>
+        <tr><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">想看长期性格与十年节奏</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)"><a href="/tool/ziwei.html">AI 紫微斗数</a>（要出生年月日与时辰）</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">2–3 分钟</td></tr>
+        <tr><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">想按星座看今天/本周</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)"><a href="/tool/astro/">12 星座站</a></td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">1 分钟</td></tr>
+        <tr><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">要一段能直接发的文案</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)"><a href="/tool/writing-assistant.html">AI 写作助手</a></td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">30 秒</td></tr>
+        <tr><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">要一张配图</td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)"><a href="/tool/image-tool.html">AI 美图</a></td><td style="padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)">1 分钟</td></tr>
+        <tr><td style="padding:8px 6px">要体检自己的落地页能不能被搜到、被 AI 读懂</td><td style="padding:8px 6px"><a href="/tool/seo-check.html">AI 落地页体检</a></td><td style="padding:8px 6px">10 秒</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:10px;font-size:12.5px">全部免注册、免费；深度部分（破局报告 / 完整详批 / 三牌阵 / 美图额度）看一段赞助视频即可解锁，无广告填充时会直接展开。</p>
+  </div>
 
   <div class="note" style="margin-top:10px;font-size:12.5px">新手指南：<a href="/guide/ai-tarot.html" style="color:#c4b5fd">AI 塔罗是什么</a> · <a href="/guide/ai-astrology.html" style="color:#c4b5fd">AI 星座运势怎么读</a> · <a href="/guide/ai-ziwei.html" style="color:#c4b5fd">AI 紫微斗数排盘</a> · <a href="/guide/ai-natal-chart.html" style="color:#c4b5fd">AI 星盘相位白话拆解</a> ｜ English: <a href="/en/horoscope/" hreflang="en" style="color:#c4b5fd">Daily Horoscope AI →</a></div>
 </div></section>
@@ -265,19 +305,19 @@ footer{color:var(--mut);font-size:12px;padding:30px 0 50px}
   "@context": "https://schema.org",
   "@type": "ItemList",
   "name": "AppLink 免费产品目录",
-  "url": "https://dellai.xyz/free-tools.html",
+  "url": "https://www.dellai.xyz/free-tools.html",
   "numberOfItems": 10,
   "itemListElement": [
-    {"@type":"ListItem","position":1,"name":"AI 星盘相位 · 深度运势","url":"https://dellai.xyz/tool/astrology.html"},
-    {"@type":"ListItem","position":2,"name":"AI 塔罗 · 每日一抽","url":"https://dellai.xyz/tool/tarot.html"},
-    {"@type":"ListItem","position":3,"name":"AI 紫微斗数","url":"https://dellai.xyz/tool/ziwei.html"},
-    {"@type":"ListItem","position":4,"name":"AI 星座运势 · 12 星座站","url":"https://dellai.xyz/tool/astro/"},
-    {"@type":"ListItem","position":5,"name":"AI 美图（文生图）","url":"https://dellai.xyz/tool/image-tool.html"},
-    {"@type":"ListItem","position":6,"name":"AI 写作助手","url":"https://dellai.xyz/tool/writing-assistant.html"},
-    {"@type":"ListItem","position":7,"name":"AI 星签 · 撕页星历","url":"https://dellai.xyz/tool/star-cal.html"},
-    {"@type":"ListItem","position":8,"name":"App 情报查询（开发者演示）","url":"https://dellai.xyz/app-report.html"},
-    {"@type":"ListItem","position":9,"name":"eCPM′ 打分器（开发者演示）","url":"https://dellai.xyz/tool/ecpm-score.html"},
-    {"@type":"ListItem","position":10,"name":"AI 落地页体检（开发者演示）","url":"https://dellai.xyz/tool/seo-check.html"}
+    {"@type":"ListItem","position":1,"name":"AI 星盘相位 · 深度运势","url":"https://www.dellai.xyz/tool/astrology.html"},
+    {"@type":"ListItem","position":2,"name":"AI 塔罗 · 每日一抽","url":"https://www.dellai.xyz/tool/tarot.html"},
+    {"@type":"ListItem","position":3,"name":"AI 紫微斗数","url":"https://www.dellai.xyz/tool/ziwei.html"},
+    {"@type":"ListItem","position":4,"name":"AI 星座运势 · 12 星座站","url":"https://www.dellai.xyz/tool/astro/"},
+    {"@type":"ListItem","position":5,"name":"AI 美图（文生图）","url":"https://www.dellai.xyz/tool/image-tool.html"},
+    {"@type":"ListItem","position":6,"name":"AI 写作助手","url":"https://www.dellai.xyz/tool/writing-assistant.html"},
+    {"@type":"ListItem","position":7,"name":"AI 星签 · 撕页星历","url":"https://www.dellai.xyz/tool/star-cal.html"},
+    {"@type":"ListItem","position":8,"name":"App 情报查询（开发者演示）","url":"https://www.dellai.xyz/app-report.html"},
+    {"@type":"ListItem","position":9,"name":"eCPM′ 打分器（开发者演示）","url":"https://www.dellai.xyz/tool/ecpm-score.html"},
+    {"@type":"ListItem","position":10,"name":"AI 落地页体检（开发者演示）","url":"https://www.dellai.xyz/tool/seo-check.html"}
   ]
 }
 </script>
@@ -292,10 +332,10 @@ footer{color:var(--mut);font-size:12px;padding:30px 0 50px}
   ]
 }
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
-<script src="/nav.js?v=1f826c36d0"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
+<script defer src="/nav.js?v=86891f74b9"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
-<script src="/track.js?v=5773570764" data-app="site" defer></script>
+<script src="/track.js?v=d8216d680f" data-app="site" defer></script>
 <script>
 document.addEventListener('click', function (e) {
   var card = e.target && e.target.closest ? e.target.closest('[data-product]') : null;

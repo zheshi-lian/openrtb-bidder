@@ -103,7 +103,6 @@ PUBLIC_PAGES = [
     ('/media-demo.html', '0.6', 'monthly'),
     ('/reward-demo.html', '0.6', 'monthly'),
     ('/ai-native-demo.html', '0.5', 'monthly'),
-    ('/family-homework.html', '0.5', 'monthly'),
 ]
 
 today = datetime.date.today().isoformat()

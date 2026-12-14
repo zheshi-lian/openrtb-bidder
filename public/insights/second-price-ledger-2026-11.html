@@ -6,6 +6,9 @@
 <title>二价清算实测账本：一个新交易所 45 天的逐笔成交（2026 年 11 月）· AppLink</title>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
 <meta name="description" content="一个新广告交易所 45 天逐笔成交的公开账本（内部做市/联调期：全部成交双方均为平台自有主体与审核夹具）：名义价 vs 清盘价逐计划配对（¥25 名义→千次 ¥20 成交；¥12 名义→千次 ¥10）、新计划起量公式实测、测试位零计费口径。4,292 笔成交、总成交额 ¥51.33，逐笔可复算。">
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"二价清算实测账本：一个新交易所 45 天的逐笔成交（2026 年 11 月）","datePublished":"2026-11-19","dateModified":"2026-11-19","inLanguage":"zh-CN","author":{"@type":"Organization","name":"AppLink","url":"https://www.dellai.xyz/"},"publisher":{"@type":"Organization","name":"AppLink","url":"https://www.dellai.xyz/"},"description":"一个新广告交易所 45 天逐笔成交的公开账本（内部做市/联调期：全部成交双方均为平台自有主体与审核夹具）：名义价 vs 清盘价逐计划配对（¥25 名义→千次 ¥20 成交；¥12 名义→千次 ¥10）、新计划起量公式实测、测试位零计费口径。4,292 笔成交、总成交额 ¥51.33，逐笔可复算。","mainEntityOfPage":"https://dellai.xyz/insights/second-price-ledger-2026-11.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"清盘价为什么和我的报价不一样？","acceptedAnswer":{"@type":"Answer","text":"清盘价 = 最低(出价, 次高价 + ¥0.01)：赢家按「第二名愿意出的价 + 一分钱」成交，出价只是入场券；一场拍卖只有一家买方时没有次高价可参照，按自身报价成交（受计划日预算约束）。"}},{"@type":"Question","name":"测试位（au_test_*）会扣费吗？","acceptedAnswer":{"@type":"Answer","text":"不会。官方测试位恒填充、报价恒为 0、不落账，创意带 TEST 水印；本文 45 天窗口内测试位成交计费为 0。"}},{"@type":"Question","name":"这些数字能复算吗？","acceptedAnswer":{"@type":"Answer","text":"能。全部来自 bid_win_log 逐笔记录，只计 is_test=0 且 billable=1 的成交，可按同一 imp_id 在广告主与媒体两侧账本复算，或经报表接口拉数。注意 is_test 标记自 2026-11-18 起才严格区分，此前窗口内的联调自测流水同样以 is_test=0 落库，本页数字含这部分。"}}]}</script>
 </head>
 <body>
 <div class="wrap">
@@ -45,6 +48,14 @@
   · 样本量小（百笔级/计划），本文是 2026-11 存档基线，数字会随供给与需求两侧增长持续更新；<br>
   · 全部数字可复算：登录控制台按同一媒体与时间范围导出报表，或直接对 <code>/openapi.yaml</code> 的报表接口拉数——<b>报价、成交、扣费是不同环节，实际账务以平台服务器记录和双方对账为准</b>。</p>
 
+
+  <h2>常见问题</h2>
+  <div class="faq">
+    <details><summary>清盘价为什么和我的报价不一样？</summary><p>清盘价 = 最低(出价, 次高价 + ¥0.01)：赢家按「第二名愿意出的价 + 一分钱」成交，出价只是入场券；一场拍卖只有一家买方时没有次高价可参照，按自身报价成交（受计划日预算约束）。</p></details>
+    <details><summary>测试位（au_test_*）会扣费吗？</summary><p>不会。官方测试位恒填充、报价恒为 0、不落账，创意带 TEST 水印；本文 45 天窗口内测试位成交计费为 0。</p></details>
+    <details><summary>这些数字能复算吗？</summary><p>能。全部来自 bid_win_log 逐笔记录，只计 is_test=0 且 billable=1 的成交，可按同一 imp_id 在广告主与媒体两侧账本复算，或经报表接口拉数。注意 is_test 标记自 2026-11-18 起才严格区分，此前窗口内的联调自测流水同样以 is_test=0 落库，本页数字含这部分。</p></details>
+  </div>
+
   <div class="cta">
     <b>想在自己的预算上验证同一套清算规则？</b>
     <p style="margin:8px 0 0"><a href="/register.html">广告主自助注册（无最低充值，¥10 小额即到账）→</a>　<a href="/operations-demo.html">看逐笔对账链路 →</a>　<a href="/pricing.html">定价与清算规则 →</a></p>
@@ -64,6 +75,6 @@
     </div>
   </div>
 </section>
-<script src="/track.js?v=5773570764" data-app="site" defer></script>
+<script src="/track.js?v=d8216d680f" data-app="site" defer></script>
 </body>
 </html>

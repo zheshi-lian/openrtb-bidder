@@ -92,11 +92,21 @@
         <tr><td>llms.txt / robots.txt</td><td><span class="tag ok">已可算</span></td><td>真实探测，缺失会明确提示</td></tr>
         <tr><td>脚本占比（AI 可读性）</td><td><span class="tag ok">已可算</span></td><td>脚本占 HTML 过高时抓取器读不到正文</td></tr>
         <tr><td>健康分 → 投放排序（pageQuality）</td><td><span class="tag ok">已上线</span></td><td>每次竞价实时取最新体检分映射 0.9–1.05 微调因子</td></tr>
-        <tr><td>可被整段引用的段落式正文</td><td><span class="tag warn">规划中</span></td><td>需正文抽取模型，当前只给脚本占比这类代理指标</td></tr>
-        <tr><td>被 AI 答案引擎引用的次数</td><td><span class="tag warn">规划中</span></td><td>需外部引用监测源，当前不编造数字</td></tr>
+        <tr><td>可被整段引用的段落式正文</td><td><span class="tag ok">已可算</span></td><td>去噪切段后判定可引用块、数据点与问答结构，非脚本占比代理指标</td></tr>
+        <tr><td>被 AI 答案引擎引用的次数</td><td><span class="tag ok">已可算</span></td><td>真实检索型答案引擎返回引用出处后逐次统计，需配置引擎 key</td></tr>
       </tbody>
     </table></div>
-    <div class="hint" style="margin-top:8px">口径：规划中的项一律标"规划中"，不会拿代理指标冒充真实引用数据。</div>
+    <div class="hint" style="margin-top:8px">口径：真实引擎引用与 llm-sim 模拟提及度分列，分母不同不可混算。</div>
+  </div>
+
+  <div class="panel">
+    <h3>⑤ 真实引擎引用份额（Share of Model）</h3>
+    <div class="hint" id="citeNote">加载中…</div>
+    <div class="tablewrap"><table id="citeTbl" style="display:none">
+      <thead><tr><th>域名</th><th>被引用次数</th><th>引用份额</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="hint" style="margin-top:8px">分母 = 本批采样中全部被引用的域名次数；与 LLM 模拟提及率、llms.txt 注入口径不可混算。</div>
   </div>
 </div>
 
@@ -277,11 +287,30 @@ async function loadCrawlerLog(){
   } catch(e){ box.innerHTML = '<span class="hint">加载失败：' + esc(e.message) + '</span>'; }
 }
 
-function boot(){ loadHealth(); loadMonitor(); loadCrawlerLog(); } // 首屏自动加载历史（不触发抓外部站点）；抓取只在点「立即体检全部」时发生
+async function loadCitationShare(){
+  const note = document.getElementById('citeNote'), tbl = document.getElementById('citeTbl');
+  if (!note || !tbl) return;
+  try {
+    const d = await jget('/api/geo/citation/share?days=30');
+    if (!d || !d.ok) throw new Error((d && d.error) || 'no data');
+    if (!d.total_citations) {
+      note.textContent = '暂无真实引擎采样：配置检索型答案引擎 API key 后手动采样即可生成份额。';
+      return;
+    }
+    note.textContent = '近 ' + d.days + ' 天 · ' + d.runs + ' 次真实引擎采样 · ' + d.total_citations + ' 次引用';
+    const body = tbl.querySelector('tbody');
+    body.innerHTML = (d.domains || []).map(function (x) {
+      return '<tr><td>' + esc(x.domain) + '</td><td>' + x.citations + '</td><td>' + (x.share * 100).toFixed(1) + '%</td></tr>';
+    }).join('');
+    tbl.style.display = '';
+  } catch (e) { note.textContent = '引用份额暂不可用：' + e.message; }
+}
+
+function boot(){ loadHealth(); loadMonitor(); loadCrawlerLog(); loadCitationShare(); } // 首屏自动加载历史（不触发抓外部站点）；抓取只在点「立即体检全部」时发生
 if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>

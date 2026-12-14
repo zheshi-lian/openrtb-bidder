@@ -21,6 +21,12 @@ module.exports = function register(ctx) {
   if (!app || !pool || !security) throw new Error('[routes_growth] missing ctx: app/pool/security');
 
   const ADV = security.requireAuth('admin', 'advertiser');
+  // 2026-12-04 P0：广告主自助端点只认会话作用域。resolveAdvScope 对非 advertiser
+  // 会回退到 ?advertiser= 或「最近一条计划的广告主」，admin/伪造参数可借此扫到
+  // 别人的计划（走查实测 14 条账号被检查 19 条）。运营能力保留在 /api/admin/*。
+  function selfAdvOf(req) {
+    return (req.account && req.account.t === 'advertiser') ? String(req.account.s || '').trim() : '';
+  }
 
   // ── ⑤ 媒体自助完善站点资料（品类 / 地域 / 关键词 / 商店链接）─────────────────────
   // 背景：publishers.cat / geo / keywords 直接进竞价上下文（品类匹配 + 地域定向），
@@ -351,8 +357,8 @@ module.exports = function register(ctx) {
   if (budgetTuner) {
     app.post('/api/advertiser/budget-tune/run', ADV, async (req, res) => {
       try {
-        const adv = await resolveAdvScope(req);
-        if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+        const adv = selfAdvOf(req);
+        if (!adv) return res.status(403).json({ error: 'advertiser_self_only', hint: '广告主自助端点只认本人作用域；运营请用 /api/admin/budget-tune/*' });
         const b = req.body || {};
         const dryRun = b.dry_run != null ? !!b.dry_run : true;   // 默认预览，安全
         const confirmed = b.confirm === true || String(b.confirm) === '1';
@@ -373,8 +379,8 @@ module.exports = function register(ctx) {
     });
     app.get('/api/advertiser/budget-tune/log', ADV, async (req, res) => {
       try {
-        const adv = await resolveAdvScope(req);
-        if (!adv) return res.status(400).json({ error: 'advertiser 必填（当前无任何广告主计划）' });
+        const adv = selfAdvOf(req);
+        if (!adv) return res.status(403).json({ error: 'advertiser_self_only', hint: '广告主自助端点只认本人作用域；运营请用 /api/admin/budget-tune/*' });
         const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30)));
         const [rows] = await pool.query(
           'SELECT * FROM budget_tune_log WHERE advertiser=? ORDER BY id DESC LIMIT ?', [adv, limit]);

@@ -25,8 +25,10 @@ const ok = (name, cond, detail) => {
 };
 const wait = (ms) => new Promise((s) => setTimeout(s, ms));
 const HJ = { 'Content-Type': 'application/json' };
+const BIDH = Object.assign({}, HJ, { 'x-test-write': '1' });   // 打 /ssp/bid 的探针一律声明测试写入
 async function rq(method, path, body, token, apiKey) {
   const h = Object.assign({}, HJ);
+  if (path === '/ssp/bid') h['x-test-write'] = '1';
   if (token) h.Authorization = 'Bearer ' + token;
   if (apiKey) h['X-Api-Key'] = apiKey;
   const r = await fetch(BASE + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
@@ -49,7 +51,9 @@ async function rq(method, path, body, token, apiKey) {
       const rr = await rq('POST', '/api/advertiser/recharge',
         // 【2026-11-02 修】充值端点已加审计强化：payment_ref（线下合同号/流水号）必填 ≥4 位，
         //   缺失直接 400 —— 原调用缺此字段，funded 恒空 → P1-4b 级联 no-bid。
-        { advertiser: a, amount_cny: 200, note: 'verify_p1p3 前置充值：覆盖单次清盘价', payment_ref: 'P1P3-' + Date.now() }, ADMIN);
+        // 2026-12-04 P1：前缀 [测试入账] 是账单展示层的标准过滤标记，
+        // 避免回归脚本的内部凭证再混进客户可见的充值记录（source 由服务端决定，脚本改不了）。
+        { advertiser: a, amount_cny: 200, note: '[测试入账] verify_p1p3 前置充值：覆盖单次清盘价', payment_ref: 'AUTOTEST-' + Date.now() }, ADMIN);
       if (rr.j.ok) funded.push(a + '=' + Number(rr.j.balance_cny).toFixed(2));
     }
     let topped = 0;
@@ -117,7 +121,7 @@ async function rq(method, path, body, token, apiKey) {
       os: 'iOS', w: 390, h: 844, devicetype: 1, geo: { country: 'CN' } }, user: { id: 'u-' + id } });
   let WIN = null, BID_BODY = null;
   for (let i = 0; i < 6 && !WIN; i++) {
-    const rr = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: HJ, body: JSON.stringify(bidReq('win-' + TS + '-' + i)) });
+    const rr = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: BIDH, body: JSON.stringify(bidReq('win-' + TS + '-' + i)) });
     BID_BODY = await rr.json();
     WIN = (BID_BODY.seatbid && BID_BODY.seatbid[0] && BID_BODY.seatbid[0].bid && BID_BODY.seatbid[0].bid[0]) || null;
     if (!WIN) await wait(500);

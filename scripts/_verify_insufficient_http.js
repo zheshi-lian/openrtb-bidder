@@ -30,7 +30,7 @@ function post(body) {
       res.on('end', () => {
         const ms = Number(process.hrtime.bigint() / 1000n) / 1000 - t0;
         let j = null; try { j = JSON.parse(Buffer.concat(c).toString('utf8')); } catch (e) {}
-        resolve({ ms, status: res.statusCode, j });
+        resolve({ ms, status: res.statusCode, j, blocked: !!(j && j.ext && j.ext.anticheat) });
       });
     });
     req.setTimeout(65000, () => req.destroy(new Error('请求 65 秒未返回')));
@@ -47,6 +47,7 @@ const winBody = (id, impId) => ({
 (async () => {
   const db = await mysql.createConnection({ host: env.DB_HOST || '127.0.0.1', port: Number(env.DB_PORT || 3306),
     user: env.DB_USER, password: env.DB_PASSWORD, database: env.DB_NAME || 'zhuque' });
+  if (process.argv[3] !== 'recheck') await require('./_probe_win_e2e_lib.js').waitUnblocked();   // 本机所有测试共用反作弊的每分钟额度，先等它空出来（这一笔会真实成交）
   const [[camp]] = await db.query('SELECT advertiser,status,budget_micros FROM adv_campaign WHERE id=?', [CID]);
   const bal = async () => Number((await db.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [camp.advertiser]))[0][0].balance_micros);
   const budget = async () => Number((await db.query('SELECT budget_micros FROM adv_campaign WHERE id=?', [CID]))[0][0].budget_micros);
@@ -83,6 +84,7 @@ const winBody = (id, impId) => ({
     winMs = Date.now() - tSet;
   }
   const j = r.j || {};
+  if (r.blocked) { console.log('第一笔就被反作弊限流（nbr=3），没走到成交路径 —— 与被测代码无关；余额已原值写回。稍后重跑'); process.exit(3); }
   console.log(`\n余额不足时的那次请求：${r.ms.toFixed(1)}ms status=${r.status} nbr=${j.nbr} seats=${j.seatbid ? j.seatbid.length : '-'}（余额处于临时值的时长 ${winMs}ms）`);
   check('已恢复原余额', (await bal()) === B0, `${await bal()}（应为 ${B0}）`);
   check('不返回广告（nbr=3）', r.status === 200 && Number(j.nbr) === 3 && Array.isArray(j.seatbid) && j.seatbid.length === 0, JSON.stringify(j).slice(0, 160));

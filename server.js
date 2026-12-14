@@ -17,6 +17,20 @@ try {
     }
   }
 } catch (e) {}
+// 进程优先级（2026-12-14 成交路径提速）：由计划任务/启动脚本拉起时，本进程继承「低于正常」优先级。
+// 机器上别的程序一忙，本进程就被挤掉一个调度时间片（Windows 上约 15–18ms）——实测一半的成交请求在
+// 处理期间被这样卡住；把优先级调到「高于正常」后，同样 20 笔里 16 笔的事件循环最大延迟降到 2–4ms，
+// 端到端中位从 25–31ms 降到 17.5ms。本进程平时几乎不占 CPU（都在等 I/O），提优先级对别的程序影响很小。
+// PROCESS_PRIORITY 可覆盖：normal / abovenormal / high；设为空字符串或 none 则不改。
+try {
+  const _want = String(process.env.PROCESS_PRIORITY === undefined ? 'abovenormal' : process.env.PROCESS_PRIORITY).trim().toLowerCase();
+  const _PRIO = { normal: 'PRIORITY_NORMAL', abovenormal: 'PRIORITY_ABOVE_NORMAL', high: 'PRIORITY_HIGH' }[_want];
+  if (_PRIO) {
+    const osMod = require('os');
+    osMod.setPriority(0, osMod.constants.priority[_PRIO]);
+    console.log('[platform] 进程优先级已设为 ' + _want + '（' + osMod.constants.priority[_PRIO] + '）');
+  }
+} catch (e) { console.warn('[platform] 设置进程优先级失败: ' + (e && e.message)); }
 const llm = require('./llm');
 const cache = require('./cache'); // 可降级缓存(Redis可选) + 指标采集
 const ecpm = require('./ecpm_engine'); // eCPM' 引擎（对齐 BP_v7 §2.6）
@@ -265,13 +279,22 @@ let emitWebhook = null;
 
 // 会话吊销即时生效：只对携带 Bearer 令牌的请求做检查（竞价/S2S 用 X-Api-Key 或 HMAC，不受影响），
 // 否则每天上百万次竞价都要多一次查询。命中吊销名单直接 401，不等令牌自然过期。
+// 演示型公开面（allowPublic 模块）：这些端点不依赖身份，浏览器里残留的过期/已吊销令牌
+// 不该把「灌演示数据 / 只读展示」变成 401——否则页面只能显示「该操作需要登录」，
+// 而访客本来就不需要登录。真实写操作（资金/审批）不在此列，仍走各自的 requireAuth。
+const DEMO_PUBLIC_PREFIXES = ['/growth-sop', '/smb', '/smb-event', '/voc', '/curve2'];
 app.use('/api', async (req, res, next) => {
   try {
     const h = String(req.headers.authorization || '');
     if (h.slice(0, 7).toLowerCase() !== 'bearer ' || !acctSec) return next();
-    if (await acctSec.isRevoked(h.slice(7).trim())) {
-      return res.status(401).json({ error: 'session_revoked', hint: '该会话已被吊销，请重新登录' });
+    if (DEMO_PUBLIC_PREFIXES.some(p => String(req.path || '').startsWith(p))) return next();
+    const token = h.slice(7).trim();
+    if (await acctSec.isRevoked(token)) {
+      return res.status(401).json({ error: 'session_revoked', hint: '该会话已被吊销或已过期，请重新登录' });
     }
+    // 2026-12-04 P1：last_seen_at 此前定义了却无人调用，会话列表永远停在登录时刻。
+    // touchSession 内部 60s 节流，不阻塞请求。
+    acctSec.touchSession(token).catch(() => {});
   } catch (e) {}
   next();
 });
@@ -1395,22 +1418,35 @@ const PLACEHOLDER_TITLE_RE = creativeFit.PLACEHOLDER_TITLE_RE;
 const creativeCopy = creativeFit.creativeCopy;
 // 计划的全部过审素材（多对多关联表优先，关联表为空回退 creatives.campaign_id 单值旧逻辑）
 // conn（可选）：调用方持有的连接（成交关键段），不传则用连接池。
-async function approvedCreativesOf(campaignId, conn) {
+// memo（可选，2026-12-14 成交路径提速）：调用方在一个请求内传入同一个 Map，用来在请求内去重——
+// 一笔成交请求里同一个计划的清单会被查 3–5 遍（素材预检查 1–2 次、构造响应 2 次，每次 1–2 条 SQL）。
+// 缓存只活在这一次请求里，不跨请求，素材审核结果仍然即时生效。返回行对象的浅拷贝，调用方改了不互相影响。
+async function approvedCreativesOf(campaignId, conn, memo) {
   const cid = Number(campaignId) || 0;
   if (!cid) return [];
+  if (!memo) return approvedCreativesOfLoad(cid, conn).then((x) => x.rows);
+  let hit = memo.get(cid);
+  if (!hit) {
+    hit = approvedCreativesOfLoad(cid, conn).then((x) => x.rows, (e) => { memo.delete(cid); throw e; });
+    memo.set(cid, hit);
+  }
+  return hit.then((rows) => rows.map((o) => Object.assign({}, o)));
+}
+async function approvedCreativesOfLoad(cid, conn) {
   const db = conn || pool;
+  let r = null;
   try {
-    const [r] = await db.query(
+    [r] = await db.query(
       "SELECT c.id,c.title,c.type,c.content,c.media_url,c.landing_url,c.width,c.height,c.format FROM campaign_creative cc JOIN creatives c ON c.id=cc.creative_id WHERE cc.campaign_id=? AND c.creative_status='approved' ORDER BY c.id DESC",
       [cid]);
-    if (r && r.length) return r;
+    if (r && r.length) return { rows: r };
   } catch (e) {}
   try {
     const [r2] = await db.query(
       "SELECT id,title,type,content,media_url,landing_url,width,height,format FROM creatives WHERE campaign_id=? AND creative_status='approved' ORDER BY id DESC",
       [cid]);
-    return r2 || [];
-  } catch (e) { return []; }
+    return { rows: r2 || [] };
+  } catch (e) { return { rows: [] }; }
 }
 
 // 同样来自共享模块（投放侧真正使用的判据，见 creative_fit.js）
@@ -3943,14 +3979,6 @@ require('./routes_t2v')({ app, pool, normalizeDomain, s2sSign, PORT });
 // 批量创意生产流水线（任务容器）：垂类模板 × 角度 × 钩子 → 批量配图 → 一键入库 → 一键建计划。
 // 有状态写库职责，独立成 routes_creative_batch.js，避免继续膨胀 server.js。
 require('./routes_creative_batch')({ app, pool, security, aiGrowth, creativeAuto });
-// 家庭作业本（/api/family/*）：钉钉班级群实时拉取 + 日历管理 Agent。
-// 外置同样是为了不再往本文件插路由；前缀鉴权要求登录（家庭数据，不对匿名开放）。
-app.use('/api/family', security.requireAuth('admin', 'advertiser', 'publisher'));
-require('./routes_family_homework')({ app, security });
-// 家庭作业本 · 真实数据源公开代理：/api/family-live/* → 服务端代理 qwenwork 家庭日历。
-// qwenwork 未放开 CORS，浏览器直连被同源策略拦；此源本身已公开只读，故【不挂鉴权】（同 /api/seo-check）。
-// 路径用连字符 family-live，不被上面的 /api/family 前缀匹配（Express 前缀后需紧跟 '/'）。
-require('./routes_family_live')({ app, security });   // 2026-10-28 多家庭绑定需要可选身份解析（accountFromReq）
 // pLTV 路由（BP §5.6）：2026-10-18 走查发现这四条路由被整段删除且 git 里从未提交过，
 // 已按 ltv_model 的模块接口重写为独立文件，这里同样一行挂载，避免再次被误删。
 require('./routes_ltv')({ app, pool, security, ltvModel });
@@ -3962,6 +3990,7 @@ require('./routes_seo_check')({ app, pool, security });
 require('./routes_landing_health')({ app, pool, security, resolveAdvScope }); // R1 落地页健康：广告主侧体检历史 + 手动体检
 require('./routes_monitor')({ app, pool, security, resolveAdvScope }); // R2 持续监控：域名绑定/订阅/diff 报告
 require('./routes_visibility')({ app, pool, security }); // R3 AI 答案可见性（admin 看板，积累期）
+require('./routes_citation_share')({ app, pool, security }); // GEO 第③层：真实引擎引用监测 + 引用份额
 require('./routes_geo_services')({ app, pool, security, notify: pushAlertWebhook }); // 增长服务交付台：档案/月报/工单/代绑定
 require('./routes_geo_subscribe')({ app, pool, security }); // R-I：GEO 订阅/验证包自助下单（半自动收款，确认开通写交付链）
 // 免费 AI 小工具（星座运势 / AI 写作 / 家庭作业 / AI 美图）
@@ -4012,7 +4041,7 @@ require('./routes_smb_osint')({ app, pool, security, smbBenchmark, osintRadar })
 require('./routes_smb_event')({ app, pool, security, smbEvent });
 require('./routes_voc')({ app, security, vocCleanroom });
 require('./routes_curve2_device')({ app, pool, security }); // 第二曲线实验模块：虚拟设备模拟器 + Agent 调用台账（设备为模拟器，流水为真账；仅本实验模块使用）
-require('./routes_growth_sop')({ app, pool, security }); // AI 增长 SOP 自投工作台：dellai 自投开发者获客实证（真实扣费¥50日帽；只做编排+漏斗只读聚合，计划创建走既有 /api/campaign）
+require('./routes_growth_sop')({ app, pool, security, osintRadar }); // AI 增长 SOP 自投工作台：dellai 自投开发者获客实证（真实扣费¥50日帽；只做编排+漏斗只读聚合，计划创建走既有 /api/campaign）
 require('./routes_reports')({ app, pool, security, publisherOrApiKey, resolveAdvScope, pubFloor, rate }); // P0/P1：填充率监控 / Bid Landscape / 动态底价建议（2026-10-19）
 // 需求 v1 · D3：媒体自助 ads.txt / app-ads.txt（GET /api/publisher/ads-txt、POST .../verify），
 // 以及运营侧 seller_id 格式统一与测试数据清理（POST /api/admin/trust/normalize-seller-ids）。
@@ -4092,6 +4121,20 @@ catch (e) { console.warn('[creative_loop] startScheduler:', e.message); }
 
 // 模块 G 授权式 VOC 净室（GET /api/voc/status|topics、POST /api/voc/source|ingest）已外置至 routes_voc.js
 
+// 域名归一（2026-12-12 收录修复）：apex → www，301 永久跳转。
+//   为什么：robots.txt / sitemap / canonical 全部以 https://www.dellai.xyz 为准，但 apex 也返回 200 且不跳转，
+//   同一内容两个地址 = 权重被劈开 + 爬虫重复抓取。实测百度 site:www.dellai.xyz 收录 0 页。
+//   只精确匹配 apex 主机名，隧道/预览域名不受影响。
+const CANON_HOST = process.env.CANON_HOST || 'www.dellai.xyz';
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').toLowerCase().split(':')[0];
+  if (host && host !== CANON_HOST && host === CANON_HOST.replace(/^www\./, '')) {
+    res.set('Cache-Control', 'public, max-age=86400');
+    return res.redirect(301, 'https://' + CANON_HOST + req.originalUrl);
+  }
+  next();
+});
+
 // 源站压缩（gzip/br）：CDN 只压缩"边缘→浏览器"，回源那一跳仍是原尺寸。
 // /vendor/prebid.js 3.4MB 未压缩回源实测 27s，压缩后回源仅 ~1MB。必须挂在静态路由之前。
 app.use(require('./static_compress'));
@@ -4149,6 +4192,9 @@ app.use('/vendor', (req, res, next) => {
 // 2 条：GET ['/pub_sdk.js','/pub-kit.js']（?v=stable 302 指针）、GET ['/','/home','/home.html']。
 // ⚠ 挂载点必须保持在 express.static('public') 之前（否则静态层先命中，指针与首页缓存头失效）。
 require('./routes_static')({ app });
+// 月度运势刷新的可观测接口（GET /api/seo/monthly-status）：必须也在 static 之前，
+// 否则 /api/... 会被静态层先接走（public 下没有该文件，但保持与 routes_static 同一条约定）。
+try { require('./routes_seo_monthly')({ app, security }); } catch (e) { console.warn('[seo_monthly] status 路由未挂上: ' + e.message); }
 
 app.use(express.static('public', {
   setHeaders(res, filePath) {
@@ -4168,8 +4214,21 @@ app.use(express.static('public', {
     }
   }
 }));
+// 统一 404 页（2026-12-10 平台走查）：此前未命中的 URL 落到 Express 默认错误页——纯英文 "Error"、无导航、
+// 无回到站内的入口；爬虫与旧外链都会撞上。这里只接管「要 HTML 的 GET」，接口与静态资源维持原行为，
+// 避免把 /api/* 的 404 JSON 或缺失图片的 404 换成整页 HTML。
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const p = req.path || '';
+  if (p.indexOf('/api/') === 0 || p.indexOf('/ssp/') === 0 || p.indexOf('/openrtb2/') === 0 || p.indexOf('/sites/') === 0) return next();
+  if (String(req.headers.accept || '').indexOf('text/html') < 0) return next();
+  res.status(404).sendFile(path.join(__dirname, 'public', '404.html'), (err) => { if (err) next(err); });
+});
 // worker 模式下监听独立端口（由 cluster.js 编排），否则监听 PORT；保证单进程直接 node server.js 仍可用
 const LISTEN_PORT = process.env.MODE === 'worker' ? (parseInt(process.env.WORKER_PORT) || 8090) : PORT;
+// 监听地址显式声明（2026-12-05）：不传 host 时实测只有 127.0.0.1 在听，局域网设备打不开控制台。
+// 0.0.0.0 覆盖本机回环，cloudflared 隧道照常连 127.0.0.1:8080；要收紧可设 BIND_HOST=127.0.0.1。
+const LISTEN_HOST = process.env.BIND_HOST || '0.0.0.0';
 let srv;
 // ── 端口独占预检（2026-10-27，Windows 专项）──
 // libuv 在 Windows 上的 SO_REUSEADDR 语义允许第二个进程对同端口 bind"成功"：新旧进程同时
@@ -4229,9 +4288,12 @@ init().then(async () => {
     console.warn('[llm_admin] 初始化失败，AI 设置接口暂不可用：', e.message);
   }
 }).then(() => {
-  srv = app.listen(LISTEN_PORT, () => {
-    console.log(`[platform v2] http://0.0.0.0:${LISTEN_PORT} | SSP /ssp/bid | DSP /openrtb2/bid | 控制台 /campaigns.html | 媒体报表 /publisher_report.html | 意图 /api/intent-match\n  ${process.env.MODE === 'worker' ? '（worker#' + (process.env.WORKER_INDEX || '?') + '）' : ''}意图Agent LLM: ${llm.ENABLED ? `已接入(${llm.PROVIDER.keyEnv}/${llm.MODEL}, 热路径匹配=${process.env.LLM_HOT_PATH === '1' ? '开' : '关'})` : '未配置Key(启发式回落, 复制.env.example为.env填入Key启用)'}`);
+  srv = app.listen(LISTEN_PORT, LISTEN_HOST, () => {
+    console.log(`[platform v2] http://${LISTEN_HOST}:${LISTEN_PORT} | SSP /ssp/bid | DSP /openrtb2/bid | 控制台 /campaigns.html | 媒体报表 /publisher_report.html | 意图 /api/intent-match\n  ${process.env.MODE === 'worker' ? '（worker#' + (process.env.WORKER_INDEX || '?') + '）' : ''}意图Agent LLM: ${llm.ENABLED ? `已接入(${llm.PROVIDER.keyEnv}/${llm.MODEL}, 热路径匹配=${process.env.LLM_HOT_PATH === '1' ? '开' : '关'})` : '未配置Key(启发式回落, 复制.env.example为.env填入Key启用)'}`);
     llm.startProbe();
+    // 月度运势自动刷新：当月缓存缺失就在后台跑 seo_monthly.js（启动后 45s 首次检查，之后每 6h）。
+    // 放在 listen 回调里：端口没起来就不该去烧 token。
+    try { require('./monthly_refresh').start({ root: __dirname }); } catch (e) { console.warn('[seo_monthly] 调度未挂上: ' + e.message); }
     srv.keepAliveTimeout = Number(process.env.KEEPALIVE_TIMEOUT_MS || 65000);
     srv.headersTimeout = srv.keepAliveTimeout + 5000;
     srv.requestTimeout = Number(process.env.REQUEST_TIMEOUT_MS || 120000);
@@ -4240,7 +4302,7 @@ init().then(async () => {
   // fail-fast：监听失败（如 EADDRINUSE 端口被占）必须立刻退出。下面的全局 uncaughtException
   // 兜底会吞掉异常不退进程——没有这行，端口起不来时进程会以僵尸状态挂着（不监听也不退出）。
   srv.on('error', (err) => {
-    console.error(`[platform] 监听 0.0.0.0:${LISTEN_PORT} 失败（${err && err.code ? err.code + ' ' : ''}${err && err.message}），进程退出`);
+    console.error(`[platform] 监听 ${LISTEN_HOST}:${LISTEN_PORT} 失败（${err && err.code ? err.code + ' ' : ''}${err && err.message}），进程退出`);
     process.exit(1);
   });
 });
@@ -4283,7 +4345,7 @@ if (budgetTuner) {
     // BUDGET_TUNER_AUTO_APPLY=1（启动日志写明档位，责任可追溯）。
     // 此前这里直接 budgetTuner.run() 实跑，与调优台前端的"先预览后确认"承诺相反。
     const autoApply = String(process.env.BUDGET_TUNER_AUTO_APPLY || '') === '1';
-    budgetTuner.run({ dryRun: !autoApply, confirm: autoApply, source: 'scheduled' })
+    budgetTuner.run({ dryRun: !autoApply, confirm: autoApply, source: 'scheduled', allowAllAdvertisers: true })
       .then(r => console.log('[BudgetTuner] scheduled ' + (r && r.mode) + ' checked=' + ((r && r.checked) || 0)))
       .catch(e => console.error('[BudgetTuner]', e.message));
     scheduleNext();

@@ -143,7 +143,7 @@ async function loadFormatCard(){
  const ib = document.getElementById('internalBox');
  const isp = d.internal_spend;
  if (ib && isp && (isp.wins > 0)){
- ib.innerHTML = '<div class="hint" style="border:1px dashed #3a3f4b;border-radius:6px;padding:6px 10px">另有内网/验证流量消耗（不计入上表口径）：' + isp.wins + ' 次曝光 · ¥' + (+(isp.spend_cny||0)).toFixed(4) + (isp.by_campaign && isp.by_campaign.length ? ('（' + isp.by_campaign.slice(0,3).map(c=>'#'+c.campaign_id+' ¥'+c.spend_cny.toFixed(4)).join(' · ') + (isp.by_campaign.length>3?' …':'') + '）') : '') + '</div>';
+ ib.innerHTML = '<div class="hint" style="border:1px dashed #3a3f4b;border-radius:6px;padding:6px 10px">另有内网/验证流量消耗（不计入上表口径）：' + isp.wins + ' 次曝光 · ¥' + (+(isp.spend_cny||0)).toFixed(2) + (isp.by_campaign && isp.by_campaign.length ? ('（' + isp.by_campaign.slice(0,3).map(c=>'#'+c.campaign_id+' ¥'+c.spend_cny.toFixed(2)).join(' · ') + (isp.by_campaign.length>3?' …':'') + '）') : '') + '</div>';
  }
  }catch(e){ box.textContent = '加载失败：'+e.message; }
 }
@@ -319,7 +319,7 @@ if (window.Auth && Auth.ready()) boot();
 else if (window.Auth && typeof Auth.onAuth === 'function') Auth.onAuth(boot);
 else document.addEventListener('DOMContentLoaded', boot);
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <!-- 全站共享页脚（兼站点地图） -->

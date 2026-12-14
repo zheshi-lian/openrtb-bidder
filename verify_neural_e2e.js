@@ -32,7 +32,8 @@ async function call(p, method, body, headers) {
   const t0 = Date.now();
   const r = await fetch(BASE + p, {
     method: method || 'GET', redirect: 'manual',
-    headers: Object.assign({ 'Content-Type': 'application/json' }, headers || {}),
+    // 探针打 /ssp/bid 时声明测试写入（脚本造的胜出不是真实样本）
+    headers: Object.assign({ 'Content-Type': 'application/json' }, p === '/ssp/bid' ? { 'x-test-write': '1' } : {}, headers || {}),
     body: body ? JSON.stringify(body) : undefined,
   });
   let json = null; try { json = await r.json(); } catch (e) {}

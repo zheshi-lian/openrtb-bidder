@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark" id="early-dark-meta">
 <style id="early-dark">html,body{background:#0c0d12;color-scheme:dark}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=e2462be6f6"></script><title>收益报表</title>
+<script src="/admin.js?v=614708a5cf"></script><script src="/pub-kit.js?v=178925e05a"></script><title>收益报表</title>
 <meta name="robots" content="noindex">
 <style>.kpi div{background:#0c0d12;color:#e5e9f2;border:1px solid #26304a;border-radius:8px;padding:10px 14px}</style><link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
@@ -255,8 +255,9 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
       const lines = [head.join(',')];
       (d.rows || []).forEach(function (r) {
         const fr = r.fill_rate == null ? '' : (r.fill_rate * 100).toFixed(1) + '%';
+        // 2026-12-04 P2：CSV 与表格同精度，避免 ¥15.3333 与 ¥25 混排。
         lines.push([ '"' + String(r.key).replace(/"/g, '""') + '"', r.requests, r.wins, fr,
-          r.ecpm_cny == null ? '' : r.ecpm_cny, (r.payout_cny || 0).toFixed(4) ].join(','));
+          r.ecpm_cny == null ? '' : Number(r.ecpm_cny).toFixed(2), (r.payout_cny || 0).toFixed(2) ].join(','));
       });
       const blob = new Blob([String.fromCharCode(65279) + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
@@ -292,7 +293,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
         return '<div class="tablewrap"><table style="margin-top:8px;width:100%;font-size:12px"><thead><tr><th>'+dl+'</th><th>请求</th><th>胜出</th><th>填充率</th><th>请求 eCPM</th><th>收益(分成)</th></tr></thead><tbody>' +
           slice.map(function(r){
             const fr = r.fill_rate==null ? '—' : (r.fill_rate*100).toFixed(1)+'%';
-            return '<tr'+(r.archived?' style="opacity:.5"':'')+'><td>'+fmtKey(r.key)+(r.archived?' <span class="muted">(已下线)</span>':'')+(r.anomaly?' <span class="muted" title="胜出数大于请求数，通常是统计口径">⚠</span>':'')+'</td><td>'+r.requests+'</td><td>'+r.wins+'</td><td>'+fr+'</td><td>'+(r.ecpm_cny==null?'—':r.ecpm_cny)+'</td><td>'+(r.payout_cny||0).toFixed(4)+'</td></tr>';
+            return '<tr'+(r.archived?' style="opacity:.5"':'')+'><td>'+fmtKey(r.key)+(r.archived?' <span class="muted">(已下线)</span>':'')+(r.anomaly?' <span class="muted" title="胜出数大于请求数，通常是统计口径">⚠</span>':'')+'</td><td>'+r.requests+'</td><td>'+r.wins+'</td><td>'+fr+'</td><td>'+(r.ecpm_cny==null?'—':Number(r.ecpm_cny).toFixed(2))+'</td><td>'+(r.payout_cny||0).toFixed(2)+'</td></tr>';
           }).join('') + '</tbody></table></div>';
       }, document.getElementById('drillTable'), hPrefix);
       document.getElementById('drillMeta').textContent = (d.unsupported_dims&&d.unsupported_dims.length)?('不支持的维度已忽略：'+d.unsupported_dims.join(',')):'';
@@ -538,7 +539,7 @@ if(keys.length){ h+='<div class="tablewrap"><table style="margin-top:10px"><thea
 
 
 </div>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/onboarding.js?v=a8c806f552"></script>
 <script>Onboarding.mount('publisher','onb');

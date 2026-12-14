@@ -120,13 +120,24 @@ class BudgetAutoTuner {
       checked: 0, changed: 0, skipped: [], changes: [],
     };
     if (forcedPreview) out.note = '实跑请求缺少显式确认，已按预览处理（未修改任何预算）。先预览建议，再带 confirm=true 执行。';
+    // 2026-12-04 P0：作用域硬闸。此前「不传 advertiser = 全表」是静默默认，
+    // 任何漏传作用域的调用都会扫到别人的计划（走查实测：14 条计划的账号被检查 19 条、
+    // 跳过名单出现 #44/#122/#123/#181）。运营/定时任务必须显式 allowAllAdvertisers=true。
+    if (!onlyAdv && !(opts && opts.allowAllAdvertisers === true)) {
+      throw new Error('advertiser scope required（运营全表调用请显式传 allowAllAdvertisers=true）');
+    }
     if (onlyAdv) out.advertiser = onlyAdv;
     console.log('[BudgetTuner] run start (mode=' + out.mode + (forcedPreview ? ', forced_preview=1' : '')
       + (onlyAdv ? ', advertiser=' + onlyAdv : '') + ')');
     try {
-      const [campaigns] = await this.pool.query(onlyAdv
-        ? 'SELECT id, advertiser, budget_micros, target_roas, goal_type, app_category FROM adv_campaign WHERE status = 1 AND advertiser = ?'
-        : 'SELECT id, advertiser, budget_micros, target_roas, goal_type, app_category FROM adv_campaign WHERE status = 1', onlyAdv ? [onlyAdv] : []);
+      // 2026-12-04 P0：对齐 /api/campaigns 与 /api/advertiser/me 的计划口径 ——
+      // 排除已归档（deleted=1）与沙箱（is_test=1），否则「检查 19 条」里混进不属于
+      // 当前账号在投清单的计划，跳过原因还看不出归属。
+      const campaignSql = 'SELECT id, advertiser, budget_micros, target_roas, goal_type, app_category FROM adv_campaign '
+        + (onlyAdv
+          ? 'WHERE status = 1 AND advertiser = ? AND COALESCE(deleted,0)=0 AND (is_test=0 OR is_test IS NULL)'
+          : 'WHERE status = 1 AND COALESCE(deleted,0)=0 AND (is_test=0 OR is_test IS NULL)');
+      const [campaigns] = await this.pool.query(campaignSql, onlyAdv ? [onlyAdv] : []);
 
       const picked = onlySet ? campaigns.filter(c => onlySet.has(Number(c.id))) : campaigns;
       for (const c of picked) {
@@ -163,15 +174,22 @@ class BudgetAutoTuner {
         }
 
         if (spend < MIN_SPEND_CNY) {
-          out.skipped.push({ campaign_id: c.id, reason: '样本不足（消耗 ¥' + spend.toFixed(2) + ' < ¥' + MIN_SPEND_CNY + '）', pltv: pltvInfo });
+          out.skipped.push({ campaign_id: c.id, advertiser: c.advertiser || '', reason: '样本不足（消耗 ¥' + spend.toFixed(2) + ' < ¥' + MIN_SPEND_CNY + '）', pltv: pltvInfo });
           continue;
         }
         // 【2026-10-24 口径保护】有转化但无金额回传 → ROAS 口径不成立，不据此调预算。
         // 典型场景：激励视频完播转化的 amount 恒 0（没有商品金额），若不拦，ROAS=0 会触发
         // SCALE_DOWN 把跑得好的激励计划砍掉 —— "越投越准"反过来变成"越投越少"。
         // 修复路径：接入 /api/ltv/revenue-event 或让回传带 amount，届时自动恢复决策。
-        if (convN > 0 && revenue <= 0) {
-          out.skipped.push({ campaign_id: c.id, reason: '有转化但无金额回传（ROAS 口径不成立），不据此调预算；接入 /api/ltv/revenue-event 或回传 amount 后恢复', pltv: pltvInfo });
+        // 2026-12-04 P1：旧判据只看「有转化但无金额」。一条转化都没有时 revenue=0 →
+        // roas=0 → 直接 SCALE_DOWN，等于用「没回传」当成「效果差」砍预算。
+        // Postback 未打通之前一律不做 ROAS 决策：无金额回传就是口径不成立。
+        if (revenue <= 0) {
+          out.skipped.push({ campaign_id: c.id, advertiser: c.advertiser || '',
+            reason: convN > 0
+              ? '有转化但无金额回传（ROAS 口径不成立），不据此调预算；接入 /api/ltv/revenue-event 或回传 amount 后恢复'
+              : '近 ' + HISTORY_DAYS + ' 天无带金额的转化回传（Postback 未打通时 ROAS=0 不代表效果差），已禁用 ROAS 自动调优',
+            pltv: pltvInfo });
           continue;
         }
         const roas = spend > 0 ? revenue / spend : 0;

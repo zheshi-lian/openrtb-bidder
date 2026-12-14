@@ -47,6 +47,8 @@ module.exports = async function init({ pool, cache, security }) {
     token_fp VARCHAR(64) NOT NULL, ip VARCHAR(64) DEFAULT '', ua VARCHAR(255) DEFAULT '',
     created_at DATETIME NOT NULL, last_seen_at DATETIME NULL, revoked TINYINT DEFAULT 0, revoked_by VARCHAR(190) DEFAULT '',
     expires_at DATETIME NULL, INDEX idx_user (username, type), INDEX idx_fp (token_fp))`).catch(() => {});
+  // 2026-12-04 P1：脚本型/回环会话单独标记，短 TTL。不改账务令牌（X-Api-Key/HMAC 不走 here）。
+  await pool.query('ALTER TABLE account_session ADD COLUMN suspect TINYINT DEFAULT 0').catch(() => {});
   await pool.query(`CREATE TABLE IF NOT EXISTS account_login_guard (
     k VARCHAR(190) NOT NULL PRIMARY KEY, tries INT DEFAULT 0, locked_until BIGINT DEFAULT 0, updated_at BIGINT DEFAULT 0)`).catch(() => {});
   await pool.query(`ALTER TABLE accounts ADD COLUMN parent_id INT DEFAULT NULL`).catch(() => {});
@@ -93,20 +95,26 @@ module.exports = async function init({ pool, cache, security }) {
   }
 
   async function recordSession(username, type, token, req) {
-    await pool.query('INSERT INTO account_session (username,type,token_fp,ip,ua,created_at,last_seen_at,expires_at) VALUES (?,?,?,?,?,NOW(),NOW(),DATE_ADD(NOW(), INTERVAL 7 DAY))',
-      [username, type, tokenFingerprint(token), clientIp(req).slice(0, 64), String(req.headers['user-agent'] || '').slice(0, 255)]).catch(() => {});
+    const ip = clientIp(req).slice(0, 64);
+    const ua = String(req.headers['user-agent'] || '').slice(0, 255);
+    const suspect = /^curl\//i.test(ua) || /^(127\.|::1$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) ? 1 : 0;
+    // 可疑会话（脚本 curl / 回环地址）不再给 7 天长期有效期，压到 12 小时。
+    await pool.query('INSERT INTO account_session (username,type,token_fp,ip,ua,suspect,created_at,last_seen_at,expires_at) VALUES (?,?,?,?,?,?,NOW(),NOW(),DATE_ADD(NOW(), INTERVAL ? HOUR))',
+      [username, type, tokenFingerprint(token), ip, ua, suspect, suspect ? 12 : 168]).catch(() => {});
   }
   async function isRevoked(token) {
     const fp = tokenFingerprint(token);
     try {
       if (await cache.get('revoked:' + fp)) return true;
-      const [[r]] = await pool.query('SELECT revoked FROM account_session WHERE token_fp=? AND revoked=1 LIMIT 1', [fp]);
-      if (r) { await cache.set('revoked:' + fp, 1, 30000); return true; }
+      // 2026-12-04 P1：expires_at 此前从未参与判定，7 天令牌事实上永久有效。
+      const [[r]] = await pool.query('SELECT revoked, expires_at FROM account_session WHERE token_fp=? LIMIT 1', [fp]);
+      const dead = !!r && (Number(r.revoked) === 1 || !!(r.expires_at && new Date(r.expires_at).getTime() < Date.now()));
+      if (dead) { await cache.set('revoked:' + fp, 1, 30000); return true; }
     } catch (e) {}
     return false;
   }
   async function listSessions(username, type) {
-    const [rows] = await pool.query('SELECT id,ip,ua,created_at,last_seen_at,revoked,expires_at FROM account_session WHERE username=? AND type=? ORDER BY id DESC LIMIT 50', [username, type]).catch(() => [[]]);
+    const [rows] = await pool.query('SELECT id,ip,ua,suspect,created_at,last_seen_at,revoked,expires_at FROM account_session WHERE username=? AND type=? ORDER BY id DESC LIMIT 50', [username, type]).catch(() => [[]]);
     return rows || [];
   }
   async function revokeSession(username, type, id, by) {
@@ -118,7 +126,11 @@ module.exports = async function init({ pool, cache, security }) {
     return Number(r && r.affectedRows) || 0;
   }
   async function touchSession(token) {
-    await pool.query('UPDATE account_session SET last_seen_at=NOW() WHERE token_fp=? AND revoked=0 LIMIT 1', [tokenFingerprint(token)]).catch(() => {});
+    const fp = tokenFingerprint(token);
+    // 每个 API 请求都 UPDATE 会打爆会话表；60 秒内只落一次 last_seen_at。
+    if (await cache.get('seen:' + fp)) return;
+    await cache.set('seen:' + fp, 1, 60000);
+    await pool.query('UPDATE account_session SET last_seen_at=NOW() WHERE token_fp=? AND revoked=0 LIMIT 1', [fp]).catch(() => {});
   }
 
   async function issueBackupCodes(username, type) {

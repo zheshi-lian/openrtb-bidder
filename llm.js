@@ -35,18 +35,34 @@ const PROVIDERS = {
   custom:    { baseURL: (process.env.LLM_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''), model: process.env.LLM_MODEL || 'gpt-4o-mini', keyEnv: 'LLM_API_KEY' },
 };
 
-// 主供应商：LLM_PROVIDER 指定；未指定则用 dashscope(通义千问/Qwen)
-const PRIMARY = PROVIDERS[process.env.LLM_PROVIDER || 'dashscope'] || PROVIDERS.dashscope;
+// 主供应商：LLM_PROVIDER 指定；未指定则用 dashscope(通义千问/Qwen)。
+// 必须「现算」：后台切供应商改的就是 process.env.LLM_PROVIDER，用加载时的常量会让
+// 后台那个下拉框只换显示、主供应商和链顺序一点没变（旧实现就是这样）。
+function primaryNow() { return PROVIDERS[process.env.LLM_PROVIDER || 'dashscope'] || PROVIDERS.dashscope; }
 // 多供应商回退：主供应商额度耗尽/故障时，自动切换到其它已配置 Key 的供应商，避免单点失效
 function availableProviders() {
+  const P = primaryNow();
   const list = [];
-  if (process.env[PRIMARY.keyEnv]) list.push(PRIMARY);
+  if (process.env[P.keyEnv]) list.push(P);
   for (const k of Object.keys(PROVIDERS)) {
     const p = PROVIDERS[k];
-    if (p !== PRIMARY && process.env[p.keyEnv]) list.push(p);
+    if (p !== P && process.env[p.keyEnv]) list.push(p);
   }
   return list;
 }
+// 是否至少配了一个可用 key（不能缓存成常量：后台随时可能增删 key）
+function enabledNow() { return availableProviders().length > 0; }
+
+// ── 运行时 key 的归属与撤销 ─────────────────────────────────────────────
+// 启动时（.env 已加载）就有值的 key 属于「外部来源」：后台只能覆盖它的值，不能把它删掉。
+// 后台注入过的 key 必须可撤销，否则历史配置里的死跳会随时回到链上（openai 就是这么留了十天）。
+const BOOT_KEY_VALUES = (() => {
+  const m = {};
+  for (const k of Object.keys(PROVIDERS)) { const e = PROVIDERS[k].keyEnv; if (process.env[e]) m[e] = process.env[e]; }
+  return m;
+})();
+const runtimeKeys = new Set();                 // 后台注入过的 keyEnv（可撤销）
+function isBootKey(keyEnv) { return Object.prototype.hasOwnProperty.call(BOOT_KEY_VALUES, keyEnv); }
 
 // ── 运行时配置（管理后台「AI 设置」页直接改，不用重启、不用动 .env）──────────
 // 密钥一律加密落库（AES-256-GCM），接口只回显后 4 位；解密只在发请求那一刻发生在内存里。
@@ -74,6 +90,13 @@ const PRICE_PER_MTOK = {
   'qwen-plus': { in: 0.8, out: 2.0 }, 'qwen-max': { in: 2.4, out: 9.6 }, 'qwen-turbo': { in: 0.3, out: 0.6 },
   'gpt-4o-mini': { in: 1.07, out: 4.28 }, 'gpt-4o': { in: 18.1, out: 72.4 },
   'deepseek-chat': { in: 1.0, out: 2.0 }, 'sensenova-6.8-flash-lite': { in: 0.2, out: 0.6 },
+  // 2026-12-04：电信星辰 Xing4.1-Preview（api-maas.teleai.com.cn）缺价 → 成本恒记 0。
+  //   星辰平台自己至今未公布按量单价，这里用阿里云百炼公开价目页的 Xing/Xing4.1-Preview：
+  //   输入 1.5 元 / 输出 6 元（每百万 token）。口径提醒：
+  //   ① 这是同模型在另一家托管的价格，星辰官方价可能不同；
+  //   ② 星辰侧 2026/11/27–12/15 有 10 亿 tokens 免费额度，期内实际花费低于此估算。
+  //   cost_est_cny 本来就是量级参考，不作为计费依据（见上方注释）。
+  'Xing4.1-Preview': { in: 1.5, out: 6.0 },
 };
 function priceOf(model) { return PRICE_PER_MTOK[String(model || '')] || { in: 0, out: 0 }; }
 
@@ -91,9 +114,16 @@ async function attachPool(pool) {
     _tableReady = true;
   } catch (e) { /* 建表失败不阻塞服务，用量暂存内存 */ }
 }
+// 本地日桶（2026-12-04）：原来用 UTC 日（toISOString().slice(0,10)），东八区凌晨 0–8 点的调用
+//   会被记到前一天 —— 运营看板上「今天」的调用量、失败率、成本全是错位的。
+//   统计口径需要可读性：看板上的日期必须和运营日历一致，所以按服务器本地时区取日期。
+function dayKey(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
 // 记一次调用：成功失败都记（失败也是真实的成本与稳定性信号）
 async function recordUsage(rec) {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = dayKey();
   const model = String(rec.model || MODEL || '');
   const price = priceOf(model);
   const cost = ((rec.prompt_tokens || 0) * price.in + (rec.completion_tokens || 0) * price.out) / 1e6;
@@ -103,10 +133,10 @@ async function recordUsage(rec) {
     ok_calls=ok_calls+VALUES(ok_calls), err_calls=err_calls+VALUES(err_calls),
     prompt_tokens=prompt_tokens+VALUES(prompt_tokens), completion_tokens=completion_tokens+VALUES(completion_tokens),
     ms_total=ms_total+VALUES(ms_total), cost_est_cny=cost_est_cny+VALUES(cost_est_cny)`,
-    [day, rec.provider || PRIMARY.keyEnv, model, rec.ok ? 1 : 0, rec.ok ? 0 : 1, rec.prompt_tokens || 0, rec.completion_tokens || 0, rec.ms || 0, cost.toFixed(6)]).catch(() => {});
+    [day, rec.provider || primaryNow().keyEnv, model, rec.ok ? 1 : 0, rec.ok ? 0 : 1, rec.prompt_tokens || 0, rec.completion_tokens || 0, rec.ms || 0, cost.toFixed(6)]).catch(() => {});
 }
 async function usageSummary(days = 30) {
-  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const since = dayKey(new Date(Date.now() - days * 86400000));   // 与写入同口径（本地日），否则窗口差一天
   if (!_pool) return { days, since, total_calls: 0, ok_rate: null, cost_est_cny: 0, by_day: [], by_provider: [] };
   const [byDay] = await _pool.query('SELECT day, SUM(calls) calls, SUM(ok_calls) ok, SUM(err_calls) err, SUM(prompt_tokens+completion_tokens) tokens, SUM(ms_total) ms, SUM(cost_est_cny) cost FROM llm_usage WHERE day>=? GROUP BY day ORDER BY day', [since]).catch(() => [[]]);
   const [byProv] = await _pool.query('SELECT provider, model, SUM(calls) calls, SUM(ok_calls) ok, SUM(err_calls) err, SUM(cost_est_cny) cost, MAX(day) last_day FROM llm_usage WHERE day>=? GROUP BY provider, model ORDER BY calls DESC', [since]).catch(() => [[]]);
@@ -119,12 +149,44 @@ async function usageSummary(days = 30) {
     by_day: byDay || [], by_provider: byProv || [],
   };
 }
+// 当日花费（2026-12-04）：给免费工具的「日预算熔断」用。
+//   为什么不复用 usageSummary(days)：那是 30 天聚合 + 窗口推算，这里要的是“今天这一行”，
+//   与 recordUsage 的写入口径（dayKey 本地日）逐字一致，不做任何日期换算。
+//   known=false 表示还没挂 pool（启动早期/DB 不可用）——调用方据此决定是否熔断，
+//   口径是不能凭“未就绪”就停服，所以 known=false 一律按未超预算处理。
+async function usageToday() {
+  const day = dayKey();
+  if (!_pool) return { day, cost_est_cny: 0, calls: 0, known: false };
+  const [rows] = await _pool.query('SELECT SUM(calls) c, SUM(cost_est_cny) cost FROM llm_usage WHERE day=?', [day]).catch(() => [[]]);
+  const row = (rows && rows[0]) || {};
+  return { day, cost_est_cny: +(Number(row.cost) || 0).toFixed(6), calls: Number(row.c) || 0, known: true };
+}
 // 把管理后台保存的配置热生效：改完立即用于后续调用，不需要重启进程
+// 撤销后台注入的 key：外部来源（.env / OS 环境变量）恢复启动时原值，纯运行时注入的直接移除。
+// 返回 true 表示确实撤掉了运行时值（本来就没有则 false）。
+function revokeRuntimeKey(providerName) {
+  const p = PROVIDERS[providerName];
+  const keyEnv = p && p.keyEnv;
+  if (!keyEnv) return false;
+  const wasRuntime = runtimeKeys.has(keyEnv);
+  if (isBootKey(keyEnv)) process.env[keyEnv] = BOOT_KEY_VALUES[keyEnv];
+  else delete process.env[keyEnv];
+  runtimeKeys.delete(keyEnv);
+  return wasRuntime;
+}
+function runtimeKeyInfo() { return Array.from(runtimeKeys); }
 function applyRuntimeConfig(cfg) {
   if (cfg.provider && PROVIDERS[cfg.provider]) process.env.LLM_PROVIDER = cfg.provider;
   if (cfg.model) process.env.LLM_MODEL = cfg.model;
   if (cfg.base_url) process.env.LLM_BASE_URL = cfg.base_url;
-  if (cfg.api_key) process.env[PROVIDERS[cfg.provider || process.env.LLM_PROVIDER || 'dashscope'].keyEnv] = cfg.api_key;
+  // 切供应商就撤销其它家「后台注入」的 key —— 不需要同时保存新 key 也生效，
+  //   否则存过的旧 key 永久留在链上，一个早就死掉的跳会因为历史配置重新回到回退链。
+  //   只撤后台注入的；.env / OS 环境变量来源的只恢复原值，绝不删除。
+  const keyOwner = PROVIDERS[cfg.provider] || (cfg.api_key ? primaryNow() : null);
+  if (keyOwner) {
+    for (const k of Array.from(runtimeKeys)) if (k !== keyOwner.keyEnv) revokeRuntimeKey(k);
+    if (cfg.api_key) { process.env[keyOwner.keyEnv] = cfg.api_key; runtimeKeys.add(keyOwner.keyEnv); }
+  }
   if (cfg.hot_path != null) {
     // 【2026-10-24 禁用运行时开启出价热路径】竞价响应预算 <100ms（SSP 超时即丢标），
     // 同步 LLM 评分即使在 race 预算内也会吃掉多候选的评分时间（实测候选≥4 即全场 no-bid）。
@@ -137,18 +199,25 @@ function applyRuntimeConfig(cfg) {
       process.env.LLM_LIVE_MATCH = '0';
     }
   }
-  const list = availableProviders();
-  module.exports.ENABLED = list.length > 0;
-  module.exports.LIVE_MATCH = module.exports.ENABLED && process.env.LLM_LIVE_MATCH === '1';
-  module.exports.PROVIDER = PROVIDERS[process.env.LLM_PROVIDER || 'dashscope'] || PROVIDERS.dashscope;
+  // ENABLED 已是 getter（按当前 key 现算），这里不能再赋值；只需同步热路径开关
+  module.exports.LIVE_MATCH = availableProviders().length > 0 && process.env.LLM_LIVE_MATCH === '1';
+  module.exports.PROVIDER = primaryNow();
   module.exports.MODEL = process.env.LLM_MODEL || module.exports.PROVIDER.model;
-  return { provider: module.exports.PROVIDER.keyEnv, model: module.exports.MODEL, enabled: module.exports.ENABLED, liveMatch: module.exports.LIVE_MATCH };
+  return { provider: module.exports.PROVIDER.keyEnv, model: module.exports.MODEL, enabled: enabledNow(), liveMatch: module.exports.LIVE_MATCH };
 }
-const PROVIDER_LIST = availableProviders();
-const ENABLED = PROVIDER_LIST.length > 0;                  // 是否至少配置了一个可用 LLM
-const LIVE_MATCH = ENABLED && process.env.LLM_LIVE_MATCH === '1'; // 竞价热路径是否用 LLM 评分（默认关，仅创建/演示时用 LLM，更稳更省）
-const MODEL = process.env.LLM_MODEL || PRIMARY.model;
-const PROVIDER = PRIMARY;
+// LIVE_MATCH 是竞价热路径开关，只在启动期决定（热路径不允许运行时切换，见 applyRuntimeConfig）。
+const LIVE_MATCH = enabledNow() && process.env.LLM_LIVE_MATCH === '1'; // 竞价热路径是否用 LLM 评分（默认关）
+// PROVIDER / MODEL 是对外展示用的启动快照；链路与可用性判定一律用 primaryNow() / enabledNow()。
+const MODEL = process.env.LLM_MODEL || primaryNow().model;
+const PROVIDER = primaryNow();
+// LLM_MODEL 是「主供应商的模型名」覆盖，绝不能套到回退链上其它供应商：
+//   实库 llm_usage 里 provider=OPENAI_API_KEY 的 model 字段被记成 sensenova-6.8-flash-lite，
+//   就是因为这里对每一家都用了 process.env.LLM_MODEL —— 即使网络通了，用别家的模型名
+//   去请求也只会 404。以后补备用 key 时，这会让新供应商"配了也不能用"。
+function modelFor(p) {
+  if (p === primaryNow() && process.env.LLM_MODEL) return process.env.LLM_MODEL;
+  return p.model;
+}
 // 可选代理（绕过 Cloudflare 等 WAF 拦截）：LLM_PROXY 或 HTTPS_PROXY。无 undici 依赖时降级为直连。
 let _dispatcher = null;
 (function setupProxy() {
@@ -164,11 +233,67 @@ let _dispatcher = null;
 const providerState = {};
 function pstate(keyEnv) { return providerState[keyEnv] || (providerState[keyEnv] = { failures: 0, brokenUntil: 0 }); }
 
-async function chat(system, user, jsonMode = true, opts = {}) {
-  if (!ENABLED) return null;
-  // opts.provider = keyEnv 名（如 'AGT_API_KEY'）：调用方指定提供方时优先用它
-  //（免费 AI 工具走 agtcloud，竞价/创意路径仍用平台默认，互不干扰）。
-  let candidates = PROVIDER_LIST.filter(p => Date.now() >= pstate(p.keyEnv).brokenUntil);
+// ── 失败分类熔断（2026-12-03 实测）──────────────────────────────────────────
+// 背景：写作工具 5/18 次空返回，用户等 30–68s。串行回退链上每一跳都要单独付代价，
+//   而两类失败的"痊愈时间"完全不同，混在一个 60s 熔断里是错的：
+//   · 429 = 额度/速率限制（sensenova 实测 "inference exceeds tpm/rpm limit"）。
+//           窗口是分钟级，1.5s 后立刻重试只会再拿一次 429 → 隔离 20s，让请求马上交给补生成/下一家。
+//   · fetch failed / ECONN* = 端点根本不可达。实测 api.openai.com 近 10 天 0/158 成功、
+//           每次稳定失败 10.6s —— 这不是抖动，每 60s 再探一次等于给每个失败请求加 10.6s 过路费。
+//           连续 2 次不可达就隔离 10 分钟，彻底把这一跳从延迟里摘掉。
+const NET_FAIL_RE = /fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT/i;
+// ── 失败原因：按调用隔离，绝不放模块级变量 ─────────────────────────────
+// 背景：写作路径要靠「刚才是不是被限流」决定要不要补生成。这个判断一旦读共享变量，
+//   并发下 A 请求的 429 会被 B 请求读到 → B 明明只是一次卡死超时，却被当成限流而跳过补生成，
+//   直接把模板兜底发给用户。慢可以忍，给错东西不行。
+// 约定：调用方传 opts.trace = {}（任意对象），失败原因写进 trace.lastFailure；不传就不记录。
+// 熔断器 providerState 仍是全局的，这是对的：它描述的是供应商当下的可用性，本就不属于某个请求。
+function createTrace() { return { lastFailure: null }; }
+
+function noteFailure(st, msg, trace) {
+  st.failures++;
+  const s = String(msg || '');
+  const now = Date.now();
+  let kind = 'other';
+  if (NET_FAIL_RE.test(s)) {
+    // 不可达：首次只隔离 90s（单次 DNS/TCP 抖动不应让供应商停摆十分钟），
+    // 15 分钟内再犯就认定是死端点，隔离 10 分钟。
+    kind = 'network';
+    st.netHits = (st.netHits || []).filter(t => now - t < 15 * 60000);
+    st.netHits.push(now);
+    st.brokenUntil = now + (st.netHits.length >= 2 ? 10 * 60000 : 90000);
+  } else if (/\b429\b/.test(s)) {
+    kind = 'rate_limit';
+    // 限流：单个 429 不代表端点不可用（免费档 rpm 抖动很常见），
+    // 30s 内撞到 2 次才隔离 15s；否则会出现「一次 429 → 接下来 20s 全站走兜底」的逆行。
+    st.rl = (st.rl || []).filter(t => now - t < 30000);
+    st.rl.push(now);
+    if (st.rl.length >= 2) st.brokenUntil = now + 15000;
+  } else if (st.failures >= 3) {
+    st.brokenUntil = now + 60000;
+  }
+  if (/abort|timeout|timed out/i.test(s)) kind = 'timeout';
+  if (trace) trace.lastFailure = { kind, msg: s, at: now };
+}
+
+/* 供应商链解析（chat / chatStream 共用，2026-12-04）
+   抽出来的原因：两个函数里这段完全同源（补丁注入 + 候选排序 + want/extraOwner），
+   而 2026-12-04 的 extraBody 修复正是因为两处各写一遍、口径没对齐才漏下发的。
+   · 全局默认请求补丁（.env 的 LLM_EXTRA_BODY_JSON）：调用方显式传了 opts.extraBody 就不覆盖；
+     电信星辰不配 enable_thinking=false + max_completion_tokens 时思考吃光 max_tokens 预算，
+     正文恒为空（finish=length），页面看着正常但能力是空的。
+   · opts.provider = PROVIDERS 里的【供应商名】（如 'agtcloud'，不是 'AGT_API_KEY'）：
+     调用方指定提供方时优先用它，其余按原顺序回退（免费 AI 工具走 agtcloud，竞价路径用平台默认）。
+   · extraOwner = 厂商私有字段的归属：指定了供应商就是它，未指定（免费工具 TOOL_LLM=null）就是链首主供应商。
+     旧条件是 `p === want`，want 为 null 时恒假 → 补丁从未真正下发，每请求都在付思维链的时间和 token。
+   返回 null = 没有可用 key 或全部熔断中：调用方快速回落启发式，避免拖垮竞价。 */
+function resolveChain(chainList, opts) {
+  if (!chainList.length) return null;
+  if (process.env.LLM_EXTRA_BODY_JSON && !opts.extraBody) {
+    try { opts = Object.assign({}, opts, { extraBody: JSON.parse(process.env.LLM_EXTRA_BODY_JSON) }); }
+    catch (e) { console.error('[llm] LLM_EXTRA_BODY_JSON 非法 JSON, 忽略:', e.message); }
+  }
+  let candidates = chainList.filter(p => Date.now() >= pstate(p.keyEnv).brokenUntil);
   let want = null;
   if (opts.provider) {
     want = PROVIDERS[opts.provider];
@@ -177,7 +302,18 @@ async function chat(system, user, jsonMode = true, opts = {}) {
       candidates = (Date.now() >= pstate(want.keyEnv).brokenUntil ? [want] : []).concat(rest);
     }
   }
-  if (!candidates.length) return null; // 全部熔断中：快速回落启发式，避免拖垮竞价
+  if (!candidates.length) return null;
+  // 指定的供应商没配 key（want 不在链上）时，真正服务的是链首 → 补丁要跟着链首走，
+  // 否则「AI_TOOL_PROVIDER 指了但没配 key」这个配置残渣会让补丁无处安放、静默失效。
+  const extraOwner = (want && candidates.indexOf(want) >= 0) ? want : candidates[0];
+  return { opts, candidates, want, extraOwner };
+}
+
+async function chat(system, user, jsonMode = true, opts = {}) {
+  const chain = resolveChain(availableProviders(), opts);
+  if (!chain) return null;
+  opts = chain.opts;
+  const { candidates, want, extraOwner } = chain;
   let lastErr = null;
   for (const p of candidates) {
     const st = pstate(p.keyEnv);
@@ -185,13 +321,23 @@ async function chat(system, user, jsonMode = true, opts = {}) {
     // ⚠ opts.model 只对【调用方显式指定的那个供应商】生效，绝不能套用到回退链路上的其它供应商：
     // 曾经 agtcloud 的 qwen3.5-35b-a3b 被拿去请求 deepseek 端点 → 首选失败后所有回退全部失败 →
     // 现象是"配了 Key 却一直走本地兜底"。指定模型与指定供应商必须成对，回退时用各家自己的默认模型。
-    const model = (opts.model && p === want) ? opts.model : (process.env.LLM_MODEL || p.model);
+    const model = (opts.model && p === want) ? opts.model : modelFor(p);
     const body = {
       model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       temperature: opts.temperature != null ? opts.temperature : 0.2,
     };
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+    // 2026-12-04：厂商私有请求字段透传（仅调用方显式指定、且只给目标供应商，回退链路不带）。
+    //   电信星辰 MaaS 实测：max_tokens=600 时思考吃光预算→正文空 finish=length；
+    //   必须 enable_thinking=false + max_completion_tokens=600 才出正文。字段各家不同，不在此写死厂商名。
+    if (opts.extraBody && p === extraOwner) Object.assign(body, opts.extraBody);
+    // 2026-12-01：思维链开关（仅调用方显式指定时下发，默认不加字段 → 其它链路行为不变）。
+    //   背景：sensenova 6.x 是推理模型，thinking 与正文【共用 max_tokens】。实测同一提示：
+    //     max_tokens=1200 → 34.5s / reasoning 3128 字 / 正文 0 字（finish=length）
+    //     thinking:{type:'disabled'} → 3.5s / reasoning 0 / 正文 192 字（finish=stop）
+    //   免费 AI 工具因此长期走本地兜底（30s 超时或正文为空）。
+    if (opts.thinking) body.thinking = opts.thinking;
     if (jsonMode) body.response_format = { type: 'json_object' };
     const ctrl = new AbortController();
     // 默认 20s：商汤日日新等免费档端点单程延迟 5–6s，3.5s 会误熔断；可用 LLM_TIMEOUT_MS 覆盖
@@ -204,17 +350,18 @@ async function chat(system, user, jsonMode = true, opts = {}) {
         signal: ctrl.signal,
         ...(_dispatcher ? { dispatcher: _dispatcher } : {}),
       });
-      if (!r.ok) { st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = `LLM ${r.status} (${p.keyEnv})`; continue; }
+      if (!r.ok) { lastErr = `LLM ${r.status} (${p.keyEnv})`; noteFailure(st, lastErr, opts.trace); continue; }
       st.failures = 0;
       const j = await r.json();
       const content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
       const u = (j && j.usage) || {};
       recordUsage({ provider: p.keyEnv, model, ok: true, prompt_tokens: Number(u.prompt_tokens) || 0, completion_tokens: Number(u.completion_tokens) || 0, ms: Date.now() - t0 });
       // 非 JSON（如 Cloudflare 拦截页/HTML 错误页）说明端点不可用：计入熔断，避免反复空耗竞价延迟
-      if (jsonMode && /^\s*<(!doctype|html)/i.test(content)) { st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = 'LLM 返回非 JSON(疑似被拦截)'; continue; }
+      if (jsonMode && /^\s*<(!doctype|html)/i.test(content)) { lastErr = 'LLM 返回非 JSON(疑似被拦截)'; noteFailure(st, lastErr, opts.trace); continue; }
       return jsonMode ? parseJsonRobust(content) : content;
     } catch (e) {
-      st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = e.message + ` (${p.keyEnv})`;
+      lastErr = e.message + ` (${p.keyEnv})`;
+      noteFailure(st, lastErr, opts.trace);
       recordUsage({ provider: p.keyEnv, model, ok: false, ms: Date.now() - t0 });
       continue;
     } finally {
@@ -234,22 +381,16 @@ async function chat(system, user, jsonMode = true, opts = {}) {
 //  · 任一步失败都 continue 到下一个供应商，拿不到任何内容时返回 null，由调用方走本地兜底；
 //  · onDelta 抛错不中断读取（前端断开连接不应把这次生成判成失败）。
 async function chatStream(system, user, opts = {}, onDelta) {
-  if (!ENABLED) return null;
-  let candidates = PROVIDER_LIST.filter(p => Date.now() >= pstate(p.keyEnv).brokenUntil);
-  let want = null;
-  if (opts.provider) {
-    want = PROVIDERS[opts.provider];
-    if (want && process.env[want.keyEnv]) {
-      const rest = candidates.filter(p => p !== want);
-      candidates = (Date.now() >= pstate(want.keyEnv).brokenUntil ? [want] : []).concat(rest);
-    }
-  }
-  if (!candidates.length) return null;
+  // 与 chat() 同源：补丁注入 / 候选排序 / extraOwner 都由 resolveChain 决定，两处不会再走偏
+  const chain = resolveChain(availableProviders(), opts);
+  if (!chain) return null;
+  opts = chain.opts;
+  const { candidates, want, extraOwner } = chain;
   let lastErr = null;
   for (const p of candidates) {
     const st = pstate(p.keyEnv);
     const t0 = Date.now();
-    const model = (opts.model && p === want) ? opts.model : (process.env.LLM_MODEL || p.model);
+    const model = (opts.model && p === want) ? opts.model : modelFor(p);
     const body = {
       model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
@@ -257,8 +398,28 @@ async function chatStream(system, user, opts = {}, onDelta) {
       stream: true
     };
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+    if (opts.thinking) body.thinking = opts.thinking;   // 同 chat()：流式也要能关思维链
+    if (opts.extraBody && p === extraOwner) Object.assign(body, opts.extraBody);
+    // ── 超时语义（2026-12-03）──────────────────────────────────────
+    // 整段硬超时会砍掉「还在出字但比较慢」的请求：实测慢样本 31.7s 才写完，
+    //   30s 硬超时把它砍了 → 调用方再补生成一次 → 用户等 48–56s。
+    // 流式通道因此支持两种计时：
+    //   · idleTimeoutMs：多久没有新内容才放弃（每收到一段正文就重新计时）
+    //   · hardTimeoutMs：总时长兜底，防止连接一直滴字节永不结束
+    // 不传 idleTimeoutMs 时保持原行为（整段 timeoutMs），其它链路语义不变。
+    const idleMs = Number(opts.idleTimeoutMs) || 0;
+    const hardMs = opts.hardTimeoutMs != null ? Number(opts.hardTimeoutMs)
+      : (idleMs ? 0 : (Number(opts.timeoutMs) || Number(process.env.LLM_TIMEOUT_MS) || 20000));
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || (Number(process.env.LLM_TIMEOUT_MS) || 20000));
+    let idleTimer = null, hardTimer = null, abortKind = '';
+    const abortWith = kind => { abortKind = kind; try { ctrl.abort(); } catch (e) {} };
+    const armIdle = () => {           // 收到新内容就重新计时
+      if (!idleMs) return;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => abortWith('idle'), idleMs);
+    };
+    if (hardMs > 0) hardTimer = setTimeout(() => abortWith('hard'), hardMs);
+    armIdle();
     try {
       const r = await fetch(`${p.baseURL}/chat/completions`, {
         method: 'POST',
@@ -267,11 +428,11 @@ async function chatStream(system, user, opts = {}, onDelta) {
         signal: ctrl.signal,
         ...(_dispatcher ? { dispatcher: _dispatcher } : {}),
       });
-      if (!r.ok || !r.body) { st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = `LLM ${r.status} (${p.keyEnv})`; continue; }
+      if (!r.ok || !r.body) { lastErr = `LLM ${r.status} (${p.keyEnv})`; noteFailure(st, lastErr, opts.trace); continue; }
       st.failures = 0;
       const reader = r.body.getReader();
       const dec = new TextDecoder();
-      let buf = '', full = '';
+      let buf = '', full = '', sUsage = null;
       // SSE：逐行解析 `data: {...}`，只取 choices[0].delta.content
       for (;;) {
         const { done, value } = await reader.read();
@@ -286,22 +447,37 @@ async function chatStream(system, user, opts = {}, onDelta) {
           if (!d || d === '[DONE]') continue;
           let j = null;
           try { j = JSON.parse(d); } catch (e) { continue; }
+          // 2026-12-04：流式末帧也可能带 usage（电信星辰实测走不带 stream_options 就带）。
+          //   旧实现直接把用量记成 0，导致免费工具（全走流式）的 token 与成本永远是 0。
+          if (j.usage) sUsage = j.usage;
           const piece = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || '';
           if (piece) {
             full += piece;
+            armIdle();               // 还在出字 → 空闲计时归零，不砍
             if (typeof onDelta === 'function') { try { onDelta(piece); } catch (e) {} }
           }
         }
       }
-      recordUsage({ provider: p.keyEnv, model, ok: true, prompt_tokens: 0, completion_tokens: 0, ms: Date.now() - t0 });
-      if (!full.trim()) { lastErr = 'EMPTY_STREAM' + ` (${p.keyEnv})`; continue; }
+      // 没带 usage 的供应商维持旧口径（记 0），不能拿字数去猜 token：那会把"估算"和"真数"混在一起。
+      recordUsage({
+        provider: p.keyEnv, model, ok: true, ms: Date.now() - t0,
+        prompt_tokens: Number(sUsage && sUsage.prompt_tokens) || 0,
+        completion_tokens: Number(sUsage && sUsage.completion_tokens) || 0,
+      });
+      // 一个 delta 都没有：多半是这家供应商其实不支持 stream（返回了 JSON 或 200 空流）。
+      // 计入失败并写进 trace，调用方据此改走非流式，而不是直接跑兜底。
+      if (!full.trim()) { lastErr = 'EMPTY_STREAM' + ` (${p.keyEnv})`; noteFailure(st, lastErr, opts.trace); continue; }
       return full;
     } catch (e) {
-      st.failures++; if (st.failures >= 3) st.brokenUntil = Date.now() + 60000; lastErr = e.message + ` (${p.keyEnv})`;
+      // 区分是被谁中止的：空闲超时才说明供应商真卡住了，总时长超时是兜底
+      lastErr = (abortKind === 'idle' ? `STREAM_IDLE_TIMEOUT ${idleMs}ms`
+        : abortKind === 'hard' ? `STREAM_HARD_TIMEOUT ${hardMs}ms`
+        : e.message) + ` (${p.keyEnv})`;
+      noteFailure(st, lastErr, opts.trace);
       recordUsage({ provider: p.keyEnv, model, ok: false, ms: Date.now() - t0 });
       continue;
     } finally {
-      clearTimeout(timer);
+      clearTimeout(idleTimer); clearTimeout(hardTimer);
     }
   }
   console.error('[llm] 流式：所有供应商均不可用, last=', lastErr);
@@ -311,7 +487,7 @@ async function chatStream(system, user, opts = {}, onDelta) {
 // ===== Embedding：用于"异步缓存化"相关性（热路径不阻塞）=====
 // 仅 OpenAI / DashScope 支持 embeddings；优先用它们，仍走多供应商回退与熔断。
 const EMBED_SUPPORT = { openai: 'text-embedding-3-small', dashscope: 'text-embedding-v2' };
-function embedProviders() { return PROVIDER_LIST.filter(p => EMBED_SUPPORT[p.keyEnv]); }
+function embedProviders() { return availableProviders().filter(p => EMBED_SUPPORT[p.keyEnv]); }
 async function embed(text) {
   if (!text) return null;
   const ps = embedProviders(); if (!ps.length) return null; // 无 embedding 供应商 → 回落启发式
@@ -432,7 +608,7 @@ async function extractDemandIntent(campaign) {
   const c = campaign || {};
   const base = heuristicIntent(c);
   let r = null;
-  if (ENABLED) {
+  if (enabledNow()) {
     try {
       const sys = '你是程序化广告平台的意图理解专家，只输出 JSON，不要任何解释文字。';
       const user = `分析以下广告主投放信息，抽取真实购买意图画像，必须返回 JSON：
@@ -446,7 +622,10 @@ Campaign:
 地区: ${c.country || ''}
 目标: ${c.goal || ''}
 兴趣: ${c.interest || ''}`;
-      r = await chat(sys, user, true);
+      // 2026-12-01：与免费 AI 工具同口径关闭思维链。sensenova 6.x 的思维链与正文共用
+      // max_tokens，结构化意图抽取实测会被拖到 12s+，而 CORE 的只读回归硬超时是 20s；
+      // 关思维链后同一请求 ~2–4s，且 JSON 字段完整性不受影响。
+      r = await chat(sys, user, true, { thinking: { type: 'disabled' }, timeoutMs: 12000 });
     } catch (e) { r = null; }
   }
   const m = Object.assign({}, base, r || {});
@@ -468,13 +647,13 @@ async function localizedVariants(profile, n = 3) {
   const p = profile || {};
   const locale = p.locale || langOf((p.geo || [])[0]);
   const cnt = Math.max(1, Math.min(8, Number(n) || 3));
-  if (ENABLED) {
+  if (enabledNow()) {
     try {
       const sys = '你是广告文案本地化专家，只输出 JSON，不要解释。';
       const user = `为下面的产品生成 ${cnt} 条【${locale}】广告标题与 ${cnt} 条 CTA，必须使用当地习惯用语，不要直译：
 {"titles":["..."],"ctas":["..."]}
 产品: ${p.product || ''}｜品类: ${p.category || ''}｜卖点: ${p.usp || ''}｜目标: ${p.goal || 'install'}｜人群: ${p.audience || ''}`;
-      const r = await chat(sys, user, true);
+      const r = await chat(sys, user, true, { thinking: { type: 'disabled' }, timeoutMs: 12000 });
       const t = Array.isArray(r && r.titles) ? r.titles.filter(Boolean).slice(0, cnt) : [];
       const ct = Array.isArray(r && r.ctas) ? r.ctas.filter(Boolean).slice(0, cnt) : [];
       if (t.length) {
@@ -519,7 +698,7 @@ function cacheKey(profile, ctx) {
 
 // 供给上下文 vs 广告主意图画像 → 相关性打分（真实 LLM，带缓存 + 启发式回落）
 async function scoreRelevance(profile, ctx) {
-  if (!ENABLED || !profile) return heuristicRelevance(profile ? profile.tags : [], ctx);
+  if (!enabledNow() || !profile) return heuristicRelevance(profile ? profile.tags : [], ctx);
   const key = cacheKey(profile, ctx);
   if (matchCache.has(key)) return matchCache.get(key);
   const sys = '你是广告撮合相关性打分器，只输出 JSON，不要解释。';
@@ -558,7 +737,7 @@ async function detectEgressIp() {
 // ===== 周期探活：端点恢复（被放白/换端点/走代理）时自动解除熔断，无需等 3 次竞价失败 =====
 let lastProbe = { at: 0, ok: null, err: '' };
 async function probeOnce() {
-  const st = pstate(PRIMARY.keyEnv);
+  const st = pstate(primaryNow().keyEnv);
   st.brokenUntil = 0; st.failures = 0;   // 探活绕过熔断，真实探测端点是否恢复
   try {
     const r = await chat('只回复 ok', 'ok', false);
@@ -574,17 +753,26 @@ function startProbe(intervalMs = 30000) {
   probeOnce();
   setInterval(probeOnce, intervalMs);
 }
+// 调用方判断"此刻还值得再排一次队吗"：全链都在隔离中时，chat() 会立刻返回 null，
+// 补生成就该直接收工走模板兜底，不要把预算耗在空转上。
+function chatReady() {
+  if (!enabledNow()) return false;
+  return availableProviders().some(p => Date.now() >= pstate(p.keyEnv).brokenUntil);
+}
 function status() {
   const breakerBroken = Object.values(providerState).some(s => Date.now() < s.brokenUntil);
   const probeBroken = lastProbe.at && lastProbe.ok === false;
-  return { enabled: ENABLED, liveMatch: LIVE_MATCH, provider: PRIMARY.keyEnv, model: MODEL, baseURL: PRIMARY.baseURL,
+  return { enabled: enabledNow(), liveMatch: LIVE_MATCH, provider: primaryNow().keyEnv, model: MODEL, baseURL: primaryNow().baseURL,
     broken: breakerBroken || !!probeBroken, healthy: !!(lastProbe.at && lastProbe.ok === true), egressIp, lastProbe };
 }
 
-module.exports = { ENABLED, LIVE_MATCH, PROVIDER, MODEL, extractDemandIntent, localizedVariants, heuristicIntent, langOf, GEO_LANG, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, chatStream, embed, cosine, startProbe, status, generateAbVariants, attachPool, recordUsage, usageSummary, applyRuntimeConfig, encryptStr, decryptStr, priceOf, PROVIDERS };
+module.exports = { LIVE_MATCH, PROVIDER, MODEL, chatReady, createTrace, revokeRuntimeKey, runtimeKeyInfo, extractDemandIntent, localizedVariants, heuristicIntent, langOf, GEO_LANG, extractSupplyTags, scoreRelevance, heuristicRelevance, chat, chatStream, embed, cosine, startProbe, status, generateAbVariants, attachPool, recordUsage, usageSummary, usageToday, applyRuntimeConfig, encryptStr, decryptStr, priceOf, PROVIDERS };
+// ENABLED 必须是 getter，不能是导出时的快照：后台保存 key / 删 key 后要立即反映真实状态。
+// （快照会有两种坑：后台配了 key 仍显示未启用；或删除 key 后仍往死端点发请求。）
+Object.defineProperty(module.exports, 'ENABLED', { get() { return enabledNow(); }, enumerable: true });
 // ── AI 创意生成变体（用于 A/B 测试，生成多组差异化方案）──
 async function generateAbVariants(productDesc, formats, count, ctx = {}) {
-  if (!ENABLED) return heuristicAbVariants(productDesc, formats, count);
+  if (!enabledNow()) return heuristicAbVariants(productDesc, formats, count);
 
   // A. 多样性控制：定义不同的说服策略，确保生成的创意不仅随机，而是围绕不同心理触点
   const strategies = [

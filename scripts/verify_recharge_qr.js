@@ -57,6 +57,9 @@ async function call(m, p, b, token) {
   ok('建单 ok', r.status === 200 && r.json.ok && /^RC\d{8}\d{6}$/.test(r.json.order_no), r.json);
   const orderNo = r.json.order_no;
   ok('返回收款码地址', /^\/uploads\/recharge\/alipay\.(png|jpg)$/.test(r.json.qr_url || ''), r.json.qr_url);
+  // 2026-12-04：小额充值在上传凭证时自动核准入账（每日 1 单免核账）。
+  // 余额快照必须在上传【之前】取，否则自动入账后 delta=0，断言假失败。
+  const [[balBeforeUpload]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [ADV]).catch(() => [[{ balance_micros: 0 }]]);
 
   console.log('\n[4] 上传凭证');
   r = await call('POST', '/api/advertiser/recharge-orders/' + orderNo + '/proof', { screenshot: PNG_1X1 }, tok);
@@ -66,7 +69,8 @@ async function call(m, p, b, token) {
   r = await call('POST', '/api/advertiser/recharge-orders/RC999999999999/proof', { payer_ref: '4200001234', screenshot: PNG_1X1 }, tok);
   ok('不存在订单 -> 404', r.status === 404, r.json);
   r = await call('POST', '/api/advertiser/recharge-orders/' + orderNo + '/proof', { payer_ref: '4200001234567890', screenshot: PNG_1X1, note: '微信账单截图' }, tok);
-  ok('上传凭证 ok', r.status === 200 && r.json.status === 'paid_confirming', r.json);
+  const autoApproved = r.status === 200 && r.json.status === 'approved';
+  ok('上传凭证 ok（或小额自动核准）', r.status === 200 && (r.json.status === 'paid_confirming' || autoApproved), r.json);
   const [[o1]] = await pool.query('SELECT screenshot FROM recharge_order WHERE order_no=?', [orderNo]);
   ok('截图已落盘', !!o1.screenshot && fs.existsSync(path.join(__dirname, '..', 'public', o1.screenshot)), o1.screenshot);
 
@@ -79,10 +83,11 @@ async function call(m, p, b, token) {
   r = await call('POST', '/api/admin/recharge-orders/' + oid.id + '/handle', { action: 'reject' }, adminTok);
   ok('驳回必须填原因 -> 400', r.status === 400, r.json);
 
-  const [[before]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [ADV]).catch(() => [[{ balance_micros: 0 }]]);
+  const before = balBeforeUpload;
   const [[oid2]] = await pool.query('SELECT id FROM recharge_order WHERE order_no=?', [orderNo]);
   r = await call('POST', '/api/admin/recharge-orders/' + oid2.id + '/handle', { action: 'approve' }, adminTok);
-  ok('核对入账 ok', r.status === 200 && r.json.ok, r.json);
+  if (autoApproved) ok('小额已自动入账，运营不得重复核准', r.status === 400, r.json);
+  else ok('核对入账 ok', r.status === 200 && r.json.ok, r.json);
   const [[after]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [ADV]).catch(() => [[{ balance_micros: 0 }]]);
   ok('余额 +¥10', (Number(after.balance_micros) - Number(before.balance_micros)) === 10 * 1e6, { before: before.balance_micros, after: after.balance_micros });
   const [[fx]] = await pool.query('SELECT note FROM adv_recharge WHERE advertiser=? ORDER BY id DESC LIMIT 1', [ADV]);

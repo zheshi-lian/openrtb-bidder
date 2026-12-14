@@ -118,6 +118,15 @@ module.exports = function register(ctx) {
     const v = producing ? 1 : 0;
     const [[acc]] = await pool.query('SELECT id,type,username,scope FROM accounts WHERE id=?', [id]).catch(() => [[]]);
     if (!acc) return res.status(404).json({ error: 'account not found' });
+    // 2026-12-04 P1：真实扣费授权不再允许「2FA 未开 + 会话长期有效」的默认态。
+    // 先开 2FA 再授权；关闭生产授权不受影响（止损路径必须随时可用）。
+    if (v === 1) {
+      const [[sec]] = await pool.query('SELECT twofa, totp_secret FROM accounts WHERE id=?', [id]).catch(() => [[]]);
+      if (!sec || Number(sec.twofa) !== 1 || !sec.totp_secret) {
+        return res.status(409).json({ error: 'TWOFA_REQUIRED',
+          hint: '真实扣费账号必须先开启双因素认证：登录后在「账户与安全 → 双因素」完成 setup/enable，再授权生产' });
+      }
+    }
     await pool.query('UPDATE accounts SET producing_mode=? WHERE id=?', [v, id]).catch(() => {});
     await security.logAudit(req, 'account:producing_change', 'account#' + id + ' ' + (acc.scope || acc.username), v === 1 ? '授权生产扣费' : '撤销生产授权' + (note ? '：' + note : ''));
     res.json({ ok: true, id, type: acc.type, producing_mode: v === 1, note: v === 1 ? '该账号已授权真实扣费' : '该账号已切换回测试模式' });

@@ -28,6 +28,21 @@
     }
   } catch (e) { /* 隐私模式 / 禁用存储：继续匿名统计 */ }
 
+  /* ── 内部/自测流量标记（2026-12-05）──────────────────────────────────
+     缺口：本站自己的走查、书签常开的后台页、开发预览，和服务端 UA 分类里的「human」完全同形，
+     于是混进真实读数——实测 2026-11-05→12-05 app_event 共 488 PV，其中一个浏览器就占 318
+     （它还在访问 /home.html、/second-curve.html 这类内部页），house ad 上线首日仅有的 2 次
+     曝光也来自它。不剔除，任何「PV/曝光/CTR」都是在拿自测流量自我安慰。
+     打标方式：任意页面访问一次 ?internal=1（?internal=0 取消），存 localStorage 跨页生效，
+     随每次批量上报带 internal:true，服务端落 traffic_class='internal'。 */
+  var INTERNAL = false;
+  try {
+    var qi = new URLSearchParams(location.search).get('internal');
+    if (qi === '1') localStorage.setItem('al_internal', '1');
+    if (qi === '0') localStorage.removeItem('al_internal');
+    INTERNAL = localStorage.getItem('al_internal') === '1';
+  } catch (e) { INTERNAL = false; }
+
   function sid() {
     try {
       var v = localStorage.getItem('al_sid');
@@ -178,6 +193,7 @@
     // 首次触点放在批次级而不是每个事件里：同一个浏览器内它是常量，逐事件重复纯属浪费
     var payload = JSON.stringify({
       key: KEY, app: app, sid: sid(),
+      internal: INTERNAL,
       utm: FT ? FT.utm : null,
       landing: FT ? FT.landing : '',
       ft_ref: FT ? FT.ref : '',

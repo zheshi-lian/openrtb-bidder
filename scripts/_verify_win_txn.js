@@ -31,7 +31,11 @@ function bid(reqId, impId) {
     const req = http.request({ host: '127.0.0.1', port: Number(env.PORT || 8080), path: '/ssp/bid', method: 'POST',
       headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'x-test-write': '1' } }, (res) => {
       const c = []; res.on('data', (d) => c.push(d));
-      res.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(c).toString('utf8')); } catch (e) {} resolve(j); });
+      res.on('end', () => {
+        let j = null; try { j = JSON.parse(Buffer.concat(c).toString('utf8')); } catch (e) {}
+        if (j && j.ext && j.ext.anticheat) return reject(new Error('请求被反作弊限流（nbr=3），没走到成交路径 —— 与被测代码无关'));
+        resolve(j);
+      });
     });
     req.on('error', reject); req.end(body);
   });
@@ -40,6 +44,7 @@ function bid(reqId, impId) {
 (async () => {
   const conn = await mysql.createConnection({ host: env.DB_HOST || '127.0.0.1', port: Number(env.DB_PORT || 3306),
     user: env.DB_USER || 'test', password: env.DB_PASSWORD, database: env.DB_NAME || 'zhuque' });
+  await require('./_probe_win_e2e_lib.js').waitUnblocked();     // 本机所有测试共用反作弊的每分钟额度，先等它空出来（这一笔会真实成交）
   const money = async () => {
     const [[c]] = await conn.query('SELECT advertiser,budget_micros FROM adv_campaign WHERE id=?', [CID]);
     const [[a]] = await conn.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [c.advertiser]);

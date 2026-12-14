@@ -39,8 +39,14 @@ function scanFile(file) {
   return out;
 }
 
+// 2026-12-04：补扫三个「名字不叫 routes_ 但确实注册路由」的根模块。
+// 此前新加的 /api/advertiser/no-bid-explain 不在基线里，端点丢了 parity 也发现不了。
+// 白名单只列真实注册路由的模块，避免把工具脚本里的 app 变量误当路由注册。
+const EXTRA_ROUTE_MODULES = ['billing_chain.js', 'data_pipeline.js', 'oidc.js'];
 const files = ['server.js'].concat(
-  fs.readdirSync(ROOT).filter(f => /^routes_.*\.js$/.test(f)).sort()
+  fs.readdirSync(ROOT).filter(f => /^routes_.*\.js$/.test(f)).concat(
+    EXTRA_ROUTE_MODULES.filter(f => fs.existsSync(path.join(ROOT, f)))
+  ).sort()
 );
 const all = [];
 for (const f of files) {

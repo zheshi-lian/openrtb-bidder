@@ -534,7 +534,13 @@ async function loadStatement(){
   try{
     const d=await (await Auth.api('/api/advertiser/statement?days='+days)).json().catch(()=>({}));
     if(d.error){ el.textContent='加载失败：'+d.error; return; }
-    let h='当前余额 <b>¥'+(d.balance_cny||0).toFixed(2)+'</b> · 近 '+d.days+' 天消耗 <b>¥'+(d.total_spend_cny||0).toFixed(4)+'</b> · 曝光 <b>'+(d.total_impressions||0)+'</b> 次';
+    let h='当前余额 <b>¥'+(d.balance_cny||0).toFixed(2)+'</b> · 近 '+d.days+' 天消耗 <b>¥'+(d.total_spend_cny||0).toFixed(2)+'</b> · 曝光 <b>'+(d.total_impressions||0)+'</b> 次';
+    // 2026-12-05：测试资金与真实资金分开显示；差额未被调账流水解释时明确提示，不再让余额成为黑箱。
+    var f = d.funds;
+    if (f) h += '<div class="hint" style="margin-top:4px">资金构成：真实充值 ¥'+f.real_recharge_cny.toFixed(2)+
+      ' · 测试入账 ¥'+f.test_recharge_cny.toFixed(2)+' · 已扣费 ¥'+f.charge_cny.toFixed(2)+
+      ' · 已登记调账 ¥'+f.documented_adjustment_cny.toFixed(2)+
+      (f.reconciled ? '' : ' · <b style="color:#fbbf24">未解释差额 ¥'+f.unexplained_adjustment_cny.toFixed(2)+'（需补登记调账）</b>')+'</div>';
     if((d.top_campaigns||[]).length){
       h+='<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>计划</th><th>消耗</th><th>曝光</th></tr></thead><tbody>';
       d.top_campaigns.forEach(c=>{ h+='<tr><td>#'+c.id+' '+esc(c.name)+'</td><td>¥'+c.spend_cny+'</td><td>'+c.impressions+'</td></tr>'; });
@@ -1045,7 +1051,7 @@ async function openAdvStatement(){
     var d = await r.json();
     if (!r.ok || !d.ok || d.error) { if (msg) msg.textContent = d.error || ('HTTP ' + r.status); return; }
     if (msg) msg.textContent = '已生成 ' + (d.month || '近 90 天') + '，总消耗 ¥' + Number(d.total_spend_cny||0).toFixed(2);
-    var rows = (d.by_day || []).map(function(x){ return '<tr><td>' + String(x.d).slice(0,10) + '</td><td style="text-align:right">' + Number(x.spend_cny).toFixed(4) + '</td><td style="text-align:right">' + x.impressions + '</td></tr>'; }).join('');
+    var rows = (d.by_day || []).map(function(x){ return '<tr><td>' + String(x.d).slice(0,10) + '</td><td style="text-align:right">' + Number(x.spend_cny).toFixed(2) + '</td><td style="text-align:right">' + x.impressions + '</td></tr>'; }).join('');
     var tops = (d.top_campaigns || []).slice(0, 10).map(function(x){ return '<tr><td>#' + x.id + ' ' + (x.name||'') + '</td><td style="text-align:right">' + Number(x.spend_cny).toFixed(2) + '</td><td style="text-align:right">' + x.impressions + '</td></tr>'; }).join('');
     var w = window.open('', '_blank');
     if (!w) { if (msg) msg.textContent = '浏览器拦截了新窗口，请允许弹窗后重试'; return; }
@@ -1087,7 +1093,7 @@ loadRechargeInfo();loadRechargeRequests();
 loadSecurity();loadMembers();loadStatement();loadInvoiceRequests();loadNotifications();loadEmailVerify();loadProducing();
 loadSettlement();
 </script>
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <script src="/domainnav.js?v=78df9f6420"></script>
 <script src="/consent.js?v=61aa2013b8"></script>

@@ -448,8 +448,10 @@ async function post(p, body) {
       await post('/api/smb-event/ingest', {
         customer: EC, pack_code: 'store_basic',
         event_type: ['cashier_absent', 'night_intrusion', 'kitchen_compliance', 'visitor_flow'][i % 4],
-        occurred_at: day + ' 1' + i + ':30', camera: 'cam-' + (1 + i), valid: (i % 13) !== 0,
-        // 2026-11-18：有效率门槛提到 85%（误报洪水线），夹具需产出 ≥85% 有效事件；
+        occurred_at: day + ' 1' + i + ':30', camera: 'cam-' + (1 + i), valid: !(d === 0 && i === 0),
+        // 2026-11-18：有效率门槛提到 85%（误报洪水线），夹具需产出 ≥85% 有效事件。
+        // 42 条里仅造 1 条误报（97.6%），保证稳定达标；此前 (i%13)!==0 因 i 每天重置为 0..5、
+        // i=0 每天都命中 → 7/42=83% 反而卡在门槛下（2026-11-20 修）。
         // 未知事件类型的拒绝由下方 badEv 单独断言，不再靠这条制造 invalid。
       });
     }

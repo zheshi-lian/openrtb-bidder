@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "ym": "2026-12",
+  "consecutive_failures": 0,
+  "last_ok_month": "2026-12",
+  "last_error": null,
+  "updated_at": "2026-12-14T10:28:02.778Z",
+  "last_check_at": "2026-12-14T10:28:02.636Z",
+  "last_ok_at": "2026-12-03T20:22:56.963Z",
+  "fresh": true
+}

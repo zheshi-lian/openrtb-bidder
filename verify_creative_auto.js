@@ -30,7 +30,14 @@ async function call(method, p, body) {
   const opt = { method, headers: { 'Content-Type': 'application/json' } };
   if (TOKEN) opt.headers['x-admin-token'] = TOKEN;
   if (body) opt.body = JSON.stringify(body);
-  const r = await fetch(BASE + p, opt);
+  // 硬超时：只读回归里任何一处误打外部接口都必须快速失败，而不是把 CORE 拖到 300s 超时
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 20000);
+  opt.signal = ac.signal;
+  let r;
+  try { r = await fetch(BASE + p, opt); }
+  catch (e) { clearTimeout(timer); return { status: -1, json: { error: 'TIMEOUT/FETCH: ' + String((e && e.message) || e) } }; }
+  clearTimeout(timer);
   let j = null;
   try { j = await r.json(); } catch (e) { j = null; }
   return { status: r.status, json: j };
@@ -62,11 +69,23 @@ function assertNot404(name, res, extra) {
   assertNot404('GET  /api/creative-auto/gen-config', await call('GET', '/api/creative-auto/gen-config'));
 
   console.log('\n=== 文生视频（阿里云 wan3.0-video · aimohub；参数对齐官方文档）===');
-  // 路由存在性：未配置时服务端回 400 + NO_GEN_CONFIG（路由在的证据）；404 才是路由丢了
-  assertNot404('POST /api/creative-auto/generate-video', await call('POST', '/api/creative-auto/generate-video', { prompt: '[VRFY] probe' }));
-  assertNot404('GET  /api/creative-auto/video-task/:id', await call('GET', '/api/creative-auto/video-task/task_probe_not_real'));
+  // 路由存在性：404 才是路由丢了。下面两条探针【绝不真打外部视频接口】：
+  //   - 空 prompt：submitVideoTask 在 getConfig/fetch 之前就返回 NO_PROMPT（路由映射成 400）
+  //   - 空 task_id：getVideoTask trim 后为空 → NO_TASK_ID，同样在 fetch 之前返回
+  // 配了 Key 时旧写法（prompt='[VRFY] probe'）会真实提交一条文生视频任务并长轮询，
+  // 外部 TLS 一挂就把只读回归拖成 300s 超时——只读口径只允许走快速失败路径。
+  assertNot404('POST /api/creative-auto/generate-video（空 prompt 快速失败，不外呼）',
+    await call('POST', '/api/creative-auto/generate-video', { prompt: '' }),
+    r => r.status === 400 && !!(r.json && r.json.reason === 'NO_PROMPT'));
+  assertNot404('GET  /api/creative-auto/video-task/:id（空 id 快速失败，不外呼）',
+    await call('GET', '/api/creative-auto/video-task/%20'),
+    r => !!(r.json && r.json.reason === 'NO_TASK_ID'));
   // 纯函数对齐（不打网络、不依赖 Key）：请求体必须严格等于官方文档结构，多一个键都算漂移
   const gen = require('./creative/genClient');
+  // 快速失败路径本身也要钉住：空 prompt 必须在 getConfig/fetch 之前返回（不打网络、不依赖 Key）
+  const noPromptSub = await gen.submitVideoTask({ prompt: '   ' });
+  if (noPromptSub.ok === false && noPromptSub.reason === 'NO_PROMPT') { pass++; console.log('  PASS  submitVideoTask 空 prompt → NO_PROMPT（外呼前返回）'); }
+  else { fail++; fails.push('submitVideoTask 空 prompt 未在 fetch 前快速失败: ' + JSON.stringify(noPromptSub)); console.log('  FAIL  submitVideoTask 空 prompt → ' + JSON.stringify(noPromptSub)); }
   const docPrompt = '一只橘猫坐在窗边，阳光柔和，镜头缓慢推进。';
   const cfg = { provider: 'aliyun_wan3', base_url: 'https://aimohub.com/ali/api/v1', model: 'wan3.0-video', video: { resolution: '480P', ratio: '16:9', duration: 5 } };
   const body = gen.buildVideoRequest(cfg, { prompt: docPrompt });

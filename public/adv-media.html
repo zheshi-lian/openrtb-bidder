@@ -606,7 +606,8 @@ function crThumbHtml(c){
   if (c.media_url && (t === 'vast' || c.format === 'rewarded' || c.format === 'interstitial'))
     return '<div>🎬 视频 / VAST' + ((c.video_duration||c.duration_sec) ? ('<br><span style="font-size:11px;color:#7f8c8d">'+(c.video_duration||c.duration_sec)+'s</span>') : '') + '</div>';
   if (t === 'native' || t === 'push')
-    return '<div style="text-align:left;width:100%;padding:0 8px"><b style="color:#eceef2">'+_esc(String(c.title||''))+'</b><div style="margin-top:4px">'+_esc(String(c.content||'').slice(0,60))+'</div></div>';
+    // 2026-12-04 P2：AI 原生位 content 是 JSON 载荷，直接打印会让卡片出现 {"body":...}。
+    return '<div style="text-align:left;width:100%;padding:0 8px"><b style="color:#eceef2">'+_esc(String(c.title||''))+'</b><div style="margin-top:4px">'+_esc(crContentText(c).slice(0,60))+'</div></div>';
   return '<div style="color:#a5aab5">HTML 素材<br><span style="font-size:11px;color:#7f8c8d">点卡片看真实样式</span></div>';
 }
 function crCardHtml(c){
@@ -942,6 +943,22 @@ function backToCampaign(){
   try { localStorage.setItem(PICK_KEY, JSON.stringify(Array.from(PICK))); } catch(e){}
   location.href = '/campaigns.html';
 }
+// 2026-12-04 P2：AI 原生位 content 存的是 {"body":…,"cta":…} 载荷，
+// 卡片/抽屉里直接打印原文等于把工程 payload 外泄给客户。统一在这里拆成可读文案。
+function crContentText(c){
+  var raw = String((c && c.content) || '');
+  if (raw.charAt(0) === '{') {
+    try {
+      var j = JSON.parse(raw), parts = [];
+      if (j.title) parts.push('标题：' + j.title);
+      if (j.body) parts.push('正文：' + j.body);
+      if (j.desc) parts.push('说明：' + j.desc);
+      if (j.cta) parts.push('CTA：' + j.cta);
+      if (parts.length) return parts.join(' · ');
+    } catch (e) {}
+  }
+  return raw;
+}
 // 素材预览：把该创意的真实内容（HTML / 图片 / 视频占位 / native JSON）渲染出来，
 // 让广告主在素材库里就能看到"这支素材到底长什么样"（含开户下发的示例素材）。
 function _advCrHtml(c){
@@ -949,8 +966,8 @@ function _advCrHtml(c){
   var t=c.type||'';
   if(c.media_url && isImgUrl(c.media_url)) return '<img decoding="async" src="'+c.media_url+'" style="max-width:100%;max-height:190px;display:block;margin:0 auto">';
   if(c.media_url && (t==='vast'||c.format==='rewarded'||c.format==='interstitial')) return '<div style="padding:20px;text-align:center;color:#a5aab5;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif>'+c.media_url+'</a></div>';
-  if(t==='native'||t==='push') return '<div style="padding:16px;color:#eceef2;font-family:"Montserrat",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serifwhite-space:pre-wrap;color:#a5aab5;margin:8px 0 0">'+String(c.content||'')+'</pre></div>';
-  return String(c.content||'');
+  if(t==='native'||t==='push') return '<div style="padding:16px;color:#eceef2"><b>'+_esc(String(c.title||''))+'</b><div style="white-space:pre-wrap;color:#a5aab5;margin-top:8px">'+_esc(crContentText(c).slice(0,400))+'</div></div>';
+  return _esc(String(c.content||'').slice(0,400));
 }
 // ── 素材详情抽屉：预览 / 编辑统一入口（固定右侧，列表再长也不丢）──
 function _esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -1892,7 +1909,7 @@ load(); loadCampaignOptions();
 })();
 </script>
 
-<script src="/sitemap.js?v=aacba271d1"></script>
+<script defer src="/sitemap.js?v=c548646d52"></script>
 <script src="/console_top.js?v=8d21d9665d"></script>
 <!-- 高级工具折叠已改为页面内的静态 <details id="advTools">（见 body），
      此前这段脚本会在 tab-lib 末尾再生成一个（可能为空的）折叠容器，现已移除。 -->

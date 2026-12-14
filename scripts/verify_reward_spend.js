@@ -17,7 +17,9 @@ const CPC = 100;
 function req(method, path, body, key) {
   return new Promise((resolve) => {
     const data = body ? JSON.stringify(body) : null;
-    const h = { 'Content-Type': 'application/json', 'x-test-write': '1' };
+    // 2026-12-04：生产档 TRUST_PROXY_HOPS=1，Express 会用 XFF 覆盖 req.ip；
+    // 只填 device.ip 仍会被反作弊判 BOT_SIG_INVALID_IP（ip=127.0.0.1）。
+    const h = { 'Content-Type': 'application/json', 'x-test-write': '1', 'X-Forwarded-For': '223.104.8.7' };
     if (key) h['X-Api-Key'] = key;
     if (data) h['Content-Length'] = Buffer.byteLength(data);
     const r = http.request({ host: '127.0.0.1', port: 8080, path, method, headers: h }, (res) => {

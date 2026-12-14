@@ -16,7 +16,8 @@ function rwBody(unit, id) {
   });
 }
 async function rewardedBid(id) {
-  const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: rwBody('au_mwntfc07glp9an', id) }).then(x => x.json());
+  // 探针竞价带 x-test-write：脚本造的胜出不是真实样本（服务端据此落 is_test=1）
+  const r = await fetch(BASE + '/ssp/bid', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-write': '1' }, body: rwBody('au_mwntfc07glp9an', id) }).then(x => x.json());
   const b = r.seatbid && r.seatbid[0] && r.seatbid[0].bid[0];
   if (!b) throw new Error('rewarded no-fill: ' + JSON.stringify(r).slice(0, 200));
   return { impid: b.impid, cid: b.ext.cid, price: b.price / 1e6, admType: b.ext.adm_type };
