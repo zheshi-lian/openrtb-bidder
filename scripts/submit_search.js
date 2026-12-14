@@ -44,6 +44,10 @@ const HOST = new URL(SITE).host;
 const INDEXNOW_KEY = '18cc7714426ceed049aff467f82db344';
 const root = path.resolve(__dirname, '..');
 
+// 2026-12-14：百度推送的实现（配额分批、整批被拒后探针补推、共用已推记录）只在
+// scripts/baidu_push_core.js 里，手动入口 scripts/baidu_push.js 调的是同一份。
+const { submitBaidu: submitBaiduCore, clearState: clearBaiduState } = require('./baidu_push_core');
+
 // 运行留痕：计划任务没有控制台，结果追加到 logs/submit_search.log（logs/ 已被 .gitignore 忽略）
 const LOG_FILE = path.join(root, 'logs', 'submit_search.log');
 function log(...parts) {
@@ -79,11 +83,6 @@ async function reportAlert(level, msg, metric) {
   } catch (e) {
     log('[alert] 上报失败（不影响推送）: ' + e.message);
   }
-}
-
-function today() {
-  const d = new Date();
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 }
 
 function readSitemapUrls() {
@@ -127,134 +126,43 @@ async function submitIndexNow(urls) {
   if (!res.ok) throw new Error('IndexNow submission failed');
 }
 
-// 2026-12-13 实测更正（推翻 11-28 写下的「over quota = 站点未验证」判断）：
-// 百度普通收录按日配额放行（本站 10 条/天），且单次提交条数超过剩余配额时整批被拒——
-// remain=9 时推 13 条 → over quota；推 9 条 → success 9。旧实现一次推全部 URL，所以每次都被拒，
-// 11-28 至 12-13 之间百度实际只收到 1 条。现在每次只推配额内的未推 URL，推成功的记入
-// logs/baidu_push_state.json，下次接着推新的；全部推过后只有 sitemap 新增的 URL 会被推。
-// 2026-12-14：scripts/baidu_push.js（手动入口）原先另存一份已推记录，两边互不相通，
-// 手动跑会把计划任务推过的 URL 再推一遍，白耗每天 10 条。现在两个入口共用本文件的
-// logs/baidu_push_state.json，旧记录由 baidu_push.js 首次运行时合并并删除。
-const BAIDU_STATE = path.join(root, 'logs', 'baidu_push_state.json');
-const BAIDU_QUOTA = parseInt(process.env.BAIDU_QUOTA || '10', 10);
-
-// 推送优先级：首页 → 指南/内容页（搜索长尾的落点）→ 免费工具 → 其余（控制台/演示页）
-// /home.html 是 sitemap 里的首页条目（canonical 指向根路径），与首页同级
-function baiduRank(url) {
-  const p = new URL(url).pathname;
-  if (p === '/' || p === '/index.html' || p === '/home.html') return 0;
-  if (p.startsWith('/guide/')) return 1;
-  if (p.startsWith('/tool/') || p === '/free-tools.html' || p.startsWith('/en/horoscope/')) return 2;
-  return 3;
-}
-
-function readBaiduState() {
-  try {
-    const s = JSON.parse(fs.readFileSync(BAIDU_STATE, 'utf8'));
-    // 去重：旧记录里有同一 URL 写两次的，计数按去重后算
-    return { pushed: Array.isArray(s.pushed) ? [...new Set(s.pushed)] : [], lastOk: typeof s.lastOk === 'string' ? s.lastOk : '' };
-  } catch (e) {
-    return { pushed: [], lastOk: '' };
-  }
-}
-
-function saveBaiduState(state) {
-  fs.mkdirSync(path.dirname(BAIDU_STATE), { recursive: true });
-  fs.writeFileSync(BAIDU_STATE, JSON.stringify({ pushed: state.pushed, lastOk: state.lastOk }));
-}
-
-async function postBaidu(site, token, list) {
-  const endpoint = `http://data.zz.baidu.com/urls?site=${encodeURIComponent(site)}&token=${encodeURIComponent(token)}`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain' },
-    body: list.join('\n')
-  });
-  return { ok: res.ok, report: `${res.status} ${res.statusText} ${(await res.text()).slice(0, 800)}` };
-}
-
-function countIn(report, key) {
-  const n = parseInt((report.match(new RegExp(`"${key}"\\s*:\\s*(\\d+)`)) || [])[1], 10);
-  return Number.isFinite(n) ? n : null;
-}
-
-async function reportPushed(state, pushedToday, allUrls) {
-  const left = allUrls.length - state.pushed.length;
-  log(`[Baidu] 已推成功累计 ${state.pushed.length}/${allUrls.length}，剩余 ${left} 条`);
+async function reportPushed(r) {
+  const left = r.total - r.pushedTotal;
+  log(`[Baidu] 已推成功累计 ${r.pushedTotal}/${r.total}，剩余 ${left} 条`);
   await reportAlert('info',
-    `百度推送成功 ${pushedToday} 条（累计 ${state.pushed.length}/${allUrls.length}，剩余 ${left} 条）`,
-    { pushed_today: pushedToday, done: state.pushed.length, total: allUrls.length });
+    `百度推送成功 ${r.okCount} 条（累计 ${r.pushedTotal}/${r.total}，剩余 ${left} 条）`,
+    { pushed_today: r.okCount, done: r.pushedTotal, total: r.total });
 }
 
 async function submitBaidu(allUrls) {
-  const token = process.env.BAIDU_TOKEN;
-  if (!token) {
+  if (!process.env.BAIDU_TOKEN) {
     log('[Baidu] skipped: BAIDU_TOKEN not set');
     return;
   }
-  const state = readBaiduState();
-  const pending = allUrls
-    .filter((u) => !state.pushed.includes(u))
-    .sort((a, b) => baiduRank(a) - baiduRank(b) || allUrls.indexOf(a) - allUrls.indexOf(b));
-  if (!pending.length) {
-    log(`[Baidu] 已全部推送过（${state.pushed.length} 条），本次无新增；改版需重推用 --baidu-reset`);
+  const r = await submitBaiduCore({ urls: allUrls, dryRun: DRY_RUN, site: process.env.BAIDU_SITE || HOST, log });
+  if (r.done) {
+    log(`[Baidu] 已全部推送过（${r.pushedTotal} 条），本次无新增；改版需重推用 --baidu-reset`);
     return;
   }
-  const batch = pending.slice(0, BAIDU_QUOTA);
-  log(`[Baidu] 累计已推 ${state.pushed.length}/${allUrls.length}，待推 ${pending.length}，本次提交 ${batch.length} 条：`);
-  batch.forEach((u) => log('  ' + u));
-  if (DRY_RUN) return;
-
-  const site = process.env.BAIDU_SITE || HOST;
-  let r = await postBaidu(site, token, batch);
-  // 当日剩余配额比默认批量小的日子：整批被拒后先用 1 条探出剩余配额，再按探到的数量补推
-  if (!r.ok && /over quota/.test(r.report) && batch.length > 1) {
-    const probe = await postBaidu(site, token, batch.slice(0, 1));
-    if (probe.ok) {
-      const remain = countIn(probe.report, 'remain') || 0;
-      const rest = batch.slice(1, 1 + remain);
-      state.pushed.push(batch[0]);
-      log(`[Baidu] 默认批量被拒，改用 1 条探得剩余配额，可再推 ${rest.length} 条`);
-      let restOk = 0;
-      if (rest.length) {
-        const more = await postBaidu(site, token, rest);
-        log(`[Baidu] 补推 ${rest.length} 条 ${more.report}`);
-        if (more.ok) {
-          restOk = countIn(more.report, 'success') ?? rest.length;
-          state.pushed.push(...rest.slice(0, restOk));
-        }
-      }
-      state.lastOk = today();
-      saveBaiduState(state);
-      await reportPushed(state, 1 + restOk, allUrls);
-      return;
-    }
-    r = probe;
-  }
-  log(`[Baidu] ${r.report}`);
-  if (/over quota/.test(r.report)) {
-    if (state.lastOk === today()) {
-      log('[Baidu] 今天早些时候已推送成功，配额已用完，属正常');
-    } else {
-      // 这正是 11-28~12-11 的失败形态：每次都「配额被拒」且当天没有任何成功记录
-      log('[Baidu] 今天没有一条推送成功 → 上报到控制台报警页');
-      await reportAlert('warn',
-        '百度推送：今天没有任何一条推送成功（接口返回 over quota，且当天无成功记录）。连续出现说明配额为 0 或被整批拒收，见 logs/submit_search.log',
-        { reason: 'over_quota_no_success', pending: pending.length });
-    }
+  if (r.dry) return;
+  if (r.overQuotaNoSuccess) {
+    // 这正是 11-28~12-11 的失败形态：每次都「配额被拒」且当天没有任何成功记录
+    log('[Baidu] 今天没有一条推送成功 → 上报到控制台报警页');
+    await reportAlert('warn',
+      '百度推送：今天没有任何一条推送成功（接口返回 over quota，且当天无成功记录）。连续出现说明配额为 0 或被整批拒收，见 logs/submit_search.log',
+      { reason: 'over_quota_no_success', pending: r.pending });
     return;
   }
-  if (!r.ok) throw new Error('Baidu submission failed: ' + r.report.slice(0, 200));
-  const okCount = countIn(r.report, 'success') ?? batch.length;
-  state.pushed.push(...batch.slice(0, okCount));
-  state.lastOk = today();
-  saveBaiduState(state);
-  await reportPushed(state, okCount, allUrls);
+  if (r.alreadyOkToday) {
+    log('[Baidu] 今天早些时候已推送成功，配额已用完，属正常');
+    return;
+  }
+  if (r.okCount > 0) await reportPushed(r);
 }
 
 (async () => {
   if (argv.includes('--baidu-reset')) {
-    try { fs.unlinkSync(BAIDU_STATE); } catch (e) {}
+    clearBaiduState();
     log('[Baidu] 已清空「已推送」记录');
   }
   const urls = readSitemapUrls();
