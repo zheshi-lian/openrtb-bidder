@@ -9,7 +9,9 @@
  *   node scripts/baidu_push.js --dry-run  # 只打印将推送的 URL，不发请求
  *
  * 依赖：.env 里的 BAIDU_TOKEN（16 位）；site 固定 https://www.dellai.xyz
- * 已推记录：scripts/.baidu_pushed.json（7 天内不重复推，省配额）
+ * 已推记录：与每日计划任务（scripts/submit_search.js）共用 logs/baidu_push_state.json，
+ *   推过的 URL 不再重复推，两个入口不会互相抢配额。
+ *   旧的 scripts/.baidu_pushed.json 会在首次运行时合并进来并删除。
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,8 +21,10 @@ const PUBLIC = path.join(ROOT, 'public');
 const SITE = 'https://www.dellai.xyz';
 // site 参数【不能】URL 编码：编码后百度返回 {"error":400,"message":"site init fail"}（实测）。
 const API = 'http://data.zz.baidu.com/urls?site=' + SITE + '&token=';
-const STATE = path.join(__dirname, '.baidu_pushed.json');
-const RECHECK_DAYS = 7;
+// 2026-12-14：与 submit_search.js 共用同一份记录（logs/ 已被 .gitignore 忽略）。
+// 以前各写各的，手动跑本脚本会重复推计划任务推过的 URL，白耗每天 10 条配额。
+const STATE = path.join(ROOT, 'logs', 'baidu_push_state.json');
+const LEGACY_STATE = path.join(__dirname, '.baidu_pushed.json');
 
 // 日配额只有 10 条：先推最能带自然流量的入口，其余按 sitemap 顺序慢慢补。
 const PRIORITY = [
@@ -36,11 +40,42 @@ const PRIORITY = [
   'https://www.dellai.xyz/guide/ai-ziwei.html',
 ];
 
+function today() {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
 function loadState() {
-  try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { return {}; }
+  try {
+    const s = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+    return {
+      pushed: Array.isArray(s.pushed) ? Array.from(new Set(s.pushed)) : [],
+      lastOk: typeof s.lastOk === 'string' ? s.lastOk : '',
+    };
+  } catch (e) { return { pushed: [], lastOk: '' }; }
 }
 function saveState(s) {
-  try { fs.writeFileSync(STATE, JSON.stringify(s, null, 2)); } catch (e) {}
+  try {
+    fs.mkdirSync(path.dirname(STATE), { recursive: true });
+    fs.writeFileSync(STATE, JSON.stringify({ pushed: s.pushed, lastOk: s.lastOk }));
+  } catch (e) {}
+}
+
+// 一次性迁移：旧记录是 { url: ISO时间 }（或 { url: { at } }），合并进共用记录后删掉旧文件。
+function migrateLegacy(state) {
+  let old = null;
+  try { old = JSON.parse(fs.readFileSync(LEGACY_STATE, 'utf8')); } catch (e) { return false; }
+  if (!old || typeof old !== 'object') return false;
+  let added = 0;
+  for (const [u, v] of Object.entries(old.pushed || old)) {
+    const when = typeof v === 'string' ? v : (v && v.at ? String(v.at) : '');
+    if (/^https?:\/\//i.test(u) && !state.pushed.includes(u)) { state.pushed.push(u); added++; }
+    const d = when.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d > state.lastOk) state.lastOk = d;
+  }
+  saveState(state);
+  try { fs.unlinkSync(LEGACY_STATE); } catch (e) {}
+  console.log('已合并旧记录 scripts/.baidu_pushed.json：新增 ' + added + ' 条，记录文件改为 logs/baidu_push_state.json');
+  return true;
 }
 
 // .env 轻量加载（与 server.js 同口径，不覆盖已注入的环境变量）
@@ -81,17 +116,16 @@ async function main() {
     if (!/^https?:\/\//i.test(u)) return;
     all.add(u.replace(/^http:\/\//i, 'https://').replace(/^https:\/\/(?!www\.)/i, 'https://www.'));
   }));
+  // 旧记录只在这里迁移一次：dry-run 也迁移（不花配额、不发请求），方便核对条数。
   const state = loadState();
-  const stale = (u) => {
-    const t = state[u] ? Date.parse(state[u]) : 0;
-    return !t || (Date.now() - t) > RECHECK_DAYS * 86400000;
-  };
+  migrateLegacy(state);
+  const done = new Set(state.pushed);
   const rank = (u) => { const i = PRIORITY.indexOf(u); return i < 0 ? 999 : i; };
-  const urls = Array.from(all).filter(stale).sort((a, b) => rank(a) - rank(b));
+  const urls = Array.from(all).filter((u) => !done.has(u)).sort((a, b) => rank(a) - rank(b));
   const lim = Number((process.argv.find((a) => a.startsWith('--limit=')) || '').split('=')[1]
     || (process.argv.includes('--limit') ? process.argv[process.argv.indexOf('--limit') + 1] : 0) || 0);
   const todo = lim > 0 ? urls.slice(0, lim) : urls;
-  console.log('sitemap 合并去重后 URL 数：' + all.size + '，7 天内未推的：' + urls.length + '，本次推：' + todo.length);
+  console.log('sitemap 合并去重后 URL 数：' + all.size + '，已推过 ' + state.pushed.length + ' 条，未推的：' + urls.length + '，本次推：' + todo.length);
   if (!todo.length) return;
   if (dry) { todo.forEach((u) => console.log(u)); return; }
 
@@ -111,8 +145,9 @@ async function main() {
     if (res.ok && typeof j.success === 'number') {
       ok += j.success;
       remain = j.remain;
-      const now = new Date().toISOString();
-      chunk.forEach((u) => { state[u] = now; });
+      const okList = chunk.slice(0, j.success);
+      okList.forEach((u) => { if (!state.pushed.includes(u)) state.pushed.push(u); });
+      if (j.success > 0) state.lastOk = today();
       saveState(state);
       console.log('批次 ' + (i / BATCH + 1) + '：success=' + j.success + ' remain=' + j.remain + ' not_same_site=' + (j.not_same_site || 0) + ' not_valid=' + (j.not_valid || 0));
       if (Array.isArray(j.not_same_site) && j.not_same_site.length) console.log('  不是本站 URL：' + j.not_same_site.slice(0, 5).join(', '));

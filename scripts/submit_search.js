@@ -132,8 +132,9 @@ async function submitIndexNow(urls) {
 // remain=9 时推 13 条 → over quota；推 9 条 → success 9。旧实现一次推全部 URL，所以每次都被拒，
 // 11-28 至 12-13 之间百度实际只收到 1 条。现在每次只推配额内的未推 URL，推成功的记入
 // logs/baidu_push_state.json，下次接着推新的；全部推过后只有 sitemap 新增的 URL 会被推。
-// ⚠ 并行会话另有 scripts/baidu_push.js 做同一件事（另一份已推记录，互不相通，抢同一个日配额；
-//   不带 --limit 时同样整批被拒）——两处留一处即可，每日计划任务 dellai_baidu_push_daily 走的是本脚本。
+// 2026-12-14：scripts/baidu_push.js（手动入口）原先另存一份已推记录，两边互不相通，
+// 手动跑会把计划任务推过的 URL 再推一遍，白耗每天 10 条。现在两个入口共用本文件的
+// logs/baidu_push_state.json，旧记录由 baidu_push.js 首次运行时合并并删除。
 const BAIDU_STATE = path.join(root, 'logs', 'baidu_push_state.json');
 const BAIDU_QUOTA = parseInt(process.env.BAIDU_QUOTA || '10', 10);
 
@@ -150,7 +151,8 @@ function baiduRank(url) {
 function readBaiduState() {
   try {
     const s = JSON.parse(fs.readFileSync(BAIDU_STATE, 'utf8'));
-    return { pushed: Array.isArray(s.pushed) ? s.pushed : [], lastOk: typeof s.lastOk === 'string' ? s.lastOk : '' };
+    // 去重：旧记录里有同一 URL 写两次的，计数按去重后算
+    return { pushed: Array.isArray(s.pushed) ? [...new Set(s.pushed)] : [], lastOk: typeof s.lastOk === 'string' ? s.lastOk : '' };
   } catch (e) {
     return { pushed: [], lastOk: '' };
   }
