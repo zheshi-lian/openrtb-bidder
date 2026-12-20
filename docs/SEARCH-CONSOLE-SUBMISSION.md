@@ -341,3 +341,28 @@ https://www.dellai.xyz/guide/ai-astrology.html
 - 爬虫：PerplexityBot 12-19 首次来访 9 个地址；ClaudeBot 12-07~09 抓了 241 个地址；GPTBot 仅 2 次；`AI_CRAWLERS` 名单未含常规 Googlebot，Google 抓取无记录。
 - 时间戳注意：本机时钟在 2026-12-20 20:30（北京时间）之前慢 12 小时 19 分，此前的数据库时间戳都要加回这个偏差才是真实时间。
 
+---
+
+## 7. 2026-12-20 根站点地图改用索引 + 分片（绕过 Google 读不出 sitemap.xml）
+
+**现象**：`https://www.dellai.xyz/sitemap.xml`（80 条）在 GSC 始终「Couldn't fetch / Sitemap could not be read / 已发现 0 页」，移除后重新添加、去掉全部 XML 注释均无效；同一时段 4 个子地图均为 Success。已排除：内容（官方 XSD 校验通过、字节级 UTF-8 校验、地址纯 ASCII）、Cloudflare 拦截（24h 安全事件无记录、Bot Fight Mode 关闭）、robots、可达性（URL Inspection 实时测试 Page fetch: Successful）、传输（gzip/br/zstd/identity 四种编码、30 次连续抓取、8 国探测均完整）。**根因未明。**
+
+**处理**：不再依赖 80 条的单文件，按体量拆成与成功子地图相当的小文件，robots.txt 改为登记索引与子地图。
+
+| 文件 | 条数 | 内容 |
+|---|---|---|
+| `sitemap-index.xml` | 7 个子地图 | 索引，引用下列全部 |
+| `sitemap-core.xml` | 19 | 平台页（首页到 app-report） |
+| `sitemap-pages.xml` | 20 | 工具页、ai-tool-monetization、数据/合规/演示页、about/contact/help |
+| `sitemap-toys.xml` | 6 | /toys/ |
+| `sitemap-guides.xml` | 28 | 原有（含 ai-native-guide 与塔罗；不含 ai-tool-monetization） |
+| `sitemap-insights.xml` | 4 | 原有 |
+| `tool/astro/sitemap.xml`、`en/horoscope/sitemap.xml` | 13 + 13 | 原有 |
+
+- 7 个子地图合计恰好覆盖原 103 个地址，无重复无遗漏（生成脚本自检，不一致即退出码 2）。
+- 分片由 `scripts/build_sitemap_split.js` 从 `sitemap.xml` 按**行序位置**派生。新增页面：先加进 `sitemap.xml` 对应位置，再按分组范围调整脚本里的位置数组并重跑。
+- `sitemap.xml` 原样保留：`scripts/baidu_push_core.js` 与 `scripts/check_indexation.js` 硬编码读它，且前者当时有其他会话的未提交改动。等那处提交后，可把这两个脚本的清单换成新分片，并考虑让 `/sitemap.xml` 直接成为索引。
+- robots.txt 不再登记 `sitemap.xml`。
+- GSC 操作：提交 `https://www.dellai.xyz/sitemap-index.xml`（展开为 7 个子地图并分别显示状态），或分别提交 3 个新分片；原来那条失败的 `sitemap.xml` 可移除。
+- 若某个分片仍失败：问题落在那 20 条以内的某批地址上，继续对半拆即可定位。
+

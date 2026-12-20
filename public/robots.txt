@@ -10,7 +10,12 @@ Disallow: /admin/
 # 备份文件不收录
 Disallow: /favicon-64.png$
 
-Sitemap: https://www.dellai.xyz/sitemap.xml
+# 站点地图：sitemap-index.xml 是索引，下面 7 个子地图合起来完整覆盖全部页面。
+# sitemap.xml（80 条）不在这里登记：Google 站点地图读取器读不出它（2026-12-20 排查无果，子地图均正常），文件本身保留给推送脚本。
+Sitemap: https://www.dellai.xyz/sitemap-index.xml
+Sitemap: https://www.dellai.xyz/sitemap-core.xml
+Sitemap: https://www.dellai.xyz/sitemap-pages.xml
+Sitemap: https://www.dellai.xyz/sitemap-toys.xml
 Sitemap: https://www.dellai.xyz/tool/astro/sitemap.xml
 Sitemap: https://www.dellai.xyz/en/horoscope/sitemap.xml
 Sitemap: https://www.dellai.xyz/sitemap-guides.xml
