@@ -314,3 +314,30 @@ https://www.dellai.xyz/guide/ai-astrology.html
 
 **未完成 / 未验证**：以 apex 地址提交的记录仍留在 GSC 列表里（无法删除，属正常）；`https://dellai.xyz/sitemap.xml` 当时仍显示 `Couldn't fetch`，需改用 www 地址重新提交后复查。「网页」「效果」报告要等几天才有数据。
 
+---
+
+## 6. 2026-12-20 Bing 侧核对与运营数据快照
+
+**Bing 现状（已验证）**
+
+- `BingSiteAuth.xml`（www 与 apex）与 IndexNow 密钥文件均 200。
+- Bingbot 近 30 天来访：robots.txt 38 次、`/sitemap.xml` 16 次、两个子 sitemap 各 12 次，内容页只有 4–5 个（`ai_crawler_hit` 表）。它知道站点、定期读 sitemap，但几乎不进内容页——瓶颈是抓取优先级，不是可访问性。
+- **`site:` 查询不能作为 Bing 收录依据**：用 curl 抓 bing.com 的 HTML 或 RSS，`site:dellai.xyz`、`site:www.dellai.xyz` 返回的全是无关结果；对照 `site:vercel.com` 同样返回无关结果，说明该通道不执行 site: 限定。收录量只能看 Bing Webmaster 后台或其 API。
+- IndexNow 全量推送 103 个地址（2026-12-20，HTTP 200；首次请求因 Content-Type 写错返回 415，已重发并记入 `logs/submit_search.log`）。上一次全量是 11-05。
+
+**Bing 还要做的（账号侧）**
+
+1. Bing Webmaster 里确认站点是 `https://www.dellai.xyz/`（apex 自 12-12 起 301 到 www；若只登记了 apex，需补 www 并用同一个 BingSiteAuth.xml 验证）。
+2. 用「Import from Google Search Console」导入，或在 Sitemaps 里提交第 5 节列的 5 个 www 地址。
+3. 用 URL Submission 每天提交第 5 节的优先页面。
+4. 如需程序化读取 Bing 数据，在 Bing Webmaster → Settings → API access 生成密钥，存入 `.env`（勿提交）。
+
+**运营数据快照（近 30 天，`app_event` / `alerts` / `accounts` 等表）**
+
+- 访问：164 个访问标识、312 次页面浏览；其中桌面版 Chrome 占 86%（本机各会话的自动化走查），手机 Safari 约 21 个；140 个访客只看一个页面。
+- 漏斗：generate_start 1、generate_success 1、product_click 1、cta_click 1；带 utm 来源的访问只有自测的 chatgpt，没有任何外部渠道带来可追踪访问。
+- 账号与收入：近 15 天无新注册；充值记录全部是内部/测试加款；广告竞价、胜出、转化三张表最新写入为 6–7 天前（`data_freshness` 告警）。
+- LLM：`llm_down` 告警 168 条，30 天里 27 天出现（恢复后自动回执）；核对时未回执数为 0。
+- 爬虫：PerplexityBot 12-19 首次来访 9 个地址；ClaudeBot 12-07~09 抓了 241 个地址；GPTBot 仅 2 次；`AI_CRAWLERS` 名单未含常规 Googlebot，Google 抓取无记录。
+- 时间戳注意：本机时钟在 2026-12-20 20:30（北京时间）之前慢 12 小时 19 分，此前的数据库时间戳都要加回这个偏差才是真实时间。
+
