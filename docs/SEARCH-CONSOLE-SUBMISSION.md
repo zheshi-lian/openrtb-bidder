@@ -273,3 +273,44 @@ https://dellai.xyz/astro/
 - `search.google.com`、`www.google.com`、`accounts.google.com` 在浏览器与沙箱内均为 `ERR_TIMED_OUT` / `curl: (28)`，本机网络无法直连 Google，因此无法登录 GSC、无法添加资源、无法提交 sitemap。
 - 待网络可访问 Google 后按本文第 1 节执行即可；届时若用「网址前缀」方式验证，需在 `public/home.html` 的 `<head>` 加 `google-site-verification` meta 并部署。
 
+---
+
+## 5. 2026-12-20 执行追记（Google Search Console 已打通）
+
+**资源已验证**：按第 1 节以「网域」资源 `dellai.xyz` 验证通过。apex 现有一条 TXT 记录 `google-site-verification=Eijoq…ME58`（Cloudflare 权威 NS 查询已确认）。此前卡点是本机网络到不了 Google，已解除。
+
+**提交入口与 1.2 节写法不同**：网域资源没有默认主机名，「站点地图」输入框里预填的 `sitemap.xml` 只是占位文字，直接点提交会报 `Invalid sitemap address`，必须填完整 URL。
+
+**一律提交 www 主机的地址**（apex 会 301 到 www，多一跳、`Couldn't fetch` 概率更高）。现行 5 个 sitemap 与 robots.txt 同口径：
+
+```text
+https://www.dellai.xyz/sitemap.xml
+https://www.dellai.xyz/tool/astro/sitemap.xml
+https://www.dellai.xyz/en/horoscope/sitemap.xml
+https://www.dellai.xyz/sitemap-guides.xml
+https://www.dellai.xyz/sitemap-insights.xml
+```
+
+合计 148 条、103 个不重复地址，全部指向 `https://www.dellai.xyz`，源站逐个访问全部 200。
+
+**`Couldn't fetch` 的实测结论**：文件本身合法（XML 解析通过、无重复地址、lastmod 合规）。原因有两个：① 提交的是 apex 地址，要经过一次 301；② 源站对 `.xml` 返回 `Cache-Control: no-cache`，Cloudflare 不缓存（`cf-cache-status: DYNAMIC`），Google 每次抓取都要跨境回源到国内源站，偶发超时。处理办法是改用 www 地址重新提交，等 Google 自行重试（`sitemap-insights.xml` 重提交一次即 Success）。若反复出现，可在 Cloudflare 加一条 Cache Rule：URI 路径以 `.xml` 结尾 → 可缓存，Edge TTL 1 小时。
+
+**同日清理（`public/sitemap.xml`）**：移除 12 个已 301 的 `/astro/<星座>.html` 旧地址（规范地址 `/tool/astro/…` 保留）；首页条目由 `/home.html` 改为规范地址 `/`（其 canonical 指向 `/`）。主 sitemap 现为 80 条。`public/astro/sitemap.xml` 是未被 robots.txt 登记的旧文件，仍含旧地址，不影响抓取，待后续清理。
+
+**请求编入索引**：每日额度约 10 条，优先各分区入口页，长尾页交给 sitemap：
+
+```text
+https://www.dellai.xyz/
+https://www.dellai.xyz/free-tools.html
+https://www.dellai.xyz/tool/astro/
+https://www.dellai.xyz/en/horoscope/
+https://www.dellai.xyz/guide/tarot/index.html
+https://www.dellai.xyz/guide/ai-tool-monetization.html
+https://www.dellai.xyz/ai-native-guide.html
+https://www.dellai.xyz/toys/
+https://www.dellai.xyz/insights/ai-answer-presence-2026-11.html
+https://www.dellai.xyz/guide/ai-astrology.html
+```
+
+**未完成 / 未验证**：以 apex 地址提交的记录仍留在 GSC 列表里（无法删除，属正常）；`https://dellai.xyz/sitemap.xml` 当时仍显示 `Couldn't fetch`，需改用 www 地址重新提交后复查。「网页」「效果」报告要等几天才有数据。
+
