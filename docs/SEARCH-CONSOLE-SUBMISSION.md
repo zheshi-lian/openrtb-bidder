@@ -293,7 +293,7 @@ https://www.dellai.xyz/sitemap-insights.xml
 
 合计 148 条、103 个不重复地址，全部指向 `https://www.dellai.xyz`，源站逐个访问全部 200。
 
-**`Couldn't fetch` 的实测结论**：文件本身合法（XML 解析通过、无重复地址、lastmod 合规）。原因有两个：① 提交的是 apex 地址，要经过一次 301；② 源站对 `.xml` 返回 `Cache-Control: no-cache`，Cloudflare 不缓存（`cf-cache-status: DYNAMIC`），Google 每次抓取都要跨境回源到国内源站，偶发超时。处理办法是改用 www 地址重新提交，等 Google 自行重试（`sitemap-insights.xml` 重提交一次即 Success）。若反复出现，可在 Cloudflare 加一条 Cache Rule：URI 路径以 `.xml` 结尾 → 可缓存，Edge TTL 1 小时。
+**`Couldn't fetch` 的结论（当晚后续实测已修正本段）**：文件本身合法（XML 解析通过、无重复地址、lastmod 合规、官方 XSD 校验通过）。当时判断为「apex 301 + Cloudflare 不缓存致跨境回源超时」，**该判断已被推翻**：从 8 个境外节点和本机 30 次连续抓取全部完整且 0.4–1.0 秒，gzip/br/zstd/identity 四种编码下内容一致；URL Inspection 实时测试 Page fetch: Successful；Cloudflare 24h 安全事件无拦截。GSC 详情的真实报错是解析失败「Sitemap could not be read」（0 页），只针对 80 条的主 sitemap，4 个子地图同时段均 Success。去注释、移除后重新添加均无效，**根因未明**，处置见第 7 节（拆成索引 + 小分片）。Cloudflare Cache Rule 对解析失败不是对症解，暂不加。
 
 **同日清理（`public/sitemap.xml`）**：移除 12 个已 301 的 `/astro/<星座>.html` 旧地址（规范地址 `/tool/astro/…` 保留）；首页条目由 `/home.html` 改为规范地址 `/`（其 canonical 指向 `/`）。主 sitemap 现为 80 条。`public/astro/sitemap.xml` 是未被 robots.txt 登记的旧文件，仍含旧地址，不影响抓取，待后续清理。
 
