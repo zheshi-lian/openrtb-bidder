@@ -108,14 +108,16 @@ function countOf(html, re) {
 
 /* AI 爬虫可达性解析（信源第一道门，2026-11-02）：
  * 只认「整站屏蔽」（Disallow: /），部分路径限制不算——搜索与引用型爬虫只关心能不能进。
- * 口径：搜索/引用型必须放行（GPTBot/OAI-SearchBot/ChatGPT-User/PerplexityBot/ClaudeBot/Bingbot），
- *       纯训练型（GPTBot 兼训练、CCBot、Applebot-Extended）单独标注由站长自决。 */
+ * 口径：搜索/引用型必须放行（GPTBot/OAI-SearchBot/ChatGPT-User/PerplexityBot/ClaudeBot/Bingbot/Googlebot），
+ *       纯训练型（GPTBot 兼训练、CCBot、Applebot-Extended）单独标注由站长自决。
+ * 2026-12-20：补常规 Googlebot。此前名单只有 Google-Extended，Google 的实际抓取在 ai_crawler_hit 里没有记录，
+ *             GSC 走通后无法对照「Google 抓了哪些页」。名单同时驱动入站来访台账（server.js UA 中间件）。 */
 const AI_CRAWLERS = [
   { name: 'GPTBot', kind: 'search+train' }, { name: 'OAI-SearchBot', kind: 'search' },
   { name: 'ChatGPT-User', kind: 'user-triggered' }, { name: 'PerplexityBot', kind: 'search' },
   { name: 'ClaudeBot', kind: 'search+train' }, { name: 'Bingbot', kind: 'search(Copilot)' },
-  { name: 'Google-Extended', kind: 'gemini-grounding' }, { name: 'CCBot', kind: 'train-only' },
-  { name: 'Applebot-Extended', kind: 'train-only' },
+  { name: 'Googlebot', kind: 'search' }, { name: 'Google-Extended', kind: 'gemini-grounding' },
+  { name: 'CCBot', kind: 'train-only' }, { name: 'Applebot-Extended', kind: 'train-only' },
 ];
 function parseAiCrawlerAccess(robotsTxt) {
   const out = { blocked: [], allowed: [], note: '' };

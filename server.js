@@ -3425,6 +3425,15 @@ function rate(n, d) { return d > 0 ? Number((n / d).toFixed(4)) : null; }
 async function pushAlertWebhook(payload, webhookUrl) {
   const url = webhookUrl || process.env.ALERT_WEBHOOK;   // 媒体可配自己的机器人，未配则回落平台通道
   if (!url) return;
+  // 2026-12-20：只推需要人马上处理的告警。零流量期 data_freshness 每隔几小时响一次、model_drift 样本为 0 也响，
+  // 30 天推了 300 多条，结果是把机器人静音——真出事时反而看不到。规则：error 级必推；其余只在名单内；
+  // info 级一律不推（test 除外，留给 /api/admin/alert-test）。ALERT_PUSH_KINDS 覆盖名单，填 * 表示全推。
+  const pushKinds = String(process.env.ALERT_PUSH_KINDS || 'test,llm_down,fill_rate,fake_impression,openrtb_deadline,recharge_pending')
+    .split(',').map(s => s.trim()).filter(Boolean);
+  if (!pushKinds.includes('*')) {
+    if (payload.level === 'info' && payload.kind !== 'test') return;
+    if (payload.level !== 'error' && !pushKinds.includes(payload.kind)) return;
+  }
   try {
     // 默认发原始 JSON（Slack 等自行适配）；飞书/企微识别域名后改为各自文本机器人格式
     let body = JSON.stringify(payload), target = url;

@@ -366,3 +366,22 @@ https://www.dellai.xyz/guide/ai-astrology.html
 - GSC 操作：提交 `https://www.dellai.xyz/sitemap-index.xml`（展开为 7 个子地图并分别显示状态），或分别提交 3 个新分片；原来那条失败的 `sitemap.xml` 可移除。
 - 若某个分片仍失败：问题落在那 20 条以内的某批地址上，继续对半拆即可定位。
 
+---
+
+## 8. 2026-12-20 运营侧配套改动（按当日复核的优化建议）
+
+| 项 | 改动 | 生效条件 |
+|---|---|---|
+| LLM 备用通道 | `.env` 新增 `DASHSCOPE_API_KEY`（与 `VLM_API_KEY` 是同一个百炼密钥）。主通道 custom/星火 Xing4.1-Preview 熔断、限流或额度耗尽时，`llm.js` 自动回退到阿里百炼 `qwen-plus` | **重启** |
+| 告警推送降噪 | `pushAlertWebhook` 加名单过滤：error 级必推；其余只推 `llm_down`、`fill_rate`、`fake_impression`、`openrtb_deadline`、`recharge_pending`；info 级不推（`test` 除外）。`ALERT_PUSH_KINDS` 可覆盖名单，填 `*` 为全推 | **重启** |
+| Google 抓取记录 | `AI_CRAWLERS` 加入常规 `Googlebot`，`ai_crawler_hit` 开始记录 Google 抓了哪些页 | **重启** |
+| 自测流量打标 | 无代码改动，机制早已存在：走查用的浏览器访问一次 `https://www.dellai.xyz/?internal=1`，之后该浏览器的上报全部记为 `traffic_class='internal'`（`?internal=0` 取消）。**以后在这台电脑上走查站点前先做这一步** | 立即 |
+| 时间同步 | `w32time` 改为自动启动，时间服务器改为 `ntp.aliyun.com`、`ntp.tencent.com`、`time.asia.apple.com`；已同步，与外部时间差 1 秒内 | 已生效 |
+| Bing | IndexNow 全量推送 103 个地址（见第 6 节） | 已生效 |
+
+**验证记录**：百炼后备通道实测 `qwen-plus` 返回 200（921 ms，带与主通道相同的 `LLM_EXTRA_BODY_JSON`）；告警过滤用真实函数源码跑了 10 种情形，全部符合预期；`POST /api/admin/alert-test` 返回 `webhook_configured:true`（飞书机器人已配置）。
+
+**未验证**：重启后的实际效果（双通道回退、Googlebot 记录、告警降噪）；飞书是否真的收到测试消息；知乎回答的外链是否存活（未登录抓取全部 403）。
+
+**后台配置的局限**：`PUT /api/admin/llm/config` 一次只给「当前主供应商」注入密钥，切换供应商时会撤销其他家的运行时密钥，所以不能用它单独加后备；后备密钥只能走 `.env` 并重启。
+
