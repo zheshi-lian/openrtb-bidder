@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>AI 塔罗 · 每日一抽与三牌阵，免费免注册</title>
-<meta name="description" content="每天一张塔罗牌：点击翻牌看今日牌义与可执行建议；AI 解读过去-现在-未来三牌阵，看完视频免费解锁。免注册，打开即用。">
+<meta name="description" content="每天一张塔罗牌：点击翻牌看今日牌义与可执行建议；AI 解读过去-现在-未来三牌阵，看完视频免费解锁。附 22 张大牌正位逆位牌义详解与三牌阵读法。免注册，打开即用。">
 <meta name="keywords" content="塔罗牌,每日塔罗,塔罗占卜,免费塔罗,AI塔罗,三牌阵">
 <link rel="canonical" href="https://www.dellai.xyz/tool/tarot.html">
 <meta property="og:type" content="website">
@@ -86,7 +86,12 @@
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#1c1536;color:#fff;border:1px solid var(--line);padding:11px 22px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:88vw;text-align:center}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
   .note{font-size:11.5px;color:var(--mut);text-align:center;margin-top:10px}
-  @media(max-width:620px){.wrap{padding:22px 12px 70px}.tcard{width:100px;height:162px}}
+    .cheatsheet{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 8px;margin:8px 0 0}
+  @media(min-width:620px){.cheatsheet{grid-template-columns:repeat(3,1fr)}}
+  .cheatsheet a{display:block;padding:7px 10px;border:1px solid var(--line);border-radius:9px;text-decoration:none;color:var(--fg);font-size:13px;font-weight:600}
+  .cheatsheet a:hover{border-color:var(--acc)}
+  .cheatsheet a em{display:block;font-style:normal;font-weight:400;font-size:11.5px;line-height:1.5;color:var(--mut);margin-top:1px}
+@media(max-width:620px){.wrap{padding:22px 12px 70px}.tcard{width:100px;height:162px}}
 </style>
 <link rel="stylesheet" href="/design.css?v=0366f06aa3">
 </head>
@@ -143,6 +148,37 @@
       <li><b>一个问题问一件事</b>。把「工作要不要换、感情要不要继续」拆成两次抽，牌面才读得清。</li>
       <li><b>同一件事别在一天里反复抽</b>。抽到不想要的牌就再抽一次，只会得到情绪，不会得到信息；隔一周再看，往往更清楚。</li>
     </ul>
+    <p class="note" style="margin-top:10px">📖 每个位置回答什么问题、五个步骤、一份完整示例解读和五种常见变化，见：<a href="/guide/tarot/spreads/three-card.html" style="color:#a78bfa">三牌阵怎么读：过去、现在、未来</a></p>
+  </div>
+
+  <div class="card">
+    <h2 class="sec">22 张大牌速查</h2>
+    <p class="note">抽到哪张，点进去看它的正位 / 逆位详解、事业感情财富速读与今日建议：</p>
+    <div class="cheatsheet">
+      <a href="/guide/tarot/yuren.html">🃏 愚人<em>新的开始，轻装上路</em></a>
+      <a href="/guide/tarot/moshishi.html">🎩 魔术师<em>资源齐备，主动创造</em></a>
+      <a href="/guide/tarot/nvjisi.html">🌙 女祭司<em>直觉敏锐，静观其变</em></a>
+      <a href="/guide/tarot/huanghou.html">🌷 皇后<em>丰饶滋养，善待自己</em></a>
+      <a href="/guide/tarot/huangdi.html">👑 皇帝<em>建立秩序，立好边界</em></a>
+      <a href="/guide/tarot/jiaohuang.html">🗝️ 教皇<em>寻求经验与传统智慧</em></a>
+      <a href="/guide/tarot/lianren.html">💞 恋人<em>重要选择，心之所向</em></a>
+      <a href="/guide/tarot/zhanche.html">🏇 战车<em>势头正好，全力推进</em></a>
+      <a href="/guide/tarot/liliang.html">🦁 力量<em>以柔克刚，耐心驯服</em></a>
+      <a href="/guide/tarot/yinshi.html">🏮 隐士<em>独处复盘，答案在静里</em></a>
+      <a href="/guide/tarot/mingyunzhilun.html">🎡 命运之轮<em>转折点，顺势而为</em></a>
+      <a href="/guide/tarot/zhengyi.html">⚖️ 正义<em>权衡利弊，客观裁决</em></a>
+      <a href="/guide/tarot/daodiaoren.html">🙃 倒吊人<em>换视角，暂停也是进展</em></a>
+      <a href="/guide/tarot/sishen.html">🦋 死神<em>阶段性结束，为新生让路</em></a>
+      <a href="/guide/tarot/jiezhi.html">🏺 节制<em>调和平衡，细水长流</em></a>
+      <a href="/guide/tarot/emo.html">⛓️ 恶魔<em>识别欲望背后的绑定</em></a>
+      <a href="/guide/tarot/gao.html">🗼 高塔<em>意外打破假象，快刀清理</em></a>
+      <a href="/guide/tarot/xingxing.html">⭐ 星星<em>希望与灵感，慢慢来</em></a>
+      <a href="/guide/tarot/yueliang.html">🌗 月亮<em>模糊与不安，别急着下结论</em></a>
+      <a href="/guide/tarot/taiyang.html">☀️ 太阳<em>明亮顺利，大方晒出来</em></a>
+      <a href="/guide/tarot/shenpan.html">📯 审判<em>复盘觉醒，做出关键决定</em></a>
+      <a href="/guide/tarot/shijie.html">🌍 世界<em>阶段完成，庆祝并收尾</em></a>
+    </div>
+    <p style="font-size:12.5px;margin:12px 0 0">📜 <a href="/guide/tarot/index.html" style="color:#a78bfa">塔罗牌义大全</a>：愚人之旅三组读法、牌阵与读法入口</p>
   </div>
 
   <div class="card">
@@ -324,7 +360,7 @@
     };
   });
 
-  function resetRes() { resCard.classList.remove('on'); }
+  function resetRes() { resCard.classList.remove('on'); var cl = document.getElementById('cardLinks'); if (cl) cl.innerHTML = ''; }
   function resetBtn() {
     goBtn.disabled = false; goBtn.className = 'cta'; goBtn.textContent = '🔮 抽牌';
   }
@@ -338,6 +374,58 @@
       out.push({ name: a[0], sym: a[1], up: a[2], re: a[3], reversed: Math.random() < 0.4 });
     }
     return out;
+  }
+
+  /* 牌义详解页内链（2026-12-20 塔罗做深）：抽到哪张牌，解读下面就给出那张牌的详解页。
+     解读不做持久化，所以用新标签页打开——读牌义不丢当前这一抽。牌名 → /guide/tarot/<slug>.html */
+  var CARD_PAGE = {
+    '愚人': 'yuren',
+    '魔术师': 'moshishi',
+    '女祭司': 'nvjisi',
+    '皇后': 'huanghou',
+    '皇帝': 'huangdi',
+    '教皇': 'jiaohuang',
+    '恋人': 'lianren',
+    '战车': 'zhanche',
+    '力量': 'liliang',
+    '隐士': 'yinshi',
+    '命运之轮': 'mingyunzhilun',
+    '正义': 'zhengyi',
+    '倒吊人': 'daodiaoren',
+    '死神': 'sishen',
+    '节制': 'jiezhi',
+    '恶魔': 'emo',
+    '高塔': 'gao',
+    '星星': 'xingxing',
+    '月亮': 'yueliang',
+    '太阳': 'taiyang',
+    '审判': 'shenpan',
+    '世界': 'shijie'
+  };
+  /* 解读按纯文本显示（textContent）：模型偶尔给出的 Markdown 加粗星号会原样露出，显示与分享前去掉 */
+  function plain(t) { return String(t || '').replace(/\*\*/g, ''); }
+  function showCardLinks() {
+    var row = document.getElementById('cardLinks');
+    if (!row) {
+      row = document.createElement('p');
+      row.id = 'cardLinks';
+      row.style.cssText = 'margin:14px 0 0;font-size:13.5px;line-height:2';
+      reading.parentNode.insertBefore(row, reading.nextSibling);
+      row.onclick = function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('a[data-card]') : null;
+        if (a) track('card_guide_click', { tool: 'tarot', card: a.getAttribute('data-card') });
+      };
+    }
+    var html = '', seen = {};
+    for (var i = 0; i < drawn.length; i++) {
+      var slug = CARD_PAGE[drawn[i].name];
+      if (!slug || seen[slug]) continue;
+      seen[slug] = 1;
+      html += (html ? ' · ' : '') + '<a data-card="' + drawn[i].name + '" href="/guide/tarot/' + slug +
+        '.html?utm_source=tool&utm_medium=tarot&utm_campaign=card_guide" target="_blank" rel="noopener" style="color:#a78bfa">📖 ' +
+        drawn[i].name + '牌义详解 →</a>';
+    }
+    row.innerHTML = html ? '想深入了解这张牌？' + html : '';
   }
 
   function callAi(mode, onDone) {
@@ -465,7 +553,7 @@
         // 靠它把点击归因落给广告主计划；此前主转化不发 → 投放学习期永远没有正样本。
         track('generate_success', { tool: 'tarot', spread: spread });
         try { if (window.__questDone) window.__questDone('tarot'); } catch (e) {}   // 今日三连：塔罗点亮
-        lastReading = t; reading.textContent = t;
+        t = plain(t); lastReading = t; reading.textContent = t; showCardLinks();
         var zone = document.getElementById('ai-native-zone');
         if (zone) {
           zone.style.display = '';
@@ -502,7 +590,7 @@
       deepUnlocked = true;
       if (deepBtn) { deepBtn.disabled = true; deepBtn.textContent = '正在生成完整解读…'; }
       try { if (typeof window.__alNativeRefresh === 'function') window.__alNativeRefresh(); } catch (e) {}
-      callAi('deep', function (t) { lastReading = t; reading.textContent = t; if (deepBtn) deepBtn.remove(); })
+      callAi('deep', function (t) { t = plain(t); lastReading = t; reading.textContent = t; showCardLinks(); if (deepBtn) deepBtn.remove(); })
         .catch(function (e) { if (deepBtn) { deepBtn.remove(); } toast('完整解读生成失败：' + e.message); });
       track('tarot_deep_unlocked', { via: via, spread: spread });
     }
