@@ -12,7 +12,7 @@
   var out = $('out');
   var PERIOD = { daily: 'Today', weekly: 'This week', monthly: 'This month' };
 
-  function track(ev, props) { try { if (window.alTrack) window.alTrack(ev, props || {}); } catch (e) {} }
+  function track(ev, props) { try { if (window.alTrack && ev !== 'page_view') window.alTrack(ev, props || {}); } catch (e) {} }   // page_view 由 track.js 自动上报，别双发
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function day() { return new Date().toISOString().slice(0, 10); }
   function ckey() { return 'hor_en_' + day() + '_' + sign + '_' + period; }
@@ -90,5 +90,4 @@
   var go = $('go');
   if (go) go.onclick = generate;
   render();
-  track('page_view', { sign: sign, page: location.pathname });
 })();
