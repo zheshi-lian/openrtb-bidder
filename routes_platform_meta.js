@@ -3,13 +3,14 @@
  * 2026-11-01 从 server.js 拆出（零路由收官·批G）。行为不变：块体逐字节搬运，仅 /api/env 两行
  * 引导态引用改为 ctx 注入（EXTERNAL_DSP_ON 传值、DEMAND_PARTNERS 经 listPartners() 取引用，
  * 与 routes_dsp 同款 —— let 数组整体重赋值时回调式注入才不丢）。
- * 覆盖 8 条：
+ * 覆盖 9 条：
  *   GET|POST /api/platform/mode   平台模式读/切换（切生产有密码确认 + 数据可信度闸门）
  *   GET /api/env                  前端环境快照（演示/测试标记、SOC2、短信/SMTP 能力位）
  *   GET /health                   健康检查（_launch8080.bat 用）
  *   GET /api/health               健康检查别名（容器编排 / 网关探针惯例路径）
  *   GET /metrics                  Prometheus 文本端点
  *   GET /api/metrics              JSON 实时大盘（含 cache_counters 合并）
+ *   GET /api/ads/config           站点展示广告开关（发布商 ID + CMP 齐全才启用）
  *   all /sdk/error                SDK 失败遥测 beacon
  * 挂载（server.js，EXTERNAL_DSP_ON 等引导态符号声明之后）：
  *   require('./routes_platform_meta')({ app, pool, getPlatformMode, setPlatformMode,
@@ -236,6 +237,20 @@ app.get('/api/metrics', security.requireAuth('admin'), (req, res) => {
       note: '单 worker 内存视图（重启归零）；多 worker 时各 worker 分别计数，Prometheus 抓取见 /metrics'
     });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+// 站点自有展示广告（Google AdSense）公开配置：无敏感信息。
+// 发布商 ID 与 Google CMP ID 都配置后才 enabled=true；前端 /ads.js 据此加载，否则不请求任何广告脚本。
+app.get('/api/ads/config', (_, res) => {
+  const pub = String(process.env.GOOGLE_ADSENSE_PUB_ID || '').trim();
+  const pubOk = /^pub-\d{16}$/.test(pub);
+  const cmp = String(process.env.GOOGLE_CMP_ID || '').trim();
+  res.json({
+    enabled: !!(pubOk && cmp),
+    client: pubOk ? 'ca-' + pub : null,
+    cmp_script_url: cmp ? 'https://fundingchoicesmessages.google.com/i/' + encodeURIComponent(cmp) + '?ers=1' : null,
+    reason: !pubOk ? 'missing GOOGLE_ADSENSE_PUB_ID' : (!cmp ? 'missing GOOGLE_CMP_ID' : null),
+  });
 });
 
 // SDK 失败遥测：pub_sdk.js 用 new Image() beacon 上报（GET /sdk/error?slot=..&pub=..）。

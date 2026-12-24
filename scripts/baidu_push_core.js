@@ -54,19 +54,23 @@ function readSitemapUrls() {
   return [...all];
 }
 
-function readState() {
-  try {
-    const s = JSON.parse(fs.readFileSync(STATE, 'utf8'));
-    return {
-      pushed: Array.isArray(s.pushed) ? Array.from(new Set(s.pushed)) : [],
-      lastOk: typeof s.lastOk === 'string' ? s.lastOk : '',
-    };
-  } catch (e) { return { pushed: [], lastOk: '' }; }
+function dedupe(list) {
+  return Array.from(new Set(list));
+}
+
+// persist=true 时，若发现旧记录里有重复项，顺手去重写回，避免累计数偏大
+function readState(persist) {
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { return { pushed: [], lastOk: '' }; }
+  const pushed = Array.isArray(raw.pushed) ? dedupe(raw.pushed) : [];
+  const state = { pushed, lastOk: typeof raw.lastOk === 'string' ? raw.lastOk : '' };
+  if (persist && Array.isArray(raw.pushed) && pushed.length !== raw.pushed.length) saveState(state);
+  return state;
 }
 
 function saveState(state) {
   fs.mkdirSync(path.dirname(STATE), { recursive: true });
-  fs.writeFileSync(STATE, JSON.stringify({ pushed: state.pushed, lastOk: state.lastOk }));
+  fs.writeFileSync(STATE, JSON.stringify({ pushed: dedupe(state.pushed), lastOk: state.lastOk }));
 }
 
 function clearState() {
@@ -127,7 +131,7 @@ async function submitBaidu(opts) {
   if (!token && !dry) { log('[Baidu] skipped: BAIDU_TOKEN not set'); return { skipped: 'no_token' }; }
   const site = o.site || process.env.BAIDU_SITE || new URL(process.env.PUBLIC_BASE || 'https://www.dellai.xyz').host;
 
-  const state = readState();
+  const state = readState(!dry);
   migrateLegacy(state, log, !dry);
 
   // 同一优先级内按 sitemap 原始顺序，两个入口传入的 urls 顺序一致，结果就一致
