@@ -40,8 +40,11 @@ for (const [file, positions] of Object.entries(groups)) {
 }
 
 const children = [...Object.keys(groups), 'sitemap-guides.xml', 'sitemap-insights.xml', 'tool/astro/sitemap.xml', 'en/horoscope/sitemap.xml'];
+// 2026-12-25 增量分片（181 个星座×主题长尾页，由 build_fortune_pages.js 生成）：
+// 不计入下方「与 5 个 legacy 完全一致」的覆盖自检，仅在索引与 robots 中登记。
+const extraChildren = fs.existsSync(path.join(pub, 'sitemap-fortune.xml')) ? ['sitemap-fortune.xml'] : [];
 let index = '<?xml version="1.0" encoding="UTF-8"?>' + CRLF + '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + CRLF;
-for (const c of children) {
+for (const c of [...children, ...extraChildren]) {
   const xml = written[c] || read(c);
   index += '  <sitemap>' + CRLF + '    <loc>' + SITE + c + '</loc>' + CRLF + '    <lastmod>' + maxLastmod(xml) + '</lastmod>' + CRLF + '  </sitemap>' + CRLF;
 }
@@ -59,5 +62,5 @@ console.log('legacy unique URLs: ' + legacy.size + '   children cover: ' + seen.
 console.log('duplicates across children: ' + dups.length + (dups.length ? ' ' + dups.join(' ') : ''));
 console.log('missing from children: ' + missing.length + (missing.length ? ' ' + missing.join(' ') : ''));
 console.log('not in legacy set: ' + extra.length + (extra.length ? ' ' + extra.join(' ') : ''));
-for (const f of [...children, 'sitemap-index.xml']) console.log(f.padEnd(28) + ' ' + fs.statSync(path.join(pub, f)).size + ' bytes   urls=' + (written[f] ? locs(written[f]).length : locs(read(f)).length));
+for (const f of [...children, ...extraChildren, 'sitemap-index.xml']) console.log(f.padEnd(28) + ' ' + fs.statSync(path.join(pub, f)).size + ' bytes   urls=' + (written[f] ? locs(written[f]).length : locs(read(f)).length));
 if (dups.length || missing.length || extra.length) process.exit(2);

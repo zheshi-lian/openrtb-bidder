@@ -20,6 +20,7 @@ Sitemap: https://www.dellai.xyz/tool/astro/sitemap.xml
 Sitemap: https://www.dellai.xyz/en/horoscope/sitemap.xml
 Sitemap: https://www.dellai.xyz/sitemap-guides.xml
 Sitemap: https://www.dellai.xyz/sitemap-insights.xml
+Sitemap: https://www.dellai.xyz/sitemap-fortune.xml
 
 # AI 答案引擎与生成式搜索抓取器：显式放行（GEO 信源第一道门）。
 # 与通配组同口径地屏蔽接口/后台，避免只匹配到专属 UA 组时漏掉这些限制。

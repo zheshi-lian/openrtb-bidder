@@ -14,7 +14,7 @@
   </sitemap>
   <sitemap>
     <loc>https://www.dellai.xyz/sitemap-guides.xml</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://www.dellai.xyz/sitemap-insights.xml</loc>
@@ -26,6 +26,10 @@
   </sitemap>
   <sitemap>
     <loc>https://www.dellai.xyz/en/horoscope/sitemap.xml</loc>
-    <lastmod>2026-12-20</lastmod>
+    <lastmod>2026-12-25</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://www.dellai.xyz/sitemap-fortune.xml</loc>
+    <lastmod>2026-12-25</lastmod>
   </sitemap>
 </sitemapindex>

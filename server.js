@@ -4149,17 +4149,33 @@ app.use((req, res, next) => {
 app.use(require('./static_compress'));
 
 // 星座站迁址（2026-10-27）：/astro/* → /tool/astro/*（7 款 C 端产品地址统一 /tool/*，方便管理）。
-// 301 永久跳转保住 SEO 权重；旧链接（分享/外链/搜索引擎收录）全部自动跟随。
+// 2026-12-25 产品收缩：塔罗/星签/12 星座等消费级运势入口统一收敛到 /daily-fortune.html，
+// 旧入口 301 保住 SEO 权重与存量外链；旧文件保留在 public/tool/ 下不删，可随时回退。
+// 星盘 /tool/astrology.html、紫微 /tool/ziwei.html 作为「每日运势」页的视频深度解锁目标，保留 200 不跳转。
+// 仅重定向页面（.html 与目录根），星座站静态资源（app.js/style.css/sitemap.xml）仍放行，避免打断 sitemap 索引读取。
 app.use('/astro', (req, res) => {
-  const to = '/tool/astro' + (req.url === '/' ? '/' : req.url);
   res.set('Cache-Control', 'public, max-age=86400');
-  res.redirect(301, to);
+  res.redirect(301, '/daily-fortune.html');
 });
-// 2026-11-19：/tool/astro.html 旧单页已不存在（地址统一收敛到 /tool/astro/ 目录），外部旧链接/收藏 301 兜底。
-// 实测来源：verify_real_ads 探到 3 个形态落地页 404（素材落地页已就地改到 /tool/astro/，本条兜住存量外链）。
+app.use('/tool/tarot.html', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.redirect(301, '/daily-fortune.html');
+});
+app.use('/tool/star-cal.html', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.redirect(301, '/daily-fortune.html');
+});
 app.use('/tool/astro.html', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
-  res.redirect(301, '/tool/astro/');
+  res.redirect(301, '/daily-fortune.html');
+});
+app.use('/tool/astro', (req, res, next) => {
+  const p = req.path || '/';
+  if (p === '/' || /\.html?$/i.test(p)) {
+    res.set('Cache-Control', 'public, max-age=86400');
+    return res.redirect(301, '/daily-fortune.html');
+  }
+  next();
 });
 // 2026-10-28：媒体演示按行业惯例更名 Publisher（媒体→开发者）；旧链接 301 保住权重
 app.use('/media-demo.html', (req, res) => {
