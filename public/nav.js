@@ -226,13 +226,11 @@ window.__APPLINK_DEMO = {
     //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
     { label: 'Resources · 免费产品', items: [
       { href: '/free-tools.html', label: '免费产品目录（全部）All Free Tools', en: 'All Free Products' },
-      { href: '/tool/astro/', label: 'AI 星座运势 · 12 星座站 Horoscope', en: '12 Sign Site' },
-      { href: '/tool/astrology.html', label: 'AI 星座运势 · 心理版 Psych Edition', en: 'Interactive' },
-      { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽 Tarot', en: 'AI Tarot' },
-      { href: '/tool/star-cal.html', label: '每日星签 · 撕一页 Daily Star Sign', en: 'Daily Star Sign' },
+      // 楔子 A（2026-12-25）：星座/塔罗/星签合并为一个「每日运势」入口；星盘/紫微为深度层；
+      // 美图/写作停止独立获客（页面保留，从免费产品目录进入），不再占导航位。
+      { href: '/tool/fortune.html', label: '每日运势 · 星座+塔罗+星签 Daily Fortune', en: 'Daily Fortune' },
+      { href: '/tool/astrology.html', label: 'AI 星盘相位 · 深度版 Psych Edition', en: 'Interactive' },
       { href: '/tool/ziwei.html', label: 'AI 紫微斗数 Ziwei Doushu', en: 'Zi Wei Dou Shu' },
-      { href: '/tool/image-tool.html', label: 'AI 美图 · 一句话生成插画', en: 'Text to Image' },
-      { href: '/tool/writing-assistant.html', label: 'AI 写作助手 Writing Assistant', en: 'AI Writing' },
       { href: '/app-report.html', label: 'App 情报查询', en: 'App Intel' },
       { href: '/tool/ecpm-score.html', label: 'eCPM′ 打分器', en: 'eCPM Scorer' },
       { href: '/tool/seo-check.html', label: 'AI 落地页体检 Landing Audit', en: 'Landing Audit' },

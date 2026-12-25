@@ -7,7 +7,9 @@
  * 百度普通收录 API：设置 BAIDU_TOKEN 后本脚本会自动推送
  *
  * 用法：
- *   node scripts/submit_search.js
+ *   node scripts/submit_search.js                 # 全部 sitemap URL
+ *   node scripts/submit_search.js --only=fortune  # 只推每日运势页+SEO 长尾页
+ *   node scripts/submit_search.js --dry-run       # 只列数量/样例，不提交
  *   $env:BAIDU_TOKEN="在百度搜索资源平台复制的 token"; node scripts/submit_search.js
  *
  * 说明：
@@ -99,9 +101,20 @@ async function submitBaidu(urls) {
 }
 
 (async () => {
-  const urls = readSitemapUrls();
+  let urls = readSitemapUrls();
+  const onlyArg = process.argv.find((a) => a.startsWith('--only='));
+  if (onlyArg) {
+    const kw = onlyArg.slice('--only='.length);
+    urls = urls.filter((u) => u.includes(kw));
+    console.log(`[filter] --only=${kw} → ${urls.length} URLs`);
+  }
   if (!urls.length) throw new Error('No URLs found in sitemaps');
   console.log(`[sitemap] ${urls.length} URLs`);
+  if (process.argv.includes('--dry-run')) {
+    urls.slice(0, 5).forEach((u) => console.log('  ' + u));
+    console.log('[dry-run] 未提交');
+    return;
+  }
   await submitIndexNow(urls);
   await submitBaidu(urls);
   console.log('[Google/Bing] 仍需在 Search Console / Webmaster Tools 后台提交 sitemap（见 docs/SEARCH-CONSOLE-SUBMISSION.md）');

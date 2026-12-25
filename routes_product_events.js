@@ -41,6 +41,7 @@ const PK_TO_APP = {
   image: 't2v', astrology: 'astrology', astrology_seo: 'astrology-seo',
   ziwei: 'ziwei', tarot: 'tarot', writing: 'writing', homework: 'homework',
   'seo-check': 'seo-check', 'app-report': 'app-report', ecpm: 'ecpm-score',
+  fortune: 'fortune',   // 楔子 A 每日运势合并页（data-app="fortune"，resolveApp 自动注册）
 };
 
 function funnelOf(event) {
