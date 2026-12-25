@@ -133,7 +133,7 @@
 
 <script src="/subscribe-card.js?v=59619093c1" data-product="image-tool" defer></script>
 <script src="/qrcode.min.js?v=6e6189e2b1"></script>
-<script defer src="/nav.js?v=86891f74b9"></script>
+<script defer src="/nav.js?v=e6d8021825"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
 
 <!-- AppLink 广告位 · 引擎驱动：页面只报 placement，单元由 boot 下发 -->
@@ -412,7 +412,7 @@
         var g = $('gallery'); if (!g) return;
         g.innerHTML = items.length
           ? items.map(function (it) {
-              return '<a class="thumb" href="' + it.image_url + '" target="_blank" rel="noopener"><img src="' + it.image_url + '" referrerpolicy="no-referrer" alt=""><span>' + (it.prompt || '').slice(0, 12) + '</span></a>';
+              return '<a class="thumb" href="' + it.image_url + '" target="_blank" rel="noopener"><img src="' + it.image_url + '" referrerpolicy="no-referrer" alt="AI 生成插画缩略图"><span>' + (it.prompt || '').slice(0, 12) + '</span></a>';
             }).join('')
           : '<div class="muted">还没有作品，生成第一张吧</div>';
       })

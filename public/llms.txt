@@ -47,6 +47,10 @@ AppLink（dellai.xyz）提供落地页健康（GEO）服务：真实抓取落地
 
 - [AI 原生广告接入指南](https://dellai.xyz/ai-native-guide.html)：3 行接入 AI 原生位（任务奖励 / 答案赞助），含参数说明与验收口径。
 - [AI 塔罗指南](https://dellai.xyz/guide/ai-tarot.html)：塔罗牌义、每日一抽玩法与 AI 解读入口。
+- [塔罗牌义大全](https://www.dellai.xyz/guide/tarot/index.html)：22 张大阿卡纳速查与愚人之旅三组读法。
+- [愚人塔罗牌义](https://www.dellai.xyz/guide/tarot/yuren.html)：正位 / 逆位含义，牌面象征与爱情、事业、财运、健康、心灵五个领域的解读。
+- [死神塔罗牌义](https://www.dellai.xyz/guide/tarot/sishen.html)：正位 / 逆位含义，白马、黑旗白玫瑰与四位人物的象征，五个领域的解读。
+- [三牌阵怎么读](https://www.dellai.xyz/guide/tarot/spreads/three-card.html)：过去、现在、未来三个位置的问题、五个读牌步骤、完整示例与五种常见变化。
 - [AI 星座运势指南](https://dellai.xyz/guide/ai-astrology.html)：12 星座运势工具的用法与分享玩法。
 - [AI 紫微斗数指南](https://dellai.xyz/guide/ai-ziwei.html)：命盘参数说明与流年大运解读入口。
 - [AI 星盘指南](https://dellai.xyz/guide/ai-natal-chart.html)：本命盘相位与 AI 解读入口。

@@ -226,17 +226,14 @@ window.__APPLINK_DEMO = {
     ]},
     // 4️⃣ 免费工具：无需注册即可用，是官网获客与 SEO 的主入口，故独立成组（对标行业惯例）。
     //    与 Demo 组的区别：Resources 是【真能拿来算的工具】，Demo 是【看平台怎么跑的演示】。
+    //    2026-12-25 用户裁定「收敛数量与口径」：顶栏只挂目录总入口 + 有真实量/对外服务的主力，
+    //    次级工具（星签/紫微/美图/写作/App情报/eCPM′）从顶栏撤下，仍全部保留在 /free-tools.html
+    //    目录页「更多互动工具」与「开发者演示」区、以及各自页面——不删页、不 noindex、可随时加回。
     { label: 'Resources · 免费产品', items: [
       { href: '/free-tools.html', label: '免费产品目录（全部）All Free Tools', en: 'All Free Products' },
+      { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽 Tarot', en: 'AI Tarot' },
       { href: '/tool/astro/', label: 'AI 星座运势 · 12 星座站 Horoscope', en: '12 Sign Site' },
       { href: '/tool/astrology.html', label: 'AI 星座运势 · 心理版 Psych Edition', en: 'Interactive' },
-      { href: '/tool/tarot.html', label: 'AI 塔罗 · 每日一抽 Tarot', en: 'AI Tarot' },
-      { href: '/tool/star-cal.html', label: '每日星签 · 撕一页 Daily Star Sign', en: 'Daily Star Sign' },
-      { href: '/tool/ziwei.html', label: 'AI 紫微斗数 Ziwei Doushu', en: 'Zi Wei Dou Shu' },
-      { href: '/tool/image-tool.html', label: 'AI 美图 · 一句话生成插画', en: 'Text to Image' },
-      { href: '/tool/writing-assistant.html', label: 'AI 写作助手 Writing Assistant', en: 'AI Writing' },
-      { href: '/app-report.html', label: 'App 情报查询', en: 'App Intel' },
-      { href: '/tool/ecpm-score.html', label: 'eCPM′ 打分器', en: 'eCPM Scorer' },
       { href: '/tool/seo-check.html', label: 'AI 落地页体检 Landing Audit', en: 'Landing Audit' },
       // 2026-11-05 用户裁定（IA/权限审计轮）：SMB 与平台隔离，第二曲线入口从 admin 平台导航
       // （sitemap DOMAINS curve2 域）移入免费产品组——引子页访客可见；工作台登录门禁、从引子页进入。
