@@ -28,6 +28,7 @@ const VER = (f) => crypto.createHash('md5').update(fs.readFileSync(path.join(PUB
 const NAVV = VER('nav.js');
 const SDKV = VER('pub_sdk.js');
 const FDFV = VER('fortune_daily.js');
+const AIFV = VER('ai-stream.js');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 12 星座元数据（与 scripts/build_astro.js 的 SIGNS 同源）
@@ -183,9 +184,18 @@ const STYLE = `
   .df-topic-go{display:inline-block;font-size:12.5px;color:#7dd3fc;text-decoration:none}
   .df-topic-go:hover{text-decoration:underline}
   .al-slot{min-height:100px;margin:14px 0;border-radius:10px;overflow:hidden}
+  .df-nick{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin:12px 0 0}
+  .df-nick input{padding:6px 10px;border:1px solid #2f4170;background:#0d1730;color:#e8eefc;border-radius:7px;font-size:12.5px;font-family:inherit}
+  .df-ai{background:rgba(56,189,248,.06);border:1px solid #2c5a78;border-radius:10px;padding:12px 15px;margin:12px 0;font-size:14px;color:#dbe6ff;line-height:1.9;white-space:pre-wrap}
+  .df-ai b{display:block;color:#7dd3fc;font-size:13px;margin-bottom:6px}
+  .df-ai-load{color:#7dd3fc;font-size:12.5px;animation:dfpulse 1.6s ease infinite}
+  @keyframes dfpulse{0%,100%{opacity:.45}50%{opacity:1}}
+  .df-more{margin:16px 0;border:1px solid var(--line);border-radius:10px;padding:10px 15px;background:var(--card)}
+  .df-more summary{cursor:pointer;color:#c4b5fd;font-size:13.5px;font-weight:600}
+  .df-more h2{font-size:14px;margin:12px 0 6px}
 `;
 
-function shell({ title, desc, canonical, crumb, body, extraHead = '', extraScript = '', bodyAttrs = '' }) {
+function shell({ title, desc, canonical, crumb, body, extraHead = '', extraScript = '', bodyAttrs = '', withAiStream = false }) {
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -209,7 +219,9 @@ ${body}
 </div>
 <script src="/nav.js?v=${NAVV}"></script>
 <script src="/footer.js"></script>
-<script src="/track.js"></script>
+<!-- data-app 固定归集到 daily-fortune：让每日运势在 /pub-apps.html 漏斗×收入报表里独立可看 -->
+<script src="/track.js" data-app="daily-fortune"></script>
+${withAiStream ? `<script src="/ai-stream.js?v=${AIFV}"></script>` : ''}
 ${extraScript}
 <script src="/fortune_daily.js?v=${FDFV}"></script>
 </body>
@@ -284,6 +296,12 @@ function writeLongtail() {
 <p>3. 留复盘：结束前花 5 分钟记 1 条「有效 / 无效」，连续 7 天就能看出自己的节奏。</p></div>
 <div class="al-slot" data-placement="astro_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
 <p class="fine" style="margin-top:0;text-align:center">广告 · 由 AppLink 提供</p>
+<details class="df-more"><summary>继续看：${esc(s.name)}的其它 14 个主题 · 或其它 11 个星座的${esc(t.name)}</summary>
+<h2>${esc(s.name)}的其它主题</h2>
+<div class="chips">${TOPICS.filter(x => x.slug !== t.slug).map(x => `<a class="chip" href="/fortune/${s.slug}/${x.slug}.html">${esc(x.name)}</a>`).join('')}</div>
+<h2>其它星座的${esc(t.name)}</h2>
+<div class="chips">${SIGNS.filter(x => x.slug !== s.slug).map(x => `<a class="chip" href="/fortune/${x.slug}/${t.slug}.html">${x.glyph} ${esc(x.name)}</a>`).join('')}</div>
+</details>
 <h2>常见问题</h2>
 ${faqs.map(f => `<div class="faq"><b>${esc(f.q)}</b><p>${esc(f.a)}</p></div>`).join('')}
 <p class="fine">入口：<a href="/daily-fortune.html" style="color:#c4b5fd">打开「每日运势」</a> 查看星盘相位与紫微命盘的深度解锁。占星内容仅供娱乐与自我觉察，不构成医疗、法律或投资建议。</p>
@@ -312,7 +330,8 @@ function writeDailyFortune() {
 <div class="card">
   <h2>① 选星座 · 今日仪式</h2>
   <div class="chips" id="df-signs">${SIGNS.map((s, i) => `<button type="button" class="chip df-sign${i === 6 ? ' on' : ''}" data-sign="${s.slug}" data-product="astrology">${s.glyph} ${s.name}</button>`).join('')}</div>
-  <p>选定星座，当天按「日期 × 星座」确定性生成：综合评分、幸运色与幸运数字、宜忌、塔罗三牌阵（过去 / 现在 / 建议）、3 件破局行动卡；做完生成水印星签分享给朋友，并累计连续天数。次日回来会自动刷新成新的一天。</p>
+  <p>选定星座，当天按「日期 × 星座」确定性生成：综合评分、幸运色与幸运数字、宜忌、塔罗三牌阵（过去 / 现在 / 建议）、3 件破局行动卡；再读一段当天专属的 AI 相位简报，做完生成水印星签分享给朋友，并累计连续天数。次日回来会自动刷新成新的一天。</p>
+  <div class="df-nick"><label for="df-nick-input">署名</label><input id="df-nick-input" maxlength="12" placeholder="可选，印在星签上" autocomplete="off"></div>
   <div id="df-ritual" class="df-ritual" aria-label="今日运势仪式"></div>
 </div>
 
@@ -364,6 +383,7 @@ ${TOPICS.map(t => `<div class="df-topic" id="${t.slug}">
     crumb: '<a href="/free-tools.html">免费产品</a> › 每日运势',
     body,
     bodyAttrs: 'data-sign="libra" data-topic="today" data-fortune-mode="full" data-pub-domain="dellai.xyz"',
+    withAiStream: true,
     extraHead: `<script type="application/ld+json">${ld}</script>\n<script async src="/pub_sdk.js?v=${SDKV}"></script>`,
     extraScript: `<script>
 /* 星座切换、主题锚点、激励解锁均由 fortune_daily.js 统一驱动；boot 归因域固定 dellai.xyz。 */

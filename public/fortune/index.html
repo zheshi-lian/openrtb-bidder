@@ -89,6 +89,15 @@
   .df-topic-go{display:inline-block;font-size:12.5px;color:#7dd3fc;text-decoration:none}
   .df-topic-go:hover{text-decoration:underline}
   .al-slot{min-height:100px;margin:14px 0;border-radius:10px;overflow:hidden}
+  .df-nick{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin:12px 0 0}
+  .df-nick input{padding:6px 10px;border:1px solid #2f4170;background:#0d1730;color:#e8eefc;border-radius:7px;font-size:12.5px;font-family:inherit}
+  .df-ai{background:rgba(56,189,248,.06);border:1px solid #2c5a78;border-radius:10px;padding:12px 15px;margin:12px 0;font-size:14px;color:#dbe6ff;line-height:1.9;white-space:pre-wrap}
+  .df-ai b{display:block;color:#7dd3fc;font-size:13px;margin-bottom:6px}
+  .df-ai-load{color:#7dd3fc;font-size:12.5px;animation:dfpulse 1.6s ease infinite}
+  @keyframes dfpulse{0%,100%{opacity:.45}50%{opacity:1}}
+  .df-more{margin:16px 0;border:1px solid var(--line);border-radius:10px;padding:10px 15px;background:var(--card)}
+  .df-more summary{cursor:pointer;color:#c4b5fd;font-size:13.5px;font-weight:600}
+  .df-more h2{font-size:14px;margin:12px 0 6px}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"这些运势页面怎么读？","acceptedAnswer":{"@type":"Answer","text":"先选星座，再选主题；每页开头一句话给结论，下面补结构依据、3 条可执行动作与常见问题。"}},{"@type":"Question","name":"免费吗？需要注册吗？","acceptedAnswer":{"@type":"Answer","text":"180 个主题页与每日运势入口全部免注册、0 元查看；只有星盘相位与紫微命盘的深度解析通过看一段赞助视频解锁。"}}]}</script>
 </head>
@@ -111,8 +120,10 @@
 </div>
 <script src="/nav.js?v=38345a63bb"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
-<script src="/track.js?v=d8216d680f"></script>
+<!-- data-app 固定归集到 daily-fortune：让每日运势在 /pub-apps.html 漏斗×收入报表里独立可看 -->
+<script src="/track.js?v=d8216d680f" data-app="daily-fortune"></script>
 
-<script src="/fortune_daily.js?v=98443713ab"></script>
+
+<script src="/fortune_daily.js?v=3278a31a21"></script>
 </body>
 </html>

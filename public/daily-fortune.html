@@ -89,6 +89,15 @@
   .df-topic-go{display:inline-block;font-size:12.5px;color:#7dd3fc;text-decoration:none}
   .df-topic-go:hover{text-decoration:underline}
   .al-slot{min-height:100px;margin:14px 0;border-radius:10px;overflow:hidden}
+  .df-nick{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);margin:12px 0 0}
+  .df-nick input{padding:6px 10px;border:1px solid #2f4170;background:#0d1730;color:#e8eefc;border-radius:7px;font-size:12.5px;font-family:inherit}
+  .df-ai{background:rgba(56,189,248,.06);border:1px solid #2c5a78;border-radius:10px;padding:12px 15px;margin:12px 0;font-size:14px;color:#dbe6ff;line-height:1.9;white-space:pre-wrap}
+  .df-ai b{display:block;color:#7dd3fc;font-size:13px;margin-bottom:6px}
+  .df-ai-load{color:#7dd3fc;font-size:12.5px;animation:dfpulse 1.6s ease infinite}
+  @keyframes dfpulse{0%,100%{opacity:.45}50%{opacity:1}}
+  .df-more{margin:16px 0;border:1px solid var(--line);border-radius:10px;padding:10px 15px;background:var(--card)}
+  .df-more summary{cursor:pointer;color:#c4b5fd;font-size:13.5px;font-weight:600}
+  .df-more h2{font-size:14px;margin:12px 0 6px}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"每日运势入口包含哪些内容？","acceptedAnswer":{"@type":"Answer","text":"12 星座当日评分与幸运色/幸运数字、塔罗三牌阵、3 件破局行动卡、水印星签分享与连续打卡，另有 180 个星座×主题长尾页，以及通过一段赞助视频解锁的星盘相位与紫微命盘深度报告。"}},{"@type":"Question","name":"为什么每天看都不一样？","acceptedAnswer":{"@type":"Answer","text":"当日评分、幸运色、幸运数字、塔罗牌与行动卡由本地日期×星座×主题确定性生成：同一天稳定一致，隔天自动换新，形成次日回访理由。"}},{"@type":"Question","name":"免费吗？","acceptedAnswer":{"@type":"Answer","text":"每日仪式与 180 个主题页免注册、0 元查看；星盘与紫微深度解析通过看一段赞助视频解锁，空拍或网络异常自动免费展开。"}},{"@type":"Question","name":"旧塔罗/星签/星座链接还能用吗？","acceptedAnswer":{"@type":"Answer","text":"能，旧 URL 301 永久跳转到 /daily-fortune.html，权重与收藏均保留。"}}]}</script>
 <script async src="/pub_sdk.js?v=d1e048a536"></script>
@@ -105,7 +114,8 @@
 <div class="card">
   <h2>① 选星座 · 今日仪式</h2>
   <div class="chips" id="df-signs"><button type="button" class="chip df-sign" data-sign="aries" data-product="astrology">♈ 白羊座</button><button type="button" class="chip df-sign" data-sign="taurus" data-product="astrology">♉ 金牛座</button><button type="button" class="chip df-sign" data-sign="gemini" data-product="astrology">♊ 双子座</button><button type="button" class="chip df-sign" data-sign="cancer" data-product="astrology">♋ 巨蟹座</button><button type="button" class="chip df-sign" data-sign="leo" data-product="astrology">♌ 狮子座</button><button type="button" class="chip df-sign" data-sign="virgo" data-product="astrology">♍ 处女座</button><button type="button" class="chip df-sign on" data-sign="libra" data-product="astrology">♎ 天秤座</button><button type="button" class="chip df-sign" data-sign="scorpio" data-product="astrology">♏ 天蝎座</button><button type="button" class="chip df-sign" data-sign="sagittarius" data-product="astrology">♐ 射手座</button><button type="button" class="chip df-sign" data-sign="capricorn" data-product="astrology">♑ 摩羯座</button><button type="button" class="chip df-sign" data-sign="aquarius" data-product="astrology">♒ 水瓶座</button><button type="button" class="chip df-sign" data-sign="pisces" data-product="astrology">♓ 双鱼座</button></div>
-  <p>选定星座，当天按「日期 × 星座」确定性生成：综合评分、幸运色与幸运数字、宜忌、塔罗三牌阵（过去 / 现在 / 建议）、3 件破局行动卡；做完生成水印星签分享给朋友，并累计连续天数。次日回来会自动刷新成新的一天。</p>
+  <p>选定星座，当天按「日期 × 星座」确定性生成：综合评分、幸运色与幸运数字、宜忌、塔罗三牌阵（过去 / 现在 / 建议）、3 件破局行动卡；再读一段当天专属的 AI 相位简报，做完生成水印星签分享给朋友，并累计连续天数。次日回来会自动刷新成新的一天。</p>
+  <div class="df-nick"><label for="df-nick-input">署名</label><input id="df-nick-input" maxlength="12" placeholder="可选，印在星签上" autocomplete="off"></div>
   <div id="df-ritual" class="df-ritual" aria-label="今日运势仪式"></div>
 </div>
 
@@ -203,7 +213,9 @@
 </div>
 <script src="/nav.js?v=38345a63bb"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
-<script src="/track.js?v=d8216d680f"></script>
+<!-- data-app 固定归集到 daily-fortune：让每日运势在 /pub-apps.html 漏斗×收入报表里独立可看 -->
+<script src="/track.js?v=d8216d680f" data-app="daily-fortune"></script>
+<script src="/ai-stream.js?v=b1334c0969"></script>
 <script>
 /* 星座切换、主题锚点、激励解锁均由 fortune_daily.js 统一驱动；boot 归因域固定 dellai.xyz。 */
 document.querySelectorAll('#df-signs .df-sign').forEach(function (b) {
@@ -233,6 +245,6 @@ function openDeep(placement, btnId, msgId, target) {
 document.getElementById('btn-astro-deep').onclick = function () { openDeep('astro_deep_unlock', 'btn-astro-deep', 'astro-msg', '/tool/astrology.html'); };
 document.getElementById('btn-ziwei-deep').onclick = function () { openDeep('ziwei_deep_unlock', 'btn-ziwei-deep', 'ziwei-msg', '/tool/ziwei.html'); };
 </script>
-<script src="/fortune_daily.js?v=98443713ab"></script>
+<script src="/fortune_daily.js?v=3278a31a21"></script>
 </body>
 </html>

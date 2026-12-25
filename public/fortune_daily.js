@@ -205,10 +205,15 @@
     };
   }
 
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
   function track(event, props) {
     try {
       var f = window.alTrack;
-      if (typeof f === 'function') f(event, props || {});
+      if (typeof f === 'function') f(event, Object.assign({ day: dayKey() }, props || {}));
     } catch (e) { /* 埋点失败不影响主流程 */ }
   }
 
@@ -331,7 +336,12 @@
   }
 
   // ── 水印分享图（canvas 现画现分享，含日期/评分/幸运色/幸运数字/塔罗/行动/连续天数）──
-  function shareCard(info) {
+  function nickOf() {
+    var el = document.getElementById('df-nick-input');
+    return el ? String(el.value || '').trim().slice(0, 12) : '';
+  }
+
+  function shareCard(info, nick) {
     track('share_card', { sign: info.sign.slug, topic: info.topic.slug, score: info.score });
     try {
       var S = 2, W = 600, H = 840;
@@ -357,7 +367,7 @@
       x.fillStyle = '#fff'; x.font = 'bold 34px "PingFang SC","Microsoft YaHei",sans-serif';
       x.fillText(info.sign.name + ' · 今日运势', W / 2, 190);
       x.fillStyle = '#a9a3c9'; x.font = '20px "PingFang SC","Microsoft YaHei",sans-serif';
-      x.fillText(info.dateLabel + ' · ' + info.topic.name, W / 2, 226);
+      x.fillText(info.dateLabel + ' · ' + info.topic.name + (nick ? ' · ' + nick : ''), W / 2, 226);
       // 评分 + 幸运色 + 幸运数字
       x.fillStyle = '#7dd3fc'; x.font = 'bold 58px sans-serif';
       x.fillText(String(info.score), W / 2, 306);
@@ -404,6 +414,58 @@
     } catch (e) { /* 分享失败不影响主流程 */ }
   }
 
+  // ── 当日 AI 相位简报（仅合并页；异步流式 + 同日同星座缓存 + 失败回落确定性文案）──
+  function localReading(info) {
+    return '【能量状态】' + info.score + ' 分，' + info.tone + '。\n' +
+      '【幸运锚点】' + info.color.n + '（' + info.color.h + '）与数字 ' + info.luckyNumber +
+      '；' + info.luckyHour + ' 适合推进主线，方位偏' + info.luckyDir + '。\n' +
+      '【今日一牌】' + info.tarot[1].n + '（' + (info.tarot[1].rev ? '逆位' : '正位') +
+      '）提示「' + info.tarot[1].text + '」。\n' +
+      '【行动建议】先做「' + info.acts[0] + '」，再依次翻开下面三张行动卡。';
+  }
+  function loadAiReading(info) {
+    var box = document.getElementById('df-ai');
+    if (!box) return;
+    var key = 'fd_ai_v1_' + info.sign.slug + '_' + info.day;
+    var render = function (text, tag) {
+      box.innerHTML = '<b>✦ ' + info.sign.name + ' · 今日 AI 相位简报</b><span>' +
+        esc(text) + '</span><small style="display:block;margin-top:6px;color:#7c8aa5;font-size:11.5px">' +
+        (tag || 'AI 生成') + ' · 仅供娱乐与自我觉察，不构成任何决策建议</small>';
+    };
+    try {
+      var cached = localStorage.getItem(key);
+      if (cached) { render(cached, '今日已生成 · 缓存'); return; }
+    } catch (e) {}
+    box.innerHTML = '<b>✦ ' + info.sign.name + ' · 今日 AI 相位简报</b>' +
+      '<span class="df-ai-load">正在对齐今天的相位…</span>';
+    track('ai_reading_start', { sign: info.sign.slug, day: info.day });
+    if (!window.aiToolStream) { render(localReading(info), '本地即时解读'); track('ai_reading_fallback', { sign: info.sign.slug, reason: 'no_stream' }); return; }
+    var started = false;
+    window.aiToolStream({
+      tool: 'astrology', mode: 'overview', sign: info.sign.name, type: 'daily', style: 'psych', focus: ''
+    }, {
+      onDelta: function (t) {
+        if (!t) return;
+        if (!started) { started = true; box.innerHTML = '<b>✦ ' + info.sign.name + ' · 今日 AI 相位简报</b><span></span>'; }
+        var sp = box.querySelector('span');
+        if (sp) sp.textContent += t;
+      },
+      onDone: function (payload) {
+        var text = started ? (box.querySelector('span') ? box.querySelector('span').textContent : '') : (payload && payload.result) || '';
+        if (!text) { render(localReading(info), '本地即时解读'); track('ai_reading_fallback', { sign: info.sign.slug, reason: 'empty' }); return; }
+        render(text, 'AI 生成');
+        try { localStorage.setItem(key, text); } catch (e) {}
+        track('ai_reading_success', { sign: info.sign.slug, day: info.day, source: (payload && payload.source) || 'llm' });
+      },
+      onError: function (e) {
+        render(localReading(info), '本地即时解读');
+        track('ai_reading_fallback', { sign: info.sign.slug, reason: (e && e.message || 'error').slice(0, 60) });
+      }
+    }).catch(function () {
+      if (!started) { render(localReading(info), '本地即时解读'); track('ai_reading_fallback', { sign: info.sign.slug, reason: 'network' }); }
+    });
+  }
+
   // ── 紧凑模式（180 长尾页）：在 #df-today 渲染当日卡 + 互动钩子 ──
   function mountCompact(info) {
     var host = document.getElementById('df-today');
@@ -428,7 +490,7 @@
     var sBtn = document.getElementById('df-share');
     var dBtn = document.getElementById('df-deep');
     var msg = document.getElementById('df-msg');
-    if (sBtn) sBtn.onclick = function () { bumpStreak(); shareCard(info); };
+    if (sBtn) sBtn.onclick = function () { bumpStreak(); shareCard(info, nickOf()); };
     if (dBtn) dBtn.onclick = function () {
       dBtn.disabled = true; msg.textContent = '正在加载广告…';
       unlock('tarot_deep_unlock', '深度解析', function (via) {
@@ -460,6 +522,7 @@
       '</div>' +
       '<p class="df-tone">' + info.tone + '。</p>' +
       '<p class="df-yiji"><span>宜 ' + info.yi.join(' · ') + '</span><span>忌 ' + info.ji.join(' · ') + '</span></p>' +
+      '<div class="df-ai" id="df-ai"></div>' +
       '<h3 class="df-sub">🃏 抽今日塔罗 · 三牌阵（过去 / 现在 / 建议）</h3>' +
       '<div class="df-tarot3" id="df-tarot3">' + info.tarot.map(function (c, i) {
         return '<div class="df-card" data-i="' + i + '"><div class="df-cardin">' +
@@ -501,12 +564,13 @@
     var shareBtn = document.getElementById('df-share');
     var checkBtn = document.getElementById('df-checkin');
     var msg = document.getElementById('df-msg');
-    if (shareBtn) shareBtn.onclick = function () { bumpStreak(); shareCard(info); };
+    if (shareBtn) shareBtn.onclick = function () { bumpStreak(); shareCard(info, nickOf()); };
     if (checkBtn) checkBtn.onclick = function () {
       var n = bumpStreak();
       track('streak_day', { sign: info.sign.slug, count: n });
       msg.textContent = n >= 2 ? '🔥 已连续打卡 ' + n + ' 天，明天同一时间来领新星签。' : '✓ 今日已打卡，明天来领新星签。';
     };
+    loadAiReading(info);
   }
 
   // 15 个主题锚点的「今日」实时内容：解决 index.html → /daily-fortune.html#<topic> 死锚点
