@@ -18,7 +18,9 @@ const ROOT = path.join(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
 const STATE = path.join(ROOT, 'logs', 'baidu_push_state.json');
 const LEGACY_STATE = path.join(__dirname, '.baidu_pushed.json');
-const SITEMAPS = ['sitemap.xml', 'sitemap-guides.xml', 'sitemap-insights.xml', 'tool/astro/sitemap.xml', 'en/horoscope/sitemap.xml'];
+// 2026-12-25：sitemap-fortune.xml（181 个星座×主题长尾页，build_fortune_pages.js 生成）
+// 必须进推送清单，否则长尾页只登记在 sitemap-index.xml 却永远不进百度主动推送队列。
+const SITEMAPS = ['sitemap.xml', 'sitemap-guides.xml', 'sitemap-insights.xml', 'tool/astro/sitemap.xml', 'en/horoscope/sitemap.xml', 'sitemap-fortune.xml'];
 const API = 'http://data.zz.baidu.com/urls?site=';
 
 // 轻量读 .env（仓库无 dotenv 依赖），不覆盖已注入的环境变量。两个入口都必须在读 process.env 前调用。
@@ -100,8 +102,8 @@ function migrateLegacy(state, log, persist) {
 function rank(url) {
   const p = new URL(url).pathname;
   if (p === '/' || p === '/index.html' || p === '/home.html') return 0;
-  if (p.startsWith('/guide/')) return 1;
-  if (p.startsWith('/tool/') || p === '/free-tools.html' || p.startsWith('/en/horoscope/')) return 2;
+  if (p === '/daily-fortune.html' || p.startsWith('/guide/')) return 1;
+  if (p.startsWith('/fortune/') || p.startsWith('/tool/') || p === '/free-tools.html' || p.startsWith('/en/horoscope/')) return 2;
   return 3;
 }
 

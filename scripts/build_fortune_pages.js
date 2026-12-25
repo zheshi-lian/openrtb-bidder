@@ -27,6 +27,7 @@ const WWW = 'https://www.dellai.xyz';
 const VER = (f) => crypto.createHash('md5').update(fs.readFileSync(path.join(PUB, f))).digest('hex').slice(0, 10);
 const NAVV = VER('nav.js');
 const SDKV = VER('pub_sdk.js');
+const FDFV = VER('fortune_daily.js');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 12 星座元数据（与 scripts/build_astro.js 的 SIGNS 同源）
@@ -131,9 +132,60 @@ const STYLE = `
   .sign:hover{border-color:var(--acc);transform:translateY(-1px)}
   .sign b{display:block;font-size:18px}
   .sign span{font-size:12px;color:var(--mut)}
+  /* ── 每日仪式 / 当日运势卡（fortune_daily.js 实时渲染）── */
+  .df-box,.df-ritual{background:var(--card);border:1px solid #334066;border-radius:14px;padding:18px;margin:18px 0}
+  .df-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .df-head b{font-size:18px;color:#e8eefc}
+  .df-head span{font-size:12.5px;color:#7dd3fc;font-variant-numeric:tabular-nums}
+  .df-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  @media(max-width:620px){.df-grid{grid-template-columns:repeat(2,1fr)}}
+  .df-score,.df-lucky{background:#0d1730;border:1px solid #26355c;border-radius:10px;padding:12px;text-align:center}
+  .df-score b{display:block;font-size:32px;color:#f3d98b;line-height:1.2}
+  .df-lucky b{display:block;font-size:17px;color:#e8eefc;margin-top:4px}
+  .df-score span,.df-lucky span{font-size:11.5px;color:var(--mut)}
+  .df-lucky i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1px solid #ffffff55}
+  .df-tone{margin:0 0 8px;color:#dbe6ff;font-size:14.5px}
+  .df-yiji{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 12px;font-size:13px}
+  .df-yiji span{color:#9fb4dd}
+  .df-sub{font-size:15px;color:#c4b5fd;margin:18px 0 10px}
+  .df-tarot{background:rgba(99,102,241,.08);border:1px solid #3d2f6e;border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13.5px}
+  .df-tarot b{display:block;color:#c4b5fd;margin-bottom:3px}
+  .df-tarot span{color:#dbe6ff}
+  .df-tarot3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media(max-width:620px){.df-tarot3{grid-template-columns:1fr}}
+  .df-card{perspective:700px;height:104px;cursor:pointer}
+  .df-cardin{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.3,1.15)}
+  .df-card.flipped .df-cardin{transform:rotateY(180deg)}
+  .df-back,.df-front{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px}
+  .df-back{background:linear-gradient(135deg,#1b1740,#0d1730);border:1px solid #4c3a8a;color:#c4b5fd;font-size:13px}
+  .df-front{transform:rotateY(180deg);background:#13224a;border:1px solid #3b5a8f}
+  .df-front b{font-size:14px;color:#f3d98b}
+  .df-front span{font-size:12px;color:#dbe6ff;margin-top:4px}
+  .df-acts ol{margin:6px 0 0;padding-left:20px;color:#dbe6ff;font-size:14px;line-height:2}
+  .df-acts3{display:grid;gap:8px}
+  .df-act{display:flex;align-items:center;gap:11px;background:#0d1730;border:1px solid #26355c;border-radius:9px;padding:11px 14px;font-size:14px;color:#dbe6ff;cursor:pointer}
+  .df-act.done{border-color:rgba(74,222,128,.55);opacity:.8}
+  .df-act.done span:last-child{text-decoration:line-through;text-decoration-color:#93a3c4}
+  .df-box{width:20px;height:20px;flex:none;border:1.5px solid #3b5a8f;border-radius:5px;text-align:center;line-height:18px;color:#052e16}
+  .df-act.done .df-box{background:#4ade80;border-color:#4ade80}
+  .df-act.done .df-box::after{content:'✓'}
+  .df-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .df-btns button{padding:10px 18px;border-radius:9px;border:1px solid #f3d98b66;background:rgba(243,217,139,.09);color:#f3d98b;font-weight:600;font-size:13.5px;cursor:pointer;font-family:inherit}
+  .df-btns button:hover{background:rgba(243,217,139,.16)}
+  .df-msg{margin:10px 0 0;font-size:13px;color:#7dd3fc;min-height:18px}
+  .df-sign{cursor:pointer;font-family:inherit}
+  .df-sign.on{background:rgba(34,211,238,.15);border-color:#22d3ee;color:#a5f3fc;font-weight:700}
+  .df-topic{border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin:0 0 10px;scroll-margin-top:70px}
+  .df-topic h3{margin:0 0 5px;font-size:15px;color:#c4b5fd}
+  .df-topic p{margin:0;font-size:13.5px;color:var(--mut)}
+  .df-topic-day{margin:8px 0;font-size:13px;color:#dbe6ff}
+  .df-topic-day b{color:#f3d98b}
+  .df-topic-go{display:inline-block;font-size:12.5px;color:#7dd3fc;text-decoration:none}
+  .df-topic-go:hover{text-decoration:underline}
+  .al-slot{min-height:100px;margin:14px 0;border-radius:10px;overflow:hidden}
 `;
 
-function shell({ title, desc, canonical, crumb, body, extraHead = '', extraScript = '' }) {
+function shell({ title, desc, canonical, crumb, body, extraHead = '', extraScript = '', bodyAttrs = '' }) {
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -149,7 +201,7 @@ function shell({ title, desc, canonical, crumb, body, extraHead = '', extraScrip
 <style>${STYLE}</style>
 ${extraHead}
 </head>
-<body>
+<body${bodyAttrs ? ' ' + bodyAttrs : ''}>
 <div id="applink-nav" style="min-height:56px"></div>
 <div class="wrap">
   <div class="crumb">${crumb}</div>
@@ -159,6 +211,7 @@ ${body}
 <script src="/footer.js"></script>
 <script src="/track.js"></script>
 ${extraScript}
+<script src="/fortune_daily.js?v=${FDFV}"></script>
 </body>
 </html>
 `;
@@ -194,6 +247,7 @@ function writeLongtail() {
     canonical: '/fortune/index.html',
     crumb: '<a href="/daily-fortune.html">每日运势</a> › 星座主题索引',
     body: indexBody,
+    bodyAttrs: 'data-sign="libra" data-topic="today" data-pub-domain="dellai.xyz"',
     extraHead: `<script type="application/ld+json">${faqLd([
       { q: '这些运势页面怎么读？', a: '先选星座，再选主题；每页开头一句话给结论，下面补结构依据、3 条可执行动作与常见问题。' },
       { q: '免费吗？需要注册吗？', a: '180 个主题页与每日运势入口全部免注册、0 元查看；只有星盘相位与紫微命盘的深度解析通过看一段赞助视频解锁。' },
@@ -219,6 +273,7 @@ function writeLongtail() {
       const body = `
 <h1>${esc(s.name)}${esc(t.name)}</h1>
 <p class="sub">${s.glyph} ${s.en} · ${s.range} · ${s.element} · 守护星 ${esc(s.ruler)} · ${esc(t.period)}</p>
+<div id="df-today" class="df-box" aria-label="今日运势速览"></div>
 <p class="lead">一句话结论：${esc(s.name)}的${esc(t.name)}围绕「${esc(t.focus)}」展开，${t.period}内先定 1 个主线、拆 3 个动作，比记一段笼统描述更可用。</p>
 <p>${esc(s.intro)} 在「${esc(t.name)}」这个维度上，我们把重点放在${esc(t.focus)}，按 4 段结构输出：结论前置、依据、可执行动作、避坑提醒。这套 12 星座 × 15 主题的组合共覆盖 180 个独立页面，每页只回答 1 个问题。</p>
 <h2>结构化解读</h2>
@@ -227,6 +282,8 @@ function writeLongtail() {
 <div class="card"><p>1. 定主线：用 1 句话写下${esc(t.period)}里最想推进的 1 件事，放在当天或当周第一个时段。</p>
 <p>2. 拆步骤：把主线拆成 3 个 25 分钟能完成的小动作，先做最难的那一步。</p>
 <p>3. 留复盘：结束前花 5 分钟记 1 条「有效 / 无效」，连续 7 天就能看出自己的节奏。</p></div>
+<div class="al-slot" data-placement="astro_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+<p class="fine" style="margin-top:0;text-align:center">广告 · 由 AppLink 提供</p>
 <h2>常见问题</h2>
 ${faqs.map(f => `<div class="faq"><b>${esc(f.q)}</b><p>${esc(f.a)}</p></div>`).join('')}
 <p class="fine">入口：<a href="/daily-fortune.html" style="color:#c4b5fd">打开「每日运势」</a> 查看星盘相位与紫微命盘的深度解锁。占星内容仅供娱乐与自我觉察，不构成医疗、法律或投资建议。</p>
@@ -235,7 +292,8 @@ ${faqs.map(f => `<div class="faq"><b>${esc(f.q)}</b><p>${esc(f.a)}</p></div>`).j
         title, desc, canonical: urlPath,
         crumb: `<a href="/daily-fortune.html">每日运势</a> › <a href="/fortune/index.html">星座主题</a> › ${esc(s.name)}${esc(t.name)}`,
         body,
-        extraHead: `<script type="application/ld+json">${faqLd(faqs)}</script>`,
+        bodyAttrs: `data-sign="${s.slug}" data-topic="${t.slug}" data-pub-domain="dellai.xyz"`,
+        extraHead: `<script type="application/ld+json">${faqLd(faqs)}</script>\n<script async src="/pub_sdk.js?v=${SDKV}"></script>`,
       });
       fs.writeFileSync(path.join(dir, `${t.slug}.html`), html);
       urls.push(WWW + urlPath);
@@ -248,15 +306,18 @@ ${faqs.map(f => `<div class="faq"><b>${esc(f.q)}</b><p>${esc(f.a)}</p></div>`).j
 function writeDailyFortune() {
   const body = `
 <h1>每日运势 · 星盘 / 紫微 / 塔罗一次看</h1>
-<p class="sub">星座选一下，今日定调、行动卡、深度解析——网页直接用，免注册，0 元起</p>
-<p class="lead">一句话结论：把原来的塔罗、星签、12 星座、星盘相位、紫微斗数收敛成一个「每日运势」入口——先用 2 次点击看今日定调与 3 条行动建议，想要星盘相位或紫微命盘的深度报告，再看一段赞助视频解锁。</p>
+<p class="sub">星座选一下，今日评分、幸运色、塔罗三牌阵、行动卡、水印星签与连续打卡——网页直接用，免注册，0 元起</p>
+<p class="lead">一句话结论：把原来的塔罗、星签、12 星座、星盘相位、紫微斗数收敛成一个「每日运势」入口——选星座即看当日评分、幸运色与幸运数字，抽三张今日塔罗、翻三件破局行动卡、生成带水印的今日星签并累计连续打卡天数；想要星盘相位或紫微命盘的深度报告，再看一段赞助视频解锁。</p>
 
 <div class="card">
-  <h2>① 选星座 · 今日速览</h2>
-  <div class="chips">${SIGNS.map(s => `<a class="chip" href="/fortune/${s.slug}/today.html" data-product="astrology">${s.glyph} ${s.name}</a>`).join('')}</div>
-  <p>选定星座后，页面按 4 段结构给出解读：吉凶定调 / 天象预警 / 好运时段 / 行动建议。想看本周、本月或事业、感情、财运等细分主题，进入 <a href="/fortune/index.html" style="color:#c4b5fd">12 × 15 主题索引</a>（共 180 个可摘录页面）。</p>
-  <div class="al-slot" data-placement="astro_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+  <h2>① 选星座 · 今日仪式</h2>
+  <div class="chips" id="df-signs">${SIGNS.map((s, i) => `<button type="button" class="chip df-sign${i === 6 ? ' on' : ''}" data-sign="${s.slug}" data-product="astrology">${s.glyph} ${s.name}</button>`).join('')}</div>
+  <p>选定星座，当天按「日期 × 星座」确定性生成：综合评分、幸运色与幸运数字、宜忌、塔罗三牌阵（过去 / 现在 / 建议）、3 件破局行动卡；做完生成水印星签分享给朋友，并累计连续天数。次日回来会自动刷新成新的一天。</p>
+  <div id="df-ritual" class="df-ritual" aria-label="今日运势仪式"></div>
 </div>
+
+<div class="al-slot" data-placement="astro_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+<p class="fine" style="margin-top:0;text-align:center">广告 · 由 AppLink 提供</p>
 
 <div class="card">
   <h2>② 星盘相位 · 深度解析（看视频解锁）</h2>
@@ -272,83 +333,66 @@ function writeDailyFortune() {
   <p class="sub" id="ziwei-msg" style="margin-top:10px"></p>
 </div>
 
+<h2 id="df-topics">15 个运势主题 · 点开即看今日结论</h2>
+<p class="sub">下方每个主题都是真实内容入口：既有结构化解读，也按当天日期给出评分、宜忌与今日塔罗，并直达对应星座的完整主题页。</p>
+${TOPICS.map(t => `<div class="df-topic" id="${t.slug}">
+  <h3>${t.name} · ${t.q}</h3>
+  <p>${esc(t.body)}</p>
+  <div class="df-topic-day" id="df-live-${t.slug}"></div>
+</div>`).join('')}
+
+<div class="al-slot" data-placement="tarot_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+<p class="fine" style="margin-top:0;text-align:center">广告 · 由 AppLink 提供</p>
+
 <h2>常见问题</h2>
 <div class="faq"><b>原来的塔罗、每日星签、12 星座站去哪了？</b><p>入口已统一收敛到本页与「12 × 15 主题索引」，旧地址会以 301 永久跳转到本页，收藏夹和搜索引擎收录不会丢；旧页面文件保留可随时回退。</p></div>
-<div class="faq"><b>深度解析为什么要看视频？</b><p>星盘相位与紫微命盘的深度报告由一段赞助视频解锁，这是免费的变现方式：你花几十秒看广告，平台获得分成，从而持续免费提供 180 个主题页与每日速览。空拍或网络异常时会自动免费展开，不挡用户。</p></div>
+<div class="faq"><b>为什么每天打开内容都不一样？</b><p>当日评分、幸运色、幸运数字、塔罗牌与 3 件行动卡由「本地日期 × 星座 × 主题」确定性生成：同一天多次打开一致，隔天自动换新，所以每天回来都有新星签与新任务，连续打卡天数也会一路累计。</p></div>
+<div class="faq"><b>深度解析为什么要看视频？</b><p>星盘相位与紫微命盘的深度报告由一段赞助视频解锁，这是免费的变现方式：你花几十秒看广告，平台获得分成，从而持续免费提供 180 个主题页与每日仪式。空拍或网络异常时会自动免费展开，不挡用户。</p></div>
 <div class="faq"><b>占星和运势可信吗？</b><p>它是把占星要素翻译成可执行建议的自我觉察工具，仅供娱乐参考，不是科学预测，也不构成医疗、法律或投资建议。</p></div>
-<p class="fine">广告由 AppLink 发布方 SDK（pub_sdk.js）接入，单元由 /api/publisher/boot 按 placement 下发，页面零硬编码单元 ID；发奖走同源中继 /api/astro/reward，浏览器不持密钥。</p>
+<p class="fine">广告由 AppLink 发布方 SDK（pub_sdk.js）接入，单元由 /api/publisher/boot 按 placement 下发，页面零硬编码单元 ID；发奖走同源中继 /api/astro/reward，浏览器不持密钥。次日回访与打卡埋点由 track.js 上报。</p>
 `;
   const ld = faqLd([
-    { q: '每日运势入口包含哪些内容？', a: '12 星座今日速览、3 条行动建议、180 个星座×主题长尾页，以及通过一段赞助视频解锁的星盘相位与紫微命盘深度报告。' },
-    { q: '免费吗？', a: '每日速览与 180 个主题页免注册、0 元查看；星盘与紫微深度解析通过看一段赞助视频解锁，空拍或网络异常自动免费展开。' },
+    { q: '每日运势入口包含哪些内容？', a: '12 星座当日评分与幸运色/幸运数字、塔罗三牌阵、3 件破局行动卡、水印星签分享与连续打卡，另有 180 个星座×主题长尾页，以及通过一段赞助视频解锁的星盘相位与紫微命盘深度报告。' },
+    { q: '为什么每天看都不一样？', a: '当日评分、幸运色、幸运数字、塔罗牌与行动卡由本地日期×星座×主题确定性生成：同一天稳定一致，隔天自动换新，形成次日回访理由。' },
+    { q: '免费吗？', a: '每日仪式与 180 个主题页免注册、0 元查看；星盘与紫微深度解析通过看一段赞助视频解锁，空拍或网络异常自动免费展开。' },
     { q: '旧塔罗/星签/星座链接还能用吗？', a: '能，旧 URL 301 永久跳转到 /daily-fortune.html，权重与收藏均保留。' },
   ]);
   const html = shell({
     title: '每日运势 · AI 星盘 / 紫微 / 星座运势一次看',
-    desc: 'AppLink 每日运势：12 星座今日定调、3 条行动建议与 180 个星座主题页，免注册 0 元查看；星盘相位与紫微命盘深度解析看一段赞助视频解锁，旧塔罗/星签/星座入口已收敛至此。',
+    desc: 'AppLink 每日运势：12 星座今日评分、幸运色与幸运数字、塔罗三牌阵、行动卡、水印星签与连续打卡，另有 180 个星座主题页，免注册 0 元查看；星盘相位与紫微命盘深度解析看一段赞助视频解锁。',
     canonical: '/daily-fortune.html',
     crumb: '<a href="/free-tools.html">免费产品</a> › 每日运势',
     body,
+    bodyAttrs: 'data-sign="libra" data-topic="today" data-fortune-mode="full" data-pub-domain="dellai.xyz"',
     extraHead: `<script type="application/ld+json">${ld}</script>\n<script async src="/pub_sdk.js?v=${SDKV}"></script>`,
     extraScript: `<script>
-/* 广告位由 /api/publisher/boot 按 placement 下发，页面零硬编码单元 ID；发奖走同源中继 /api/astro/reward。 */
-window.PLACEMENTS = {};
-(function () {
-  var want = ['astro_deep_unlock', 'ziwei_deep_unlock', 'astro_native'];
-  fetch('/api/publisher/boot?domain=' + encodeURIComponent(location.hostname) + '&placements=' + want.join(','))
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (!d || !d.ok) return;
-      window.PLACEMENTS = d.placements || {};
-      var t = setInterval(function () {
-        if (window.平台 && 平台.configure && 平台.defineSlot) {
-          clearInterval(t);
-          平台.configure({ apiKey: d.publishable_key || '', rewardUrl: '/api/astro/reward' });
-          var nativeIds = [];
-          document.querySelectorAll('.al-slot[data-placement]').forEach(function (el) {
-            var p = window.PLACEMENTS[el.getAttribute('data-placement')];
-            if (!p || !p.ad_unit_id || el.getAttribute('data-defined')) return;
-            el.setAttribute('data-defined', '1');
-            var s = 平台.defineSlot(el, { format: p.format || 'native', adUnit: p.ad_unit_id,
-              cat: el.getAttribute('data-cat') || 'astrology', geo: el.getAttribute('data-geo') || 'CN', floor: 0,
-              placement: el.getAttribute('data-placement') || '', productKey: p.product_key || '' });
-            if (s && s.id) nativeIds.push(s.id);
-          });
-          if (nativeIds.length) 平台.refresh(nativeIds);
-        }
-      }, 300);
-      setTimeout(function () { clearInterval(t); }, 60000);
-    }).catch(function () {});
-})();
-function unlock(placement, btnId, msgId, label) {
-  var unit = ((window.PLACEMENTS || {})[placement] || {}).ad_unit_id;
-  var msg = document.getElementById(msgId);
-  if (!window.平台 || !平台.showRewarded || !unit) {
-    msg.textContent = label + '深度版暂不可用，可直接浏览 180 个免费主题页。';
-    return;
-  }
-  var btn = document.getElementById(btnId);
+/* 星座切换、主题锚点、激励解锁均由 fortune_daily.js 统一驱动；boot 归因域固定 dellai.xyz。 */
+document.querySelectorAll('#df-signs .df-sign').forEach(function (b) {
+  b.onclick = function () {
+    if (!window.FortuneDaily) return;
+    document.querySelectorAll('#df-signs .df-sign').forEach(function (x) { x.className = 'chip df-sign'; });
+    b.className = 'chip df-sign on';
+    window.FortuneDaily.selectSign(b.getAttribute('data-sign'));
+  };
+});
+function openDeep(placement, btnId, msgId, target) {
+  if (!window.FortuneDaily) return;
+  var btn = document.getElementById(btnId), msg = document.getElementById(msgId);
   btn.disabled = true; msg.textContent = '正在加载广告…';
-  平台.showRewarded({ adUnit: unit, placement: placement }).then(function (r) {
+  window.FortuneDaily.unlock(placement, '', function (via) {
     btn.disabled = false;
-    if (r && r.granted) {
+    if (via === 'rewarded' || via === 'fallback') {
       msg.textContent = '已解锁，正在打开深度解析…';
-      location.href = placement === 'ziwei_deep_unlock' ? '/tool/ziwei.html' : '/tool/astrology.html';
-      return;
-    }
-    var why = (r && r.reason) || 'UNKNOWN';
-    if (why === 'no_fill' || why === 'NO_FILL' || why === 'network_error' || why === 'REWARD_URL_MISSING') {
-      msg.textContent = '当前无广告可播，已为你免费打开深度解析。';
-      location.href = placement === 'ziwei_deep_unlock' ? '/tool/ziwei.html' : '/tool/astrology.html';
-    } else if (why === 'ABANDONED' || why === 'INCOMPLETE_WATCH') {
+      location.href = target;
+    } else if (via.indexOf('denied:') === 0) {
       msg.textContent = '要看完整个视频才能解锁哦。';
     } else {
-      msg.textContent = '视频未完成（' + why + '），稍后再试。';
+      msg.textContent = '视频未完成，稍后再试。';
     }
-  }).catch(function () { btn.disabled = false; msg.textContent = '广告加载失败，请重试。'; });
+  });
 }
-document.getElementById('btn-astro-deep').onclick = function () { unlock('astro_deep_unlock', 'btn-astro-deep', 'astro-msg', '星盘相位'); };
-document.getElementById('btn-ziwei-deep').onclick = function () { unlock('ziwei_deep_unlock', 'btn-ziwei-deep', 'ziwei-msg', '紫微命盘'); };
+document.getElementById('btn-astro-deep').onclick = function () { openDeep('astro_deep_unlock', 'btn-astro-deep', 'astro-msg', '/tool/astrology.html'); };
+document.getElementById('btn-ziwei-deep').onclick = function () { openDeep('ziwei_deep_unlock', 'btn-ziwei-deep', 'ziwei-msg', '/tool/ziwei.html'); };
 </script>`,
   });
   fs.writeFileSync(path.join(PUB, 'daily-fortune.html'), html);

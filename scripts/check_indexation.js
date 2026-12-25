@@ -45,7 +45,8 @@ const SITEMAP_FILES = [
   'public/sitemap-guides.xml',
   'public/sitemap-insights.xml',
   'public/tool/astro/sitemap.xml',
-  'public/en/horoscope/sitemap.xml'
+  'public/en/horoscope/sitemap.xml',
+  'public/sitemap-fortune.xml'
 ];
 
 const EXTRA_FILES = [
