@@ -194,10 +194,11 @@ const PLACEMENTS = {
   starcal_unlock:       { hint: '星历-激励位',         format: 'rewarded',     pk: 'starcal' },
   starcal_native:       { hint: '星历-信息流位',       format: 'native',       pk: 'starcal' },
   // ── 楔子 A 每日运势合并页（/tool/fortune.html，2026-12-25）──
-  // 暂复用塔罗现有单元保证有填充，pk=fortune 单独归因；后续在媒体后台建
-  // 「每日运势-原生位 / 每日运势-激励位」专用单元后，把 hint 换成新单元名即可，页面零改动。
-  fortune_native:       { hint: '塔罗-原生位',         format: 'native',       pk: 'fortune' },
-  fortune_deep_unlock:  { hint: '塔罗-激励位',         format: 'rewarded',     pk: 'fortune' },
+  // 专用单元「每日运势-原生位 / 每日运势-激励位」由 scripts/seed-fortune-units.js
+  // 幂等创建（或媒体后台手工建同名单元）；seed 未跑之前 fallbackHint 复用塔罗单元
+  // 保证有填充，pk=fortune 单独归因，页面零改动。
+  fortune_native:       { hint: '每日运势-原生位', fallbackHint: '塔罗-原生位', format: 'native',   pk: 'fortune' },
+  fortune_deep_unlock:  { hint: '每日运势-激励位', fallbackHint: '塔罗-激励位', format: 'rewarded', pk: 'fortune' },
 };
 app.get('/api/publisher/boot', async (req, res) => {
   try {
@@ -227,7 +228,8 @@ app.get('/api/publisher/boot', async (req, res) => {
     for (const key of reqPlacements) {
       const def = PLACEMENTS[key];
       if (!def) continue;
-      const u = units.find(x => String(x.format) === def.format && String(x.name || '').indexOf(def.hint) >= 0);
+      const u = units.find(x => String(x.format) === def.format && String(x.name || '').indexOf(def.hint) >= 0)
+        || (def.fallbackHint ? units.find(x => String(x.format) === def.format && String(x.name || '').indexOf(def.fallbackHint) >= 0) : null);
       if (u) placements[key] = { ad_unit_id: u.ad_unit_id, format: u.format, name: u.name,
         floor_cny: Number(u.floor_cny) || 0, app_id: u.app_id || 0,
         product_key: def.pk || String(u.product_key || '') };   // R5：产品键随 placement 下发，SDK 透传进竞价请求
