@@ -193,6 +193,11 @@ const PLACEMENTS = {
   t2i_native:           { hint: '美图-信息流位',       format: 'native',       pk: 't2i' },
   starcal_unlock:       { hint: '星历-激励位',         format: 'rewarded',     pk: 'starcal' },
   starcal_native:       { hint: '星历-信息流位',       format: 'native',       pk: 'starcal' },
+  // ── 楔子 A 每日运势合并页（/tool/fortune.html，2026-12-25）──
+  // 暂复用塔罗现有单元保证有填充，pk=fortune 单独归因；后续在媒体后台建
+  // 「每日运势-原生位 / 每日运势-激励位」专用单元后，把 hint 换成新单元名即可，页面零改动。
+  fortune_native:       { hint: '塔罗-原生位',         format: 'native',       pk: 'fortune' },
+  fortune_deep_unlock:  { hint: '塔罗-激励位',         format: 'rewarded',     pk: 'fortune' },
 };
 app.get('/api/publisher/boot', async (req, res) => {
   try {

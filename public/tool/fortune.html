@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>每日运势 · 星座运势 + 每日塔罗 + 星签 | AppLink</title>
+<meta name="description" content="每天三分钟仪式：看今日星座运势，抽一张每日塔罗，撕一张星签。免费免注册，结果可生成分享图。">
+<meta property="og:title" content="每日运势 · 今日星座运势 + 每日塔罗 + 星签">
+<meta property="og:description" content="选你的星座，看今天的运势、塔罗与星签，生成专属分享图。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dellai.xyz/tool/fortune.html">
+<meta property="og:site_name" content="AppLink">
+<link rel="canonical" href="https://dellai.xyz/tool/fortune.html">
+<link rel="icon" href="/favicon.svg?v=a1abe6d1fb" type="image/svg+xml">
+<style>
+:root{
+  --bg:#0b0e1d; --bg2:#12172e; --card:#171d38; --card2:#1d2447;
+  --line:rgba(255,255,255,.09); --text:#eef0ff; --muted:#a7add6; --faint:#767ea8;
+  --gold:#e8c476; --gold2:#c9a24b; --violet:#8b7cf6; --pink:#e58bb1; --good:#7fd8a4;
+  --radius:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(139,124,246,.28), transparent 60%),
+    radial-gradient(700px 420px at -10% 20%, rgba(232,196,118,.14), transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2) 55%,var(--bg));
+  color:var(--text); line-height:1.65; min-height:100vh;
+}
+.stars{position:fixed;inset:0;pointer-events:none;opacity:.55;z-index:0}
+.wrap{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:20px 16px 64px}
+header{display:flex;justify-content:space-between;align-items:center;padding:6px 2px 18px}
+.brand{font-weight:700;letter-spacing:.04em}
+.brand span{color:var(--gold)}
+.streak{font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:rgba(255,255,255,.04)}
+.streak b{color:var(--gold)}
+.hero{text-align:center;padding:10px 0 22px}
+.hero .date{color:var(--gold);font-size:13px;letter-spacing:.22em}
+.hero h1{font-size:34px;line-height:1.25;margin:8px 0 6px;font-weight:800}
+.hero p{color:var(--muted);font-size:15px}
+.steps{display:flex;gap:8px;margin:18px 0 22px}
+.step{flex:1;text-align:center;font-size:13px;color:var(--faint);padding:9px 4px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);transition:.25s}
+.step.on{color:var(--text);border-color:rgba(232,196,118,.55);background:rgba(232,196,118,.08)}
+.step.done{color:var(--good);border-color:rgba(127,216,164,.4)}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:22px 18px;margin-bottom:16px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.card h2{font-size:19px;margin-bottom:4px}
+.card .sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+.signs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sign{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);
+  border-radius:14px;padding:12px 2px 9px;cursor:pointer;font:inherit;transition:.18s;text-align:center}
+.sign:hover{border-color:rgba(232,196,118,.6);transform:translateY(-1px)}
+.sign.sel{border-color:var(--gold);background:rgba(232,196,118,.13);box-shadow:0 0 0 1px var(--gold) inset}
+.sign .glyph{font-size:24px;line-height:1.2;color:var(--gold)}
+.sign .name{font-size:14px;font-weight:600}
+.sign .range{font-size:11px;color:var(--faint)}
+.hidden{display:none!important}
+.score-row{display:flex;align-items:center;gap:16px;margin:6px 0 14px}
+.ring{width:86px;height:86px;flex:none}
+.ring text{fill:var(--text);font-weight:800}
+.meters{flex:1;display:grid;gap:8px}
+.meter{display:grid;grid-template-columns:34px 1fr 28px;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.bar{height:7px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--gold));transition:width .8s ease}
+.fortune-text{font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tag{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;color:var(--muted);background:rgba(255,255,255,.04)}
+.tag b{color:var(--gold);font-weight:600}
+.btn{appearance:none;border:0;cursor:pointer;font:inherit;font-weight:700;border-radius:14px;
+  padding:14px 20px;width:100%;font-size:16px;transition:.18s}
+.btn:active{transform:scale(.99)}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#241a04}
+.btn-ghost{background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--line)}
+.btn[disabled]{opacity:.45;cursor:default}
+.al-slot{margin-bottom:16px}
+.ad-slot{border:1.5px dashed rgba(232,196,118,.45);border-radius:var(--radius);padding:18px;margin-bottom:16px;
+  text-align:center;background:rgba(232,196,118,.05);color:var(--muted)}
+.ad-slot .ad-label{font-size:11px;letter-spacing:.3em;color:var(--gold2)}
+.ad-slot .ad-name{font-weight:700;color:var(--text);margin:4px 0 2px}
+.ad-slot small{font-size:12px;color:var(--faint)}
+.tarot-stage{display:flex;flex-direction:column;align-items:center;gap:16px}
+.tarot-card{width:168px;height:280px;perspective:900px;cursor:pointer}
+.tarot-inner{position:relative;width:100%;height:100%;transition:transform .8s cubic-bezier(.2,.7,.3,1);transform-style:preserve-3d}
+.tarot-card.flipped .tarot-inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center}
+.face.back{background:radial-gradient(circle at 50% 38%,#2a3266,#141a36 70%);border:1px solid rgba(232,196,118,.5)}
+.face.back .moon{font-size:52px;color:var(--gold)}
+.face.back small{color:var(--muted);letter-spacing:.25em;font-size:12px}
+.face.front{background:linear-gradient(180deg,#232a52,#171d38);border:1px solid var(--gold);transform:rotateY(180deg)}
+.face.front .num{color:var(--gold);letter-spacing:.2em;font-size:13px}
+.face.front .symbol{font-size:56px;line-height:1.1}
+.face.front .tname{font-size:21px;font-weight:800}
+.face.front .kw{color:var(--muted);font-size:13px}
+.tarot-read{font-size:15px;color:var(--text)}
+.tarot-read .pos{color:var(--pink);font-weight:700}
+.sign-paper{max-width:340px;margin:0 auto;text-align:center;background:linear-gradient(180deg,#f6ecd4,#efe0ba);
+  color:#4a3510;border-radius:6px;padding:26px 20px 22px;position:relative;cursor:pointer;transition:.3s;
+  box-shadow:0 14px 30px rgba(0,0,0,.4)}
+.sign-paper::before,.sign-paper::after{content:"";position:absolute;left:0;right:0;height:10px;
+  background:radial-gradient(circle at 6px -2px,transparent 7px,#f6ecd4 7.5px);background-size:14px 10px}
+.sign-paper::before{top:-9px;transform:scaleY(-1)}
+.sign-paper::after{bottom:-9px}
+.sign-paper .seal{display:inline-block;border:2px solid #b3402e;color:#b3402e;border-radius:8px;
+  padding:2px 14px;font-size:22px;font-weight:800;letter-spacing:.35em;text-indent:.35em;margin-bottom:10px}
+.sign-paper .verse{font-size:19px;font-weight:700;line-height:1.7}
+.sign-paper .explain{font-size:14px;color:#6b5322;margin-top:10px}
+.sign-paper .hint{font-size:13px;color:#8a6d33;letter-spacing:.2em}
+.summary-list{display:grid;gap:10px;margin:12px 0 16px}
+.summary-list div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:9px;font-size:15px}
+.summary-list span{color:var(--muted)}
+.summary-list b{text-align:right}
+canvas#shareCanvas{width:100%;max-width:360px;display:block;margin:0 auto 14px;border-radius:14px;border:1px solid var(--line)}
+.deep{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.deep a{display:block;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:14px;
+  padding:16px 14px;background:rgba(255,255,255,.04);transition:.18s}
+.deep a:hover{border-color:rgba(139,124,246,.7)}
+.deep .t{font-weight:700;font-size:16px}
+.deep .d{color:var(--muted);font-size:13px;margin-top:3px}
+.deep .lock{color:var(--gold);font-size:12px;letter-spacing:.12em}
+footer{text-align:center;color:var(--faint);font-size:12px;padding-top:14px;line-height:1.9}
+footer a{color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:#232a52;color:var(--text);
+  border:1px solid var(--line);padding:11px 20px;border-radius:999px;font-size:14px;z-index:9;transition:.35s;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.toast.show{transform:translate(-50%,0)}
+@media(max-width:380px){.signs{grid-template-columns:repeat(3,1fr)}.hero h1{font-size:29px}}
+</style>
+</head>
+<body>
+<canvas class="stars" id="stars" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <div class="brand">App<span>Link</span> · 每日运势</div>
+    <div class="streak" id="streakBox">连续打卡 <b>0</b> 天</div>
+  </header>
+
+  <section class="hero">
+    <div class="date" id="todayLabel"></div>
+    <h1>今天的运势，<br>三分钟看完</h1>
+    <p>星座运势 → 每日塔罗 → 撕星签<br>免费免注册，每天更新，结果可分享</p>
+  </section>
+
+  <nav class="steps" aria-label="今日仪式进度">
+    <div class="step on" id="step1">1 · 选星座</div>
+    <div class="step" id="step2">2 · 抽塔罗</div>
+    <div class="step" id="step3">3 · 撕星签</div>
+    <div class="step" id="step4">4 · 分享</div>
+  </nav>
+
+  <!-- Step 1: zodiac + fortune -->
+  <section class="card" id="signCard">
+    <h2>你的星座是？</h2>
+    <p class="sub">选一次即可，明天打开自动延续你的仪式。</p>
+    <div class="signs" id="signGrid" role="listbox" aria-label="选择星座"></div>
+  </section>
+
+  <section class="card hidden" id="fortuneCard">
+    <h2 id="fortuneTitle">今日运势</h2>
+    <p class="sub" id="fortuneSub"></p>
+    <div class="score-row">
+      <svg class="ring" viewBox="0 0 86 86" aria-label="综合运势指数">
+        <circle cx="43" cy="43" r="36" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="8"/>
+        <circle id="ringArc" cx="43" cy="43" r="36" fill="none" stroke="#e8c476" stroke-width="8"
+          stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="226" transform="rotate(-90 43 43)"/>
+        <text x="43" y="42" text-anchor="middle" font-size="22" id="scoreNum">--</text>
+        <text x="43" y="59" text-anchor="middle" font-size="10" fill="#a7add6">综合指数</text>
+      </svg>
+      <div class="meters" id="meters"></div>
+    </div>
+    <p class="fortune-text" id="fortuneText"></p>
+    <div class="tags" id="fortuneTags"></div>
+  </section>
+
+  <!-- 广告位：原生信息流（placement=fortune_native，boot 下发单元，见 routes_astro_relay.js PLACEMENTS） -->
+  <div class="al-slot hidden" id="adNative" data-placement="fortune_native" data-format="native" data-cat="astrology" data-geo="CN"></div>
+
+  <!-- Step 2: tarot -->
+  <section class="card hidden" id="tarotCard">
+    <h2>每日塔罗 · 抽一张</h2>
+    <p class="sub">心里想着今天最在意的一件事，然后点牌。</p>
+    <div class="tarot-stage">
+      <div class="tarot-card" id="tarotCardEl" role="button" tabindex="0" aria-label="抽塔罗牌">
+        <div class="tarot-inner">
+          <div class="face back"><div class="moon">☾</div><small>点 击 抽 牌</small></div>
+          <div class="face front">
+            <div class="num" id="tarotNum"></div>
+            <div class="symbol" id="tarotSymbol"></div>
+            <div class="tname" id="tarotName"></div>
+            <div class="kw" id="tarotKw"></div>
+          </div>
+        </div>
+      </div>
+      <p class="tarot-read hidden" id="tarotRead"></p>
+    </div>
+  </section>
+
+  <!-- Step 3: star sign -->
+  <section class="card hidden" id="starCard">
+    <h2>今日星签 · 撕一张</h2>
+    <p class="sub">最后一签，定今天的基调。</p>
+    <div class="sign-paper" id="signPaper" role="button" tabindex="0" aria-label="撕开星签">
+      <div id="signClosed"><div class="hint">— 点 击 撕 开 —</div></div>
+      <div id="signOpen" class="hidden">
+        <div class="seal" id="signLevel"></div>
+        <div class="verse" id="signVerse"></div>
+        <p class="explain" id="signExplain"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 4: summary + share -->
+  <section class="card hidden" id="summaryCard">
+    <h2>今日仪式完成</h2>
+    <p class="sub" id="summarySub">把今天的结果发给朋友，看看谁的运势更旺。</p>
+    <div class="summary-list" id="summaryList"></div>
+    <canvas id="shareCanvas" width="750" height="1000" aria-label="分享图预览"></canvas>
+    <button class="btn btn-gold" id="downloadBtn">保存分享图</button>
+    <div style="height:10px"></div>
+    <button class="btn btn-ghost" id="copyBtn">复制分享文案</button>
+  </section>
+
+  <!-- 激励位：深度解读解锁（placement=fortune_deep_unlock；无填充时直接放行，不锁死内容） -->
+  <section class="card hidden" id="adRewarded">
+    <h2>深度解读 · 免费解锁</h2>
+    <p class="sub">看一段赞助视频，解锁星盘相位与紫微详批入口；无广告填充时直接进入。</p>
+    <button class="btn btn-gold" id="deepUnlockBtn">看视频免费解锁深度版</button>
+  </section>
+
+  <!-- Deep layers -->
+  <section class="card">
+    <h2>想看得更深？</h2>
+    <p class="sub">每日运势是入口，星盘与紫微是深度层。</p>
+    <div class="deep">
+      <a href="/tool/astrology.html" data-track="deep_astrology">
+        <div class="lock">深度解锁</div>
+        <div class="t">AI 星盘相位</div>
+        <div class="d">本命盘结构与近期相位报告</div>
+      </a>
+      <a href="/tool/ziwei.html" data-track="deep_ziwei">
+        <div class="lock">深度解锁</div>
+        <div class="t">紫微斗数详批</div>
+        <div class="d">十二宫详批与流年走势</div>
+      </a>
+    </div>
+  </section>
+
+  <footer>
+    每日运势由 AppLink 提供 · 结果为娱乐参考，不构成决策建议<br>
+    <a href="/tool/fortune-seo/aries-today.html">白羊座今日运势</a> ·
+    <a href="/tool/fortune-seo/aries-compatibility.html">星座速配</a> ·
+    <a href="/tool/fortune-seo/tarot-the-star.html">塔罗牌义</a>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ---------- data ---------- */
+var SIGNS=[
+ {id:"aries",name:"白羊座",glyph:"♈",range:"3.21-4.19",element:"火"},
+ {id:"taurus",name:"金牛座",glyph:"♉",range:"4.20-5.20",element:"土"},
+ {id:"gemini",name:"双子座",glyph:"♊",range:"5.21-6.21",element:"风"},
+ {id:"cancer",name:"巨蟹座",glyph:"♋",range:"6.22-7.22",element:"水"},
+ {id:"leo",name:"狮子座",glyph:"♌",range:"7.23-8.22",element:"火"},
+ {id:"virgo",name:"处女座",glyph:"♍",range:"8.23-9.22",element:"土"},
+ {id:"libra",name:"天秤座",glyph:"♎",range:"9.23-10.23",element:"风"},
+ {id:"scorpio",name:"天蝎座",glyph:"♏",range:"10.24-11.22",element:"水"},
+ {id:"sagittarius",name:"射手座",glyph:"♐",range:"11.23-12.21",element:"火"},
+ {id:"capricorn",name:"摩羯座",glyph:"♑",range:"12.22-1.19",element:"土"},
+ {id:"aquarius",name:"水瓶座",glyph:"♒",range:"1.20-2.18",element:"风"},
+ {id:"pisces",name:"双鱼座",glyph:"♓",range:"2.19-3.20",element:"水"}
+];
+var TAROT=[
+ ["0","愚者","✦","新的开始 · 冒险","放下过度计算，先迈出第一步，答案会在路上出现。"],
+ ["I","魔术师","☿","行动力 · 资源整合","你手里的资源已经够用，缺的只是一个明确的开场动作。"],
+ ["II","女祭司","☽","直觉 · 静观","先别急着表态，今天听到的弦外之音比台面话更重要。"],
+ ["III","皇后","♀","丰盛 · 滋养","适合把精力投向能长期生长的事，关系与作品都一样。"],
+ ["IV","皇帝","♂","秩序 · 掌控","把规则定清楚，今天的推进会比想象中顺。"],
+ ["V","教皇","♃","传统 · 请教","向有经验的人请教一句，能省掉你半天的试错。"],
+ ["VI","恋人","♥","选择 · 契合","重要的不是选项多好，而是你是否真的认同它。"],
+ ["VII","战车","➤","推进 · 胜负欲","方向已经明确，今天适合加速，不要回头确认。"],
+ ["VIII","力量","∞","耐心 · 柔韧","用稳住情绪的方式赢，比用力压制更有效。"],
+ ["IX","隐者","✧","独处 · 复盘","留一段不被打扰的时间，你会想通卡了很久的问题。"],
+ ["X","命运之轮","◎","转机 · 周期","外部变化正在转向对你有利的一侧，顺势而为。"],
+ ["XI","正义","⚖","公平 · 取舍","把账算清楚再决定，今天忌含糊与人情债。"],
+ ["XII","倒吊人","▽","等待 · 换视角","暂停不是失败，换一个角度看，困局自有出口。"],
+ ["XIII","死神","✿","结束 · 新生","放下一个已经过期的执念，空间才会留给新的机会。"],
+ ["XIV","节制","≈","平衡 · 调和","节奏比强度重要，今天适合把两件冲突的事排开处理。"],
+ ["XV","恶魔","♠","欲望 · 束缚","留意那个让你上瘾又消耗你的习惯，今天先减半。"],
+ ["XVI","高塔","⚡","突变 · 拆解","计划被打乱未必是坏事，它暴露了本就脆弱的一环。"],
+ ["XVII","星星","★","希望 · 治愈","低谷正在过去，今天适合许一个具体的愿并写下来。"],
+ ["XVIII","月亮","☾","潜意识 · 不安","信息还不完整，别在雾里做重大决定，先核实再行动。"],
+ ["XIX","太阳","☀","活力 · 明朗","适合公开展示、主动社交，你的光会被看见。"],
+ ["XX","审判","♪","觉醒 · 回应","一个旧机会会以新形式回来，这次请认真回应。"],
+ ["XXI","世界","◉","完成 · 圆满","一件事将迎来收尾，认真交付，它会成为下一程的起点。"]
+];
+var VERSES=[
+ ["上上签","云开雾散见天光，\n好事今朝正启航。","阻力正在退场，今天适合主动推进搁置已久的计划。"],
+ ["上签","春风得意马蹄疾，\n一路繁花入眼来。","人缘与机会同步走高，多出门、多开口。"],
+ ["上签","山重水复疑无路，\n柳暗花明又一村。","看似卡住的事会出现转机，别提前放弃。"],
+ ["中上签","小舟稳渡千层浪，\n静水深流自有声。","稳扎稳打的一天，适合处理细节与收尾。"],
+ ["中签","月有阴晴圆缺时，\n平常心里见真章。","运势平稳，宜守不宜攻，把日常做好就是赢。"],
+ ["中签","风起青萍之末处，\n细微之处见先机。","留意不起眼的消息，它可能是今天的钥匙。"],
+ ["中平签","欲速则不达，\n慢工出细活。","放慢节奏，避免因赶时间出错或起冲突。"],
+ ["上上签","金鳞岂是池中物，\n一遇风云便化龙。","适合展示实力，关键场合别谦虚过头。"],
+ ["中上签","种瓜得瓜种豆得豆，\n今日耕耘明日收。","今天的投入回报不在当下，但方向是对的。"],
+ ["中签","退一步海阔天空，\n让三分心平气和。","人际上先让一步，反而能拿到想要的结果。"]
+];
+var FORTUNE_OPEN=[
+ "今天的能量偏向行动，拖了很久的事适合在上午启动",
+ "今天适合把注意力收回自己身上，少被外界节奏带跑",
+ "人际磁场走高，一句主动的问候可能带来意外机会",
+ "财运有小幅回升信号，但忌冲动消费与跟风投入",
+ "思维清晰度在线，适合做需要判断力的决定",
+ "情绪容易被小事牵动，先处理身体状态再处理问题",
+ "适合整理与断舍离，腾出的空间会换来新机会",
+ "贵人运在暗处，留意平时不起眼的那位同事或朋友"
+];
+var FORTUNE_MID=[
+ "工作上先完成最难的那一块，后面的推进会明显变顺",
+ "感情里适合把话说透，猜测只会消耗彼此",
+ "把大目标拆成今天能完成的一小步，成就感会推着你走",
+ "适合学习新东西，哪怕只有二十分钟，也会在之后派上用场",
+ "财务上宜守成，核对一遍账目能避免小漏损",
+ "身体在提醒你补觉与喝水，别用咖啡硬撑一整天"
+];
+var COLORS=["雾霾蓝","奶油金","薄荷绿","樱花粉","月光白","葡萄紫","焦糖棕","天青色"];
+var FOODS=["热汤面","柑橘类水果","黑咖啡","抹茶","坚果","酸奶","清蒸鱼","全麦面包"];
+var DIRS=["东南","正南","西北","正东","西南","东北","正北","正西"];
+
+/* ---------- deterministic daily seed ---------- */
+function todayKey(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function hashStr(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rng(seed){var a=seed;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function pick(r,arr){return arr[Math.floor(r()*arr.length)];}
+function track(event,data){ try{ if(window.alTrack) window.alTrack(event,data||{}); }catch(e){} }
+
+/* ---------- state ---------- */
+var state={sign:null,fortune:null,tarot:null,verse:null,done:{}};
+var $=function(id){return document.getElementById(id);};
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(function(){t.classList.remove("show");},2400);}
+
+/* ---------- streak ---------- */
+function loadStreak(){
+  try{return JSON.parse(localStorage.getItem("wedgeA_streak")||"{}");}catch(e){return {};}
+}
+function renderStreak(){
+  var s=loadStreak();
+  $("streakBox").innerHTML="连续打卡 <b>"+(s.streak||0)+"</b> 天";
+}
+function completeToday(){
+  var s=loadStreak(),today=todayKey();
+  if(s.last===today)return;
+  var y=new Date();y.setDate(y.getDate()-1);
+  var yKey=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+  s.streak=(s.last===yKey)?(s.streak||0)+1:1;
+  s.last=today;
+  try{localStorage.setItem("wedgeA_streak",JSON.stringify(s));}catch(e){}
+  renderStreak();
+}
+
+/* ---------- stars background ---------- */
+(function(){
+  var c=$("stars"),ctx=c.getContext("2d");
+  function draw(){
+    c.width=innerWidth;c.height=innerHeight;ctx.clearRect(0,0,c.width,c.height);
+    var r=rng(42);
+    for(var i=0;i<140;i++){
+      ctx.globalAlpha=.25+r()*.75;ctx.fillStyle="#dfe4ff";
+      var s=r()<.08?2:1;ctx.fillRect(r()*c.width,r()*c.height,s,s);
+    }
+  }
+  draw();addEventListener("resize",draw);
+})();
+
+/* ---------- steps UI ---------- */
+function setStep(n){
+  for(var i=1;i<=4;i++){
+    var el=$("step"+i);
+    el.className="step"+(i<n?" done":i===n?" on":"");
+  }
+}
+
+/* ---------- sign grid ---------- */
+var grid=$("signGrid");
+SIGNS.forEach(function(s){
+  var b=document.createElement("button");
+  b.className="sign";b.setAttribute("role","option");b.dataset.id=s.id;
+  b.innerHTML='<div class="glyph">'+s.glyph+'</div><div class="name">'+s.name+'</div><div class="range">'+s.range+'</div>';
+  b.addEventListener("click",function(){selectSign(s);});
+  grid.appendChild(b);
+});
+
+function selectSign(sign){
+  state.sign=sign;
+  Array.prototype.forEach.call(grid.children,function(el){
+    el.classList.toggle("sel",el.dataset.id===sign.id);
+  });
+  try{localStorage.setItem("wedgeA_sign",sign.id);}catch(e){}
+  track("sign_pick",{sign:sign.id});
+  showFortune(sign);
+}
+
+function showFortune(sign){
+  var r=rng(hashStr(todayKey()+"|fortune|"+sign.id));
+  var dims=[["爱情",55+Math.floor(r()*45)],["事业",55+Math.floor(r()*45)],
+            ["财运",50+Math.floor(r()*50)],["健康",55+Math.floor(r()*45)]];
+  var score=Math.round(dims.reduce(function(a,d){return a+d[1];},0)/4);
+  var text=pick(r,FORTUNE_OPEN)+"。"+pick(r,FORTUNE_MID)+"。";
+  state.fortune={score:score,dims:dims,text:text,
+    color:pick(r,COLORS),food:pick(r,FOODS),dir:pick(r,DIRS),
+    lucky:1+Math.floor(r()*9)};
+
+  $("fortuneTitle").textContent=sign.glyph+" "+sign.name+" · 今日运势";
+  var d=new Date();
+  $("fortuneSub").textContent=(d.getMonth()+1)+"月"+d.getDate()+"日 · "+sign.element+"象星座 · 每日更新";
+  $("scoreNum").textContent=score;
+  $("ringArc").style.transition="stroke-dashoffset 1s ease";
+  requestAnimationFrame(function(){
+    $("ringArc").style.strokeDashoffset=String(226*(1-score/100));
+  });
+  $("meters").innerHTML=dims.map(function(d){
+    return '<div class="meter"><span>'+d[0]+'</span><div class="bar"><i style="width:'+d[1]+'%"></i></div><span>'+d[1]+'</span></div>';
+  }).join("");
+  $("fortuneText").textContent=text;
+  $("fortuneTags").innerHTML=
+    '<span class="tag">幸运色 <b>'+state.fortune.color+'</b></span>'+
+    '<span class="tag">幸运数字 <b>'+state.fortune.lucky+'</b></span>'+
+    '<span class="tag">幸运方位 <b>'+state.fortune.dir+'</b></span>'+
+    '<span class="tag">宜吃 <b>'+state.fortune.food+'</b></span>';
+  $("fortuneCard").classList.remove("hidden");
+  $("adNative").classList.remove("hidden");
+  $("tarotCard").classList.remove("hidden");
+  setStep(2);
+  track("fortune_view",{sign:sign.id,score:score});
+  $("fortuneCard").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+/* ---------- tarot ---------- */
+var tarotDrawn=false;
+function drawTarot(){
+  if(tarotDrawn||!state.sign)return;
+  tarotDrawn=true;
+  var r=rng(hashStr(todayKey()+"|tarot|"+state.sign.id));
+  var card=TAROT[Math.floor(r()*TAROT.length)];
+  var reversed=r()<0.22;
+  state.tarot={num:card[0],name:card[1],symbol:card[2],kw:card[3],read:card[4],reversed:reversed};
+  $("tarotNum").textContent=card[0];
+  $("tarotSymbol").textContent=card[2];
+  $("tarotSymbol").style.transform=reversed?"rotate(180deg)":"";
+  $("tarotName").textContent=card[1]+(reversed?" · 逆位":"");
+  $("tarotKw").textContent=card[3];
+  $("tarotCardEl").classList.add("flipped");
+  setTimeout(function(){
+    var read=$("tarotRead");
+    read.innerHTML='<span class="pos">'+card[1]+(reversed?"（逆位）":"")+'：</span>'+
+      (reversed?"这张牌的能量今天有些受阻，先处理卡点本身，不要硬推。":"")+card[4];
+    read.classList.remove("hidden");
+    $("starCard").classList.remove("hidden");
+    setStep(3);
+    $("starCard").scrollIntoView({behavior:"smooth",block:"start"});
+  },650);
+  track("tarot_draw",{card:card[1],reversed:reversed});
+}
+$("tarotCardEl").addEventListener("click",drawTarot);
+$("tarotCardEl").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();drawTarot();}});
+
+/* ---------- star sign ---------- */
+var signTorn=false;
+function tearSign(){
+  if(signTorn||!state.sign)return;
+  signTorn=true;
+  var r=rng(hashStr(todayKey()+"|verse|"+state.sign.id));
+  var v=VERSES[Math.floor(r()*VERSES.length)];
+  state.verse={level:v[0],verse:v[1],explain:v[2]};
+  $("signLevel").textContent=v[0];
+  $("signVerse").innerHTML=v[1].replace("\n","<br>");
+  $("signExplain").textContent=v[2];
+  $("signClosed").classList.add("hidden");
+  $("signOpen").classList.remove("hidden");
+  track("sign_tear",{level:v[0]});
+  setTimeout(showSummary,700);
+}
+$("signPaper").addEventListener("click",tearSign);
+$("signPaper").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tearSign();}});
+
+/* ---------- summary + share canvas ---------- */
+function showSummary(){
+  completeToday();
+  setStep(4);
+  var s=loadStreak();
+  $("summarySub").textContent="已连续打卡 "+(s.streak||1)+" 天。把今天的结果发给朋友，看看谁的运势更旺。";
+  $("summaryList").innerHTML=
+    "<div><span>星座</span><b>"+state.sign.glyph+" "+state.sign.name+"</b></div>"+
+    "<div><span>综合指数</span><b>"+state.fortune.score+" / 100</b></div>"+
+    "<div><span>每日塔罗</span><b>"+state.tarot.name+(state.tarot.reversed?" · 逆位":"")+"</b></div>"+
+    "<div><span>今日星签</span><b>"+state.verse.level+"</b></div>"+
+    "<div><span>幸运色 / 数字</span><b>"+state.fortune.color+" · "+state.fortune.lucky+"</b></div>";
+  $("summaryCard").classList.remove("hidden");
+  $("adRewarded").classList.remove("hidden");
+  drawShare();
+  $("summaryCard").scrollIntoView({behavior:"smooth",block:"start"});
+  track("ritual_complete",{sign:state.sign.id});
+}
+
+function drawShare(){
+  var c=$("shareCanvas"),ctx=c.getContext("2d"),W=c.width,H=c.height;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#1d2447");g.addColorStop(.6,"#12172e");g.addColorStop(1,"#0b0e1d");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  var r=rng(7);ctx.fillStyle="#dfe4ff";
+  for(var i=0;i<110;i++){ctx.globalAlpha=.2+r()*.8;ctx.fillRect(r()*W,r()*H,r()<.08?3:2,2);}
+  ctx.globalAlpha=1;
+  ctx.strokeStyle="rgba(232,196,118,.65)";ctx.lineWidth=2;
+  ctx.strokeRect(28,28,W-56,H-56);
+  ctx.textAlign="center";
+  var d=new Date();
+  ctx.fillStyle="#e8c476";ctx.font="28px sans-serif";
+  ctx.fillText((d.getMonth()+1)+" 月 "+d.getDate()+" 日 · 每日运势",W/2,105);
+  ctx.fillStyle="#eef0ff";ctx.font="bold 64px sans-serif";
+  ctx.fillText(state.sign.glyph+" "+state.sign.name,W/2,195);
+  ctx.font="bold 120px sans-serif";ctx.fillStyle="#e8c476";
+  ctx.fillText(String(state.fortune.score),W/2,345);
+  ctx.font="26px sans-serif";ctx.fillStyle="#a7add6";
+  ctx.fillText("今日综合指数 / 100",W/2,392);
+  ctx.fillStyle="#eef0ff";ctx.font="30px sans-serif";
+  wrapText(ctx,state.fortune.text,W/2,462,W-150,46);
+  ctx.fillStyle="#e58bb1";ctx.font="bold 34px sans-serif";
+  ctx.fillText("塔罗 · "+state.tarot.name+(state.tarot.reversed?"（逆位）":""),W/2,640);
+  ctx.fillStyle="#a7add6";ctx.font="26px sans-serif";
+  ctx.fillText(state.tarot.kw,W/2,685);
+  ctx.fillStyle="#e8c476";ctx.font="bold 34px sans-serif";
+  ctx.fillText("星签 · "+state.verse.level,W/2,765);
+  ctx.fillStyle="#eef0ff";ctx.font="28px sans-serif";
+  var lines=state.verse.verse.split("\n");
+  ctx.fillText(lines[0],W/2,815);
+  if(lines[1])ctx.fillText(lines[1],W/2,860);
+  /* brand watermark */
+  ctx.fillStyle="rgba(232,196,118,.9)";ctx.font="bold 26px sans-serif";
+  ctx.fillText("AppLink 每日运势 · dellai.xyz",W/2,945);
+  ctx.fillStyle="rgba(167,173,214,.8)";ctx.font="21px sans-serif";
+  ctx.fillText("扫码/打开链接，测测你今天的运势",W/2,978-14);
+}
+function wrapText(ctx,text,x,y,maxW,lh){
+  var chars=text.split(""),line="",yy=y;
+  for(var i=0;i<chars.length;i++){
+    var test=line+chars[i];
+    if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,yy);line=chars[i];yy+=lh;}
+    else line=test;
+  }
+  if(line)ctx.fillText(line,x,yy);
+  return yy;
+}
+
+$("downloadBtn").addEventListener("click",function(){
+  track("share_click",{method:"download"});
+  var a=document.createElement("a");
+  a.download="每日运势-"+state.sign.name+"-"+todayKey()+".png";
+  a.href=$("shareCanvas").toDataURL("image/png");
+  a.click();
+  toast("分享图已保存，去发给朋友吧");
+});
+$("copyBtn").addEventListener("click",function(){
+  track("share_click",{method:"copy"});
+  var text="我今天的"+state.sign.name+"运势指数 "+state.fortune.score+"，塔罗抽到「"+
+    state.tarot.name+"」，星签是"+state.verse.level+"。你今天运势如何？来测测：https://dellai.xyz/tool/fortune.html";
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){toast("分享文案已复制");},
+      function(){toast("复制失败，请长按手动复制");});
+  }else toast("当前浏览器不支持自动复制");
+});
+document.querySelectorAll("[data-track]").forEach(function(el){
+  el.addEventListener("click",function(){track("unlock_click",{target:el.dataset.track});});
+});
+
+/* ---------- init ---------- */
+(function(){
+  var d=new Date(),week=["日","一","二","三","四","五","六"][d.getDay()];
+  $("todayLabel").textContent=d.getFullYear()+" 年 "+(d.getMonth()+1)+" 月 "+d.getDate()+" 日 · 星期"+week;
+  renderStreak();
+  track("visit",{});
+  try{ var _lv=localStorage.getItem("wedgeA_last_visit"); if(_lv && _lv!==todayKey()) track("return_next_day",{last:_lv}); localStorage.setItem("wedgeA_last_visit",todayKey()); }catch(e){}
+  var saved=null;
+  try{saved=localStorage.getItem("wedgeA_sign");}catch(e){}
+  if(saved){
+    var sign=SIGNS.filter(function(s){return s.id===saved;})[0];
+    if(sign){selectSign(sign);toast("欢迎回来，已为你延续"+sign.name+"的仪式");}
+  }
+})();
+</script>
+
+<div id="applink-nav" style="min-height:0"></div>
+<script src="/nav.js?v=1f826c36d0"></script>
+<script src="/track.js?v=5773570764" data-app="fortune" defer></script>
+<script src="/pub_sdk.js?v=d1e048a536"></script>
+<script>
+/* 平台数据引擎驱动埋点：与 tarot.html 同模式——页面只报 placement 名，单元由 /api/publisher/boot 下发 */
+(function bootAds(){
+  var TR={};
+  try{
+    var want=['fortune_deep_unlock','fortune_native'];
+    var PUB=new URLSearchParams(location.search).get('pub')||location.hostname;
+    fetch('/api/publisher/boot?domain='+encodeURIComponent(PUB)+'&placements='+want.join(','))
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(!d||!d.ok)return;
+        TR=d.placements||{};
+        var t=setInterval(function(){
+          if(window['平台']&&window['平台'].configure&&window['平台'].defineSlot){
+            clearInterval(t);
+            window['平台'].configure({apiKey:d.publishable_key||'',rewardUrl:'/api/astro/reward'});
+            var ids=[];
+            document.querySelectorAll('.al-slot[data-placement]').forEach(function(el){
+              var p=TR[el.getAttribute('data-placement')];
+              if(!p||!p.ad_unit_id||el.getAttribute('data-defined'))return;
+              el.setAttribute('data-defined','1');
+              var s=window['平台'].defineSlot(el,{format:p.format||'native',adUnit:p.ad_unit_id,
+                cat:el.getAttribute('data-cat')||'astrology',geo:el.getAttribute('data-geo')||'CN',floor:0,
+                placement:el.getAttribute('data-placement')||'',productKey:p.product_key||''});
+              if(s&&s.id)ids.push(s.id);
+            });
+            if(ids.length)window['平台'].refresh(ids);
+          }
+        },300);
+        setTimeout(function(){clearInterval(t);},10000);
+      }).catch(function(){});
+  }catch(e){}
+  var btn=document.getElementById('deepUnlockBtn');
+  if(btn)btn.addEventListener('click',function(){
+    track('unlock_click',{target:'deep_rewarded'});
+    var unit=(TR.fortune_deep_unlock||{}).ad_unit_id;
+    function go(){ document.querySelector('.deep').scrollIntoView({behavior:'smooth',block:'center'}); }
+    if(unit&&window['平台']&&window['平台'].showRewarded){
+      window['平台'].showRewarded({adUnit:unit,placement:'fortune_deep_unlock'})
+        .then(function(r){ track('fortune_deep_unlocked',{via:r&&r.granted?'rewarded':'nofill'}); go(); })
+        .catch(go);
+    }else go();
+  });
+})();
+</script>
+</body>
+</html>

@@ -4075,7 +4075,14 @@ app.use('/astro', (req, res) => {
 // 实测来源：verify_real_ads 探到 3 个形态落地页 404（素材落地页已就地改到 /tool/astro/，本条兜住存量外链）。
 app.use('/tool/astro.html', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
-  res.redirect(301, '/tool/astro/');
+  res.redirect(301, '/tool/fortune.html'); // 楔子 A：直达合并页，避免经 /tool/astro/ 二跳
+});
+// 楔子 A（2026-12-25）：5 个命理入口合并为「每日运势」/tool/fortune.html。
+// 塔罗 / 星签 / 星座站首页 301 到合并页保住 SEO 权重；旧文件保留不删（回滚只需撤本段）。
+// 注意只重定向精确路径：/tool/astro/<sign>.html 等 12 星座子页继续独立存在吃长尾。
+app.get(['/tool/tarot.html', '/tool/star-cal.html', '/tool/astro', '/tool/astro/', '/tool/astro/index.html'], (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.redirect(301, '/tool/fortune.html');
 });
 // 2026-10-28：媒体演示按行业惯例更名 Publisher（媒体→开发者）；旧链接 301 保住权重
 app.use('/media-demo.html', (req, res) => {
