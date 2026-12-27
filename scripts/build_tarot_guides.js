@@ -7,7 +7,10 @@
  *   五个领域正逆位 / 牌阵位置 / 牌际组合 / 常见误读 / 自问清单 / 常见问题），约 2,500–3,000 字；
  *   新增牌阵页（scripts/tarot/spreads/）；索引页补「愚人之旅」与牌阵入口。
  *   没有深度数据的牌仍按 v1 模板输出，字节与此前已提交的页面一致（不会因为重跑而改动）。
- * 牌义口径：标准韦特塔罗公共牌义，牌名与 /tool/tarot.html 的 ARCANA 库同名对齐。
+ * v3（2026-12-27 免费产品合并后打通）：抽牌入口统一指「每日运势」/daily-fortune.html——旧 /tool/tarot.html 已 301
+ *   （且跳转会丢 utm），按钮不再走它。文案按合并后的真实玩法写：选星座 → 当天固定抽出三牌阵（过去 / 现在 / 建议，
+ *   78 张全牌库、含正逆位）→ 翻开的牌可点进牌义详解；没有「输入问题让 AI 解读塔罗」这一步，别把旧文案写回去。
+ * 牌义口径：标准韦特塔罗公共牌义，大牌的牌名与 scripts/tarot/deck.json（每日运势的牌库，经 sync_tarot_deck.js 进引擎）同名对齐。
  * 运行：node scripts/build_tarot_guides             写出全部页面
  *       node scripts/build_tarot_guides --check     只比对不写；有页面与数据不一致时退出码 1
  *       TAROT_OUT_DIR=<空目录> node scripts/build_tarot_guides   输出到别处（不含其他会话的未提交行）
@@ -36,6 +39,11 @@ const ver = (f) => crypto.createHash('md5').update(fs.readFileSync(path.join(PUB
 const NAVV = ver('nav.js');
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* 抽牌入口（v3）：全部指向合并后的「每日运势」。utm 沿用站内内容页 → 产品页的既有口径（guide / tarot_<页面> / tarot_series），
+ * 后台能把「从牌义页进来」和其它入口分开看。 */
+const FORTUNE_URL = (medium) => `/daily-fortune.html?utm_source=guide&utm_medium=${medium}&utm_campaign=tarot_series`;
+const TRY_TEXT = '牌义是公共知识，放进当天的牌局里才看得出它的意思。「每日运势」免费免注册：选好星座，当天固定抽出一组三牌阵（过去 / 现在 / 建议，78 张全牌库、含正逆位），翻开的牌可以直接点回这里看详解；隔天自动换一组。';
 
 /* 22 张大阿卡纳：韦特标准牌义。up/re = 正逆位短句（与 tarot.html ARCANA 同源对齐）；
  * body = 详解扩写；三场景 = 可摘录的单句结论；advice = 今日可执行建议。 */
@@ -72,7 +80,7 @@ function page(c, prev, next) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(c.name)}塔罗牌义详解：正位与逆位（含事业感情财富指引）</title>
-<meta name="description" content="${esc(c.name)}（${c.sym}，大阿卡纳第 ${c.num} 号）正位牌义「${c.up}」，逆位「${c.re}」。含事业/感情/财富三场景解读、今日建议与常见问题。免费 AI 塔罗可当日实测。">
+<meta name="description" content="${esc(c.name)}（${c.sym}，大阿卡纳第 ${c.num} 号）正位牌义「${c.up}」，逆位「${c.re}」。含事业/感情/财富三场景解读、今日建议与常见问题。可在「每日运势」里抽今日三牌阵对照牌义。">
 <link rel="canonical" href="${WWW}/guide/tarot/${c.slug}.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="${esc(c.name)}塔罗牌义详解：正位与逆位">
@@ -140,14 +148,14 @@ function page(c, prev, next) {
   ${faqHtml}
 
   <h2>亲手抽一次试试</h2>
-  <p>牌义是公共知识，但解读只有结合你的问题才有意思。AppLink 的 AI 塔罗免费免注册：每日一抽当天固定，AI 结合你的问题生成结构化解读。</p>
-  <p><a class="cta" href="/tool/tarot.html?utm_source=guide&utm_medium=tarot_${c.slug}&utm_campaign=tarot_series">🔮 抽今日牌（免注册） →</a></p>
+  <p>${esc(TRY_TEXT)}</p>
+  <p><a class="cta" href="${FORTUNE_URL('tarot_' + c.slug)}"> 抽今日三牌阵（免注册） →</a></p>
 
   <div class="pnrow">
   ${navHtml}
   </div>
 
-  <p class="fine">牌义口径：标准韦特塔罗大阿卡纳公共牌义体系；页面由 AppLink 塔罗系列生成，与在线工具的 22 张牌库一一对应。塔罗解读仅供娱乐与自我觉察，不构成任何决策建议。</p>
+  <p class="fine">牌义口径：标准韦特塔罗大阿卡纳公共牌义体系；页面由 AppLink 塔罗牌义库生成，牌名与「每日运势」的 78 张牌库一一对应。塔罗解读仅供娱乐与自我觉察，不构成任何决策建议。</p>
   <div data-house-ad="1"></div>
 </div>
 ${tailScripts({ house: true, cta: true })}
@@ -376,8 +384,8 @@ ${domainRows}
   </ol>
   <div class="advice"><b>今日建议：</b>${esc(c.advice)}</div>
   <div class="try">
-    <p>牌义是公共知识，解读只有结合你的问题才有意思。AppLink 的 AI 塔罗免费免注册：每日一抽当天固定，AI 结合你的问题生成结构化解读。</p>
-    <a class="cta" href="/tool/tarot.html?utm_source=guide&utm_medium=tarot_${c.slug}&utm_campaign=tarot_series">🔮 带着我的问题抽一次（免注册） →</a>
+    <p>${esc(TRY_TEXT)}</p>
+    <a class="cta" href="${FORTUNE_URL('tarot_' + c.slug)}"> 抽今日三牌阵（免注册） →</a>
   </div>
 
   <h2 id="faq">常见问题</h2>
@@ -389,7 +397,7 @@ ${domainRows}
     <a class="pn" href="/guide/tarot/${c.nextSlug}.html">${esc(c.nextName)} →</a>
   </div>
 
-  <p class="fine">牌义口径：标准韦特塔罗公共牌义体系；牌名与在线工具的牌库同名对齐。本文为原创编写，更新于 ${esc(d.updated)}。塔罗解读仅供娱乐与自我觉察，不构成任何决策建议。</p>
+  <p class="fine">牌义口径：标准韦特塔罗公共牌义体系；牌名与「每日运势」的 78 张牌库同名对齐。本文为原创编写，更新于 ${esc(d.updated)}。塔罗解读仅供娱乐与自我觉察，不构成任何决策建议。</p>
   <div data-house-ad="1"></div>
 </div>
 ${tailScripts({ house: true, cta: true })}
@@ -512,8 +520,8 @@ ${varRows}
   ${faqHtml}
 
   <div class="try">
-    <p>在线工具已经内置「三牌阵 · 过去 / 现在 / 未来」：选好阵型、写下问题、抽牌，AI 结合你的问题生成解读，免费免注册。</p>
-    <a class="cta" href="/tool/tarot.html?utm_source=guide&utm_medium=tarot_spread_${s.slug}&utm_campaign=tarot_series">🔮 在线抽一次三牌阵（免注册） →</a>
+    <p>「每日运势」里已经内置三牌阵，免费免注册：选好星座，当天固定抽出「过去 / 现在 / 建议」三张（78 张全牌库、含正逆位）。前两个位置的读法与本页完全相同；第三张把「未来」换成「建议」——不预测会怎样，只给今天就能做的一步。想按本页的「过去 / 现在 / 未来」来练，把第三张当未来位读即可。</p>
+    <a class="cta" href="${FORTUNE_URL('tarot_spread_' + s.slug)}"> 抽今日三牌阵（免注册） →</a>
   </div>
 
   <div class="pnrow">
@@ -609,7 +617,7 @@ function main() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>塔罗 22 张大牌牌义大全：正位逆位速查（大阿卡纳系列）</title>
-<meta name="description" content="22 张大阿卡纳塔罗牌义速查：愚人到世界的正位、逆位核心含义与今日建议，逐张详解页导航。附愚人之旅与三牌阵读法。免费 AI 塔罗可当日实测对照。">
+<meta name="description" content="22 张大阿卡纳塔罗牌义速查：愚人到世界的正位、逆位核心含义与今日建议，逐张详解页导航。附愚人之旅与三牌阵读法；可在「每日运势」里抽今日三牌阵对照牌义。">
 <link rel="canonical" href="${WWW}/guide/tarot/index.html">
 ${ld({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: '塔罗 22 张大牌牌义大全', url: `${WWW}/guide/tarot/index.html`, inLanguage: 'zh-CN',
   isPartOf: { '@type': 'WebSite', name: 'AppLink', url: `${WWW}/` },
@@ -670,7 +678,7 @@ ${breadcrumbLd([['免费产品', `${WWW}/free-tools.html`], ['AI 塔罗指南', 
     <a class="lk" href="/guide/ai-tarot.html"><b>🔮 AI 塔罗是什么</b><span>原理、玩法、与真人占卜的区别——抽牌前先弄清它能回答什么</span></a>
   </div>
 
-  <p><a class="cta" href="/tool/tarot.html?utm_source=guide&utm_medium=tarot_index&utm_campaign=tarot_series">🔮 先抽一张今日牌（免注册） →</a></p>
+  <p><a class="cta" href="${FORTUNE_URL('tarot_index')}">🔮 抽今日三牌阵（免注册） →</a></p>
   <p style="font-size:12.5px;color:var(--mut);margin-top:26px;border-top:1px solid var(--line);padding-top:14px">牌义口径：标准韦特塔罗大阿卡纳公共牌义体系；塔罗解读仅供娱乐与自我觉察，不构成任何决策建议。</p>
   <div data-house-ad="1"></div>
 </div>
