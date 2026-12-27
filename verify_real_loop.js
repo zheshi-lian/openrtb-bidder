@@ -85,7 +85,8 @@ async function call(p, method, body, token) {
   const winAdv = String((bid && bid.ext && bid.ext.advertiser) || A_ADV);
   const [[balAfter]] = await pool.query('SELECT balance_micros FROM adv_balance WHERE advertiser=?', [winAdv]);
   const balBefore = { balance_micros: balBeforeMap[winAdv] != null ? balBeforeMap[winAdv] : Number(balAfter.balance_micros) };
-  ok('胜出行落库且 billable=1/is_test=0', !!w && Number(w.billable) === 1 && Number(w.is_test) === 0);
+  // 本脚本对 /ssp/bid 带 x-test-write（见上方请求头），所以落库的胜出行 is_test=1（生产报表据此排除）——断言按这个口径写。
+  ok('胜出行落库且 billable=1/is_test=1（测试写入）', !!w && Number(w.billable) === 1 && Number(w.is_test) === 1);
   ok('账本扣费金额 > 0', !!lg && Number(lg.charge_micros) > 0,
     'charge=' + (lg && lg.charge_micros) + ' insufficient=' + (lg && lg.insufficient) +
     ' win_price_micros=' + (w && w.price_micros) + ' 扣费方=' + winAdv +

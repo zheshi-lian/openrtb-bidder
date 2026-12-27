@@ -2454,6 +2454,10 @@ async function init() {
     // 竞价热路径内存快照 + 倒排索引（去 DB/redis，冲 <10ms）：后台批量预计算候选 campaign 及其各维度数据
     try { campaignStore.start({ pool, brandSafety, pacing, todaySpend, perfFactor }); }
     catch (e) { console.error('[init] campaignStore 启动失败：' + e.message); }
+    // 成交路径热表保活（2026-12-27）：成交请求要读写的几十张小表及其索引常驻数据库缓冲池——被挤出后每笔成交都要回机械盘随机读页，
+    // 实测单次 10–110ms；靠真实成交回温要几百笔。这里每分钟扫一遍把它们读回来并排到缓冲池最前。详见 hot_cache.js。
+    try { require('./hot_cache').start({ pool }); }
+    catch (e) { console.error('[init] hot_cache 启动失败：' + e.message); }
     console.log('[platform] 信任层/节奏/计费/品牌安全/身份图谱/归因/创意自动化/ML/竞价工程 已就绪');
   } catch (e) { console.error('init', e.message); }
 }
