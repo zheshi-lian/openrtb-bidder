@@ -44,20 +44,91 @@
     { n: '丁香粉', h: '#f0abfc' }, { n: '橄榄绿', h: '#bef264' }, { n: '香槟金', h: '#fde68a' }
   ];
 
-  // 22 张大阿卡纳：三牌阵（过去 / 现在 / 建议）确定性抽取，含正逆位
+  // 78 张全牌库（22 大阿卡纳 + 56 小阿卡纳）：三牌阵（过去 / 现在 / 建议）确定性抽取，含正逆位。
+  // 由 scripts/sync_tarot_deck.js 按 scripts/tarot/deck.json 生成，勿手改。
+  // page=1 表示这张牌已有牌义页（/guide/tarot/<slug>.html）——只有带它的牌，翻开时才给出「牌义详解」链接。
+  // @tarot-deck-begin
   var TAROT = [
-    { n: '愚者', up: '轻装启程', rev: '别冲动跳坑' }, { n: '魔术师', up: '资源齐备', rev: '别高估手牌' },
-    { n: '女祭司', up: '先听直觉', rev: '别忽略信号' }, { n: '皇后', up: '滋养与丰盛', rev: '先照顾自己' },
-    { n: '皇帝', up: '立规矩', rev: '别硬扛控制' }, { n: '教皇', up: '借经验', rev: '可换条路' },
-    { n: '恋人', up: '真诚选择', rev: '先对齐价值' }, { n: '战车', up: '定向推进', rev: '慢下来校准' },
-    { n: '力量', up: '温柔有力', rev: '别耗尽自己' }, { n: '隐者', up: '留白独处', rev: '别把自己关起来' },
-    { n: '命运之轮', up: '顺势而为', rev: '抓住可控项' }, { n: '正义', up: '公平结算', rev: '别预设结论' },
-    { n: '倒吊人', up: '换个视角', rev: '别白等' }, { n: '死神', up: '果断收尾', rev: '别拖着旧事' },
-    { n: '节制', up: '调和节奏', rev: '别走极端' }, { n: '恶魔', up: '看清执念', rev: '松一松枷锁' },
-    { n: '高塔', up: '破而后立', rev: '提前补漏' }, { n: '星星', up: '恢复信心', rev: '别急着否定' },
-    { n: '月亮', up: '核实信息', rev: '迷雾会散' }, { n: '太阳', up: '明朗展开', rev: '别用力过头' },
-    { n: '审判', up: '重新评估', rev: '别反复自责' }, { n: '世界', up: '阶段收口', rev: '差最后一步' }
+    { n: '愚人', up: '轻装启程', rev: '别冲动跳坑', slug: 'yuren', page: 1 },
+    { n: '魔术师', up: '资源齐备', rev: '别高估手牌', slug: 'moshishi', page: 1 },
+    { n: '女祭司', up: '先听直觉', rev: '别忽略信号', slug: 'nvjisi', page: 1 },
+    { n: '皇后', up: '滋养与丰盛', rev: '先照顾自己', slug: 'huanghou', page: 1 },
+    { n: '皇帝', up: '立规矩', rev: '别硬扛控制', slug: 'huangdi', page: 1 },
+    { n: '教皇', up: '借经验', rev: '可换条路', slug: 'jiaohuang', page: 1 },
+    { n: '恋人', up: '真诚选择', rev: '先对齐价值', slug: 'lianren', page: 1 },
+    { n: '战车', up: '定向推进', rev: '慢下来校准', slug: 'zhanche', page: 1 },
+    { n: '力量', up: '温柔有力', rev: '别耗尽自己', slug: 'liliang', page: 1 },
+    { n: '隐士', up: '留白独处', rev: '别把自己关起来', slug: 'yinshi', page: 1 },
+    { n: '命运之轮', up: '顺势而为', rev: '抓住可控项', slug: 'mingyunzhilun', page: 1 },
+    { n: '正义', up: '公平结算', rev: '别预设结论', slug: 'zhengyi', page: 1 },
+    { n: '倒吊人', up: '换个视角', rev: '别白等', slug: 'daodiaoren', page: 1 },
+    { n: '死神', up: '果断收尾', rev: '别拖着旧事', slug: 'sishen', page: 1 },
+    { n: '节制', up: '调和节奏', rev: '别走极端', slug: 'jiezhi', page: 1 },
+    { n: '恶魔', up: '看清执念', rev: '松一松枷锁', slug: 'emo', page: 1 },
+    { n: '高塔', up: '破而后立', rev: '提前补漏', slug: 'gao', page: 1 },
+    { n: '星星', up: '恢复信心', rev: '别急着否定', slug: 'xingxing', page: 1 },
+    { n: '月亮', up: '核实信息', rev: '迷雾会散', slug: 'yueliang', page: 1 },
+    { n: '太阳', up: '明朗展开', rev: '别用力过头', slug: 'taiyang', page: 1 },
+    { n: '审判', up: '重新评估', rev: '别反复自责', slug: 'shenpan', page: 1 },
+    { n: '世界', up: '阶段收口', rev: '差最后一步', slug: 'shijie', page: 1 },
+    { n: '权杖一', up: '点火启动', rev: '火苗别熄', slug: 'quanhang-yi' },
+    { n: '权杖二', up: '规划再出手', rev: '别只站着想', slug: 'quanhang-er' },
+    { n: '权杖三', up: '放眼更远', rev: '别目光短浅', slug: 'quanhang-san' },
+    { n: '权杖四', up: '稳住阵脚', rev: '别急着庆祝', slug: 'quanhang-si' },
+    { n: '权杖五', up: '良性竞争', rev: '别硬碰硬', slug: 'quanhang-wu' },
+    { n: '权杖六', up: '乘胜前进', rev: '别得意太早', slug: 'quanhang-liu' },
+    { n: '权杖七', up: '守住立场', rev: '别以一敌十', slug: 'quanhang-qi' },
+    { n: '权杖八', up: '快马加鞭', rev: '别同时开太多线', slug: 'quanhang-ba' },
+    { n: '权杖九', up: '再撑一下', rev: '别硬扛到崩', slug: 'quanhang-jiu' },
+    { n: '权杖十', up: '责任在肩', rev: '学会放下一些', slug: 'quanhang-shi' },
+    { n: '权杖侍从', up: '带着好奇出发', rev: '别三分钟热度', slug: 'quanhang-shicong' },
+    { n: '权杖骑士', up: '冲劲十足', rev: '有勇也要有谋', slug: 'quanhang-qishi' },
+    { n: '权杖王后', up: '自信有光', rev: '别太要强', slug: 'quanhang-wanghou' },
+    { n: '权杖国王', up: '有魄力有远见', rev: '别独断', slug: 'quanhang-guowang' },
+    { n: '圣杯一', up: '心动与新生', rev: '情感别堵住', slug: 'shengbei-yi' },
+    { n: '圣杯二', up: '彼此吸引', rev: '关系失衡了', slug: 'shengbei-er' },
+    { n: '圣杯三', up: '朋友相聚', rev: '别热闹过了头', slug: 'shengbei-san' },
+    { n: '圣杯四', up: '留意新机会', rev: '别冷落眼前', slug: 'shengbei-si' },
+    { n: '圣杯五', up: '失去里仍有留下', rev: '别只盯着失去', slug: 'shengbei-wu' },
+    { n: '圣杯六', up: '温暖回忆', rev: '别困在过去', slug: 'shengbei-liu' },
+    { n: '圣杯七', up: '选项很多', rev: '先挑一个', slug: 'shengbei-qi' },
+    { n: '圣杯八', up: '离开不合适的', rev: '该走却没走', slug: 'shengbei-ba' },
+    { n: '圣杯九', up: '心想事成', rev: '别只看表面', slug: 'shengbei-jiu' },
+    { n: '圣杯十', up: '阖家圆满', rev: '别把和气当当然', slug: 'shengbei-shi' },
+    { n: '圣杯侍从', up: '心意抵达', rev: '别太敏感', slug: 'shengbei-shicong' },
+    { n: '圣杯骑士', up: '浪漫邀约', rev: '别只有承诺', slug: 'shengbei-qishi' },
+    { n: '圣杯王后', up: '温柔共情', rev: '别让情绪淹没人', slug: 'shengbei-wanghou' },
+    { n: '圣杯国王', up: '沉稳包容', rev: '别把情绪憋着', slug: 'shengbei-guowang' },
+    { n: '宝剑一', up: '看清真相', rev: '话别说太伤', slug: 'baojian-yi' },
+    { n: '宝剑二', up: '做出取舍', rev: '别再回避', slug: 'baojian-er' },
+    { n: '宝剑三', up: '允许难过', rev: '别反复揭疤', slug: 'baojian-san' },
+    { n: '宝剑四', up: '好好休息', rev: '别躺平太久', slug: 'baojian-si' },
+    { n: '宝剑五', up: '赢也要看代价', rev: '别为赢伤人', slug: 'baojian-wu' },
+    { n: '宝剑六', up: '渡过去', rev: '行李还没放下', slug: 'baojian-liu' },
+    { n: '宝剑七', up: '用点巧劲', rev: '别自作聪明', slug: 'baojian-qi' },
+    { n: '宝剑八', up: '束缚是暂时的', rev: '别自己困住自己', slug: 'baojian-ba' },
+    { n: '宝剑九', up: '担心多过事实', rev: '别自己吓自己', slug: 'baojian-jiu' },
+    { n: '宝剑十', up: '到底就该转身', rev: '别硬撑到底', slug: 'baojian-shi' },
+    { n: '宝剑侍从', up: '保持警惕', rev: '别口无遮拦', slug: 'baojian-shicong' },
+    { n: '宝剑骑士', up: '直奔目标', rev: '别横冲直撞', slug: 'baojian-qishi' },
+    { n: '宝剑王后', up: '清醒看事', rev: '别太尖锐', slug: 'baojian-wanghou' },
+    { n: '宝剑国王', up: '理性决断', rev: '别太冷酷', slug: 'baojian-guowang' },
+    { n: '星币一', up: '务实的新机会', rev: '别错失眼前', slug: 'xingbi-yi' },
+    { n: '星币二', up: '灵活调度', rev: '别什么都想兼顾', slug: 'xingbi-er' },
+    { n: '星币三', up: '合作出活', rev: '别单打独斗', slug: 'xingbi-san' },
+    { n: '星币四', up: '守住已有', rev: '别抓太紧', slug: 'xingbi-si' },
+    { n: '星币五', up: '困难会过去', rev: '别硬撑不求援', slug: 'xingbi-wu' },
+    { n: '星币六', up: '给与拿都大方', rev: '别计较着给', slug: 'xingbi-liu' },
+    { n: '星币七', up: '耐心等收成', rev: '别半途放弃', slug: 'xingbi-qi' },
+    { n: '星币八', up: '一门深入', rev: '别只求快', slug: 'xingbi-ba' },
+    { n: '星币九', up: '自给自足', rev: '别只靠物质', slug: 'xingbi-jiu' },
+    { n: '星币十', up: '长期稳定', rev: '别只谈钱不谈情', slug: 'xingbi-shi' },
+    { n: '星币侍从', up: '好好学门手艺', rev: '别眼高手低', slug: 'xingbi-shicong' },
+    { n: '星币骑士', up: '一步一个脚印', rev: '别停着不动', slug: 'xingbi-qishi' },
+    { n: '星币王后', up: '把日子过舒坦', rev: '别忽略自己', slug: 'xingbi-wanghou' },
+    { n: '星币国王', up: '稳健经营', rev: '别只看账面', slug: 'xingbi-guowang' }
   ];
+  // @tarot-deck-end
 
   var LUCKY_HOURS = ['09:00–11:00', '11:00–13:00', '14:00–16:00', '16:00–18:00', '19:00–21:00', '21:00–23:00'];
   var LUCKY_DIRS = ['东', '南', '西', '北', '东南', '西南', '东北', '西北'];
@@ -192,7 +263,8 @@
     var ji = pickN(pool.ji, 2, rand);
     var cards = pickN(TAROT, 3, rand).map(function (c, i) {
       var rev = rand() < 0.32;
-      return { n: c.n, pos: ['过去', '现在', '建议'][i], rev: rev, text: rev ? c.rev : c.up };
+      // slug / page 随牌带出：翻开后只有「已有牌义页」的牌才给详解链接（page 由 sync_tarot_deck.js 按现有页面标注）
+      return { n: c.n, pos: ['过去', '现在', '建议'][i], rev: rev, text: rev ? c.rev : c.up, slug: c.slug, page: c.page ? 1 : 0 };
     });
     var tone = score >= 85 ? '状态在线，适合主动推进主线'
       : score >= 72 ? '节奏平稳，把一件事做扎实就是赢'
@@ -215,6 +287,41 @@
       var f = window.alTrack;
       if (typeof f === 'function') f(event, Object.assign({ day: dayKey() }, props || {}));
     } catch (e) { /* 埋点失败不影响主流程 */ }
+  }
+
+  // ── 牌义详解链接：只给已生成牌义页的牌（page=1），没有页面的牌不出链接，绝不产生死链 ──
+  function cardLink(c, where, index) {
+    if (!c || !c.page || !c.slug) return '';
+    return '<a class="df-cardlink" data-i="' + index + '" data-card="' + c.slug + '" href="/guide/tarot/' + c.slug +
+      '.html?utm_source=daily-fortune&utm_medium=' + where + '&utm_campaign=tarot">「' + c.n + '」牌义详解 →</a>';
+  }
+  function bindCardLinks(root, info, where) {
+    if (!root) return;
+    root.querySelectorAll('.df-cardlink').forEach(function (el) {
+      el.onclick = function () {
+        track('card_guide_click', { sign: info.sign.slug, topic: info.topic.slug, card: el.getAttribute('data-card'),
+          index: Number(el.getAttribute('data-i')), where: where });
+      };
+    });
+  }
+
+  // ── 记住星座：合并页按「?sign=（长尾页 / 牌义页带来的延续）> 上次选择 > 页面默认」取星座；长尾页固定用页面自己的星座 ──
+  var SIGN_KEY = 'df_sign_v1';
+  function knownSign(v) {
+    for (var i = 0; i < SIGNS.length; i++) if (SIGNS[i].slug === v || SIGNS[i].name === v) return SIGNS[i].slug;
+    return '';
+  }
+  function urlSign() {
+    try { return knownSign(new URLSearchParams(location.search).get('sign')); } catch (e) { return ''; }
+  }
+  function savedSign() {
+    try { return knownSign(localStorage.getItem(SIGN_KEY)); } catch (e) { return ''; }
+  }
+  function markSign(signKey) {
+    var btns = document.querySelectorAll('#df-signs .df-sign');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].className = btns[i].getAttribute('data-sign') === signKey ? 'chip df-sign on' : 'chip df-sign';
+    }
   }
 
   // ── 连续打卡（沿用 FortuneApp 的 xp_streak_v1 键，历史打卡不归零）──
@@ -482,11 +589,13 @@
       '</div>' +
       '<p class="df-tone">' + info.tone + '。</p>' +
       '<p class="df-yiji"><span>宜 ' + info.yi.join(' · ') + '</span><span>忌 ' + info.ji.join(' · ') + '</span></p>' +
-      '<div class="df-tarot"><b>🃏 今日一牌 · ' + info.tarot[1].n + (info.tarot[1].rev ? '（逆）' : '（正）') + '</b><span>' + info.tarot[1].text + '</span></div>' +
+      '<div class="df-tarot"><b>🃏 今日一牌 · ' + info.tarot[1].n + (info.tarot[1].rev ? '（逆）' : '（正）') + '</b><span>' + info.tarot[1].text + '</span>' +
+        cardLink(info.tarot[1], 'today_card', 1) + '</div>' +
       '<div class="df-acts"><b>今日 3 件可做的小事</b><ol>' + info.acts.map(function (a) { return '<li>' + a + '</li>'; }).join('') + '</ol></div>' +
       '<div class="df-btns"><button type="button" id="df-share">🖼 生成水印分享图</button>' +
-      '<button type="button" id="df-deep">▶ 看视频解锁完整塔罗与星盘</button></div>' +
+      '<button type="button" id="df-deep">▶ 看段视频，抽完整三牌阵</button></div>' +
       '<p class="df-msg" id="df-msg"></p>';
+    bindCardLinks(host, info, 'today_card');
     var sBtn = document.getElementById('df-share');
     var dBtn = document.getElementById('df-deep');
     var msg = document.getElementById('df-msg');
@@ -497,8 +606,11 @@
         dBtn.disabled = false;
         if (via === 'rewarded' || via === 'fallback') {
           boostNative();
-          msg.textContent = '已解锁，正在打开完整星盘与塔罗解析…';
-          setTimeout(function () { location.href = '/tool/astrology.html'; }, 400);
+          msg.textContent = '已解锁，正在打开今日三牌阵…';
+          // 落到合并页的完整三牌阵，带上本页星座：从「天蝎座事业运势」点进来看到的仍是天蝎座
+          setTimeout(function () {
+            location.href = '/daily-fortune.html?sign=' + info.sign.slug + '&utm_source=fortune&utm_medium=longtail_unlock&utm_campaign=tarot';
+          }, 400);
         } else {
           msg.textContent = '要看完整个视频才能解锁哦（' + String(via).replace('denied:', '') + '）。';
         }
@@ -527,7 +639,7 @@
       '<div class="df-tarot3" id="df-tarot3">' + info.tarot.map(function (c, i) {
         return '<div class="df-card" data-i="' + i + '"><div class="df-cardin">' +
           '<div class="df-back">✦ ' + c.pos + ' · 点击翻牌</div>' +
-          '<div class="df-front"><b>' + c.n + (c.rev ? ' · 逆' : ' · 正') + '</b><span>' + c.text + '</span></div>' +
+          '<div class="df-front"><b>' + c.n + (c.rev ? ' · 逆' : ' · 正') + '</b><span>' + c.text + '</span>' + cardLink(c, 'ritual', i) + '</div>' +
           '</div></div>';
       }).join('') + '</div>' +
       '<h3 class="df-sub">🧩 破局行动卡 · 翻开今天的三件事</h3>' +
@@ -537,6 +649,7 @@
       '<div class="df-btns"><button type="button" id="df-share">🖼 生成今日星签 · 水印分享图</button>' +
       '<button type="button" id="df-checkin">✓ 今日打卡 · 连续天数</button></div>' +
       '<p class="df-msg" id="df-msg"></p>';
+    bindCardLinks(document.getElementById('df-tarot3'), info, 'ritual');
 
     var tarotDone = 0, actsDone = 0;
     document.querySelectorAll('#df-tarot3 .df-card').forEach(function (el) {
@@ -594,17 +707,30 @@
     var signKey = body.getAttribute('data-sign') || 'libra';
     var topicKey = body.getAttribute('data-topic') || 'today';
     var mode = body.getAttribute('data-fortune-mode') || (document.getElementById('df-ritual') ? 'full' : 'compact');
+    var signSource = 'page';
+    if (mode === 'full') {
+      // 合并页的 data-sign 只是静态默认值：先看链接带来的 ?sign=，再看上次选过的星座（长尾页固定用页面自己的星座）
+      var fromUrl = urlSign(), remembered = savedSign();
+      if (fromUrl) { signKey = fromUrl; signSource = 'url'; }
+      else if (remembered) { signKey = remembered; signSource = 'saved'; }
+      else signSource = 'default';
+      body.setAttribute('data-sign', signKey);
+      markSign(signKey);
+    }
     var info = compute(signKey, topicKey, 0);
     visitTrack(info.sign.slug);
-    track('fortune_compute', { sign: info.sign.slug, topic: info.topic.slug, score: info.score });
+    track('fortune_compute', { sign: info.sign.slug, topic: info.topic.slug, score: info.score, sign_source: signSource });
     if (mode === 'full') { mountFull(info); renderTopics(signKey); } else mountCompact(info);
     bootAds();
     return info;
   }
 
-  // 切换星座后重渲染当日仪式与 15 主题锚点，不重载页面
+  // 切换星座后重渲染当日仪式与 15 主题锚点，不重载页面；选择会被记住，下次打开直接是自己的星座
   function selectSign(signKey) {
-    document.body.setAttribute('data-sign', signOf(signKey).slug);
+    var slug = signOf(signKey).slug;
+    document.body.setAttribute('data-sign', slug);
+    try { localStorage.setItem(SIGN_KEY, slug); } catch (e) { /* 存不住（隐私模式等）不影响本次使用 */ }
+    markSign(slug);
     var isFull = !!document.getElementById('df-ritual');
     var info = compute(signKey, document.body.getAttribute('data-topic') || 'today', 0);
     track('sign_select', { sign: info.sign.slug });
@@ -614,7 +740,7 @@
   }
 
   window.FortuneDaily = {
-    SIGNS: SIGNS, TOPICS: TOPICS, compute: compute, mount: mount, selectSign: selectSign,
+    SIGNS: SIGNS, TOPICS: TOPICS, TAROT: TAROT, compute: compute, mount: mount, selectSign: selectSign,
     renderFull: mountFull, renderCompact: mountCompact, renderTopics: renderTopics,
     dayKey: dayKey, dateLabel: dateLabel, bumpStreak: bumpStreak,
     shareCard: shareCard, unlock: unlock, bootAds: bootAds, track: track

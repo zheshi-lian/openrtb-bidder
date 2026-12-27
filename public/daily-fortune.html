@@ -39,7 +39,10 @@
   .sign b{display:block;font-size:18px}
   .sign span{font-size:12px;color:var(--mut)}
   /* ── 每日仪式 / 当日运势卡（fortune_daily.js 实时渲染）── */
-  .df-box,.df-ritual{background:var(--card);border:1px solid #334066;border-radius:14px;padding:18px;margin:18px 0}
+  /* .df-ritual = 当日仪式容器（长尾页 #df-today、合并页 #df-ritual）。
+     别再给它用 .df-box：那是行动卡里 20×20 的勾选框，同名会被下面的规则压成 38×38、内容溢出压住正文
+     （2026-12-27 修复前 180 个长尾页的今日运势盒子都是这样坏的） */
+  .df-ritual{background:var(--card);border:1px solid #334066;border-radius:14px;padding:18px;margin:18px 0}
   .df-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
   .df-head b{font-size:18px;color:#e8eefc}
   .df-head span{font-size:12.5px;color:#7dd3fc;font-variant-numeric:tabular-nums}
@@ -59,14 +62,18 @@
   .df-tarot span{color:#dbe6ff}
   .df-tarot3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
   @media(max-width:620px){.df-tarot3{grid-template-columns:1fr}}
-  .df-card{perspective:700px;height:104px;cursor:pointer}
+  .df-card{perspective:700px;height:112px;cursor:pointer}
   .df-cardin{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.3,1.15)}
   .df-card.flipped .df-cardin{transform:rotateY(180deg)}
   .df-back,.df-front{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px}
   .df-back{background:linear-gradient(135deg,#1b1740,#0d1730);border:1px solid #4c3a8a;color:#c4b5fd;font-size:13px}
-  .df-front{transform:rotateY(180deg);background:#13224a;border:1px solid #3b5a8f}
+  .df-front{transform:rotateY(180deg);background:#13224a;border:1px solid #3b5a8f;line-height:1.5}
   .df-front b{font-size:14px;color:#f3d98b}
   .df-front span{font-size:12px;color:#dbe6ff;margin-top:4px}
+  /* 牌义详解链接（fortune_daily.js 只给已有牌义页的牌）：翻开后的第三行 */
+  .df-cardlink{display:inline-block;margin-top:5px;padding:2px 9px;border:1px solid #7dd3fc55;border-radius:999px;font-size:11.5px;line-height:1.5;color:#7dd3fc;text-decoration:none;white-space:nowrap}
+  .df-cardlink:hover{border-color:#7dd3fc;color:#a5f3fc}
+  .df-tarot .df-cardlink{margin-top:6px}
   .df-acts ol{margin:6px 0 0;padding-left:20px;color:#dbe6ff;font-size:14px;line-height:2}
   .df-acts3{display:grid;gap:8px}
   .df-act{display:flex;align-items:center;gap:11px;background:#0d1730;border:1px solid #26355c;border-radius:9px;padding:11px 14px;font-size:14px;color:#dbe6ff;cursor:pointer}
@@ -99,7 +106,7 @@
   .df-more summary{cursor:pointer;color:#c4b5fd;font-size:13.5px;font-weight:600}
   .df-more h2{font-size:14px;margin:12px 0 6px}
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"每日运势入口包含哪些内容？","acceptedAnswer":{"@type":"Answer","text":"12 星座当日评分与幸运色/幸运数字、塔罗三牌阵、3 件破局行动卡、水印星签分享与连续打卡，另有 180 个星座×主题长尾页，以及通过一段赞助视频解锁的星盘相位与紫微命盘深度报告。"}},{"@type":"Question","name":"为什么每天看都不一样？","acceptedAnswer":{"@type":"Answer","text":"当日评分、幸运色、幸运数字、塔罗牌与行动卡由本地日期×星座×主题确定性生成：同一天稳定一致，隔天自动换新，形成次日回访理由。"}},{"@type":"Question","name":"免费吗？","acceptedAnswer":{"@type":"Answer","text":"每日仪式与 180 个主题页免注册、0 元查看；星盘与紫微深度解析通过看一段赞助视频解锁，空拍或网络异常自动免费展开。"}},{"@type":"Question","name":"旧塔罗/星签/星座链接还能用吗？","acceptedAnswer":{"@type":"Answer","text":"能，旧 URL 301 永久跳转到 /daily-fortune.html，权重与收藏均保留。"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"每日运势入口包含哪些内容？","acceptedAnswer":{"@type":"Answer","text":"12 星座当日评分与幸运色/幸运数字、从 78 张韦特塔罗里抽的三牌阵、3 件破局行动卡、水印星签分享与连续打卡，另有 180 个星座×主题长尾页、逐张讲正逆位与牌阵位置的塔罗牌义库，以及通过一段赞助视频解锁的星盘相位与紫微命盘深度报告。"}},{"@type":"Question","name":"为什么每天看都不一样？","acceptedAnswer":{"@type":"Answer","text":"当日评分、幸运色、幸运数字、塔罗牌与行动卡由本地日期×星座×主题确定性生成：同一天稳定一致，隔天自动换新，形成次日回访理由。"}},{"@type":"Question","name":"免费吗？","acceptedAnswer":{"@type":"Answer","text":"每日仪式与 180 个主题页免注册、0 元查看；星盘与紫微深度解析通过看一段赞助视频解锁，空拍或网络异常自动免费展开。"}},{"@type":"Question","name":"旧塔罗/星签/星座链接还能用吗？","acceptedAnswer":{"@type":"Answer","text":"能，旧 URL 301 永久跳转到 /daily-fortune.html，权重与收藏均保留。"}}]}</script>
 <script async src="/pub_sdk.js?v=d1e048a536"></script>
 </head>
 <body data-sign="libra" data-topic="today" data-fortune-mode="full" data-pub-domain="dellai.xyz">
@@ -114,7 +121,7 @@
 <div class="card">
   <h2>① 选星座 · 今日仪式</h2>
   <div class="chips" id="df-signs"><button type="button" class="chip df-sign" data-sign="aries" data-product="astrology">♈ 白羊座</button><button type="button" class="chip df-sign" data-sign="taurus" data-product="astrology">♉ 金牛座</button><button type="button" class="chip df-sign" data-sign="gemini" data-product="astrology">♊ 双子座</button><button type="button" class="chip df-sign" data-sign="cancer" data-product="astrology">♋ 巨蟹座</button><button type="button" class="chip df-sign" data-sign="leo" data-product="astrology">♌ 狮子座</button><button type="button" class="chip df-sign" data-sign="virgo" data-product="astrology">♍ 处女座</button><button type="button" class="chip df-sign on" data-sign="libra" data-product="astrology">♎ 天秤座</button><button type="button" class="chip df-sign" data-sign="scorpio" data-product="astrology">♏ 天蝎座</button><button type="button" class="chip df-sign" data-sign="sagittarius" data-product="astrology">♐ 射手座</button><button type="button" class="chip df-sign" data-sign="capricorn" data-product="astrology">♑ 摩羯座</button><button type="button" class="chip df-sign" data-sign="aquarius" data-product="astrology">♒ 水瓶座</button><button type="button" class="chip df-sign" data-sign="pisces" data-product="astrology">♓ 双鱼座</button></div>
-  <p>选定星座，当天按「日期 × 星座」确定性生成：综合评分、幸运色与幸运数字、宜忌、塔罗三牌阵（过去 / 现在 / 建议）、3 件破局行动卡；再读一段当天专属的 AI 相位简报，做完生成水印星签分享给朋友，并累计连续天数。次日回来会自动刷新成新的一天。</p>
+  <p>选定星座，当天按「日期 × 星座」确定性生成：综合评分、幸运色与幸运数字、宜忌、塔罗三牌阵（过去 / 现在 / 建议，从 78 张韦特塔罗里抽，翻开的牌可点进牌义详解）、3 件破局行动卡；再读一段当天专属的 AI 相位简报，做完生成水印星签分享给朋友，并累计连续天数。次日回来会自动刷新成新的一天。选过的星座会被记住，下次打开直接是你的星座。</p>
   <div class="df-nick"><label for="df-nick-input">署名</label><input id="df-nick-input" maxlength="12" placeholder="可选，印在星签上" autocomplete="off"></div>
   <div id="df-ritual" class="df-ritual" aria-label="今日运势仪式"></div>
 </div>
@@ -134,6 +141,12 @@
   <p>填出生年月日与时辰排十二宫命盘，十二宫详批、大限流年与十年大运，同样通过一段赞助视频免费解锁。</p>
   <button class="cta" id="btn-ziwei-deep" data-product="ziwei">解锁紫微深度命盘 →</button>
   <p class="sub" id="ziwei-msg" style="margin-top:10px"></p>
+</div>
+
+<div class="card">
+<h2>④ 塔罗牌义库 · 抽到的牌是什么意思</h2>
+<p>三牌阵从 78 张韦特塔罗（22 张大阿卡纳 + 56 张小阿卡纳）里按「日期 × 星座」抽牌，正位与逆位的含义不同。想弄懂抽到的牌：先看「三牌阵怎么读」，再到牌义库查这张牌的正位 / 逆位、感情 / 事业 / 财运与建议；下面列出已经写成深度详解的牌。</p>
+<div class="chips"><a class="chip" href="/guide/tarot/index.html">塔罗牌义库 · 目录</a><a class="chip" href="/guide/tarot/spreads/three-card.html">三牌阵怎么读</a><a class="chip" href="/guide/tarot/yuren.html">愚人 · 牌义详解</a><a class="chip" href="/guide/tarot/sishen.html">死神 · 牌义详解</a></div>
 </div>
 
 <h2 id="df-topics">15 个运势主题 · 点开即看今日结论</h2>
@@ -211,6 +224,7 @@
 <p class="fine">广告由 AppLink 发布方 SDK（pub_sdk.js）接入，单元由 /api/publisher/boot 按 placement 下发，页面零硬编码单元 ID；发奖走同源中继 /api/astro/reward，浏览器不持密钥。次日回访与打卡埋点由 track.js 上报。</p>
 
 </div>
+<script src="/sitemap.js?v=c548646d52"></script>
 <script src="/nav.js?v=38345a63bb"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
 <!-- data-app 固定归集到 daily-fortune：让每日运势在 /pub-apps.html 漏斗×收入报表里独立可看 -->
@@ -245,6 +259,6 @@ function openDeep(placement, btnId, msgId, target) {
 document.getElementById('btn-astro-deep').onclick = function () { openDeep('astro_deep_unlock', 'btn-astro-deep', 'astro-msg', '/tool/astrology.html'); };
 document.getElementById('btn-ziwei-deep').onclick = function () { openDeep('ziwei_deep_unlock', 'btn-ziwei-deep', 'ziwei-msg', '/tool/ziwei.html'); };
 </script>
-<script src="/fortune_daily.js?v=3278a31a21"></script>
+<script src="/fortune_daily.js?v=80089c6436"></script>
 </body>
 </html>

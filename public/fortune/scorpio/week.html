@@ -39,7 +39,10 @@
   .sign b{display:block;font-size:18px}
   .sign span{font-size:12px;color:var(--mut)}
   /* ── 每日仪式 / 当日运势卡（fortune_daily.js 实时渲染）── */
-  .df-box,.df-ritual{background:var(--card);border:1px solid #334066;border-radius:14px;padding:18px;margin:18px 0}
+  /* .df-ritual = 当日仪式容器（长尾页 #df-today、合并页 #df-ritual）。
+     别再给它用 .df-box：那是行动卡里 20×20 的勾选框，同名会被下面的规则压成 38×38、内容溢出压住正文
+     （2026-12-27 修复前 180 个长尾页的今日运势盒子都是这样坏的） */
+  .df-ritual{background:var(--card);border:1px solid #334066;border-radius:14px;padding:18px;margin:18px 0}
   .df-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
   .df-head b{font-size:18px;color:#e8eefc}
   .df-head span{font-size:12.5px;color:#7dd3fc;font-variant-numeric:tabular-nums}
@@ -59,14 +62,18 @@
   .df-tarot span{color:#dbe6ff}
   .df-tarot3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
   @media(max-width:620px){.df-tarot3{grid-template-columns:1fr}}
-  .df-card{perspective:700px;height:104px;cursor:pointer}
+  .df-card{perspective:700px;height:112px;cursor:pointer}
   .df-cardin{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.3,1.15)}
   .df-card.flipped .df-cardin{transform:rotateY(180deg)}
   .df-back,.df-front{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px}
   .df-back{background:linear-gradient(135deg,#1b1740,#0d1730);border:1px solid #4c3a8a;color:#c4b5fd;font-size:13px}
-  .df-front{transform:rotateY(180deg);background:#13224a;border:1px solid #3b5a8f}
+  .df-front{transform:rotateY(180deg);background:#13224a;border:1px solid #3b5a8f;line-height:1.5}
   .df-front b{font-size:14px;color:#f3d98b}
   .df-front span{font-size:12px;color:#dbe6ff;margin-top:4px}
+  /* 牌义详解链接（fortune_daily.js 只给已有牌义页的牌）：翻开后的第三行 */
+  .df-cardlink{display:inline-block;margin-top:5px;padding:2px 9px;border:1px solid #7dd3fc55;border-radius:999px;font-size:11.5px;line-height:1.5;color:#7dd3fc;text-decoration:none;white-space:nowrap}
+  .df-cardlink:hover{border-color:#7dd3fc;color:#a5f3fc}
+  .df-tarot .df-cardlink{margin-top:6px}
   .df-acts ol{margin:6px 0 0;padding-left:20px;color:#dbe6ff;font-size:14px;line-height:2}
   .df-acts3{display:grid;gap:8px}
   .df-act{display:flex;align-items:center;gap:11px;background:#0d1730;border:1px solid #26355c;border-radius:9px;padding:11px 14px;font-size:14px;color:#dbe6ff;cursor:pointer}
@@ -109,7 +116,7 @@
 
 <h1>天蝎座本周运势</h1>
 <p class="sub">♏ Scorpio · 10.24–11.22 · 水象 · 守护星 冥王星 / 火星 · 7 天</p>
-<div id="df-today" class="df-box" aria-label="今日运势速览"></div>
+<div id="df-today" class="df-ritual" aria-label="今日运势速览"></div>
 <p class="lead">一句话结论：天蝎座的本周运势围绕「7 天里哪两天适合推进、哪两天适合收尾」展开，7 天内先定 1 个主线、拆 3 个动作，比记一段笼统描述更可用。</p>
 <p>天蝎座习惯看穿表面，对信任要求很高，一旦投入就非常专注，要小心把保护自己变成先假设别人会伤害我。 在「本周运势」这个维度上，我们把重点放在7 天里哪两天适合推进、哪两天适合收尾，按 4 段结构输出：结论前置、依据、可执行动作、避坑提醒。这套 12 星座 × 15 主题的组合共覆盖 180 个独立页面，每页只回答 1 个问题。</p>
 <h2>结构化解读</h2>
@@ -125,18 +132,21 @@
 <div class="chips"><a class="chip" href="/fortune/scorpio/today.html">今日运势</a><a class="chip" href="/fortune/scorpio/month.html">本月运势</a><a class="chip" href="/fortune/scorpio/career.html">事业运势</a><a class="chip" href="/fortune/scorpio/love.html">感情运势</a><a class="chip" href="/fortune/scorpio/money.html">财运</a><a class="chip" href="/fortune/scorpio/study.html">学业运势</a><a class="chip" href="/fortune/scorpio/health.html">健康运势</a><a class="chip" href="/fortune/scorpio/social.html">人际运势</a><a class="chip" href="/fortune/scorpio/lucky.html">幸运色与数字</a><a class="chip" href="/fortune/scorpio/rising.html">上升星座</a><a class="chip" href="/fortune/scorpio/aspect.html">星盘相位</a><a class="chip" href="/fortune/scorpio/compat.html">配对速配</a><a class="chip" href="/fortune/scorpio/yearly.html">年度运势</a><a class="chip" href="/fortune/scorpio/action.html">宜忌与行动建议</a></div>
 <h2>其它星座的本周运势</h2>
 <div class="chips"><a class="chip" href="/fortune/aries/week.html">♈ 白羊座</a><a class="chip" href="/fortune/taurus/week.html">♉ 金牛座</a><a class="chip" href="/fortune/gemini/week.html">♊ 双子座</a><a class="chip" href="/fortune/cancer/week.html">♋ 巨蟹座</a><a class="chip" href="/fortune/leo/week.html">♌ 狮子座</a><a class="chip" href="/fortune/virgo/week.html">♍ 处女座</a><a class="chip" href="/fortune/libra/week.html">♎ 天秤座</a><a class="chip" href="/fortune/sagittarius/week.html">♐ 射手座</a><a class="chip" href="/fortune/capricorn/week.html">♑ 摩羯座</a><a class="chip" href="/fortune/aquarius/week.html">♒ 水瓶座</a><a class="chip" href="/fortune/pisces/week.html">♓ 双鱼座</a></div>
+<h2>塔罗牌义详解</h2>
+<div class="chips"><a class="chip" href="/guide/tarot/index.html">塔罗牌义库 · 目录</a><a class="chip" href="/guide/tarot/spreads/three-card.html">三牌阵怎么读</a><a class="chip" href="/guide/tarot/yuren.html">愚人 · 牌义详解</a><a class="chip" href="/guide/tarot/sishen.html">死神 · 牌义详解</a></div>
 </details>
 <h2>常见问题</h2>
 <div class="faq"><b>天蝎座本周运势怎么看？</b><p>先看页面开头的一句话结论，再看围绕「7 天里哪两天适合推进、哪两天适合收尾」的结构化解读与 3 条可执行动作；同一天多次打开内容一致，方便回看。</p></div><div class="faq"><b>天蝎座的性格底色是什么？</b><p>天蝎座属于水象，守护星是冥王星 / 火星，常见特质是深沉、专注、洞察力强。优势包括洞察力、抗压、忠诚；需要留意控制欲、记仇、不愿示弱。</p></div><div class="faq"><b>运势解读可信吗？免费吗？</b><p>它是把占星要素翻译成可执行建议的视角工具，仅供娱乐与自我觉察，不是科学预测，也不替代现实信息；本页免注册、0 元查看，深度星盘与紫微通过一段赞助视频解锁。</p></div>
-<p class="fine">入口：<a href="/daily-fortune.html" style="color:#c4b5fd">打开「每日运势」</a> 查看星盘相位与紫微命盘的深度解锁。占星内容仅供娱乐与自我觉察，不构成医疗、法律或投资建议。</p>
+<p class="fine">入口：<a href="/daily-fortune.html?sign=scorpio" style="color:#c4b5fd">打开「每日运势」</a> 抽 天蝎座的完整三牌阵，或查看星盘相位与紫微命盘的深度解锁。占星内容仅供娱乐与自我觉察，不构成医疗、法律或投资建议。</p>
 
 </div>
+<script src="/sitemap.js?v=c548646d52"></script>
 <script src="/nav.js?v=38345a63bb"></script>
 <script src="/footer.js?v=cc20e2a95a"></script>
 <!-- data-app 固定归集到 daily-fortune：让每日运势在 /pub-apps.html 漏斗×收入报表里独立可看 -->
 <script src="/track.js?v=d8216d680f" data-app="daily-fortune"></script>
 
 
-<script src="/fortune_daily.js?v=3278a31a21"></script>
+<script src="/fortune_daily.js?v=80089c6436"></script>
 </body>
 </html>
