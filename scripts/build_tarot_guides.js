@@ -557,7 +557,8 @@ function keepForeign(oldHtml, newHtml) {
 
 function writePage(rel, html, stat) {
   const file = path.join(OUT, rel);
-  const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  // 比对前把已有页面的 CRLF 统一成 LF：autocrlf=true 的干净检出会给页面加 CR，不统一的话 --check 会把所有页面误报成 STALE
+  const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : null;
   const next = keepForeign(old, html);
   if (next === old) { stat.same++; return; }
   if (CHECK) { stat.stale.push(rel); return; }
